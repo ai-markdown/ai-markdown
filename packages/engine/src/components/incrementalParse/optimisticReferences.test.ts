@@ -19,6 +19,7 @@ import type { Root as MdastRoot } from 'mdast';
 
 import { advanceIncrementalParse, type AdvanceOptions } from './advanceIncrementalParse';
 import { codePointSnapshots } from './codePointSnapshots';
+import { phantomSuffixCloser } from '../remarkInjectPhantomDefs';
 import { sameDefinitions, signatureOfTree } from './referenceSignature';
 import { assertStreamEquivalenceFor, runCrossChunk, runFullWith, type FramePair } from './spliceArbiterHarness';
 import { ADAPTER_GRAMMAR, buildAdvanceOptions, buildCrossChunkAdvanceOptions, CATALOG } from './testPluginCatalog';
@@ -172,6 +173,38 @@ describe('optimistic references — coordinated mode (phantom definitions)', () 
     ];
     const stats = runCrossChunk('suffix gate', frames, crossChunkOptions(CATALOG[0]));
     expect(stats.results).toEqual([false, true, false, true]);
+  });
+});
+
+describe('optimistic references — coordinated mode, open blocks', () => {
+  // While the chunk ends inside an open fence or `$$` block, the phantom
+  // suffix starts with a closer whose leading newline comes and goes as
+  // each line ends. Only the definition lines matter to frozen references,
+  // so those frames splice; every frame still equals a full parse.
+  test.each(CONFIGS)('closer-only suffix changes splice [$label]', (config) => {
+    const doc =
+      'Uses [SPEC] and [^N].\n\nMiddle paragraph.\n\n```ts\nconst a = [1];\nconst b = 2;\n```\n\n' +
+      '$$\nx = [SPEC]\n$$\n\nAfter.\n';
+    const frames: FramePair[] = codePointSnapshots(doc, 1).map((content) => ({
+      content,
+      footnotes: ['N'],
+      links: ['SPEC'],
+    }));
+    const stats = runCrossChunk(`closer churn [${config.label}]`, frames, (frame) => ({
+      ...buildCrossChunkAdvanceOptions(new Set(frame.footnotes), new Set(frame.links), config),
+      ...ADAPTER_GRAMMAR,
+      optimisticReferences: true,
+    }));
+    const suffix = (content: string) => phantomSuffixCloser(content) + 'defs';
+    const closerOnly = frames
+      .map((frame, i) => i > 0 && suffix(frame.content) !== suffix(frames[i - 1].content))
+      .map((changed, i) => (changed ? i : -1))
+      .filter((i) => i > 0);
+    // Non-vacuity: the stream does change the closer, and more than a
+    // handful of those frames splice (some fall back for other reasons —
+    // the boundary itself sits before the open block).
+    expect(closerOnly.length).toBeGreaterThan(8);
+    expect(closerOnly.filter((i) => stats.results[i]).length).toBeGreaterThan(closerOnly.length / 2);
   });
 });
 

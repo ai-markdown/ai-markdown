@@ -59,8 +59,10 @@
  * two checks take the place of the taint:
  *
  *  - G5 phantom text — in coordinated mode the phantom suffix supplies
- *    definitions for other chunks' labels. A frame whose suffix differs
- *    from the previous frame's is parsed in full.
+ *    definitions for other chunks' labels. A frame whose phantom
+ *    DEFINITION lines differ from the previous frame's is parsed in full.
+ *    The closer in front of them (`phantomSuffixCloser`) is not compared:
+ *    it only changes how the tail parses.
  *  - G6 definition signature — after a successful splice, the effective
  *    definitions are read from the spliced mdast (referenceSignature.ts)
  *    and compared with the previous frame's. A frozen reference was parsed
@@ -92,6 +94,7 @@ import {
   type SplicePrefixCacheInternal,
 } from './spliceParse';
 import { sameDefinitions, signatureOfSplice, signatureOfTree, type ReferenceSignature } from './referenceSignature';
+import { phantomDefinitionsOf } from '../remarkInjectPhantomDefs';
 
 /** The phantom label sets ride on the merged remark-rehype options (the
  *  cross-chunk handlers read them there); the engine only ever reads them
@@ -241,9 +244,9 @@ export interface AdvanceOptions {
    *  label churn) without invalidating the frozen prefix — the reference
    *  taint keeps every phantom-resolved ref in the tail (a phantom's def is
    *  never IN `content`, so such refs never settle). Under
-   *  `optimisticReferences` those refs can freeze, so a frame whose suffix
-   *  differs from the previous one is a full parse instead. '' when
-   *  standalone. */
+   *  `optimisticReferences` those refs can freeze, so a frame whose phantom
+   *  definition lines differ from the previous one is a full parse instead.
+   *  '' when standalone. */
   phantomSuffix?: string;
   /**
    * Freeze past references that have no definition yet. Default `false`:
@@ -257,8 +260,8 @@ export interface AdvanceOptions {
    * With `true` the boundary ignores unresolved references and the engine
    * instead re-parses the whole document on any frame where the effective
    * definitions change (first definition per label: url and title; footnote
-   * definitions: existence) or the phantom suffix changes. The output is
-   * identical to a full parse in both modes; only the number of full
+   * definitions: existence) or the phantom definitions change. The output
+   * is identical to a full parse in both modes; only the number of full
    * parses differs.
    *
    * Footguns: a definition streamed character by character at the end of
@@ -456,11 +459,17 @@ export function advanceIncrementalParse(
   if (tailMentionsTerminator(tailAndSuffix)) return fullPath();
 
   // G5 (optimistic mode) — references may sit in the frozen prefix that a
-  // phantom definition resolved last frame. A different suffix can remove
-  // or add those definitions; G6 would see it too, but the text check is
+  // phantom definition resolved last frame. Different phantom definitions
+  // can remove or add those; G6 would see it too, but the text check is
   // cheaper and does not depend on the suffix parsing into definitions.
+  // The closer in front of them is left out: it comes and goes with the
+  // chunk's last open fence or `$$` block and affects only the tail.
   const prevSignature = optimistic ? (prev!.referenceSignature as ReferenceSignature | null | undefined) : null;
-  if (optimistic && (prev!.phantomSuffix !== phantomSuffix || !prevSignature)) return fullPath();
+  if (
+    optimistic &&
+    (phantomDefinitionsOf(prev!.phantomSuffix) !== phantomDefinitionsOf(phantomSuffix) || !prevSignature)
+  )
+    return fullPath();
 
   // The plan cache and the splice cache are written by the same splice
   // frame, so when both resume from the same boundary the splice cache's

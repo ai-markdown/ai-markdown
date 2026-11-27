@@ -17,6 +17,13 @@
  *   character per frame. Every character of a definition changes the
  *   effective definitions, so the optimistic mode parses those frames in
  *   full. Reported as the count of full-parse frames in each mode.
+ * - Coordinated mode: a 20 KB chunk that cites a label defined in another
+ *   chunk (a phantom definition), then streams a code block one character
+ *   per frame. While the fence is open the phantom suffix starts with a
+ *   closer whose leading newline comes and goes as each line ends; also
+ *   reported is how many frames changed the suffix but not its definition
+ *   lines — each of those was a G5 full parse before G5 stopped comparing
+ *   the closer.
  *
  * Full-parse frame counts come from `advanceIncrementalParse` run over the
  * same frames with the same options (the session does not report them).
@@ -61,15 +68,20 @@ async function runTimings() {
   };
   const modes = { l4: false, optimistic: true };
 
+  let phantoms = base.targetPhantoms;
   const timeRun = (frames, optimisticReferences) => {
     const session = core.createPipelineSession();
     const times = [];
     for (const content of frames) {
       const t = performance.now();
-      session.parse({ ...base, optimisticReferences, content });
+      session.parse({ ...base, targetPhantoms: phantoms, optimisticReferences, content });
       times.push(performance.now() - t);
     }
     return times;
+  };
+  const suffixOf = (content) => {
+    const defs = engine.buildPhantomSuffix(phantoms);
+    return defs === '' ? '' : engine.phantomSuffixCloser(content) + defs;
   };
   const fullFrames = (frames, optimisticReferences) => {
     const options = {
@@ -85,7 +97,7 @@ async function runTimings() {
     let state = null;
     let full = 0;
     for (const content of frames) {
-      const result = engine.advanceIncrementalParse(state, content, options);
+      const result = engine.advanceIncrementalParse(state, content, { ...options, phantomSuffix: suffixOf(content) });
       if (!result.usedIncremental) full += 1;
       state = result.nextState;
     }
@@ -137,6 +149,25 @@ async function runTimings() {
   for (let i = 1; i <= list.length; i++) frames.push(body + list.slice(0, i));
   for (const [mode, flag] of Object.entries(modes))
     row('20 KB + reference list, per char', frames, mode, measure(frames, flag));
+
+  // Coordinated mode: [SPEC] is defined in another chunk.
+  phantoms = { missingFootnotes: new Set(), missingLinks: new Set(['SPEC']) };
+  const chunk = `See the spec [SPEC]. ${buildBlocks(20 * 1024).join('\n\n')}\n\n`;
+  const code =
+    '```ts\n' + Array.from({ length: 30 }, (_, i) => `const value${i} = compute(${i}, [${i}]);`).join('\n') + '\n```\n';
+  const coordinated = [];
+  for (let i = 1; i <= code.length; i++) coordinated.push(chunk + code.slice(0, i));
+  let closerOnly = 0;
+  for (let i = 1; i < coordinated.length; i++) {
+    const [a, b] = [suffixOf(coordinated[i - 1]), suffixOf(coordinated[i])];
+    // The definition lines start at the first `[` (the engine's
+    // `phantomDefinitionsOf`, not exported).
+    const definitions = (suffix) => (suffix.includes('[') ? suffix.slice(suffix.indexOf('[')) : '');
+    if (a !== b && definitions(a) === definitions(b)) closerOnly += 1;
+  }
+  for (const [mode, flag] of Object.entries(modes))
+    row('20 KB chunk + code block, per char, phantom [SPEC]', coordinated, mode, measure(coordinated, flag));
+  console.log(`frames whose suffix changed only in its closer: ${closerOnly} of ${coordinated.length}`);
 }
 
 /** Deterministic AI-answer corpus: prose with `[n]` citations, headings,
@@ -203,7 +234,7 @@ function runMutations() {
   const signatureModule = resolve(root, dir, 'referenceSignature.ts');
   const scenarios = `src/components/incrementalParse/optimisticReferences.test.ts`;
   const signatureCheck = '  if (!sameDefinitions(signature.table, prevSignature!.table)) return fullPath();\n';
-  const suffixCheck = 'prev!.phantomSuffix !== phantomSuffix || ';
+  const suffixCheck = 'phantomDefinitionsOf(prev!.phantomSuffix) !== phantomDefinitionsOf(phantomSuffix) || ';
   const planReset = '    injectionPlan = null;\n';
   const mutations = [
     { name: 'no signature comparison', edits: [[signatureCheck, '  void sameDefinitions;\n']] },
@@ -215,6 +246,15 @@ function runMutations() {
         [suffixCheck, ''],
       ],
       filter: 'coordinated',
+    },
+    {
+      // Not an output bug — a lost optimization: the closer-only frames
+      // become full parses again, which the closer test's engagement floor
+      // must catch.
+      name: 'G5 compares the closer too',
+      edits: [[suffixCheck, 'prev!.phantomSuffix !== phantomSuffix || ']],
+      filter: 'closer-only',
+      assertionOnly: true,
     },
     {
       name: 'prefix table reused without the carried-over count check',

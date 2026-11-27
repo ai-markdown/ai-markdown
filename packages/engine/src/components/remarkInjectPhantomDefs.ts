@@ -37,6 +37,21 @@ export function buildPhantomSuffix(phantoms: PhantomLabels): string {
 }
 
 /**
+ * The definition lines of a phantom suffix — `buildPhantomSuffix`'s
+ * output — with the `phantomSuffixCloser` bytes in front of them removed
+ * ('' when the suffix has none). The engine's optimistic reference mode
+ * compares this between frames: the closer changes with the chunk's last
+ * open fence or `$$` block (its leading newline comes and goes as each line
+ * ends) and only affects how the tail parses, which every frame re-parses
+ * anyway. The definitions start at the first `[`: a closer is fence or
+ * math-fence characters and newlines only.
+ */
+export function phantomDefinitionsOf(suffix: string): string {
+  const firstLabel = suffix.indexOf('[');
+  return firstLabel === -1 ? '' : suffix.slice(firstLabel);
+}
+
+/**
  * The bytes to put BETWEEN a chunk's content and its phantom suffix so the
  * suffix's definition lines are parsed as definitions.
  *

@@ -6,6 +6,7 @@ import remarkMath from 'remark-math';
 import { visit } from 'unist-util-visit';
 import {
   buildPhantomSuffix,
+  phantomDefinitionsOf,
   phantomSuffixCloser,
   SENTINEL_LINK_URL,
   SENTINEL_FN_CONTENT,
@@ -225,5 +226,26 @@ describe('phantomSuffixCloser (core-render-01: suffix swallowed by an open fence
 
   test('CRLF content ends with a newline → closer without a leading newline', () => {
     expect(phantomSuffixCloser('a\r\n\r\n```js\r\ncode\r\n')).toBe('```');
+  });
+});
+
+describe('phantomDefinitionsOf', () => {
+  const defs = buildPhantomSuffix({ missingFootnotes: new Set(['N']), missingLinks: new Set(['SPEC']) });
+
+  test.each([
+    ['nothing open', 'Text.\n'],
+    ['an open fence, last line unterminated', '```ts\ncode'],
+    ['an open fence, last line terminated', '```ts\ncode\n'],
+    ['an open tilde fence', '~~~~\ncode\n'],
+    ['an open flow-math block', '$$\nx = [1]\n'],
+  ])('recovers the definition lines behind any closer: %s', (_, content) => {
+    const suffix = phantomSuffixCloser(content) + defs;
+    expect(phantomDefinitionsOf(suffix)).toBe(defs.slice(defs.indexOf('[')));
+  });
+
+  test('closers never contain a label bracket; an empty suffix has no definitions', () => {
+    for (const content of ['```\n', '````\nx', '$$\n', '~~~\n[x]: /u\n'])
+      expect(phantomSuffixCloser(content)).not.toContain('[');
+    expect(phantomDefinitionsOf('')).toBe('');
   });
 });
