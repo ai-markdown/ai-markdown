@@ -28,10 +28,12 @@
  *      and alignment a real implementation needs, so it is a lower bound.
  *      Affected blocks are read from the mdast: a top-level block whose
  *      subtree has a linkReference/imageReference to a changed label.
- *    - render side (React): blockMemo keys every block that holds a
+ *    - render side (React): blockMemo used to key every block that holds a
  *      reference by `globalCtx`, which encodes every definition's url and
- *      title, so today ALL such blocks miss on these frames; an ideal key
- *      would miss only the affected ones. Measured as hast → JSX
+ *      title, so ALL such blocks missed on these frames; an ideal key misses
+ *      only the affected ones. "shipped key" is the current key — core's
+ *      `linkReferenceCtx` for link/image-only blocks, `globalCtx` for the
+ *      rest — compared with the previous frame's. Measured as hast → JSX
  *      (`toJsxRuntime`) over each set — React's reconcile and commit come
  *      on top and scale with the same block counts.
  */
@@ -126,9 +128,12 @@ function experiment(kb) {
   const local = [];
   const renderAll = [];
   const renderAffected = [];
+  const renderShipped = [];
+  const shippedShare = [];
   const blockShare = [];
   const refBlockShare = [];
   let previous = null;
+  let previousKeys = new Map();
   for (const content of frames) {
     const [parseMs, parsed] = time(() => engine.parseStage({ ...pipeline, children: content }));
     const [transformMs, hast] = time(() => engine.transformStage(parsed));
@@ -158,6 +163,16 @@ function experiment(kb) {
         const affectedStarts = new Set(affected.map((child) => child.position.start.offset));
         const withRefs = blockEls.filter((_, i) => planned.blocks[i].hasReference);
         const hit = blockEls.filter((_, i) => affectedStarts.has(planned.blocks[i].startOffset));
+        // The shipped key (core's linkReferenceCtx, else globalCtx): a
+        // reference block re-renders when its key differs from last frame's.
+        const keyOf = (block) => core.linkReferenceCtx(block, planned.linkDefinitions) ?? planned.globalCtx;
+        const shipped = blockEls.filter(
+          (_, i) =>
+            planned.blocks[i].hasReference &&
+            previousKeys.get(planned.blocks[i].startOffset) !== keyOf(planned.blocks[i])
+        );
+        renderShipped.push(time(() => shipped.forEach(toJsx))[0]);
+        shippedShare.push(shipped.length / blockEls.length);
         renderAll.push(time(() => withRefs.forEach(toJsx))[0]);
         renderAffected.push(time(() => hit.forEach(toJsx))[0]);
         blockShare.push(hit.length / blockEls.length);
@@ -165,8 +180,28 @@ function experiment(kb) {
       }
     }
     previous = table;
+    const planned = core.createBlockPlanner()(mdast, hast, content);
+    previousKeys = new Map(
+      planned.blocks.map((block) => [
+        block.startOffset,
+        core.linkReferenceCtx(block, planned.linkDefinitions) ?? planned.globalCtx,
+      ])
+    );
   }
-  return { kb, frames: frames.length, counts, tail, full, local, renderAll, renderAffected, blockShare, refBlockShare };
+  return {
+    kb,
+    frames: frames.length,
+    counts,
+    tail,
+    full,
+    local,
+    renderAll,
+    renderAffected,
+    renderShipped,
+    blockShare,
+    refBlockShare,
+    shippedShare,
+  };
 }
 
 console.log(`node ${process.version}`);
@@ -180,7 +215,7 @@ for (const r of results)
   console.log(`${r.kb} KB\t${r.frames}\t${r.counts.same}\t${r.counts.existence}\t${r.counts.values}`);
 console.log('\nb. url/title frames, median per frame');
 console.log(
-  'corpus\tfull parse ms\tlocal estimate ms\trender: blocks with refs ms\trender: affected ms\taffected/blocks\tblocks with refs/blocks'
+  'corpus\tfull parse ms\tlocal estimate ms\trender: blocks with refs ms\trender: affected ms\trender: shipped key ms\taffected/blocks\tblocks with refs/blocks\tshipped key misses/blocks'
 );
 for (const r of results)
   console.log(
@@ -190,8 +225,10 @@ for (const r of results)
       median(r.local).toFixed(2),
       median(r.renderAll).toFixed(2),
       median(r.renderAffected).toFixed(2),
+      median(r.renderShipped).toFixed(2),
       `${(median(r.blockShare) * 100).toFixed(0)}%`,
       `${(median(r.refBlockShare) * 100).toFixed(0)}%`,
+      `${(median(r.shippedShare) * 100).toFixed(0)}%`,
     ].join('\t')
   );
 console.log(

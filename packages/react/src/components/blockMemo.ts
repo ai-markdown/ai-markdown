@@ -6,7 +6,14 @@ import type { Element as HastElement } from 'hast';
 import type { ReactNode } from 'react';
 import type { Registry } from '@ai-markdown/engine';
 import { renderHastSubtree, type Options } from './markdown';
-import { isFootnoteSection, hasMdastSource, computeBlockFingerprint, type RenderItem } from '@ai-markdown/core';
+import {
+  isFootnoteSection,
+  hasMdastSource,
+  computeBlockFingerprint,
+  linkReferenceCtx,
+  type BuildBlocksResult,
+  type RenderItem,
+} from '@ai-markdown/core';
 export {
   buildBlocks,
   isFootnoteSection,
@@ -38,7 +45,10 @@ export interface PostOptions extends Readonly<Options> {
 /** Cache entry for one rendered block. */
 export interface BlockCacheEntry {
   node: ReactNode;
-  /** `globalCtx` digest if the block is tainted, '' otherwise. Sentinel collapses both code paths. */
+  /** The block's context key if it is tainted — the coordinated
+   *  fingerprint, the cited definitions (standalone link/image-only
+   *  blocks) or `globalCtx` — and '' otherwise. Sentinel collapses both
+   *  code paths. */
   ctx: string;
   /** Position triple — must all match for the cached node to be valid. */
   startOffset: number;
@@ -144,8 +154,10 @@ function withoutFootnoteSection(el: HastElement): HastElement {
  * Render the document plan with cache lookup + atomic Cache replacement.
  *
  * Cache identity for a `block` item is `(raw, occurrence index within bucket,
- * ctx, position triple, hastDigest, swallowedSource)`. ctx == globalCtx for
- * tainted blocks, '' otherwise (sentinel collapses both paths into one validation). hastDigest
+ * ctx, position triple, hastDigest, swallowedSource)`. For tainted blocks ctx
+ * is the coordinated fingerprint, or in standalone mode the cited
+ * definitions of a link/image-only block and `globalCtx` for any other;
+ * '' otherwise (sentinel collapses both paths into one validation). hastDigest
  * is undefined for markdown-native blocks (undefined === undefined passes)
  * and a subtree digest for raw-HTML blocks, so containers that swallowed
  * following siblings mid-stream re-render when the swallowed extent changes.
@@ -166,7 +178,11 @@ export function renderBlocksWithCache(
   cacheRef: { current: Cache },
   plan: RenderItem[],
   globalCtx: string,
-  postOptions: PostOptions
+  postOptions: PostOptions,
+  /** The plan's `linkDefinitions`. With it, a standalone block whose only
+   *  dependencies are link/image references is keyed by the definitions it
+   *  cites ({@link linkReferenceCtx}); without it, by `globalCtx`. */
+  linkDefinitions?: BuildBlocksResult['linkDefinitions']
 ): RenderedItem[] {
   const prev = cacheRef.current;
   const next: Cache = { blocks: new Map() };
@@ -252,7 +268,7 @@ export function renderBlocksWithCache(
             postOptions.thisChunkSymbol!,
             postOptions.clobberPrefix!
           )
-        : globalCtx; // fallback: standalone mode pre-v6 behavior
+        : ((linkDefinitions && linkReferenceCtx(block, linkDefinitions)) ?? globalCtx);
 
       const entry = prev.blocks.get(block.raw)?.[occ];
       const valid =

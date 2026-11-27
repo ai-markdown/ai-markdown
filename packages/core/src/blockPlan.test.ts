@@ -19,6 +19,7 @@ import {
   computeHtmlBlockDigestWithExtent,
   isFootnoteSection,
   hasMdastSource,
+  linkReferenceCtx,
 } from './blockPlan';
 import { createRegistry } from '@ai-markdown/engine';
 import { visit } from 'unist-util-visit';
@@ -909,5 +910,49 @@ describe('buildBlocks — inline (non-element) top-level children', () => {
     expect(synthetic).toBeDefined();
     expect(synthetic!.key).toBe('__footnote_section__');
     expect(built.plan.findIndex((p) => p.kind === 'synthetic')).toBe(built.plan.length - 1);
+  });
+});
+
+describe('linkReferenceCtx — standalone key of link/image-only blocks', () => {
+  const plan = (content: string) => {
+    const { mdast, hast } = runPipeline(content);
+    return buildBlocks(mdast, hast, content);
+  };
+
+  test('marks only blocks whose dependencies are link/image references', () => {
+    const built = plan(
+      'Link [a] and ![i][b].\n\nNote[^n] and [a].\n\n> [q]: /q\n> see [a]\n\n<p>[a]</p>\n\nPlain.\n\n[^n]: x\n\n[a]: /a\n[b]: /b\n'
+    );
+    const flags = built.blocks.map((block) => [block.raw.slice(0, 8), Boolean(block.linkOnlyReferences)]);
+    expect(flags).toEqual([
+      ['Link [a]', true],
+      ['Note[^n]', false],
+      ['> [q]: /', false],
+      ['<p>[a]</', false],
+      ['Plain.', false],
+    ]);
+  });
+
+  test('first definition per label, keyed by normalized label', () => {
+    const built = plan('See [Foo].\n\n[foo]: /first "T"\n[FOO]: /second\n');
+    expect([...built.linkDefinitions!]).toEqual([['FOO', ['/first', 'T']]]);
+    expect(linkReferenceCtx(built.blocks[0], built.linkDefinitions!)).toBe('links:[[["FOO",["/first","T"]]],[]]');
+  });
+
+  test('changes with a cited url, title or definition, not with an uncited one', () => {
+    const key = (content: string) => {
+      const built = plan(content);
+      return linkReferenceCtx(built.blocks[0], built.linkDefinitions!);
+    };
+    const base = key('See [a].\n\n[a]: /a\n[z]: /z\n');
+    expect(key('See [a].\n\n[a]: /a\n[z]: /z2\n')).toBe(base);
+    expect(key('See [a].\n\n[a]: /a2\n[z]: /z\n')).not.toBe(base);
+    expect(key('See [a].\n\n[a]: /a "T"\n[z]: /z\n')).not.toBe(base);
+    expect(key('See [a] [z].\n\n[a]: /a\n[z]: /z\n')).not.toBe(base);
+  });
+
+  test('undefined for any other block', () => {
+    const built = plan('Note[^n].\n\n[^n]: x\n');
+    expect(linkReferenceCtx(built.blocks[0], built.linkDefinitions!)).toBeUndefined();
   });
 });

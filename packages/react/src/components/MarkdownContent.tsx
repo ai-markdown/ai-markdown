@@ -606,7 +606,7 @@ const BlockMemoizedRenderer = memo(
     // its 'render' measures therefore include the cheap all-cache-hit
     // re-renders, which is the honest shape of what block-memo saves.
     const rendered = measureHere('render', () =>
-      renderBlocksWithCache(cacheRef, built.plan, built.globalCtx, postOptions)
+      renderBlocksWithCache(cacheRef, built.plan, built.globalCtx, postOptions, built.linkDefinitions)
     );
 
     // Cross-chunk URL sanitization policy — read by `CrossChunkLink` and

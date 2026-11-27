@@ -100,6 +100,15 @@ export interface BlockInfo {
    *  review r2 P2-9). Coordinated renders strip it from this block's subtree;
    *  standalone renders keep it exactly where the full parse puts it. */
   containsFootnoteSection?: boolean;
+  /** The block's only cross-block dependencies are link and image
+   *  references: no footnote reference or definition, no link definition,
+   *  and not a raw-HTML block. Its rendering then depends on nothing outside
+   *  its own source but the url and title of the definitions its references
+   *  resolve to, so a standalone render keys it by those alone
+   *  ({@link linkReferenceCtx}) instead of the whole document's `globalCtx`.
+   *  A property of the block's content, so it stays valid when an
+   *  incremental planner carries the block over. Absent otherwise. */
+  linkOnlyReferences?: true;
   /** TAINT-block 专属：按节点类型分桶的 label set。Normalized 形态（uppercase）。
    *  Undefined when hasReference === false. */
   taintLabels?: {
@@ -258,6 +267,12 @@ export interface BuildBlocksResult {
   plan: RenderItem[];
   /** JSON-stringified ordered list of TAINT-typed nodes in document order. */
   globalCtx: string;
+  /** This frame's effective link/image definitions: normalized label → url
+   *  and title of the FIRST definition (mdast-util-to-hast resolves
+   *  references the same way). Input of {@link linkReferenceCtx}. Optional
+   *  to keep existing public block-plan producers compatible; without it a
+   *  renderer keys every tainted block by `globalCtx`. */
+  linkDefinitions?: ReadonlyMap<string, readonly [url: string, title: string | null]>;
   // ── Derived views (kept for tests and convenience) ─────────────────────
   /** Flat list of `BlockInfo` for cacheable blocks, in document order. */
   blocks: BlockInfo[];
@@ -361,6 +376,7 @@ export function buildBlocks(
   }
 
   const ctxParts: unknown[] = [];
+  const linkDefinitions = new Map<string, readonly [string, string | null]>();
   // Start offsets of every taint node, in document order — used to tell
   // whether a raw-HTML container swallowed a reference whose RENDERING
   // depends on a definition outside it (see the isRawHtmlBlock branch).
@@ -386,7 +402,11 @@ export function buildBlocks(
     else if (n.type === 'footnoteDefinition') ctxParts.push(['fd', n.identifier, extractRaw(n, source)]);
     else if (n.type === 'linkReference') ctxParts.push(['lr', n.identifier]);
     else if (n.type === 'imageReference') ctxParts.push(['ir', n.identifier]);
-    else if (n.type === 'definition') ctxParts.push(['d', n.identifier, n.url, n.title ?? null]);
+    else if (n.type === 'definition') {
+      ctxParts.push(['d', n.identifier, n.url, n.title ?? null]);
+      const id = normalizeId(String(n.identifier));
+      if (!linkDefinitions.has(id)) linkDefinitions.set(id, [n.url, n.title ?? null]);
+    }
   });
   if (process.env.NODE_ENV !== 'production') {
     // A preorder walk yields non-decreasing start offsets on any well-formed
@@ -531,9 +551,11 @@ export function buildBlocks(
     const imageRefLabels: string[] = [];
     const footnoteDefLabels: string[] = [];
     const local: [string, number, number][] = [];
+    let hasLinkDefinition = false;
     visit(mdastNode, (n) => {
       if (!TAINT_TYPES.has(n.type)) return;
       hasReference = true;
+      if (n.type === 'definition') hasLinkDefinition = true;
       const id = 'identifier' in n ? normalizeId(String(n.identifier)) : null;
       if (id === null) return;
       if (n.type === 'footnoteReference') {
@@ -627,6 +649,13 @@ export function buildBlocks(
       startLine: mdastPos.start.line,
       startColumn: mdastPos.start.column,
       hasReference,
+      ...(hasReference &&
+      !isRawHtmlBlock &&
+      !hasLinkDefinition &&
+      footnoteRefLabels.length === 0 &&
+      footnoteDefLabels.length === 0
+        ? { linkOnlyReferences: true as const }
+        : {}),
       ...(hastDigest !== undefined ? { hastDigest } : {}),
       ...(swallowedSource !== undefined ? { swallowedSource } : {}),
       ...(swallowed?.hasFootnoteSection ? { containsFootnoteSection: true } : {}),
@@ -653,7 +682,31 @@ export function buildBlocks(
     plan.push({ kind: 'block', el, info, key: `block-${hastOffset}` });
   }
 
-  return { plan, globalCtx, blocks, blockHasts, synthetic };
+  return { plan, globalCtx, linkDefinitions, blocks, blockHasts, synthetic };
+}
+
+/**
+ * Standalone cache key of a block whose only cross-block dependencies are
+ * link and image references ({@link BlockInfo.linkOnlyReferences}): its
+ * reference labels in order, each with the url and title its definition
+ * has in `linkDefinitions` (null when undefined). `undefined` for any other
+ * block, which keeps the whole-document `globalCtx`.
+ *
+ * Why it is enough: such a block renders from its own source plus, per
+ * reference, the first definition's url and title. Whether a bracketed
+ * label IS a reference depends only on which labels are defined, and any
+ * change there adds or removes a label in the block's mdast — so the label
+ * list (and with it this key) changes too. Keying by `globalCtx` instead
+ * re-rendered every reference-bearing block whenever ANY definition changed,
+ * e.g. on every character of a reference list streaming in at the end.
+ */
+export function linkReferenceCtx(
+  info: BlockInfo,
+  linkDefinitions: NonNullable<BuildBlocksResult['linkDefinitions']>
+): string | undefined {
+  if (!info.linkOnlyReferences || !info.taintLabels) return undefined;
+  const resolve = (label: string) => [label, linkDefinitions.get(label) ?? null];
+  return `links:${JSON.stringify([info.taintLabels.linkRefLabels.map(resolve), info.taintLabels.imageRefLabels.map(resolve)])}`;
 }
 
 /**

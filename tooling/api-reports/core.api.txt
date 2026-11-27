@@ -12,6 +12,7 @@ interface BlockInfo {
     hastDigest?: string;
     swallowedSource?: string;
     containsFootnoteSection?: boolean;
+    linkOnlyReferences?: true;
     taintLabels?: {
         footnoteRefLabels: string[];
         linkRefLabels: string[];
@@ -48,11 +49,16 @@ interface BuildBlocksOptions {
 interface BuildBlocksResult {
     plan: RenderItem[];
     globalCtx: string;
+    linkDefinitions?: ReadonlyMap<string, readonly [
+        url: string,
+        title: string | null
+    ]>;
     blocks: BlockInfo[];
     blockHasts: Element[];
     synthetic?: Element;
 }
 export declare function buildBlocks(mdast: Root$1, hast: Root, source: string, options?: BuildBlocksOptions): BuildBlocksResult;
+export declare function linkReferenceCtx(info: BlockInfo, linkDefinitions: NonNullable<BuildBlocksResult['linkDefinitions']>): string | undefined;
 export declare function computeBlockFingerprint(taintLabels: NonNullable<BlockInfo['taintLabels']>, registry: Registry, thisChunkSym: symbol, clobberPrefix: string): string;
 type BlockPlanner = (mdast: Root$1, hast: Root, source: string, options?: BuildBlocksOptions) => BuildBlocksResult;
 export declare function createBlockPlanner(): BlockPlanner;

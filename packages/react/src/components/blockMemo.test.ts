@@ -56,7 +56,7 @@ const emptyPostOptions: PostOptions = {};
 function frame(content: string, cacheRef: { current: Cache }, options: PipelineOptions = {}) {
   const { mdast, hast } = runPipeline(content, options);
   const built = buildBlocks(mdast, hast, content);
-  const all = renderBlocksWithCache(cacheRef, built.plan, built.globalCtx, emptyPostOptions);
+  const all = renderBlocksWithCache(cacheRef, built.plan, built.globalCtx, emptyPostOptions, built.linkDefinitions);
   // Tests inspect cache identity at the block / synthetic level. Inlines
   // (top-level whitespace text inserted by mdast-util-to-hast between block
   // elements) are intentionally rendered fresh every frame and would skew
@@ -895,5 +895,55 @@ describe('raw-HTML swallow invalidation (hastDigest)', () => {
     const built = buildBlocks(mdast, hast, doc);
     const div = built.plan.find((p) => p.kind === 'block' && (p.el as HastElement).tagName === 'div');
     expect(div && div.kind === 'block' ? div.info.hastDigest : undefined).toMatch(/^\d+:\d+:[01]:[0-9a-z]+$/);
+  });
+});
+
+describe('renderBlocksWithCache — standalone link/image-only blocks key by the definitions they cite', () => {
+  const doc = (a: string, b: string, extra = '') =>
+    `Cites [a] here.\n\nCites ![b] here.\n\nPlain.\n\n${extra}[a]: ${a}\n[b]: ${b}\n`;
+
+  test("a block keeps its cache entry while another label's definition changes", () => {
+    const cacheRef = { current: createCache() };
+    const first = frame(doc('/a', '/b1'), cacheRef);
+    const second = frame(doc('/a', '/b2'), cacheRef);
+    expect(second.rendered[0]).toBe(first.rendered[0]); // cites a only
+    expect(second.rendered[1]).not.toBe(first.rendered[1]); // cites b
+    expect(second.rendered[2]).toBe(first.rendered[2]);
+  });
+
+  test('a changed url or title of a cited definition misses', () => {
+    const cacheRef = { current: createCache() };
+    const first = frame(doc('/a', '/b'), cacheRef);
+    const url = frame(doc('/a2', '/b'), cacheRef);
+    expect(url.rendered[0]).not.toBe(first.rendered[0]);
+    const title = frame(doc('/a2 "T"', '/b'), cacheRef);
+    expect(title.rendered[0]).not.toBe(url.rendered[0]);
+    expect(title.rendered[1]).toBe(first.rendered[1]);
+  });
+
+  test('a label that becomes defined or undefined misses, even next to an unchanged one', () => {
+    const cacheRef = { current: createCache() };
+    const before = frame('Cites [a] and [c].\n\n[a]: /a\n', cacheRef);
+    const defined = frame('Cites [a] and [c].\n\n[a]: /a\n[c]: /c\n', cacheRef);
+    expect(defined.rendered[0]).not.toBe(before.rendered[0]);
+    const undefinedAgain = frame('Cites [a] and [c].\n\n[a]: /a\n', cacheRef);
+    expect(undefinedAgain.rendered[0]).not.toBe(defined.rendered[0]);
+  });
+
+  test('only the first of duplicate definitions counts', () => {
+    const cacheRef = { current: createCache() };
+    const first = frame('Cites [a].\n\n[a]: /a\n[a]: /x1\n', cacheRef);
+    const second = frame('Cites [a].\n\n[a]: /a\n[a]: /x2\n', cacheRef);
+    expect(second.rendered[0]).toBe(first.rendered[0]);
+  });
+
+  test('blocks with footnotes, definitions or raw HTML keep the whole-document key', () => {
+    const cacheRef = { current: createCache() };
+    const body = 'Note[^n] and [a].\n\n> [q]: /q\n> see [a]\n\n<div>see [a]</div>\n\n[^n]: x\n\n[a]: /a\n';
+    const first = frame(`${body}[z]: /z1\n`, cacheRef);
+    const second = frame(`${body}[z]: /z2\n`, cacheRef);
+    expect(first.built.blocks.every((block) => !block.linkOnlyReferences)).toBe(true);
+    for (let i = 0; i < first.built.blocks.length; i++)
+      if (first.built.blocks[i].hasReference) expect(second.rendered[i]).not.toBe(first.rendered[i]);
   });
 });
