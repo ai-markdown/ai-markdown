@@ -23,7 +23,12 @@ export const markdownProps = {
   documentId: String,
   documentIndex: Number,
   streaming: Boolean,
-  incrementalParse: { type: Boolean, default: true },
+  // Boolean before String: a bare `incremental-parse` attribute casts to true.
+  incrementalParse: {
+    type: [Boolean, String] as PropType<NonNullable<AIMarkdownProps['incrementalParse']>>,
+    default: true,
+    validator: (value: unknown) => typeof value === 'boolean' || value === 'conservative',
+  },
   // `default: undefined` keeps an absent prop distinguishable from `false`;
   // Vue's Boolean casting would otherwise hand the wrapper's policy no
   // chance to apply. See the resolution in setup.
@@ -104,7 +109,7 @@ export const AIMarkdown = defineComponent({
       // chunk's own prop, as in React; the chunk prop applies standalone,
       // where it defaults to false.
       preserveOrphanReferences: scope?.preserveOrphanReferences.value ?? props.preserveOrphanReferences ?? false,
-      incrementalParse: client && (props.incrementalParse ?? true),
+      incrementalParse: client ? (props.incrementalParse ?? true) : false,
       enginePlugins: plugins.value,
       sanitizeSchema: schema.value,
     }));

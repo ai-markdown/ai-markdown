@@ -7,8 +7,9 @@
  *   node scripts/review/optimistic-reference-evidence.mjs             # timings
  *   node scripts/review/optimistic-reference-evidence.mjs --mutations # mutation check
  *
- * Timings. `pipelineSession.parse` per frame, L4 rule against the optimistic
- * mode, median total of three runs after one warm-up run:
+ * Timings. `pipelineSession.parse` per frame, `incrementalParse:
+ * 'conservative'` (the L4 rule) against `true` (the optimistic mode),
+ * median total of three runs after one warm-up run:
  *
  * - AI-answer corpus at 5 / 20 / 80 KB that cites `[1]` in its first
  *   sentence and never defines any citation, appended one block per frame.
@@ -74,7 +75,12 @@ async function runTimings() {
     const times = [];
     for (const content of frames) {
       const t = performance.now();
-      session.parse({ ...base, targetPhantoms: phantoms, optimisticReferences, content });
+      session.parse({
+        ...base,
+        targetPhantoms: phantoms,
+        incrementalParse: optimisticReferences ? true : 'conservative',
+        content,
+      });
       times.push(performance.now() - t);
     }
     return times;

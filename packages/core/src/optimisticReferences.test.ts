@@ -1,6 +1,6 @@
 /**
- * The session's default reference mode is optimistic: a citation without a
- * definition no longer holds the frozen prefix at zero. What the session
+ * `incrementalParse: true` freezes references optimistically: a citation
+ * without a definition no longer holds the frozen prefix at zero. What the session
  * hands downstream — trees, the block plan built by the identity-reusing
  * planner, the tail signal — must equal what a fresh full parse and a fresh
  * planner produce for every frame, including the frames where a late
@@ -62,7 +62,7 @@ describe('pipeline session — optimistic references', () => {
     }
   });
 
-  test('the citation freezes by default; `optimisticReferences: false` restores the L4 rule', () => {
+  test("the citation freezes under `true`; `'conservative'` restores the L4 rule", () => {
     const head = 'Cites [1] first.\n\nSecond paragraph.\n\n';
     const grown = `${head}Third paragraph.\n\n`;
     const optimistic = createPipelineSession();
@@ -70,8 +70,8 @@ describe('pipeline session — optimistic references', () => {
     expect(optimistic.parse({ ...options, content: grown }).mdast.children[0]).toBe(a.mdast.children[0]);
 
     const l4 = createPipelineSession();
-    const b = l4.parse({ ...options, optimisticReferences: false, content: head });
-    const c = l4.parse({ ...options, optimisticReferences: false, content: grown });
+    const b = l4.parse({ ...options, incrementalParse: 'conservative', content: head });
+    const c = l4.parse({ ...options, incrementalParse: 'conservative', content: grown });
     expect(c.mdast.children[0]).not.toBe(b.mdast.children[0]);
     expect(c).toEqual(full(grown));
   });

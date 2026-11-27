@@ -126,9 +126,9 @@ React 组件映射表，用于替换特定 HTML 元素的渲染实现。组件�
 
 ### `incrementalParse`
 
-类型：`boolean`。默认值：`true`。
+类型：`boolean | 'conservative'`（`IncrementalParseMode`）。默认值：`true`。
 
-面向流式生成的前缀冻结增量解析。该属性同样具有输出不变性；仅在 `blockMemo` 为 `true` 时生效。详见[行为控制属性](../../reference/react.md)。
+面向流式生成的前缀冻结增量解析。该属性同样具有输出不变性；仅在 `blockMemo` 为 `true` 时生效。`true` 包含先冻结、后校验的乐观策略（没有定义的 `[1]` 引注不会阻挡冻结前缀）；`'conservative'` 只使用无需事后校验的冻结规则；`false` 则每帧全量解析。详见[行为控制属性](../../reference/react.md)。
 
 ### `preserveOrphanReferences`
 

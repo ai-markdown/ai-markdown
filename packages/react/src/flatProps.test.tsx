@@ -36,6 +36,10 @@ describe('flat props — precedence through <AIMarkdown>', () => {
     expect(behaviors.preserveOrphanReferences).toBe(false);
   });
 
+  test("'conservative' reaches the behaviors context unchanged", () => {
+    expect(captureBehaviors({ incrementalParse: 'conservative' }).incrementalParse).toBe('conservative');
+  });
+
   test('null flat prop counts as absent (punch-through guard)', () => {
     const behaviors = captureBehaviors({ blockMemo: null as never, incrementalParse: null as never });
     expect(behaviors.blockMemo).toBe(true);

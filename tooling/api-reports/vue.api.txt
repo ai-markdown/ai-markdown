@@ -1,7 +1,7 @@
 // Generated from the built public declaration. Review changes before updating.
 import { Component, ComputedRef, DefineComponent, PropType, VNodeChild } from "vue";
 import { AIMDContentPreprocessor, AIMDContentPreprocessor as AIMDContentPreprocessor$1, AIMarkdownEnginePlugin, AIMarkdownEnginePlugin as AIMarkdownEnginePlugin$1, SanitizeSchema, SanitizeSchema as SanitizeSchema$1, SmoothStreamPacing, SmoothStreamPacing as SmoothStreamPacing$1, UrlTransform, UrlTransform as UrlTransform$1, createRemendPreprocessor, defaultEnginePlugins, defaultUrlTransform, definitionList, extendSanitizeSchema, highlight, pangu, preprocessLaTeX, removeComments, smartypants } from "@ai-markdown/engine";
-import "@ai-markdown/core";
+import { IncrementalParseMode, IncrementalParseMode as IncrementalParseMode$1 } from "@ai-markdown/core";
 import { Element } from "hast";
 interface MarkdownElementContext {
     node: Element;
@@ -17,7 +17,7 @@ interface AIMarkdownProps {
     documentId?: string;
     documentIndex?: number;
     streaming?: boolean;
-    incrementalParse?: boolean;
+    incrementalParse?: IncrementalParseMode$1;
     preserveOrphanReferences?: boolean;
     enginePlugins?: readonly AIMarkdownEnginePlugin$1[];
     contentPreprocessors?: readonly AIMDContentPreprocessor$1[];
@@ -64,4 +64,4 @@ export declare const AIMarkdownSmoothStream: DefineComponent<AIMarkdownProps & {
 }, {
     flush: () => void;
 }>;
-export { type AIMDContentPreprocessor, type AIMarkdownDocumentInfo, type AIMarkdownDocumentsProps, type AIMarkdownEnginePlugin, type AIMarkdownProps, type DocumentSmoothStreamInput, type MarkdownComponents, type MarkdownElementContext, type MarkdownElementSlot, type SanitizeSchema, type SmoothStreamInput, type SmoothStreamPacing, type UrlTransform, createRemendPreprocessor, AIMarkdown as default, defaultEnginePlugins, defaultUrlTransform, definitionList, extendSanitizeSchema, highlight, pangu, preprocessLaTeX, removeComments, smartypants };
+export { type AIMDContentPreprocessor, type AIMarkdownDocumentInfo, type AIMarkdownDocumentsProps, type AIMarkdownEnginePlugin, type AIMarkdownProps, type DocumentSmoothStreamInput, type IncrementalParseMode, type MarkdownComponents, type MarkdownElementContext, type MarkdownElementSlot, type SanitizeSchema, type SmoothStreamInput, type SmoothStreamPacing, type UrlTransform, createRemendPreprocessor, AIMarkdown as default, defaultEnginePlugins, defaultUrlTransform, definitionList, extendSanitizeSchema, highlight, pangu, preprocessLaTeX, removeComments, smartypants };

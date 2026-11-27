@@ -56,6 +56,7 @@ import {
   deriveCoordinationPolicy,
   buildContributionChain,
   type CoordinationPolicy,
+  type IncrementalParseMode,
 } from '@ai-markdown/core';
 import { measureStage } from '@ai-markdown/engine';
 import { useAIMarkdownDocument, useAIMarkdownState } from '../context';
@@ -126,8 +127,8 @@ interface AIMarkdownContentProps {
   // Passed field-by-field from `<AIMarkdown>`'s single resolution point.
   /** Renderer dispatch: block-memo path (`true`) vs legacy path (`false`). */
   blockMemo: boolean;
-  /** Incremental (prefix-freeze) parse gate. */
-  incrementalParse: boolean;
+  /** Incremental (prefix-freeze) parse mode. */
+  incrementalParse: IncrementalParseMode;
   /** Orphan-reference policy (standalone mode; `<AIMarkdownDocuments>` overrides via its own chain). */
   preserveOrphanReferences: boolean;
   /** Resolved sealed-plugin selection (sanitized; absent prop already defaulted upstream). */
@@ -144,8 +145,8 @@ interface RendererProps {
   rehypePlugins: RehypePlugins;
   remarkRehypeOptions: RemarkRehypeOptions;
   urlTransform: MarkdownOptions['urlTransform'];
-  /** Incremental-parse gate (resolved). */
-  incrementalParse: boolean;
+  /** Incremental-parse mode (resolved). */
+  incrementalParse: IncrementalParseMode;
   /** Resolved orphan-reference policy (standalone tier of the override chain). */
   preserveOrphanReferences: boolean;
   /**
@@ -476,7 +477,7 @@ const BlockMemoizedRenderer = memo(
           preserveForBodyHarvest,
           documentId,
           provenance,
-          incrementalParse: incrementalParse && typeof window !== 'undefined',
+          incrementalParse: typeof window !== 'undefined' ? incrementalParse : false,
           defListEnabled,
           // The chain comes from buildCoreRemarkPlugins, which always
           // includes remark-gfm and remark-math, so the scanner may release

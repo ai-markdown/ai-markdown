@@ -21,6 +21,7 @@ import {
 } from 'react';
 import { AIMarkdownMetadata, AIMarkdownVariant, AIMarkdownColorScheme } from './defs';
 import { hasLoneSurrogate, shortenDocumentId } from '@ai-markdown/engine';
+import type { IncrementalParseMode } from '@ai-markdown/core';
 import { SHIPPED_BEHAVIOR_DEFAULTS } from './resolveFlatProps';
 import useReferenceFlipWarning from './hooks/useReferenceFlipWarning';
 import { useDocumentScope } from './components/AIMarkdownDocuments';
@@ -69,8 +70,9 @@ export interface AIMarkdownStateCore {
 export interface AIMarkdownBehaviorsCore {
   /** Output-invariant engine strategy: block-level memoization. */
   blockMemo: boolean;
-  /** Output-invariant engine strategy: incremental (prefix-freeze) parsing. */
-  incrementalParse: boolean;
+  /** Output-invariant engine strategy: incremental (prefix-freeze) parsing —
+   *  `true`, `'conservative'` or `false` (see `IncrementalParseMode`). */
+  incrementalParse: IncrementalParseMode;
   /** Orphan-reference policy for incomplete/streaming documents (affects output). */
   preserveOrphanReferences: boolean;
 }
@@ -388,7 +390,7 @@ export interface AIMarkdownProviderProps extends PropsWithChildren {
   /** Resolved behaviors switch; defaults to the shipped default for direct-provider consumers. */
   blockMemo?: boolean;
   /** Resolved behaviors switch; defaults to the shipped default for direct-provider consumers. */
-  incrementalParse?: boolean;
+  incrementalParse?: IncrementalParseMode;
   /** Resolved behaviors switch; defaults to the shipped default for direct-provider consumers. */
   preserveOrphanReferences?: boolean;
 }

@@ -47,21 +47,21 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 
 ## 组件属性
 
-| 属性                       | 默认值            | 契约与说明                                                                                    |
-| -------------------------- | ----------------- | --------------------------------------------------------------------------------------------- |
-| `content`                  | 必填              | 当前完整的 Markdown 源字符串                                                                  |
-| `documentId`               | Vue `useId()`     | 显式传入的 ID 仅在 `AIMarkdownDocuments` 内部参与跨片段协调；自动生成的 ID 保持独立单组件渲染 |
-| `documentIndex`            | 挂载顺序          | 引用注册表的排序提示；当逻辑片段存在乱序挂载或重新挂载时提供该序号                            |
-| `streaming`                | `false`           | 传递给自定义组件与元素插槽，控制光标显示与 `aria-busy` 状态                                   |
-| `incrementalParse`         | `true`            | 在浏览器端启用前缀冻结的增量解析；服务端渲染使用完整流水线                                    |
-| `preserveOrphanReferences` | `false`           | 独立渲染时是否保留未被引用的脚注；在 `AIMarkdownDocuments` 内由容器策略覆盖，见下文           |
-| `enginePlugins`            | 全部内置 5 个插件 | 封闭目录选择；可选择启用哪些插件，规范执行顺序固定不变                                        |
-| `contentPreprocessors`     | `[]`              | 在内置 LaTeX 预处理之后同步运行的字符串预处理函数数组                                         |
-| `sanitizeSchema`           | 库内置 schema     | 视为不可变对象；若需扩展请使用 `extendSanitizeSchema`                                         |
-| `urlTransform`             | 安全默认策略      | 清洗流程之后针对具体属性的最终 URL 策略                                                       |
-| `components`               | `{}`              | HTML 标签到 Vue 组件的映射表                                                                  |
-| `metadata`                 | `undefined`       | 传递给映射组件与具名元素插槽的应用层数据                                                      |
-| `streamingCursor`          | `true`            | 流式生成期间是否显示光标；自定义外观可使用 `cursor` 插槽                                      |
+| 属性                       | 默认值            | 契约与说明                                                                                                                                                 |
+| -------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`                  | 必填              | 当前完整的 Markdown 源字符串                                                                                                                               |
+| `documentId`               | Vue `useId()`     | 显式传入的 ID 仅在 `AIMarkdownDocuments` 内部参与跨片段协调；自动生成的 ID 保持独立单组件渲染                                                              |
+| `documentIndex`            | 挂载顺序          | 引用注册表的排序提示；当逻辑片段存在乱序挂载或重新挂载时提供该序号                                                                                         |
+| `streaming`                | `false`           | 传递给自定义组件与元素插槽，控制光标显示与 `aria-busy` 状态                                                                                                |
+| `incrementalParse`         | `true`            | 在浏览器端启用前缀冻结的增量解析；服务端渲染使用完整流水线。`'conservative'` 不使用乐观策略（见 React 的 `incrementalParse` 属性）；`false` 则每帧全量解析 |
+| `preserveOrphanReferences` | `false`           | 独立渲染时是否保留未被引用的脚注；在 `AIMarkdownDocuments` 内由容器策略覆盖，见下文                                                                        |
+| `enginePlugins`            | 全部内置 5 个插件 | 封闭目录选择；可选择启用哪些插件，规范执行顺序固定不变                                                                                                     |
+| `contentPreprocessors`     | `[]`              | 在内置 LaTeX 预处理之后同步运行的字符串预处理函数数组                                                                                                      |
+| `sanitizeSchema`           | 库内置 schema     | 视为不可变对象；若需扩展请使用 `extendSanitizeSchema`                                                                                                      |
+| `urlTransform`             | 安全默认策略      | 清洗流程之后针对具体属性的最终 URL 策略                                                                                                                    |
+| `components`               | `{}`              | HTML 标签到 Vue 组件的映射表                                                                                                                               |
+| `metadata`                 | `undefined`       | 传递给映射组件与具名元素插槽的应用层数据                                                                                                                   |
+| `streamingCursor`          | `true`            | 流式生成期间是否显示光标；自定义外观可使用 `cursor` 插槽                                                                                                   |
 
 根级属性（如 `class`、`id` 与 `style`）会自动透传至外层包装元素。外层包装元素为光标提供了相对定位上下文（relative positioning context）。传入自定义的 `position` 样式可能会影响光标的几何定位。
 

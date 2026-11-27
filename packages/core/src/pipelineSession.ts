@@ -33,6 +33,23 @@ export interface PipelineSession {
 }
 
 type RemarkRehypeOptions = NonNullable<PipelineOptions['remarkRehypeOptions']>;
+/**
+ * How a streaming renderer parses each frame. The rendered output is the
+ * same in every mode; only the work per frame differs.
+ *
+ * - `true` (the adapters' default): incremental. Each frame re-parses only
+ *   what follows a verified frozen prefix, including the optimistic
+ *   strategies that freeze first and check afterwards — a citation like
+ *   `[1]` that has no definition yet does not stop the prefix, and a frame
+ *   that changes a definition is parsed in full.
+ * - `'conservative'`: incremental, with only the freeze rules that need no
+ *   after-the-fact check — a reference stops the prefix until its
+ *   definition has settled. Slower on documents that cite without
+ *   defining; an escape hatch should an optimistic strategy misbehave.
+ * - `false`: every frame is parsed in full.
+ */
+export type IncrementalParseMode = boolean | 'conservative';
+
 export interface PipelineFrameOptions {
   content: string;
   targetPhantoms: { missingFootnotes: Set<string>; missingLinks: Set<string> };
@@ -43,8 +60,9 @@ export interface PipelineFrameOptions {
   preserveForBodyHarvest: boolean;
   documentId: string;
   provenance: string;
-  /** False for a one-shot server render; no browser-global probe is needed. */
-  incrementalParse: boolean;
+  /** How frames are parsed — see {@link IncrementalParseMode}. `false` for
+   *  a one-shot server render; no browser-global probe is needed. */
+  incrementalParse: IncrementalParseMode;
   defListEnabled: boolean;
   /** Whether `remarkPlugins` parses GFM task-list items. Default `false`
    *  (the boundary scanner keeps every `[x]` as reference taint). The
@@ -63,14 +81,6 @@ export interface PipelineFrameOptions {
    *  caller with its own chain should declare the real value and may
    *  leave it out when unsure. */
   mathFlow?: boolean;
-  /** Reference freezing strategy of the incremental engine (see
-   *  `AdvanceOptions.optimisticReferences`). Default `true`: a reference
-   *  without a definition yet (`[1]` citations a model never defines) no
-   *  longer stops the frozen prefix; frames whose effective definitions or
-   *  phantom suffix change are parsed in full instead. `false` restores the
-   *  L4 rule, where the boundary stops before the first such reference.
-   *  Output is identical either way. */
-  optimisticReferences?: boolean;
   measure?: AdvanceOptions['measure'];
 }
 const unmeasured: NonNullable<AdvanceOptions['measure']> = (_stage, fn) => fn();
@@ -143,7 +153,6 @@ export function createPipelineSession(): PipelineSession {
       gfmTaskListItems = false,
       // No default: omitted is its own (undeclared) state at the engine.
       mathFlow,
-      optimisticReferences = true,
       measure: measureHere = unmeasured,
     }: PipelineFrameOptions) {
       // The suffix is APPENDED (the engine treats it as an always-tail
@@ -269,7 +278,7 @@ export function createPipelineSession(): PipelineSession {
           mathFlow,
           // Not in the deps key above: the engine adds its own marker for
           // the optimistic mode, so the two modes never share a lineage.
-          optimisticReferences,
+          optimisticReferences: incrementalParse !== 'conservative',
           phantomSuffix,
           measure: measureHere,
         });

@@ -19,6 +19,7 @@ import {
   buildAggregateTree,
   type PhantomTargets,
   type CoordinationPolicy,
+  type IncrementalParseMode,
 } from '@ai-markdown/core';
 
 export interface ChunkInput {
@@ -29,7 +30,7 @@ export interface ChunkInput {
   /** Per-chunk policy. Vue has no document-level override: the renderer's
    * own prop decides, and `AIMarkdownDocuments` takes no such prop. */
   preserveOrphanReferences: boolean;
-  incrementalParse: boolean;
+  incrementalParse: IncrementalParseMode;
   clobberPrefix: string;
   documentIndex?: number;
   /** Identity-stable: the plugin chain and the engine's retained parse

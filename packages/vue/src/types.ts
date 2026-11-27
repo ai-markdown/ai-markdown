@@ -6,6 +6,7 @@ import type {
   SanitizeSchema,
   UrlTransform,
 } from '@ai-markdown/engine';
+import type { IncrementalParseMode } from '@ai-markdown/core';
 
 export interface MarkdownElementContext {
   /** Sanitized, render-owned HAST node. Never a shared registry body. */
@@ -23,7 +24,11 @@ export interface AIMarkdownProps {
   documentId?: string;
   documentIndex?: number;
   streaming?: boolean;
-  incrementalParse?: boolean;
+  /** `true` (default): incremental, including strategies that freeze
+   *  optimistically and check afterwards. `'conservative'`: incremental
+   *  with only the freeze rules that need no after-the-fact check. `false`:
+   *  every frame parsed in full. The output is the same in every mode. */
+  incrementalParse?: IncrementalParseMode;
   preserveOrphanReferences?: boolean;
   enginePlugins?: readonly AIMarkdownEnginePlugin[];
   contentPreprocessors?: readonly AIMDContentPreprocessor[];

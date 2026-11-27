@@ -20,7 +20,7 @@ export type { TailSignal } from './tailSignal';
 export { buildAggregateTree } from './aggregateFootnotes';
 export { cloneHastForRender } from './cloneHastForRender';
 export { createPipelineSession } from './pipelineSession';
-export type { PipelineFrameOptions, PipelineSession, PipelineTrees } from './pipelineSession';
+export type { IncrementalParseMode, PipelineFrameOptions, PipelineSession, PipelineTrees } from './pipelineSession';
 export { derivePhantomTargets, deriveCoordinationPolicy, buildContributionChain } from './coordinationPreparation';
 export type {
   DefinitionLabels,

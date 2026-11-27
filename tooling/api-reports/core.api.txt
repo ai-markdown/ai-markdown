@@ -115,6 +115,7 @@ interface PipelineSession {
     parse(options: PipelineFrameOptions): PipelineTrees;
 }
 type RemarkRehypeOptions = NonNullable<PipelineOptions['remarkRehypeOptions']>;
+type IncrementalParseMode = boolean | 'conservative';
 interface PipelineFrameOptions {
     content: string;
     targetPhantoms: {
@@ -128,11 +129,10 @@ interface PipelineFrameOptions {
     preserveForBodyHarvest: boolean;
     documentId: string;
     provenance: string;
-    incrementalParse: boolean;
+    incrementalParse: IncrementalParseMode;
     defListEnabled: boolean;
     gfmTaskListItems?: boolean;
     mathFlow?: boolean;
-    optimisticReferences?: boolean;
     measure?: AdvanceOptions['measure'];
 }
 export declare function createPipelineSession(): PipelineSession;
@@ -160,4 +160,4 @@ type ContributionPolicyInputs = Pick<PipelineFrameOptions, 'remarkPlugins' | 're
     clobberPrefix: string;
 };
 export declare function buildContributionChain(inputs: ContributionPolicyInputs): readonly unknown[];
-export { type BlockInfo, type BlockPlanner, type BuildBlocksOptions, type BuildBlocksResult, type ContributionOptions, type ContributionPolicyInputs, type ContributionRegistry, type ContributionSession, type CoordinationPolicy, type DefinitionLabels, type GateWarnVerdict, type PhantomTargets, type PipelineFrameOptions, type PipelineSession, type PipelineTrees, type RenderItem, type SmoothCoordinator, type TailSignal, isFootnoteSection };
+export { type BlockInfo, type BlockPlanner, type BuildBlocksOptions, type BuildBlocksResult, type ContributionOptions, type ContributionPolicyInputs, type ContributionRegistry, type ContributionSession, type CoordinationPolicy, type DefinitionLabels, type GateWarnVerdict, type IncrementalParseMode, type PhantomTargets, type PipelineFrameOptions, type PipelineSession, type PipelineTrees, type RenderItem, type SmoothCoordinator, type TailSignal, isFootnoteSection };

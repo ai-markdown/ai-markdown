@@ -10,6 +10,7 @@ import { createRenderer, createSSRApp, defineComponent, h, nextTick, shallowRef 
 import { renderToString } from '@vue/server-renderer';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import type { IncrementalParseMode } from '@ai-markdown/core';
 import { useMarkdownChunk, type ChunkInput } from './useMarkdownChunk';
 import { AIMarkdown } from './AIMarkdown';
 import { AIMarkdownDocuments } from './documents';
@@ -19,7 +20,7 @@ import { AIMarkdownDocuments } from './documents';
  * count calls. */
 const parseCounts: number[] = [];
 /** `incrementalParse` of every parse call, in call order. */
-const parseModes: boolean[] = [];
+const parseModes: IncrementalParseMode[] = [];
 let planCount = 0;
 vi.mock('@ai-markdown/core', async (importOriginal) => {
   const core = await importOriginal<typeof import('@ai-markdown/core')>();
@@ -448,6 +449,29 @@ describe('a standalone AIMarkdown parses its first frame once', () => {
     } finally {
       app.unmount();
     }
+  });
+
+  test("the 'conservative' mode reaches the session on a client; a server render still parses fully", async () => {
+    vi.stubGlobal('window', {});
+    reset();
+    const app = host.createApp({
+      render: () => h(AIMarkdown, { content: 'Claim[^n].\n\n[^n]: body', incrementalParse: 'conservative' }),
+    });
+    try {
+      app.mount(node());
+      await settle();
+      expect(parseModes).toEqual(['conservative']);
+    } finally {
+      app.unmount();
+    }
+    vi.unstubAllGlobals();
+    reset();
+    await renderToString(
+      createSSRApp({
+        render: () => h(AIMarkdown, { content: 'Claim[^n].\n\n[^n]: body', incrementalParse: 'conservative' }),
+      })
+    );
+    expect(parseModes).toEqual([false]);
   });
 
   test('a server render parses once, fully, and retains no incremental state', async () => {

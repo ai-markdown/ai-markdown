@@ -18,6 +18,7 @@
  * @module resolveFlatProps
  */
 
+import type { IncrementalParseMode } from '@ai-markdown/core';
 import { defaultEnginePlugins } from '@ai-markdown/engine';
 import { isEnginePlugin, type AIMarkdownEnginePlugin } from '@ai-markdown/engine';
 
@@ -41,7 +42,7 @@ export const SHIPPED_BEHAVIOR_DEFAULTS = Object.freeze({
 /** Flat props the resolver consumes. `null` is tolerated at runtime (≡ absent). */
 export interface AIMarkdownFlatEngineProps {
   blockMemo?: boolean | null;
-  incrementalParse?: boolean | null;
+  incrementalParse?: IncrementalParseMode | null;
   preserveOrphanReferences?: boolean | null;
   enginePlugins?: readonly AIMarkdownEnginePlugin[] | null;
 }
@@ -49,7 +50,7 @@ export interface AIMarkdownFlatEngineProps {
 /** Fully resolved values for every engine-consumed field. */
 export interface ResolvedEngineValues {
   blockMemo: boolean;
-  incrementalParse: boolean;
+  incrementalParse: IncrementalParseMode;
   preserveOrphanReferences: boolean;
   /** Sanitized selection; absent prop → `defaultEnginePlugins` (all five). */
   enginePlugins: readonly AIMarkdownEnginePlugin[];

@@ -35,6 +35,10 @@ describe('resolveEngineValues — two-level precedence', () => {
     expect(resolved.enginePlugins).toBe(defaultEnginePlugins);
   });
 
+  test("incrementalParse: 'conservative' resolves as given", () => {
+    expect(resolveEngineValues({ incrementalParse: 'conservative' }).incrementalParse).toBe('conservative');
+  });
+
   test('explicit false wins for each switch', () => {
     const resolved = resolveEngineValues({
       blockMemo: false,
