@@ -6,6 +6,7 @@ import remarkMath from 'remark-math';
 import { visit } from 'unist-util-visit';
 import {
   buildPhantomSuffix,
+  createPhantomSuffixCloser,
   phantomDefinitionsOf,
   phantomSuffixCloser,
   SENTINEL_LINK_URL,
@@ -247,5 +248,62 @@ describe('phantomDefinitionsOf', () => {
     for (const content of ['```\n', '````\nx', '$$\n', '~~~\n[x]: /u\n'])
       expect(phantomSuffixCloser(content)).not.toContain('[');
     expect(phantomDefinitionsOf('')).toBe('');
+  });
+});
+
+describe('createPhantomSuffixCloser equals phantomSuffixCloser on every frame', () => {
+  const DOCS = [
+    'Intro [SPEC].\n\n```ts\nconst a = 1;\n```\n\nAfter.\n',
+    '~~~~ js\ncode\n~~~\nstill code\n~~~~\n\ntext\n',
+    '$$\nx = [1]\n$$\n\n$$ y $$\n\n$$\nopen to the end',
+    '- item\n\n  ```\n  indented fence\n  ```\n\n```\ntop\n',
+    '> quote\n> ```\n> in quote\n\n```\nafter quote\n```\n',
+    '\uFEFF```\nbom-led\n```\n\n```\nagain',
+    'crlf\r\n```\r\ncode\r\n```\r\n\r\n```\rlone cr\r',
+    '<div>\n```\n</div>\n\n<!--\n```\n-->\n```\nreal\n',
+    '    ```\n    indented code\n\n``` not a closer ```\n````\n```\n````\n',
+  ];
+
+  test.each(DOCS.map((doc, i) => [i, doc] as const))('doc %i, one code point per frame', (_, doc) => {
+    const stream = createPhantomSuffixCloser();
+    const points = Array.from(doc);
+    for (let i = 1; i <= points.length; i++) {
+      const content = points.slice(0, i).join('');
+      expect(stream(content), JSON.stringify(content)).toBe(phantomSuffixCloser(content));
+    }
+  });
+
+  test('the streams above do produce closers (non-vacuity)', () => {
+    const frames = DOCS.flatMap((doc) =>
+      Array.from(doc, (_, i) =>
+        Array.from(doc)
+          .slice(0, i + 1)
+          .join('')
+      )
+    );
+    const kinds = new Set(frames.map(phantomSuffixCloser));
+    for (const closer of ['```', '\n```', '~~~~', '\n~~~~', '$$', '\n$$']) expect(kinds, closer).toContain(closer);
+  });
+
+  test('non-append frames rescan: shrinking, rewriting and growing again', () => {
+    const stream = createPhantomSuffixCloser();
+    const frames = [
+      '```\ncode\n',
+      '```\ncode\n```\n',
+      '```\ncode\n', // shrink back into the open fence
+      'text\n\n$$\nmath\n', // rewrite
+      'text\n\n$$\nmath\n$$\n\n```',
+      '',
+      '```\nfresh',
+      '\uFEFF```\nfresh\n',
+      '```\nfresh\n```',
+    ];
+    let nonEmpty = 0;
+    for (const content of frames) {
+      const expected = phantomSuffixCloser(content);
+      expect(stream(content), JSON.stringify(content)).toBe(expected);
+      if (expected !== '') nonEmpty += 1;
+    }
+    expect(nonEmpty).toBeGreaterThan(3);
   });
 });

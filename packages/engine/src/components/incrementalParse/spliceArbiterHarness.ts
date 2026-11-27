@@ -38,7 +38,7 @@ import { expect } from 'vitest';
 import isEqual from 'lodash-es/isEqual';
 
 import { parseStage, transformStage } from '../markdown';
-import { buildPhantomSuffix, phantomSuffixCloser } from '../remarkInjectPhantomDefs';
+import { buildPhantomSuffix, createPhantomSuffixCloser, phantomSuffixCloser } from '../remarkInjectPhantomDefs';
 import { advanceIncrementalParse, type AdvanceOptions, type IncrementalParseState } from './advanceIncrementalParse';
 import { ADAPTER_GRAMMAR, buildAdvanceOptions, type CatalogConfig } from './testPluginCatalog';
 
@@ -282,6 +282,7 @@ export function runCrossChunk(
   let state: IncrementalParseState | null = null;
   let incrementalFrames = 0;
   const results: boolean[] = [];
+  const streamCloser = createPhantomSuffixCloser();
   frames.forEach((frame, i) => {
     // Mirror production (core's pipeline memo): the phantom defs are
     // preceded by an output-neutral closer for a fence/math block left open
@@ -291,6 +292,16 @@ export function runCrossChunk(
       missingLinks: new Set(frame.links),
     });
     const closer = defs === '' ? '' : phantomSuffixCloser(frame.content);
+    // Production uses the stateful closer (one per session, fed every
+    // frame that has a suffix); it must return the same bytes.
+    if (defs !== '') {
+      const resumed = streamCloser(frame.content);
+      if (resumed !== closer)
+        throw new Error(
+          `${name}: frame ${i}: stateful closer ${JSON.stringify(resumed)} != ${JSON.stringify(closer)}\n` +
+            JSON.stringify(frame.content)
+        );
+    }
     const suffix = defs === '' ? '' : closer + defs;
     // The closer must be OUTPUT-NEUTRAL: `content + closer` parses to the
     // same mdast (positions aside) as `content` alone — the oracle below is

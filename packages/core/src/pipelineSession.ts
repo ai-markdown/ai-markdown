@@ -10,7 +10,7 @@ import {
   EngineRawHtmlDepthError,
   advanceIncrementalParse,
   buildPhantomSuffix,
-  phantomSuffixCloser,
+  createPhantomSuffixCloser,
   parseStage,
   transformStage,
   type IncrementalParseState,
@@ -134,9 +134,13 @@ function plainTextTrees(content: string): PipelineTrees {
 
 export function createPipelineSession(): PipelineSession {
   let state: IncrementalParseState | null = null;
+  // Scans only what each frame appended (phantomSuffixCloser rescans the
+  // whole chunk); one per session, like the chunk's frames.
+  let suffixCloser = createPhantomSuffixCloser();
   return {
     reset(): void {
       state = null;
+      suffixCloser = createPhantomSuffixCloser();
     },
     parse({
       content,
@@ -164,7 +168,7 @@ export function createPipelineSession(): PipelineSession {
       // phantomSuffixCloser; '' when nothing is open or the phase is
       // untrusted). Only chunks with a non-empty suffix pay the line scan.
       const phantomDefs = buildPhantomSuffix(targetPhantoms);
-      const phantomSuffix = phantomDefs === '' ? '' : phantomSuffixCloser(content ?? '') + phantomDefs;
+      const phantomSuffix = phantomDefs === '' ? '' : suffixCloser(content ?? '') + phantomDefs;
       const augmented = (content ?? '') + phantomSuffix;
       const baseHandlers = remarkRehypeOptions?.handlers ?? {};
       const mergedRemarkRehypeOptions = (
