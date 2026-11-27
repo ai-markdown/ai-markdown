@@ -39,6 +39,30 @@ import type { FreezeBoundaryOptions } from './computeFreezeBoundary';
  */
 export const ADAPTER_GRAMMAR = { gfmTaskListItems: true, mathFlow: true } as const;
 
+/**
+ * The reference-freezing mode the shared option builders select, from
+ * `INCREMENTAL_REFERENCES`: unset or `l4` is the L4 rule (the engine's
+ * default), `optimistic` sets `optimisticReferences: true`. Every harness
+ * built on `buildAdvanceOptions` / `buildCrossChunkAdvanceOptions` — the
+ * arbiter, fuzz, census, conformance oracles — then runs in that mode, so
+ * the same suites prove both. Tests that pin a REAL freeze boundary or a
+ * splice-engagement count derived from it spread {@link L4_REFERENCES}
+ * after the builder instead: those numbers describe the L4 scan.
+ */
+export const REFERENCE_MODE: 'l4' | 'optimistic' = (() => {
+  // Test-only env access: the package's ambient `process` shim types only NODE_ENV.
+  const raw = (process.env as Record<string, string | undefined>).INCREMENTAL_REFERENCES;
+  if (raw === undefined || raw === '' || raw === 'l4') return 'l4';
+  if (raw === 'optimistic') return 'optimistic';
+  throw new Error(`INCREMENTAL_REFERENCES must be "l4" or "optimistic", got ${JSON.stringify(raw)}`);
+})();
+
+/** Spread after a builder to pin the L4 rule regardless of the env mode. */
+export const L4_REFERENCES = { optimisticReferences: false } as const;
+
+const modeOptions = (): { optimisticReferences?: true } =>
+  REFERENCE_MODE === 'optimistic' ? { optimisticReferences: true } : {};
+
 /** The scanner profile the production engine lineage runs a catalog
  *  config under (`advanceIncrementalParse` → `computeFreezeBoundary`). */
 export function scannerProfile(config: CatalogConfig): FreezeBoundaryOptions {
@@ -165,6 +189,7 @@ export function buildCrossChunkAdvanceOptions(
     remarkRehypeOptions: remarkRehypeOptions as never,
     depsKey: ['cross-chunk', config?.label ?? 'no-plugins'],
     defListEnabled: config?.defList ?? false,
+    ...modeOptions(),
   };
 }
 
@@ -208,6 +233,7 @@ export function buildAdvanceOptions(config: CatalogConfig): AdvanceOptions {
     remarkRehypeOptions: remarkRehypeOptions as never,
     depsKey: [config.label],
     defListEnabled: config.defList,
+    ...modeOptions(),
   };
   return options;
 }

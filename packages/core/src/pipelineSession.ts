@@ -63,6 +63,14 @@ export interface PipelineFrameOptions {
    *  caller with its own chain should declare the real value and may
    *  leave it out when unsure. */
   mathFlow?: boolean;
+  /** Reference freezing strategy of the incremental engine (see
+   *  `AdvanceOptions.optimisticReferences`). Default `true`: a reference
+   *  without a definition yet (`[1]` citations a model never defines) no
+   *  longer stops the frozen prefix; frames whose effective definitions or
+   *  phantom suffix change are parsed in full instead. `false` restores the
+   *  L4 rule, where the boundary stops before the first such reference.
+   *  Output is identical either way. */
+  optimisticReferences?: boolean;
   measure?: AdvanceOptions['measure'];
 }
 const unmeasured: NonNullable<AdvanceOptions['measure']> = (_stage, fn) => fn();
@@ -135,6 +143,7 @@ export function createPipelineSession(): PipelineSession {
       gfmTaskListItems = false,
       // No default: omitted is its own (undeclared) state at the engine.
       mathFlow,
+      optimisticReferences = true,
       measure: measureHere = unmeasured,
     }: PipelineFrameOptions) {
       // The suffix is APPENDED (the engine treats it as an always-tail
@@ -174,7 +183,8 @@ export function createPipelineSession(): PipelineSession {
       // Coordinated (registry) mode is incremental-eligible since v2: the
       // engine takes the phantom suffix as a separate always-tail input (its
       // frame-to-frame churn re-parses only the tail — the reference taint
-      // keeps every phantom-resolved ref out of the frozen prefix), and the
+      // keeps every phantom-resolved ref out of the frozen prefix; with
+      // optimistic references a suffix change is a full parse instead), and the
       // contribute effect's inputs are covered by splice equivalence (mdast)
       // plus the replay-regenerated footer (hast). When the flag is off, the
       // state is CLEARED — a later eligible frame must never splice against
@@ -257,6 +267,9 @@ export function createPipelineSession(): PipelineSession {
           defListEnabled,
           gfmTaskListItems,
           mathFlow,
+          // Not in the deps key above: the engine adds its own marker for
+          // the optimistic mode, so the two modes never share a lineage.
+          optimisticReferences,
           phantomSuffix,
           measure: measureHere,
         });

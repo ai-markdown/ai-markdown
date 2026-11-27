@@ -132,6 +132,7 @@ interface PipelineFrameOptions {
     defListEnabled: boolean;
     gfmTaskListItems?: boolean;
     mathFlow?: boolean;
+    optimisticReferences?: boolean;
     measure?: AdvanceOptions['measure'];
 }
 export declare function createPipelineSession(): PipelineSession;

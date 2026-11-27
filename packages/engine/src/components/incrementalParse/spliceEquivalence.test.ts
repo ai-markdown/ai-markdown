@@ -29,7 +29,13 @@ import {
   type InjectionEvent,
 } from './spliceParse';
 import { advanceIncrementalParse, type IncrementalParseState } from './advanceIncrementalParse';
-import { buildAdvanceOptions, buildCrossChunkAdvanceOptions, CATALOG, type CatalogConfig } from './testPluginCatalog';
+import {
+  buildAdvanceOptions,
+  buildCrossChunkAdvanceOptions,
+  CATALOG,
+  L4_REFERENCES,
+  type CatalogConfig,
+} from './testPluginCatalog';
 import { codePointSnapshots as chunkSnapshots } from './codePointSnapshots';
 import { scheduleSnapshots } from './fuzzGenerators';
 import { buildPhantomSuffix, phantomSuffixCloser } from '../remarkInjectPhantomDefs';
@@ -1416,16 +1422,20 @@ describe('splice equivalence — cross-chunk phantom suffixes', () => {
       if (i === mid + 1) return { content, footnotes: ['A2', 'A1'], links: ['SPEC'] }; // reorder
       return { content, footnotes: ['A1'], links: ['SPEC'] }; // shrink
     });
-    const stats = runCrossChunk('suffix-churn', frames, (f) =>
-      buildCrossChunkAdvanceOptions(new Set(f.footnotes), new Set(f.links))
-    );
+    // L4: under optimistic references every churn frame is a full parse by
+    // design (G5); optimisticReferences.test.ts pins that side.
+    const stats = runCrossChunk('suffix-churn', frames, (f) => ({
+      ...buildCrossChunkAdvanceOptions(new Set(f.footnotes), new Set(f.links)),
+      ...L4_REFERENCES,
+    }));
     // Churn frames must not disengage the splice (that was the entire v1
     // reason for excluding coordinated mode).
     expect(stats.incrementalFrames).toBeGreaterThan(frames.length / 2);
   });
 
   test('equal content + suffix-only change still splices (registry bump)', () => {
-    const options0 = buildCrossChunkAdvanceOptions(new Set(['A1']), new Set());
+    // L4, for the reason given in the churn test above.
+    const options0 = { ...buildCrossChunkAdvanceOptions(new Set(['A1']), new Set()), ...L4_REFERENCES };
     const done = `${CHUNK_B}\n`;
     const frames: FramePair[] = [
       { content: done, footnotes: ['A1'], links: [] },

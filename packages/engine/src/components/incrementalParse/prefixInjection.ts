@@ -275,7 +275,9 @@ const INJECTION_TERMINATOR = `[${TERMINATOR_LABEL}]: __aimd_sentinel_link__`;
 /** True when the tail input could REFERENCE the terminator's label — the
  *  one input class where the splice's synthetic definition would change how
  *  the tail parses. Prefix mentions need no check: an unresolved mention is
- *  reference-tainted (pinned into the tail), and a resolved one has a real
+ *  reference-tainted (pinned into the tail) — or, under optimistic
+ *  references, frozen as the literal text a full parse also produces and
+ *  never re-parsed against the injection — and a resolved one has a real
  *  def that wins first-def-wins over the terminator. */
 export function tailMentionsTerminator(tailSource: string): boolean {
   // micromark matches labels after `normalizeIdentifier` (whitespace

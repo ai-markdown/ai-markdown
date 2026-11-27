@@ -19,7 +19,7 @@ import {
   type IncrementalParseState,
 } from './advanceIncrementalParse';
 import { computeFreezeBoundary, type FreezeBoundaryOptions, type FreezeScanCheckpoint } from './computeFreezeBoundary';
-import { buildAdvanceOptions, CATALOG } from './testPluginCatalog';
+import { buildAdvanceOptions, CATALOG, L4_REFERENCES } from './testPluginCatalog';
 
 // Structural intersections let this test compile BEFORE the optional public
 // fields land. The real functions receive the agreed flag; no implementation
@@ -63,6 +63,9 @@ function options(defList = false, gfmTaskListItems: boolean | 'omitted' = true, 
   );
   return {
     ...built,
+    // These assertions pin the L4 scan's real boundaries (task-box release
+    // from the reference taint), so the mode stays L4 whatever the env says.
+    ...L4_REFERENCES,
     // A real CommonMark parser is needed for the off/default control. Merely
     // turning off the scanner flag while retaining remark-gfm is not that test.
     ...(commonMark ? { remarkPlugins: [], rehypePlugins: [], remarkRehypeOptions: {} } : {}),
