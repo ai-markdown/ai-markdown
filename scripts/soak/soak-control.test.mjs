@@ -29,8 +29,9 @@ const parameters = {
   censusNameStride: 1,
   censusConfigMode: 'cross',
   fallbackOracleSample: 20,
+  references: 'optimistic',
 };
-function fixture(dir) {
+function fixture(dir, overrides = {}) {
   const m = {
     schemaVersion: 2,
     runId: 'fixture',
@@ -43,7 +44,7 @@ function fixture(dir) {
     legs: LEGS,
     shards: 14,
     workers: 2,
-    parameters,
+    parameters: { ...parameters, ...overrides },
   };
   const r = {
     ...m,
@@ -186,6 +187,19 @@ for (const fault of [
     assert.notEqual(aggregate(dir).status, 0);
   });
 }
+
+test('release evidence must run the shipped optimistic reference rule, recorded per task', (t) => {
+  const dir = temp(t);
+  const { m } = fixture(dir);
+  for (const leg of LEGS) assert.equal(taskEnvironment(m, leg, 0).INCREMENTAL_REFERENCES, 'optimistic', leg);
+  for (const references of ['l4', undefined, 'other']) {
+    const rejected = temp(t);
+    fixture(rejected, { references });
+    const result = aggregate(rejected);
+    assert.notEqual(result.status, 0, String(references));
+    assert.match(result.stderr, /references/, String(references));
+  }
+});
 
 test('seed overlap respects logical streams and conservatively handles old ledgers', () => {
   const a = { seedBase: 800000, legs: ['fuzz'], shards: 14 };
@@ -504,6 +518,7 @@ process.exit(Number(process.env.SMOKE_TEST_EXIT));
           CENSUS_STRIDE: '99',
           CENSUS_NAME_STRIDE: '99',
           FALLBACK_ORACLE_SAMPLE: '999',
+          REFERENCES: 'l4',
           FAIL_FAST: '0',
         },
       });
@@ -527,6 +542,7 @@ process.exit(Number(process.env.SMOKE_TEST_EXIT));
         CENSUS_STRIDE: '1',
         CENSUS_NAME_STRIDE: '1',
         FALLBACK_ORACLE_SAMPLE: '20',
+        REFERENCES: 'optimistic',
         FAIL_FAST: '1',
       }))
         assert.equal(env[key], value, key);

@@ -46,7 +46,11 @@ export function seedOverlap(a, b) {
 
 export function taskEnvironment(m, leg, shard) {
   const p = m.parameters;
-  const env = { FALLBACK_ORACLE_SAMPLE: String(p.fallbackOracleSample), SOAK_HEARTBEAT: '30' };
+  const env = {
+    FALLBACK_ORACLE_SAMPLE: String(p.fallbackOracleSample),
+    INCREMENTAL_REFERENCES: p.references,
+    SOAK_HEARTBEAT: '30',
+  };
   if (leg === 'census')
     Object.assign(env, {
       EXHAUSTIVE_K: String(p.censusK),
@@ -157,6 +161,7 @@ export function validateManifest(m) {
     if (!integer(p[key], 1, 2147483647)) throw new Error(`invalid parameter ${key}`);
   }
   if (p.censusConfigMode !== 'cross') throw new Error('census must cross all configurations');
+  if (!['l4', 'optimistic'].includes(p.references)) throw new Error('invalid parameter references');
   if (m.profile === 'release') {
     if (m.runKind !== 'fresh' || m.repository.dirty !== false || m.shards < 14)
       throw new Error('release requires fresh seeds, a clean tree and at least 14 logical shards');

@@ -26,6 +26,8 @@ A new entry is incomplete until a planted fault makes its property or engagement
 
 Development runs use `SOAK_PROFILE=smoke`. A diagnostic rerun using a previously observed seed additionally uses `RUN_KIND=replay`. These runs help investigate failures; they must not be presented as a fresh release campaign.
 
+The incremental legs run one reference rule per campaign, chosen with `REFERENCES` (`optimistic` by default, or `l4`) and recorded in the manifest as the `references` parameter. Each task receives it as `INCREMENTAL_REFERENCES`. The release profile requires `optimistic`, the rule the pipeline session ships; the L4 rule remains covered by the engine suite in CI.
+
 Only a complete release profile can produce a release PASS. The runner writes `.soak-logs/<run-id>/manifest.json` and `result.json`, which record the run identity and result needed by the aggregator. Full and split results are checked from the repository root with:
 
 ```sh
