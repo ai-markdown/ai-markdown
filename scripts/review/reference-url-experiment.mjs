@@ -1,10 +1,12 @@
-/* global process, console, structuredClone */
+/* global process, console */
 /**
  * Experiment behind "re-render only the blocks that cite a definition whose
  * url or title changed" — the residual cost of optimistic reference
  * freezing, where an answer's reference list streams in one character per
- * frame and every such frame is a full parse. Prints tables; asserts
- * nothing; implements nothing.
+ * frame and every such frame used to be a full parse. The engine now
+ * re-renders the affected frozen blocks instead (referenceRepair.ts) and
+ * React re-renders only those blocks (core's `linkReferenceCtx`). Prints
+ * tables; asserts nothing.
  *
  *   pnpm build
  *   node scripts/review/reference-url-experiment.mjs
@@ -14,20 +16,17 @@
  *    title; footnote definitions: existence — the engine's signature).
  *    Against the previous frame it is `same`, `existence` (a definition
  *    appeared or vanished) or `url/title` (same labels, a value changed).
- *    Only the last class could avoid a full parse: with existence unchanged
+ *    Only the last class can avoid a full parse: with existence unchanged
  *    micromark resolves the same references, so the prefix mdast is
  *    unchanged and only the hast of the references to the changed labels
  *    differs.
  *
  * b. Costs on the `url/title` frames, per frame (median):
- *    - parse side: today's full parse, against an estimate of the local
- *      path = a splice frame's cost in the same stream (the tail still
- *      re-parses) + `transformStage` over only the affected top-level blocks
- *      plus the current definitions (mdast-util-to-hast resolves references
- *      from the tree it transforms). The estimate leaves out the injection
- *      and alignment a real implementation needs, so it is a lower bound.
- *      Affected blocks are read from the mdast: a top-level block whose
- *      subtree has a linkReference/imageReference to a changed label.
+ *    - parse side: a full parse, against what `advanceIncrementalParse`
+ *      takes on the same frame of the stream (the splice plus the re-render
+ *      of the affected frozen blocks). Affected blocks are read from the
+ *      mdast: a top-level block whose subtree has a linkReference /
+ *      imageReference to a changed label.
  *    - render side (React): blockMemo used to key every block that holds a
  *      reference by `globalCtx`, which encodes every definition's url and
  *      title, so ALL such blocks missed on these frames; an ideal key misses
@@ -80,19 +79,6 @@ function definitionTable(mdast) {
   visit(mdast);
   return table;
 }
-function firstDefinitions(mdast) {
-  const seen = new Set();
-  const out = [];
-  const visit = (node) => {
-    if (node.type === 'definition' && !seen.has(node.identifier)) {
-      seen.add(node.identifier);
-      out.push(node);
-    }
-    if (!PHRASING.has(node.type)) for (const child of node.children ?? []) visit(child);
-  };
-  visit(mdast);
-  return out;
-}
 function cites(node, labels) {
   if ((node.type === 'linkReference' || node.type === 'imageReference') && labels.has(node.identifier)) return true;
   return (node.children ?? []).some((child) => cites(child, labels));
@@ -113,19 +99,17 @@ function experiment(kb) {
   const list = referenceList();
   const frames = Array.from({ length: list.length }, (_, i) => body + list.slice(0, i + 1));
 
-  // Splice cost in the same stream: what the tail parse costs per frame.
+  // What the engine takes per frame of the stream.
   let state = null;
-  const spliceTimes = [];
-  for (const content of frames) {
+  const engineTimes = frames.map((content) => {
     const [ms, result] = time(() => engine.advanceIncrementalParse(state, content, advanceOptions));
-    if (result.usedIncremental) spliceTimes.push(ms);
     state = result.nextState;
-  }
-  const tail = median(spliceTimes);
+    return ms;
+  });
 
   const counts = { same: 0, existence: 0, values: 0 };
   const full = [];
-  const local = [];
+  const engineMs = [];
   const renderAll = [];
   const renderAffected = [];
   const renderShipped = [];
@@ -134,7 +118,7 @@ function experiment(kb) {
   const refBlockShare = [];
   let previous = null;
   let previousKeys = new Map();
-  for (const content of frames) {
+  for (const [frameIndex, content] of frames.entries()) {
     const [parseMs, parsed] = time(() => engine.parseStage({ ...pipeline, children: content }));
     const [transformMs, hast] = time(() => engine.transformStage(parsed));
     const mdast = parsed.mdast;
@@ -149,13 +133,8 @@ function experiment(kb) {
       else {
         counts.values += 1;
         full.push(parseMs + transformMs);
+        engineMs.push(engineTimes[frameIndex]);
         const affected = mdast.children.filter((child) => cites(child, changed));
-        // A fresh parse supplies the processor and file; the transform may
-        // mutate the mdast it runs on, so it gets a copy (copy not timed).
-        const scratch = engine.parseStage({ ...pipeline, children: content });
-        const subset = structuredClone({ type: 'root', children: [...affected, ...firstDefinitions(mdast)] });
-        const [subsetMs] = time(() => engine.transformStage({ ...scratch, mdast: subset }));
-        local.push(tail + subsetMs);
 
         const planned = core.createBlockPlanner()(mdast, hast, content);
         const blockEls = planned.plan.filter((item) => item.kind === 'block').map((item) => item.el);
@@ -192,9 +171,8 @@ function experiment(kb) {
     kb,
     frames: frames.length,
     counts,
-    tail,
     full,
-    local,
+    engineMs,
     renderAll,
     renderAffected,
     renderShipped,
@@ -215,14 +193,14 @@ for (const r of results)
   console.log(`${r.kb} KB\t${r.frames}\t${r.counts.same}\t${r.counts.existence}\t${r.counts.values}`);
 console.log('\nb. url/title frames, median per frame');
 console.log(
-  'corpus\tfull parse ms\tlocal estimate ms\trender: blocks with refs ms\trender: affected ms\trender: shipped key ms\taffected/blocks\tblocks with refs/blocks\tshipped key misses/blocks'
+  'corpus\tfull parse ms\tengine ms\trender: blocks with refs ms\trender: affected ms\trender: shipped key ms\taffected/blocks\tblocks with refs/blocks\tshipped key misses/blocks'
 );
 for (const r of results)
   console.log(
     [
       `${r.kb} KB`,
       median(r.full).toFixed(2),
-      median(r.local).toFixed(2),
+      median(r.engineMs).toFixed(2),
       median(r.renderAll).toFixed(2),
       median(r.renderAffected).toFixed(2),
       median(r.renderShipped).toFixed(2),
@@ -231,6 +209,3 @@ for (const r of results)
       `${(median(r.shippedShare) * 100).toFixed(0)}%`,
     ].join('\t')
   );
-console.log(
-  `\nlocal estimate = splice frame median (${results.map((r) => `${r.kb} KB ${r.tail.toFixed(2)} ms`).join(', ')}) + transform of the affected blocks.`
-);

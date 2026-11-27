@@ -67,8 +67,10 @@
  *    definitions are read from the spliced mdast (referenceSignature.ts)
  *    and compared with the previous frame's. A frozen reference was parsed
  *    and rendered against the previous frame's definitions, so an
- *    unchanged signature means an unchanged prefix; a changed one discards
- *    the splice and parses in full.
+ *    unchanged signature means an unchanged prefix. When only url/title
+ *    values changed, the frozen blocks citing them are re-rendered from
+ *    their mdast (referenceRepair.ts); any other change, or a block the
+ *    repair cannot prove local, discards the splice and parses in full.
  *
  * A full parse in this mode also drops the cached injection plan: it may
  * turn literal prefix text (`[^a]` before its definition existed) into a
@@ -95,6 +97,7 @@ import {
 } from './spliceParse';
 import { sameDefinitions, signatureOfSplice, signatureOfTree, type ReferenceSignature } from './referenceSignature';
 import { phantomDefinitionsOf } from '../remarkInjectPhantomDefs';
+import { repairReferenceValues } from './referenceRepair';
 
 /** The phantom label sets ride on the merged remark-rehype options (the
  *  cross-chunk handlers read them there); the engine only ever reads them
@@ -258,15 +261,24 @@ export interface AdvanceOptions {
    * frame re-parses the whole document and the cost grows with its length.
    *
    * With `true` the boundary ignores unresolved references and the engine
-   * instead re-parses the whole document on any frame where the effective
-   * definitions change (first definition per label: url and title; footnote
-   * definitions: existence) or the phantom definitions change. The output
-   * is identical to a full parse in both modes; only the number of full
-   * parses differs.
+   * instead checks the effective definitions after each splice (first
+   * definition per label: url and title; footnote definitions: existence).
+   * When only url/title values changed — a reference list streaming in —
+   * the frozen blocks that cite them are re-rendered from their mdast
+   * (referenceRepair.ts); when a definition appeared or vanished, the
+   * phantom definitions changed, or a cited block holds footnotes or raw
+   * html (or raw html precedes it), the frame is parsed in full. The output
+   * is identical to a full parse in both modes; only the work differs.
    *
-   * Footguns: a definition streamed character by character at the end of
-   * the document changes the signature on every frame, so those frames are
-   * full parses — the same cost L4 pays there. Switching the mode drops the
+   * Contract: the re-render runs the rehype chain over the cited blocks
+   * alone, so every top-level block must render independently of its
+   * siblings. The engine's chain does; a custom rehype plugin that looks
+   * across blocks (numbering, "last child" markers) must not be combined
+   * with this mode.
+   *
+   * Footguns: a title streamed on the definition's own line voids the
+   * definition until its closing quote (CommonMark), so those frames are
+   * existence changes and full parses. Switching the mode drops the
    * retained trees (the mode is part of the deps identity).
    */
   optimisticReferences?: boolean;
@@ -514,6 +526,24 @@ export function advanceIncrementalParse(
     prev!.mdast,
     resume ? resume.mdastCount : null
   );
-  if (!sameDefinitions(signature.table, prevSignature!.table)) return fullPath();
-  return finish(spliced.mdast, spliced.hast, true, boundary, spliced.cache, signature);
+  if (sameDefinitions(signature.table, prevSignature!.table)) {
+    return finish(spliced.mdast, spliced.hast, true, boundary, spliced.cache, signature);
+  }
+  // Only url/title values changed: re-render the frozen blocks that cite
+  // them instead of the whole document (referenceRepair.ts).
+  const repaired = measure('transform', () =>
+    repairReferenceValues({
+      mdast: spliced.mdast,
+      hast: spliced.hast,
+      prefixCount: spliced.cache.mdastCount,
+      previous: prevSignature!.table,
+      current: signature.table,
+      source: content + phantomSuffix,
+      pipeline: options,
+    })
+  );
+  if (repaired === null) return fullPath();
+  // The splice cache anchors on the roots this frame returns.
+  spliced.cache.roots = { mdast: spliced.mdast, hast: repaired };
+  return finish(spliced.mdast, repaired, true, boundary, spliced.cache, signature);
 }
