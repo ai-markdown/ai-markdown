@@ -22,9 +22,12 @@
  * same frames with the same options (the session does not report them).
  *
  * Mutations. Removes each optimistic-mode check from the engine source in
- * turn and requires `optimisticReferences.test.ts` to fail; the source is
- * restored after each run. A mutation that leaves the suite green means the
- * suite no longer covers that check.
+ * turn and requires its test file to fail with an output mismatch
+ * (`optimisticReferences.test.ts`) or a failed assertion (the prefix-table
+ * guard, which the engine cannot reach with mismatched counts and
+ * `referenceSignature.test.ts` drives directly); the source is restored
+ * after each run. A mutation that leaves the suite green means the suite no
+ * longer covers that check.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -195,7 +198,10 @@ function blockFrames(blocks) {
 // ── mutations ──────────────────────────────────────────────────────────────
 
 function runMutations() {
-  const file = resolve(root, 'packages/engine/src/components/incrementalParse/advanceIncrementalParse.ts');
+  const dir = 'packages/engine/src/components/incrementalParse';
+  const advance = resolve(root, dir, 'advanceIncrementalParse.ts');
+  const signatureModule = resolve(root, dir, 'referenceSignature.ts');
+  const scenarios = `src/components/incrementalParse/optimisticReferences.test.ts`;
   const signatureCheck = '  if (!sameDefinitions(signature.table, prevSignature!.table)) return fullPath();\n';
   const suffixCheck = 'prev!.phantomSuffix !== phantomSuffix || ';
   const planReset = '    injectionPlan = null;\n';
@@ -210,11 +216,19 @@ function runMutations() {
       ],
       filter: 'coordinated',
     },
+    {
+      name: 'prefix table reused without the carried-over count check',
+      file: signatureModule,
+      edits: [['    previous.prefix.count === resumedCount &&\n', '']],
+      test: `src/components/incrementalParse/referenceSignature.test.ts`,
+      assertionOnly: true,
+    },
   ];
-  const original = readFileSync(file, 'utf8');
   let failed = false;
-  try {
-    for (const mutation of mutations) {
+  for (const mutation of mutations) {
+    const file = mutation.file ?? advance;
+    const original = readFileSync(file, 'utf8');
+    try {
       let mutated = original;
       for (const [from, to] of mutation.edits) {
         if (!mutated.includes(from)) throw new Error(`mutation "${mutation.name}": anchor not found: ${from.trim()}`);
@@ -226,7 +240,7 @@ function runMutations() {
         '--config',
         'vitest.config.ts',
         '--reporter=dot',
-        'src/components/incrementalParse/optimisticReferences.test.ts',
+        mutation.test ?? scenarios,
         ...(mutation.filter ? ['-t', mutation.filter] : []),
       ];
       let output = '';
@@ -246,11 +260,10 @@ function runMutations() {
       console.log(
         `${suitePassed ? 'SURVIVED' : 'killed  '}  ${mutation.name}: ${summary.trim()}; mismatch reports: ${mismatches}`
       );
-      if (suitePassed || mismatches === 0) failed = true;
+      if (suitePassed || (mismatches === 0 && !mutation.assertionOnly)) failed = true;
+    } finally {
       writeFileSync(file, original);
     }
-  } finally {
-    writeFileSync(file, original);
   }
   if (failed) {
     console.error('A mutation survived, or was killed without an output mismatch.');
