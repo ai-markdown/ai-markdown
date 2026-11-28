@@ -140,15 +140,25 @@ export interface BlockInfo {
    *  review r2 P2-9). Coordinated renders strip it from this block's subtree;
    *  standalone renders keep it exactly where the full parse puts it. */
   containsFootnoteSection?: boolean;
-  /** The block's only cross-block dependencies are link and image
-   *  references: no footnote reference or definition, no link definition,
-   *  and not a raw-HTML block. Its rendering then depends on nothing outside
-   *  its own source but the url and title of the definitions its references
-   *  resolve to, so a standalone render keys it by those alone
-   *  ({@link linkReferenceCtx}) instead of the whole document's `globalCtx`.
-   *  A property of the block's content, so it stays valid when an
-   *  incremental planner carries the block over. Absent otherwise. */
-  linkOnlyReferences?: true;
+  /** The block's only cross-block dependencies are references — link,
+   *  image and footnote: no footnote or link definition, and not a raw-HTML
+   *  block. Its rendering then depends on nothing outside its own source but
+   *  the url and title of the definitions its link/image references resolve
+   *  to and, for footnote references, the footnote references and
+   *  definitions before it ({@link footnotePrefix}), so a standalone render
+   *  keys it by those alone ({@link referenceCtx}) instead of the whole
+   *  document's `globalCtx`. A property of the block's content and of what
+   *  precedes it, so it stays valid when an incremental planner carries the
+   *  block over with an unchanged prefix. Absent otherwise. */
+  referencesOnly?: true;
+  /** Set with {@link referencesOnly} on a block holding footnote references:
+   *  every footnote reference and definition before the block's first one,
+   *  in document order (label, kind, and whether a reference sits inside a
+   *  footnote definition). A reference's number and its `fnref` id suffix
+   *  are functions of exactly that sequence — mdast-util-to-hast numbers
+   *  footnotes in preorder, and the footer renders after the body — with or
+   *  without orphan-definition protection. */
+  footnotePrefix?: string;
   /** TAINT-block 专属：按节点类型分桶的 label set。Normalized 形态（uppercase）。
    *  Undefined when hasReference === false. */
   taintLabels?: {
@@ -309,7 +319,7 @@ export interface BuildBlocksResult {
   globalCtx: string;
   /** This frame's effective link/image definitions: normalized label → url
    *  and title of the FIRST definition (mdast-util-to-hast resolves
-   *  references the same way). Input of {@link linkReferenceCtx}. Optional
+   *  references the same way). Input of {@link referenceCtx}. Optional
    *  to keep existing public block-plan producers compatible; without it a
    *  renderer keys every tainted block by `globalCtx`. */
   linkDefinitions?: ReadonlyMap<string, readonly [url: string, title: string | null]>;
@@ -494,6 +504,18 @@ export function buildBlocksWithMemo(
   // counted twice), and refs inside a footnote definition are rendered by
   // the footer AFTER every body ref (never in a body block) — skipped.
   const refLocalCtx = new Map<MdastNodes, readonly [prior: number, rank: number]>();
+  // Every footnote reference and definition of the context in document
+  // order, one JSON token each, joined: `footnoteSequence.slice(0,
+  // footnoteTokenStart.get(ref))` is what precedes a reference (see
+  // BlockInfo.footnotePrefix). A slice, not a per-block join, so the cost
+  // stays linear in the document's footnotes however many blocks cite one.
+  const footnoteTokenStart = new Map<MdastNodes, number>();
+  let footnoteSequence = '';
+  for (const { node: n, inFootnoteDefinition } of contextEvents) {
+    if (n.type !== 'footnoteReference' && n.type !== 'footnoteDefinition') continue;
+    if (n.type === 'footnoteReference') footnoteTokenStart.set(n, footnoteSequence.length);
+    footnoteSequence += `${JSON.stringify([n.type === 'footnoteReference' ? (inFootnoteDefinition ? 'rd' : 'r') : 'd', normalizeId(String(n.identifier))])},`;
+  }
   {
     const counts = new Map<string, number>();
     const ranks = new Map<string, number>();
@@ -611,6 +633,7 @@ export function buildBlocksWithMemo(
     const footnoteDefLabels: string[] = [];
     const local: [string, number, number][] = [];
     let hasLinkDefinition = false;
+    let firstFootnoteRef: MdastNodes | undefined;
     for (const { node: n } of taintEvents(mdastNode, memo)) {
       if (!TAINT_TYPES.has(n.type)) continue;
       hasReference = true;
@@ -618,6 +641,7 @@ export function buildBlocksWithMemo(
       const id = 'identifier' in n ? normalizeId(String(n.identifier)) : null;
       if (id === null) continue;
       if (n.type === 'footnoteReference') {
+        firstFootnoteRef ??= n;
         footnoteRefLabels.push(id);
         // Refs inside a nested footnote definition have no entry (footer-
         // rendered, not part of this block's output).
@@ -701,6 +725,18 @@ export function buildBlocksWithMemo(
     // in now that the extent is known.
     if (swallowedTaint) hasReference = true;
 
+    // A phantom label renders as a coordinated placeholder whose number
+    // flips when another chunk's definition arrives — nothing in this
+    // document's sequence records that, so such blocks keep `globalCtx`.
+    const footnoteStart = firstFootnoteRef === undefined ? undefined : footnoteTokenStart.get(firstFootnoteRef);
+    const referencesOnly =
+      hasReference &&
+      !isRawHtmlBlock &&
+      !hasLinkDefinition &&
+      footnoteDefLabels.length === 0 &&
+      (footnoteRefLabels.length === 0 ||
+        (footnoteStart !== undefined && !footnoteRefLabels.some((id) => phantomFootnotes.has(id))));
+
     const info: BlockInfo = {
       raw: extractRaw(mdastNode, source),
       startOffset: mdastPos.start.offset,
@@ -708,12 +744,9 @@ export function buildBlocksWithMemo(
       startLine: mdastPos.start.line,
       startColumn: mdastPos.start.column,
       hasReference,
-      ...(hasReference &&
-      !isRawHtmlBlock &&
-      !hasLinkDefinition &&
-      footnoteRefLabels.length === 0 &&
-      footnoteDefLabels.length === 0
-        ? { linkOnlyReferences: true as const }
+      ...(referencesOnly ? { referencesOnly: true as const } : {}),
+      ...(referencesOnly && footnoteStart !== undefined
+        ? { footnotePrefix: footnoteSequence.slice(0, footnoteStart) }
         : {}),
       ...(hastDigest !== undefined ? { hastDigest } : {}),
       ...(swallowedSource !== undefined ? { swallowedSource } : {}),
@@ -746,26 +779,32 @@ export function buildBlocksWithMemo(
 
 /**
  * Standalone cache key of a block whose only cross-block dependencies are
- * link and image references ({@link BlockInfo.linkOnlyReferences}): its
+ * references ({@link BlockInfo.referencesOnly}): its link and image
  * reference labels in order, each with the url and title its definition
- * has in `linkDefinitions` (null when undefined). `undefined` for any other
- * block, which keeps the whole-document `globalCtx`.
+ * has in `linkDefinitions` (null when undefined), its footnote reference
+ * labels, and the footnotes before it ({@link BlockInfo.footnotePrefix}).
+ * `undefined` for any other block, which keeps the whole-document
+ * `globalCtx`.
  *
- * Why it is enough: such a block renders from its own source plus, per
- * reference, the first definition's url and title. Whether a bracketed
- * label IS a reference depends only on which labels are defined, and any
- * change there adds or removes a label in the block's mdast — so the label
- * list (and with it this key) changes too. Keying by `globalCtx` instead
- * re-rendered every reference-bearing block whenever ANY definition changed,
- * e.g. on every character of a reference list streaming in at the end.
+ * Why it is enough: such a block renders from its own source plus, per link
+ * or image reference, the first definition's url and title, and per
+ * footnote reference its number and occurrence — both read off the
+ * footnotes before it. Whether a bracketed label IS a reference depends
+ * only on which labels are defined, and any change there adds or removes a
+ * label in the block's mdast — so the label lists (and with them this key)
+ * change too. Keying by `globalCtx` instead re-rendered every
+ * reference-bearing block whenever ANY definition changed, e.g. on every
+ * character of a reference list streaming in at the end.
  */
-export function linkReferenceCtx(
+export function referenceCtx(
   info: BlockInfo,
   linkDefinitions: NonNullable<BuildBlocksResult['linkDefinitions']>
 ): string | undefined {
-  if (!info.linkOnlyReferences || !info.taintLabels) return undefined;
+  if (!info.referencesOnly || !info.taintLabels) return undefined;
   const resolve = (label: string) => [label, linkDefinitions.get(label) ?? null];
-  return `links:${JSON.stringify([info.taintLabels.linkRefLabels.map(resolve), info.taintLabels.imageRefLabels.map(resolve)])}`;
+  const { linkRefLabels, imageRefLabels, footnoteRefLabels } = info.taintLabels;
+  // JSON never holds a raw newline, so the prefix cannot run into the rest.
+  return `refs:${JSON.stringify([linkRefLabels.map(resolve), imageRefLabels.map(resolve), footnoteRefLabels])}\n${info.footnotePrefix ?? ''}`;
 }
 
 /**

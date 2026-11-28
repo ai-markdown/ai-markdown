@@ -5,7 +5,7 @@
  * freezing, where an answer's reference list streams in one character per
  * frame and every such frame used to be a full parse. The engine now
  * re-renders the affected frozen blocks instead (referenceRepair.ts) and
- * React re-renders only those blocks (core's `linkReferenceCtx`). Prints
+ * React re-renders only those blocks (core's `referenceCtx`). Prints
  * tables; asserts nothing.
  *
  *   pnpm build
@@ -31,7 +31,7 @@
  *      reference by `globalCtx`, which encodes every definition's url and
  *      title, so ALL such blocks missed on these frames; an ideal key misses
  *      only the affected ones. "shipped key" is the current key — core's
- *      `linkReferenceCtx` for link/image-only blocks, `globalCtx` for the
+ *      `referenceCtx` for reference-only blocks, `globalCtx` for the
  *      rest — compared with the previous frame's. Measured as hast → JSX
  *      (`toJsxRuntime`) over each set — React's reconcile and commit come
  *      on top and scale with the same block counts.
@@ -148,9 +148,9 @@ function experiment(kb) {
         const affectedStarts = new Set(affected.map((child) => child.position.start.offset));
         const withRefs = blockEls.filter((_, i) => planned.blocks[i].hasReference);
         const hit = blockEls.filter((_, i) => affectedStarts.has(planned.blocks[i].startOffset));
-        // The shipped key (core's linkReferenceCtx, else globalCtx): a
+        // The shipped key (core's referenceCtx, else globalCtx): a
         // reference block re-renders when its key differs from last frame's.
-        const keyOf = (block) => core.linkReferenceCtx(block, planned.linkDefinitions) ?? planned.globalCtx;
+        const keyOf = (block) => core.referenceCtx(block, planned.linkDefinitions) ?? planned.globalCtx;
         const shipped = blockEls.filter(
           (_, i) =>
             planned.blocks[i].hasReference &&
@@ -169,7 +169,7 @@ function experiment(kb) {
     previousKeys = new Map(
       planned.blocks.map((block) => [
         block.startOffset,
-        core.linkReferenceCtx(block, planned.linkDefinitions) ?? planned.globalCtx,
+        core.referenceCtx(block, planned.linkDefinitions) ?? planned.globalCtx,
       ])
     );
   }

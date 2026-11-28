@@ -140,14 +140,16 @@ describe('renderBlocksWithCache — ctx invalidation', () => {
     expect(f2.rendered[0]).toBe(f1.rendered[0]);
   });
 
-  test('changing a footnote definition url/body invalidates dependent block', () => {
+  test("changing a footnote definition's body re-renders the footer, not the citing block", () => {
     const cacheRef = { current: createCache() };
     const f1 = frame('See[^x].\n\n[^x]: original', cacheRef);
     const f2 = frame('See[^x].\n\n[^x]: updated', cacheRef);
-    // The "See[^x]." block has the same raw + offset, but globalCtx changed
-    // (footnoteDefinition body). Tainted blocks invalidate → miss.
+    // The marker reads only the footnotes before it (BlockInfo.footnotePrefix);
+    // the body lives in the footer, keyed by globalCtx.
     expect(f2.built.blocks[0].raw).toBe(f1.built.blocks[0].raw);
-    expect(f2.rendered[0]).not.toBe(f1.rendered[0]);
+    expect(f2.rendered[0]).toBe(f1.rendered[0]);
+    expect(f2.rendered[1]).not.toBe(f1.rendered[1]);
+    expect(renderToStaticMarkup(createElement(Fragment, null, ...f2.rendered))).toContain('updated');
   });
 
   test('reordering footnote refs (same multiset) invalidates tainted block', () => {
@@ -497,18 +499,20 @@ describe('renderBlocksWithCache — misc scenarios', () => {
     expect(f2.rendered[0]).toBe(f1.rendered[0]);
   });
 
-  test('changing footnote ref count in another paragraph invalidates ref-bearing block', () => {
-    // A[^x] alone in T1 → globalCtx records [^x] once.
-    // T2 adds another [^x] inline somewhere → globalCtx records [^x] twice.
-    // The first block's raw + offset are identical, but its rendered output
-    // depends on backref count → must invalidate.
+  test('a later occurrence of the same footnote re-renders it and the footer, not the earlier block', () => {
+    // T2 adds another [^x] after the first block. The new occurrence gets
+    // the `-2` fnref id and the footer a second backref; the first block's
+    // marker reads only the footnotes before it, so it keeps its entry.
     const cacheRef = { current: createCache() };
     const f1 = frame('A[^x].\n\nPlain.\n\n[^x]: x', cacheRef);
     const f2 = frame('A[^x].\n\nAlso[^x].\n\n[^x]: x', cacheRef);
     expect(f1.built.globalCtx).not.toBe(f2.built.globalCtx);
     expect(f2.built.blocks[0].raw).toBe(f1.built.blocks[0].raw);
     expect(f2.built.blocks[0].startOffset).toBe(f1.built.blocks[0].startOffset);
-    expect(f2.rendered[0]).not.toBe(f1.rendered[0]);
+    expect(f2.rendered[0]).toBe(f1.rendered[0]);
+    expect(f2.rendered[2]).not.toBe(f1.rendered[2]);
+    const html = (nodes: ReactNode[]) => renderToStaticMarkup(createElement(Fragment, null, ...nodes));
+    expect(html(f2.rendered)).toBe(html(frame('A[^x].\n\nAlso[^x].\n\n[^x]: x', { current: createCache() }).rendered));
   });
 
   test('postOptions reference change has no effect on cache identity (G3 is upstream)', () => {
@@ -937,13 +941,39 @@ describe('renderBlocksWithCache — standalone link/image-only blocks key by the
     expect(second.rendered[0]).toBe(first.rendered[0]);
   });
 
-  test('blocks with footnotes, definitions or raw HTML keep the whole-document key', () => {
+  test('blocks with definitions or raw HTML keep the whole-document key', () => {
     const cacheRef = { current: createCache() };
-    const body = 'Note[^n] and [a].\n\n> [q]: /q\n> see [a]\n\n<div>see [a]</div>\n\n[^n]: x\n\n[a]: /a\n';
+    const body = '> [q]: /q\n> see [a]\n\n<div>see [a]</div>\n\n> [^m]: see [a]\n\n[a]: /a\n';
     const first = frame(`${body}[z]: /z1\n`, cacheRef);
     const second = frame(`${body}[z]: /z2\n`, cacheRef);
-    expect(first.built.blocks.every((block) => !block.linkOnlyReferences)).toBe(true);
+    expect(first.built.blocks.every((block) => !block.referencesOnly)).toBe(true);
     for (let i = 0; i < first.built.blocks.length; i++)
       if (first.built.blocks[i].hasReference) expect(second.rendered[i]).not.toBe(first.rendered[i]);
+  });
+
+  test('a block citing footnotes keeps its entry while a link definition changes', () => {
+    const cacheRef = { current: createCache() };
+    const doc = (z: string) => `Note[^n] and [a].\n\nAgain[^n].\n\n[^n]: x\n\n[a]: /a\n[z]: ${z}\n`;
+    const first = frame(doc('/z1'), cacheRef);
+    const second = frame(doc('/z2'), cacheRef);
+    expect(first.built.blocks.slice(0, 2).every((block) => block.referencesOnly)).toBe(true);
+    expect(second.rendered[0]).toBe(first.rendered[0]);
+    expect(second.rendered[1]).toBe(first.rendered[1]);
+  });
+
+  // The block `X…` keeps its source and offset; only the footnotes before
+  // it change, and with them its marker's number or fnref id.
+  test.each([
+    ['an occurrence moves past the block', 'P[^a].\n\nX[^a].\n\nQ.\n\n', 'Pxxxx.\n\nX[^a].\n\nQ[^a].\n\n'],
+    ['an earlier reference becomes text', 'P[^a].\n\nX[^b].\n\n', 'P[^z].\n\nX[^b].\n\n'],
+    ['an earlier reference moves into a definition', '[^a]: d\n\n[^c]\n\nX[^b].\n\n', '[^a]: d  [^c]\n\nX[^b].\n\n'],
+  ])('a footnote-citing block re-renders when %s', (_, before, after) => {
+    const defs = '[^a]: a\n[^b]: b\n[^c]: c\n';
+    const html = (nodes: ReactNode[]) => renderToStaticMarkup(createElement(Fragment, null, ...nodes));
+    const cacheRef = { current: createCache() };
+    frame(before + defs, cacheRef);
+    const cached = frame(after + defs, cacheRef);
+    const fresh = frame(after + defs, { current: createCache() });
+    expect(html(cached.rendered)).toBe(html(fresh.rendered));
   });
 });

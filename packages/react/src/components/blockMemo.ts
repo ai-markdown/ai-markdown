@@ -10,7 +10,7 @@ import {
   isFootnoteSection,
   hasMdastSource,
   computeBlockFingerprint,
-  linkReferenceCtx,
+  referenceCtx,
   type BuildBlocksResult,
   type RenderItem,
 } from '@ai-markdown/core';
@@ -156,7 +156,8 @@ function withoutFootnoteSection(el: HastElement): HastElement {
  * Cache identity for a `block` item is `(raw, occurrence index within bucket,
  * ctx, position triple, hastDigest, swallowedSource)`. For tainted blocks ctx
  * is the coordinated fingerprint, or in standalone mode the cited
- * definitions of a link/image-only block and `globalCtx` for any other;
+ * definitions and preceding footnotes of a block whose only dependencies
+ * are references ({@link referenceCtx}) and `globalCtx` for any other;
  * '' otherwise (sentinel collapses both paths into one validation). hastDigest
  * is undefined for markdown-native blocks (undefined === undefined passes)
  * and a subtree digest for raw-HTML blocks, so containers that swallowed
@@ -180,8 +181,9 @@ export function renderBlocksWithCache(
   globalCtx: string,
   postOptions: PostOptions,
   /** The plan's `linkDefinitions`. With it, a standalone block whose only
-   *  dependencies are link/image references is keyed by the definitions it
-   *  cites ({@link linkReferenceCtx}); without it, by `globalCtx`. */
+   *  dependencies are references is keyed by the definitions it cites and
+   *  the footnotes before it ({@link referenceCtx}); without it,
+   *  by `globalCtx`. */
   linkDefinitions?: BuildBlocksResult['linkDefinitions']
 ): RenderedItem[] {
   const prev = cacheRef.current;
@@ -268,7 +270,7 @@ export function renderBlocksWithCache(
             postOptions.thisChunkSymbol!,
             postOptions.clobberPrefix!
           )
-        : ((linkDefinitions && linkReferenceCtx(block, linkDefinitions)) ?? globalCtx);
+        : ((linkDefinitions && referenceCtx(block, linkDefinitions)) ?? globalCtx);
 
       const entry = prev.blocks.get(block.raw)?.[occ];
       const valid =

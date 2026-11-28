@@ -19,7 +19,7 @@ import {
   computeHtmlBlockDigestWithExtent,
   isFootnoteSection,
   hasMdastSource,
-  linkReferenceCtx,
+  referenceCtx,
 } from './blockPlan';
 import { createRegistry } from '@ai-markdown/engine';
 import { visit } from 'unist-util-visit';
@@ -913,20 +913,20 @@ describe('buildBlocks — inline (non-element) top-level children', () => {
   });
 });
 
-describe('linkReferenceCtx — standalone key of link/image-only blocks', () => {
+describe('referenceCtx — standalone key of reference-only blocks', () => {
   const plan = (content: string) => {
     const { mdast, hast } = runPipeline(content);
     return buildBlocks(mdast, hast, content);
   };
 
-  test('marks only blocks whose dependencies are link/image references', () => {
+  test('marks only blocks whose dependencies are references', () => {
     const built = plan(
       'Link [a] and ![i][b].\n\nNote[^n] and [a].\n\n> [q]: /q\n> see [a]\n\n<p>[a]</p>\n\nPlain.\n\n[^n]: x\n\n[a]: /a\n[b]: /b\n'
     );
-    const flags = built.blocks.map((block) => [block.raw.slice(0, 8), Boolean(block.linkOnlyReferences)]);
+    const flags = built.blocks.map((block) => [block.raw.slice(0, 8), Boolean(block.referencesOnly)]);
     expect(flags).toEqual([
       ['Link [a]', true],
-      ['Note[^n]', false],
+      ['Note[^n]', true],
       ['> [q]: /', false],
       ['<p>[a]</', false],
       ['Plain.', false],
@@ -936,13 +936,13 @@ describe('linkReferenceCtx — standalone key of link/image-only blocks', () => 
   test('first definition per label, keyed by normalized label', () => {
     const built = plan('See [Foo].\n\n[foo]: /first "T"\n[FOO]: /second\n');
     expect([...built.linkDefinitions!]).toEqual([['FOO', ['/first', 'T']]]);
-    expect(linkReferenceCtx(built.blocks[0], built.linkDefinitions!)).toBe('links:[[["FOO",["/first","T"]]],[]]');
+    expect(referenceCtx(built.blocks[0], built.linkDefinitions!)).toBe('refs:[[["FOO",["/first","T"]]],[],[]]\n');
   });
 
   test('changes with a cited url, title or definition, not with an uncited one', () => {
     const key = (content: string) => {
       const built = plan(content);
-      return linkReferenceCtx(built.blocks[0], built.linkDefinitions!);
+      return referenceCtx(built.blocks[0], built.linkDefinitions!);
     };
     const base = key('See [a].\n\n[a]: /a\n[z]: /z\n');
     expect(key('See [a].\n\n[a]: /a\n[z]: /z2\n')).toBe(base);
@@ -952,7 +952,55 @@ describe('linkReferenceCtx — standalone key of link/image-only blocks', () => 
   });
 
   test('undefined for any other block', () => {
-    const built = plan('Note[^n].\n\n[^n]: x\n');
-    expect(linkReferenceCtx(built.blocks[0], built.linkDefinitions!)).toBeUndefined();
+    const built = plan('> [^n]: x\n> see [a]\n\n[a]: /a\n');
+    expect(referenceCtx(built.blocks[0], built.linkDefinitions!)).toBeUndefined();
+  });
+
+  describe('footnote references', () => {
+    /** Key of the block whose raw starts with `X`. */
+    const key = (content: string, options?: Parameters<typeof buildBlocks>[3]) => {
+      const { mdast, hast } = runPipeline(content);
+      const built = buildBlocks(mdast, hast, content, options);
+      const block = built.blocks.find((b) => b.raw.startsWith('X'))!;
+      return referenceCtx(block, built.linkDefinitions!);
+    };
+
+    test('ignores link definition values and anything after the block', () => {
+      const base = key('P[^a].\n\nX[^b] and [l].\n\nQ[^a].\n\n[^a]: a\n[^b]: b\n\n[l]: /l\n[z]: /z\n');
+      expect(base).toBeDefined();
+      expect(key('P[^a].\n\nX[^b] and [l].\n\nQ[^a].\n\n[^a]: a\n[^b]: b\n\n[l]: /l\n[z]: /z2\n')).toBe(base);
+      expect(key('P[^a].\n\nX[^b] and [l].\n\nQ.\n\n[^a]: a\n[^b]: b\n\n[l]: /l\n[z]: /z\n')).toBe(base);
+      expect(key('P[^a].\n\nX[^b] and [l].\n\nQ[^a].\n\n[^a]: a\n[^b]: b\n\n[l]: /l2\n[z]: /z\n')).not.toBe(base);
+    });
+
+    // Same block source at the same offset; only the footnotes before it
+    // differ — each pair renders the block's marker differently.
+    test.each([
+      [
+        'an occurrence moved past the block (fnref id suffix)',
+        'P[^a].\n\nX[^a].\n\nQ.\n\n',
+        'Pxxxx.\n\nX[^a].\n\nQ[^a].\n\n',
+      ],
+      ['an earlier reference became text (number)', 'P[^a].\n\nX[^b].\n\n', 'P[^z].\n\nX[^b].\n\n'],
+      [
+        'an earlier reference moved into a definition (number)',
+        '[^a]: d\n\n[^c]\n\nX[^b].\n\n',
+        '[^a]: d  [^c]\n\nX[^b].\n\n',
+      ],
+    ])('changes when %s', (_, before, after) => {
+      expect(after.indexOf('X')).toBe(before.indexOf('X'));
+      const defs = '[^a]: a\n[^b]: b\n[^c]: c\n';
+      const first = key(before + defs);
+      const second = key(after + defs);
+      expect(first).toBeDefined();
+      expect(second).toBeDefined();
+      expect(second).not.toBe(first);
+    });
+
+    test('undefined when the block cites a phantom footnote', () => {
+      const content = 'X[^a].\n\n[^a]: a\n';
+      expect(key(content)).toBeDefined();
+      expect(key(content, { phantomFootnoteLabels: new Set(['A']) })).toBeUndefined();
+    });
   });
 });

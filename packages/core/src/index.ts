@@ -6,7 +6,7 @@ export {
   computeHtmlBlockDigestWithExtent,
   hasMdastSource,
   isFootnoteSection,
-  linkReferenceCtx,
+  referenceCtx,
 } from './blockPlan';
 export type { BlockInfo, RenderItem, BuildBlocksOptions, BuildBlocksResult } from './blockPlan';
 export type { BlockPlanner } from './blockPlanner';
