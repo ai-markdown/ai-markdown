@@ -529,6 +529,22 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
       // modelled, and it does not need to be: the flag is already set, so
       // every candidate past it is already refused.
       if (tag === 'form') cp.formPointerMaybeSet = true;
+      // F19's same-line form: a barrier opened and closed on ONE line can
+      // still swallow a generated INLINE end tag between the two —
+      // `[x<object>][r]</object>` puts the link's `</a>` inside the object,
+      // parse5 discards it, and the `<a>` stays in the active formatting
+      // list, reconstructed around every later block. The end-of-line check
+      // sees a balanced barrier and lets it pass. Only a link, emphasis or
+      // strikethrough generates an inline end tag that can land there, so a
+      // barrier on a line holding `]`, `*`, `_` or `~` outside a top-level
+      // html block poisons from its line (over-blocking: the punctuation may
+      // close nothing, or close before the barrier opens).
+      if (
+        SCOPE_BARRIER_NAMES.has(tag) &&
+        !(cp.mdBlock.kind === 'html' && cp.mdBlock.indent === 0) &&
+        /[\]*_~]/.test(ln.text)
+      )
+        cp.phasePoisonedAt = Math.min(cp.phasePoisonedAt, ln.start);
       cp.openStack.push(tag);
       cp.tagBalance.set(tag, (cp.tagBalance.get(tag) ?? 0) + 1);
       cp.openTotal += 1;

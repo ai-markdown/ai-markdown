@@ -304,6 +304,39 @@ describe('optimistic references — release review regressions', () => {
   });
 });
 
+test.each([
+  ['a reference link', '[x<object>][r]</object>\n\n[r]: https://ex.com/1'],
+  ['an inline link', '[x<marquee>](/u)</marquee>\n\n[a]: /u'],
+])('a scope barrier inside %s keeps the link open for later blocks', (name, doc) => {
+  // The barrier, opened and closed on one line, swallows the link's
+  // generated `</a>`: parse5 reconstructs the `<a>` around every later block,
+  // and nothing before the new block shows it.
+  const chain = {
+    remarkPlugins: buildCoreRemarkPlugins([]),
+    rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, 'review-'),
+    remarkRehypeOptions: buildCoreRemarkRehypeOptions(false),
+  };
+  for (const optimisticReferences of [false, true]) {
+    const options: AdvanceOptions = {
+      ...chain,
+      depsKey: ['review'],
+      defListEnabled: false,
+      gfmTaskListItems: true,
+      mathFlow: true,
+      optimisticReferences,
+    };
+    assertStreamEquivalenceFor(
+      name,
+      [doc, `${doc}\n\ntail`, `${doc}\n\ntail more`],
+      options,
+      String(optimisticReferences),
+      {
+        minIncrementalFrames: 0,
+      }
+    );
+  }
+});
+
 test('the mode marker cannot collide with a deps key a caller passes', () => {
   const options = { ...buildAdvanceOptions(CATALOG[0]), ...ADAPTER_GRAMMAR };
   const doc = 'See [x].\n\nMiddle.\n\n[x]: /a';
