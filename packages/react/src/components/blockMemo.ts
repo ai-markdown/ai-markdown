@@ -60,6 +60,9 @@ export interface BlockCacheEntry {
   /** Exact source from {@link BlockInfo.swallowedSource}; matching hashes
    *  alone cannot establish a raw-HTML block's cache identity. */
   swallowedSource?: string;
+  /** Mirrors {@link BlockInfo.foreignCtx}: what the output takes from
+   *  outside the block's source, in every mode. */
+  foreignCtx?: string;
   /** Whether the cached node was rendered with the swallowed footnote
    *  section STRIPPED (coordinated mode). Without it in the key the strip
    *  decision is only correct by accident — it happens to co-vary with
@@ -149,6 +152,22 @@ function withoutFootnoteSection(el: HastElement): HastElement {
   return prune(el);
 }
 
+/** Start line, column and offset of each list item of a footnote section. */
+function sectionPositions(section: HastElement): string {
+  const starts: number[] = [];
+  const visitItems = (node: HastElement): void => {
+    for (const child of node.children) {
+      if (child.type !== 'element') continue;
+      if (child.tagName === 'li') {
+        const start = child.position?.start;
+        starts.push(start?.line ?? -1, start?.column ?? -1, start?.offset ?? -1);
+      } else visitItems(child);
+    }
+  };
+  visitItems(section);
+  return starts.join(',');
+}
+
 /** Placeholder tags the coordinated pipeline bakes chunk-local facts into. */
 /**
  * Render the document plan with cache lookup + atomic Cache replacement.
@@ -230,15 +249,17 @@ export function renderBlocksWithCache(
         continue;
       }
       // Standalone mode (or SSR pre-registration): cache the local section by
-      // globalCtx and render it.
+      // globalCtx and where its definitions sit (the nodes a custom component
+      // receives carry their positions), and render it.
+      const sectionCtx = `${globalCtx}\n${sectionPositions(item.el)}`;
       const cached = prev.footnoteSection;
       let node: ReactNode;
-      if (cached && cached.ctx === globalCtx) {
+      if (cached && cached.ctx === sectionCtx) {
         node = cached.node;
       } else {
         node = renderHastSubtree(item.el, postOptions);
       }
-      next.footnoteSection = { ctx: globalCtx, node };
+      next.footnoteSection = { ctx: sectionCtx, node };
       rendered.push({ node, key: item.key });
       continue;
     }
@@ -281,6 +302,7 @@ export function renderBlocksWithCache(
         entry.startColumn === block.startColumn &&
         entry.hastDigest === block.hastDigest &&
         entry.swallowedSource === block.swallowedSource &&
+        entry.foreignCtx === block.foreignCtx &&
         Boolean(entry.strippedFootnoteSection) === stripSection;
 
       let node: ReactNode;
@@ -306,6 +328,7 @@ export function renderBlocksWithCache(
         startColumn: block.startColumn,
         hastDigest: block.hastDigest,
         swallowedSource: block.swallowedSource,
+        foreignCtx: block.foreignCtx,
         strippedFootnoteSection: stripSection,
       });
       rendered.push({ node, key: item.key });
@@ -323,6 +346,7 @@ export function renderBlocksWithCache(
         entry.startColumn === block.startColumn &&
         entry.hastDigest === block.hastDigest &&
         entry.swallowedSource === block.swallowedSource &&
+        entry.foreignCtx === block.foreignCtx &&
         Boolean(entry.strippedFootnoteSection) === stripSection;
       const node = valid ? entry.node : renderHastSubtree(item.el, postOptions);
       bucket.push({
@@ -333,6 +357,7 @@ export function renderBlocksWithCache(
         startColumn: block.startColumn,
         hastDigest: block.hastDigest,
         swallowedSource: block.swallowedSource,
+        foreignCtx: block.foreignCtx,
         strippedFootnoteSection: stripSection,
       });
       rendered.push({ node, key: item.key });

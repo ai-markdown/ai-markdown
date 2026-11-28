@@ -574,6 +574,28 @@ describe('renderBlocksWithCache fingerprint cache (v6)', () => {
     expect(e1?.node).toBe(e2?.node); // same ReactNode → cache hit
   });
 
+  test("an image's flattened alt misses the cache even when the fingerprint holds", () => {
+    // `[x]` defined (in another chunk, say) turns the alt `a [x] [y]` into
+    // `a x [y]`: same source, same labels, same fingerprint.
+    const plan = (source: string) => {
+      const processor = unified().use(remarkParse).use(remarkGfm).use(remarkRehype);
+      const mdast = processor.parse(source);
+      return buildBlocks(mdast as MdastRoot, processor.runSync(mdast) as HastRoot, source);
+    };
+    const before = plan('![a [x] [y]](/i) [z]\n\n[z]: /z\n');
+    const after = plan('![a [x] [y]](/i) [z]\n\n[z]: /z\n[x]: /x\n');
+    expect(before.blocks[0].foreignCtx).toBe('[["alt","a [x] [y]"]]');
+    expect(after.blocks[0].foreignCtx).toBe('[["alt","a x [y]"]]');
+    const reg = createRegistry();
+    const sym = reg.allocateSymbol('chunk');
+    const cacheRef = { current: createCache() };
+    const opts = makeOpts(reg, sym);
+    const r1 = renderBlocksWithCache(cacheRef, before.plan, before.globalCtx, opts);
+    const r2 = renderBlocksWithCache(cacheRef, after.plan, after.globalCtx, opts);
+    expect(r2[0].node).not.toBe(r1[0].node);
+    expect(renderToStaticMarkup(createElement(Fragment, null, r2[0].node))).toContain('alt="a x [y]"');
+  });
+
   test('TAINT block with changed fingerprint misses cache', () => {
     // Footnote definition included so [^x] parses as a footnoteReference.
     const source = 'See [^x].\n\n[^x]: hello';

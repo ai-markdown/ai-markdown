@@ -956,14 +956,15 @@ describe('referenceCtx — standalone key of reference-only blocks', () => {
     expect(referenceCtx(built.blocks[0], built.linkDefinitions!)).toBeUndefined();
   });
 
-  test("undefined for a block holding a copy of an earlier block's link", () => {
+  test("a copy of an earlier block's link is recorded in foreignCtx", () => {
     // parse5's adoption agency copies the `<a>` of `[r]`, still open past
-    // the nested `<a>`, into the next paragraph, position-less — with r's href.
+    // the nested `<a>`, into the next paragraph, position-less — with r's
+    // href, which no label of that block records; foreignCtx does.
     const content = 'A [te <math><a href="/z"> w  xt][r] tail\n\nB [x][y] plain\n\nC [x][y].\n\n[r]: /old\n[y]: /y\n';
     const built = plan(content);
     const block = (prefix: string) => built.blocks.find((b) => b.raw.startsWith(prefix))!;
-    expect(block('B').referencesOnly).toBeUndefined();
-    expect(referenceCtx(block('B'), built.linkDefinitions!)).toBeUndefined();
+    expect(block('B').foreignCtx).toBe('[["a",{"href":"/old"}]]');
+    expect(block('C').foreignCtx).toBeUndefined();
     expect(block('C').referencesOnly).toBe(true);
   });
 
@@ -993,6 +994,11 @@ describe('referenceCtx — standalone key of reference-only blocks', () => {
         'Pxxxx.\n\nX[^a].\n\nQ[^a].\n\n',
       ],
       ['an earlier reference became text (number)', 'P[^a].\n\nX[^b].\n\n', 'P[^z].\n\nX[^b].\n\n'],
+      [
+        'an earlier definition moved out of a definition (number)',
+        '[^a]: A\n\n    [^c]: C\n\nX[^b].\n\n',
+        '[^a]: Axxxx\n\n[^c]: C\n\nX[^b].\n\n',
+      ],
       [
         'an earlier reference moved into a definition (number)',
         '[^a]: d\n\n[^c]\n\nX[^b].\n\n',

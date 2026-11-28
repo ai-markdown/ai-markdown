@@ -4,7 +4,7 @@
  */
 import type { Element as HastElement, Root as HastRoot, RootContent as HastChild } from 'hast';
 import type { Root as MdastRoot, RootContent as MdastContent, Nodes as MdastNodes } from 'mdast';
-import { EXIT, visit } from 'unist-util-visit';
+import { visit } from 'unist-util-visit';
 import { isFootnoteSection, normalizeId, type Registry } from '@ai-markdown/engine';
 
 /**
@@ -31,9 +31,9 @@ const TAINT_TYPES: ReadonlySet<string> = new Set([
  */
 const CTX_TYPES: ReadonlySet<string> = TAINT_TYPES;
 
-/** One {@link TAINT_TYPES} node in a top-level block, in preorder, or an
- *  image whose alt text holds a bracket ({@link hasBracketAlt}). Nodes in
- *  table cells past the header's width are left out: they never render. */
+/** One {@link TAINT_TYPES} node in a top-level block, in preorder, or a raw
+ *  `html` node. Nodes in table cells past the header's width are left out:
+ *  they never render. */
 interface TaintEvent {
   node: MdastNodes;
   /** A proper ancestor (within the block) is a footnote definition: the
@@ -61,7 +61,7 @@ function taintEvents(node: MdastNodes, memo: TaintMemo): readonly TaintEvent[] {
   if (events !== undefined) return events;
   const out: TaintEvent[] = [];
   const walk = (n: MdastNodes, inFootnoteDefinition: boolean): void => {
-    if (TAINT_TYPES.has(n.type) || CTX_TYPES.has(n.type) || hasBracketAlt(n))
+    if (TAINT_TYPES.has(n.type) || CTX_TYPES.has(n.type) || n.type === 'html')
       out.push({ node: n, inFootnoteDefinition });
     if ('children' in n) {
       const under = inFootnoteDefinition || n.type === 'footnoteDefinition';
@@ -80,17 +80,6 @@ function taintEvents(node: MdastNodes, memo: TaintMemo): readonly TaintEvent[] {
   events = out;
   memo.set(node, events);
   return events;
-}
-
-/**
- * An image whose alt text holds a `[`: the alt is flattened to a string at
- * parse time, so a bracketed label in it reads `[x]` while `x` is undefined
- * and `x` once it is defined — a dependency on the definitions that leaves
- * no reference node behind. Such a block is keyed by `globalCtx`. (Every
- * such change passes through a state whose alt holds the bracket.)
- */
-function hasBracketAlt(n: MdastNodes): boolean {
-  return (n.type === 'image' || n.type === 'imageReference') && (n.alt ?? '').includes('[');
 }
 
 /** Source-level identity of one renderable hast block. */
@@ -181,6 +170,11 @@ export interface BlockInfo {
    *  footnotes in preorder, and the footer renders after the body — with or
    *  without orphan-definition protection. */
   footnotePrefix?: string;
+  /** What the block's output takes from outside its own source, read off
+   *  its hast: alt texts holding a `[` (flattened references) and the tag
+   *  and properties of elements parse5 copied in from an earlier block.
+   *  Part of the cache identity in every mode; absent when there is none. */
+  foreignCtx?: string;
   /** TAINT-block 专属：按节点类型分桶的 label set。Normalized 形态（uppercase）。
    *  Undefined when hasReference === false. */
   taintLabels?: {
@@ -483,7 +477,14 @@ export function buildBlocksWithMemo(
   for (const child of (options.contextMdast ?? mdast).children) {
     for (const event of taintEvents(child, memo)) contextEvents.push(event);
   }
+  // Where the document's first raw html starts: parse5 carries its state
+  // (open elements, insertion mode) into every block after it.
+  let firstHtmlOffset = Infinity;
   for (const { node: n } of contextEvents) {
+    if (n.type === 'html') {
+      firstHtmlOffset = Math.min(firstHtmlOffset, n.position?.start?.offset ?? -1);
+      continue;
+    }
     if (!CTX_TYPES.has(n.type)) continue;
     const at = n.position?.start?.offset;
     if (at !== undefined) taintOffsets.push(at);
@@ -515,6 +516,7 @@ export function buildBlocksWithMemo(
   const globalCtx = JSON.stringify(ctxParts);
 
   const plan: RenderItem[] = [];
+  const keyCounts = new Map<string, number>();
   const blocks: BlockInfo[] = [];
   const blockHasts: HastElement[] = [];
   let synthetic: HastElement | undefined;
@@ -536,7 +538,10 @@ export function buildBlocksWithMemo(
   for (const { node: n, inFootnoteDefinition } of contextEvents) {
     if (n.type !== 'footnoteReference' && n.type !== 'footnoteDefinition') continue;
     if (n.type === 'footnoteReference') footnoteTokenStart.set(n, footnoteSequence.length);
-    footnoteSequence += `${JSON.stringify([n.type === 'footnoteReference' ? (inFootnoteDefinition ? 'rd' : 'r') : 'd', normalizeId(String(n.identifier))])},`;
+    // Kind, label, and whether a footnote definition encloses it: a nested
+    // reference or definition takes no number of its own in the body.
+    const kind = n.type === 'footnoteReference' ? 'r' : 'd';
+    footnoteSequence += `${JSON.stringify([inFootnoteDefinition ? `${kind}d` : kind, normalizeId(String(n.identifier))])},`;
   }
   {
     const counts = new Map<string, number>();
@@ -646,7 +651,15 @@ export function buildBlocksWithMemo(
     // Only a raw-HTML block can have foreign content reparented into it by
     // rehype-raw (an unclosed container tag mid-stream); markdown-native
     // blocks derive their whole subtree from their own source range.
-    const isRawHtmlBlock = mdastNode.type === 'html' || viaRangeFallback;
+    // An element holding nodes from past its mdast node's end holds content
+    // from later blocks: parse5 reconstructed a formatting element left open
+    // in this one (`<b> </p>` wraps every following block in a `<b>` clone
+    // carrying the original TAG's position), so it maps straight to a
+    // markdown-native node yet must be digested like any raw-HTML container.
+    const mdastStart = mdastNode.position?.start?.offset ?? -1;
+    const mdastEnd = mdastNode.position?.end?.offset ?? Infinity;
+    const scan = scanBlockHast(el, mdastStart, mdastEnd);
+    const isRawHtmlBlock = mdastNode.type === 'html' || viaRangeFallback || scan.maxEnd > mdastEnd;
     let hasReference = false;
     const swallowed = isRawHtmlBlock ? scanSwallowedSubtree(el) : null;
     const footnoteRefLabels: string[] = [];
@@ -656,11 +669,11 @@ export function buildBlocksWithMemo(
     const local: [string, number, number][] = [];
     let hasLinkDefinition = false;
     let firstFootnoteRef: MdastNodes | undefined;
-    let bracketAlt = false;
+    let hasHtml = false;
     for (const { node: n } of taintEvents(mdastNode, memo)) {
-      if (hasBracketAlt(n)) {
-        hasReference = true;
-        bracketAlt = true;
+      if (n.type === 'html') {
+        hasHtml = true;
+        continue;
       }
       if (!TAINT_TYPES.has(n.type)) continue;
       hasReference = true;
@@ -762,12 +775,15 @@ export function buildBlocksWithMemo(
     const footnoteStart = firstFootnoteRef === undefined ? undefined : footnoteTokenStart.get(firstFootnoteRef);
     const referencesOnly =
       hasReference &&
-      !bracketAlt &&
       !isRawHtmlBlock &&
       !hasLinkDefinition &&
       footnoteDefLabels.length === 0 &&
       (footnoteRefLabels.length === 0 || (footnoteStart !== undefined && phantomFootnotes.size === 0)) &&
-      !holdsForeignLink(el, mdastPos.start.offset, mdastPos.end.offset);
+      // Its own raw html after earlier raw html: parse5 reads it in the
+      // state that html left (`<xmp>[r]` then `<select>[y]`), which turns
+      // on whether `[r]` resolved — no label of this block records that.
+      !(hasHtml && firstHtmlOffset < mdastPos.start.offset);
+    const foreignCtx = scan.foreignCtx;
 
     const info: BlockInfo = {
       raw: extractRaw(mdastNode, source),
@@ -783,6 +799,7 @@ export function buildBlocksWithMemo(
       ...(hastDigest !== undefined ? { hastDigest } : {}),
       ...(swallowedSource !== undefined ? { swallowedSource } : {}),
       ...(swallowed?.hasFootnoteSection ? { containsFootnoteSection: true } : {}),
+      ...(foreignCtx !== undefined ? { foreignCtx } : {}),
       ...(hasReference
         ? {
             taintLabels: {
@@ -803,7 +820,13 @@ export function buildBlocksWithMemo(
     // that share one mdast `html` node — same `mdastPos.start.offset` for
     // both, which would collide as a render key. Hast positions are unique
     // per element in the rendered tree.
-    plan.push({ kind: 'block', el, info, key: `block-${hastOffset}` });
+    // A reconstructed clone shares its original's start offset (`<p>` and
+    // the `<b>` clone after it, both at 13): number repeats so React keys
+    // stay unique among siblings.
+    const keyBase = `block-${hastOffset}`;
+    const repeat = keyCounts.get(keyBase) ?? 0;
+    keyCounts.set(keyBase, repeat + 1);
+    plan.push({ kind: 'block', el, info, key: repeat === 0 ? keyBase : `${keyBase}~${repeat}` });
   }
 
   return { plan, globalCtx, linkDefinitions, blocks, blockHasts, synthetic };
@@ -887,29 +910,66 @@ export function computeBlockFingerprint(
 
 const PLACEHOLDER_TAGS = new Set(['footnote-sup', 'cross-chunk-link', 'cross-chunk-image']);
 
+/** parse5's formatting elements: the ones it reconstructs into later
+ *  blocks and clones in the adoption agency. */
+const FORMATTING_TAGS: ReadonlySet<string> = new Set([
+  'a',
+  'b',
+  'big',
+  'code',
+  'em',
+  'font',
+  'i',
+  'nobr',
+  's',
+  'small',
+  'strike',
+  'strong',
+  'tt',
+  'u',
+]);
+
 /**
- * Does the block's output hold a link or image that is not its own? parse5
- * copies an `<a>` still open in an earlier block into this one —
- * reconstruction clones carry the original's position (outside this
- * block), adoption-agency clones carry none — and with it that block's
- * href, which no label of this block records (`A [te <math><a href=x>
- * xt][r]` puts a copy of `[r]`'s link into the next paragraph citing
- * `[y]`). Such a block keeps `globalCtx`. Any `<a>`/`<img>` without a
- * position inside the block counts, which also catches plugin-made
- * position-less links: the conservative side.
+ * One walk of a block's hast: how far into the source its nodes reach
+ * (`maxEnd`), and what its output takes from outside its own source
+ * ({@link BlockInfo.foreignCtx}; undefined when nothing).
+ *
+ * - An image whose alt text holds a `[`: the alt is flattened to a string
+ *   at parse time, so a bracketed label in it reads `[x]` while `x` is
+ *   undefined and `x` once it is defined — a dependency on definitions
+ *   (this chunk's or, coordinated, another's) that leaves no reference
+ *   node. Every such change passes through a state with the bracket, whose
+ *   alt the key then records.
+ * - An element parse5 copied in from an earlier block: a formatting element
+ *   still open there is reconstructed here (the clone carries the
+ *   original's position, outside this block) or cloned by the adoption
+ *   agency (no position) — `A [te <math><a href=x> xt][r]` puts a copy of
+ *   `[r]`'s link, href and all, into the next paragraph. Counted: any
+ *   element positioned outside the block, and a position-less formatting
+ *   element or `<img>`; other position-less elements are plugin output of
+ *   the block's own nodes (KaTeX). Its tag and properties are recorded,
+ *   urls as they were before a renderer's url transform rewrote them.
  */
-function holdsForeignLink(el: HastElement, start: number, end: number): boolean {
-  let found = false;
-  visit(el, 'element', (node: HastElement) => {
-    if (node.tagName !== 'a' && node.tagName !== 'img') return undefined;
+function scanBlockHast(
+  el: HastElement,
+  start: number,
+  end: number
+): { foreignCtx: string | undefined; maxEnd: number } {
+  const parts: unknown[] = [];
+  let maxEnd = -1;
+  visit(el, (node) => {
+    const nodeEnd = node.position?.end?.offset;
+    if (nodeEnd !== undefined && nodeEnd > maxEnd) maxEnd = nodeEnd;
+    if (node.type !== 'element') return;
+    const alt = node.properties?.alt;
+    if (node.tagName === 'img' && typeof alt === 'string' && alt.includes('[')) parts.push(['alt', alt]);
     const at = node.position?.start?.offset;
-    if (at === undefined || at < start || at >= end) {
-      found = true;
-      return EXIT;
+    if (at === undefined ? FORMATTING_TAGS.has(node.tagName) || node.tagName === 'img' : at < start || at >= end) {
+      const stash = (node.data as { originalUrls?: Record<string, unknown> } | undefined)?.originalUrls;
+      parts.push([node.tagName, stash ? { ...node.properties, ...stash } : node.properties]);
     }
-    return undefined;
   });
-  return found;
+  return { foreignCtx: parts.length > 0 ? JSON.stringify(parts) : undefined, maxEnd };
 }
 
 /**

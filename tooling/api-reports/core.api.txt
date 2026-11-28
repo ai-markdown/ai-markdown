@@ -14,6 +14,7 @@ interface BlockInfo {
     containsFootnoteSection?: boolean;
     referencesOnly?: true;
     footnotePrefix?: string;
+    foreignCtx?: string;
     taintLabels?: {
         footnoteRefLabels: string[];
         linkRefLabels: string[];
