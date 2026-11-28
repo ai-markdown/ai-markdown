@@ -37,9 +37,21 @@ try {
   await page.route('https://picsum.photos/**', (route) =>
     isPicsumImage(route.request()) ? route.fulfill({ contentType: 'image/svg+xml', body: photoFixture }) : route.abort()
   );
+  // react-scan (the dev overlay, armed in this build but not in the docs
+  // export) asks react-grab.com for its latest version once it loads. Answer
+  // that one check offline instead of reaching the network.
+  const isReactGrabVersionCheck = (req) => /^https:\/\/www\.react-grab\.com\/api\/version\?/.test(req.url());
+  await page.route('https://www.react-grab.com/**', (route) =>
+    isReactGrabVersionCheck(route.request()) ? route.fulfill({ status: 204 }) : route.abort()
+  );
   // All other remote assets remain unexpected.
   page.on('request', (req) => {
-    if (/^https?:/.test(req.url()) && new URL(req.url()).origin !== origin && !isPicsumImage(req))
+    if (
+      /^https?:/.test(req.url()) &&
+      new URL(req.url()).origin !== origin &&
+      !isPicsumImage(req) &&
+      !isReactGrabVersionCheck(req)
+    )
       errors.push(`External request: ${req.url()}`);
   });
   // The hub's links must work under a deployment prefix, not open iframe.html
