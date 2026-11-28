@@ -7,6 +7,7 @@
  * what an empty cache renders. Small by default; `CACHE_FUZZ_DOCS=250
  * CACHE_FUZZ_SEED=<n>` runs a campaign.
  */
+import { writeFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -42,6 +43,7 @@ test('block cache fuzz: a cache hit renders what a fresh render renders', () => 
     '![alt][x]',
     '![see [y]][x]',
     '![see [z]](/i)',
+    '![[^a][y]](/i)',
     '[^a]',
     '[^b]',
     '[^c]',
@@ -53,6 +55,13 @@ test('block cache fuzz: a cache hit renders what a fresh render renders', () => 
     '<a href="/h">',
     '</a>',
     '<br>',
+    '<select>',
+    '<xmp>',
+    '<td>',
+    '<table>',
+    '<style>',
+    '</style',
+    '\uFEFF',
     '`c`',
     '*e*',
     '$m$',
@@ -149,6 +158,9 @@ test('block cache fuzz: a cache hit renders what a fresh render renders', () => 
       }
     }
   }
+  // `CACHE_FUZZ_OUT=<path>` keeps every failure (prev/current frame, both
+  // renders) for triage.
+  if (env.CACHE_FUZZ_OUT && failures.length > 0) writeFileSync(env.CACHE_FUZZ_OUT, JSON.stringify(failures, null, 1));
   expect(frames).toBeGreaterThan(DOCS * 20);
   expect(failures, JSON.stringify(failures[0])).toEqual([]);
 }, 3_600_000);

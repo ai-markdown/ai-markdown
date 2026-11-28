@@ -956,6 +956,18 @@ describe('referenceCtx — standalone key of reference-only blocks', () => {
     expect(referenceCtx(built.blocks[0], built.linkDefinitions!)).toBeUndefined();
   });
 
+  test("a coordinated image placeholder's alt is recorded in foreignCtx", () => {
+    // Coordinated chunks render reference images as position-less
+    // `cross-chunk-image` placeholders; their flattened alt must be keyed too.
+    const content = 'A ![alt [x]][y] z\n\n[y]: /y\n';
+    const { mdast, hast } = runPipeline(content);
+    const p = hast.children.find((c) => c.type === 'element') as HastElement;
+    const img = p.children.find((c) => c.type === 'element' && c.tagName === 'img') as HastElement;
+    img.tagName = 'cross-chunk-image';
+    delete img.position;
+    expect(buildBlocks(mdast, hast, content).blocks[0].foreignCtx).toBe('[["alt","alt [x]"]]');
+  });
+
   test("a copy of an earlier block's link is recorded in foreignCtx", () => {
     // parse5's adoption agency copies the `<a>` of `[r]`, still open past
     // the nested `<a>`, into the next paragraph, position-less — with r's

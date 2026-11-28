@@ -658,8 +658,19 @@ export function buildBlocksWithMemo(
     // markdown-native node yet must be digested like any raw-HTML container.
     const mdastStart = mdastNode.position?.start?.offset ?? -1;
     const mdastEnd = mdastNode.position?.end?.offset ?? Infinity;
-    const scan = scanBlockHast(el, mdastStart, mdastEnd);
+    // Raw html of its own after earlier raw html: parse5 reads it in the
+    // state that html left (`<xmp>[r]` then `<select>[y]` or `<a href>`,
+    // which turn on whether `[r]` resolved) — so the block's output shape
+    // joins its identity (see scanBlockHast).
+    let ownHtml = false;
+    for (const { node: n } of taintEvents(mdastNode, memo)) if (n.type === 'html') ownHtml = true;
+    const htmlAfterHtml = ownHtml && firstHtmlOffset < mdastStart;
+    const scan = scanBlockHast(el, source, mdastStart, mdastEnd);
     const isRawHtmlBlock = mdastNode.type === 'html' || viaRangeFallback || scan.maxEnd > mdastEnd;
+    // A raw-HTML container's output is parse5's to restructure — swallowed
+    // text merged into a node whose position no longer spans it (`<div>`
+    // `<select>` then `*e` → `*e*`) — so its shape is recorded too.
+    const foreignCtx = foreignContext(scan.parts, htmlAfterHtml || scan.generatedText || isRawHtmlBlock ? el : null);
     let hasReference = false;
     const swallowed = isRawHtmlBlock ? scanSwallowedSubtree(el) : null;
     const footnoteRefLabels: string[] = [];
@@ -669,12 +680,7 @@ export function buildBlocksWithMemo(
     const local: [string, number, number][] = [];
     let hasLinkDefinition = false;
     let firstFootnoteRef: MdastNodes | undefined;
-    let hasHtml = false;
     for (const { node: n } of taintEvents(mdastNode, memo)) {
-      if (n.type === 'html') {
-        hasHtml = true;
-        continue;
-      }
       if (!TAINT_TYPES.has(n.type)) continue;
       hasReference = true;
       if (n.type === 'definition') hasLinkDefinition = true;
@@ -778,12 +784,7 @@ export function buildBlocksWithMemo(
       !isRawHtmlBlock &&
       !hasLinkDefinition &&
       footnoteDefLabels.length === 0 &&
-      (footnoteRefLabels.length === 0 || (footnoteStart !== undefined && phantomFootnotes.size === 0)) &&
-      // Its own raw html after earlier raw html: parse5 reads it in the
-      // state that html left (`<xmp>[r]` then `<select>[y]`), which turns
-      // on whether `[r]` resolved — no label of this block records that.
-      !(hasHtml && firstHtmlOffset < mdastPos.start.offset);
-    const foreignCtx = scan.foreignCtx;
+      (footnoteRefLabels.length === 0 || (footnoteStart !== undefined && phantomFootnotes.size === 0));
 
     const info: BlockInfo = {
       raw: extractRaw(mdastNode, source),
@@ -934,12 +935,21 @@ const FORMATTING_TAGS: ReadonlySet<string> = new Set([
  * (`maxEnd`), and what its output takes from outside its own source
  * ({@link BlockInfo.foreignCtx}; undefined when nothing).
  *
- * - An image whose alt text holds a `[`: the alt is flattened to a string
- *   at parse time, so a bracketed label in it reads `[x]` while `x` is
- *   undefined and `x` once it is defined — a dependency on definitions
- *   (this chunk's or, coordinated, another's) that leaves no reference
- *   node. Every such change passes through a state with the bracket, whose
- *   alt the key then records.
+ * - The whole output, positions and data aside (see the caller), when its
+ *   source alone does not determine it: a raw-HTML container; the block's
+ *   own raw html follows earlier raw html,
+ *   which parse5 reads in whatever state that html left (`<xmp>[r]` then
+ *   `<a href=/go>go</a>`: text, or a link, as `[r]` resolves or not); or
+ *   a position-less text sits under a positioned element — generated
+ *   content folded in as text (an open `<select>` turns the footnote
+ *   footer into text of the paragraph that opened it).
+ *
+ * - The alt of an image whose source holds a `[` past its opening `![`
+ *   (or that carries no position, like a coordinated placeholder): the alt
+ *   is flattened to a string at parse time, so a bracketed construct in
+ *   the description reads differently as definitions come and go (`[x]`
+ *   or `x`; `![[^f](/u)][y]` gives `^f` or `(/u)`), a dependency that
+ *   leaves no reference node.
  * - An element parse5 copied in from an earlier block: a formatting element
  *   still open there is reconstructed here (the clone carries the
  *   original's position, outside this block) or cloned by the adoption
@@ -952,24 +962,49 @@ const FORMATTING_TAGS: ReadonlySet<string> = new Set([
  */
 function scanBlockHast(
   el: HastElement,
+  source: string,
   start: number,
   end: number
-): { foreignCtx: string | undefined; maxEnd: number } {
+): { parts: unknown[]; maxEnd: number; generatedText: boolean } {
   const parts: unknown[] = [];
   let maxEnd = -1;
-  visit(el, (node) => {
+  let generatedText = false;
+  visit(el, (node, _index, parent) => {
     const nodeEnd = node.position?.end?.offset;
     if (nodeEnd !== undefined && nodeEnd > maxEnd) maxEnd = nodeEnd;
+    if (node.type === 'text') {
+      if (node.position === undefined && (parent as HastElement | undefined)?.position !== undefined)
+        generatedText = true;
+      return;
+    }
     if (node.type !== 'element') return;
-    const alt = node.properties?.alt;
-    if (node.tagName === 'img' && typeof alt === 'string' && alt.includes('[')) parts.push(['alt', alt]);
     const at = node.position?.start?.offset;
+    if (node.tagName === 'img' || node.tagName === 'cross-chunk-image') {
+      const label = at === undefined ? undefined : source.slice(at + 2, node.position!.end.offset);
+      if (label === undefined || label.includes('[')) parts.push(['alt', node.properties?.alt]);
+    }
     if (at === undefined ? FORMATTING_TAGS.has(node.tagName) || node.tagName === 'img' : at < start || at >= end) {
       const stash = (node.data as { originalUrls?: Record<string, unknown> } | undefined)?.originalUrls;
       parts.push([node.tagName, stash ? { ...node.properties, ...stash } : node.properties]);
     }
   });
-  return { foreignCtx: parts.length > 0 ? JSON.stringify(parts) : undefined, maxEnd };
+  return { parts, maxEnd, generatedText };
+}
+
+/** {@link BlockInfo.foreignCtx} from a scan's parts, plus the block's whole
+ *  output (positions and data aside) when `shapeOf` is given. */
+function foreignContext(parts: unknown[], shapeOf: HastElement | null): string | undefined {
+  const all =
+    shapeOf === null
+      ? parts
+      : [
+          ...parts,
+          [
+            'shape',
+            JSON.stringify(shapeOf, (key, value) => (key === 'position' || key === 'data' ? undefined : value)),
+          ],
+        ];
+  return all.length > 0 ? JSON.stringify(all) : undefined;
 }
 
 /**

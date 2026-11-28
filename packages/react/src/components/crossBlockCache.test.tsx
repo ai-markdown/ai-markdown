@@ -87,6 +87,55 @@ describe('block cache — dependencies outside the block', () => {
   test('a footnote section inside the clone of an inline tag left open', () =>
     check(['<b> x\n\nSee[^a].\n\n[^a]: n', '<b> x\n\nSee[^a].\n\n[^a]: na', '<b> x\n\nSee[^a].\n\n[^a]: na b']));
 
+  test('the same source after another block parses into another block type', () =>
+    check(['[x]: /u\n2. [y]\n\n[y]: /y', '-------\n2. [y]\n\n[y]: /y']));
+
+  test("earlier raw html changes how parse5 reads a reference-free block's html", () =>
+    check(['<xmp>[r]\n\n<a href="/go">go</a> *ok*\n\n', '<xmp>[r]\n\n<a href="/go">go</a> *ok*\n\n[r]: /u']));
+
+  test('an open <select> folds the footnote footer into its paragraph as text', () =>
+    check(['A <select> B[^f]\n\n[^f]: foo', 'A <select> B[^f]\n\n[^f]: foobar']));
+
+  test('an image description whose bracketed construct reparses without leaving a bracket', () =>
+    check(['See ![[^f](/u)][y].\n\n[y]: /img', 'See ![[^f](/u)][y].\n\n[y]: /img\n\n[^f]: note']));
+
+  test('an inline tag left open reopens inside the footnote section', () =>
+    check(['See[^1].\n\n[^1]: note\n\nA <a href="/a">x', 'See[^1].\n\n[^1]: note\n\nA <a href="/a">x</a>']));
+
+  test('text parse5 moves or merges without a position', () =>
+    check([
+      '<select>x\n\nSee[^a].\n\n[^a]: note',
+      '<select>x\n\nSee[^a].\n\n[^a]: note more',
+      '<select>x\n\nPara 1\n\n$a$',
+      '<select>x\n\nPara 1 and 2\n\n$a$',
+      '# <table> [^c]\n\n> <caption> <tr> [^a',
+      '# <table> [^c]\n\n> <caption> <tr> [^a] </style',
+      '<div>\n</h1> <style>\n</div>\n\n- <a href="/h"> <title> </a',
+      '<div>\n</h1> <style>\n</div>\n\n- <a href="/h"> <title> </a> </textarea',
+    ]));
+
+  test('earlier raw html that a resolved reference turns into alt text', () =>
+    check([
+      'A ![<xmp>][r]\n\nB <b>hi</b> extra',
+      'A ![<xmp>][r]\n\nB <b>hi</b> extra\n\n[r]: /r',
+      'A ![<form>][r]\n\nB <form>hi</form> extra',
+      'A ![<form>][r]\n\nB <form>hi</form> extra\n\n[r]: /r',
+    ]));
+
+  test('an image description reparsed between two bracket-free alts', () =>
+    check(['Hi ![[^a][b]](img.png)\n\n[b]: /1', 'Hi ![[^a][b]](img.png)\n\n[b]: /1\n\n[^a]: note']));
+
+  test('text streaming into a table cell inside a container', () =>
+    check([
+      '<b>x\n\n<table>\n\n- <td> a',
+      '<b>x\n\n<table>\n\n- <td> ab',
+      '<details>\n\n<table>\n\n- <td> a',
+      '<details>\n\n<table>\n\n- <td> ab',
+    ]));
+
+  test('a raw html container whose swallowed text parse5 merges', () =>
+    check(['<div>\n<select> [x][y] w w\n</div>\n\n*e', '<div>\n<select> [x][y] w w\n</div>\n\n*e*\n\n[x]: /x']));
+
   test('an inline tag left open reopens around every later block', () =>
     check(['<b>x\n\nHello', '<b>x\n\nHello world']));
 

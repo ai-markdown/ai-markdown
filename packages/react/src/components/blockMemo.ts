@@ -63,6 +63,10 @@ export interface BlockCacheEntry {
   /** Mirrors {@link BlockInfo.foreignCtx}: what the output takes from
    *  outside the block's source, in every mode. */
   foreignCtx?: string;
+  /** The block element's tag: the same source at the same position can
+   *  parse into another block type when the block before it changes
+   *  (`2. [y]` after a definition is a paragraph, after `-------` a list). */
+  tagName?: string;
   /** Whether the cached node was rendered with the swallowed footnote
    *  section STRIPPED (coordinated mode). Without it in the key the strip
    *  decision is only correct by accident — it happens to co-vary with
@@ -249,9 +253,14 @@ export function renderBlocksWithCache(
         continue;
       }
       // Standalone mode (or SSR pre-registration): cache the local section by
-      // globalCtx and where its definitions sit (the nodes a custom component
-      // receives carry their positions), and render it.
-      const sectionCtx = `${globalCtx}\n${sectionPositions(item.el)}`;
+      // globalCtx, where its definitions sit (the nodes a custom component
+      // receives carry their positions) and its whole shape — parse5 can
+      // reconstruct a formatting element left open in the body into it
+      // (`A <a href="/a">x` puts copies of the `<a>` around the footer's
+      // contents until `</a>` arrives), which neither of the others records.
+      const sectionCtx = `${globalCtx}\n${sectionPositions(item.el)}\n${JSON.stringify(item.el, (key, value) =>
+        key === 'position' || key === 'data' ? undefined : value
+      )}`;
       const cached = prev.footnoteSection;
       let node: ReactNode;
       if (cached && cached.ctx === sectionCtx) {
@@ -303,6 +312,7 @@ export function renderBlocksWithCache(
         entry.hastDigest === block.hastDigest &&
         entry.swallowedSource === block.swallowedSource &&
         entry.foreignCtx === block.foreignCtx &&
+        entry.tagName === item.el.tagName &&
         Boolean(entry.strippedFootnoteSection) === stripSection;
 
       let node: ReactNode;
@@ -329,6 +339,7 @@ export function renderBlocksWithCache(
         hastDigest: block.hastDigest,
         swallowedSource: block.swallowedSource,
         foreignCtx: block.foreignCtx,
+        tagName: item.el.tagName,
         strippedFootnoteSection: stripSection,
       });
       rendered.push({ node, key: item.key });
@@ -347,6 +358,7 @@ export function renderBlocksWithCache(
         entry.hastDigest === block.hastDigest &&
         entry.swallowedSource === block.swallowedSource &&
         entry.foreignCtx === block.foreignCtx &&
+        entry.tagName === item.el.tagName &&
         Boolean(entry.strippedFootnoteSection) === stripSection;
       const node = valid ? entry.node : renderHastSubtree(item.el, postOptions);
       bucket.push({
@@ -358,6 +370,7 @@ export function renderBlocksWithCache(
         hastDigest: block.hastDigest,
         swallowedSource: block.swallowedSource,
         foreignCtx: block.foreignCtx,
+        tagName: item.el.tagName,
         strippedFootnoteSection: stripSection,
       });
       rendered.push({ node, key: item.key });
