@@ -483,6 +483,11 @@ export function advanceIncrementalParse(
   // label). Pathological by construction — correctness over splice rate.
   const tailAndSuffix = content.slice(boundary) + phantomSuffix;
   if (tailMentionsTerminator(tailAndSuffix)) return fullPath();
+  // A tail opening with U+FEFF: when nothing is injected in front of it, the
+  // tail parse starts there and micromark takes it for a byte order mark,
+  // where the full parse reads it as content (`\uFEFF# Heading` mid-document
+  // is a paragraph, not a heading).
+  if (boundary > 0 && content.charCodeAt(boundary) === 0xfeff) return fullPath();
 
   // G5 (optimistic mode) — references may sit in the frozen prefix that a
   // phantom definition resolved last frame. Different phantom definitions

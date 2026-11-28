@@ -289,6 +289,9 @@ describe('optimistic references — release review regressions', () => {
     // Authored `<footnote-sup>` (this chain has no provenance check, so
     // sanitize keeps it): the repair exempted it wholesale and kept the old
     // href of the link inside.
+    // U+FEFF at the very start of the tail was taken for a byte order mark.
+    ['a U+FEFF opening the tail', 'See [1].\n\n\uFEFF# Heading'],
+    ['a U+FEFF opening the tail, nothing unresolved', 'See.\n\n\uFEFF# Heading'],
     ['an authored <footnote-sup> around a link', '<footnote-sup>[link][a]</footnote-sup>\n\npara\n\n[a]: https://old'],
     ['a nested definition on CR-only input', 'First [1].\r\r> [x]:\r> /u\r\rMiddle.\r\rTail [x]'],
   ])('%s', (name, doc) => {
