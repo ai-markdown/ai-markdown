@@ -2,9 +2,9 @@
  * Cache ownership and conversion to framework nodes belong to adapters.
  * See apps/docs/content/guides/architecture.md and packages/core/README.md for the contract.
  */
-import type { Element as HastElement, Root as HastRoot, RootContent as HastChild } from 'hast';
+import type { Element as HastElement, Nodes as HastNodes, Root as HastRoot, RootContent as HastChild } from 'hast';
 import type { Root as MdastRoot, RootContent as MdastContent, Nodes as MdastNodes } from 'mdast';
-import { visit } from 'unist-util-visit';
+import { EXIT, visit } from 'unist-util-visit';
 import { isFootnoteSection, normalizeId, type Registry } from '@ai-markdown/engine';
 
 /**
@@ -390,16 +390,18 @@ export function buildBlocks(
   source: string,
   options: BuildBlocksOptions = {}
 ): BuildBlocksResult {
-  return buildBlocksWithMemo(mdast, hast, source, options, new WeakMap());
+  return buildBlocksWithMemo(mdast, hast, source, options, new WeakMap(), new WeakMap());
 }
 
-/** {@link buildBlocks} reading taint nodes through `memo` ({@link TaintMemo}). */
+/** {@link buildBlocks} reading taint nodes through `memo` ({@link TaintMemo})
+ *  and block shapes through `shapes` ({@link ShapeMemo}). */
 export function buildBlocksWithMemo(
   mdast: MdastRoot,
   hast: HastRoot,
   source: string,
   options: BuildBlocksOptions,
-  memo: TaintMemo
+  memo: TaintMemo,
+  shapes: ShapeMemo
 ): BuildBlocksResult {
   const phantomFootnotes = options.phantomFootnoteLabels ?? EMPTY_LABELS;
   const mdastByOffset = new Map<number, MdastContent>();
@@ -652,10 +654,10 @@ export function buildBlocksWithMemo(
     // carrying the original TAG's position), so it maps straight to a
     // markdown-native node yet must be digested like any raw-HTML container.
     const mdastEnd = mdastNode.position?.end?.offset ?? Infinity;
-    const isRawHtmlBlock = mdastNode.type === 'html' || viaRangeFallback || hastMaxEnd(el) > mdastEnd;
+    const isRawHtmlBlock = mdastNode.type === 'html' || viaRangeFallback || holdsLaterContent(el, mdastEnd);
     // The block's whole output joins its identity: what parse5 makes of a
     // block depends on more than its source (see blockShape).
-    const foreignCtx = blockShape(el);
+    const foreignCtx = blockShape(el, shapes);
     let hasReference = false;
     const swallowed = isRawHtmlBlock ? scanSwallowedSubtree(el) : null;
     const footnoteRefLabels: string[] = [];
@@ -896,25 +898,49 @@ export function computeBlockFingerprint(
 
 const PLACEHOLDER_TAGS = new Set(['footnote-sup', 'cross-chunk-link', 'cross-chunk-image']);
 
-/** How far into the source a block's hast reaches. */
-function hastMaxEnd(el: HastElement): number {
-  let maxEnd = -1;
+/** Whether a block's hast holds content from past its source: nodes
+ *  reaching beyond `end`, or the synthetic footnote section, which an
+ *  inline scope barrier left open (`A <button>x`) keeps inside the
+ *  paragraph — its items may sit before the paragraph, its section and list
+ *  carry no position at all. */
+function holdsLaterContent(el: HastElement, end: number): boolean {
+  let found = false;
   visit(el, (node) => {
-    const nodeEnd = node.position?.end?.offset;
-    if (nodeEnd !== undefined && nodeEnd > maxEnd) maxEnd = nodeEnd;
+    if ((node.position?.end?.offset ?? -1) > end || (node.type === 'element' && isFootnoteSection(node))) {
+      found = true;
+      return EXIT;
+    }
   });
-  return maxEnd;
+  return found;
 }
 
-/** Shapes already serialized, by element. The incremental engine carries a
- *  frozen block's hast over as the same object, unchanged, so a carried
- *  block costs a lookup; a block it reparses or repairs is a new object. */
-const SHAPES = new WeakMap<HastElement, string>();
+/** Shapes already serialized, by element, for one planner: the incremental
+ *  engine carries a frozen block's hast over as the same object, unchanged,
+ *  so a carried block costs a lookup; a block it reparses or repairs is a
+ *  new object. */
+export type ShapeMemo = WeakMap<HastElement, string>;
 
 /**
- * {@link BlockInfo.foreignCtx}: the block's whole output, positions and
- * `data` aside, with urls as they were before a renderer's url transform
- * rewrote them in place (`data.originalUrls`).
+ * A hast subtree's output as a string: every node, its position and
+ * properties, with `data` dropped and urls as they were before a renderer's
+ * url transform rewrote them in place (`data.originalUrls`). Two subtrees
+ * with the same shape render the same, `node` positions included.
+ */
+export function hastShape(node: HastNodes): string {
+  return JSON.stringify(node, function (this: { data?: unknown }, key: string, value: unknown) {
+    if (key === 'data') return undefined;
+    if (key === 'properties') {
+      // Serialized on its own: a property named `data` or `position` is an
+      // attribute, not node metadata.
+      const stash = (this.data as { originalUrls?: Record<string, unknown> } | undefined)?.originalUrls;
+      return JSON.stringify(stash ? { ...(value as object), ...stash } : value);
+    }
+    return value;
+  });
+}
+
+/**
+ * {@link BlockInfo.foreignCtx}: the block's {@link hastShape}.
  *
  * The source alone does not determine what a block renders, and every
  * per-case key for what it takes from elsewhere has had holes:
@@ -930,27 +956,21 @@ const SHAPES = new WeakMap<HastElement, string>();
  *   description reads differently as definitions come and go (`[x]` or
  *   `x`; `![[^f](/u)][y]` gives `^f` or `(/u)`);
  * - the same source after another block parses into another block type
- *   (`2. [y]` under `-------`).
+ *   (`2. [y]` under `-------`), or ends elsewhere (a phantom fence closer
+ *   removed).
  * The output itself covers them all.
  *
  * Set `globalThis.__AIM_VERIFY_BLOCK_SHAPES__` (tests) to reserialize on
  * every lookup and throw when a carried element changed in place.
  */
-function blockShape(el: HastElement): string {
-  const known = SHAPES.get(el);
+function blockShape(el: HastElement, shapes: ShapeMemo): string {
+  const known = shapes.get(el);
   if (known !== undefined && !(globalThis as { __AIM_VERIFY_BLOCK_SHAPES__?: boolean }).__AIM_VERIFY_BLOCK_SHAPES__)
     return known;
-  const shape = JSON.stringify(el, function (this: { data?: unknown }, key: string, value: unknown) {
-    if (key === 'position' || key === 'data') return undefined;
-    if (key === 'properties') {
-      const stash = (this.data as { originalUrls?: Record<string, unknown> } | undefined)?.originalUrls;
-      return stash ? { ...(value as object), ...stash } : value;
-    }
-    return value;
-  });
+  const shape = hastShape(el);
   if (known !== undefined && known !== shape)
     throw new Error(`block-memo: a carried hast block changed in place:\n${known}\n${shape}`);
-  SHAPES.set(el, shape);
+  shapes.set(el, shape);
   return shape;
 }
 

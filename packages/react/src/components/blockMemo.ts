@@ -9,6 +9,7 @@ import { renderHastSubtree, type Options } from './markdown';
 import {
   isFootnoteSection,
   hasMdastSource,
+  hastShape,
   computeBlockFingerprint,
   referenceCtx,
   type BuildBlocksResult,
@@ -156,22 +157,6 @@ function withoutFootnoteSection(el: HastElement): HastElement {
   return prune(el);
 }
 
-/** Start line, column and offset of each list item of a footnote section. */
-function sectionPositions(section: HastElement): string {
-  const starts: number[] = [];
-  const visitItems = (node: HastElement): void => {
-    for (const child of node.children) {
-      if (child.type !== 'element') continue;
-      if (child.tagName === 'li') {
-        const start = child.position?.start;
-        starts.push(start?.line ?? -1, start?.column ?? -1, start?.offset ?? -1);
-      } else visitItems(child);
-    }
-  };
-  visitItems(section);
-  return starts.join(',');
-}
-
 /** Placeholder tags the coordinated pipeline bakes chunk-local facts into. */
 /**
  * Render the document plan with cache lookup + atomic Cache replacement.
@@ -253,14 +238,13 @@ export function renderBlocksWithCache(
         continue;
       }
       // Standalone mode (or SSR pre-registration): cache the local section by
-      // globalCtx, where its definitions sit (the nodes a custom component
-      // receives carry their positions) and its whole shape — parse5 can
-      // reconstruct a formatting element left open in the body into it
-      // (`A <a href="/a">x` puts copies of the `<a>` around the footer's
-      // contents until `</a>` arrives), which neither of the others records.
-      const sectionCtx = `${globalCtx}\n${sectionPositions(item.el)}\n${JSON.stringify(item.el, (key, value) =>
-        key === 'position' || key === 'data' ? undefined : value
-      )}`;
+      // globalCtx and its whole shape, positions included (the nodes a custom
+      // component receives carry them) — parse5 can reconstruct a formatting
+      // element left open in the body into it (`A <a href="/a">x` puts copies
+      // of the `<a>` around the footer's contents until `</a>` arrives). Urls
+      // are read as they were before the url transform rewrote this carried
+      // tree in place on an earlier render.
+      const sectionCtx = `${globalCtx}\n${hastShape(item.el)}`;
       const cached = prev.footnoteSection;
       let node: ReactNode;
       if (cached && cached.ctx === sectionCtx) {

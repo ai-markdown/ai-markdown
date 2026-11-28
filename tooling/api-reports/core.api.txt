@@ -62,6 +62,7 @@ interface BuildBlocksResult {
 export declare function buildBlocks(mdast: Root$1, hast: Root, source: string, options?: BuildBlocksOptions): BuildBlocksResult;
 export declare function referenceCtx(info: BlockInfo, linkDefinitions: NonNullable<BuildBlocksResult['linkDefinitions']>): string | undefined;
 export declare function computeBlockFingerprint(taintLabels: NonNullable<BlockInfo['taintLabels']>, registry: Registry, thisChunkSym: symbol, clobberPrefix: string): string;
+export declare function hastShape(node: Nodes): string;
 type BlockPlanner = (mdast: Root$1, hast: Root, source: string, options?: BuildBlocksOptions) => BuildBlocksResult;
 export declare function createBlockPlanner(): BlockPlanner;
 interface ContributionRegistry {

@@ -5,6 +5,7 @@ export {
   computeHtmlBlockDigest,
   computeHtmlBlockDigestWithExtent,
   hasMdastSource,
+  hastShape,
   isFootnoteSection,
   referenceCtx,
 } from './blockPlan';

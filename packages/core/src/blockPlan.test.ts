@@ -20,7 +20,19 @@ import {
   isFootnoteSection,
   hasMdastSource,
   referenceCtx,
+  buildBlocksWithMemo,
 } from './blockPlan';
+
+/** Properties of every `tag` element in a block shape (`BlockInfo.foreignCtx`). */
+function propsIn(shape: string | undefined, tag: string): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  const walk = (node: { tagName?: string; properties?: string; children?: unknown[] }): void => {
+    if (node.tagName === tag) out.push(JSON.parse(node.properties!) as Record<string, unknown>);
+    for (const child of node.children ?? []) walk(child as typeof node);
+  };
+  walk(JSON.parse(shape!) as Parameters<typeof walk>[0]);
+  return out;
+}
 import { createRegistry } from '@ai-markdown/engine';
 import { visit } from 'unist-util-visit';
 
@@ -965,12 +977,12 @@ describe('referenceCtx — standalone key of reference-only blocks', () => {
     const img = p.children.find((c) => c.type === 'element' && c.tagName === 'img') as HastElement;
     img.tagName = 'cross-chunk-image';
     delete img.position;
-    expect(buildBlocks(mdast, hast, content).blocks[0].foreignCtx).toContain(
-      '"tagName":"cross-chunk-image","properties":{"src":"/y","alt":"alt [x]"}'
-    );
+    expect(propsIn(buildBlocks(mdast, hast, content).blocks[0].foreignCtx, 'cross-chunk-image')).toEqual([
+      { src: '/y', alt: 'alt [x]' },
+    ]);
   });
 
-  test('foreignCtx is the block shape: urls before a url transform, no positions', () => {
+  test('foreignCtx is the block shape: urls before a url transform, positions, no data', () => {
     const content = 'See [go](/go).\n';
     const { mdast, hast } = runPipeline(content);
     const p = hast.children.find((c) => c.type === 'element') as HastElement;
@@ -980,7 +992,37 @@ describe('referenceCtx — standalone key of reference-only blocks', () => {
     a.properties.href = '/go?t=1';
     a.data = { originalUrls: { href: '/go' } } as HastElement['data'];
     expect(buildBlocks(mdast, hast, content).blocks[0].foreignCtx).toBe(before);
-    expect(before).not.toContain('position');
+    expect(propsIn(before, 'a')).toEqual([{ href: '/go' }]);
+    expect(JSON.parse(before!)).toHaveProperty('position.end.offset', content.length - 1);
+    expect(JSON.parse(before!)).not.toHaveProperty('data');
+  });
+
+  test('an attribute named data or position is part of the shape', () => {
+    const content = 'See [go](/go).\n';
+    const { mdast, hast } = runPipeline(content);
+    const p = hast.children.find((c) => c.type === 'element') as HastElement;
+    const a = p.children.find((c) => c.type === 'element') as HastElement;
+    a.properties.data = '1';
+    a.properties.position = 'x';
+    expect(propsIn(buildBlocks(mdast, hast, content).blocks[0].foreignCtx, 'a')).toEqual([
+      { href: '/go', data: '1', position: 'x' },
+    ]);
+  });
+
+  test('buildBlocks reads a caller-owned tree afresh on every call', () => {
+    const content = 'Hello\n';
+    const { mdast, hast } = runPipeline(content);
+    const before = buildBlocks(mdast, hast, content).blocks[0].foreignCtx;
+    (hast.children.find((c) => c.type === 'element') as HastElement).properties.title = 'edited';
+    expect(buildBlocks(mdast, hast, content).blocks[0].foreignCtx).not.toBe(before);
+  });
+
+  test('a paragraph an open scope barrier makes hold the footnote section', () => {
+    // `<button>` keeps the paragraph open, so parse5 puts the footer inside
+    // it; its items point back before the paragraph.
+    const built = plan('[^a]: note\n\nSee[^a].\n\nA <button>x');
+    const block = built.blocks.find((b) => b.raw.startsWith('A '))!;
+    expect(block.containsFootnoteSection).toBe(true);
   });
 
   test('verification catches a carried block changed in place', () => {
@@ -990,10 +1032,12 @@ describe('referenceCtx — standalone key of reference-only blocks', () => {
     const was = g.__AIM_VERIFY_BLOCK_SHAPES__;
     try {
       g.__AIM_VERIFY_BLOCK_SHAPES__ = true;
-      buildBlocks(mdast, hast, content);
+      const shapes = new WeakMap<HastElement, string>();
+      const build = () => buildBlocksWithMemo(mdast, hast, content, {}, new WeakMap(), shapes);
+      build();
       const p = hast.children.find((c) => c.type === 'element') as HastElement;
       p.children.push({ type: 'text', value: '!' });
-      expect(() => buildBlocks(mdast, hast, content)).toThrow(/changed in place/);
+      expect(build).toThrow(/changed in place/);
     } finally {
       g.__AIM_VERIFY_BLOCK_SHAPES__ = was;
     }
@@ -1006,8 +1050,8 @@ describe('referenceCtx — standalone key of reference-only blocks', () => {
     const content = 'A [te <math><a href="/z"> w  xt][r] tail\n\nB [x][y] plain\n\nC [x][y].\n\n[r]: /old\n[y]: /y\n';
     const built = plan(content);
     const block = (prefix: string) => built.blocks.find((b) => b.raw.startsWith(prefix))!;
-    expect(block('B').foreignCtx).toContain('"href":"/old"');
-    expect(block('C').foreignCtx).not.toContain('"href":"/old"');
+    expect(propsIn(block('B').foreignCtx, 'a')).toContainEqual({ href: '/old' });
+    expect(propsIn(block('C').foreignCtx, 'a')).not.toContainEqual({ href: '/old' });
     expect(block('C').referencesOnly).toBe(true);
   });
 

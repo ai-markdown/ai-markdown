@@ -47,9 +47,30 @@ const base: PipelineFrameOptions = {
   mathFlow: true,
 };
 
-function check(frames: string[], post: PostOptions = {}): void {
+/** Components that print the source position of the node they render. */
+const positioned = Object.fromEntries(
+  ['p', 'a', 'b', 'i', 'li', 'pre', 'code', 'strong', 'img', 'h1', 'td'].map((tag) => [
+    tag,
+    (props: {
+      node?: { position?: { start: { offset?: number }; end: { offset?: number } } };
+      children?: ReactNode;
+    }) => {
+      const { node, children, ...rest } = props;
+      const at = node?.position ? `${node.position.start.offset}-${node.position.end.offset}` : '-';
+      return createElement(tag, { ...rest, 'data-at': at }, children);
+    },
+  ])
+);
+
+function check(frames: string[], post: PostOptions = {}, overrides: Partial<PipelineFrameOptions> = {}): void {
+  checkWith(frames, post, overrides);
+  // Again with components that see positions, as a custom component does.
+  checkWith(frames, { ...post, components: { ...positioned, ...post.components } }, overrides);
+}
+
+function checkWith(frames: string[], post: PostOptions, overrides: Partial<PipelineFrameOptions>): void {
   for (const mode of [true, 'conservative', false] as const) {
-    const options = { ...base, incrementalParse: mode };
+    const options = { ...base, ...overrides, incrementalParse: mode };
     const session = createPipelineSession();
     const planner = createBlockPlanner();
     const cacheRef = { current: createCache() };
@@ -165,6 +186,41 @@ describe('block cache — dependencies outside the block', () => {
       'A ![<strong>][r] tail\n\nB [x][y]</strong> plain\n\n[y]: /y\n',
       'A ![<strong>][r] tail\n\nB [x][y]</strong> plain\n\n[y]: /y\n[r]: /r\n',
     ]));
+
+  test('a footnote section rendered twice under a url transform, then edited', () =>
+    // The second render reads the carried section after the transform
+    // rewrote it in place; its key must still hold the source urls.
+    check(
+      [
+        'See[^1].\n\n[^1]: note\n\nA <a href="/a">x',
+        'See[^1].\n\n[^1]: note\n\nA <a href="/a">x',
+        'See[^1].\n\n[^1]: note\n\nA <a href="/ax">x',
+      ],
+      { urlTransform: (url) => (url.startsWith('/') ? `${url}x` : url) }
+    ));
+
+  test('an attribute named data', () =>
+    check(
+      ['A <b data="a">x\n\nB y</b>', 'A <b data="b">x\n\nB y</b>'],
+      {},
+      {
+        rehypePlugins: buildCoreRehypePlugins(
+          { ...sanitizeSchema, attributes: { ...sanitizeSchema.attributes, b: ['data'] } },
+          'r-'
+        ),
+      }
+    ));
+
+  test('a footnote section an open scope barrier keeps inside a paragraph', () =>
+    check([
+      '[^a]: note\n\n\n\nA <button>x',
+      '\n\n[^a]: note\n\nA <button>x',
+      '[^a]: note\n\n\n\n<details>\n\nHi',
+      '\n\n[^a]: note\n\n<details>\n\nHi',
+    ]));
+
+  test('an element parse5 copied in moves while its block stays put', () =>
+    check(['A <i><style>xx\n\nB', 'AA <i><style>x\n\nB']));
 
   test('a block the url transform rewrote in place still hits the cache', () => {
     // The render rewrites the carried hast's urls in place; the block's shape
