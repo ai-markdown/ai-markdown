@@ -229,6 +229,26 @@ describe('repairReferenceValues — direct', () => {
     expect(isEqual(result!.children, expected.children)).toBe(true);
   });
 
+  test('runs only the to-hast half of the pipeline, never the remark plugins again', () => {
+    // The caller hands in its full option set; the frozen nodes were already
+    // transformed, and are shared with the retained state.
+    const doc = (url: string) => `Cite [2].\n\nPlain.\n\n[2]: ${url}\n`;
+    const old = runFullWith(doc('/tw'), options);
+    const next = runFullWith(doc('/two'), options);
+    let transforms = 0;
+    const result = repairReferenceValues({
+      mdast: next.mdast as MdastRoot,
+      hast: old.hast as never,
+      prefixCount: 2,
+      previous: signatureOfTree(old.mdast as MdastRoot).table,
+      current: signatureOfTree(next.mdast as MdastRoot).table,
+      source: doc('/two'),
+      pipeline: { ...options, remarkPlugins: [() => () => void (transforms += 1)] } as AdvanceOptions,
+    });
+    expect(result).not.toBeNull();
+    expect(transforms).toBe(0);
+  });
+
   test('refuses a block that earlier raw html leaks into', () => {
     // parse5 reopens the unclosed <a> inside the heading on a full parse.
     const doc = (url: string) => `x <a href="/q">\n\n# t [2]\n\n[2]: ${url}\n`;

@@ -286,7 +286,14 @@ export function repairReferenceValues(input: ReferenceRepairInput): HastRoot | n
     defs.push(def);
   }
   const blocks = affected.map((i) => children[i]);
-  const processor = createProcessor({ remarkPlugins: [], ...input.pipeline });
+  // Only the to-hast half: callers hand in their full option set, whose
+  // remark plugins already ran on these nodes and must not run on them again
+  // (retained nodes are never mutated, and a transform need not be
+  // idempotent).
+  const processor = createProcessor({
+    rehypePlugins: input.pipeline.rehypePlugins,
+    remarkRehypeOptions: input.pipeline.remarkRehypeOptions,
+  });
   const rendered = processor.runSync(
     { type: 'root', children: [...defs, ...blocks] },
     createFile({ children: input.source })
