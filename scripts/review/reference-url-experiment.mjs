@@ -35,6 +35,12 @@
  *      rest — compared with the previous frame's. Measured as hast → JSX
  *      (`toJsxRuntime`) over each set — React's reconcile and commit come
  *      on top and scale with the same block counts.
+ *
+ * c. The same stream on corpus variants whose blocks hold what the repair
+ *    witnesses instead of refusing: a `<br>` in table cells, closed inline
+ *    html in prose, footnote references in citing prose (numbered by the
+ *    document, not the block). Per variant: how many url/title frames the
+ *    engine spliced, and its median time on them.
  */
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -209,3 +215,52 @@ for (const r of results)
       `${(median(r.shippedShare) * 100).toFixed(0)}%`,
     ].join('\t')
   );
+
+/** Deterministic variants of the corpus blocks (section c). */
+function variants() {
+  let seed = 11;
+  const r = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  const prose = (block) => !/^(\||```|\$\$|#)/.test(block);
+  return {
+    plain: (blocks) => blocks,
+    'table <br>': (blocks) =>
+      blocks.map((block) =>
+        block.startsWith('|') && r() < 0.5 ? block.replace(/\| see \[2\] \|/, '| see [2]<br>more |') : block
+      ),
+    'inline html': (blocks) =>
+      blocks.map((block) => (prose(block) && r() < 0.1 ? block.replace('.', ' <kbd>Ctrl</kbd>.') : block)),
+    footnotes: (blocks) => [
+      ...blocks.map((block) => (prose(block) && r() < 0.15 ? block.replace('.', '[^n1].') : block)),
+      '[^n1]: A footnote.',
+    ],
+  };
+}
+
+console.log('\nc. url/title frames on corpus variants');
+console.log('corpus\tvariant\turl/title frames\tspliced\tengine ms');
+for (const kb of [20, 80]) {
+  for (const [name, transform] of Object.entries(variants())) {
+    const body = transform(buildBlocks(kb * 1024)).join('\n\n') + '\n\n## References\n\n';
+    const list = referenceList();
+    let state = null;
+    let previous = null;
+    let spliced = 0;
+    const ms = [];
+    for (let i = 0; i < list.length; i++) {
+      const content = body + list.slice(0, i + 1);
+      const [t, result] = time(() => engine.advanceIncrementalParse(state, content, advanceOptions));
+      state = result.nextState;
+      const table = definitionTable(result.mdast);
+      const valueFrame =
+        previous !== null &&
+        table.size === previous.size &&
+        [...table.keys()].every((key) => previous.has(key)) &&
+        [...table].some(([key, value]) => previous.get(key) !== value);
+      previous = table;
+      if (!valueFrame) continue;
+      ms.push(t);
+      if (result.usedIncremental) spliced += 1;
+    }
+    console.log(`${kb} KB\t${name}\t${ms.length}\t${spliced}\t${median(ms).toFixed(2)}`);
+  }
+}

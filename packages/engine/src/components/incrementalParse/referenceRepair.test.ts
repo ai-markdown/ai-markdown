@@ -7,12 +7,12 @@
  *
  * Non-vacuity, per scenario: the stream has frames whose definitions
  * changed only in value, and the expected share of them spliced (the
- * repair ran) — or, for the scenarios whose blocks the repair must refuse,
- * none of them did.
+ * repair ran and its witness held) — or, for the scenarios whose blocks the
+ * repair must refuse, none of them did.
  */
 import { describe, expect, test } from 'vitest';
 import isEqual from 'lodash-es/isEqual';
-import type { Root as HastRoot } from 'hast';
+import type { Element, Root as HastRoot, Text } from 'hast';
 import type { Root as MdastRoot } from 'mdast';
 
 import { advanceIncrementalParse, type AdvanceOptions, type IncrementalParseState } from './advanceIncrementalParse';
@@ -107,6 +107,42 @@ describe('reference repair — url/title-only frames splice and equal a full par
   });
 });
 
+describe('reference repair — raw html and footnotes, witnessed', () => {
+  // The fresh block must agree with its previous rendering everywhere but
+  // the repointed references; these blocks do, so every value frame splices.
+  test.each([
+    ['closed raw html in the cited block', 'Cite [2] <b>bold</b> and <kbd>K</kbd>.\n\nMiddle.\n\n[2]: /two-and-more\n'],
+    [
+      'a <br> in a cited table cell',
+      '| a | b |\n| - | - |\n| [2]<br>more | x<br>y |\n\nMiddle.\n\n[2]: /two-and-more\n',
+    ],
+    [
+      'closed raw html in an earlier uncited block',
+      'Intro <sup>1</sup> and <br> here.\n\nCite [2].\n\nMiddle.\n\n[2]: /two-and-more\n',
+    ],
+    [
+      'footnote references in the cited blocks (numbering kept)',
+      'Claim[^a] cites [2].\n\nAgain[^b][^a] and ![i][2].\n\nMiddle.\n\n[^b]: bee\n\n[^a]: note\n\n[2]: /two-and-more\n',
+    ],
+    [
+      // Alone, the cited block would number [^a] 1; in the document it is 2.
+      'a footnote numbered by an earlier uncited block',
+      'First[^z] and [^a].\n\nCite[^a] and [2].\n\nMiddle.\n\n[^z]: zed\n\n[^a]: note\n\n[2]: /two-and-more\n',
+    ],
+    [
+      'a footnote reference and raw html in one cited block',
+      'See[^a] <b>[2]</b> now.\n\nMiddle.\n\n[^a]: note <i>it</i>\n\n[2]: /two-and-more "T"\n',
+    ],
+  ])('%s', (name, doc) => {
+    for (const config of CONFIGS) {
+      const stats = stream(name, doc, optionsFor(config));
+      expect(stats.valueFrames).toBeGreaterThan(3);
+      expect(stats.repaired).toBe(stats.valueFrames);
+      expect(stats.replaced).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe('reference repair — blocks it must refuse are parsed in full', () => {
   // Each document's cited block depends on more than itself and its
   // definitions; the value frames must all be full parses (and still equal).
@@ -117,11 +153,14 @@ describe('reference repair — blocks it must refuse are parsed in full', () => 
       'raw html closed after the cited block',
       'x <a href="/q">\n\n# t [2]\n\n</a>\n\nMiddle.\n\nMore.\n\n[2]: #heading-two\n',
     ],
+    // The unclosed <b> is reopened inside the cited paragraph: the witness
+    // sees a node positioned outside the block.
     ['raw html in an earlier uncited block', '<b>x\n\nCite [2].\n\n</b>\n\nMiddle.\n\nMore.\n\n[2]: /two-and-more\n'],
-    ['raw html in the cited block', 'Cite [2] <b>bold</b>.\n\nMiddle.\n\n[2]: /two-and-more\n'],
+    // The footer renders the definition's [2]; the block's own hast does
+    // not hold it, so only the refusal keeps the footer from going stale.
     [
-      'a footnote reference in the cited block',
-      'Claim[^a] cites [2].\n\nMiddle.\n\n[^a]: note\n\n[2]: /two-and-more\n',
+      'a footnote definition citing the label in the cited block',
+      '> Quote.\n>\n> [^a]: note [2]\n\nUse[^a].\n\nMiddle.\n\n[2]: /two-and-more\n',
     ],
   ])('%s', (_, doc) => {
     for (const config of CONFIGS) {
@@ -135,7 +174,9 @@ describe('reference repair — blocks it must refuse are parsed in full', () => 
 describe('reference repair — coordinated mode', () => {
   test.each(CONFIGS)('local definitions stream while phantom ones stay [$label]', (config) => {
     const url = 'https://example.test/local';
-    const doc = `Uses [SPEC] and note[^A1].\n\nOnly [local] and [SPEC] here.\n\nPlain.\n\n[local]: ${url}\n`;
+    // The cited block also holds the second [^A1]: its placeholder's
+    // occurrence number is the document's (2), not the block's own (1).
+    const doc = `Uses [SPEC] and note[^A1].\n\nOnly [local], [SPEC] and[^A1] here.\n\nPlain.\n\n[local]: ${url}\n`;
     const frames: FramePair[] = codePointSnapshots(doc, 1).map((content) => ({
       content,
       footnotes: ['A1'],
@@ -192,6 +233,176 @@ describe('repairReferenceValues — direct', () => {
     // parse5 reopens the unclosed <a> inside the heading on a full parse.
     const doc = (url: string) => `x <a href="/q">\n\n# t [2]\n\n[2]: ${url}\n`;
     expect(repair(doc('#tw'), doc('#two'), 2).result).toBeNull();
+  });
+
+  test('refuses when a copy of a repointed link turns up in another block', () => {
+    // What parse5 does with a raw end tag inside a link's text: later text
+    // reopens a copy of the <a>, positioned at the original. Simulated on the
+    // old hast — the witness of the cited block itself still holds.
+    const doc = (url: string) => `Cite [2] <b>b</b>.\n\nNext.\n\n[2]: ${url}\n`;
+    const old = runFullWith(doc('/tw'), options);
+    const oldHast = old.hast as HastRoot;
+    const cited = oldHast.children[0] as Element;
+    const link = cited.children.find((node): node is Element => node.type === 'element' && node.tagName === 'a')!;
+    const next = oldHast.children.find(
+      (node): node is Element => node.type === 'element' && node !== cited && node.tagName === 'p'
+    )!;
+    const leaked: HastRoot = {
+      ...oldHast,
+      children: oldHast.children.map((node) =>
+        node === next ? { ...next, children: [{ ...link, children: [...link.children] }, ...next.children] } : node
+      ),
+    };
+    const after = runFullWith(doc('/two'), options);
+    const input = {
+      mdast: after.mdast as MdastRoot,
+      prefixCount: 2,
+      previous: signatureOfTree(old.mdast as MdastRoot).table,
+      current: signatureOfTree(after.mdast as MdastRoot).table,
+      source: doc('/two'),
+      pipeline: options,
+    };
+    // Non-vacuity: without the copy the same frame repairs.
+    expect(repairReferenceValues({ ...input, hast: oldHast })).not.toBeNull();
+    expect(repairReferenceValues({ ...input, hast: leaked })).toBeNull();
+  });
+
+  // The witness compares the fresh block with its previous rendering
+  // exactly; each tamper below is a difference no repointed reference
+  // explains. The engine's chain renders blocks locally, so streams cannot
+  // produce these; a rehype plugin that reads beyond its block could.
+  describe('the witness refuses any other difference', () => {
+    const doc = (url: string) => `Cite [2] and <b>bold</b> text.\n\nNext.\n\n[2]: ${url}\n`;
+    const old = runFullWith(doc('/tw'), options);
+    const after = runFullWith(doc('/two'), options);
+    const input = {
+      mdast: after.mdast as MdastRoot,
+      prefixCount: 2,
+      previous: signatureOfTree(old.mdast as MdastRoot).table,
+      current: signatureOfTree(after.mdast as MdastRoot).table,
+      source: doc('/two'),
+      pipeline: options,
+    };
+    const oldHast = old.hast as HastRoot;
+    const cited = oldHast.children[0] as Element;
+    const bold = cited.children.findIndex((node) => node.type === 'element' && node.tagName === 'b');
+    const withCited = (next: Element): HastRoot => ({
+      ...oldHast,
+      children: oldHast.children.map((node) => (node === cited ? next : node)),
+    });
+    const withBold = (change: (b: Element) => Element) =>
+      withCited({
+        ...cited,
+        children: cited.children.map((node, i) => (i === bold ? change(node as Element) : node)),
+      });
+
+    test('untampered, the frame repairs into a full parse (non-vacuity)', () => {
+      const result = repairReferenceValues({ ...input, hast: oldHast });
+      expect(result).not.toBeNull();
+      expect(isEqual(result!.children, (after.hast as HastRoot).children)).toBe(true);
+    });
+    test.each([
+      ['a property', () => withBold((b) => ({ ...b, properties: { className: ['x'] } }))],
+      ['a text value', () => withBold((b) => ({ ...b, children: [{ ...(b.children[0] as Text), value: 'BOLD' }] }))],
+      [
+        'a position',
+        () =>
+          withBold((b) => ({
+            ...b,
+            position: { start: { ...b.position!.start, offset: 1 }, end: b.position!.end },
+          })),
+      ],
+      ['an extra child', () => withBold((b) => ({ ...b, children: [...b.children, { type: 'text', value: '' }] }))],
+      ['a missing child', () => withBold((b) => ({ ...b, children: [] }))],
+      [
+        // What an earlier unclosed tag leaves: a node from outside the block,
+        // which the fresh rendering holds too when the leak is in the batch.
+        'a node positioned outside the block',
+        () =>
+          withBold((b) => ({
+            ...b,
+            position: {
+              start: { line: 9, column: 1, offset: 900 },
+              end: { line: 9, column: 2, offset: 901 },
+            },
+          })),
+      ],
+    ])('%s', (_, tamper) => {
+      expect(repairReferenceValues({ ...input, hast: tamper() })).toBeNull();
+    });
+  });
+
+  test('refuses a position-less <a> in another frozen block', () => {
+    // The adoption agency's copies of a link carry no position at all.
+    const doc = (url: string) => `Cite [2] <b>b</b>.\n\nNext.\n\n[2]: ${url}\n`;
+    const old = runFullWith(doc('/tw'), options);
+    const after = runFullWith(doc('/two'), options);
+    const oldHast = old.hast as HastRoot;
+    const next = oldHast.children.find(
+      (node): node is Element => node.type === 'element' && node.tagName === 'p' && node !== oldHast.children[0]
+    )!;
+    const copy: Element = { type: 'element', tagName: 'a', properties: { href: '/tw' }, children: [] };
+    const leaked: HastRoot = {
+      ...oldHast,
+      children: oldHast.children.map((node) =>
+        node === next ? { ...next, children: [copy, ...next.children] } : node
+      ),
+    };
+    const input = {
+      mdast: after.mdast as MdastRoot,
+      prefixCount: 2,
+      previous: signatureOfTree(old.mdast as MdastRoot).table,
+      current: signatureOfTree(after.mdast as MdastRoot).table,
+      source: doc('/two'),
+      pipeline: options,
+    };
+    expect(repairReferenceValues({ ...input, hast: oldHast })).not.toBeNull();
+    expect(repairReferenceValues({ ...input, hast: leaked })).toBeNull();
+  });
+
+  test('exempts only the footnote <sup>, not a paragraph sharing its span', () => {
+    // The quote's second paragraph is nothing but `[^a]`: its <p> has the
+    // reference's span. A copy of the link inside it must still be seen.
+    const doc = (url: string) => `> Cite [2] <b>b</b>.\n>\n> [^a]\n\nNext.\n\n[^a]: note\n\n[2]: ${url}\n`;
+    const old = runFullWith(doc('/tw'), options);
+    const after = runFullWith(doc('/two'), options);
+    const oldHast = old.hast as HastRoot;
+    const quote = oldHast.children[0] as Element;
+    const only = quote.children.filter((node): node is Element => node.type === 'element' && node.tagName === 'p')[1];
+    const copy: Element = { type: 'element', tagName: 'a', properties: { href: '/tw' }, children: [] };
+    const tampered: HastRoot = {
+      ...oldHast,
+      children: oldHast.children.map((node) =>
+        node === quote
+          ? {
+              ...quote,
+              children: quote.children.map((c) => (c === only ? { ...only, children: [copy, ...only.children] } : c)),
+            }
+          : node
+      ),
+    };
+    const input = {
+      mdast: after.mdast as MdastRoot,
+      prefixCount: 2,
+      previous: signatureOfTree(old.mdast as MdastRoot).table,
+      current: signatureOfTree(after.mdast as MdastRoot).table,
+      source: doc('/two'),
+      pipeline: options,
+    };
+    const untampered = repairReferenceValues({ ...input, hast: oldHast });
+    expect(untampered).not.toBeNull();
+    expect(isEqual(untampered!.children[0], (after.hast as HastRoot).children[0])).toBe(true);
+    expect(repairReferenceValues({ ...input, hast: tampered })).toBeNull();
+  });
+
+  test('refuses a cited block holding a footnote definition or a definition', () => {
+    // The scanner does not freeze past these today. The footer renders the
+    // footnote definition's [2], outside the block's own hast: repointing
+    // the block would leave the footer's link stale.
+    const footnote = (url: string) => `> Quote.\n>\n> [^a]: note [2]\n\nUse[^a].\n\nMiddle.\n\n[2]: ${url}\n`;
+    expect(repair(footnote('/tw'), footnote('/two'), 3).result).toBeNull();
+    const nested = (url: string) => `> Cite [2].\n>\n> [3]: /three\n\nMiddle.\n\n[2]: ${url}\n`;
+    expect(repair(nested('/tw'), nested('/two'), 2).result).toBeNull();
   });
 
   test('refuses when a definition appeared or vanished', () => {

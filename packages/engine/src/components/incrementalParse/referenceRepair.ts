@@ -18,25 +18,36 @@
  * frozen mdast nodes, together with the current first definition of every
  * label they cite, go through remark-rehype and the rehype chain in one run
  * (no re-parse, no remark transforms — the frozen nodes are already
- * post-transform), and each resulting element replaces its block's element
- * in the spliced hast. Every other node keeps its identity.
+ * post-transform). Every other node keeps its identity.
  *
- * Returns null — the caller parses in full — whenever the block's hast
- * could depend on more than the block and its definitions:
+ * A block rendered alone is not trusted as is: raw html is re-parsed by
+ * parse5 over the whole document, which can carry an unclosed element from
+ * one block into the next, and footnote numbers follow the document's
+ * reference order. So the fresh rendering is WITNESSED against the block's
+ * rendering in the previous frame (`witness`): they must agree everywhere
+ * except at the changed references (which take the new properties) and at
+ * footnote references (which keep the document's numbering — the mdast
+ * fixes it and the frame did not change it). Agreement shows the block did
+ * not depend on its surroundings; the result is the old block with only the
+ * references repointed.
+ *
+ * Returns null — the caller parses in full — whenever that cannot be shown:
  *  - a definition appeared or vanished (the mdast itself may differ);
- *  - an affected block holds a footnote reference or definition (numbering
- *    and backrefs depend on the whole document), a definition, or raw html;
- *  - raw html sits anywhere in the document up to the last affected block:
- *    hast-util-raw re-parses the whole tree with parse5, which carries an
- *    unclosed formatting element (`<a href>`, `<b>`) into later blocks;
- *  - a top-level child has no position, or the re-rendered output is not
- *    exactly one element at the block's position, or the spliced hast does
- *    not hold exactly one element there.
+ *  - an affected block holds a footnote definition or a definition (the
+ *    footer renders the former; the latter is what changed);
+ *  - the witness fails: a node differs, or lies outside the block's source
+ *    range;
+ *  - with raw html in the document up to the last affected block, another
+ *    frozen block holds an element positioned at a changed reference, or an
+ *    `<a>` with no position (parse5 reopened a copy of the link there, with
+ *    the old url);
+ *  - a top-level child has no position, or the output is not exactly one
+ *    element per block at the block's position.
  *
- * Contract this adds for the rehype chain: every top-level block renders
- * independently of its siblings (the tail splice needs only the tail to be
- * independent of the prefix). The engine's own chain satisfies it; the
- * adapters accept no other rehype plugins.
+ * Contract this adds for the rehype chain: a block's rendering may depend
+ * on the rest of the document only through raw html and footnote numbering,
+ * both witnessed above. The engine's own chain satisfies it; the adapters
+ * accept no other rehype plugins.
  *
  * @module components/incrementalParse/referenceRepair
  */
@@ -45,6 +56,9 @@ import type { Root as HastRoot, RootContent as HastContent } from 'hast';
 import type { Definition, Root as MdastRoot, RootContent as MdastContent } from 'mdast';
 import type { Node as UnistNode } from 'unist';
 
+import isEqual from 'lodash-es/isEqual';
+
+import { isFootnoteSection } from '../hastPredicates';
 import { createFile, createProcessor } from '../markdown/processor';
 import type { PipelineOptions } from '../markdown';
 import type { DefinitionTable } from './referenceSignature';
@@ -53,8 +67,9 @@ import type { DefinitionTable } from './referenceSignature';
  *  (the same rule as referenceSignature.ts). */
 const PHRASING_PARENTS = new Set(['paragraph', 'heading', 'table']);
 
-/** Node types that make a block's hast depend on more than the block. */
-const BLOCK_BLOCKERS = new Set(['footnoteReference', 'footnoteDefinition', 'definition', 'html']);
+/** Node types whose rendering lives outside the block (the footer) or that
+ *  hold definitions themselves: an affected block holding one is refused. */
+const BLOCK_BLOCKERS = new Set(['footnoteDefinition', 'definition']);
 const HTML = new Set(['html']);
 
 type WithChildren = UnistNode & { children?: UnistNode[] };
@@ -110,6 +125,111 @@ function citedLabels(node: UnistNode, out: Set<string>): Set<string> {
   return out;
 }
 
+/** `start:end` source span of a node, or null without offsets. */
+function spanOf(node: UnistNode): string | null {
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  return start === undefined || end === undefined ? null : `${start}:${end}`;
+}
+
+/** Spans of the block's footnote references and of its references to a
+ *  changed label. */
+function referenceSpans(block: UnistNode, changed: ReadonlySet<string>) {
+  const footnotes = new Set<string>();
+  const references = new Set<string>();
+  const visit = (node: UnistNode): void => {
+    const span = spanOf(node);
+    if (span !== null) {
+      if (node.type === 'footnoteReference') footnotes.add(span);
+      else if (isReference(node) && changed.has(node.identifier)) references.add(span);
+    }
+    const children = (node as WithChildren).children;
+    if (children) for (const child of children) visit(child);
+  };
+  visit(block);
+  return { footnotes, references };
+}
+
+interface Witness {
+  /** The block's source range: every positioned node of its output lies in it. */
+  start: number;
+  end: number;
+  footnotes: ReadonlySet<string>;
+  references: ReadonlySet<string>;
+  /** The changed labels, for coordinated placeholders (no position). */
+  changed: ReadonlySet<string>;
+}
+
+const PLACEHOLDERS = new Set(['cross-chunk-link', 'cross-chunk-image']);
+
+/**
+ * Merge `fresh` (the block rendered alone with the current definitions) into
+ * `old` (its rendering inside the previous frame's document), or null when
+ * they differ anywhere but where the frame changed:
+ *  - an element at a changed reference's span, or a coordinated
+ *    placeholder for a changed label, takes `fresh`'s properties (the new
+ *    url/title); its children are compared like any other;
+ *  - a footnote reference keeps `old`'s subtree: its number and ids follow
+ *    the document's reference order, which the mdast fixes and the frame
+ *    did not change, and which a render of the block alone cannot know;
+ *  - everything else must be equal, positions included, and lie inside the
+ *    block's source range. (Equality alone already shows a leak from
+ *    outside the batch; the range check also refuses one the batch would
+ *    reproduce from an earlier affected block. No stream reaches that — the
+ *    scanner does not freeze past unclosed html — so it is a precaution.)
+ * Equality is the witness that the block renders independently of its
+ * surroundings: anything parse5 carried in from earlier raw html shows up in
+ * `old` as nodes positioned outside the block, or as structure `fresh` lacks.
+ * Unchanged subtrees keep their identity.
+ */
+function witness(fresh: HastContent, old: HastContent, w: Witness): HastContent | null {
+  if (fresh.type !== old.type) return null;
+  const span = spanOf(old);
+  if (span !== spanOf(fresh)) return null;
+  if (old.position !== undefined) {
+    const start = old.position.start.offset!;
+    if (start < w.start || old.position.end.offset! > w.end) return null;
+  }
+  if (old.type !== 'element') {
+    if (fresh.type === 'element' || !isEqual(fresh, old)) return null;
+    return old;
+  }
+  const element = fresh as typeof old;
+  if (element.tagName !== old.tagName) return null;
+  // Footnote reference: the standalone `<sup>` carries the reference's span,
+  // the coordinated `<footnote-sup>` placeholder no position. Only the sup
+  // itself is exempt: a paragraph that is nothing but `[^a]` shares its span
+  // and must still be compared.
+  if ((span !== null && w.footnotes.has(span) && old.tagName === 'sup') || old.tagName === 'footnote-sup') return old;
+  const repointed =
+    (span !== null && w.references.has(span) && (old.tagName === 'a' || old.tagName === 'img')) ||
+    (PLACEHOLDERS.has(old.tagName) && w.changed.has(String(old.properties.identifier)));
+  if (!repointed && !isEqual(element.properties, old.properties)) return null;
+  if (element.children.length !== old.children.length) return null;
+  let children: typeof old.children | null = null;
+  for (let i = 0; i < old.children.length; i++) {
+    const merged = witness(element.children[i], old.children[i], w);
+    if (merged === null) return null;
+    if (merged !== old.children[i]) (children ??= old.children.slice())[i] = merged as (typeof old.children)[number];
+  }
+  if (!repointed && children === null) return old;
+  return {
+    ...old,
+    properties: repointed ? element.properties : old.properties,
+    children: children ?? old.children,
+  };
+}
+
+/** Whether `node` holds what parse5 leaves of an `<a>` it carried out of
+ *  its block: a copy positioned at one of `starts`, or an `<a>` with no
+ *  position at all (the adoption agency's clones carry none). */
+function holdsCarriedLink(node: HastContent, starts: ReadonlySet<number>): boolean {
+  if (node.type !== 'element') return false;
+  const start = node.position?.start.offset;
+  if (start === undefined ? node.tagName === 'a' : starts.has(start)) return true;
+  return node.children.some((child) => holdsCarriedLink(child, starts));
+}
+
 /** First definition node per identifier, in document order — the nodes
  *  mdast-util-to-hast would resolve against on a full parse. */
 function firstDefinitions(mdast: MdastRoot): Map<string, Definition> {
@@ -148,13 +268,13 @@ export function repairReferenceValues(input: ReferenceRepairInput): HastRoot | n
   if (affected.length === 0) return input.hast;
   for (const i of affected) if (contains(children[i], BLOCK_BLOCKERS)) return null;
   const last = affected[affected.length - 1];
-  for (let i = 0; i < last; i++) if (contains(children[i], HTML)) return null;
+  let html = false;
+  for (let i = 0; i <= last && !html; i++) html = contains(children[i], HTML);
 
   // One run for all affected blocks: the run's fixed costs (rehype-raw maps
   // positions over the whole source) are paid once per frame, not per
-  // block. mdast-util-to-hast renders sibling nodes independently, and the
-  // blocks hold no raw html for parse5 to carry across them; each output
-  // element is still matched to its own block below.
+  // block. Each output element is matched to its own block and witnessed
+  // against the block's previous rendering below.
   const definitions = firstDefinitions(input.mdast);
   const labels = new Set<string>();
   for (const i of affected) citedLabels(children[i], labels);
@@ -171,7 +291,12 @@ export function repairReferenceValues(input: ReferenceRepairInput): HastRoot | n
     { type: 'root', children: [...defs, ...blocks] },
     createFile({ children: input.source })
   ) as HastRoot;
-  const output = rendered.children.filter((node) => !(node.type === 'text' && node.value.trim() === ''));
+  // Without their definitions in the run, footnote references leave at most
+  // an empty footer behind; the blocks' own sups are kept from the document.
+  const output = rendered.children.filter(
+    (node) =>
+      !(node.type === 'text' && node.value.trim() === '') && !(node.type === 'element' && isFootnoteSection(node))
+  );
   if (output.length !== blocks.length) return null;
 
   // Top-level elements of the spliced hast by start offset; a start shared
@@ -182,13 +307,41 @@ export function repairReferenceValues(input: ReferenceRepairInput): HastRoot | n
     if (start !== undefined) at.set(start, at.has(start) ? -1 : h);
   });
   const hastChildren = input.hast.children.slice();
+  const replaced = new Set<number>();
+  const repointedStarts = new Set<number>();
   for (let k = 0; k < blocks.length; k++) {
     const block = blocks[k];
-    const element = output[k];
-    if (element.type !== 'element' || !sameSpan(element, block)) return null;
     const h = at.get(block.position!.start.offset!) ?? -1;
-    if (h === -1 || !sameSpan(hastChildren[h], block)) return null;
-    hastChildren[h] = element as HastContent;
+    if (h === -1) return null;
+    const { footnotes, references } = referenceSpans(block, changed);
+    const merged = witness(output[k] as HastContent, hastChildren[h], {
+      start: block.position!.start.offset!,
+      end: block.position!.end.offset!,
+      footnotes,
+      references,
+      changed,
+    });
+    if (merged === null || merged.type !== 'element' || !sameSpan(merged, block)) return null;
+    hastChildren[h] = merged;
+    replaced.add(h);
+    for (const span of references) repointedStarts.add(Number(span.slice(0, span.indexOf(':'))));
+  }
+  // parse5 can also carry an element OUT of a block: a raw end tag inside a
+  // link's text leaves the `<a>` open in its list of formatting elements,
+  // and later text reopens a copy of it, old url and all — positioned at
+  // the original, or (from the adoption agency) at nothing. Only raw html
+  // makes that possible; with some up to the last affected block, no other
+  // block of the frozen prefix may hold one. The tail was parsed this frame
+  // on its own, and the footer's backrefs are position-less by design.
+  if (html) {
+    const prefixEnd = children[input.prefixCount - 1].position!.end.offset!;
+    for (let h = 0; h < hastChildren.length; h++) {
+      const node = hastChildren[h];
+      if (replaced.has(h) || node.type !== 'element' || isFootnoteSection(node)) continue;
+      const start = node.position?.start.offset;
+      if (start !== undefined && start >= prefixEnd) continue;
+      if (holdsCarriedLink(node, repointedStarts)) return null;
+    }
   }
   const hast: HastRoot = { type: 'root', children: hastChildren };
   if (input.hast.position) hast.position = input.hast.position;
