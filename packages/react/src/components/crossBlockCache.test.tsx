@@ -199,6 +199,26 @@ describe('block cache — dependencies outside the block', () => {
       { urlTransform: (url) => (url.startsWith('/') ? `${url}x` : url) }
     ));
 
+  test('a sanitize ancestors rule whose required ancestor goes away', () =>
+    // `a` needs a `div` ancestor, and `div` itself is stripped: the link
+    // survives only while parse5 nests the paragraph inside the open `<div>`.
+    // Replacing that line leaves the paragraph's source, position and cited
+    // definition unchanged while sanitize now drops the link.
+    check(
+      ['<div>\n\nTarget [y].\n\n[y]: /y', '[x]:x\n\nTarget [y].\n\n[y]: /y'],
+      {},
+      {
+        rehypePlugins: buildCoreRehypePlugins(
+          {
+            ...sanitizeSchema,
+            tagNames: (sanitizeSchema.tagNames ?? []).filter((tag) => tag !== 'div'),
+            ancestors: { ...sanitizeSchema.ancestors, a: ['div'] },
+          },
+          'r-'
+        ),
+      }
+    ));
+
   test('an attribute named data', () =>
     check(
       ['A <b data="a">x\n\nB y</b>', 'A <b data="b">x\n\nB y</b>'],
