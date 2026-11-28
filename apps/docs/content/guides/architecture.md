@@ -126,7 +126,7 @@ The definition scan is coordinated-mode-only and append-aware. Registration and 
 
 `buildBlocks` uses top-level hast and mdast attribution to build render items. It tracks source text, position, duplicate occurrence, reference dependencies, and special footer/inline output. Generated nodes without usable source positions cannot simply be discarded; raw HTML can also make one source block own multiple HTML siblings or swallow later source.
 
-`createBlockPlanner` reuses plans only where retained mdast and hast node identities establish a compatible prefix. Reference-bearing prefixes can be reused, but their tail planning receives full-document reference context so ranks and occurrence counts remain correct. Raw HTML and definition regions use conservative complete planning. Top-level traversal remains proportional to the block count, and reference-context walks can still visit the full mdast.
+`createBlockPlanner` reuses plans only where retained mdast and hast node identities establish a compatible prefix. Reference-bearing prefixes can be reused, but their tail planning receives full-document reference context so ranks and occurrence counts remain correct. Raw HTML and definition regions use conservative complete planning. Top-level traversal remains proportional to the block count. The reference context is read from a per-node list of reference and definition nodes that the planner keeps across frames, so a frame walks only the top-level nodes that are new; the context passes cost the block count plus the number of reference nodes, not the document size.
 
 ### Stage E: Per-block render + memoization
 

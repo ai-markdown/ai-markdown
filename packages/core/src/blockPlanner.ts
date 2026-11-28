@@ -1,7 +1,13 @@
 import type { Root as MdastRoot, RootContent as MdastNode } from 'mdast';
 import type { Root as HastRoot } from 'hast';
 import { visit } from 'unist-util-visit';
-import { buildBlocks, type BuildBlocksOptions, type BuildBlocksResult, type RenderItem } from './blockPlan';
+import {
+  buildBlocksWithMemo,
+  type BuildBlocksOptions,
+  type BuildBlocksResult,
+  type RenderItem,
+  type TaintMemo,
+} from './blockPlan';
 
 export type BlockPlanner = (
   mdast: MdastRoot,
@@ -17,8 +23,10 @@ const UNPAIRED_TYPES = new Set(['html', 'definition', 'footnoteDefinition']);
  * Raw HTML and definition regions retain complete planning: their ownership
  * need not be one-to-one. Identity checks, not source-text
  * guesses, establish which trees the incremental engine actually retained.
- * Top-level traversal remains O(blocks); reference context still visits the
- * full mdast when needed, while per-block HAST planning is tail-only. */
+ * Top-level traversal remains O(blocks); the reference context reads each
+ * top-level node's taint nodes from a memo kept across frames (TaintMemo),
+ * so only nodes new this frame are walked, and per-block HAST planning is
+ * tail-only. */
 export function createBlockPlanner(): BlockPlanner {
   let previous:
     | {
@@ -30,6 +38,7 @@ export function createBlockPlanner(): BlockPlanner {
       }
     | undefined;
   const eligible = new WeakMap<MdastNode, boolean>();
+  const taints: TaintMemo = new WeakMap();
   const isEligible = (node: MdastNode) => {
     let result = eligible.get(node);
     if (result === undefined) {
@@ -121,11 +130,12 @@ export function createBlockPlanner(): BlockPlanner {
     }
     let result: BuildBlocksResult;
     if (m > 0 && previous) {
-      const tail = buildBlocks(
+      const tail = buildBlocksWithMemo(
         { ...mdast, children: mdast.children.slice(m) },
         { ...hast, children: hast.children.slice(h) },
         source,
-        reusedContext ? { ...options, contextMdast: options.contextMdast ?? mdast } : options
+        reusedContext ? { ...options, contextMdast: options.contextMdast ?? mdast } : options,
+        taints
       );
       const prefix = previous.result.plan.slice(0, h);
       const prefixBlocks = prefix.filter(
@@ -142,7 +152,7 @@ export function createBlockPlanner(): BlockPlanner {
         blocks: [...prefixBlocks.map((item) => item.info), ...tail.blocks],
         blockHasts: [...prefixBlocks.map((item) => item.el), ...tail.blockHasts],
       };
-    } else result = buildBlocks(mdast, hast, source, options);
+    } else result = buildBlocksWithMemo(mdast, hast, source, options, taints);
     previous = { mdast, hast, source, result, phantoms: options.phantomFootnoteLabels };
     return result;
   };

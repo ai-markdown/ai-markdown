@@ -4,7 +4,7 @@
  */
 import type { Element as HastElement, Root as HastRoot, RootContent as HastChild } from 'hast';
 import type { Root as MdastRoot, RootContent as MdastContent, Nodes as MdastNodes } from 'mdast';
-import { SKIP, visit } from 'unist-util-visit';
+import { visit } from 'unist-util-visit';
 import { isFootnoteSection, normalizeId, type Registry } from '@ai-markdown/engine';
 
 /**
@@ -30,6 +30,46 @@ const TAINT_TYPES: ReadonlySet<string> = new Set([
  * is a ctx contributor but not a per-block taint source).
  */
 const CTX_TYPES: ReadonlySet<string> = TAINT_TYPES;
+
+/** One {@link TAINT_TYPES} node in a top-level block, in preorder. */
+interface TaintEvent {
+  node: MdastNodes;
+  /** A proper ancestor (within the block) is a footnote definition: the
+   *  footer renders this node, after every body reference. */
+  inFootnoteDefinition: boolean;
+}
+
+/**
+ * Per top-level mdast node, its taint nodes in preorder. Every pass of
+ * {@link buildBlocks} — the document context, the footnote ranks and each
+ * block's labels — reads these lists instead of walking the tree, so a frame
+ * walks each top-level node once. An incremental planner passes one memo
+ * across frames: the nodes it carries over by identity are not walked
+ * again, and the context passes cost O(top-level nodes + taint nodes)
+ * instead of O(document). Sound for the same reason identity reuse of the
+ * plan is: a retained node is never mutated in place.
+ *
+ * Collects the union of {@link TAINT_TYPES} and {@link CTX_TYPES}; each
+ * pass filters by the set it reads.
+ */
+export type TaintMemo = WeakMap<MdastNodes, readonly TaintEvent[]>;
+
+function taintEvents(node: MdastNodes, memo: TaintMemo): readonly TaintEvent[] {
+  let events = memo.get(node);
+  if (events !== undefined) return events;
+  const out: TaintEvent[] = [];
+  const walk = (n: MdastNodes, inFootnoteDefinition: boolean): void => {
+    if (TAINT_TYPES.has(n.type) || CTX_TYPES.has(n.type)) out.push({ node: n, inFootnoteDefinition });
+    if ('children' in n) {
+      const under = inFootnoteDefinition || n.type === 'footnoteDefinition';
+      for (const child of n.children) walk(child, under);
+    }
+  };
+  walk(node, false);
+  events = out;
+  memo.set(node, events);
+  return events;
+}
 
 /** Source-level identity of one renderable hast block. */
 export interface BlockInfo {
@@ -322,6 +362,17 @@ export function buildBlocks(
   source: string,
   options: BuildBlocksOptions = {}
 ): BuildBlocksResult {
+  return buildBlocksWithMemo(mdast, hast, source, options, new WeakMap());
+}
+
+/** {@link buildBlocks} reading taint nodes through `memo` ({@link TaintMemo}). */
+export function buildBlocksWithMemo(
+  mdast: MdastRoot,
+  hast: HastRoot,
+  source: string,
+  options: BuildBlocksOptions,
+  memo: TaintMemo
+): BuildBlocksResult {
   const phantomFootnotes = options.phantomFootnoteLabels ?? EMPTY_LABELS;
   const mdastByOffset = new Map<number, MdastContent>();
   // Sorted [start, end, node] table for the range-containment fallback used
@@ -394,8 +445,14 @@ export function buildBlocks(
     }
     return lo;
   };
-  visit(options.contextMdast ?? mdast, (n) => {
-    if (!CTX_TYPES.has(n.type)) return;
+  // The context root's taint nodes in document order: the same sequence a
+  // preorder walk of the whole tree yields (the root itself is no taint).
+  const contextEvents: TaintEvent[] = [];
+  for (const child of (options.contextMdast ?? mdast).children) {
+    for (const event of taintEvents(child, memo)) contextEvents.push(event);
+  }
+  for (const { node: n } of contextEvents) {
+    if (!CTX_TYPES.has(n.type)) continue;
     const at = n.position?.start?.offset;
     if (at !== undefined) taintOffsets.push(at);
     if (n.type === 'footnoteReference') ctxParts.push(['fr', n.identifier]);
@@ -407,7 +464,7 @@ export function buildBlocks(
       const id = normalizeId(String(n.identifier));
       if (!linkDefinitions.has(id)) linkDefinitions.set(id, [n.url, n.title ?? null]);
     }
-  });
+  }
   if (process.env.NODE_ENV !== 'production') {
     // A preorder walk yields non-decreasing start offsets on any well-formed
     // tree, and `firstTaintAtOrAfter` is a binary search over exactly that.
@@ -458,7 +515,9 @@ export function buildBlocks(
       }
       return rank;
     };
-    visit(options.contextMdast ?? mdast, (n) => {
+    for (const { node: n, inFootnoteDefinition } of contextEvents) {
+      // The footer renders whatever a footnote definition holds.
+      if (inFootnoteDefinition || !CTX_TYPES.has(n.type)) continue;
       if (n.type === 'footnoteDefinition') {
         // A definition met before the label's first ref can enter the
         // engine's footnoteOrder first (preserveOrphan) — it takes part in
@@ -471,14 +530,14 @@ export function buildBlocks(
         // re-parses the whole pipeline anyway. Phantom status is different:
         // it flips mid-stream, which is what made it a stale-cache bug.
         rankOf(normalizeId(String(n.identifier)));
-        return SKIP;
+        continue;
       }
-      if (n.type !== 'footnoteReference') return;
+      if (n.type !== 'footnoteReference') continue;
       const id = normalizeId(String(n.identifier));
       const prior = counts.get(id) ?? 0;
       refLocalCtx.set(n, [prior, rankOf(id)]);
       counts.set(id, prior + 1);
-    });
+    }
   }
 
   for (let i = 0; i < hast.children.length; i++) {
@@ -552,12 +611,12 @@ export function buildBlocks(
     const footnoteDefLabels: string[] = [];
     const local: [string, number, number][] = [];
     let hasLinkDefinition = false;
-    visit(mdastNode, (n) => {
-      if (!TAINT_TYPES.has(n.type)) return;
+    for (const { node: n } of taintEvents(mdastNode, memo)) {
+      if (!TAINT_TYPES.has(n.type)) continue;
       hasReference = true;
       if (n.type === 'definition') hasLinkDefinition = true;
       const id = 'identifier' in n ? normalizeId(String(n.identifier)) : null;
-      if (id === null) return;
+      if (id === null) continue;
       if (n.type === 'footnoteReference') {
         footnoteRefLabels.push(id);
         // Refs inside a nested footnote definition have no entry (footer-
@@ -569,7 +628,7 @@ export function buildBlocks(
       else if (n.type === 'footnoteDefinition') footnoteDefLabels.push(id);
       // 'definition' nodes don't carry per-block fingerprint significance
       // (they're metadata, not visible); intentionally not bucketed.
-    });
+    }
     // Merge what the container swallowed (see scanSwallowedSubtree): the
     // mdast walk above saw only the empty `html` node.
     if (swallowed !== null && swallowed.hasReference) {
