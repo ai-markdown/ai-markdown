@@ -725,17 +725,20 @@ export function buildBlocksWithMemo(
     // in now that the extent is known.
     if (swallowedTaint) hasReference = true;
 
-    // A phantom label renders as a coordinated placeholder whose number
-    // flips when another chunk's definition arrives — nothing in this
-    // document's sequence records that, so such blocks keep `globalCtx`.
+    // A phantom label renders as a coordinated placeholder and takes no
+    // number, and it stops being phantom when its definition arrives — in
+    // this chunk or another — which renumbers every later footnote while
+    // nothing in this document's sequence changes. So with any phantom
+    // footnote around, footnote-citing blocks keep `globalCtx` (only
+    // reachable before a coordinated chunk registers; registered ones use
+    // the registry fingerprint).
     const footnoteStart = firstFootnoteRef === undefined ? undefined : footnoteTokenStart.get(firstFootnoteRef);
     const referencesOnly =
       hasReference &&
       !isRawHtmlBlock &&
       !hasLinkDefinition &&
       footnoteDefLabels.length === 0 &&
-      (footnoteRefLabels.length === 0 ||
-        (footnoteStart !== undefined && !footnoteRefLabels.some((id) => phantomFootnotes.has(id)))) &&
+      (footnoteRefLabels.length === 0 || (footnoteStart !== undefined && phantomFootnotes.size === 0)) &&
       !holdsForeignLink(el, mdastPos.start.offset, mdastPos.end.offset);
 
     const info: BlockInfo = {
@@ -857,20 +860,6 @@ export function computeBlockFingerprint(
 const PLACEHOLDER_TAGS = new Set(['footnote-sup', 'cross-chunk-link', 'cross-chunk-image']);
 
 /**
- * What a raw-HTML container swallowed, read from the HAST subtree rather
- * than from the container's mdast node — that node is an empty `html` node
- * whose own range says nothing about the reparented siblings, so every
- * mdast-derived taint fact came out empty and the block fell back to the
- * un-fingerprinted cache key (2026-08-19 review r2 P2-8: an equal-length
- * edit BEFORE the container changed a `localOccurrence` baked inside it and
- * the stale subtree stayed cached).
- *
- * Reads what is actually baked into the cached render output: the placeholders'
- * `label` / `localOccurrence` (coordinated), the standalone footnote marks
- * (`a[data-footnote-ref]`), and whether the synthesized footnote section
- * landed inside (see {@link BlockInfo.containsFootnoteSection}).
- */
-/**
  * Does the block's output hold a link or image that is not its own? parse5
  * copies an `<a>` still open in an earlier block into this one —
  * reconstruction clones carry the original's position (outside this
@@ -895,6 +884,20 @@ function holdsForeignLink(el: HastElement, start: number, end: number): boolean 
   return found;
 }
 
+/**
+ * What a raw-HTML container swallowed, read from the HAST subtree rather
+ * than from the container's mdast node — that node is an empty `html` node
+ * whose own range says nothing about the reparented siblings, so every
+ * mdast-derived taint fact came out empty and the block fell back to the
+ * un-fingerprinted cache key (2026-08-19 review r2 P2-8: an equal-length
+ * edit BEFORE the container changed a `localOccurrence` baked inside it and
+ * the stale subtree stayed cached).
+ *
+ * Reads what is actually baked into the cached render output: the placeholders'
+ * `label` / `localOccurrence` (coordinated), the standalone footnote marks
+ * (`a[data-footnote-ref]`), and whether the synthesized footnote section
+ * landed inside (see {@link BlockInfo.containsFootnoteSection}).
+ */
 function scanSwallowedSubtree(el: HastElement): {
   hasReference: boolean;
   refLabels: string[];

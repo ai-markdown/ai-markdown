@@ -1008,10 +1008,16 @@ describe('referenceCtx — standalone key of reference-only blocks', () => {
       expect(second).not.toBe(first);
     });
 
-    test('undefined when the block cites a phantom footnote', () => {
+    test('undefined while any footnote is phantom', () => {
       const content = 'X[^a].\n\n[^a]: a\n';
       expect(key(content)).toBeDefined();
       expect(key(content, { phantomFootnoteLabels: new Set(['A']) })).toBeUndefined();
+      // …or any footnote before it: a phantom takes no number until its
+      // definition arrives, then every later one moves up, while this
+      // document's sequence stays the same.
+      const later = 'P[^a].\n\nX[^b].\n\n[^a]: a\n[^b]: b\n';
+      expect(key(later)).toBeDefined();
+      expect(key(later, { phantomFootnoteLabels: new Set(['A']) })).toBeUndefined();
     });
   });
 });
