@@ -125,6 +125,25 @@ export function alignPrefixCut(
       out.push(node);
       continue;
     }
+    if (
+      sawContent &&
+      start === undefined &&
+      node.type === 'element' &&
+      node.children.length === 0 &&
+      sepBuffer.length === 0 &&
+      literalCredit === 0
+    ) {
+      // Position-less EMPTY element with NO gap before it — no bare separator and
+      // none merged into a literal: wrap() puts one between any two
+      // children's outputs, so this is more output of the SAME child, like
+      // the multi-output branch above (parse5's empty `<p>` for a stray
+      // `</p>` in a paragraph: `b</p>` → `<p>b</p><p></p>`). Pairing it by
+      // run length instead read a gap of -1 and bailed. Empty only: one with
+      // children may be a container parse5 left open around tail bytes,
+      // which has no end offset for the straddle bail to see.
+      out.push(node);
+      continue;
+    }
     if (sawContent && isTrailingLiteralText(node)) {
       // Raw trailing literal of the SAME html block (position-less,
       // non-whitespace — cannot be foster-parenting hoist, which is

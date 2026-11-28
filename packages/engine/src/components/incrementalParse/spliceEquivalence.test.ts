@@ -865,7 +865,7 @@ describe('splice equivalence — adversarial fixtures', () => {
   });
 
   test('oracle re-check of the r2 batch: closing tags with attributes, and a raw-text end tag mid-value', () => {
-    let incremental = 0;
+    const splicing = new Set<string>();
     for (const [name, payload] of [
       // Paragraph context: micromark's html-text accepts `</name` + optional
       // whitespace + `>` only, so `</div a="b">` is literal TEXT and parse5
@@ -889,15 +889,48 @@ describe('splice equivalence — adversarial fixtures', () => {
       ['rawtext-end-tag-quote', '<title>\n</title a=">\n\ntail para\n\nmore.\n\nzzz end.\n'],
     ] as const) {
       for (const size of [1, 3, 7]) {
-        incremental += assertStreamEquivalence(name, chunkSnapshots(payload, size), BASELINE, {
-          minIncrementalFrames: 0,
-        }).incrementalFrames;
+        if (
+          assertStreamEquivalence(name, chunkSnapshots(payload, size), BASELINE, {
+            minIncrementalFrames: 0,
+          }).incrementalFrames > 0
+        )
+          splicing.add(name);
       }
     }
-    // Measured zero: every shape in this family is a
-    // pre-existing under-block pinned at boundary 0, so no frame
-    // splices. `incremental` is kept as the readout.
-    expect(incremental).toBe(0);
+    // Readout: every other shape here is a pre-existing under-block pinned
+    // at boundary 0. `para-close-ws` really closes its `<div>`, and the
+    // paragraph's own `</p>` then makes parse5 synthesize an empty `<p>` —
+    // position-less output of the frozen paragraph, which the prefix cut
+    // keeps with it (attributeHastChildren / alignPrefixCut).
+    expect([...splicing]).toEqual(['para-close-ws']);
+  });
+
+  test('a stray `</p>` in a paragraph: the empty `<p>` parse5 synthesizes freezes with its paragraph', () => {
+    // The empty `<p>` carries no position. Attributed forward to the next
+    // block, it fell into the tail, whose re-parse never recreates it — the
+    // splice dropped it, and with `x[o](/o)` after it the rest of the
+    // paragraph's output too (differential fuzz, both reference modes).
+    // Every payload must also splice: the cut keeps the element with its
+    // paragraph rather than bailing to a full parse.
+    for (const payload of [
+      'b</p>\n\n- [a]:1🌱 and more\n\nlast para\n',
+      'z</p></p>x[o](/o)\n\nMi more\n\nlast para\n',
+      'a<hr>b\n\nM more\n\nlast para\n',
+      'p <div> x </div > y\n\nM more\n\nlast para\n',
+      // Definitions between the paragraph and the next output.
+      'x[^n] 🐾 </p> ![w][]\n\n[^n]: note\n\n[w]: #r\n\nlast para\n',
+      '🐾 </p> ![w][]\n\n[w]: /w\n\nlast para\n',
+    ]) {
+      let incremental = 0;
+      for (const config of [BASELINE, ALL_ON]) {
+        for (const size of [1, 3]) {
+          incremental += assertStreamEquivalence(payload, chunkSnapshots(payload, size), config, {
+            minIncrementalFrames: 0,
+          }).incrementalFrames;
+        }
+      }
+      expect(incremental, payload).toBeGreaterThan(0);
+    }
   });
 
   test('2026-08-19 review r2 P1-3: parse5 bogus comments (`<!` / `</` + non-letter) eat to the next `>`', () => {

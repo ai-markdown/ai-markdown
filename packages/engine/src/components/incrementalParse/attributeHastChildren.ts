@@ -8,6 +8,17 @@
  * therefore attributed a source offset:
  *
  * - its own `position.start.offset` when present;
+ * - for a position-less EMPTY element whose next positioned sibling starts
+ *   at or before the next block with output (definitions have none), the
+ *   previous child's attribution: that block's own output is the
+ *   positioned sibling, so the element is trailing output of the block
+ *   before it — parse5 synthesizing an empty `<p>` for a stray `</p>` in a
+ *   paragraph's raw html (`b</p>` → `<p>b</p><p></p>`), or a `<br>` for a
+ *   stray `</br>`. Attributed forward, it fell into the tail, whose
+ *   re-parse never recreates it: the splice dropped it, and every
+ *   positioned node after it. Empty only: an element with children may be
+ *   a container parse5 left open around tail bytes, which no offset here
+ *   can show;
  * - otherwise the start of the first top-level MDAST child at or after the
  *   running cursor (top-level mdast children always carry positions — this
  *   mirrors blockMemo's source-offset lookup);
@@ -29,6 +40,7 @@ import type { Root as HastRoot } from 'hast';
 import type { Root as MdastRoot } from 'mdast';
 
 import { isFootnoteSection } from '../hastPredicates';
+import { isWrapInvisible } from './prefixAlignment';
 
 /** Walk state captured by `attributeHastChildrenResumable` so the next
  *  splice frame can continue the walk instead of restarting it at index 0
@@ -82,8 +94,11 @@ export function attributeHastChildrenResumable(
   const out: number[] = resume ? resume.attrs.slice(0, resume.hastIdx) : [];
   let settledCursor = cursor;
   let settledMdastIdx = mdastIdx;
+  // Look-ahead pointer: index of the first positioned child at or after the
+  // one being attributed (only advanced, so the walk stays linear).
+  let positionedIdx = resume ? resume.hastIdx : 0;
   for (let i = resume ? resume.hastIdx : 0; i < hast.children.length; i++) {
-    const attr = attributeOne(hast.children[i], hast.children[i + 1]);
+    const attr = attributeOne(i);
     out.push(attr);
     if (attr >= stopAt) break;
     settledCursor = cursor;
@@ -91,7 +106,9 @@ export function attributeHastChildrenResumable(
   }
   return { attrs: out, cursor: settledCursor, mdastIdx: settledMdastIdx };
 
-  function attributeOne(child: HastRoot['children'][number], next?: HastRoot['children'][number]): number {
+  function attributeOne(i: number): number {
+    const child = hast.children[i];
+    const next = hast.children[i + 1];
     const start = child.position?.start?.offset;
     const end = child.position?.end?.offset;
     if (start !== undefined && start !== null) {
@@ -103,11 +120,33 @@ export function attributeHastChildrenResumable(
     // (footer.js pushes `'\n', <section>`), not a wrap gap slot — pin it to
     // the section's Infinity so the prefix cut never absorbs it.
     if (child.type === 'text' && next?.type === 'element' && isFootnoteSection(next)) return Infinity;
+    let forward: number | undefined;
     while (mdastIdx < mdastChildren.length) {
       const off = mdastChildren[mdastIdx].position?.start?.offset;
-      if (off !== undefined && off >= cursor) return off;
+      if (off !== undefined && off >= cursor) {
+        forward = off;
+        break;
+      }
       mdastIdx += 1;
     }
-    return cursor;
+    if (forward === undefined) return cursor;
+    if (child.type === 'element' && child.children.length === 0 && i > 0) {
+      if (positionedIdx <= i) positionedIdx = i + 1;
+      while (positionedIdx < hast.children.length && hast.children[positionedIdx].position?.start?.offset == null)
+        positionedIdx += 1;
+      const nextStart = hast.children[positionedIdx]?.position?.start?.offset;
+      // Compared with the first block below that HAS output: a definition
+      // in between renders nothing, so it owns no element either — and with
+      // no such block left, the element can only be the previous one's.
+      let visible = mdastIdx;
+      while (visible < mdastChildren.length && isWrapInvisible(mdastChildren[visible])) visible += 1;
+      const visibleStart = mdastChildren[visible]?.position?.start?.offset;
+      if (
+        visible === mdastChildren.length ||
+        (nextStart != null && visibleStart !== undefined && nextStart <= visibleStart)
+      )
+        return out[i - 1];
+    }
+    return forward;
   }
 }
