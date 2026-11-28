@@ -60,8 +60,8 @@ export interface BlockCacheEntry {
   /** Exact source from {@link BlockInfo.swallowedSource}; matching hashes
    *  alone cannot establish a raw-HTML block's cache identity. */
   swallowedSource?: string;
-  /** Mirrors {@link BlockInfo.foreignCtx}: what the output takes from
-   *  outside the block's source, in every mode. */
+  /** Mirrors {@link BlockInfo.foreignCtx}: the block's output shape,
+   *  compared in every mode. */
   foreignCtx?: string;
   /** The block element's tag: the same source at the same position can
    *  parse into another block type when the block before it changes

@@ -956,7 +956,7 @@ describe('referenceCtx — standalone key of reference-only blocks', () => {
     expect(referenceCtx(built.blocks[0], built.linkDefinitions!)).toBeUndefined();
   });
 
-  test("a coordinated image placeholder's alt is recorded in foreignCtx", () => {
+  test("a coordinated image placeholder's alt is in foreignCtx", () => {
     // Coordinated chunks render reference images as position-less
     // `cross-chunk-image` placeholders; their flattened alt must be keyed too.
     const content = 'A ![alt [x]][y] z\n\n[y]: /y\n';
@@ -965,18 +965,49 @@ describe('referenceCtx — standalone key of reference-only blocks', () => {
     const img = p.children.find((c) => c.type === 'element' && c.tagName === 'img') as HastElement;
     img.tagName = 'cross-chunk-image';
     delete img.position;
-    expect(buildBlocks(mdast, hast, content).blocks[0].foreignCtx).toBe('[["alt","alt [x]"]]');
+    expect(buildBlocks(mdast, hast, content).blocks[0].foreignCtx).toContain(
+      '"tagName":"cross-chunk-image","properties":{"src":"/y","alt":"alt [x]"}'
+    );
   });
 
-  test("a copy of an earlier block's link is recorded in foreignCtx", () => {
+  test('foreignCtx is the block shape: urls before a url transform, no positions', () => {
+    const content = 'See [go](/go).\n';
+    const { mdast, hast } = runPipeline(content);
+    const p = hast.children.find((c) => c.type === 'element') as HastElement;
+    const a = p.children.find((c) => c.type === 'element') as HastElement;
+    const before = buildBlocks(mdast, hast, content).blocks[0].foreignCtx;
+    // What a renderer's url transform leaves on the carried tree.
+    a.properties.href = '/go?t=1';
+    a.data = { originalUrls: { href: '/go' } } as HastElement['data'];
+    expect(buildBlocks(mdast, hast, content).blocks[0].foreignCtx).toBe(before);
+    expect(before).not.toContain('position');
+  });
+
+  test('verification catches a carried block changed in place', () => {
+    const content = 'See [go](/go).\n';
+    const { mdast, hast } = runPipeline(content);
+    const g = globalThis as { __AIM_VERIFY_BLOCK_SHAPES__?: boolean };
+    const was = g.__AIM_VERIFY_BLOCK_SHAPES__;
+    try {
+      g.__AIM_VERIFY_BLOCK_SHAPES__ = true;
+      buildBlocks(mdast, hast, content);
+      const p = hast.children.find((c) => c.type === 'element') as HastElement;
+      p.children.push({ type: 'text', value: '!' });
+      expect(() => buildBlocks(mdast, hast, content)).toThrow(/changed in place/);
+    } finally {
+      g.__AIM_VERIFY_BLOCK_SHAPES__ = was;
+    }
+  });
+
+  test("a copy of an earlier block's link is in foreignCtx", () => {
     // parse5's adoption agency copies the `<a>` of `[r]`, still open past
     // the nested `<a>`, into the next paragraph, position-less — with r's
     // href, which no label of that block records; foreignCtx does.
     const content = 'A [te <math><a href="/z"> w  xt][r] tail\n\nB [x][y] plain\n\nC [x][y].\n\n[r]: /old\n[y]: /y\n';
     const built = plan(content);
     const block = (prefix: string) => built.blocks.find((b) => b.raw.startsWith(prefix))!;
-    expect(block('B').foreignCtx).toBe('[["a",{"href":"/old"}]]');
-    expect(block('C').foreignCtx).toBeUndefined();
+    expect(block('B').foreignCtx).toContain('"href":"/old"');
+    expect(block('C').foreignCtx).not.toContain('"href":"/old"');
     expect(block('C').referencesOnly).toBe(true);
   });
 

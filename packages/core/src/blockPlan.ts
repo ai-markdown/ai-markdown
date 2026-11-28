@@ -170,10 +170,12 @@ export interface BlockInfo {
    *  footnotes in preorder, and the footer renders after the body — with or
    *  without orphan-definition protection. */
   footnotePrefix?: string;
-  /** What the block's output takes from outside its own source, read off
-   *  its hast: alt texts holding a `[` (flattened references) and the tag
-   *  and properties of elements parse5 copied in from an earlier block.
-   *  Part of the cache identity in every mode; absent when there is none. */
+  /** The block's whole output, positions and `data` aside (urls before a
+   *  renderer's url transform): what parse5 and mdast make of a block
+   *  depends on more than its source — earlier raw html, formatting
+   *  elements copied across blocks, alt text flattened from bracketed
+   *  labels. Part of the cache identity in every mode. Set on every
+   *  markdown-backed block. */
   foreignCtx?: string;
   /** TAINT-block 专属：按节点类型分桶的 label set。Normalized 形态（uppercase）。
    *  Undefined when hasReference === false. */
@@ -477,14 +479,7 @@ export function buildBlocksWithMemo(
   for (const child of (options.contextMdast ?? mdast).children) {
     for (const event of taintEvents(child, memo)) contextEvents.push(event);
   }
-  // Where the document's first raw html starts: parse5 carries its state
-  // (open elements, insertion mode) into every block after it.
-  let firstHtmlOffset = Infinity;
   for (const { node: n } of contextEvents) {
-    if (n.type === 'html') {
-      firstHtmlOffset = Math.min(firstHtmlOffset, n.position?.start?.offset ?? -1);
-      continue;
-    }
     if (!CTX_TYPES.has(n.type)) continue;
     const at = n.position?.start?.offset;
     if (at !== undefined) taintOffsets.push(at);
@@ -656,21 +651,11 @@ export function buildBlocksWithMemo(
     // in this one (`<b> </p>` wraps every following block in a `<b>` clone
     // carrying the original TAG's position), so it maps straight to a
     // markdown-native node yet must be digested like any raw-HTML container.
-    const mdastStart = mdastNode.position?.start?.offset ?? -1;
     const mdastEnd = mdastNode.position?.end?.offset ?? Infinity;
-    // Raw html of its own after earlier raw html: parse5 reads it in the
-    // state that html left (`<xmp>[r]` then `<select>[y]` or `<a href>`,
-    // which turn on whether `[r]` resolved) — so the block's output shape
-    // joins its identity (see scanBlockHast).
-    let ownHtml = false;
-    for (const { node: n } of taintEvents(mdastNode, memo)) if (n.type === 'html') ownHtml = true;
-    const htmlAfterHtml = ownHtml && firstHtmlOffset < mdastStart;
-    const scan = scanBlockHast(el, source, mdastStart, mdastEnd);
-    const isRawHtmlBlock = mdastNode.type === 'html' || viaRangeFallback || scan.maxEnd > mdastEnd;
-    // A raw-HTML container's output is parse5's to restructure — swallowed
-    // text merged into a node whose position no longer spans it (`<div>`
-    // `<select>` then `*e` → `*e*`) — so its shape is recorded too.
-    const foreignCtx = foreignContext(scan.parts, htmlAfterHtml || scan.generatedText || isRawHtmlBlock ? el : null);
+    const isRawHtmlBlock = mdastNode.type === 'html' || viaRangeFallback || hastMaxEnd(el) > mdastEnd;
+    // The block's whole output joins its identity: what parse5 makes of a
+    // block depends on more than its source (see blockShape).
+    const foreignCtx = blockShape(el);
     let hasReference = false;
     const swallowed = isRawHtmlBlock ? scanSwallowedSubtree(el) : null;
     const footnoteRefLabels: string[] = [];
@@ -911,100 +896,62 @@ export function computeBlockFingerprint(
 
 const PLACEHOLDER_TAGS = new Set(['footnote-sup', 'cross-chunk-link', 'cross-chunk-image']);
 
-/** parse5's formatting elements: the ones it reconstructs into later
- *  blocks and clones in the adoption agency. */
-const FORMATTING_TAGS: ReadonlySet<string> = new Set([
-  'a',
-  'b',
-  'big',
-  'code',
-  'em',
-  'font',
-  'i',
-  'nobr',
-  's',
-  'small',
-  'strike',
-  'strong',
-  'tt',
-  'u',
-]);
-
-/**
- * One walk of a block's hast: how far into the source its nodes reach
- * (`maxEnd`), and what its output takes from outside its own source
- * ({@link BlockInfo.foreignCtx}; undefined when nothing).
- *
- * - The whole output, positions and data aside (see the caller), when its
- *   source alone does not determine it: a raw-HTML container; the block's
- *   own raw html follows earlier raw html,
- *   which parse5 reads in whatever state that html left (`<xmp>[r]` then
- *   `<a href=/go>go</a>`: text, or a link, as `[r]` resolves or not); or
- *   a position-less text sits under a positioned element — generated
- *   content folded in as text (an open `<select>` turns the footnote
- *   footer into text of the paragraph that opened it).
- *
- * - The alt of an image whose source holds a `[` past its opening `![`
- *   (or that carries no position, like a coordinated placeholder): the alt
- *   is flattened to a string at parse time, so a bracketed construct in
- *   the description reads differently as definitions come and go (`[x]`
- *   or `x`; `![[^f](/u)][y]` gives `^f` or `(/u)`), a dependency that
- *   leaves no reference node.
- * - An element parse5 copied in from an earlier block: a formatting element
- *   still open there is reconstructed here (the clone carries the
- *   original's position, outside this block) or cloned by the adoption
- *   agency (no position) — `A [te <math><a href=x> xt][r]` puts a copy of
- *   `[r]`'s link, href and all, into the next paragraph. Counted: any
- *   element positioned outside the block, and a position-less formatting
- *   element or `<img>`; other position-less elements are plugin output of
- *   the block's own nodes (KaTeX). Its tag and properties are recorded,
- *   urls as they were before a renderer's url transform rewrote them.
- */
-function scanBlockHast(
-  el: HastElement,
-  source: string,
-  start: number,
-  end: number
-): { parts: unknown[]; maxEnd: number; generatedText: boolean } {
-  const parts: unknown[] = [];
+/** How far into the source a block's hast reaches. */
+function hastMaxEnd(el: HastElement): number {
   let maxEnd = -1;
-  let generatedText = false;
-  visit(el, (node, _index, parent) => {
+  visit(el, (node) => {
     const nodeEnd = node.position?.end?.offset;
     if (nodeEnd !== undefined && nodeEnd > maxEnd) maxEnd = nodeEnd;
-    if (node.type === 'text') {
-      if (node.position === undefined && (parent as HastElement | undefined)?.position !== undefined)
-        generatedText = true;
-      return;
-    }
-    if (node.type !== 'element') return;
-    const at = node.position?.start?.offset;
-    if (node.tagName === 'img' || node.tagName === 'cross-chunk-image') {
-      const label = at === undefined ? undefined : source.slice(at + 2, node.position!.end.offset);
-      if (label === undefined || label.includes('[')) parts.push(['alt', node.properties?.alt]);
-    }
-    if (at === undefined ? FORMATTING_TAGS.has(node.tagName) || node.tagName === 'img' : at < start || at >= end) {
-      const stash = (node.data as { originalUrls?: Record<string, unknown> } | undefined)?.originalUrls;
-      parts.push([node.tagName, stash ? { ...node.properties, ...stash } : node.properties]);
-    }
   });
-  return { parts, maxEnd, generatedText };
+  return maxEnd;
 }
 
-/** {@link BlockInfo.foreignCtx} from a scan's parts, plus the block's whole
- *  output (positions and data aside) when `shapeOf` is given. */
-function foreignContext(parts: unknown[], shapeOf: HastElement | null): string | undefined {
-  const all =
-    shapeOf === null
-      ? parts
-      : [
-          ...parts,
-          [
-            'shape',
-            JSON.stringify(shapeOf, (key, value) => (key === 'position' || key === 'data' ? undefined : value)),
-          ],
-        ];
-  return all.length > 0 ? JSON.stringify(all) : undefined;
+/** Shapes already serialized, by element. The incremental engine carries a
+ *  frozen block's hast over as the same object, unchanged, so a carried
+ *  block costs a lookup; a block it reparses or repairs is a new object. */
+const SHAPES = new WeakMap<HastElement, string>();
+
+/**
+ * {@link BlockInfo.foreignCtx}: the block's whole output, positions and
+ * `data` aside, with urls as they were before a renderer's url transform
+ * rewrote them in place (`data.originalUrls`).
+ *
+ * The source alone does not determine what a block renders, and every
+ * per-case key for what it takes from elsewhere has had holes:
+ * - parse5 reads raw html in the state earlier raw html left (`<xmp>[r]`
+ *   then `<a href=/go>go</a>`: text, or a link, as `[r]` resolves or not);
+ * - it reconstructs a formatting element left open into every later block
+ *   and clones one in the adoption agency (`A [te <math><a href=x> xt][r]`
+ *   copies `[r]`'s link, href and all, into the next paragraph);
+ * - it folds generated content in as text (an open `<select>` turns the
+ *   footnote footer into text of the paragraph that opened it) and lets a
+ *   raw-HTML container swallow and restructure later blocks;
+ * - mdast flattens an image's alt at parse time, so a bracketed
+ *   description reads differently as definitions come and go (`[x]` or
+ *   `x`; `![[^f](/u)][y]` gives `^f` or `(/u)`);
+ * - the same source after another block parses into another block type
+ *   (`2. [y]` under `-------`).
+ * The output itself covers them all.
+ *
+ * Set `globalThis.__AIM_VERIFY_BLOCK_SHAPES__` (tests) to reserialize on
+ * every lookup and throw when a carried element changed in place.
+ */
+function blockShape(el: HastElement): string {
+  const known = SHAPES.get(el);
+  if (known !== undefined && !(globalThis as { __AIM_VERIFY_BLOCK_SHAPES__?: boolean }).__AIM_VERIFY_BLOCK_SHAPES__)
+    return known;
+  const shape = JSON.stringify(el, function (this: { data?: unknown }, key: string, value: unknown) {
+    if (key === 'position' || key === 'data') return undefined;
+    if (key === 'properties') {
+      const stash = (this.data as { originalUrls?: Record<string, unknown> } | undefined)?.originalUrls;
+      return stash ? { ...(value as object), ...stash } : value;
+    }
+    return value;
+  });
+  if (known !== undefined && known !== shape)
+    throw new Error(`block-memo: a carried hast block changed in place:\n${known}\n${shape}`);
+  SHAPES.set(el, shape);
+  return shape;
 }
 
 /**

@@ -20,6 +20,9 @@ import {
 import { createBlockPlanner, createPipelineSession, type PipelineFrameOptions } from '@ai-markdown/core';
 import { createCache, renderBlocksWithCache, type RenderedItem } from './blockMemo';
 
+// Every planner lookup reserializes and throws if a carried block changed in place.
+(globalThis as { __AIM_VERIFY_BLOCK_SHAPES__?: boolean }).__AIM_VERIFY_BLOCK_SHAPES__ = true;
+
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const SEED = Number(env.CACHE_FUZZ_SEED ?? 1);
 const DOCS = Number(env.CACHE_FUZZ_DOCS ?? 12);

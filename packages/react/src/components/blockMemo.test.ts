@@ -584,8 +584,8 @@ describe('renderBlocksWithCache fingerprint cache (v6)', () => {
     };
     const before = plan('![a [x] [y]](/i) [z]\n\n[z]: /z\n');
     const after = plan('![a [x] [y]](/i) [z]\n\n[z]: /z\n[x]: /x\n');
-    expect(before.blocks[0].foreignCtx).toBe('[["alt","a [x] [y]"]]');
-    expect(after.blocks[0].foreignCtx).toBe('[["alt","a x [y]"]]');
+    expect(before.blocks[0].foreignCtx).toContain('"alt":"a [x] [y]"');
+    expect(after.blocks[0].foreignCtx).toContain('"alt":"a x [y]"');
     const reg = createRegistry();
     const sym = reg.allocateSymbol('chunk');
     const cacheRef = { current: createCache() };

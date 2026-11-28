@@ -20,6 +20,9 @@ import {
 import { createBlockPlanner, createPipelineSession, type PipelineFrameOptions } from '@ai-markdown/core';
 import { createCache, renderBlocksWithCache, type PostOptions, type RenderedItem } from './blockMemo';
 
+// Every planner lookup reserializes and throws if a carried block changed in place.
+(globalThis as { __AIM_VERIFY_BLOCK_SHAPES__?: boolean }).__AIM_VERIFY_BLOCK_SHAPES__ = true;
+
 const markup = (items: RenderedItem[]) =>
   renderToStaticMarkup(
     createElement(
@@ -162,6 +165,24 @@ describe('block cache — dependencies outside the block', () => {
       'A ![<strong>][r] tail\n\nB [x][y]</strong> plain\n\n[y]: /y\n',
       'A ![<strong>][r] tail\n\nB [x][y]</strong> plain\n\n[y]: /y\n[r]: /r\n',
     ]));
+
+  test('a block the url transform rewrote in place still hits the cache', () => {
+    // The render rewrites the carried hast's urls in place; the block's shape
+    // reads the originals, so the next frame is a hit, not a spurious miss.
+    const session = createPipelineSession();
+    const planner = createBlockPlanner();
+    const cacheRef = { current: createCache() };
+    const post: PostOptions = { urlTransform: (url) => `${url}?t=1` };
+    const frame = (content: string) => {
+      const trees = session.parse({ ...base, content });
+      const built = planner(trees.mdast, trees.hast, content);
+      return renderBlocksWithCache(cacheRef, built.plan, built.globalCtx, post, built.linkDefinitions);
+    };
+    const first = frame('See ![pic](/i.png) and [go](/go).\n\nTail');
+    const second = frame('See ![pic](/i.png) and [go](/go).\n\nTail more');
+    expect(second[0].node).toBe(first[0].node);
+    expect(markup(second)).toContain('src="/i.png?t=1"');
+  });
 
   test('footnote definitions shifted down keep their positions current', () =>
     check(['Short\n\nSee[^a].\n\n[^a]: body\n', 'Short\n\nLine2\n\nSee[^a].\n\n[^a]: body\n'], {
