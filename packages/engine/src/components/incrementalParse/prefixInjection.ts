@@ -102,7 +102,9 @@ export function collectPrefixInjection(
       const end = node.position?.end?.offset;
       if (start !== undefined && end !== undefined && start < boundary) {
         const slice = content.slice(start, end);
-        if (nested && slice.includes('\n')) uninjectable = true;
+        // Any line ending — CR-only input too — would replay the nested
+        // definition's later lines outside its container.
+        if (nested && /[\r\n]/.test(slice)) uninjectable = true;
         else events.push({ kind: 'def', source: slice });
       }
       return;

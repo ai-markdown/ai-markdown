@@ -284,12 +284,31 @@ describe('optimistic references — release review regressions', () => {
     // The empty `<p>` of a stray `</p>`, before display math (whose KaTeX
     // output carries no position either).
     ['a stray </p> before display math', 'b</p>\n\n$$\nx\n$$\n'],
+    // A nested definition's later lines, CR-only input: the replay guard
+    // checked for `\n` alone and replayed them outside their container.
+    // Authored `<footnote-sup>` (this chain has no provenance check, so
+    // sanitize keeps it): the repair exempted it wholesale and kept the old
+    // href of the link inside.
+    ['an authored <footnote-sup> around a link', '<footnote-sup>[link][a]</footnote-sup>\n\npara\n\n[a]: https://old'],
+    ['a nested definition on CR-only input', 'First [1].\r\r> [x]:\r> /u\r\rMiddle.\r\rTail [x]'],
   ])('%s', (name, doc) => {
     for (const optimistic of [false, true]) {
-      const frames = [doc, `${doc}!`, `${doc}! more`];
+      const frames = [doc, `${doc}!`, `${doc}2`, `${doc}2 more`];
       assertStreamEquivalenceFor(name, frames, optionsIn(optimistic), optimistic ? 'optimistic' : 'l4', {
         minIncrementalFrames: 0,
       });
     }
   });
+});
+
+test('the mode marker cannot collide with a deps key a caller passes', () => {
+  const options = { ...buildAdvanceOptions(CATALOG[0]), ...ADAPTER_GRAMMAR };
+  const doc = 'See [x].\n\nMiddle.\n\n[x]: /a';
+  const a = advanceIncrementalParse(null, doc, {
+    ...options,
+    depsKey: [...options.depsKey, 'ai-markdown:optimistic-references'],
+    optimisticReferences: false,
+  });
+  const b = advanceIncrementalParse(a.nextState, doc, { ...options, optimisticReferences: true });
+  expect(b.usedIncremental).toBe(false);
 });

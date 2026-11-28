@@ -275,8 +275,12 @@ export interface AdvanceOptions {
    * differs.
    *
    * Contract: the re-render runs the rehype chain over the cited blocks
-   * alone, so every top-level block must render independently of its
-   * siblings. The engine's chain does; a custom rehype plugin that looks
+   * alone, with a fresh VFile, so every top-level block must render
+   * independently of its siblings: a rehype plugin may derive an element
+   * from that element's subtree and the source, not from other blocks,
+   * footnote numbers, or `file.data` the remark stage left. Plugin-made
+   * `data` and properties on an ancestor of a repointed link are kept from
+   * the previous render. The engine's chain does; a custom rehype plugin that looks
    * across blocks (numbering, "last child" markers) must not be combined
    * with this mode. Likewise the definition check reads the transformed
    * mdast, so a remark plugin must not add or remove definition or
@@ -310,8 +314,10 @@ function depsKeyEqual(a: readonly unknown[], b: readonly unknown[]): boolean {
 }
 
 /** Appended to the deps key in optimistic-reference mode, so a state built
- *  under one mode is a G0 miss under the other. Never present under L4. */
-const OPTIMISTIC_REFERENCES_DEPS_MARKER = 'ai-markdown:optimistic-references';
+ *  under one mode is a G0 miss under the other. Never present under L4. An
+ *  object, compared by identity: no caller's deps key can hold it (a string
+ *  marker made `[..., marker]` under L4 equal `[...]` + marker). */
+const OPTIMISTIC_REFERENCES_DEPS_MARKER: unknown = Object.freeze({ optimisticReferences: true });
 
 function runPipeline(source: string, options: AdvanceOptions): { mdast: MdastRoot; hast: HastRoot } {
   const measure = options.measure ?? identityMeasure;

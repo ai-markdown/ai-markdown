@@ -199,8 +199,13 @@ function witness(fresh: HastContent, old: HastContent, w: Witness): HastContent 
   // Footnote reference: the standalone `<sup>` carries the reference's span,
   // the coordinated `<footnote-sup>` placeholder no position. Only the sup
   // itself is exempt: a paragraph that is nothing but `[^a]` shares its span
-  // and must still be compared.
-  if ((span !== null && w.footnotes.has(span) && old.tagName === 'sup') || old.tagName === 'footnote-sup') return old;
+  // and must still be compared. A positioned `<footnote-sup>` is authored
+  // raw html (a chain without the provenance check keeps it): compared.
+  if (
+    (span !== null && w.footnotes.has(span) && old.tagName === 'sup') ||
+    (old.tagName === 'footnote-sup' && old.position === undefined)
+  )
+    return old;
   const repointed =
     (span !== null && w.references.has(span) && (old.tagName === 'a' || old.tagName === 'img')) ||
     (PLACEHOLDERS.has(old.tagName) && w.changed.has(String(old.properties.identifier)));
