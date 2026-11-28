@@ -278,6 +278,39 @@ describe('repairReferenceValues — direct', () => {
     expect(isEqual(result!.children, (next.hast as HastRoot).children)).toBe(true);
   });
 
+  test('a link a plugin turned into another element with its url in data', () => {
+    // `<a href>` → `<span data.target>`: tag and properties stay equal, so
+    // only the data shows the repointed url.
+    const toSpan = () => (tree: HastRoot) => {
+      const visit = (node: HastRoot | Element): void => {
+        for (const child of node.children)
+          if (child.type === 'element') {
+            if (child.tagName === 'a') {
+              child.tagName = 'span';
+              child.data = { target: String(child.properties.href) } as never;
+              delete child.properties.href;
+            }
+            visit(child);
+          }
+      };
+      visit(tree);
+    };
+    const spanned = { ...options, rehypePlugins: [...(options.rehypePlugins ?? []), toSpan] } as AdvanceOptions;
+    const doc = (url: string) => `Go [r].\n\nMiddle.\n\n[r]: ${url}\n`;
+    const old = runFullWith(doc('/a'), spanned);
+    const next = runFullWith(doc('/ab'), spanned);
+    const result = repairReferenceValues({
+      mdast: next.mdast as MdastRoot,
+      hast: old.hast as never,
+      prefixCount: 2,
+      previous: signatureOfTree(old.mdast as MdastRoot).table,
+      current: signatureOfTree(next.mdast as MdastRoot).table,
+      source: doc('/ab'),
+      pipeline: spanned,
+    });
+    if (result !== null) expect(isEqual(result.children, (next.hast as HastRoot).children)).toBe(true);
+  });
+
   test('refuses a block that earlier raw html leaks into', () => {
     // parse5 reopens the unclosed <a> inside the heading on a full parse.
     const doc = (url: string) => `x <a href="/q">\n\n# t [2]\n\n[2]: ${url}\n`;

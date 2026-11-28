@@ -210,6 +210,11 @@ function witness(fresh: HastContent, old: HastContent, w: Witness): HastContent 
     (span !== null && w.references.has(span) && (old.tagName === 'a' || old.tagName === 'img')) ||
     (PLACEHOLDERS.has(old.tagName) && w.changed.has(String(old.properties.identifier)));
   if (!repointed && !isEqual(element.properties, old.properties)) return null;
+  // At a reference's span but no longer an `<a>`/`<img>`: a plugin rewrote
+  // the link, and may have moved its url into `data` (an `<a>` turned into a
+  // `<span>` holding `data.target`), where neither tag nor properties show
+  // the change. The render's url stash aside, its data must match.
+  if (!repointed && span !== null && w.references.has(span) && !isEqual(dataOf(element), dataOf(old))) return null;
   if (element.children.length !== old.children.length) return null;
   let children: typeof old.children | null = null;
   for (let i = 0; i < old.children.length; i++) {
@@ -227,6 +232,13 @@ function witness(fresh: HastContent, old: HastContent, w: Witness): HastContent 
     else merged.data = element.data;
   }
   return merged;
+}
+
+/** An element's `data` without the renderer's url stash. */
+function dataOf(node: Element): unknown {
+  if (node.data === undefined) return undefined;
+  const { originalUrls: _stash, ...rest } = node.data as Record<string, unknown>;
+  return Object.keys(rest).length > 0 ? rest : undefined;
 }
 
 /** Whether `node` holds what parse5 leaves of an `<a>` it carried out of
