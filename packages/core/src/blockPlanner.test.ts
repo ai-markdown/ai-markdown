@@ -66,6 +66,10 @@ const docs = [
   // loop must keep every sibling of the reused node together with it.
   '![a](x.png) ![b](y.png)\n\nPara two.\n\nPara three.',
   '![a](x.png) ![b](y.png) ![c](z.png)\n\n![d](w.png)\n\nPara two.\n\n![e](v.png) ![f](u.png)\n\nPara three.\n\n',
+  // References inside footnote definitions (footer-rendered: no rank, no
+  // occurrence count) and definitions nested in quotes and lists.
+  'Claim[^a] and [link][x].\n\n[^a]: Note with [link][x] and[^b]\n\n[^b]: inner[^a]\n\n[x]: /first\n\nTail[^a][^b].',
+  '> quote[^q]\n>\n> [^q]: in quote [r] and[^z]\n\n- item [r]\n  [r]: /nested "T"\n- [^z]: in list\n\n[^z]\n\n[R]: /second',
 ];
 
 test.each(CATALOG)('retained-prefix plans equal full plans at every append seam: $label', (config) => {
@@ -176,4 +180,39 @@ test('coordinated <cross-chunk-image> siblings reuse the same way at every appen
     sawPlaceholder ||= result.hast.children.some((c) => c.type === 'element' && c.tagName === 'cross-chunk-image');
   }
   expect(sawPlaceholder).toBe(true);
+});
+
+test('a retained node is not walked again: its reference nodes come from the memo', () => {
+  const options = buildAdvanceOptions(CATALOG[0]);
+  const plan = createBlockPlanner();
+  const source = 'Claim[^a] and [link][x].\n\nAgain[^a].\n\n[^a]: Note\n\n[x]: /first\n\nTail.\n\n';
+  const first = advanceIncrementalParse(null, source, options);
+  plan(first.mdast, first.hast, source);
+  // The second frame decides, once per node, which retained nodes the
+  // prefix may reuse (a memoized walk); the third one walks none of them.
+  const second = advanceIncrementalParse(first.nextState, source + 'More', options);
+  plan(second.mdast, second.hast, source + 'More');
+  const text = source + 'More[^a] and [link][x].\n\n';
+  const next = advanceIncrementalParse(second.nextState, text, options);
+  // The retained prefix is reference-bearing, so the tail is planned with
+  // the whole document as context: every retained node takes part.
+  const retained = next.mdast.children.filter((node, i) => node === first.mdast.children[i] && 'children' in node);
+  expect(retained.length).toBeGreaterThan(2);
+  const restore = retained.map((node) => {
+    const children = (node as { children?: unknown }).children;
+    Object.defineProperty(node, 'children', {
+      configurable: true,
+      get() {
+        throw new Error(`walked a retained ${node.type}`);
+      },
+    });
+    return () => Object.defineProperty(node, 'children', { configurable: true, writable: true, value: children });
+  });
+  let result;
+  try {
+    result = plan(next.mdast, next.hast, text);
+  } finally {
+    for (const undo of restore) undo();
+  }
+  expect(result).toEqual(buildBlocks(next.mdast, next.hast, text));
 });

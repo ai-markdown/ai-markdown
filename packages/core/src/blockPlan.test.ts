@@ -19,7 +19,20 @@ import {
   computeHtmlBlockDigestWithExtent,
   isFootnoteSection,
   hasMdastSource,
+  referenceCtx,
+  buildBlocksWithMemo,
 } from './blockPlan';
+
+/** Properties of every `tag` element in a block shape (`BlockInfo.foreignCtx`). */
+function propsIn(shape: string | undefined, tag: string): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  const walk = (node: { tagName?: string; properties?: string; children?: unknown[] }): void => {
+    if (node.tagName === tag) out.push(JSON.parse(node.properties!) as Record<string, unknown>);
+    for (const child of node.children ?? []) walk(child as typeof node);
+  };
+  walk(JSON.parse(shape!) as Parameters<typeof walk>[0]);
+  return out;
+}
 import { createRegistry } from '@ai-markdown/engine';
 import { visit } from 'unist-util-visit';
 
@@ -909,5 +922,195 @@ describe('buildBlocks — inline (non-element) top-level children', () => {
     expect(synthetic).toBeDefined();
     expect(synthetic!.key).toBe('__footnote_section__');
     expect(built.plan.findIndex((p) => p.kind === 'synthetic')).toBe(built.plan.length - 1);
+  });
+});
+
+describe('referenceCtx — standalone key of reference-only blocks', () => {
+  const plan = (content: string) => {
+    const { mdast, hast } = runPipeline(content);
+    return buildBlocks(mdast, hast, content);
+  };
+
+  test('marks only blocks whose dependencies are references', () => {
+    const built = plan(
+      'Link [a] and ![i][b].\n\nNote[^n] and [a].\n\n> [q]: /q\n> see [a]\n\n<p>[a]</p>\n\nPlain.\n\n[^n]: x\n\n[a]: /a\n[b]: /b\n'
+    );
+    const flags = built.blocks.map((block) => [block.raw.slice(0, 8), Boolean(block.referencesOnly)]);
+    expect(flags).toEqual([
+      ['Link [a]', true],
+      ['Note[^n]', true],
+      ['> [q]: /', false],
+      ['<p>[a]</', false],
+      ['Plain.', false],
+    ]);
+  });
+
+  test('first definition per label, keyed by normalized label', () => {
+    const built = plan('See [Foo].\n\n[foo]: /first "T"\n[FOO]: /second\n');
+    expect([...built.linkDefinitions!]).toEqual([['FOO', ['/first', 'T']]]);
+    expect(referenceCtx(built.blocks[0], built.linkDefinitions!)).toBe('refs:[[["FOO",["/first","T"]]],[],[]]\n');
+  });
+
+  test('changes with a cited url, title or definition, not with an uncited one', () => {
+    const key = (content: string) => {
+      const built = plan(content);
+      return referenceCtx(built.blocks[0], built.linkDefinitions!);
+    };
+    const base = key('See [a].\n\n[a]: /a\n[z]: /z\n');
+    expect(key('See [a].\n\n[a]: /a\n[z]: /z2\n')).toBe(base);
+    expect(key('See [a].\n\n[a]: /a2\n[z]: /z\n')).not.toBe(base);
+    expect(key('See [a].\n\n[a]: /a "T"\n[z]: /z\n')).not.toBe(base);
+    expect(key('See [a] [z].\n\n[a]: /a\n[z]: /z\n')).not.toBe(base);
+  });
+
+  test('undefined for any other block', () => {
+    const built = plan('> [^n]: x\n> see [a]\n\n[a]: /a\n');
+    expect(referenceCtx(built.blocks[0], built.linkDefinitions!)).toBeUndefined();
+  });
+
+  test("a coordinated image placeholder's alt is in foreignCtx", () => {
+    // Coordinated chunks render reference images as position-less
+    // `cross-chunk-image` placeholders; their flattened alt must be keyed too.
+    const content = 'A ![alt [x]][y] z\n\n[y]: /y\n';
+    const { mdast, hast } = runPipeline(content);
+    const p = hast.children.find((c) => c.type === 'element') as HastElement;
+    const img = p.children.find((c) => c.type === 'element' && c.tagName === 'img') as HastElement;
+    img.tagName = 'cross-chunk-image';
+    delete img.position;
+    expect(propsIn(buildBlocks(mdast, hast, content).blocks[0].foreignCtx, 'cross-chunk-image')).toEqual([
+      { src: '/y', alt: 'alt [x]' },
+    ]);
+  });
+
+  test('foreignCtx is the block shape: urls before a url transform, positions, no data', () => {
+    const content = 'See [go](/go).\n';
+    const { mdast, hast } = runPipeline(content);
+    const p = hast.children.find((c) => c.type === 'element') as HastElement;
+    const a = p.children.find((c) => c.type === 'element') as HastElement;
+    const before = buildBlocks(mdast, hast, content).blocks[0].foreignCtx;
+    // What a renderer's url transform leaves on the carried tree.
+    a.properties.href = '/go?t=1';
+    a.data = { originalUrls: { href: '/go' } } as HastElement['data'];
+    expect(buildBlocks(mdast, hast, content).blocks[0].foreignCtx).toBe(before);
+    expect(propsIn(before, 'a')).toEqual([{ href: '/go' }]);
+    expect(JSON.parse(before!)).toHaveProperty('position.end.offset', content.length - 1);
+    expect(JSON.parse(before!)).not.toHaveProperty('data');
+  });
+
+  test('an attribute named data or position is part of the shape', () => {
+    const content = 'See [go](/go).\n';
+    const { mdast, hast } = runPipeline(content);
+    const p = hast.children.find((c) => c.type === 'element') as HastElement;
+    const a = p.children.find((c) => c.type === 'element') as HastElement;
+    a.properties.data = '1';
+    a.properties.position = 'x';
+    expect(propsIn(buildBlocks(mdast, hast, content).blocks[0].foreignCtx, 'a')).toEqual([
+      { href: '/go', data: '1', position: 'x' },
+    ]);
+  });
+
+  test('buildBlocks reads a caller-owned tree afresh on every call', () => {
+    const content = 'Hello\n';
+    const { mdast, hast } = runPipeline(content);
+    const before = buildBlocks(mdast, hast, content).blocks[0].foreignCtx;
+    (hast.children.find((c) => c.type === 'element') as HastElement).properties.title = 'edited';
+    expect(buildBlocks(mdast, hast, content).blocks[0].foreignCtx).not.toBe(before);
+  });
+
+  test('a paragraph an open scope barrier makes hold the footnote section', () => {
+    // `<button>` keeps the paragraph open, so parse5 puts the footer inside
+    // it; its items point back before the paragraph.
+    const built = plan('[^a]: note\n\nSee[^a].\n\nA <button>x');
+    const block = built.blocks.find((b) => b.raw.startsWith('A '))!;
+    expect(block.containsFootnoteSection).toBe(true);
+  });
+
+  test('verification catches a carried block changed in place', () => {
+    const content = 'See [go](/go).\n';
+    const { mdast, hast } = runPipeline(content);
+    const g = globalThis as { __AIM_VERIFY_BLOCK_SHAPES__?: boolean };
+    const was = g.__AIM_VERIFY_BLOCK_SHAPES__;
+    try {
+      g.__AIM_VERIFY_BLOCK_SHAPES__ = true;
+      const shapes = new WeakMap<HastElement, string>();
+      const build = () => buildBlocksWithMemo(mdast, hast, content, {}, new WeakMap(), shapes);
+      build();
+      const p = hast.children.find((c) => c.type === 'element') as HastElement;
+      p.children.push({ type: 'text', value: '!' });
+      expect(build).toThrow(/changed in place/);
+    } finally {
+      g.__AIM_VERIFY_BLOCK_SHAPES__ = was;
+    }
+  });
+
+  test("a copy of an earlier block's link is in foreignCtx", () => {
+    // parse5's adoption agency copies the `<a>` of `[r]`, still open past
+    // the nested `<a>`, into the next paragraph, position-less — with r's
+    // href, which no label of that block records; foreignCtx does.
+    const content = 'A [te <math><a href="/z"> w  xt][r] tail\n\nB [x][y] plain\n\nC [x][y].\n\n[r]: /old\n[y]: /y\n';
+    const built = plan(content);
+    const block = (prefix: string) => built.blocks.find((b) => b.raw.startsWith(prefix))!;
+    expect(propsIn(block('B').foreignCtx, 'a')).toContainEqual({ href: '/old' });
+    expect(propsIn(block('C').foreignCtx, 'a')).not.toContainEqual({ href: '/old' });
+    expect(block('C').referencesOnly).toBe(true);
+  });
+
+  describe('footnote references', () => {
+    /** Key of the block whose raw starts with `X`. */
+    const key = (content: string, options?: Parameters<typeof buildBlocks>[3]) => {
+      const { mdast, hast } = runPipeline(content);
+      const built = buildBlocks(mdast, hast, content, options);
+      const block = built.blocks.find((b) => b.raw.startsWith('X'))!;
+      return referenceCtx(block, built.linkDefinitions!);
+    };
+
+    test('ignores link definition values and anything after the block', () => {
+      const base = key('P[^a].\n\nX[^b] and [l].\n\nQ[^a].\n\n[^a]: a\n[^b]: b\n\n[l]: /l\n[z]: /z\n');
+      expect(base).toBeDefined();
+      expect(key('P[^a].\n\nX[^b] and [l].\n\nQ[^a].\n\n[^a]: a\n[^b]: b\n\n[l]: /l\n[z]: /z2\n')).toBe(base);
+      expect(key('P[^a].\n\nX[^b] and [l].\n\nQ.\n\n[^a]: a\n[^b]: b\n\n[l]: /l\n[z]: /z\n')).toBe(base);
+      expect(key('P[^a].\n\nX[^b] and [l].\n\nQ[^a].\n\n[^a]: a\n[^b]: b\n\n[l]: /l2\n[z]: /z\n')).not.toBe(base);
+    });
+
+    // Same block source at the same offset; only the footnotes before it
+    // differ — each pair renders the block's marker differently.
+    test.each([
+      [
+        'an occurrence moved past the block (fnref id suffix)',
+        'P[^a].\n\nX[^a].\n\nQ.\n\n',
+        'Pxxxx.\n\nX[^a].\n\nQ[^a].\n\n',
+      ],
+      ['an earlier reference became text (number)', 'P[^a].\n\nX[^b].\n\n', 'P[^z].\n\nX[^b].\n\n'],
+      [
+        'an earlier definition moved out of a definition (number)',
+        '[^a]: A\n\n    [^c]: C\n\nX[^b].\n\n',
+        '[^a]: Axxxx\n\n[^c]: C\n\nX[^b].\n\n',
+      ],
+      [
+        'an earlier reference moved into a definition (number)',
+        '[^a]: d\n\n[^c]\n\nX[^b].\n\n',
+        '[^a]: d  [^c]\n\nX[^b].\n\n',
+      ],
+    ])('changes when %s', (_, before, after) => {
+      expect(after.indexOf('X')).toBe(before.indexOf('X'));
+      const defs = '[^a]: a\n[^b]: b\n[^c]: c\n';
+      const first = key(before + defs);
+      const second = key(after + defs);
+      expect(first).toBeDefined();
+      expect(second).toBeDefined();
+      expect(second).not.toBe(first);
+    });
+
+    test('undefined while any footnote is phantom', () => {
+      const content = 'X[^a].\n\n[^a]: a\n';
+      expect(key(content)).toBeDefined();
+      expect(key(content, { phantomFootnoteLabels: new Set(['A']) })).toBeUndefined();
+      // …or any footnote before it: a phantom takes no number until its
+      // definition arrives, then every later one moves up, while this
+      // document's sequence stays the same.
+      const later = 'P[^a].\n\nX[^b].\n\n[^a]: a\n[^b]: b\n';
+      expect(key(later)).toBeDefined();
+      expect(key(later, { phantomFootnoteLabels: new Set(['A']) })).toBeUndefined();
+    });
   });
 });

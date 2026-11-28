@@ -12,7 +12,8 @@
     "censusNameK": { "minimum": 3 },
     "censusNameStride": { "equals": 1 },
     "censusConfigMode": { "equals": "cross" },
-    "fallbackOracleSample": { "maximum": 20 }
+    "fallbackOracleSample": { "maximum": 20 },
+    "references": { "equals": "optimistic" }
   },
   "requireFresh": true,
   "requireCleanTree": true

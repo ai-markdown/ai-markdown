@@ -62,7 +62,8 @@ async function task(leg, shard) {
   const environment = taskEnvironment(m, leg, shard);
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
-    if (/^(EXHAUSTIVE_|FUZZ_|ORACLE_|SOAK_|FALLBACK_ORACLE_SAMPLE$|NODE_OPTIONS$)/.test(key)) delete env[key];
+    if (/^(EXHAUSTIVE_|FUZZ_|ORACLE_|INCREMENTAL_|SOAK_|FALLBACK_ORACLE_SAMPLE$|NODE_OPTIONS$)/.test(key))
+      delete env[key];
   }
   Object.assign(env, environment, {
     SOAK_TASK: JSON.stringify({

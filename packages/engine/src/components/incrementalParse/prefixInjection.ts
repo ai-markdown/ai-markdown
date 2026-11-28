@@ -102,7 +102,9 @@ export function collectPrefixInjection(
       const end = node.position?.end?.offset;
       if (start !== undefined && end !== undefined && start < boundary) {
         const slice = content.slice(start, end);
-        if (nested && slice.includes('\n')) uninjectable = true;
+        // Any line ending — CR-only input too — would replay the nested
+        // definition's later lines outside its container.
+        if (nested && /[\r\n]/.test(slice)) uninjectable = true;
         else events.push({ kind: 'def', source: slice });
       }
       return;
@@ -116,6 +118,13 @@ export function collectPrefixInjection(
         return;
       }
       const lineStart = start.offset - (start.column - 1);
+      // The body is replayed in front of the terminator definition, so a
+      // mention of its label there would resolve against it — a full parse
+      // keeps it literal (`[^n]: [x][__aimd_injection_terminator__]`).
+      if (tailMentionsTerminator(content.slice(lineStart, end))) {
+        uninjectable = true;
+        return;
+      }
       events.push({
         kind: 'footnoteDef',
         source: content.slice(lineStart, end),
@@ -137,7 +146,16 @@ export function collectPrefixInjection(
     }
     const children = (node as TreeWithChildren).children;
     if (children) {
-      for (const child of children) visit(child, true);
+      // mdast-util-to-hast renders a row's first `align.length` cells only;
+      // a reference in a cell past the header's width is never called, so
+      // replaying it would add a call (and a footer) a full parse has not.
+      const width = type === 'table' ? (node as { align?: unknown[] }).align?.length : undefined;
+      for (const child of children) {
+        if (width !== undefined && (child as UnistNode).type === 'tableRow') {
+          const cells = (child as TreeWithChildren).children ?? [];
+          for (const cell of cells.slice(0, width)) visit(cell, true);
+        } else visit(child, true);
+      }
     }
   };
   // Top-level children are position-ordered with the shipped chain, and the
@@ -275,7 +293,9 @@ const INJECTION_TERMINATOR = `[${TERMINATOR_LABEL}]: __aimd_sentinel_link__`;
 /** True when the tail input could REFERENCE the terminator's label — the
  *  one input class where the splice's synthetic definition would change how
  *  the tail parses. Prefix mentions need no check: an unresolved mention is
- *  reference-tainted (pinned into the tail), and a resolved one has a real
+ *  reference-tainted (pinned into the tail) — or, under optimistic
+ *  references, frozen as the literal text a full parse also produces and
+ *  never re-parsed against the injection — and a resolved one has a real
  *  def that wins first-def-wins over the terminator. */
 export function tailMentionsTerminator(tailSource: string): boolean {
   // micromark matches labels after `normalizeIdentifier` (whitespace

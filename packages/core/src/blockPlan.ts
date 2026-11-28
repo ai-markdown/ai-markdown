@@ -2,9 +2,9 @@
  * Cache ownership and conversion to framework nodes belong to adapters.
  * See apps/docs/content/guides/architecture.md and packages/core/README.md for the contract.
  */
-import type { Element as HastElement, Root as HastRoot, RootContent as HastChild } from 'hast';
+import type { Element as HastElement, Nodes as HastNodes, Root as HastRoot, RootContent as HastChild } from 'hast';
 import type { Root as MdastRoot, RootContent as MdastContent, Nodes as MdastNodes } from 'mdast';
-import { SKIP, visit } from 'unist-util-visit';
+import { EXIT, visit } from 'unist-util-visit';
 import { isFootnoteSection, normalizeId, type Registry } from '@ai-markdown/engine';
 
 /**
@@ -30,6 +30,57 @@ const TAINT_TYPES: ReadonlySet<string> = new Set([
  * is a ctx contributor but not a per-block taint source).
  */
 const CTX_TYPES: ReadonlySet<string> = TAINT_TYPES;
+
+/** One {@link TAINT_TYPES} node in a top-level block, in preorder, or a raw
+ *  `html` node. Nodes in table cells past the header's width are left out:
+ *  they never render. */
+interface TaintEvent {
+  node: MdastNodes;
+  /** A proper ancestor (within the block) is a footnote definition: the
+   *  footer renders this node, after every body reference. */
+  inFootnoteDefinition: boolean;
+}
+
+/**
+ * Per top-level mdast node, its taint nodes in preorder. Every pass of
+ * {@link buildBlocks} — the document context, the footnote ranks and each
+ * block's labels — reads these lists instead of walking the tree, so a frame
+ * walks each top-level node once. An incremental planner passes one memo
+ * across frames: the nodes it carries over by identity are not walked
+ * again, and the context passes cost O(top-level nodes + taint nodes)
+ * instead of O(document). Sound for the same reason identity reuse of the
+ * plan is: a retained node is never mutated in place.
+ *
+ * Collects the union of {@link TAINT_TYPES} and {@link CTX_TYPES}; each
+ * pass filters by the set it reads.
+ */
+export type TaintMemo = WeakMap<MdastNodes, readonly TaintEvent[]>;
+
+function taintEvents(node: MdastNodes, memo: TaintMemo): readonly TaintEvent[] {
+  let events = memo.get(node);
+  if (events !== undefined) return events;
+  const out: TaintEvent[] = [];
+  const walk = (n: MdastNodes, inFootnoteDefinition: boolean): void => {
+    if (TAINT_TYPES.has(n.type) || CTX_TYPES.has(n.type) || n.type === 'html')
+      out.push({ node: n, inFootnoteDefinition });
+    if ('children' in n) {
+      const under = inFootnoteDefinition || n.type === 'footnoteDefinition';
+      // mdast-util-to-hast renders a row's first `align.length` cells only:
+      // a reference in a cell past the header's width is never called, so
+      // it takes no footnote number and must not take part in any key.
+      const width = n.type === 'table' ? n.align?.length : undefined;
+      for (const child of n.children) {
+        if (width !== undefined && child.type === 'tableRow')
+          for (const cell of child.children.slice(0, width)) walk(cell, under);
+        else walk(child, under);
+      }
+    }
+  };
+  walk(node, false);
+  events = out;
+  memo.set(node, events);
+  return events;
+}
 
 /** Source-level identity of one renderable hast block. */
 export interface BlockInfo {
@@ -100,6 +151,32 @@ export interface BlockInfo {
    *  review r2 P2-9). Coordinated renders strip it from this block's subtree;
    *  standalone renders keep it exactly where the full parse puts it. */
   containsFootnoteSection?: boolean;
+  /** The block's only cross-block dependencies are references — link,
+   *  image and footnote: no footnote or link definition, and not a raw-HTML
+   *  block. Its rendering then depends on nothing outside its own source but
+   *  the url and title of the definitions its link/image references resolve
+   *  to and, for footnote references, the footnote references and
+   *  definitions before it ({@link footnotePrefix}), so a standalone render
+   *  keys it by those alone ({@link referenceCtx}) instead of the whole
+   *  document's `globalCtx`. A property of the block's content and of what
+   *  precedes it, so it stays valid when an incremental planner carries the
+   *  block over with an unchanged prefix. Absent otherwise. */
+  referencesOnly?: true;
+  /** Set with {@link referencesOnly} on a block holding footnote references:
+   *  every footnote reference and definition before the block's first one,
+   *  in document order (label, kind, and whether a reference sits inside a
+   *  footnote definition). A reference's number and its `fnref` id suffix
+   *  are functions of exactly that sequence — mdast-util-to-hast numbers
+   *  footnotes in preorder, and the footer renders after the body — with or
+   *  without orphan-definition protection. */
+  footnotePrefix?: string;
+  /** The block's whole output, positions and `data` aside (urls before a
+   *  renderer's url transform): what parse5 and mdast make of a block
+   *  depends on more than its source — earlier raw html, formatting
+   *  elements copied across blocks, alt text flattened from bracketed
+   *  labels. Part of the cache identity in every mode. Set on every
+   *  markdown-backed block. */
+  foreignCtx?: string;
   /** TAINT-block 专属：按节点类型分桶的 label set。Normalized 形态（uppercase）。
    *  Undefined when hasReference === false. */
   taintLabels?: {
@@ -258,6 +335,12 @@ export interface BuildBlocksResult {
   plan: RenderItem[];
   /** JSON-stringified ordered list of TAINT-typed nodes in document order. */
   globalCtx: string;
+  /** This frame's effective link/image definitions: normalized label → url
+   *  and title of the FIRST definition (mdast-util-to-hast resolves
+   *  references the same way). Input of {@link referenceCtx}. Optional
+   *  to keep existing public block-plan producers compatible; without it a
+   *  renderer keys every tainted block by `globalCtx`. */
+  linkDefinitions?: ReadonlyMap<string, readonly [url: string, title: string | null]>;
   // ── Derived views (kept for tests and convenience) ─────────────────────
   /** Flat list of `BlockInfo` for cacheable blocks, in document order. */
   blocks: BlockInfo[];
@@ -306,6 +389,19 @@ export function buildBlocks(
   hast: HastRoot,
   source: string,
   options: BuildBlocksOptions = {}
+): BuildBlocksResult {
+  return buildBlocksWithMemo(mdast, hast, source, options, new WeakMap(), new WeakMap());
+}
+
+/** {@link buildBlocks} reading taint nodes through `memo` ({@link TaintMemo})
+ *  and block shapes through `shapes` ({@link ShapeMemo}). */
+export function buildBlocksWithMemo(
+  mdast: MdastRoot,
+  hast: HastRoot,
+  source: string,
+  options: BuildBlocksOptions,
+  memo: TaintMemo,
+  shapes: ShapeMemo
 ): BuildBlocksResult {
   const phantomFootnotes = options.phantomFootnoteLabels ?? EMPTY_LABELS;
   const mdastByOffset = new Map<number, MdastContent>();
@@ -361,6 +457,7 @@ export function buildBlocks(
   }
 
   const ctxParts: unknown[] = [];
+  const linkDefinitions = new Map<string, readonly [string, string | null]>();
   // Start offsets of every taint node, in document order — used to tell
   // whether a raw-HTML container swallowed a reference whose RENDERING
   // depends on a definition outside it (see the isRawHtmlBlock branch).
@@ -378,16 +475,26 @@ export function buildBlocks(
     }
     return lo;
   };
-  visit(options.contextMdast ?? mdast, (n) => {
-    if (!CTX_TYPES.has(n.type)) return;
+  // The context root's taint nodes in document order: the same sequence a
+  // preorder walk of the whole tree yields (the root itself is no taint).
+  const contextEvents: TaintEvent[] = [];
+  for (const child of (options.contextMdast ?? mdast).children) {
+    for (const event of taintEvents(child, memo)) contextEvents.push(event);
+  }
+  for (const { node: n } of contextEvents) {
+    if (!CTX_TYPES.has(n.type)) continue;
     const at = n.position?.start?.offset;
     if (at !== undefined) taintOffsets.push(at);
     if (n.type === 'footnoteReference') ctxParts.push(['fr', n.identifier]);
     else if (n.type === 'footnoteDefinition') ctxParts.push(['fd', n.identifier, extractRaw(n, source)]);
     else if (n.type === 'linkReference') ctxParts.push(['lr', n.identifier]);
     else if (n.type === 'imageReference') ctxParts.push(['ir', n.identifier]);
-    else if (n.type === 'definition') ctxParts.push(['d', n.identifier, n.url, n.title ?? null]);
-  });
+    else if (n.type === 'definition') {
+      ctxParts.push(['d', n.identifier, n.url, n.title ?? null]);
+      const id = normalizeId(String(n.identifier));
+      if (!linkDefinitions.has(id)) linkDefinitions.set(id, [n.url, n.title ?? null]);
+    }
+  }
   if (process.env.NODE_ENV !== 'production') {
     // A preorder walk yields non-decreasing start offsets on any well-formed
     // tree, and `firstTaintAtOrAfter` is a binary search over exactly that.
@@ -406,6 +513,7 @@ export function buildBlocks(
   const globalCtx = JSON.stringify(ctxParts);
 
   const plan: RenderItem[] = [];
+  const keyCounts = new Map<string, number>();
   const blocks: BlockInfo[] = [];
   const blockHasts: HastElement[] = [];
   let synthetic: HastElement | undefined;
@@ -417,6 +525,21 @@ export function buildBlocks(
   // counted twice), and refs inside a footnote definition are rendered by
   // the footer AFTER every body ref (never in a body block) — skipped.
   const refLocalCtx = new Map<MdastNodes, readonly [prior: number, rank: number]>();
+  // Every footnote reference and definition of the context in document
+  // order, one JSON token each, joined: `footnoteSequence.slice(0,
+  // footnoteTokenStart.get(ref))` is what precedes a reference (see
+  // BlockInfo.footnotePrefix). A slice, not a per-block join, so the cost
+  // stays linear in the document's footnotes however many blocks cite one.
+  const footnoteTokenStart = new Map<MdastNodes, number>();
+  let footnoteSequence = '';
+  for (const { node: n, inFootnoteDefinition } of contextEvents) {
+    if (n.type !== 'footnoteReference' && n.type !== 'footnoteDefinition') continue;
+    if (n.type === 'footnoteReference') footnoteTokenStart.set(n, footnoteSequence.length);
+    // Kind, label, and whether a footnote definition encloses it: a nested
+    // reference or definition takes no number of its own in the body.
+    const kind = n.type === 'footnoteReference' ? 'r' : 'd';
+    footnoteSequence += `${JSON.stringify([inFootnoteDefinition ? `${kind}d` : kind, normalizeId(String(n.identifier))])},`;
+  }
   {
     const counts = new Map<string, number>();
     const ranks = new Map<string, number>();
@@ -438,7 +561,9 @@ export function buildBlocks(
       }
       return rank;
     };
-    visit(options.contextMdast ?? mdast, (n) => {
+    for (const { node: n, inFootnoteDefinition } of contextEvents) {
+      // The footer renders whatever a footnote definition holds.
+      if (inFootnoteDefinition || !CTX_TYPES.has(n.type)) continue;
       if (n.type === 'footnoteDefinition') {
         // A definition met before the label's first ref can enter the
         // engine's footnoteOrder first (preserveOrphan) — it takes part in
@@ -451,14 +576,14 @@ export function buildBlocks(
         // re-parses the whole pipeline anyway. Phantom status is different:
         // it flips mid-stream, which is what made it a stale-cache bug.
         rankOf(normalizeId(String(n.identifier)));
-        return SKIP;
+        continue;
       }
-      if (n.type !== 'footnoteReference') return;
+      if (n.type !== 'footnoteReference') continue;
       const id = normalizeId(String(n.identifier));
       const prior = counts.get(id) ?? 0;
       refLocalCtx.set(n, [prior, rankOf(id)]);
       counts.set(id, prior + 1);
-    });
+    }
   }
 
   for (let i = 0; i < hast.children.length; i++) {
@@ -523,7 +648,16 @@ export function buildBlocks(
     // Only a raw-HTML block can have foreign content reparented into it by
     // rehype-raw (an unclosed container tag mid-stream); markdown-native
     // blocks derive their whole subtree from their own source range.
-    const isRawHtmlBlock = mdastNode.type === 'html' || viaRangeFallback;
+    // An element holding nodes from past its mdast node's end holds content
+    // from later blocks: parse5 reconstructed a formatting element left open
+    // in this one (`<b> </p>` wraps every following block in a `<b>` clone
+    // carrying the original TAG's position), so it maps straight to a
+    // markdown-native node yet must be digested like any raw-HTML container.
+    const mdastEnd = mdastNode.position?.end?.offset ?? Infinity;
+    const isRawHtmlBlock = mdastNode.type === 'html' || viaRangeFallback || holdsLaterContent(el, mdastEnd);
+    // The block's whole output joins its identity: what parse5 makes of a
+    // block depends on more than its source (see blockShape).
+    const foreignCtx = blockShape(el, shapes);
     let hasReference = false;
     const swallowed = isRawHtmlBlock ? scanSwallowedSubtree(el) : null;
     const footnoteRefLabels: string[] = [];
@@ -531,12 +665,16 @@ export function buildBlocks(
     const imageRefLabels: string[] = [];
     const footnoteDefLabels: string[] = [];
     const local: [string, number, number][] = [];
-    visit(mdastNode, (n) => {
-      if (!TAINT_TYPES.has(n.type)) return;
+    let hasLinkDefinition = false;
+    let firstFootnoteRef: MdastNodes | undefined;
+    for (const { node: n } of taintEvents(mdastNode, memo)) {
+      if (!TAINT_TYPES.has(n.type)) continue;
       hasReference = true;
+      if (n.type === 'definition') hasLinkDefinition = true;
       const id = 'identifier' in n ? normalizeId(String(n.identifier)) : null;
-      if (id === null) return;
+      if (id === null) continue;
       if (n.type === 'footnoteReference') {
+        firstFootnoteRef ??= n;
         footnoteRefLabels.push(id);
         // Refs inside a nested footnote definition have no entry (footer-
         // rendered, not part of this block's output).
@@ -547,7 +685,7 @@ export function buildBlocks(
       else if (n.type === 'footnoteDefinition') footnoteDefLabels.push(id);
       // 'definition' nodes don't carry per-block fingerprint significance
       // (they're metadata, not visible); intentionally not bucketed.
-    });
+    }
     // Merge what the container swallowed (see scanSwallowedSubtree): the
     // mdast walk above saw only the empty `html` node.
     if (swallowed !== null && swallowed.hasReference) {
@@ -620,6 +758,21 @@ export function buildBlocks(
     // in now that the extent is known.
     if (swallowedTaint) hasReference = true;
 
+    // A phantom label renders as a coordinated placeholder and takes no
+    // number, and it stops being phantom when its definition arrives — in
+    // this chunk or another — which renumbers every later footnote while
+    // nothing in this document's sequence changes. So with any phantom
+    // footnote around, footnote-citing blocks keep `globalCtx` (only
+    // reachable before a coordinated chunk registers; registered ones use
+    // the registry fingerprint).
+    const footnoteStart = firstFootnoteRef === undefined ? undefined : footnoteTokenStart.get(firstFootnoteRef);
+    const referencesOnly =
+      hasReference &&
+      !isRawHtmlBlock &&
+      !hasLinkDefinition &&
+      footnoteDefLabels.length === 0 &&
+      (footnoteRefLabels.length === 0 || (footnoteStart !== undefined && phantomFootnotes.size === 0));
+
     const info: BlockInfo = {
       raw: extractRaw(mdastNode, source),
       startOffset: mdastPos.start.offset,
@@ -627,9 +780,14 @@ export function buildBlocks(
       startLine: mdastPos.start.line,
       startColumn: mdastPos.start.column,
       hasReference,
+      ...(referencesOnly ? { referencesOnly: true as const } : {}),
+      ...(referencesOnly && footnoteStart !== undefined
+        ? { footnotePrefix: footnoteSequence.slice(0, footnoteStart) }
+        : {}),
       ...(hastDigest !== undefined ? { hastDigest } : {}),
       ...(swallowedSource !== undefined ? { swallowedSource } : {}),
       ...(swallowed?.hasFootnoteSection ? { containsFootnoteSection: true } : {}),
+      ...(foreignCtx !== undefined ? { foreignCtx } : {}),
       ...(hasReference
         ? {
             taintLabels: {
@@ -650,10 +808,46 @@ export function buildBlocks(
     // that share one mdast `html` node — same `mdastPos.start.offset` for
     // both, which would collide as a render key. Hast positions are unique
     // per element in the rendered tree.
-    plan.push({ kind: 'block', el, info, key: `block-${hastOffset}` });
+    // A reconstructed clone shares its original's start offset (`<p>` and
+    // the `<b>` clone after it, both at 13): number repeats so React keys
+    // stay unique among siblings.
+    const keyBase = `block-${hastOffset}`;
+    const repeat = keyCounts.get(keyBase) ?? 0;
+    keyCounts.set(keyBase, repeat + 1);
+    plan.push({ kind: 'block', el, info, key: repeat === 0 ? keyBase : `${keyBase}~${repeat}` });
   }
 
-  return { plan, globalCtx, blocks, blockHasts, synthetic };
+  return { plan, globalCtx, linkDefinitions, blocks, blockHasts, synthetic };
+}
+
+/**
+ * Standalone cache key of a block whose only cross-block dependencies are
+ * references ({@link BlockInfo.referencesOnly}): its link and image
+ * reference labels in order, each with the url and title its definition
+ * has in `linkDefinitions` (null when undefined), its footnote reference
+ * labels, and the footnotes before it ({@link BlockInfo.footnotePrefix}).
+ * `undefined` for any other block, which keeps the whole-document
+ * `globalCtx`.
+ *
+ * Why it is enough: such a block renders from its own source plus, per link
+ * or image reference, the first definition's url and title, and per
+ * footnote reference its number and occurrence — both read off the
+ * footnotes before it. Whether a bracketed label IS a reference depends
+ * only on which labels are defined, and any change there adds or removes a
+ * label in the block's mdast — so the label lists (and with them this key)
+ * change too. Keyed by `globalCtx`, every reference-bearing block would
+ * re-render whenever any definition changes, e.g. on every character of a
+ * reference list streaming in at the end.
+ */
+export function referenceCtx(
+  info: BlockInfo,
+  linkDefinitions: NonNullable<BuildBlocksResult['linkDefinitions']>
+): string | undefined {
+  if (!info.referencesOnly || !info.taintLabels) return undefined;
+  const resolve = (label: string) => [label, linkDefinitions.get(label) ?? null];
+  const { linkRefLabels, imageRefLabels, footnoteRefLabels } = info.taintLabels;
+  // JSON never holds a raw newline, so the prefix cannot run into the rest.
+  return `refs:${JSON.stringify([linkRefLabels.map(resolve), imageRefLabels.map(resolve), footnoteRefLabels])}\n${info.footnotePrefix ?? ''}`;
 }
 
 /**
@@ -703,6 +897,82 @@ export function computeBlockFingerprint(
 }
 
 const PLACEHOLDER_TAGS = new Set(['footnote-sup', 'cross-chunk-link', 'cross-chunk-image']);
+
+/** Whether a block's hast holds content from past its source: nodes
+ *  reaching beyond `end`, or the synthetic footnote section, which an
+ *  inline scope barrier left open (`A <button>x`) keeps inside the
+ *  paragraph — its items may sit before the paragraph, its section and list
+ *  carry no position at all. */
+function holdsLaterContent(el: HastElement, end: number): boolean {
+  let found = false;
+  visit(el, (node) => {
+    if ((node.position?.end?.offset ?? -1) > end || (node.type === 'element' && isFootnoteSection(node))) {
+      found = true;
+      return EXIT;
+    }
+  });
+  return found;
+}
+
+/** Shapes already serialized, by element, for one planner: the incremental
+ *  engine carries a frozen block's hast over as the same object, unchanged,
+ *  so a carried block costs a lookup; a block it reparses or repairs is a
+ *  new object. */
+export type ShapeMemo = WeakMap<HastElement, string>;
+
+/**
+ * A hast subtree's output as a string: every node, its position and
+ * properties, with `data` dropped and urls as they were before a renderer's
+ * url transform rewrote them in place (`data.originalUrls`). Two subtrees
+ * with the same shape render the same, `node` positions included.
+ */
+export function hastShape(node: HastNodes): string {
+  return JSON.stringify(node, function (this: { data?: unknown }, key: string, value: unknown) {
+    if (key === 'data') return undefined;
+    if (key === 'properties') {
+      // Serialized on its own: a property named `data` or `position` is an
+      // attribute, not node metadata.
+      const stash = (this.data as { originalUrls?: Record<string, unknown> } | undefined)?.originalUrls;
+      return JSON.stringify(stash ? { ...(value as object), ...stash } : value);
+    }
+    return value;
+  });
+}
+
+/**
+ * {@link BlockInfo.foreignCtx}: the block's {@link hastShape}.
+ *
+ * The source alone does not determine what a block renders, and no
+ * per-case key covers everything it takes from elsewhere:
+ * - parse5 reads raw html in the state earlier raw html left (`<xmp>[r]`
+ *   then `<a href=/go>go</a>`: text, or a link, as `[r]` resolves or not);
+ * - it reconstructs a formatting element left open into every later block
+ *   and clones one in the adoption agency (`A [te <math><a href=x> xt][r]`
+ *   copies `[r]`'s link, href and all, into the next paragraph);
+ * - it folds generated content in as text (an open `<select>` turns the
+ *   footnote footer into text of the paragraph that opened it) and lets a
+ *   raw-HTML container swallow and restructure later blocks;
+ * - mdast flattens an image's alt at parse time, so a bracketed
+ *   description reads differently as definitions come and go (`[x]` or
+ *   `x`; `![[^f](/u)][y]` gives `^f` or `(/u)`);
+ * - the same source after another block parses into another block type
+ *   (`2. [y]` under `-------`), or ends elsewhere (a phantom fence closer
+ *   removed).
+ * The output itself covers them all.
+ *
+ * Set `globalThis.__AIM_VERIFY_BLOCK_SHAPES__` (tests) to reserialize on
+ * every lookup and throw when a carried element changed in place.
+ */
+function blockShape(el: HastElement, shapes: ShapeMemo): string {
+  const known = shapes.get(el);
+  if (known !== undefined && !(globalThis as { __AIM_VERIFY_BLOCK_SHAPES__?: boolean }).__AIM_VERIFY_BLOCK_SHAPES__)
+    return known;
+  const shape = hastShape(el);
+  if (known !== undefined && known !== shape)
+    throw new Error(`block-memo: a carried hast block changed in place:\n${known}\n${shape}`);
+  shapes.set(el, shape);
+  return shape;
+}
 
 /**
  * What a raw-HTML container swallowed, read from the HAST subtree rather

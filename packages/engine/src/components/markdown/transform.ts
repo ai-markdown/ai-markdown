@@ -63,6 +63,10 @@ export function buildTransform(ctx: TransformContext): BuildVisitor<Root> {
             const stash = (element.data as { originalUrls?: Record<string, unknown> } | undefined)?.originalUrls;
             const hasStash = stash !== undefined && key in stash;
             const original = hasStash ? stash[key] : properties[key];
+            // The callback also sees the element: show it the original there
+            // too, or one that reads `node.properties[key]` compounds onto
+            // the previous pass's output on every re-entry.
+            properties[key] = original as (typeof properties)[string];
             const transformed = ctx.urlTransform(String(original || ''), key, element);
             if (!hasStash && transformed !== original) {
               const data = (element.data ??= {}) as { originalUrls?: Record<string, unknown> };

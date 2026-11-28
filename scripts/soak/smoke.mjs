@@ -33,6 +33,7 @@ try {
       CENSUS_STRIDE: '1',
       CENSUS_NAME_STRIDE: '1',
       FALLBACK_ORACLE_SAMPLE: '20',
+      REFERENCES: 'optimistic',
       SOAK_HEARTBEAT: '30',
     },
   });

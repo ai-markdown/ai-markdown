@@ -12,7 +12,7 @@ import { buildPhantomSuffix } from '../remarkInjectPhantomDefs';
 import { advanceIncrementalParse, type IncrementalParseState } from './advanceIncrementalParse';
 import { scheduleSnapshots } from './fuzzGenerators';
 import { assertStreamEquivalence, runFull } from './spliceArbiterHarness';
-import { buildAdvanceOptions, buildCrossChunkAdvanceOptions, CATALOG } from './testPluginCatalog';
+import { buildAdvanceOptions, buildCrossChunkAdvanceOptions, CATALOG, L4_REFERENCES } from './testPluginCatalog';
 import type { SplicePrefixCacheInternal } from './spliceParse';
 
 /** Tests read the cache's fields through the intra-package shape. */
@@ -48,7 +48,8 @@ describe('advanceIncrementalParse — gates', () => {
 
   test('G0: depsKey identity mismatch → full path', () => {
     const prev = seed();
-    const options = { ...BASE(), depsKey: ['different'] };
+    // L4: the optimistic mode appends its own marker to the stored key.
+    const options = { ...BASE(), ...L4_REFERENCES, depsKey: ['different'] };
     const result = advanceIncrementalParse(prev, GROWN, options);
     expect(result.usedIncremental).toBe(false);
     expect(result.nextState.depsKey).toEqual(['different']);
@@ -86,19 +87,21 @@ describe('advanceIncrementalParse — gates', () => {
   });
 
   test('H1: splice boundary is capped by the PREVIOUS frame boundary', () => {
+    // L4 rule: this pins the reference taint's real boundaries.
+    const l4 = () => ({ ...buildAdvanceOptions(CATALOG[0]), ...L4_REFERENCES });
     // Frame k: unresolved shortcut ref pins prev.stableBoundary to 0.
     const withRef = 'See [spec] here.\n\nfiller.\n\n';
-    const prev = seed(withRef);
+    const prev = advanceIncrementalParse(null, withRef, l4()).nextState;
     expect(prev.stableBoundary).toBe(0);
     // Frame k+1: def arrives and settles — fresh boundary would jump past
     // the (previously literal) ref paragraph, but min() must hold it back.
     const resolved = `${withRef}[spec]: https://example.com\n\ntail.\n\n`;
-    const result = advanceIncrementalParse(prev, resolved, BASE());
+    const result = advanceIncrementalParse(prev, resolved, l4());
     expect(result.usedIncremental).toBe(false); // min(fresh, 0) = 0 → full path
     expect(result.nextState.stableBoundary).toBeGreaterThan(0); // recorded for frame k+2
     // Frame k+2 can then splice against the re-parsed (resolved) trees.
     const grown = `${resolved}more prose.\n\n`;
-    const next = advanceIncrementalParse(result.nextState, grown, BASE());
+    const next = advanceIncrementalParse(result.nextState, grown, l4());
     expect(next.usedIncremental).toBe(true);
   });
 

@@ -28,8 +28,10 @@ export const reactArgTypes: ReactArgTypes = {
     description: 'Reuse rendered blocks. Default `true`; required for cross-chunk coordination.',
   },
   incrementalParse: {
-    control: 'boolean',
-    description: 'Reuse a verified parse prefix when eligible. Default `true`; requires `blockMemo`.',
+    control: 'select',
+    options: [true, 'conservative', false],
+    description:
+      "Reuse a verified parse prefix when eligible. Default `true`; `'conservative'` drops the optimistic strategies; requires `blockMemo`.",
   },
   preserveOrphanReferences: {
     control: 'boolean',

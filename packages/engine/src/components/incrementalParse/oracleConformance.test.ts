@@ -59,6 +59,7 @@ import {
   oracleCheckDoc,
   engineProbe,
   snapshotRawDisagreement,
+  spliceFloorBase,
   type OracleSweepStats,
 } from './conformanceOracles';
 import { REALISTIC_DOCS, pinnedFuzzDocs } from './pinnedCorpus';
@@ -391,11 +392,15 @@ describe('oracle sweep — pinned realistic corpus', () => {
         // The gate must have something to say about this document.
         expect(stats.snapshotPositions, `${doc.id} snapshot gate compared no frozen node`).toBeGreaterThan(0);
       }
-      expect(stats.spliceableProbes).toBeGreaterThan(0);
+      // Under optimistic references a probe whose tail changes the
+      // definitions is a full parse by design; the floor is over the rest.
+      const floorBase = spliceFloorBase(stats);
+      expect(floorBase).toBeGreaterThan(0);
       expect(
         stats.incrementalProbes,
-        `${doc.id} spliced ${stats.incrementalProbes}/${stats.spliceableProbes} non-empty-tail probes`
-      ).toBeGreaterThanOrEqual(Math.ceil(stats.spliceableProbes / 2));
+        `${doc.id} spliced ${stats.incrementalProbes}/${floorBase} non-empty-tail probes ` +
+          `(${stats.definitionChangingProbes ?? 0} more changed the definitions)`
+      ).toBeGreaterThanOrEqual(Math.ceil(floorBase / 2));
     });
   }
 });
@@ -485,6 +490,7 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
       // message arrives only once the limit is already crossed.
       emit(
         `[oracle ${name}] probes=${stats.probesRun} spliceable=${stats.spliceableProbes} incremental=${stats.incrementalProbes} ` +
+          `defChanging=${stats.definitionChangingProbes ?? 0} ` +
           `snapNodes=${stats.snapshotNodesCompared} snapPositions=${stats.snapshotPositions} ` +
           `blindDocs=${stats.fullyBlindDocs}/${stats.documentsProbed} info=${buckets.reduce((a, [, n]) => a + n, 0)}\n` +
           buckets
@@ -651,10 +657,11 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
       // `usedIncremental` without splicing anything. Measured engagement on
       // this counter sits near 90% for both families; half is a collapse
       // detector with room for hazard drift.
-      expect(stats.spliceableProbes).toBeGreaterThan(0);
+      const floorBase = spliceFloorBase(stats);
+      expect(floorBase).toBeGreaterThan(0);
       expect(
-        stats.incrementalProbes / stats.spliceableProbes,
-        `the sweep spliced ${stats.incrementalProbes}/${stats.spliceableProbes} non-empty-tail probes — it proved little`
+        stats.incrementalProbes / floorBase,
+        `the sweep spliced ${stats.incrementalProbes}/${floorBase} non-empty-tail probes — it proved little`
       ).toBeGreaterThan(0.5);
     });
   };

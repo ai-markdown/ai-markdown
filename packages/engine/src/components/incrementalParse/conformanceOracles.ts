@@ -80,11 +80,13 @@
  */
 
 import isEqual from 'lodash-es/isEqual';
+import type { Root as MdastRoot } from 'mdast';
 import rehypeRaw from '@ai-markdown/rehype-raw';
 
 import { parseStage, transformStage } from '../markdown';
 import { runFull } from './spliceArbiterHarness';
-import { buildAdvanceOptions, type CatalogConfig } from './testPluginCatalog';
+import { buildAdvanceOptions, REFERENCE_MODE, type CatalogConfig } from './testPluginCatalog';
+import { sameDefinitions, signatureOfTree } from './referenceSignature';
 import { computeFreezeBoundary } from './computeFreezeBoundary';
 import { advanceIncrementalParse } from './advanceIncrementalParse';
 
@@ -1046,7 +1048,7 @@ export function engineProbe(
   baseDoc: string,
   tail: string,
   config: CatalogConfig
-): { disagreement: string | null; usedIncremental: boolean } {
+): { disagreement: string | null; usedIncremental: boolean; definitionsChanged: boolean } {
   return engineProbeWithReference(baseDoc, tail, config, (content) => runFull(content, config));
 }
 
@@ -1055,7 +1057,7 @@ function engineProbeWithReference(
   tail: string,
   config: CatalogConfig,
   fullReference: (content: string) => ReturnType<typeof runFull>
-): { disagreement: string | null; usedIncremental: boolean } {
+): { disagreement: string | null; usedIncremental: boolean; definitionsChanged: boolean } {
   const options = buildAdvanceOptions(config);
   // THREE frames, not two. A two-frame probe starts at
   // `advance(null, baseDoc)`, which is not append-only and therefore
@@ -1086,7 +1088,14 @@ function engineProbeWithReference(
   } else if (!isEqual(second.hast, expected.hast)) {
     disagreement = `engine: hast mismatch at the final frame (boundary=${second.boundary})`;
   }
-  return { disagreement, usedIncremental: second.usedIncremental };
+  // Whether the probe tail changed the document's effective definitions —
+  // the frames an optimistic-reference engine must parse in full (G6), so
+  // the engagement floors leave them out in that mode.
+  const definitionsChanged = !sameDefinitions(
+    signatureOfTree(midExpected.mdast as MdastRoot).table,
+    signatureOfTree(expected.mdast as MdastRoot).table
+  );
+  return { disagreement, usedIncremental: second.usedIncremental, definitionsChanged };
 }
 
 // ── boundary-driven sweep ───────────────────────────────────────────────
@@ -1123,6 +1132,11 @@ export interface OracleSweepStats {
   spliceableProbes: number;
   /** Of `spliceableProbes`, the ones the engine actually spliced. */
   incrementalProbes: number;
+  /** Of `spliceableProbes`, the ones whose tail changed the document's
+   *  effective definitions (referenceSignature.ts). Under optimistic
+   *  references the engine parses exactly those frames in full, so the
+   *  engagement floors subtract them in that mode ({@link spliceFloorBase}). */
+  definitionChangingProbes?: number;
   /** Anti-vacuity readout for the (P) snapshot gate: frozen nodes compared
    *  across every probe position. A gate that compares nothing passes
    *  everything. Only accumulated under `idealIdentity`. */
@@ -1162,6 +1176,15 @@ export interface OracleSweepStats {
    */
   documentsProbed: number;
   fullyBlindDocs: number;
+}
+
+/** The probe count an engagement floor is taken over: every non-empty
+ *  tail under the L4 rule; under optimistic references, those whose tail
+ *  left the definitions unchanged (the rest are full parses by design). */
+export function spliceFloorBase(stats: OracleSweepStats): number {
+  return REFERENCE_MODE === 'optimistic'
+    ? stats.spliceableProbes - (stats.definitionChangingProbes ?? 0)
+    : stats.spliceableProbes;
 }
 
 /**
@@ -1235,6 +1258,7 @@ function checkDocWithReferences(
       if (probe.tail !== '') {
         stats.spliceableProbes += 1;
         if (engine.usedIncremental) stats.incrementalProbes += 1;
+        if (engine.definitionsChanged) stats.definitionChangingProbes = (stats.definitionChangingProbes ?? 0) + 1;
       }
     }
     if (engine.disagreement !== null) {

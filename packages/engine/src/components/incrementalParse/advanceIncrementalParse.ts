@@ -49,6 +49,35 @@
  *
  * `nextState.stableBoundary` is written on BOTH paths from the same single
  * boundary computation.
+ *
+ * ## Optimistic references (`optimisticReferences`)
+ *
+ * The rule above keeps every reference without a settled definition out of
+ * the prefix — and a document that cites `[1]` near the top without ever
+ * defining it then never freezes anything. With `optimisticReferences` the
+ * scan runs with `referenceTaint: false`, so such references freeze, and
+ * two checks take the place of the taint:
+ *
+ *  - G5 phantom text — in coordinated mode the phantom suffix supplies
+ *    definitions for other chunks' labels. A frame whose phantom
+ *    DEFINITION lines differ from the previous frame's is parsed in full.
+ *    The closer in front of them (`phantomSuffixCloser`) is not compared:
+ *    it only changes how the tail parses.
+ *  - G6 definition signature — after a successful splice, the effective
+ *    definitions are read from the spliced mdast (referenceSignature.ts)
+ *    and compared with the previous frame's. A frozen reference was parsed
+ *    and rendered against the previous frame's definitions, so an
+ *    unchanged signature means an unchanged prefix. When only url/title
+ *    values changed, the frozen blocks citing them are re-rendered from
+ *    their mdast (referenceRepair.ts); any other change, or a block the
+ *    repair cannot prove local, discards the splice and parses in full.
+ *
+ * A full parse in this mode also drops the cached injection plan: it may
+ * turn literal prefix text (`[^a]` before its definition existed) into a
+ * footnote reference, which the old plan does not replay. The mode is part
+ * of the state lineage — a marker joins the deps key, so a state built
+ * under one mode never resumes under the other. Under the default L4 rule
+ * nothing here runs and the deps key is the caller's, element for element.
  */
 
 import type { Root as HastRoot } from 'hast';
@@ -66,6 +95,9 @@ import {
   type SplicePrefixCache,
   type SplicePrefixCacheInternal,
 } from './spliceParse';
+import { sameDefinitions, signatureOfSplice, signatureOfTree, type ReferenceSignature } from './referenceSignature';
+import { phantomDefinitionsOf } from '../remarkInjectPhantomDefs';
+import { repairReferenceValues } from './referenceRepair';
 
 /** The phantom label sets ride on the merged remark-rehype options (the
  *  cross-chunk handlers read them there); the engine only ever reads them
@@ -83,7 +115,9 @@ interface PhantomLabelOptions {
  * The phantom label sets are deliberately absent from `depsKey` (suffix
  * churn must never invalidate the frozen prefix). That is sound because a
  * phantom's definition is never in `content`, so the reference taint keeps
- * every phantom-resolved reference in the tail. The frozen `footnote-sup`
+ * every phantom-resolved reference in the tail (under optimistic references
+ * such a reference can freeze, and any suffix change is a full parse — G5).
+ * The frozen `footnote-sup`
  * hast shape and the footnoteDefinition handler both branch on
  * `phantomFootnoteLabels.has(id)`, though: a label that is BOTH phantom
  * and locally defined would let the prefix freeze one handler verdict and
@@ -159,6 +193,16 @@ export interface IncrementalParseState {
    *  `AdvanceOptions.mathFlow`); any change between the three is a G0 miss
    *  like the above. */
   mathFlow: boolean | undefined;
+  /** Optimistic-reference mode only: the definition signature of `mdast`
+   *  (see referenceSignature.ts). Null under the L4 rule. Opaque to
+   *  callers; carried for the next frame's G6 check. */
+  referenceSignature?: ReferenceSignatureState | null;
+}
+
+/** Brand for the signature carried in `IncrementalParseState`; the fields
+ *  are an implementation detail, like `FreezeScanCheckpoint`. */
+export interface ReferenceSignatureState {
+  readonly '~referenceSignature'?: never;
 }
 
 export type IncrementalStage = 'scan' | 'parse' | 'transform';
@@ -202,8 +246,54 @@ export interface AdvanceOptions {
    *  tail every frame. It may shrink/grow/reorder between frames (registry
    *  label churn) without invalidating the frozen prefix — the reference
    *  taint keeps every phantom-resolved ref in the tail (a phantom's def is
-   *  never IN `content`, so such refs never settle). '' when standalone. */
+   *  never IN `content`, so such refs never settle). Under
+   *  `optimisticReferences` those refs can freeze, so a frame whose phantom
+   *  definition lines differ from the previous one is a full parse instead.
+   *  '' when standalone. */
   phantomSuffix?: string;
+  /**
+   * Freeze past references that have no definition yet. Default `false`:
+   * the L4 rule, where the boundary stops before the first reference whose
+   * definition is not settled.
+   *
+   * Why: model output cites `[1]`, `[2]` without defining them; under L4 a
+   * single such citation near the top keeps the boundary at 0, so every
+   * frame re-parses the whole document and the cost grows with its length.
+   *
+   * With `true` the boundary ignores unresolved references and the engine
+   * instead checks the effective definitions after each splice (first
+   * definition per label: url and title; footnote definitions: existence).
+   * When only url/title values changed — a reference list streaming in —
+   * the frozen blocks that cite them are re-rendered from their mdast and
+   * checked against their old rendering, which must differ only in the
+   * repointed links (referenceRepair.ts) — so blocks holding raw html or
+   * footnote references are repaired too. The frame is parsed in full when
+   * a definition appeared or vanished, the phantom definitions changed, a
+   * cited block holds a definition or footnote definition, the check
+   * fails, or a copy of a repointed link sits in another frozen block. The
+   * output is identical to a full parse in both modes; only the work
+   * differs.
+   *
+   * Contract: the re-render runs the rehype chain over the cited blocks
+   * alone, with a fresh VFile, so every top-level block must render
+   * independently of its siblings: a rehype plugin may derive an element
+   * from that element's subtree and the source, not from other blocks,
+   * footnote numbers, or `file.data` the remark stage left. Plugin-made
+   * `data` and properties on an ancestor of a repointed link are kept from
+   * the previous render. The engine's chain does; a custom rehype plugin that looks
+   * across blocks (numbering, "last child" markers) must not be combined
+   * with this mode. Likewise the definition check reads the transformed
+   * mdast, so a remark plugin must not add or remove definition or
+   * footnote-definition nodes: micromark resolves references against the
+   * source's definitions before any transform runs, and a definition the
+   * chain hides would change the parse while the check sees nothing.
+   *
+   * Footguns: a title streamed on the definition's own line voids the
+   * definition until its closing quote (CommonMark), so those frames are
+   * existence changes and full parses. Switching the mode drops the
+   * retained trees (the mode is part of the deps identity).
+   */
+  optimisticReferences?: boolean;
   /** Optional stage-timing wrapper (the component passes measureStage). */
   measure?: <T>(stage: IncrementalStage, fn: () => T) => T;
 }
@@ -222,6 +312,12 @@ const identityMeasure = <T>(_stage: IncrementalStage, fn: () => T): T => fn();
 function depsKeyEqual(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length === b.length && a.every((value, i) => value === b[i]);
 }
+
+/** Appended to the deps key in optimistic-reference mode, so a state built
+ *  under one mode is a G0 miss under the other. Never present under L4. An
+ *  object, compared by identity: no caller's deps key can hold it (a string
+ *  marker would make `[..., marker]` under L4 equal `[...]` + marker). */
+const OPTIMISTIC_REFERENCES_DEPS_MARKER: unknown = Object.freeze({ optimisticReferences: true });
 
 function runPipeline(source: string, options: AdvanceOptions): { mdast: MdastRoot; hast: HastRoot } {
   const measure = options.measure ?? identityMeasure;
@@ -246,13 +342,15 @@ export function advanceIncrementalParse(
   const measure = options.measure ?? identityMeasure;
   const phantomSuffix = options.phantomSuffix ?? '';
   const gfmTaskListItems = options.gfmTaskListItems ?? false;
+  const optimistic = options.optimisticReferences === true;
+  const depsKey = optimistic ? [...options.depsKey, OPTIMISTIC_REFERENCES_DEPS_MARKER] : options.depsKey;
   // All three states travel: `true`, `false` and undefined are three
   // scanner profiles, and `undefined === undefined` keeps the G0 check
   // exact for the undeclared one.
   const mathFlow = options.mathFlow;
   const sameDeps =
     prev !== null &&
-    depsKeyEqual(prev.depsKey, options.depsKey) &&
+    depsKeyEqual(prev.depsKey, depsKey) &&
     prev.gfmTaskListItems === gfmTaskListItems &&
     prev.mathFlow === mathFlow;
 
@@ -285,7 +383,14 @@ export function advanceIncrementalParse(
   const scan = measure('scan', () =>
     computeFreezeBoundary(
       content,
-      { defListEnabled: options.defListEnabled, gfmTaskListItems, ...(mathFlow === undefined ? {} : { mathFlow }) },
+      {
+        defListEnabled: options.defListEnabled,
+        gfmTaskListItems,
+        ...(mathFlow === undefined ? {} : { mathFlow }),
+        // Optimistic mode: unresolved references do not block the boundary;
+        // G5/G6 below catch the frames where they would have mattered.
+        ...(optimistic ? { referenceTaint: false } : {}),
+      },
       appendOnly ? prev!.scanCheckpoint : null
     )
   );
@@ -303,7 +408,8 @@ export function advanceIncrementalParse(
     hast: HastRoot,
     usedIncremental: boolean,
     boundary: number,
-    spliceCache: SplicePrefixCache | null
+    spliceCache: SplicePrefixCache | null,
+    referenceSignature: ReferenceSignature | null
   ): AdvanceResult => ({
     mdast,
     hast,
@@ -318,9 +424,11 @@ export function advanceIncrementalParse(
       scanCheckpoint: scan.checkpoint,
       injectionPlan,
       spliceCache,
-      depsKey: options.depsKey,
+      depsKey,
       gfmTaskListItems,
       mathFlow,
+      // Present only in optimistic mode, so an L4 state keeps its shape.
+      ...(optimistic ? { referenceSignature: referenceSignature as ReferenceSignatureState | null } : {}),
     },
   });
 
@@ -329,7 +437,12 @@ export function advanceIncrementalParse(
   // one anyway. Null makes that explicit rather than incidental.
   const fullPath = (): AdvanceResult => {
     const { mdast, hast } = runPipeline(content + phantomSuffix, options);
-    return finish(mdast, hast, false, 0, null);
+    if (!optimistic) return finish(mdast, hast, false, 0, null, null);
+    // The full parse may have turned frozen literal text into references
+    // (a `[^a]` whose definition just arrived): the cached plan describes
+    // the old prefix, so the next splice walks it afresh.
+    injectionPlan = null;
+    return finish(mdast, hast, false, 0, null, signatureOfTree(mdast));
   };
 
   // G0 + G1 (scan already ran — its result seeds nextState either way)
@@ -370,6 +483,24 @@ export function advanceIncrementalParse(
   // label). Pathological by construction — correctness over splice rate.
   const tailAndSuffix = content.slice(boundary) + phantomSuffix;
   if (tailMentionsTerminator(tailAndSuffix)) return fullPath();
+  // A tail opening with U+FEFF: when nothing is injected in front of it, the
+  // tail parse starts there and micromark takes it for a byte order mark,
+  // where the full parse reads it as content (`\uFEFF# Heading` mid-document
+  // is a paragraph, not a heading).
+  if (boundary > 0 && content.charCodeAt(boundary) === 0xfeff) return fullPath();
+
+  // G5 (optimistic mode) — references may sit in the frozen prefix that a
+  // phantom definition resolved last frame. Different phantom definitions
+  // can remove or add those; G6 would see it too, but the text check is
+  // cheaper and does not depend on the suffix parsing into definitions.
+  // The closer in front of them is left out: it comes and goes with the
+  // chunk's last open fence or `$$` block and affects only the tail.
+  const prevSignature = optimistic ? (prev!.referenceSignature as ReferenceSignature | null | undefined) : null;
+  if (
+    optimistic &&
+    (phantomDefinitionsOf(prev!.phantomSuffix) !== phantomDefinitionsOf(phantomSuffix) || !prevSignature)
+  )
+    return fullPath();
 
   // The plan cache and the splice cache are written by the same splice
   // frame, so when both resume from the same boundary the splice cache's
@@ -403,5 +534,35 @@ export function advanceIncrementalParse(
   // null = the prefix/tail hast layout fell outside the alignment model —
   // full parse this frame (safe, one-frame cost).
   if (spliced === null) return fullPath();
-  return finish(spliced.mdast, spliced.hast, true, boundary, spliced.cache);
+  if (!optimistic) return finish(spliced.mdast, spliced.hast, true, boundary, spliced.cache, null);
+  // G6 (optimistic mode) — the frozen prefix's references were resolved
+  // against the previous frame's definitions; they are valid only if the
+  // document's effective definitions are still the same.
+  const signature = signatureOfSplice(
+    spliced.mdast,
+    spliced.cache.mdastCount,
+    prevSignature!,
+    prev!.mdast,
+    resume ? resume.mdastCount : null
+  );
+  if (sameDefinitions(signature.table, prevSignature!.table)) {
+    return finish(spliced.mdast, spliced.hast, true, boundary, spliced.cache, signature);
+  }
+  // Only url/title values changed: re-render the frozen blocks that cite
+  // them instead of the whole document (referenceRepair.ts).
+  const repaired = measure('transform', () =>
+    repairReferenceValues({
+      mdast: spliced.mdast,
+      hast: spliced.hast,
+      prefixCount: spliced.cache.mdastCount,
+      previous: prevSignature!.table,
+      current: signature.table,
+      source: content + phantomSuffix,
+      pipeline: options,
+    })
+  );
+  if (repaired === null) return fullPath();
+  // The splice cache anchors on the roots this frame returns.
+  spliced.cache.roots = { mdast: spliced.mdast, hast: repaired };
+  return finish(spliced.mdast, repaired, true, boundary, spliced.cache, signature);
 }

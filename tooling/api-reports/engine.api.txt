@@ -96,6 +96,10 @@ interface IncrementalParseState {
     depsKey: readonly unknown[];
     gfmTaskListItems: boolean;
     mathFlow: boolean | undefined;
+    referenceSignature?: ReferenceSignatureState | null;
+}
+interface ReferenceSignatureState {
+    readonly '~referenceSignature'?: never;
 }
 type IncrementalStage = 'scan' | 'parse' | 'transform';
 interface AdvanceOptions {
@@ -107,6 +111,7 @@ interface AdvanceOptions {
     gfmTaskListItems?: boolean;
     mathFlow?: boolean;
     phantomSuffix?: string;
+    optimisticReferences?: boolean;
     measure?: <T>(stage: IncrementalStage, fn: () => T) => T;
 }
 interface AdvanceResult {
@@ -247,6 +252,7 @@ interface PhantomLabels {
 }
 export declare function buildPhantomSuffix(phantoms: PhantomLabels): string;
 export declare function phantomSuffixCloser(content: string): string;
+export declare function createPhantomSuffixCloser(): (content: string) => string;
 interface CrossChunkHandlerOptions {
     phantomFootnoteLabels: Set<string>;
     phantomLinkLabels: Set<string>;

@@ -114,9 +114,9 @@ Block-level memoization. Output-invariant in standalone rendering — flipping i
 
 ### `incrementalParse`
 
-Type: `boolean`. Default: `true`.
+Type: `boolean | 'conservative'` (`IncrementalParseMode`). Default: `true`.
 
-Prefix-freeze incremental parsing for streaming. Output-invariant; effective only while `blockMemo` is `true`. See [Behavior Props](../../reference/react.md#behavior-props).
+Prefix-freeze incremental parsing for streaming. Output-invariant; effective only while `blockMemo` is `true`. `true` includes the optimistic strategies, which freeze first and check afterwards (a `[1]` citation without a definition does not stop the frozen prefix). `'conservative'` keeps only the freeze rules that need no after-the-fact check; `false` parses every frame in full. See [Behavior Props](../../reference/react.md#behavior-props).
 
 ### `preserveOrphanReferences`
 

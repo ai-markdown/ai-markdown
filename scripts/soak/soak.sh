@@ -8,6 +8,8 @@
 # SOAK_PROFILE=smoke allows smaller budgets; RUN_KIND=replay reuses seeds.
 # LEGS selects a subset. A subset is never a complete release gate.
 # FAIL_FAST=1 stops remaining work after a task fails; 0 collects all failures.
+# REFERENCES picks the incremental reference rule the legs run (optimistic, the
+# shipped default, or l4); release requires optimistic.
 # Reports, effective environment and worker CPU/RSS live in .soak-logs/<run-id>.
 # Signal interruption writes a non-passing result and terminates child groups.
 # On macOS caffeinate prevents idle sleep, but not sleep caused by lid close.
@@ -106,6 +108,11 @@ CENSUS_NAME_K=${CENSUS_NAME_K:-3}
 # shard. Worth it on the band that reaches tag names, which is where F13,
 # F19 and F28 all lived.
 CENSUS_NAME_STRIDE=${CENSUS_NAME_STRIDE:-1}
+# The reference rule the incremental legs run (testPluginCatalog reads it as
+# INCREMENTAL_REFERENCES). The pipeline session ships the optimistic rule, so
+# that is what the release gate must cover; the L4 rule stays covered by the
+# engine suite in CI. Recorded in the manifest like every other parameter.
+REFERENCES=${REFERENCES:-optimistic}
 # FALLBACK_ORACLE_SAMPLE: on fallback frames (where the engine ran the full
 # pipeline itself), the fuzz and census legs run the oracle on every Nth
 # frame, selected by content hash, instead of every frame. On those frames
@@ -169,6 +176,7 @@ require_uint CENSUS_STRIDE "$CENSUS_STRIDE" 1
 require_uint CENSUS_NAME_K "$CENSUS_NAME_K" 1
 require_uint CENSUS_NAME_STRIDE "$CENSUS_NAME_STRIDE" 1
 require_uint FALLBACK_ORACLE_SAMPLE "$FALLBACK_ORACLE_SAMPLE" 1
+case "$REFERENCES" in l4|optimistic) ;; *) die "REFERENCES must be l4 or optimistic, got '$REFERENCES'" ;; esac
 require_uint SOAK_HEARTBEAT "$SOAK_HEARTBEAT" 0
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -192,6 +200,7 @@ if [ "$PROFILE" = release ]; then
   [ "$CENSUS_NAME_K" -ge 3 ] || die "release profile requires CENSUS_NAME_K>=3"
   [ "$CENSUS_NAME_STRIDE" -eq 1 ] || die "release profile requires CENSUS_NAME_STRIDE=1"
   [ "$FALLBACK_ORACLE_SAMPLE" -le 20 ] || die "release profile requires FALLBACK_ORACLE_SAMPLE<=20"
+  [ "$REFERENCES" = optimistic ] || die "release profile requires REFERENCES=optimistic"
   [ -z "$(git status --porcelain)" ] || die "release profile requires a clean worktree (use SOAK_PROFILE=smoke for development)"
 fi
 COMMIT_SHORT=$(git rev-parse --short HEAD)
@@ -201,13 +210,13 @@ case "$RUN_ID" in ''|*[!A-Za-z0-9._-]*|.*) die "RUN_ID must match [A-Za-z0-9][A-
 RUN_DIR="$OUT/$RUN_ID"
 STATE_DIR="$ROOT/.soak-state"
 mkdir -p "$STATE_DIR"
-PARAMETERS=$(printf '{"fuzz1":%s,"fuzz2":%s,"fuzz3":%s,"fuzz4":%s,"oracle":%s,"censusK":%s,"censusStride":%s,"censusNameK":%s,"censusNameStride":%s,"censusConfigMode":"cross","fallbackOracleSample":%s}' \
-  "$FUZZ1" "$FUZZ2" "$FUZZ3" "$FUZZ4" "$ORACLE" "$CENSUS_K" "$CENSUS_STRIDE" "$CENSUS_NAME_K" "$CENSUS_NAME_STRIDE" "$FALLBACK_ORACLE_SAMPLE")
+PARAMETERS=$(printf '{"fuzz1":%s,"fuzz2":%s,"fuzz3":%s,"fuzz4":%s,"oracle":%s,"censusK":%s,"censusStride":%s,"censusNameK":%s,"censusNameStride":%s,"censusConfigMode":"cross","fallbackOracleSample":%s,"references":"%s"}' \
+  "$FUZZ1" "$FUZZ2" "$FUZZ3" "$FUZZ4" "$ORACLE" "$CENSUS_K" "$CENSUS_STRIDE" "$CENSUS_NAME_K" "$CENSUS_NAME_STRIDE" "$FALLBACK_ORACLE_SAMPLE" "$REFERENCES")
 RUN_DIR=$(node "$ROOT/scripts/soak/soak-metadata.mjs" create \
   --run-dir "$RUN_DIR" --run-id "$RUN_ID" --label "$LABEL" --mode "$MODE" --run-kind "$RUN_KIND" \
   --seed "$SEED" --legs "$LEGS" --shards "$SHARDS" --cores "${CORES:-$SHARDS}" --profile "$PROFILE" \
   --parameters "$PARAMETERS" --state-dir "$STATE_DIR" --workers "$WORKERS" --fail-fast "$FAIL_FAST") || exit 2
 echo "[$LABEL] run-id=$RUN_ID mode=$MODE kind=$RUN_KIND profile=$PROFILE"
-echo "[$LABEL] SHARDS=$SHARDS WORKERS=$WORKERS seed-base=$SEED legs=$LEGS"
+echo "[$LABEL] SHARDS=$SHARDS WORKERS=$WORKERS seed-base=$SEED legs=$LEGS references=$REFERENCES"
 echo "[$LABEL] logs=$RUN_DIR"
 exec node "$ROOT/scripts/soak/soak-runner.mjs" "$RUN_DIR"

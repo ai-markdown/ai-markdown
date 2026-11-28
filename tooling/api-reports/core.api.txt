@@ -12,6 +12,9 @@ interface BlockInfo {
     hastDigest?: string;
     swallowedSource?: string;
     containsFootnoteSection?: boolean;
+    referencesOnly?: true;
+    footnotePrefix?: string;
+    foreignCtx?: string;
     taintLabels?: {
         footnoteRefLabels: string[];
         linkRefLabels: string[];
@@ -48,12 +51,18 @@ interface BuildBlocksOptions {
 interface BuildBlocksResult {
     plan: RenderItem[];
     globalCtx: string;
+    linkDefinitions?: ReadonlyMap<string, readonly [
+        url: string,
+        title: string | null
+    ]>;
     blocks: BlockInfo[];
     blockHasts: Element[];
     synthetic?: Element;
 }
 export declare function buildBlocks(mdast: Root$1, hast: Root, source: string, options?: BuildBlocksOptions): BuildBlocksResult;
+export declare function referenceCtx(info: BlockInfo, linkDefinitions: NonNullable<BuildBlocksResult['linkDefinitions']>): string | undefined;
 export declare function computeBlockFingerprint(taintLabels: NonNullable<BlockInfo['taintLabels']>, registry: Registry, thisChunkSym: symbol, clobberPrefix: string): string;
+export declare function hastShape(node: Nodes): string;
 type BlockPlanner = (mdast: Root$1, hast: Root, source: string, options?: BuildBlocksOptions) => BuildBlocksResult;
 export declare function createBlockPlanner(): BlockPlanner;
 interface ContributionRegistry {
@@ -115,6 +124,7 @@ interface PipelineSession {
     parse(options: PipelineFrameOptions): PipelineTrees;
 }
 type RemarkRehypeOptions = NonNullable<PipelineOptions['remarkRehypeOptions']>;
+type IncrementalParseMode = boolean | 'conservative';
 interface PipelineFrameOptions {
     content: string;
     targetPhantoms: {
@@ -128,7 +138,7 @@ interface PipelineFrameOptions {
     preserveForBodyHarvest: boolean;
     documentId: string;
     provenance: string;
-    incrementalParse: boolean;
+    incrementalParse: IncrementalParseMode;
     defListEnabled: boolean;
     gfmTaskListItems?: boolean;
     mathFlow?: boolean;
@@ -159,4 +169,4 @@ type ContributionPolicyInputs = Pick<PipelineFrameOptions, 'remarkPlugins' | 're
     clobberPrefix: string;
 };
 export declare function buildContributionChain(inputs: ContributionPolicyInputs): readonly unknown[];
-export { type BlockInfo, type BlockPlanner, type BuildBlocksOptions, type BuildBlocksResult, type ContributionOptions, type ContributionPolicyInputs, type ContributionRegistry, type ContributionSession, type CoordinationPolicy, type DefinitionLabels, type GateWarnVerdict, type PhantomTargets, type PipelineFrameOptions, type PipelineSession, type PipelineTrees, type RenderItem, type SmoothCoordinator, type TailSignal, isFootnoteSection };
+export { type BlockInfo, type BlockPlanner, type BuildBlocksOptions, type BuildBlocksResult, type ContributionOptions, type ContributionPolicyInputs, type ContributionRegistry, type ContributionSession, type CoordinationPolicy, type DefinitionLabels, type GateWarnVerdict, type IncrementalParseMode, type PhantomTargets, type PipelineFrameOptions, type PipelineSession, type PipelineTrees, type RenderItem, type SmoothCoordinator, type TailSignal, isFootnoteSection };

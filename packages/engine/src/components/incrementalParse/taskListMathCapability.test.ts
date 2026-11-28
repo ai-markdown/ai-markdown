@@ -31,7 +31,7 @@ import {
   type FreezeBoundaryOptions,
   type FreezeScanCheckpointInternal,
 } from './computeFreezeBoundary';
-import { ADAPTER_GRAMMAR, buildAdvanceOptions, CATALOG } from './testPluginCatalog';
+import { ADAPTER_GRAMMAR, buildAdvanceOptions, CATALOG, L4_REFERENCES } from './testPluginCatalog';
 
 const prefix = '- [x] a\n  $$\n  $$\n  ===\n\np\n\n';
 const tail = '[x]: /u\n\n';
@@ -51,7 +51,8 @@ function gfmOnly(grammar: Grammar): AdvanceOptions {
 
 /** The engine's own chain (remark-gfm and remark-math) under the given declarations. */
 function builtIn(grammar: Grammar): AdvanceOptions {
-  return { ...buildAdvanceOptions(CATALOG[0]), ...grammar };
+  // L4: the assertions read the reference taint's real boundaries.
+  return { ...buildAdvanceOptions(CATALOG[0]), ...L4_REFERENCES, ...grammar };
 }
 
 function full(source: string, opts: AdvanceOptions) {

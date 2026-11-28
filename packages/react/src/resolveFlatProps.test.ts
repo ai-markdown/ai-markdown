@@ -35,6 +35,20 @@ describe('resolveEngineValues — two-level precedence', () => {
     expect(resolved.enginePlugins).toBe(defaultEnginePlugins);
   });
 
+  test("incrementalParse: 'conservative' resolves as given", () => {
+    expect(resolveEngineValues({ incrementalParse: 'conservative' }).incrementalParse).toBe('conservative');
+  });
+
+  test('an incrementalParse outside true, false and conservative is the default, with a dev warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const value of ['false', 'Conservative', 'optimistic', 0])
+      expect(resolveEngineValues({ incrementalParse: value as never }).incrementalParse, String(value)).toBe(true);
+    expect(warn).toHaveBeenCalledTimes(4);
+    expect(warn.mock.calls[0][0]).toContain('incrementalParse');
+    expect(resolveEngineValues({ incrementalParse: false }).incrementalParse).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(4);
+  });
+
   test('explicit false wins for each switch', () => {
     const resolved = resolveEngineValues({
       blockMemo: false,

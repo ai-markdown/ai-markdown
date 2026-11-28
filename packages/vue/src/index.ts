@@ -23,6 +23,7 @@ export {
   extendSanitizeSchema,
   defaultUrlTransform,
 } from '@ai-markdown/engine';
+export type { IncrementalParseMode } from '@ai-markdown/core';
 export type {
   AIMarkdownEnginePlugin,
   AIMDContentPreprocessor,

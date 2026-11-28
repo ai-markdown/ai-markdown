@@ -10,7 +10,7 @@ for (const key of Object.keys(expected)) {
   if (environment[key] !== expected[key]) throw new Error(`soak effective environment mismatch: ${key}`);
 }
 for (const key of Object.keys(process.env)) {
-  if (/^(EXHAUSTIVE_|FUZZ_|ORACLE_|FALLBACK_ORACLE_SAMPLE$)/.test(key) && !(key in expected))
+  if (/^(EXHAUSTIVE_|FUZZ_|ORACLE_|INCREMENTAL_|FALLBACK_ORACLE_SAMPLE$)/.test(key) && !(key in expected))
     throw new Error(`undeclared soak environment: ${key}`);
 }
 const started = process.resourceUsage();

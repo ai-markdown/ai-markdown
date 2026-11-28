@@ -4,7 +4,10 @@
  * @module components/remarkInjectPhantomDefs
  */
 
+import cloneDeep from 'lodash-es/cloneDeep';
 import { computeFreezeBoundary, pendingFenceCloser } from './incrementalParse/computeFreezeBoundary';
+import type { FreezeScanCheckpoint } from './incrementalParse/computeFreezeBoundary';
+import type { FreezeScanCheckpointInternal } from './incrementalParse/freezeScanState';
 
 export const SENTINEL_LINK_URL = '__aimd_sentinel_link__';
 export const SENTINEL_FN_CONTENT = '__aimd_sentinel_fn__';
@@ -34,6 +37,21 @@ export function buildPhantomSuffix(phantoms: PhantomLabels): string {
     suffix += `[^${label}]: ${SENTINEL_FN_CONTENT}\n`;
   }
   return suffix;
+}
+
+/**
+ * The definition lines of a phantom suffix — `buildPhantomSuffix`'s
+ * output — with the `phantomSuffixCloser` bytes in front of them removed
+ * ('' when the suffix has none). The engine's optimistic reference mode
+ * compares this between frames: the closer changes with the chunk's last
+ * open fence or `$$` block (its leading newline comes and goes as each line
+ * ends) and only affects how the tail parses, which every frame re-parses
+ * anyway. The definitions start at the first `[`: a closer is fence or
+ * math-fence characters and newlines only.
+ */
+export function phantomDefinitionsOf(suffix: string): string {
+  const firstLabel = suffix.indexOf('[');
+  return firstLabel === -1 ? '' : suffix.slice(firstLabel);
 }
 
 /**
@@ -85,7 +103,9 @@ export function buildPhantomSuffix(phantoms: PhantomLabels): string {
  *
  * Returns '' when nothing needs closing. Cost: one line scan of `content`
  * (regex per line; no reference tracking) — only paid by chunks that have a
- * non-empty phantom suffix.
+ * non-empty phantom suffix. A streaming caller should use
+ * {@link createPhantomSuffixCloser}, which returns the same bytes and scans
+ * only what each frame appended.
  */
 export function phantomSuffixCloser(content: string): string {
   if (content.charCodeAt(0) === 0xfeff) content = content.slice(1);
@@ -100,4 +120,45 @@ export function phantomSuffixCloser(content: string): string {
   const closer = pendingFenceCloser(checkpoint);
   if (closer === '') return '';
   return endsWithNewline ? closer : `\n${closer}`;
+}
+
+const CLOSER_SCAN = { defListEnabled: false, referenceTaint: false } as const;
+
+/**
+ * A stateful {@link phantomSuffixCloser} for one stream of frames: same
+ * input, same bytes, but an append frame scans only what it appended
+ * instead of the whole chunk (a full scan costs 1.8 ms per frame at 80 KB,
+ * measured 2026-11, more than the incremental parse it accompanies).
+ *
+ * The scan checkpoint covers the chunk's confirmed lines and resumes when
+ * the next frame extends the previous one; any other frame scans afresh.
+ * The unterminated last line must be confirmed to decide the closer (a
+ * fence opener may be on it), but the next frame may extend that line, so
+ * it is confirmed on a copy. The copy leaves out the boundary candidates,
+ * which grow with every block and which the closer never reads (a line
+ * only appends a candidate or settles the newest one; fence and math state
+ * never depend on them). The definition maps also grow, with the
+ * definitions, and are copied: the confirmed line may add to them, and at
+ * ~650 definitions the whole call costs 0.09 ms (80 KB, measured 2026-11).
+ */
+export function createPhantomSuffixCloser(): (content: string) => string {
+  let scanned = '';
+  let checkpoint: FreezeScanCheckpoint | null = null;
+  return (content) => {
+    if (content.charCodeAt(0) === 0xfeff) content = content.slice(1);
+    if (content === '') return '';
+    const resume = checkpoint !== null && content.startsWith(scanned) ? checkpoint : null;
+    // The scan advances `resume` in place: forget it first, so a scan that
+    // throws leaves a fresh scan next frame, not a half-advanced resume.
+    checkpoint = null;
+    scanned = '';
+    checkpoint = computeFreezeBoundary(content, CLOSER_SCAN, resume).checkpoint;
+    scanned = content;
+    if (content.endsWith('\n')) return pendingFenceCloser(checkpoint);
+    const { candidates: _omitted, ...rest } = checkpoint as FreezeScanCheckpointInternal;
+    // lodash `cloneDeep`, not `structuredClone`: see extendSanitizeSchema.
+    const copy = { ...cloneDeep(rest), candidates: [] } as FreezeScanCheckpointInternal;
+    const closer = pendingFenceCloser(computeFreezeBoundary(content + '\n', CLOSER_SCAN, copy).checkpoint);
+    return closer === '' ? '' : `\n${closer}`;
+  };
 }

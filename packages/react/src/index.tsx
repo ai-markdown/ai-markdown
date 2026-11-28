@@ -22,6 +22,7 @@
 'use client';
 
 import { useMemo, useState, memo, type ComponentType, type CSSProperties } from 'react';
+import type { IncrementalParseMode } from '@ai-markdown/core';
 import AIMarkdownProvider, { AIMarkdownMetadataProvider } from './context';
 import { AIMDContentPreprocessor } from '@ai-markdown/engine';
 import useStableValue from './hooks/useStableValue';
@@ -319,9 +320,17 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    * falls back to the full parse whenever splicing is not provably safe.
    * Effective only while `blockMemo` is `true`; SSR always full-parses.
    *
+   * - `true`: incremental, including strategies that freeze optimistically
+   *   and check afterwards (a `[1]` citation without a definition does not
+   *   stop the frozen prefix).
+   * - `'conservative'`: incremental with only the freeze rules that need no
+   *   after-the-fact check. Slower on documents that cite without defining;
+   *   use it to rule out an optimistic strategy when diagnosing a problem.
+   * - `false`: every frame is parsed in full.
+   *
    * `null` counts as absent (falls to the default). @default true
    */
-  incrementalParse?: boolean;
+  incrementalParse?: IncrementalParseMode;
   /**
    * Behaviors system: protect orphan reference definitions (footnote/link
    * defs with no matching reference yet) in incomplete/streaming documents.
@@ -735,6 +744,7 @@ export type {
 // `@ai-markdown/react/plugins` subpath (see `enginePlugins` prop JSDoc);
 // only the type travels through the root entry.
 export type { AIMarkdownEnginePlugin, AIMarkdownEnginePluginName } from '@ai-markdown/engine';
+export type { IncrementalParseMode } from '@ai-markdown/core';
 
 // `define*` factories — frozen, typed, reference-stable flat prop fragments.
 export { defineTheme, defineBehaviors, definePipeline } from './define';

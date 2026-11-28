@@ -32,6 +32,8 @@
 
 开发环境运行使用 `SOAK_PROFILE=smoke`。使用先前发现的种子进行诊断重跑时，额外设置 `RUN_KIND=replay`。这些运行有助于排查故障；切勿将其作为全新的正式发布测试轮次提交。
 
+增量相关的各条 leg 每轮只运行一种引用规则，由 `REFERENCES` 选择（默认 `optimistic`，也可设为 `l4`），并作为 `references` 参数记录在 manifest 中。每个任务通过 `INCREMENTAL_REFERENCES` 接收该值。发布 profile 要求 `optimistic`，即流水线会话实际发布的规则；L4 规则仍由 CI 中的引擎测试套件覆盖。
+
 只有完整的发布配置才能生成发布合格（PASS）结论。运行器会输出 `.soak-logs/<run-id>/manifest.json` 与 `result.json`，其中记录了聚合器所需的运行标识与测试结果。在代码库根目录下检查完整或拆分后的测试结果：
 
 ```sh

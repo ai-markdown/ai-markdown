@@ -1,6 +1,7 @@
 // Generated from the built public declaration. Review changes before updating.
 import { CSSProperties, ComponentType, FC, JSX as JSX$1, PropsWithChildren, ReactNode } from "react";
 import { AIMDContentPreprocessor, AIMarkdownEnginePlugin, AIMarkdownEnginePlugin as AIMarkdownEnginePlugin$1, AIMarkdownEnginePluginName, ChunkData, FootnoteDef, LinkDef, RefKind, RefRecord, Registry, Registry as Registry$1, RemendPreprocessorOptions, SMOOTH_STREAM_PACING_PRESETS, SanitizeSchema, SanitizeSchema as SanitizeSchema$1, SmoothStreamController, SmoothStreamOptions, SmoothStreamOptions as SmoothStreamOptions$1, SmoothStreamPacing, SmoothStreamPacing as SmoothStreamPacing$1, SmoothStreamPacingParams, UrlTransform, createRemendPreprocessor, createSmoothStreamController, defaultUrlTransform, extendSanitizeSchema } from "@ai-markdown/engine";
+import { IncrementalParseMode, IncrementalParseMode as IncrementalParseMode$1 } from "@ai-markdown/core";
 import { Element } from "hast";
 declare function useStableValue<T>(value: T): T;
 interface ExtraProps {
@@ -40,7 +41,7 @@ interface AIMarkdownStateCore {
 }
 interface AIMarkdownBehaviorsCore {
     blockMemo: boolean;
-    incrementalParse: boolean;
+    incrementalParse: IncrementalParseMode$1;
     preserveOrphanReferences: boolean;
 }
 type AIMarkdownStateGroups = {
@@ -141,7 +142,7 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
     streamingCursor?: ComponentType;
     enginePlugins?: readonly AIMarkdownEnginePlugin$1[];
     blockMemo?: boolean;
-    incrementalParse?: boolean;
+    incrementalParse?: IncrementalParseMode$1;
     preserveOrphanReferences?: boolean;
 }
 declare const AIMarkdownComponent: <TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata>({ streaming, content, fontSize, contentPreprocessors, customComponents, metadata, Typography, ExtraStyles, variant, colorScheme, documentId, documentIndex, urlTransform, sanitizeSchema, streamingCursor, enginePlugins, blockMemo, incrementalParse, preserveOrphanReferences }: AIMarkdownProps<TMetadata>) => import("react").JSX.Element;
@@ -157,4 +158,4 @@ export interface AIMarkdownSmoothStreamProps<TMetadata extends AIMarkdownMetadat
 }
 declare const AIMarkdownSmoothStreamComponent: <TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata>({ smoothPacing, onSmoothDrained, smoothCoordination, smoothWaiting, content, streaming, ...rest }: AIMarkdownSmoothStreamProps<TMetadata>) => import("react").JSX.Element;
 export declare const AIMarkdownSmoothStream: typeof AIMarkdownSmoothStreamComponent;
-export { type AIMDContentPreprocessor, type AIMarkdownAggregate, type AIMarkdownBehaviorGroups, type AIMarkdownBehaviorProps, type AIMarkdownBehaviorsCore, type AIMarkdownColorScheme, type AIMarkdownCustomComponents, type AIMarkdownDocumentInfo, type AIMarkdownDocumentsProps, type AIMarkdownEnginePlugin, type AIMarkdownEnginePluginName, type AIMarkdownExtensionGroups, type AIMarkdownExtraStylesComponent, type AIMarkdownExtraStylesProps, type AIMarkdownMetadata, type AIMarkdownPipelineProps, type AIMarkdownStabilityTable, type AIMarkdownStateCore, type AIMarkdownStateGroups, type AIMarkdownStreamingCursorProps, type AIMarkdownStreamingIndicatorComponent, type AIMarkdownStreamingIndicatorProps, type AIMarkdownThemeInfo, type AIMarkdownThemeProps, type AIMarkdownTypographyComponent, type AIMarkdownTypographyProps, type AIMarkdownVariant, type ChunkData, type FootnoteDef, type LinkDef, type RefKind, type RefRecord, type Registry, type RemendPreprocessorOptions, SMOOTH_STREAM_PACING_PRESETS, type SanitizeSchema, type SmoothStreamController, type SmoothStreamOptions, type SmoothStreamPacing, type SmoothStreamPacingParams, type UrlTransform, type UseDocumentSmoothStreamOptions, type UseSmoothStreamOptions, type UseSmoothStreamResult, createRemendPreprocessor, createSmoothStreamController, _default as default, defaultUrlTransform, extendSanitizeSchema, useStableRecord, useStableValue };
+export { type AIMDContentPreprocessor, type AIMarkdownAggregate, type AIMarkdownBehaviorGroups, type AIMarkdownBehaviorProps, type AIMarkdownBehaviorsCore, type AIMarkdownColorScheme, type AIMarkdownCustomComponents, type AIMarkdownDocumentInfo, type AIMarkdownDocumentsProps, type AIMarkdownEnginePlugin, type AIMarkdownEnginePluginName, type AIMarkdownExtensionGroups, type AIMarkdownExtraStylesComponent, type AIMarkdownExtraStylesProps, type AIMarkdownMetadata, type AIMarkdownPipelineProps, type AIMarkdownStabilityTable, type AIMarkdownStateCore, type AIMarkdownStateGroups, type AIMarkdownStreamingCursorProps, type AIMarkdownStreamingIndicatorComponent, type AIMarkdownStreamingIndicatorProps, type AIMarkdownThemeInfo, type AIMarkdownThemeProps, type AIMarkdownTypographyComponent, type AIMarkdownTypographyProps, type AIMarkdownVariant, type ChunkData, type FootnoteDef, type IncrementalParseMode, type LinkDef, type RefKind, type RefRecord, type Registry, type RemendPreprocessorOptions, SMOOTH_STREAM_PACING_PRESETS, type SanitizeSchema, type SmoothStreamController, type SmoothStreamOptions, type SmoothStreamPacing, type SmoothStreamPacingParams, type UrlTransform, type UseDocumentSmoothStreamOptions, type UseSmoothStreamOptions, type UseSmoothStreamResult, createRemendPreprocessor, createSmoothStreamController, _default as default, defaultUrlTransform, extendSanitizeSchema, useStableRecord, useStableValue };

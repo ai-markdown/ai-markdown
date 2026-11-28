@@ -99,7 +99,7 @@ The return value can be:
 - `null` or `undefined` — no URL value is supplied for the rendered attribute.
 - `''` — an empty URL value. Serialization and browser behavior depend on the element and React; do not use it as a synonym for an absent attribute when that distinction matters.
 
-`Readonly` is a TypeScript contract, not runtime freezing. Do not mutate the node or its properties from your callback. A callback should compute a return value from its arguments and policy, without depending on how many times a cached tree has been visited.
+`Readonly` is a TypeScript contract, not runtime freezing. Do not mutate the node or its properties from your callback. A callback should compute a return value from its arguments and policy, without depending on how many times a cached tree has been visited. From `node`, read its tag name and its other non-URL attributes only: a cached tree carries what earlier renders left on it, so its `data`, its children and its other URL attributes may differ from a fresh render's.
 
 ### Key-aware policies
 

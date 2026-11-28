@@ -10,7 +10,7 @@ import {
   EngineRawHtmlDepthError,
   advanceIncrementalParse,
   buildPhantomSuffix,
-  phantomSuffixCloser,
+  createPhantomSuffixCloser,
   parseStage,
   transformStage,
   type IncrementalParseState,
@@ -33,6 +33,23 @@ export interface PipelineSession {
 }
 
 type RemarkRehypeOptions = NonNullable<PipelineOptions['remarkRehypeOptions']>;
+/**
+ * How a streaming renderer parses each frame. The rendered output is the
+ * same in every mode; only the work per frame differs.
+ *
+ * - `true` (the adapters' default): incremental. Each frame re-parses only
+ *   what follows a verified frozen prefix, including the optimistic
+ *   strategies that freeze first and check afterwards — a citation like
+ *   `[1]` that has no definition yet does not stop the prefix, and a frame
+ *   that changes a definition is parsed in full.
+ * - `'conservative'`: incremental, with only the freeze rules that need no
+ *   after-the-fact check — a reference stops the prefix until its
+ *   definition has settled. Slower on documents that cite without
+ *   defining; an escape hatch should an optimistic strategy misbehave.
+ * - `false`: every frame is parsed in full.
+ */
+export type IncrementalParseMode = boolean | 'conservative';
+
 export interface PipelineFrameOptions {
   content: string;
   targetPhantoms: { missingFootnotes: Set<string>; missingLinks: Set<string> };
@@ -43,8 +60,9 @@ export interface PipelineFrameOptions {
   preserveForBodyHarvest: boolean;
   documentId: string;
   provenance: string;
-  /** False for a one-shot server render; no browser-global probe is needed. */
-  incrementalParse: boolean;
+  /** How frames are parsed — see {@link IncrementalParseMode}. `false` for
+   *  a one-shot server render; no browser-global probe is needed. */
+  incrementalParse: IncrementalParseMode;
   defListEnabled: boolean;
   /** Whether `remarkPlugins` parses GFM task-list items. Default `false`
    *  (the boundary scanner keeps every `[x]` as reference taint). The
@@ -116,9 +134,13 @@ function plainTextTrees(content: string): PipelineTrees {
 
 export function createPipelineSession(): PipelineSession {
   let state: IncrementalParseState | null = null;
+  // Scans only what each frame appended (phantomSuffixCloser rescans the
+  // whole chunk); one per session, like the chunk's frames.
+  let suffixCloser = createPhantomSuffixCloser();
   return {
     reset(): void {
       state = null;
+      suffixCloser = createPhantomSuffixCloser();
     },
     parse({
       content,
@@ -146,7 +168,7 @@ export function createPipelineSession(): PipelineSession {
       // phantomSuffixCloser; '' when nothing is open or the phase is
       // untrusted). Only chunks with a non-empty suffix pay the line scan.
       const phantomDefs = buildPhantomSuffix(targetPhantoms);
-      const phantomSuffix = phantomDefs === '' ? '' : phantomSuffixCloser(content ?? '') + phantomDefs;
+      const phantomSuffix = phantomDefs === '' ? '' : suffixCloser(content ?? '') + phantomDefs;
       const augmented = (content ?? '') + phantomSuffix;
       const baseHandlers = remarkRehypeOptions?.handlers ?? {};
       const mergedRemarkRehypeOptions = (
@@ -174,7 +196,8 @@ export function createPipelineSession(): PipelineSession {
       // Coordinated (registry) mode is incremental-eligible since v2: the
       // engine takes the phantom suffix as a separate always-tail input (its
       // frame-to-frame churn re-parses only the tail — the reference taint
-      // keeps every phantom-resolved ref out of the frozen prefix), and the
+      // keeps every phantom-resolved ref out of the frozen prefix; with
+      // optimistic references a suffix change is a full parse instead), and the
       // contribute effect's inputs are covered by splice equivalence (mdast)
       // plus the replay-regenerated footer (hast). When the flag is off, the
       // state is CLEARED — a later eligible frame must never splice against
@@ -257,6 +280,9 @@ export function createPipelineSession(): PipelineSession {
           defListEnabled,
           gfmTaskListItems,
           mathFlow,
+          // Not in the deps key above: the engine adds its own marker for
+          // the optimistic mode, so the two modes never share a lineage.
+          optimisticReferences: incrementalParse !== 'conservative',
           phantomSuffix,
           measure: measureHere,
         });

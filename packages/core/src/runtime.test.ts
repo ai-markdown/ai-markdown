@@ -116,7 +116,14 @@ describe('framework-neutral pipeline consumer', () => {
 
   test('the math declaration reaches the engine deps key: a flip drops retained trees', () => {
     const content = '- [x] a\n  $$\n  $$\n\noutside\n\nnext\n\n';
-    const declared: PipelineFrameOptions = { ...options, gfmTaskListItems: true, mathFlow: true };
+    // Conservative mode (the L4 rule): the reuse checks below read the
+    // reference taint's boundaries (the default does not taint the box).
+    const declared: PipelineFrameOptions = {
+      ...options,
+      gfmTaskListItems: true,
+      mathFlow: true,
+      incrementalParse: 'conservative',
+    };
     const session = createPipelineSession();
     const a = session.parse({ ...declared, content });
     const b = session.parse({ ...declared, content: content + 'Tail.\n\n' });

@@ -126,7 +126,7 @@ The definition scan is coordinated-mode-only and append-aware. Registration and 
 
 `buildBlocks` uses top-level hast and mdast attribution to build render items. It tracks source text, position, duplicate occurrence, reference dependencies, and special footer/inline output. Generated nodes without usable source positions cannot simply be discarded; raw HTML can also make one source block own multiple HTML siblings or swallow later source.
 
-`createBlockPlanner` reuses plans only where retained mdast and hast node identities establish a compatible prefix. Reference-bearing prefixes can be reused, but their tail planning receives full-document reference context so ranks and occurrence counts remain correct. Raw HTML and definition regions use conservative complete planning. Top-level traversal remains proportional to the block count, and reference-context walks can still visit the full mdast.
+`createBlockPlanner` reuses plans only where retained mdast and hast node identities establish a compatible prefix. Reference-bearing prefixes can be reused, but their tail planning receives full-document reference context so ranks and occurrence counts remain correct. Raw HTML and definition regions use conservative complete planning. Top-level traversal remains proportional to the block count. The reference context is read from a per-node list of reference and definition nodes that the planner keeps across frames, so a frame walks only the top-level nodes that are new; the context passes cost the block count plus the number of reference nodes, not the document size.
 
 ### Stage E: Per-block render + memoization
 
@@ -190,7 +190,8 @@ Shared planning and fingerprints live in `packages/core/src/blockPlan.ts` and `b
 2. **Two-tier offset lookup**. Position metadata (`startOffset`, `startLine`) goes into the cache key so identical content at different positions doesn't false-cache.
 3. **Swap-and-discard semantics**. The plan is rebuilt every render; the prior cache is consulted by key, then discarded blocks are dropped.
 4. **Synchronous dependency invalidation.** The main G3 check compares 12 render-policy dependencies; a separate orphan-policy check also clears affected cached output. The important invariant is timing: invalidate before this render reads cached nodes.
-5. **`globalCtx` is the union of ref/def contributors.** Tainted blocks include this in their cache key.
+5. **`globalCtx` is the union of ref/def contributors.** Tainted blocks include this in their cache key, with two narrower keys: coordinated renders use the block's registry fingerprint, and a standalone block whose only dependencies are references (no definitions or raw HTML) uses the url and title of the link definitions it cites plus, when it cites footnotes, the footnote references and definitions before it (`referenceCtx`). A reference list streaming in then re-renders only the blocks that cite the definition being written, and a footnote definition's body only re-renders the footer.
+6. **Every block is also keyed by its output shape.** What parse5 and mdast make of a block can depend on more than its source: earlier raw HTML, formatting elements parse5 copies across blocks, generated content folded in as text, image alt text flattened from bracketed labels. `foreignCtx` (`hastShape`) records the block's hast, with node `data` left out and URLs as they were before the renderer's URL transform, and is compared in every mode. A planner memoizes shapes per element, so the trees it plans must not change in place afterwards, except through the URL transform.
 
 These invariants are enforced by tests (`byteEquivalence.test.tsx` is the harness that verifies byte-identical output across every plugin permutation and `blockMemo` on/off).
 

@@ -12,7 +12,7 @@ const meta: Meta<typeof AIMarkdown> = {
   argTypes: {
     content: { control: 'text', description: 'Complete accumulated Markdown. Sample: corpus/documents excerpts.' },
     streaming: { control: 'boolean' },
-    incrementalParse: { control: 'boolean' },
+    incrementalParse: { control: 'select', options: [true, 'conservative', false] },
     streamingCursor: { control: 'boolean' },
     preserveOrphanReferences: { control: 'boolean' },
     enginePlugins: { table: { disable: true } },

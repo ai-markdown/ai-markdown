@@ -517,7 +517,8 @@ describe('createDefLabelScanner', () => {
         expect(asPlain(scanner.scan(acc)), JSON.stringify(acc)).toEqual(asPlain(productionLabels(acc)));
       }
     }
-  });
+    // ~1 s alone; well past the unit default of 5 s under a loaded full run.
+  }, 30_000);
 });
 
 // ─── `$$` flow math — the grammar the production chain parses with ────────

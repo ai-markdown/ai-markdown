@@ -5,7 +5,9 @@ export {
   computeHtmlBlockDigest,
   computeHtmlBlockDigestWithExtent,
   hasMdastSource,
+  hastShape,
   isFootnoteSection,
+  referenceCtx,
 } from './blockPlan';
 export type { BlockInfo, RenderItem, BuildBlocksOptions, BuildBlocksResult } from './blockPlan';
 export type { BlockPlanner } from './blockPlanner';
@@ -20,7 +22,7 @@ export type { TailSignal } from './tailSignal';
 export { buildAggregateTree } from './aggregateFootnotes';
 export { cloneHastForRender } from './cloneHastForRender';
 export { createPipelineSession } from './pipelineSession';
-export type { PipelineFrameOptions, PipelineSession, PipelineTrees } from './pipelineSession';
+export type { IncrementalParseMode, PipelineFrameOptions, PipelineSession, PipelineTrees } from './pipelineSession';
 export { derivePhantomTargets, deriveCoordinationPolicy, buildContributionChain } from './coordinationPreparation';
 export type {
   DefinitionLabels,

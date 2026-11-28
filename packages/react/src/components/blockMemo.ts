@@ -6,7 +6,15 @@ import type { Element as HastElement } from 'hast';
 import type { ReactNode } from 'react';
 import type { Registry } from '@ai-markdown/engine';
 import { renderHastSubtree, type Options } from './markdown';
-import { isFootnoteSection, hasMdastSource, computeBlockFingerprint, type RenderItem } from '@ai-markdown/core';
+import {
+  isFootnoteSection,
+  hasMdastSource,
+  hastShape,
+  computeBlockFingerprint,
+  referenceCtx,
+  type BuildBlocksResult,
+  type RenderItem,
+} from '@ai-markdown/core';
 export {
   buildBlocks,
   isFootnoteSection,
@@ -38,7 +46,10 @@ export interface PostOptions extends Readonly<Options> {
 /** Cache entry for one rendered block. */
 export interface BlockCacheEntry {
   node: ReactNode;
-  /** `globalCtx` digest if the block is tainted, '' otherwise. Sentinel collapses both code paths. */
+  /** The block's context key if it is tainted — the coordinated
+   *  fingerprint, the cited definitions (standalone link/image-only
+   *  blocks) or `globalCtx` — and '' otherwise. Sentinel collapses both
+   *  code paths. */
   ctx: string;
   /** Position triple — must all match for the cached node to be valid. */
   startOffset: number;
@@ -50,6 +61,13 @@ export interface BlockCacheEntry {
   /** Exact source from {@link BlockInfo.swallowedSource}; matching hashes
    *  alone cannot establish a raw-HTML block's cache identity. */
   swallowedSource?: string;
+  /** Mirrors {@link BlockInfo.foreignCtx}: the block's output shape,
+   *  compared in every mode. */
+  foreignCtx?: string;
+  /** The block element's tag: the same source at the same position can
+   *  parse into another block type when the block before it changes
+   *  (`2. [y]` after a definition is a paragraph, after `-------` a list). */
+  tagName?: string;
   /** Whether the cached node was rendered with the swallowed footnote
    *  section STRIPPED (coordinated mode). Without it in the key the strip
    *  decision is only correct by accident — it happens to co-vary with
@@ -144,8 +162,11 @@ function withoutFootnoteSection(el: HastElement): HastElement {
  * Render the document plan with cache lookup + atomic Cache replacement.
  *
  * Cache identity for a `block` item is `(raw, occurrence index within bucket,
- * ctx, position triple, hastDigest, swallowedSource)`. ctx == globalCtx for
- * tainted blocks, '' otherwise (sentinel collapses both paths into one validation). hastDigest
+ * ctx, position triple, hastDigest, swallowedSource)`. For tainted blocks ctx
+ * is the coordinated fingerprint, or in standalone mode the cited
+ * definitions and preceding footnotes of a block whose only dependencies
+ * are references ({@link referenceCtx}) and `globalCtx` for any other;
+ * '' otherwise (sentinel collapses both paths into one validation). hastDigest
  * is undefined for markdown-native blocks (undefined === undefined passes)
  * and a subtree digest for raw-HTML blocks, so containers that swallowed
  * following siblings mid-stream re-render when the swallowed extent changes.
@@ -166,7 +187,12 @@ export function renderBlocksWithCache(
   cacheRef: { current: Cache },
   plan: RenderItem[],
   globalCtx: string,
-  postOptions: PostOptions
+  postOptions: PostOptions,
+  /** The plan's `linkDefinitions`. With it, a standalone block whose only
+   *  dependencies are references is keyed by the definitions it cites and
+   *  the footnotes before it ({@link referenceCtx}); without it,
+   *  by `globalCtx`. */
+  linkDefinitions?: BuildBlocksResult['linkDefinitions']
 ): RenderedItem[] {
   const prev = cacheRef.current;
   const next: Cache = { blocks: new Map() };
@@ -212,15 +238,21 @@ export function renderBlocksWithCache(
         continue;
       }
       // Standalone mode (or SSR pre-registration): cache the local section by
-      // globalCtx and render it.
+      // globalCtx and its whole shape, positions included (the nodes a custom
+      // component receives carry them) — parse5 can reconstruct a formatting
+      // element left open in the body into it (`A <a href="/a">x` puts copies
+      // of the `<a>` around the footer's contents until `</a>` arrives). Urls
+      // are read as they were before the url transform rewrote this carried
+      // tree in place on an earlier render.
+      const sectionCtx = `${globalCtx}\n${hastShape(item.el)}`;
       const cached = prev.footnoteSection;
       let node: ReactNode;
-      if (cached && cached.ctx === globalCtx) {
+      if (cached && cached.ctx === sectionCtx) {
         node = cached.node;
       } else {
         node = renderHastSubtree(item.el, postOptions);
       }
-      next.footnoteSection = { ctx: globalCtx, node };
+      next.footnoteSection = { ctx: sectionCtx, node };
       rendered.push({ node, key: item.key });
       continue;
     }
@@ -252,7 +284,7 @@ export function renderBlocksWithCache(
             postOptions.thisChunkSymbol!,
             postOptions.clobberPrefix!
           )
-        : globalCtx; // fallback: standalone mode pre-v6 behavior
+        : ((linkDefinitions && referenceCtx(block, linkDefinitions)) ?? globalCtx);
 
       const entry = prev.blocks.get(block.raw)?.[occ];
       const valid =
@@ -263,6 +295,8 @@ export function renderBlocksWithCache(
         entry.startColumn === block.startColumn &&
         entry.hastDigest === block.hastDigest &&
         entry.swallowedSource === block.swallowedSource &&
+        entry.foreignCtx === block.foreignCtx &&
+        entry.tagName === item.el.tagName &&
         Boolean(entry.strippedFootnoteSection) === stripSection;
 
       let node: ReactNode;
@@ -288,6 +322,8 @@ export function renderBlocksWithCache(
         startColumn: block.startColumn,
         hastDigest: block.hastDigest,
         swallowedSource: block.swallowedSource,
+        foreignCtx: block.foreignCtx,
+        tagName: item.el.tagName,
         strippedFootnoteSection: stripSection,
       });
       rendered.push({ node, key: item.key });
@@ -305,6 +341,8 @@ export function renderBlocksWithCache(
         entry.startColumn === block.startColumn &&
         entry.hastDigest === block.hastDigest &&
         entry.swallowedSource === block.swallowedSource &&
+        entry.foreignCtx === block.foreignCtx &&
+        entry.tagName === item.el.tagName &&
         Boolean(entry.strippedFootnoteSection) === stripSection;
       const node = valid ? entry.node : renderHastSubtree(item.el, postOptions);
       bucket.push({
@@ -315,6 +353,8 @@ export function renderBlocksWithCache(
         startColumn: block.startColumn,
         hastDigest: block.hastDigest,
         swallowedSource: block.swallowedSource,
+        foreignCtx: block.foreignCtx,
+        tagName: item.el.tagName,
         strippedFootnoteSection: stripSection,
       });
       rendered.push({ node, key: item.key });
