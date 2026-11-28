@@ -6,6 +6,53 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+## 3.6.0 — Optimistic references and a block cache keyed by output
+
+### 3.6.0
+
+This release aligns engine, core, React, Vue and Mantine at `3.6.0`. The code-language detector stays at `1.1.1` and the highlight plugin at `1.0.4`; neither has changes and neither is republished. It is a minor release because `incrementalParse` accepts a new value and core and engine export new functions and types. No prop, default or export is removed.
+
+#### Incremental parsing: references no longer pin the frozen prefix
+
+- **Optimistic references are the default.** Before, a reference without a settled definition, such as a model's `[1]` citation that is never defined, held the incremental boundary above it, and everything after it was parsed again on every frame. Now such a reference no longer blocks the boundary. After each splice the engine reads the document's effective definitions from the parsed tree. When only URLs or titles changed, as when a reference list streams in, it re-renders just the frozen blocks that cite a changed label. Each re-rendered block is checked against its previous rendering: the two must agree everywhere except at the changed references. The frame is parsed in full when a definition appears or vanishes, when a cited block holds a definition, or when the check fails. The check lets raw HTML and footnotes take part, which formerly forced a full parse on every such frame.
+- **`incrementalParse: 'conservative'`** on React, Vue and the core pipeline session keeps incremental parsing with the previous rule (L4): every reference in the prefix must resolve against a definition followed by a blank line. Use it to rule the optimistic strategies out when diagnosing a problem. `true` stays the default and `false` still parses every frame in full. Any other value now falls back to the default, with a development warning in React and Vue; the engine used to read a truthy value such as the string `'false'` as the optimistic mode.
+- **Cross-chunk documents** (`<AIMarkdownDocuments>`) also freeze past references to labels defined in other chunks. A frame where a sibling chunk introduces or drops a label this chunk cites is parsed in full, where L4 re-parsed only the tail.
+- **Measured on the production build** (Node 26, 2026-11):
+  - On 5/20/80 KB answers that cite `[1]` at the top without a definition, appended one block per frame, the last frame dropped from 4.5/18/74 ms to under 1 ms.
+  - On 20/80 KB answers whose reference list streams in at the end, such frames dropped from 22/78 ms to 3.3/7.0 ms. With a `<br>` in a table, inline HTML or footnotes in the answer they stay at 3.0–3.6 / 7.1–8.5 ms.
+  - The frame where a definition first parses, and every frame of a title streamed on the definition's own line, are still full parses, as under L4.
+  - The scripts are `scripts/review/optimistic-reference-evidence.mjs` and `scripts/review/reference-url-experiment.mjs`.
+- The block planner reads the reference context from per-node lists it keeps across frames, so each frame walks only new top-level nodes.
+
+#### Block cache: keyed by what a block renders
+
+The block cache (`blockMemo`) keyed a block by its source and by the references it cites. What parse5 and mdast make of a block can depend on more than that: earlier raw HTML, formatting elements parse5 copies across blocks, generated content folded in as text, image alt text flattened from bracketed labels, and a block type decided by the block before it. Each such case could serve a stale block. Several of these cases also affect 3.5.1. Every block is now also keyed by its output shape: its hast, with node data left out and URLs taken from before the renderer's URL transform. Shapes are memoized per planner, so a block carried unchanged by the incremental engine is serialized once.
+
+Core adds `hastShape`, `referenceCtx` and `BlockInfo.foreignCtx`, `referencesOnly` and `footnotePrefix` for adapters that build their own block cache. A planner from `createBlockPlanner` assumes the trees it is given are not changed in place after planning, other than by the URL transform; `buildBlocks` reads every tree afresh.
+
+#### Fixes
+
+Found by differential fuzzing and three rounds of external review of this work. Items marked _(also 3.5.1)_ were confirmed to reproduce without the optimistic rule as well.
+
+- _(also 3.5.1)_ A stray `</p>` in a paragraph's raw HTML could lose the rest of the paragraph in the incremental splice.
+- _(also 3.5.1)_ A tail starting with U+FEFF was read as a byte order mark; such a frame is now parsed in full.
+- _(also 3.5.1)_ A scope barrier opened and closed on one line inside an inline link, as in `[x<object>](u)</object>`, dropped the link parse5 reconstructs around later blocks.
+- Footnote references in table cells past the header's width, which never render, no longer count toward footnote numbers or cache keys.
+- Cross-chunk documents publish the first of duplicate footnote and link definitions, as every renderer resolves them, instead of the last.
+- A cross-chunk footer no longer keeps an empty or stale body when raw HTML swallows the footnote section and later gives it back.
+- A block holding the footnote section inside an open scope barrier (`A <button>x`) no longer renders a second footer in cross-chunk documents.
+- A `urlTransform` callback is shown the original URL on `node` as well as in its argument; it compounded onto the previous output when it read `node.properties`. From `node`, read only the tag name and non-URL attributes: a cached tree may carry data and other URLs from earlier renders.
+- A repointed link in a re-rendered block takes its data from the fresh render, so a streamed definition URL under a non-identity `urlTransform` no longer stays at its first partial value. A link a plugin turned into another element is compared by data too.
+- The reference repair runs only the to-hast half of the pipeline, so remark plugins never re-run on frozen nodes.
+
+**Known issue, also in 3.5.1:** with smartypants and definition lists (both on by default), a quoted definition term after a paragraph (`"Term"`) can open with `“` on an incremental frame where a full parse renders `”`. It occurs in both incremental modes and is tracked in [#97](https://github.com/ai-markdown/ai-markdown/issues/97).
+
+#### Verification
+
+The release soak now runs the optimistic rule (`REFERENCES=optimistic`, recorded in the manifest), the rule the pipeline session ships; L4 stays covered by the engine suite in CI.
+
+The fresh release-profile soak on source commit `test(react): pin a sanitize ancestors rule against the block cache`, seed base `2026112800`, passed all six legs and 84/84 logical shards in 10,230 seconds (about 2 hours 50 minutes). Run `release-7ea99db-2026112800` used 30 workers and the full release budgets, and the source tree remained clean and unchanged throughout. The evidence validator accepted the campaign, and the toolchain smoke passed 12/12 shards on the same commit.
+
 ## 3.5.1 — Dependency maintenance and reliable browser checks
 
 ### 3.5.1
