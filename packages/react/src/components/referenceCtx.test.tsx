@@ -73,6 +73,13 @@ const SCENARIOS: Array<{ name: string; frames: string[] }> = [
     ),
   },
   {
+    name: "a copy of an earlier block's link inside a block citing another label",
+    frames: [
+      ...codePoints('A [te <math><a href="/z"> w  xt][r] tail\n\nB [x][y] plain\n\nC [x][y].\n\n[r]: /old\n[y]: /y\n'),
+      'A [te <math><a href="/z"> w  xt][r] tail\n\nB [x][y] plain\n\nC [x][y].\n\n[r]: /new\n[y]: /y\n',
+    ],
+  },
+  {
     name: 'definitions edited in place (non-append frames)',
     frames: [
       'See [a] and [b].\n\nOnly [b].\n\n[a]: /a\n[b]: /b\n',

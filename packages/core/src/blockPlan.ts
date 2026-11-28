@@ -4,7 +4,7 @@
  */
 import type { Element as HastElement, Root as HastRoot, RootContent as HastChild } from 'hast';
 import type { Root as MdastRoot, RootContent as MdastContent, Nodes as MdastNodes } from 'mdast';
-import { visit } from 'unist-util-visit';
+import { EXIT, visit } from 'unist-util-visit';
 import { isFootnoteSection, normalizeId, type Registry } from '@ai-markdown/engine';
 
 /**
@@ -735,7 +735,8 @@ export function buildBlocksWithMemo(
       !hasLinkDefinition &&
       footnoteDefLabels.length === 0 &&
       (footnoteRefLabels.length === 0 ||
-        (footnoteStart !== undefined && !footnoteRefLabels.some((id) => phantomFootnotes.has(id))));
+        (footnoteStart !== undefined && !footnoteRefLabels.some((id) => phantomFootnotes.has(id)))) &&
+      !holdsForeignLink(el, mdastPos.start.offset, mdastPos.end.offset);
 
     const info: BlockInfo = {
       raw: extractRaw(mdastNode, source),
@@ -869,6 +870,31 @@ const PLACEHOLDER_TAGS = new Set(['footnote-sup', 'cross-chunk-link', 'cross-chu
  * (`a[data-footnote-ref]`), and whether the synthesized footnote section
  * landed inside (see {@link BlockInfo.containsFootnoteSection}).
  */
+/**
+ * Does the block's output hold a link or image that is not its own? parse5
+ * copies an `<a>` still open in an earlier block into this one —
+ * reconstruction clones carry the original's position (outside this
+ * block), adoption-agency clones carry none — and with it that block's
+ * href, which no label of this block records (`A [te <math><a href=x>
+ * xt][r]` puts a copy of `[r]`'s link into the next paragraph citing
+ * `[y]`). Such a block keeps `globalCtx`. Any `<a>`/`<img>` without a
+ * position inside the block counts, which also catches plugin-made
+ * position-less links: the conservative side.
+ */
+function holdsForeignLink(el: HastElement, start: number, end: number): boolean {
+  let found = false;
+  visit(el, 'element', (node: HastElement) => {
+    if (node.tagName !== 'a' && node.tagName !== 'img') return undefined;
+    const at = node.position?.start?.offset;
+    if (at === undefined || at < start || at >= end) {
+      found = true;
+      return EXIT;
+    }
+    return undefined;
+  });
+  return found;
+}
+
 function scanSwallowedSubtree(el: HastElement): {
   hasReference: boolean;
   refLabels: string[];

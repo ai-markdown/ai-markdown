@@ -956,6 +956,17 @@ describe('referenceCtx — standalone key of reference-only blocks', () => {
     expect(referenceCtx(built.blocks[0], built.linkDefinitions!)).toBeUndefined();
   });
 
+  test("undefined for a block holding a copy of an earlier block's link", () => {
+    // parse5's adoption agency copies the `<a>` of `[r]`, still open past
+    // the nested `<a>`, into the next paragraph, position-less — with r's href.
+    const content = 'A [te <math><a href="/z"> w  xt][r] tail\n\nB [x][y] plain\n\nC [x][y].\n\n[r]: /old\n[y]: /y\n';
+    const built = plan(content);
+    const block = (prefix: string) => built.blocks.find((b) => b.raw.startsWith(prefix))!;
+    expect(block('B').referencesOnly).toBeUndefined();
+    expect(referenceCtx(block('B'), built.linkDefinitions!)).toBeUndefined();
+    expect(block('C').referencesOnly).toBe(true);
+  });
+
   describe('footnote references', () => {
     /** Key of the block whose raw starts with `X`. */
     const key = (content: string, options?: Parameters<typeof buildBlocks>[3]) => {
