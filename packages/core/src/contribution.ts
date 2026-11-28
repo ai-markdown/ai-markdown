@@ -1,6 +1,7 @@
 import type { Root as MdastRoot } from 'mdast';
 import type { Root as HastRoot, ElementContent as HastElementContent } from 'hast';
 import { extractContributions, extractDefBodiesFromHast, footnoteSafeId, type ChunkData } from '@ai-markdown/engine';
+import { hastShape } from './blockPlan';
 
 /** Minimal write capability; registration and cleanup remain with the adapter. */
 export interface ContributionRegistry {
@@ -77,7 +78,15 @@ export function createContributionSession(): ContributionSession {
             linkDefs.set(node.label, { identifier: node.label, url: node.url, title: node.title });
         }
       }
+      // The harvested bodies join the fingerprint: what the footer holds
+      // depends on more than each definition's source — raw html elsewhere
+      // can swallow the footer and give it back (`<textarea>` then
+      // `</textarea>` after the definitions) with every source field equal.
+      const bodiesBySafeId = extractDefBodiesFromHast(pipeline.hast, clobberPrefix);
       const fp = JSON.stringify({
+        b: Array.from(defMeta.values()).map((v) =>
+          (bodiesBySafeId.get(footnoteSafeId(v.sourceIdentifier)) ?? []).map((n) => hastShape(n as HastElementContent))
+        ),
         r: refs,
         d: Array.from(defMeta.entries()).map(([k, v]) => [k, v.sourceIdentifier, v.contentSource]),
         l: Array.from(linkDefs.entries()).map(([k, v]) => [k, v.url, v.title ?? '']),
@@ -106,8 +115,8 @@ export function createContributionSession(): ContributionSession {
       ) {
         return;
       }
-      // Fingerprint changed → harvest bodyHast from the post-pipeline hast
-      // and publish. Missing entries are defensive: after allocation,
+      // Fingerprint changed → publish the bodies harvested above from the
+      // post-pipeline hast. Missing entries are defensive: after allocation,
       // preserveForBodyHarvest keeps real local defs in the synthetic footer
       // even when visible orphan rendering is disabled.
       // Harvested bodies are keyed by the encoded `<li id>` fragment, which
@@ -116,7 +125,6 @@ export function createContributionSession(): ContributionSession {
       // encoder, so a label that contains a valid percent-escape (`[^a%41]`,
       // minted verbatim as `fn-a%41`) matches too; decoding the id instead
       // would turn it into `aA` and leave the aggregate `<li>` empty.
-      const bodiesBySafeId = extractDefBodiesFromHast(pipeline.hast, clobberPrefix);
       const defs = new Map<
         string,
         { identifier: string; sourceIdentifier: string; contentSource: string; bodyHast: HastElementContent[] }

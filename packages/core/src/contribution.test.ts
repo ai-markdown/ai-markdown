@@ -48,4 +48,26 @@ describe('contribution session — duplicate definitions', () => {
     expect(published[1].defs.get('A')?.contentSource).toContain('fox');
     expect(published[1].linkDefs.get('L')?.url).toBe('/one');
   });
+
+  test('a footer that raw html swallowed and gave back publishes again', () => {
+    const published: ChunkData[] = [];
+    const registry = { contributeChunkData: (_symbol: symbol, data: ChunkData) => void published.push(data) };
+    const session = createContributionSession();
+    const sym = Symbol('chunk');
+    const commit = (content: string) =>
+      session.commit({
+        pipeline: pipelineOf(content),
+        ownLabels: { footnoteLabels: new Set(['X']), linkLabels: new Set() },
+        registry,
+        targetPhantoms: { missingFootnotes: new Set(), missingLinks: new Set() },
+        sym,
+        clobberPrefix: 'doc-',
+        chain: [],
+      });
+    commit('Mark[^x].\n\n[^x]: body\n\n<template>');
+    commit('Mark[^x].\n\n[^x]: body\n\n<template></template>');
+    const last = published.at(-1);
+    expect(last).toBeDefined();
+    expect(last?.defs?.get('X')?.bodyHast?.length ?? 0).toBeGreaterThan(0);
+  });
 });
