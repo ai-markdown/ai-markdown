@@ -264,11 +264,15 @@ export interface AdvanceOptions {
    * instead checks the effective definitions after each splice (first
    * definition per label: url and title; footnote definitions: existence).
    * When only url/title values changed — a reference list streaming in —
-   * the frozen blocks that cite them are re-rendered from their mdast
-   * (referenceRepair.ts); when a definition appeared or vanished, the
-   * phantom definitions changed, or a cited block holds footnotes or raw
-   * html (or raw html precedes it), the frame is parsed in full. The output
-   * is identical to a full parse in both modes; only the work differs.
+   * the frozen blocks that cite them are re-rendered from their mdast and
+   * checked against their old rendering, which must differ only in the
+   * repointed links (referenceRepair.ts) — so blocks holding raw html or
+   * footnote references are repaired too. The frame is parsed in full when
+   * a definition appeared or vanished, the phantom definitions changed, a
+   * cited block holds a definition or footnote definition, the check
+   * fails, or a copy of a repointed link sits in another frozen block. The
+   * output is identical to a full parse in both modes; only the work
+   * differs.
    *
    * Contract: the re-render runs the rehype chain over the cited blocks
    * alone, so every top-level block must render independently of its

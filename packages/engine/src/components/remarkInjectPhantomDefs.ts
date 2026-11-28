@@ -134,10 +134,12 @@ const CLOSER_SCAN = { defListEnabled: false, referenceTaint: false } as const;
  * the next frame extends the previous one; any other frame scans afresh.
  * The unterminated last line must be confirmed to decide the closer (a
  * fence opener may be on it), but the next frame may extend that line, so
- * it is confirmed on a copy. The copy leaves out the boundary candidates —
- * the only part of the checkpoint that grows with the document, and one
- * the closer never reads (a line only appends a candidate or settles the
- * newest one; fence and math state never depend on them).
+ * it is confirmed on a copy. The copy leaves out the boundary candidates,
+ * which grow with every block and which the closer never reads (a line
+ * only appends a candidate or settles the newest one; fence and math state
+ * never depend on them). The definition maps also grow, with the
+ * definitions, and are copied: the confirmed line may add to them, and at
+ * ~650 definitions the whole call costs 0.09 ms (80 KB, measured 2026-11).
  */
 export function createPhantomSuffixCloser(): (content: string) => string {
   let scanned = '';
