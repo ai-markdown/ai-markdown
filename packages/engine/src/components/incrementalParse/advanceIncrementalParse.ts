@@ -278,7 +278,11 @@ export interface AdvanceOptions {
    * alone, so every top-level block must render independently of its
    * siblings. The engine's chain does; a custom rehype plugin that looks
    * across blocks (numbering, "last child" markers) must not be combined
-   * with this mode.
+   * with this mode. Likewise the definition check reads the transformed
+   * mdast, so a remark plugin must not add or remove definition or
+   * footnote-definition nodes: micromark resolves references against the
+   * source's definitions before any transform runs, and a definition the
+   * chain hides would change the parse while the check sees nothing.
    *
    * Footguns: a title streamed on the definition's own line voids the
    * definition until its closing quote (CommonMark), so those frames are

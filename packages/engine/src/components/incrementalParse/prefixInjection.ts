@@ -116,6 +116,13 @@ export function collectPrefixInjection(
         return;
       }
       const lineStart = start.offset - (start.column - 1);
+      // The body is replayed in front of the terminator definition, so a
+      // mention of its label there would resolve against it — a full parse
+      // keeps it literal (`[^n]: [x][__aimd_injection_terminator__]`).
+      if (tailMentionsTerminator(content.slice(lineStart, end))) {
+        uninjectable = true;
+        return;
+      }
       events.push({
         kind: 'footnoteDef',
         source: content.slice(lineStart, end),
@@ -137,7 +144,16 @@ export function collectPrefixInjection(
     }
     const children = (node as TreeWithChildren).children;
     if (children) {
-      for (const child of children) visit(child, true);
+      // mdast-util-to-hast renders a row's first `align.length` cells only;
+      // a reference in a cell past the header's width is never called, so
+      // replaying it would add a call (and a footer) a full parse has not.
+      const width = type === 'table' ? (node as { align?: unknown[] }).align?.length : undefined;
+      for (const child of children) {
+        if (width !== undefined && (child as UnistNode).type === 'tableRow') {
+          const cells = (child as TreeWithChildren).children ?? [];
+          for (const cell of cells.slice(0, width)) visit(cell, true);
+        } else visit(child, true);
+      }
     }
   };
   // Top-level children are position-ordered with the shipped chain, and the

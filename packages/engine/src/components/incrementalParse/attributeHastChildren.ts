@@ -8,17 +8,17 @@
  * therefore attributed a source offset:
  *
  * - its own `position.start.offset` when present;
- * - for a position-less EMPTY element whose next positioned sibling starts
- *   at or before the next block with output (definitions have none), the
- *   previous child's attribution: that block's own output is the
- *   positioned sibling, so the element is trailing output of the block
- *   before it — parse5 synthesizing an empty `<p>` for a stray `</p>` in a
- *   paragraph's raw html (`b</p>` → `<p>b</p><p></p>`), or a `<br>` for a
- *   stray `</br>`. Attributed forward, it fell into the tail, whose
- *   re-parse never recreates it: the splice dropped it, and every
- *   positioned node after it. Empty only: an element with children may be
- *   a container parse5 left open around tail bytes, which no offset here
- *   can show;
+ * - for a position-less EMPTY element, the previous child's attribution
+ *   when it is trailing output of the block before it: it sits right after
+ *   another element (no wrap separator between them), or its next
+ *   positioned sibling starts at or before the next block with output
+ *   (definitions have none), which is that block's own output. parse5
+ *   synthesizes one for a stray `</p>` in a paragraph's raw html (`b</p>`
+ *   → `<p>b</p><p></p>`), or a `<br>` for a stray `</br>`. Attributed
+ *   forward, it fell into the tail, whose re-parse never recreates it: the
+ *   splice dropped it, and every positioned node after it. Empty only: an
+ *   element with children may be a container parse5 left open around tail
+ *   bytes, which no offset here can show;
  * - otherwise the start of the first top-level MDAST child at or after the
  *   running cursor (top-level mdast children always carry positions — this
  *   mirrors blockMemo's source-offset lookup);
@@ -131,6 +131,11 @@ export function attributeHastChildrenResumable(
     }
     if (forward === undefined) return cursor;
     if (child.type === 'element' && child.children.length === 0 && i > 0) {
+      // Right after an element, with no wrap separator between them: the
+      // same block's output (wrap() separates every two blocks' outputs).
+      // Covers a next block whose own output is position-less too (KaTeX
+      // display math after `b</p>`), which the look-ahead cannot decide.
+      if (hast.children[i - 1].type === 'element') return out[i - 1];
       if (positionedIdx <= i) positionedIdx = i + 1;
       while (positionedIdx < hast.children.length && hast.children[positionedIdx].position?.start?.offset == null)
         positionedIdx += 1;

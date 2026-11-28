@@ -17,6 +17,8 @@
 import { describe, expect, test } from 'vitest';
 import type { Root as MdastRoot } from 'mdast';
 
+import { buildCoreRehypePlugins, buildCoreRemarkPlugins, buildCoreRemarkRehypeOptions } from '../pluginChain';
+import { sanitizeSchema } from '../sanitizeSchema';
 import { advanceIncrementalParse, type AdvanceOptions } from './advanceIncrementalParse';
 import { codePointSnapshots } from './codePointSnapshots';
 import { phantomSuffixCloser } from '../remarkInjectPhantomDefs';
@@ -250,5 +252,44 @@ describe('optimistic references — state lineage', () => {
     expect(c).toMatchObject({ mdast: runFullWith(defined, options).mdast });
     const d = advanceIncrementalParse(c.nextState, `${defined}More.\n\n`, options);
     expect(d.usedIncremental).toBe(true);
+  });
+});
+
+describe('optimistic references — release review regressions', () => {
+  // The adapters' own chain (no catalog plugins), in both reference modes.
+  const chain = {
+    remarkPlugins: buildCoreRemarkPlugins([]),
+    rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, 'review-'),
+    remarkRehypeOptions: buildCoreRemarkRehypeOptions(false),
+  };
+  const optionsIn = (optimisticReferences: boolean): AdvanceOptions => ({
+    ...chain,
+    depsKey: ['review'],
+    defListEnabled: false,
+    gfmTaskListItems: true,
+    mathFlow: true,
+    optimisticReferences,
+  });
+  test.each([
+    // A footnote reference in a table cell past the header's width is never
+    // rendered; the prefix injection replayed it as a call, and a footer
+    // appeared that a full parse does not have.
+    ['a footnote in a cell past the table width', '| h |\n| - |\n| a | [^x] |\n\nNext.\n\n[^x]: X'],
+    // The injection replays footnote bodies in front of its terminator
+    // definition, which resolved a mention of the terminator's label.
+    [
+      'a footnote body citing the injection terminator',
+      '[^n]: [label][__aimd_injection_terminator__]\n\nsee[^n].\n\nTail',
+    ],
+    // The empty `<p>` of a stray `</p>`, before display math (whose KaTeX
+    // output carries no position either).
+    ['a stray </p> before display math', 'b</p>\n\n$$\nx\n$$\n'],
+  ])('%s', (name, doc) => {
+    for (const optimistic of [false, true]) {
+      const frames = [doc, `${doc}!`, `${doc}! more`];
+      assertStreamEquivalenceFor(name, frames, optionsIn(optimistic), optimistic ? 'optimistic' : 'l4', {
+        minIncrementalFrames: 0,
+      });
+    }
   });
 });
