@@ -148,6 +148,10 @@ export function createPhantomSuffixCloser(): (content: string) => string {
     if (content.charCodeAt(0) === 0xfeff) content = content.slice(1);
     if (content === '') return '';
     const resume = checkpoint !== null && content.startsWith(scanned) ? checkpoint : null;
+    // The scan advances `resume` in place: forget it first, so a scan that
+    // throws leaves a fresh scan next frame, not a half-advanced resume.
+    checkpoint = null;
+    scanned = '';
     checkpoint = computeFreezeBoundary(content, CLOSER_SCAN, resume).checkpoint;
     scanned = content;
     if (content.endsWith('\n')) return pendingFenceCloser(checkpoint);
