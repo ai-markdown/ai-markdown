@@ -44,11 +44,19 @@ export function seedOverlap(a, b) {
   });
 }
 
+/** The reference rule a run's legs ran. Manifests written before the
+ *  parameter existed ran L4, the only rule there was; release evidence
+ *  must state it (and state `optimistic`). */
+function referencesOf(m) {
+  const { references } = m.parameters;
+  return references === undefined && m.profile !== 'release' ? 'l4' : references;
+}
+
 export function taskEnvironment(m, leg, shard) {
   const p = m.parameters;
   const env = {
     FALLBACK_ORACLE_SAMPLE: String(p.fallbackOracleSample),
-    INCREMENTAL_REFERENCES: p.references,
+    INCREMENTAL_REFERENCES: referencesOf(m),
     SOAK_HEARTBEAT: '30',
   };
   if (leg === 'census')
@@ -161,7 +169,7 @@ export function validateManifest(m) {
     if (!integer(p[key], 1, 2147483647)) throw new Error(`invalid parameter ${key}`);
   }
   if (p.censusConfigMode !== 'cross') throw new Error('census must cross all configurations');
-  if (!['l4', 'optimistic'].includes(p.references)) throw new Error('invalid parameter references');
+  if (!['l4', 'optimistic'].includes(referencesOf(m))) throw new Error('invalid parameter references');
   if (m.profile === 'release') {
     if (m.runKind !== 'fresh' || m.repository.dirty !== false || m.shards < 14)
       throw new Error('release requires fresh seeds, a clean tree and at least 14 logical shards');

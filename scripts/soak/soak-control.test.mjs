@@ -201,6 +201,12 @@ test('release evidence must run the shipped optimistic reference rule, recorded 
   }
 });
 
+test('a non-release manifest from before the references parameter ran L4', (t) => {
+  const { m } = fixture(temp(t), { references: undefined });
+  const old = { ...m, profile: 'smoke' };
+  for (const leg of LEGS) assert.equal(taskEnvironment(old, leg, 0).INCREMENTAL_REFERENCES, 'l4', leg);
+});
+
 test('seed overlap respects logical streams and conservatively handles old ledgers', () => {
   const a = { seedBase: 800000, legs: ['fuzz'], shards: 14 };
   assert.equal(seedOverlap(a, { ...a, seedBase: 800001 }), true);
