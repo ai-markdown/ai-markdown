@@ -53,7 +53,7 @@ core 新增 `hastShape`、`referenceCtx`，以及 `BlockInfo.foreignCtx`、`refe
 
 发布 soak 现在运行乐观规则（`REFERENCES=optimistic`，记录在 manifest 中），即管线会话实际发布的规则；L4 仍由 CI 中的引擎测试套件覆盖。
 
-源提交 `test(react): pin a sanitize ancestors rule against the block cache` 上使用新种子 `2026112800` 的 release-profile soak，通过全部六组与 84/84 个逻辑分片，耗时 10,230 秒（约 2 小时 50 分钟）。运行记录为 `release-7ea99db-2026112800`，使用 30 个 worker 与完整发布预算，源代码工作区全程保持干净且未发生变化。证据校验器已接受该 soak 结果，同一提交上的工具链 smoke 也通过了 12/12 个分片。
+源提交 `test(react): pin a sanitize ancestors rule against the block cache` 上使用新种子 `2026112800` 的 release-profile soak，通过全部六组与 84/84 个逻辑分片，耗时 10,230 秒（约 2 小时 50 分钟）。运行记录为 `release-7ea99db-2026112800`，使用 30 个 worker 与完整发布预算，源代码工作区全程保持干净且未发生变化。证据校验器已确认该 soak 结果覆盖发布准备候选（受测提交之后的改动仅为文档、注释、Storybook 控件与版本号），该候选上的工具链 smoke 也通过了 12/12 个分片。发布使用保留受测提交祖先关系的合并提交，打 tag 前再次验证证据；tag 对应的发布工作流另行验证发布产物。
 
 ## 3.5.1 — 依赖维护与浏览器验证改进
 

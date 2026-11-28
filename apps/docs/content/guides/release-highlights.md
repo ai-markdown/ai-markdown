@@ -53,7 +53,7 @@ The local preflight on the release candidate passed all 23 steps: 3,596 unit tes
 
 The release soak now runs the optimistic rule (`REFERENCES=optimistic`, recorded in the manifest), the rule the pipeline session ships; L4 stays covered by the engine suite in CI.
 
-The fresh release-profile soak on source commit `test(react): pin a sanitize ancestors rule against the block cache`, seed base `2026112800`, passed all six legs and 84/84 logical shards in 10,230 seconds (about 2 hours 50 minutes). Run `release-7ea99db-2026112800` used 30 workers and the full release budgets, and the source tree remained clean and unchanged throughout. The evidence validator accepted the campaign, and the toolchain smoke passed 12/12 shards on the same commit.
+The fresh release-profile soak on source commit `test(react): pin a sanitize ancestors rule against the block cache`, seed base `2026112800`, passed all six legs and 84/84 logical shards in 10,230 seconds (about 2 hours 50 minutes). Run `release-7ea99db-2026112800` used 30 workers and the full release budgets, and the source tree remained clean and unchanged throughout. The evidence validator accepted the campaign for the release preparation candidate, whose changes after the tested commit are documentation, comments, Storybook controls and versions, and the toolchain smoke passed 12/12 shards on it. The release preserves the tested commit in its merge ancestry and validates evidence again before tagging; the tagged release workflow separately verifies published artifacts.
 
 ## 3.5.1 — Dependency maintenance and reliable browser checks
 
