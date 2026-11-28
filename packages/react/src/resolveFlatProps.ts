@@ -102,6 +102,24 @@ export function sanitizeEnginePlugins(plugins: readonly AIMarkdownEnginePlugin[]
   return kept ?? plugins;
 }
 
+/** `true`, `false` or `'conservative'`; anything else (an untyped or
+ *  serialized config: `'false'`, `'Conservative'`) is the default, with a
+ *  dev warning — the engine reads any other truthy value as the optimistic
+ *  incremental mode, the opposite of what such a value usually means. */
+function resolveIncrementalParse(
+  value: AIMarkdownFlatEngineProps['incrementalParse']
+): ResolvedEngineValues['incrementalParse'] {
+  if (value == null) return SHIPPED_BEHAVIOR_DEFAULTS.incrementalParse;
+  if (typeof value === 'boolean' || value === 'conservative') return value;
+  if (__DEV__) {
+    console.warn(
+      `[AIMarkdown] \`incrementalParse\` must be true, false or 'conservative'; got ${JSON.stringify(value)}. ` +
+        `Using the default (${String(SHIPPED_BEHAVIOR_DEFAULTS.incrementalParse)}).`
+    );
+  }
+  return SHIPPED_BEHAVIOR_DEFAULTS.incrementalParse;
+}
+
 /**
  * Resolve the flat props against the shipped defaults. The three boolean
  * defaults here ARE the shipped defaults of the Behaviors system — note
@@ -112,7 +130,7 @@ export function sanitizeEnginePlugins(plugins: readonly AIMarkdownEnginePlugin[]
 export function resolveEngineValues(flat: AIMarkdownFlatEngineProps): ResolvedEngineValues {
   return {
     blockMemo: flat.blockMemo ?? SHIPPED_BEHAVIOR_DEFAULTS.blockMemo,
-    incrementalParse: flat.incrementalParse ?? SHIPPED_BEHAVIOR_DEFAULTS.incrementalParse,
+    incrementalParse: resolveIncrementalParse(flat.incrementalParse),
     preserveOrphanReferences: flat.preserveOrphanReferences ?? SHIPPED_BEHAVIOR_DEFAULTS.preserveOrphanReferences,
     enginePlugins: flat.enginePlugins != null ? sanitizeEnginePlugins(flat.enginePlugins) : defaultEnginePlugins,
   };

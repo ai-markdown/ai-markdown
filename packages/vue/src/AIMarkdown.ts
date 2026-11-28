@@ -109,7 +109,13 @@ export const AIMarkdown = defineComponent({
       // chunk's own prop, as in React; the chunk prop applies standalone,
       // where it defaults to false.
       preserveOrphanReferences: scope?.preserveOrphanReferences.value ?? props.preserveOrphanReferences ?? false,
-      incrementalParse: client ? (props.incrementalParse ?? true) : false,
+      // The validator warns on any other value (dev); the default stands in
+      // for it, as in React — the engine would read it as the optimistic mode.
+      incrementalParse: client
+        ? typeof props.incrementalParse === 'boolean' || props.incrementalParse === 'conservative'
+          ? props.incrementalParse
+          : true
+        : false,
       enginePlugins: plugins.value,
       sanitizeSchema: schema.value,
     }));

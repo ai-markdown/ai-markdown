@@ -474,6 +474,25 @@ describe('a standalone AIMarkdown parses its first frame once', () => {
     expect(parseModes).toEqual([false]);
   });
 
+  test('an incrementalParse outside true, false and conservative reaches the session as the default', async () => {
+    vi.stubGlobal('window', {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    reset();
+    const app = host.createApp({
+      render: () => h(AIMarkdown, { content: 'Claim[^n].\n\n[^n]: body', incrementalParse: 'false' as never }),
+    });
+    try {
+      app.mount(node());
+      await settle();
+      expect(parseModes).toEqual([true]);
+      expect(warn.mock.calls.some(([message]) => String(message).includes('incrementalParse'))).toBe(true);
+    } finally {
+      app.unmount();
+      warn.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   test('a server render parses once, fully, and retains no incremental state', async () => {
     expect(typeof window).toBe('undefined');
     reset();
