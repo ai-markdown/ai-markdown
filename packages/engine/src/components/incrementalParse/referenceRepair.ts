@@ -52,7 +52,7 @@
  * @module components/incrementalParse/referenceRepair
  */
 
-import type { Root as HastRoot, RootContent as HastContent } from 'hast';
+import type { Element, Root as HastRoot, RootContent as HastContent } from 'hast';
 import type { Definition, Root as MdastRoot, RootContent as MdastContent } from 'mdast';
 import type { Node as UnistNode } from 'unist';
 
@@ -213,11 +213,15 @@ function witness(fresh: HastContent, old: HastContent, w: Witness): HastContent 
     if (merged !== old.children[i]) (children ??= old.children.slice())[i] = merged as (typeof old.children)[number];
   }
   if (!repointed && children === null) return old;
-  return {
-    ...old,
-    properties: repointed ? element.properties : old.properties,
-    children: children ?? old.children,
-  };
+  const merged: Element = { ...old, children: children ?? old.children };
+  if (repointed) {
+    // A repointed link is the fresh element: its properties, and whatever a
+    // plugin derived from them into `data`.
+    merged.properties = element.properties;
+    if (element.data === undefined) delete merged.data;
+    else merged.data = element.data;
+  }
+  return merged;
 }
 
 /** Whether `node` holds what parse5 leaves of an `<a>` it carried out of

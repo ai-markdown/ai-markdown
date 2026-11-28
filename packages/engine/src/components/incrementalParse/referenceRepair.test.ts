@@ -249,6 +249,35 @@ describe('repairReferenceValues — direct', () => {
     expect(transforms).toBe(0);
   });
 
+  test('a repointed link takes the fresh element whole, data included', () => {
+    // A block-local rehype plugin deriving `data` from the href.
+    const stamp = () => (tree: HastRoot) => {
+      const visit = (node: HastRoot | Element): void => {
+        for (const child of node.children)
+          if (child.type === 'element') {
+            if (child.tagName === 'a') child.data = { target: String(child.properties.href) } as never;
+            visit(child);
+          }
+      };
+      visit(tree);
+    };
+    const stamped = { ...options, rehypePlugins: [...(options.rehypePlugins ?? []), stamp] } as AdvanceOptions;
+    const doc = (url: string) => `See [x].\n\nMiddle.\n\n[x]: ${url}\n`;
+    const old = runFullWith(doc('/old'), stamped);
+    const next = runFullWith(doc('/old2'), stamped);
+    const result = repairReferenceValues({
+      mdast: next.mdast as MdastRoot,
+      hast: old.hast as never,
+      prefixCount: 2,
+      previous: signatureOfTree(old.mdast as MdastRoot).table,
+      current: signatureOfTree(next.mdast as MdastRoot).table,
+      source: doc('/old2'),
+      pipeline: stamped,
+    });
+    expect(result).not.toBeNull();
+    expect(isEqual(result!.children, (next.hast as HastRoot).children)).toBe(true);
+  });
+
   test('refuses a block that earlier raw html leaks into', () => {
     // parse5 reopens the unclosed <a> inside the heading on a full parse.
     const doc = (url: string) => `x <a href="/q">\n\n# t [2]\n\n[2]: ${url}\n`;
