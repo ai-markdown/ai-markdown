@@ -49,6 +49,8 @@ core 新增 `hastShape`、`referenceCtx`，以及 `BlockInfo.foreignCtx`、`refe
 
 #### 验证
 
+发布候选上的本地 preflight 的 23 项检查全部通过：3,596 个单元测试（另有 1 个既有 todo）、239 个 Storybook 测试、构建、类型检查、lint/format、公开 API 与包检查、打包消费者、静态与开发 Storybook 验收、文档生命周期检查，以及 Chromium、Firefox 和 WebKit 下的 Vue 契约测试。
+
 发布 soak 现在运行乐观规则（`REFERENCES=optimistic`，记录在 manifest 中），即管线会话实际发布的规则；L4 仍由 CI 中的引擎测试套件覆盖。
 
 源提交 `test(react): pin a sanitize ancestors rule against the block cache` 上使用新种子 `2026112800` 的 release-profile soak，通过全部六组与 84/84 个逻辑分片，耗时 10,230 秒（约 2 小时 50 分钟）。运行记录为 `release-7ea99db-2026112800`，使用 30 个 worker 与完整发布预算，源代码工作区全程保持干净且未发生变化。证据校验器已接受该 soak 结果，同一提交上的工具链 smoke 也通过了 12/12 个分片。

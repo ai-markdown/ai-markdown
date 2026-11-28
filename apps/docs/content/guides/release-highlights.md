@@ -49,6 +49,8 @@ Found by differential fuzzing and three rounds of external review of this work. 
 
 #### Verification
 
+The local preflight on the release candidate passed all 23 steps: 3,596 unit tests (one existing todo), 239 Storybook tests, builds, type checks, lint/format, public API and package checks, packed consumers, static and development Storybook acceptance, document lifetime checks, and Vue contracts in Chromium, Firefox and WebKit.
+
 The release soak now runs the optimistic rule (`REFERENCES=optimistic`, recorded in the manifest), the rule the pipeline session ships; L4 stays covered by the engine suite in CI.
 
 The fresh release-profile soak on source commit `test(react): pin a sanitize ancestors rule against the block cache`, seed base `2026112800`, passed all six legs and 84/84 logical shards in 10,230 seconds (about 2 hours 50 minutes). Run `release-7ea99db-2026112800` used 30 workers and the full release budgets, and the source tree remained clean and unchanged throughout. The evidence validator accepted the campaign, and the toolchain smoke passed 12/12 shards on the same commit.
