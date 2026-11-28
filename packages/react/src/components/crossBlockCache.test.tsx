@@ -5,8 +5,7 @@
  * order, the url transform's view of the element, definition positions.
  * Each case streams frames through the pipeline session, the incremental
  * planner and one persistent block cache, in every incremental mode, and
- * every frame must render exactly what an empty cache renders. Found in the
- * release reviews of the optimistic reference branch; several predate it.
+ * every frame must render exactly what an empty cache renders.
  */
 import { describe, expect, test } from 'vitest';
 import { createElement, Fragment, type ReactNode } from 'react';

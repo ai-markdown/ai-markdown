@@ -316,7 +316,7 @@ function depsKeyEqual(a: readonly unknown[], b: readonly unknown[]): boolean {
 /** Appended to the deps key in optimistic-reference mode, so a state built
  *  under one mode is a G0 miss under the other. Never present under L4. An
  *  object, compared by identity: no caller's deps key can hold it (a string
- *  marker made `[..., marker]` under L4 equal `[...]` + marker). */
+ *  marker would make `[..., marker]` under L4 equal `[...]` + marker). */
 const OPTIMISTIC_REFERENCES_DEPS_MARKER: unknown = Object.freeze({ optimisticReferences: true });
 
 function runPipeline(source: string, options: AdvanceOptions): { mdast: MdastRoot; hast: HastRoot } {

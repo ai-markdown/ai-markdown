@@ -255,7 +255,7 @@ describe('optimistic references — state lineage', () => {
   });
 });
 
-describe('optimistic references — release review regressions', () => {
+describe('optimistic references — prefix injection and tail edge cases', () => {
   // The adapters' own chain (no catalog plugins), in both reference modes.
   const chain = {
     remarkPlugins: buildCoreRemarkPlugins([]),
@@ -272,11 +272,11 @@ describe('optimistic references — release review regressions', () => {
   });
   test.each([
     // A footnote reference in a table cell past the header's width is never
-    // rendered; the prefix injection replayed it as a call, and a footer
-    // appeared that a full parse does not have.
+    // rendered, and the prefix injection must not replay it as a call: a
+    // full parse has no footer for it.
     ['a footnote in a cell past the table width', '| h |\n| - |\n| a | [^x] |\n\nNext.\n\n[^x]: X'],
     // The injection replays footnote bodies in front of its terminator
-    // definition, which resolved a mention of the terminator's label.
+    // definition; a mention of the terminator's label there stays literal.
     [
       'a footnote body citing the injection terminator',
       '[^n]: [label][__aimd_injection_terminator__]\n\nsee[^n].\n\nTail',
@@ -284,12 +284,12 @@ describe('optimistic references — release review regressions', () => {
     // The empty `<p>` of a stray `</p>`, before display math (whose KaTeX
     // output carries no position either).
     ['a stray </p> before display math', 'b</p>\n\n$$\nx\n$$\n'],
-    // A nested definition's later lines, CR-only input: the replay guard
-    // checked for `\n` alone and replayed them outside their container.
+    // A nested definition's later lines, CR-only input: any line ending,
+    // CR included, keeps them from being replayed outside their container.
     // Authored `<footnote-sup>` (this chain has no provenance check, so
-    // sanitize keeps it): the repair exempted it wholesale and kept the old
-    // href of the link inside.
-    // U+FEFF at the very start of the tail was taken for a byte order mark.
+    // sanitize keeps it): the repair still compares it, so the link inside
+    // takes the new href.
+    // U+FEFF at the very start of the tail is content, not a byte order mark.
     ['a U+FEFF opening the tail', 'See [1].\n\n\uFEFF# Heading'],
     ['a U+FEFF opening the tail, nothing unresolved', 'See.\n\n\uFEFF# Heading'],
     ['an authored <footnote-sup> around a link', '<footnote-sup>[link][a]</footnote-sup>\n\npara\n\n[a]: https://old'],

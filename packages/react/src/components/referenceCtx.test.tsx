@@ -6,7 +6,7 @@
  * every frame must render exactly what a fresh planner and an empty cache
  * render. Non-vacuity: on frames where a definition changed, some
  * reference-bearing block must still be served from the cache (the
- * `globalCtx` key would have missed all of them).
+ * a `globalCtx` key misses all of them).
  */
 import { describe, expect, test } from 'vitest';
 import { createElement, Fragment } from 'react';
@@ -201,9 +201,8 @@ describe.each([false, true])(
 );
 
 // React's url transform stashes each element's original url in its `data`
-// and recomputes from it on later renders; the engine's repair used to keep
-// the old element's `data` on a repointed link, so a streamed url stayed at
-// its first partial value.
+// and recomputes from it on later renders, so a repointed link must take the
+// fresh element's `data`, or a streamed url stays at its first partial value.
 test('a non-identity urlTransform follows a definition streaming in', () => {
   const postOptions = { urlTransform: (url: string) => `${url}?tracked=1` };
   const doc = 'See [doc][1] and ![i][1].\n\nMore.\n\n[1]: https://example.test/final';

@@ -44,9 +44,8 @@ export function seedOverlap(a, b) {
   });
 }
 
-/** The reference rule a run's legs ran. Manifests written before the
- *  parameter existed ran L4, the only rule there was; release evidence
- *  must state it (and state `optimistic`). */
+/** The reference rule a run's legs ran. A manifest without the parameter
+ *  ran L4; release evidence must state it (and state `optimistic`). */
 function referencesOf(m) {
   const { references } = m.parameters;
   return references === undefined && m.profile !== 'release' ? 'l4' : references;

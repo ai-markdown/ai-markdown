@@ -897,8 +897,7 @@ describe('splice equivalence — adversarial fixtures', () => {
           splicing.add(name);
       }
     }
-    // Readout: every other shape here is a pre-existing under-block pinned
-    // at boundary 0. `para-close-ws` really closes its `<div>`, and the
+    // Every other shape here is an under-block pinned at boundary 0. `para-close-ws` really closes its `<div>`, and the
     // paragraph's own `</p>` then makes parse5 synthesize an empty `<p>` —
     // position-less output of the frozen paragraph, which the prefix cut
     // keeps with it (attributeHastChildren / alignPrefixCut).
@@ -907,9 +906,9 @@ describe('splice equivalence — adversarial fixtures', () => {
 
   test('a stray `</p>` in a paragraph: the empty `<p>` parse5 synthesizes freezes with its paragraph', () => {
     // The empty `<p>` carries no position. Attributed forward to the next
-    // block, it fell into the tail, whose re-parse never recreates it — the
-    // splice dropped it, and with `x[o](/o)` after it the rest of the
-    // paragraph's output too (differential fuzz, both reference modes).
+    // block, it would fall into the tail, whose re-parse never recreates
+    // it, and the splice would drop it (with `x[o](/o)` after it, the rest
+    // of the paragraph's output too). Checked in both reference modes.
     // Every payload must also splice: the cut keeps the element with its
     // paragraph rather than bailing to a full parse.
     for (const payload of [

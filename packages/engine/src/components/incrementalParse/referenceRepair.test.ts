@@ -197,7 +197,7 @@ describe('reference repair — coordinated mode', () => {
 });
 
 /**
- * The checks the state machine cannot reach today, driven directly: the
+ * The checks the state machine cannot reach, driven directly: the
  * boundary scanner never freezes past an unclosed html element, so a frozen
  * block that raw html leaks into does not occur in a stream. The repair
  * refuses it anyway (defense in depth). Inputs: the new frame's full-parse
@@ -478,7 +478,7 @@ describe('repairReferenceValues — direct', () => {
   });
 
   test('refuses a cited block holding a footnote definition or a definition', () => {
-    // The scanner does not freeze past these today. The footer renders the
+    // The scanner does not freeze past these. The footer renders the
     // footnote definition's [2], outside the block's own hast: repointing
     // the block would leave the footer's link stale.
     const footnote = (url: string) => `> Quote.\n>\n> [^a]: note [2]\n\nUse[^a].\n\nMiddle.\n\n[2]: ${url}\n`;

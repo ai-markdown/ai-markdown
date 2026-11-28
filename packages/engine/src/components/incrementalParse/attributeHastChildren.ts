@@ -15,8 +15,9 @@
  *   (definitions have none), which is that block's own output. parse5
  *   synthesizes one for a stray `</p>` in a paragraph's raw html (`b</p>`
  *   → `<p>b</p><p></p>`), or a `<br>` for a stray `</br>`. Attributed
- *   forward, it fell into the tail, whose re-parse never recreates it: the
- *   splice dropped it, and every positioned node after it. Empty only: an
+ *   forward, it would fall into the tail, whose re-parse never recreates
+ *   it, and the splice would drop it and every positioned node after it.
+ *   Empty only: an
  *   element with children may be a container parse5 left open around tail
  *   bytes, which no offset here can show;
  * - otherwise the start of the first top-level MDAST child at or after the

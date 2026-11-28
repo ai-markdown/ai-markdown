@@ -3,7 +3,7 @@
  * Experiment behind "re-render only the blocks that cite a definition whose
  * url or title changed" — the residual cost of optimistic reference
  * freezing, where an answer's reference list streams in one character per
- * frame and every such frame used to be a full parse. The engine now
+ * frame and every such frame would otherwise be a full parse. The engine
  * re-renders the affected frozen blocks instead (referenceRepair.ts) and
  * React re-renders only those blocks (core's `referenceCtx`). Prints
  * tables; asserts nothing.
@@ -27,10 +27,10 @@
  *      of the affected frozen blocks). Affected blocks are read from the
  *      mdast: a top-level block whose subtree has a linkReference /
  *      imageReference to a changed label.
- *    - render side (React): blockMemo used to key every block that holds a
- *      reference by `globalCtx`, which encodes every definition's url and
- *      title, so ALL such blocks missed on these frames; an ideal key misses
- *      only the affected ones. "shipped key" is the current key — core's
+ *    - render side (React): keyed by `globalCtx`, which encodes every
+ *      definition's url and title, every block that holds a reference
+ *      misses on these frames; an ideal key misses only the affected ones.
+ *      "shipped key" is blockMemo's key — core's
  *      `referenceCtx` for reference-only blocks, `globalCtx` for the
  *      rest — compared with the previous frame's. Measured as hast → JSX
  *      (`toJsxRuntime`) over each set — React's reconcile and commit come

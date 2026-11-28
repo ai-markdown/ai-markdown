@@ -23,8 +23,8 @@
  *   per frame. While the fence is open the phantom suffix starts with a
  *   closer whose leading newline comes and goes as each line ends; also
  *   reported is how many frames changed the suffix but not its definition
- *   lines — each of those was a G5 full parse before G5 stopped comparing
- *   the closer.
+ *   lines — frames G5 splices because it compares the definition lines
+ *   only, not the closer.
  *
  * Full-parse frame counts come from `advanceIncrementalParse` run over the
  * same frames with the same options (the session does not report them).

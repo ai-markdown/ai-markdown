@@ -201,7 +201,7 @@ test('release evidence must run the shipped optimistic reference rule, recorded 
   }
 });
 
-test('a non-release manifest from before the references parameter ran L4', (t) => {
+test('a non-release manifest without the references parameter ran L4', (t) => {
   const { m } = fixture(temp(t), { references: undefined });
   const old = { ...m, profile: 'smoke' };
   for (const leg of LEGS) assert.equal(taskEnvironment(old, leg, 0).INCREMENTAL_REFERENCES, 'l4', leg);

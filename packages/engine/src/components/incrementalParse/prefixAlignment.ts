@@ -138,7 +138,7 @@ export function alignPrefixCut(
       // children's outputs, so this is more output of the SAME child, like
       // the multi-output branch above (parse5's empty `<p>` for a stray
       // `</p>` in a paragraph: `b</p>` → `<p>b</p><p></p>`). Pairing it by
-      // run length instead read a gap of -1 and bailed. Empty only: one with
+      // run length would read a gap of -1 and bail. Empty only: one with
       // children may be a container parse5 left open around tail bytes,
       // which has no end offset for the straddle bail to see.
       out.push(node);

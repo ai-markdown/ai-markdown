@@ -1,6 +1,6 @@
 /**
  * `incrementalParse: true` freezes references optimistically: a citation
- * without a definition no longer holds the frozen prefix at zero. What the session
+ * without a definition does not hold the frozen prefix at zero. What the session
  * hands downstream — trees, the block plan built by the identity-reusing
  * planner, the tail signal — must equal what a fresh full parse and a fresh
  * planner produce for every frame, including the frames where a late

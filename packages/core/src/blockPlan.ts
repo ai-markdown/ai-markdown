@@ -835,9 +835,9 @@ export function buildBlocksWithMemo(
  * footnotes before it. Whether a bracketed label IS a reference depends
  * only on which labels are defined, and any change there adds or removes a
  * label in the block's mdast — so the label lists (and with them this key)
- * change too. Keying by `globalCtx` instead re-rendered every
- * reference-bearing block whenever ANY definition changed, e.g. on every
- * character of a reference list streaming in at the end.
+ * change too. Keyed by `globalCtx`, every reference-bearing block would
+ * re-render whenever any definition changes, e.g. on every character of a
+ * reference list streaming in at the end.
  */
 export function referenceCtx(
   info: BlockInfo,
@@ -942,8 +942,8 @@ export function hastShape(node: HastNodes): string {
 /**
  * {@link BlockInfo.foreignCtx}: the block's {@link hastShape}.
  *
- * The source alone does not determine what a block renders, and every
- * per-case key for what it takes from elsewhere has had holes:
+ * The source alone does not determine what a block renders, and no
+ * per-case key covers everything it takes from elsewhere:
  * - parse5 reads raw html in the state earlier raw html left (`<xmp>[r]`
  *   then `<a href=/go>go</a>`: text, or a link, as `[r]` resolves or not);
  * - it reconstructs a formatting element left open into every later block

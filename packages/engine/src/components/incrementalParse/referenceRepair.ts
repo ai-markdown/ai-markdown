@@ -4,9 +4,9 @@
  *
  * An AI answer streams its reference list last: `[1]: https://exa` grows by
  * one character per frame, the definition signature (referenceSignature.ts)
- * changes on every such frame, and G6 used to answer each of them with a
- * full parse — a cost that grows with the document, paid on almost every
- * frame of the list.
+ * changes on every such frame. Answered with a full parse, each of them
+ * would cost time that grows with the document, paid on almost every frame
+ * of the list.
  *
  * When only url/title values changed — the same link and footnote
  * identifiers are defined as before — micromark resolves the same

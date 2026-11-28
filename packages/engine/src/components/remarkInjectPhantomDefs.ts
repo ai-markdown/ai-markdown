@@ -127,8 +127,8 @@ const CLOSER_SCAN = { defListEnabled: false, referenceTaint: false } as const;
 /**
  * A stateful {@link phantomSuffixCloser} for one stream of frames: same
  * input, same bytes, but an append frame scans only what it appended
- * instead of the whole chunk (1.8 ms per frame at 80 KB, measured
- * 2026-11, which outweighed the incremental parse it accompanies).
+ * instead of the whole chunk (a full scan costs 1.8 ms per frame at 80 KB,
+ * measured 2026-11, more than the incremental parse it accompanies).
  *
  * The scan checkpoint covers the chunk's confirmed lines and resumes when
  * the next frame extends the previous one; any other frame scans afresh.
