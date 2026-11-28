@@ -1178,6 +1178,15 @@ export interface OracleSweepStats {
   fullyBlindDocs: number;
 }
 
+/** The probe count an engagement floor is taken over: every non-empty
+ *  tail under the L4 rule; under optimistic references, those whose tail
+ *  left the definitions unchanged (the rest are full parses by design). */
+export function spliceFloorBase(stats: OracleSweepStats): number {
+  return REFERENCE_MODE === 'optimistic'
+    ? stats.spliceableProbes - (stats.definitionChangingProbes ?? 0)
+    : stats.spliceableProbes;
+}
+
 /**
  * Probe one document's scanner claim from every side. Append-only is
  * respected throughout: probe tails are appended to the WHOLE document
@@ -1191,15 +1200,6 @@ export interface OracleSweepStats {
  * Returns every finding; an empty array is "no disagreement on this
  * corpus", never "safe" (lie-mode 2).
  */
-/** The probe count an engagement floor is taken over: every non-empty
- *  tail under the L4 rule; under optimistic references, those whose tail
- *  left the definitions unchanged (the rest are full parses by design). */
-export function spliceFloorBase(stats: OracleSweepStats): number {
-  return REFERENCE_MODE === 'optimistic'
-    ? stats.spliceableProbes - (stats.definitionChangingProbes ?? 0)
-    : stats.spliceableProbes;
-}
-
 export function oracleCheckDoc(
   doc: string,
   config: CatalogConfig,
