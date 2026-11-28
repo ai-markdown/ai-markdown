@@ -64,13 +64,17 @@ export function createContributionSession(): ContributionSession {
             ...(node.nestedIn !== undefined ? { nestedIn: node.nestedIn } : {}),
           });
         } else if (node.kind === 'fnDef') {
+          // First definition wins, as in the rendered footer (and CommonMark):
+          // a later duplicate must not stand in for it in the fingerprint.
+          if (defMeta.has(node.label)) continue;
           defMeta.set(node.label, {
             identifier: node.label,
             sourceIdentifier: node.sourceIdentifier,
             contentSource: node.content,
           });
         } else if (node.kind === 'linkDef') {
-          linkDefs.set(node.label, { identifier: node.label, url: node.url, title: node.title });
+          if (!linkDefs.has(node.label))
+            linkDefs.set(node.label, { identifier: node.label, url: node.url, title: node.title });
         }
       }
       const fp = JSON.stringify({
