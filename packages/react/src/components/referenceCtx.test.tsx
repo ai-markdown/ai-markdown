@@ -44,7 +44,7 @@ const markup = (items: RenderedItem[]) =>
     )
   );
 
-const SCENARIOS: Array<{ name: string; frames: string[] }> = [
+const SCENARIOS: Array<{ name: string; frames: string[]; reuse?: false }> = [
   {
     name: 'a reference list streaming in after cited paragraphs',
     frames: codePoints(
@@ -77,6 +77,28 @@ const SCENARIOS: Array<{ name: string; frames: string[] }> = [
     frames: [
       ...codePoints('A [te <math><a href="/z"> w  xt][r] tail\n\nB [x][y] plain\n\nC [x][y].\n\n[r]: /old\n[y]: /y\n'),
       'A [te <math><a href="/z"> w  xt][r] tail\n\nB [x][y] plain\n\nC [x][y].\n\n[r]: /new\n[y]: /y\n',
+    ],
+  },
+  {
+    name: 'an image whose alt text holds a label defined later',
+    // Correctness only: these blocks must miss.
+    reuse: false,
+    frames: [
+      '![see [x]][y] end\n\n![see [x]](/i) too\n\n[y]: /y\n',
+      '![see [x]][y] end\n\n![see [x]](/i) too\n\n[y]: /y\n[x]: /x\n',
+      '![see [x]][y] end\n\n![see [x]](/i) too\n\n[y]: /y2\n[x]: /x\n',
+      '![see [x]][y] end\n\n![see [x]](/i) too\n\n[y]: /y2\n',
+    ],
+  },
+  {
+    name: 'a footnote in a table cell past the header width (same offsets, same references)',
+    // Correctness only: these blocks must miss.
+    reuse: false,
+    frames: [
+      '| h | y |\n| - | - |\n| shown | hidden[^a] |\n\nNext[^b] [y].\n\n[^a]: A\n\n[^b]: B\n\n[y]: /y\n',
+      '| hhhhh |\n| ----- |\n| shown | hidden[^a] |\n\nNext[^b] [y].\n\n[^a]: A\n\n[^b]: B\n\n[y]: /y\n',
+      '| hhhhh |\n| ----- |\n| shown | hidden[^a] |\n\nNext[^b] [y].\n\n[^a]: A\n\n[^b]: B\n\n[y]: /y2\n',
+      '| h | y |\n| - | - |\n| shown | hidden[^a] |\n\nNext[^b] [y].\n\n[^a]: A\n\n[^b]: B\n\n[y]: /y2\n',
     ],
   },
   {
@@ -136,41 +158,78 @@ function randomScenarios(count: number): Array<{ name: string; frames: string[] 
 describe.each([false, true])(
   'reference-only blocks — per-block keys stay equivalent (orphan protection %s)',
   (preserveForBodyHarvest) => {
-    test.each([...SCENARIOS, ...randomScenarios(24)])('$name', ({ name, frames }) => {
-      const options = { ...baseOptions, preserveForBodyHarvest };
-      const session = createPipelineSession();
-      const planner = createBlockPlanner();
-      const cacheRef = { current: createCache() };
-      let previous = new Map<string, unknown>();
-      let previousDefinitions = '';
-      let reusedAcrossDefinitionChange = 0;
-      for (const content of frames) {
-        const trees = session.parse({ ...options, content });
-        const built = planner(trees.mdast, trees.hast, content);
-        const items = renderBlocksWithCache(cacheRef, built.plan, built.globalCtx, {}, built.linkDefinitions);
+    test.each([...SCENARIOS, ...randomScenarios(24)])(
+      '$name',
+      ({ name, frames, reuse }: { name: string; frames: string[]; reuse?: false }) => {
+        const options = { ...baseOptions, preserveForBodyHarvest };
+        const session = createPipelineSession();
+        const planner = createBlockPlanner();
+        const cacheRef = { current: createCache() };
+        let previous = new Map<string, unknown>();
+        let previousDefinitions = '';
+        let reusedAcrossDefinitionChange = 0;
+        for (const content of frames) {
+          const trees = session.parse({ ...options, content });
+          const built = planner(trees.mdast, trees.hast, content);
+          const items = renderBlocksWithCache(cacheRef, built.plan, built.globalCtx, {}, built.linkDefinitions);
 
-        const freshTrees = createPipelineSession().parse({ ...options, content, incrementalParse: false });
-        const fresh = createBlockPlanner()(freshTrees.mdast, freshTrees.hast, content);
-        const expected = renderBlocksWithCache(
-          { current: createCache() },
-          fresh.plan,
-          fresh.globalCtx,
-          {},
-          fresh.linkDefinitions
-        );
-        expect(markup(items), JSON.stringify(content)).toBe(markup(expected));
+          const freshTrees = createPipelineSession().parse({ ...options, content, incrementalParse: false });
+          const fresh = createBlockPlanner()(freshTrees.mdast, freshTrees.hast, content);
+          const expected = renderBlocksWithCache(
+            { current: createCache() },
+            fresh.plan,
+            fresh.globalCtx,
+            {},
+            fresh.linkDefinitions
+          );
+          expect(markup(items), JSON.stringify(content)).toBe(markup(expected));
 
-        const definitions = JSON.stringify([...(built.linkDefinitions ?? [])]);
-        if (previousDefinitions !== '' && definitions !== previousDefinitions) {
-          built.plan.forEach((item, i) => {
-            if (item.kind === 'block' && item.info.hasReference && previous.get(item.key) === items[i].node)
-              reusedAcrossDefinitionChange += 1;
-          });
+          const definitions = JSON.stringify([...(built.linkDefinitions ?? [])]);
+          if (previousDefinitions !== '' && definitions !== previousDefinitions) {
+            built.plan.forEach((item, i) => {
+              if (item.kind === 'block' && item.info.hasReference && previous.get(item.key) === items[i].node)
+                reusedAcrossDefinitionChange += 1;
+            });
+          }
+          previousDefinitions = definitions;
+          previous = new Map(items.map((item) => [item.key, item.node]));
         }
-        previousDefinitions = definitions;
-        previous = new Map(items.map((item) => [item.key, item.node]));
+        if (!name.startsWith('random') && reuse !== false) expect(reusedAcrossDefinitionChange).toBeGreaterThan(0);
       }
-      if (!name.startsWith('random')) expect(reusedAcrossDefinitionChange).toBeGreaterThan(0);
-    });
+    );
   }
 );
+
+// React's url transform stashes each element's original url in its `data`
+// and recomputes from it on later renders; the engine's repair used to keep
+// the old element's `data` on a repointed link, so a streamed url stayed at
+// its first partial value.
+test('a non-identity urlTransform follows a definition streaming in', () => {
+  const postOptions = { urlTransform: (url: string) => `${url}?tracked=1` };
+  const doc = 'See [doc][1] and ![i][1].\n\nMore.\n\n[1]: https://example.test/final';
+  const frames = codePoints(doc).slice(doc.indexOf('[1]: h') + 6);
+  const session = createPipelineSession();
+  const planner = createBlockPlanner();
+  const cacheRef = { current: createCache() };
+  // Spliced frames retain the first block's mdast node.
+  let spliced = 0;
+  let first: unknown = null;
+  for (const content of frames) {
+    const trees = session.parse({ ...baseOptions, content });
+    if (trees.mdast.children[0] === first) spliced += 1;
+    first = trees.mdast.children[0];
+    const built = planner(trees.mdast, trees.hast, content);
+    const items = renderBlocksWithCache(cacheRef, built.plan, built.globalCtx, postOptions, built.linkDefinitions);
+    const freshTrees = createPipelineSession().parse({ ...baseOptions, content, incrementalParse: false });
+    const fresh = createBlockPlanner()(freshTrees.mdast, freshTrees.hast, content);
+    const expected = renderBlocksWithCache(
+      { current: createCache() },
+      fresh.plan,
+      fresh.globalCtx,
+      postOptions,
+      fresh.linkDefinitions
+    );
+    expect(markup(items), JSON.stringify(content)).toBe(markup(expected));
+  }
+  expect(spliced).toBeGreaterThan(0);
+});

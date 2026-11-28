@@ -31,7 +31,9 @@ const TAINT_TYPES: ReadonlySet<string> = new Set([
  */
 const CTX_TYPES: ReadonlySet<string> = TAINT_TYPES;
 
-/** One {@link TAINT_TYPES} node in a top-level block, in preorder. */
+/** One {@link TAINT_TYPES} node in a top-level block, in preorder, or an
+ *  image whose alt text holds a bracket ({@link hasBracketAlt}). Nodes in
+ *  table cells past the header's width are left out: they never render. */
 interface TaintEvent {
   node: MdastNodes;
   /** A proper ancestor (within the block) is a footnote definition: the
@@ -59,16 +61,36 @@ function taintEvents(node: MdastNodes, memo: TaintMemo): readonly TaintEvent[] {
   if (events !== undefined) return events;
   const out: TaintEvent[] = [];
   const walk = (n: MdastNodes, inFootnoteDefinition: boolean): void => {
-    if (TAINT_TYPES.has(n.type) || CTX_TYPES.has(n.type)) out.push({ node: n, inFootnoteDefinition });
+    if (TAINT_TYPES.has(n.type) || CTX_TYPES.has(n.type) || hasBracketAlt(n))
+      out.push({ node: n, inFootnoteDefinition });
     if ('children' in n) {
       const under = inFootnoteDefinition || n.type === 'footnoteDefinition';
-      for (const child of n.children) walk(child, under);
+      // mdast-util-to-hast renders a row's first `align.length` cells only:
+      // a reference in a cell past the header's width is never called, so
+      // it takes no footnote number and must not take part in any key.
+      const width = n.type === 'table' ? n.align?.length : undefined;
+      for (const child of n.children) {
+        if (width !== undefined && child.type === 'tableRow')
+          for (const cell of child.children.slice(0, width)) walk(cell, under);
+        else walk(child, under);
+      }
     }
   };
   walk(node, false);
   events = out;
   memo.set(node, events);
   return events;
+}
+
+/**
+ * An image whose alt text holds a `[`: the alt is flattened to a string at
+ * parse time, so a bracketed label in it reads `[x]` while `x` is undefined
+ * and `x` once it is defined — a dependency on the definitions that leaves
+ * no reference node behind. Such a block is keyed by `globalCtx`. (Every
+ * such change passes through a state whose alt holds the bracket.)
+ */
+function hasBracketAlt(n: MdastNodes): boolean {
+  return (n.type === 'image' || n.type === 'imageReference') && (n.alt ?? '').includes('[');
 }
 
 /** Source-level identity of one renderable hast block. */
@@ -634,7 +656,12 @@ export function buildBlocksWithMemo(
     const local: [string, number, number][] = [];
     let hasLinkDefinition = false;
     let firstFootnoteRef: MdastNodes | undefined;
+    let bracketAlt = false;
     for (const { node: n } of taintEvents(mdastNode, memo)) {
+      if (hasBracketAlt(n)) {
+        hasReference = true;
+        bracketAlt = true;
+      }
       if (!TAINT_TYPES.has(n.type)) continue;
       hasReference = true;
       if (n.type === 'definition') hasLinkDefinition = true;
@@ -735,6 +762,7 @@ export function buildBlocksWithMemo(
     const footnoteStart = firstFootnoteRef === undefined ? undefined : footnoteTokenStart.get(firstFootnoteRef);
     const referencesOnly =
       hasReference &&
+      !bracketAlt &&
       !isRawHtmlBlock &&
       !hasLinkDefinition &&
       footnoteDefLabels.length === 0 &&
