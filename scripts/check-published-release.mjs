@@ -95,12 +95,17 @@ async function provenanceSource(manifest) {
   const statement = JSON.parse(Buffer.from(provenance.bundle.dsseEnvelope.payload, 'base64').toString());
   return verifyStatement(statement, bytes);
 }
-async function publishedSource(name, version) {
+// A version's registry manifest, or null when npm does not have it.
+async function registryManifest(name, version) {
   const url = `https://registry.npmjs.org/${name.replace('/', '%2f')}/${version}`;
   const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
   if (response.status === 404) return null;
   assert(response.ok, `${url}: HTTP ${response.status}`);
-  return provenanceSource(await response.json());
+  return response.json();
+}
+async function publishedSource(name, version) {
+  const manifest = await registryManifest(name, version);
+  return manifest && provenanceSource(manifest);
 }
 // Before publication. A train tag reuses an independent package's version when
 // it is already on npm, and the audit below then requires the package files to
@@ -127,6 +132,28 @@ export async function verifyReusedVersions(target, { cwd = root, published = pub
     }
     console.log(`${name}@${version}: unchanged since publication`);
   }
+}
+// The same check, run by preflight only on a release candidate: a train
+// version npm does not have yet. Between releases an independent package can
+// change ahead of its version bump, and failing then would fail preflight on
+// main for every change, not only the one that needs the bump.
+export async function verifyCandidateReusedVersions(
+  target,
+  {
+    cwd = root,
+    published = publishedSource,
+    trainPublished = async (n, v) => (await registryManifest(n, v)) !== null,
+  } = {}
+) {
+  const { name, version } = JSON.parse(
+    execFileSync('git', ['show', `${target}:packages/core/package.json`], { cwd, encoding: 'utf8' })
+  );
+  if (await trainPublished(name, version)) {
+    console.log(`${name}@${version} is on npm, so ${target} is not a release candidate; reused versions not checked`);
+    return false;
+  }
+  await verifyReusedVersions(target, { cwd, published });
+  return true;
 }
 async function audit(tag, reportDirectory) {
   assert(RELEASE_TAG_PATTERN.test(tag ?? ''), 'Usage: check-published-release.mjs <release-tag> [report-directory]');
@@ -237,5 +264,7 @@ async function audit(tag, reportDirectory) {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv[2] === '--reused-versions') await verifyReusedVersions(process.argv[3] ?? 'HEAD');
+  else if (process.argv[2] === '--candidate-reused-versions')
+    await verifyCandidateReusedVersions(process.argv[3] ?? 'HEAD');
   else await audit(process.argv[2], resolve(process.argv[3] ?? '.local-notes/published-release'));
 }

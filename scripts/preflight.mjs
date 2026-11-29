@@ -8,6 +8,8 @@ const steps = [
   ['check:overrides'],
   ['test:dependency-security'],
   ['check:soak-coverage'],
+  // Committed HEAD against npm, and only when its train version is unpublished.
+  ['check:reused-versions:candidate'],
   ['lint'],
   ['format:check'],
   ['build'],

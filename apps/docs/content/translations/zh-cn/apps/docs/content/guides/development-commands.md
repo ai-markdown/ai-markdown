@@ -64,11 +64,11 @@
 pnpm preflight
 ```
 
-预检会在遇到第一个失败步骤时立即终止。它会依次检查配置、Lint 与代码格式化；构建一次公开相关包；检查所有类型与公开 API 快照；运行控制与单元测试；验证打包分发产物与外部使用端；运行浏览器 Stories；导出并验证静态站点；验证开发模式；最后运行 React 生命周期与 Vue 浏览器回归测试。
+预检会在遇到第一个失败步骤时立即终止。它会依次检查配置、Lint 与代码格式化；在发布候选上将已提交的独立版本包与 npm 比对；构建一次公开相关包；检查所有类型与公开 API 快照；运行控制与单元测试；验证打包分发产物与外部使用端；运行浏览器 Stories；导出并验证静态站点；验证开发模式；最后运行 React 生命周期与 Vue 浏览器回归测试。
 
 构建、工作区类型检查与单元测试步骤覆盖了与独立 core 门禁相同的核心检查，无需重复构建与重新运行 core。CI 保留了一个独立的纯 core 任务，用于验证该相关包能够独立完成验证。发布验证同样使用共享的单元测试与类型检查命令。
 
-预检需要已安装 Chromium、空闲的 Storybook 端口以及干净的检出状态。它不会安装依赖、修改版本、发布相关包、运行性能基准测试或启动长时间压测。它不能替代发布工作流中的压测决策与批准流程。
+预检需要已安装 Chromium、空闲的 Storybook 端口、干净的检出状态以及能访问 npm 仓库的网络。它不会安装依赖、修改版本、发布相关包、运行性能基准测试或启动长时间压测。它不能替代发布工作流中的压测决策与批准流程。
 
 <span id="engine-soak"></span>
 
@@ -80,6 +80,7 @@ pnpm preflight
 | `pnpm check:soak-impact`                           | 报告自前一个版本标签以来的改动是否需要压测；支持 `--base` 和 `--head` 参数用于自定义审计。 |
 | `pnpm check:release-soak --evidence <run-dir>...`  | 验证干净的发布候选版本，并在需要时验证本地发布的测试证据。                                 |
 | `pnpm check:reused-versions [ref]`                 | 独立版本的包自 npm 上已有版本以来发生改动时报错；`ref` 默认为 `HEAD`。                     |
+| `pnpm check:reused-versions:candidate [ref]`       | 由预检运行的同一检查，仅当 `ref` 的主版本尚未发布到 npm 时执行，否则跳过。                 |
 | `pnpm --filter @ai-markdown/engine soak`           | 启动引擎压测运行器。                                                                       |
 | `pnpm --filter @ai-markdown/engine soak:watch`     | 读取压测执行进度。                                                                         |
 | `pnpm --filter @ai-markdown/engine soak:aggregate` | 聚合并验证运行结果。                                                                       |
