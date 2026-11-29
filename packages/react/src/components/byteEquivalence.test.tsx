@@ -11,7 +11,7 @@
  * - All extra-syntax and display-optimize plugins enabled by
  *   the default engine plugin set (mark highlight, definition list,
  *   remove-comments, smartypants, pangu — in that chain order, where
- *   `smartypants` is the CJK quote pass followed by remark-smartypants) MUST
+ *   `smartypants` is the CJK quote pass followed by SmartyPants) MUST
  *   run on the same content as the legacy bare `<Markdown>` reference.
  *
  * Scope of "byte-equivalence" in this suite:
@@ -41,7 +41,8 @@ import remarkCjkFriendlyGfmStrikethrough from 'remark-cjk-friendly-gfm-strikethr
 import remarkMath from 'remark-math';
 import { remarkMark as remarkMarkHighlight } from '@ai-markdown/remark-mark-highlight';
 import { remarkDefinitionList, defListHastHandlers } from 'remark-definition-list';
-import remarkSmartypants from 'remark-smartypants';
+import packageSmartypants from 'remark-smartypants';
+import type { Pluggable, Plugin } from 'unified';
 import type { Html as MdastHtml, Parent as MdastParent, Root as MdastRoot, Text as MdastText } from 'mdast';
 import { SKIP, visit } from 'unist-util-visit';
 import remarkPangu from 'remark-pangu';
@@ -68,7 +69,7 @@ interface PluginConfig {
 const SEALED_BY_NAME = { highlight, definitionList, removeComments, smartypants, pangu } as const;
 
 const ALL_EXTRAS: ExtraSyntaxName[] = ['highlight', 'definitionList'];
-// Chain order: SmartyPants (CJK quote pass, then remark-smartypants) runs
+// Chain order: SmartyPants (CJK quote pass, then SmartyPants) runs
 // BEFORE pangu (the legacy mirror below follows this array's order, so it
 // is load-bearing here too).
 const ALL_DISPLAY: DisplayOptimizeName[] = ['removeComments', 'smartypants', 'pangu'];
@@ -82,11 +83,12 @@ const ALL_DISPLAY: DisplayOptimizeName[] = ['removeComments', 'smartypants', 'pa
  * apostrophe before a decade (`'90s`) → closing; start of block/whitespace/
  * opening bracket before → opening; end of block/whitespace/closing
  * punctuation after → closing; a non-CJK letter or digit before → closing;
- * otherwise the pair state for that quote kind decides. A quote without a
+ * otherwise the pair state for that quote kind decides; whitespace includes
+ * U+0085, as SmartyPants reads it. A quote without a
  * CJK neighbour is skipped but, where those rules fix its direction, still
  * updates the pair state. The state runs per phrasing block (paragraph,
- * heading, table cell) over its text nodes in document order, through the
- * inline parents; a `break` is whitespace and any other childless node
+ * heading, table cell, definition term) over its text nodes in document
+ * order, through the inline parents; a `break` is whitespace and any other childless node
  * (inline code, html, math, image, footnote reference) is opaque ink to
  * the quote beside it. Same independence rule as the comment stripper
  * below: drift shows up as a byte difference.
@@ -97,9 +99,31 @@ const CLOSING_RE = /[\p{Pe}\p{Pf}，。、！？；：]/u;
 const WORD_RE = /[\p{L}\p{N}]/u;
 const DECADE_RE = /\d\ds(?![\p{L}\p{N}])/uy;
 const INK = '\u0000';
-const PHRASING_BLOCKS = new Set(['paragraph', 'heading', 'tableCell']);
+const PHRASING_BLOCKS = new Set(['paragraph', 'heading', 'tableCell', 'defListTerm']);
 
 type LegacyLeaf = { text: MdastText; index: number; parent: MdastParent } | 'space' | 'ink';
+
+/**
+ * Mirror of the engine's SmartyPants pass (the second half of the
+ * `smartypants` plugin), built on the `remark-smartypants` package: the
+ * package runs on each phrasing block alone, a definition term wrapped in a
+ * paragraph for the call, so a block's quotes never read the block before
+ * it. The engine joins and splits the text itself; drift shows up as a byte
+ * difference.
+ */
+const packageSmartypantsTransform = (packageSmartypants as unknown as () => (tree: MdastRoot) => void)();
+const legacySmartypants: Plugin<[], MdastRoot> = function () {
+  return (tree: MdastRoot) => {
+    visit(tree, (node) => {
+      if (!PHRASING_BLOCKS.has(node.type)) return undefined;
+      const block = node as MdastParent;
+      const alone =
+        block.type === ('defListTerm' as never) ? ({ type: 'paragraph', children: block.children } as never) : block;
+      packageSmartypantsTransform({ type: 'root', children: [alone] } as never);
+      return SKIP;
+    });
+  };
+};
 
 function legacyCjkQuotes() {
   const isCjk = (char: string | undefined): boolean => char !== undefined && CJK_RE.test(char);
@@ -151,8 +175,8 @@ function legacyCjkQuotes() {
             let opening: boolean | undefined;
             DECADE_RE.lastIndex = i + 1;
             if (char === "'" && DECADE_RE.test(value)) opening = false;
-            else if (prev === undefined || /\s/u.test(prev) || OPENING_RE.test(prev)) opening = true;
-            else if (next === undefined || /\s/u.test(next) || CLOSING_RE.test(next)) opening = false;
+            else if (prev === undefined || /[\s\u0085]/u.test(prev) || OPENING_RE.test(prev)) opening = true;
+            else if (next === undefined || /[\s\u0085]/u.test(next) || CLOSING_RE.test(next)) opening = false;
             else if (!isCjk(prev) && WORD_RE.test(prev)) opening = false;
             const cjk = isCjk(prev) || isCjk(next);
             if (cjk) opening ??= !open[char];
@@ -213,13 +237,13 @@ function legacyPlugins(config: PluginConfig) {
         return remarkDefinitionList;
     }
   });
-  const displayPlugins = config.display.flatMap((ability) => {
+  const displayPlugins = config.display.flatMap((ability): Pluggable[] => {
     switch (ability) {
       case 'removeComments':
         return [legacyStripComments];
       case 'smartypants':
         // One engine plugin, two transformers: the CJK quote pass first.
-        return [legacyCjkQuotes, remarkSmartypants];
+        return [legacyCjkQuotes, legacySmartypants];
       case 'pangu':
         return [remarkPangu];
     }
@@ -351,6 +375,11 @@ const displayOptimizeCases: Array<[string, PluginConfig, string]> = [
     'smartypants curly quotes + em-dash — SMARTYPANTS plugin',
     { extras: [], display: ['smartypants'] },
     'He said "hello" -- and then walked away...',
+  ],
+  [
+    'smartypants opens a quote at the start of a definition term (#97)',
+    { extras: ['definitionList'], display: ['smartypants'] },
+    'First.\n\n"Term" and 中文"引号"中文\n: "desc" -- more...',
   ],
   ['pangu CJK-Latin spacing — PANGU plugin', { extras: [], display: ['pangu'] }, '中文mixedwith English在一段里面。'],
   // Order-sensitive: pangu first pads each straight `'` on its own

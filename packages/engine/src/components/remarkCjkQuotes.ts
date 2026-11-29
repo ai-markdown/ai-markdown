@@ -1,6 +1,6 @@
 /**
- * CJK-aware quote pass that runs BEFORE `remark-smartypants` as part of the
- * `smartypants` engine plugin.
+ * CJK-aware quote pass that runs BEFORE the SmartyPants pass
+ * (`remarkSmartypants`) as part of the `smartypants` engine plugin.
  *
  * SmartyPants decides whether a straight quote opens or closes from the
  * token before it: whitespace or punctuation opens, a word closes. Han,
@@ -26,10 +26,10 @@
  * `中文"English" 中文"引号"中文` opens the third quote instead of closing it.
  *
  * The state machine runs per phrasing block (paragraph, heading, table
- * cell) over that block's text nodes in document order, descending through
- * emphasis, strong, delete, link and the other inline parents, so a pair
- * split by inline markup still pairs: `中文'*引号*'中文` is three text
- * nodes and the third's quote closes. A hard break (remark-breaks has
+ * cell, definition term) over that block's text nodes in document order,
+ * descending through emphasis, strong, delete, link and the other inline
+ * parents, so a pair split by inline markup still pairs: `中文'*引号*'中文`
+ * is three text nodes and the third's quote closes. A hard break (remark-breaks has
  * turned the soft line endings into `break` nodes by the time this runs)
  * is whitespace to the neighbour test; inline code, html, math, images and
  * footnote references are opaque ink — never entered, never changed, and
@@ -55,7 +55,8 @@ const OPENING_RE = /[\p{Ps}\p{Pi}]/u;
 /** Closing brackets and final quotes plus the CJK clause terminators. */
 const CLOSING_RE = /[\p{Pe}\p{Pf}，。、！？；：]/u;
 const WORD_RE = /[\p{L}\p{N}]/u;
-const SPACE_RE = /\s/u;
+/** parse-latin's whitespace, as SmartyPants reads it: `\s` and U+0085. */
+const SPACE_RE = /[\s\u0085]/u;
 /** A decade after an apostrophe (`'90s`): SmartyPants closes it, whatever
  *  precedes it, and so does the pair state here — otherwise the space
  *  before `'90s` would count it as an opener and leave a single quote open
@@ -67,8 +68,9 @@ const CLOSE_DOUBLE = '”';
 const OPEN_SINGLE = '‘';
 const CLOSE_SINGLE = '’';
 
-/** The blocks whose children are phrasing content. */
-const PHRASING_BLOCKS = new Set(['paragraph', 'heading', 'tableCell']);
+/** The blocks whose children are phrasing content. `defListTerm` is
+ *  `remark-definition-list`'s term. */
+const PHRASING_BLOCKS = new Set(['paragraph', 'heading', 'tableCell', 'defListTerm']);
 
 /** Stands in for an opaque inline node (code, html, math, image, footnote
  *  reference) beside a quote: ink, but not whitespace, CJK, a letter or a
@@ -148,9 +150,19 @@ export function curlCjkQuotes(
  *  breaks and opaque nodes that separate them. */
 type Leaf = { kind: 'text'; node: Text; index: number; parent: Parent } | { kind: 'space' } | { kind: 'ink' };
 
+/** An MDX element whose text is code, or a fragment: SmartyPants leaves
+ *  its text alone, and so does this pass. */
+function holdsCode(node: Parent): boolean {
+  if (node.type !== ('mdxJsxTextElement' as never)) return false;
+  const name = (node as Parent & { name?: unknown }).name;
+  return typeof name !== 'string' || name === 'script' || name === 'style';
+}
+
 function collectLeaves(parent: Parent, out: Leaf[]): void {
   parent.children.forEach((child, index) => {
-    if (child.type === 'text') {
+    if ('children' in child && holdsCode(child as Parent)) {
+      out.push({ kind: 'ink' });
+    } else if (child.type === 'text') {
       if (child.value.length > 0) out.push({ kind: 'text', node: child, index, parent });
     } else if (child.type === 'break') {
       out.push({ kind: 'space' });

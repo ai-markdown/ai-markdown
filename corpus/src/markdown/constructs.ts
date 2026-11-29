@@ -20,7 +20,7 @@
  *   remark-pangu                          spacing between CJK and Latin
  *   remark-definition-list                definition lists
  *   remark-emoji                          :shortcode:
- *   remark-smartypants                    quotes, dashes, ellipses
+ *   retext-smartypants                    quotes, dashes, ellipses
  *   remark-remove-comments                HTML comments
  *   remark-squeeze-paragraphs             empty paragraphs
  *   rehype-raw (forked)                   raw HTML

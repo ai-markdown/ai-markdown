@@ -13,7 +13,7 @@ import type { Root as MdastRoot } from 'mdast';
 import remarkMath from 'remark-math';
 import remarkPangu from 'remark-pangu';
 import remarkParse from 'remark-parse';
-import remarkSmartypants from 'remark-smartypants';
+import remarkSmartypants from './remarkSmartypants';
 import { unified } from 'unified';
 import remarkCjkQuotes, { curlCjkQuotes } from './remarkCjkQuotes';
 import { buildCoreRehypePlugins, buildCoreRemarkPlugins } from './pluginChain';
@@ -236,5 +236,35 @@ describe('remarkCjkQuotes — streaming', () => {
       '中文‘引号’中文 and 中文 ‘引号’ 中文',
       '中文 “多” 个 “引号” 了',
     ]);
+  });
+});
+
+describe('remarkCjkQuotes — whitespace and MDX code', () => {
+  test('U+0085 is whitespace, as SmartyPants reads it', () => {
+    expect(curlCjkQuotes("中文'\u0085下文")).toBe('中文’\u0085下文');
+  });
+
+  test('text in an MDX script or style element or a fragment is left alone', () => {
+    const tree = {
+      type: 'root',
+      children: [
+        {
+          type: 'paragraph',
+          children: [
+            { type: 'text', value: '前 ' },
+            { type: 'mdxJsxTextElement', name: 'script', children: [{ type: 'text', value: 'const city = "台北"' }] },
+            { type: 'mdxJsxTextElement', name: null, children: [{ type: 'text', value: '"台北"' }] },
+            { type: 'text', value: ' 后"中文"' },
+          ],
+        },
+      ],
+    } as unknown as MdastRoot;
+    remarkCjkQuotes()(tree);
+    const children = (
+      tree.children[0] as unknown as { children: Array<{ value?: string; children?: Array<{ value: string }> }> }
+    ).children;
+    expect(children[1].children![0].value).toBe('const city = "台北"');
+    expect(children[2].children![0].value).toBe('"台北"');
+    expect(children[3].value).toBe(' 后“中文”');
   });
 });

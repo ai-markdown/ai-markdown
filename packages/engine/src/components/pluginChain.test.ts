@@ -14,7 +14,7 @@ import { unified } from 'unified';
 import rehypeRawGuard from './rehypeRawGuard';
 import rehypeSanitize from 'rehype-sanitize';
 import remarkPangu from 'remark-pangu';
-import remarkSmartypants from 'remark-smartypants';
+import remarkSmartypants from './remarkSmartypants';
 import type { Root as HastRoot, RootContent as HastContent } from 'hast';
 import { buildCoreRehypePlugins, buildCoreRemarkPlugins, buildCoreRemarkRehypeOptions } from './pluginChain';
 import { rehypeUnwrapCrossChunkImages } from './rehypeUnwrapCrossChunkImages';
@@ -22,7 +22,7 @@ import { parseStage, transformStage } from './markdown';
 import { rehypeVerifyEngineTags } from './rehypeVerifyEngineTags';
 import { sanitizeSchema } from './sanitizeSchema';
 import type { CrossChunkHandlerOptions } from './customMdastHandlers';
-import { defaultEnginePlugins, highlight, pangu, smartypants } from '../plugins/catalog';
+import { defaultEnginePlugins, definitionList, highlight, pangu, smartypants } from '../plugins/catalog';
 import type { AIMarkdownEnginePlugin } from '../plugins/defs';
 
 /** Unwrap `[plugin, options]` tuples to the plugin function for identity comparison. */
@@ -85,6 +85,12 @@ describe('buildCoreRemarkPlugins — the smartypants entry and pangu', () => {
     const md = 'He said "hello" -- and "quoted" text...';
     expect(renderText(md, [pangu, smartypants])).toBe('He said “hello” — and “quoted” text…');
     expect(renderText(md, [smartypants])).toBe('He said “hello” — and “quoted” text…');
+  });
+
+  test('a definition term is a block of its own to both passes (#97)', () => {
+    const render = (md: string) => renderText(md, [definitionList, smartypants, pangu]);
+    expect(render('First.\n\n"Term"\n: d')).toContain('“Term”');
+    expect(render('First.\n\n中文"引号"中文\n: d')).toContain('中文 “引号” 中文');
   });
 
   test('the canonical chain places smartypants before pangu whatever the caller order', () => {

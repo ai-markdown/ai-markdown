@@ -34,10 +34,10 @@ import remarkMath from 'remark-math';
 import { remarkDefinitionList, defListHastHandlers } from 'remark-definition-list';
 import { remarkMark as remarkMarkHighlight } from '@ai-markdown/remark-mark-highlight';
 import remarkSqueezeParagraphs from 'remark-squeeze-paragraphs';
-import remarkSmartypants from 'remark-smartypants';
 import remarkPangu from 'remark-pangu';
 import remarkStripComments from './remarkStripComments';
 import remarkCjkQuotes from './remarkCjkQuotes';
+import remarkSmartypants from './remarkSmartypants';
 
 import type { PipelineOptions as MarkdownOptions } from './markdown';
 import rehypeRebaseHashLinks from './rehypeRebaseHashLinks';

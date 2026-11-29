@@ -8,13 +8,13 @@ This guide distinguishes those responsibilities so that a punctuation problem is
 
 ## What works out of the box
 
-| Feature                                                             | Plugin                                       | Default                      |
-| ------------------------------------------------------------------- | -------------------------------------------- | ---------------------------- |
-| Emphasis delimiter recognition beside CJK punctuation               | `remark-cjk-friendly`                        | ✅ Always on                 |
-| GFM strikethrough delimiter recognition beside CJK punctuation      | `remark-cjk-friendly-gfm-strikethrough`      | ✅ Always on                 |
-| Auto-insert spaces between CJK and half-width characters (pangu)    | `remark-pangu`                               | ✅ On by default; toggleable |
-| Smart punctuation (SmartyPants) — curly quotes, em-dashes, ellipses | `remark-smartypants`, after a CJK quote pass | ✅ On by default; toggleable |
-| HTML comment removal                                                | built into the engine (`removeComments`)     | ✅ On by default; toggleable |
+| Feature                                                             | Plugin                                                 | Default                      |
+| ------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------- |
+| Emphasis delimiter recognition beside CJK punctuation               | `remark-cjk-friendly`                                  | ✅ Always on                 |
+| GFM strikethrough delimiter recognition beside CJK punctuation      | `remark-cjk-friendly-gfm-strikethrough`                | ✅ Always on                 |
+| Auto-insert spaces between CJK and half-width characters (pangu)    | `remark-pangu`                                         | ✅ On by default; toggleable |
+| Smart punctuation (SmartyPants) — curly quotes, em-dashes, ellipses | `retext-smartypants` per block, after a CJK quote pass | ✅ On by default; toggleable |
+| HTML comment removal                                                | built into the engine (`removeComments`)               | ✅ On by default; toggleable |
 
 The parser extensions are installed through their `parseOnly` entry points. They affect how Markdown is recognized and do not themselves remove soft line breaks. The selected transforms run when the relevant source is parsed or transformed; incremental parsing can reuse the settled prefix, so this is not necessarily a full-document plugin run on every React render.
 
@@ -211,7 +211,7 @@ Pangu inserts characters into the rendered text. Test snapshots that assert byte
 - Disable pangu in the test setup (`enginePlugins` without `pangu` — the `filter` idiom above).
 - Use a semantic matcher (`textContent.includes('React')`) instead of strict equality.
 
-The same applies to SmartyPants — and more than quotes: with the pinned `remark-smartypants`, straight quotes curl, `--` becomes an em-dash, and `...` becomes an ellipsis. Assertions on raw CLI-style strings (`--verbose`) will not survive it — both plugins run on by default.
+The same applies to SmartyPants — and more than quotes: with SmartyPants (`retext-smartypants`), straight quotes curl, `--` becomes an em-dash, and `...` becomes an ellipsis. Assertions on raw CLI-style strings (`--verbose`) will not survive it — both plugins run on by default.
 
 ### `enginePlugins` replaces the array
 
