@@ -29,7 +29,7 @@ pnpm build
 
 You'll need:
 
-- The Node version pinned in CI (currently 22.23.2) for reproducible validation. Vitest 5 requires Node `^22.12.0 || ^24.0.0 || >=26.0.0`; the published packages' consumer support is separate. The package build (tsdown) needs Node `^22.18.0 || ^24.11.0 || >=26.0.0`; that is a requirement of the build host only, and the packed-consumer workflow still installs the built packages on Node 20.19.
+- The Node version pinned in CI (currently 24.22.3) for reproducible validation. Vitest 5 requires Node `^22.12.0 || ^24.0.0 || >=26.0.0`; the published packages' consumer support is separate. The package build (tsdown) needs Node `^22.18.0 || ^24.11.0 || >=26.0.0`; that is a requirement of the build host only, and the packed-consumer workflow still installs the built packages on Node 20.19.
 - pnpm 11.x (this repo pins the exact version via the `packageManager` field — Corepack, or pnpm itself, will fetch it)
 
 > pnpm settings live in `pnpm-workspace.yaml`, not in a `pnpm` field in `package.json` — pnpm 11 ignores that field. `pnpm check:overrides` fails the build if one reappears, or if the lockfile no longer matches the declared overrides.

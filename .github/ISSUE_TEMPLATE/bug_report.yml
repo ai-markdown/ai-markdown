@@ -77,7 +77,7 @@ body:
     attributes:
       label: Environment
       description: React or Vue version, application framework/build tool, browser, Node version and package manager.
-      placeholder: 'React 19 / Vue 3.5 / Vite / Chromium / Node 22.23.2 / pnpm 11'
+      placeholder: 'React 19 / Vue 3.5 / Vite / Chromium / Node 24.22.3 / pnpm 11'
 
   - type: textarea
     id: notes

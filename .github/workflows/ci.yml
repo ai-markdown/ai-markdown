@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: pnpm/setup@v2
         with:
-          runtime: node@22.23.2
+          runtime: node@24.22.3
           cache: true
           install: false
       - run: pnpm install --frozen-lockfile
@@ -59,7 +59,7 @@ jobs:
       - name: Setup pnpm + Node
         uses: pnpm/setup@v2
         with:
-          runtime: node@22.23.2
+          runtime: node@24.22.3
           cache: true
           install: false
       - name: Install dependencies
@@ -137,7 +137,7 @@ jobs:
         # `streamdrift.evidence.ts`. Keep the pin anyway, for the reason on
         # the first line: one runtime everywhere is one less variable when a
         # gate reddens. Do not keep the old reason.
-        node: ['22.23.2']
+        node: ['24.22.3']
         task:
           - lint
           - format-check
@@ -257,7 +257,7 @@ jobs:
         run: pnpm test:packed-consumers
 
   browser-smoke:
-    name: browser-smoke (Node 22.23.2)
+    name: browser-smoke (Node 24.22.3)
     needs: browser-environment
     runs-on: ubuntu-24.04
     container:
@@ -273,7 +273,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: pnpm/setup@v2
         with:
-          runtime: node@22.23.2
+          runtime: node@24.22.3
           cache: true
           install: false
       - name: Prepare container ownership
