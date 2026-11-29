@@ -115,7 +115,12 @@ jobs:
             echo '::notice::SITE_PUBLISH_TOKEN is not set; the site will publish on its schedule.'
             exit 0
           fi
-          gh workflow run publish.yml --repo ai-markdown/ai-markdown.github.io --ref main
+          repo=ai-markdown/ai-markdown.github.io
+          # GitHub disables a scheduled workflow after 60 days without
+          # activity in its repository, and a disabled workflow refuses the
+          # dispatch. Enabling an active workflow is a no-op.
+          gh api -X PUT "repos/$repo/actions/workflows/publish.yml/enable"
+          gh workflow run publish.yml --repo "$repo" --ref main
 
   project-redirect:
     if: github.repository == 'ai-markdown/ai-markdown' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

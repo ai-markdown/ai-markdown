@@ -109,7 +109,7 @@ DOCS_DIST=_site pnpm test:docs
 
 ## 组织根域名网站
 
-公开首页地址为 **`https://ai-markdown.github.io/`**。其发布仓库为 `ai-markdown/ai-markdown.github.io`，符合 GitHub 组织站点的要求。该仓库调用本仓库的可复用 Pages 工作流，并从 `ai-markdown/ai-markdown` 检出应用源码。它大约每 15 分钟检查一次源码变动（定时运行可能存在延迟）；手动调度则会立即触发发布。未存储跨仓库的写凭据。
+公开首页地址为 **`https://ai-markdown.github.io/`**。其发布仓库为 `ai-markdown/ai-markdown.github.io`，符合 GitHub 组织站点的要求。该仓库调用本仓库的可复用 Pages 工作流，并从 `ai-markdown/ai-markdown` 检出应用源码。它大约每 15 分钟检查一次源码变动（定时运行可能存在延迟）；手动调度则会立即触发发布。每次推送到 `main` 时，本仓库也会通过 `SITE_PUBLISH_TOKEN` 先启用该工作流再调度它：仓库 60 天没有活动时，GitHub 会停用其中的定时工作流，定时发布随之无声停止。未存储跨仓库的内容写凭据。
 
 组织部署使用 `/` 作为根路径：`/docs/` 包含文档，`/examples/` 嵌入带有框架切换功能的完整 Storybook 界面，`/storybook/` 仍可用于直接链接与独立使用。现有的位于 `/ai-markdown/` 下的项目部署保持为镜像站点。两套部署各自从自身的 Pages 设置中推导根路径。
 
@@ -122,6 +122,7 @@ DOCS_DIST=_site pnpm test:docs
 合并文档更新后，等待组织发布定时任务运行或显式触发调度：
 
 ```bash
+gh workflow enable publish.yml --repo ai-markdown/ai-markdown.github.io  # 若已被 GitHub 停用
 gh workflow run publish.yml --repo ai-markdown/ai-markdown.github.io --ref main
 gh run list --repo ai-markdown/ai-markdown.github.io --workflow publish.yml --limit 3
 ```
