@@ -84,10 +84,18 @@ export default defineConfig(
         format === 'cjs'
           ? {
               // Only CJS needs default-export adaptation, so the ESM-only
-              // parsing chain is inlined there. remark-pangu is CommonJS
+              // parsing chain (retext included, for SmartyPants) is inlined
+              // there. remark-pangu is CommonJS
               // and must keep its own visit dependency, rather than
               // binding to the engine's newer visit API.
-              alwaysBundle: ['lodash-es', 'remend', /^remark-(?!pangu$)/, /^rehype-/, '@ai-markdown/rehype-raw'],
+              alwaysBundle: [
+                'lodash-es',
+                'remend',
+                /^remark-(?!pangu$)/,
+                /^rehype-/,
+                /^retext(-|$)/,
+                '@ai-markdown/rehype-raw',
+              ],
               // The inlined set follows the parsing chain's own dependency
               // tree; collect-bundled-licenses.mjs reads it back from the
               // source maps and fails on a package without a license.

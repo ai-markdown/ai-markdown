@@ -13,7 +13,7 @@ import type { Root as MdastRoot } from 'mdast';
 import remarkMath from 'remark-math';
 import remarkPangu from 'remark-pangu';
 import remarkParse from 'remark-parse';
-import remarkSmartypants from 'remark-smartypants';
+import remarkSmartypants from './remarkSmartypants';
 import { unified } from 'unified';
 import remarkCjkQuotes, { curlCjkQuotes } from './remarkCjkQuotes';
 import { buildCoreRehypePlugins, buildCoreRemarkPlugins } from './pluginChain';

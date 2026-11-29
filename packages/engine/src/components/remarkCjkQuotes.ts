@@ -1,6 +1,6 @@
 /**
- * CJK-aware quote pass that runs BEFORE `remark-smartypants` as part of the
- * `smartypants` engine plugin.
+ * CJK-aware quote pass that runs BEFORE the SmartyPants pass
+ * (`remarkSmartypants`) as part of the `smartypants` engine plugin.
  *
  * SmartyPants decides whether a straight quote opens or closes from the
  * token before it: whitespace or punctuation opens, a word closes. Han,
@@ -26,10 +26,10 @@
  * `中文"English" 中文"引号"中文` opens the third quote instead of closing it.
  *
  * The state machine runs per phrasing block (paragraph, heading, table
- * cell) over that block's text nodes in document order, descending through
- * emphasis, strong, delete, link and the other inline parents, so a pair
- * split by inline markup still pairs: `中文'*引号*'中文` is three text
- * nodes and the third's quote closes. A hard break (remark-breaks has
+ * cell, definition term) over that block's text nodes in document order,
+ * descending through emphasis, strong, delete, link and the other inline
+ * parents, so a pair split by inline markup still pairs: `中文'*引号*'中文`
+ * is three text nodes and the third's quote closes. A hard break (remark-breaks has
  * turned the soft line endings into `break` nodes by the time this runs)
  * is whitespace to the neighbour test; inline code, html, math, images and
  * footnote references are opaque ink — never entered, never changed, and
@@ -67,8 +67,9 @@ const CLOSE_DOUBLE = '”';
 const OPEN_SINGLE = '‘';
 const CLOSE_SINGLE = '’';
 
-/** The blocks whose children are phrasing content. */
-const PHRASING_BLOCKS = new Set(['paragraph', 'heading', 'tableCell']);
+/** The blocks whose children are phrasing content. `defListTerm` is
+ *  `remark-definition-list`'s term. */
+const PHRASING_BLOCKS = new Set(['paragraph', 'heading', 'tableCell', 'defListTerm']);
 
 /** Stands in for an opaque inline node (code, html, math, image, footnote
  *  reference) beside a quote: ink, but not whitespace, CJK, a letter or a

@@ -37,8 +37,9 @@ export const removeComments = seal('removeComments', 'displayOptimize');
  *
  * Two transformers in the chain: a CJK-aware quote pass (straight quotes
  * touching Han, kana, hangul or CJK punctuation are paired and curled
- * first) and then `remark-smartypants` for the rest. Chain order is
- * `removeComments`, `smartypants`, `pangu`; see `pluginChain.ts`.
+ * first) and then SmartyPants (`retext-smartypants`, each phrasing block
+ * on its own) for the rest. Chain order is `removeComments`,
+ * `smartypants`, `pangu`; see `pluginChain.ts`.
  */
 export const smartypants = seal('smartypants', 'displayOptimize');
 
