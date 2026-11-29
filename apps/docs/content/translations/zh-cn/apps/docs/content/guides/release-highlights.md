@@ -34,6 +34,8 @@
 
 #### 验证
 
+发布候选上的本地 preflight 的 23 项检查全部通过：3,624 个单元测试（另有 1 个既有 todo）、239 个 Storybook 测试、构建、类型检查、lint/format、公开 API 与包检查、打包消费者、静态与开发 Storybook 验收、文档生命周期检查，以及 Chromium、Firefox 和 WebKit 下的 Vue 契约测试。
+
 源提交 `Merge pull request #103 from ai-markdown/fix/smartypants-definition-term` 上使用新种子 `2026112900` 的 release-profile soak，通过全部六组与 84/84 个逻辑分片，耗时 10,100 秒（约 2 小时 48 分钟）。运行记录为 `release-6c1246c-2026112900`，使用 30 个 worker、完整发布预算与乐观引用规则，源代码工作区全程保持干净且未发生变化。同一提交上的工具链 smoke 通过了 12/12 个分片。
 
 ## 3.6.0 — 乐观引用冻结与按输出形状键控的块缓存
