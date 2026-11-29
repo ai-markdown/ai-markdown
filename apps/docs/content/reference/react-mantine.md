@@ -36,7 +36,7 @@ All React adapter features (GFM, LaTeX math, CJK support, streaming, metadata co
 | Mantine        | `@mantine/core` ^9 and `@mantine/code-highlight` ^9 (peer dependencies)                                  |
 | highlight.js   | ^11.11.2 (optional peer; never imported by the package — needed only for Mantine's highlight.js adapter) |
 | React          | ^19.0.0                                                                                                  |
-| Node           | `^20.19.0 \|\| >=22.12.0` (`engines.node`)                                                               |
+| Node           | `>=22.12.0` (`engines.node`)                                                                             |
 | Module formats | ESM and CJS with types; the compiled stylesheet is exported as `@ai-markdown/react-mantine/styles.css`   |
 | React adapter  | [Peer range below](#peer-dependencies); upgrade both packages together                                   |
 

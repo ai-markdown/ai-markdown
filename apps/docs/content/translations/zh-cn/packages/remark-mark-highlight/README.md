@@ -82,7 +82,7 @@ console.log(String(html));
 | 维度             | 支持范围                                                                                                                              |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | unified / remark | remark 15+（micromark 4、mdast-util-from-markdown 2、mdast-util-to-markdown 2）                                                       |
-| Node             | `^20.19.0 \|\| >=22.12.0`                                                                                                             |
+| Node             | `>=22.12.0`                                                                                                                           |
 | 模块格式         | 同时支持 ESM 与 CJS 并均附带类型 —— 上游仅支持 ESM 的 exports 映射导致纯 Node 环境下的 `require()` 报错，这也是本 fork 存在的原因之一 |
 | 类型支持         | `Mark` 注册在 mdast 的 `PhrasingContentMap` 与 `RootContentMap` 中，使 `mark` 节点在段落内部能够通过类型检查                          |
 

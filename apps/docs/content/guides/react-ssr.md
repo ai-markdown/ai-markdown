@@ -1,6 +1,6 @@
 # React SSR and hydration
 
-The React adapter supports server rendering and client hydration. Use the [React quick start](react-quick-start.md) for installation and CSS. Server/build consumers require Node `^20.19.0 || >=22.12.0`.
+The React adapter supports server rendering and client hydration. Use the [React quick start](react-quick-start.md) for installation and CSS. Server/build consumers require Node `>=22.12.0`.
 
 ## Render a stable initial document
 

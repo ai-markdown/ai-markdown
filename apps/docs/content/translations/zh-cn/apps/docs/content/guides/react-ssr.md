@@ -1,6 +1,6 @@
 # React SSR 服务端渲染与水合
 
-React 适配器支持服务端渲染（SSR）与客户端水合（Hydration）。安装与样式导入请参阅 [React 快速开始](react-quick-start.md)。服务端与构建工具依赖 Node `^20.19.0 || >=22.12.0`。
+React 适配器支持服务端渲染（SSR）与客户端水合（Hydration）。安装与样式导入请参阅 [React 快速开始](react-quick-start.md)。服务端与构建工具依赖 Node `>=22.12.0`。
 
 ## 渲染稳定的初始文档
 

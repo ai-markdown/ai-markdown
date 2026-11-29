@@ -1,6 +1,6 @@
 # Mantine quick start
 
-Use React 19, Mantine 9 and highlight.js `^11.11.2`. Upgrade the React adapter and Mantine integration together. Server/build consumers require Node `^20.19.0 || >=22.12.0`. This is a React integration; Vue uses its own adapter.
+Use React 19, Mantine 9 and highlight.js `^11.11.2`. Upgrade the React adapter and Mantine integration together. Server/build consumers require Node `>=22.12.0`. This is a React integration; Vue uses its own adapter.
 
 ## Installation
 

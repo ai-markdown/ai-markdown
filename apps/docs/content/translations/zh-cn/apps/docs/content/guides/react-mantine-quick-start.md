@@ -1,6 +1,6 @@
 # Mantine 快速开始
 
-使用 React 19、Mantine 9 与 highlight.js `^11.11.2`。请将 React 适配器与 Mantine 集成一同升级。服务端与构建环境需要 Node `^20.19.0 || >=22.12.0`。此包为 React 集成；Vue 请使用其独立适配器。
+使用 React 19、Mantine 9 与 highlight.js `^11.11.2`。请将 React 适配器与 Mantine 集成一同升级。服务端与构建环境需要 Node `>=22.12.0`。此包为 React 集成；Vue 请使用其独立适配器。
 
 ## 安装
 

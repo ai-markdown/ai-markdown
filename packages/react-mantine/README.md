@@ -18,7 +18,7 @@ Add Mantine presentation to the React Markdown renderer: themed typography, high
 - `@mantine/core` and `@mantine/code-highlight` `^9.0.0`.
 - highlight.js `^11.11.2` is an optional peer. The package never imports it; install it for Mantine's highlight.js adapter (the Quick Start). An app that highlights with another adapter (Shiki) can leave it out.
 - A compatible `@ai-markdown/react` peer; upgrade the React adapter and integration together. See [the declared peer range](./package.json).
-- Node `^20.19.0 || >=22.12.0` for server/build consumers.
+- Node `>=22.12.0` for server/build consumers.
 - This integration is React-only. Vue applications use `@ai-markdown/vue`.
 
 ## Installation

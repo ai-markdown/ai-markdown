@@ -37,9 +37,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Exercise both declared lower bounds and the current Node 24 line.
+        # Exercise the declared lower bound and the later LTS lines.
         # Older Node releases cannot require the ESM dependencies in CJS output.
-        node: ['20.19.0', '22.12.0', '24.20.0']
+        node: ['22.12.0', '24.22.3', '26.13.1']
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/setup@v2
