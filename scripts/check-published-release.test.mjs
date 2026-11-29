@@ -6,7 +6,13 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { channel, verifyStatement, verifyPackageSources, verifyReusedVersions } from './check-published-release.mjs';
+import {
+  channel,
+  verifyStatement,
+  verifyPackageSources,
+  verifyReusedVersions,
+  verifyCandidateReusedVersions,
+} from './check-published-release.mjs';
 
 const bytes = Buffer.from('actual downloaded tarball');
 const statement = () => ({
@@ -205,4 +211,54 @@ test('a reused independent version must match its published sources before publi
   run('add', '.');
   run('commit', '-m', 'Bump');
   await verifyReusedVersions('HEAD', { cwd, published });
+});
+
+test('preflight checks reused versions only while the train version is unpublished', async (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'candidate-reused-version-test-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const run = (...args) =>
+    execFileSync('git', ['-c', 'user.name=Release test', '-c', 'user.email=test@example.com', ...args], {
+      cwd,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+      .toString()
+      .trim();
+  const write = (directory, file, content) => {
+    mkdirSync(join(cwd, 'packages', directory), { recursive: true });
+    writeFileSync(join(cwd, 'packages', directory, file), content);
+  };
+  run('init');
+  write('core', 'package.json', JSON.stringify({ name: '@ai-markdown/core', version: '3.6.1' }));
+  write(
+    'remark-mark-highlight',
+    'package.json',
+    JSON.stringify({ name: '@ai-markdown/remark-mark-highlight', version: '1.0.5' })
+  );
+  write(
+    'code-language-detector',
+    'package.json',
+    JSON.stringify({ name: '@ai-markdown/code-language-detector', version: '1.1.2' })
+  );
+  run('add', '.');
+  run('commit', '-m', 'Published');
+  const commit = run('rev-parse', 'HEAD');
+  // An independent package changes between releases, ahead of its bump.
+  write('remark-mark-highlight', 'index.js', 'export {};');
+  run('add', '.');
+  run('commit', '-m', 'Change the plugin');
+  const published = async () => ({ commit });
+
+  const trainAsked = [];
+  const onNpm = async (name, version) => (trainAsked.push(`${name}@${version}`), true);
+  assert.equal(await verifyCandidateReusedVersions('HEAD', { cwd, published, trainPublished: onNpm }), false);
+  assert.deepEqual(trainAsked, ['@ai-markdown/core@3.6.1']);
+
+  write('core', 'package.json', JSON.stringify({ name: '@ai-markdown/core', version: '3.6.2' }));
+  run('add', '.');
+  run('commit', '-m', 'Prepare 3.6.2');
+  const notOnNpm = async () => false;
+  await assert.rejects(
+    verifyCandidateReusedVersions('HEAD', { cwd, published, trainPublished: notOnNpm }),
+    /remark-mark-highlight@1\.0\.5 is already published.*new version/s
+  );
 });

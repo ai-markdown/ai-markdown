@@ -56,11 +56,11 @@ For a public documentation export, use `STORYBOOK_DOCS_EXPORT=1 pnpm build:story
 pnpm preflight
 ```
 
-Preflight stops at the first failed step. It checks configuration, lint and formatting; builds public packages once; checks all types and public API snapshots; runs control and unit tests; validates packed distributions and external consumers; runs browser stories; exports and verifies the static site; verifies development mode; and runs the React lifetime and Vue browser regressions.
+Preflight stops at the first failed step. It checks configuration, lint and formatting; on a release candidate, checks the committed independent package versions against npm; builds public packages once; checks all types and public API snapshots; runs control and unit tests; validates packed distributions and external consumers; runs browser stories; exports and verifies the static site; verifies development mode; and runs the React lifetime and Vue browser regressions.
 
 The build, workspace typecheck and unit steps cover the same core checks as the standalone core gate without rebuilding and rerunning core. CI retains a separate core-only job to verify that this package can be validated independently. Release validation uses the shared unit and typecheck commands too.
 
-Preflight requires installed Chromium, free Storybook ports and an idle checkout. It does not install dependencies, change versions, publish packages, run performance benchmarks or start a long soak. It is not a substitute for the release workflow's soak decision and approval.
+Preflight requires installed Chromium, free Storybook ports, an idle checkout and access to the npm registry. It does not install dependencies, change versions, publish packages, run performance benchmarks or start a long soak. It is not a substitute for the release workflow's soak decision and approval.
 
 ## Engine soak
 
@@ -70,6 +70,7 @@ Preflight requires installed Chromium, free Storybook ports and an idle checkout
 | `pnpm check:soak-impact`                           | Report whether changes since the preceding train tag require soak; accepts `--base` and `--head` for custom audits. |
 | `pnpm check:release-soak --evidence <run-dir>...`  | Validate the clean release candidate and, when required, local release-profile evidence.                            |
 | `pnpm check:reused-versions [ref]`                 | Fail when an independently versioned package changed since the version already on npm; `ref` defaults to `HEAD`.    |
+| `pnpm check:reused-versions:candidate [ref]`       | The same check, run by preflight, only when `ref`'s train version is not on npm yet; skipped otherwise.             |
 | `pnpm --filter @ai-markdown/engine soak`           | Start the engine soak runner.                                                                                       |
 | `pnpm --filter @ai-markdown/engine soak:watch`     | Read soak progress.                                                                                                 |
 | `pnpm --filter @ai-markdown/engine soak:aggregate` | Aggregate and validate run results.                                                                                 |
