@@ -1,6 +1,6 @@
 # React quick start
 
-Use React and React DOM 19. Server/build consumers need Node `^20.19.0 || >=22.12.0`. Core and engine are resolved as dependencies; you do not install them separately.
+Use React and React DOM 19. Server/build consumers need Node `>=22.12.0`. Core and engine are resolved as dependencies; you do not install them separately.
 
 ## Installation
 

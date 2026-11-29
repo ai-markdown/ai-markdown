@@ -14,7 +14,7 @@ Render Markdown as Vue VNodes, including streaming responses, shared references,
 ## Requirements and dependencies
 
 - Vue `^3.5.0`, including `useId()` for server/hydration identity.
-- Node `^20.19.0 || >=22.12.0` for server/build consumers.
+- Node `>=22.12.0` for server/build consumers.
 - ESM and CJS with TypeScript declarations. Core and engine are exact-version dependencies; applications do not install them separately.
 - KaTeX is an optional peer. Install it directly when importing its stylesheet for math.
 - See the [full environment and browser requirements](https://ai-markdown.github.io/docs/vue/#requirements-and-dependencies) for browser APIs and verification scope.

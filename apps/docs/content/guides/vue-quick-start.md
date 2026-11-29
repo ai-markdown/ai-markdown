@@ -1,6 +1,6 @@
 # Vue quick start
 
-Use Vue `^3.5.0`. Server/build consumers need Node `^20.19.0 || >=22.12.0`. Vue 3.5 provides the `useId()` API used for server/hydration identity.
+Use Vue `^3.5.0`. Server/build consumers need Node `>=22.12.0`. Vue 3.5 provides the `useId()` API used for server/hydration identity.
 
 ## Installation
 

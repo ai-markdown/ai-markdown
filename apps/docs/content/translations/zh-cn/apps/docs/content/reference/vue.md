@@ -7,7 +7,7 @@
 ## 环境要求与依赖 <a id="requirements-and-dependencies"></a>
 
 - Vue **3.5 或更高版本的 Vue 3**（`^3.5.0`）。适配器依赖 `useId()` 生成能够在服务端渲染与客户端水合之间保持一致的应用局部 ID。较早的 Vue 3 次要版本不提供该 API。
-- 服务端与构建环境要求 Node `^20.19.0 || >=22.12.0`。
+- 服务端与构建环境要求 Node `>=22.12.0`。
 - 支持现代浏览器，需具备 `ResizeObserver`、`MutationObserver`、`requestAnimationFrame` 与 Web Crypto 的 `getRandomValues`。不强制要求安全上下文（Secure Context）：适配器不依赖 `crypto.randomUUID`，因此普通 `http://` 域名亦可正常渲染。如果环境完全缺乏 Web Crypto，跨片段占位凭据将降级为普通非保密唯一值，且开发构建中每个挂载的片段会输出一条 `console.error`。浏览器验收测试覆盖了 Chromium、Firefox 与 WebKit。
 - `@ai-markdown/core` 与 `@ai-markdown/engine` 是常规依赖项，与主包版本保持一致，应用无需单独安装。Vue 本身作为 peer 依赖，在 ESM 与 CJS 产物中均作为外部依赖处理。
 - KaTeX 是可选的 peer 依赖（`^0.16 || ^0.17`）。若需要导入其样式表渲染数学公式，请在应用中直接声明安装，避免依赖包管理器的依赖提升。

@@ -42,7 +42,7 @@
 | Mantine      | `@mantine/core` ^9 与 `@mantine/code-highlight` ^9（对等依赖）                               |
 | highlight.js | ^11.11.2（可选对等依赖；包本身不会导入它——仅 Mantine 的 highlight.js 适配器需要）            |
 | React        | ^19.0.0                                                                                      |
-| Node         | `^20.19.0 \|\| >=22.12.0`（`engines.node`）                                                  |
+| Node         | `>=22.12.0`（`engines.node`）                                                                |
 | 模块格式     | 包含类型定义的 ESM 与 CJS；编译后的样式文件通过 `@ai-markdown/react-mantine/styles.css` 导出 |
 | React 适配器 | 参见[下方对等依赖范围](#peer-dependencies)；建议两个包保持同步升级                           |
 

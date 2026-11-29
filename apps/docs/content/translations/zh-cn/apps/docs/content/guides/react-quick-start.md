@@ -1,6 +1,6 @@
 # React 快速开始
 
-使用 React 和 React DOM 19。服务端与构建环境需要 Node `^20.19.0 || >=22.12.0`。core 与 engine 作为依赖自动解析，无需单独安装。
+使用 React 和 React DOM 19。服务端与构建环境需要 Node `>=22.12.0`。core 与 engine 作为依赖自动解析，无需单独安装。
 
 ## 安装
 

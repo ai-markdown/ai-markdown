@@ -122,4 +122,4 @@ pnpm preflight
 
 ## 稳定版 v3 兼容性
 
-`pnpm test:vue-browser:compat` 会在 Firefox 与 WebKit 下运行 Vue 的水合、引用、自定义、平滑流式、光标和卸载契约。请使用 `pnpm exec playwright install firefox webkit --with-deps` 安装它们。Chromium 命令保留了额外的强制 GC 压力检查。CI 和 Release 还在 Node 20.19.0、22.12.0 和 24.20.0 上运行打包使用端测试；前两者为声明的运行时最低版本要求。这些任务在工作区外使用真实的 tarball 包执行。
+`pnpm test:vue-browser:compat` 会在 Firefox 与 WebKit 下运行 Vue 的水合、引用、自定义、平滑流式、光标和卸载契约。请使用 `pnpm exec playwright install firefox webkit --with-deps` 安装它们。Chromium 命令保留了额外的强制 GC 压力检查。CI 和 Release 还在 Node 22.12.0、24.22.3 和 26.13.1 上运行打包使用端测试；第一个为声明的运行时最低版本要求。这些任务在工作区外使用真实的 tarball 包执行。

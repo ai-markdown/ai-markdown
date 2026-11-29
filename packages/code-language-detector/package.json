@@ -8,7 +8,7 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": ">=22.12.0"
   },
   "author": "Brian Lee <aiephoenixbl@gmail.com> (https://github.com/AIEPhoenix)",
   "homepage": "https://github.com/ai-markdown/ai-markdown/tree/main/packages/code-language-detector#readme",
