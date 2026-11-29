@@ -36,7 +36,7 @@ All packages now declare `engines.node` `>=22.12.0`. Node 20 reached end of life
 
 The local preflight on the release candidate passed all 23 steps: 3,624 unit tests (one existing todo), 239 Storybook tests, builds, type checks, lint/format, public API and package checks, packed consumers, static and development Storybook acceptance, document lifetime checks, and Vue contracts in Chromium, Firefox and WebKit.
 
-The fresh release-profile soak on source commit `Merge pull request #103 from ai-markdown/fix/smartypants-definition-term`, seed base `2026112900`, passed all six legs and 84/84 logical shards in 10,100 seconds (about 2 hours 48 minutes). Run `release-6c1246c-2026112900` used 30 workers, the full release budgets and the optimistic reference rule, and the source tree remained clean and unchanged throughout. The toolchain smoke passed 12/12 shards on the same commit.
+The fresh release-profile soak on source commit `Merge pull request #103 from ai-markdown/fix/smartypants-definition-term`, seed base `2026112900`, passed all six legs and 84/84 logical shards in 10,100 seconds (about 2 hours 48 minutes). Run `release-6c1246c-2026112900` used 30 workers, the full release budgets and the optimistic reference rule, and the source tree remained clean and unchanged throughout. The evidence validator accepted the campaign for the release preparation candidate, whose changes after the tested commit are documentation and versions, and the toolchain smoke passed 12/12 shards on it. The release preserves the tested commit in its merge ancestry and validates evidence again before tagging; the tagged release workflow separately verifies published artifacts.
 
 ## 3.6.0 — Optimistic references and a block cache keyed by output
 
