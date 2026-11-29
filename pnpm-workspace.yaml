@@ -123,4 +123,4 @@ patchedDependencies:
   # Unreleased upstream fixes; provenance and audit limits are in SECURITY.md.
   # pnpm test:dependency-security exercises the installed patches.
   braces@3.0.3: patches/braces@3.0.3.patch
-  http-cache-semantics@4.2.0: patches/http-cache-semantics@4.2.0.patch
+  http-cache-semantics@4.3.0: patches/http-cache-semantics@4.3.0.patch
