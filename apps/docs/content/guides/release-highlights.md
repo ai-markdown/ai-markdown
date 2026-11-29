@@ -6,6 +6,38 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+## 3.6.1 — Node 22.12 floor and per-block SmartyPants
+
+### 3.6.1
+
+This patch aligns engine, core, React, Vue and Mantine at `3.6.1`. The code-language detector stays at `1.1.1` and the highlight plugin at `1.0.4`. Their source declares the same new Node floor, which takes effect when they are next published. No prop, default or export changes.
+
+#### Upgrade: Node 22.12 or later
+
+All packages now declare `engines.node` `>=22.12.0`. Node 20 reached end of life and is no longer supported or tested. The consumer compatibility matrix runs Node 22.12.0, 24.22.3 and 26.13.1, and CI, the release workflow and the documentation site run Node 24.22.3. Browser bundles are unaffected; the floor applies to server rendering, tests and build tooling that load the packages in Node.
+
+#### SmartyPants: quotes decided per block
+
+- The `smartypants` plugin no longer wraps `remark-smartypants`. The engine runs `retext-smartypants` itself, on each paragraph, heading, table cell and definition term alone. `remark-smartypants` joined the whole document's text and treated a definition term as part of the paragraph before it. A quoted term after a paragraph (`"Term"`) then rendered `”Term”` in a full parse, but `“Term”` on an incremental frame that parsed the term without the paragraph ([#97](https://github.com/ai-markdown/ai-markdown/issues/97)). Each term now opens its quote, in every mode.
+- For the same reason, a block that starts with a quote and a sentence end, as in `"!Word"`, now always opens its quote; under the whole-document join it could close it, depending on the block before.
+- Everywhere else the output is unchanged: a differential test compares the plugin with `remark-smartypants` run on each block alone over generated documents, the incremental fuzz families and the repository corpus.
+- Text without a character SmartyPants can change skips retext. On a full parse with the default plugins (Node 26, 2026-11), parse and transform of an 80 KB answer dropped from 149 ms to 86 ms, a 20 KB answer from 43 ms to 28 ms and the repository's Markdown corpus document from 42 ms to 30 ms. A paragraph dense with quotes costs about the same as before.
+- The CJK quote pass counts U+0085 as whitespace, as SmartyPants does, and leaves the text of MDX `script` and `style` elements and fragments alone.
+- The engine depends on `retext` and `retext-smartypants` in place of `remark-smartypants`. The CommonJS build bundles them, as it does the remark and rehype plugins.
+
+#### Dependencies and tooling
+
+- The documentation site moves to Astro 7.4.7. The `http-cache-semantics` patch is carried to 4.3.0, which still needs it.
+- The documentation-site publish step re-enables the organization site's publish workflow before dispatching it; GitHub had disabled it after 60 days without activity, and docs updates had stopped reaching the site.
+
+**Known issue, also in 3.6.0:** the CJK quote pass curls some single quotes beside CJK text the wrong way: a possessive (`台北's`), a TeX-style closing `''` after CJK text, and a decade split from its apostrophe by emphasis (`中文'*90s*`). It is tracked in [#104](https://github.com/ai-markdown/ai-markdown/issues/104).
+
+#### Verification
+
+The local preflight on the release candidate passed all 23 steps: 3,624 unit tests (one existing todo), 239 Storybook tests, builds, type checks, lint/format, public API and package checks, packed consumers, static and development Storybook acceptance, document lifetime checks, and Vue contracts in Chromium, Firefox and WebKit.
+
+The fresh release-profile soak on source commit `Merge pull request #103 from ai-markdown/fix/smartypants-definition-term`, seed base `2026112900`, passed all six legs and 84/84 logical shards in 10,100 seconds (about 2 hours 48 minutes). Run `release-6c1246c-2026112900` used 30 workers, the full release budgets and the optimistic reference rule, and the source tree remained clean and unchanged throughout. The evidence validator accepted the campaign for the release preparation candidate, whose changes after the tested commit are documentation and versions, and the toolchain smoke passed 12/12 shards on it. The release preserves the tested commit in its merge ancestry and validates evidence again before tagging; the tagged release workflow separately verifies published artifacts.
+
 ## 3.6.0 — Optimistic references and a block cache keyed by output
 
 ### 3.6.0
