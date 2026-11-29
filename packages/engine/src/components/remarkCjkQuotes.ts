@@ -55,12 +55,17 @@ const OPENING_RE = /[\p{Ps}\p{Pi}]/u;
 /** Closing brackets and final quotes plus the CJK clause terminators. */
 const CLOSING_RE = /[\p{Pe}\p{Pf}，。、！？；：]/u;
 const WORD_RE = /[\p{L}\p{N}]/u;
-const SPACE_RE = /\s/u;
+/** parse-latin's whitespace, as SmartyPants reads it: `\s` and U+0085. */
+const SPACE_RE = /[\s\u0085]/u;
 /** A decade after an apostrophe (`'90s`): SmartyPants closes it, whatever
  *  precedes it, and so does the pair state here — otherwise the space
  *  before `'90s` would count it as an opener and leave a single quote open
  *  for the rest of the block. */
 const DECADE_RE = /\d\ds(?![\p{L}\p{N}])/uy;
+/** An English contraction or possessive after an apostrophe (`台北's`,
+ *  `中文'll`): lowercase, and not followed by a letter, a digit or another
+ *  `'`, so a quoted letter (`按'S'键`, `'s'`) still pairs. */
+const CONTRACTION_RE = /(?:s|t|d|m|ll|re|ve)(?![\p{L}\p{N}'])/uy;
 
 const OPEN_DOUBLE = '“';
 const CLOSE_DOUBLE = '”';
@@ -100,6 +105,12 @@ function isDecade(value: string, index: number): boolean {
   return DECADE_RE.test(value);
 }
 
+/** Does a contraction or possessive (`s`, `ll`) start at `index`? */
+function isContraction(value: string, index: number): boolean {
+  CONTRACTION_RE.lastIndex = index;
+  return CONTRACTION_RE.test(value);
+}
+
 /** Pair state for one block: whether a double / single quote is open. */
 export interface QuoteState {
   double: boolean;
@@ -111,13 +122,18 @@ export interface QuoteState {
  * nothing changes. `before` / `after` are the characters adjoining the
  * value in its block (`undefined` at the block's start / end; a space for
  * a break; `INK` for an opaque node), and `state` carries the pairing
- * across the block's text nodes.
+ * across the block's text nodes. `following` is the block's text after the
+ * value, as far as a decade or a contraction reaches (`中文'*90s*`).
+ *
+ * A `'` next to another `'` is left alone: `''` is a closing double quote
+ * to SmartyPants (`\`\`中文''`), which needs both characters.
  */
 export function curlCjkQuotes(
   value: string,
   state: QuoteState = { double: false, single: false },
   before?: string,
-  after?: string
+  after?: string,
+  following: string = after ?? ''
 ): string | null {
   if (!value.includes('"') && !value.includes("'")) return null;
   let out: string[] | null = null;
@@ -126,11 +142,14 @@ export function curlCjkQuotes(
     if (char !== '"' && char !== "'") continue;
     const prev = i === 0 ? before : codePointBefore(value, i);
     const next = i + 1 >= value.length ? after : codePointAt(value, i + 1);
+    if (char === "'" && (prev === "'" || next === "'")) continue;
+    const rest = value.slice(i + 1) + following;
     let opening: boolean | undefined;
-    if (char === "'" && isDecade(value, i + 1)) opening = false;
+    if (char === "'" && isDecade(rest, 0)) opening = false;
     else if (prev === undefined || SPACE_RE.test(prev) || OPENING_RE.test(prev)) opening = true;
     else if (next === undefined || SPACE_RE.test(next) || CLOSING_RE.test(next)) opening = false;
     else if (!isCjk(prev) && WORD_RE.test(prev)) opening = false;
+    else if (char === "'" && isContraction(rest, 0)) opening = false;
     const cjkNeighbour = isCjk(prev) || isCjk(next);
     if (cjkNeighbour) opening ??= !(char === '"' ? state.double : state.single);
     if (opening !== undefined) {
@@ -163,6 +182,17 @@ function collectLeaves(parent: Parent, out: Leaf[]): void {
   });
 }
 
+/** The text after `leaves[at]` in its block, at most `limit` characters:
+ *  a break reads as a space, an opaque node as `INK`. */
+function followingText(leaves: readonly Leaf[], at: number, limit = 4): string {
+  let out = '';
+  for (let k = at + 1; k < leaves.length && out.length < limit; k++) {
+    const leaf = leaves[k];
+    out += leaf.kind === 'text' ? leaf.node.value : leaf.kind === 'space' ? ' ' : INK;
+  }
+  return out.slice(0, limit);
+}
+
 /** The character a quote at the edge of `leaves[at]` sees on `side`. */
 function edgeChar(leaves: readonly Leaf[], at: number, side: -1 | 1): string | undefined {
   const leaf = leaves[at + side];
@@ -184,7 +214,13 @@ export default function remarkCjkQuotes() {
         const state: QuoteState = { double: false, single: false };
         leaves.forEach((leaf, at) => {
           if (leaf.kind !== 'text') return;
-          const curled = curlCjkQuotes(leaf.node.value, state, edgeChar(leaves, at, -1), edgeChar(leaves, at, 1));
+          const curled = curlCjkQuotes(
+            leaf.node.value,
+            state,
+            edgeChar(leaves, at, -1),
+            edgeChar(leaves, at, 1),
+            followingText(leaves, at)
+          );
           if (curled === null) return;
           leaf.parent.children[leaf.index] = { ...leaf.node, value: curled };
         });

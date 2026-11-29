@@ -39,8 +39,9 @@ const punctuationPass = retext().use(retextSmartypants, { quotes: false }).freez
 /** What the quote pass can change. */
 const QUOTE_RE = /["']/;
 /** What the punctuation pass can change: an ellipsis needs two dots with at
- *  most whitespace between, a dash `--`, a backtick quote ` `` ` or `''`. */
-const PUNCTUATION_RE = /\.\s*\.|--|``|''/;
+ *  most whitespace between, a dash `--`, a backtick quote ` `` ` or `''`.
+ *  Whitespace is parse-latin's class, which unlike `\s` includes U+0085. */
+const PUNCTUATION_RE = /\.[\t-\r \u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]*\.|--|``|''/;
 
 interface Leaf {
   node: Text | InlineCode;
@@ -48,10 +49,24 @@ interface Leaf {
   index: number;
 }
 
+/** MDX elements whose text is code, which the package also leaves alone. */
+const IGNORED_MDX_ELEMENTS = new Set(['script', 'style']);
+
+function holdsCode(parent: Parent): boolean {
+  const element = parent as Parent & { name?: unknown };
+  return (
+    element.type === ('mdxJsxTextElement' as never) &&
+    typeof element.name === 'string' &&
+    IGNORED_MDX_ELEMENTS.has(element.name)
+  );
+}
+
 function collectLeaves(parent: Parent, leaves: Leaf[]): void {
+  const code = holdsCode(parent);
   parent.children.forEach((node, index) => {
-    if (node.type === 'text' || node.type === 'inlineCode') leaves.push({ node, parent, index });
-    else if ('children' in node) collectLeaves(node as Parent, leaves);
+    if (node.type === 'text' || node.type === 'inlineCode') {
+      if (!code) leaves.push({ node, parent, index });
+    } else if ('children' in node) collectLeaves(node as Parent, leaves);
   });
 }
 

@@ -100,7 +100,7 @@ const punctuation = fc.constantFrom(
   '’'
 );
 const inline = fc.constantFrom('*', '_', '**', '`c`', '[l](u)', '![i](u)', '<b>', '</b>', '$$x$$', '~~');
-const space = fc.constantFrom(' ', ' ', '  ', '\n');
+const space = fc.constantFrom(' ', ' ', '  ', '\n', '\u0085', '\u00a0', '\u3000');
 const phrase = fc
   .array(
     fc.oneof(
@@ -150,6 +150,8 @@ describe('remarkSmartypants matches remark-smartypants, with terms as blocks', (
     '| "a" | \'b\' |\n| - | - |\n| c" | "d |',
     '# "Heading"\n\n"Para" -- end...',
     'y\n\n"!Word" and "?中文"',
+    // parse-latin's whitespace includes U+0085, which `\s` does not.
+    'a .\u0085.\u0085. b',
   ])('%j', (doc) => agree(doc));
 
   test('quote-dense generated documents', () => {
@@ -181,6 +183,30 @@ describe('remarkSmartypants matches remark-smartypants, with terms as blocks', (
       });
       expect(texts.at(-1)).toBe('“!Word”');
     }
+  });
+
+  test('text directly in an MDX script or style element is left alone, as the package does', () => {
+    const doc = () =>
+      ({
+        type: 'root',
+        children: [
+          {
+            type: 'paragraph',
+            children: [
+              { type: 'text', value: 'before "a" ' },
+              { type: 'mdxJsxTextElement', name: 'script', children: [{ type: 'text', value: 'let x = "ok" -- y' }] },
+              { type: 'mdxJsxTextElement', name: 'b', children: [{ type: 'text', value: ' "bold"' }] },
+              { type: 'text', value: ' after' },
+            ],
+          },
+        ],
+      }) as unknown as Root;
+    const expected = doc();
+    const actual = doc();
+    reference(expected);
+    localTransform(actual);
+    expect(actual).toEqual(expected);
+    expect(JSON.stringify(actual)).toContain('let x = \\"ok\\" -- y');
   });
 
   test('the repository corpus', () => {

@@ -238,3 +238,27 @@ describe('remarkCjkQuotes — streaming', () => {
     ]);
   });
 });
+
+describe('remarkCjkQuotes — apostrophes and doubled quotes beside CJK text', () => {
+  test('an English contraction or possessive after a CJK word is an apostrophe', () => {
+    expect(curlCjkQuotes("台北's population")).toBe('台北’s population');
+    expect(curlCjkQuotes("中文'll do")).toBe('中文’ll do');
+    // A quoted letter still pairs.
+    expect(curlCjkQuotes("按'S'键")).toBe('按‘S’键');
+    expect(curlCjkQuotes("按's'键")).toBe('按‘s’键');
+    expect(renderText("台北's population")).toBe('台北’s population');
+  });
+
+  test('a decade read across inline markup closes', () => {
+    expect(renderText("中文'*90s*")).toBe('中文’90s');
+  });
+
+  test("`''` is left whole for SmartyPants' closing double quote", () => {
+    expect(curlCjkQuotes("``中文''")).toBeNull();
+    expect(renderText("``中文''", [smartypants])).toBe('“中文”');
+  });
+
+  test('U+0085 is whitespace, as SmartyPants reads it', () => {
+    expect(curlCjkQuotes("中文'\u0085下文")).toBe('中文’\u0085下文');
+  });
+});
