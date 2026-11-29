@@ -95,7 +95,7 @@ DOCS_DIST=_site pnpm test:docs
 
 ## Organization root website
 
-The public homepage is **`https://ai-markdown.github.io/`**. Its publishing repository is `ai-markdown/ai-markdown.github.io`, as required for GitHub organization sites. That repository calls this repository's reusable Pages workflow and checks out application source from `ai-markdown/ai-markdown`. It checks for source changes approximately every 15 minutes (scheduled runs may be delayed); manual dispatch publishes immediately. No cross-repository write credential is stored.
+The public homepage is **`https://ai-markdown.github.io/`**. Its publishing repository is `ai-markdown/ai-markdown.github.io`, as required for GitHub organization sites. That repository calls this repository's reusable Pages workflow and checks out application source from `ai-markdown/ai-markdown`. It checks for source changes approximately every 15 minutes (scheduled runs may be delayed); manual dispatch publishes immediately. Each push to `main` also dispatches it through `SITE_PUBLISH_TOKEN`, enabling it first: GitHub disables a scheduled workflow after 60 days without activity in its repository, and the schedule then stops silently. No cross-repository content write credential is stored.
 
 The organization deployment uses `/` as its base: `/docs/` contains documentation, `/examples/` embeds the full Storybook UI with framework switches, and `/storybook/` remains available for direct links and standalone use. The existing project deployment under `/ai-markdown/` remains a working mirror. Both deployments derive their base from their own Pages settings.
 
@@ -106,6 +106,7 @@ The organization root and project mirror are separate workflow runs. A successfu
 After merging a documentation update, let the organization publishing schedule run or dispatch it explicitly:
 
 ```bash
+gh workflow enable publish.yml --repo ai-markdown/ai-markdown.github.io  # if GitHub disabled it
 gh workflow run publish.yml --repo ai-markdown/ai-markdown.github.io --ref main
 gh run list --repo ai-markdown/ai-markdown.github.io --workflow publish.yml --limit 3
 ```
