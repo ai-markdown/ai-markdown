@@ -10,7 +10,7 @@ Verification counts are historical results reported for the corresponding candid
 
 ### 3.6.1
 
-This patch aligns engine, core, React, Vue and Mantine at `3.6.1`. The code-language detector stays at `1.1.1` and the highlight plugin at `1.0.4`. Their source declares the same new Node floor, which takes effect when they are next published. No prop, default or export changes.
+This patch aligns engine, core, React, Vue and Mantine at `3.6.1`. The code-language detector advances to `1.1.2` and the highlight plugin to `1.0.5`; their only change is the new Node floor. No prop, default or export changes.
 
 #### Upgrade: Node 22.12 or later
 
