@@ -49,16 +49,12 @@ interface Leaf {
   index: number;
 }
 
-/** MDX elements whose text is code, which the package also leaves alone. */
-const IGNORED_MDX_ELEMENTS = new Set(['script', 'style']);
-
+/** An MDX element whose text is code, or a fragment: the package leaves
+ *  the text directly inside alone. */
 function holdsCode(parent: Parent): boolean {
-  const element = parent as Parent & { name?: unknown };
-  return (
-    element.type === ('mdxJsxTextElement' as never) &&
-    typeof element.name === 'string' &&
-    IGNORED_MDX_ELEMENTS.has(element.name)
-  );
+  if (parent.type !== ('mdxJsxTextElement' as never)) return false;
+  const name = (parent as Parent & { name?: unknown }).name;
+  return typeof name !== 'string' || name === 'script' || name === 'style';
 }
 
 function collectLeaves(parent: Parent, leaves: Leaf[]): void {

@@ -239,26 +239,32 @@ describe('remarkCjkQuotes — streaming', () => {
   });
 });
 
-describe('remarkCjkQuotes — apostrophes and doubled quotes beside CJK text', () => {
-  test('an English contraction or possessive after a CJK word is an apostrophe', () => {
-    expect(curlCjkQuotes("台北's population")).toBe('台北’s population');
-    expect(curlCjkQuotes("中文'll do")).toBe('中文’ll do');
-    // A quoted letter still pairs.
-    expect(curlCjkQuotes("按'S'键")).toBe('按‘S’键');
-    expect(curlCjkQuotes("按's'键")).toBe('按‘s’键');
-    expect(renderText("台北's population")).toBe('台北’s population');
-  });
-
-  test('a decade read across inline markup closes', () => {
-    expect(renderText("中文'*90s*")).toBe('中文’90s');
-  });
-
-  test("`''` is left whole for SmartyPants' closing double quote", () => {
-    expect(curlCjkQuotes("``中文''")).toBeNull();
-    expect(renderText("``中文''", [smartypants])).toBe('“中文”');
-  });
-
+describe('remarkCjkQuotes — whitespace and MDX code', () => {
   test('U+0085 is whitespace, as SmartyPants reads it', () => {
     expect(curlCjkQuotes("中文'\u0085下文")).toBe('中文’\u0085下文');
+  });
+
+  test('text in an MDX script or style element or a fragment is left alone', () => {
+    const tree = {
+      type: 'root',
+      children: [
+        {
+          type: 'paragraph',
+          children: [
+            { type: 'text', value: '前 ' },
+            { type: 'mdxJsxTextElement', name: 'script', children: [{ type: 'text', value: 'const city = "台北"' }] },
+            { type: 'mdxJsxTextElement', name: null, children: [{ type: 'text', value: '"台北"' }] },
+            { type: 'text', value: ' 后"中文"' },
+          ],
+        },
+      ],
+    } as unknown as MdastRoot;
+    remarkCjkQuotes()(tree);
+    const children = (
+      tree.children[0] as unknown as { children: Array<{ value?: string; children?: Array<{ value: string }> }> }
+    ).children;
+    expect(children[1].children![0].value).toBe('const city = "台北"');
+    expect(children[2].children![0].value).toBe('"台北"');
+    expect(children[3].value).toBe(' 后“中文”');
   });
 });

@@ -185,7 +185,7 @@ describe('remarkSmartypants matches remark-smartypants, with terms as blocks', (
     }
   });
 
-  test('text directly in an MDX script or style element is left alone, as the package does', () => {
+  test('text directly in an MDX script or style element or a fragment is left alone, as the package does', () => {
     const doc = () =>
       ({
         type: 'root',
@@ -196,6 +196,7 @@ describe('remarkSmartypants matches remark-smartypants, with terms as blocks', (
               { type: 'text', value: 'before "a" ' },
               { type: 'mdxJsxTextElement', name: 'script', children: [{ type: 'text', value: 'let x = "ok" -- y' }] },
               { type: 'mdxJsxTextElement', name: 'b', children: [{ type: 'text', value: ' "bold"' }] },
+              { type: 'mdxJsxTextElement', name: null, children: [{ type: 'text', value: ' --help' }] },
               { type: 'text', value: ' after' },
             ],
           },
@@ -207,6 +208,7 @@ describe('remarkSmartypants matches remark-smartypants, with terms as blocks', (
     localTransform(actual);
     expect(actual).toEqual(expected);
     expect(JSON.stringify(actual)).toContain('let x = \\"ok\\" -- y');
+    expect(JSON.stringify(actual)).toContain(' --help');
   });
 
   test('the repository corpus', () => {

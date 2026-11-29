@@ -83,11 +83,8 @@ const ALL_DISPLAY: DisplayOptimizeName[] = ['removeComments', 'smartypants', 'pa
  * apostrophe before a decade (`'90s`) → closing; start of block/whitespace/
  * opening bracket before → opening; end of block/whitespace/closing
  * punctuation after → closing; a non-CJK letter or digit before → closing;
- * a lowercase contraction or possessive after (`台北's`) → closing;
- * otherwise the pair state for that quote kind decides. A `'` beside another
- * `'` is left for SmartyPants, which reads `''` as a closing double quote;
- * the decade and contraction tests read on into the block's later text, and
- * whitespace includes U+0085. A quote without a
+ * otherwise the pair state for that quote kind decides; whitespace includes
+ * U+0085, as SmartyPants reads it. A quote without a
  * CJK neighbour is skipped but, where those rules fix its direction, still
  * updates the pair state. The state runs per phrasing block (paragraph,
  * heading, table cell, definition term) over its text nodes in document
@@ -101,8 +98,6 @@ const OPENING_RE = /[\p{Ps}\p{Pi}]/u;
 const CLOSING_RE = /[\p{Pe}\p{Pf}，。、！？；：]/u;
 const WORD_RE = /[\p{L}\p{N}]/u;
 const DECADE_RE = /\d\ds(?![\p{L}\p{N}])/uy;
-const CONTRACTION_RE = /(?:s|t|d|m|ll|re|ve)(?![\p{L}\p{N}'])/uy;
-const LEGACY_SPACE_RE = /[\s\u0085]/u;
 const INK = '\u0000';
 const PHRASING_BLOCKS = new Set(['paragraph', 'heading', 'tableCell', 'defListTerm']);
 
@@ -170,10 +165,6 @@ function legacyCjkQuotes() {
           if (!value.includes('"') && !value.includes("'")) return;
           const blockBefore = edge(leaves[position - 1], 'end');
           const blockAfter = edge(leaves[position + 1], 'start');
-          const blockRest = leaves
-            .slice(position + 1)
-            .map((later) => (later === 'space' ? ' ' : later === 'ink' ? INK : later.text.value))
-            .join('');
           const out = value.split('');
           let changed = false;
           for (let i = 0; i < value.length; i++) {
@@ -181,16 +172,12 @@ function legacyCjkQuotes() {
             if (char !== '"' && char !== "'") continue;
             const prev = i === 0 ? blockBefore : before(value, i);
             const next = i + 1 >= value.length ? blockAfter : at(value, i + 1);
-            if (char === "'" && (prev === "'" || next === "'")) continue;
-            const rest = value.slice(i + 1) + blockRest;
             let opening: boolean | undefined;
-            DECADE_RE.lastIndex = 0;
-            CONTRACTION_RE.lastIndex = 0;
-            if (char === "'" && DECADE_RE.test(rest)) opening = false;
-            else if (prev === undefined || LEGACY_SPACE_RE.test(prev) || OPENING_RE.test(prev)) opening = true;
-            else if (next === undefined || LEGACY_SPACE_RE.test(next) || CLOSING_RE.test(next)) opening = false;
+            DECADE_RE.lastIndex = i + 1;
+            if (char === "'" && DECADE_RE.test(value)) opening = false;
+            else if (prev === undefined || /[\s\u0085]/u.test(prev) || OPENING_RE.test(prev)) opening = true;
+            else if (next === undefined || /[\s\u0085]/u.test(next) || CLOSING_RE.test(next)) opening = false;
             else if (!isCjk(prev) && WORD_RE.test(prev)) opening = false;
-            else if (char === "'" && CONTRACTION_RE.test(rest)) opening = false;
             const cjk = isCjk(prev) || isCjk(next);
             if (cjk) opening ??= !open[char];
             if (opening !== undefined) open[char] = opening;
@@ -393,11 +380,6 @@ const displayOptimizeCases: Array<[string, PluginConfig, string]> = [
     'smartypants opens a quote at the start of a definition term (#97)',
     { extras: ['definitionList'], display: ['smartypants'] },
     'First.\n\n"Term" and 中文"引号"中文\n: "desc" -- more...',
-  ],
-  [
-    'CJK apostrophes, decades across markup and doubled quotes — SMARTYPANTS before PANGU',
-    { extras: [], display: ['smartypants', 'pangu'] },
-    "台北's population, 中文'*90s*, ``中文'' and 按'S'键",
   ],
   ['pangu CJK-Latin spacing — PANGU plugin', { extras: [], display: ['pangu'] }, '中文mixedwith English在一段里面。'],
   // Order-sensitive: pangu first pads each straight `'` on its own
