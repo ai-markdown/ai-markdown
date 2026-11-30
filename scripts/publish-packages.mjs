@@ -84,8 +84,10 @@ for (const directory of directories) {
       );
     }
   }
+  // A fresh version can take several minutes to reach the registry's
+  // installer metadata; wait up to 15 minutes before failing the release.
   let visible = false;
-  for (let attempt = 0; attempt < 60; attempt++) {
+  for (let attempt = 0; attempt < 180; attempt++) {
     const packument = await metadata(escaped, true);
     const manifest = packument?.versions?.[version];
     if (manifest?.name === name && manifest.version === version && manifest.dist?.tarball) {
