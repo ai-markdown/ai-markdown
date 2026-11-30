@@ -6,6 +6,39 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+## 3.6.2 — Apostrophes beside CJK text
+
+### 3.6.2
+
+This patch aligns engine, core, React, Vue and Mantine at `3.6.2`. The code-language detector stays at `1.1.2` and the highlight plugin at `1.0.5`; neither has changes and neither is republished. No prop, default or export changes.
+
+#### Quotes beside CJK text
+
+The CJK quote pass of the `smartypants` plugin tells apostrophes from quotes ([#104](https://github.com/ai-markdown/ai-markdown/issues/104)). It paired every single quote beside CJK text, so a possessive, a TeX closing `''` or a decade could come out as an opening quote.
+
+| Source                     | 3.6.1                   | 3.6.2                   |
+| -------------------------- | ----------------------- | ----------------------- |
+| `台北's population`        | `台北‘s population`     | `台北’s population`     |
+| ` ``中文'' `               | `“中文‘’`               | `“中文”`                |
+| `他说"甲''又说"乙"。`      | `他说“甲‘’又说”乙”。`   | `他说“甲”又说“乙”。`    |
+| `中文'*90s*`, `'90s的音乐` | `‘90s`                  | `’90s`                  |
+| `他写'台北's 夜景'为题`    | `他写‘台北’s 夜景‘为题` | `他写‘台北’s 夜景’为题` |
+
+- A single quote between CJK and a Latin letter or decade opens only when no single quotation is open and a closer is available later in the same block; otherwise it is an apostrophe. Quoted mixed-language terms such as `使用'React组件'来渲染` still pair.
+- Two adjacent straight single quotes close and reopen an open single quotation (`把‘甲’‘乙’连起来`); otherwise SmartyPants renders them as a TeX closing `”`.
+- While a frame streams, a candidate such as `用's` shows `’s` until the closing quote of `用's'表示` arrives. A full parse of the same text agrees, so incremental and full parsing stay identical.
+- The pass stays linear in the block's length. On one paragraph with 16,000 quoted mixed-language terms it takes about 23 ms instead of 8 ms; ordinary paragraphs are unaffected.
+
+#### Release checks
+
+`pnpm preflight` runs `check:reused-versions:candidate` once the train version is bumped: it fails when an independently versioned package changed under a version npm already has. It needs access to the npm registry.
+
+#### Verification
+
+The local preflight on the release candidate passed all 24 steps: 3,690 unit tests (one existing todo), 239 Storybook tests, builds, type checks, lint/format, public API and package checks, the reused-version check (the detector at `1.1.2` and the highlight plugin at `1.0.5` are unchanged since publication), packed consumers, static and development Storybook acceptance, document lifetime checks, and Vue contracts in Chromium, Firefox and WebKit.
+
+The fresh release-profile soak on source commit `Merge pull request #108 from ai-markdown/fix/cjk-apostrophes`, seed base `2026113000`, passed all six legs and 84/84 logical shards in 12,124 seconds (about 3 hours 22 minutes). Run `release-33f06db-2026113000` used 30 workers, the full release budgets and the optimistic reference rule, and the source tree remained clean and unchanged throughout. The toolchain smoke passed 12/12 shards on the tested commit. The evidence validator accepted the campaign for the release preparation candidate, whose changes after the tested commit are documentation and versions. The release preserves the tested commit in its merge ancestry and validates evidence again before tagging; the tagged release workflow separately verifies published artifacts.
+
 ## 3.6.1 — Node 22.12 floor and per-block SmartyPants
 
 ### 3.6.1
