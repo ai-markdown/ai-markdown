@@ -35,7 +35,9 @@
 
 #### 验证
 
-PENDING
+发布候选上的本地 preflight 的 24 项检查全部通过：3,690 个单元测试（另有 1 个既有 todo）、239 个 Storybook 测试、构建、类型检查、lint/format、公开 API 与包检查、复用版本检查（检测器 `1.1.2` 与高亮插件 `1.0.5` 自发布以来未变）、打包消费者、静态与开发 Storybook 验收、文档生命周期检查，以及 Chromium、Firefox 和 WebKit 下的 Vue 契约测试。
+
+源提交 `Merge pull request #108 from ai-markdown/fix/cjk-apostrophes` 上使用新种子 `2026113000` 的 release-profile soak，通过全部六组与 84/84 个逻辑分片，耗时 12,124 秒（约 3 小时 22 分钟）。运行记录为 `release-33f06db-2026113000`，使用 30 个 worker、完整发布预算与乐观引用规则，源代码工作区全程保持干净且未发生变化。受测提交上的工具链 smoke 通过了 12/12 个分片。证据校验器已确认该 soak 结果覆盖发布准备候选（受测提交之后的改动仅为文档与版本号）。发布使用保留受测提交祖先关系的合并提交，打 tag 前再次验证证据；tag 对应的发布工作流另行验证发布产物。
 
 ## 3.6.1 — Node 22.12 最低版本与逐块 SmartyPants
 

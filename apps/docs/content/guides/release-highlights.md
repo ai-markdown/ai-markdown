@@ -35,7 +35,9 @@ The CJK quote pass of the `smartypants` plugin tells apostrophes from quotes ([#
 
 #### Verification
 
-PENDING
+The local preflight on the release candidate passed all 24 steps: 3,690 unit tests (one existing todo), 239 Storybook tests, builds, type checks, lint/format, public API and package checks, the reused-version check (the detector at `1.1.2` and the highlight plugin at `1.0.5` are unchanged since publication), packed consumers, static and development Storybook acceptance, document lifetime checks, and Vue contracts in Chromium, Firefox and WebKit.
+
+The fresh release-profile soak on source commit `Merge pull request #108 from ai-markdown/fix/cjk-apostrophes`, seed base `2026113000`, passed all six legs and 84/84 logical shards in 12,124 seconds (about 3 hours 22 minutes). Run `release-33f06db-2026113000` used 30 workers, the full release budgets and the optimistic reference rule, and the source tree remained clean and unchanged throughout. The toolchain smoke passed 12/12 shards on the tested commit. The evidence validator accepted the campaign for the release preparation candidate, whose changes after the tested commit are documentation and versions. The release preserves the tested commit in its merge ancestry and validates evidence again before tagging; the tagged release workflow separately verifies published artifacts.
 
 ## 3.6.1 — Node 22.12 floor and per-block SmartyPants
 
