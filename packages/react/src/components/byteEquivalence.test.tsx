@@ -74,30 +74,13 @@ const ALL_EXTRAS: ExtraSyntaxName[] = ['highlight', 'definitionList'];
 // is load-bearing here too).
 const ALL_DISPLAY: DisplayOptimizeName[] = ['removeComments', 'smartypants', 'pangu'];
 
-/**
- * Hand-kept mirror of the engine's `remarkCjkQuotes` (the first half of the
- * `smartypants` plugin). A straight quote with a CJK character directly
- * before or after it is curled here, by pairing, so that remark-smartypants
- * (which reads a CJK character as a word and would close both quotes of
- * `中文"引号"中文`) only sees the Latin ones. The rules, in order: an
- * apostrophe before a decade (`'90s`) → closing; start of block/whitespace/
- * opening bracket before → opening; end of block/whitespace/closing
- * punctuation after → closing; a non-CJK letter or digit before → closing;
- * otherwise the pair state for that quote kind decides; whitespace includes
- * U+0085, as SmartyPants reads it. A quote without a
- * CJK neighbour is skipped but, where those rules fix its direction, still
- * updates the pair state. The state runs per phrasing block (paragraph,
- * heading, table cell, definition term) over its text nodes in document
- * order, through the inline parents; a `break` is whitespace and any other childless node
- * (inline code, html, math, image, footnote reference) is opaque ink to
- * the quote beside it. Same independence rule as the comment stripper
- * below: drift shows up as a byte difference.
- */
+/** Independent reference for CJK quote pairing. Work in code points for the
+ *  decisions, then distribute the result by the original UTF-16 lengths. */
 const CJK_RE = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\u3000-\u303f\uff00-\uffef]/u;
 const OPENING_RE = /[\p{Ps}\p{Pi}]/u;
 const CLOSING_RE = /[\p{Pe}\p{Pf}，。、！？；：]/u;
 const WORD_RE = /[\p{L}\p{N}]/u;
-const DECADE_RE = /\d\ds(?![\p{L}\p{N}])/uy;
+const LATIN_LETTER = /[\p{L}&&\p{Script=Latin}]/v;
 const INK = '\u0000';
 const PHRASING_BLOCKS = new Set(['paragraph', 'heading', 'tableCell', 'defListTerm']);
 
@@ -126,30 +109,21 @@ const legacySmartypants: Plugin<[], MdastRoot> = function () {
 };
 
 function legacyCjkQuotes() {
-  const isCjk = (char: string | undefined): boolean => char !== undefined && CJK_RE.test(char);
-  const before = (value: string, i: number): string | undefined => {
-    if (i === 0) return undefined;
-    const unit = value.charCodeAt(i - 1);
-    if (unit >= 0xdc00 && unit <= 0xdfff && i >= 2) return String.fromCodePoint(value.codePointAt(i - 2)!);
-    return value[i - 1];
-  };
-  const at = (value: string, i: number): string | undefined =>
-    i >= value.length ? undefined : String.fromCodePoint(value.codePointAt(i)!);
   const collect = (parent: MdastParent, out: LegacyLeaf[]): void => {
     parent.children.forEach((child, index) => {
       if (child.type === 'text') {
         if (child.value.length > 0) out.push({ text: child, index, parent });
       } else if (child.type === 'break') out.push('space');
-      else if ('children' in child) collect(child, out);
-      else out.push('ink');
+      else if ('children' in child) {
+        const name = (child as { name?: unknown }).name;
+        if (
+          child.type === ('mdxJsxTextElement' as never) &&
+          (typeof name !== 'string' || name === 'style' || name === 'script')
+        ) {
+          out.push('ink');
+        } else collect(child, out);
+      } else out.push('ink');
     });
-  };
-  /** The character a quote at the edge of a text leaf sees in `leaf`. */
-  const edge = (leaf: LegacyLeaf | undefined, side: 'start' | 'end'): string | undefined => {
-    if (leaf === undefined) return undefined;
-    if (leaf === 'space') return ' ';
-    if (leaf === 'ink') return INK;
-    return side === 'end' ? before(leaf.text.value, leaf.text.value.length) : at(leaf.text.value, 0);
   };
   return (tree: MdastRoot): void => {
     visit(
@@ -158,34 +132,96 @@ function legacyCjkQuotes() {
       (node) => {
         const leaves: LegacyLeaf[] = [];
         collect(node as MdastParent, leaves);
-        const open = { '"': false, "'": false };
-        leaves.forEach((leaf, position) => {
-          if (leaf === 'space' || leaf === 'ink') return;
-          const value = leaf.text.value;
-          if (!value.includes('"') && !value.includes("'")) return;
-          const blockBefore = edge(leaves[position - 1], 'end');
-          const blockAfter = edge(leaves[position + 1], 'start');
-          const out = value.split('');
-          let changed = false;
-          for (let i = 0; i < value.length; i++) {
-            const char = value[i];
-            if (char !== '"' && char !== "'") continue;
-            const prev = i === 0 ? blockBefore : before(value, i);
-            const next = i + 1 >= value.length ? blockAfter : at(value, i + 1);
-            let opening: boolean | undefined;
-            DECADE_RE.lastIndex = i + 1;
-            if (char === "'" && DECADE_RE.test(value)) opening = false;
-            else if (prev === undefined || /[\s\u0085]/u.test(prev) || OPENING_RE.test(prev)) opening = true;
-            else if (next === undefined || /[\s\u0085]/u.test(next) || CLOSING_RE.test(next)) opening = false;
-            else if (!isCjk(prev) && WORD_RE.test(prev)) opening = false;
-            const cjk = isCjk(prev) || isCjk(next);
-            if (cjk) opening ??= !open[char];
-            if (opening !== undefined) open[char] = opening;
-            if (!cjk) continue;
-            out[i] = char === '"' ? (opening ? '“' : '”') : opening ? '‘' : '’';
-            changed = true;
+        const flat = leaves.map((leaf) => (typeof leaf === 'string' ? (leaf === 'ink' ? INK : ' ') : leaf.text.value));
+        const chars = Array.from(flat.join(''));
+        if (!chars.some((c) => CJK_RE.test(c))) return SKIP;
+
+        const direction = chars.map((c, i) => {
+          if (c !== "'" && c !== '"') return undefined;
+          const left = chars[i - 1] ?? ' ';
+          const right = chars[i + 1] ?? ' ';
+          if (/[\s\u0085]/u.test(left) || OPENING_RE.test(left)) return true;
+          if (/[\s\u0085]/u.test(right) || CLOSING_RE.test(right)) return false;
+          if (WORD_RE.test(left) && !CJK_RE.test(left)) return false;
+          return undefined;
+        });
+        // Tokenize doubled marks from the left. Only standalone singles enter
+        // the balance, including the last mark of an odd-length run.
+        const singles = new Map<number, 'candidate' | 'decade' | 'ordinary'>();
+        for (let i = 0; i < chars.length; i++) {
+          if (chars[i] !== "'") continue;
+          if (chars[i + 1] === "'") {
+            i++;
+            continue;
           }
-          if (changed) leaf.parent.children[leaf.index] = { ...leaf.text, value: out.join('') };
+          const tail = chars[i + 4] ?? '';
+          const decade =
+            /^\d\ds$/.test(chars.slice(i + 1, i + 4).join('')) && !LATIN_LETTER.test(tail) && !/\p{Nd}/u.test(tail);
+          const followsCjk = CJK_RE.test(chars[i - 1] ?? '');
+          const candidate =
+            (followsCjk && (LATIN_LETTER.test(chars[i + 1] ?? '') || decade)) || (decade && CJK_RE.test(tail));
+          singles.set(i, candidate ? 'candidate' : decade ? 'decade' : 'ordinary');
+        }
+        const canPair = new Set<number>();
+        let balance = 0;
+        for (const [i, kind] of [...singles].reverse()) {
+          if (balance > 0) canPair.add(i);
+          let opens = direction[i];
+          if (opens === undefined) {
+            if (kind === 'candidate') continue;
+            opens = balance > 0;
+          }
+          balance = opens ? Math.max(0, balance - 1) : balance + 1;
+        }
+
+        const result = [...chars];
+        const open = { '"': false, "'": false };
+        for (let i = 0; i < chars.length; i++) {
+          const c = chars[i];
+          if (c === '“' || c === '”') open['"'] = c === '“';
+          if (c === '`' && chars[i + 1] === '`') {
+            open['"'] = true;
+            i++;
+          }
+          if (c !== '"' && c !== "'") continue;
+          if (c === "'" && chars[i + 1] === "'") {
+            if (open[c]) {
+              result[i] = '’';
+              result[i + 1] = '‘';
+            } else open['"'] = false;
+            i++;
+            continue;
+          }
+
+          const leftCjk = CJK_RE.test(chars[i - 1] ?? '');
+          const right = chars[i + 1] ?? '';
+          let owned = leftCjk || CJK_RE.test(right);
+          let opens = direction[i];
+          const kind = singles.get(i);
+          if (kind === 'candidate') {
+            if (open[c] || !canPair.has(i)) {
+              result[i] = '’';
+              continue;
+            }
+            owned = true;
+            opens = true;
+          } else if (kind === 'decade') opens = false;
+          if (owned) {
+            opens ??= !open[c];
+            result[i] = c === '"' ? (opens ? '“' : '”') : opens ? '‘' : '’';
+          }
+          if (opens !== undefined) open[c] = opens;
+        }
+
+        const joined = result.join('');
+        let offset = 0;
+        leaves.forEach((leaf, i) => {
+          const end = offset + flat[i].length;
+          if (typeof leaf !== 'string') {
+            const value = joined.slice(offset, end);
+            if (value !== leaf.text.value) leaf.parent.children[leaf.index] = { ...leaf.text, value };
+          }
+          offset = end;
         });
         return SKIP;
       }
@@ -399,6 +435,21 @@ const displayOptimizeCases: Array<[string, PluginConfig, string]> = [
 // the CJK pass leaves quotes without a CJK neighbour alone.
 
 const cjkQuoteCases: Array<[string, string]> = [
+  ["他说'Python很好'然后走了", '他说‘Python 很好’然后走了'],
+  ["使用'React组件'来渲染", '使用‘React 组件’来渲染'],
+  ["称为'Git仓库'的东西", '称为‘Git 仓库’的东西'],
+  ["这个'API接口'很好用", '这个‘API 接口’很好用'],
+  ["叫'iPhone手机'吧", '叫‘iPhone 手机’吧'],
+  ["选择'TypeScript版本'后", '选择‘TypeScript 版本’后'],
+  ["在'main分支'上", '在‘main 分支’上'],
+  ["台北's population", '台北’s population'],
+  ["他写'台北's 夜景'为题", '他写‘台北’s 夜景’为题'],
+  ["``中文''", '“中文”'],
+  ['他说"甲\'\'又说"乙"。', '他说 “甲” 又说 “乙”。'],
+  ["把'甲'**'乙'**连起来", '把‘甲’<strong>‘乙’</strong>连起来'],
+  ["写作'*90s𠮷*'即可", '写作‘<em>90s𠮷</em>’即可'],
+  ["中文'*90s*", '中文’<em>90s</em>'],
+  ["'90s的音乐", '’90s 的音乐'],
   ['中文"引号"中文', '中文 “引号” 中文'],
   ["中文'引号'中文", '中文‘引号’中文'],
   ["中文 '引号' 中文", '中文 ‘引号’ 中文'],

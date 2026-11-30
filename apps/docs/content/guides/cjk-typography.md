@@ -56,7 +56,7 @@ Keep the default when its output matches your editorial rules. Japanese and Kore
 
 ## Quotes beside CJK text
 
-The `smartypants` plugin is two transformers. SmartyPants decides whether a straight quote opens or closes from the token before it, and a Han, kana or hangul character is a word to it, so on its own it made both quotes of `中文"引号"中文` closers. A CJK-aware pass therefore runs first: a straight `"` or `'` with a CJK character (Han, hiragana, katakana, hangul, CJK punctuation or a fullwidth form) directly before or after it is curled by pairing within its text run, and SmartyPants only sees the quotes that have no CJK neighbour. Pangu runs after both and pads curly double quotes by its own rule; it leaves curly single quotes alone.
+SmartyPants decides whether a straight quote opens or closes from the token before it, and a Han, kana or hangul character is a word to it, so on its own it would make both quotes of `中文"引号"中文` closers. The `smartypants` plugin therefore first pairs straight single and double quotes beside CJK characters (Han, kana, hangul, CJK punctuation and fullwidth forms). SmartyPants handles the remaining quotes and converts TeX punctuation. Pangu then applies its spacing rules around curly double quotes and leaves curly single quotes alone.
 
 | Source                 | Rendered text            |
 | ---------------------- | ------------------------ |
@@ -68,8 +68,19 @@ The `smartypants` plugin is two transformers. SmartyPants decides whether a stra
 | `他说："你好。"`       | `他说：“你好。”`         |
 | `English "quote" 中文` | `English “quote” 中文`   |
 | `it's`, `'90s`         | `it’s`, `’90s`           |
+| `台北's population`    | `台北’s population`      |
+| `术语're-entry'在此`   | `术语‘re-entry’在此`     |
+| `'90s的音乐`           | `’90s 的音乐`            |
+| `选中'*90s*'标签`      | `选中‘90s’标签`          |
+| ` ``中文'' `           | `“中文”`                 |
 
-The pairing rules, in order: an apostrophe before a decade (`'90s`) closes; a quote at the start of a block, after whitespace or after an opening bracket opens; a quote at the end of a block, before whitespace or before closing punctuation (`）」，。！？；：`) closes; a quote directly after a non-CJK letter or digit closes; a quote between two other characters opens when no quote of that kind is open and closes otherwise. The open/close state runs per block (paragraph, heading, table cell) across its text in document order, through emphasis, strong, strikethrough and links, so `中文'*引号*'中文` and `"引号**强调**"中文` pair, and so does a quote closed after a soft line break in the same paragraph. An unclosed quote (`中文"引号`) stays an opening quote until the closer arrives, which is the normal state of a streaming frame.
+A quote opens at the start of a block, after whitespace or after an opening bracket. Otherwise it closes at the end of a block, before whitespace or closing punctuation (`）」，。！？；：`), or after a non-CJK letter or number. Between other characters, quotes of each kind alternate. Pairing spans emphasis, strong, strikethrough, links and line breaks within a paragraph, heading, table cell or definition term. Each block starts with both quote kinds closed. An unclosed quote (`中文"引号`) stays an opening quote until its closer arrives, the normal state of a streaming frame.
+
+A single quote between CJK and a Latin letter or decade (such as `90s`) can be an apostrophe. The same applies to a quote before a decade followed by CJK. It opens only when no single quotation is open and a closer is available later in the block. Otherwise it becomes an apostrophe (`’`), as in `台北’s population` and `他写‘台北’s 夜景’为题`. While a frame streams, `用's` therefore shows an apostrophe until the closing quote of `用's'表示` arrives.
+
+To find an available closer, the plugin reads single quotes from right to left, skipping adjacent pairs. A definite closer adds to the count, and a definite opener uses one if available. Among the remaining marks, the scan skips possible apostrophes. Each other ambiguous quote uses an available closer or supplies one. This lets the quote between `好` and `然` close the mixed-language term in `他说'Python很好'然后走了`.
+
+Two adjacent straight single quotes close and reopen a single quotation, as in `把‘甲’‘乙’连起来`. When no single quotation is open, SmartyPants reads the two marks as a TeX closing double quote.
 
 Code spans, fenced code, raw HTML, math and images keep their straight quotes and count as neither whitespace nor CJK to a quote beside them (`中文"` + a code span + `"中文` pairs around the code). The pass only rewrites text nodes, never moves text between nodes and never moves a position, so incremental parsing can reuse a settled prefix.
 
@@ -243,7 +254,7 @@ Start with the smallest source that reproduces the issue and classify the differ
 
 1. Literal `**` or `~~` beside punctuation indicates delimiter recognition. Compare emphasis and strikethrough separately; `==` has a distinct parser.
 2. Extra spaces between scripts usually come from pangu. Remove only `pangu` from the selection and compare `textContent`.
-3. Curly quotes or changed dashes come from the `smartypants` plugin (the CJK quote pass for quotes touching CJK text, SmartyPants for the rest). Put command-line examples in code spans or fenced blocks when they must retain punctuation.
+3. Curly quotes or changed dashes come from the `smartypants` plugin (the CJK quote pass followed by SmartyPants). Put command-line examples in code spans or fenced blocks when they must retain punctuation.
 4. Visible source newlines come from `remark-breaks`; wrapping at the viewport edge comes from CSS.
 5. Missing glyphs or mismatched character heights are font fallback issues. Inspect the font actually used, not just the first family in the CSS declaration.
 

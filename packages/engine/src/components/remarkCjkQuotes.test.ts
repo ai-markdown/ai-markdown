@@ -83,6 +83,32 @@ describe('the display chain — quotes beside CJK text', () => {
     ["“他说：'引号'”", '“他说：‘引号’”'],
     ['中文"`code`"中文', '中文 “code” 中文'],
     ["中文'`code`'中文", '中文‘code’中文'],
+    ["台北's population", '台北’s population'],
+    ["中文's", '中文’s'],
+    ["東京's 夜景", '東京’s 夜景'],
+    ["他说台北's", '他说台北’s'],
+    ["``中文''", '“中文”'],
+    ["中文''", '中文”'],
+    ["he said ``中文''", 'he said “中文”'],
+    ['他说"甲\'\'又说"乙"。', '他说 “甲” 又说 “乙”。'],
+    ["中文'*90s*", '中文’90s'],
+    ["'90s的音乐", '’90s 的音乐'],
+    ["上世纪'90s的音乐", '上世纪’90s 的音乐'],
+    ["他写'台北's 夜景'为题", '他写‘台北’s 夜景’为题'],
+    ["术语're-entry'在此", '术语‘re-entry’在此'],
+    ["把'甲''乙'连起来", '把‘甲’‘乙’连起来'],
+    ["把'甲'**'乙'**连起来", '把‘甲’‘乙’连起来'],
+    ["选中'*90s*'标签", '选中‘90s’标签'],
+    ["写作'*90s𠮷*'即可", '写作‘90s𠮷’即可'],
+    ["按'S'键", '按‘S’键'],
+    ["用's'表示", '用‘s’表示'],
+    ["中文'90s", '中文’90s'],
+    ["台北 isn't", '台北 isn’t'],
+    ["我don't知道", '我 don’t 知道'],
+    ["台北's and 'word'", '台北’s and ‘word’'],
+    ["术语'[école](url)'在此", '术语‘école’在此'],
+    ['“甲\'\'又说"乙"。', '“甲” 又说 “乙”。'],
+    ["台北's 中文''", '台北’s 中文”'],
     // Latin prose: SmartyPants' output, unchanged by the pass — and the
     // apostrophes do not disturb the pair state of a CJK pair after them.
     ["it's", 'it’s'],
@@ -95,6 +121,26 @@ describe('the display chain — quotes beside CJK text', () => {
   ];
   test.each(cases)('%s', (input, expected) => {
     expect(renderText(input)).toBe(expected);
+  });
+
+  test.each([
+    ["他说'Python很好'然后走了", '他说‘Python很好’然后走了'],
+    ["使用'React组件'来渲染", '使用‘React组件’来渲染'],
+    ["称为'Git仓库'的东西", '称为‘Git仓库’的东西'],
+    ["这个'API接口'很好用", '这个‘API接口’很好用'],
+    ["叫'iPhone手机'吧", '叫‘iPhone手机’吧'],
+    ["选择'TypeScript版本'后", '选择‘TypeScript版本’后'],
+    ["在'main分支'上", '在‘main分支’上'],
+    ["台北's population and 他说'你好'然后", '台北’s population and 他说‘你好’然后'],
+    ["台北's 和 '甲'", '台北’s 和 ‘甲’'],
+    ["'80s和'90s的歌", '’80s和’90s的歌'],
+    ["我爱'90s音乐'了", '我爱‘90s音乐’了'],
+    ["他说'它是'OK'的'", '他说‘它是’OK’的’'],
+    ["这叫'rock'n'roll'吧", '这叫‘rock’n’roll’吧'],
+    ["写作'*90s𠮷*'即可", '写作‘90s𠮷’即可'],
+    ["𠮷'即", '𠮷‘即'],
+  ])('smartypants only: %s', (input, expected) => {
+    expect(renderText(input, [smartypants])).toBe(expected);
   });
 
   test('the pass alone leaves Latin-only quotes untouched for SmartyPants', () => {
@@ -177,11 +223,48 @@ describe('remarkCjkQuotes — scope', () => {
     expect(renderText('| 中文"引号" | b |\n| --- | --- |\n| c | d |')).toContain('中文 “引号”');
   });
 
+  test('a definite closer in another block cannot turn an apostrophe into an opener', () => {
+    const blocks = ["台北's", "word'下文"];
+    expect(renderText(blocks.join('\n\n'))).toBe(blocks.map((block) => renderText(block)).join('\n'));
+  });
+
+  test('decade boundaries and apostrophes read whole code points across leaves', () => {
+    expect(curlCjkQuotes("'90s𠮷")).toBe('’90s𠮷');
+    expect(curlCjkQuotes("𠮷'é")).toBe('𠮷’é');
+    // An astral Latin letter continues the word, so this is no decade.
+    expect(curlCjkQuotes("𠮷'90s𝼄")).toBe('𠮷‘90s𝼄');
+    expect(renderText("𠮷'*90s𠮷*'即可")).toBe('𠮷‘90s𠮷’即可');
+  });
+
+  test.each(['one text leaf', 'many text leaves'])('16,000-quote look-ahead scales linearly with %s', (layout) => {
+    const transform = remarkCjkQuotes();
+    const fastest = (count: number): number => {
+      const perLeaf = layout === 'one text leaf' ? count : 4;
+      const value = "台北's".repeat(perLeaf);
+      let best = Infinity;
+      for (let sample = 0; sample < 7; sample++) {
+        const children = Array.from({ length: count / perLeaf }, () => ({ type: 'text' as const, value }));
+        const tree: MdastRoot = { type: 'root', children: [{ type: 'paragraph', children }] };
+        const start = performance.now();
+        transform(tree);
+        best = Math.min(best, performance.now() - start);
+      }
+      return best;
+    };
+    // Eight times the input, with room for timer jitter, allocation and slower CI workers.
+    const baseline = fastest(2000);
+    expect(fastest(16000)).toBeLessThan(Math.max(25, 24 * baseline));
+  });
+
   test('positions are preserved and the original node is not mutated', () => {
-    const before = mdastOf('中文"引号"中文');
-    const after = mdastOf('中文"引号"中文', [remarkCjkQuotes]);
-    const textBefore = (before.children[0] as { children: Array<{ value: string; position: unknown }> }).children[0];
-    const textAfter = (after.children[0] as { children: Array<{ value: string; position: unknown }> }).children[0];
+    const tree = mdastOf('中文"引号"中文');
+    const paragraph = tree.children[0];
+    if (paragraph.type !== 'paragraph') throw new Error('expected a paragraph');
+    const textBefore = paragraph.children[0];
+    remarkCjkQuotes()(tree);
+    const textAfter = paragraph.children[0];
+    if (textAfter.type !== 'text' || textBefore.type !== 'text') throw new Error('expected text');
+    expect(textAfter).not.toBe(textBefore);
     expect(textAfter.value).toBe('中文“引号”中文');
     expect(textAfter.position).toEqual(textBefore.position);
     expect(textBefore.value).toBe('中文"引号"中文');
