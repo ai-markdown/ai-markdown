@@ -46,7 +46,10 @@ try {
   page.on('pageerror', (error) => failures.push(error.message));
   page.on('requestfailed', (request) => {
     if (/^http:\/\/localhost:600[78]\/(index|stories)\.json/.test(request.url())) {
-      failures.push(`${request.url()}: ${request.failure()?.errorText}`);
+      const reason = request.failure()?.errorText;
+      // The manager also probes the legacy index. Chromium can cancel it on reload.
+      if (new URL(request.url()).pathname === '/stories.json' && reason === 'net::ERR_ABORTED') return;
+      failures.push(`${request.url()}: ${reason}`);
     }
   });
   for (const [framework, port] of [
@@ -57,7 +60,11 @@ try {
     const entry = Object.values(index.entries).find((item) => item.title === 'Playground' && item.type === 'story');
     assert(entry, `${framework} playground must exist`);
     for (let attempt = 0; attempt < 2; attempt++) {
-      await page.goto(`http://localhost:6006/?path=/story/${framework}_${entry.id}&globals=autoStart:off`);
+      const [catalog] = await Promise.all([
+        page.waitForResponse(`http://localhost:${port}/index.json`),
+        page.goto(`http://localhost:6006/?path=/story/${framework}_${entry.id}&globals=autoStart:off`),
+      ]);
+      assert(catalog.ok() && (await catalog.json()).entries[entry.id], `Manager must load the ${framework} index`);
       await page
         .frameLocator(`iframe[src^="http://localhost:${port}/iframe.html"]`)
         .locator('#storybook-root table')
