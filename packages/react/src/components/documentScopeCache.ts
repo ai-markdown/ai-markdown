@@ -36,7 +36,7 @@
  * or its version has changed and the consumer is already scheduled to
  * re-render before those effects can be observed.
  * `documentScopeCache.interleave.test.tsx` drives the exact interleaving
- * above against the real scheduler and records the trace (`release R1`,
+ * above by flushing the release in a layout effect and records the trace (`release R1`,
  * `resolve R1`, `onEmpty R1`, `resolve R2`, `register R2`).
  *
  * The smooth-coordinator consumer also uses `useSyncExternalStore`, reading
@@ -44,7 +44,7 @@
  * eviction, and React's pre-subscription consistency check covers an eviction
  * between render and effects. Queue mutations that retain the scope do not
  * cause extra renders. `useDocumentSmoothStream.interleave.test.tsx` exercises
- * the real scheduler interleaving and verifies successor gating. New scope
+ * the same interleaving and verifies successor gating. New scope
  * types need equivalent protection against registering an evicted scope.
  */
 /** A cache of per-document scopes keyed by id. */

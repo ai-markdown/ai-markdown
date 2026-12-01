@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest';
-import { act, memo, startTransition, useContext, useEffect, useLayoutEffect, useState } from 'react';
+import { act, memo, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { AIMarkdownDocuments } from '../AIMarkdownDocuments';
 import { SmoothCoordinatorContext, type SmoothCoordinator } from './coordinator';
 import { useDocumentSmoothStream } from './useDocumentSmoothStream';
 
-// Real scheduler tasks are essential: act alone flushes away this interleaving.
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
 const created: SmoothCoordinator[] = [];
 const events: string[] = [];
 vi.mock('./coordinator', async (original) => {
@@ -44,6 +44,9 @@ const Chunk = memo(function Chunk({ name }: { name: string }) {
   useLayoutEffect(() => {
     commits[name] = (commits[name] ?? 0) + 1;
   });
+  useLayoutEffect(() => {
+    if (name === 'B') vi.runAllTicks();
+  }, [name]);
   const [content, setContent] = useState(name === 'C' ? '' : name);
   useEffect(() => {
     if (name === 'C') handle.content = setContent;
@@ -51,12 +54,6 @@ const Chunk = memo(function Chunk({ name }: { name: string }) {
   const output = useDocumentSmoothStream({ documentId: 'doc', content, streaming: name !== 'C' || content === '' });
   return <span data-chunk={name}>{output.content}</span>;
 });
-function ScheduleB() {
-  useLayoutEffect(() => {
-    startTransition(() => handle.phase(2));
-  }, []);
-  return null;
-}
 function Harness() {
   const [phase, setPhase] = useState(0);
   useEffect(() => {
@@ -65,17 +62,11 @@ function Harness() {
   return (
     <AIMarkdownDocuments>
       {phase === 0 && <Chunk name="A" />}
-      {phase === 1 && <ScheduleB />}
       {phase >= 2 && <Chunk name="B" />}
       {phase >= 3 && <Chunk name="C" />}
     </AIMarkdownDocuments>
   );
 }
-const settle = async (predicate: () => boolean) => {
-  const deadline = Date.now() + 5000;
-  while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(predicate(), events.join(' | ')).toBe(true);
-};
 let root: Root | undefined;
 let container: HTMLElement | undefined;
 afterEach(async () => {
@@ -89,16 +80,25 @@ test('eviction between render and effects preserves one queue and successor gati
   root = createRoot(container);
   await act(async () => root!.render(<Harness />));
   expect(created).toHaveLength(1);
-  handle.phase(1);
-  await settle(() => container!.textContent === 'B' && events.includes('empty 1'));
+  // Run A's deferred release in B's layout effect, before B registers its queue slot.
+  vi.useFakeTimers({ toFake: ['queueMicrotask'] });
+  try {
+    act(() => handle.phase(1));
+    act(() => handle.phase(2));
+    act(() => {
+      vi.runAllTicks();
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(container.textContent).toBe('B');
   const release = events.indexOf('release 1');
   const doomedRender = events.indexOf('resolve 1', release);
   expect(release).toBeGreaterThanOrEqual(0);
   expect(doomedRender, events.join(' | ')).toBeGreaterThan(release);
   expect(events.indexOf('empty 1'), events.join(' | ')).toBeGreaterThan(doomedRender);
 
-  handle.phase(3);
-  await settle(() => container!.querySelector('[data-chunk="C"]') !== null);
+  await act(async () => handle.phase(3));
   await act(async () => handle.content('C must wait'));
   const live = created.filter((scope) => scope.order.length > 0);
   expect(live, events.join(' | ')).toHaveLength(1);
@@ -111,6 +111,9 @@ test('eviction between render and effects preserves one queue and successor gati
   await act(async () => {
     live[0].markDone(live[0].order[0]);
   });
-  await settle(() => container!.querySelector('[data-chunk="C"]')!.textContent === 'C must wait');
+  await vi.waitFor(async () => {
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+    expect(container!.querySelector('[data-chunk="C"]')!.textContent).toBe('C must wait');
+  });
   expect(commits.B).toBe(before);
 });
