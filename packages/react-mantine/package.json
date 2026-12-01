@@ -115,9 +115,9 @@
   "devDependencies": {
     "@ai-markdown/react": "workspace:*",
     "@ai-markdown/storybook-kit": "workspace:*",
-    "@mantine/code-highlight": "^9.7.4",
-    "@mantine/core": "^9.7.4",
-    "@mantine/hooks": "^9.7.4",
+    "@mantine/code-highlight": "^9.8.2",
+    "@mantine/core": "^9.8.2",
+    "@mantine/hooks": "^9.8.2",
     "@tsdown/css": "0.23.0",
     "@types/node": "^25.9.9",
     "autoprefixer": "^10.6.2",
