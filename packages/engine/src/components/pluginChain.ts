@@ -19,6 +19,11 @@
  * @module components/pluginChain
  */
 
+import { GENERATING_IMAGE_STATUS } from './imageStatus';
+import { defaultHandlers, type State } from 'mdast-util-to-hast';
+import type { Image } from 'mdast';
+import type { Element } from 'hast';
+import { INCOMPLETE_IMAGE_PLACEHOLDER } from 'remend';
 import rehypeKatex from 'rehype-katex';
 import rehypeRawGuard from './rehypeRawGuard';
 import rehypeUnwrapImages from 'rehype-unwrap-images';
@@ -177,6 +182,22 @@ export function buildCoreRehypePlugins(
   ] as RehypePlugins;
 }
 
+function streamingImage(state: State, node: Image): Element {
+  const image = defaultHandlers.image(state, node);
+  if (node.url !== INCOMPLETE_IMAGE_PLACEHOLDER) return image;
+
+  // The standard handler has applied remark's HAST metadata. Keep the layout
+  // attributes, but reserve the element shape, image sources and status until completion.
+  image.tagName = 'img';
+  image.children = [];
+  for (const name of Object.keys(image.properties)) {
+    if (/^(?:src|srcset|data-?status)$/i.test(name)) delete image.properties[name];
+  }
+  image.properties.alt ??= '';
+  image.properties.dataStatus = GENERATING_IMAGE_STATUS;
+  return image;
+}
+
 /** Base remark-rehype options (before the standalone/coordinated handler
  *  merge that `MarkdownContent`'s pipeline memo layers on top). */
 export function buildCoreRemarkRehypeOptions(enableDefinitionList: boolean): RemarkRehypeOptions {
@@ -189,6 +210,7 @@ export function buildCoreRemarkRehypeOptions(enableDefinitionList: boolean): Rem
     // (`user-content-user-content-fn-x`).
     clobberPrefix: '',
     handlers: {
+      image: streamingImage,
       // Inject definition-list HAST handlers when the extension is active.
       ...(enableDefinitionList ? defListHastHandlers : {}),
     },

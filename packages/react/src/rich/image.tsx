@@ -1,6 +1,7 @@
 'use client';
 import {
   createElement,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -9,7 +10,9 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { useAIMarkdownDocument, useAIMarkdownTheme } from '@ai-markdown/react';
+import { useAIMarkdownDocument, useAIMarkdownTheme, type AIMarkdownColorScheme } from '@ai-markdown/react';
+import { GENERATING_IMAGE_STATUS } from '@ai-markdown/engine';
+import { GeneratingImage } from '../components/GeneratingImage';
 import { useImagePreview, type MarkdownImagePreviewOptions } from './imagePreview';
 export type { MarkdownImagePreviewOptions } from './imagePreview';
 const subscribeClient = () => () => {};
@@ -18,6 +21,9 @@ const serverSnapshot = () => false;
 import type { Element as HastElement } from 'hast';
 import {
   getImageGallery,
+  isGeneratingImage,
+  imageStatusIcon,
+  imageStatusText,
   imageIconPaths,
   defaultImageLabels,
   resolveLabels,
@@ -28,7 +34,7 @@ import {
   type ImageLoadStatus,
 } from '@ai-markdown/core/components';
 export type { ImageIconName, ImageLabels, LabelsOption } from '@ai-markdown/core/components';
-export type MarkdownImageProps = ComponentPropsWithoutRef<'img'> & { node?: HastElement };
+export type MarkdownImageProps = ComponentPropsWithoutRef<'img'> & { node?: HastElement; 'data-status'?: string };
 export interface ImageIconProps {
   className?: string;
   'aria-hidden'?: boolean;
@@ -89,11 +95,13 @@ export function createMarkdownImage({
 }: MarkdownImageOptions = {}) {
   const allowPreview = previewOption !== false;
   const previewOptions = typeof previewOption === 'object' ? previewOption : undefined;
-  return function MarkdownImage({ node: _node, ...props }: MarkdownImageProps) {
+  function ResolvedImage({
+    colorScheme,
+    labels,
+    ...props
+  }: MarkdownImageProps & { colorScheme: AIMarkdownColorScheme; labels: ImageLabels }) {
     const mounted = useSyncExternalStore(subscribeClient, clientSnapshot, serverSnapshot);
-    const { colorScheme } = useAIMarkdownTheme();
     const { scope: documentScope } = useAIMarkdownDocument();
-    const labels = resolveLabels(defaultImageLabels, configuredLabels);
     const image = useRef<HTMLImageElement>(null),
       trigger = useRef<HTMLButtonElement>(null);
     const [enabled, setEnabled] = useState(false),
@@ -133,16 +141,17 @@ export function createMarkdownImage({
       }
       return () => observer.disconnect();
     }, [props.src, props.srcSet, closePreview]);
+    // A cached image may have finished before hydration attached its load listener.
+    const attachImage = useCallback(
+      (element: HTMLImageElement | null) => {
+        image.current = element;
+        if (element?.complete && (props.src || props.srcSet)) setStatus(element.naturalWidth > 0 ? 'ready' : 'error');
+      },
+      [props.src, props.srcSet]
+    );
     useEffect(() => {
       const element = image.current;
-      if (element?.complete && (props.src || props.srcSet)) setStatus(element.naturalWidth > 0 ? 'ready' : 'error');
-    }, [props.src, props.srcSet, enabled]);
-    useEffect(() => {
-      const element = image.current;
-      if (!element || !enabled || status !== 'ready') {
-        setMulti(false);
-        return;
-      }
+      if (!element || !enabled || status !== 'ready') return;
       const scope =
         group === undefined ? documentScope : group === false ? element : (element.closest(group) ?? element);
       const gallery = getImageGallery(scope);
@@ -166,7 +175,7 @@ export function createMarkdownImage({
     const img = (
       <img
         {...props}
-        ref={image}
+        ref={attachImage}
         style={{ ...props.style, ...(mounted && status !== 'ready' ? { opacity: 0 } : {}) }}
         onLoad={(event) => {
           setStatus('ready');
@@ -181,11 +190,8 @@ export function createMarkdownImage({
     );
     const feedback = mounted && status !== 'ready' && (
       <span className="aimd-image-feedback" role={status === 'error' ? 'alert' : 'status'}>
-        <ImageIcon name={status === 'error' ? 'error' : 'placeholder'} icons={icons} />
-        <span>
-          {status === 'error' ? labels.loadFailed : labels.loading}
-          {status === 'error' && props.alt ? ` ${props.alt}` : ''}
-        </span>
+        <ImageIcon name={imageStatusIcon(status)} icons={icons} />
+        <span>{imageStatusText(status, labels, props.alt)}</span>
       </span>
     );
     const contents = (
@@ -221,6 +227,22 @@ export function createMarkdownImage({
         </span>
         {preview.element}
       </>
+    );
+  }
+
+  return function MarkdownImage({ node: _node, ...props }: MarkdownImageProps) {
+    const labels = resolveLabels(defaultImageLabels, configuredLabels);
+    const { colorScheme } = useAIMarkdownTheme();
+    return isGeneratingImage(props) ? (
+      <span className="aimd-image" data-color-scheme={colorScheme} data-status={GENERATING_IMAGE_STATUS}>
+        <GeneratingImage
+          alt={props.alt}
+          label={imageStatusText(GENERATING_IMAGE_STATUS, labels)}
+          icon={<ImageIcon name={imageStatusIcon(GENERATING_IMAGE_STATUS)} icons={icons} />}
+        />
+      </span>
+    ) : (
+      <ResolvedImage {...props} colorScheme={colorScheme} labels={labels} />
     );
   };
 }

@@ -63,6 +63,8 @@ Core 不会无脑重新导出 engine 的全部 API，也不处理 ReactNode、VN
 
 `sanitizeSchema` 是一个全局共享的只读默认单例；`extendSanitizeSchema` 会生成一份独立的深拷贝草稿。全新的对象或函数引用会向适配器传递配置变更的信号。在运行过程中就地修改正在使用的 Schema 对象是明确不受支持的违规行为。自定义框架组件依然被视为受信任的应用程序代码：Markdown 安全清洗器不会对其最终输出的 JSX/VNode 结果进行二次审查。
 
+`extendSanitizeSchema` 会合并 `attributes.img` 中多条 `dataStatus` 规则的允许值。追加裸字符串 `'dataStatus'` 会允许任何值。整体替换图片白名单时，只采用替换后保留的规则。
+
 <span id="smooth-controllers"></span>
 
 ## 平滑流式控制器

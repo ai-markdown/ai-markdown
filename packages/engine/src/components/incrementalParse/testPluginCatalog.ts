@@ -18,10 +18,8 @@
  * original prefixFreeze experiment did not cover (hole H2).
  */
 
-import { defListHastHandlers } from 'remark-definition-list';
-
 import { sanitizeSchema } from '../sanitizeSchema';
-import { buildCoreRehypePlugins, buildCoreRemarkPlugins } from '../pluginChain';
+import { buildCoreRehypePlugins, buildCoreRemarkPlugins, buildCoreRemarkRehypeOptions } from '../pluginChain';
 import { buildCrossChunkHandlers } from '../customMdastHandlers';
 import { highlight, definitionList, removeComments, smartypants, pangu } from '../../plugins/catalog';
 import type { AdvanceOptions } from './advanceIncrementalParse';
@@ -174,7 +172,7 @@ export function buildCrossChunkAdvanceOptions(
     allowDangerousHtml: true,
     clobberPrefix: '',
     handlers: {
-      ...(config?.defList ? defListHastHandlers : {}),
+      ...buildCoreRemarkRehypeOptions(config?.defList ?? false).handlers,
       ...buildCrossChunkHandlers(),
     },
     phantomFootnoteLabels,
@@ -214,7 +212,7 @@ export function buildAdvanceOptions(config: CatalogConfig): AdvanceOptions {
     allowDangerousHtml: true,
     clobberPrefix: '',
     handlers: {
-      ...(config.defList ? defListHastHandlers : {}),
+      ...buildCoreRemarkRehypeOptions(config.defList).handlers,
       ...(config.preserveOrphan ? { footnoteDefinition } : {}),
     },
     phantomFootnoteLabels: EMPTY_SET,

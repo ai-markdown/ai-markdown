@@ -1,0 +1,20 @@
+.aimd-image-generating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.25em 0.75em;
+  border: 1px solid var(--aimd-border, color-mix(in srgb, currentColor 15%, transparent));
+  border-radius: 999px;
+  background: var(--aimd-surface, color-mix(in srgb, currentColor 7%, transparent));
+  color: var(--aimd-text, inherit);
+  font-size: 0.875em;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+
+.aimd-image-generating svg,
+.aimd-image-generating .aimd-image-icon > svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}

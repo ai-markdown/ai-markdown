@@ -4,6 +4,8 @@
  * position (see `buildCoreRemarkPlugins`). The property currently holds by
  * construction; this test keeps it holding through future refactors.
  */
+import { GENERATING_IMAGE_STATUS } from './imageStatus';
+import { createRemendPreprocessor } from '../preprocessors/remend';
 import { describe, expect, test } from 'vitest';
 import { h } from 'hastscript';
 import rehypeKatex from 'rehype-katex';
@@ -16,6 +18,9 @@ import rehypeSanitize from 'rehype-sanitize';
 import remarkPangu from 'remark-pangu';
 import remarkSmartypants from './remarkSmartypants';
 import type { Root as HastRoot, RootContent as HastContent } from 'hast';
+import type { Root as MdastRoot } from 'mdast';
+import { toHast } from 'mdast-util-to-hast';
+import { visit } from 'unist-util-visit';
 import { buildCoreRehypePlugins, buildCoreRemarkPlugins, buildCoreRemarkRehypeOptions } from './pluginChain';
 import { rehypeUnwrapCrossChunkImages } from './rehypeUnwrapCrossChunkImages';
 import { parseStage, transformStage } from './markdown';
@@ -43,6 +48,88 @@ describe('buildCoreRemarkPlugins — user array order independence', () => {
     const c = buildCoreRemarkPlugins([pangu, smartypants, highlight]);
     expect(chainShape(b)).toEqual(chainShape(a));
     expect(chainShape(c)).toEqual(chainShape(a));
+  });
+});
+
+describe('streaming images in the sanitized tree', () => {
+  const repair = createRemendPreprocessor();
+  test.each([
+    ['![a', { alt: 'a', dataStatus: GENERATING_IMAGE_STATUS }],
+    ['![a](', { alt: 'a', dataStatus: GENERATING_IMAGE_STATUS }],
+    ['![a](x(y))', { alt: 'a', src: 'x(y)' }],
+    ['![a][r]\n\n[r]: /p', { alt: 'a', src: '/p' }],
+    ['![a][r]\n\n[r]: /p.png', { alt: 'a', src: '/p.png' }],
+    ['![diagram](/fig', { alt: 'diagram', dataStatus: GENERATING_IMAGE_STATUS }],
+    ['![diagram](/fig.png "Caption")', { src: '/fig.png', alt: 'diagram', title: 'Caption' }],
+    ['<img src="/fig.png" alt="diagram" data-status="other">', { src: '/fig.png', alt: 'diagram' }],
+  ] as const)('%s yields one unwrapped image', (content, properties) => {
+    const tree = transformStage(
+      parseStage({
+        children: repair(content),
+        remarkRehypeOptions: buildCoreRemarkRehypeOptions(false),
+        rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, ''),
+      })
+    );
+    expect(tree.children).toHaveLength(1);
+    const image = tree.children[0];
+    expect(image?.type === 'element' && image.tagName).toBe('img');
+    expect(image?.type === 'element' && image.properties).toEqual(properties);
+  });
+
+  test.each(['![a]', '![a](x(y)'])('%s remains literal text on this frame', (content) => {
+    const tree = transformStage(
+      parseStage({
+        children: repair(content),
+        remarkRehypeOptions: buildCoreRemarkRehypeOptions(false),
+        rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, ''),
+      })
+    );
+    expect(tree.children).toMatchObject([{ tagName: 'p', children: [{ type: 'text', value: content }] }]);
+  });
+
+  test.each([
+    ['![diagram](/fig', { dataStatus: GENERATING_IMAGE_STATUS }],
+    ['![diagram](/fig.png)', { src: '/fig.png' }],
+  ])('preserves remark image metadata on %s', (content, frameProperties) => {
+    const tree = transformStage(
+      parseStage({
+        children: repair(content),
+        remarkPlugins: [
+          () => (root: MdastRoot) => {
+            visit(root, 'image', (node) => {
+              node.data = { hProperties: { id: 'picture-1', width: 640, height: 480 } };
+            });
+          },
+        ],
+        remarkRehypeOptions: buildCoreRemarkRehypeOptions(false),
+        rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, ''),
+      })
+    );
+    expect(tree.children).toMatchObject([
+      { tagName: 'img', properties: { ...frameProperties, alt: 'diagram', id: 'picture-1', width: 640, height: 480 } },
+    ]);
+  });
+
+  test('keeps a generating image source-free even when a remark plugin supplies a replacement', () => {
+    const image = toHast(
+      {
+        type: 'image',
+        url: 'streamdown:incomplete-image',
+        alt: 'diagram',
+        data: {
+          hName: 'picture',
+          hChildren: [h('source', { srcSet: '/premature.png' })],
+          hProperties: { width: 640, src: '/preview.png', srcSet: '/preview@2x.png 2x', 'data-status': 'ready' },
+        },
+      },
+      buildCoreRemarkRehypeOptions(false)
+    );
+    expect(image).toEqual({
+      type: 'element',
+      tagName: 'img',
+      properties: { alt: 'diagram', width: 640, dataStatus: GENERATING_IMAGE_STATUS },
+      children: [],
+    });
   });
 });
 

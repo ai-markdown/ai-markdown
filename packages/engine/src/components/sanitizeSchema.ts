@@ -7,6 +7,7 @@
  * @module components/sanitizeSchema
  */
 
+import { GENERATING_IMAGE_STATUS } from './imageStatus';
 import cloneDeep from 'lodash-es/cloneDeep';
 import { defaultSchema } from 'rehype-sanitize';
 
@@ -98,6 +99,7 @@ export const sanitizeSchema: Schema = deepFreeze(
     tagNames: [...(defaultSchema.tagNames || []), 'mark', ...crossChunkTags],
     attributes: {
       ...defaultSchema.attributes,
+      img: [...(defaultSchema.attributes?.img ?? []), ['dataStatus', GENERATING_IMAGE_STATUS]],
       code: mergeClassNameAllowlist(defaultSchema.attributes?.code, ['math-inline', 'math-display']),
       'cross-chunk-link': ['identifier', 'label', 'referenceType', 'documentId', 'localUrl', 'localTitle'],
       'cross-chunk-image': ['identifier', 'label', 'referenceType', 'documentId', 'alt', 'localUrl', 'localTitle'],

@@ -67,12 +67,58 @@ const PREPROCESSORS = [createRemendPreprocessor()];
 
 该功能需要显式启用。未使用的修复代码能否从产物中移除，取决于发布构建和应用的打包器；请以实际构建结果判断体积变化。
 
-支持修复粗体、斜体、粗斜体、行内代码、删除线、链接、图片、Setext 标题歧义，以及零散 `>` 和 `~` 的误判。未完成的图片会被**丢弃**，不会渲染占位图。修复规则随依赖版本而变，虽然目标是保留完整 Markdown，升级时仍应测试典型的完整和不完整输入。
+支持修复粗体、斜体、粗斜体、行内代码、删除线、链接、图片、Setext 标题歧义，以及零散 `>` 和 `~` 的误判。修复规则随依赖版本变化，升级时应覆盖典型的完整和不完整输入。
 
 本库对原生 `remend` 的默认配置做了两项重要调整，其中一项支持覆盖，另一项为强制锁定：
 
 - `linkMode: 'text-only'`（可覆盖）：remend 默认使用 `streamdown:incomplete-link` 作为未完成链接的占位 URL，但本库会过滤未知协议。`text-only` 会在真实 URL 到达前显示普通文本；如果应用自行处理该占位协议，可以传入 `{ linkMode: 'protocol' }`。
 - `katex`/`inlineKatex`：**强制锁定关闭**（不可覆盖，且已从配置类型中移除）——内置的 LaTeX 预处理器始终优先运行，负责 `$`/`$$` 的处理以及未闭合 `$$` 尾部的截断。若两个处理器同时争夺对同一套数学分隔符的改写权，会相互干扰。
+
+### 流式图片
+
+在 remend 识别并输出未完成图片标记的帧中，引擎会输出带有原始 `alt`、`data-status="generating"` 且没有 `src` 的 `img` 节点。React 和 Vue 默认显示带图片图标和 **Generating…** 文案的胶囊。行内图片语法完整后，图片组件会收到经过清洗的 `src`，生成状态随之消失，浏览器即可开始下载。
+
+`![alt]` 可能是合法的快捷引用。在没有匹配定义的帧中，它显示为原文。含嵌套括号的地址也可能暂时显示为原文，例如 `![a](x(y)`，再收到一个 `)` 后才成为图片。引用式图片一旦获得合法定义就会收到 `src`，即使下一帧还会延长地址。
+
+自定义图片组件可以接管生成和完成两种图片状态。React 从图片 props 读取状态，Vue 从 `attrs` 读取。两者都可以使用 `@ai-markdown/core/components` 的 `isGeneratingImage` 判断状态，省去字符串比较。
+
+```tsx
+import AIMarkdown, { type AIMarkdownCustomComponents, createRemendPreprocessor } from '@ai-markdown/react';
+
+const preprocessors = [createRemendPreprocessor()];
+const components: AIMarkdownCustomComponents = {
+  img: ({ node: _node, ...props }) =>
+    props['data-status'] === 'generating' ? <span role="status">生成中…</span> : <img {...props} />,
+};
+
+<AIMarkdown content={streamed} contentPreprocessors={preprocessors} customComponents={components} />;
+```
+
+在 Vue 中，可通过组件的 `attrs` 读取状态。
+
+```vue
+<script setup>
+import { defineComponent, h } from 'vue';
+import { AIMarkdown, createRemendPreprocessor } from '@ai-markdown/vue';
+
+defineProps({ streamed: String });
+const preprocessors = [createRemendPreprocessor()];
+const components = {
+  img: defineComponent({
+    inheritAttrs: false,
+    setup(_, { attrs }) {
+      return () => (attrs['data-status'] === 'generating' ? h('span', { role: 'status' }, '生成中…') : h('img', attrs));
+    },
+  }),
+};
+</script>
+
+<template>
+  <AIMarkdown :content="streamed" :content-preprocessors="preprocessors" :components="components" />
+</template>
+```
+
+如需内置的下载中和加载失败反馈，从适配器的 `/components/image` 导入 `MarkdownImage` 并注册为图片组件，同时导入 `/components/styles.css`。要显示中文文案，可以注册 `createMarkdownImage({ labels: { generating: '生成中…' } })` 返回的组件。生成阶段也会采用自定义的 `placeholder` 图标，服务端就会输出 `.aimd-image[data-status="generating"]`。
 
 <span id="interactions-with-the-streaming-optimizations"></span>
 
@@ -86,7 +132,7 @@ const PREPROCESSORS = [createRemendPreprocessor()];
 ### 使用注意事项
 
 - **预处理器工厂函数仅创建一次**（声明在模块顶层作用域或使用 `useMemo`）。在每次渲染中临时调用工厂函数会破坏 `contentPreprocessors` 的稳定引用校验，导致每一帧都全量重跑整条流水线。
-- **在长文本输入下度量修补开销。** 传入的函数在每次内容更新时都会携带完整字符串调用 remend。当前依赖版本为 remend 1.3.1（包含了扫描算法调整）；早期的历史性能数据无法代表当前版本的真实开销。建议在真实的打字机节奏下，针对长篇文字、重度代码以及残缺行内语法进行充分的性能 Profile 分析。
+- **在长文本输入下度量修补开销。** 传入的函数在每次内容更新时都会携带完整字符串调用 remend。建议在真实的打字机节奏下，针对长篇文字、重度代码以及残缺行内语法进行充分的性能 Profile 分析。
 - **切勿应用于静态固定内容。** 如果一份正规文档本身就合法地以某种未闭合符号结尾（例如末尾刻意留了一个孤立的星号 `*`），它会被无差别强制闭合。请将该特性严格限定在流式交互 UI 中，或在 `streaming` 转为 false 时动态将其卸载（参考下文的状态切换模式）。
 - **修补逻辑在 `preprocessLaTeX` 之后执行**（它运行在调用方插槽中）。在极少数流式中间帧中，若尚未闭合的代码片段内部恰好包含了货币符号（如 `` `$100 and… ``），LaTeX 阶段可能会在反引号被修补闭合之前就抢先对 `$` 执行了转义——这仅仅是该单帧内的瞬时短暂现象；一旦真正的闭合反引号流出，格式便会自动自愈。
 

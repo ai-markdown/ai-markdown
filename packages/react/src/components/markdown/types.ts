@@ -24,7 +24,10 @@ export interface ExtraProps {
 /** Map tag names to user components or other tag names. */
 export type Components = {
   [Key in keyof JSX.IntrinsicElements]?:
-    ComponentType<JSX.IntrinsicElements[Key] & ExtraProps> | keyof JSX.IntrinsicElements;
+    | ComponentType<
+        JSX.IntrinsicElements[Key] & ExtraProps & (Key extends 'img' ? { 'data-status'?: string } : unknown)
+      >
+    | keyof JSX.IntrinsicElements;
 };
 
 /** Configuration for the {@link Markdown} component. */

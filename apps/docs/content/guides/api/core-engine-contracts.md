@@ -53,6 +53,8 @@ Apply `buildTransform`'s final URL policy to ordinary HAST before framework conv
 
 `sanitizeSchema` is a shared readonly default; `extendSanitizeSchema` creates an independent draft. New object/function identity signals configuration changes to adapters. In-place mutation of a schema already in use is unsupported. Custom framework components remain application code: the Markdown sanitizer does not inspect their output again.
 
+`extendSanitizeSchema` combines the allowed values of repeated `dataStatus` rules in `attributes.img`. Appending the bare string `'dataStatus'` allows any value. Replacing the image allowlist uses only the rules in the replacement.
+
 ## Smooth controllers
 
 The engine controller manages the visible prefix of one source; the core coordinator decides when a chunk receives its turn.

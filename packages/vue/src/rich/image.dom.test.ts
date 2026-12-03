@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { createApp, h, nextTick, ref, type App, type VNode } from 'vue';
-import { AIMarkdown } from '../AIMarkdown';
+import { AIMarkdown, createRemendPreprocessor } from '../index';
 import { AIMarkdownDocuments } from '../documents';
 import { MarkdownImage, createMarkdownImage } from './image';
 
@@ -53,6 +53,31 @@ const kinds = (scope: HTMLElement) =>
   [...scope.querySelectorAll('.aimd-image-cover [data-image-icon]')].map((icon) =>
     icon.getAttribute('data-image-icon')
   );
+
+test('renders the configured generating label and icon before loading the completed image', async () => {
+  const img = createMarkdownImage({
+    labels: { generating: '生成中…' },
+    icons: { placeholder: h('i', { 'data-custom-icon': '' }) },
+  });
+  const content = ref('Diagram ![arch](/diagram');
+  const contentPreprocessors = [createRemendPreprocessor()];
+  const { scope, settle } = await show(() =>
+    markdown(content.value, { streaming: true, contentPreprocessors, components: { img } })
+  );
+  const wrapper = scope.querySelector('.aimd-image[data-status="generating"]');
+  expect(wrapper?.querySelector(':scope > .aimd-image-generating')?.textContent).toBe('生成中…');
+  expect(wrapper?.hasAttribute('data-color-scheme')).toBe(false);
+  expect(scope.querySelector('.aimd-image-generating [data-custom-icon]')).not.toBeNull();
+  expect(scope.querySelector('img')).toBeNull();
+
+  content.value += '.png)';
+  await nextTick();
+  expect(scope.querySelector('.aimd-image-generating')).toBeNull();
+  expect(scope.querySelector('img')?.getAttribute('src')).toBe('/diagram.png');
+  expect(scope.querySelector('.aimd-image')?.getAttribute('data-status')).toBe('loading');
+  await settle();
+  expect(scope.querySelector('.aimd-image')?.getAttribute('data-status')).toBe('ready');
+});
 
 describe('image groups', () => {
   test('renderers that share a document id inside the wrapper form one gallery', async () => {

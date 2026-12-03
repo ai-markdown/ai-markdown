@@ -78,22 +78,7 @@ export declare const getMermaidMaxTextSize: (mermaid: MermaidInitTarget) => numb
 export declare const ensureMermaidInitialized: (mermaid: MermaidInitTarget, isDark: boolean) => void;
 type ImageActionIconName = 'rotateLeft' | 'rotateRight' | 'zoomIn' | 'zoomOut' | 'close' | 'prev' | 'next' | 'flipX' | 'flipY';
 type ImageIconName = 'placeholder' | 'error' | 'preview' | 'gallery' | ImageActionIconName;
-type ImageLoadStatus = 'loading' | 'ready' | 'error';
 export declare const imageIconPaths: Record<ImageIconName, readonly string[]>;
-interface ImageGalleryItem {
-    id: object;
-    src: string;
-    alt: string;
-    precedes: (other: object) => boolean;
-}
-interface ImageGallery {
-    items: () => readonly ImageGalleryItem[];
-    size: () => number;
-    subscribe: (listener: () => void) => () => void;
-    set: (item: ImageGalleryItem) => void;
-    remove: (id: object) => void;
-}
-export declare function getImageGallery(scope: object): ImageGallery;
 export declare const imageActionNames: readonly ImageActionIconName[];
 type LabelsOption<T> = Partial<T> | (() => Partial<T>);
 export declare function resolveLabels<T extends object>(defaults: T, option?: LabelsOption<T>): T;
@@ -120,6 +105,7 @@ interface DiagramLabels {
 }
 export declare const defaultDiagramLabels: Readonly<DiagramLabels>;
 interface ImageLabels extends Record<ImageActionIconName, string> {
+    generating: string;
     loading: string;
     loadFailed: string;
     open: (alt: string) => string;
@@ -275,6 +261,27 @@ export declare function lockImagePreviewScroll(target: {
         paddingRight?: string;
     };
 }, scrollbarWidth?: number): () => void;
+type ImageLoadStatus = 'loading' | 'ready' | 'error';
+type ImageStatus = 'generating' | ImageLoadStatus;
+export declare function isGeneratingImage(attrs: Readonly<Record<string, unknown>> | {
+    readonly 'data-status'?: unknown;
+}): boolean;
+export declare function imageStatusIcon(status: ImageStatus): ImageIconName;
+export declare function imageStatusText(status: ImageStatus, labels: ImageLabels, alt?: string): string;
+interface ImageGalleryItem {
+    id: object;
+    src: string;
+    alt: string;
+    precedes: (other: object) => boolean;
+}
+interface ImageGallery {
+    items: () => readonly ImageGalleryItem[];
+    size: () => number;
+    subscribe: (listener: () => void) => () => void;
+    set: (item: ImageGalleryItem) => void;
+    remove: (id: object) => void;
+}
+export declare function getImageGallery(scope: object): ImageGallery;
 interface ImageTransform {
     x: number;
     y: number;
@@ -492,4 +499,4 @@ export interface CodeRendererInput {
     active: boolean;
     resetKey: string;
 }
-export type { CodeBlockInput, CodeBlockLabels, CodeBlockOptions, CodeBlockPolicy, CodeBlockSnapshot, CodeFrame, CodeHighlightAdapter, CodeHighlightBackend, CodeHighlightInput, CodeHighlightRequest, CodeHighlightResult, CodeHighlightSnapshot, CodeHighlightToken, CodeLanguageResolver, CodeSource, DiagramAdapterOptions, DiagramEngine, DiagramEngineLoader, DiagramError, DiagramInput, DiagramLabels, DiagramRequest, DiagramState, DiagramView, ImageActionIconName, ImageGallery, ImageGalleryItem, ImageGeometry, ImageIconName, ImageLabels, ImageLoadStatus, ImagePointer, ImagePreviewAction, ImagePreviewHost, ImagePreviewOptions, ImagePreviewPhase, ImagePreviewState, ImageTransform, LabelsOption, MermaidInitTarget, PierreHighlightRuntime, PierreHighlightToken, PierreLiveTokenizer, SvgDiagramEngine, SvgRendererModule, TableExportReason, TableLabels, TableProjection };
+export type { CodeBlockInput, CodeBlockLabels, CodeBlockOptions, CodeBlockPolicy, CodeBlockSnapshot, CodeFrame, CodeHighlightAdapter, CodeHighlightBackend, CodeHighlightInput, CodeHighlightRequest, CodeHighlightResult, CodeHighlightSnapshot, CodeHighlightToken, CodeLanguageResolver, CodeSource, DiagramAdapterOptions, DiagramEngine, DiagramEngineLoader, DiagramError, DiagramInput, DiagramLabels, DiagramRequest, DiagramState, DiagramView, ImageActionIconName, ImageGallery, ImageGalleryItem, ImageGeometry, ImageIconName, ImageLabels, ImageLoadStatus, ImagePointer, ImagePreviewAction, ImagePreviewHost, ImagePreviewOptions, ImagePreviewPhase, ImagePreviewState, ImageStatus, ImageTransform, LabelsOption, MermaidInitTarget, PierreHighlightRuntime, PierreHighlightToken, PierreLiveTokenizer, SvgDiagramEngine, SvgRendererModule, TableExportReason, TableLabels, TableProjection };

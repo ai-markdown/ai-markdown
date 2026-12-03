@@ -25,29 +25,31 @@ React 目录包含 Playground、Basics、Customization、Streaming、Documents�
 
 React 是信息架构的参考基准。其目录划分了使用章节（Basics、Customization、Streaming 和 Documents）、可选集成、性能分析工具以及 QA 回归用例。QA 测试数量并不代表公开使用文档的篇幅多少。两种渲染器采用相同的章节顺序，并均提供 Introduction 和 Playground。Storybook 要求内联排序配置，因此每个预览环境都声明了该顺序；静态验收会对比生成的共享章节顺序以防止出现偏离。
 
-以下 19 个使用章节（包括 Playground）在两个目录中使用完全相同的标题。它们的示例数量可能不同，但访问者可以在切换框架时无需重新适应功能特性的归属位置。
+以下使用章节（包括 Playground）在两个目录中使用完全相同的标题。它们的示例数量可能不同，但访问者可以在切换框架时无需重新适应功能特性的归属位置。
 
-| 共享章节                            | 在 Vue 中可探索的行为                           |
-| ----------------------------------- | ----------------------------------------------- |
-| Playground                          | 编辑累积源文本与渲染开关                        |
-| Basics/Markdown Basics              | 语料库标题、强调、表格、任务列表与引用块        |
-| Basics/Math                         | 行内/块级 KaTeX 输出及其样式表要求              |
-| Basics/CJK & International Text     | 国际标点符号与强调测试装置                      |
-| Basics/Footnotes & Definition Lists | 独立脚注、反向链接与语义化定义列表              |
-| Basics/Engine Plugins               | 默认配置、仅高亮与空插件选择；响应式动态切换    |
-| Customization/Custom Components     | 映射组件、作用域插槽、属性透传与插槽优先级      |
-| Customization/Metadata              | 组件属性与插槽参数中的响应式元数据/流式上下文   |
-| Customization/URL Sanitization      | 默认不安全协议拦截与更严格的自定义 URL 策略     |
-| Customization/Content Preprocessors | 解析前的源码转换处理                            |
-| Customization/Orphan References     | 保留或隐藏未引用的定义，随后添加/移除其读取方   |
-| Streaming/Streaming Basics          | 累积语料重播、生产端完成、取消与替换            |
-| Streaming/Incremental Parsing       | 在快照与替换之间对比增量解析与全量解析          |
-| Streaming/Smooth Streaming          | 组合式排空、节奏控制、生产端完成与初始快照      |
-| Streaming/Streaming Cursor          | 自定义标记以及正文/代码/数学公式尾部过渡        |
-| Streaming/Turn Taking               | 完成或卸载前序片段以允许队列中的后序片段呈现    |
-| Streaming/Error Recovery            | 对比可选的 remend 修复与未修改的不完整 Markdown |
-| Documents/Cross-Chunk Coordination  | 迟到定义、重复脚注出现与有效反向链接            |
-| Documents/Definition Lifecycle      | 定义更新、移除、恢复与文档隔离                  |
+| 共享章节                            | 在 Vue 中可探索的行为                                    |
+| ----------------------------------- | -------------------------------------------------------- |
+| Playground                          | 编辑累积源文本与渲染开关                                 |
+| Basics/Markdown Basics              | 语料库标题、强调、表格、任务列表与引用块                 |
+| Basics/Math                         | 行内/块级 KaTeX 输出及其样式表要求                       |
+| Basics/CJK & International Text     | 国际标点符号与强调测试装置                               |
+| Basics/Footnotes & Definition Lists | 独立脚注、反向链接与语义化定义列表                       |
+| Basics/Engine Plugins               | 默认配置、仅高亮与空插件选择；响应式动态切换             |
+| Customization/Custom Components     | 映射组件、作用域插槽、属性透传与插槽优先级               |
+| Customization/Rich Components       | 注册富组件并自定义图片反馈                               |
+| Customization/Metadata              | 组件属性与插槽参数中的响应式元数据/流式上下文            |
+| Customization/URL Sanitization      | 默认不安全协议拦截与更严格的自定义 URL 策略              |
+| Customization/Content Preprocessors | 解析前的源码转换处理                                     |
+| Customization/Orphan References     | 保留或隐藏未引用的定义，随后添加/移除其读取方            |
+| Streaming/Streaming Basics          | 累积语料重播、生产端完成、取消与替换                     |
+| Streaming/Streaming Images          | 观察图片从生成胶囊变为已完成图片，也可通过自定义组件接管 |
+| Streaming/Incremental Parsing       | 在快照与替换之间对比增量解析与全量解析                   |
+| Streaming/Smooth Streaming          | 组合式排空、节奏控制、生产端完成与初始快照               |
+| Streaming/Streaming Cursor          | 自定义标记以及正文/代码/数学公式尾部过渡                 |
+| Streaming/Turn Taking               | 完成或卸载前序片段以允许队列中的后序片段呈现             |
+| Streaming/Error Recovery            | 对比可选的 remend 修复与未修改的不完整 Markdown          |
+| Documents/Cross-Chunk Coordination  | 迟到定义、重复脚注出现与有效反向链接                     |
+| Documents/Definition Lifecycle      | 定义更新、移除、恢复与文档隔离                           |
 
 共享的章节名称并不意味着适配器 API 完全相同。Vue 通过 props/作用域插槽接收元素上下文。独立 Vue 渲染器的 `preserveOrphanReferences` 默认为 `false`；在 `AIMarkdownDocuments` 内，容器的同名属性（默认 `true`）优先于每个片段自己的属性。React 也采用容器优先规则，但独立 React 渲染器的默认值为 `true`。平滑轮流呈现顺序即注册顺序，而 `documentIndex` 用于决定引用顺序。排空未完成的平滑流时，会暂留其最后一个推测性字素，直到后续追加内容或生产端完成信号对其进行确认。
 
@@ -61,7 +63,7 @@ React 是信息架构的参考基准。其目录划分了使用章节（Basics�
 | Performance Lab/Streaming Comparisons; Cross-Chunk Stress                                      | React 性能分析工具保留在 React 中。Vue 保留 Performance Lab/DOM Update 用于测量显式 DOM 提交耗时。                                                 |
 | QA（增量解析、光标、轮流呈现、状态隔离及其他回归用例）                                         | Vue 保留自身相关的回归用例与浏览器生命周期套件。共享的引擎正确性由引擎测试保证；单纯照搬 React 专用的检测工具并不能为 Vue 提供等价的覆盖。         |
 
-每个 Vue 使用章节均配有 Docs 说明。Controls 用于编辑有用的属性；按钮用于触发挂载后的生命周期转换。静态验收检查要求两个索引中均包含全部 19 个共享章节标题，因此偶发的目录结构偏离会导致验证失败。
+每个 Vue 使用章节均配有 Docs 说明。Controls 用于编辑有用的属性；按钮用于触发挂载后的生命周期转换。静态验收检查要求两个索引中均包含表中列出的共享章节标题，因此偶发的目录结构偏离会导致验证失败。
 
 <span id="compare-individual-examples"></span>
 
@@ -149,11 +151,11 @@ React 此前的 `Core/...` 侧边栏名称现在直接描述功能特性；组�
 ## 视觉回归
 
 构建静态站点后运行 `pnpm test:storybook:visual`，需要 Docker。本地与 CI 使用固定的
-Playwright 1.63.0 镜像、Linux amd64、浏览器、字体、语言和时区。20 张截图覆盖 React/Vue
-介绍页、Markdown 基础页与 Mantine 代码块，分别检查明暗主题和 1200px、390px 宽度。
+Linux amd64 镜像、Playwright 浏览器、字体、语言和时区。截图覆盖 React/Vue 介绍页、Markdown 基础页、Mantine 代码块和图片生成胶囊的静态帧，分别检查明暗主题和 1200px、390px 宽度。
 截图前等待字体加载；远程资源请求会使测试失败。
 
-有意修改界面时，运行 `pnpm test:storybook:visual --update-snapshots`，逐张检查
+仅更新图片生成态用例时，运行 `pnpm test:storybook:visual --grep image-generating --update-snapshots`。
+有意更新整套基线时，运行 `pnpm test:storybook:visual --update-snapshots`，逐张检查
 `tests/visual/baselines` 中的变化，再提交确认后的基线。不要仅为消除 CI 失败而更新截图。
 差异图保存在 `test-results/storybook-visual`，CI 会上传以便审查。升级 Playwright 时应同步
 更新镜像固定版本并复核基线。截图只覆盖代表性页面，与交互、键盘和可访问性检查配合使用。

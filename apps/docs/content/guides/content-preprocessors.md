@@ -48,7 +48,7 @@ An empty input bypasses the preprocessing call in the React adapter. A preproces
 
 ## Built-in optional: streaming tail repair (`createRemendPreprocessor`)
 
-While a response streams, the tail of the source is frequently mid-construct — `**bold` without its closer, an unterminated `` `code `` span, a half-typed `[link](url`. By default those frames render literally (asterisks and all) until the closing bytes arrive. The library ships an opt-in factory wrapping [`remend`](https://www.npmjs.com/package/remend) (the markdown-termination engine extracted from Vercel's Streamdown; zero-dependency, Apache-2.0) that completes the unterminated syntax so every frame renders styled:
+While a response streams, the tail of the source is frequently mid-construct — `**bold` without its closer, an unterminated `` `code `` span, a half-typed `[link](url`. By default those frames render literally (asterisks and all) until the closing bytes arrive. The library ships an opt-in factory wrapping [`remend`](https://www.npmjs.com/package/remend) (the markdown-termination engine extracted from Vercel's Streamdown; zero-dependency, Apache-2.0) that repairs recognized incomplete constructs:
 
 ```tsx
 import AIMarkdown, { createRemendPreprocessor } from '@ai-markdown/react';
@@ -61,12 +61,59 @@ const PREPROCESSORS = [createRemendPreprocessor()];
 
 The factory is opt-in at runtime. Whether unused repair code is removed from a particular application bundle depends on the published build and the consuming bundler; inspect the built bundle before claiming a size reduction.
 
-What it repairs: bold/italic/bold-italic, inline code, strikethrough, links, images (incomplete images are **dropped**, not placeholder-rendered), setext-heading ambiguity, stray `>`/`~` false positives. It is intended to preserve already complete Markdown, but its repair rules are dependency-version-specific. Keep representative completed and intentionally incomplete inputs in your integration checks when upgrading it.
+What it repairs: bold/italic/bold-italic, inline code, strikethrough, links, images, setext-heading ambiguity, stray `>`/`~` false positives. It is intended to preserve already complete Markdown, but its repair rules are dependency-version-specific. Keep representative completed and intentionally incomplete inputs in your integration checks when upgrading it.
 
 Two defaults differ from stock `remend`, one overridable and one not:
 
 - `linkMode: 'text-only'` (overridable) — remend's own default substitutes a `streamdown:incomplete-link` placeholder URL for half-streamed links, but this library's URL sanitizer strips unknown protocols, which would leave a dead `<a>` for the duration of the stream. Text-only renders the link text plainly until the real URL arrives. Pass `{ linkMode: 'protocol' }` if you handle the placeholder scheme yourself.
 - `katex`/`inlineKatex`: forced **off** (not overridable, removed from the option type) — the built-in LaTeX preprocessor runs first and already owns `$`/`$$` handling, including truncating unclosed `$$` tails. Two writers on the same delimiters would fight.
+
+### Streaming images
+
+On frames where remend recognizes an unfinished image and emits its marker, the engine produces an `img` node with the original `alt`, `data-status="generating"`, and no `src`. React and Vue show an image icon beside **Generating…** in a pill. Once the inline image syntax is complete, the image component receives the sanitized `src`, the generating attribute disappears, and the browser can start the download.
+
+A frame ending in `![alt]` can be a valid shortcut reference. It displays as source text when it has no matching definition. A destination with nested parentheses can also display as source text, as in `![a](x(y)`, until the next `)` completes the image. A reference-style image receives its `src` as soon as its definition is valid, even if the next frame extends the URL.
+
+Custom image renderers can handle both generating and complete images. Read the attribute from React props or Vue `attrs`. Both can use `isGeneratingImage` from `@ai-markdown/core/components` to avoid a literal string comparison.
+
+```tsx
+import AIMarkdown, { type AIMarkdownCustomComponents, createRemendPreprocessor } from '@ai-markdown/react';
+
+const preprocessors = [createRemendPreprocessor()];
+const components: AIMarkdownCustomComponents = {
+  img: ({ node: _node, ...props }) =>
+    props['data-status'] === 'generating' ? <span role="status">Generating…</span> : <img {...props} />,
+};
+
+<AIMarkdown content={streamed} contentPreprocessors={preprocessors} customComponents={components} />;
+```
+
+In Vue, an image component can read the attribute from `attrs`.
+
+```vue
+<script setup>
+import { defineComponent, h } from 'vue';
+import { AIMarkdown, createRemendPreprocessor } from '@ai-markdown/vue';
+
+defineProps({ streamed: String });
+const preprocessors = [createRemendPreprocessor()];
+const components = {
+  img: defineComponent({
+    inheritAttrs: false,
+    setup(_, { attrs }) {
+      return () =>
+        attrs['data-status'] === 'generating' ? h('span', { role: 'status' }, 'Generating…') : h('img', attrs);
+    },
+  }),
+};
+</script>
+
+<template>
+  <AIMarkdown :content="streamed" :content-preprocessors="preprocessors" :components="components" />
+</template>
+```
+
+For built-in loading and error feedback, register `MarkdownImage` from the adapter’s `/components/image` entry and import `/components/styles.css`. To translate the chip, register `createMarkdownImage({ labels: { generating: '生成中…' } })` as the image component. Its `placeholder` icon option also applies during generation. The rich component exposes `.aimd-image[data-status="generating"]` during SSR.
 
 ### Interactions with the streaming optimizations
 
@@ -76,7 +123,7 @@ Two defaults differ from stock `remend`, one overridable and one not:
 ### Footguns
 
 - **Create the preprocessor once** (module scope or `useMemo`). A fresh factory call per render defeats `contentPreprocessors`' stable-value memoization and re-runs the whole pipeline every frame.
-- **Measure repair cost over the whole input.** The caller slot invokes remend with the complete string on each update. The current dependency is remend 1.3.1, which includes scanning changes; older timing anecdotes do not establish its present cost. Profile long prose, code-heavy input, and incomplete inline syntax under your actual reveal cadence.
+- **Measure repair cost over the whole input.** The caller slot invokes remend with the complete string on each update. Profile long prose, code-heavy input, and incomplete inline syntax under your actual reveal cadence.
 - **Don't apply it to static content.** A document that legitimately ends inside an unterminated marker (a trailing lone `*`) gets it closed. Reserve it for streaming UIs, or swap it out when `streaming` flips false (see the streaming-state pattern below).
 - **Repair runs after `preprocessLaTeX`** (it lives in the caller slot). In the rare mid-stream frame where an unterminated code span contains currency (`` `$100 and… ``), the LaTeX pass may escape the `$` before the span is closed by the repair — a transient artifact on that frame only; it self-heals when the real closing backtick streams in.
 

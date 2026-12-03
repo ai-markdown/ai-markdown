@@ -112,6 +112,19 @@ export function extendSanitizeSchema(modifier: (draft: SanitizeSchema) => Saniti
   // math/language className regexes into `{}` and corrupt sanitize
   // semantics.
   const draft = cloneDeep(sanitizeSchema);
-  const result = modifier(draft);
-  return result ?? draft;
+  const schema = modifier(draft) ?? draft;
+  const img = schema.attributes?.img;
+  if (!img) return schema;
+
+  // hast-util-sanitize uses the first matching rule. Combine only explicit
+  // image status rules so extensions can append application-specific values.
+  const isStatus = (rule: (typeof img)[number]) => (typeof rule === 'string' ? rule : rule[0]) === 'dataStatus';
+  const rules = img.filter(isStatus);
+  if (rules.length < 2) return schema;
+
+  const unrestricted = rules.some((rule) => typeof rule === 'string' || rule.length === 1);
+  const merged: (typeof img)[number] = unrestricted
+    ? 'dataStatus'
+    : ['dataStatus', ...new Set(rules.flatMap((rule) => rule.slice(1)))];
+  return { ...schema, attributes: { ...schema.attributes, img: [...img.filter((rule) => !isStatus(rule)), merged] } };
 }

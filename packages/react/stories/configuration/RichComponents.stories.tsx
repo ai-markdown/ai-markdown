@@ -1,3 +1,8 @@
+import { createRemendPreprocessor } from '@ai-markdown/react';
+import {
+  checkBuiltinChipSizes,
+  checkRichGeneratingChip,
+} from '@ai-markdown/storybook-kit/common/generatingImageChecks';
 import AIMarkdown from '@ai-markdown/react';
 import {
   MarkdownCodeBlock,
@@ -16,6 +21,7 @@ import {
   CODE_HIGHLIGHT_EXAMPLE,
   RICH_COMPONENTS_EXAMPLE,
   IMAGE_GALLERY_EXAMPLE,
+  GENERATING_IMAGE,
 } from '@ai-markdown/storybook-kit/common/richComponents';
 import { baseReactMeta, type ReactMeta, type ReactStory } from '../_shared/meta';
 const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: MarkdownTable };
@@ -132,4 +138,36 @@ export const ImageLoadError: ReactStory = {
       description: { story: 'An intentionally unavailable image demonstrates the error icon and accessible fallback.' },
     },
   },
+};
+
+const GeneratingImage = createMarkdownImage({
+  labels: { generating: '生成中…' },
+  icons: {
+    placeholder: (
+      <span aria-hidden="true" data-generating-icon>
+        ✦
+      </span>
+    ),
+  },
+});
+export const ImageGenerating: ReactStory = {
+  args: {
+    content: GENERATING_IMAGE,
+    streaming: true,
+    contentPreprocessors: [createRemendPreprocessor()],
+    customComponents: { img: GeneratingImage },
+  },
+  play: ({ canvasElement }) => checkRichGeneratingChip(canvasElement),
+};
+
+export const BuiltinGeneratingIcons: ReactStory = {
+  args: { content: GENERATING_IMAGE, streaming: true, contentPreprocessors: [createRemendPreprocessor()] },
+  render: (args) => (
+    <>
+      <AIMarkdown {...args} customComponents={{}} />
+      <AIMarkdown {...args} customComponents={{ img: MarkdownImage }} />
+    </>
+  ),
+  parameters: { chromatic: { disableSnapshot: true } },
+  play: ({ canvasElement }) => checkBuiltinChipSizes(canvasElement),
 };

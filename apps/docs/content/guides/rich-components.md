@@ -103,7 +103,7 @@ The preview uses the browser's selected `currentSrc` (or sanitized `src`), prese
 
 ### Image icons and galleries
 
-The thumbnail shows a placeholder while loading and an error surface if loading fails. Its `alt` text remains available. Ready images show a preview icon on hover or keyboard focus: Lucide `image-play` for one image and `gallery-thumbnails` for a gallery. Loading and error states use `image` and `image-off` respectively.
+The thumbnail shows a placeholder while loading and an error surface if loading fails. Its `alt` text remains available. Ready images show a preview icon on hover or keyboard focus: Lucide `image-play` for one image and `gallery-thumbnails` for a gallery. Generation and loading use the Lucide `image` icon (the `placeholder` option). Errors use `image-off`.
 
 Configure semantic icons once, then register the returned component directly:
 
@@ -151,7 +151,7 @@ The values shown are the defaults; every entry is optional. `onOpenChange` runs 
 
 Import the optional component stylesheet to get the supplied fullscreen preview layout, or provide equivalent styles for `.aimd-image-preview-*`.
 
-The optional stylesheet exposes `.aimd-image`, `.aimd-image-cover`, `.aimd-image-feedback` and `.aimd-image-icon`. After hydration, thumbnail state is available as `data-status="loading|ready|error"`. Business styles can override these selectors without wrapping the Markdown component.
+The optional stylesheet exposes `.aimd-image`, `.aimd-image-cover`, `.aimd-image-feedback` and `.aimd-image-icon`. An incomplete streaming image renders `.aimd-image[data-status="generating"]` around the chip during SSR. Once the URL completes, the mounted thumbnail exposes `loading`, `ready` or `error` on that same class. Business styles can override these selectors without wrapping the Markdown component.
 
 ## Table export
 
@@ -185,7 +185,9 @@ const Code = createMarkdownCodeBlock({
   labels: { copy: '复制代码', copied: '已复制', copyFailed: '复制失败', expand: '展开', collapse: '收起' },
   diagramLabels: { waiting: '等待图表…', retry: '重试' },
 });
-const Image = createMarkdownImage({ labels: { loading: '图片加载中…', open: (alt) => `预览图片：${alt}` } });
+const Image = createMarkdownImage({
+  labels: { generating: '生成中…', loading: '图片加载中…', open: (alt) => `预览图片：${alt}` },
+});
 const Table = createMarkdownTable({ labels: { copy: '复制表格', download: '下载 CSV' } });
 ```
 
@@ -234,8 +236,11 @@ A `pre` override owns ordinary fenced code. A separate `code` override still app
 | Render a Mermaid diagram         | `createDiagramController`                                                       |
 | Call Mermaid next to our diagram | `mermaidRenderQueue`, `ensureMermaidInitialized`, `getMermaidMaxTextSize`       |
 | Export a table                   | `projectTable`, `serializeTable`                                                |
+| Render image status              | `ImageStatus`, `isGeneratingImage`, `imageStatusIcon`, `imageStatusText`        |
 | Group images                     | `getImageGallery`                                                               |
 | Preview an image                 | `createImagePreviewController`, `imageTransformStyle`, `lockImagePreviewScroll` |
+
+An image adapter calls `isGeneratingImage(attrs)` before rendering a thumbnail. When it returns true, render the status chip with the icon and text from `imageStatusIcon` and `imageStatusText`. Start image loading when the destination arrives.
 
 ### Append or rewrite
 

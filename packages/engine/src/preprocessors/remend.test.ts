@@ -32,10 +32,8 @@ describe('createRemendPreprocessor', () => {
     expect(protocolRepair('See [the docs](https://exa')).toContain('streamdown:incomplete-link');
   });
 
-  test('drops incomplete images entirely', () => {
-    const out = repair('Diagram ![arch](https://exa');
-    expect(out).not.toContain('![');
-    expect(out).not.toContain('arch');
+  test('marks the unfinished image and preserves its alt text', () => {
+    expect(repair('Diagram ![arch](https://exa')).toBe('Diagram ![arch](streamdown:incomplete-image)');
   });
 
   test('never touches math tails — $ handling belongs to preprocessLaTeX', () => {

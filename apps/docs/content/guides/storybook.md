@@ -21,7 +21,7 @@ The React catalog contains Playground, Basics, Customization, Streaming, Documen
 
 React is the reference for the information architecture. Its catalog separates usage chapters (Basics, Customization, Streaming and Documents), optional integrations, performance instruments and QA regressions. A QA test count is not a measure of how much public usage documentation exists. Both renderers use the same chapter order and provide an Introduction and Playground. Storybook requires inline sort configuration, so each preview declares that order; static acceptance compares the resulting shared chapter sequence to prevent drift.
 
-The following 19 usage chapters, including Playground, exist under identical titles in both catalogs. Their example counts can differ, but a visitor can switch frameworks without relearning where a capability lives.
+The following usage chapters, including Playground, exist under identical titles in both catalogs. Their example counts can differ, but a visitor can switch frameworks without relearning where a capability lives.
 
 | Shared chapter                      | Behavior to explore in Vue                                                   |
 | ----------------------------------- | ---------------------------------------------------------------------------- |
@@ -32,11 +32,13 @@ The following 19 usage chapters, including Playground, exist under identical tit
 | Basics/Footnotes & Definition Lists | Standalone footnotes, backlinks and semantic definition lists                |
 | Basics/Engine Plugins               | Defaults, highlight-only and empty plugin selections; reactive switching     |
 | Customization/Custom Components     | Mapped components, scoped slots, attribute forwarding and slot precedence    |
+| Customization/Rich Components       | Register rich components and customize image feedback                        |
 | Customization/Metadata              | Reactive metadata/streaming context in component props and slot arguments    |
 | Customization/URL Sanitization      | Default unsafe-scheme blocking and a stricter custom URL policy              |
 | Customization/Content Preprocessors | Source transformation before parsing                                         |
 | Customization/Orphan References     | Preserve or hide an uncited definition, then add/remove its reader           |
 | Streaming/Streaming Basics          | Accumulated corpus replay, producer completion, cancellation and replacement |
+| Streaming/Streaming Images          | Watch the generating pill become an image and try a custom image renderer    |
 | Streaming/Incremental Parsing       | Compare incremental/full parsing across snapshots and replacement            |
 | Streaming/Smooth Streaming          | Composable flush, pacing, producer completion and initial snapshots          |
 | Streaming/Streaming Cursor          | Custom marker and prose/code/math tail transitions                           |
@@ -57,7 +59,7 @@ The remaining React chapters have explicit framework or verification responsibil
 | Performance Lab/Streaming Comparisons; Cross-Chunk Stress                                      | React profiling instruments remain in React. Vue retains Performance Lab/DOM Update for explicit DOM commit measurement.                                                                                           |
 | QA (incremental parsing, cursor, turn-taking, state isolation and other regressions)           | Vue keeps its own relevant regressions and browser lifecycle suite. Shared engine correctness stays in engine tests; copying React-only instrumentation would not add equivalent Vue coverage.                     |
 
-Each Vue usage chapter has a Docs description. Controls edit useful props; buttons exercise mounted lifecycle transitions. The static acceptance check requires all 19 shared chapter titles in both indexes, so accidental catalog drift fails verification.
+Each Vue usage chapter has a Docs description. Controls edit useful props; buttons exercise mounted lifecycle transitions. The static acceptance check requires the listed shared chapter titles in both indexes, so accidental catalog drift fails verification.
 
 ### Compare individual examples
 
@@ -125,12 +127,11 @@ The build command first builds the public packages, then clears `storybook-stati
 ## Visual regression
 
 After building the static export, run `pnpm test:storybook:visual`. Docker is required:
-local runs and CI use the same pinned Playwright 1.63.0 image, Linux amd64, browser,
-fonts, locale and time zone. Twenty screenshots cover React/Vue introductions,
-Markdown basics and Mantine code in light/dark themes at 1200px and 390px widths.
+local runs and CI use the same pinned Linux amd64 image, Playwright browser, fonts, locale and time zone. The suite covers React/Vue introductions, Markdown basics, Mantine code and the static image-generation chips in light/dark themes at 1200px and 390px widths.
 Remote assets fail the test, and fonts must finish loading before capture.
 
-For an intentional UI change, run `pnpm test:storybook:visual --update-snapshots`,
+To update only the image-generation cases, run `pnpm test:storybook:visual --grep image-generating --update-snapshots`.
+For an intentional UI change across the suite, run `pnpm test:storybook:visual --update-snapshots`,
 inspect every changed PNG in `tests/visual/baselines`, then commit the reviewed images.
 Never update baselines just to clear CI. Failures write actual/expected/diff images to
 `test-results/storybook-visual`; CI uploads them for review. Update the image pin and

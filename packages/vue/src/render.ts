@@ -1,5 +1,7 @@
 import { Fragment, h, isVNode, cloneVNode, type VNodeChild, type Slots } from 'vue';
 import type { Element, Root, RootContent } from 'hast';
+import { isGeneratingImage } from '@ai-markdown/core/components';
+import { generatingImage } from './generatingImage';
 import { find, html, svg } from 'property-information';
 import { visit } from 'unist-util-visit';
 import { cloneHastForRender } from '@ai-markdown/core';
@@ -237,9 +239,10 @@ function convertTree(tree: Root, options: RenderOptions, keyed: boolean): VNodeC
     // prop is an attribute to Vue and falls through to the component's root
     // element: SSR would emit `streaming="true"` and `[object Object]` for
     // `node` and `metadata`.
-    return component
-      ? h(component, { ...properties, ...contextProps(component, context) }, { default: () => children })
-      : h(node.tagName, node.tagName === 'pre' ? { tabindex: 0, ...properties } : properties, children);
+    if (component)
+      return h(component, { ...properties, ...contextProps(component, context) }, { default: () => children });
+    if (node.tagName === 'img' && isGeneratingImage(properties)) return generatingImage(String(properties.alt ?? ''));
+    return h(node.tagName, node.tagName === 'pre' ? { tabindex: 0, ...properties } : properties, children);
   }
   function convert(node: RootContent, inSvg = false): VNodeChild {
     if (node.type === 'text') return node.value;

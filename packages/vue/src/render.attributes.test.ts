@@ -5,15 +5,18 @@
 // maps of the element under test; the client cases inspect the VNode props
 // `renderTree` builds.
 import { describe, it, expect } from 'vitest';
-import { createSSRApp, h, type VNode } from 'vue';
+import { createSSRApp, defineComponent, h, type VNode } from 'vue';
 import { renderToString } from '@vue/server-renderer';
-import { createElement } from 'react';
+import { isGeneratingImage } from '@ai-markdown/core/components';
+import { createElement, type ComponentPropsWithoutRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ReactAIMarkdown from '@ai-markdown/react';
-import { defaultUrlTransform, sanitizeSchema } from '@ai-markdown/engine';
+import { MarkdownImage as ReactMarkdownImage } from '@ai-markdown/react/components/image';
+import { createRemendPreprocessor, defaultUrlTransform, sanitizeSchema } from '@ai-markdown/engine';
 import type { Root } from 'hast';
 import { renderTree } from './render';
 import { AIMarkdown, extendSanitizeSchema } from './index';
+import { MarkdownImage as VueMarkdownImage } from './rich/image';
 
 /** The default schema plus what the raw-HTML cases below need: inline svg,
  * `area` (for `coords`), `srcSet` on images, `style` everywhere and a few
@@ -34,6 +37,44 @@ const vueSSR = (content: string, extra: Record<string, unknown> = {}) =>
   renderToString(createSSRApp({ render: () => h(AIMarkdown, { content, documentId: 'd', ...extra }) }));
 const reactSSR = (content: string, extra: Record<string, unknown> = {}) =>
   renderToStaticMarkup(createElement(ReactAIMarkdown, { content, documentId: 'd', ...extra }));
+
+it('renders the default generating chip in both adapters and lets img overrides handle the same frames', async () => {
+  const opts = { contentPreprocessors: [createRemendPreprocessor()] };
+  const partial = '![diagram](/fig';
+  for (const html of [reactSSR(partial, opts), await vueSSR(partial, opts)]) {
+    expect(html).toContain('aimd-image-generating');
+    expect(html).toContain('role="status"');
+    expect(html).toContain('Generating…');
+    expect(html).toContain('<svg');
+    expect(html).not.toContain('<img');
+  }
+
+  for (const content of [partial, partial + '.png)']) {
+    const html = [
+      reactSSR(content, {
+        ...opts,
+        customComponents: {
+          img: (props: ComponentPropsWithoutRef<'img'> & { 'data-status'?: string }) =>
+            createElement('output', { title: props.alt }, isGeneratingImage(props) ? 'generating' : props.src),
+        },
+      }),
+      await vueSSR(content, {
+        ...opts,
+        components: {
+          img: defineComponent({
+            inheritAttrs: false,
+            setup(_, { attrs }) {
+              return () =>
+                h('output', { title: attrs.alt }, isGeneratingImage(attrs) ? 'generating' : String(attrs.src));
+            },
+          }),
+        },
+      }),
+    ];
+    for (const result of html)
+      expect(result).toContain(`<output title="diagram">${content === partial ? 'generating' : '/fig.png'}</output>`);
+  }
+});
 
 /** Attributes of the first `<tag>` in `html`, order-independent. HTML
  * attribute names are case-insensitive (React emits `srcSet`, Vue
@@ -64,6 +105,33 @@ async function same(content: string, tag: string, extra: Record<string, unknown>
   expect(vue).toEqual(react);
   return vue;
 }
+
+it('renders the rich generating status during SSR before mounting an image', async () => {
+  const options = { contentPreprocessors: [createRemendPreprocessor()] };
+  const partial = '![diagram](/fig';
+  const react = reactSSR(partial, { ...options, colorScheme: 'dark', customComponents: { img: ReactMarkdownImage } });
+  const vue = await vueSSR(partial, { ...options, components: { img: VueMarkdownImage } });
+  for (const html of [react, vue]) {
+    expect(html).toMatch(
+      /<span class="aimd-image"[^>]*data-status="generating"[^>]*><span class="aimd-image-generating"/
+    );
+    expect(html).not.toContain('<img');
+  }
+  expect(react).toMatch(/class="aimd-image"[^>]*data-color-scheme="dark"/);
+  expect(vue).not.toMatch(/class="aimd-image"[^>]*data-color-scheme=/);
+});
+
+it.each([
+  ['React', reactSSR, { customComponents: { img: ReactMarkdownImage } }],
+  ['Vue', vueSSR, { components: { img: VueMarkdownImage } }],
+] as const)('%s MarkdownImage forwards a status allowed by the application schema', async (_, render, components) => {
+  const schema = extendSanitizeSchema((draft) => {
+    draft.attributes!.img!.push(['dataStatus', 'archived']);
+  });
+  const content = '<img alt="diagram" src="/fig.png" data-status="archived">';
+  const html = await render(content, { sanitizeSchema: schema, ...components });
+  expect(attributes(html, 'img')).toMatchObject({ src: '/fig.png', 'data-status': 'archived' });
+});
 
 describe('SSR attribute mapping matches the React adapter', () => {
   it('renders GFM task-list checkboxes as bare boolean attributes', async () => {

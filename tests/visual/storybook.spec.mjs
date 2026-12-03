@@ -8,6 +8,29 @@ const cases = [
   ['vue-introduction', 'vue', 'introduction--docs', 'docs', '.aim-docs-code'],
   ['react-markdown', 'react', 'basics-markdown-basics--overview', 'story', '.task-list-item'],
   ['vue-markdown', 'vue', 'basics-markdown-basics--gfm', 'story', '.task-list-item'],
+  ...['react', 'vue'].flatMap((framework) => [
+    [
+      framework + '-image-generating-default',
+      framework,
+      'streaming-streaming-images--default-chip',
+      'story',
+      '.aimd-image-generating',
+    ],
+    [
+      framework + '-image-generating-rich',
+      framework,
+      'customization-rich-components--image-generating',
+      'story',
+      '[data-generating-icon]',
+    ],
+  ]),
+  [
+    'mantine-image-generating-default',
+    'react',
+    'integrations-mantine-rich-components--default-generating-chip',
+    'story',
+    '.aimd-image-generating',
+  ],
   ['mantine-code', 'react', 'integrations-mantine-code-blocks--json-pretty-print', 'story', '.hljs-string'],
 ];
 for (const [name, framework, id, mode, ready] of cases) {
