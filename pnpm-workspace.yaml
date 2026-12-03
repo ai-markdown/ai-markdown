@@ -63,10 +63,13 @@ overrides:
   source-map-js@>=1.0.0 <1.2.2: '>=1.2.2 <2'
   vite@>=8.2.0 <8.2.4: '>=8.2.4 <9'
   zod@>=4.0.0 <4.6.6: '>=4.6.6 <5'
-  # These tooling fixes are only available in the next major.
-  minimatch@>=10.0.0 <11.0.1: '>=11.0.1 <12'
+  # These tooling fixes are only available in the next major. The 11.0.8 floor
+  # also covers the 11.x wildcard compile-time regression and escape() fix.
+  minimatch@>=10.0.0 <11.0.8: '>=11.0.8 <12'
   glob@>=9.0.0 <14.0.2: '>=14.0.2 <15'
   uuid: ^11.1.1
+  # Windows batch-file command injection (eslint, execa).
+  cross-spawn@>=7.0.0 <7.1.0: '>=7.1.0 <8'
   # Security fixes for comma parsing and attacker-controlled isBuffer.
   qs@<6.16.1: '>=6.16.1 <7'
   # Keep recursive-copy symlink handling within the patched 0.16 line.
