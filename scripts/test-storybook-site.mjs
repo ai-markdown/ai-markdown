@@ -164,6 +164,7 @@ try {
     'Customization/Content Preprocessors',
     'Customization/Orphan References',
     'Streaming/Streaming Basics',
+    'Streaming/Streaming Images',
     'Streaming/Incremental Parsing',
     'Streaming/Smooth Streaming',
     'Streaming/Streaming Cursor',
@@ -233,6 +234,17 @@ try {
       assert.equal(await preview.locator('#storybook-root h3').first().textContent(), 'block-quotes');
     }
   }
+  const chipStory = 'integrations-mantine-rich-components--default-generating-chip';
+  await page.goto(`${base}?path=/story/react_${chipStory}`);
+  const chipCanvas = page.frameLocator('iframe[src*="/react/iframe.html"]').locator('#storybook-root');
+  await chipCanvas.locator('.aimd-image-generating').waitFor();
+  const contentControl = await openControls(page, `#react_${chipStory}`, '#control-content');
+  const partialImage = await contentControl.inputValue();
+  assert.equal(partialImage, '![Architecture sketch](./placeholder-');
+  await contentControl.fill(partialImage + '200x300.svg)');
+  await chipCanvas.locator('img[src="./placeholder-200x300.svg"]').waitFor();
+  await chipCanvas.locator('.aimd-image-generating').waitFor({ state: 'detached' });
+
   // Public component subentries and the Markdown root must share context in
   // the static build too; development source aliases can hide a duplicate.
   for (const framework of ['react', 'vue']) {

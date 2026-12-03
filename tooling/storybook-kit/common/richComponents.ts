@@ -107,3 +107,8 @@ export const CODE_HIGHLIGHT_EXAMPLE = [
   'ORDER BY posts DESC;',
   '```',
 ].join('\n');
+
+// This SVG is served by both catalogs' staticDirs, including beneath a deployment prefix.
+export const GENERATING_IMAGE = '![Architecture sketch](./placeholder-';
+export const INLINE_GENERATING_IMAGE = 'The proposed layout is shown here: ' + GENERATING_IMAGE;
+export const COMPLETED_IMAGE = GENERATING_IMAGE + '200x300.svg)';

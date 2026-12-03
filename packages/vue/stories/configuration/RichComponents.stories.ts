@@ -1,3 +1,8 @@
+import { createRemendPreprocessor } from '@ai-markdown/vue';
+import {
+  checkBuiltinChipSizes,
+  checkRichGeneratingChip,
+} from '@ai-markdown/storybook-kit/common/generatingImageChecks';
 import { h, toRaw } from 'vue';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -17,6 +22,7 @@ import {
   CODE_HIGHLIGHT_EXAMPLE,
   RICH_COMPONENTS_EXAMPLE,
   IMAGE_GALLERY_EXAMPLE,
+  GENERATING_IMAGE,
 } from '@ai-markdown/storybook-kit/common/richComponents';
 const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: MarkdownTable };
 const meta: Meta<typeof AIMarkdown> = {
@@ -149,4 +155,39 @@ export const ImageLoadError: StoryObj<typeof AIMarkdown> = {
       description: { story: 'An intentionally unavailable image demonstrates the error icon and accessible fallback.' },
     },
   },
+};
+
+const GeneratingImage = createMarkdownImage({
+  labels: { generating: '生成中…' },
+  icons: { placeholder: h('span', { 'aria-hidden': true, 'data-generating-icon': '' }, '✦') },
+});
+export const ImageGenerating: StoryObj<typeof AIMarkdown> = {
+  args: {
+    content: GENERATING_IMAGE,
+    streaming: true,
+    streamingCursor: false,
+    contentPreprocessors: [createRemendPreprocessor()],
+    components: { img: GeneratingImage },
+  },
+  render: (args, { globals }) => ({
+    setup: () => () => h(AIMarkdown, { ...args, 'data-color-scheme': globals.theme }),
+  }),
+  play: ({ canvasElement }) => checkRichGeneratingChip(canvasElement),
+};
+
+export const BuiltinGeneratingIcons: StoryObj<typeof AIMarkdown> = {
+  args: {
+    content: GENERATING_IMAGE,
+    streaming: true,
+    streamingCursor: false,
+    contentPreprocessors: [createRemendPreprocessor()],
+  },
+  render: (args) => ({
+    setup: () => () => [
+      h(AIMarkdown, { ...args, components: {} }),
+      h(AIMarkdown, { ...args, components: { img: MarkdownImage } }),
+    ],
+  }),
+  parameters: { chromatic: { disableSnapshot: true } },
+  play: ({ canvasElement }) => checkBuiltinChipSizes(canvasElement),
 };

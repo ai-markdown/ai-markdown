@@ -71,6 +71,7 @@ const preview: Preview = {
           'Streaming',
           [
             'Streaming Basics',
+            'Streaming Images',
             'Incremental Parsing',
             'Smooth Streaming',
             'Streaming Cursor',

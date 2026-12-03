@@ -1,16 +1,22 @@
+import { createRemendPreprocessor } from '@ai-markdown/react';
+import { checkGeneratingChip } from '@ai-markdown/storybook-kit/common/generatingImageChecks';
 import { MarkdownCodeBlock, MarkdownImage, MarkdownTable } from '@ai-markdown/react-mantine/components';
 import '@ai-markdown/react/components/styles.css';
 import { expect, waitFor } from 'storybook/test';
-import { RICH_COMPONENTS_EXAMPLE, IMAGE_GALLERY_EXAMPLE } from '@ai-markdown/storybook-kit/common/richComponents';
+import {
+  RICH_COMPONENTS_EXAMPLE,
+  IMAGE_GALLERY_EXAMPLE,
+  GENERATING_IMAGE,
+} from '@ai-markdown/storybook-kit/common/richComponents';
 import { baseMantineMeta, type MantineMeta, type MantineStory } from './_shared/meta';
+const richArgs = {
+  content: RICH_COMPONENTS_EXAMPLE,
+  customComponents: { pre: MarkdownCodeBlock, img: MarkdownImage, table: MarkdownTable },
+};
 const meta: MantineMeta = {
   ...baseMantineMeta,
   title: 'Integrations/Mantine/Rich Components',
   tags: ['autodocs'],
-  args: {
-    content: RICH_COMPONENTS_EXAMPLE,
-    customComponents: { pre: MarkdownCodeBlock, img: MarkdownImage, table: MarkdownTable },
-  },
   parameters: {
     docs: {
       description: {
@@ -22,6 +28,7 @@ const meta: MantineMeta = {
 };
 export default meta;
 export const DirectRegistration: MantineStory = {
+  args: richArgs,
   play: async ({ canvasElement }) => {
     await waitFor(
       () =>
@@ -36,6 +43,7 @@ export const DirectRegistration: MantineStory = {
   },
 };
 export const Dark: MantineStory = {
+  args: richArgs,
   globals: { theme: 'dark' },
   play: async ({ canvasElement }) => {
     await waitFor(() => {
@@ -46,4 +54,9 @@ export const Dark: MantineStory = {
     });
   },
 };
-export const ImageGallery: MantineStory = { args: { content: IMAGE_GALLERY_EXAMPLE } };
+export const ImageGallery: MantineStory = { args: { ...richArgs, content: IMAGE_GALLERY_EXAMPLE } };
+
+export const DefaultGeneratingChip: MantineStory = {
+  args: { content: GENERATING_IMAGE, streaming: true, contentPreprocessors: [createRemendPreprocessor()] },
+  play: ({ canvasElement }) => checkGeneratingChip(canvasElement),
+};
