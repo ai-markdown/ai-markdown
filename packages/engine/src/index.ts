@@ -47,6 +47,7 @@ export type {
   TransformContext,
   UrlTransform,
 } from './components/markdown';
+export { GENERATING_IMAGE_STATUS } from './components/imageStatus';
 export { buildCoreRehypePlugins, buildCoreRemarkPlugins, buildCoreRemarkRehypeOptions } from './components/pluginChain';
 export type {
   CoreRehypePluginsOptions,

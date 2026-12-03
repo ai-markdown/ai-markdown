@@ -1,5 +1,38 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getImageGallery, type ImageGalleryItem } from './image';
+import { GENERATING_IMAGE_STATUS } from '@ai-markdown/engine';
+import { defaultImageLabels } from './labels';
+import {
+  getImageGallery,
+  imageStatusIcon,
+  imageStatusText,
+  isGeneratingImage,
+  type ImageGalleryItem,
+  type ImageStatus,
+} from './image';
+
+describe('image status', () => {
+  it('recognizes the generating status emitted by the engine', () => {
+    expect(isGeneratingImage({ 'data-status': GENERATING_IMAGE_STATUS })).toBe(true);
+    for (const value of [undefined, null, 'loading', 'ready', 'error', 'archived', true]) {
+      expect(isGeneratingImage({ 'data-status': value })).toBe(false);
+    }
+  });
+
+  const labels = { ...defaultImageLabels, generating: '生成中…', loading: '加载中…', loadFailed: '加载失败。' };
+  it.each([
+    [GENERATING_IMAGE_STATUS, 'placeholder', '生成中…'],
+    ['loading', 'placeholder', '加载中…'],
+    ['error', 'error', '加载失败。 Diagram'],
+    ['ready', 'preview', ''],
+  ] as const)('selects the icon and text for %s', (status: ImageStatus, icon, text) => {
+    expect(imageStatusIcon(status)).toBe(icon);
+    expect(imageStatusText(status, labels, 'Diagram')).toBe(text);
+  });
+  it('omits the separator when an error has no alt text', () => {
+    expect(imageStatusText('error', labels)).toBe(labels.loadFailed);
+  });
+});
+
 describe('image gallery lifecycle', () => {
   const item = (id: { order: number }, src = 'photo'): ImageGalleryItem => ({
     id,

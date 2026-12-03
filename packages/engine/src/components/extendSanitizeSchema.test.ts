@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { GENERATING_IMAGE_STATUS } from './imageStatus';
 import { sanitize } from 'hast-util-sanitize';
 import { extendSanitizeSchema } from './extendSanitizeSchema';
 import { sanitizeSchema as defaultLibrarySchema } from './sanitizeSchema';
@@ -134,5 +135,43 @@ describe('extendSanitizeSchema — mutate-and-return form', () => {
       return undefined;
     });
     expect(schema.protocols?.src).toContain('myapp');
+  });
+});
+
+describe('image dataStatus extensions', () => {
+  function statuses(schema: typeof defaultLibrarySchema) {
+    return [GENERATING_IMAGE_STATUS, 'archived', 'other'].map((dataStatus) => {
+      const node = sanitize({ type: 'element', tagName: 'img', properties: { dataStatus }, children: [] }, schema);
+      expect(node.type).toBe('element');
+      return node.type === 'element' ? node.properties.dataStatus : undefined;
+    });
+  }
+
+  test('limits the default and takes the union of appended allowed values', () => {
+    const schema = extendSanitizeSchema((s) => {
+      s.attributes!.img!.push(['dataStatus', 'archived', GENERATING_IMAGE_STATUS]);
+    });
+    expect(statuses(defaultLibrarySchema)).toEqual([GENERATING_IMAGE_STATUS, undefined, undefined]);
+    expect(statuses(schema)).toEqual([GENERATING_IMAGE_STATUS, 'archived', undefined]);
+    expect(schema.attributes?.img).toContainEqual(['dataStatus', GENERATING_IMAGE_STATUS, 'archived']);
+  });
+
+  test('an unrestricted rule accepts every status', () => {
+    const schema = extendSanitizeSchema((s) => {
+      s.attributes!.img!.push('dataStatus');
+    });
+    expect(statuses(schema)).toEqual([GENERATING_IMAGE_STATUS, 'archived', 'other']);
+  });
+
+  test('replacing the image allowlist controls which statuses remain', () => {
+    const replaced = extendSanitizeSchema((s) => ({
+      ...s,
+      attributes: { ...s.attributes, img: [['dataStatus', 'archived']] },
+    }));
+    expect(statuses(replaced)).toEqual([undefined, 'archived', undefined]);
+    const removed = extendSanitizeSchema((s) => {
+      s.attributes!.img = ['alt'];
+    });
+    expect(statuses(removed)).toEqual([undefined, undefined, undefined]);
   });
 });

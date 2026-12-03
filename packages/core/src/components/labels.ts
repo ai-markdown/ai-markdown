@@ -1,4 +1,4 @@
-import type { ImageActionIconName } from './image';
+import type { ImageActionIconName } from './imageIcons';
 
 /**
  * The text of one component, as a partial override of its English defaults.
@@ -71,6 +71,7 @@ export const defaultDiagramLabels: Readonly<DiagramLabels> = Object.freeze({
 });
 
 export interface ImageLabels extends Record<ImageActionIconName, string> {
+  generating: string;
   loading: string;
   loadFailed: string;
   /** Accessible name of the button that opens the preview. Receives the image's `alt`, which may be empty. */
@@ -90,6 +91,7 @@ export const defaultImageLabels: Readonly<ImageLabels> = Object.freeze({
   zoomOut: 'Zoom out',
   flipX: 'Flip horizontally',
   flipY: 'Flip vertically',
+  generating: 'Generating…',
   loading: 'Loading image…',
   loadFailed: 'Image could not be loaded.',
   open: (alt: string) => `Preview image${alt ? `: ${alt}` : ''}`,

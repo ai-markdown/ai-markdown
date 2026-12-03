@@ -8,7 +8,9 @@ interface ExtraProps {
     node?: Element | undefined;
 }
 type Components = {
-    [Key in keyof JSX$1.IntrinsicElements]?: ComponentType<JSX$1.IntrinsicElements[Key] & ExtraProps> | keyof JSX$1.IntrinsicElements;
+    [Key in keyof JSX$1.IntrinsicElements]?: ComponentType<JSX$1.IntrinsicElements[Key] & ExtraProps & (Key extends 'img' ? {
+        'data-status'?: string;
+    } : unknown)> | keyof JSX$1.IntrinsicElements;
 };
 type AIMarkdownCustomComponents = Components;
 interface AIMarkdownMetadata extends Record<string, any> {

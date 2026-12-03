@@ -3,12 +3,12 @@ import { Options } from "remark-rehype";
 import { PluggableList, Plugin, Processor } from "unified";
 import { VFile } from "vfile";
 import { BuildVisitor } from "unist-util-visit";
+import { Handlers } from "mdast-util-to-hast";
+import { RemendOptions } from "remend";
 import "@ai-markdown/rehype-raw";
 import { defaultSchema } from "rehype-sanitize";
-import { RemendOptions } from "remend";
 import { Element, ElementContent, Parents, Root } from "hast";
 import { Root as Root$1 } from "mdast";
-import { Handlers } from "mdast-util-to-hast";
 type AllowElement = (element: Readonly<Element>, index: number, parent: Readonly<Parents> | undefined) => boolean | null | undefined;
 type UrlTransform = (url: string, key: string, node: Readonly<Element>) => string | null | undefined;
 interface PipelineOptions {
@@ -211,6 +211,7 @@ interface RegistryController extends Registry {
     contributeChunkData(symbol: symbol, data: ChunkData): void;
 }
 export declare function createRegistry(onEmpty?: () => void): RegistryController;
+export declare const GENERATING_IMAGE_STATUS = "generating";
 type SanitizeSchema = typeof defaultSchema;
 export declare function extendSanitizeSchema(modifier: (draft: SanitizeSchema) => SanitizeSchema | void): SanitizeSchema;
 type AIMarkdownEnginePluginName = 'highlight' | 'definitionList' | 'smartypants' | 'pangu' | 'removeComments';

@@ -72,6 +72,8 @@ import { crossChunkComponents, isHydratingServerHtml } from './crossChunkPlaceho
 import { CrossChunkUrlContext, type CrossChunkUrlPolicy } from './crossChunkUrlContext';
 import { AggregateFootnotesIfLast } from './aggregateFootnotesIfLast';
 import { ChunkSymbolContext } from './chunkSymbolContext';
+import { isGeneratingImage } from '@ai-markdown/core/components';
+import { GeneratingImage } from './GeneratingImage';
 import { useRegistryContribution } from './useRegistryContribution';
 
 /** Server snapshot of the registry-version store. A live registry's
@@ -87,6 +89,8 @@ const getRegistryServerVersion = () => REGISTRY_SERVER_VERSION;
 
 /** Stable defaults avoid unnecessary re-renders when no custom components are given. */
 const DefaultCustomComponents: AIMarkdownCustomComponents = {
+  img: ({ node: _node, ...props }) =>
+    isGeneratingImage(props) ? <GeneratingImage alt={props.alt} /> : <img {...props} />,
   // Default code blocks can overflow horizontally. Custom renderers own their
   // focus behavior; leave their HAST untouched for rich-code detection.
   pre: ({ node: _node, ...props }) => <pre tabIndex={0} {...props} />,

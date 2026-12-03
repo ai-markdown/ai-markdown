@@ -1,3 +1,5 @@
+@import './image-generating.css';
+
 /* Optional neutral skin. All controls remain semantic without this file. */
 .aimd-code,
 .aimd-table,
@@ -192,6 +194,11 @@
   border-radius: 8px;
   overflow: hidden;
   line-height: 0;
+}
+.aimd-image[data-status='generating'] {
+  border-radius: 999px;
+  overflow: visible;
+  line-height: normal;
 }
 .aimd-image-img {
   display: block;
@@ -428,4 +435,25 @@ dialog.aimd-image-preview::backdrop {
 
 .aimd-image-trigger:focus-visible .aimd-image-cover {
   background-color: rgba(0, 0, 0, 0.4);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aimd-image[data-status='loading'] .aimd-image-feedback {
+    background-image: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, currentColor 8%, transparent),
+      transparent 70%
+    );
+    background-size: 240% 100%;
+    animation: aimd-image-shimmer 1.6s ease-in-out infinite;
+  }
+  @keyframes aimd-image-shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -70% 0;
+    }
+  }
 }

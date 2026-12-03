@@ -1,3 +1,5 @@
+import { GENERATING_IMAGE_STATUS } from '@ai-markdown/engine';
+import { generatingImage } from '../generatingImage';
 import { useImagePreview, type MarkdownImagePreviewOptions } from './imagePreview';
 export type { MarkdownImagePreviewOptions } from './imagePreview';
 import {
@@ -19,6 +21,9 @@ import type { MarkdownComponentProps } from './types';
 import { useOptionalAIMarkdownDocument } from '../documents';
 import {
   getImageGallery,
+  isGeneratingImage,
+  imageStatusIcon,
+  imageStatusText,
   imageIconPaths,
   type ImageGallery,
   type ImageIconName,
@@ -74,8 +79,8 @@ export function createMarkdownImage({
 }: MarkdownImageOptions = {}): DefineComponent<MarkdownComponentProps> {
   const allowPreview = previewOption !== false;
   const previewOptions = typeof previewOption === 'object' ? previewOption : undefined;
-  return defineComponent({
-    name: 'MarkdownImage',
+  const ResolvedImage = defineComponent({
+    name: 'ResolvedMarkdownImage',
     inheritAttrs: false,
     props: { node: Object as PropType<Element>, streaming: Boolean, metadata: null },
     setup(_, { attrs }) {
@@ -190,8 +195,8 @@ export function createMarkdownImage({
           mounted.value &&
           state !== 'ready' &&
           h('span', { class: 'aimd-image-feedback', role: state === 'error' ? 'alert' : 'status' }, [
-            icon(state === 'error' ? 'error' : 'placeholder', icons),
-            h('span', state === 'error' ? `${labels.loadFailed}${alt ? ` ${alt}` : ''}` : labels.loading),
+            icon(imageStatusIcon(state), icons),
+            h('span', imageStatusText(state, labels, alt)),
           ]);
         const img = h('img', {
           ...attrs,
@@ -245,6 +250,24 @@ export function createMarkdownImage({
           preview.render(),
         ];
       };
+    },
+  });
+
+  return defineComponent({
+    name: 'MarkdownImage',
+    inheritAttrs: false,
+    props: { node: Object as PropType<Element>, streaming: Boolean, metadata: null },
+    setup(_, { attrs }) {
+      return () =>
+        isGeneratingImage(attrs)
+          ? h('span', { class: 'aimd-image', 'data-status': GENERATING_IMAGE_STATUS }, [
+              generatingImage(
+                String(attrs.alt ?? ''),
+                imageStatusText(GENERATING_IMAGE_STATUS, resolveLabels(defaultImageLabels, configuredLabels)),
+                icon(imageStatusIcon(GENERATING_IMAGE_STATUS), icons)
+              ),
+            ])
+          : h(ResolvedImage, attrs);
     },
   }) as DefineComponent<MarkdownComponentProps>;
 }

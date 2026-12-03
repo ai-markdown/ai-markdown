@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, copyFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { distGraph } from '../../../scripts/dist-graph.mjs';
-copyFileSync('src/styles.css', 'dist/styles.css');
 // Externals may sit in a shared chunk rather than in the entry file itself.
 for (const file of ['index.js', 'index.cjs', 'index.dev.js', 'index.dev.cjs']) {
   const { text } = distGraph(file);

@@ -71,8 +71,22 @@ export type {
   ImagePreviewAction,
   ImagePointer,
 } from './imagePreview';
-export { imageIconPaths, imageActionNames, getImageGallery } from './image';
-export type { ImageIconName, ImageActionIconName, ImageLoadStatus, ImageGalleryItem, ImageGallery } from './image';
+export {
+  imageIconPaths,
+  imageActionNames,
+  isGeneratingImage,
+  imageStatusIcon,
+  imageStatusText,
+  getImageGallery,
+} from './image';
+export type {
+  ImageIconName,
+  ImageActionIconName,
+  ImageLoadStatus,
+  ImageStatus,
+  ImageGalleryItem,
+  ImageGallery,
+} from './image';
 export {
   initialImageTransform,
   imageTransformStyle,

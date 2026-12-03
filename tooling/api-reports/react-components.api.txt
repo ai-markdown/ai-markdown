@@ -48,6 +48,7 @@ import { Element } from "hast";
 export type MarkdownImagePreviewOptions = Omit<ImagePreviewOptions, 'closeDuration'>;
 export type MarkdownImageProps = ComponentPropsWithoutRef<'img'> & {
     node?: Element;
+    'data-status'?: string;
 };
 export interface ImageIconProps {
     className?: string;
