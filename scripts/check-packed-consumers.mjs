@@ -152,6 +152,11 @@ const detector = require('@ai-markdown/code-language-detector');
 assert.equal(detector.detectLanguage('fn main() {\\n    let mut total = 0;\\n    println!("{}", total);\\n}').language, detector.CodeLanguage.Rust);
 `;
 const hasComponents = Boolean(manifestFor('react').exports['./components']);
+// Releases up to 3.6.2 declared `node?: Element` on the rich components, which
+// `exactOptionalPropertyTypes` rejects in `customComponents`. Those published
+// tarballs cannot change, so only later releases and the working tree are held to it.
+const exactOptional =
+  !releaseTag || manifestFor('react').version.localeCompare('3.6.2', undefined, { numeric: true }) > 0;
 const componentsProbe = `
 for (const suffix of ['components', 'components/code', 'components/code/plain', 'components/image', 'components/table']) {
   assert(await import('@ai-markdown/react/' + suffix)); assert(require('@ai-markdown/react/' + suffix));
@@ -210,8 +215,8 @@ const CustomCode = createMarkdownCodeBlock({ renderers: { mermaid: false, custom
 createElement(AIMarkdown, { content: '', customComponents: { pre: CustomCode } });
 import { MarkdownCodeBlock as VueCode, MarkdownImage as VueImage, MarkdownTable as VueTable } from '@ai-markdown/vue/components';
 h(VueMarkdown, { content: '', components: { pre: VueCode, img: VueImage, table: VueTable } });
-import { MarkdownCodeBlock as MantineCode } from '@ai-markdown/react-mantine/components';
-createElement(MantineAIMarkdown, { content: '', customComponents: { pre: MantineCode } });
+import { MarkdownCodeBlock as MantineCode, MarkdownImage as MantineImage, MarkdownTable as MantineTable } from '@ai-markdown/react-mantine/components';
+createElement(MantineAIMarkdown, { content: '', customComponents: { pre: MantineCode, img: MantineImage, table: MantineTable } });
 `;
 for (const ext of ['mts', 'cts']) {
   writeFileSync(join(out, `consumer.${ext}`), types + (hasComponents ? componentsTypes : ''));
@@ -221,6 +226,7 @@ for (const ext of ['mts', 'cts']) {
       join(out, 'node_modules/typescript/bin/tsc'),
       '--noEmit',
       '--strict',
+      ...(exactOptional ? ['--exactOptionalPropertyTypes'] : []),
       '--skipLibCheck',
       'false',
       '--module',
@@ -249,6 +255,7 @@ for (const ext of ['mts', 'cts'])
       join(out, 'node_modules/typescript/bin/tsc'),
       '--noEmit',
       '--strict',
+      ...(exactOptional ? ['--exactOptionalPropertyTypes'] : []),
       '--skipLibCheck',
       'false',
       '--module',

@@ -8,8 +8,8 @@ import { ImageIconName, ImageIconName as ImageIconName$1, ImageLabels, ImageLabe
 import { Element } from "hast";
 export type MarkdownImagePreviewOptions = Omit<ImagePreviewOptions, 'closeDuration'>;
 export type MarkdownImageProps = ComponentPropsWithoutRef<'img'> & {
-    node?: Element;
-    'data-status'?: string;
+    node?: Element | undefined;
+    'data-status'?: string | undefined;
 };
 export interface ImageIconProps {
     className?: string;

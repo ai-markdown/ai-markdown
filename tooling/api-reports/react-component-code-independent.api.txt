@@ -26,7 +26,7 @@ export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
     highlight?: (code: string, language: string) => ReactNode;
 }
 export type MarkdownCodeBlockProps = ComponentProps<'pre'> & {
-    node?: Element;
+    node?: Element | undefined;
 };
 export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): ({ node, children, ...props }: MarkdownCodeBlockProps) => import("react").JSX.Element;
 export declare const MarkdownCodeBlock: ({ node, children, ...props }: MarkdownCodeBlockProps) => import("react").JSX.Element;
