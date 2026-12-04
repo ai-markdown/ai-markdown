@@ -43,7 +43,14 @@ import { remarkMark as remarkMarkHighlight } from '@ai-markdown/remark-mark-high
 import { remarkDefinitionList, defListHastHandlers } from 'remark-definition-list';
 import packageSmartypants from 'remark-smartypants';
 import type { Pluggable, Plugin } from 'unified';
-import type { Html as MdastHtml, Parent as MdastParent, Root as MdastRoot, Text as MdastText } from 'mdast';
+import type {
+  Html as MdastHtml,
+  Link as MdastLink,
+  Parent as MdastParent,
+  PhrasingContent as MdastPhrasing,
+  Root as MdastRoot,
+  Text as MdastText,
+} from 'mdast';
 import { SKIP, visit } from 'unist-util-visit';
 import remarkPangu from 'remark-pangu';
 import rehypeRaw from '@ai-markdown/rehype-raw';
@@ -230,6 +237,80 @@ function legacyCjkQuotes() {
 }
 
 /**
+ * Hand-kept mirror of the engine's `remarkCjkAutolinkBoundary` (always on):
+ * a bare URL ends at the first fullwidth punctuation mark, and the text
+ * after it is searched for further URLs and email addresses. Written as a
+ * split on the marks, each chunk matched on its own. A literal autolink is
+ * told from `<…>` and `[…](…)` by its source span.
+ */
+const URL_MARKS = '。．，、？！：；（）【】「」『』〈〉《》“”‘’';
+function legacyCjkAutolinkBoundary() {
+  const dropTrail = (url: string): string => {
+    let kept = url.replace(/[!"&'),.:;<>?\]}]+$/, '');
+    let trail = url.slice(kept.length);
+    const depth = (text: string) => text.split('(').length - text.split(')').length;
+    while (trail.includes(')') && depth(kept) > 0) {
+      const close = trail.indexOf(')') + 1;
+      kept += trail.slice(0, close);
+      trail = trail.slice(close);
+    }
+    return kept;
+  };
+  const goodDomain = (domain: string) => {
+    const labels = domain.split('.').slice(-2);
+    return domain.includes('.') && labels.every((label) => label === '' || /^(?=.*[a-zA-Z\d])[^_]*$/.test(label));
+  };
+  const text = (value: string): MdastText => ({ type: 'text', value });
+  const link = (url: string, value: string): MdastLink => ({ type: 'link', title: null, url, children: [text(value)] });
+  /** One chunk without marks or whitespace, after the first mark. */
+  const rescan = (chunk: string): MdastPhrasing[] => {
+    const found =
+      /(?<![A-Za-z])https?:\/\/([-.\w]+)\S*/i.exec(chunk) ??
+      /(?<![^\p{P}\p{S}])(www\.[-.\w]+)\S*/iu.exec(chunk) ??
+      /(?<![-.\w+/])[-.\w+]+@[-\w]+(?:\.[-\w]+)+/.exec(chunk);
+    if (!found) return chunk ? [text(chunk)] : [];
+    const email = found[1] === undefined;
+    const www = /^www\./i.test(found[0]);
+    const kept = email ? found[0] : dropTrail(found[0]);
+    const ok = email ? !/[-\d_]$/.test(kept) : goodDomain(found[1]);
+    const end = found.index + (ok ? kept.length : found[0].length);
+    const before = chunk.slice(0, ok ? found.index : end);
+    return [
+      ...(before ? [text(before)] : []),
+      ...(ok ? [link((email ? 'mailto:' : www ? 'http://' : '') + kept, kept)] : []),
+      ...rescan(chunk.slice(end)),
+    ];
+  };
+  return (tree: MdastRoot): void => {
+    visit(tree, 'link', (node: MdastLink, index, parent) => {
+      const child = node.children[0];
+      if (!parent || index === undefined || node.children.length !== 1 || child.type !== 'text') return SKIP;
+      const value = child.value;
+      const scheme = node.url === value ? '' : 'http://';
+      const span = node.position && node.position.end.offset! - node.position.start.offset!;
+      const marked = [...value].findIndex((char) => URL_MARKS.includes(char));
+      if (node.url !== scheme + value || node.title != null || span !== value.length || marked === -1) return SKIP;
+      const cutAt = [...value].slice(0, marked).join('').length;
+      const head = dropTrail(value.slice(0, cutAt));
+      const out: MdastPhrasing[] = /^(https?:\/\/|www\.)./i.test(head) ? [link(scheme + head, head)] : [];
+      const rest = value.slice(out.length ? head.length : 0);
+      for (const chunk of rest.split(new RegExp(`([${URL_MARKS}]+)`))) {
+        out.push(...(URL_MARKS.includes(chunk[0] ?? ' ') ? [text(chunk)] : rescan(chunk)));
+      }
+      // Adjacent text nodes render as one string; merge to keep the tree plain.
+      const merged: MdastPhrasing[] = [];
+      for (const piece of out) {
+        const last = merged.at(-1);
+        if (piece.type === 'text' && last?.type === 'text') last.value += piece.value;
+        else merged.push(piece);
+      }
+      parent.children.splice(index, 1, ...(merged as never[]));
+      return [SKIP, index + merged.length];
+    });
+  };
+}
+
+/**
  * Hand-kept mirror of the engine's `remarkStripComments` (the transformer
  * behind `removeComments`): comment SPANS are stripped from html nodes and a
  * node is dropped only when nothing but whitespace remains. The engine does
@@ -288,6 +369,7 @@ function legacyPlugins(config: PluginConfig) {
     remarkPlugins: [
       remarkGfm,
       [remarkMath, { singleDollarTextMath: false }],
+      legacyCjkAutolinkBoundary,
       ...extraSyntaxPlugins,
       remarkBreaks,
       remarkEmoji,
@@ -363,6 +445,8 @@ function renderNew(md: string, config: PluginConfig, blockMemo = true, increment
 // ── Baseline cases (no extras / no display optimizers) ────────────────────
 
 const baselineConfig: PluginConfig = { extras: [], display: [] };
+const CJK_URL_DOC =
+  '官网是 https://example.com。下一句\n\n打开 https://example.com/a、https://example.com/b，或（www.example.com）。\n\n(见 https://example.com/a_(b))，邮箱：a@example.org。另见https://example.org/路径？x\n\n| 表 |\n| - |\n| 「https://example.com」 |\n\n<https://example.com，然后> 与 [站点，这里](https://example.com，然后)';
 const baselineCases: Array<[string, string]> = [
   ['single paragraph', 'Hello'],
   ['two paragraphs (whitespace text between blocks)', 'Hello\n\nWorld'],
@@ -371,6 +455,7 @@ const baselineCases: Array<[string, string]> = [
   ['multi-root raw HTML with separator', '<div>A</div>\n\n<div>B</div>'],
   ['multi-root raw HTML inline (one mdast html, two hast divs)', '<div>A</div><div>B</div>'],
   ['footnote forward + back ref + section', 'See[^x].\n\n[^x]: hello'],
+  ['bare URLs before fullwidth punctuation', CJK_URL_DOC],
   ['footnote definition ABOVE its reference (orphan-seed regression)', '[^x]: hello\n\nSee[^x].'],
   ['list + table + code', 'A\n\n# H\n\n- li1\n- li2\n\n| c1 | c2 |\n|----|----|\n| a  | b  |\n\n```js\nx\n```\n\nP'],
   [
@@ -478,6 +563,7 @@ const cjkQuoteCases: Array<[string, string]> = [
 const defaultConfig: PluginConfig = { extras: ALL_EXTRAS, display: ALL_DISPLAY };
 const defaultCases: Array<[string, string]> = [
   ['default config + simple paragraphs', 'Hello\n\nWorld'],
+  ['default config + bare URLs before fullwidth punctuation', CJK_URL_DOC],
   [
     'default config + every-feature kitchen sink',
     '# Title\n\nIntro with ==mark== and H~2~O.\n\n<!-- hidden -->\n\n"Smart quotes" and 中文Latin spacing.\n\nTerm\n:   Definition.\n\nSee[^x].\n\n[^x]: footnote.',
@@ -540,6 +626,7 @@ describe('byte-equivalence: blockMemo toggle produces identical output', () => {
     ['multi-block with inline whitespace', baselineConfig, 'Hello\n\nWorld'],
     ['multi-root raw HTML (shared mdast)', baselineConfig, '<div>A</div><div>B</div>'],
     ['footnote section', baselineConfig, 'See[^x].\n\n[^x]: hello'],
+    ['bare URLs before fullwidth punctuation', defaultConfig, CJK_URL_DOC],
     ['footnote definition above its reference', baselineConfig, '[^x]: hello\n\nSee[^x].'],
     // Orphan definitions (no reference anywhere): the default policy keeps
     // them in the footer. The legacy path used to drop them — it never
@@ -589,6 +676,7 @@ describe('byte-equivalence: incrementalParse toggle produces identical output', 
   const toggleCases: Array<[string, PluginConfig, string]> = [
     ['single block', baselineConfig, 'Hello'],
     ['multi-block prose', baselineConfig, 'Hello\n\nWorld\n\nAgain'],
+    ['bare URLs before fullwidth punctuation', defaultConfig, CJK_URL_DOC],
     ['multi-root raw HTML (shared mdast)', baselineConfig, '<div>A</div><div>B</div>'],
     ['footnote section (splices via injection replay since v2)', baselineConfig, 'See[^x].\n\n[^x]: hello'],
     ['footnote definition above its reference', baselineConfig, '[^x]: hello\n\nSee[^x].'],

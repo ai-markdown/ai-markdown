@@ -29,6 +29,7 @@ import rehypeSanitize from 'rehype-sanitize';
 import rehypeKatex from 'rehype-katex';
 import rehypeUnwrapImages from 'rehype-unwrap-images';
 import rehypeRebaseHashLinks from './rehypeRebaseHashLinks';
+import remarkCjkAutolinkBoundary from './remarkCjkAutolinkBoundary';
 import rehypeFooterAdorn from './rehypeFooterAdorn';
 import { rehypeVerifyEngineTags } from './rehypeVerifyEngineTags';
 import { sanitizeSchema } from './sanitizeSchema';
@@ -66,6 +67,7 @@ function runProductionPipeline(content: string): Root {
     // --- Core remark plugins (always on; mirror MarkdownContent.tsx) ---
     .use(remarkGfm)
     .use(remarkMath, { singleDollarTextMath: false })
+    .use(remarkCjkAutolinkBoundary)
     .use(remarkBreaks)
     .use(remarkEmoji)
     .use(remarkSqueezeParagraphs)

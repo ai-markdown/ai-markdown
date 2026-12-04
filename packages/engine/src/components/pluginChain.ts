@@ -42,6 +42,7 @@ import remarkSqueezeParagraphs from 'remark-squeeze-paragraphs';
 import remarkPangu from 'remark-pangu';
 import remarkStripComments from './remarkStripComments';
 import remarkCjkQuotes from './remarkCjkQuotes';
+import remarkCjkAutolinkBoundary from './remarkCjkAutolinkBoundary';
 import remarkSmartypants from './remarkSmartypants';
 
 import type { PipelineOptions as MarkdownOptions } from './markdown';
@@ -99,6 +100,9 @@ export function buildCoreRemarkPlugins(enginePlugins: readonly AIMarkdownEngineP
         singleDollarTextMath: false,
       },
     ],
+    // End bare URLs at fullwidth punctuation. First among the transformers:
+    // the text it returns to the paragraph is then treated like any other.
+    remarkCjkAutolinkBoundary,
     // --- Selectable extra syntax plugins (canonical table order) ---
     ...EXTRA_SYNTAX_CHAIN.filter(([name]) => selected.has(name)).map(([, plugin]) => plugin),
     // --- Formatting & normalization ---
