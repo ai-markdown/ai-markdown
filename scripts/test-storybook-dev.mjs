@@ -43,12 +43,24 @@ try {
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   const failures = [];
+  const catalogRequest = /^http:\/\/localhost:600[78]\/(index|stories)\.json/;
+  // Vite reloads the page when it re-optimizes dependencies on first use, and
+  // Chromium cancels any catalog request still in flight. Such an abort only
+  // counts as a failure if the same catalog never loads successfully afterwards.
+  const abortedCatalogs = new Set();
   page.on('pageerror', (error) => failures.push(error.message));
+  page.on('response', (response) => {
+    if (catalogRequest.test(response.url()) && response.ok()) abortedCatalogs.delete(response.url());
+  });
   page.on('requestfailed', (request) => {
-    if (/^http:\/\/localhost:600[78]\/(index|stories)\.json/.test(request.url())) {
+    if (catalogRequest.test(request.url())) {
       const reason = request.failure()?.errorText;
       // The manager also probes the legacy index. Chromium can cancel it on reload.
       if (new URL(request.url()).pathname === '/stories.json' && reason === 'net::ERR_ABORTED') return;
+      if (reason === 'net::ERR_ABORTED') {
+        abortedCatalogs.add(request.url());
+        return;
+      }
       failures.push(`${request.url()}: ${reason}`);
     }
   });
@@ -108,6 +120,7 @@ try {
   } finally {
     await writeFile(stylesheet, originalStyle);
   }
+  for (const url of abortedCatalogs) failures.push(`${url}: net::ERR_ABORTED with no successful reload`);
   assert.deepEqual(failures, [], 'Both development refs must load without browser errors');
   await browser.close();
   browser = undefined;
