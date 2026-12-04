@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 // Imported by package name, like the component itself, so both share one React context.
@@ -171,6 +171,7 @@ describe('preview dialog', () => {
     const { container: scope } = await mount(images(2));
     await loadAll(scope);
     const trigger = scope.querySelectorAll('button.aimd-image-trigger')[1] as HTMLButtonElement;
+    const focus = vi.spyOn(trigger, 'focus');
     for (const close of [
       () => dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })),
       () => (dialog()!.querySelector('.aimd-image-preview-mask') as HTMLElement).click(),
@@ -181,6 +182,8 @@ describe('preview dialog', () => {
       await act(async () => void close());
       expect(dialog()).toBeNull();
       expect(document.activeElement).toBe(trigger);
+      // The trigger can be off screen by then; returning focus must not scroll the page to it.
+      expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
       expect(document.body.style.overflow).toBe('');
     }
   });

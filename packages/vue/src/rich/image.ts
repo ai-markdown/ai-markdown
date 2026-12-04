@@ -98,7 +98,8 @@ export function createMarkdownImage({
         renderIcon: (name) => icon(name, icons),
         labels: () => resolveLabels(defaultImageLabels, configuredLabels),
         preview: previewOptions,
-        onClosed: () => trigger.value?.focus(),
+        // The trigger may be partly or wholly off screen by now; focus must not scroll the page to it.
+        onClosed: () => trigger.value?.focus({ preventScroll: true }),
       });
       let observer: MutationObserver | undefined;
       const update = () => {

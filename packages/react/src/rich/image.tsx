@@ -114,7 +114,8 @@ export function createMarkdownImage({
       renderIcon: (name) => <ImageIcon name={name} icons={icons} />,
       labels,
       preview: previewOptions,
-      onClosed: () => trigger.current?.focus(),
+      // The trigger may be partly or wholly off screen by now; focus must not scroll the page to it.
+      onClosed: () => trigger.current?.focus({ preventScroll: true }),
     });
     const closePreview = preview.close;
     const [source, setSource] = useState({ src: props.src, srcSet: props.srcSet });
