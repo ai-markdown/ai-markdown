@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick, ref, type App, type VNode } from 'vue';
 import { AIMarkdown, createRemendPreprocessor } from '../index';
 import { AIMarkdownDocuments } from '../documents';
@@ -218,6 +218,7 @@ describe('preview dialog', () => {
   test('Escape, the mask and the close button close it, and focus returns to the trigger', async () => {
     const { scope } = await show(() => markdown(three));
     const trigger = scope.querySelectorAll('button.aimd-image-trigger')[1] as HTMLButtonElement;
+    const focus = vi.spyOn(trigger, 'focus');
     for (const close of [
       () => dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })),
       () => (dialog()!.querySelector('.aimd-image-preview-mask') as HTMLElement).click(),
@@ -229,6 +230,8 @@ describe('preview dialog', () => {
       await nextTick();
       expect(dialog()).toBeNull();
       expect(document.activeElement).toBe(trigger);
+      // The trigger can be off screen by then; returning focus must not scroll the page to it.
+      expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
       expect(document.body.style.overflow).toBe('');
     }
   });
