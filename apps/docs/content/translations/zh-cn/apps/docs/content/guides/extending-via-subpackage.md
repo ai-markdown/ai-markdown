@@ -347,7 +347,7 @@ import YourMermaidBlock from './MermaidBlock';
 import YourJsonBlock from './JsonBlock';
 
 type PreProps = ComponentProps<'pre'> & {
-  node?: Element;
+  node?: Element | undefined;
 };
 
 function YourPreCode({ node, children, ...props }: PreProps) {

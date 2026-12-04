@@ -11,7 +11,7 @@ import {
   type TableLabels,
 } from '@ai-markdown/core/components';
 export type { TableLabels, LabelsOption } from '@ai-markdown/core/components';
-export type MarkdownTableProps = ComponentProps<'table'> & { node?: Element };
+export type MarkdownTableProps = ComponentProps<'table'> & { node?: Element | undefined };
 export interface MarkdownTableOptions {
   /** Text of the toolbar, as overrides of the English defaults. A function is called at a fixed place in every render, so it may call hooks. */
   labels?: LabelsOption<TableLabels>;

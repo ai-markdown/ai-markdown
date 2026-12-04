@@ -38,7 +38,7 @@ export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
   /** Optional synchronous presentation of code. Return React nodes, not HTML. */
   highlight?: (code: string, language: string) => ReactNode;
 }
-export type MarkdownCodeBlockProps = ComponentProps<'pre'> & { node?: Element };
+export type MarkdownCodeBlockProps = ComponentProps<'pre'> & { node?: Element | undefined };
 class RendererBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {

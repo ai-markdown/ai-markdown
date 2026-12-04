@@ -34,7 +34,10 @@ import {
   type ImageLoadStatus,
 } from '@ai-markdown/core/components';
 export type { ImageIconName, ImageLabels, LabelsOption } from '@ai-markdown/core/components';
-export type MarkdownImageProps = ComponentPropsWithoutRef<'img'> & { node?: HastElement; 'data-status'?: string };
+export type MarkdownImageProps = ComponentPropsWithoutRef<'img'> & {
+  node?: HastElement | undefined;
+  'data-status'?: string | undefined;
+};
 export interface ImageIconProps {
   className?: string;
   'aria-hidden'?: boolean;
