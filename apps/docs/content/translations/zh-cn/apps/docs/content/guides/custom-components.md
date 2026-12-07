@@ -307,6 +307,12 @@ const components: AIMarkdownCustomComponents = {
 
 ## 避坑指南
 
+<span id="a-wrapper-element-can-hide-the-streaming-cursor"></span>
+
+### 包装元素可能让流式光标隐藏
+
+[流式光标](streaming-cursor.md)只会跟随文本进入它按标签认识的正文容器。如果自定义组件把正文渲染在其他标签里（`div`、`section`、`aside` 或自定义元素），当它位于尾部时光标会隐藏。请在该元素上加 `data-aimd-cursor="allow"`；对于文本并非出自模型的元素（例如徽章），则加 `data-aimd-cursor="deny"`。参见[让自己的元素决定光标能否进入](streaming-cursor.md#cursor-entry-for-your-own-elements-370)。
+
 <span id="call-hooks-before-conditional-returns"></span>
 
 ### 必须在条件分支返回之前调用 React Hook

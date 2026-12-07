@@ -199,13 +199,30 @@ Controllers and watchers are created on mount and released on unmount. Initial/S
 
 ## Cursor behavior
 
-The cursor measures the final visible prose text using DOM ranges and follows content mutation, resizing and scrolling. Code, math, completed image and unsupported element tails hide it rather than anchoring to an earlier paragraph. An unfinished image is different: its "Generating…" pill is a `span` with text, so the cursor sits after that label until the `img` replaces it. Shared `deriveTailSignal` identifies invisible link definitions and footnote-definition tails; a footnote cursor is shown only when its actual footer is in this component. Observers and animation frames are released on unmount. The default animation respects reduced motion.
+The cursor measures the final visible prose text using DOM ranges and follows content mutation, resizing and scrolling. Code, math, image and unsupported element tails hide it rather than anchoring to an earlier paragraph. An unfinished image hides it like a finished one: its "Generating…" pill declares `data-aimd-cursor="deny"`. Shared `deriveTailSignal` identifies invisible link definitions and footnote-definition tails; a footnote cursor is shown only when its actual footer is in this component. Observers and animation frames are released on unmount. The default animation respects reduced motion.
+
+A component in `components` can overrule the tag-based decision for the element it renders with `data-aimd-cursor`: `allow` lets the cursor follow text into a tag that is not a prose container, and `deny` keeps it out of one that is, hiding the cursor while that element is the tail. The attribute falls through to a component's single root element. The rules are the same as in React and are listed under [cursor entry for your own elements](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370); `CURSOR_ENTRY_ATTRIBUTE` and the `CursorEntry` type are exported from `@ai-markdown/vue`.
+
+```ts
+import { defineComponent, h } from 'vue';
+import type { MarkdownComponents } from '@ai-markdown/vue';
+
+const components: MarkdownComponents = {
+  // An <aside> is not a prose container by tag; this one holds prose.
+  blockquote: defineComponent({
+    setup:
+      (_, { slots }) =>
+      () =>
+        h('aside', { class: 'callout', 'data-aimd-cursor': 'allow' }, slots.default?.()),
+  }),
+};
+```
 
 The exported `AIMarkdownStreamingCursor` has no declared custom props. Its default slot supplies the indicator, falling back to `▍`. It measures its direct parent and renders an absolutely positioned, `aria-hidden` shell. Prefer the renderer's `cursor` slot, which keeps the component inside the correct measurement root and supplies the tail markers. If mounting the cursor directly, your wrapper owns its placement and mount/unmount condition; the standalone component does not read a `streaming` prop.
 
 ## API and distribution
 
-The root exports `AIMarkdown` (also default), `AIMarkdownDocuments`, `AIMarkdownSmoothStream`, `AIMarkdownStreamingCursor`, `useSmoothStream`, `useDocumentSmoothStream` and `useAIMarkdownDocument`, plus their prop/context/input types. It re-exports the sealed plugin catalog, LaTeX/remend preprocessor factories, schema extension and default URL policy. See the [checked public declaration](../../../../tooling/api-reports/vue.api.txt) for exact names and signatures.
+The root exports `AIMarkdown` (also default), `AIMarkdownDocuments`, `AIMarkdownSmoothStream`, `AIMarkdownStreamingCursor`, `useSmoothStream`, `useDocumentSmoothStream` and `useAIMarkdownDocument`, plus their prop/context/input types, and `CURSOR_ENTRY_ATTRIBUTE` with its `CursorEntry` type. It re-exports the sealed plugin catalog, LaTeX/remend preprocessor factories, schema extension and default URL policy. See the [checked public declaration](../../../../tooling/api-reports/vue.api.txt) for exact names and signatures.
 
 ESM and CJS each have development and production entries, with matching declaration files. Vue, core and engine remain external. There is no React peer, React context or `use client` directive. The public package exposes its root, its stylesheet, the optional `components` entries (see [code blocks, diagrams, images and tables](../guides/rich-components.md)) and `package.json`; lifecycle helpers and the HAST converter are implementation details. The adapter shares the core pipeline sessions and contribution preparation with React but not its block planner or per-block render cache: each frame's HAST is converted to VNodes whole and Vue's patcher diffs the result.
 

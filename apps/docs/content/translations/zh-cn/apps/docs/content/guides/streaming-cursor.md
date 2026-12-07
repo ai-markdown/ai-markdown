@@ -68,18 +68,73 @@ function StreamingMessage({ content, done }: { content: string; done: boolean })
 | SVG 矢量图（已渲染的 Mermaid 图表）                       | 非普通文本节点                                                                                                               |
 | 原始 HTML 解析产生的未知元素                              | 白名单遍历机制——遇到未知 DOM 结构不会深入探索                                                                                |
 | 空元素（最后一个节点为 `hr`, `br`, `img`）                | 没有可以跟随其后的文本字符                                                                                                   |
+| 未完成的图片（“Generating…”胶囊）                         | 胶囊声明了 `data-aimd-cursor="deny"`，因此图片位于尾部时，生成中与完成后一样隐藏光标                                         |
+| 声明了 `data-aimd-cursor="deny"` 的元素                   | 它的组件表明其中的文本不是正文——参见[光标进入声明](#cursor-entry-for-your-own-elements-370)                                  |
 | 内容为空（第一个 Token 到达之前）                         | 尚无任何文本——如需展示等待状态，请在 `<AIMarkdown>` 旁边渲染自定义占位组件                                                   |
 | 竖排书写模式（Vertical writing modes）                    | 暂不支持                                                                                                                     |
 | 尾部正处于链接引用定义中（如末尾正流式接收 `[label]: …`） | 该语法本身不渲染任何可见内容，没有可供吸附的字形                                                                             |
 | 尾部处于脚注定义中，且该脚注的底部区域位于另一个 chunk 中 | 在跨 chunk 文档协调模式下，汇总的脚注区归属于最后一个 chunk；光标无法且不应当跨 DOM 跨组件定位到另一个 chunk 中              |
 
-其他所有常规元素——段落、标题、列表项、表格单元格、引用块、定义列表及行内格式化文本——均可正常锚定。未完成的图片也在此列：它的“Generating…”胶囊（`span.aimd-image-generating`）是一个带文本的 `span`，因此光标会停在该标签文字之后。等完成的 `img` 替换掉胶囊后，光标才会隐藏。
+其他所有常规元素——段落、标题、列表项、表格单元格、引用块、定义列表及行内格式化文本——均可正常锚定。
 
 <span id="definition-aware-anchoring-221"></span>
 
 ### 定义感知锚定（2.2.1+）
 
 内容尾部的判定基于 **mdast** 语法树，而非仅仅反向搜索 DOM。当流式接收的文本属于脚注定义（如 `[^n]: the body streams here…`）时，光标会跟随进入脚注区域：它会吸附在局部或全局汇总脚注区中该脚注对应的 `<li>` 内部，使闪烁字形准确出现在新字符实际渲染的位置。嵌套定义会解析为末位子节点链上最深的那一个——定义内部嵌套的另一个定义会在其独立的 `<li>` 中渲染。当脚注定义结束重新开始普通正文段落时，光标会自动返回正文尾部。
+
+<span id="cursor-entry-for-your-own-elements-370"></span>
+
+## 让自己的元素决定光标能否进入（3.7.0+）
+
+在寻找最后一个文本节点的过程中，只有标签位于一份固定的正文容器名单上的元素才会被进入。标签名只是一种猜测；你提供的组件才知道自己的文本是不是正文。它用一个属性 `data-aimd-cursor` 来声明：
+
+| 取值    | 含义                                   |
+| ------- | -------------------------------------- |
+| `allow` | 无论标签是什么，都可以进入该元素       |
+| `deny`  | 不进入该元素。当它位于尾部时，光标隐藏 |
+
+两者都没有声明的元素按原有规则判断：看标签，且 KaTeX 输出一律不进入。
+
+```tsx
+import { AIMarkdown, AIMarkdownStreamingCursor, type AIMarkdownCustomComponents } from '@ai-markdown/react';
+
+const components: AIMarkdownCustomComponents = {
+  // 按标签看，<aside> 不是正文容器，但这里装的是模型的正文：
+  // 让光标跟着文本进入它。
+  blockquote: ({ children }) => (
+    <aside className="callout" data-aimd-cursor="allow">
+      {children}
+    </aside>
+  ),
+  // 按标签看，<span> 是正文容器，但这个徽章不是模型的文本：
+  // 链接位于尾部时光标隐藏，而不是停在“external”之后。
+  a: ({ children, href }) => (
+    <a href={href}>
+      {children}
+      <span className="badge" data-aimd-cursor="deny">
+        external
+      </span>
+    </a>
+  ),
+};
+
+<AIMarkdown content={text} streaming streamingCursor={AIMarkdownStreamingCursor} customComponents={components} />;
+```
+
+规则很短：
+
+- **声明只对该元素本身生效。** `allow` 内部的元素各自单独判断，因此提示框尾部的代码块、公式或图片仍然会隐藏光标。
+- **`deny` 会终止遍历。** 它下面的内容不再查看，因此更内层的 `allow` 不起作用，光标也不会退回到前面的文本。其他所有导致隐藏的尾部遵循的都是这条规则。
+- **已声明的取值最优先。** 它先于标签名单和 KaTeX 检查做出决定。`allow` 与 `deny` 之外的取值会被忽略；取值区分大小写。
+- **内容根元素不参与判断。** 遍历从承载 Markdown 渲染结果的那个元素开始，因此写在它上面的属性不起作用。请在它下面的元素上声明。
+- **属性在测量光标时读取。** 对一个已经渲染出来的元素只改这个属性，光标要到下一个 Token 到达时才会移动，与其他[只改属性的变化](#known-boundaries)一样。
+- **属性必须落到真实的 DOM 元素上。** 如果 React 组件没有把这个 prop 传给它渲染的元素，属性就丢了。在 Vue 中，它会透传到组件唯一的根元素上；组件设置了 `inheritAttrs: false` 或渲染多个根节点时则不会。
+- **Markdown 内容无法声明。** 默认的清洗 schema 会移除原始 HTML 中的 `data-*` 属性，因此只有你的组件能决定光标去哪里。如果自定义 schema 放行了 `data-aimd-cursor`，这个决定权就交给了内容。
+
+内置的图片渲染器用的就是这个属性。未完成图片的“Generating…”胶囊是一个带文本的 `span`，它声明了 `deny`；`MarkdownImage` 用来显示加载与错误反馈的包装元素同样如此，所以图片位于尾部时，无论处于哪种状态，光标都会隐藏。你自己的 `img` 组件如果渲染文字占位，也应当在它上面声明 `deny`。
+
+`CURSOR_ENTRY_ATTRIBUTE`（属性名）和 `CursorEntry` 类型（`'allow' | 'deny'`）从 `@ai-markdown/react` 与 `@ai-markdown/vue` 导出，供以编程方式设置该属性的代码使用。Vue 光标读取同一个属性；两个适配器的标签名单并不完全相同（例如 Vue 会进入 `div` 而 React 不会；React 会进入表格单元格而 Vue 不会），因此同时用于两者的组件应当显式声明，而不是依赖标签。基于 `@ai-markdown/core` 构建并自行实现光标的适配器，可以通过 `@ai-markdown/core/components` 的 `cursorMayEnter(element, safeTags)` 应用同样的判断。
 
 <span id="custom-indicators"></span>
 
@@ -182,6 +237,6 @@ const MyCursor = () => <AIMarkdownStreamingCursor indicator={MyIndicator} />;
 
 外壳通过其 DOM 父节点来定位渲染出的正文内容。请确保在正文与光标兄弟节点外层保留一个真实的包装器；使用 Fragment 或设置 `display: contents` 会破坏几何尺寸计算的假设前提，即便普通 Markdown 看起来渲染正常。保持光标处于相同的内容作用域内，并避免在 Markdown 之后紧接着放置工具栏，以免尾部遍历时将其误认为是文档正文。
 
-在验证光标定位时，建议测试以下用例：跨行折行段落、标题到段落的过渡、RTL 文本、末尾带有 Emoji 表情、异步字体加载以及流式接收中的脚注。同时应当验证设计上的主动隐藏状态：空文本、代码块内部、数学公式中以及末尾为已完成图片的情形。未完成图片的胶囊不属于隐藏状态。在这些状态下光标隐藏并不代表请求已结束；消息的状态 UI 负责向用户传递连接状态。
+在验证光标定位时，建议测试以下用例：跨行折行段落、标题到段落的过渡、RTL 文本、末尾带有 Emoji 表情、异步字体加载以及流式接收中的脚注。同时应当验证设计上的主动隐藏状态：空文本、代码块内部、数学公式中以及末尾为图片（无论生成中还是已完成）的情形。在这些状态下光标隐藏并不代表请求已结束；消息的状态 UI 负责向用户传递连接状态。
 
 内置的停顿计时器测量的是内容根节点下的 DOM 活动，而非传输层的物理连接健康状况。请用你的请求状态来处理错误、取消与重试；5 秒后出现的旋转圆环无法区分这些结果。

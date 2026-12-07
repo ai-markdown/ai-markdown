@@ -145,6 +145,19 @@ describe('AIMarkdownStreamingCursor', () => {
     expect(measured.startContainer.textContent).toBe('footnote body');
     expect(measured.startContainer.parentElement?.closest('li')?.id).toBe('doc-fn-n');
     present.app.unmount();
+
+    // A footnote item rendered by a custom component declares like any other element.
+    const denied = mount(() => [
+      h('p', 'Claim.'),
+      h('section', { 'data-footnotes': '' }, [
+        h('ol', [h('li', { id: 'doc-fn-n', 'data-aimd-cursor': 'deny' }, [h('p', 'footnote body')])]),
+      ]),
+      tail('footnote-def', { 'data-aimd-tail-label': 'n' }),
+    ]);
+    range.mockClear();
+    runFrames();
+    expect(range).not.toHaveBeenCalled();
+    denied.app.unmount();
   });
   it('hides on a code, math or image tail instead of pointing at an earlier paragraph', () => {
     const cases = [
@@ -162,6 +175,65 @@ describe('AIMarkdownStreamingCursor', () => {
       app.unmount();
     }
   });
+  it('lets an element declare whether the walk may enter it', () => {
+    const allow = { 'data-aimd-cursor': 'allow' };
+    const deny = { 'data-aimd-cursor': 'deny' };
+    /** The text the cursor was measured against, or null when it stayed hidden. */
+    const anchor = (children: ReturnType<typeof h>[]) => {
+      const { app } = mount(() => children);
+      const range = vi.spyOn(document, 'createRange');
+      runFrames();
+      const measured = range.mock.results.at(-1)?.value as Range | undefined;
+      const anchored = measured?.startContainer.textContent ?? null;
+      range.mockRestore();
+      app.unmount();
+      return anchored;
+    };
+
+    // allow: a tag outside the list holds prose.
+    expect(anchor([h('section', [h('p', 'prose')])])).toBeNull();
+    expect(anchor([h('section', allow, [h('p', 'prose')])])).toBe('prose');
+    // It covers that element only, and needs something to anchor after.
+    expect(anchor([h('section', allow, [h('p', 'before'), h('pre', [h('code', 'x')])])])).toBeNull();
+    expect(anchor([h('p', 'before'), h('section', allow)])).toBeNull();
+    expect(anchor([h('p', [h('span', { class: 'katex', ...allow }, 'x')])])).toBe('x');
+
+    // deny: a tag on the list does not hold prose.
+    expect(anchor([h('p', [h('span', 'Generating…')])])).toBe('Generating…');
+    expect(anchor([h('p', [h('span', deny, 'Generating…')])])).toBeNull();
+    // It ends the walk: nothing below it counts, and earlier prose is not used.
+    expect(anchor([h('p', ['before ', h('span', deny, [h('span', allow, 'label')])])])).toBeNull();
+
+    // Any other value is ignored.
+    expect(anchor([h('section', { 'data-aimd-cursor': 'Allow' }, 'x')])).toBeNull();
+    expect(anchor([h('p', [h('span', { 'data-aimd-cursor': 'DENY' }, 'x')])])).toBe('x');
+    expect(anchor([h('p', [h('span', { 'data-aimd-cursor': '' }, 'x')])])).toBe('x');
+  });
+
+  it('passes over internal elements before reading what they declare', () => {
+    const { app } = mount(() => [
+      h('p', 'prose'),
+      h('section', { 'data-footnotes': '', 'data-aimd-cursor': 'allow' }, [h('ol', [h('li', 'note')])]),
+    ]);
+    const range = vi.spyOn(document, 'createRange');
+    runFrames();
+    expect((range.mock.results.at(-1)?.value as Range | undefined)?.startContainer.textContent).toBe('prose');
+    app.unmount();
+  });
+
+  it('starts at the content root without reading what the root declares', () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const app = createApp({
+      render: () => h('div', { 'data-aimd-cursor': 'deny' }, [h('p', 'prose'), h(AIMarkdownStreamingCursor)]),
+    });
+    app.mount(host);
+    const range = vi.spyOn(document, 'createRange');
+    runFrames();
+    expect((range.mock.results.at(-1)?.value as Range | undefined)?.startContainer.textContent).toBe('prose');
+    app.unmount();
+  });
+
   it('disconnects observers, listeners and the pending frame on unmount', () => {
     const { app, root } = mount(() => [h('p', 'hello')]);
     const windowRemove = vi.spyOn(window, 'removeEventListener');

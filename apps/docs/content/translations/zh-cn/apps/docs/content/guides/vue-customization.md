@@ -41,6 +41,8 @@ export default defineComponent({
 
 被映射的组件会接收清洗后的属性。上下文值 `node`、`streaming` 和 `metadata` 需要主动选用：渲染器只会把其中每一项传给将它声明为 prop 的组件，因此未声明的上下文值不会作为属性透传到 DOM 上。默认插槽（default slot）包含了已完成转换的 Vue 子节点；请谨慎且有目的地透传相关属性。
 
+如果映射的组件把正文渲染在光标不认作正文容器的标签里，当它位于尾部时流式光标会隐藏。请在该元素上声明 `data-aimd-cursor="allow"`；对于文本并非出自模型的元素，则声明 `"deny"`。参见[光标行为](../reference/vue.md#cursor-behavior)。
+
 <span id="override-an-element-with-a-scoped-slot"></span>
 
 ## 使用作用域插槽覆盖元素

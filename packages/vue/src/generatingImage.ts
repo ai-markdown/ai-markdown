@@ -1,6 +1,13 @@
 import { h, type VNodeChild } from 'vue';
 import { GENERATING_IMAGE_STATUS } from '@ai-markdown/engine';
-import { defaultImageLabels, imageIconPaths, imageStatusIcon, imageStatusText } from '@ai-markdown/core/components';
+import {
+  CURSOR_ENTRY_ATTRIBUTE,
+  defaultImageLabels,
+  imageIconPaths,
+  imageStatusIcon,
+  imageStatusText,
+  type CursorEntry,
+} from '@ai-markdown/core/components';
 
 export function generatingImage(
   alt: string,
@@ -9,7 +16,14 @@ export function generatingImage(
 ) {
   return h(
     'span',
-    { class: 'aimd-image-generating', 'data-status': GENERATING_IMAGE_STATUS, role: 'status', title: alt || label },
+    {
+      class: 'aimd-image-generating',
+      'data-status': GENERATING_IMAGE_STATUS,
+      // An image tail hides the streaming cursor; so does its placeholder.
+      [CURSOR_ENTRY_ATTRIBUTE]: 'deny' satisfies CursorEntry,
+      role: 'status',
+      title: alt || label,
+    },
     [
       icon ??
         h(

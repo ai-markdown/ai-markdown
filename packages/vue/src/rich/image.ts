@@ -33,6 +33,14 @@ import {
   defaultImageLabels,
   resolveLabels,
 } from '@ai-markdown/core/components';
+import { CURSOR_ENTRY_ATTRIBUTE, type CursorEntry } from '@ai-markdown/core/components';
+
+/**
+ * An image tail hides the streaming cursor in every state: the wrapper's
+ * loading and error feedback is text, but it is not the model's prose.
+ */
+const IMAGE_HIDES_CURSOR = { [CURSOR_ENTRY_ATTRIBUTE]: 'deny' satisfies CursorEntry };
+
 export type { ImageIconName, ImageLabels, LabelsOption } from '@ai-markdown/core/components';
 export type MarkdownImageIcon = VNodeChild | Component;
 export interface MarkdownImageOptions {
@@ -227,7 +235,7 @@ export function createMarkdownImage({
         return [
           h(
             'span',
-            { class: 'aimd-image', 'data-status': mounted.value ? status.value : undefined },
+            { class: 'aimd-image', 'data-status': mounted.value ? status.value : undefined, ...IMAGE_HIDES_CURSOR },
             enabled.value
               ? [
                   h(
@@ -261,7 +269,7 @@ export function createMarkdownImage({
     setup(_, { attrs }) {
       return () =>
         isGeneratingImage(attrs)
-          ? h('span', { class: 'aimd-image', 'data-status': GENERATING_IMAGE_STATUS }, [
+          ? h('span', { class: 'aimd-image', 'data-status': GENERATING_IMAGE_STATUS, ...IMAGE_HIDES_CURSOR }, [
               generatingImage(
                 String(attrs.alt ?? ''),
                 imageStatusText(GENERATING_IMAGE_STATUS, resolveLabels(defaultImageLabels, configuredLabels)),
