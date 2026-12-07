@@ -6,6 +6,103 @@
 
 验证测试数量属于对应候选版本报告的历史数据，并非针对本次文档修订重新执行的测试。同样，零缺陷的模糊测试（fuzz）或 soak 测试轮次仅能证明其受测输入族与配置下的表现；后续条目将说明在扩展这些输入族时发现的其他缺陷。
 
+<span id="370--streaming-image-state-cursor-entry-and-undefined-inputs"></span>
+
+## 3.7.0 — 流式图片状态、光标进入声明与 `undefined` 输入
+
+### 3.7.0
+
+本次 minor 版本将 engine、core、React、Vue 和 Mantine 同步升级至 `3.7.0`。高亮插件因依赖下限调整升级至 `1.0.6`；代码语言检测器保持 `1.1.2`，不重新发布。
+
+<span id="images-that-are-still-streaming"></span>
+
+#### 仍在流式传输的图片
+
+使用 remend 预处理器时，URL 尚未到齐的图片会渲染为“Generating…”状态，而不是在右括号到达之前一直消失。
+
+- engine 把未完成的图片转换为不带 `src` 和 `srcset` 的 `<img alt data-status="generating">`，因此不会提前发起请求。它导出 `GENERATING_IMAGE_STATUS`，默认的清洗 schema 只放行这一个状态值。`extendSanitizeSchema` 会把追加的 `dataStatus` 规则与它合并。
+- React 与 Vue 的默认图片渲染器绘制一个状态胶囊（`span.aimd-image-generating`，`role="status"`）。`MarkdownImage` 从服务端渲染起就输出 `.aimd-image[data-status="generating"]`，随后在同一个元素上依次标记 `loading`、`ready` 或 `error`。文案取自 `labels.generating`，图标取自 `icons.placeholder`；Mantine 复用 React 组件。
+- 状态跟随 `streaming`。消息不再流式之后 URL 不会再到达，因此同一个元素会报告图片失败：`data-status="error"`、`role="alert"`、错误图标以及带 `alt` 的 `labels.loadFailed`。
+- 自定义 `img` 组件会收到相同的属性，可以接管这两帧。`@ai-markdown/core/components` 新增 `isGeneratingImage`、`unfinishedImageStatus`、`imageStatusIcon`、`imageStatusText` 和 `ImageStatus` 类型；`@ai-markdown/core/styles/image-generating.css` 提供胶囊的样式规则，供其他适配器使用。
+- remend 从 `1.3.1` 升级到 `1.5.1`，这是会标记未完成图片地址的版本。
+- Vue 的 `dist/styles.css` 与组件样式表现在各自打包为单个文件，不再包含指向包的 `@import`，因此可以直接通过 `<link>` 加载。
+
+参见[内容预处理器](content-preprocessors.md)与[富组件](rich-components.md)。
+
+<span id="cursor-entry-for-custom-elements"></span>
+
+#### 自定义元素的光标进入声明
+
+流式光标只会跟随文本进入它按标签认作正文容器的元素。现在元素可以通过 `data-aimd-cursor` 自己决定：
+
+- `allow`：无论标签是什么，光标的遍历都可以进入该元素，适用于组件渲染在 `aside`、`section` 或自定义元素中的正文。
+- `deny`：即使标签属于正文容器，遍历也不进入该元素，适用于徽章或状态标记。当它位于内容尾部时，光标隐藏。
+
+声明只对该元素本身生效；祖先的 `deny` 会终止遍历；内容根元素不参与判断；其他取值会被忽略。默认的清洗 schema 会从原始 HTML 中移除该属性，因此 Markdown 内容无法设置它。`CURSOR_ENTRY_ATTRIBUTE` 与 `CursorEntry` 类型从 `@ai-markdown/react` 和 `@ai-markdown/vue` 导出；`@ai-markdown/core/components` 除这两者外还新增了 `cursorMayEnter` 与 `CursorEntryElement`。参见[让自己的元素决定光标能否进入](streaming-cursor.md#cursor-entry-for-your-own-elements-370)。
+
+内置的图片渲染器声明了 `deny`：图片位于尾部时，无论是生成中、加载中还是加载失败，光标都会隐藏，与已完成的图片一贯的表现相同。Vue 光标不再按标签判断内容根元素，对脚注项的处理与其他元素相同，并且除 `.katex` 外也拒绝 `.katex-display`。这三点都与 React 一致。
+
+<span id="an-explicit-undefined-means-not-set"></span>
+
+#### 显式的 `undefined` 表示未设置
+
+为可选输入传入 `undefined`，现在与不传的行为相同，类型也如实表达了这一点。
+
+- 在 `customComponents`（React、Mantine）或 `components`（Vue）中把某个标签设为 `undefined`，会保留它的默认渲染。以前在 React 和 Mantine 中这会导致渲染失败并报“Element type is invalid”。
+- 在 `renderers` 中把某种语言设为 `undefined`，会保留内置渲染器。以前它会遮蔽内置渲染器，对 Mermaid 而言相当于 `false`。要关闭渲染器请使用 `false`。
+- `createRemendPreprocessor({ linkMode: undefined })` 保留默认的 `'text-only'`。
+- 三个适配器的可选 props 与选项、平滑流选项、富组件选项以及 engine 的选项对象都声明为 `foo?: T | undefined`。开启 `exactOptionalPropertyTypes` 编译的项目可以直接透传自己的可选值，不需要条件展开。`@ai-markdown/engine` 导出辅助类型 `OptionalInput`。
+- 内置的代码块、表格与图片组件的 props 接受 `node: undefined`，因此在该选项下可以赋给组件映射。
+- 可能不存在的回调成员（图表引擎的 `bindFunctions`、四个图片预览回调、`CodeHighlightAdapter` 的可选成员、`ImagePreviewHost` 的 `anchor`）改为接受 `undefined` 的属性，并保留方法的参数比较方式。
+
+仓库自身现在也开启 `exactOptionalPropertyTypes` 编译。
+
+<span id="bare-urls-beside-fullwidth-punctuation"></span>
+
+#### 全角标点旁的裸 URL
+
+裸 URL 后面紧跟全角标点时，不再把标点和其后的文本一并吞进链接。链接在 `。．，、？！：；（）【】「」『』〈〉《》“”‘’` 中第一个出现的标点处结束，其后的内容按解析器单独处理它时的方式生成链接。
+
+| 源文本                                              | 3.6.2                 | 3.7.0                             |
+| --------------------------------------------------- | --------------------- | --------------------------------- |
+| `见 https://example.com/路径，然后`                 | 链接包含 `，然后`     | 链接为 `https://example.com/路径` |
+| `官网是 https://example.com。下一句`                | 主机名包含 `。下一句` | 链接为 `https://example.com`      |
+| `打开 https://example.com/a、https://example.com/b` | 一个链接              | 两个链接                          |
+| `（https://example.com）`                           | 右括号在链接内        | 括号留在链接外                    |
+
+`<https://…>` 自动链接与 `[text](url)` 链接不受影响。如果 URL 本身含有未编码的全角标点，例如 `https://zh.wikipedia.org/wiki/中文（消歧义）`，现在会在该标点处结束；百分号编码的 URL 不受影响。
+
+<span id="image-preview-and-styles"></span>
+
+#### 图片预览与样式
+
+- 关闭图片预览时，焦点回到缩略图但不再把它滚动到可视区域，因此缩略图部分在屏幕外时页面不再跳动。
+- 中性组件样式表里原有两套缩略图规则，现已合并。图片圆角为 `0.5rem`，与代码块和表格一致。没有任何组件渲染的 `.aimd-image-img` 和 `.aimd-image-placeholder` 已移除。
+- 禁用的预览按钮不再响应悬停，禁用的工具栏操作只变暗一次而不是两次。`.aimd-code` 与表格和图片一样跟随外层的深色方案。`prefers-reduced-motion` 覆盖了关闭、切换和操作按钮。
+- 工具栏以及加载和错误文案继承宿主字体。预览控件的尺寸从 px 改为等值的 rem。
+
+<span id="upgrade-notes-for-370"></span>
+
+#### 3.7.0 升级说明
+
+大多数应用不需要改动。请检查以下几点：
+
+- **`ImageLabels` 新增必填键 `generating`。** 手写的完整 `ImageLabels` 对象需要补上它。部分覆盖的 `labels` 不受影响。
+- **由放宽后的输入派生的类型。** 用 `Required<>` 从选项类型构造的类型会保留 `undefined`；请改用解析后的类型（`CodeBlockPolicy`、`ResolvedMantineCodeBlockOptions`、`SmoothStreamPacingParams`）。`'key' in props` 检查不再把 `undefined` 收窄掉；请直接把值与 `undefined` 比较。从按库的选项类型标注的 `renderers` 映射中读回的条目可能是 `undefined`。在 Vue 中，`components` prop 接受值为 `undefined` 的条目，而导出的 `MarkdownComponents` 类型不接受，因此把 `props.components` 赋给 `MarkdownComponents` 变量的封装组件需要先去掉这些条目。
+- **`renderers: { mermaid: undefined }`** 会保留内置渲染器。要关闭请使用 `false`。
+- **没有结果的高亮快照**不再带有 `result: undefined`，而是没有 `result` 键。自定义高亮适配器收到的 `streaming` 始终是布尔值；未提供该值的输入视为非流式。
+- **配合 remend 预处理器使用的自定义 `img` 组件**现在会收到未完成的图片，它带有 `data-status="generating"` 且没有 `src`；3.6.2 会在 URL 完整之前直接丢弃该图片。假定 `src` 一定是字符串的组件需要处理它不存在的情况；`isGeneratingImage(props)` 可以区分这两帧。
+- **内容到达期间请传入 `streaming`。** 使用 remend 预处理器却不传 `streaming` 时，图片在 URL 尚未完整的每一帧都会显示为失败；一条在图片 URL 中途结束的已完成消息会显示失败，而 3.6.2 在那里什么都不显示。
+- **自定义的图片占位**应当声明 `data-aimd-cursor="deny"`，否则光标会停在其文字之后。指南中的示例已经这样做。
+- **光标与图片。** 如果你的界面依赖光标显示在“Generating…”文案之后，它现在在那里是隐藏的。
+- **Mantine** 把 `@ai-markdown/engine` 列为直接依赖。不会安装任何新的包。
+
+<span id="dependencies-in-370"></span>
+
+#### 3.7.0 的依赖
+
+`remend` `1.5.1`、`mdast-util-to-hast` `^13.2.2`、`hast-util-to-jsx-runtime` `^2.3.7`，以及高亮插件中的 `mdast-util-to-markdown` `^2.2.5`。Mermaid 仍是可选的对等依赖；工作区自身为安全公告提高了 `dompurify`、`minimatch` 和 `cross-spawn` 的 override 下限，这不影响已发布的包。
+
 <span id="362--apostrophes-beside-cjk-text"></span>
 
 ## 3.6.2 — CJK 文本旁的撇号
