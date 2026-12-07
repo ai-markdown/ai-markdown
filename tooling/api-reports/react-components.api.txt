@@ -23,7 +23,7 @@ export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
     highlight?: (code: string, language: string) => ReactNode;
 }
 export type MarkdownCodeBlockProps = ComponentProps<'pre'> & {
-    node?: Element;
+    node?: Element | undefined;
 };
 export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): ({ node, children, ...props }: MarkdownCodeBlockProps) => import("react").JSX.Element;
 export declare const MarkdownCodeBlock: ({ node, children, ...props }: MarkdownCodeBlockProps) => import("react").JSX.Element;
@@ -47,8 +47,8 @@ import { ImageIconName, ImageIconName as ImageIconName$1, ImageLabels, ImageLabe
 import { Element } from "hast";
 export type MarkdownImagePreviewOptions = Omit<ImagePreviewOptions, 'closeDuration'>;
 export type MarkdownImageProps = ComponentPropsWithoutRef<'img'> & {
-    node?: Element;
-    'data-status'?: string;
+    node?: Element | undefined;
+    'data-status'?: string | undefined;
 };
 export interface ImageIconProps {
     className?: string;
@@ -70,7 +70,7 @@ import { ComponentProps } from "react";
 import { LabelsOption, LabelsOption as LabelsOption$1, TableLabels, TableLabels as TableLabels$1 } from "@ai-markdown/core/components";
 import { Element } from "hast";
 export type MarkdownTableProps = ComponentProps<'table'> & {
-    node?: Element;
+    node?: Element | undefined;
 };
 export interface MarkdownTableOptions {
     labels?: LabelsOption$1<TableLabels$1>;
