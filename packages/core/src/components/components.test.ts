@@ -1,6 +1,6 @@
 import { describe, expect, test, vi, afterEach } from 'vitest';
 import type { Element } from 'hast';
-import { extractCode, projectTable, serializeTable, normalizeRenderers } from './nodes';
+import { extractCode, projectTable, serializeTable, normalizeRenderers, omitUndefined } from './nodes';
 const el = (tagName: string, children: Element['children'] = [], properties: Element['properties'] = {}): Element => ({
   type: 'element',
   tagName,
@@ -18,6 +18,21 @@ describe('component contracts', () => {
     expect(extractCode(el('pre', [el('code', [text('x')], { className: ['special'] })]))).toBeNull();
     expect(normalizeRenderers({ ' Mermaid ': false })).toEqual({ mermaid: false });
     expect(() => normalizeRenderers({ Mermaid: false, mermaid: true })).toThrow('Duplicate');
+  });
+  test('an undefined renderer is not set: it neither shadows a built-in nor counts as a duplicate', () => {
+    const normalized = normalizeRenderers({ mermaid: undefined, JS: undefined, js: true, '': undefined });
+    expect(Object.keys(normalized)).toEqual(['js']);
+    expect({ mermaid: 'built-in', ...normalized }).toEqual({ mermaid: 'built-in', js: true });
+  });
+  test('omitUndefined drops undefined keys only and keeps identity when there are none', () => {
+    const clean = { a: 1, b: null, c: false };
+    expect(omitUndefined(clean)).toBe(clean);
+    const mixed = { a: 1, b: undefined, c: null };
+    expect(omitUndefined(mixed)).toEqual({ a: 1, c: null });
+    expect(Object.keys(omitUndefined(mixed))).toEqual(['a', 'c']);
+    expect(mixed).toHaveProperty('b');
+    const defaults: Record<string, unknown> = { a: 'default', b: 'default' };
+    expect({ ...defaults, ...omitUndefined(mixed) }).toEqual({ a: 1, b: 'default', c: null });
   });
   test('table projection preserves semantic text, empty cells, math once and line breaks', () => {
     const math = el(

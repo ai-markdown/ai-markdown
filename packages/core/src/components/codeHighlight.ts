@@ -114,7 +114,7 @@ export function createCodeHighlightSession(onChange: () => void) {
     a?.language === b.language &&
     a?.colorScheme === b.colorScheme &&
     a?.generation === b.generation &&
-    a?.streaming === b.streaming;
+    (a?.streaming ?? false) === (b.streaming ?? false);
   const commitHighlight = (input: CodeHighlightInput, request: CodeHighlightRequest) => {
     const adapter = input.adapter!;
     if (!adapter.createSession || sameInput(cached?.input, input)) return;
@@ -146,7 +146,8 @@ export function createCodeHighlightSession(onChange: () => void) {
       ? resolveCodeHighlightLanguage(input.language, input.adapter.languageFormat)
       : input.language,
     colorScheme: input.colorScheme,
-    streaming: input.streaming,
+    // Not passing `streaming` means not streaming: adapters always receive a boolean.
+    streaming: input.streaming ?? false,
   });
   return {
     read(input: CodeHighlightInput): CodeHighlightSnapshot {

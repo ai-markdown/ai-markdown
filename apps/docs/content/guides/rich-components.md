@@ -58,7 +58,7 @@ const AppCode = createMarkdownCodeBlock({
 // customComponents={{ pre: AppCode }}
 ```
 
-Vue exposes the same factory from `@ai-markdown/vue/components/code`; renderer values are Vue components declaring the input props. Renderer keys are trimmed and lowercased. Custom entries replace built-ins, `false` disables one, and unknown languages display ordinary code. Automatic language detection only informs highlighting and formatting; it never selects a specialized renderer.
+Vue exposes the same factory from `@ai-markdown/vue/components/code`; renderer values are Vue components declaring the input props. Renderer keys are trimmed and lowercased. Custom entries replace built-ins, `false` disables one, `undefined` leaves the built-in in place, and unknown languages display ordinary code. Automatic language detection only informs highlighting and formatting; it never selects a specialized renderer.
 
 A renderer receives `code`, `language`, document-level `streaming`, `colorScheme`, `active`, and an opaque `resetKey`. Source append preserves its instance; replacement changes the generation. Stop or invalidate asynchronous work when `active` becomes false, `resetKey` changes, or the component unmounts. Rendering errors fall back to source, but arbitrary promises started by custom renderers must handle their own errors. The supplied code blocks also start a new generation when the `documentId` changes, so another document at the same position is never taken for an append. If two documents have the same id and identical input, use a different Markdown key to force a new lifecycle.
 

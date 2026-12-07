@@ -23,9 +23,27 @@ export function extractCode(node?: Element): CodeSource | null {
   if (languages.length > 1) return null;
   return { code: child.children.map((n) => (n.type === 'text' ? n.value : '')).join(''), language: languages[0] ?? '' };
 }
-export function normalizeRenderers<T>(renderers: Readonly<Record<string, T>>): Readonly<Record<string, T>> {
+/**
+ * Drops the own keys whose value is `undefined`, so that an entry such as
+ * `{ pre: enabled ? Custom : undefined }` means "not set" and cannot shadow a
+ * default when the map is spread over one. Returns the same object when there
+ * is nothing to drop.
+ */
+export function omitUndefined<T extends object>(map: T): T {
+  const source = map as Record<string, unknown>;
+  let result: Record<string, unknown> | undefined;
+  for (const key of Object.keys(source)) {
+    if (source[key] !== undefined) continue;
+    result ??= { ...source };
+    delete result[key];
+  }
+  return (result ?? source) as T;
+}
+/** A language set to `undefined` is not set: the built-in renderer for it stays. `false` turns it off. */
+export function normalizeRenderers<T>(renderers: Readonly<Record<string, T | undefined>>): Readonly<Record<string, T>> {
   const result: Record<string, T> = Object.create(null);
   for (const [language, renderer] of Object.entries(renderers)) {
+    if (renderer === undefined) continue;
     const key = language.trim().toLowerCase();
     if (!key) throw new Error('Code renderer language must not be empty');
     if (Object.hasOwn(result, key)) throw new Error(`Duplicate code renderer: ${key}`);

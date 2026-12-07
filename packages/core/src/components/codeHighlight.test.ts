@@ -109,6 +109,20 @@ describe('shared highlighter contract', () => {
     await tick();
     expect(session.read(input(adapter)).status).toBe('ready');
   });
+  test('adapters always receive a boolean streaming flag; omitting it means not streaming', () => {
+    const highlight = vi.fn(({ code }: { code: string }) => ({ tokens: [{ text: code }] }));
+    const adapter: CodeHighlightAdapter = { languageFormat: CodeLanguageFormat.HighlightJs, highlight };
+    const session = createCodeHighlightSession(() => {});
+    session.read(input(adapter));
+    expect(highlight.mock.calls[0]![0]).toMatchObject({ streaming: false });
+    // undefined and false are the same input: the cached frame is reused.
+    session.read(input(adapter, { streaming: undefined }));
+    session.read(input(adapter, { streaming: false }));
+    expect(highlight).toHaveBeenCalledTimes(1);
+    session.read(input(adapter, { streaming: true }));
+    expect(highlight).toHaveBeenCalledTimes(2);
+    expect(highlight.mock.calls[1]![0]).toMatchObject({ streaming: true });
+  });
   test('unsupported languages and disabled adapters remain plaintext', () => {
     const highlight = vi.fn();
     const adapter = { languageFormat: CodeLanguageFormat.Shiki, supports: () => false, highlight };

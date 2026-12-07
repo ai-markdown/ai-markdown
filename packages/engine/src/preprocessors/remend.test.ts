@@ -27,6 +27,12 @@ describe('createRemendPreprocessor', () => {
     expect(out).toContain('the docs');
   });
 
+  test('an explicit undefined linkMode keeps the text-only default', () => {
+    const out = createRemendPreprocessor({ linkMode: undefined })('See [the docs](https://exa');
+    expect(out).toBe(repair('See [the docs](https://exa'));
+    expect(out).not.toContain('streamdown:');
+  });
+
   test('linkMode stays caller-overridable', () => {
     const protocolRepair = createRemendPreprocessor({ linkMode: 'protocol' });
     expect(protocolRepair('See [the docs](https://exa')).toContain('streamdown:incomplete-link');
