@@ -159,7 +159,7 @@ const AppImage = createMarkdownImage({
 
 导入可选的组件样式表即可使用自带的全屏预览布局，也可以为 `.aimd-image-preview-*` 提供等效样式。
 
-可选样式表提供 `.aimd-image`、`.aimd-image-cover`、`.aimd-image-feedback` 和 `.aimd-image-icon`。流式图片的地址尚未完整时，SSR 就会输出包裹胶囊的 `.aimd-image[data-status="generating"]`。胶囊本身是 `.aimd-image-generating`；它的规则随各适配器自己的样式一起提供（React 的默认排版、Vue 的 `styles.css`、Mantine 的默认附加样式），所以不导入可选样式表也有样式，并且它读取 `--aimd-border`、`--aimd-surface` 和 `--aimd-text`，回退值由文字颜色推导。地址完整后，已挂载的缩略图在同一个类上标记 `loading`、`ready` 或 `error`。业务样式可以直接覆盖这些选择器，不需要包裹 Markdown 组件。
+可选样式表提供 `.aimd-image`、`.aimd-image-cover`、`.aimd-image-feedback` 和 `.aimd-image-icon`。流式图片的地址尚未完整时，SSR 就会输出包裹胶囊的 `.aimd-image[data-status="generating"]`；消息不再流式之后则是 `data-status="error"`。胶囊本身是 `.aimd-image-generating`；它的规则随各适配器自己的样式一起提供（React 的默认排版、Vue 的 `styles.css`、Mantine 的默认附加样式），所以不导入可选样式表也有样式，并且它读取 `--aimd-border`、`--aimd-surface` 和 `--aimd-text`，回退值由文字颜色推导。地址完整后，已挂载的缩略图在同一个类上标记 `loading`、`ready` 或 `error`。业务样式可以直接覆盖这些选择器，不需要包裹 Markdown 组件。
 
 <span id="table-export"></span>
 
@@ -241,23 +241,23 @@ const Table = createMarkdownTable({ labels: { copy: '复制表格', download: '�
 
 `@ai-markdown/core/components` 包含 React、Vue 和 Mantine 组件共用的逻辑，不含任何框架或 DOM 类型。编写自定义语言渲染器、替换某个自带组件，或者为其他框架编写组件时，都可以使用它。`@ai-markdown/core` 因语言检测函数而依赖 `@ai-markdown/code-language-detector`。
 
-| 用途                       | 导出                                                                            |
-| -------------------------- | ------------------------------------------------------------------------------- |
-| 读取 `pre` 节点            | `extractCode`、`normalizeRenderers`                                             |
-| 区分追加和替换             | `extendsCode`                                                                   |
-| 编写代码块                 | `createCodeBlockSession`                                                        |
-| 对显示的代码节流           | `nextCodeFrame`、`createCodeFrame`                                              |
-| 检测未标注的语言           | `createCodeLanguageTracker`                                                     |
-| 格式化 JSON                | `createJsonCompletenessScanner`、`jsonLooksComplete`、`prettyPrintJson`         |
-| 渲染 Mermaid 图表          | `createDiagramController`                                                       |
-| 在内置图表之外调用 Mermaid | `mermaidRenderQueue`、`ensureMermaidInitialized`、`getMermaidMaxTextSize`       |
-| 导出表格                   | `projectTable`、`serializeTable`                                                |
-| 渲染图片状态               | `ImageStatus`、`isGeneratingImage`、`imageStatusIcon`、`imageStatusText`        |
-| 图片分组                   | `getImageGallery`                                                               |
-| 合并调用方的组件映射       | `omitUndefined`                                                                 |
-| 预览图片                   | `createImagePreviewController`、`imageTransformStyle`、`lockImagePreviewScroll` |
+| 用途                       | 导出                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------- |
+| 读取 `pre` 节点            | `extractCode`、`normalizeRenderers`                                                               |
+| 区分追加和替换             | `extendsCode`                                                                                     |
+| 编写代码块                 | `createCodeBlockSession`                                                                          |
+| 对显示的代码节流           | `nextCodeFrame`、`createCodeFrame`                                                                |
+| 检测未标注的语言           | `createCodeLanguageTracker`                                                                       |
+| 格式化 JSON                | `createJsonCompletenessScanner`、`jsonLooksComplete`、`prettyPrintJson`                           |
+| 渲染 Mermaid 图表          | `createDiagramController`                                                                         |
+| 在内置图表之外调用 Mermaid | `mermaidRenderQueue`、`ensureMermaidInitialized`、`getMermaidMaxTextSize`                         |
+| 导出表格                   | `projectTable`、`serializeTable`                                                                  |
+| 渲染图片状态               | `ImageStatus`、`isGeneratingImage`、`unfinishedImageStatus`、`imageStatusIcon`、`imageStatusText` |
+| 图片分组                   | `getImageGallery`                                                                                 |
+| 合并调用方的组件映射       | `omitUndefined`                                                                                   |
+| 预览图片                   | `createImagePreviewController`、`imageTransformStyle`、`lockImagePreviewScroll`                   |
 
-图片适配器在渲染缩略图前调用 `isGeneratingImage(attrs)`。返回 true 时，用 `imageStatusIcon` 和 `imageStatusText` 取得图标与文案并渲染状态胶囊，并在胶囊上加 `data-aimd-cursor="deny"`（`CURSOR_ENTRY_ATTRIBUTE`），让[流式光标](streaming-cursor.md#cursor-entry-for-your-own-elements-370)不会停在其文案之后。地址到达后开始加载图片。给胶囊加上 `aimd-image-generating` 类，并在适配器的样式表中引入 `@ai-markdown/core/styles/image-generating.css`，即可得到自带的外观；React、Vue 和 Mantine 的样式表已经包含它。
+图片适配器在渲染缩略图前调用 `isGeneratingImage(attrs)`。返回 true 时，先用 `unfinishedImageStatus(streaming)` 取得状态（消息流式期间为 `generating`，结束后为 `error`），再用 `imageStatusIcon` 和 `imageStatusText` 取得图标与文案并渲染状态胶囊，并在胶囊上加 `data-aimd-cursor="deny"`（`CURSOR_ENTRY_ATTRIBUTE`），让[流式光标](streaming-cursor.md#cursor-entry-for-your-own-elements-370)不会停在其文案之后。地址到达后开始加载图片。给胶囊加上 `aimd-image-generating` 类，并在适配器的样式表中引入 `@ai-markdown/core/styles/image-generating.css`，即可得到自带的外观；React、Vue 和 Mantine 的样式表已经包含它。
 
 <span id="append-or-rewrite"></span>
 

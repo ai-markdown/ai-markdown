@@ -39,13 +39,24 @@ const reactSSR = (content: string, extra: Record<string, unknown> = {}) =>
   renderToStaticMarkup(createElement(ReactAIMarkdown, { content, documentId: 'd', ...extra }));
 
 it('renders the default generating chip in both adapters and lets img overrides handle the same frames', async () => {
-  const opts = { contentPreprocessors: [createRemendPreprocessor()] };
+  const ended = { contentPreprocessors: [createRemendPreprocessor()] };
+  const opts = { ...ended, streaming: true };
   const partial = '![diagram](/fig';
   for (const html of [reactSSR(partial, opts), await vueSSR(partial, opts)]) {
     expect(html).toContain('aimd-image-generating');
+    expect(html).toContain('data-status="generating"');
     expect(html).toContain('role="status"');
     expect(html).toContain('Generating…');
     expect(html).toContain('<svg');
+    expect(html).not.toContain('<img');
+  }
+  // The message ended with the URL unfinished: it will never arrive, so the image has failed.
+  for (const html of [reactSSR(partial, ended), await vueSSR(partial, ended)]) {
+    expect(html).toContain('aimd-image-generating');
+    expect(html).toContain('data-status="error"');
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('Image could not be loaded. diagram');
+    expect(html).not.toContain('Generating…');
     expect(html).not.toContain('<img');
   }
 
@@ -107,7 +118,8 @@ async function same(content: string, tag: string, extra: Record<string, unknown>
 }
 
 it('renders the rich generating status during SSR before mounting an image', async () => {
-  const options = { contentPreprocessors: [createRemendPreprocessor()] };
+  const ended = { contentPreprocessors: [createRemendPreprocessor()] };
+  const options = { ...ended, streaming: true };
   const partial = '![diagram](/fig';
   const react = reactSSR(partial, { ...options, colorScheme: 'dark', customComponents: { img: ReactMarkdownImage } });
   const vue = await vueSSR(partial, { ...options, components: { img: VueMarkdownImage } });
@@ -115,6 +127,16 @@ it('renders the rich generating status during SSR before mounting an image', asy
     expect(html).toMatch(
       /<span class="aimd-image"[^>]*data-status="generating"[^>]*><span class="aimd-image-generating"/
     );
+    expect(html).not.toContain('<img');
+  }
+  // Once the message has ended, the same element reports the failure.
+  for (const html of [
+    reactSSR(partial, { ...ended, customComponents: { img: ReactMarkdownImage } }),
+    await vueSSR(partial, { ...ended, components: { img: VueMarkdownImage } }),
+  ]) {
+    expect(html).toMatch(/<span class="aimd-image"[^>]*data-status="error"[^>]*><span class="aimd-image-generating"/);
+    expect(html).toContain('role="alert"');
+    expect(html).not.toContain('Generating…');
     expect(html).not.toContain('<img');
   }
   expect(react).toMatch(/class="aimd-image"[^>]*data-color-scheme="dark"/);

@@ -1,5 +1,4 @@
 import { h, type VNodeChild } from 'vue';
-import { GENERATING_IMAGE_STATUS } from '@ai-markdown/engine';
 import {
   CURSOR_ENTRY_ATTRIBUTE,
   defaultImageLabels,
@@ -7,21 +6,30 @@ import {
   imageStatusIcon,
   imageStatusText,
   type CursorEntry,
+  type ImageLabels,
 } from '@ai-markdown/core/components';
 
+/**
+ * The pill drawn for an image whose URL never finished: "Generating…" while
+ * the message streams, the load failure once it has ended.
+ *
+ * @param status - From `unfinishedImageStatus(streaming)`.
+ */
 export function generatingImage(
   alt: string,
-  label = imageStatusText(GENERATING_IMAGE_STATUS, defaultImageLabels),
+  status: 'generating' | 'error',
+  labels: ImageLabels = defaultImageLabels,
   icon?: VNodeChild
 ) {
+  const label = imageStatusText(status, labels, alt);
   return h(
     'span',
     {
       class: 'aimd-image-generating',
-      'data-status': GENERATING_IMAGE_STATUS,
+      'data-status': status,
       // An image tail hides the streaming cursor; so does its placeholder.
       [CURSOR_ENTRY_ATTRIBUTE]: 'deny' satisfies CursorEntry,
-      role: 'status',
+      role: status === 'error' ? 'alert' : 'status',
       title: alt || label,
     },
     [
@@ -40,7 +48,7 @@ export function generatingImage(
             'aria-hidden': 'true',
             focusable: 'false',
           },
-          imageIconPaths[imageStatusIcon(GENERATING_IMAGE_STATUS)].map((d) => h('path', { d }))
+          imageIconPaths[imageStatusIcon(status)].map((d) => h('path', { d }))
         ),
       label,
     ]

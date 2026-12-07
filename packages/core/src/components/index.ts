@@ -75,6 +75,7 @@ export {
   imageIconPaths,
   imageActionNames,
   isGeneratingImage,
+  unfinishedImageStatus,
   imageStatusIcon,
   imageStatusText,
   getImageGallery,
