@@ -87,6 +87,12 @@ Most applications need no change. Check these:
 
 `remend` `1.5.1`, `mdast-util-to-hast` `^13.2.2`, `hast-util-to-jsx-runtime` `^2.3.7`, and in the highlight plugin `mdast-util-to-markdown` `^2.2.5`. Mermaid stays an optional peer; the workspace's own override floors for `dompurify`, `minimatch` and `cross-spawn` were raised for security advisories and do not change the published packages.
 
+#### Verification of 3.7.0
+
+The local preflight on the release candidate passed all 24 steps: 3,859 unit tests (one existing todo), 252 Storybook tests, builds, type checks, lint/format, public API and package checks, the reused-version check (the detector at `1.1.2` is unchanged since publication; the highlight plugin advances to `1.0.6`), packed consumers, static and development Storybook acceptance, document lifetime checks, and Vue contracts in Chromium, Firefox and WebKit. The WebKit contracts ran in the Playwright container that CI uses, because the release machine lacks three system libraries the WebKit build needs; every other step ran on the machine itself.
+
+The fresh release-profile soak on source commit `chore(release): prepare v3.7.0 with the streaming image state and cursor entry declarations`, seed base `2026120720`, passed all six legs and 84/84 logical shards in 10,195 seconds (about 2 hours 50 minutes). Run `release-60071e7-2026120720` used 30 workers, the full release budgets and the optimistic reference rule, and the source tree remained clean and unchanged throughout. The toolchain smoke passed 12/12 shards on the tested commit. The tested commit is the release preparation candidate itself; the only change after it is this section. The release preserves the tested commit in its merge ancestry and validates evidence again before tagging; the tagged release workflow separately verifies published artifacts.
+
 ## 3.6.2 — Apostrophes beside CJK text
 
 ### 3.6.2

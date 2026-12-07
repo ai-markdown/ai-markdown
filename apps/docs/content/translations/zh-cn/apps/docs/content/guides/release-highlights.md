@@ -103,6 +103,14 @@
 
 `remend` `1.5.1`、`mdast-util-to-hast` `^13.2.2`、`hast-util-to-jsx-runtime` `^2.3.7`，以及高亮插件中的 `mdast-util-to-markdown` `^2.2.5`。Mermaid 仍是可选的对等依赖；工作区自身为安全公告提高了 `dompurify`、`minimatch` 和 `cross-spawn` 的 override 下限，这不影响已发布的包。
 
+<span id="verification-of-370"></span>
+
+#### 3.7.0 的验证
+
+发布候选上的本地 preflight 的 24 项检查全部通过：3,859 个单元测试（另有 1 个既有 todo）、252 个 Storybook 测试、构建、类型检查、lint/format、公开 API 与包检查、复用版本检查（检测器 `1.1.2` 自发布以来未变；高亮插件升至 `1.0.6`）、打包消费者、静态与开发 Storybook 验收、文档生命周期检查，以及 Chromium、Firefox 和 WebKit 下的 Vue 契约测试。其中 WebKit 契约测试在 CI 使用的 Playwright 容器中运行，因为发布机器缺少该 WebKit 构建所需的三个系统库；其余步骤均在本机运行。
+
+源提交 `chore(release): prepare v3.7.0 with the streaming image state and cursor entry declarations` 上使用新种子 `2026120720` 的 release-profile soak，通过全部六组与 84/84 个逻辑分片，耗时 10,195 秒（约 2 小时 50 分钟）。运行记录为 `release-60071e7-2026120720`，使用 30 个 worker、完整发布预算与乐观引用规则，源代码工作区全程保持干净且未发生变化。受测提交上的工具链 smoke 通过了 12/12 个分片。受测提交就是发布准备候选本身，其后的改动仅有本节。发布使用保留受测提交祖先关系的合并提交，打 tag 前再次验证证据；tag 对应的发布工作流另行验证发布产物。
+
 <span id="362--apostrophes-beside-cjk-text"></span>
 
 ## 3.6.2 — CJK 文本旁的撇号
