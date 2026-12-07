@@ -56,16 +56,16 @@ minimumReleaseAgeExclude:
 #     below, which is what the intent was: keep TS 7 out, touch nothing else.
 overrides:
   # Security floors, including the follow-up IN_PLACE sanitization fix.
-  dompurify: ^3.4.17
+  dompurify: ^3.5.0
   # Align rehype-katex rendering with the workspace stylesheet and patched release.
   # Pin: 0.18.11 was deprecated upstream for accidental breaking changes.
   katex: 0.18.2
   source-map-js@>=1.0.0 <1.2.2: '>=1.2.2 <2'
   vite@>=8.2.0 <8.2.4: '>=8.2.4 <9'
   zod@>=4.0.0 <4.6.6: '>=4.6.6 <5'
-  # These tooling fixes are only available in the next major. The 11.0.8 floor
+  # These tooling fixes are only available in the next major. The 11.0.10 floor
   # also covers the 11.x wildcard compile-time regression and escape() fix.
-  minimatch@>=10.0.0 <11.0.8: '>=11.0.8 <12'
+  minimatch@>=10.0.0 <11.0.10: '>=11.0.10 <12'
   glob@>=9.0.0 <14.0.2: '>=14.0.2 <15'
   uuid: ^11.1.1
   # Windows batch-file command injection (eslint, execa).
