@@ -234,8 +234,7 @@ import type { MarkdownComponents as VueComponents } from '@ai-markdown/vue';
 import { createMarkdownImage } from '@ai-markdown/react/components';
 import type { MantineCodeBlockOptions, ResolvedMantineCodeBlockOptions } from '@ai-markdown/react-mantine';
 import { advanceIncrementalParse, computeFreezeBoundary, resolveCrossChunkReference, createIncrementalLatexPreprocessor } from '@ai-markdown/engine';
-// The preview callbacks are method signatures, kept as they are for their parameter bivariance.
-const previewOptions: AcceptsUndefined<Omit<ImagePreviewOptions, 'onOpenChange' | 'afterOpenChange' | 'onChange' | 'onTransform'>> = true;
+const previewOptions: AcceptsUndefined<ImagePreviewOptions> = true;
 const mantineOptions: AcceptsUndefined<MantineCodeBlockOptions> = true;
 const advanceOptions: AcceptsUndefined<Parameters<typeof advanceIncrementalParse>[2]> = true;
 const freezeOptions: AcceptsUndefined<Parameters<typeof computeFreezeBoundary>[1]> = true;
@@ -262,7 +261,10 @@ declare const maybeFlag: boolean | undefined;
 createElement(AIMarkdown, { content: '', documentId: maybeId, streaming: maybeFlag, customComponents: { pre: maybeFlag ? Code : undefined } });
 createElement(MantineAIMarkdown, { content: '', codeBlock: { defaultExpanded: maybeFlag, formatJson: maybeFlag } });
 createMarkdownCodeBlock({ formatJson: maybeFlag, renderers: { mermaid: undefined }, labels: { copy: maybeId } });
-createMarkdownImage({ icons: { close: undefined }, labels: {} });
+declare const maybeOpenChange: ((open: boolean) => void) | undefined;
+// A handler declared for one action only was accepted while the callbacks were methods, and still is.
+declare const zoomInOnly: (info: Parameters<NonNullable<ImagePreviewOptions['onTransform']>>[0] & { action: 'zoomIn' }) => void;
+createMarkdownImage({ icons: { close: undefined }, labels: {}, preview: { onOpenChange: maybeOpenChange, afterOpenChange: maybeOpenChange, onChange: undefined, onTransform: zoomInOnly } });
 // An engine that wraps another hands on what the inner one gave.
 declare const innerEngine: I6_SvgDiagramEngine;
 const wrappedEngine: I6_SvgDiagramEngine = {
@@ -271,7 +273,7 @@ const wrappedEngine: I6_SvgDiagramEngine = {
   maxTextSize: innerEngine.maxTextSize,
   render: async (id, code, dark) => {
     const rendered = await innerEngine.render(id, code, dark);
-    return { svg: rendered.svg, diagramType: rendered.diagramType };
+    return { svg: rendered.svg, diagramType: rendered.diagramType, bindFunctions: rendered.bindFunctions };
   },
 };
 void wrappedEngine;

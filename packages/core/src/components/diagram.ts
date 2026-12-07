@@ -3,6 +3,15 @@ import { mermaidRenderQueue } from './renderQueue';
 import { ensureMermaidInitialized, getMermaidMaxTextSize, type MermaidInitTarget } from './mermaid';
 import { UnsupportedDiagramError, resolveDiagramInterval } from './diagramPolicy';
 import type { DiagramLabels } from './labels';
+import type { BivariantCallback } from './bivariantCallback';
+
+/**
+ * An engine's `bindFunctions`. A {@link BivariantCallback}, for both of its
+ * reasons: mermaid's own is `(element: Element) => void`, narrower than the
+ * `object` it is called with here, and an engine that wraps another hands on
+ * `bindFunctions: inner.bindFunctions`, which may be `undefined`.
+ */
+type DiagramBindFunctions<Result> = BivariantCallback<[element: object], Result>;
 
 export interface DiagramEngine extends MermaidInitTarget {
   kind?: 'mermaid' | undefined;
@@ -14,8 +23,7 @@ export interface DiagramEngine extends MermaidInitTarget {
   ): Promise<{
     svg: string;
     diagramType?: string | undefined;
-    // A method, for its parameter bivariance: mermaid's own takes an `Element`.
-    bindFunctions?(element: object): void;
+    bindFunctions?: DiagramBindFunctions<void> | undefined;
   }>;
 }
 
@@ -32,7 +40,7 @@ export interface SvgDiagramEngine {
   ): Promise<{
     svg: string;
     diagramType?: string | undefined;
-    bindFunctions?(element: object): void | (() => void);
+    bindFunctions?: DiagramBindFunctions<void | (() => void)> | undefined;
   }>;
 }
 export type DiagramEngineLoader = () => Promise<DiagramEngine | SvgDiagramEngine>;

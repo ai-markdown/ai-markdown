@@ -124,13 +124,19 @@ interface TableLabels extends Record<TableExportReason, string> {
     scrollRegion: string;
 }
 export declare const defaultTableLabels: Readonly<TableLabels>;
+type BivariantCallback<Parameters extends readonly unknown[], Result> = {
+    bivarianceHack(...parameters: Parameters): Result;
+}['bivarianceHack'];
+type DiagramBindFunctions<Result> = BivariantCallback<[
+    element: object
+], Result>;
 interface DiagramEngine extends MermaidInitTarget {
     kind?: 'mermaid' | undefined;
     parse(code: string): Promise<unknown>;
     render(id: string, code: string): Promise<{
         svg: string;
         diagramType?: string | undefined;
-        bindFunctions?(element: object): void;
+        bindFunctions?: DiagramBindFunctions<void> | undefined;
     }>;
 }
 interface SvgDiagramEngine {
@@ -140,7 +146,7 @@ interface SvgDiagramEngine {
     render(id: string, code: string, dark: boolean): Promise<{
         svg: string;
         diagramType?: string | undefined;
-        bindFunctions?(element: object): void | (() => void);
+        bindFunctions?: DiagramBindFunctions<void | (() => void)> | undefined;
     }>;
 }
 type DiagramEngineLoader = () => Promise<DiagramEngine | SvgDiagramEngine>;
@@ -362,16 +368,26 @@ interface ImagePreviewOptions {
     maxScale?: number | undefined;
     movable?: boolean | undefined;
     wheel?: boolean | undefined;
-    onOpenChange?(open: boolean, info: {
-        current: number;
-        item: ImageGalleryItem | undefined;
-    }): void;
-    afterOpenChange?(open: boolean): void;
-    onChange?(current: number, previous: number): void;
-    onTransform?(info: {
-        transform: ImageTransform;
-        action: ImagePreviewAction;
-    }): void;
+    onOpenChange?: BivariantCallback<[
+        open: boolean,
+        info: {
+            current: number;
+            item: ImageGalleryItem | undefined;
+        }
+    ], void> | undefined;
+    afterOpenChange?: BivariantCallback<[
+        open: boolean
+    ], void> | undefined;
+    onChange?: BivariantCallback<[
+        current: number,
+        previous: number
+    ], void> | undefined;
+    onTransform?: BivariantCallback<[
+        info: {
+            transform: ImageTransform;
+            action: ImagePreviewAction;
+        }
+    ], void> | undefined;
 }
 type ImagePreviewAction = 'zoomIn' | 'zoomOut' | 'rotateLeft' | 'rotateRight' | 'flipX' | 'flipY' | 'wheel' | 'doubleClick' | 'move' | 'pinch' | 'rebound' | 'prev' | 'next';
 interface ImagePointer {
