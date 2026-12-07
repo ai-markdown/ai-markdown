@@ -34,7 +34,7 @@
 
 ## 流式光标被隐藏
 
-尾部是代码、数学、已完成的图片等不支持的内容时，或者是一个不可见、渲染文本在别处的定义时，测量光标会隐藏。未完成图片的“Generating…”胶囊是文本，因此光标会显示在该文案之后。它不会为了显得有进展而附着到前面的段落上。React 需要显式传入光标组件；Vue 默认开启光标。请查看 [React 光标](streaming-cursor.md)或 [Vue 光标行为](../reference/vue.md#cursor-behavior)。
+尾部是代码、数学、图片等不支持的内容时（未完成的图片与已完成的图片一样隐藏光标），或者是一个不可见、渲染文本在别处的定义时，测量光标会隐藏。标签不属于正文容器的自定义组件同样会隐藏光标，除非该组件[声明 `data-aimd-cursor="allow"`](streaming-cursor.md#cursor-entry-for-your-own-elements-370)。它不会为了显得有进展而附着到前面的段落上。React 需要显式传入光标组件；Vue 默认开启光标。请查看 [React 光标](streaming-cursor.md)或 [Vue 光标行为](../reference/vue.md#cursor-behavior)。
 
 <span id="server-html-and-hydration-differ"></span>
 

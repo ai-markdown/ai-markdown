@@ -1,5 +1,8 @@
 export { AIMarkdown, AIMarkdown as default } from './AIMarkdown';
 export { AIMarkdownStreamingCursor } from './cursor';
+// What a rendered element declares to let the streaming cursor in or keep it out.
+export { CURSOR_ENTRY_ATTRIBUTE } from '@ai-markdown/core/components';
+export type { CursorEntry } from '@ai-markdown/core/components';
 export { AIMarkdownDocuments, useAIMarkdownDocument } from './documents';
 export type { AIMarkdownDocumentInfo } from './documents';
 export { AIMarkdownSmoothStream, useSmoothStream, useDocumentSmoothStream } from './smooth';

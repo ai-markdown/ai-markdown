@@ -536,7 +536,7 @@ import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
 />;
 ```
 
-光标必须独立于源文本之外。向 Markdown 源码末尾追加装饰性光标字符会破坏帧与帧之间的纯追加关系，并可能损坏代码或数学公式源码。内置光标采用 DOM 浮层定位，并在代码块、数学公式及已完成的图片等不支持的尾部状态下主动隐去。未完成图片的“Generating…”胶囊是文本，因此光标会跟在该标签文字之后。
+光标必须独立于源文本之外。向 Markdown 源码末尾追加装饰性光标字符会破坏帧与帧之间的纯追加关系，并可能损坏代码或数学公式源码。内置光标采用 DOM 浮层定位，并在代码（行内代码或代码块）、数学公式及图片等不支持的尾部状态下主动隐去；未完成的图片与已完成的图片一样隐藏光标。自定义组件可以通过 [`data-aimd-cursor`](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370) 声明光标能否进入它的元素。
 
 如需打字机节奏的视觉呈现，可使用 `AIMarkdownSmoothStream` 替换基础渲染器，或在自定义封装层中调用 `useSmoothStream({ content, streaming })`。数据源可能会在可见文本彻底排空之前结束；在排空期间，返回的流式标记会持续保持为 true。挂载时已有内容的文本会瞬间完整呈现，文本被整体替换时会在同步 Effect 之后瞬间切换，仅有发生真实积压的生成轮次才会触发排空完成回调。
 
@@ -643,6 +643,7 @@ const metadata = useAIMarkdownMetadata<MyMetadata>();
 
 - `AIMarkdownDocuments`：启用跨 chunk 文档协调的可选外层容器
 - `AIMarkdownStreamingCursor`：用于 `streamingCursor` 插槽的内置行内浮层光标
+- `CURSOR_ENTRY_ATTRIBUTE`：属性名 `data-aimd-cursor`；其取值即 `CursorEntry` 类型
 - `AIMarkdownSmoothStream`：`<AIMarkdown>` 加上打字机节奏控制（`smooth*` props）；在 `<AIMarkdownDocuments>` 下共享相同 `documentId` 的 chunk 支持按挂载顺序轮流呈现（单打字机、单光标）；详见 [平滑流式指南](https://ai-markdown.github.io/docs/guides/smooth-streaming/)
 
 <span id="providers"></span>

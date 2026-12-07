@@ -33,6 +33,14 @@ import {
   type LabelsOption,
   type ImageLoadStatus,
 } from '@ai-markdown/core/components';
+import { CURSOR_ENTRY_ATTRIBUTE, type CursorEntry } from '@ai-markdown/core/components';
+
+/**
+ * An image tail hides the streaming cursor in every state: the wrapper's
+ * loading and error feedback is text, but it is not the model's prose.
+ */
+const IMAGE_HIDES_CURSOR = { [CURSOR_ENTRY_ATTRIBUTE]: 'deny' satisfies CursorEntry };
+
 export type { ImageIconName, ImageLabels, LabelsOption } from '@ai-markdown/core/components';
 export type MarkdownImageProps = ComponentPropsWithoutRef<'img'> & {
   node?: HastElement | undefined;
@@ -211,7 +219,12 @@ export function createMarkdownImage({
     );
     return (
       <>
-        <span className="aimd-image" data-color-scheme={colorScheme} data-status={mounted ? status : undefined}>
+        <span
+          className="aimd-image"
+          data-color-scheme={colorScheme}
+          data-status={mounted ? status : undefined}
+          {...IMAGE_HIDES_CURSOR}
+        >
           {enabled ? (
             <button
               className="aimd-image-trigger"
@@ -238,7 +251,12 @@ export function createMarkdownImage({
     const labels = resolveLabels(defaultImageLabels, configuredLabels);
     const { colorScheme } = useAIMarkdownTheme();
     return isGeneratingImage(props) ? (
-      <span className="aimd-image" data-color-scheme={colorScheme} data-status={GENERATING_IMAGE_STATUS}>
+      <span
+        className="aimd-image"
+        data-color-scheme={colorScheme}
+        data-status={GENERATING_IMAGE_STATUS}
+        {...IMAGE_HIDES_CURSOR}
+      >
         <GeneratingImage
           alt={props.alt}
           label={imageStatusText(GENERATING_IMAGE_STATUS, labels)}

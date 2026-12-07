@@ -217,7 +217,24 @@ const finished = ref(false);
 
 ## 光标行为
 
-光标通过 DOM Range 测量最终可见的正文文本位置，并跟随内容变更、尺寸调整与页面滚动。当遇到代码块、数学公式、已完成的图片或不支持的元素末尾时会自动隐藏，不会错误定位到前置段落。未完成的图片则不同：它的“Generating…”胶囊是一个带文本的 `span`，因此光标会停在该标签文字之后，直到 `img` 替换它为止。共享的 `deriveTailSignal` 能够识别不可见的链接定义与脚注定义末尾；仅当脚注的实际尾部列表项位于当前组件内时才显示光标。监听器与动画帧在组件卸载时自动释放。默认动画遵循系统的减弱动态效果设置。
+光标通过 DOM Range 测量最终可见的正文文本位置，并跟随内容变更、尺寸调整与页面滚动。当遇到代码（行内代码或代码块）、数学公式、图片或不支持的元素末尾时会自动隐藏，不会错误定位到前置段落。未完成的图片与已完成的图片一样隐藏光标：它的“Generating…”胶囊声明了 `data-aimd-cursor="deny"`。共享的 `deriveTailSignal` 能够识别不可见的链接定义与脚注定义末尾；仅当脚注的实际尾部列表项位于当前组件内时才显示光标。监听器与动画帧在组件卸载时自动释放。默认动画遵循系统的减弱动态效果设置。
+
+`components` 中的组件可以用 `data-aimd-cursor` 为自己渲染的元素推翻按标签做出的判断：`allow` 让光标跟随文本进入一个不属于正文容器的标签，`deny` 则让光标不进入一个属于正文容器的标签，并在该元素位于尾部时隐藏光标。该属性会透传到组件唯一的根元素上。规则与 React 相同，列在[让自己的元素决定光标能否进入](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370)一节；`CURSOR_ENTRY_ATTRIBUTE` 与 `CursorEntry` 类型从 `@ai-markdown/vue` 导出。
+
+```ts
+import { defineComponent, h } from 'vue';
+import type { MarkdownComponents } from '@ai-markdown/vue';
+
+const components: MarkdownComponents = {
+  // 按标签看，<aside> 不是正文容器；这里装的是正文。
+  blockquote: defineComponent({
+    setup:
+      (_, { slots }) =>
+      () =>
+        h('aside', { class: 'callout', 'data-aimd-cursor': 'allow' }, slots.default?.()),
+  }),
+};
+```
 
 导出的 `AIMarkdownStreamingCursor` 不声明自定义 props。其默认插槽用于自定义指示器图标，默认显示为 `▍`。该组件会测量直接父元素并渲染为绝对定位、带有 `aria-hidden` 的外层容器。推荐优先使用渲染器的 `cursor` 插槽，这样能保证组件位于正确的测量根节点内并获得准确的末尾标记。若直接挂载光标组件，应用需自行管理其定位与挂载/卸载时机；独立的光标组件不直接读取 `streaming` prop。
 
@@ -225,7 +242,7 @@ const finished = ref(false);
 
 ## API 与分发产物
 
-根入口导出 `AIMarkdown`（同时为默认导出）、`AIMarkdownDocuments`、`AIMarkdownSmoothStream`、`AIMarkdownStreamingCursor`、`useSmoothStream`、`useDocumentSmoothStream` 与 `useAIMarkdownDocument`，以及对应的 props、上下文和输入类型。同时重新导出了封闭的引擎插件目录、LaTeX 与 remend 预处理器工厂函数、schema 扩展工具与默认 URL 策略。确切的名称与签名请参阅[经过检查的公开声明](../../../../tooling/api-reports/vue.api.txt)。
+根入口导出 `AIMarkdown`（同时为默认导出）、`AIMarkdownDocuments`、`AIMarkdownSmoothStream`、`AIMarkdownStreamingCursor`、`useSmoothStream`、`useDocumentSmoothStream` 与 `useAIMarkdownDocument`，以及对应的 props、上下文和输入类型，另有 `CURSOR_ENTRY_ATTRIBUTE` 及其 `CursorEntry` 类型。同时重新导出了封闭的引擎插件目录、LaTeX 与 remend 预处理器工厂函数、schema 扩展工具与默认 URL 策略。确切的名称与签名请参阅[经过检查的公开声明](../../../../tooling/api-reports/vue.api.txt)。
 
 ESM 与 CJS 产物均提供开发版与生产版入口，并配有对应的类型声明文件。Vue、core 与 engine 保持外部依赖。无 React 对等依赖、React Context 或 `use client` 指令。公开包暴露根入口、样式表、可选的 `components` 入口（见[代码块、图表、图片与表格](../guides/rich-components.md)）与 `package.json`；生命周期辅助函数与 HAST 转换器属于内部实现细节。适配器与 React 共享底层流水线会话与数据构建，但不共用 React 专属的块级规划器或块渲染缓存：每帧的 HAST 会全量转换为 VNode 树，由 Vue 的 patch 算法进行 diff 更新。
 

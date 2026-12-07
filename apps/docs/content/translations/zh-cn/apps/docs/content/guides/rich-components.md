@@ -257,7 +257,7 @@ const Table = createMarkdownTable({ labels: { copy: '复制表格', download: '�
 | 合并调用方的组件映射       | `omitUndefined`                                                                 |
 | 预览图片                   | `createImagePreviewController`、`imageTransformStyle`、`lockImagePreviewScroll` |
 
-图片适配器在渲染缩略图前调用 `isGeneratingImage(attrs)`。返回 true 时，用 `imageStatusIcon` 和 `imageStatusText` 取得图标与文案并渲染状态胶囊。地址到达后开始加载图片。给胶囊加上 `aimd-image-generating` 类，并在适配器的样式表中引入 `@ai-markdown/core/styles/image-generating.css`，即可得到自带的外观；React、Vue 和 Mantine 的样式表已经包含它。
+图片适配器在渲染缩略图前调用 `isGeneratingImage(attrs)`。返回 true 时，用 `imageStatusIcon` 和 `imageStatusText` 取得图标与文案并渲染状态胶囊，并在胶囊上加 `data-aimd-cursor="deny"`（`CURSOR_ENTRY_ATTRIBUTE`），让[流式光标](streaming-cursor.md#cursor-entry-for-your-own-elements-370)不会停在其文案之后。地址到达后开始加载图片。给胶囊加上 `aimd-image-generating` 类，并在适配器的样式表中引入 `@ai-markdown/core/styles/image-generating.css`，即可得到自带的外观；React、Vue 和 Mantine 的样式表已经包含它。
 
 <span id="append-or-rewrite"></span>
 

@@ -1,5 +1,6 @@
 import { type DefineComponent, defineComponent, h, onMounted, onUnmounted, ref } from 'vue';
 import { footnoteSafeId } from '@ai-markdown/engine';
+import { cursorMayEnter } from '@ai-markdown/core/components';
 /** Vue owns layout observation; engine/core never read browser globals. */
 export const AIMarkdownStreamingCursor = defineComponent({
   name: 'AIMarkdownStreamingCursor',
@@ -51,7 +52,9 @@ export const AIMarkdownStreamingCursor = defineComponent({
       ]);
       while (node?.nodeType === Node.ELEMENT_NODE) {
         const element = node as Element;
-        if (!safe.has(element.tagName) || element.classList.contains('katex')) return;
+        // The content root is where the walk starts, not an element it
+        // decides to enter: only the elements below the root are asked.
+        if (element !== root && !cursorMayEnter(element, safe)) return;
         node = [...element.childNodes].reverse().find((child) => {
           if (child === marker || child.nodeType === Node.COMMENT_NODE) return false;
           if (child.nodeType === Node.TEXT_NODE) return !!child.textContent?.trim();

@@ -98,7 +98,7 @@ Call the composables during component setup. They create their controllers and w
 
 ## Customize the cursor
 
-Vue enables its cursor by default while streaming. Disable it with `:streaming-cursor="false"`, or supply a `cursor` slot. The default animation respects reduced motion. Code, math, completed images and unsupported tails hide the measured cursor instead of anchoring it to an earlier paragraph. An unfinished image's "Generating…" pill is text, so the cursor shows after that label.
+Vue enables its cursor by default while streaming. Disable it with `:streaming-cursor="false"`, or supply a `cursor` slot. The default animation respects reduced motion. Code, math, images and unsupported tails hide the measured cursor instead of anchoring it to an earlier paragraph; an unfinished image hides it like a finished one. A component of yours can [declare whether the cursor may enter it](../reference/vue.md#cursor-behavior).
 
 The `waiting` slot belongs to document turn-taking: it appears only inside `AIMarkdownDocuments` when an earlier smooth participant has not finished. A standalone smooth component does not wait for another message.
 

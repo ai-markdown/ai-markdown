@@ -60,16 +60,70 @@ Detection is deliberately conservative: if the content tail can't anchor a curso
 | SVG (rendered mermaid)                                                    | Not text                                                                                                                                                                                       |
 | Raw-HTML-produced unknown elements                                        | Whitelist walk — unknown structure is not entered                                                                                                                                              |
 | Void elements (`hr`, `br`, `img` as last node)                            | Nothing to anchor after                                                                                                                                                                        |
+| An unfinished image (the "Generating…" pill)                              | The pill declares `data-aimd-cursor="deny"`, so an image tail hides the cursor while it is generating as it does once it is done                                                               |
+| An element that declares `data-aimd-cursor="deny"`                        | Its component says the text inside is not prose — see [cursor entry](#cursor-entry-for-your-own-elements-370)                                                                                  |
 | Empty content (before the first token)                                    | No text at all — render your own placeholder next to `<AIMarkdown>` if you need one                                                                                                            |
 | Vertical writing modes                                                    | Not supported                                                                                                                                                                                  |
 | A streaming link-reference definition (`[label]: …` at the tail)          | Renders nothing — there is no glyph to point at                                                                                                                                                |
 | A streaming footnote definition whose footer entry lives in another chunk | Under cross-chunk coordination the aggregate footer belongs to the last chunk; the cursor cannot truthfully point into another chunk's DOM                                                     |
 
-Everything else — paragraphs, headings, list items, table cells, blockquotes, definition lists, inline formatting — anchors normally. This includes an unfinished image: its "Generating…" pill (`span.aimd-image-generating`) is a `span` with text, so the cursor sits after the label. It hides once the finished `img` replaces the pill.
+Everything else — paragraphs, headings, list items, table cells, blockquotes, definition lists, inline formatting — anchors normally.
 
 ### Definition-aware anchoring (2.2.1+)
 
 The tail is derived from the **mdast**, not by looking backwards through the DOM. When the text being streamed belongs to a footnote definition (`[^n]: the body streams here…`), the cursor follows it into the footer: it anchors inside that footnote's `<li>` in the (local or aggregate) footer, so the blinking glyph sits where the new characters actually appear. Nested definitions resolve to the deepest one on the last-child chain — a definition inside another definition's body renders in its own `<li>`. When the definition ends and prose resumes, the cursor returns to the body.
+
+## Cursor entry for your own elements (3.7.0+)
+
+The walk to the last text node enters an element only when its tag is on a fixed list of prose containers. A tag name is a guess; a component you supply knows whether its text is prose. It says so with one attribute, `data-aimd-cursor`:
+
+| Value   | Meaning                                                                         |
+| ------- | ------------------------------------------------------------------------------- |
+| `allow` | The walk may enter this element, whatever its tag                               |
+| `deny`  | The walk does not enter this element. When it is the tail, the cursor is hidden |
+
+An element that declares neither is judged as before: by its tag, and never when it is KaTeX output.
+
+```tsx
+import { AIMarkdown, AIMarkdownStreamingCursor, type AIMarkdownCustomComponents } from '@ai-markdown/react';
+
+const components: AIMarkdownCustomComponents = {
+  // An <aside> is not a prose container by tag, but this one holds the
+  // model's prose: let the cursor follow the text into it.
+  blockquote: ({ children }) => (
+    <aside className="callout" data-aimd-cursor="allow">
+      {children}
+    </aside>
+  ),
+  // A <span> is a prose container by tag, but this badge is not the
+  // model's text: a link at the tail hides the cursor instead of putting
+  // it after "external".
+  a: ({ children, href }) => (
+    <a href={href}>
+      {children}
+      <span className="badge" data-aimd-cursor="deny">
+        external
+      </span>
+    </a>
+  ),
+};
+
+<AIMarkdown content={text} streaming streamingCursor={AIMarkdownStreamingCursor} customComponents={components} />;
+```
+
+The rules are short:
+
+- **The declaration covers that element only.** Elements inside an `allow` are judged on their own, so a code block, a formula or an image at the tail of a callout still hides the cursor.
+- **`deny` ends the walk.** Nothing below it is looked at, so an `allow` further inside has no effect, and the cursor does not fall back to earlier text. This is the same rule every other hiding tail follows.
+- **A declared value comes first.** It decides before the tag list and before the KaTeX check. Any value other than `allow` or `deny` is ignored; the values are case-sensitive.
+- **The content root is not asked.** The walk starts at the element that holds the rendered Markdown, so an attribute on that element does nothing. Declare on the elements below it.
+- **It is read when the cursor is measured.** Changing only the attribute on an element that is already rendered does not move the cursor until the next token arrives, as with any other [attribute-only change](#known-boundaries).
+- **The attribute must reach a DOM element.** A React component that does not pass the prop on to the element it renders drops it. In Vue it falls through to a component's single root element, and not when the component sets `inheritAttrs: false` or renders several roots.
+- **Markdown content cannot declare.** The default sanitizer schema removes `data-*` attributes from raw HTML, so only your components decide where the cursor goes. A custom schema that lets `data-aimd-cursor` through hands that decision to the content.
+
+The built-in image renderers use the same attribute. The "Generating…" pill of an unfinished image is a `span` with text and declares `deny`, and so does the wrapper `MarkdownImage` draws its loading and error feedback in, which is why an image tail hides the cursor in every state. An `img` component of your own that renders a text placeholder should declare `deny` on it too.
+
+`CURSOR_ENTRY_ATTRIBUTE` (the attribute name) and the `CursorEntry` type (`'allow' | 'deny'`) are exported from `@ai-markdown/react` and `@ai-markdown/vue` for code that sets the attribute programmatically. The Vue cursor reads the same attribute; the two adapters' tag lists are not identical (for example, Vue enters a `div` and React does not; React enters table cells and Vue does not), so a component used with both should declare instead of relying on its tag. An adapter built on `@ai-markdown/core` that implements its own cursor applies the same decision with `cursorMayEnter(element, safeTags)` from `@ai-markdown/core/components`.
 
 ## Custom indicators
 
@@ -152,6 +206,6 @@ The indicator renders inside a zero-height, `pointer-events: none` overlay. If y
 
 The shell locates the rendered content through its DOM parent. Preserve a real wrapper around the content and cursor siblings; a Fragment or `display: contents` changes the geometry assumptions even if ordinary Markdown still looks correct. Keep the cursor in the same content scope and avoid placing toolbars after the Markdown where a tail walk could mistake them for document content.
 
-To check positioning, use paragraphs that wrap, a heading-to-paragraph transition, RTL text, a final emoji, an asynchronous font load, and a streaming footnote. Also verify the deliberate hidden states: empty text, a code fence, math, and a final completed image. An unfinished image's pill is not one of them. A hidden cursor in these states does not imply the request ended; the message's status UI owns that information.
+To check positioning, use paragraphs that wrap, a heading-to-paragraph transition, RTL text, a final emoji, an asynchronous font load, and a streaming footnote. Also verify the deliberate hidden states: empty text, a code fence, math, and a final image, both while it is generating and once it is done. A hidden cursor in these states does not imply the request ended; the message's status UI owns that information.
 
 The built-in stall clock measures DOM activity under the content root, not transport health. Use your request state for errors, cancellation, and retries; a five-second spinner cannot distinguish those outcomes.

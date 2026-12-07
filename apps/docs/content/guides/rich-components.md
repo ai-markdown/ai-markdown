@@ -241,7 +241,7 @@ A `pre` override owns ordinary fenced code. A separate `code` override still app
 | Merge a caller's component map   | `omitUndefined`                                                                 |
 | Preview an image                 | `createImagePreviewController`, `imageTransformStyle`, `lockImagePreviewScroll` |
 
-An image adapter calls `isGeneratingImage(attrs)` before rendering a thumbnail. When it returns true, render the status chip with the icon and text from `imageStatusIcon` and `imageStatusText`. Start image loading when the destination arrives. Give the chip the class `aimd-image-generating` and include `@ai-markdown/core/styles/image-generating.css` in the adapter's stylesheet to get the supplied look; the React, Vue and Mantine stylesheets already contain it.
+An image adapter calls `isGeneratingImage(attrs)` before rendering a thumbnail. When it returns true, render the status chip with the icon and text from `imageStatusIcon` and `imageStatusText`, and put `data-aimd-cursor="deny"` (`CURSOR_ENTRY_ATTRIBUTE`) on it so that the [streaming cursor](streaming-cursor.md#cursor-entry-for-your-own-elements-370) does not sit after its label. Start image loading when the destination arrives. Give the chip the class `aimd-image-generating` and include `@ai-markdown/core/styles/image-generating.css` in the adapter's stylesheet to get the supplied look; the React, Vue and Mantine stylesheets already contain it.
 
 ### Append or rewrite
 

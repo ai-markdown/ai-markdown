@@ -82,7 +82,13 @@ import AIMarkdown, { type AIMarkdownCustomComponents, createRemendPreprocessor }
 const preprocessors = [createRemendPreprocessor()];
 const components: AIMarkdownCustomComponents = {
   img: ({ node: _node, ...props }) =>
-    props['data-status'] === 'generating' ? <span role="status">Generating…</span> : <img {...props} />,
+    props['data-status'] === 'generating' ? (
+      <span role="status" data-aimd-cursor="deny">
+        Generating…
+      </span>
+    ) : (
+      <img {...props} />
+    ),
 };
 
 <AIMarkdown content={streamed} contentPreprocessors={preprocessors} customComponents={components} />;
@@ -102,7 +108,9 @@ const components = {
     inheritAttrs: false,
     setup(_, { attrs }) {
       return () =>
-        attrs['data-status'] === 'generating' ? h('span', { role: 'status' }, 'Generating…') : h('img', attrs);
+        attrs['data-status'] === 'generating'
+          ? h('span', { role: 'status', 'data-aimd-cursor': 'deny' }, 'Generating…')
+          : h('img', attrs);
     },
   }),
 };

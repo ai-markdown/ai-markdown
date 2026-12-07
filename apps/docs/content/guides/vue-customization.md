@@ -37,6 +37,8 @@ An entry set to `undefined`, as in `{ a: enabled ? AppLink : undefined }`, is no
 
 Mapped components receive sanitized attributes. The context values `node`, `streaming` and `metadata` are opt-in: the renderer passes each one only to a component that declares it as a prop, so an undeclared context value never falls through to the DOM as an attribute. The default slot contains converted Vue children; forward attributes deliberately.
 
+A mapped component that renders prose inside a tag the cursor does not know as a prose container hides the streaming cursor while it is the tail. Declare `data-aimd-cursor="allow"` on that element, or `"deny"` on an element whose text is not the model's; see [cursor behavior](../reference/vue.md#cursor-behavior).
+
 ## Override an element with a scoped slot
 
 For arbitrary VNode children, a render-function slot avoids treating child VNodes as template strings:

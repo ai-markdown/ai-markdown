@@ -784,6 +784,9 @@ export type { SanitizeSchema } from '@ai-markdown/engine';
 // Streaming cursor — positioner shell for the `streamingCursor` slot, plus
 // the indicator contract for custom visuals.
 export { AIMarkdownStreamingCursor } from './components/streamingCursor';
+// What a rendered element declares to let the streaming cursor in or keep it out.
+export { CURSOR_ENTRY_ATTRIBUTE } from '@ai-markdown/core/components';
+export type { CursorEntry } from '@ai-markdown/core/components';
 export type {
   AIMarkdownStreamingCursorProps,
   AIMarkdownStreamingIndicatorProps,

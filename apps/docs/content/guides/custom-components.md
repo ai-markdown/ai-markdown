@@ -282,6 +282,10 @@ The exact byte form of `clobberPrefix` (long ids get MurmurHash3-shortened to ke
 
 ## Footguns
 
+### A wrapper element can hide the streaming cursor
+
+The [streaming cursor](streaming-cursor.md) follows text only into prose containers it knows by tag. A custom component that renders prose inside another tag — a `div`, `section`, `aside` or a custom element — hides the cursor while it is the tail. Put `data-aimd-cursor="allow"` on that element; put `data-aimd-cursor="deny"` on an element whose text is not the model's, such as a badge. See [cursor entry for your own elements](streaming-cursor.md#cursor-entry-for-your-own-elements-370).
+
 ### Call Hooks before conditional returns
 
 Custom components are called by `react-markdown` per node. They can use Hooks like any React component — but every code path must reach the same number of Hook calls in the same order. The usual rules-of-Hooks apply:

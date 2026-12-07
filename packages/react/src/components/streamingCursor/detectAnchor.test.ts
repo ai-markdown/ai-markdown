@@ -156,6 +156,66 @@ describe('detectAnchorTextNode', () => {
     expect(detect(root)?.data).toBe('body');
   });
 
+  describe('an element that declares data-aimd-cursor', () => {
+    const allow = { attrs: { 'data-aimd-cursor': 'allow' } };
+    const deny = { attrs: { 'data-aimd-cursor': 'deny' } };
+
+    test('allow lets the walk into a tag outside the whitelist', () => {
+      expect(detect(el('div', [el('section', [el('p', [text('prose')])])]))).toBeNull();
+      expect(detect(el('div', [el('section', [el('p', [text('prose')])], allow)]))?.data).toBe('prose');
+      expect(detect(el('div', [el('x-message', [text('prose')], allow)]))?.data).toBe('prose');
+    });
+
+    test('allow covers the element only: a code block inside it still hides', () => {
+      const root = el('div', [el('section', [el('p', [text('before')]), el('pre', [el('code', [text('x')])])], allow)]);
+      expect(detect(root)).toBeNull();
+    });
+
+    test('allow on an element with nothing to anchor after hides', () => {
+      expect(detect(el('div', [el('p', [text('before')]), el('section', [], allow)]))).toBeNull();
+      expect(detect(el('div', [el('p', [text('before')]), el('img', [], allow)]))).toBeNull();
+    });
+
+    test('deny keeps the walk out of a whitelisted tag', () => {
+      expect(detect(el('div', [el('p', [el('span', [text('Generating…')])])]))?.data).toBe('Generating…');
+      expect(detect(el('div', [el('p', [el('span', [text('Generating…')], deny)])]))).toBeNull();
+    });
+
+    test('deny ends the walk: no allow below it counts, and earlier prose is not used', () => {
+      const pill = el('span', [el('span', [text('label')], allow)], deny);
+      expect(detect(el('div', [el('p', [text('before '), pill])]))).toBeNull();
+      expect(detect(el('div', [el('p', [text('before')]), el('p', [pill])]))).toBeNull();
+    });
+
+    test('allow lets the walk into KaTeX output', () => {
+      const math = (opts: Parameters<typeof el>[2]) => el('div', [el('p', [el('span', [text('x')], opts)])]);
+      expect(detect(math({ classes: ['katex'] }))).toBeNull();
+      expect(detect(math({ classes: ['katex'], ...allow }))?.data).toBe('x');
+    });
+
+    test('a value that is not allow or deny is ignored', () => {
+      for (const value of ['', 'Allow', 'DENY', 'true']) {
+        const attrs = { attrs: { 'data-aimd-cursor': value } };
+        // Ignored in both directions: neither a deny on a listed tag nor an allow on an unlisted one.
+        expect(detect(el('div', [el('p', [el('span', [text('x')], attrs)])]))?.data).toBe('x');
+        expect(detect(el('div', [el('section', [text('x')], attrs)]))).toBeNull();
+      }
+    });
+
+    test('the content root is where the walk starts, and what it declares is not read', () => {
+      expect(detect(el('div', [el('p', [text('prose')])], deny))?.data).toBe('prose');
+    });
+
+    test('the shell and the footnotes section are passed over before any declaration is read', () => {
+      const shell = el('span', [], deny);
+      expect(detect(el('div', [el('p', [text('prose')]), shell]), shell)?.data).toBe('prose');
+      const footnotes = el('section', [el('ol', [el('li', [text('note')])])], {
+        attrs: { 'data-footnotes': '', 'data-aimd-cursor': 'allow' },
+      });
+      expect(detect(el('div', [el('p', [text('prose')]), footnotes]))?.data).toBe('prose');
+    });
+  });
+
   test('skips the excluded shell wrapper', () => {
     const wrapper = el('span');
     const root = el('div', [el('p', [text('body')]), wrapper]);
@@ -192,6 +252,18 @@ describe('detectAnchorTextNode — tail-marker (definition streaming) mode', () 
       marker({ 'data-aimd-tail-label': 'a' }),
     ]);
     expect(detect(root)?.data).toBe('a is streaming');
+  });
+
+  test('a footnote item rendered by a custom component declares like any other element', () => {
+    const footnote = (attrs: Record<string, string>) =>
+      el('div', [
+        ...footerFixture([
+          el('li', [el('p', [text('a is streaming')])], { attrs: { id: 'user-content-fn-a', ...attrs } }),
+        ]),
+        marker({ 'data-aimd-tail-label': 'a' }),
+      ]);
+    expect(detect(footnote({}))?.data).toBe('a is streaming');
+    expect(detect(footnote({ 'data-aimd-cursor': 'deny' }))).toBeNull();
   });
 
   test('skips the backref link INSIDE the trailing paragraph (case B)', () => {

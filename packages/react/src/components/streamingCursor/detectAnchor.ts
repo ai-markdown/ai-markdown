@@ -27,6 +27,7 @@
 
 import { sourceIdFromFootnoteLiId } from '@ai-markdown/engine';
 import { normalizeId } from '@ai-markdown/engine';
+import { cursorMayEnter } from '@ai-markdown/core/components';
 
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
@@ -44,8 +45,9 @@ const TAIL_CLOBBER_ATTR = 'data-aimd-clobber-prefix';
  * conservatively unsafe — this is what makes raw-HTML output (arbitrary
  * tags) and void elements abort the walk without an explicit denylist.
  * `SPAN` is listed because typography helpers (e.g. CJK spacing) wrap prose
- * in spans; KaTeX output is also span-based, which is why the walk
- * additionally rejects `.katex` / `.katex-display` by class.
+ * in spans; KaTeX output is also span-based, which is why `cursorMayEnter`
+ * additionally rejects `.katex` / `.katex-display` by class. An element
+ * that declares `data-aimd-cursor` overrides this list in either direction.
  */
 const SAFE_CONTAINERS = new Set([
   // Block containers
@@ -131,8 +133,7 @@ function descendToText(start: Node | null, skip?: (node: Node) => boolean): Text
     if (node.nodeType === TEXT_NODE) return node as Text;
     if (node.nodeType !== ELEMENT_NODE) return null;
     const el = node as Element;
-    if (!SAFE_CONTAINERS.has(el.tagName)) return null;
-    if (el.classList.contains('katex') || el.classList.contains('katex-display')) return null;
+    if (!cursorMayEnter(el, SAFE_CONTAINERS)) return null;
     node = lastMeaningfulChild(el, skip);
   }
   return null;

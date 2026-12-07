@@ -108,7 +108,7 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 
 ## 定制光标
 
-Vue 在流式状态下默认启用光标。使用 `:streaming-cursor="false"` 关闭，或通过 `cursor` 插槽定制。默认动画遵循减少动态效果的系统偏好。代码、数学、已完成的图片以及不受支持的尾部会隐藏测量光标，不会将它放到前面的段落上。未完成图片的“Generating…”胶囊是文本，光标会显示在该文字之后。
+Vue 在流式状态下默认启用光标。使用 `:streaming-cursor="false"` 关闭，或通过 `cursor` 插槽定制。默认动画遵循减少动态效果的系统偏好。代码、数学、图片以及不受支持的尾部会隐藏测量光标，不会将它放到前面的段落上；未完成的图片与已完成的图片一样隐藏光标。你自己的组件可以[声明光标能否进入它](../reference/vue.md#cursor-behavior)。
 
 `waiting` 插槽用于文档轮流呈现：只有位于 `AIMarkdownDocuments` 内、且前面的平滑参与者尚未完成时才显示。独立平滑组件不会等待其他消息。
 
