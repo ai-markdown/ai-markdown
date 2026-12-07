@@ -12,9 +12,9 @@ export declare function useCodeHighlight(input: ComputedRef<CodeHighlightInput>)
     retry: () => void;
 };
 export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
-    renderers?: Readonly<Record<string, Component | false>>;
-    colorScheme?: 'light' | 'dark' | (() => 'light' | 'dark');
-    highlight?: (code: string, language: string) => VNodeChild;
+    renderers?: Readonly<Record<string, Component | false | undefined>> | undefined;
+    colorScheme?: 'light' | 'dark' | (() => 'light' | 'dark') | undefined;
+    highlight?: ((code: string, language: string) => VNodeChild) | undefined;
 }
 export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): DefineComponent<MarkdownComponentProps>;
 export declare const MarkdownCodeBlock: DefineComponent<MarkdownComponentProps>;
@@ -23,7 +23,7 @@ export { type CodeBlockLabels, type CodeBlockOptions$1 as CodeBlockOptions, type
 // Relative declaration: dist/types-chunk.d.ts
 import { Element } from "hast";
 export interface MarkdownComponentProps {
-    node?: Element;
-    streaming?: boolean;
+    node?: Element | undefined;
+    streaming?: boolean | undefined;
     metadata?: unknown;
 }

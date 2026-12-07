@@ -41,10 +41,10 @@ export const SHIPPED_BEHAVIOR_DEFAULTS = Object.freeze({
 
 /** Flat props the resolver consumes. `null` is tolerated at runtime (≡ absent). */
 export interface AIMarkdownFlatEngineProps {
-  blockMemo?: boolean | null;
-  incrementalParse?: IncrementalParseMode | null;
-  preserveOrphanReferences?: boolean | null;
-  enginePlugins?: readonly AIMarkdownEnginePlugin[] | null;
+  blockMemo?: boolean | null | undefined;
+  incrementalParse?: IncrementalParseMode | null | undefined;
+  preserveOrphanReferences?: boolean | null | undefined;
+  enginePlugins?: readonly AIMarkdownEnginePlugin[] | null | undefined;
 }
 
 /** Fully resolved values for every engine-consumed field. */

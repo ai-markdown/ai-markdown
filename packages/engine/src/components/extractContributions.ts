@@ -34,7 +34,7 @@ export interface ExtractContributionsOptions {
   /** Already-normalized labels that were phantom-injected at PASS 0.5.
    *  Defs matching these are skipped to avoid leaking sentinel rows into
    *  registry.chunkData. */
-  phantomFootnoteLabels?: Set<string>;
+  phantomFootnoteLabels?: Set<string> | undefined;
   // NOTE: link-definition URLs are emitted RAW. A former `urlTransform`
   // option applied the caller's transform at contribute time as a
   // "belt-and-suspenders" pass; it collapsed a protocol-blocked URL to ''

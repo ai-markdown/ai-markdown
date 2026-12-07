@@ -27,7 +27,8 @@ export type Components = {
     | ComponentType<
         JSX.IntrinsicElements[Key] & ExtraProps & (Key extends 'img' ? { 'data-status'?: string } : unknown)
       >
-    | keyof JSX.IntrinsicElements;
+    | keyof JSX.IntrinsicElements
+    | undefined;
 };
 
 /** Configuration for the {@link Markdown} component. */

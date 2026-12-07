@@ -19,8 +19,8 @@ import { AIMarkdown, markdownProps } from './AIMarkdown';
 
 export interface SmoothStreamInput {
   content: string;
-  streaming?: boolean;
-  pacing?: SmoothStreamPacing;
+  streaming?: boolean | undefined;
+  pacing?: SmoothStreamPacing | undefined;
 }
 /** Call during setup. The initial/SSR value is complete; future appends animate. */
 export function useSmoothStream(input: () => SmoothStreamInput) {
@@ -58,9 +58,9 @@ export function useSmoothStream(input: () => SmoothStreamInput) {
   };
 }
 export interface DocumentSmoothStreamInput extends SmoothStreamInput {
-  documentId?: string;
+  documentId?: string | undefined;
   /** False opts out of document turn-taking. */
-  coordinate?: boolean;
+  coordinate?: boolean | undefined;
 }
 /** Empty-at-mount chunks wait for preceding registered smooth chunks to drain.
  * Existing nonempty content is never hidden during hydration or a remount.
@@ -136,4 +136,8 @@ export const AIMarkdownSmoothStream = defineComponent({
       return h(AIMarkdown, { ...forwarded, content: smooth.content.value, streaming: smooth.streaming.value }, slots);
     };
   },
-}) as DefineComponent<AIMarkdownProps & { pacing?: SmoothStreamPacing; coordinate?: boolean }, { flush: () => void }>;
+  // `flush` is exposed, not returned from `setup`, so the instance type is asserted rather than inferred.
+}) as unknown as DefineComponent<
+  AIMarkdownProps & { pacing?: SmoothStreamPacing | undefined; coordinate?: boolean | undefined },
+  { flush: () => void }
+>;

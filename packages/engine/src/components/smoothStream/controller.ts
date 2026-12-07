@@ -50,6 +50,8 @@
  * @module components/smoothStream/controller
  */
 
+import type { OptionalInput } from '../../optionalInput';
+
 /**
  * The public pacing surface: three named trade-off points on the
  * latency-vs-smoothness axis (the audio-plugin buffer-preset convention —
@@ -117,19 +119,19 @@ export interface SmoothStreamPacingParams {
   drainMs: number;
 }
 
-export interface SmoothStreamOptions extends Partial<SmoothStreamPacingParams> {
+export interface SmoothStreamOptions extends OptionalInput<SmoothStreamPacingParams> {
   /**
    * Named pacing preset, the intended tuning surface. Individual
    * {@link SmoothStreamPacingParams} fields act as advanced per-field
    * overrides on top of the chosen preset. Default `'balanced'`.
    */
-  pacing?: SmoothStreamPacing;
+  pacing?: SmoothStreamPacing | undefined;
   /**
    * Injectable clock (milliseconds, monotonic preferred). Defaults to
    * `performance.now`, falling back to `Date.now`. Tests inject a manual
    * clock — pacing must never race the wall clock.
    */
-  now?: () => number;
+  now?: (() => number) | undefined;
   /**
    * Injectable frame scheduler: schedules `cb` once, ASYNCHRONOUSLY, and
    * returns a cancel function. A scheduler that invokes `cb` synchronously
@@ -138,7 +140,7 @@ export interface SmoothStreamOptions extends Partial<SmoothStreamPacingParams> {
    * to `requestAnimationFrame` with a `setTimeout` fallback so the
    * controller also runs under node.
    */
-  schedule?: (cb: () => void) => () => void;
+  schedule?: ((cb: () => void) => () => void) | undefined;
 }
 
 export interface SmoothStreamController {

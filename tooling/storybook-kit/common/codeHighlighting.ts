@@ -125,7 +125,7 @@ export interface HighlightDemoState {
   streaming: boolean;
   colorScheme: 'light' | 'dark';
   engine: DemoEngine;
-  highlighter?: CodeHighlightAdapter;
+  highlighter?: CodeHighlightAdapter | undefined;
   document: number;
   scenario: DemoScenario;
 }

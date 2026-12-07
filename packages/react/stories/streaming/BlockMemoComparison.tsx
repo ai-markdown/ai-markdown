@@ -114,7 +114,7 @@ interface SummaryStat {
   disabled: string;
   delta: string;
   /** 'enabled' if enabled side wins, 'disabled' if disabled wins, undefined if neutral. */
-  winner?: 'enabled' | 'disabled';
+  winner?: 'enabled' | 'disabled' | undefined;
   /** Tooltip-like secondary text explaining the metric. */
   hint?: string;
 }

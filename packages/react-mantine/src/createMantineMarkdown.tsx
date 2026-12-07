@@ -12,6 +12,7 @@
  * @module MantineAIMarkdown
  */
 
+import type { OptionalInput } from '@ai-markdown/engine';
 import { memo, useMemo } from 'react';
 import { AIMarkdown } from '@ai-markdown/react';
 import {
@@ -52,7 +53,7 @@ export interface MantineAIMarkdownProps<
    * an outer app-level `AIMarkdownBehaviorsProvider` passes through; when
    * present, this prop wins over any outer group (inner-wins merge).
    */
-  codeBlock?: Partial<MantineCodeBlockOptions>;
+  codeBlock?: OptionalInput<MantineCodeBlockOptions> | undefined;
 }
 
 /**
@@ -71,7 +72,7 @@ const NO_GROUPS: AIMarkdownBehaviorGroups = Object.freeze({});
  * `customComponents` derived below is caught by core's wall.
  */
 const MANTINE_STABILITY_TABLE: AIMarkdownStabilityTable<{
-  codeBlock: Partial<MantineCodeBlockOptions> | undefined;
+  codeBlock: OptionalInput<MantineCodeBlockOptions> | undefined;
 }> = {
   codeBlock: AIMarkdownStabilityPolicy.DEEP_EQUAL,
 };

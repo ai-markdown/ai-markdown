@@ -216,7 +216,7 @@ type Story = StoryObj<typeof IncrementalParseSmoke>;
  *  engine must have engaged (frames/scans guards keep the mismatch
  *  assertion from passing vacuously on a silent permanent fallback). */
 const makeSmokePlay =
-  (testId: string, timeout: number): Story['play'] =>
+  (testId: string, timeout: number): NonNullable<Story['play']> =>
   async ({ canvasElement }) => {
     const summary = await waitFor(
       () => {

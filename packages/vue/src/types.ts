@@ -16,32 +16,32 @@ export interface MarkdownElementContext {
   streaming: boolean;
   metadata: unknown;
 }
-export type MarkdownComponents = Readonly<Record<string, Component>>;
+export type MarkdownComponents = Readonly<Record<string, Component | undefined>>;
 export type MarkdownElementSlot = (context: MarkdownElementContext) => VNodeChild;
 export interface AIMarkdownProps {
   /** Complete accumulated source, not a transport delta. */
   content: string;
-  documentId?: string;
-  documentIndex?: number;
-  streaming?: boolean;
+  documentId?: string | undefined;
+  documentIndex?: number | undefined;
+  streaming?: boolean | undefined;
   /** `true` (default): incremental, including strategies that freeze
    *  optimistically and check afterwards. `'conservative'`: incremental
    *  with only the freeze rules that need no after-the-fact check. `false`:
    *  every frame parsed in full. The output is the same in every mode. */
-  incrementalParse?: IncrementalParseMode;
-  preserveOrphanReferences?: boolean;
-  enginePlugins?: readonly AIMarkdownEnginePlugin[];
-  contentPreprocessors?: readonly AIMDContentPreprocessor[];
-  sanitizeSchema?: SanitizeSchema;
-  urlTransform?: UrlTransform;
-  components?: MarkdownComponents;
+  incrementalParse?: IncrementalParseMode | undefined;
+  preserveOrphanReferences?: boolean | undefined;
+  enginePlugins?: readonly AIMarkdownEnginePlugin[] | undefined;
+  contentPreprocessors?: readonly AIMDContentPreprocessor[] | undefined;
+  sanitizeSchema?: SanitizeSchema | undefined;
+  urlTransform?: UrlTransform | undefined;
+  components?: MarkdownComponents | undefined;
   metadata?: unknown;
-  streamingCursor?: boolean;
+  streamingCursor?: boolean | undefined;
 }
 export interface AIMarkdownDocumentsProps {
   /** Default `true`. Orphan policy for every chunk in this scope; it wins
    * over each chunk's own `preserveOrphanReferences`, as React's wrapper
    * does. Coordination itself is gated by an explicit `documentId`, not by
    * this prop. */
-  preserveOrphanReferences?: boolean;
+  preserveOrphanReferences?: boolean | undefined;
 }

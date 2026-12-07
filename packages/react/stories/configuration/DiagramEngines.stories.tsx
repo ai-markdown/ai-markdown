@@ -21,7 +21,7 @@ function Document(state: DiagramDemoState) {
     />
   );
 }
-function Demo(props: { initialEngine?: DiagramDemoEngine; scenario?: DiagramDemoScenario }) {
+function Demo(props: { initialEngine?: DiagramDemoEngine | undefined; scenario?: DiagramDemoScenario | undefined }) {
   return <DiagramEnginesDemo {...props} renderDocument={(state) => <Document {...state} />} />;
 }
 export default { title: 'Customization/Diagram Engines', component: Demo, tags: ['autodocs'] } satisfies Meta<

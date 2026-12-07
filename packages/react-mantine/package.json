@@ -110,7 +110,8 @@
   },
   "dependencies": {
     "@ai-markdown/code-language-detector": "workspace:^",
-    "@ai-markdown/core": "workspace:*"
+    "@ai-markdown/core": "workspace:*",
+    "@ai-markdown/engine": "workspace:*"
   },
   "devDependencies": {
     "@ai-markdown/react": "workspace:*",

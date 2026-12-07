@@ -733,6 +733,9 @@ importers:
       '@ai-markdown/core':
         specifier: workspace:*
         version: link:../core
+      '@ai-markdown/engine':
+        specifier: workspace:*
+        version: link:../engine
     devDependencies:
       '@ai-markdown/react':
         specifier: workspace:*

@@ -56,7 +56,7 @@ export interface PipelineFrameOptions {
   remarkPlugins: PipelineOptions['remarkPlugins'];
   rehypePlugins: PipelineOptions['rehypePlugins'];
   remarkRehypeOptions: PipelineOptions['remarkRehypeOptions'];
-  handlers?: RemarkRehypeOptions['handlers'];
+  handlers?: RemarkRehypeOptions['handlers'] | undefined;
   preserveForBodyHarvest: boolean;
   documentId: string;
   provenance: string;
@@ -70,7 +70,7 @@ export interface PipelineFrameOptions {
    *  `buildCoreRemarkPlugins`, which always includes remark-gfm. A box
    *  whose paragraph a `$$` opener closed is released only when
    *  `mathFlow` is `true` as well. */
-  gfmTaskListItems?: boolean;
+  gfmTaskListItems?: boolean | undefined;
   /** Whether `remarkPlugins` parses `$$` flow math (remark-math). Passed
    *  through to the engine in all three states: `true` declares it (a
    *  `$$` region is verbatim math), `false` declares its absence (`$$`
@@ -80,8 +80,8 @@ export interface PipelineFrameOptions {
    *  because `buildCoreRemarkPlugins` always includes remark-math; a
    *  caller with its own chain should declare the real value and may
    *  leave it out when unsure. */
-  mathFlow?: boolean;
-  measure?: AdvanceOptions['measure'];
+  mathFlow?: boolean | undefined;
+  measure?: AdvanceOptions['measure'] | undefined;
 }
 const unmeasured: NonNullable<AdvanceOptions['measure']> = (_stage, fn) => fn();
 

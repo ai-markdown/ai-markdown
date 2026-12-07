@@ -3,7 +3,7 @@ import { MarkdownComponentProps } from "../../types-chunk.js";
 import { MarkdownCodeBlockOptions as MarkdownCodeBlockOptions$1 } from "../../code-plain-chunk.js";
 import { DiagramEngineLoader, DiagramEngineLoader as DiagramEngineLoader$1, DiagramLabels, LabelsOption, createOndineLoader, createPeleLoader, preloadDiagramEngine } from "@ai-markdown/core/components";
 interface MarkdownCodeBlockOptions extends MarkdownCodeBlockOptions$1 {
-    diagramLabels?: LabelsOption<DiagramLabels>;
+    diagramLabels?: LabelsOption<DiagramLabels> | undefined;
 }
 export declare function createMarkdownCodeBlock(options: MarkdownCodeBlockOptions & {
     mermaidEngine: DiagramEngineLoader$1 | false;
@@ -13,8 +13,8 @@ export { type DiagramEngineLoader, type MarkdownCodeBlockOptions, createOndineLo
 // Relative declaration: dist/types-chunk.d.ts
 import { Element } from "hast";
 export interface MarkdownComponentProps {
-    node?: Element;
-    streaming?: boolean;
+    node?: Element | undefined;
+    streaming?: boolean | undefined;
     metadata?: unknown;
 }
 
@@ -28,9 +28,9 @@ export declare function useCodeHighlight(input: ComputedRef<CodeHighlightInput>)
     retry: () => void;
 };
 export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
-    renderers?: Readonly<Record<string, Component | false>>;
-    colorScheme?: 'light' | 'dark' | (() => 'light' | 'dark');
-    highlight?: (code: string, language: string) => VNodeChild;
+    renderers?: Readonly<Record<string, Component | false | undefined>> | undefined;
+    colorScheme?: 'light' | 'dark' | (() => 'light' | 'dark') | undefined;
+    highlight?: ((code: string, language: string) => VNodeChild) | undefined;
 }
 export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): DefineComponent<MarkdownComponentProps>;
 export declare const MarkdownCodeBlock: DefineComponent<MarkdownComponentProps>;

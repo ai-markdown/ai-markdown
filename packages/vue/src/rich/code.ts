@@ -6,7 +6,7 @@ export type { CodeRendererInput, CodeBlockOptions, CodeBlockLabels, LabelsOption
 export type { DiagramLabels } from '@ai-markdown/core/components';
 export interface MarkdownCodeBlockOptions extends PlainCodeBlockOptions {
   /** Text of the built-in Mermaid renderer, as overrides of the English defaults. */
-  diagramLabels?: LabelsOption<DiagramLabels>;
+  diagramLabels?: LabelsOption<DiagramLabels> | undefined;
 }
 export { preloadCodeAssets } from './mermaid';
 export function createMarkdownCodeBlock(options: MarkdownCodeBlockOptions = {}) {

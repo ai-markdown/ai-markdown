@@ -82,11 +82,11 @@ export const useChatMeta = () => useAIMarkdownMetadata<ChatMeta>();
 
 ```ts
 // Equivalent narrow-hook pattern; use the package hook in application code.
-export function useMantineCodeBlockOptions(): Required<MantineCodeBlockOptions> {
+export function useMantineCodeBlockOptions(): ResolvedMantineCodeBlockOptions {
   const behaviors = useAIMarkdownBehaviors();
   // The single assertion: the `codeBlock` group key is owned by this
   // package, contributed by `MantineAIMarkdown` via its behaviors Provider.
-  const group = behaviors.codeBlock as Partial<MantineCodeBlockOptions> | undefined;
+  const group = behaviors.codeBlock as OptionalInput<MantineCodeBlockOptions> | undefined;
   return useMemo(
     () => ({
       defaultExpanded: group?.defaultExpanded ?? true,
@@ -279,13 +279,32 @@ export const MessageMarkdown = memo(MessageMarkdownImpl) as typeof MessageMarkdo
 
 <span id="check-fragments-without-widening-away-useful-types"></span>
 
+## 可选输入与 `exactOptionalPropertyTypes`
+
+对于传给本库的数据和配置，`undefined` 与不传的含义相同，类型也如实声明：这类属性和选项写作 `foo?: T | undefined`。因此，即使项目开启了 `exactOptionalPropertyTypes`，包装组件也可以直接转发可能缺失的值，无需条件展开：
+
+```tsx
+function Message({ text, documentId }: { text: string; documentId?: string | undefined }) {
+  return <AIMarkdown content={text} documentId={documentId} />;
+}
+```
+
+映射表和选项组内部也是如此：`customComponents={{ pre: enabled ? MyPre : undefined }}` 保留默认的 `pre`；渲染器设为 `undefined` 时保留内置渲染器（`false` 才是关闭）；文案设为 `undefined` 时保留默认文案。
+
+与不带 `| undefined` 的声明相比，有两种写法的表现不同，且只在项目开启该编译选项时出现：
+
+- `Required<Pick<AIMarkdownProps, 'variant'>>` 会保留 `undefined`。需要显式去掉：`{ [K in 'variant']-?: Exclude<AIMarkdownProps[K], undefined> }`。
+- `if ('documentId' in props)` 不再能证明该值已定义。请改为判断值本身：`if (props.documentId !== undefined)`。
+
+本库返回给你的类型（例如 `useMantineCodeBlockOptions()` 的结果）中，保证存在的成员不带 `undefined`。
+
 ## 在不放宽有用类型的前提下检查配置片段
 
 对于自定义组件映射表，使用 `satisfies AIMarkdownCustomComponents` 既能校验元素标签键与属性，又能保留对象的精确推导类型。对于回调函数，显式标注 `UrlTransform`，而不要写成 `node: unknown` 随后传给 `defaultUrlTransform`。导出的类型包含了该回调函数所期望的只读 HAST 元素。
 
 `defineTheme`、`defineBehaviors` 与 `definePipeline` 在浅层 `Object.freeze` 后返回相同的对象。它们会检查配置片段声明的字段；它们不会合并默认值、深度冻结嵌套数值或验证从 JSON 读取的外部配置。请在应用边界解码持久化配置，并在传给组件之前将插件名称映射到导出的清单对象。
 
-可选字段在分组 Hook 中需要格外细致处理。`{ ...defaults, ...group }` 会允许显式传入的 `undefined` 覆盖默认值。请逐个解析受支持的字段或跳过 undefined 项，正如 Mantine Hook 所做的那样。返回类型 `Required<Group>` 必须如实描述实际返回的值。
+可选字段在分组 Hook 中需要格外细致处理。`{ ...defaults, ...group }` 会允许显式传入的 `undefined` 覆盖默认值。请逐个解析受支持的字段或跳过 undefined 项，正如 Mantine Hook 所做的那样。请为 Hook 的结果单独声明一个类型，列出它保证提供的内容。`Required<Group>` 只是把输入类型复述一遍，输入允许的 `undefined` 也会被它保留下来。
 
 <span id="other-typed-streaming-surfaces"></span>
 

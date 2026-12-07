@@ -15,8 +15,8 @@ export declare function useCodeHighlight(input: CodeHighlightInput): {
 };
 export declare function useCodeBlock(input: CodeBlockInput): CodeBlockSnapshot;
 export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
-    renderers?: Readonly<Record<string, ComponentType<CodeRendererInput> | false>>;
-    highlight?: (code: string, language: string) => ReactNode;
+    renderers?: Readonly<Record<string, ComponentType<CodeRendererInput> | false | undefined>> | undefined;
+    highlight?: ((code: string, language: string) => ReactNode) | undefined;
 }
 export type MarkdownCodeBlockProps = ComponentProps<'pre'> & {
     node?: Element | undefined;

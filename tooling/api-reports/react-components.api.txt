@@ -19,8 +19,8 @@ export declare function useCodeHighlight(input: CodeHighlightInput): {
 };
 export declare function useCodeBlock(input: CodeBlockInput): CodeBlockSnapshot;
 export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
-    renderers?: Readonly<Record<string, ComponentType<CodeRendererInput> | false>>;
-    highlight?: (code: string, language: string) => ReactNode;
+    renderers?: Readonly<Record<string, ComponentType<CodeRendererInput> | false | undefined>> | undefined;
+    highlight?: ((code: string, language: string) => ReactNode) | undefined;
 }
 export type MarkdownCodeBlockProps = ComponentProps<'pre'> & {
     node?: Element | undefined;
@@ -35,7 +35,7 @@ import { CodeHighlightAdapter, CodeHighlightRequest, CodeHighlightResult, CodeHi
 export declare const loadMermaid: DiagramEngineLoader;
 export declare function preloadCodeAssets(load?: DiagramEngineLoader): Promise<void>;
 export interface MarkdownCodeBlockOptions extends MarkdownCodeBlockOptions$1 {
-    diagramLabels?: LabelsOption<DiagramLabels>;
+    diagramLabels?: LabelsOption<DiagramLabels> | undefined;
 }
 export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): ({ node, children, ...props }: MarkdownCodeBlockProps) => import("react").JSX.Element;
 export declare const MarkdownCodeBlock: ({ node, children, ...props }: MarkdownCodeBlockProps) => import("react").JSX.Element;
@@ -56,10 +56,10 @@ export interface ImageIconProps {
 }
 export type MarkdownImageIcon = ReactNode | ComponentType<ImageIconProps>;
 export interface MarkdownImageOptions {
-    icons?: Partial<Record<ImageIconName, MarkdownImageIcon>>;
-    group?: string | false;
-    preview?: boolean | MarkdownImagePreviewOptions;
-    labels?: LabelsOption<ImageLabels>;
+    icons?: Partial<Record<ImageIconName, MarkdownImageIcon>> | undefined;
+    group?: string | false | undefined;
+    preview?: boolean | MarkdownImagePreviewOptions | undefined;
+    labels?: LabelsOption<ImageLabels> | undefined;
 }
 export declare function createMarkdownImage({ icons, group, preview: previewOption, labels: configuredLabels }?: MarkdownImageOptions): ({ node: _node, ...props }: MarkdownImageProps) => import("react").JSX.Element;
 export declare const MarkdownImage: ({ node: _node, ...props }: MarkdownImageProps) => import("react").JSX.Element;
@@ -73,7 +73,7 @@ export type MarkdownTableProps = ComponentProps<'table'> & {
     node?: Element | undefined;
 };
 export interface MarkdownTableOptions {
-    labels?: LabelsOption$1<TableLabels$1>;
+    labels?: LabelsOption$1<TableLabels$1> | undefined;
 }
 export declare function createMarkdownTable(options?: MarkdownTableOptions): ({ node, children, ...props }: MarkdownTableProps) => import("react").JSX.Element;
 export declare const MarkdownTable: ({ node, children, ...props }: MarkdownTableProps) => import("react").JSX.Element;

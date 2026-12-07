@@ -17,10 +17,10 @@ export interface ImageIconProps {
 }
 export type MarkdownImageIcon = ReactNode | ComponentType<ImageIconProps>;
 export interface MarkdownImageOptions {
-    icons?: Partial<Record<ImageIconName, MarkdownImageIcon>>;
-    group?: string | false;
-    preview?: boolean | MarkdownImagePreviewOptions;
-    labels?: LabelsOption<ImageLabels>;
+    icons?: Partial<Record<ImageIconName, MarkdownImageIcon>> | undefined;
+    group?: string | false | undefined;
+    preview?: boolean | MarkdownImagePreviewOptions | undefined;
+    labels?: LabelsOption<ImageLabels> | undefined;
 }
 export declare function createMarkdownImage({ icons, group, preview: previewOption, labels: configuredLabels }?: MarkdownImageOptions): ({ node: _node, ...props }: MarkdownImageProps) => import("react").JSX.Element;
 export declare const MarkdownImage: ({ node: _node, ...props }: MarkdownImageProps) => import("react").JSX.Element;

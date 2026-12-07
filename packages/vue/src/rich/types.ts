@@ -1,6 +1,6 @@
 import type { Element } from 'hast';
 export interface MarkdownComponentProps {
-  node?: Element;
-  streaming?: boolean;
+  node?: Element | undefined;
+  streaming?: boolean | undefined;
   metadata?: unknown;
 }

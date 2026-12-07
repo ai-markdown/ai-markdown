@@ -34,13 +34,13 @@ export type { BlockInfo, RenderItem, BuildBlocksOptions, BuildBlocksResult } fro
 export interface PostOptions extends Readonly<Options> {
   /** Required for cross-chunk coordination. Provided by AIMarkdownContent
    *  when wrapped in <AIMarkdownDocuments>; undefined in standalone mode. */
-  registry?: Registry;
+  registry?: Registry | undefined;
   /** Required when registry is set. Per-chunk Symbol; used by fingerprint
    *  to encode canonical-vs-this comparison. */
-  thisChunkSymbol?: symbol;
+  thisChunkSymbol?: symbol | undefined;
   /** Required when registry is set. From the document context; entered
    *  into fingerprint so id/href prefix changes invalidate the cache. */
-  clobberPrefix?: string;
+  clobberPrefix?: string | undefined;
 }
 
 /** Cache entry for one rendered block. */
@@ -57,17 +57,17 @@ export interface BlockCacheEntry {
   startColumn: number;
   /** Mirrors {@link BlockInfo.hastDigest} — must match for raw-HTML blocks
    *  (undefined === undefined for markdown-native blocks). */
-  hastDigest?: string;
+  hastDigest?: string | undefined;
   /** Exact source from {@link BlockInfo.swallowedSource}; matching hashes
    *  alone cannot establish a raw-HTML block's cache identity. */
-  swallowedSource?: string;
+  swallowedSource?: string | undefined;
   /** Mirrors {@link BlockInfo.foreignCtx}: the block's output shape,
    *  compared in every mode. */
-  foreignCtx?: string;
+  foreignCtx?: string | undefined;
   /** The block element's tag: the same source at the same position can
    *  parse into another block type when the block before it changes
    *  (`2. [y]` after a definition is a paragraph, after `-------` a list). */
-  tagName?: string;
+  tagName?: string | undefined;
   /** Whether the cached node was rendered with the swallowed footnote
    *  section STRIPPED (coordinated mode). Without it in the key the strip
    *  decision is only correct by accident — it happens to co-vary with
@@ -75,7 +75,7 @@ export interface BlockCacheEntry {
    *  fingerprint path, and a non-empty clobberPrefix). Break any link and a
    *  cached unstripped node would serve after registration: two
    *  `<section data-footnotes>` with colliding li ids (oracle review, 2.5.0). */
-  strippedFootnoteSection?: boolean;
+  strippedFootnoteSection?: boolean | undefined;
 }
 
 /** Cache entry for the synthesized footnote section (single slot, keyed by globalCtx). */

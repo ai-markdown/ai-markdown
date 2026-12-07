@@ -62,7 +62,7 @@ export interface AIMarkdownStreamingCursorProps {
    * <AIMarkdown streamingCursor={MyCursor} ... />
    * ```
    */
-  indicator?: AIMarkdownStreamingIndicatorComponent;
+  indicator?: AIMarkdownStreamingIndicatorComponent | undefined;
 }
 
 /** Horizontal gap (px) between the last character and the indicator. */

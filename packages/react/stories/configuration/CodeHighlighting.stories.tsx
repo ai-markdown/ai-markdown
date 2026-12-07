@@ -51,7 +51,7 @@ function Document(state: HighlightDemoState) {
     />
   );
 }
-function Demo({ scenario, initialEngine }: { scenario: DemoScenario; initialEngine?: DemoEngine }) {
+function Demo({ scenario, initialEngine }: { scenario: DemoScenario; initialEngine?: DemoEngine | undefined }) {
   return (
     <CodeHighlightingDemo
       initialEngine={initialEngine}

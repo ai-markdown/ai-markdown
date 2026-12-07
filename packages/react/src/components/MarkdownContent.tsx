@@ -109,16 +109,16 @@ interface AIMarkdownContentProps {
   /** Preprocessed markdown string to render. */
   content: string;
   /** Optional react-markdown component overrides (e.g. custom code block renderer). */
-  customComponents?: AIMarkdownCustomComponents;
+  customComponents?: AIMarkdownCustomComponents | undefined;
   /** This chunk's position in the document — see the `documentIndex` prop
    *  on `<AIMarkdown>`. Undefined keeps registration in mount order. */
-  documentIndex?: number;
+  documentIndex?: number | undefined;
   /**
    * Optional URL transform applied during the hast pipeline. When omitted,
    * the vendored Markdown wrapper falls back to its built-in
    * `defaultUrlTransform` (https/mailto/etc. allowlist).
    */
-  urlTransform?: MarkdownOptions['urlTransform'];
+  urlTransform?: MarkdownOptions['urlTransform'] | undefined;
   /**
    * Optional `rehype-sanitize` schema. When omitted, the library default
    * is used (not publicly exported as a value — see
@@ -126,7 +126,7 @@ interface AIMarkdownContentProps {
    * {@link extendSanitizeSchema} to avoid silently dropping the cross-chunk
    * tag allowlist.
    */
-  sanitizeSchema?: SanitizeSchema;
+  sanitizeSchema?: SanitizeSchema | undefined;
   // ── Resolved engine values ──
   // Passed field-by-field from `<AIMarkdown>`'s single resolution point.
   /** Renderer dispatch: block-memo path (`true`) vs legacy path (`false`). */
@@ -143,7 +143,7 @@ interface RendererProps {
   content: string;
   /** This chunk's position in the document — see the `documentIndex` prop
    *  on `<AIMarkdown>`. Undefined keeps registration in mount order. */
-  documentIndex?: number;
+  documentIndex?: number | undefined;
   usedComponents: AIMarkdownCustomComponents;
   remarkPlugins: RemarkPlugins;
   rehypePlugins: RehypePlugins;

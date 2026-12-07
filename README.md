@@ -595,10 +595,10 @@ State is split across five per-system contexts, each with a narrow hook that re-
 
 The Mantine package adds:
 
-| Hook                                        | Notes                                                                                     |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `useMantineCodeBlockOptions()`              | Returns `Required<MantineCodeBlockOptions>` — the `codeBlock` group with defaults applied |
-| `useMantineAIMarkdownMetadata<TMetadata>()` | Defaults `TMetadata` to `MantineAIMarkdownMetadata`                                       |
+| Hook                                        | Notes                                                                                        |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `useMantineCodeBlockOptions()`              | Returns `ResolvedMantineCodeBlockOptions` — the `codeBlock` group with every default applied |
+| `useMantineAIMarkdownMetadata<TMetadata>()` | Defaults `TMetadata` to `MantineAIMarkdownMetadata`                                          |
 
 ## Typography & Theming
 

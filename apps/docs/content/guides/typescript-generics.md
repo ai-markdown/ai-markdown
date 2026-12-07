@@ -78,11 +78,11 @@ For **behavior groups** — the v2 successor of the extended config — the same
 
 ```ts
 // Equivalent narrow-hook pattern; use the package hook in application code.
-export function useMantineCodeBlockOptions(): Required<MantineCodeBlockOptions> {
+export function useMantineCodeBlockOptions(): ResolvedMantineCodeBlockOptions {
   const behaviors = useAIMarkdownBehaviors();
   // The single assertion: the `codeBlock` group key is owned by this
   // package, contributed by `MantineAIMarkdown` via its behaviors Provider.
-  const group = behaviors.codeBlock as Partial<MantineCodeBlockOptions> | undefined;
+  const group = behaviors.codeBlock as OptionalInput<MantineCodeBlockOptions> | undefined;
   return useMemo(
     () => ({
       defaultExpanded: group?.defaultExpanded ?? true,
@@ -258,13 +258,32 @@ export const MessageMarkdown = memo(MessageMarkdownImpl) as typeof MessageMarkdo
 
 The final assertion restores the wrapper's own generic function signature. It does not validate metadata at runtime and should not be used to claim that unrelated props are compatible.
 
+## Optional inputs and `exactOptionalPropertyTypes`
+
+For the data and configuration you pass to the library, `undefined` means the same as not passing it, and the types say so: such a prop or option is declared `foo?: T | undefined`. A wrapper can therefore forward a value that may be missing without a conditional spread, also when your project enables `exactOptionalPropertyTypes`:
+
+```tsx
+function Message({ text, documentId }: { text: string; documentId?: string | undefined }) {
+  return <AIMarkdown content={text} documentId={documentId} />;
+}
+```
+
+The same holds inside the maps and option groups: `customComponents={{ pre: enabled ? MyPre : undefined }}` keeps the default `pre`, a renderer set to `undefined` keeps the built-in one (`false` turns it off), and a label set to `undefined` keeps its default text.
+
+Two patterns behave differently from a declaration without `| undefined`, and only when your project enables that compiler option:
+
+- `Required<Pick<AIMarkdownProps, 'variant'>>` keeps the `undefined`. Remove it explicitly: `{ [K in 'variant']-?: Exclude<AIMarkdownProps[K], undefined> }`.
+- `if ('documentId' in props)` no longer proves the value is defined. Test the value instead: `if (props.documentId !== undefined)`.
+
+Types the library hands back to you, such as the result of `useMantineCodeBlockOptions()`, list their guaranteed members without `undefined`.
+
 ## Check fragments without widening away useful types
 
 For a custom component map, use `satisfies AIMarkdownCustomComponents` to check element keys and props while keeping the object's inferred shape. For a callback, annotate `UrlTransform` instead of writing `node: unknown` and later passing it to `defaultUrlTransform`. The exported type includes the read-only hast element expected by that callback.
 
 `defineTheme`, `defineBehaviors`, and `definePipeline` return the same object after shallow `Object.freeze`. They check the fragment's declared fields; they do not merge defaults, deep-freeze nested values, or validate a configuration read from JSON. Decode persisted settings at the application boundary and map plugin names to the exported catalog objects before passing them to the component.
 
-Optional fields deserve particular care in group hooks. `{ ...defaults, ...group }` allows an explicitly supplied `undefined` to overwrite a default. Resolve supported fields individually or skip undefined entries, as the Mantine hook does. A return type of `Required<Group>` must describe the value actually returned.
+Optional fields deserve particular care in group hooks. `{ ...defaults, ...group }` allows an explicitly supplied `undefined` to overwrite a default. Resolve supported fields individually or skip undefined entries, as the Mantine hook does. Give the hook's result its own type that lists what it guarantees. `Required<Group>` only restates the input, and keeps an `undefined` the input allows.
 
 ## Other typed streaming surfaces
 

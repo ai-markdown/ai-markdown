@@ -22,8 +22,8 @@ export function DiagramEnginesDemo({
   scenario = 'static',
   renderDocument,
 }: {
-  initialEngine?: DiagramDemoEngine;
-  scenario?: DiagramDemoScenario;
+  initialEngine?: DiagramDemoEngine | undefined;
+  scenario?: DiagramDemoScenario | undefined;
   renderDocument(state: DiagramDemoState): ReactNode;
 }) {
   const [engine, setEngine] = useState(initialEngine),

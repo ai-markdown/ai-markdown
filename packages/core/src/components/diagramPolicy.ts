@@ -33,8 +33,8 @@ export interface DiagramInput {
   streaming: boolean;
   active: boolean;
   resetKey: string;
-  intervalMs?: number;
+  intervalMs?: number | undefined;
   load: DiagramEngineLoader;
   /** Absent in engine-independent entry points. Only a classified unsupported type can use this. */
-  fallback?: DiagramEngineLoader;
+  fallback?: DiagramEngineLoader | undefined;
 }

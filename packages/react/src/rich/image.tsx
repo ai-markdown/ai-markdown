@@ -44,14 +44,14 @@ export interface ImageIconProps {
 }
 export type MarkdownImageIcon = ReactNode | ComponentType<ImageIconProps>;
 export interface MarkdownImageOptions {
-  icons?: Partial<Record<ImageIconName, MarkdownImageIcon>>;
+  icons?: Partial<Record<ImageIconName, MarkdownImageIcon>> | undefined;
   /** Images of one document form a gallery. A selector groups by the nearest matching ancestor instead; false disables grouping. */
-  group?: string | false;
+  group?: string | false | undefined;
   /** False offers no preview. An object configures it: zoom limits and step, `movable`, `wheel`, and the
    * `onOpenChange`, `afterOpenChange`, `onChange` and `onTransform` callbacks. */
-  preview?: boolean | MarkdownImagePreviewOptions;
+  preview?: boolean | MarkdownImagePreviewOptions | undefined;
   /** Text of the thumbnail and the preview, as overrides of the English defaults. A function is called at a fixed place in every render, so it may call hooks. */
-  labels?: LabelsOption<ImageLabels>;
+  labels?: LabelsOption<ImageLabels> | undefined;
 }
 function ImageIcon({ name, icons }: { name: ImageIconName; icons?: MarkdownImageOptions['icons'] }) {
   const custom = icons?.[name];

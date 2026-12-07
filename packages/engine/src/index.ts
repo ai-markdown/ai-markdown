@@ -5,6 +5,7 @@
  */
 
 // ── M3: incremental-parse engine + definition machinery ──────────────────
+export type { OptionalInput } from './optionalInput';
 export { advanceIncrementalParse, computeFreezeBoundary } from './components/incrementalParse';
 export type {
   AdvanceOptions,

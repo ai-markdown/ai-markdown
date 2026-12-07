@@ -10,7 +10,7 @@ interface ExtraProps {
 type Components = {
     [Key in keyof JSX$1.IntrinsicElements]?: ComponentType<JSX$1.IntrinsicElements[Key] & ExtraProps & (Key extends 'img' ? {
         'data-status'?: string;
-    } : unknown)> | keyof JSX$1.IntrinsicElements;
+    } : unknown)> | keyof JSX$1.IntrinsicElements | undefined;
 };
 type AIMarkdownCustomComponents = Components;
 interface AIMarkdownMetadata extends Record<string, any> {
@@ -98,16 +98,16 @@ interface AIMarkdownStreamingIndicatorProps {
 }
 type AIMarkdownStreamingIndicatorComponent = ComponentType<AIMarkdownStreamingIndicatorProps>;
 interface AIMarkdownStreamingCursorProps {
-    indicator?: AIMarkdownStreamingIndicatorComponent;
+    indicator?: AIMarkdownStreamingIndicatorComponent | undefined;
 }
 export declare const AIMarkdownStreamingCursor: ({ indicator: Indicator }: AIMarkdownStreamingCursorProps) => import("react").JSX.Element;
 interface UseSmoothStreamOptions {
     content: string;
-    streaming?: boolean;
-    pacing?: SmoothStreamPacing$1;
-    onDrained?: () => void;
-    now?: SmoothStreamOptions$1['now'];
-    schedule?: SmoothStreamOptions$1['schedule'];
+    streaming?: boolean | undefined;
+    pacing?: SmoothStreamPacing$1 | undefined;
+    onDrained?: (() => void) | undefined;
+    now?: SmoothStreamOptions$1['now'] | undefined;
+    schedule?: SmoothStreamOptions$1['schedule'] | undefined;
 }
 interface UseSmoothStreamResult {
     content: string;
@@ -116,36 +116,36 @@ interface UseSmoothStreamResult {
 }
 export declare const useSmoothStream: ({ content, streaming, pacing, onDrained, now, schedule }: UseSmoothStreamOptions) => UseSmoothStreamResult;
 interface UseDocumentSmoothStreamOptions extends UseSmoothStreamOptions {
-    documentId?: string;
-    waiting?: boolean;
+    documentId?: string | undefined;
+    waiting?: boolean | undefined;
 }
 export declare const useDocumentSmoothStream: ({ documentId, content, streaming, waiting, pacing, onDrained, now, schedule }: UseDocumentSmoothStreamOptions) => UseSmoothStreamResult;
 interface AIMarkdownDocumentsProps extends PropsWithChildren {
-    preserveOrphanReferences?: boolean;
-    smoothTurnTaking?: boolean;
+    preserveOrphanReferences?: boolean | undefined;
+    smoothTurnTaking?: boolean | undefined;
 }
 export declare const AIMarkdownDocuments: FC<AIMarkdownDocumentsProps>;
 export declare function useDocumentRegistry(documentId: string | undefined, documentIdExplicit?: boolean): Registry$1 | null;
 export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata> {
-    metadata?: TMetadata;
-    streaming?: boolean;
-    fontSize?: number | string;
+    metadata?: TMetadata | undefined;
+    streaming?: boolean | undefined;
+    fontSize?: number | string | undefined;
     content: string;
-    contentPreprocessors?: AIMDContentPreprocessor[];
-    customComponents?: AIMarkdownCustomComponents;
-    Typography?: AIMarkdownTypographyComponent;
-    ExtraStyles?: AIMarkdownExtraStylesComponent;
-    variant?: AIMarkdownVariant;
-    colorScheme?: AIMarkdownColorScheme;
-    documentId?: string;
-    documentIndex?: number;
-    urlTransform?: UrlTransform | null;
-    sanitizeSchema?: SanitizeSchema$1;
-    streamingCursor?: ComponentType;
-    enginePlugins?: readonly AIMarkdownEnginePlugin$1[];
-    blockMemo?: boolean;
-    incrementalParse?: IncrementalParseMode$1;
-    preserveOrphanReferences?: boolean;
+    contentPreprocessors?: AIMDContentPreprocessor[] | undefined;
+    customComponents?: AIMarkdownCustomComponents | undefined;
+    Typography?: AIMarkdownTypographyComponent | undefined;
+    ExtraStyles?: AIMarkdownExtraStylesComponent | undefined;
+    variant?: AIMarkdownVariant | undefined;
+    colorScheme?: AIMarkdownColorScheme | undefined;
+    documentId?: string | undefined;
+    documentIndex?: number | undefined;
+    urlTransform?: UrlTransform | null | undefined;
+    sanitizeSchema?: SanitizeSchema$1 | undefined;
+    streamingCursor?: ComponentType | undefined;
+    enginePlugins?: readonly AIMarkdownEnginePlugin$1[] | undefined;
+    blockMemo?: boolean | undefined;
+    incrementalParse?: IncrementalParseMode$1 | undefined;
+    preserveOrphanReferences?: boolean | undefined;
 }
 declare const AIMarkdownComponent: <TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata>({ streaming, content, fontSize, contentPreprocessors, customComponents, metadata, Typography, ExtraStyles, variant, colorScheme, documentId, documentIndex, urlTransform, sanitizeSchema, streamingCursor, enginePlugins, blockMemo, incrementalParse, preserveOrphanReferences }: AIMarkdownProps<TMetadata>) => import("react").JSX.Element;
 export declare const AIMarkdown: typeof AIMarkdownComponent & {
@@ -153,10 +153,10 @@ export declare const AIMarkdown: typeof AIMarkdownComponent & {
 };
 declare const _default: typeof AIMarkdownComponent;
 export interface AIMarkdownSmoothStreamProps<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata> extends AIMarkdownProps<TMetadata> {
-    smoothPacing?: SmoothStreamPacing$1;
-    onSmoothDrained?: () => void;
-    smoothCoordination?: boolean;
-    smoothWaiting?: boolean;
+    smoothPacing?: SmoothStreamPacing$1 | undefined;
+    onSmoothDrained?: (() => void) | undefined;
+    smoothCoordination?: boolean | undefined;
+    smoothWaiting?: boolean | undefined;
 }
 declare const AIMarkdownSmoothStreamComponent: <TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata>({ smoothPacing, onSmoothDrained, smoothCoordination, smoothWaiting, content, streaming, ...rest }: AIMarkdownSmoothStreamProps<TMetadata>) => import("react").JSX.Element;
 export declare const AIMarkdownSmoothStream: typeof AIMarkdownSmoothStreamComponent;

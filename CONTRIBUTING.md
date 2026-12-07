@@ -195,6 +195,7 @@ This rule was learned once before, recorded in a commit named for it, and then n
 
 - We use Prettier + ESLint configured at the repo root. Run `pnpm format` before pushing.
 - TypeScript strict mode is on. Don't loosen it locally to make a PR pass.
+- When not passing a public input and passing `undefined` mean the same thing, say so in its type: declare the data or configuration input `foo?: T | undefined`, not `foo?: T`, and read it so that `undefined` means "not passed" (`??`, a destructuring default, never a spread over defaults or an `in` check). Where an input is a set of overridable defaults, declare the resolved shape as a plain type and derive the input with `OptionalInput<T>` instead of deriving the output with `Required<>`. Types the library produces and consumers only read are not widened. `pnpm test:packed-consumers` checks the listed input types by name, and the Storybook project is type-checked with `exactOptionalPropertyTypes`.
 - No emojis in source or docs unless explicitly requested.
 - For JSDoc on public API, include a `Why` / `Recommended pattern` / `Footguns` triplet when the surface is non-trivial — this is the convention readers expect.
 

@@ -386,20 +386,20 @@ export interface AIMarkdownProviderProps extends PropsWithChildren {
    * prefixes will align so cross-chunk anchors and (once the parser sees
    * the full doc) footnote navigation work.
    */
-  documentId?: string;
+  documentId?: string | undefined;
   /** Resolved behaviors switch; defaults to the shipped default for direct-provider consumers. */
-  blockMemo?: boolean;
+  blockMemo?: boolean | undefined;
   /** Resolved behaviors switch; defaults to the shipped default for direct-provider consumers. */
-  incrementalParse?: IncrementalParseMode;
+  incrementalParse?: IncrementalParseMode | undefined;
   /** Resolved behaviors switch; defaults to the shipped default for direct-provider consumers. */
-  preserveOrphanReferences?: boolean;
+  preserveOrphanReferences?: boolean | undefined;
 }
 
 /** Props for {@link AIMarkdownMetadataProvider}. */
 export interface AIMarkdownMetadataProviderProps<
   TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata,
 > extends PropsWithChildren {
-  metadata?: TMetadata;
+  metadata?: TMetadata | undefined;
 }
 
 /**

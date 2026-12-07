@@ -222,7 +222,7 @@ export interface AdvanceOptions {
    *  `FreezeBoundaryOptions.gfmTaskListItems`. Certifying a box whose
    *  paragraph a `$$` opener closed additionally requires `mathFlow:
    *  true`. Participates in the G0 deps check on top of `depsKey`. */
-  gfmTaskListItems?: boolean;
+  gfmTaskListItems?: boolean | undefined;
   /** Whether the chain parses `$$` flow math (remark-math). Three states,
    *  all passed through to the boundary scanner:
    *  - `true`: declared. A `$$` region is verbatim math — nothing inside
@@ -239,7 +239,7 @@ export interface AdvanceOptions {
    *    value when you do.
    *  Participates in the G0 deps check on top of `depsKey`: a change
    *  between any two of the three states drops the retained trees. */
-  mathFlow?: boolean;
+  mathFlow?: boolean | undefined;
   /** Cross-chunk phantom-definition suffix (coordinated mode) — appended to
    *  the parse input but NEVER frozen: the append gate, boundary scan, and
    *  prefix cut all see `content` alone, and the suffix re-parses with the
@@ -250,7 +250,7 @@ export interface AdvanceOptions {
    *  `optimisticReferences` those refs can freeze, so a frame whose phantom
    *  definition lines differ from the previous one is a full parse instead.
    *  '' when standalone. */
-  phantomSuffix?: string;
+  phantomSuffix?: string | undefined;
   /**
    * Freeze past references that have no definition yet. Default `false`:
    * the L4 rule, where the boundary stops before the first reference whose
@@ -293,9 +293,9 @@ export interface AdvanceOptions {
    * existence changes and full parses. Switching the mode drops the
    * retained trees (the mode is part of the deps identity).
    */
-  optimisticReferences?: boolean;
+  optimisticReferences?: boolean | undefined;
   /** Optional stage-timing wrapper (the component passes measureStage). */
-  measure?: <T>(stage: IncrementalStage, fn: () => T) => T;
+  measure?: (<T>(stage: IncrementalStage, fn: () => T) => T) | undefined;
 }
 
 export interface AdvanceResult {

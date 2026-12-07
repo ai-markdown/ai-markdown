@@ -11,6 +11,7 @@ import {
   defaultDiagramLabels,
   type CodeBlockLabels,
   type CodeBlockOptions,
+  type CodeHighlightAdapter,
   type CodeLanguageResolver,
   type DiagramLabels,
   type DiagramEngineLoader,
@@ -65,31 +66,31 @@ export interface MantineCodeBlockOptions extends Omit<CodeBlockOptions, 'labels'
    *
    * @default MantineLanguageFormat.HighlightJs
    */
-  languageFormat?: CodeLanguageResolver;
+  languageFormat?: CodeLanguageResolver | undefined;
   /** Format JSON for display without changing numeric literals. @default true */
-  formatJson?: boolean;
+  formatJson?: boolean | undefined;
   /** Expand string values containing JSON objects/arrays for display. @default true */
-  expandNestedJson?: boolean;
+  expandNestedJson?: boolean | undefined;
   /** Coalesce appended code display updates while streaming. Completion,
    * replacement and language changes update immediately; copy uses latest
    * source. Set 0 for every update. @default 50 */
-  highlightIntervalMs?: number;
+  highlightIntervalMs?: number | undefined;
   /** Shortest time between two mermaid render attempts of the same block
    * while streaming; the final source is always rendered once streaming
    * ends. Separate from `highlightIntervalMs` because a mermaid render lays
    * the diagram out synchronously (tens to hundreds of milliseconds) and
    * most streamed prefixes fail to parse anyway, so a much longer interval
    * is appropriate. Set 0 to attempt every update. @default 300 */
-  mermaidIntervalMs?: number;
+  mermaidIntervalMs?: number | undefined;
   /** Optional renderer loader; omission keeps Mermaid. */
-  mermaidEngine?: DiagramEngineLoader | false;
+  mermaidEngine?: DiagramEngineLoader | false | undefined;
   /** Fall back only for a known unsupported diagram type. */
-  mermaidFallback?: boolean;
+  mermaidFallback?: boolean | undefined;
   /** Text of the code block, as overrides of the English defaults. A function
    * is read on every render, so it can follow the application's own i18n. */
-  labels?: LabelsOption<MantineCodeBlockLabels>;
+  labels?: LabelsOption<MantineCodeBlockLabels> | undefined;
   /** Text of the Mermaid diagram block, as overrides of the English defaults. */
-  mermaidLabels?: LabelsOption<MantineMermaidLabels>;
+  mermaidLabels?: LabelsOption<MantineMermaidLabels> | undefined;
 }
 
 /** Text of the Mantine code block. It uses the copy and the expand entries;
@@ -149,10 +150,20 @@ export const defaultMantineMermaidLabels: Readonly<Required<MantineMermaidLabels
 });
 
 /** {@link MantineCodeBlockOptions} with every default applied; the label overrides stay as given. */
-export type ResolvedMantineCodeBlockOptions = Required<
-  Omit<MantineCodeBlockOptions, 'labels' | 'mermaidLabels' | 'mermaidEngine' | 'highlighter'>
-> &
-  Pick<MantineCodeBlockOptions, 'labels' | 'mermaidLabels' | 'mermaidEngine' | 'highlighter'>;
+export type ResolvedMantineCodeBlockOptions = {
+  defaultExpanded: boolean;
+  autoDetectUnknownLanguage: boolean;
+  languageFormat: CodeLanguageResolver;
+  formatJson: boolean;
+  expandNestedJson: boolean;
+  highlightIntervalMs: number;
+  mermaidIntervalMs: number;
+  mermaidFallback: boolean;
+  labels?: LabelsOption<MantineCodeBlockLabels> | undefined;
+  mermaidLabels?: LabelsOption<MantineMermaidLabels> | undefined;
+  mermaidEngine?: DiagramEngineLoader | false | undefined;
+  highlighter?: CodeHighlightAdapter | undefined;
+};
 
 /** Shipped defaults for the `codeBlock` behavior group. */
 export const defaultMantineCodeBlockOptions: Readonly<MantineCodeBlockOptions> = Object.freeze({

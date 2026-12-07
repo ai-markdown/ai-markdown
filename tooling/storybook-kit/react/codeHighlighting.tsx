@@ -19,7 +19,7 @@ export function CodeHighlightingDemo({
   renderDocument,
 }: {
   scenario: DemoScenario;
-  initialEngine?: DemoEngine;
+  initialEngine?: DemoEngine | undefined;
   renderDocument: (state: HighlightDemoState) => ReactNode;
 }) {
   const [engine, setEngine] = useState<DemoEngine>(initialEngine ?? (scenario === 'legacy' ? 'Legacy' : 'Shiki'));
