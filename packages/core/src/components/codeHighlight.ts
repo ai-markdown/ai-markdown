@@ -1,4 +1,5 @@
 import { normalizeHighlightJsLanguage, normalizeShikiLanguage } from '@ai-markdown/code-language-detector';
+import type { BivariantCallback } from './bivariantCallback';
 
 /** Engine spellings, independent of the UI package. */
 export enum CodeLanguageFormat {
@@ -45,15 +46,22 @@ export interface CodeHighlightBackend {
   highlight(request: CodeHighlightRequest): CodeHighlightResult | undefined;
   dispose(): void;
 }
-/** Inject engines from the application; core imports no highlighting runtime. */
+/**
+ * Inject engines from the application; core imports no highlighting runtime.
+ *
+ * The optional members are {@link BivariantCallback}s: an adapter that wraps
+ * another hands them on as it gets them (`supports: inner.supports`), so they
+ * accept `undefined`, and they keep the parameter comparison they had as
+ * methods.
+ */
 export interface CodeHighlightAdapter {
   languageFormat: CodeLanguageResolver;
   /** Optional incremental backend. Never created during rendering or SSR. */
-  createSession?(): CodeHighlightBackend;
-  supports?(language: string): boolean;
-  isReady?(request: CodeHighlightRequest): boolean;
+  createSession?: BivariantCallback<[], CodeHighlightBackend> | undefined;
+  supports?: BivariantCallback<[language: string], boolean> | undefined;
+  isReady?: BivariantCallback<[request: CodeHighlightRequest], boolean> | undefined;
   /** Called only after the framework commits. May load an engine, theme or language. */
-  prepare?(request: CodeHighlightRequest): void | Promise<void>;
+  prepare?: BivariantCallback<[request: CodeHighlightRequest], void | Promise<void>> | undefined;
   /** Synchronous after preparation. Return undefined to display plain source. */
   highlight(request: CodeHighlightRequest): CodeHighlightResult | undefined;
 }

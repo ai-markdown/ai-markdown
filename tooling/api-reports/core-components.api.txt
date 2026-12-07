@@ -2,6 +2,9 @@
 import { OptionalInput } from "@ai-markdown/engine";
 import { CodeLanguage } from "@ai-markdown/code-language-detector";
 import { Element } from "hast";
+type BivariantCallback<Parameters extends readonly unknown[], Result> = {
+    bivarianceHack(...parameters: Parameters): Result;
+}['bivarianceHack'];
 export declare enum CodeLanguageFormat {
     HighlightJs = "highlight-js",
     Shiki = "shiki",
@@ -33,10 +36,17 @@ interface CodeHighlightBackend {
 }
 interface CodeHighlightAdapter {
     languageFormat: CodeLanguageResolver;
-    createSession?(): CodeHighlightBackend;
-    supports?(language: string): boolean;
-    isReady?(request: CodeHighlightRequest): boolean;
-    prepare?(request: CodeHighlightRequest): void | Promise<void>;
+    createSession?: BivariantCallback<[
+    ], CodeHighlightBackend> | undefined;
+    supports?: BivariantCallback<[
+        language: string
+    ], boolean> | undefined;
+    isReady?: BivariantCallback<[
+        request: CodeHighlightRequest
+    ], boolean> | undefined;
+    prepare?: BivariantCallback<[
+        request: CodeHighlightRequest
+    ], void | Promise<void>> | undefined;
     highlight(request: CodeHighlightRequest): CodeHighlightResult | undefined;
 }
 interface CodeHighlightInput {
@@ -124,9 +134,6 @@ interface TableLabels extends Record<TableExportReason, string> {
     scrollRegion: string;
 }
 export declare const defaultTableLabels: Readonly<TableLabels>;
-type BivariantCallback<Parameters extends readonly unknown[], Result> = {
-    bivarianceHack(...parameters: Parameters): Result;
-}['bivarianceHack'];
 type DiagramBindFunctions<Result> = BivariantCallback<[
     element: object
 ], Result>;
@@ -356,10 +363,12 @@ interface ImagePreviewState {
 interface ImagePreviewHost {
     geometry(): ImageGeometry | undefined;
     frame(callback: () => void): () => void;
-    anchor?(id: object): {
+    anchor?: BivariantCallback<[
+        id: object
+    ], {
         x: number;
         y: number;
-    } | undefined;
+    } | undefined> | undefined;
 }
 interface ImagePreviewOptions {
     closeDuration?: number | (() => number) | undefined;

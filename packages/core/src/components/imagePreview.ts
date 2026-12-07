@@ -51,7 +51,7 @@ export interface ImagePreviewHost {
   frame(callback: () => void): () => void;
   /** Where the image registered under `id` sits on the page, as a viewport point: the centre of its thumbnail.
    * Undefined when it has none or it is out of view. Asked when the preview opens and again when it closes. */
-  anchor?(id: object): { x: number; y: number } | undefined;
+  anchor?: BivariantCallback<[id: object], { x: number; y: number } | undefined> | undefined;
 }
 
 /**

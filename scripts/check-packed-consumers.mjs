@@ -204,6 +204,8 @@ const INPUT_TYPES = [
     'DiagramInput',
     'DiagramEngine',
     'SvgDiagramEngine',
+    'CodeHighlightAdapter',
+    'ImagePreviewHost',
   ],
   [
     '@ai-markdown/engine',
@@ -277,6 +279,17 @@ const wrappedEngine: I6_SvgDiagramEngine = {
   },
 };
 void wrappedEngine;
+// An adapter that wraps another does the same.
+declare const innerAdapter: I6_CodeHighlightAdapter;
+const wrappedAdapter: I6_CodeHighlightAdapter = {
+  languageFormat: innerAdapter.languageFormat,
+  createSession: innerAdapter.createSession,
+  supports: innerAdapter.supports,
+  isReady: innerAdapter.isReady,
+  prepare: innerAdapter.prepare,
+  highlight: (request) => innerAdapter.highlight(request),
+};
+void wrappedAdapter;
 h(VueMarkdown, { content: '', documentId: maybeId, streaming: maybeFlag, components: { pre: maybeFlag ? VueCode : undefined } });
 `;
 const componentsProbe = `
