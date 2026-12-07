@@ -214,7 +214,7 @@ function Parent({ content }) {
 
 ## 与 Mantine 默认组件的交互机制
 
-`@ai-markdown/react-mantine` 内置了其专属的 `customComponents.pre` 实现，用于驱动语法高亮、Mermaid 图表渲染以及 JSON 美化折叠。调用方传入的自定义组件会**层叠合并**在 Mantine 默认组件之上——你的自定义覆盖具有最高优先级：
+`@ai-markdown/react-mantine` 内置了其专属的 `customComponents.pre` 实现，用于驱动语法高亮、Mermaid 图表渲染以及 JSON 美化折叠。调用方传入的自定义组件会**层叠合并**在 Mantine 默认组件之上——你的自定义覆盖具有最高优先级。值为 `undefined` 的标签（例如 `{ pre: enabled ? MyPre : undefined }`）不算覆盖，仍使用默认组件；`<AIMarkdown>` 和 Vue 的 `components` 也是如此：
 
 ```tsx
 // Mantine handles <pre>, you handle <a>:

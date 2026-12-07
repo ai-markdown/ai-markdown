@@ -195,7 +195,7 @@ function Parent({ content }) {
 
 ## Interaction with Mantine defaults
 
-`@ai-markdown/react-mantine` ships its own `customComponents.pre` that powers code highlighting, Mermaid, and JSON pretty-print. Caller-provided components are **merged on top** of the Mantine defaults — your overrides take precedence:
+`@ai-markdown/react-mantine` ships its own `customComponents.pre` that powers code highlighting, Mermaid, and JSON pretty-print. Caller-provided components are **merged on top** of the Mantine defaults — your overrides take precedence. A tag set to `undefined`, as in `{ pre: enabled ? MyPre : undefined }`, is not an override: its default stays. The same holds for `<AIMarkdown>` and for Vue's `components`:
 
 ```tsx
 // Mantine handles <pre>, you handle <a>:

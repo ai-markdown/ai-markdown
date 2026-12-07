@@ -28,6 +28,7 @@ import MantineAIMarkdownTypography from './components/typography/MantineTypograp
 import MantineAIMDefaultExtraStyles from './components/extra-styles/DefaultExtraStyles';
 import { MantineAIMarkdownMetadata, MantineCodeBlockOptions } from './defs';
 import type { ComponentType } from 'react';
+import { omitUndefined } from '@ai-markdown/core/components';
 import type { MarkdownCodeBlockProps } from '@ai-markdown/react/components/code/plain';
 import { useMantineComputedColorScheme } from './hooks/useMantineComputedColorScheme';
 
@@ -109,7 +110,7 @@ export function createMantineMarkdown(MarkdownCodeBlock: ComponentType<MarkdownC
 
     const usedComponents = useMemo(() => {
       return stableCustomComponents
-        ? { ...DefaultCustomComponents, ...stableCustomComponents }
+        ? { ...DefaultCustomComponents, ...omitUndefined(stableCustomComponents) }
         : DefaultCustomComponents;
     }, [stableCustomComponents]);
 

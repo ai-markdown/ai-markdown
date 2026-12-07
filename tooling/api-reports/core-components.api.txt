@@ -202,7 +202,8 @@ interface CodeSource {
     language: string;
 }
 export declare function extractCode(node?: Element): CodeSource | null;
-export declare function normalizeRenderers<T>(renderers: Readonly<Record<string, T>>): Readonly<Record<string, T>>;
+export declare function omitUndefined<T extends object>(map: T): T;
+export declare function normalizeRenderers<T>(renderers: Readonly<Record<string, T | undefined>>): Readonly<Record<string, T>>;
 type TableProjection = {
     rows: string[][];
     reason?: undefined;

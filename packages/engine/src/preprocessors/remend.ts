@@ -55,7 +55,7 @@ export type RemendPreprocessorOptions = Omit<RemendOptions, 'katex' | 'inlineKat
  *
  * Deviations from remend's own defaults:
  *
- * - `linkMode: 'text-only'` (overridable) — remend's default (`'protocol'`)
+ * - `linkMode: 'text-only'` (overridable; `undefined` keeps it) — remend's default (`'protocol'`)
  *   substitutes a `streamdown:incomplete-link` placeholder URL, but this
  *   pipeline's URL sanitizer strips unknown protocols, which would leave a
  *   dead `<a>` for the duration of the stream. Rendering the link text
@@ -69,8 +69,9 @@ export type RemendPreprocessorOptions = Omit<RemendOptions, 'katex' | 'inlineKat
 export function createRemendPreprocessor(options?: RemendPreprocessorOptions): AIMDContentPreprocessor {
   return (content) =>
     remend(content, {
-      linkMode: 'text-only',
       ...options,
+      // An explicit `undefined` keeps this pipeline's default, like not passing it.
+      linkMode: options?.linkMode ?? 'text-only',
       katex: false,
       inlineKatex: false,
     });

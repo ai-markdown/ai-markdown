@@ -17,7 +17,7 @@ export type {
   CodeHighlightSnapshot,
 } from './codeHighlight';
 /** Framework-independent contracts for the opt-in Markdown components. */
-export { extractCode, normalizeRenderers, projectTable, serializeTable } from './nodes';
+export { extractCode, normalizeRenderers, omitUndefined, projectTable, serializeTable } from './nodes';
 export type { CodeSource, TableProjection } from './nodes';
 export { extendsCode } from './codeText';
 export { createCodeLanguageTracker } from './codeLanguage';

@@ -13,6 +13,7 @@ import {
 import { provideDocumentInfo, useDocumentScope } from './documents';
 import { useMarkdownChunk } from './useMarkdownChunk';
 import { deriveTailSignal } from '@ai-markdown/core';
+import { omitUndefined } from '@ai-markdown/core/components';
 import { AIMarkdownStreamingCursor } from './cursor';
 import { createTreeRenderer, renderTree } from './render';
 import { stableComputed } from './stable';
@@ -133,7 +134,7 @@ export const AIMarkdown = defineComponent({
         // patcher compares the component values it yields, not the map.
         // An equal map with the same component references keeps every
         // instance either way; a deep compare would only add cost.
-        components: props.components ?? {},
+        components: omitUndefined(props.components ?? {}),
         slots,
         streaming: props.streaming ?? false,
         metadata: props.metadata,

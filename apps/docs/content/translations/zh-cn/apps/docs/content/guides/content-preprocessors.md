@@ -71,7 +71,7 @@ const PREPROCESSORS = [createRemendPreprocessor()];
 
 本库对原生 `remend` 的默认配置做了两项重要调整，其中一项支持覆盖，另一项为强制锁定：
 
-- `linkMode: 'text-only'`（可覆盖）：remend 默认使用 `streamdown:incomplete-link` 作为未完成链接的占位 URL，但本库会过滤未知协议。`text-only` 会在真实 URL 到达前显示普通文本；如果应用自行处理该占位协议，可以传入 `{ linkMode: 'protocol' }`。
+- `linkMode: 'text-only'`（可覆盖；传 `undefined` 仍使用它）：remend 默认使用 `streamdown:incomplete-link` 作为未完成链接的占位 URL，但本库会过滤未知协议。`text-only` 会在真实 URL 到达前显示普通文本；如果应用自行处理该占位协议，可以传入 `{ linkMode: 'protocol' }`：需要在 `urlTransform` 和 `sanitizeSchema` 中放行 `streamdown` 协议，并用自定义的 `a` 组件渲染它。
 - `katex`/`inlineKatex`：**强制锁定关闭**（不可覆盖，且已从配置类型中移除）——内置的 LaTeX 预处理器始终优先运行，负责 `$`/`$$` 的处理以及未闭合 `$$` 尾部的截断。若两个处理器同时争夺对同一套数学分隔符的改写权，会相互干扰。
 
 ### 流式图片

@@ -65,7 +65,7 @@ What it repairs: bold/italic/bold-italic, inline code, strikethrough, links, ima
 
 Two defaults differ from stock `remend`, one overridable and one not:
 
-- `linkMode: 'text-only'` (overridable) — remend's own default substitutes a `streamdown:incomplete-link` placeholder URL for half-streamed links, but this library's URL sanitizer strips unknown protocols, which would leave a dead `<a>` for the duration of the stream. Text-only renders the link text plainly until the real URL arrives. Pass `{ linkMode: 'protocol' }` if you handle the placeholder scheme yourself.
+- `linkMode: 'text-only'` (overridable; `undefined` keeps it) — remend's own default substitutes a `streamdown:incomplete-link` placeholder URL for half-streamed links, but this library's URL sanitizer strips unknown protocols, which would leave a dead `<a>` for the duration of the stream. Text-only renders the link text plainly until the real URL arrives. Pass `{ linkMode: 'protocol' }` if you handle the placeholder scheme yourself: allow the `streamdown` protocol in `urlTransform` and `sanitizeSchema`, and render it in a custom `a` component.
 - `katex`/`inlineKatex`: forced **off** (not overridable, removed from the option type) — the built-in LaTeX preprocessor runs first and already owns `$`/`$$` handling, including truncating unclosed `$$` tails. Two writers on the same delimiters would fight.
 
 ### Streaming images

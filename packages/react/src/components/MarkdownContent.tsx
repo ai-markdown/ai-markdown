@@ -72,7 +72,7 @@ import { crossChunkComponents, isHydratingServerHtml } from './crossChunkPlaceho
 import { CrossChunkUrlContext, type CrossChunkUrlPolicy } from './crossChunkUrlContext';
 import { AggregateFootnotesIfLast } from './aggregateFootnotesIfLast';
 import { ChunkSymbolContext } from './chunkSymbolContext';
-import { isGeneratingImage } from '@ai-markdown/core/components';
+import { isGeneratingImage, omitUndefined } from '@ai-markdown/core/components';
 import { GeneratingImage } from './GeneratingImage';
 import { useRegistryContribution } from './useRegistryContribution';
 
@@ -791,7 +791,10 @@ const AIMarkdownContent = memo(
     const enableDefinitionList = enginePlugins.some((plugin) => plugin.name === 'definitionList');
 
     const usedComponents = useMemo(() => {
-      return customComponents ? { ...DefaultCustomComponents, ...customComponents } : DefaultCustomComponents;
+      // A tag set to `undefined` is not overridden: its default stays.
+      return customComponents
+        ? { ...DefaultCustomComponents, ...omitUndefined(customComponents) }
+        : DefaultCustomComponents;
     }, [customComponents]);
 
     // Stable plugin/options arrays so this component's React.memo wrapper can

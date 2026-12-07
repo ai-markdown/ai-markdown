@@ -26,6 +26,14 @@ function renderMarkdown(ui: ReactNode, providerProps?: Omit<MantineProviderProps
 }
 
 describe('MantineAIMarkdown smoke', () => {
+  test('a customComponents entry set to undefined keeps the Mantine default for that tag', () => {
+    const content = '```ts\nconst a = 1;\n```';
+    const baseline = renderMarkdown(<MantineAIMarkdown content={content} />);
+    expect(renderMarkdown(<MantineAIMarkdown content={content} customComponents={{ pre: undefined }} />)).toBe(
+      baseline
+    );
+  });
+
   test('renders basic markdown inside MantineProvider', () => {
     const html = renderMarkdown(<MantineAIMarkdown content={'# Hello\n\nstreaming **world**'} />);
     expect(html).toContain('<h1');
