@@ -43,6 +43,7 @@ export { type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighligh
 
 // Relative declaration: dist/image-chunk.d.ts
 import { ComponentPropsWithoutRef, ComponentType, ReactNode } from "react";
+import { OptionalInput } from "@ai-markdown/engine";
 import { ImageIconName, ImageIconName as ImageIconName$1, ImageLabels, ImageLabels as ImageLabels$1, ImagePreviewOptions, LabelsOption, LabelsOption as LabelsOption$1 } from "@ai-markdown/core/components";
 import { Element } from "hast";
 export type MarkdownImagePreviewOptions = Omit<ImagePreviewOptions, 'closeDuration'>;
@@ -56,7 +57,7 @@ export interface ImageIconProps {
 }
 export type MarkdownImageIcon = ReactNode | ComponentType<ImageIconProps>;
 export interface MarkdownImageOptions {
-    icons?: Partial<Record<ImageIconName, MarkdownImageIcon>> | undefined;
+    icons?: OptionalInput<Record<ImageIconName, MarkdownImageIcon>> | undefined;
     group?: string | false | undefined;
     preview?: boolean | MarkdownImagePreviewOptions | undefined;
     labels?: LabelsOption<ImageLabels> | undefined;

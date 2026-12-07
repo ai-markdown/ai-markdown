@@ -10,7 +10,7 @@ interface MarkdownElementContext {
     streaming: boolean;
     metadata: unknown;
 }
-type MarkdownComponents = Readonly<Record<string, Component | undefined>>;
+type MarkdownComponents = Readonly<Record<string, Component>>;
 type MarkdownElementSlot = (context: MarkdownElementContext) => VNodeChild;
 interface AIMarkdownProps {
     content: string;
@@ -23,7 +23,7 @@ interface AIMarkdownProps {
     contentPreprocessors?: readonly AIMDContentPreprocessor$1[] | undefined;
     sanitizeSchema?: SanitizeSchema$1 | undefined;
     urlTransform?: UrlTransform$1 | undefined;
-    components?: MarkdownComponents | undefined;
+    components?: Readonly<Record<string, Component | undefined>> | undefined;
     metadata?: unknown;
     streamingCursor?: boolean | undefined;
 }

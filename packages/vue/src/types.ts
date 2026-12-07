@@ -16,7 +16,7 @@ export interface MarkdownElementContext {
   streaming: boolean;
   metadata: unknown;
 }
-export type MarkdownComponents = Readonly<Record<string, Component | undefined>>;
+export type MarkdownComponents = Readonly<Record<string, Component>>;
 export type MarkdownElementSlot = (context: MarkdownElementContext) => VNodeChild;
 export interface AIMarkdownProps {
   /** Complete accumulated source, not a transport delta. */
@@ -34,7 +34,8 @@ export interface AIMarkdownProps {
   contentPreprocessors?: readonly AIMDContentPreprocessor[] | undefined;
   sanitizeSchema?: SanitizeSchema | undefined;
   urlTransform?: UrlTransform | undefined;
-  components?: MarkdownComponents | undefined;
+  /** A tag set to `undefined` is not overridden and keeps its default. */
+  components?: Readonly<Record<string, Component | undefined>> | undefined;
   metadata?: unknown;
   streamingCursor?: boolean | undefined;
 }

@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useAIMarkdownDocument, useAIMarkdownTheme, type AIMarkdownColorScheme } from '@ai-markdown/react';
-import { GENERATING_IMAGE_STATUS } from '@ai-markdown/engine';
+import { GENERATING_IMAGE_STATUS, type OptionalInput } from '@ai-markdown/engine';
 import { GeneratingImage } from '../components/GeneratingImage';
 import { useImagePreview, type MarkdownImagePreviewOptions } from './imagePreview';
 export type { MarkdownImagePreviewOptions } from './imagePreview';
@@ -44,7 +44,7 @@ export interface ImageIconProps {
 }
 export type MarkdownImageIcon = ReactNode | ComponentType<ImageIconProps>;
 export interface MarkdownImageOptions {
-  icons?: Partial<Record<ImageIconName, MarkdownImageIcon>> | undefined;
+  icons?: OptionalInput<Record<ImageIconName, MarkdownImageIcon>> | undefined;
   /** Images of one document form a gallery. A selector groups by the nearest matching ancestor instead; false disables grouping. */
   group?: string | false | undefined;
   /** False offers no preview. An object configures it: zoom limits and step, `movable`, `wheel`, and the

@@ -145,13 +145,13 @@ function StreamingChat({ content, isStreaming }: { content: string; isStreaming:
 
 `MantineAIMarkdownProps<TMetadata>` 继承自 `AIMarkdownProps<TMetadata>`——完整支持 React 适配器的所有属性（`enginePlugins`、`blockMemo`、`incrementalParse`、`preserveOrphanReferences`、`streamingCursor` 等），并扩展了 Mantine 专有的 `codeBlock` 属性。下表列出了具有 Mantine 默认值覆盖或新增的属性（未列出的属性完全继承 React 适配器默认值——详见 [React 属性参考](../guides/api/react-props.md)）。
 
-| 属性               | 类型                               | 默认值                           | 说明                                                                                                                                                 |
-| ------------------ | ---------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `colorScheme`      | `AIMarkdownColorScheme`            | 自动检测                         | 配色方案。未传入时跟随 `MantineProvider`：其 `light`/`dark`，或在 `auto` 下取系统偏好（服务端为浅色）。                                              |
-| `customComponents` | `AIMarkdownCustomComponents`       | Mantine 默认组件表               | 自定义组件覆盖，与 Mantine 内置的 `<pre>` 处理器合并。调用方的覆盖项优先生效——在此传入 `pre` 会关闭 Mantine 的代码块增强特性。                       |
-| `Typography`       | `AIMarkdownTypographyComponent`    | `MantineAIMarkdownTypography`    | 排版样式包装组件。                                                                                                                                   |
-| `ExtraStyles`      | `AIMarkdownExtraStylesComponent`   | `MantineAIMDefaultExtraStyles`   | 渲染在排版与正文之间的额外样式包装组件。                                                                                                             |
-| `codeBlock`        | `Partial<MantineCodeBlockOptions>` | `defaultMantineCodeBlockOptions` | 代码块行为控制组（Mantine 专有）。该组的值整体替换生效；未传入的字段在 `useMantineCodeBlockOptions()` 内部解析为官方默认值。传入 `null` 视为未提供。 |
+| 属性               | 类型                                     | 默认值                           | 说明                                                                                                                                                 |
+| ------------------ | ---------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `colorScheme`      | `AIMarkdownColorScheme`                  | 自动检测                         | 配色方案。未传入时跟随 `MantineProvider`：其 `light`/`dark`，或在 `auto` 下取系统偏好（服务端为浅色）。                                              |
+| `customComponents` | `AIMarkdownCustomComponents`             | Mantine 默认组件表               | 自定义组件覆盖，与 Mantine 内置的 `<pre>` 处理器合并。调用方的覆盖项优先生效——在此传入 `pre` 会关闭 Mantine 的代码块增强特性。                       |
+| `Typography`       | `AIMarkdownTypographyComponent`          | `MantineAIMarkdownTypography`    | 排版样式包装组件。                                                                                                                                   |
+| `ExtraStyles`      | `AIMarkdownExtraStylesComponent`         | `MantineAIMDefaultExtraStyles`   | 渲染在排版与正文之间的额外样式包装组件。                                                                                                             |
+| `codeBlock`        | `OptionalInput<MantineCodeBlockOptions>` | `defaultMantineCodeBlockOptions` | 代码块行为控制组（Mantine 专有）。该组的值整体替换生效；未传入的字段在 `useMantineCodeBlockOptions()` 内部解析为官方默认值。传入 `null` 视为未提供。 |
 
 <span id="configuration"></span>
 
@@ -159,7 +159,7 @@ function StreamingChat({ content, isStreaming }: { content: string; isStreaming:
 
 `codeBlock` 属性传递部分行为配置组。未传或传入 null 时不贡献 `codeBlock` 键，因此外层的 `AIMarkdownBehaviorsProvider` 可以提供该组。传入对象时会原子级替换外层组：`{ defaultExpanded: false }` 不会继承外层组的其他字段。窄订阅 Hook 会为省略的字段填充包默认值。
 
-### `codeBlock` (`Partial<MantineCodeBlockOptions>`)
+### `codeBlock` (`OptionalInput<MantineCodeBlockOptions>`)
 
 | 字段                        | 类型                                   | 默认值                              | 行为说明                                                                                                                                                                                                                                                                                                                                                                                |
 | --------------------------- | -------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

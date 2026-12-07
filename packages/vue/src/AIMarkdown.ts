@@ -17,7 +17,7 @@ import { omitUndefined } from '@ai-markdown/core/components';
 import { AIMarkdownStreamingCursor } from './cursor';
 import { createTreeRenderer, renderTree } from './render';
 import { stableComputed } from './stable';
-import type { AIMarkdownProps } from './types';
+import type { AIMarkdownProps, MarkdownComponents } from './types';
 
 export const markdownProps = {
   content: { type: String, required: true },
@@ -134,7 +134,8 @@ export const AIMarkdown = defineComponent({
         // patcher compares the component values it yields, not the map.
         // An equal map with the same component references keeps every
         // instance either way; a deep compare would only add cost.
-        components: omitUndefined(props.components ?? {}),
+        // The undefined entries are dropped here, so the map holds components only.
+        components: omitUndefined(props.components ?? {}) as MarkdownComponents,
         slots,
         streaming: props.streaming ?? false,
         metadata: props.metadata,

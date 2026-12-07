@@ -160,12 +160,14 @@ const exactOptional =
 // For the inputs below, `undefined` means the same as not passing them. Their
 // types say so from the release that added `OptionalInput`; earlier tarballs
 // declared them `foo?: T` and cannot change.
+// The working tree is always checked.
 const acceptsUndefined =
-  exactOptional &&
-  readFileSync(join(out, 'node_modules/@ai-markdown/engine/dist/index.d.ts'), 'utf8').includes('OptionalInput');
+  !releaseTag ||
+  (exactOptional &&
+    readFileSync(join(out, 'node_modules/@ai-markdown/engine/dist/index.d.ts'), 'utf8').includes('OptionalInput'));
 // Each optional member of these types must therefore accept `undefined`, and
-// the resolved outputs must stay free of it. A member declared `foo?: T` fails
-// here by name.
+// the members a resolved output guarantees must stay free of it. A member
+// declared `foo?: T` fails here by name.
 const INPUT_TYPES = [
   [
     '@ai-markdown/react',
@@ -220,18 +222,21 @@ ${INPUT_TYPES.map(([from, ...names], group) =>
   ].join('\n')
 ).join('\n')}
 import type { ImagePreviewOptions } from '@ai-markdown/core/components';
-import type { OptionalInput } from '@ai-markdown/engine';
-import { resolveCodeBlockPolicy } from '@ai-markdown/core/components';
+import { resolveCodeBlockPolicy, createPierreHighlightAdapter, createPeleLoader } from '@ai-markdown/core/components';
+import type { MarkdownComponents as VueComponents } from '@ai-markdown/vue';
+import { createMarkdownImage } from '@ai-markdown/react/components';
 import type { MantineCodeBlockOptions, ResolvedMantineCodeBlockOptions } from '@ai-markdown/react-mantine';
 import { advanceIncrementalParse, computeFreezeBoundary, resolveCrossChunkReference, createIncrementalLatexPreprocessor } from '@ai-markdown/engine';
 // The preview callbacks are method signatures, kept as they are for their parameter bivariance.
 const previewOptions: AcceptsUndefined<Omit<ImagePreviewOptions, 'onOpenChange' | 'afterOpenChange' | 'onChange' | 'onTransform'>> = true;
-const mantineOptions: AcceptsUndefined<OptionalInput<MantineCodeBlockOptions>> = true;
+const mantineOptions: AcceptsUndefined<MantineCodeBlockOptions> = true;
 const advanceOptions: AcceptsUndefined<Parameters<typeof advanceIncrementalParse>[2]> = true;
 const freezeOptions: AcceptsUndefined<Parameters<typeof computeFreezeBoundary>[1]> = true;
 const referenceInput: AcceptsUndefined<Parameters<typeof resolveCrossChunkReference>[0]> = true;
 const latexOptions: AcceptsUndefined<NonNullable<Parameters<typeof createIncrementalLatexPreprocessor>[0]>> = true;
-void [previewOptions, mantineOptions, advanceOptions, freezeOptions, referenceInput, latexOptions];
+const pierreOptions: AcceptsUndefined<Parameters<typeof createPierreHighlightAdapter>[0]> = true;
+const diagramOptions: AcceptsUndefined<NonNullable<Parameters<typeof createPeleLoader>[1]>> = true;
+void [previewOptions, mantineOptions, advanceOptions, freezeOptions, referenceInput, latexOptions, pierreOptions, diagramOptions];
 // Resolved outputs carry no undefined, and stay assignable to an index signature.
 const policy = resolveCodeBlockPolicy();
 const formatJson: boolean = policy.formatJson;
@@ -240,13 +245,17 @@ declare const resolvedOptions: ResolvedMantineCodeBlockOptions;
 const expanded: boolean = resolvedOptions.defaultExpanded;
 const policyRecord: Record<string, unknown> = policy;
 const resolvedRecord: Record<string, unknown> = resolvedOptions;
-void [formatJson, interval, expanded, policyRecord, resolvedRecord];
+// A resolved component map holds components only.
+declare const vueComponents: VueComponents;
+const vueComponent: Parameters<typeof h>[0] = vueComponents.pre;
+void [formatJson, interval, expanded, policyRecord, resolvedRecord, vueComponent];
 // Forwarding a value that may be undefined needs no conditional spread.
 declare const maybeId: string | undefined;
 declare const maybeFlag: boolean | undefined;
 createElement(AIMarkdown, { content: '', documentId: maybeId, streaming: maybeFlag, customComponents: { pre: maybeFlag ? Code : undefined } });
 createElement(MantineAIMarkdown, { content: '', codeBlock: { defaultExpanded: maybeFlag, formatJson: maybeFlag } });
 createMarkdownCodeBlock({ formatJson: maybeFlag, renderers: { mermaid: undefined }, labels: { copy: maybeId } });
+createMarkdownImage({ icons: { close: undefined }, labels: {} });
 h(VueMarkdown, { content: '', documentId: maybeId, streaming: maybeFlag, components: { pre: maybeFlag ? VueCode : undefined } });
 `;
 const componentsProbe = `

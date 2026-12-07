@@ -1,4 +1,4 @@
-import { GENERATING_IMAGE_STATUS } from '@ai-markdown/engine';
+import { GENERATING_IMAGE_STATUS, type OptionalInput } from '@ai-markdown/engine';
 import { generatingImage } from '../generatingImage';
 import { useImagePreview, type MarkdownImagePreviewOptions } from './imagePreview';
 export type { MarkdownImagePreviewOptions } from './imagePreview';
@@ -36,7 +36,7 @@ import {
 export type { ImageIconName, ImageLabels, LabelsOption } from '@ai-markdown/core/components';
 export type MarkdownImageIcon = VNodeChild | Component;
 export interface MarkdownImageOptions {
-  icons?: Partial<Record<ImageIconName, MarkdownImageIcon>> | undefined;
+  icons?: OptionalInput<Record<ImageIconName, MarkdownImageIcon>> | undefined;
   /** Images of one document form a gallery. A selector groups by the nearest matching ancestor instead; false disables grouping. */
   group?: string | false | undefined;
   /** False offers no preview. An object configures it: zoom limits and step, `movable`, `wheel`, and the

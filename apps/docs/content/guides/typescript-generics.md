@@ -99,6 +99,7 @@ export function useMantineCodeBlockOptions(): ResolvedMantineCodeBlockOptions {
           : 50,
       mermaidIntervalMs:
         Number.isFinite(group?.mermaidIntervalMs) && group!.mermaidIntervalMs! >= 0 ? group!.mermaidIntervalMs! : 300,
+      mermaidFallback: group?.mermaidFallback ?? true,
     }),
     [group]
   );
@@ -270,10 +271,12 @@ function Message({ text, documentId }: { text: string; documentId?: string | und
 
 The same holds inside the maps and option groups: `customComponents={{ pre: enabled ? MyPre : undefined }}` keeps the default `pre`, a renderer set to `undefined` keeps the built-in one (`false` turns it off), and a label set to `undefined` keeps its default text.
 
-Two patterns behave differently from a declaration without `| undefined`, and only when your project enables that compiler option:
+Two patterns behave differently from a declaration without `| undefined` when your project enables that compiler option:
 
 - `Required<Pick<AIMarkdownProps, 'variant'>>` keeps the `undefined`. Remove it explicitly: `{ [K in 'variant']-?: Exclude<AIMarkdownProps[K], undefined> }`.
 - `if ('documentId' in props)` no longer proves the value is defined. Test the value instead: `if (props.documentId !== undefined)`.
+
+One more applies with or without the option: an entry read back from a `renderers` map typed with the library's option type can be `undefined`, so check it before use.
 
 Types the library hands back to you, such as the result of `useMantineCodeBlockOptions()`, list their guaranteed members without `undefined`.
 
@@ -283,7 +286,7 @@ For a custom component map, use `satisfies AIMarkdownCustomComponents` to check 
 
 `defineTheme`, `defineBehaviors`, and `definePipeline` return the same object after shallow `Object.freeze`. They check the fragment's declared fields; they do not merge defaults, deep-freeze nested values, or validate a configuration read from JSON. Decode persisted settings at the application boundary and map plugin names to the exported catalog objects before passing them to the component.
 
-Optional fields deserve particular care in group hooks. `{ ...defaults, ...group }` allows an explicitly supplied `undefined` to overwrite a default. Resolve supported fields individually or skip undefined entries, as the Mantine hook does. Give the hook's result its own type that lists what it guarantees. `Required<Group>` only restates the input, and keeps an `undefined` the input allows.
+Optional fields deserve particular care in group hooks. `{ ...defaults, ...group }` allows an explicitly supplied `undefined` to overwrite a default. Resolve supported fields individually or skip undefined entries, as the Mantine hook does. Give the hook's result its own type that lists what it guarantees. `Required<Group>` only restates the input, and under `exactOptionalPropertyTypes` keeps an `undefined` the input allows.
 
 ## Other typed streaming surfaces
 

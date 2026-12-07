@@ -47,7 +47,7 @@ export function useMantineCodeBlockOptions(
     // Field-wise `??` rather than a spread: `codeBlock={{ defaultExpanded:
     // undefined }}` type-checks, and a spread would let that explicit
     // undefined punch through the default while the signature promises
-    // `Required<…>` (2026-08 project review, pkg-small-12).
+    // every default applied (2026-08 project review, pkg-small-12).
     const resolved = { ...defaultMantineCodeBlockOptions } as ResolvedMantineCodeBlockOptions;
     for (const key of Object.keys(defaultMantineCodeBlockOptions) as Array<keyof MantineCodeBlockOptions>) {
       const value = overrides?.[key] ?? group?.[key];

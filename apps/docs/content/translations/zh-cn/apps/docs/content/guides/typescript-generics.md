@@ -103,6 +103,7 @@ export function useMantineCodeBlockOptions(): ResolvedMantineCodeBlockOptions {
           : 50,
       mermaidIntervalMs:
         Number.isFinite(group?.mermaidIntervalMs) && group!.mermaidIntervalMs! >= 0 ? group!.mermaidIntervalMs! : 300,
+      mermaidFallback: group?.mermaidFallback ?? true,
     }),
     [group]
   );
@@ -291,10 +292,12 @@ function Message({ text, documentId }: { text: string; documentId?: string | und
 
 映射表和选项组内部也是如此：`customComponents={{ pre: enabled ? MyPre : undefined }}` 保留默认的 `pre`；渲染器设为 `undefined` 时保留内置渲染器（`false` 才是关闭）；文案设为 `undefined` 时保留默认文案。
 
-与不带 `| undefined` 的声明相比，有两种写法的表现不同，且只在项目开启该编译选项时出现：
+与不带 `| undefined` 的声明相比，有两种写法在项目开启该编译选项时表现不同：
 
 - `Required<Pick<AIMarkdownProps, 'variant'>>` 会保留 `undefined`。需要显式去掉：`{ [K in 'variant']-?: Exclude<AIMarkdownProps[K], undefined> }`。
 - `if ('documentId' in props)` 不再能证明该值已定义。请改为判断值本身：`if (props.documentId !== undefined)`。
+
+还有一种情况与该选项是否开启无关：从按本库选项类型标注的 `renderers` 映射中读回的条目可能是 `undefined`，使用前请先判断。
 
 本库返回给你的类型（例如 `useMantineCodeBlockOptions()` 的结果）中，保证存在的成员不带 `undefined`。
 
@@ -304,7 +307,7 @@ function Message({ text, documentId }: { text: string; documentId?: string | und
 
 `defineTheme`、`defineBehaviors` 与 `definePipeline` 在浅层 `Object.freeze` 后返回相同的对象。它们会检查配置片段声明的字段；它们不会合并默认值、深度冻结嵌套数值或验证从 JSON 读取的外部配置。请在应用边界解码持久化配置，并在传给组件之前将插件名称映射到导出的清单对象。
 
-可选字段在分组 Hook 中需要格外细致处理。`{ ...defaults, ...group }` 会允许显式传入的 `undefined` 覆盖默认值。请逐个解析受支持的字段或跳过 undefined 项，正如 Mantine Hook 所做的那样。请为 Hook 的结果单独声明一个类型，列出它保证提供的内容。`Required<Group>` 只是把输入类型复述一遍，输入允许的 `undefined` 也会被它保留下来。
+可选字段在分组 Hook 中需要格外细致处理。`{ ...defaults, ...group }` 会允许显式传入的 `undefined` 覆盖默认值。请逐个解析受支持的字段或跳过 undefined 项，正如 Mantine Hook 所做的那样。请为 Hook 的结果单独声明一个类型，列出它保证提供的内容。`Required<Group>` 只是把输入类型复述一遍，在开启 `exactOptionalPropertyTypes` 时，输入允许的 `undefined` 也会被它保留下来。
 
 <span id="other-typed-streaming-surfaces"></span>
 

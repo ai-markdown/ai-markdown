@@ -415,7 +415,7 @@ interface SvgRendererModule<Options extends object = {
     }>;
 }
 interface DiagramAdapterOptions<Options extends object> {
-    renderOptions?: Omit<Options, 'idPrefix'>;
+    renderOptions?: Omit<Options, 'idPrefix'> | undefined;
 }
 export declare function createPeleLoader<Options extends object>(load: () => Promise<SvgRendererModule<Options>>, options?: DiagramAdapterOptions<Options>): DiagramEngineLoader;
 export declare function createOndineLoader<Options extends object>(load: () => Promise<SvgRendererModule<Options>>, options?: DiagramAdapterOptions<Options>): DiagramEngineLoader;
@@ -475,7 +475,7 @@ interface PierreHighlightRuntime<Language extends string, Theme> {
 }
 export declare function createPierreHighlightAdapter<Language extends string, Theme>(options: {
     load: () => Promise<PierreHighlightRuntime<Language, Theme>>;
-    incremental?: boolean;
+    incremental?: boolean | undefined;
 }): CodeHighlightAdapter;
 export declare class UnsupportedDiagramError extends Error {
     readonly diagramType: string;

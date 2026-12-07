@@ -5,11 +5,12 @@ export { type ImageIconName, type ImageLabels, type LabelsOption, MarkdownImage,
 // Relative declaration: dist/image-chunk.d.ts
 import { MarkdownComponentProps } from "./types-chunk.js";
 import { Component, DefineComponent, VNodeChild } from "vue";
+import { OptionalInput } from "@ai-markdown/engine";
 import { ImageIconName, ImageIconName as ImageIconName$1, ImageLabels, ImageLabels as ImageLabels$1, ImagePreviewOptions, LabelsOption, LabelsOption as LabelsOption$1 } from "@ai-markdown/core/components";
 export type MarkdownImagePreviewOptions = Omit<ImagePreviewOptions, 'closeDuration'>;
 export type MarkdownImageIcon = VNodeChild | Component;
 export interface MarkdownImageOptions {
-    icons?: Partial<Record<ImageIconName, MarkdownImageIcon>> | undefined;
+    icons?: OptionalInput<Record<ImageIconName, MarkdownImageIcon>> | undefined;
     group?: string | false | undefined;
     preview?: boolean | MarkdownImagePreviewOptions | undefined;
     labels?: LabelsOption<ImageLabels> | undefined;

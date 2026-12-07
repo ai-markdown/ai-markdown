@@ -6,7 +6,7 @@ export interface SvgRendererModule<Options extends object = { idPrefix?: string;
   render(source: string, options?: Options): { svg: string; type?: string } | Promise<{ svg: string; type?: string }>;
 }
 export interface DiagramAdapterOptions<Options extends object> {
-  renderOptions?: Omit<Options, 'idPrefix'>;
+  renderOptions?: Omit<Options, 'idPrefix'> | undefined;
 }
 function createSvgLoader<Options extends object>(
   load: () => Promise<SvgRendererModule<Options>>,
