@@ -114,7 +114,7 @@ Features:
 - Chart type label displayed in the header
 - Graceful fallback to source-code display on parse errors; the last successful render is preserved across transient parse failures during streaming
 
-The `mermaid` library is a direct dependency of this package -- no additional installation is needed.
+`mermaid` is an optional peer of this package. Install `mermaid@^11.17.2` when you use the default entry or the Mermaid fallback; an application that uses only the independent entry with another engine can omit it.
 
 ## Text and translation
 

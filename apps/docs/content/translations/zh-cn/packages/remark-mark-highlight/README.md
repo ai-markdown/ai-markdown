@@ -11,7 +11,7 @@
 
 在 unified 中使用命名的 `remarkMarkHighlight` 导出。别名 `remarkMark` 保留了上游导出名称，更底层的 micromark/mdast 扩展可用于自定义流水线。两个框架适配器默认通过 engine 的密封 `highlight` 插件启用此功能，因此 React 和 Vue 应用程序无需单独安装或注册本包。
 
-该包是无人维护的 [`remark-mark-highlight`](https://www.npmjs.com/package/remark-mark-highlight) 的官方维护延续版本，在内部被 [`@ai-markdown/react`](https://github.com/ai-markdown/ai-markdown/blob/main/packages/react) 的密封 `highlight` 引擎插件使用 —— 独立发布是因为它在本仓库之外同样有用，且上游仅提供 ESM 的 exports 映射导致纯 Node CJS 环境下的 `require()` 使用者报错中断。
+该包是无人维护的 [`remark-mark-highlight`](https://www.npmjs.com/package/remark-mark-highlight) 的官方维护延续版本，在内部被 [`@ai-markdown/react`](https://github.com/ai-markdown/ai-markdown/blob/main/packages/react) 的密封 `highlight` engine 插件使用 —— 独立发布是因为它在本仓库之外同样有用，且上游仅提供 ESM 的 exports 映射导致纯 Node CJS 环境下的 `require()` 使用者报错中断。
 
 <span id="install"></span>
 
@@ -36,7 +36,7 @@ import { remarkMarkHighlight } from '@ai-markdown/remark-mark-highlight';
 
 const processor = unified().use(remarkParse).use(remarkMarkHighlight);
 const tree = processor.runSync(processor.parse('==hi=='));
-// tree contains: { type: 'mark', data: { hName: 'mark' }, children: [...] }
+// tree 中包含：{ type: 'mark', data: { hName: 'mark' }, children: [...] }
 ```
 
 若要渲染 HTML，请添加转换与序列化阶段（将对应包与 unified 及 remark-parse 一同安装）：
@@ -59,7 +59,7 @@ console.log(String(html));
 // <p><mark><strong>bold</strong> inside</mark></p>
 ```
 
-不需要自定义的 mdast-to-hast 处理器。如果你的完整应用流水线使用了 rehype-sanitize，请在允许的标签列表中包含 `mark`；React 适配器的默认 Schema 已包含该标签。对于 Markdown 格式输出，将 HTML 阶段替换为 remark-stringify。该插件提供了对应的 `==` 序列化规则，包括下文所述的转义行为。
+不需要自定义的 mdast-to-hast 处理器。如果你的完整应用流水线使用了 rehype-sanitize，请在允许的标签列表中包含 `mark`；React 适配器的默认 schema 已包含该标签。对于 Markdown 格式输出，将 HTML 阶段替换为 remark-stringify。该插件提供了对应的 `==` 序列化规则，包括下文所述的转义行为。
 
 <span id="syntax-at-a-glance"></span>
 
@@ -73,13 +73,13 @@ console.log(String(html));
 | `` `==code==` ``            | `inlineCode`（行内代码跨度优先）               | `<code>==code==</code>`                     |
 | `=single=` / `===triple===` | 纯文本（必须严格为两个 `=` 开闭）              | 保持原样                                    |
 
-开箱即可与 `remark-rehype` 良好配合工作（`data.hName = 'mark'`）；无需自定义处理器。若使用 `rehype-sanitize` 进行安全清洗，请允许 `mark` 标签（`@ai-markdown/react` 的默认 Schema 已包含该标签）。
+开箱即可与 `remark-rehype` 良好配合工作（`data.hName = 'mark'`）；无需自定义处理器。若使用 `rehype-sanitize` 进行安全清洗，请允许 `mark` 标签（`@ai-markdown/react` 的默认 schema 已包含该标签）。
 
 <span id="compatibility"></span>
 
 ## 兼容性
 
-| 维度             | 支持范围                                                                                                                              |
+|                  |                                                                                                                                       |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | unified / remark | remark 15+（micromark 4、mdast-util-from-markdown 2、mdast-util-to-markdown 2）                                                       |
 | Node             | `>=22.12.0`                                                                                                                           |
@@ -114,7 +114,7 @@ console.log(String(html));
 
 ## 版本策略
 
-本包独立于 `@ai-markdown/react` 发布版本进行版本管理 —— `@ai-markdown/engine` 通过常规的语义化版本范围依赖它。共享 core 以及 React/Vue 适配器通过传递依赖引入它。
+本包独立于 `@ai-markdown/react` 的统一版本发布进行版本管理 —— `@ai-markdown/engine` 通过常规的语义化版本范围依赖它。共享 core 以及 React/Vue 适配器通过传递依赖引入它。
 
 <span id="integration-boundaries-and-verification"></span>
 

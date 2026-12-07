@@ -100,7 +100,7 @@ This changes the displayed control only; it does not edit `content`. Persist cha
 
 ### Custom code block with copy button (React, no Mantine)
 
-A `pre` renderer usually receives a React `<code>` element as its child. `String(children)` therefore produces an object description rather than the code text, and putting those children inside another `<code>` creates nested code elements. Read the textual hast child and preserve the original React children for display:
+A Markdown code block is an outer `<pre>` around an inner `<code>`. A `pre` renderer usually receives a React `<code>` element as its child. `String(children)` therefore produces an object description rather than the code text, and putting those children inside another `<code>` creates nested code elements. Read the textual hast child and preserve the original React children for display:
 
 ```tsx
 import { useRef, useState } from 'react';

@@ -151,7 +151,7 @@ The values shown are the defaults; every entry is optional. `onOpenChange` runs 
 
 Import the optional component stylesheet to get the supplied fullscreen preview layout, or provide equivalent styles for `.aimd-image-preview-*`.
 
-The optional stylesheet exposes `.aimd-image`, `.aimd-image-cover`, `.aimd-image-feedback` and `.aimd-image-icon`. An incomplete streaming image renders `.aimd-image[data-status="generating"]` around the chip during SSR. Once the URL completes, the mounted thumbnail exposes `loading`, `ready` or `error` on that same class. Business styles can override these selectors without wrapping the Markdown component.
+The optional stylesheet exposes `.aimd-image`, `.aimd-image-cover`, `.aimd-image-feedback` and `.aimd-image-icon`. An incomplete streaming image renders `.aimd-image[data-status="generating"]` around the chip during SSR. The chip itself is `.aimd-image-generating`; its rules ship with the adapters' own styles (React's default typography, Vue's `styles.css`, Mantine's default extra styles), so it is styled without the optional stylesheet, and it reads `--aimd-border`, `--aimd-surface` and `--aimd-text` with fallbacks derived from the text color. Once the URL completes, the mounted thumbnail exposes `loading`, `ready` or `error` on that same class. Business styles can override these selectors without wrapping the Markdown component.
 
 ## Table export
 
@@ -238,9 +238,10 @@ A `pre` override owns ordinary fenced code. A separate `code` override still app
 | Export a table                   | `projectTable`, `serializeTable`                                                |
 | Render image status              | `ImageStatus`, `isGeneratingImage`, `imageStatusIcon`, `imageStatusText`        |
 | Group images                     | `getImageGallery`                                                               |
+| Merge a caller's component map   | `omitUndefined`                                                                 |
 | Preview an image                 | `createImagePreviewController`, `imageTransformStyle`, `lockImagePreviewScroll` |
 
-An image adapter calls `isGeneratingImage(attrs)` before rendering a thumbnail. When it returns true, render the status chip with the icon and text from `imageStatusIcon` and `imageStatusText`. Start image loading when the destination arrives.
+An image adapter calls `isGeneratingImage(attrs)` before rendering a thumbnail. When it returns true, render the status chip with the icon and text from `imageStatusIcon` and `imageStatusText`. Start image loading when the destination arrives. Give the chip the class `aimd-image-generating` and include `@ai-markdown/core/styles/image-generating.css` in the adapter's stylesheet to get the supplied look; the React, Vue and Mantine stylesheets already contain it.
 
 ### Append or rewrite
 

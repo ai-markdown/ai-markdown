@@ -2,29 +2,25 @@
 
 这些组件入口从 3.3.0 起提供。[自己写渲染器或适配器](#build-a-renderer-or-an-adapter)一节介绍的 `@ai-markdown/core/components` 共用函数以 3.4.0 为准。
 
-这些组件直接注册到 Markdown 即可使用，不需要自己提取 AST、再包一层组件或增加 provider。React 使用 `customComponents`，Vue 使用 `components`。基础 Markdown 入口保持独立。
-
-<span id="react"></span>
+这些组件直接注册到 Markdown 即可使用，不需要自己提取 AST、再包一层组件或增加 Provider。React 使用 `customComponents`，Vue 使用 `components`。不导入这些组件时，基础 Markdown 渲染照常可用。
 
 ## React
 
-默认代码块内置 Mermaid，请先安装 `mermaid@^11.17.2`：
+使用默认代码组件需要先安装 `mermaid@^11.17.2`，然后注册三个 HTML 元素渲染器：
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
 import { MarkdownCodeBlock, MarkdownImage, MarkdownTable } from '@ai-markdown/react/components';
-import '@ai-markdown/react/components/styles.css'; // 可选默认样式
+import '@ai-markdown/react/components/styles.css'; // 可选的中性样式
 
 const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: MarkdownTable };
 
 <AIMarkdown content={content} streaming={streaming} customComponents={components} />;
 ```
 
-Mermaid 是代码块内置的语言渲染器，由显式的 `mermaid` 围栏触发。引擎在客户端按需加载，服务端和首次 hydration 都输出源码。复制始终使用最新原始源码，包含末尾换行，不受高亮节流、格式化或当前预览模式影响。
+Mermaid 是内置的**代码语言渲染器**，由显式的 `mermaid` 围栏触发。引擎在客户端按需加载，服务端和首次水合都输出源码。复制始终使用最新原始源码，流式输出期间也一样，不受当前显示的是预览还是格式化后的代码影响。
 
 文档流式输出期间，图表源码通常只是不完整的前缀，所以解析失败不会报错：代码块继续显示源码，或者显示上一次渲染成功的图表。两次尝试之间的间隔由 `mermaidIntervalMs` 决定。流式结束后会用最终源码再渲染一次，这次失败才显示 Mermaid 给出的错误信息。引擎模块下载失败时，组件会间隔 1.5 秒重试三次，之后显示“Diagram engine could not load.”和重试按钮。
-
-<span id="vue"></span>
 
 ## Vue
 
@@ -48,7 +44,7 @@ const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: Markdown
 
 ## 扩展代码语言
 
-工厂在模块作用域创建一次。每个返回的组件拥有自己的配置，不会改动其他 Markdown 实例的语言注册表。
+组件要在 render/setup 的响应式副作用之外创建一次。工厂选项属于返回的那个组件，所以一个 Markdown 实例不会覆盖另一个实例的渲染器映射。
 
 ```tsx
 import { createMarkdownCodeBlock, type CodeRendererInput } from '@ai-markdown/react/components/code';
@@ -64,11 +60,11 @@ const AppCode = createMarkdownCodeBlock({
 // customComponents={{ pre: AppCode }}
 ```
 
-Vue 从 `@ai-markdown/vue/components/code` 导出同名工厂，语言渲染器是声明相应输入 props 的 Vue 组件。语言键会去除首尾空格并转小写；自定义项覆盖内置项，`false` 禁用指定语言渲染器，`undefined` 保留内置渲染器，未知语言回退普通代码。自动语言检测只用于高亮和格式化，绝不会把未标注的代码提升为图表。
+Vue 从 `@ai-markdown/vue/components/code` 导出同名工厂，语言渲染器是声明相应输入 props 的 Vue 组件。语言键会去除首尾空格并转小写；自定义项覆盖内置项，`false` 禁用指定语言渲染器，`undefined` 保留内置渲染器，未知语言回退普通代码。自动语言检测只用于高亮和格式化，绝不会用来选择专用渲染器。
 
 渲染器接收 `code`、`language`、文档级 `streaming`、`colorScheme`、`active` 和不透明的 `resetKey`。追加源码保留组件实例，替换源码会切换代次。自定义异步渲染器需要在停用、代次变化和卸载时取消或使旧任务失效；组件渲染异常会回退源码，但自行启动的 Promise 仍需自行处理错误。`documentId` 变化时，自带的代码块也会开始新的代次，所以同一位置上的另一篇文档不会被当成追加。两篇文档的 id 和内容都完全相同时，请用不同的 Markdown key 重建生命周期。
 
-中性组件默认配置为 `defaultExpanded: true`、`autoDetectUnknownLanguage: true`、`highlightIntervalMs: 50`、`mermaidIntervalMs: 300`、`formatJson: false`、`expandNestedJson: false`。React 的优先级是工厂显式选项、既有 `codeBlock` behavior group、默认值；group 传输仍按整组替换。Vue 通过工厂配置，`colorScheme` 接受 `'light'`、`'dark'` 或响应式 getter。仅修改 CSS 不会自动改变 Mermaid 图表主题。
+中性组件默认配置为 `defaultExpanded: true`、`autoDetectUnknownLanguage: true`、`highlightIntervalMs: 50`、`mermaidIntervalMs: 300`、`formatJson: false`、`expandNestedJson: false`。React 的优先级是工厂显式选项、既有 `codeBlock` 行为分组、默认值；分组传输仍按整组替换。Vue 通过工厂配置，`colorScheme` 接受 `'light'`、`'dark'` 或响应式 getter。仅修改 CSS 不会自动改变 Mermaid 图表主题。
 
 没有标注语言的代码块在流式输出过程中就会检测语言。`streaming` 描述的是整个文档，并不表示某个围栏已经闭合，所以代码块的文本连续 300 毫秒没有变化时，就按已完成判定并显示语言，即使文档的其余部分还在输出。文本被替换后检测重新开始。
 
@@ -87,13 +83,13 @@ const HighlightedCode = createMarkdownCodeBlock({
 });
 ```
 
-Vue 可返回 `h('span', { innerHTML: html })`。这里只能传可信高亮器的输出，不能传原始 Markdown。异步加载语法的驱动需要管理自己的响应式加载状态；Mantine 继续使用应用原有的 highlighter provider。
+Vue 可返回 `h('span', { innerHTML: html })`。这里只能传可信高亮器的输出，不能传原始 Markdown。异步加载语法的驱动需要管理自己的响应式加载状态；Mantine 继续使用应用原有的高亮器 Provider。
 
 <span id="imports-without-mermaid"></span>
 
 ## 不安装 Mermaid
 
-`mermaid: false` 是运行时开关，打包器仍可能解析默认代码入口里的动态 import。完全不需要 Mermaid 的应用，请使用不引用图表驱动的入口：
+`mermaid: false` 是运行时选项，打包工具仍可能解析默认代码入口里对 Mermaid 的动态 import，所以导入该入口时请安装这个可选对等依赖。完全不依赖 Mermaid 的应用请使用 plain 入口：
 
 ```ts
 import { MarkdownCodeBlock, createMarkdownCodeBlock } from '@ai-markdown/react/components/code/plain';
@@ -101,23 +97,77 @@ import { MarkdownImage } from '@ai-markdown/react/components/image';
 import { MarkdownTable } from '@ai-markdown/react/components/table';
 ```
 
-Vue 提供相同子路径。普通代码入口仍支持自定义语言渲染器；图片和表格入口不引用 Mermaid。默认代码入口的 `preloadCodeAssets()` 可以提前加载引擎，请处理加载失败时的 Promise 拒绝。
+`@ai-markdown/vue` 下有相同的路径。plain 代码入口支持自定义渲染器，但没有内置的图表驱动；图片和表格入口不引用 Mermaid。默认代码入口的 `preloadCodeAssets()` 可以提前加载引擎，请处理加载失败时的 Promise 拒绝。
 
 <span id="image-preview"></span>
 
 ## 图片预览
 
-普通图片在 hydration 后变成可用键盘操作的预览触发器。Enter 打开弹层，Escape 或关闭按钮退出并恢复焦点；预览是一个原生的模态 `<dialog>`，由浏览器负责焦点限制、顶层显示和 Escape。它有全屏暗色遮罩、两侧切图、底部悬浮工具栏，支持水平/垂直翻转、左右旋转、缩放。缩放范围为 1–50 倍，每步乘/除 1.5；滚轮、触控板捏合和双击围绕指针缩放。鼠标、手写笔和触摸的处理方式相同：一个指针拖拽，两个指针捏合，拖出视口边界后回弹。切图会重置变换。预览打开期间背后的页面无法滚动：根元素和 body 都被锁定，图片没有用到的滚轮和触摸会被取消，滚动条消失时页面宽度保持不变。预览从被点击的缩略图位置放大出来；关闭时缩回当时显示的那张图片的缩略图位置，在图片组里切换过之后那是另一张缩略图。两段动画各 0.3 秒。缩略图不在视口内时不朝它缩放，改为以视口中心为准。用户设置了“减少动画”时没有动画。React、Vue 和 Mantine 共用一份实现：规则在 `@ai-markdown/core/components` 里（`createImagePreviewController`），各框架只负责渲染对话框。交互规则改编自 [rc-image](https://github.com/react-component/image) 1.10.0，但没有任何包依赖它。预览挂到 body，不破坏段落结构。
+服务端渲染的图片在 JavaScript 加载前保持可见。水合之后启用加载/错误反馈，加载完成的普通图片变成可用键盘操作的预览触发器。Enter 打开全屏预览，Escape 或关闭按钮退出并恢复焦点。预览是一个挂到 document body 上的原生模态 `<dialog>`，所以行内图片不会产生不合法的段落结构，焦点限制、顶层显示和 Escape 也由浏览器负责。它有全屏暗色遮罩、两侧切图和悬浮工具栏，工具栏支持垂直/水平翻转、左右旋转和缩放。缩放范围为 1–50 倍，每步乘/除 1.5；滚轮、触控板捏合和双击围绕指针缩放。鼠标、手写笔和触摸的处理方式相同：一个指针拖拽，两个指针捏合，拖出视口边界后回弹。切图会重置变换。预览打开期间背后的页面无法滚动：根元素和 body 都被锁定，图片没有用到的滚轮和触摸会被取消，滚动条消失时页面宽度保持不变。预览从被点击的缩略图位置放大出来；关闭时缩回当时显示的那张图片的缩略图位置，在图片组里切换过之后那是另一张缩略图。两段动画各 0.3 秒。缩略图不在视口内时不朝它缩放，改为以视口中心为准。用户设置了“减少动画”时没有动画。React、Vue 和 Mantine 共用一份实现：规则在 `@ai-markdown/core/components` 里（`createImagePreviewController`），各框架只负责渲染对话框。交互规则改编自 [rc-image](https://github.com/react-component/image) 1.10.0，但没有任何包依赖它。链接、按钮以及对应交互 role 内的图片保留原有行为，动态修改 role 的情况也一样。
 
-链接、按钮以及对应交互 role 内的图片保留原有行为，动态修改 role 也会重新判断。预览使用浏览器实际选中的 `currentSrc`，没有时才用已清洗的 `src`，支持响应式图片。`src`/`srcSet` 变化会关闭预览；图片属性和事件仍落在实际 img 上。没有新增高清地址解析器或第二次 URL 策略处理。
+预览使用浏览器实际选中的 `currentSrc`，没有时才用已清洗的 `src`，响应式图片因此得以保留。`src`/`srcSet` 变化会关闭预览；图片属性和事件仍落在实际 img 上。没有单独的高清地址解析器，也没有第二次 URL 策略处理。
+
+<span id="image-icons-and-galleries"></span>
+
+### 图片图标与分组预览
+
+缩略图在加载时显示占位，加载失败时显示错误界面，`alt` 文本始终可用。加载完成的图片在悬浮或键盘聚焦时显示预览图标：单图使用 Lucide 的 `image-play`，画廊使用 `gallery-thumbnails`。生成和加载阶段使用 Lucide 的 `image` 图标（即 `placeholder` 选项），出错时使用 `image-off`。
+
+语义图标只需配置一次，返回的组件可以直接注册：
+
+```tsx
+import { createMarkdownImage } from '@ai-markdown/react/components/image';
+
+const AppImage = createMarkdownImage({
+  icons: {
+    placeholder: <span>Loading</span>, // React 节点
+    error: AssetUnavailableIcon, // React 组件
+    preview: ViewPhotoIcon,
+    gallery: OpenAlbumIcon,
+  },
+});
+// customComponents={{ img: AppImage }}
+```
+
+Vue 的 `createMarkdownImage` 从 `@ai-markdown/vue/components/image` 导出，同样的键接受 Vue 组件或 `h(AssetUnavailableIcon)` 这样的 VNode。Mantine 从 `@ai-markdown/react-mantine/components` 导出工厂，预览与 React 相同。未配置的键保留默认值，`null` 可以隐藏图标。图标仅作装饰，预览按钮保留无障碍名称；自定义图标内不要放交互控件。
+
+工具栏图标通过同一个 `icons` 选项配置：`close`、`prev`、`next`、`flipX`、`flipY`、`rotateLeft`、`rotateRight`、`zoomIn`、`zoomOut`。
+
+默认将同一文档内已加载、可预览的图片按 DOM 顺序组成画廊。单独使用的 Markdown 实例是一篇文档；在 `AIMarkdownDocuments` 内共用同一个显式 `documentId` 的实例也是一篇文档，所以协调输出的各个分段共用一个画廊。链接中的图片、加载失败的图片和尚未加载完的图片不会加入。对话框提供上一张/下一张按钮和左右方向键，选中的图片消失时关闭。Escape 关闭后焦点回到打开画廊的那张图片。不同文档互不混组。
+
+`group: false` 让每张图片独立预览；`group: '[data-photo-album]'` 可按最近的、匹配业务选择器的祖先元素分组，找不到匹配祖先的图片独立预览。排版根节点不参与分组，自定义 `Typography` 组件不需要任何标记。`preview: false` 保留加载/错误反馈，但不添加预览按钮。
+
+`preview` 也可以是一个对象，用来配置预览：
+
+```tsx
+const AppImage = createMarkdownImage({
+  preview: {
+    scaleStep: 0.5, // 每一步把缩放倍数乘以或除以 1 + scaleStep
+    minScale: 1,
+    maxScale: 50,
+    movable: true, // false：不能拖拽，也不能捏合
+    wheel: true, // false：滚轮和触控板捏合都不缩放
+    onOpenChange: (open, { current, item }) => track('preview', { open, src: item?.src }),
+    afterOpenChange: (open) => {},
+    onChange: (current, previous) => {},
+    onTransform: ({ transform, action }) => {},
+  },
+});
+```
+
+示例里的值就是默认值，每一项都可以省略。`onOpenChange` 在预览开始打开或开始关闭时调用，`afterOpenChange` 在一次打开或关闭完整结束后调用；被打断的过程（关闭途中重新打开，或图片组件被卸载）不会报告结束。`minScale` 大于 1 或 `maxScale` 小于 1 时，图片从允许范围内最接近原始大小的倍数开始。`onChange` 在用户切换到图片组里的另一张图片时调用。`onTransform` 报告每一次缩放、旋转、翻转、拖拽和回弹，以及引起它的动作（`zoomIn`、`zoomOut`、`rotateLeft`、`rotateRight`、`flipX`、`flipY`、`wheel`、`doubleClick`、`move`、`pinch`、`rebound`、`prev`、`next`）；拖拽或连续滚轮每帧只报告一次。Vue 和 Mantine 的工厂接受同样的对象。
+
+导入可选的组件样式表即可使用自带的全屏预览布局，也可以为 `.aimd-image-preview-*` 提供等效样式。
+
+可选样式表提供 `.aimd-image`、`.aimd-image-cover`、`.aimd-image-feedback` 和 `.aimd-image-icon`。流式图片的地址尚未完整时，SSR 就会输出包裹胶囊的 `.aimd-image[data-status="generating"]`。胶囊本身是 `.aimd-image-generating`；它的规则随各适配器自己的样式一起提供（React 的默认排版、Vue 的 `styles.css`、Mantine 的默认附加样式），所以不导入可选样式表也有样式，并且它读取 `--aimd-border`、`--aimd-surface` 和 `--aimd-text`，回退值由文字颜色推导。地址完整后，已挂载的缩略图在同一个类上标记 `loading`、`ready` 或 `error`。业务样式可以直接覆盖这些选择器，不需要包裹 Markdown 组件。
 
 <span id="table-export"></span>
 
 ## 表格导出
 
-表格保留原有子内容以及自定义 `th`/`td`，外层提供可键盘聚焦的横向滚动、复制 TSV 和下载 UTF-8 BOM CSV。点击时同步取得当前已提交表格的快照，后续流式更新不会修改已经启动的导出。
+表格保留原有子内容以及自定义 `th`/`td`，外层提供可键盘聚焦的横向滚动、复制表格（TSV）和下载 CSV（带 BOM 的 UTF-8）。点击时同步取得当前已提交表格的快照，后续流式更新不会修改已经启动的导出。
 
-导出使用处理和清洗后的 Markdown 语义：链接标签、行内代码文本、图片 alt、换行以及只出现一次的 TeX 数学注解。自定义单元格额外插入的按钮等 UI 不会进入导出；标点可能已经受到排版插件处理。公式形态的文本会加前导单引号以供电子表格按文字处理，负数仍保留数值。这个策略与分隔符、引号和换行的转义分别执行。
+导出使用处理和清洗后的 Markdown 语义：链接标签、行内代码文本、图片 alt、换行以及只出现一次的 TeX 数学注解。自定义单元格额外插入的按钮等 UI 不会进入导出；文本可能已经经过所配置的排版转换。公式形态的文本会加前导单引号以供电子表格按文字处理，负数仍保留数值。这个策略与分隔符、引号和换行的转义分别执行。
 
 仅支持没有合并单元格的矩形表格导出；不支持的结构仍可正常显示和滚动，导出按钮禁用并显示原因。`projectTable` 以代码报告原因（`mergedCells`、`notRectangular`、`unsupportedStructure`、`unsupportedContent` 或 `unavailable`），每个代码对应的句子在表格的文案里。本组件不提供排序、编辑、分页或虚拟化。
 
@@ -157,7 +207,7 @@ const Table = createMarkdownTable({ labels: { copy: '复制表格', download: '�
 
 如果语言会在运行时切换，请传入一个返回部分对象的函数。组件每次渲染都会调用它。
 
-- 在 React 中，它在渲染过程的固定位置被调用，所以可以调用 hook。在里面读取你的 i18n 上下文，语言变化时组件就会重新渲染，包括那些本来会被 Markdown 的 memo 跳过的代码块：
+- 在 React 中，它在渲染过程的固定位置被调用，所以可以调用 Hook。在里面读取你的 i18n 上下文，语言变化时组件就会重新渲染，包括那些本来会被 Markdown 的 memo 跳过的代码块：
 
   ```tsx
   function useCodeLabels() {
@@ -179,63 +229,11 @@ const Table = createMarkdownTable({ labels: { copy: '复制表格', download: '�
 
 ## Mantine 与默认样式
 
-`@ai-markdown/react-mantine/components` 提供同名的三个注册组件，以及代码块、图片和表格的工厂。它的代码块和 Mermaid 图表块有自己的文案，即 `codeBlock` 选项里的 `labels` 和 `mermaidLabels`，见 [Mantine 代码块](mantine-code-blocks.md#text-and-translation)。普通代码和内置 Mermaid 保留原来的高亮 provider、JSON 默认值及图表交互；显式语言扩展使用中性源码/复制外框。图片及其预览就是 React 的组件，表格使用共享 React 组件；除原有 Mantine 样式外，可导入 `@ai-markdown/react/components/styles.css`。
+`@ai-markdown/react-mantine/components` 导出同样的三个注册组件，以及它自己的 `createMarkdownCodeBlock` / `createMarkdownImage` / `createMarkdownTable` 工厂。它的代码块和 Mermaid 图表块有自己的文案，即 `codeBlock` 选项里的 `labels` 和 `mermaidLabels`，见 [Mantine 代码块](mantine-code-blocks.md#text-and-translation)。普通代码和内置 Mermaid 保留原来的高亮器 Provider、JSON 默认值及图表交互；显式语言扩展使用中性源码/复制外框。图片及其预览就是 React 的组件，表格使用共享 React 组件；除原有 Mantine 样式外，可导入 `@ai-markdown/react/components/styles.css`。
 
-默认 CSS 是可选的，以 `aimd-*` 类限定范围。代码块、表格和图片反馈区域暴露 `--aimd-border`、`--aimd-surface`、`--aimd-text`。React 组件跟随 Markdown 主题，也会使用 Mantine 解析后的主题；Vue 代码块使用工厂主题配置，表格和图片反馈区域继承上层 `[data-color-scheme="dark"]` 或 `[data-mantine-color-scheme="dark"]`。应用可以直接覆盖类和变量，不需要为改样式再包组件。
+默认 CSS 是可选的，以 `aimd-*` 类限定范围。代码块、表格和图片反馈区域暴露 `--aimd-border`、`--aimd-surface`、`--aimd-text`。React 组件跟随 Markdown 主题，也会使用 Mantine 解析后的主题；Vue 代码块使用工厂主题配置，表格和图片反馈区域继承上层 `[data-color-scheme="dark"]` 或 `[data-mantine-color-scheme="dark"]`。不导入这份 CSS 时 HTML 控件仍然可用。应用可以直接覆盖类和变量，不需要为改样式再包组件。
 
 `pre` 注册项负责普通围栏代码；单独的 `code` 注册项仍用于行内代码和回退的非标准 pre 结构，不会自动组合进增强代码块。带额外节点属性或非标准子结构的 pre 保留原来的渲染结果。
-
-<span id="image-icons-and-galleries"></span>
-
-## 图片图标与分组预览
-
-服务端渲染的图片在 JavaScript 加载前保持可见。生成和加载阶段共用 Lucide 的 `image` 图标，可通过 `placeholder` 替换。水合后加载失败会显示 `image-off` 和图片说明。可预览的图片在悬浮或键盘聚焦时显示入口：单图使用 `image-play`，多图使用 `gallery-thumbnails`。
-
-通过工厂配置语义图标，返回的组件可以直接注册，无需再次包装：
-
-```tsx
-import { createMarkdownImage } from '@ai-markdown/react/components/image';
-
-const AppImage = createMarkdownImage({
-  icons: {
-    placeholder: <span>加载中</span>,
-    error: AssetUnavailableIcon,
-    preview: ViewPhotoIcon,
-    gallery: OpenAlbumIcon,
-  },
-});
-// customComponents={{ img: AppImage }}
-```
-
-React 支持节点或组件；Vue 的同名工厂从 `@ai-markdown/vue/components/image` 导出，接受 Vue 组件或 `h(...)` 创建的 VNode。Mantine 从 `@ai-markdown/react-mantine/components` 导出工厂，预览与 React 相同。未配置的图标保留默认值，`null` 可以隐藏图标。图标仅作装饰，按钮保留无障碍名称；自定义图标内不要放交互控件。
-
-默认将同一文档内已加载、可预览的图片组成画廊，顺序与页面一致。单独使用的 Markdown 实例是一篇文档；在 `AIMarkdownDocuments` 内共用同一个显式 `documentId` 的实例也是一篇文档，所以协调输出的各个分段共用一个画廊。加载中、加载失败和链接中的图片不会加入；不同文档互不混组。预览支持上/下一张、左右方向键、缩放、旋转和翻转。选中图片被移除时关闭预览，Esc 关闭后焦点回到最初打开预览的图片。
-
-`group: false` 可关闭分组；`group: '[data-photo-album]'` 可按最近的、匹配业务选择器的祖先元素分组，找不到匹配祖先时按单图处理。排版根节点不参与分组，自定义 `Typography` 组件不需要任何标记。`preview: false` 仅关闭预览，保留加载/错误反馈。
-
-`preview` 也可以是一个对象，用来配置预览：
-
-```tsx
-const AppImage = createMarkdownImage({
-  preview: {
-    scaleStep: 0.5, // 每一步把缩放倍数乘以或除以 1 + scaleStep
-    minScale: 1,
-    maxScale: 50,
-    movable: true, // false：不能拖拽，也不能双指缩放
-    wheel: true, // false：滚轮和触控板捏合不缩放
-    onOpenChange: (open, { current, item }) => track('preview', { open, src: item?.src }),
-    afterOpenChange: (open) => {},
-    onChange: (current, previous) => {},
-    onTransform: ({ transform, action }) => {},
-  },
-});
-```
-
-示例里的值就是默认值，每一项都可以省略。`onOpenChange` 在预览开始打开或开始关闭时调用，`afterOpenChange` 在一次打开或关闭完整结束后调用；被打断的过程（关闭途中重新打开，或图片组件被卸载）不会报告结束。`minScale` 大于 1 或 `maxScale` 小于 1 时，图片从允许范围内最接近原始大小的倍数开始。`onChange` 在用户切换到图片组里的另一张图片时调用。`onTransform` 报告每一次缩放、旋转、翻转、拖拽和回弹，以及引起它的动作（`zoomIn`、`zoomOut`、`rotateLeft`、`rotateRight`、`flipX`、`flipY`、`wheel`、`doubleClick`、`move`、`pinch`、`rebound`、`prev`、`next`）；拖拽或连续滚轮每帧只报告一次。Vue 和 Mantine 的工厂接受同样的对象。
-
-可选默认样式提供 `.aimd-image`、`.aimd-image-cover`、`.aimd-image-feedback`、`.aimd-image-icon`，流式图片的地址尚未完整时，服务端就会输出包裹胶囊的 `.aimd-image[data-status="generating"]`。地址完整后，已挂载的缩略图在同一个类上标记 `loading`、`ready` 或 `error`，可直接覆盖样式。
-
-工具栏也支持通过 `icons` 配置图标或组件：`close`、`prev`、`next`、`flipX`、`flipY`、`rotateLeft`、`rotateRight`、`zoomIn`、`zoomOut`。导入组件样式即可使用全屏预览布局；自行提供样式时需覆盖 `.aimd-image-preview-*`。
 
 <span id="build-a-renderer-or-an-adapter"></span>
 
@@ -256,9 +254,10 @@ const AppImage = createMarkdownImage({
 | 导出表格                   | `projectTable`、`serializeTable`                                                |
 | 渲染图片状态               | `ImageStatus`、`isGeneratingImage`、`imageStatusIcon`、`imageStatusText`        |
 | 图片分组                   | `getImageGallery`                                                               |
+| 合并调用方的组件映射       | `omitUndefined`                                                                 |
 | 预览图片                   | `createImagePreviewController`、`imageTransformStyle`、`lockImagePreviewScroll` |
 
-图片适配器在渲染缩略图前调用 `isGeneratingImage(attrs)`。返回 true 时，用 `imageStatusIcon` 和 `imageStatusText` 取得图标与文案并渲染胶囊。地址完整后开始加载图片。
+图片适配器在渲染缩略图前调用 `isGeneratingImage(attrs)`。返回 true 时，用 `imageStatusIcon` 和 `imageStatusText` 取得图标与文案并渲染状态胶囊。地址到达后开始加载图片。给胶囊加上 `aimd-image-generating` 类，并在适配器的样式表中引入 `@ai-markdown/core/styles/image-generating.css`，即可得到自带的外观；React、Vue 和 Mantine 的样式表已经包含它。
 
 <span id="append-or-rewrite"></span>
 
@@ -287,7 +286,7 @@ import { createCodeBlockSession } from '@ai-markdown/core/components';
 
 const session = createCodeBlockSession(() => rerender());
 
-// 渲染时调用，服务端渲染也可以：
+// 渲染期间（包括服务端渲染）：
 const input = {
   code, // 来自 extractCode(node)
   language, // 围栏语言，没有时为 ''
@@ -299,7 +298,7 @@ const input = {
 };
 const { text, language: shownLanguage, generation } = session.read(input);
 
-// 这次渲染显示之后：
+// 这次渲染显示到屏幕上之后：
 session.commit(input);
 
 // 卸载时：
@@ -332,15 +331,15 @@ const controller = createDiagramController(
     } else if (view.kind === 'error') {
       showError(diagramErrorText(view, defaultDiagramLabels)); // 纯文本
     } else {
-      showSource(); // 还没有渲染出任何图表
+      showSource(); // 尚未渲染出任何内容
     }
     showRetry(loadFailed || view.kind === 'error');
   }
 );
 
 controller.update({ code, dark, streaming, active, interval: 300 });
-controller.retry(); // 由重试按钮调用
-controller.dispose(); // 卸载时调用
+controller.retry(); // 来自“重试”按钮
+controller.dispose(); // 卸载时
 ```
 
 `view.svg` 是 Mermaid 在 `strict` 或 `sandbox` 安全级别下的输出，应作为 HTML 插入。错误状态带有 `reason`，不带库自己写的句子：`tooLarge` 带 `length` 和 `limit`，`parse` 和 `render` 带 Mermaid 的 `message`（可能为空）。`diagramErrorText(view, labels)` 用你的文案把它变成文字，结果应作为文本节点插入。`active: false` 表示宿主正在显示别的内容，期间不进行渲染尝试。下载重试用尽后 `loadFailed` 为 true，`retry()` 会以新的重试次数重新开始。
@@ -361,7 +360,7 @@ import {
 
 const controller = createImagePreviewController(
   {
-    // 被预览图片在变换之前的布局盒，以及视口尺寸。
+    // 被预览图片在变换之前的布局框，以及视口。
     geometry: () => ({
       width: img.width,
       height: img.height,
@@ -427,3 +426,226 @@ mermaidRenderQueue.cancel(owner);
 - `ensureMermaidInitialized` 保留应用传给 `mermaid.initialize` 的配置，把 `loose`、`antiscript` 或未设置的 `securityLevel` 提升为 `strict`，不改动 `sandbox`，并且只在应用没有选择主题时跟随明暗配色。没有需要修改的配置项时它什么也不做。
 - `getMermaidMaxTextSize` 返回实际生效的 `maxTextSize`。渲染前请先检查：超过上限时 `mermaid.render` 会返回一张占位图，不会抛出错误。
 - 队列属于一份 `@ai-markdown/core`。只有打包器把组件和应用解析到同一份 core 时，它才能让两边的工作串行执行。
+
+<span id="shared-code-highlighting"></span>
+
+## 共享的代码高亮
+
+代码块的策略在 `@ai-markdown/core/components` 里：源码提取、语言检测、显示节流、JSON 格式化、选项解析、目标语言映射，以及高亮器的异步准备。React Hook 和 Vue 组合式函数把这些会话绑定到各自框架的生命周期上。Mantine 复用 React 的代码块 Hook，并保留它原有的高亮器 Provider。
+
+围栏名称、检测到的语言和引擎的语言名称是三回事。渲染器只由显式的围栏选择；标签保留围栏语言或检测到的语言。引擎名称的转换放在最后，所以 Shiki 和 Pierre 收到的是 `tsx` 和 `vue`，highlight.js 收到的是 `typescript` 和 `xml`。
+
+React 和 Vue 的代码工厂都接受 `highlighter: CodeHighlightAdapter`。这个类型和 `CodeLanguageFormat` 可以从框架的 `components` 或 `components/code/plain` 入口导入，也可以直接从 `@ai-markdown/core/components` 导入。core 不打包任何高亮器运行时。
+
+```ts
+import hljs from 'highlight.js';
+import { CodeLanguageFormat, type CodeHighlightAdapter } from '@ai-markdown/core/components';
+
+const highlighter: CodeHighlightAdapter = {
+  languageFormat: CodeLanguageFormat.HighlightJs,
+  supports: (language) => Boolean(hljs.getLanguage(language)),
+  highlight: ({ code, language }) => ({ html: hljs.highlight(code, { language }).value }),
+};
+// React 和 Vue：createMarkdownCodeBlock({ highlighter })
+```
+
+只能返回由可信的、会转义源码的高亮器生成的 HTML。也可以返回 `{ tokens: [{ text, color?, backgroundColor?, fontStyle? }] }`；文本 token 会渲染成框架的文本节点。`fontStyle` 使用 Shiki 的标志位（斜体 1、粗体 2、下划线 4）。token 必须保留完整的源码，包括换行。
+
+使用预先加载好的 Shiki 实例：
+
+```ts
+import { createHighlighter } from 'shiki';
+import { CodeLanguageFormat, type CodeHighlightAdapter } from '@ai-markdown/core/components';
+
+const shiki = await createHighlighter({
+  langs: ['tsx', 'typescript', 'vue'],
+  themes: ['github-light-high-contrast', 'github-dark-high-contrast'],
+});
+const highlighter: CodeHighlightAdapter = {
+  languageFormat: CodeLanguageFormat.Shiki,
+  supports: (language) => shiki.getLoadedLanguages().includes(language),
+  highlight: ({ code, language, colorScheme }) => ({
+    tokens: shiki
+      .codeToTokens(code, {
+        lang: language as 'tsx' | 'typescript' | 'vue',
+        theme: colorScheme === 'dark' ? 'github-dark-high-contrast' : 'github-light-high-contrast',
+      })
+      .tokens.flatMap((line, index) => [
+        ...(index ? [{ text: '\n' }] : []),
+        ...line.map(({ content, color, fontStyle }) => ({ text: content, color, fontStyle })),
+      ]),
+  }),
+};
+```
+
+### Pierre Highlights
+
+在应用中安装 `@pierre/highlights`。共享适配器支持它 0.2 版的 token API；core 在运行时不依赖它。React 和 Vue 也从各自的组件入口再导出 `createPierreHighlightAdapter`。
+
+```ts
+import { createPierreHighlightAdapter } from '@ai-markdown/core/components';
+
+// 保持这个实例稳定，并在各个代码块之间共享。
+const highlighter = createPierreHighlightAdapter({
+  load: async () => {
+    const [runtime, light, dark] = await Promise.all([
+      import('@pierre/highlights'),
+      import('@pierre/highlights/themes/github-light-high-contrast'),
+      import('@pierre/highlights/themes/github-dark-high-contrast'),
+    ]);
+    return { ...runtime, themes: { light: light.default, dark: dark.default } };
+  },
+});
+// React / Vue：createMarkdownCodeBlock({ highlighter })
+```
+
+适配器会让多个代码块共用一次初始化，导入失败后可以重试，按明暗配色选用所提供的主题，并检查运行时是否支持该语言。不支持的语言显示纯源码。token 使用 UTF-16 偏移量，以保留原有的换行和 Unicode 文本，并渲染成转义后的文本节点。初始化在挂载后开始，所以 SSR 显示源码，不会初始化 WASM。`streaming` 为 true 时，适配器使用 Pierre 原生的 `LiveTokenizer`：它只更新追加的后缀，保留词法分析器状态，并缓存未变化行的带主题 token。Markdown 合成的末尾换行会作为这次后缀编辑的一部分被替换，所以 `ab\n → abc\n` 这样落在行中间的帧仍使用同一个原生实例。最后一行即使不完整也会立即高亮。源码替换、语言或主题变化以及文档代次变化都会重置实例。流式完成、从源码切换到自定义预览以及卸载会释放它的 WASM 状态。静态代码块使用整帧分词，不分配实时实例。`streaming` 是文档级的流式标志：即使围栏已经闭合，代码块也可能一直保留它的实时实例，直到文档结束，或者该代码块被挂起/卸载。生成结束时请把这个标志设为 false。共享的显示节流仍然生效。
+
+在 Mantine 中，以 `<MantineAIMarkdown codeBlock={{ highlighter }} ... />` 或 `createMarkdownCodeBlock({ highlighter })` 传入同一个适配器。它用 React 的高亮 Hook 让每个代码块各自持有高亮状态，并用 Mantine 的控件绘制结果。语言映射自动跟随注入的适配器。没有提供中性适配器时，原有的 Mantine Provider 集成仍然受支持。
+
+流式状态目前是文档级的：每个已挂载的代码块都可能保留自己的实时 WASM 实例，直到文档结束或该代码块被释放。代码块很多的文档请使用整帧模式，避免保留这些实例。
+
+在 `createPierreHighlightAdapter` 中设置 `incremental: false` 即使用整帧高亮。加载器没有提供 `LiveTokenizer` 时也会回退到整帧高亮。自定义的 headless 使用方必须在 `CodeHighlightInput` 中传入 `streaming: true` 才能启用增量更新，并在完成时把它设为 false。
+
+可复现的基准测试 `node scripts/bench-pierre-highlight.mjs` 在构建 core 之后比较反复追加 40 个字符的情形，其中包含真实 Markdown 代码帧里的合成换行。它断言每次增量运行恰好创建一个原生实例。它计入词法分析和 token 转换的开销，不含框架和 DOM 的工作。整体渲染仍要遍历所显示的 token；向一个很长的行追加内容时，这一行必须重新分词。Storybook 的引擎选择器包含 **Pierre (full frame)**，可用于对比。
+
+<span id="preparation-and-lifecycle"></span>
+
+### 准备与生命周期
+
+| 适配器成员           | 约定                                                                            |
+| -------------------- | ------------------------------------------------------------------------------- |
+| `languageFormat`     | `CodeLanguageFormat.HighlightJs`、`.Shiki`、`.Pierre`，或自定义的名称解析函数   |
+| `supports(language)` | 可选；对不支持的语言返回 false，仅仅是尚未加载的语言不算                        |
+| `isReady(request)`   | 可选的同步就绪检查，包括语言和主题                                              |
+| `prepare(request)`   | 可选的异步初始化、语言和主题加载，在提交之后开始                                |
+| `createSession()`    | 可选的、每个代码块一个的可变后端，带 `highlight` 和 `dispose`；只在提交之后使用 |
+| `highlight(request)` | 就绪之后同步、无副作用的高亮；返回 undefined 表示按纯文本显示                   |
+
+异步适配器在服务端和首次水合渲染时输出加载中/纯源码的快照，即使另一个代码块已经预加载了共享的运行时也是如此。高亮在该代码块提交之后开始。
+
+解析得到的 `highlighter` 优先于旧的 `highlight` 回调，从文档的 behavior group 继承来的也一样。
+
+请保持适配器的引用稳定。更改引擎或主题配置时应替换适配器，不要原地修改已缓存的配置。准备过程以适配器、目标语言和明暗配色为键，不能依赖代码文本。多个代码块使用同一个适配器时，请在适配器内部共享昂贵的引擎初始化并去重。共享引擎的初始化和销毁由应用负责。每个代码块会话拥有 `createSession()` 返回的后端，并在失效、挂起、重试或卸载时调用它的 `dispose()`。后端不能在代码块之间共享可变的词法分析器状态，`dispose()` 必须同步释放资源。清理时的错误会被隔离，有问题的后端不会打断替换或框架的卸载。
+
+准备尚未完成或失败时显示转义后的源码。错误会被隔离；失败的准备不会在每次渲染时重试。提交阶段的语言解析或就绪检查抛出异常时，同样会使未完成的工作失效，释放旧的后端，并发布一个错误快照。同一个失败的输入不会引发渲染循环；显式重试或新的输入可以恢复。自定义集成可以使用 `components/code/plain` 导出的 `useCodeHighlight`（React Hook / Vue 组合式函数）及其 `retry` 方法；替换适配器也会触发重试。迟到的准备结果绝不会发布更旧文本的结果。主题变化和代码块代次变化会使高亮输出失效。自定义预览可见期间，`active: false` 会挂起 headless 高亮器。
+
+SSR 不运行准备过程，也不启动定时器：同步的或已预加载的适配器可以在服务端高亮；仍需准备的适配器先输出源码，挂载后再加载。框架提交的是完整的显示帧，增量后端从这些帧推导出编辑。后端只在提交时创建和修改（包括 React 的 layout effect），所以被丢弃的渲染不会分配 WASM 实例。SSR 期间，带可变后端的适配器输出纯源码。
+
+<span id="compatibility-and-mantine"></span>
+
+### 兼容性与 Mantine
+
+原有的 `highlight(code, language)` 回调仍然受支持，它默认收到的语言名称仍与 highlight.js 兼容。设置 `languageFormat: CodeLanguageFormat.Shiki` 可以收到 Shiki 的名称，也可以传入自定义解析函数。配置了 `highlighter` 时，它优先于旧回调；回调失败或返回 undefined 时仍回退到源码。
+
+Mantine 仍由 `CodeHighlightAdapterProvider` 负责引擎和语法的加载。请把 `codeBlock.languageFormat` 设为与它的适配器一致。`MantineLanguageFormat` 仍是共享的 `CodeLanguageFormat` 的别名。Mantine 也接受自定义的语言解析函数。它的自定义渲染器源码视图现在使用同一个 Provider。显式提供的中性 `highlighter` 优先，并改用 React 的会话；这时它本地的 Provider 只显示准备好的结果，不会再运行第二条准备流水线。自定义渲染器的源码视图适用同样的优先级。
+
+<span id="storybook-coverage"></span>
+
+### Storybook 覆盖范围
+
+React 和 Vue 提供 **Customization / Code Highlighting**，Mantine 提供 **Mantine / Code Highlighting**。每一组都有九个共用场景：引擎、语言映射、流式输出、异步加载、失败与重试、主题变化、代码块行为、自定义渲染器，以及对旧回调和 Provider 的兼容。共用的示例数据包括 TSX/JSX/Vue/Svelte/Objective-C、纯文本、未知语言和未标注语言的代码。演示提供引擎和语言选择器、流式控制、文档替换、主题切换和重新加载。加载和错误场景会故意延迟准备过程或让它失败；重新加载会把适配器换成一个正常的。状态徽标是演示用的诊断信息，不是随代码块发布的控件。
+
+Mantine 还有 **Native Shiki Provider**，它使用 Mantine 自己的 `createShikiAdapter`，语言按需加载，并带主题切换。
+
+三套演示的每个引擎选择器里都有 highlight.js、Shiki 和 Pierre。专门的 **Pierre Languages**、**Pierre Streaming**、**Pierre Loading**、**Pierre Theme** 和 **Pierre Failure Retry** story 检验真实的 WASM 运行时、源码的保留和故障恢复。
+
+<span id="mermaid-pele-and-ondine"></span>
+
+## Mermaid、Pele 与 Ondine
+
+图表集成沿 `core → React / Vue → Mantine` 分层。core 负责渲染策略、排队、流式纠正、上限和重试。框架的 Hook 负责已提交的生命周期和 SVG 的安装。Mantine 使用 React 的 Hook 和视口，再加上自己的控件。
+
+<span id="choose-an-engine"></span>
+
+### 选择引擎
+
+普通代码入口仍默认使用 Mermaid。使用这个默认值或自动回退时，请安装可选对等依赖 `mermaid`。只有选用 `pele` 或 `ondine` 时才需要安装它们。
+
+```tsx
+import { createMarkdownCodeBlock, createPeleLoader } from '@ai-markdown/react/components/code';
+
+const pele = createPeleLoader(() => import('pele'), {
+  renderOptions: { fontSize: 16, padding: 12 },
+});
+const CodeBlock = createMarkdownCodeBlock({
+  mermaidEngine: pele,
+  mermaidFallback: true,
+  mermaidIntervalMs: 300,
+});
+```
+
+把 `CodeBlock` 注册为 React 的 `pre` 组件。Vue 在 `@ai-markdown/vue/components/code` 提供同样的工厂。Mantine 通过 `codeBlock={{ mermaidEngine: pele }}` 或它的代码块工厂接受同样的引擎和策略字段。
+
+- 不写 `mermaidEngine` 即继续使用 Mermaid。
+- 设置 `mermaidEngine: false` 时显示源码和普通的代码控件，不加载任何图表引擎。
+- `mermaidFallback` 在普通入口中默认为 `true`。只有**已识别出类型、但该类型不可用的图表**才会尝试 Mermaid。未知或不完整的前缀、语法错误、超出上限、下载错误和内部异常都不会触发回退。库不维护图表支持表，也没有多引擎的重试链。
+- 引擎专用的参数留在各自的适配器里，不会传给回退引擎。
+- 加载器在渲染之外创建一次。它们共用成功的导入；失败的导入可以重试。需要在多次渲染尝试之间共用初始化时，用 `createCachedDiagramLoader` 包装自定义加载器。`preloadCodeAssets(loader)` 只加载，不渲染，也不改变主题。Mantine 旧有的 `preloadMantineCodeAssets` 仍会吞掉加载失败。
+
+使用 Ondine 时，WASM 的部署由应用负责：
+
+```ts
+const ondine = createOndineLoader(async () => {
+  const [{ create }, { wasm }] = await Promise.all([
+    import('ondine/compiler/wasm'),
+    import('ondine/compiler/wasm/all'),
+  ]);
+  return create({ modules: { all: wasm } });
+});
+```
+
+也可以加载外部的 WASM 资源，或只加载选定的图表模块。缺少模块可以产生“已知类型不受支持”的信号，WASM 下载失败则不能。Pele 懒加载时，必须先运行它自己的类型加载器，才能判定某个类型不可用；仅凭 `supports() === false` 不足以请求回退。
+
+<span id="no-mermaid-dependency"></span>
+
+### 不依赖 Mermaid
+
+普通入口有意包含对 Mermaid 的 import。要完全去掉这个依赖，请使用 `@ai-markdown/react/components/code/independent` 或 `@ai-markdown/vue/components/code/independent`。它们的 `createMarkdownCodeBlock` 要求提供 `mermaidEngine`，并且绝不启用隐式回退。
+
+Mantine 也有一个独立的整篇文档工厂：
+
+```tsx
+import { createMantineAIMarkdown, createPeleLoader } from '@ai-markdown/react-mantine/independent';
+const Markdown = createMantineAIMarkdown({
+  mermaidEngine: createPeleLoader(() => import('pele')),
+});
+// <Markdown content={content} />
+```
+
+这些入口共用同一份实现，不是另一条渲染流水线。在独立入口里，`mermaidFallback` 不能凭空变出一个默认引擎。自定义的 headless 集成可以在图表输入上显式提供 `fallback` 加载器。
+
+<span id="custom-ui-and-lifecycle"></span>
+
+### 自定义 UI 与生命周期
+
+`@ai-markdown/react/components/diagram` 导出 `useDiagram` 和 `DiagramViewport`，不 import 任何引擎：
+
+```tsx
+const { state, retry } = useDiagram({
+  code,
+  colorScheme,
+  streaming,
+  active,
+  resetKey,
+  intervalMs: 300,
+  load: pele,
+});
+// 自行渲染状态/重试 UI 和 <DiagramViewport view={state.view} />。
+```
+
+Vue 从它的 `components/diagram` 入口导出对应的组合式函数和视口。这个组合式函数接受一个 computed 输入，返回 computed 的 `state` 和 `retry`。
+
+`resetKey`、加载器或回退加载器的引用变化时会创建新的会话。新会话的第一个状态是源码，所以旧文档不会闪现。追加、主题变化和源码视图的切换只更新当前会话。SSR 不加载引擎。React 中被丢弃的渲染不做任何工作；StrictMode 的清理之后可以恢复。卸载释放的是会话，不是共享的引擎。
+
+视口拥有它的子 SVG，外层容器归应用所有。替换或卸载时，如果绑定返回了清理函数，会先运行它，再移除内容。原有的无返回值绑定仍然有效。绑定抛出异常时，会清除不完整的标记，并通过控制器报告图表失败，流式期间的失败策略保持不变。
+
+<span id="theme-and-support-boundaries"></span>
+
+### 主题与支持范围
+
+Mermaid 保留原有的安全初始化和对宿主主题的保护。Pele/Ondine 在视口中得到基本的明暗调色板；SVG 或其祖先元素上设置了原生的 `--pele-*` / `--ondine-*` 变量时，以这些变量为准。Mantine 在单独的窗口中打开 SVG 时，解析后的调色板值会随 SVG 一起带过去。主题变化会重新应用调色板；安装之后仅由外部 CSS 引起的变化可能需要重新渲染。字体变化可能需要重新计算布局，不只是替换 CSS。
+
+三个引擎的布局和语法细节各不相同。这套集成使用它们的 SVG 渲染器，不使用 Pele 的 mount/zoom API，也不使用 Ondine 的构建时编译器。它不在 SSR 期间渲染 SVG，也不启用 JavaScript 点击回调。不保证各引擎的图表外观完全一致，也不保证功能完全对等。
+
+React、Vue 和 Mantine 的 Storybook 中都有 **Diagram Engines** 分组，演示真实的引擎、流式输出、限定图表类型的 WASM 回退、失败与重试、禁用、主题变化和文档切换。测试把生命周期和绑定行为与引擎布局分开覆盖。

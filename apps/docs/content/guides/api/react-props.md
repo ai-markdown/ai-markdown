@@ -68,7 +68,7 @@ React component overrides for specific HTML elements. Components receive the con
 
 Type: `AIMarkdownTypographyComponent`. Default: `DefaultTypography`.
 
-Typography wrapper component.
+Outermost typography wrapper component.
 
 ### `ExtraStyles`
 

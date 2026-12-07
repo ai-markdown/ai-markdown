@@ -33,6 +33,8 @@ export default defineComponent({
 });
 ```
 
+An entry set to `undefined`, as in `{ a: enabled ? AppLink : undefined }`, is not an override: the element keeps its default rendering.
+
 Mapped components receive sanitized attributes. The context values `node`, `streaming` and `metadata` are opt-in: the renderer passes each one only to a component that declares it as a prop, so an undeclared context value never falls through to the DOM as an attribute. The default slot contains converted Vue children; forward attributes deliberately.
 
 ## Override an element with a scoped slot

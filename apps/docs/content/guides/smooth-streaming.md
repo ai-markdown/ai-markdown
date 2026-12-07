@@ -136,8 +136,8 @@ growing emoji ZWJ sequence must never reach the parser); the next append or
 
 ## Multi-chunk documents: turn-taking
 
-Inside `<AIMarkdownDocuments>`, chunks that share a `documentId` and smooth-
-stream coordinate automatically (since 2.2.0): chunks that mount with empty
+Inside `<AIMarkdownDocuments>`, chunks that share a `documentId` and smooth-stream
+coordinate automatically (since 2.2.0): chunks that mount with empty
 content reveal **in mount order** — chunk N finishes (source ended AND
 reveal drained) before chunk N+1 starts. The document reads as one
 typewriter with one cursor, even when the sources stream concurrently.

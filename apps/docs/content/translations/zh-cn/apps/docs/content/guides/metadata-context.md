@@ -1,6 +1,6 @@
 # React 元数据上下文
 
-本页的 Hooks 和 Context Provider 属于 React API。Vue 通过属性把 `metadata` 和 `streaming` 传给自定义组件与元素插槽。参见 [Vue 指南](../reference/vue.md#custom-vue-components-and-slots)和[安装配置](getting-started.md)。
+本页的 Hook 和 Context Provider 属于 React API。Vue 通过 props 把 `metadata` 和 `streaming` 传给自定义组件与元素插槽。参见 [Vue 指南](../reference/vue.md#custom-vue-components-and-slots)和[安装配置](getting-started.md)。
 
 `metadata` 通过独立的 React Context，把应用数据传给自定义 Markdown 组件，例如消息 ID、操作回调或引用记录。这些数据不需要参与 Markdown 解析配置。库会原样传递对象，不复制，也不做深比较。
 
@@ -48,7 +48,7 @@ Hook 返回 `ChatMeta | undefined`，需要处理未提供元数据的情况。�
 
 - **元数据 Context（Metadata context）**——以不透明黑盒形式承载调用方传入的 `metadata`。通过 `useAIMarkdownMetadata()` 进行读取。**Markdown 内容主体本身并不订阅此 Context**。
 
-父组件可能在每次渲染时创建新的 `metadata` 对象。如果它与主题或流式状态共用 Context，元数据变化也会通知 Markdown 主体。使用独立 Context，可以避免仅因元数据变化而重新执行主体渲染。
+为什么要隔离它？因为在聊天界面中，元数据变化通常很常见——父组件每次渲染都重新构造 `metadata={{ onCopy: …, messageId: … }}` 是 React 的默认写法。如果元数据与主题或流式状态等共用同一个 Context，**每次元数据变化都会让整个 Markdown 主体重新渲染**，流式内容的块级缓存也就失去了作用。
 
 元数据引用变化不会使解析缓存和块转换缓存失效，但订阅该 Context 的自定义组件仍会重新渲染。行内对象和回调可以正常使用；当订阅组件开销较大时，可保持它们的引用稳定，减少不必要的更新。
 
@@ -62,9 +62,9 @@ parent render → new `metadata` object
   → the per-block memo cache is untouched
 ```
 
-这里保证的是解析和块缓存不因元数据变化失效。外层排版容器和 Provider 仍可能因为新的 `children` 而重新渲染，但不会因此重新执行 Markdown 解析流程。
+实际保证的是缓存：`metadata` 变化时，`AIMarkdownContent` 及其块级缓存的输出不会重新执行。部分外层（`<Typography>` 包装器和两个 Context Provider 本身）确实会重新执行一次，因为它们的 `children` JSX 在每次渲染时都是新元素——这只是几次开销很小的重渲染，不会重新走一遍 Markdown 流水线。“元数据变化不会重渲染 Markdown 主体”这句话，是“不会使块级缓存失效”的简略说法，后者才是真正的性能保证。
 
-库不调用 `useStableValue(metadata)`，避免在每次渲染时深比较未知的大型对象。是否稳定引用，应由应用根据订阅组件的需要决定。
+这也是库**有意不对** `metadata` 做稳定化处理的原因。库不调用 `useStableValue(metadata)`——那样需要在每次渲染时深比较一个任意的、可能非常庞大的对象（例如包含完整消息历史的聊天会话）。只有当自定义组件对元数据做引用相等判断时，才需要由使用方自行稳定它。
 
 ---
 
@@ -72,7 +72,7 @@ parent render → new `metadata` object
 
 ## 常见用法
 
-<span id="pass-copy-regenerate-edit-callbacks-to-a-code-block"></span>
+<span id="pass-copy--regenerate--edit-callbacks-to-a-code-block"></span>
 
 ### 为代码块传递复制、重新生成、编辑操作回调
 
@@ -136,7 +136,7 @@ function CitedLink({ href, children }: { href?: string; children?: React.ReactNo
 }
 ```
 
-该模式可与 [URL 过滤](url-sanitization.md) 配合使用：在两个过滤阶段都允许 `cite://` 后，自定义组件可以读取这样的引用标记，并在渲染时解析目标链接。应用仍需验证最终目标 URL。
+该模式可与 [URL 清洗](url-sanitization.md) 配合使用：在两道关卡都放行 `cite://` 后，LLM 就可以输出引用标记，由自定义组件在渲染时解析。应用仍需验证最终目标 URL。
 
 <span id="per-message-identity-for-analytics"></span>
 
@@ -221,7 +221,7 @@ export const useChatMeta = () => useAIMarkdownMetadata<ChatMeta>();
 
 ```tsx
 function MyCodeBlock() {
-  const meta = useChatMeta(); // typed as ChatMeta | undefined
+  const meta = useChatMeta(); // 类型为 ChatMeta | undefined
 }
 ```
 
@@ -231,7 +231,7 @@ function MyCodeBlock() {
 
 <span id="metadata-vs-render-facing-props-vs-prop-drilling"></span>
 
-## Metadata 与渲染 Props 及属性逐层透传的选型比对
+## Metadata 与渲染 props 及 prop 逐层透传的选型比对
 
 | 适用场景与数据特征                                                                      | 推荐选型通道                                                                                                                                 |
 | :-------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -246,39 +246,39 @@ function MyCodeBlock() {
 
 <span id="footguns"></span>
 
-## 常见问题
+## 避坑指南
 
 <span id="forgetting-that-metadata-can-be-undefined"></span>
 
 ### 遗漏处理 `metadata` 可能为 `undefined` 的边界情况
 
 ```ts
-// ⚠️ Crashes when no metadata was passed to the provider.
+// ⚠️ 没有向 Provider 传入 metadata 时会崩溃。
 const meta = useAIMarkdownMetadata<ChatMeta>();
 meta.onCopyCode(code);
 
-// ✅ Optional-chain.
+// ✅ 使用可选链。
 meta?.onCopyCode(code);
 
-// ✅ Or assert defensively.
+// ✅ 或者做防御性断言。
 if (!meta) throw new Error('ChatMeta is required for this component');
 ```
 
-正因如此，该 Hook 的返回类型被设计为 `TMetadata | undefined`。使用可选链（`?.`）调用的开销几乎为零；而忽视这一点则可能在调用方遗漏传递该 prop 时引发难以捉摸的运行时崩溃。
+正因如此，该 Hook 的返回类型被设计为 `TMetadata | undefined`。使用可选链调用的开销几乎为零；而忽视这一点则可能在调用方遗漏传递该 prop 时引发难以捉摸的运行时崩溃。
 
 <span id="stabilizing-metadata-when-you-dont-need-to"></span>
 
-### 何时使用 `useMemo`
+### 在不需要时稳定元数据
 
-是否稳定元数据引用，应根据订阅组件的开销判断。小型、低频的数据可以直接使用行内对象；如果依赖没有变化，`useMemo` 能复用对象，避免触发 Context 更新。
+是否稳定元数据引用，应根据订阅组件的开销判断。小型、低频的数据可以直接使用行内对象。记忆化的对象同样有用：字段没有变化时，它不会触发 Context 通知，即使订阅组件没有把 metadata 显式写进依赖数组。
 
 ```tsx
-// Inside your message component; include every reactive field in the dependencies.
+// 写在你的消息组件内；把每个响应式字段都放进依赖数组。
 const metadata = useMemo(() => ({ onCopy, messageId }), [onCopy, messageId]);
 <AIMarkdown content={content} metadata={metadata} />;
 ```
 
-依赖中的回调或 ID 变化时，`useMemo` 仍会生成新对象。如果回调在父组件每次渲染时重新创建，应按需要用 `useCallback` 稳定它。对于高频数据，可以传入稳定的外部 Store，并让组件只订阅所需状态。
+这不会屏蔽回调或 ID 的真实变化：任一依赖改变都会生成新的 Provider 值。如果回调在父组件每次渲染时重新创建，应按需要在其来源处稳定它。对于高频数据，可以传入稳定的外部 Store，并让组件只订阅所需状态。
 
 <span id="storing-huge-state-trees-in-metadata"></span>
 
@@ -286,17 +286,17 @@ const metadata = useMemo(() => ({ onCopy, messageId }), [onCopy, messageId]);
 
 库不检查 `metadata` 的内部字段，也不对它做深比较。引用改变时，Context 会通知订阅者；引用不变时不会因该值触发通知。因此：
 
-- 只要 `metadata` 的引用发生改变，所有调用了 `useAIMarkdownMetadata` 的组件均会接收到 Context 刷新通知，即便某个具体组件所读取的局部字段并未改变。
-- 常规聊天场景通常只需要少量回调和消息 ID。
-- 如果每次都传入新建的大型对话树，所有元数据订阅组件都会收到更新。保持引用不变可以减少通知，但不会提供字段级订阅。
+- 只要 `metadata` 的引用发生改变，所有读取 `metadata` 的组件均会接收到 Context 刷新通知，即便某个具体组件所读取的局部字段并未改变。
+- 对于典型的聊天元数据（几个回调、几个 ID），这**完全没有问题**。
+- 如果每次都传入新分配的、包含上万条消息的对话记录，所有元数据订阅组件都会观察到这次引用变化，即使它所选取的那条消息并未改变。传入同一个引用可以避免这次通知，但不会提供细粒度订阅。
 
-对于复杂的大型状态，建议让 `metadata` 保持精简（仅传递选择器 ID 或实体引用标识），将厚重的状态树交由专门的响应式状态库（Zustand、Jotai、Redux 或配合 `useSyncExternalStore` 的私有 Context）接管。
+对于复杂的大型状态，建议让 `metadata` 保持精简（选择器 / ID），将厚重的状态树交由专门的响应式状态库（Zustand、Jotai、Redux 或配合 `useSyncExternalStore` 的私有 Context）接管。
 
 <span id="calling-useaimarkdownmetadata-outside-a-custom-component"></span>
 
 ### 在自定义组件外部错误调用 `useAIMarkdownMetadata`
 
-在没有对应 Provider 的组件树外部调用该 Hook，会返回 `undefined`。请把读取逻辑放在 Markdown 内的自定义组件中，或直接从原始 state、props、Store 读取数据。
+只有在 `<AIMarkdown>` 组件树内部调用时，该 Hook 才会返回值。在树外调用（例如一个仅仅渲染在 `<AIMarkdown>` 旁边的兄弟组件），它返回 `undefined`。请把读取逻辑移到树内（作为自定义组件），或直接从原始来源（state、props、Store）读取同一份数据。
 
 <span id="stable-containers-and-live-subscriptions"></span>
 
@@ -330,13 +330,13 @@ function ProgressLabel() {
 }
 ```
 
-Store 方法的引用应保持稳定，相关字段未变时，快照也应保持相等。SSR 需要提供与客户端首次水合值一致的 `getServerSnapshot`。元数据负责传递稳定的 Store，具体更新由 Store 订阅处理。
+Store 方法的引用应保持稳定，相关字段未变时，快照也应保持相等。SSR 需要提供与客户端首次水合值一致的服务端快照。元数据负责传递稳定的 Store，具体更新由 Store 订阅处理。
 
 <span id="provider-boundaries-and-safe-application-data"></span>
 
 ## Provider 作用域边界与应用级安全数据流
 
-元数据属于最近的 Markdown Provider。组件不会仅因 `documentId` 相同就共享元数据；跨片段协调只共享引用和脚注信息。每个片段应显式传入所需上下文，或共享同一个外部 Store。
+元数据属于最近的 Markdown 实例的 Provider。位于该组件树之外的兄弟组件不会仅因 `documentId` 相同就能读取它。跨 chunk 协调共享的是引用数据，不会在 chunk 之间合并元数据。请显式地为每个 chunk 提供各自的消息数据，或共享同一个 Store 句柄。
 
 如果自定义引文组件将 `cite://42` 转换为从元数据中读取的真实跳转 URL，该转换操作发生在 Markdown 内置的 URL 清洗链路之后。因此，应用程序必须针对引文 Store 中取出的真实目标 URL 执行严格的链接安全校验。在 Markdown 安全关卡中放行自定义引文协议，仅代表该协议标记能够合法流经 Markdown 语法树；它绝不担保后续从外部应用状态中读取出来的任意数据是天然安全的。
 

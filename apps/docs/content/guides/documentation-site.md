@@ -32,7 +32,7 @@ New top-level guides and API guides are included automatically. Add their naviga
 
 ## Keep current versions accurate
 
-The [package requirements page](getting-started.md) names the current train. `pnpm version-packages <version>` updates that statement along with allowlisted React install and peer snippets in English and Chinese. Avoid repeating the train version in other introductory prose; link to the requirements page or the relevant peer table instead.
+The [package requirements page](getting-started.md) names the current train. `pnpm version-packages <version>` updates that statement on the English and Chinese pages, along with allowlisted React install and peer snippets in English and Chinese. Avoid repeating the train version in other introductory prose; link to the requirements page or the relevant peer table instead.
 
 `pnpm test:release-control` checks the requirements statement against the root manifest and the integration peer snippets against Mantine's manifest. It also exercises candidate-to-stable updates on the actual requirements page while keeping release history unchanged. These checks cover the version statements and peer snippets, not every API or external dependency requirement: review framework and Node requirements when their manifests change.
 

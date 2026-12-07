@@ -12,6 +12,7 @@ React and Vue share the parsing engine. Their component, styling and diagram int
 | Emoji                                 | Shortcodes such as `:smile:` are converted by the emoji transform                                   |
 | Paragraph line breaks                 | Source line breaks become hard breaks; this differs from renderers that join soft lines             |
 | CJK delimiters                        | CJK-aware emphasis and strikethrough parsing; typography still belongs to the framework/application |
+| CJK autolinks                         | A bare URL ends at fullwidth punctuation; see [CJK typography](cjk-typography.md)                   |
 | Raw HTML                              | Parsed through the guarded HTML path, then sanitized before framework rendering                     |
 
 These stages remain active when `enginePlugins` is an empty array. That prop selects the optional catalog below; it does not disable the base pipeline or sanitization.

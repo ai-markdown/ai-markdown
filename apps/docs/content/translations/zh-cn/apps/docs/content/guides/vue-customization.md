@@ -1,14 +1,14 @@
 # Vue 自定义渲染与样式定制
 
-控制视觉外观优先使用 CSS，构建可复用的 Vue 渲染器使用 `components` 映射，局部覆盖特定标签则使用具名元素插槽。这些机制属于 Vue 原生体系；React 的 `customComponents`、排版变体（typography variants）与上下文 Hooks 属于不同的接口契约。
+控制视觉外观优先使用 CSS，构建可复用的 Vue 渲染器使用 `components` 映射，局部覆盖特定标签则使用具名元素插槽。这些机制属于 Vue 原生体系；React 的 `customComponents`、排版变体（typography variants）与 Context Hooks 属于不同的接口契约。
 
 <span id="start-with-the-wrapper"></span>
 
-## 从外层容器开始
+## 从包装器开始
 
-导入 `@ai-markdown/vue/styles.css` 可以获得基础表格/代码块布局以及光标动画。直接在 `AIMarkdown` 上设置 `class` 或 `style` 可以控制根容器的样式，这些属性会自动透传到外层容器。该外层容器为光标建立了相对定位（relative positioning）上下文；改变其 `position` 属性可能会影响光标几何测量与定位计算。
+导入 `@ai-markdown/vue/styles.css` 可以获得基础表格/代码块布局以及光标动画。直接在 `AIMarkdown` 上设置 `class` 或 `style` 可以控制根包装器的样式，这些属性会自动透传到包装器。该包装器为光标建立了相对定位（relative positioning）上下文；改变其 `position` 属性可能会影响光标几何测量与定位计算。
 
-当应用程序自身已具备完整视觉样式规范时，该基础样式表为可选引入。KaTeX 的样式表需要独立引入。React 的 `--aim-*` 设计变量变量体系并非 Vue 的样式 API。
+当应用程序自身已具备完整视觉样式规范时，该基础样式表为可选引入。KaTeX 的样式表需要独立引入。React 的 `--aim-*` 设计 Token 参考并非 Vue 的样式 API。
 
 <span id="map-an-element-to-a-vue-component"></span>
 
@@ -37,7 +37,9 @@ export default defineComponent({
 });
 ```
 
-被映射的组件会接收清洗后的标准 HTML 属性，外加 `node`、`streaming` 和 `metadata`。请显式声明你所使用的上下文 props，避免它们作为未声明的透传属性意外掉落到最终生成的 DOM 元素上。默认插槽（default slot）包含了已完成转换的 Vue 子节点；请谨慎且有目的地透传相关属性。
+设为 `undefined` 的条目（例如 `{ a: enabled ? AppLink : undefined }`）不构成覆盖：该元素保持默认渲染。
+
+被映射的组件会接收清洗后的属性。上下文值 `node`、`streaming` 和 `metadata` 需要主动选用：渲染器只会把其中每一项传给将它声明为 prop 的组件，因此未声明的上下文值不会作为属性透传到 DOM 上。默认插槽（default slot）包含了已完成转换的 Vue 子节点；请谨慎且有目的地透传相关属性。
 
 <span id="override-an-element-with-a-scoped-slot"></span>
 
@@ -70,6 +72,6 @@ export default defineComponent({
 
 ## 保持明确的输出策略
 
-Markdown 文本不会被当作 Vue 模板进行二次解析编译。即使开发者放宽了 HTML 清洗规则，适配器也会主动拒绝事件监听属性（如 `onClick`）和底层 DOM 插入属性。自定义组件和插槽均被视为受信任的应用程序代码，因此其自身的渲染输出安全性完全由组件实现方负责。
+Markdown 文本不会被当作 Vue 模板进行二次解析编译。即使开发者放宽了 HTML 清洗规则，适配器也会主动拒绝事件属性和底层 DOM 插入属性。自定义组件和插槽均被视为受信任的应用程序代码，因此其自身的渲染输出安全性完全由组件实现方负责。
 
-关于共享清洗器与最终 URL 校验策略的详细说明，请参阅 [URL 清洗规范](url-sanitization.md)；关于 Vue 全部配置项接口，请参阅 [Vue Props 参考](../reference/vue.md#component-props)。在使用过程中请保持清洗规则 schema 与配置映射对象不可变（immutable）；当配置含义发生变更时，应通过替换整个新对象来进行更新。
+关于共享清洗器与最终 URL 校验策略的详细说明，请参阅 [URL 清洗规范](url-sanitization.md)；关于 Vue 全部配置项接口，请参阅 [Vue props 参考](../reference/vue.md#component-props)。在使用过程中请保持清洗规则 schema 与配置映射对象不可变（immutable）；当配置含义发生变更时，应通过替换整个新对象来进行更新。

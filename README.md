@@ -76,7 +76,7 @@ The five framework/shared packages track `latest`; the independently versioned h
 
 ## Vue adapter
 
-The Vue 3.5+ adapter is part of the stable 3.0.2 release train. See the [Vue README](./packages/vue/README.md) for components, SSR/hydration, cross-chunk references, slots and smooth streaming. Shared core/engine contracts and prerelease migration notes are documented in the [API contracts](https://ai-markdown.github.io/docs/guides/api/core-engine-contracts/).
+The Vue 3.5+ adapter has been stable since 3.0.0 and ships on the same release train as React. See the [Vue README](./packages/vue/README.md) for components, SSR/hydration, cross-chunk references, slots and smooth streaming. Shared core/engine contracts and prerelease migration notes are documented in the [API contracts](https://ai-markdown.github.io/docs/guides/api/core-engine-contracts/).
 
 ## Installation
 
@@ -108,19 +108,21 @@ Import `@ai-markdown/vue/styles.css` for base presentation. For math, also insta
 ```bash
 # pnpm (illustrative — the same applies to npm / yarn)
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
-         @mantine/core@^9 @mantine/code-highlight@^9 highlight.js@^11.11.2
+         @mantine/core@^9 @mantine/code-highlight@^9 highlight.js@^11.11.2 \
+         mermaid@^11.17.2
 ```
 
 ### Peer Dependencies
 
-| Peer                      | Required by                                       | Version                |
-| ------------------------- | ------------------------------------------------- | ---------------------- |
-| `react` / `react-dom`     | `react`, `react-mantine`                          | `^19.0.0`              |
-| `vue`                     | `vue`                                             | `^3.5.0`               |
-| `katex`                   | `react`, `vue`, `engine` (optional — for math)    | `^0.16.0 \|\| ^0.17.0` |
-| `@mantine/core`           | `react-mantine`                                   | `^9.0.0`               |
-| `@mantine/code-highlight` | `react-mantine`                                   | `^9.0.0`               |
-| `highlight.js`            | `react-mantine` (optional — highlight.js adapter) | `^11.11.2`             |
+| Peer                      | Required by                                                       | Version                             |
+| ------------------------- | ----------------------------------------------------------------- | ----------------------------------- |
+| `react` / `react-dom`     | `react`, `react-mantine`                                          | `^19.0.0`                           |
+| `vue`                     | `vue`                                                             | `^3.5.0`                            |
+| `katex`                   | `react`, `vue`, `engine` (optional — for math)                    | `^0.16.0 \|\| ^0.17.0 \|\| ^0.18.2` |
+| `mermaid`                 | `react`, `vue`, `react-mantine` (optional — for Mermaid diagrams) | `^11.17.2`                          |
+| `@mantine/core`           | `react-mantine`                                                   | `^9.0.0`                            |
+| `@mantine/code-highlight` | `react-mantine`                                                   | `^9.0.0`                            |
+| `highlight.js`            | `react-mantine` (optional — highlight.js adapter)                 | `^11.11.2`                          |
 
 > `katex` is an **optional peer**, declared by `react`, `vue` and `engine` (the engine owns the `rehype-katex` step; applications import CSS). It ships transitively via `rehype-katex`, so hoisted installations resolve `'katex/dist/katex.min.css'` automatically. Strict-isolation installers (yarn PnP, `pnpm --node-linker=isolated`) must install it explicitly, in your own app — not alongside the engine. Skip this only if you never render math.
 
@@ -321,7 +323,7 @@ graph TD
 ```
 ````
 
-The Mantine integration renders this as an interactive SVG with dark/light theme switching, a source toggle, copy button, and "open in new window" — no extra setup. The `mermaid` package is a direct dependency of `@ai-markdown/react-mantine`.
+The Mantine integration renders this as an interactive SVG with dark/light theme switching, a source toggle, copy button, and "open in new window" . `mermaid` is an optional peer of `@ai-markdown/react-mantine`: install `mermaid@^11.17.2` to use it.
 
 ### CJK text with auto pangu spacing
 

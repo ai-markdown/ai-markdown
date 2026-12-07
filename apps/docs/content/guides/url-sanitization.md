@@ -12,24 +12,24 @@ These stages have different outputs. A schema rejection can remove an attribute 
 LLM-emitted URL string
         │
         ▼
-┌────────────────────────────────────┐
+┌─────────────────────────────────────┐
 │ Gate 1: rehype-sanitize schema      │  Per-protocol allowlist
 │  • protocols.href / .src / .cite    │
 │  • runs FIRST (in the rehype chain, │
-│    during parseStage)               │
+│    during transformStage)           │
 │  • drops the URL if its protocol    │
 │    isn't on the allowlist           │
-└────────────────────────────────────┘
+└─────────────────────────────────────┘
         │
         ▼
-┌────────────────────────────────────┐
+┌─────────────────────────────────────┐
 │ Gate 2: urlTransform                │  Per-attribute rewriter
-│  • receives (url, key, node)         │
-│  • runs SECOND (at render time, in   │
-│    renderHastSubtree)                │
-│  • returns the rewritten URL, or     │
-│    '' / null / undefined to drop     │
-└────────────────────────────────────┘
+│  • receives (url, key, node)        │
+│  • runs SECOND (at render time, in  │
+│    buildTransform)                  │
+│  • returns the rewritten URL, or    │
+│    '' / null / undefined to drop    │
+└─────────────────────────────────────┘
         │
         ▼
   Rendered <a>/<img>/etc.
@@ -37,7 +37,7 @@ LLM-emitted URL string
 
 **Both** gates must permit a URL for it to render. Allowing only one is the most common mistake — see [Footguns](#footguns).
 
-> The ordering above is the **actual execution order** inside the pipeline: `rehype-sanitize` runs as part of the rehype plugin chain (`MarkdownContent.tsx`), and `urlTransform` runs later, during per-attribute traversal in `renderHastSubtree`. The numbering reflects the order URLs actually traverse, not just a conceptual layering.
+> The ordering above is the **actual execution order** inside the pipeline: `rehype-sanitize` runs as part of the rehype plugin chain (the engine's `pluginChain.ts`) when `transformStage` runs that chain. `urlTransform` runs later, at render time, in the engine's `buildTransform` tree visitor (`markdown/transform.ts`). React calls that visitor from `renderHastSubtree`; Vue calls it from its render step (`render.ts`). The numbering reflects the order URLs actually traverse, not just a conceptual layering.
 
 ### Default allowlist
 
@@ -317,9 +317,9 @@ if (def) {
 
 The helper has no try/catch. A throw propagates uncaught to the call site. This is intentional — module-scope use means a thrown error surfaces at startup, which is the correct failure mode. But if you call `extendSanitizeSchema` from a render path (don't), a throw will crash the component.
 
-### Forgetting that arrays in the schema are `readonly`-typed but mutable at runtime
+### Assuming every schema field is present
 
-The helper returns the upstream `Schema` shape, whose fields can be optional. A TypeScript error about a possibly undefined `protocols` or `href` requires initialization or a justified non-null assertion. It is unrelated to readonly typing: `!` removes `null`/`undefined` from the expression's type and cannot make a readonly array mutable.
+The draft has the upstream `Schema` type from `hast-util-sanitize`. Every field in that type is optional and may be `null`, and so is each list inside `protocols`. The arrays are not `readonly`: the type uses plain `Array`, and the draft is a mutable deep clone. (The library's own default is deep-frozen, but the modifier never receives it.) So a TypeScript error about a possibly undefined `protocols` or `href` is about optional fields. Fix it with initialization or a justified non-null assertion.
 
 ```ts
 const SCHEMA = extendSanitizeSchema((draft) => {

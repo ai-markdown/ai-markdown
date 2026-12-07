@@ -142,7 +142,7 @@ const MultiVariantTypography: AIMarkdownTypographyComponent = ({ children, fontS
 <AIMarkdown content={c} Typography={MultiVariantTypography} variant="prose" />
 ```
 
-The `variant` prop is typed as `'default' | (string & {})` — literal `'default'` plus any string. Pass anything you want; the type system stays helpful for IDE autocompletion of your own variants without locking out arbitrary values.
+The `variant` prop is typed as `'default' | (string & {})` — literal `'default'` plus any string. Pass anything you want; the type keeps `'default'` in IDE autocompletion without locking out arbitrary values.
 
 ---
 

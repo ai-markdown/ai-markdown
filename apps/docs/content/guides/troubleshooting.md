@@ -24,7 +24,7 @@ The sanitizer may reject the protocol before `urlTransform` runs, or the final t
 
 ## The streaming cursor is hidden
 
-The measured cursor hides for unsupported tails such as code, math and images, or an invisible definition whose rendered text is elsewhere. It does not attach to an earlier paragraph to create the appearance of progress. React requires an explicit cursor component; Vue enables its cursor by default. Check [React cursor](streaming-cursor.md) or [Vue cursor behavior](../reference/vue.md#cursor-behavior).
+The measured cursor hides for unsupported tails such as code, math and completed images, or an invisible definition whose rendered text is elsewhere. An unfinished image's "Generating…" pill is text, so the cursor shows after that label instead. It does not attach to an earlier paragraph to create the appearance of progress. React requires an explicit cursor component; Vue enables its cursor by default. Check [React cursor](streaming-cursor.md) or [Vue cursor behavior](../reference/vue.md#cursor-behavior).
 
 ## Server HTML and hydration differ
 

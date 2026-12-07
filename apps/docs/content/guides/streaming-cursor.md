@@ -65,7 +65,7 @@ Detection is deliberately conservative: if the content tail can't anchor a curso
 | A streaming link-reference definition (`[label]: …` at the tail)          | Renders nothing — there is no glyph to point at                                                                                                                                                |
 | A streaming footnote definition whose footer entry lives in another chunk | Under cross-chunk coordination the aggregate footer belongs to the last chunk; the cursor cannot truthfully point into another chunk's DOM                                                     |
 
-Everything else — paragraphs, headings, list items, table cells, blockquotes, definition lists, inline formatting — anchors normally.
+Everything else — paragraphs, headings, list items, table cells, blockquotes, definition lists, inline formatting — anchors normally. This includes an unfinished image: its "Generating…" pill (`span.aimd-image-generating`) is a `span` with text, so the cursor sits after the label. It hides once the finished `img` replaces the pill.
 
 ### Definition-aware anchoring (2.2.1+)
 
@@ -152,6 +152,6 @@ The indicator renders inside a zero-height, `pointer-events: none` overlay. If y
 
 The shell locates the rendered content through its DOM parent. Preserve a real wrapper around the content and cursor siblings; a Fragment or `display: contents` changes the geometry assumptions even if ordinary Markdown still looks correct. Keep the cursor in the same content scope and avoid placing toolbars after the Markdown where a tail walk could mistake them for document content.
 
-To check positioning, use paragraphs that wrap, a heading-to-paragraph transition, RTL text, a final emoji, an asynchronous font load, and a streaming footnote. Also verify the deliberate hidden states: empty text, a code fence, math, and a final image. A hidden cursor in these states does not imply the request ended; the message's status UI owns that information.
+To check positioning, use paragraphs that wrap, a heading-to-paragraph transition, RTL text, a final emoji, an asynchronous font load, and a streaming footnote. Also verify the deliberate hidden states: empty text, a code fence, math, and a final completed image. An unfinished image's pill is not one of them. A hidden cursor in these states does not imply the request ended; the message's status UI owns that information.
 
 The built-in stall clock measures DOM activity under the content root, not transport health. Use your request state for errors, cancellation, and retries; a five-second spinner cannot distinguish those outcomes.

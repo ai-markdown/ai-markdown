@@ -113,7 +113,9 @@ const components = {
 </template>
 ```
 
-For built-in loading and error feedback, register `MarkdownImage` from the adapter’s `/components/image` entry and import `/components/styles.css`. To translate the chip, register `createMarkdownImage({ labels: { generating: '生成中…' } })` as the image component. Its `placeholder` icon option also applies during generation. The rich component exposes `.aimd-image[data-status="generating"]` during SSR.
+For built-in loading and error feedback, register `MarkdownImage` from the adapter’s `/components/image` entry and import `/components/styles.css`. To translate the chip, register `createMarkdownImage({ labels: { generating: '生成中…' } })` as the image component. Its `placeholder` icon option also applies during generation. The rich component exposes `.aimd-image[data-status="generating"]` during SSR. The default pill is `.aimd-image-generating`, styled by the adapter's own styles.
+
+The marker travels as `data-status` through the sanitizer. A `sanitizeSchema` that is not derived with `extendSanitizeSchema`, or that replaces the `img` allowlist, drops it, and an unfinished frame then renders an `img` without `src`.
 
 ### Interactions with the streaming optimizations
 
@@ -149,12 +151,20 @@ The library enables SmartyPants by default, which converts straight quotes to cu
 
 ### Auto-link bare URLs that the model emitted without `<…>`
 
-GFM already auto-links `https://…` in paragraph text. But some model outputs include URLs glued to surrounding punctuation (`see https://example.com.`) that GFM splits awkwardly. A preprocessor can rewrite these into explicit autolinks:
+GFM already auto-links `https://…` in paragraph text, and the engine ends such a link at fullwidth punctuation (`见 https://example.com，然后` links `https://example.com` only), so CJK text needs no preprocessor for this. Some model outputs glue a URL to ASCII punctuation (`see https://example.com.`) in a way GFM splits awkwardly. A preprocessor can rewrite these into explicit autolinks:
 
 ```ts
-const explicitAutolinks: AIMDContentPreprocessor = (content) =>
-  content.replace(/(?<![<\(\[\w])(https?:\/\/[^\s<>"]+?)(?=[.,;:?!]?(?:\s|$))/g, '<$1>');
+// The marks the engine ends a bare URL at. An explicit `<…>` autolink is taken as written,
+// so the rewrite has to stop at them too.
+const FULLWIDTH = '。．，、？！：；（）【】「」『』〈〉《》“”‘’';
+const BARE_URL = new RegExp(
+  `(?<![<\\(\\[\\w])(https?:\\/\\/[^\\s<>"${FULLWIDTH}]+?)(?=[.,;:?!]?(?:\\s|$)|[${FULLWIDTH}])`,
+  'g'
+);
+const explicitAutolinks: AIMDContentPreprocessor = (content) => content.replace(BARE_URL, '<$1>');
 ```
+
+Without the fullwidth marks in both places, `见 https://example.com，然后` becomes `<https://example.com，然后>`, and the comma and the words after it join the link.
 
 ### Convert `\n\n\n+` (too many blank lines) to standard paragraph breaks
 
@@ -201,7 +211,7 @@ Compose by ordering, not by combining functions inside one preprocessor — this
 
 ## Reference stability
 
-`contentPreprocessors` is a **`WARN_ONLY`** prop in the stability firewall (see [streaming and performance → the function-valued exception](streaming-and-performance.md#the-function-valued-exception-urltransform-contentpreprocessors)): a function array cannot be deep-compared, so there is no deep-equal safety net. An inline array is a fresh identity every render — it re-runs preprocessing on a parent render even when source text is unchanged; downstream work is invalidated when the resulting string or other dependencies actually change; development builds warn after a few identity flips. Use a stable module binding for fixed transforms, or `useMemo`/`useCallback` with complete dependencies for dynamic ones:
+`contentPreprocessors` is a **`WARN_ONLY`** prop in the stability firewall (see [streaming and performance → the function-valued exception](streaming-and-performance.md#the-function-valued-exception-urltransform-contentpreprocessors)): a function array cannot be deep-compared, so there is no deep-equal safety net. An inline array is a fresh identity every render — it re-runs preprocessing on a parent render even when source text is unchanged; downstream work is invalidated when the resulting string or other dependencies actually change; development builds warn after a few identity flips within a short window. Use a stable module binding for fixed transforms, or `useMemo`/`useCallback` with complete dependencies for dynamic ones:
 
 ```ts
 // ✅ Stable identity — the chain runs only when `content` changes.

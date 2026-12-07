@@ -504,7 +504,7 @@ Known cost: within one context, group invalidation is not isolated — one group
 
 ### Re-implementing the pipeline
 
-Don't fork `MarkdownContent` or the remark/rehype plugin chain. The the React adapter's pipeline is the value you're building on; bypassing it loses cross-chunk coordination, block memoization, LaTeX preprocessing, sanitization, and CJK handling. Compose at the public extension points instead.
+Don't fork `MarkdownContent` or the remark/rehype plugin chain. The React adapter's pipeline is the value you're building on; bypassing it loses cross-chunk coordination, block memoization, LaTeX preprocessing, sanitization, and CJK handling. Compose at the public extension points instead.
 
 ### Trying to inject engine plugins
 
