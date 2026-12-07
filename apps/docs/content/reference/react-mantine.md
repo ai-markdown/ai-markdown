@@ -11,7 +11,7 @@ Parsing, URL policy, metadata, and cross-chunk references remain engine/React ad
 - **Mantine typography** -- markdown content is wrapped in Mantine's `<Typography>` so it inherits the active theme's font family, line height, and color tokens
 - **Syntax highlighting** -- code blocks render via `@mantine/code-highlight` with the adapter you provide (highlight.js or Shiki), with language-labelled tabs, expand/collapse, and optional language detection for unlabelled blocks through `@ai-markdown/code-language-detector`
 - **Mermaid diagrams** -- fenced `mermaid` code blocks render as interactive SVG diagrams with dark/light theme support, source toggle, copy, and open-in-new-window
-- **JSON pretty-print** -- fenced `json` code blocks are validated and formatted with 2-space indent while retaining numeric tokens, duplicate keys, and key order; string values that are themselves JSON documents (an object or array — the tool-call transcript shape) are expanded too, primitive-looking strings (`"true"`, `"123"`) are left as written
+- **JSON pretty-print** -- fenced `json` code blocks are validated and formatted with 2-space indent while retaining numeric tokens, duplicate keys, and key order; string values that are themselves JSON documents (an object or array — the tool-call transcript shape) are expanded too, recursively; primitive-looking strings (`"true"`, `"123"`) are left as written
 - **Automatic color scheme** -- follows the active `MantineProvider`; under `auto` the system preference is read on the first client frame (server output is light), and the result is forwarded to the core renderer when no explicit `colorScheme` prop is supplied
 - **Mantine-scoped CSS** -- extra-styles wrapper overrides Mantine spacing/font-size custom properties to use relative `em` units, giving consistent scaling at any base font size
 
@@ -31,7 +31,7 @@ All React adapter features (GFM, LaTeX math, CJK support, streaming, metadata co
 
 ## Compatibility
 
-|                |                                                                                                          |
+| Item           | Requirement                                                                                              |
 | -------------- | -------------------------------------------------------------------------------------------------------- |
 | Mantine        | `@mantine/core` ^9 and `@mantine/code-highlight` ^9 (peer dependencies)                                  |
 | highlight.js   | ^11.11.2 (optional peer; never imported by the package — needed only for Mantine's highlight.js adapter) |
@@ -56,10 +56,10 @@ yarn add @ai-markdown/react-mantine @ai-markdown/react
 The commands above add the integration and its React peer. For a new React application, also install the UI peers and KaTeX for the math example:
 
 ```bash
-pnpm add react@^19 react-dom@^19 @mantine/core@^9 @mantine/code-highlight@^9 highlight.js@^11.11.2 katex
+pnpm add react@^19 react-dom@^19 @mantine/core@^9 @mantine/code-highlight@^9 highlight.js@^11.11.2 katex mermaid@^11.17.2
 ```
 
-Mantine uses the React adapter and does not depend directly on shared core. Vue applications use the [Vue adapter](vue.md); this integration provides React components only.
+Mantine builds on the React adapter, which stays a peer. It depends directly on `@ai-markdown/core` and `@ai-markdown/engine` for the code-block logic and types it shares with the other adapters; the package manager installs both. Vue applications use the [Vue adapter](vue.md); this integration provides React components only.
 
 ### Peer Dependencies
 
@@ -70,11 +70,12 @@ Mantine uses the React adapter and does not depend directly on shared core. Vue 
   "@ai-markdown/react": "^3.6.2",
   "@mantine/core": "^9.0.0",
   "@mantine/code-highlight": "^9.0.0",
-  "highlight.js": "^11.11.2"
+  "highlight.js": "^11.11.2",
+  "mermaid": "^11.17.2"
 }
 ```
 
-`highlight.js` is declared optional (`peerDependenciesMeta`). The package contains no import of it, so a build without it succeeds; install it only for Mantine's highlight.js adapter. Language auto-detection does not use it: it runs on `@ai-markdown/code-language-detector`, which is a regular dependency and installs with the package.
+`mermaid` is declared optional (`peerDependenciesMeta`): install it when you use the default entry or the Mermaid fallback, and omit it when you use only the independent entry with another engine. `highlight.js` is declared optional as well: the package contains no import of it, so a build without it succeeds; install it only for Mantine's highlight.js adapter. Language auto-detection does not use it: it runs on `@ai-markdown/code-language-detector`, which is a regular dependency and installs with the package.
 
 ### CSS Dependencies
 

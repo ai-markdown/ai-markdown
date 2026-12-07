@@ -15,7 +15,7 @@ The React adapter owns the React lifecycle, context hooks, document coordination
 - **GFM** -- tables, strikethrough, task lists, autolinks via `remark-gfm`
 - **LaTeX math** -- inline and display math rendered with KaTeX; smart preprocessing handles currency `$` signs, bracket delimiters (`\[...\]`, `\(...\)`), pipe escaping, and mhchem commands
 - **Emoji** -- shortcode support (`:smile:`) via `remark-emoji`
-- **CJK-friendly** -- CJK-aware emphasis/strikethrough parsing, optional pangu spacing, and configurable fonts; source line breaks still become `<br>`
+- **CJK-friendly** -- CJK-aware emphasis/strikethrough parsing, bare URLs that end at fullwidth punctuation, optional pangu spacing, and configurable fonts; source line breaks still become `<br>`
 - **Extra syntax** -- highlight (`==text==`), definition lists
 - **Display optimizations** -- SmartyPants typography, pangu CJK spacing, HTML comment removal
 - **Streaming-aware** -- built-in `streaming` flag propagated via context for custom components
@@ -38,10 +38,10 @@ The React adapter owns the React lifecycle, context hooks, document coordination
 
 ## Compatibility
 
-|                |                                                                                                                                                                                                                                                              |
+| Item           | Requirement                                                                                                                                                                                                                                                  |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | React          | ^19.0.0 (`react`, `react-dom` peer dependencies)                                                                                                                                                                                                             |
-| KaTeX          | `^0.16` or `^0.17` (optional peer — only if you render math)                                                                                                                                                                                                 |
+| KaTeX          | `^0.16`, `^0.17` or `^0.18.2` (optional peer — only if you render math)                                                                                                                                                                                      |
 | Node           | `>=22.12.0` (`engines.node`)                                                                                                                                                                                                                                 |
 | Module formats | ESM and CJS, TypeScript types for both, `sideEffects` declared                                                                                                                                                                                               |
 | Runtimes       | Browser, Node, edge/workers; server rendering via `renderToString`, and the bundle keeps its `"use client"` directive for React Server Components apps — see [Streaming & performance](https://ai-markdown.github.io/docs/guides/streaming-and-performance/) |
@@ -68,11 +68,12 @@ The React adapter declares both `@ai-markdown/core` and `@ai-markdown/engine` as
 {
   "react": "^19.0.0",
   "react-dom": "^19.0.0",
-  "katex": "^0.16.0 || ^0.17.0 || ^0.18.2"
+  "katex": "^0.16.0 || ^0.17.0 || ^0.18.2",
+  "mermaid": "^11.17.2"
 }
 ```
 
-`katex` is optional. For a new application using the math examples, also run `pnpm add react@^19 react-dom@^19 katex`; declare KaTeX directly when importing its CSS.
+`katex` and `mermaid` are optional. Install `mermaid` when you register the default rich code block, which renders Mermaid diagrams. For a new application using the math examples, also run `pnpm add react@^19 react-dom@^19 katex`; declare KaTeX directly when importing its CSS.
 
 ### CSS Dependencies
 
@@ -308,7 +309,7 @@ const SCHEMA = extendSanitizeSchema((s) => {
 
 Both `urlTransform` and `sanitizeSchema` participate in the per-block memo cache, but they are stabilized **asymmetrically**:
 
-- **`urlTransform`** is tracked by identity only. A new function reference every render flushes the cache. Callers MUST supply a stable reference (module scope or `useMemo`).
+- **`urlTransform`** is tracked by identity only. A new function reference every render flushes the whole document's memo cache. Callers MUST supply a stable reference (module scope or `useMemo`).
 - **`sanitizeSchema`** is tracked by identity AND additionally stabilized internally via a deep-equal safety net (`useStableValue`). An inline-but-deep-equal schema still works, just with a one-time deep compare on each render — cheaper than a cache flush but not free.
 
 Why the asymmetry: function identity can't be deep-compared (two closures with identical bodies are always non-equal), so for `urlTransform` only the call-site can produce a stable reference. `sanitizeSchema` is plain data, so a deep compare is meaningful and serves as a guardrail for callers who forget the module-scope rule.
@@ -489,7 +490,7 @@ import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
 />;
 ```
 
-A cursor belongs outside the source string. Appending a decorative character to Markdown breaks the append-only relationship between frames and can corrupt code or math text. The built-in cursor uses a DOM overlay and hides for unsupported tails such as code, math, and images.
+A cursor belongs outside the source string. Appending a decorative character to Markdown breaks the append-only relationship between frames and can corrupt code or math text. The built-in cursor uses a DOM overlay and hides for unsupported tails such as code, math, and completed images. An unfinished image's "Generating…" pill is text, so the cursor follows that label.
 
 For paced presentation, replace the renderer with `AIMarkdownSmoothStream`, or pass `useSmoothStream({ content, streaming })` into a custom wrapper. The source may finish before the visible text has drained; the returned streaming flag remains true during that drain. Existing text snaps on mount, replacements snap after the sync effect, and only real backlog rounds produce drain callbacks.
 
@@ -593,10 +594,10 @@ State is deliberately split across five per-system contexts (document, metadata,
 
 - `useAIMarkdownState()`, `useAIMarkdownTheme()`, `useAIMarkdownDocument()`, `useAIMarkdownBehaviors()`, `useAIMarkdownMetadata<T>()` -- the five narrow hooks
 - `useAIMarkdown()` -- the aggregate (subscribes to all five contexts)
-- `useDocumentRegistry()`
+- `useDocumentRegistry()` -- access to the cross-chunk document registry
 - `useSmoothStream()` -- typewriter pacing as a hook; returns a props-shaped `{ content, streaming, flush }` that spreads into any wrapper
 - `useDocumentSmoothStream()` -- `useSmoothStream` plus document turn-taking (`waiting` reserves an empty slot before input): pass a `documentId` and, under `<AIMarkdownDocuments>`, chunks reveal in mount order (one typewriter, one cursor); degrades to plain `useSmoothStream` without one
-- `useStableValue()`
+- `useStableValue()` -- keeps a value's reference stable
 - `useStableRecord()` -- the stability firewall, for wrapper authors
 
 ### Factories

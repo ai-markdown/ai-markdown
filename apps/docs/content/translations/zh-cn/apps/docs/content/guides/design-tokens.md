@@ -1,20 +1,20 @@
-# React CSS 设计变量
+# React CSS 设计 Token
 
-本页介绍 React 默认排版样式中的 CSS 设计变量（design tokens）。Vue 基础样式和 Mantine 组件使用各自的样式规则。参见 [Vue 指南](../reference/vue.md#minimal-component)和[安装配置](getting-started.md)。
+这些 `--aim-*` 设计 Token 属于 React 的排版样式表。Vue 的基础样式表和 Mantine 的呈现有各自独立的样式契约。参见 [Vue 指南](../reference/vue.md#minimal-component)和[安装配置](getting-started.md)。
 
-React 默认样式通过 CSS 自定义属性控制间距、字号、字重、颜色和公式大小。覆盖这些变量即可接入应用的设计系统，同时保留内置元素样式。Mantine 使用自己的排版组件和 Mantine CSS 变量，不适用本页的默认样式约定。
+React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号、标题层级、颜色和数学公式的设置。覆盖这些属性即可让 Markdown 适配你的设计系统，同时保留内置的元素规则。这些变量属于 React 适配器的默认样式表；Mantine 使用自己的排版组件和限定作用域的 Mantine 变量。
 
-大多数尺寸根据组件的 `fontSize` 计算，便于让不同字号的界面保持相同的排版比例。但并非所有长度都随它缩放：圆角使用固定 `rem`，部分边框和内边距使用 `px`。以下列出变量默认值、适用元素和覆盖规则。
+大多数尺寸由实例的 `fontSize` 推导而来，因此紧凑的消息和字号更大的文章可以使用相同的比例，无需维护多份样式表。但这并不意味着所有 CSS 长度都会缩放：默认圆角使用 `rem`，若干边框和行内内边距使用像素。本指南列出各变量的实际默认值、使用它们的元素，以及决定覆盖是否生效的层叠规则。
 
-<span id="token-anchor-aim-font-size-root"></span>
+<span id="token-anchor---aim-font-size-root"></span>
 
 ## 根字号：`--aim-font-size-root`
 
 所有间距、字号以及标题变量均严格锚定于 `--aim-font-size-root`，该变量由 React 渲染器根据组件的 `fontSize` prop 自动注入。默认排版变体的变量均定义为 `calc(var(--aim-font-size-root) * k)` 公式——这意味着**更改 `fontSize` 会按比例联动缩放所有基于根变量计算的尺寸**。
 
 ```tsx
-<AIMarkdown content={c} fontSize="0.875rem" /> // 14px-ish — root-token dimensions scale down
-<AIMarkdown content={c} fontSize="1.125rem" /> // 18px-ish — root-token dimensions scale up
+<AIMarkdown content={c} fontSize="0.875rem" /> // 约 14px——基于根变量的尺寸随之缩小
+<AIMarkdown content={c} fontSize="1.125rem" /> // 约 18px——基于根变量的尺寸随之放大
 ```
 
 你仅在需要进行非等比调整时才需要显式覆盖具体单个变量（例如：希望间距更紧凑但字号保持不变、或者加大 H1 字号但正文保持原样等）。
@@ -52,13 +52,13 @@ React 默认样式通过 CSS 自定义属性控制间距、字号、字重、颜
 
 ### 字号阶梯（行内字号）
 
-| 变量名称             | 默认计算公式                              | 使用此变量的元素                        |
-| :------------------- | :---------------------------------------- | :-------------------------------------- |
-| `--aim-font-size-xs` | `calc(var(--aim-font-size-root) * 0.75)`  | 行内代码与代码块、键盘按键 `<kbd>` 标签 |
-| `--aim-font-size-sm` | `calc(var(--aim-font-size-root) * 0.875)` | 表格标题 caption、表头 th 以及单元格 td |
-| `--aim-font-size-md` | `calc(var(--aim-font-size-root) * 1)`     | 正文文本                                |
-| `--aim-font-size-lg` | `calc(var(--aim-font-size-root) * 1.125)` | 引用块文本                              |
-| `--aim-font-size-xl` | `calc(var(--aim-font-size-root) * 1.25)`  | 备选字号变量；默认无内置元素直接使用    |
+| 变量名称             | 默认计算公式                              | 使用此变量的元素                     |
+| :------------------- | :---------------------------------------- | :----------------------------------- |
+| `--aim-font-size-xs` | `calc(var(--aim-font-size-root) * 0.75)`  | 行内代码与代码块、键盘按键标签       |
+| `--aim-font-size-sm` | `calc(var(--aim-font-size-root) * 0.875)` | 表格标题、表头与单元格               |
+| `--aim-font-size-md` | `calc(var(--aim-font-size-root) * 1)`     | 正文文本                             |
+| `--aim-font-size-lg` | `calc(var(--aim-font-size-root) * 1.125)` | 引用块文本                           |
+| `--aim-font-size-xl` | `calc(var(--aim-font-size-root) * 1.25)`  | 备选字号变量；默认无内置元素直接使用 |
 
 <span id="heading-sizes"></span>
 
@@ -92,7 +92,7 @@ React 默认样式通过 CSS 自定义属性控制间距、字号、字重、颜
 | :------------------------- | :------- | :----------------------------------------------------------------------------------------------- |
 | `--aim-font-weight-strong` | `700`    | 所有标题（通过 `--aim-h*-font-weight` 间接引用）、`<th>` 表头——`<strong>` 则保留浏览器的默认粗体 |
 
-可改为 `500` 或 `600`，同时调整所有使用该变量的标题和表头字重。
+调低到 `500` 或 `600` 可以让视觉层级更轻。这一个变量通常是影响最大的覆盖项。
 
 <span id="katex"></span>
 
@@ -106,12 +106,12 @@ React 默认样式通过 CSS 自定义属性控制间距、字号、字重、颜
 
 ### 其它杂项样式
 
-| 变量名称                      | 默认取值                  | 使用此变量的元素                            |
-| :---------------------------- | :------------------------ | :------------------------------------------ |
-| `--aim-line-height`           | `1.55`                    | 正文段落与代码块的基础行高                  |
-| `--aim-radius-sm`             | `0.25rem`                 | 代码块、键盘按键 `<kbd>` 与引用块的圆角弧度 |
-| `--aim-font-family-monospace` | 系统等宽字体栈            | `<code>`、`<pre>`                           |
-| `--aim-font-family-headings`  | `inherit`（继承正文字体） | 所有标题（覆盖此项可使标题字体区别于正文）  |
+| 变量名称                      | 默认取值                  | 使用此变量的元素                           |
+| :---------------------------- | :------------------------ | :----------------------------------------- |
+| `--aim-line-height`           | `1.55`                    | 正文段落与代码块的基础行高                 |
+| `--aim-radius-sm`             | `0.25rem`                 | 代码块、键盘按键与引用块的圆角弧度         |
+| `--aim-font-family-monospace` | 系统等宽字体栈            | `<code>`、`<pre>`                          |
+| `--aim-font-family-headings`  | `inherit`（继承正文字体） | 所有标题（覆盖此项可使标题字体区别于正文） |
 
 <span id="colors-light"></span>
 
@@ -135,7 +135,7 @@ React 默认样式通过 CSS 自定义属性控制间距、字号、字重、颜
 
 ### 深色模式色彩（Dark）
 
-变量名称完全一致，声明在 `.aim-typography-root.dark` 选择器上。根据当前生效的类名自动应用对应的色彩方案。
+变量名称完全一致，声明在 `.aim-typography-root.dark` 选择器上。根据当前生效的类名自动应用对应的配色方案。
 
 ```css
 .aim-typography-root.dark {
@@ -185,7 +185,7 @@ React 默认样式通过 CSS 自定义属性控制间距、字号、字重、颜
 .aim-typography-root.default {
   --aim-h1-font-weight: 800;
   --aim-h2-font-weight: 700;
-  --aim-font-weight-strong: 600; /* doesn't override per-heading weights above */
+  --aim-font-weight-strong: 600; /* 不会覆盖上面按级别设置的标题字重 */
 }
 ```
 
@@ -226,7 +226,7 @@ React 默认样式通过 CSS 自定义属性控制间距、字号、字重、颜
 }
 ```
 
-父级包裹容器 `<div className="chat-message">` 既可以来自你自己的业务布局组件，也可以通过 [自定义 Typography 排版组件](custom-typography.md) 注入。
+父级包装器 `<div className="chat-message">` 既可以来自你自己的业务布局组件，也可以通过 [自定义 Typography 排版组件](custom-typography.md) 注入。
 
 ---
 
@@ -234,21 +234,21 @@ React 默认样式通过 CSS 自定义属性控制间距、字号、字重、颜
 
 ## 接口稳定性契约
 
-| 规范层面                                | 次版本（Minor 版本）升级下的稳定性保证                        |
-| :-------------------------------------- | :------------------------------------------------------------ |
-| 变量**名称**（如 `--aim-spacing-md`）   | 保证严格稳定。任何废弃、移除或更名均需触发主版本（Major）升级 |
-| 变量**职责**（变量注入的具体 CSS 属性） | 保证严格稳定                                                  |
-| 默认**取值**（乘数系数、基准色彩）      | 随着视觉设计规范的演进，在次版本更新中可能会有细微调整        |
+| 规范层面                                | 次版本（Minor 版本）升级下的稳定性保证           |
+| :-------------------------------------- | :----------------------------------------------- |
+| 变量**名称**（如 `--aim-spacing-md`）   | 稳定。移除或更名需要主版本（Major）升级          |
+| 变量**职责**（变量注入的具体 CSS 属性） | 保证严格稳定                                     |
+| 默认**取值**（乘数系数、基准色彩）      | 随着视觉设计规范的演进，在次版本更新中可能会调整 |
 
 如果你的应用严格依赖某一特定的像素或绝对尺寸，**请显式覆盖该变量**，而不要隐式依赖默认值。显式覆盖能将该数值永久锁定为你的业务规范，不受未来官方默认值迭代的影响。
 
 ```css
-/* ⚠️ Trusting the default — may drift under minor bumps. */
+/* ⚠️ 依赖默认值——次版本升级时可能变化。 */
 .my-app h1 {
-  /* assumes default --aim-h1-font-size is 2.125rem */
+  /* 假定默认的 --aim-h1-font-size 为 2.125rem */
 }
 
-/* ✅ Locked explicitly — survives any default shift. */
+/* ✅ 显式锁定——不受默认值变化影响。 */
 .aim-typography-root.default {
   --aim-h1-font-size: 2rem;
 }
@@ -263,37 +263,37 @@ React 默认样式通过 CSS 自定义属性控制间距、字号、字重、颜
 CSS 自定义属性变量打包在以下独立样式文件中：
 
 ```text
-@ai-markdown/react/typography/default.css   # default variant only
-@ai-markdown/react/typography/all.css       # every shipped variant
+@ai-markdown/react/typography/default.css   # 仅 default 变体
+@ai-markdown/react/typography/all.css       # 所有内置变体
 ```
 
 根据应用的打包策略按需引入对应文件：
 
 ```ts
 import '@ai-markdown/react/typography/default.css';
-// or
+// 或
 import '@ai-markdown/react/typography/all.css';
 ```
 
-如果你编写了 [自定义 Typography 组件](custom-typography.md)，你也可以编写自己的 CSS 文件并在自定义根选择器上声明这些变量（或完全属于你自己的变量体系）。当你彻底替换了排版包装组件时，并不强制要求复用官方的变量命名——这些变量是官方内置 `default` 变体样式表与外部样式覆盖之间专用的协同契约。
+如果你编写了 [自定义 Typography 组件](custom-typography.md)，你也可以编写自己的 CSS 文件并在自定义根选择器上声明这些变量（或完全属于你自己的变量体系）。当你彻底替换了排版包装器时，并不强制要求复用官方的变量命名——这些变量是官方内置 `default` 变体样式表与外部样式覆盖之间专用的协同契约。
 
 ---
 
 <span id="footguns"></span>
 
-## 常见问题
+## 避坑指南
 
-<span id="overriding-aim-font-size-root-directly"></span>
+<span id="overriding---aim-font-size-root-directly"></span>
 
 ### 在 CSS 中直接覆盖 `--aim-font-size-root`
 
 `--aim-font-size-root` 是**由渲染器根据组件上的 `fontSize` prop 动态行内注入的**——在 CSS 样式表中强行覆盖它虽然在某些情况下有效，但极为脆弱（每次重新渲染时 React 都会再次注入行内 style，而除非使用 `!important`，否则 React 的行内样式特异性必定战胜外部 CSS）。请始终通过组件的 `fontSize` prop 进行配置：
 
 ```tsx
-// ✅ Correct: use the prop, the root variable is set for you.
+// ✅ 正确：使用 prop，根变量会自动设置。
 <AIMarkdown content={c} fontSize="1rem" />
 
-// ⚠️ Will lose to the inline style React injects.
+// ⚠️ 会被 React 注入的行内样式覆盖。
 // .aim-typography-root.default { --aim-font-size-root: 1rem; }
 ```
 
@@ -303,20 +303,20 @@ import '@ai-markdown/react/typography/all.css';
 
 在盲目提升选择器权重之前，请先在浏览器开发者工具中检查实际胜出的 CSS 声明。Cascade Layers（层叠层）、`!important`、选择器特异性权重以及源码书写顺序属于不同的层叠维度；在同一层级内，后出现的规则并不会自动击败权重更高的前置规则。
 
-官方提供的元素样式规则采用了类似 `.aim-typography-root :where(h1)` 的选择器结构。`:where(...)` 伪类本身具有零特异性（zero specificity）；因此整个选择器仅贡献单个 class 类名的权重。一个纯粹的 `h1` 标签选择器权重低于它，而带有应用级作用域限定的选择器则能实现样式覆盖：
+官方提供的元素样式规则采用了类似 `.aim-typography-root :where(h1)` 的选择器结构。`:where(...)` 伪类本身具有零特异性（zero specificity）；根类名仍然贡献一个 class 的权重。一个纯粹的 `h1` 标签选择器权重低于它，而带有应用级作用域限定的选择器则能实现样式覆盖：
 
 ```css
 .chat-message .aim-typography-root {
   --aim-h1-font-size: calc(var(--aim-font-size-root) * 1.8);
 }
 
-/* Use an element override only when a token cannot express the change. */
+/* 只有 Token 无法表达所需改动时，才覆盖元素样式。 */
 .chat-message .aim-typography-root h1 {
   letter-spacing: -0.02em;
 }
 ```
 
-对于变量变量声明，内置的 `.aim-typography-root.default` 拥有两个 class 的特异性权重。请添加你自己的父级作用域，或在库样式表之后引入具有同等权重的覆盖样式表。使用 `:where()` 包裹选择器只会降低其权重，并不会提升权重。避免过度使用 `!important`，这会增加后续应用层样式的调试与推理难度。
+对于变量声明，内置的 `.aim-typography-root.default` 拥有两个 class 的特异性权重。请添加你自己的父级作用域，或在库样式表之后引入具有同等权重的覆盖样式表。使用 `:where()` 包裹选择器只会降低其权重，并不会提升权重。避免过度使用 `!important`，这会增加后续应用层样式的调试与推理难度。
 
 <span id="default-color-values"></span>
 
@@ -336,18 +336,18 @@ import '@ai-markdown/react/typography/all.css';
 | `mark-bg`                   | `#fff3bf`         | `#bb800926`      |
 | `mark-text`                 | `inherit`         | `inherit`        |
 
-取值为 `inherit` 意味着其实际呈现依赖于外层环境样式，因此请结合具体的消息气泡或页面背景色进行色彩校准。样式表本身并不负责加载网络字体文件。正文的 `font-family` 请声明在根节点上，所有所需的字体资源均需由宿主应用程序自行引入。
+取值为 `inherit` 意味着其实际呈现依赖于外层环境样式，因此请结合实际的消息背景色进行色彩校准。样式表本身并不负责加载网络字体文件。正文的 `font-family` 请声明在根节点上，所有所需的字体资源均需由宿主应用程序自行引入。
 
 <span id="a-predictable-override-workflow"></span>
 
 ## 样式覆盖步骤
 
 1. 先行引入 React 适配器的排版 CSS 样式文件，随后再引入你自己的应用样式表。
-2. 设置 `fontSize`，可以传入数字或有效的 CSS 长度，如 `15`、`'15px'`、`'0.9375rem'`。数值 `0` 保持为 `0`，空字符串回退到默认值。
-3. 在具有应用级作用域的选择器下覆盖语义化变量变量，避免重复编写针对基础 HTML 元素的繁复规则。
+2. 通过组件 prop 传入有效的绝对字号值（`15`、`'15px'` 或 `'0.9375rem'`）。数值零保持为零；空字符串使用内置默认值。
+3. 在具有应用级作用域的选择器下覆盖语义化变量，避免重复编写针对基础 HTML 元素的繁复规则。
 4. 重点抽检各级标题、表格单元格、行内代码以及嵌套在引用块内的 KaTeX 数学公式的实际计算样式。
 5. 同时验证浅色和深色两种模式。声明在 `.light` 或 `.dark` 上的颜色变量可能会与同等权重的通用变体覆盖规则产生竞争。
 
-根变量是通过行内样式直接注入的。普通的外部样式表规则不仅在下次 React 渲染后会失效，从初次挂载起就会立即被行内样式压制。自定义包装容器必须如实透传 `style` 属性以保留该变量。详细的包装容器与 Fragment 规范请参阅 [自定义排版容器](custom-typography.md)。
+根变量是通过行内样式直接注入的。普通的外部样式表规则不仅在下次 React 渲染后会失效，从初次挂载起就会立即被行内样式压制。自定义包装器必须如实透传 `style` prop 以保留该变量。详细的包装器与 Fragment 规范请参阅 [自定义排版](custom-typography.md)。
 
-默认值来自 [`default.scss`](../../../../packages/react/src/components/typography/variants/default.scss)。并非每个元素都会使用所有变量，自定义组件也需要自行决定使用哪些变量。
+维护中的源文件是 [`default.scss`](../../../../packages/react/src/components/typography/variants/default.scss)。各变量表描述的是该文件当前的默认值；并不保证每个生成的组件或调用方提供的组件都会使用每一个变量。

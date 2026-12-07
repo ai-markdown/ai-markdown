@@ -55,6 +55,8 @@ Apply `buildTransform`'s final URL policy to ordinary HAST before framework conv
 
 `extendSanitizeSchema` combines the allowed values of repeated `dataStatus` rules in `attributes.img`. Appending the bare string `'dataStatus'` allows any value. Replacing the image allowlist uses only the rules in the replacement.
 
+On a frame where the image destination is still incomplete, the pipeline emits an `img` with `data-status` set to `GENERATING_IMAGE_STATUS` (exported by the engine, `'generating'`) and without `src` or `srcset`. An adapter reads that marker to render a status instead of an image; `isGeneratingImage` in `@ai-markdown/core/components` does the comparison.
+
 ## Smooth controllers
 
 The engine controller manages the visible prefix of one source; the core coordinator decides when a chunk receives its turn.

@@ -63,7 +63,7 @@ Browser jobs use the official Playwright `noble` container, selected from the ex
 
 Vitest 5 caches transformed Node test modules on disk (`fsModuleCache`), including across soak shard processes. Tests still evaluate in isolated workers with their own seed and environment. To discard the cache, run `pnpm exec vitest --clearCache`; `--fsModuleCache=false` disables it for a diagnostic test run. Browser tests use their own Vite cache.
 
-Storybook 10.6.0's peer ranges predate Vitest 5. The workspace allows only the tested 5.0.1 combination and explicitly preserves the previous 1200×900 browser viewport. Mutation testing disables the disk module cache and carries a pnpm patch for Stryker 9.6.1: both its coverage IDs and test-name filters must use Vitest 5's `>` suite separator, otherwise mutants silently run zero tests.
+Storybook's peer ranges predate Vitest 5. The workspace pins the tested combination in the root `package.json` and explicitly preserves the previous 1200×900 browser viewport. Mutation testing disables the disk module cache and carries a pnpm patch for Stryker 9.6.1: both its coverage IDs and test-name filters must use Vitest 5's `>` suite separator, otherwise mutants silently run zero tests.
 
 ### Changing the shared core
 

@@ -33,9 +33,13 @@ The stable key follows section identity; `documentIndex` follows its current pos
 
 A reader may appear before its definition. Mounted contributions provide canonical destinations, global footnote numbering and occurrence IDs. Changing `documentId` releases the previous registration. Unmounting releases contributions and subscriptions.
 
+## Vue-specific behavior
+
+Each component still parses its own string. The provider does not join a truncated code fence, math block or table across sections. Vue does not expose React's `blockMemo`, and coordination does not depend on it. `AIMarkdownDocuments` accepts `preserveOrphanReferences` (default `true`). It applies to every section inside the provider and takes precedence over each section's own `preserveOrphanReferences`, as React's `<AIMarkdownDocuments>` does. Outside a provider, the renderer's own prop applies and defaults to `false`.
+
 ## Coordinate smooth sections
 
-Inside the same provider, use `AIMarkdownSmoothStream` for each paced section and give the participants the same explicit document ID. `coordinate` defaults to `true`.
+Inside the same provider, use `AIMarkdownSmoothStream` for each paced section and give the participants the same explicit document ID. `coordinate` defaults to `true`. A custom wrapper can join the same turns through `useDocumentSmoothStream`.
 
 - An empty-at-mount section waits for earlier registered smooth sections to finish producing and draining.
 - A section mounted with existing content keeps that content visible.

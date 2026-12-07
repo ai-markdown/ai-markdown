@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 // A miniature repository: the release-train manifests, the READMEs and the
@@ -145,6 +145,11 @@ test('the real requirements page follows candidate and stable bumps without rewr
     const currentVersion = JSON.parse(read(resolve('.'), 'package.json')).version;
     assert.ok(currentGuide.includes('This guide targets the `' + currentVersion + '` package train.'));
     writeFileSync(join(root, ...guidePath), currentGuide);
+    const translatedPath = ['apps', 'docs', 'content', 'translations', 'zh-cn', ...guidePath];
+    const translatedGuide = read(resolve('.'), ...translatedPath);
+    assert.ok(translatedGuide.includes('本指南针对 `' + currentVersion + '` 版本系列。'));
+    mkdirSync(dirname(join(root, ...translatedPath)), { recursive: true });
+    writeFileSync(join(root, ...translatedPath), translatedGuide);
     const historyPath = ['apps', 'docs', 'content', 'guides', 'release-highlights.md'];
     const history = read(resolve('.'), ...historyPath);
     writeFileSync(join(root, ...historyPath), history);
@@ -155,6 +160,13 @@ test('the real requirements page follows candidate and stable bumps without rewr
         currentGuide.replace(
           'This guide targets the `' + currentVersion + '` package train.',
           'This guide targets the `' + version + '` package train.'
+        )
+      );
+      assert.equal(
+        read(root, ...translatedPath),
+        translatedGuide.replace(
+          '本指南针对 `' + currentVersion + '` 版本系列。',
+          '本指南针对 `' + version + '` 版本系列。'
         )
       );
       assert.equal(read(root, ...historyPath), history);

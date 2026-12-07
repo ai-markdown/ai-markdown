@@ -140,6 +140,13 @@ for (const readmePath of readmePaths) {
       'This guide targets the `' + newVersion + '` package train.'
     );
   }
+  // The translated requirements page carries the same statement.
+  if (readmePath === join(TRANSLATED_CONTENT_DIR, 'guides', 'getting-started.md')) {
+    after = after.replace(
+      new RegExp('本指南针对 `' + VERSION + '` 版本系列。'),
+      '本指南针对 `' + newVersion + '` 版本系列。'
+    );
+  }
   if (after !== before) {
     writeFileSync(readmePath, after);
     console.log(`${readmePath.slice(ROOT.length + 1)}: Current version refs → ${newVersion}`);

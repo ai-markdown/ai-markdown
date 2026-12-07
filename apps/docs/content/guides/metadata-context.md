@@ -128,7 +128,7 @@ function CitedLink({ href, children }: { href?: string; children?: React.ReactNo
 }
 ```
 
-This pairs well with [URL Sanitization](url-sanitization.md) — opting `cite://` through both gates means the LLM can emit citations and the custom component resolves them at render time.
+This pairs well with [URL Sanitization](url-sanitization.md) — opting `cite://` through both gates means the LLM can emit citations and the custom component resolves them at render time. The application must still validate the final destination URL.
 
 ### Per-message identity for analytics
 

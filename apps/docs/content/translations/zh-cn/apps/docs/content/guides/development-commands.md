@@ -18,7 +18,7 @@
 | `pnpm typecheck:storybook`                    | Storybook 配置、Stories、共享工具链与根目录 Vitest 配置的类型检查。                           |
 | `pnpm test:unit`                              | 使用各相关包自身配置递归运行工作区单元测试套件。需先构建相关包。不运行 Storybook 浏览器套件。 |
 
-`test:unit` 会清除 `CORE_SEQUENCE_SEED`、`CORE_SEQUENCE_PATH` 与 `CORE_SEQUENCE_RUNS` 环境变量，使聚合测试门禁使用源码中提交的核心序列预算。若需进行定向重放，请直接使用 core 相关包的测试，具体见[核心测试](core-testing.md)。根目录的 Vitest 配置仍可用于针对性运行，但 CI 和预检会执行 `test:unit`，随后执行独立的 Storybook 套件。
+`test:unit` 会清除 `CORE_SEQUENCE_SEED`、`CORE_SEQUENCE_PATH` 与 `CORE_SEQUENCE_RUNS` 环境变量，使聚合测试门禁使用源码中提交的 core 序列预算。若需进行定向重放，请直接使用 core 相关包的测试，具体见 [core 测试](core-testing.md)。根目录的 Vitest 配置仍可用于针对性运行，但 CI 和预检会执行 `test:unit`，随后执行独立的 Storybook 套件。
 
 <span id="focused-validation"></span>
 
@@ -31,12 +31,12 @@
 | `pnpm test:core-contracts`      | 独立的 core 验证门禁：构建其依赖闭包，检查类型并使用受保护的序列设置运行所有 core 测试。                                                                     |
 | `pnpm test:command-control`     | 预检快速失败行为、构建复用机制及受保护的单元测试设置。                                                                                                       |
 | `pnpm test:dependency-security` | 验证已安装的依赖安全补丁，覆盖漏洞复现与正常行为；参见[安全策略](../../../../SECURITY.md#dependency-security-patches)。                                      |
-| `pnpm test:soak-control`        | 压测运行器控制逻辑与改动影响分类。不会启动实际压测。                                                                                                         |
+| `pnpm test:soak-control`        | soak 运行器控制逻辑与改动影响分类。不会启动实际的 soak 测试。                                                                                                |
 | `pnpm test:release-control`     | 发布认证与发布控制逻辑。不会发布相关包。                                                                                                                     |
 | `pnpm packcheck`                | 对所有公开相关包分发产物执行 attw 与 publint 检查。需要先完成构建。                                                                                          |
-| `pnpm test:packed-consumers`    | 打包并在隔离环境中安装相关包，验证运行时与类型入口点。需要构建产物及依赖安装网络访问权限。                                                                   |
+| `pnpm test:packed-consumers`    | 打包并在隔离环境中安装相关包，验证运行时与类型入口。需要构建产物及依赖安装网络访问权限。                                                                     |
 | `pnpm test:document-lifetime`   | Chromium 下 React 并发文档所有权与垃圾回收回归测试。                                                                                                         |
-| `pnpm test:vue-browser`         | Chromium 下 Vue 服务端渲染、水合及浏览器适配器回归测试。                                                                                                     |
+| `pnpm test:vue-browser`         | Chromium 下 Vue SSR、水合及浏览器适配器回归测试。                                                                                                            |
 
 在运行浏览器检查前，请先使用 `pnpm exec playwright install chromium` 安装浏览器。适配器浏览器检查需要已构建的相关包依赖；Vue 检查还会读取其生成的 CSS 样式。
 
@@ -66,27 +66,27 @@ pnpm preflight
 
 预检会在遇到第一个失败步骤时立即终止。它会依次检查配置、Lint 与代码格式化；在发布候选上将已提交的独立版本包与 npm 比对；构建一次公开相关包；检查所有类型与公开 API 快照；运行控制与单元测试；验证打包分发产物与外部使用端；运行浏览器 Stories；导出并验证静态站点；验证开发模式；最后运行 React 生命周期与 Vue 浏览器回归测试。
 
-构建、工作区类型检查与单元测试步骤覆盖了与独立 core 门禁相同的核心检查，无需重复构建与重新运行 core。CI 保留了一个独立的纯 core 任务，用于验证该相关包能够独立完成验证。发布验证同样使用共享的单元测试与类型检查命令。
+构建、工作区类型检查与单元测试步骤覆盖了与独立 core 门禁相同的 core 检查，无需重复构建与重新运行 core。CI 保留了一个独立的纯 core 任务，用于验证该相关包能够独立完成验证。发布验证同样使用共享的单元测试与类型检查命令。
 
-预检需要已安装 Chromium、空闲的 Storybook 端口、干净的检出状态以及能访问 npm 仓库的网络。它不会安装依赖、修改版本、发布相关包、运行性能基准测试或启动长时间压测。它不能替代发布工作流中的压测决策与批准流程。
+预检需要已安装 Chromium、空闲的 Storybook 端口、空闲的检出以及能访问 npm 仓库的网络。它不会安装依赖、修改版本、发布相关包、运行性能基准测试或启动长时间 soak 测试。它不能替代发布工作流中的 soak 测试决策与批准流程。
 
 <span id="engine-soak"></span>
 
-## 引擎压测（Soak）
+## engine 的 soak 测试
 
-| 命令                                               | 用途                                                                                       |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `pnpm check:soak-coverage`                         | 验证压测覆盖映射表。                                                                       |
-| `pnpm check:soak-impact`                           | 报告自前一个版本标签以来的改动是否需要压测；支持 `--base` 和 `--head` 参数用于自定义审计。 |
-| `pnpm check:release-soak --evidence <run-dir>...`  | 验证干净的发布候选版本，并在需要时验证本地发布的测试证据。                                 |
-| `pnpm check:reused-versions [ref]`                 | 独立版本的包自 npm 上已有版本以来发生改动时报错；`ref` 默认为 `HEAD`。                     |
-| `pnpm check:reused-versions:candidate [ref]`       | 由预检运行的同一检查，仅当 `ref` 的主版本尚未发布到 npm 时执行，否则跳过。                 |
-| `pnpm --filter @ai-markdown/engine soak`           | 启动引擎压测运行器。                                                                       |
-| `pnpm --filter @ai-markdown/engine soak:watch`     | 读取压测执行进度。                                                                         |
-| `pnpm --filter @ai-markdown/engine soak:aggregate` | 聚合并验证运行结果。                                                                       |
-| `pnpm --filter @ai-markdown/engine fuzz:splice`    | 运行专项拼接模糊测试（splice fuzz test）。                                                 |
+| 命令                                               | 用途                                                                                                     |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `pnpm check:soak-coverage`                         | 验证 soak 测试覆盖映射表。                                                                               |
+| `pnpm check:soak-impact`                           | 报告自前一个统一版本发布标签以来的改动是否需要 soak 测试；支持 `--base` 和 `--head` 参数用于自定义审计。 |
+| `pnpm check:release-soak --evidence <run-dir>...`  | 验证干净的发布候选版本，并在需要时验证本地 release 配置的 soak 测试证据。                                |
+| `pnpm check:reused-versions [ref]`                 | 独立版本的包自 npm 上已有版本以来发生改动时报错；`ref` 默认为 `HEAD`。                                   |
+| `pnpm check:reused-versions:candidate [ref]`       | 由预检运行的同一检查，仅当 `ref` 的统一版本号尚未发布到 npm 时执行，否则跳过。                           |
+| `pnpm --filter @ai-markdown/engine soak`           | 启动 engine 的 soak 测试运行器。                                                                         |
+| `pnpm --filter @ai-markdown/engine soak:watch`     | 读取 soak 测试执行进度。                                                                                 |
+| `pnpm --filter @ai-markdown/engine soak:aggregate` | 聚合并验证运行结果。                                                                                     |
+| `pnpm --filter @ai-markdown/engine fuzz:splice`    | 运行专项拼接模糊测试（splice fuzz test）。                                                               |
 
-压测配置与测试证据要求请参阅[压测覆盖](soak-coverage.md)。引擎的 `soak:coverage` 是检查覆盖映射表的本地入口。
+soak 测试配置与测试证据要求请参阅 [soak 测试覆盖](soak-coverage.md)。engine 的 `soak:coverage` 是检查覆盖映射表的本地入口。
 
 <span id="performance-and-versions"></span>
 
@@ -96,7 +96,7 @@ pnpm preflight
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm bench:unit`                 | Vitest 微基准测试；当前为 LaTeX 预处理器。                                                                                                   |
 | `pnpm bench:web`                  | 生产环境浏览器基准测试场景。                                                                                                                 |
-| `pnpm bench:web:selftest`         | 验证浏览器基准测试套件本身。                                                                                                                 |
+| `pnpm bench:web:selftest`         | 验证浏览器基准测试工具本身。                                                                                                                 |
 | `pnpm bench:web:scale`            | 文档规模伸缩性测试，每 24 个字符推送一次。                                                                                                   |
 | `pnpm bench:web:scale:cold`       | 文档规模伸缩性测试，单次完整更新。                                                                                                           |
 | `pnpm bench:web:scale:steps`      | 文档规模伸缩性测试，固定 100 次更新。                                                                                                        |

@@ -1,6 +1,6 @@
 # 从 ai-react-markdown 迁移到 ai-markdown
 
-**从旧版 v2.14.1 升级到 `@ai-markdown` 作用域下的 3.0.0 稳定版。** GitHub 代码仓库已迁移至 `ai-markdown/ai-markdown`。相关包名称、目录归属与共享核心的分发机制同步调整。React 组件、Hook、配置项名称以及样式表行为均保持原有形态。
+**从旧版 v2.14.1 升级到 `@ai-markdown` 作用域下的 3.0.0 稳定版。** GitHub 代码仓库已迁移至 `ai-markdown/ai-markdown`。相关包名称、目录归属与共享 core 的分发机制同步调整。React 组件、Hook、配置项名称以及样式表行为均保持原有形态。
 
 第一个 Beta 版本确立了新的相关包边界。Beta.2 增加了 Vue 适配器，并收窄了进阶 engine/core API。本指南记录了在 3.0.0 稳定版中引入的变更。有关当前版本、对等依赖范围与安装命令，请参阅[快速开始](getting-started.md)。四个旧版 `@ai-react-markdown` 相关包的所有已发布版本均已附带各包专用的迁移通知。现有的版本与 Git 标签仍可访问，其 dist-tags 与 tarball 包保持不变。旧版本线不再接收新功能；紧急修复视情况进行评估。
 
@@ -19,7 +19,7 @@
 | `@ai-react-markdown/mantine/styles.css`         | `@ai-markdown/react-mantine/styles.css`    | Mantine 集成样式表                                |
 | `@ai-react-markdown/remark-mark-highlight`      | `@ai-markdown/remark-mark-highlight`       | 独立版本发布的 unified 插件                       |
 
-**旧版 React core 更名为 `react`，而非新的共享 `core`。** 应用程序应当安装对应的框架相关包。Engine 与共享 core 属于常规依赖项，会自动随框架包引入。自定义适配器的开发者可以显式依赖二者。新旧依赖图谱之间不提供别名包装层；请同步更新应用程序的导入路径与集成依赖。
+**旧版 React core 更名为 `react`，而非新的共享 `core`。** 应用程序应当安装对应的框架相关包。engine 与共享 core 属于常规依赖项，会自动随框架包引入。自定义适配器的开发者可以显式依赖二者。新旧依赖图谱之间不提供别名包装层；请同步更新应用程序的导入路径与集成依赖。
 
 Vue 没有旧版 React 的导入映射。安装 `@ai-markdown/vue` 与 Vue `^3.5.0`，导入 `@ai-markdown/vue/styles.css`，并按照 [Vue 安装指南](getting-started.md#vue-35) 进行配置。不能仅仅通过将导入中的路径简单替换为 `/vue` 来迁移 React 组件与 Hook。
 
@@ -60,29 +60,29 @@ pnpm add @ai-markdown/react @ai-markdown/react-mantine
 
 <span id="shared-core-ownership"></span>
 
-## 共享 Core 职责归属
+## 共享 core 职责归属
 
-旧版的架构拆分在变更公开导入前就已提取出可复用的计算逻辑。新的 core 现已独立发布，拥有明确的导出列表，而不再捆绑打包进 React。Engine 和 core 是适配器的精确版本依赖项。它们不导入 React、Vue 或 DOM API；适配器可以直接使用 engine，无需将所有原语都通过 core 重新导出。
+旧版的架构拆分在变更公开导入前就已提取出可复用的计算逻辑。新的 core 现已独立发布，拥有明确的导出列表，而不再捆绑打包进 React。engine 和 core 是适配器的精确版本依赖项。它们不导入 React、Vue 或 DOM API；适配器可以直接使用 engine，无需将所有原语都通过 core 重新导出。
 
-Core 负责管理流水线会话、幻影准备、块规划、贡献指纹、转换后正文提取、聚合脚注 HAST、平滑队列状态以及源码尾部分类。它返回语法树和协调事实。React 负责管理节点、缓存的 React 输出、Context 订阅、溯源凭据、生命周期调度、最终占位符转换以及 DOM 光标测量。
+core 负责管理流水线会话、幻影准备、块规划、贡献指纹、转换后正文提取、聚合脚注 HAST、平滑队列状态以及源码尾部分类。它返回语法树和协调事实。React 负责管理节点、缓存的 React 输出、Context 订阅、溯源凭据、生命周期调度、最终占位符转换以及 DOM 光标测量。
 
-`createRegistry` 暴露了 engine 的 `RegistryController` 写契约，不包含私有的订阅者/引用计数容器。Core 的贡献发布器仅要求 `ContributionRegistry` 能力。`createSmoothCoordinator` 通过 `SmoothCoordinator` 暴露文档中声明的状态与方法。这些类型边界不会深度冻结返回值。[Core README](../../../../packages/core/README.md) 详细记录了职责归属、失效处理与只读快照规则。
+`createRegistry` 暴露了 engine 的 `RegistryController` 写契约，不包含私有的订阅者/引用计数容器。core 的贡献发布器仅要求 `ContributionRegistry` 能力。`createSmoothCoordinator` 通过 `SmoothCoordinator` 暴露文档中声明的状态与方法。这些类型边界不会深度冻结返回值。[core README](../../../../packages/core/README.md) 详细记录了职责归属、失效处理与只读快照规则。
 
 <span id="cross-chunk-references-and-ssr"></span>
 
-## 跨片段引用与服务端渲染（SSR）
+## 跨 chunk 引用与服务端渲染（SSR）
 
-在变更导入时，请保留现有的逻辑 `documentId`、稳定的片段标识以及文档顺序。`AIMarkdownDocuments` 仍用于界定协调范围。注册与贡献发布在已提交的生命周期工作中进行；解析与规划阶段切勿进行发布。被丢弃的并发渲染不会保留永久占用的文档作用域。
+在变更导入时，请保留现有的逻辑 `documentId`、稳定的 chunk 标识以及文档顺序。`AIMarkdownDocuments` 仍用于界定协调范围。注册与贡献发布在已提交的生命周期工作中进行；解析与规划阶段切勿进行发布。被丢弃的并发渲染不会保留永久占用的文档作用域。
 
-服务端渲染不会运行注册相关的生命周期逻辑，并保留局部脚注行为。宿主环境为服务端输出选用单次解析；随后的客户端帧必须建立自己的会话与注册。切勿将某个请求中可变的注册表或规划器序列化传递给另一个请求。稳定版 v3 保留了 React SSR 的既有表现；Vue 同样支持服务端渲染与初始水合，直到挂载完成后协调机制才激活。
+SSR 不会运行注册相关的生命周期逻辑，并保留局部脚注行为。宿主环境为服务端输出选用单次解析；随后的客户端帧必须建立自己的会话与注册。切勿将某个请求中可变的注册表或规划器序列化传递给另一个请求。稳定版 v3 保留了 React SSR 的既有表现；Vue 同样支持服务端渲染与初始水合，直到挂载完成后协调机制才激活。
 
 <span id="public-api-and-release-policy"></span>
 
 ## 公开 API 与发布策略
 
-Engine、core、react 与 react-mantine 在 `3.0.0-beta.1` 启用了统一版本发布；Vue 在 `3.0.0-beta.2` 加入。这五个相关包在 npm `latest` 上遵循稳定的 `3.0.0` 统一版本发布。高亮插件保持其独立的 1.x 版本线；现有的 rehype/raw fork 保留各自的代码仓库以及与上游对应的版本。后续的预发布版本不得变更 npm `latest` 指向，也不得作为 GitHub 稳定发布。Vue 的首次发布根据维护者决定保留了初始的 `latest → 3.0.0-beta.2` 映射；该历史映射已被正式的稳定发布所取代。[发布记录](release-highlights.md#300-beta2--vue-35-adapter-and-explicit-shared-apis)记录了该例外情况。
+engine、core、react 与 react-mantine 在 `3.0.0-beta.1` 启用了统一版本发布；Vue 在 `3.0.0-beta.2` 加入。这五个相关包在 npm `latest` 上遵循稳定的 `3.0.0` 统一版本发布。高亮插件保持其独立的 1.x 版本线；现有的 rehype/raw fork 保留各自的代码仓库以及与上游对应的版本。后续的预发布版本不得变更 npm `latest` 指向，也不得作为 GitHub 稳定发布。Vue 的首次发布根据维护者决定保留了初始的 `latest → 3.0.0-beta.2` 映射；该历史映射已被正式的稳定发布所取代。[发布记录](release-highlights.md#300-beta2--vue-35-adapter-and-explicit-shared-apis)记录了该例外情况。
 
-已记录的 engine/core 契约自 3.0.0 起遵循语义化版本规范。测试装置与实现容器被排除在公共根目录之外。框架应用应避免导入源码路径或未记录的辅助函数。发布验证包括签名审查、受支持的使用端检查以及完整的发布门禁。详情请参阅[共享 API 契约](api/core-engine-contracts.md)与[架构全景](architecture.md)。
+已记录的 engine/core 契约自 3.0.0 起遵循语义化版本规范。测试夹具与实现容器被排除在公共根目录之外。框架应用应避免导入源码路径或未记录的辅助函数。发布验证包括签名审查、受支持的使用端检查以及完整的发布门禁。详情请参阅[共享 API 契约](api/core-engine-contracts.md)与[架构全景](architecture.md)。
 
 代码仓库迁移与五个统一版本发布相关包的首次发布已全部完成。2026-09-11 检查的 npm 注册表元数据显示，[engine](https://registry.npmjs.org/@ai-markdown%2Fengine)、[core](https://registry.npmjs.org/@ai-markdown%2Fcore)、[React](https://registry.npmjs.org/@ai-markdown%2Freact)、[Vue](https://registry.npmjs.org/@ai-markdown%2Fvue) 以及 [Mantine](https://registry.npmjs.org/@ai-markdown%2Freact-mantine) 的 `latest` 均指向 `3.0.0`。发布额外相关包仍需要针对各包配置专用凭据与可信发布者；仅拥有代码仓库所有权并不会自动完成配置。
 
@@ -90,7 +90,7 @@ Engine、core、react 与 react-mantine 在 `3.0.0-beta.1` 启用了统一版本
 
 ## 验证与第二框架边界
 
-共享 core 测试会在全新的 Node 进程中加载生产与开发环境的 ESM 及 CJS，禁止框架模块解析，并在无浏览器全局对象的环境中执行解析与规划。会话测试将增量输出与引擎完整流水线进行对比，并覆盖重置、回退以及显式贡献时机。React 测试覆盖节点身份比对、SSR、严格模式（Strict Mode）、跨片段协调与浏览器交互。发布的构建产物还必须在工作区之外正常解析，包括类型声明、插件入口与 CSS 路径。
+共享 core 测试会在全新的 Node 进程中加载生产与开发环境的 ESM 及 CJS，禁止框架模块解析，并在无浏览器全局对象的环境中执行解析与规划。会话测试将增量输出与 engine 完整流水线进行对比，并覆盖重置、回退以及显式贡献时机。React 测试覆盖节点身份比对、SSR、严格模式（Strict Mode）、跨 chunk 协调与浏览器交互。发布的构建产物还必须在工作区之外正常解析，包括类型声明、插件入口与 CSS 路径。
 
 [Vue 适配器](../reference/vue.md)现在同样采用相同的准备契约，并提供 VNode 转换、作用域引用、SSR 水合、组件/插槽扩展以及流式 UI。它要求 Vue `^3.5.0`；首个稳定版本为 3.0.0。原有的原型已被归档。稳定契约以及自 beta.1 以来的进阶 API 变更详见 [API 契约](api/core-engine-contracts.md)。
 
@@ -100,6 +100,6 @@ Vue 已纳入发布的稳定统一版本发布之中。功能集成检查覆盖 
 
 ## 文档站点
 
-当前接入指南和 API 参考见[文档站](https://ai-markdown.github.io/zh-cn/docs/)，最小接入示例见各包 README，交互式示例见 [Storybook](storybook.md)。
+当前接入指南和 API 参考见[文档站](https://ai-markdown.github.io/docs/)，最小接入示例见各包 README，交互式示例见 [Storybook](storybook.md)。
 
 相关包 README 继续包含完整的安装步骤、最小示例、运行环境要求及关键限制。旧版 1.x 到 2.x 的指导内容作为历史资料保留；新用户应从当前框架的 README 与本迁移指南开始阅读。

@@ -7,7 +7,7 @@ Use React 19, Mantine 9 and highlight.js `^11.11.2`. Upgrade the React adapter a
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
   react@^19 react-dom@^19 @mantine/core@^9 @mantine/code-highlight@^9 \
-  highlight.js@^11.11.2 katex
+  highlight.js@^11.11.2 katex mermaid@^11.17.2
 ```
 
 ## Render Markdown

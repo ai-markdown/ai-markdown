@@ -1,6 +1,6 @@
-# CJK 中日韩排版与标点规范
+# 中日韩（CJK）排版与标点规范
 
-解析规则与盘古之白（Pangu）行为源自底层的 engine 引擎层，对 React 和 Vue 两个适配器完全适用。下文中的排版变体（typography variants）与 CSS 变量属于 React 专属特性；Vue 适配器使用其基础样式表及应用程序自带的 CSS，并从根模块导出 `pangu`。参见 [Vue 指南](../reference/vue.md#minimal-component) 与 [安装配置](getting-started.md)。
+解析规则与盘古之白（Pangu）行为源自底层的 engine 层，对 React 和 Vue 两个适配器完全适用。下文中的排版变体（typography variants）与 CSS 变量属于 React 专属特性；Vue 适配器使用其基础样式表及应用程序自带的 CSS，并从根模块导出 `pangu`。参见 [Vue 指南](../reference/vue.md#minimal-component) 与 [安装配置](getting-started.md)。
 
 CJK 渲染涉及三个互相独立的关注点：识别中日韩标点符号旁边的 Markdown 分隔符；在不同文字书写系统（中西文/半角全角）交界处按需插入空格；以及使用合适的字体与行高对最终结果进行排版布局。本库提供了相应的解析器扩展与默认排版样式，而具体使用哪种语言、字形字体以及具体的文案空格排版规范，则由应用程序自主决定。
 
@@ -14,9 +14,12 @@ CJK 渲染涉及三个互相独立的关注点：识别中日韩标点符号旁�
 | :-------------------------------------------------- | :----------------------------------------------------- | :---------------------- |
 | 紧邻 CJK 标点的强调分隔符（粗体/斜体）识别          | `remark-cjk-friendly`                                  | ✅ 始终开启             |
 | 紧邻 CJK 标点的 GFM 删除线分隔符识别                | `remark-cjk-friendly-gfm-strikethrough`                | ✅ 始终开启             |
+| 裸 URL 在全角标点处结束                             | engine 内置                                            | ✅ 始终开启             |
 | 在 CJK 与半角字符之间自动插入空格（盘古之白）       | `remark-pangu`                                         | ✅ 默认开启；可单独关闭 |
 | 智能标点转换（SmartyPants）——弯引号、破折号、省略号 | 逐块运行的 `retext-smartypants`（紧随 CJK 引号预处理） | ✅ 默认开启；可单独关闭 |
 | HTML 注释过滤移除                                   | engine 内置（`removeComments`）                        | ✅ 默认开启；可单独关闭 |
+
+裸 URL、`www.` 地址或电子邮件地址会在遇到 `。．，、？！：；（）【】「」『』〈〉《》“”‘’` 中的第一个字符时结束：`见 https://example.com，然后` 只把 `https://example.com` 识别为链接，`https://example.com/a、https://example.com/b` 则是两个链接。显式写法按原样处理：`<https://example.com，然后>` 和 `[text](https://example.com，然后)` 保留完整的目标地址。
 
 上述解析器扩展均通过其 `parseOnly` 入口引入。它们仅影响 Markdown 语法的识别逻辑，本身不会移除软换行（soft line breaks）。选定的转换插件会在相关源内容解析或转换时执行；增量解析能够直接复用已稳定的前缀结果，因此在 React 的每次重渲染中并不一定会对整篇文档全量重跑插件。
 
@@ -29,8 +32,8 @@ CJK 渲染涉及三个互相独立的关注点：识别中日韩标点符号旁�
 中日韩字符属于全角字符，拉丁字母与阿拉伯数字属于半角字符。在没有分隔符的情况下，混排文本在视觉上容易显得拥挤局促：
 
 ```text
-今天我用React19重构了项目             ← source
-今天我用 React19 重构了项目           ← mixed-script spacing
+今天我用React19重构了项目             ← 源文本
+今天我用 React19 重构了项目           ← 中西文混排空格
 ```
 
 `remark-pangu`（由 engine 的 `pangu` 插件控制）应用其中西文混排空格规则，在受支持的 CJK 与拉丁字符边界处插入常规 ASCII 空格。该空格直接出现在最终生成的 HTML 文本节点中，并非 CSS 视觉间距黑盒技巧，因此在复制粘贴、屏幕朗读器（screen readers）以及下游文本处理中均能完整保留。
@@ -42,7 +45,7 @@ CJK 渲染涉及三个互相独立的关注点：识别中日韩标点符号旁�
 ```tsx
 import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
 
-// Module scope — stable reference. pangu filtered out → spacing disabled.
+// 模块作用域——引用稳定。过滤掉 pangu → 关闭空格插入。
 const PLUGINS = defaultEnginePlugins.filter((p) => p !== pangu);
 
 <AIMarkdown content="今天我用React19重构了项目" enginePlugins={PLUGINS} />;
@@ -88,7 +91,7 @@ SmartyPants 依据直引号前一个 Token 判断开闭，而汉字、假名或�
 
 CJK 字符与拉丁字母或年代缩写（如 `90s`）之间的直单引号可能是撇号。年代缩写后紧接 CJK 字符时，其前面的直单引号也适用这一规则。只有当前没有尚未闭合的单引号，且同一块的后文有可配对的闭引号时，这个符号才作为开引号。其余情况都转为撇号（`’`），例如 `台北’s population` 和 `他写‘台北’s 夜景’为题`。因此在流式输出中，`用's` 会先显示为撇号，直到 `用's'表示` 的闭引号到达。
 
-插件从右向左查找可配对的闭单引号，跳过两个一组的相邻直单引号。遇到方向明确的闭引号时，可用数量加一；遇到方向明确的开引号时，若有可用的闭引号，就消耗一个。对于方向未定的符号，先跳过可能的撇号。其余单引号若能与右侧的闭引号配对，就消耗一个，否则自身算作一个可用的闭引号。因此，`他说'Python很好'然后走了` 中位于“好”和“然”之间的单引号可以闭合前面的引文。
+插件从右向左查找可配对的闭单引号，跳过两个一组的相邻直单引号。遇到方向明确的闭引号时，可用数量加一；遇到方向明确的开引号时，若有可用的闭引号，就消耗一个。对于方向未定的符号，先跳过可能的撇号。其余单引号若能与右侧的闭引号配对，就消耗一个，否则自身算作一个可用的闭引号。因此，`他说'Python很好'然后走了` 中位于 `好` 和 `然` 之间的单引号可以闭合前面的引文。
 
 两个相邻的直单引号可以结束一段单引号引文并开启下一段，例如 `把‘甲’‘乙’连起来`。没有待闭合的单引号时，SmartyPants 将这两个符号转换为 TeX 风格的闭双引号。
 
@@ -118,14 +121,14 @@ CJK 扩展的关键作用体现在如 `前面**「重点」**后面` 以及对�
 
 ## 字体与 CSS
 
-默认的排版变体并未硬编码固定的特定 CJK 字体——它让操作系统从系统字体制备回退链（fallback chain）中挑选。这是深思熟虑的设计：中文文本在采用用户系统首选字体（例如 macOS 上的 PingFang SC、Windows 上的 Microsoft YaHei、Linux 上的 Source Han Sans）时，呈现效果最佳。
+默认的排版变体并未硬编码固定的特定 CJK 字体——它让操作系统从系统字体制备回退链（fallback chain）中挑选。这是深思熟虑的设计：中文文本在采用用户系统首选字体（例如 macOS 上的 PingFang、Windows 上的 Microsoft YaHei、Linux 上的 Source Han Sans）时，呈现效果最佳。
 
 如果你希望指定特定的 CJK 字体系列，可以通过覆盖字体变量来实现：
 
 ```css
 .aim-typography-root.default {
   --aim-font-family-headings: 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
-  /* The body font isn't a separate token — set it on the typography root directly: */
+  /* 正文字体没有单独的 Token——直接在排版根元素上设置： */
   font-family: 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
 }
 ```
@@ -138,7 +141,7 @@ CJK 扩展的关键作用体现在如 `前面**「重点」**后面` 以及对�
 }
 ```
 
-完整的 CSS 设计变量列表请参阅 [设计变量](design-tokens.md)。
+完整的 CSS 设计 Token 列表请参阅 [设计 Token](design-tokens.md)。
 
 ---
 
@@ -150,7 +153,7 @@ CJK 扩展的关键作用体现在如 `前面**「重点」**后面` 以及对�
 
 ```css
 .aim-typography-root.default {
-  --aim-line-height: 1.8; /* shipped default: 1.55; choose the value for your actual font */
+  --aim-line-height: 1.8; /* 内置默认值：1.55；请按实际使用的字体选择取值 */
 }
 ```
 
@@ -158,7 +161,7 @@ CJK 扩展的关键作用体现在如 `前面**「重点」**后面` 以及对�
 
 ---
 
-<span id="ruby-annotations-furigana-zhuyin"></span>
+<span id="ruby-annotations-furigana--zhuyin"></span>
 
 ## 旁注标记 Ruby（注音 / 假名）
 
@@ -193,7 +196,7 @@ const SCHEMA = extendSanitizeSchema((s) => {
 
 - **竖排文本排版（`writing-mode: vertical-rl`）**——该特性由 CSS 标准原生支持，但 `<AIMarkdown>` 自身不会设置此属性。如果你需要排版竖排的中文或日文，请将 `writing-mode: vertical-rl` 应用在外层父容器上（或通过自定义 CSS 应用在排版根节点上）。所有的间距变量依然有效。
 - **特定语言专用的 Markdown 语法扩展**（例如将「」直接当成引号语法）——这会偏离 CommonMark 标准，目前并不在技术演进路标中。
-- **针对 `==highlight==` 的 CJK 标点放宽识别**——`remark-cjk-friendly` 仅修补了强调语法（`*`、`_`），其配套扩展修补了 GFM 删除线（`~~`），但没有任何扩展修补 `==`，因此它依然遵循 CommonMark 原生的未经修补的分隔符边界规则。在全角标点紧挨分隔符内侧的情况下，`**` 与 `~~` 能够配对，而 `==` 则不能：`前面**「重点」**后面` 会渲染为粗体，而 `前面==「重点」==后面` 会被原样渲染为字面符号 `==`。这一设计是深思熟虑的：`==` 既非 CommonMark 也非 GFM 核心语法——它是一项社区扩展，其核心价值在于在 Obsidian、VitePress 等各生态工具间保持相同源文本的一致渲染，在此处擅自放宽规则恰恰会打破这一生态通用性。如果你确实需要高亮并与标点混用，以下两种书写形式能够成功配对：将标点移到分隔符外侧（`前面「==重点==」后面`、`前面==重点==。后面`），或者在分隔符**两侧同时**留有空格（`前面 ==「重点」== 后面`——仅单侧有空格是不够的）。除此之外，建议直接使用已修补的 `**` 或 `~~`。
+- **针对 `==highlight==` 的 CJK 标点放宽识别**——`remark-cjk-friendly` 仅修补了强调语法（`*`、`_`），其配套扩展修补了 GFM 删除线（`~~`），但没有任何扩展修补 `==`，因此它依然遵循 CommonMark 原生的未经修补的分隔符边界规则。在全角标点紧挨分隔符内侧的情况下，`**` 与 `~~` 能够配对，而 `==` 则不能：`前面**「重点」**后面` 会渲染为粗体，而 `前面==「重点」==后面` 会被原样渲染为字面符号 `==`。这一设计是深思熟虑的：`==` 既非 CommonMark 也非 GFM 核心语法——它是一项扩展，其核心价值在于在 Obsidian、VitePress 等各生态工具间保持相同源文本的一致渲染，在此处擅自放宽规则恰恰会打破这一生态通用性。如果你确实需要使用 `==`，以下两种书写形式能够成功配对：将标点移到分隔符外侧（`前面「==重点==」后面`、`前面==重点==。后面`），或者在分隔符**两侧同时**留有空格（`前面 ==「重点」== 后面`——仅单侧有空格是不够的）。除此之外，建议直接使用已修补的 `**` 或 `~~`。
 - **阿拉伯语/希伯来语的双向文字支持（Bidi）**——这与 CJK 无关；双向文本完全由浏览器的标准排版引擎处理。从布局层面上，从右至左（RTL）文本与 CJK 混排能够正常工作；本库无需也不做额外特殊处理。
 
 如果你遇到了本文档未涵盖的具体 CJK 渲染需求，在 GitHub 上附带复现 Markdown 样例提交 Issue 是寻求修复或解决方案最快捷的途径。
@@ -209,7 +212,7 @@ const SCHEMA = extendSanitizeSchema((s) => {
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
 import '@ai-markdown/react/typography/default.css';
-import './my-cjk-overrides.css'; // contains the CSS below
+import './my-cjk-overrides.css'; // 包含下方的 CSS
 
 function Article({ content }: { content: string }) {
   return <AIMarkdown content={content} fontSize="1rem" />;
@@ -233,7 +236,7 @@ function Article({ content }: { content: string }) {
 
 <span id="footguns"></span>
 
-## 常见问题
+## 避坑指南
 
 <span id="disabling-pangu-when-content-is-already-pre-spaced"></span>
 
@@ -261,11 +264,11 @@ Pangu 会向最终生成的渲染文本节点中插入真实字符。如果测�
 ```tsx
 import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
 
-// ⚠️ Disables ALL engine plugins (loses comment removal + SmartyPants +
-// highlight + definition lists too).
+// ⚠️ 关闭所有 engine 插件（注释移除、SmartyPants、
+// 高亮和定义列表也都会失去）。
 enginePlugins={[]}
 
-// ✅ Keep everything except pangu (module scope — stable reference).
+// ✅ 保留除 pangu 以外的全部插件（模块作用域——引用稳定）。
 const PLUGINS = defaultEnginePlugins.filter((p) => p !== pangu);
 enginePlugins={PLUGINS}
 ```
@@ -274,13 +277,13 @@ enginePlugins={PLUGINS}
 
 ### 极细空格（Hair-space）与 ASCII 空格的区别
 
-本库中的 pangu 插件插入的是**标准 ASCII 空格**（`U+0020`），而不是排版专用的极细空格（`U+200A`）。这完全遵循上游 `pangu` 官方包的既定行为。虽然视觉上的排版效果近乎一致，但执行逐字节 diff 或内容严格比对的工具会将其识别为单个普通空格，而不是窄空格。如果你确实需要渲染为极细空格，请自行覆盖外层容器或在下游对输出进行后置处理。
+本库中的 pangu 插件插入的是**标准 ASCII 空格**（`U+0020`），而不是排版专用的极细空格（`U+200A`）。这完全遵循上游 `pangu` 官方包的既定行为。虽然视觉上的排版效果近乎一致，但执行逐字节 diff 或内容严格比对的工具会将其识别为单个普通空格，而不是窄空格。如果你确实需要渲染为极细空格，请自行覆盖包装器或在下游对输出进行后置处理。
 
 <span id="font-family-override-forgetting-font-family-on-the-root"></span>
 
 ### 覆盖字体时遗漏了根节点的 `font-family`
 
-`--aim-font-family-headings` 变量专门用于控制标题字体。但设计变量中并不存在等价的正文字体变量；正文文本直接继承自排版根容器。因此，如果你需要为 CJK 布局指定不同的正文字体，请直接在 `.aim-typography-root.default` 容器类名上声明 `font-family`（如上文快速实践示例所示）——仅覆盖 `--aim-font-family-headings` 会导致正文继续沿用系统默认的回退字体。
+`--aim-font-family-headings` 变量专门用于控制标题字体。但设计 Token 中并不存在等价的正文字体变量；正文文本直接继承自排版根容器。因此，如果你需要为 CJK 布局指定不同的正文字体，请直接在 `.aim-typography-root.default` 容器类名上声明 `font-family`（如上文快速实践示例所示）——仅覆盖 `--aim-font-family-headings` 会导致正文继续沿用系统默认的回退字体。
 
 <span id="diagnosing-multilingual-output"></span>
 

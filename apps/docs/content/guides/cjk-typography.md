@@ -12,9 +12,12 @@ This guide distinguishes those responsibilities so that a punctuation problem is
 | ------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------- |
 | Emphasis delimiter recognition beside CJK punctuation               | `remark-cjk-friendly`                                  | ✅ Always on                 |
 | GFM strikethrough delimiter recognition beside CJK punctuation      | `remark-cjk-friendly-gfm-strikethrough`                | ✅ Always on                 |
+| Bare URLs end at fullwidth punctuation                              | built into the engine                                  | ✅ Always on                 |
 | Auto-insert spaces between CJK and half-width characters (pangu)    | `remark-pangu`                                         | ✅ On by default; toggleable |
 | Smart punctuation (SmartyPants) — curly quotes, em-dashes, ellipses | `retext-smartypants` per block, after a CJK quote pass | ✅ On by default; toggleable |
 | HTML comment removal                                                | built into the engine (`removeComments`)               | ✅ On by default; toggleable |
+
+A bare URL, `www.` address or email address ends at the first of `。．，、？！：；（）【】「」『』〈〉《》“”‘’`: `见 https://example.com，然后` links `https://example.com` only, and `https://example.com/a、https://example.com/b` is two links. Explicit forms are taken as written: `<https://example.com，然后>` and `[text](https://example.com，然后)` keep the whole destination.
 
 The parser extensions are installed through their `parseOnly` entry points. They affect how Markdown is recognized and do not themselves remove soft line breaks. The selected transforms run when the relevant source is parsed or transformed; incremental parsing can reuse the settled prefix, so this is not necessarily a full-document plugin run on every React render.
 
@@ -82,7 +85,7 @@ To find an available closer, the plugin reads single quotes from right to left, 
 
 Two adjacent straight single quotes close and reopen a single quotation, as in `把‘甲’‘乙’连起来`. When no single quotation is open, SmartyPants reads the two marks as a TeX closing double quote.
 
-Code spans, fenced code, raw HTML, math and images keep their straight quotes and count as neither whitespace nor CJK to a quote beside them (`中文"` + a code span + `"中文` pairs around the code). The pass only rewrites text nodes, never moves text between nodes and never moves a position, so incremental parsing can reuse a settled prefix.
+Code spans, fenced code, raw HTML, math and images keep their straight quotes and count as neither whitespace nor CJK to a quote beside them (`中文"` + a code span + `"中文` pairs around the code). The pass only rewrites text nodes whose content changes, never moves text between nodes and never moves a position, so incremental parsing can reuse a settled prefix.
 
 ---
 

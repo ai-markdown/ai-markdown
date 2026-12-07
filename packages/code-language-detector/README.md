@@ -231,7 +231,7 @@ Two sets of accuracy numbers are reproducible from this repository: the syntheti
 | Precision           | 100% (59/59)  |
 | Coverage            | 75.6% (59/78) |
 
-**GitHub corpus, one-shot detection**
+**GitHub corpus, one-shot detection** (a file too short to give a snippet, under 5 lines or 40 characters, is skipped: 502 of the 504 holdout files and 625 of the 630 tuning files are counted)
 
 | Split       | Snippets | Detected  | Strict precision | Loose precision |
 | ----------- | -------- | --------- | ---------------- | --------------- |

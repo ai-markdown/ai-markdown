@@ -10,7 +10,8 @@ Vue 3 Markdown rendering built on the framework-independent `@ai-markdown/core` 
 - Node `>=22.12.0` for server/build consumers; verification records identify the actual tested Node version.
 - Modern browsers with `ResizeObserver`, `MutationObserver`, `requestAnimationFrame` and Web Crypto `getRandomValues`. A secure context is not required: the adapter does not use `crypto.randomUUID`, so plain `http://` origins render. Without Web Crypto at all the cross-chunk placeholder credential degrades to a unique but non-secret value and development builds log one `console.error` per mounted chunk. The browser acceptance suite runs Chromium, Firefox and WebKit; this is not a claim that every browser/version has been exercised.
 - `@ai-markdown/core` and `@ai-markdown/engine` are ordinary dependencies at the exact release-train version. Applications do not need to install them separately. Vue remains a peer and is external to both ESM and CJS output.
-- KaTeX is an optional peer (`^0.16 || ^0.17`). Declare it directly when importing its stylesheet rather than depending on hoisting.
+- KaTeX is an optional peer (`^0.16 || ^0.17 || ^0.18.2`). Declare it directly when importing its stylesheet rather than depending on hoisting.
+- Mermaid is an optional peer (`^11.17.2`). Install it when you register the default rich code block, which renders Mermaid diagrams.
 
 Install the stable release:
 
@@ -192,13 +193,13 @@ Controllers and watchers are created on mount and released on unmount. Initial/S
 
 `MarkdownElementContext` contains `node` (the render-owned HAST element), `properties` (sanitized element properties), `children` (converted Vue children), `streaming` (boolean), and `metadata` (unknown application data). It is the element-slot contract, not the cursor-slot contract.
 
-`MarkdownComponents` is a read-only tag-to-Vue-component map. Mapped components receive element attributes, plus whichever of `node`, `streaming` and `metadata` they declare as props, with converted children in their default slot. `MarkdownElementSlot` is a function from `MarkdownElementContext` to a Vue child value. See [custom rendering](../guides/vue-customization.md) for complete examples.
+`MarkdownComponents` is a read-only tag-to-Vue-component map. The `components` prop also accepts entries set to `undefined`, which keep the default rendering of that tag. Mapped components receive element attributes, plus whichever of `node`, `streaming` and `metadata` they declare as props, with converted children in their default slot. `MarkdownElementSlot` is a function from `MarkdownElementContext` to a Vue child value. See [custom rendering](../guides/vue-customization.md) for complete examples.
 
 `AIMarkdownDocuments` accepts its default slot and renders a fragment. Its one prop, `preserveOrphanReferences` (`AIMarkdownDocumentsProps`, default `true`), is the orphan policy for every chunk under it and wins over each chunk's own prop; see [Multiple chunks in one document](#multiple-chunks-in-one-document). It owns the document scope, rather than adding a layout element.
 
 ## Cursor behavior
 
-The cursor measures the final visible prose text using DOM ranges and follows content mutation, resizing and scrolling. Code, math, image and unsupported element tails hide it rather than anchoring to an earlier paragraph. Shared `deriveTailSignal` identifies invisible link definitions and footnote-definition tails; a footnote cursor is shown only when its actual footer is in this component. Observers and animation frames are released on unmount. The default animation respects reduced motion.
+The cursor measures the final visible prose text using DOM ranges and follows content mutation, resizing and scrolling. Code, math, completed image and unsupported element tails hide it rather than anchoring to an earlier paragraph. An unfinished image is different: its "Generating…" pill is a `span` with text, so the cursor sits after that label until the `img` replaces it. Shared `deriveTailSignal` identifies invisible link definitions and footnote-definition tails; a footnote cursor is shown only when its actual footer is in this component. Observers and animation frames are released on unmount. The default animation respects reduced motion.
 
 The exported `AIMarkdownStreamingCursor` has no declared custom props. Its default slot supplies the indicator, falling back to `▍`. It measures its direct parent and renders an absolutely positioned, `aria-hidden` shell. Prefer the renderer's `cursor` slot, which keeps the component inside the correct measurement root and supplies the tail markers. If mounting the cursor directly, your wrapper owns its placement and mount/unmount condition; the standalone component does not read a `streaming` prop.
 

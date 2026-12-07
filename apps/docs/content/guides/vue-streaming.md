@@ -1,6 +1,6 @@
 # Vue streaming
 
-Use reactive application state for the complete Markdown source and producer status. Complete the [Vue setup](getting-started.md#vue-35) first. For transport terminology and cancellation semantics, see [Streaming input](streaming-input.md).
+Use reactive application state for the complete Markdown source and producer status. Complete the [Vue setup](getting-started.md#vue-35) first. For transport terminology and cancellation semantics, see [Streaming input](streaming-input.md). Pass the complete `content` for plain updates; use `AIMarkdownSmoothStream` when you want paced output.
 
 ## Render incoming text
 
@@ -88,11 +88,17 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 
 Returned `content` and `streaming` are read-only computed refs. Templates unwrap the top-level refs above; render functions must read `.value`. The composable releases its watcher and controller on unmount.
 
-For a document-aware wrapper, use `useDocumentSmoothStream` with a live getter that also supplies `documentId` and optionally `coordinate`. It adds a computed `pending` ref. See [Vue documents](vue-documents.md) for queue ownership and waiting behavior.
+For a document-aware wrapper, use `useDocumentSmoothStream` with a live getter that also supplies `documentId` and optionally `coordinate`. Set `coordinate: false` when the wrapper should not queue. It adds a computed `pending` ref. See [Vue documents](vue-documents.md) for queue ownership and waiting behavior.
+
+## Finish, replace and unmount
+
+`flush()` reveals the content that can be released now. On a live stream it may still hold back the last unconfirmed grapheme, and it does not abort the transport. Initial content and SSR output are not replayed from an empty string. Replacing the source snaps to the new content. Unmounting releases the controller, watchers and coordination membership. A change of document identity or coordination eligibility releases the previous subscription.
+
+Call the composables during component setup. They create their controllers and watchers after mount. The component emits no completion event. To observe when the visible output has finished, use a custom wrapper and watch the returned state. See the [Vue reference](../reference/vue.md).
 
 ## Customize the cursor
 
-Vue enables its cursor by default while streaming. Disable it with `:streaming-cursor="false"`, or supply a `cursor` slot. The default animation respects reduced motion. Code, math, images and unsupported tails hide the measured cursor instead of anchoring it to an earlier paragraph.
+Vue enables its cursor by default while streaming. Disable it with `:streaming-cursor="false"`, or supply a `cursor` slot. The default animation respects reduced motion. Code, math, completed images and unsupported tails hide the measured cursor instead of anchoring it to an earlier paragraph. An unfinished image's "Generating…" pill is text, so the cursor shows after that label.
 
 The `waiting` slot belongs to document turn-taking: it appears only inside `AIMarkdownDocuments` when an earlier smooth participant has not finished. A standalone smooth component does not wait for another message.
 

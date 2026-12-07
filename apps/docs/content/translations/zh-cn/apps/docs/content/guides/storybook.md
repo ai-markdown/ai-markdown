@@ -1,6 +1,6 @@
-# 交互式示例（Storybook）
+# 交互式示例
 
-AI Markdown 为每个渲染框架提供了一个独立的 Storybook 目录，并通过一个组合入口将它们整合展示。React 与 Mantine 共享 React 渲染器。Vue 独立运行，拥有自己的预览环境和浏览器测试。Engine 与 core 的契约保持在各自包的文档和独立测试套件中。
+AI Markdown 为每个渲染框架提供了一个独立的 Storybook 目录，并通过一个组合入口将它们整合展示。React 与 Mantine 共享 React 渲染器。Vue 独立运行，拥有自己的预览环境和浏览器测试。engine 与 core 的契约保持在各自包的文档和独立测试套件中。
 
 <span id="run-locally"></span>
 
@@ -15,7 +15,7 @@ pnpm storybook
 
 组合入口打开于 `http://localhost:6006`，React 位于 `http://localhost:6007`，Vue 位于 `http://localhost:6008`。组合命令会在等待 React 和 Vue 的索引及预览端点就绪后，再启动组合入口。这使 Storybook 能够将本地目录识别为公开引用，并跨端口免密获取其索引。`[storybook]` 启动和 HTTP 就绪消息明确展示了此顺序；并发的 Storybook 横幅和后续编译消息并不代表执行顺序契约。该命令会同时启动所有三个服务；可通过 Ctrl+C 停止。关闭过程会等待所属进程组退出，并在三秒宽限期后强制终止所有遗留的子进程。端口是固定的：若请求的端口被占用，启动将直接失败，而不会静默切换到 6009 或其他端口。请在重试前停止占用端口的会话；启动器不会仅仅因为某进程占用了端口就终止无关进程。若只需针对单一渲染器开发，可使用 `pnpm storybook:react` 或 `pnpm storybook:vue`。
 
-开发命令会将各目录使用的 engine、core、highlight、React、Mantine 和 Vue 入口直接解析到工作区源码，包括引入的渲染器样式。无需预先构建相关包或启动单独的构建监视器。保存这些源码会触发 Vite 更新或预览重载；重载可能会重置当前示例的状态。静态构建保留了公开相关包的导出解析并优先构建相关包，因此已发布的入口点和生成的样式仍能得到测试验证。
+开发命令会将各目录使用的 engine、core、highlight、React、Mantine 和 Vue 入口直接解析到工作区源码，包括引入的渲染器样式。无需预先构建相关包或启动单独的构建监视器。保存这些源码会触发 Vite 更新或预览重载；重载可能会重置当前示例的状态。静态构建保留了公开相关包的导出解析并优先构建相关包，因此已发布的入口和生成的样式仍能得到测试验证。
 
 React 目录包含 Playground、Basics、Customization、Streaming、Documents、Integrations/Mantine、Performance Lab 和 QA。Vue 在受支持的范围内采用相同的功能分类。Vue 不提供 Mantine 部件或 React 渲染次数统计工具。组合分组属于导航边界：控件、主题状态和重播计时器在不同框架之间不会同步。
 
@@ -32,12 +32,12 @@ React 是信息架构的参考基准。其目录划分了使用章节（Basics�
 | Playground                          | 编辑累积源文本与渲染开关                                 |
 | Basics/Markdown Basics              | 语料库标题、强调、表格、任务列表与引用块                 |
 | Basics/Math                         | 行内/块级 KaTeX 输出及其样式表要求                       |
-| Basics/CJK & International Text     | 国际标点符号与强调测试装置                               |
+| Basics/CJK & International Text     | 国际标点符号与强调测试夹具                               |
 | Basics/Footnotes & Definition Lists | 独立脚注、反向链接与语义化定义列表                       |
 | Basics/Engine Plugins               | 默认配置、仅高亮与空插件选择；响应式动态切换             |
 | Customization/Custom Components     | 映射组件、作用域插槽、属性透传与插槽优先级               |
 | Customization/Rich Components       | 注册富组件并自定义图片反馈                               |
-| Customization/Metadata              | 组件属性与插槽参数中的响应式元数据/流式上下文            |
+| Customization/Metadata              | 组件 props 与插槽参数中的响应式元数据/流式上下文         |
 | Customization/URL Sanitization      | 默认不安全协议拦截与更严格的自定义 URL 策略              |
 | Customization/Content Preprocessors | 解析前的源码转换处理                                     |
 | Customization/Orphan References     | 保留或隐藏未引用的定义，随后添加/移除其读取方            |
@@ -46,34 +46,34 @@ React 是信息架构的参考基准。其目录划分了使用章节（Basics�
 | Streaming/Incremental Parsing       | 在快照与替换之间对比增量解析与全量解析                   |
 | Streaming/Smooth Streaming          | 组合式排空、节奏控制、生产端完成与初始快照               |
 | Streaming/Streaming Cursor          | 自定义标记以及正文/代码/数学公式尾部过渡                 |
-| Streaming/Turn Taking               | 完成或卸载前序片段以允许队列中的后序片段呈现             |
+| Streaming/Turn Taking               | 完成或卸载前序 chunk 以允许队列中的后序 chunk 呈现       |
 | Streaming/Error Recovery            | 对比可选的 remend 修复与未修改的不完整 Markdown          |
 | Documents/Cross-Chunk Coordination  | 迟到定义、重复脚注出现与有效反向链接                     |
 | Documents/Definition Lifecycle      | 定义更新、移除、恢复与文档隔离                           |
 
-共享的章节名称并不意味着适配器 API 完全相同。Vue 通过 props/作用域插槽接收元素上下文。独立 Vue 渲染器的 `preserveOrphanReferences` 默认为 `false`；在 `AIMarkdownDocuments` 内，容器的同名属性（默认 `true`）优先于每个片段自己的属性。React 也采用容器优先规则，但独立 React 渲染器的默认值为 `true`。平滑轮流呈现顺序即注册顺序，而 `documentIndex` 用于决定引用顺序。排空未完成的平滑流时，会暂留其最后一个推测性字素，直到后续追加内容或生产端完成信号对其进行确认。
+共享的章节名称并不意味着适配器 API 完全相同。Vue 通过 props/作用域插槽接收元素上下文。独立 Vue 渲染器的 `preserveOrphanReferences` 默认为 `false`；在 `AIMarkdownDocuments` 内，容器的同名 prop（默认 `true`）优先于每个 chunk 自己的 prop。React 也采用容器优先规则，但独立 React 渲染器的默认值为 `true`。平滑轮流呈现顺序即注册顺序，而 `documentIndex` 用于决定引用顺序。排空未完成的平滑流时，会暂留其最后一个推测性字素，直到后续追加内容或生产端完成信号对其进行确认。
 
 其余的 React 章节承担明确的框架或验证职责：
 
 | React 章节                                                                                     | Vue 对应边界                                                                                                                                       |
 | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Customization/Theming/Font Size & Color Scheme; Design Tokens; Custom Typography & ExtraStyles | Vue 提供基础样式表与常规 class/style 自定义，但不导出 React 排版变体、设计变量或 extra-style 注册表。Vue 预览主题控制其外部画布。                  |
+| Customization/Theming/Font Size & Color Scheme; Design Tokens; Custom Typography & ExtraStyles | Vue 提供基础样式表与常规 class/style 自定义，但不导出 React 排版变体、设计 Token 或 extra-style 注册表。Vue 预览主题控制其外部画布。               |
 | Customization/Extending/Contexts & Hooks; Define Factories                                     | Vue 上下文在 Custom Components 和 Metadata 下记录；平滑组合式函数位于 Smooth Streaming 下。React Provider Hook 与定义工厂函数不是 Vue 的导出内容。 |
 | Integrations/Mantine（包括其 QA 章节）                                                         | 仅限 React 的集成。不隐含提供任何 Vue UI 库相关包。                                                                                                |
 | Performance Lab/Streaming Comparisons; Cross-Chunk Stress                                      | React 性能分析工具保留在 React 中。Vue 保留 Performance Lab/DOM Update 用于测量显式 DOM 提交耗时。                                                 |
-| QA（增量解析、光标、轮流呈现、状态隔离及其他回归用例）                                         | Vue 保留自身相关的回归用例与浏览器生命周期套件。共享的引擎正确性由引擎测试保证；单纯照搬 React 专用的检测工具并不能为 Vue 提供等价的覆盖。         |
+| QA（增量解析、光标、轮流呈现、状态隔离及其他回归用例）                                         | Vue 保留自身相关的回归用例与浏览器生命周期套件。共享的 engine 正确性由 engine 测试保证；单纯照搬 React 专用的检测工具并不能为 Vue 提供等价的覆盖。 |
 
-每个 Vue 使用章节均配有 Docs 说明。Controls 用于编辑有用的属性；按钮用于触发挂载后的生命周期转换。静态验收检查要求两个索引中均包含表中列出的共享章节标题，因此偶发的目录结构偏离会导致验证失败。
+每个 Vue 使用章节均配有 Docs 说明。Controls 用于编辑有用的 props；按钮用于触发挂载后的生命周期转换。静态验收检查要求两个索引中均包含表中列出的共享章节标题，因此偶发的目录结构偏离会导致验证失败。
 
 <span id="compare-individual-examples"></span>
 
 ### 单个示例对比
 
-在共享章节中，Vue 现在针对表格对齐与任务列表状态、中日韩标点与从右至左（RTL）文字方向、流式数学公式与脚注、Smartypants/Pangu/注释移除对比，以及自定义 URL 协议，均包含了与 React 相同的专项场景。这些是对总览示例的补充，而不是新增顶级分组。
+在共享章节中，Vue 现在针对表格对齐与任务列表状态、中日韩（CJK）标点与从右至左（RTL）文字方向、流式数学公式与脚注、Smartypants/Pangu/注释移除对比，以及自定义 URL 协议，均包含了与 React 相同的专项场景。这些是对总览示例的补充，而不是新增顶级分组。
 
-插件对比在保留其他默认项的同时省略某一个插件。它们的内容 Controls 会同时更新两个面板。语法与排版测试装置特意包含精确的标点符号、CJK/RTL 文本与字面代码；这些装置中对 React 的引用属于测试数据，并非 Vue 安装指南。流式功能示例使用固定的样本重播，并配有显式的重播/完成/取消按钮，不暴露无实际效果的内容 Control。
+插件对比在保留其他默认项的同时省略某一个插件。它们的内容 Controls 会同时更新两个面板。语法与排版测试夹具特意包含精确的标点符号、CJK/RTL 文本与字面代码；这些夹具中对 React 的引用属于测试数据，并非 Vue 安装指南。流式功能示例使用固定的样本重播，并配有显式的重播/完成/取消按钮，不暴露无实际效果的内容 Control。
 
-自定义协议对比演示了安全清洗与 URL 转换的双重门禁：单独在转换中允许 `app:` 协议并不能恢复已被安全清洗器移除的 URL。该示例仅扩展了选定的协议，保持无关协议处于拦截状态，且不会启动自定义外部应用程序。
+自定义协议对比演示了安全清洗与 URL 转换这两道关卡：单独在转换中允许 `app:` 协议并不能恢复已被安全清洗器移除的 URL。该示例仅扩展了选定的协议，保持无关协议处于拦截状态，且不会启动自定义外部应用程序。
 
 <span id="updated-vue-links"></span>
 
@@ -85,9 +85,9 @@ React 是信息架构的参考基准。其目录划分了使用章节（Basics�
 
 ## 选择示例语料
 
-通用示例使用来自 `corpus/documents/markdown.md`、`code.md`、`math.md` 与 `mermaid.md` 的完整摘录。私有的 Storybook 工具包通过显式标题选取小节，并在这些边界丢失时报错失败。它不会另外维护一份手写的相同 Markdown 副本。共享摘录确保了 React、Vue 和 Mantine 的演示具有可比性，而无需生成完全相同的 ID 或 DOM 外层包裹结构。
+通用示例使用来自 `corpus/documents/markdown.md`、`code.md`、`math.md` 与 `mermaid.md` 的完整摘录。私有的 Storybook 工具包通过显式标题选取小节，并在这些边界丢失时报错失败。它不会另外维护一份手写的相同 Markdown 副本。共享摘录确保了 React、Vue 和 Mantine 的演示具有可比性，而无需生成完全相同的 ID 或 DOM 包装器。
 
-当精确语法本身就是示例的主题时，专用输入依然适用：CJK 与 RTL 排版、脚注顺序、单独挂载的跨片段定义、不安全 URL 策略、异常流式尾部、代码折叠阈值、嵌套 JSON 格式化以及生命周期回归用例。这些测试装置应明确标识其所验证的行为。其中的字符串属于测试输入，并非安装说明或性能声明。
+当精确语法本身就是示例的主题时，专用输入依然适用：CJK 与 RTL 排版、脚注顺序、单独挂载的跨 chunk 定义、不安全 URL 策略、异常流式尾部、代码折叠阈值、嵌套 JSON 格式化以及生命周期回归用例。这些测试夹具应明确标识其所验证的行为。其中的字符串属于测试输入，并非安装说明或性能声明。
 
 通用摘录避开了完整语料库中的远程图片与畸形输入小节。浏览器回归测试所使用的静态资源均由本地提供。请勿在通用示例中引入远程图片/字体依赖：离线静态构建与可复现测试必须渲染相同的内容。
 
@@ -99,22 +99,22 @@ React 是信息架构的参考基准。其目录划分了使用章节（Basics�
 pnpm typecheck:storybook
 pnpm test:storybook:react
 pnpm test:storybook:vue
-# Both renderer suites, sequentially:
+# 依次运行两个渲染器的测试套件：
 pnpm test:storybook
-# Development composition, source updates and shutdown (ports 6006–6008 must be free):
+# 开发组合、源码更新与关闭检查（端口 6006–6008 必须空闲）：
 pnpm test:storybook:dev
 
-# 深色主题的可访问性和交互检查：
+# 暗色主题下的可访问性与交互：
 STORYBOOK_TEST_THEME=dark pnpm test:storybook
 ```
 
-开发模式检查会临时编辑并还原渲染器、core、engine 以及 Vue 样式表源码，以验证浏览器热更新而无需重启服务。请在空闲的代码检出分支上运行；切勿同时编辑这些文件或并发运行其他浏览器套件。它还会检查 Ctrl+C 是否能释放所有三个监听端口，而进程管理测试装置则覆盖了顽固子进程与启动失败的场景。
+开发模式检查会临时编辑并还原渲染器、core、engine 以及 Vue 样式表源码，以验证浏览器热更新而无需重启服务。请在空闲的代码检出分支上运行；切勿同时编辑这些文件或并发运行其他浏览器套件。它还会检查 Ctrl+C 是否能释放所有三个监听端口，而进程管理测试夹具则覆盖了顽固子进程与启动失败的场景。
 
-Vue 明确使用 `vue-component-meta` 进行构建期组件文档生成，替代了已废弃的默认 `vue-docgen-api`。未启用服务端实验性 docgen。
+Vue 明确使用 `vue-component-meta` 进行构建期组件文档生成，替代了已弃用的默认 `vue-docgen-api`。未启用服务端实验性 docgen。
 
 React 套件包含 Mantine。每个项目加载各自的 Storybook 配置并在 Chromium 中运行各自的 `play` 断言。组合入口不会重复执行引用的测试套件。QA 导航在本地保持可见；设置 `STORYBOOK_DOCS_EXPORT=1` 可以在公开导航中隐藏 QA，同时保留其已建立索引的 Stories 和断言。针对隔离性能分析工具特意配置的 `!test` 排除规则依然保持生效。
 
-可访问性插件使用 `error` 模式，检测到违规时浏览器测试会失败。流式演示完成后再扫描；特殊 QA 和性能测试的例外在对应文件中说明。浏览器套件测试通过并不代表完全符合可访问性规范。独立的 core 契约、React 生命周期/GC 测试、Vue SSR/水合/压力测试以及引擎压测仍属于分开的验证职责。
+可访问性插件使用 `error` 模式，检测到违规时浏览器测试会失败。流式演示完成后再扫描；特殊 QA 和性能测试的例外在对应文件中说明。浏览器套件测试通过并不代表完全符合可访问性规范。独立的 core 契约、React 生命周期/GC 测试、Vue SSR/水合/压力测试以及 engine 的 soak 测试仍属于分开的验证职责。
 
 <span id="build-a-portable-static-site"></span>
 
@@ -129,14 +129,22 @@ pnpm test:storybook:site
 
 ```text
 storybook-static/
-  index.html          # Composition entry
-  react/              # React and Mantine catalog
-  vue/                # Vue catalog
+  index.html          # 组合入口
+  react/              # React 与 Mantine 目录
+  vue/                # Vue 目录
 ```
 
-Hub 页面引用 `./react` 与 `./vue`，使整个目录能够放置在版本或预览前缀之下。冒烟命令将其托管在 `/preview/storybook/` 下，并依次检查两个直接 iframe 入口、页面刷新、组合导航、实时 Vue Controls 更新以及 React 隔离性能 iframe 目标。保持所有三个构建均源自同一 Git 提交。对于特意分离部署的场景，可在构建 Hub 时设置 `STORYBOOK_REACT_URL` 与 `STORYBOOK_VUE_URL`；这些覆盖项必须指向匹配的版本或 PR 预览环境。
+Hub 页面引用 `./react` 与 `./vue`，使整个目录能够放置在版本或预览前缀之下。冒烟测试命令将其托管在 `/preview/storybook/` 下，并依次检查两个直接 iframe 入口、页面刷新、组合导航、实时 Vue Controls 更新以及 React 隔离性能 iframe 目标。保持所有三个构建均源自同一 Git 提交。对于特意分离部署的场景，可在构建 Hub 时设置 `STORYBOOK_REACT_URL` 与 `STORYBOOK_VUE_URL`；这些覆盖项必须指向匹配的版本或 PR 预览环境。
 
 构建命令首先构建公开相关包，然后清空 `storybook-static`，构建 Hub，随后构建两个子目录。仅在所有构建与冒烟检查均成功通过后，才将完整目录整体上传。此构建布局不隐含任何托管服务商、公开域名或版本归档策略。
+
+<span id="visual-regression"></span>
+
+## 视觉回归
+
+构建静态导出后运行 `pnpm test:storybook:visual`，需要 Docker：本地运行与 CI 使用同一个固定的 Linux amd64 镜像、Playwright 浏览器、字体、语言区域和时区。该套件覆盖 React/Vue 介绍页、Markdown 基础页、Mantine 代码块和图片生成胶囊的静态帧，分别检查明暗主题和 1200px、390px 宽度。远程资源请求会使测试失败，并且必须等字体加载完成后才截图。
+
+仅更新图片生成态用例时，运行 `pnpm test:storybook:visual --grep image-generating --update-snapshots`。有意对整个套件做 UI 变更时，运行 `pnpm test:storybook:visual --update-snapshots`，逐张检查 `tests/visual/baselines` 中发生变化的 PNG，再提交审查过的图片。绝不要仅为消除 CI 失败而更新基线。失败时会把 actual/expected/diff 图片写入 `test-results/storybook-visual`；CI 会上传它们以便审查。升级 Playwright 时应同步更新镜像固定版本并复核基线。这些截图是对交互、键盘和可访问性检查的补充；它们覆盖的是代表性页面，而不是每一个 story。
 
 <span id="repository-ownership-and-links"></span>
 
@@ -147,15 +155,3 @@ Stories 存放在 `packages/react/stories`、`packages/react-mantine/stories` �
 React 此前的 `Core/...` 侧边栏名称现在直接描述功能特性；组合入口提供 React 分组。Mantine 移至 `Integrations/Mantine` 下。包含 `core-` 或 `mantine-` 的旧 Story URL 必须进行更新；本仓库中的隔离 iframe 引用使用新 ID。Story ID 由标题和导出名称生成，因此重命名任何一项都需要核对嵌入链接与浏览器回归测试。
 
 安装、公开 API、架构以及迁移指南归属于文档与相关包 README。Storybook 提供交互式示例与简明说明，并配有指向这些指南的链接。共享文档链接集中管理在私有工具包中，并指向已发布的文档站点。
-
-## 视觉回归
-
-构建静态站点后运行 `pnpm test:storybook:visual`，需要 Docker。本地与 CI 使用固定的
-Linux amd64 镜像、Playwright 浏览器、字体、语言和时区。截图覆盖 React/Vue 介绍页、Markdown 基础页、Mantine 代码块和图片生成胶囊的静态帧，分别检查明暗主题和 1200px、390px 宽度。
-截图前等待字体加载；远程资源请求会使测试失败。
-
-仅更新图片生成态用例时，运行 `pnpm test:storybook:visual --grep image-generating --update-snapshots`。
-有意更新整套基线时，运行 `pnpm test:storybook:visual --update-snapshots`，逐张检查
-`tests/visual/baselines` 中的变化，再提交确认后的基线。不要仅为消除 CI 失败而更新截图。
-差异图保存在 `test-results/storybook-visual`，CI 会上传以便审查。升级 Playwright 时应同步
-更新镜像固定版本并复核基线。截图只覆盖代表性页面，与交互、键盘和可访问性检查配合使用。

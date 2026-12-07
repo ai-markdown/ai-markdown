@@ -68,7 +68,7 @@ export const sidebar = [
     collapsed: true,
     items: [
       page('docs/react', 'React components', 'React 组件'),
-      page('docs/guides/api/react-props', 'React props', 'React 属性'),
+      page('docs/guides/api/react-props', 'React props', 'React props'),
       page('docs/guides/api/react-hooks', 'React hooks & providers', 'React Hooks 与 Provider'),
       page('docs/guides/metadata-context', 'React metadata', 'React 元数据'),
       page('docs/guides/typescript-generics', 'React TypeScript types', 'React TypeScript 类型'),
@@ -113,7 +113,7 @@ export const sidebar = [
       page('docs/guides/storybook', 'Storybook development', 'Storybook 开发'),
       page('docs/guides/benchmarking', 'Run benchmarks', '运行性能测试'),
       page('docs/guides/core-testing', 'Core tests', 'Core 测试'),
-      page('docs/guides/soak-coverage', 'Soak coverage', '压测覆盖'),
+      page('docs/guides/soak-coverage', 'Soak coverage', 'soak 测试覆盖'),
       page('docs/guides/releasing', 'Release process', '发布流程'),
       page('docs/guides/releasing-3.0', '3.0 release archive', '3.0 发布验收档案'),
       page('docs/guides/benchmark', 'Historical measurements', '历史性能记录'),

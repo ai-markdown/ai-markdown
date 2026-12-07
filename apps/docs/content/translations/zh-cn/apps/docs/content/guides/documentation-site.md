@@ -10,11 +10,11 @@
 
 ```bash
 pnpm install
-pnpm dev:docs          # Astro development server, normally http://localhost:4321
-pnpm check:docs    # Astro content/configuration diagnostics
-pnpm build:docs    # Static output in apps/docs/dist, including Pagefind search
-pnpm test:docs     # Link transformation tests and built-site link/anchor checks
-pnpm preview:docs  # Serve the production build locally
+pnpm dev:docs          # Astro 开发服务器，通常为 http://localhost:4321
+pnpm check:docs    # Astro 内容与配置诊断
+pnpm build:docs    # 静态输出到 apps/docs/dist，包含 Pagefind 搜索
+pnpm test:docs     # 链接转换测试，以及构建后站点的链接/锚点检查
+pnpm preview:docs  # 在本地预览生产构建
 ```
 
 无需预先构建渲染器相关包。该站点负责渲染文档与代码片段；Storybook 仍负责交互式框架示例。搜索索引在生产构建期间生成；可使用 `pnpm preview:docs` 检验搜索效果。
@@ -25,7 +25,7 @@ pnpm preview:docs  # Serve the production build locally
 
 - `apps/docs/content/guides/*.md` 与 `apps/docs/content/guides/api/*.md` 是规范的使用指南、架构文档与维护指南。
 - `apps/docs/content/reference/{react,vue,react-mantine}.md` 拥有完整的适配器参考文档。它们的路由保持为 `/docs/react/`、`/docs/vue/` 和 `/docs/react/mantine/`。
-- 适配器相关包的 README 包含安装步骤、最小示例及文档链接。Core、engine，以及独立版本发布的高亮插件和代码语言探测器，仍以各自包的 README 作为参考文档源。
+- 适配器相关包的 README 包含安装步骤、最小示例及文档链接。core、engine，以及独立版本发布的高亮插件和代码语言探测器，仍以各自包的 README 作为参考文档源。
 - `apps/docs/content/` 拥有文档总览、示例目录及翻译文件。英文和中文首页路由共享 `apps/docs/src/components/Home.astro`；示例路由共享 `Examples.astro`。
 - `apps/docs/scripts/content.mjs` 将这些源文件映射为路由，并生成带有规范文件编辑链接的 Starlight frontmatter。适配器参考文档将其旧的 README 路径声明为源别名，以便原有的 README 链接和锚点仍能解析到完整的站点参考文档。
 - `apps/docs/src/content/docs/` 是由脚本生成并被 Git 忽略的目录。请勿手动编辑。开发模式会监视规范源文件，并重新生成发生变动的页面，包括文件的添加与删除。
@@ -38,11 +38,11 @@ pnpm preview:docs  # Serve the production build locally
 
 ## 保持当前版本准确
 
-[包安装要求页面](getting-started.md)说明了如何查询当前版本与兼容范围。`pnpm version-packages <version>` 会更新英文页面的当前版本说明，以及中英文允许列表内的 React 安装与对等依赖代码片段。避免在其他引导文案中重复出现该版本号；改用链接指向安装要求页面或相关对等依赖表格。
+[包安装要求页面](getting-started.md)写明了当前统一版本号。`pnpm version-packages <version>` 会更新中英文页面的当前版本说明，以及中英文白名单内的 React 安装与对等依赖代码片段。避免在其他引导文案中重复出现该版本号；改用链接指向安装要求页面或相关对等依赖表格。
 
-`pnpm test:release-control` 会对照根目录清单核验安装要求说明，并对照 Mantine 清单核验集成对等依赖代码片段。它还会在真实的安装要求页面上测试候选版到稳定版的更新流程，同时保持发布历史不变。这些检查覆盖了版本声明与对等依赖代码片段，并非涵盖每个 API 或外部依赖项要求：当外部清单变更时，仍需人工核查框架与 Node 版本要求。
+`pnpm test:release-control` 会对照根目录清单核验安装要求说明，并对照 Mantine 清单核验集成对等依赖代码片段。它还会在真实的安装要求页面上测试候选版到稳定版的更新流程，同时保持发布历史不变。这些检查覆盖了版本声明与对等依赖代码片段，并非涵盖每个 API 或外部依赖项要求：当框架与 Node 的清单变更时，仍需人工核查它们的版本要求。
 
-历史发布记录、迁移指南与基准测试数据保留其原始版本。不要将它们添加到更新器的当前指南白名单中。已发布的 npm README 快照属于原始 tarball 产物；修改代码库中的 README 并不会替换已发布的版本。
+历史发布记录、迁移记录与基准测试数据保留其原始版本。不要将它们添加到更新器的当前指南白名单中。已发布的 npm README 快照属于原始 tarball 产物；修改代码库中的 README 并不会替换已发布的版本。
 
 <span id="links-and-deployment-paths"></span>
 
@@ -75,13 +75,11 @@ API 类型声明快照保存在 `tooling/api-reports/` 目录下，并通过 `pn
 
 站点根路径 `/` 是独立的项目首页。`/docs/` 是文档总览页面，各类指南与相关包参考文档位于该路径下方（例如 `/docs/react/` 和 `/docs/guides/getting-started/`）。`DOCS_BASE` 作为整个站点的可选部署前缀依然有效，例如 `/preview/` 会生成 `/preview/` 和 `/preview/docs/`。
 
-共享头部在首页与文档页面上均提供文档导航、搜索、语言菜单以及 Starlight 的自动/浅色/深色主题切换选项。自动模式遵循系统色彩偏好；显式选择的主题在跨页面导航与刷新后依然保留。语言菜单可在保持对等页面的同时在英文与简体中文之间切换。
+共享头部在首页与文档页面上均提供文档导航、搜索、语言菜单以及 Starlight 的自动/浅色/深色主题切换选项。自动模式遵循系统配色方案；显式选择的主题在跨页面导航与刷新后依然保留。语言菜单可在保持对等页面的同时在英文与简体中文之间切换。
 
 语言配置位于 `apps/docs/src/i18n/config.mjs` 中。英文为 `root` 语言环境，因此英文 URL 没有 `/en/` 前缀。自定义导航翻译位于 `apps/docs/src/content/i18n/`；Starlight 提供标准的界面翻译。
 
 若需添加其他文档语言，请在 `apps/docs/content/translations/<locale>/` 下添加对应的区域配置和翻译指南，严格镜像代码库的规范路径（例如 `fr/apps/docs/content/guides/getting-started.md` 或 `fr/apps/docs/content/reference/vue.md`）。保留首行 H1 标题以及原有的相对源文件链接。生成的页面使用 `/<locale>/docs/...`；缺失翻译的页面会使用 Starlight 的英文回退。已发布的两种语言环境均提供首页与示例路由。在发布任何新语言环境之前，请先添加对等的独立路由。中文文章包含完整说明和原有代码示例；历史记录保留原文的版本、测量数据和适用条件。只有在明确需要链接到英文内容时，才使用 `english:` 链接前缀。Storybook 目录目前保留其英文控件与 Story 名称。文档测试要求每个英文主题都有对应的中文源文件，并验证本地化路由、链接及搜索索引。
-
-<span id="github-pages"></span>
 
 ## GitHub Pages
 
@@ -122,12 +120,14 @@ DOCS_DIST=_site pnpm test:docs
 合并文档更新后，等待组织发布定时任务运行或显式触发调度：
 
 ```bash
-gh workflow enable publish.yml --repo ai-markdown/ai-markdown.github.io  # 若已被 GitHub 停用
+gh workflow enable publish.yml --repo ai-markdown/ai-markdown.github.io  # 若 GitHub 已停用该工作流
 gh workflow run publish.yml --repo ai-markdown/ai-markdown.github.io --ref main
 gh run list --repo ai-markdown/ai-markdown.github.io --workflow publish.yml --limit 3
 ```
 
 等待该运行成功完成。将组织根站点上的 `/source-commit.txt` 与预期的源码提交进行比对，然后打开修改后的文档页面。对于项目镜像站点，独立验证 `/ai-markdown/source-commit.txt` 及对应页面。检查示例页面及其嵌入的 Storybook，确认其作为组合站点的一部分正常工作；仅在本地进行文档构建并不能保证组件目录已成功部署。
+
+<span id="navigation-and-reading-paths"></span>
 
 ## 导航与阅读路径
 
