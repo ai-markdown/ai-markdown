@@ -50,7 +50,7 @@ export interface DefLabelGrammarOptions {
    * of the no-argument form, where `$$` is paragraph text to both the parse
    * and the boundary scan.
    */
-  math?: boolean;
+  math?: boolean | undefined;
 }
 
 /**
@@ -253,7 +253,7 @@ export interface DefLabelScannerOptions extends DefLabelGrammarOptions {
    * parse the grammar `math` names, because the boundary profile is derived
    * from `math`, not from the function. Production callers never pass it.
    */
-  parse?: (source: string) => DefLabels;
+  parse?: ((source: string) => DefLabels) | undefined;
 }
 
 /**

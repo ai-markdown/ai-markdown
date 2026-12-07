@@ -8,20 +8,21 @@ export { type MantineAIMarkdownProps, type MantineMarkdownCodeBlockOptions, crea
 
 // Relative declaration: dist/codeFactory-chunk.d.ts
 import { AIMarkdownMetadata } from "@ai-markdown/react";
-import { CodeBlockLabels, CodeBlockOptions, CodeLanguageFormat as MantineLanguageFormat, CodeLanguageResolver, DiagramEngineLoader, DiagramLabels, LabelsOption } from "@ai-markdown/core/components";
+import { CodeBlockLabels, CodeBlockOptions, CodeHighlightAdapter, CodeLanguageFormat as MantineLanguageFormat, CodeLanguageResolver, DiagramEngineLoader, DiagramLabels, LabelsOption } from "@ai-markdown/core/components";
 import { CodeRendererInput, MarkdownCodeBlockOptions, MarkdownCodeBlockProps, MarkdownCodeBlockProps as MarkdownCodeBlockProps$1 } from "@ai-markdown/react/components/code/plain";
+import { OptionalInput } from "@ai-markdown/engine";
 export interface MantineCodeBlockOptions extends Omit<CodeBlockOptions, 'labels'> {
     defaultExpanded: boolean;
     autoDetectUnknownLanguage: boolean;
-    languageFormat?: CodeLanguageResolver;
-    formatJson?: boolean;
-    expandNestedJson?: boolean;
-    highlightIntervalMs?: number;
-    mermaidIntervalMs?: number;
-    mermaidEngine?: DiagramEngineLoader | false;
-    mermaidFallback?: boolean;
-    labels?: LabelsOption<MantineCodeBlockLabels>;
-    mermaidLabels?: LabelsOption<MantineMermaidLabels>;
+    languageFormat?: CodeLanguageResolver | undefined;
+    formatJson?: boolean | undefined;
+    expandNestedJson?: boolean | undefined;
+    highlightIntervalMs?: number | undefined;
+    mermaidIntervalMs?: number | undefined;
+    mermaidEngine?: DiagramEngineLoader | false | undefined;
+    mermaidFallback?: boolean | undefined;
+    labels?: LabelsOption<MantineCodeBlockLabels> | undefined;
+    mermaidLabels?: LabelsOption<MantineMermaidLabels> | undefined;
 }
 export interface MantineCodeBlockLabels extends CodeBlockLabels {
     copyTooltip: string;
@@ -46,11 +47,24 @@ export interface MantineMermaidLabels extends Pick<DiagramLabels, 'renderFailed'
     collapse: string;
 }
 export declare const defaultMantineMermaidLabels: Readonly<Required<MantineMermaidLabels>>;
-export type ResolvedMantineCodeBlockOptions = Required<Omit<MantineCodeBlockOptions, 'labels' | 'mermaidLabels' | 'mermaidEngine' | 'highlighter'>> & Pick<MantineCodeBlockOptions, 'labels' | 'mermaidLabels' | 'mermaidEngine' | 'highlighter'>;
+export type ResolvedMantineCodeBlockOptions = {
+    defaultExpanded: boolean;
+    autoDetectUnknownLanguage: boolean;
+    languageFormat: CodeLanguageResolver;
+    formatJson: boolean;
+    expandNestedJson: boolean;
+    highlightIntervalMs: number;
+    mermaidIntervalMs: number;
+    mermaidFallback: boolean;
+    labels?: LabelsOption<MantineCodeBlockLabels> | undefined;
+    mermaidLabels?: LabelsOption<MantineMermaidLabels> | undefined;
+    mermaidEngine?: DiagramEngineLoader | false | undefined;
+    highlighter?: CodeHighlightAdapter | undefined;
+};
 export declare const defaultMantineCodeBlockOptions: Readonly<MantineCodeBlockOptions>;
 export interface MantineAIMarkdownMetadata extends AIMarkdownMetadata {
 }
-export interface MantineMarkdownCodeBlockOptions extends Omit<MarkdownCodeBlockOptions, 'highlight' | 'highlighter' | 'languageFormat' | 'labels'>, Partial<MantineCodeBlockOptions> {
+export interface MantineMarkdownCodeBlockOptions extends Omit<MarkdownCodeBlockOptions, 'highlight' | 'highlighter' | 'languageFormat' | 'labels'>, OptionalInput<MantineCodeBlockOptions> {
 }
 declare function createMarkdownCodeBlock$1(options: MantineMarkdownCodeBlockOptions & {
     mermaidEngine: import('@ai-markdown/core/components').DiagramEngineLoader | false;
@@ -62,8 +76,9 @@ import { MantineAIMarkdownMetadata, MantineCodeBlockOptions } from "./codeFactor
 import "react";
 import { AIMarkdownProps } from "@ai-markdown/react";
 import { MarkdownCodeBlockProps } from "@ai-markdown/react/components/code/plain";
+import { OptionalInput } from "@ai-markdown/engine";
 export interface MantineAIMarkdownProps<TMetadata extends MantineAIMarkdownMetadata = MantineAIMarkdownMetadata> extends AIMarkdownProps<TMetadata> {
-    codeBlock?: Partial<MantineCodeBlockOptions>;
+    codeBlock?: OptionalInput<MantineCodeBlockOptions> | undefined;
 }
 
 // Relative declaration: dist/components/code/independent.d.ts

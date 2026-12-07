@@ -34,9 +34,9 @@ export type { CodeBlockInput, CodeBlockSnapshot, CodeBlockLabels, LabelsOption }
 
 export type { CodeRendererInput, CodeBlockOptions } from '@ai-markdown/core/components';
 export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
-  renderers?: Readonly<Record<string, ComponentType<CodeRendererInput> | false>>;
+  renderers?: Readonly<Record<string, ComponentType<CodeRendererInput> | false | undefined>> | undefined;
   /** Optional synchronous presentation of code. Return React nodes, not HTML. */
-  highlight?: (code: string, language: string) => ReactNode;
+  highlight?: ((code: string, language: string) => ReactNode) | undefined;
 }
 export type MarkdownCodeBlockProps = ComponentProps<'pre'> & { node?: Element | undefined };
 class RendererBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {

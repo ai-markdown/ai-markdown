@@ -45,8 +45,8 @@ type RenderItem = {
     key: string;
 };
 interface BuildBlocksOptions {
-    contextMdast?: Root$1;
-    phantomFootnoteLabels?: ReadonlySet<string>;
+    contextMdast?: Root$1 | undefined;
+    phantomFootnoteLabels?: ReadonlySet<string> | undefined;
 }
 interface BuildBlocksResult {
     plan: RenderItem[];
@@ -134,15 +134,15 @@ interface PipelineFrameOptions {
     remarkPlugins: PipelineOptions['remarkPlugins'];
     rehypePlugins: PipelineOptions['rehypePlugins'];
     remarkRehypeOptions: PipelineOptions['remarkRehypeOptions'];
-    handlers?: RemarkRehypeOptions['handlers'];
+    handlers?: RemarkRehypeOptions['handlers'] | undefined;
     preserveForBodyHarvest: boolean;
     documentId: string;
     provenance: string;
     incrementalParse: IncrementalParseMode;
     defListEnabled: boolean;
-    gfmTaskListItems?: boolean;
-    mathFlow?: boolean;
-    measure?: AdvanceOptions['measure'];
+    gfmTaskListItems?: boolean | undefined;
+    mathFlow?: boolean | undefined;
+    measure?: AdvanceOptions['measure'] | undefined;
 }
 export declare function createPipelineSession(): PipelineSession;
 interface DefinitionLabels {

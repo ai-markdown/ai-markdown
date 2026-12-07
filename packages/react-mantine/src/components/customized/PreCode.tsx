@@ -1,5 +1,6 @@
 'use client';
 
+import type { OptionalInput } from '@ai-markdown/engine';
 import { createContext, HTMLAttributes, memo, useContext, useMemo } from 'react';
 import { CodeHighlight, CodeHighlightTabs, CodeHighlightControl } from '@mantine/code-highlight';
 import { useAIMarkdownDocument, useAIMarkdownState, useAIMarkdownTheme } from '@ai-markdown/react';
@@ -168,10 +169,10 @@ const MantineAIMPreCode = memo(
   (
     props: HTMLAttributes<HTMLPreElement> & {
       codeText: string;
-      existLanguage?: string;
-      options?: Partial<MantineCodeBlockOptions>;
-      disableSpecial?: boolean;
-      defaultEngine?: DiagramEngineLoader;
+      existLanguage?: string | undefined;
+      options?: OptionalInput<MantineCodeBlockOptions> | undefined;
+      disableSpecial?: boolean | undefined;
+      defaultEngine?: DiagramEngineLoader | undefined;
     }
   ) => {
     const { fontSize, colorScheme } = useAIMarkdownTheme();

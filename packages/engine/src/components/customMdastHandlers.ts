@@ -48,7 +48,7 @@ export interface CrossChunkHandlerOptions {
    * could otherwise forge them. Optional for API compatibility: absent, the
    * handlers emit exactly what they always did and no verifier runs.
    */
-  provenance?: string;
+  provenance?: string | undefined;
 }
 
 /** The `engineProvenance` property for a placeholder, or nothing when the

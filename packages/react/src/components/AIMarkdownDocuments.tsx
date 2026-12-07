@@ -41,7 +41,7 @@ export interface AIMarkdownDocumentsProps extends PropsWithChildren {
    * `preserveOrphanReferences` prop. Does not control cross-chunk
    * coordination itself (that's gated by wrapper presence + `documentId`).
    */
-  preserveOrphanReferences?: boolean;
+  preserveOrphanReferences?: boolean | undefined;
   /**
    * Default `true`. Turn-taking for smooth-streaming chunks: chunks that
    * share a `documentId` and stream from empty reveal sequentially (chunk
@@ -52,7 +52,7 @@ export interface AIMarkdownDocumentsProps extends PropsWithChildren {
    * exists too (`smoothCoordination={false}` on the shell). Has no effect
    * on chunks that don't smooth-stream.
    */
-  smoothTurnTaking?: boolean;
+  smoothTurnTaking?: boolean | undefined;
 }
 
 /** Message body for the "nested wrapper" misuse error / warning. Centralised
@@ -70,7 +70,7 @@ const NESTED_WRAPPER_MESSAGE =
  * the hooks in the same order.
  */
 const AIMarkdownDocumentsRoot: FC<
-  Required<Pick<AIMarkdownDocumentsProps, 'preserveOrphanReferences' | 'smoothTurnTaking'>> & PropsWithChildren
+  { preserveOrphanReferences: boolean; smoothTurnTaking: boolean } & PropsWithChildren
 > = ({ preserveOrphanReferences, smoothTurnTaking, children }) => {
   // Weak entries preserve synchronous identity while a render or mounted
   // consumer owns the scope, without retaining objects from aborted renders.

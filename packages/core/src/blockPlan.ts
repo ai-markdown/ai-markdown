@@ -318,7 +318,7 @@ const EMPTY_LABELS: ReadonlySet<string> = new Set<string>();
 export interface BuildBlocksOptions {
   /** Full document when planning only a tail. Its ordered reference and
    * definition context seeds numbering and invalidation for tail blocks. */
-  contextMdast?: MdastRoot;
+  contextMdast?: MdastRoot | undefined;
   /**
    * Labels this chunk phantom-injected because another chunk defines them
    * (already normalized). The coordinated handlers keep these out of
@@ -326,7 +326,7 @@ export interface BuildBlocksOptions {
    * see the note in the rank pass. Empty / omitted in standalone mode, where
    * no phantom injection happened.
    */
-  phantomFootnoteLabels?: ReadonlySet<string>;
+  phantomFootnoteLabels?: ReadonlySet<string> | undefined;
 }
 
 /** Result of {@link buildBlocks}. */

@@ -46,7 +46,7 @@ function convert(token: PierreHighlightToken, foreground?: string): CodeHighligh
 export function createPierreHighlightAdapter<Language extends string, Theme>(options: {
   load: () => Promise<PierreHighlightRuntime<Language, Theme>>;
   /** Defaults to true. Disable to compare with full-frame tokenization. */
-  incremental?: boolean;
+  incremental?: boolean | undefined;
 }): CodeHighlightAdapter {
   let runtime: PierreHighlightRuntime<Language, Theme> | undefined;
   let pending: Promise<void> | undefined;

@@ -26,10 +26,10 @@ export function resolveCodeHighlightInterval(value: number | undefined, fallback
 }
 export interface CodeHighlightToken {
   text: string;
-  color?: string;
-  backgroundColor?: string;
+  color?: string | undefined;
+  backgroundColor?: string | undefined;
   /** Shiki-compatible bit flags: italic=1, bold=2, underline=4. */
-  fontStyle?: number;
+  fontStyle?: number | undefined;
 }
 /** HTML must come from a trusted highlighter which escapes source text. Never return raw source as HTML. */
 export type CodeHighlightResult = { html: string } | { tokens: readonly CodeHighlightToken[] };
@@ -58,15 +58,15 @@ export interface CodeHighlightAdapter {
   highlight(request: CodeHighlightRequest): CodeHighlightResult | undefined;
 }
 export interface CodeHighlightInput {
-  adapter?: CodeHighlightAdapter;
+  adapter?: CodeHighlightAdapter | undefined;
   code: string;
   /** Unconverted fence language or detector result. */
   language: string;
   colorScheme: 'light' | 'dark';
   /** Enable incremental work while the document is streaming. */
-  streaming?: boolean;
+  streaming?: boolean | undefined;
   generation: number;
-  active?: boolean;
+  active?: boolean | undefined;
 }
 export interface CodeHighlightSnapshot {
   language: string;

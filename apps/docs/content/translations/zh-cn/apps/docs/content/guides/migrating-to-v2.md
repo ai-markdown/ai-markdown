@@ -229,7 +229,7 @@ export function MyMarkdown({ panel, ...rest }: MyMarkdownProps) {
 }
 
 // The single assertion site — group defaults applied INSIDE the hook:
-export function usePanelOptions(): Required<PanelOptions> {
+export function usePanelOptions(): PanelOptions {
   const behaviors = useAIMarkdownBehaviors();
   const group = behaviors.panel as Partial<PanelOptions> | undefined;
   return useMemo(() => ({ compact: group?.compact ?? PANEL_DEFAULTS.compact }), [group]);

@@ -32,7 +32,7 @@ export interface UseSmoothStreamOptions {
   /** Full accumulated markdown source (the same value you would pass to `content`). */
   content: string;
   /** Whether the stream is still producing (the same value you would pass to `streaming`). */
-  streaming?: boolean;
+  streaming?: boolean | undefined;
   /**
    * Named pacing preset — the whole tuning surface at this level:
    * `'smooth'` (extra buffer, never runs dry), `'balanced'` (default,
@@ -40,7 +40,7 @@ export interface UseSmoothStreamOptions {
    * (lowest lag, accepts occasional pauses). Numeric parameters live on
    * {@link createSmoothStreamController} for advanced hosts.
    */
-  pacing?: SmoothStreamPacing;
+  pacing?: SmoothStreamPacing | undefined;
   /**
    * Fires when the post-stream drain completes — the message is now
    * fully visible. In practice this is end-of-stream only (the held-back
@@ -50,11 +50,11 @@ export interface UseSmoothStreamOptions {
    * fire it — the replaced message never "completed". Read through a
    * latest-ref: identity changes are safe and never re-trigger anything.
    */
-  onDrained?: () => void;
+  onDrained?: (() => void) | undefined;
   /** @internal test seam — injectable clock, see {@link SmoothStreamOptions.now}. */
-  now?: SmoothStreamOptions['now'];
+  now?: SmoothStreamOptions['now'] | undefined;
   /** @internal test seam — injectable scheduler, see {@link SmoothStreamOptions.schedule}. */
-  schedule?: SmoothStreamOptions['schedule'];
+  schedule?: SmoothStreamOptions['schedule'] | undefined;
 }
 
 export interface UseSmoothStreamResult {

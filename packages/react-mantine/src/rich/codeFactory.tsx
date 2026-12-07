@@ -1,4 +1,5 @@
 'use client';
+import type { OptionalInput } from '@ai-markdown/engine';
 import { useEffect } from 'react';
 import { useHighlight, useLoadLanguage } from '@mantine/code-highlight';
 import { useAIMarkdownTheme } from '@ai-markdown/react';
@@ -32,7 +33,7 @@ function ProviderSource({ code, language }: { code: string; language: string }) 
 export interface MantineMarkdownCodeBlockOptions
   extends
     Omit<MarkdownCodeBlockOptions, 'highlight' | 'highlighter' | 'languageFormat' | 'labels'>,
-    Partial<MantineCodeBlockOptions> {}
+    OptionalInput<MantineCodeBlockOptions> {}
 /** Retains the consumer's Mantine highlighter provider and diagram controls.
  * Explicit language extensions use the same source/copy contract as React. */
 export function createConfiguredCodeBlock(

@@ -32,7 +32,7 @@ export interface ChunkInput {
   preserveOrphanReferences: boolean;
   incrementalParse: IncrementalParseMode;
   clobberPrefix: string;
-  documentIndex?: number;
+  documentIndex?: number | undefined;
   /** Identity-stable: the plugin chain and the engine's retained parse
    * state are keyed by these references. `AIMarkdown` deep-equal
    * stabilizes them at the prop boundary; a direct caller must hold them. */

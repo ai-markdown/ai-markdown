@@ -94,7 +94,7 @@ export const CancelPredecessor: Story = {
   },
 };
 export const CompletePredecessor: Story = {
-  render: CancelPredecessor.render,
+  ...(CancelPredecessor.render && { render: CancelPredecessor.render }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Queue successor' }));

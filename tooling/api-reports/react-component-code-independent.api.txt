@@ -2,7 +2,7 @@
 import { MarkdownCodeBlockOptions as MarkdownCodeBlockOptions$1, MarkdownCodeBlockProps } from "../../code-plain-chunk.js";
 import { DiagramEngineLoader, DiagramEngineLoader as DiagramEngineLoader$1, DiagramLabels, LabelsOption, createOndineLoader, createPeleLoader, preloadDiagramEngine } from "@ai-markdown/core/components";
 interface MarkdownCodeBlockOptions extends MarkdownCodeBlockOptions$1 {
-    diagramLabels?: LabelsOption<DiagramLabels>;
+    diagramLabels?: LabelsOption<DiagramLabels> | undefined;
 }
 export declare function createMarkdownCodeBlock(options: MarkdownCodeBlockOptions & {
     mermaidEngine: DiagramEngineLoader$1 | false;
@@ -22,8 +22,8 @@ export declare function useCodeHighlight(input: CodeHighlightInput): {
 };
 export declare function useCodeBlock(input: CodeBlockInput): CodeBlockSnapshot;
 export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
-    renderers?: Readonly<Record<string, ComponentType<CodeRendererInput> | false>>;
-    highlight?: (code: string, language: string) => ReactNode;
+    renderers?: Readonly<Record<string, ComponentType<CodeRendererInput> | false | undefined>> | undefined;
+    highlight?: ((code: string, language: string) => ReactNode) | undefined;
 }
 export type MarkdownCodeBlockProps = ComponentProps<'pre'> & {
     node?: Element | undefined;

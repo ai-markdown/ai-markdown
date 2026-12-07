@@ -157,6 +157,107 @@ const hasComponents = Boolean(manifestFor('react').exports['./components']);
 // tarballs cannot change, so only later releases and the working tree are held to it.
 const exactOptional =
   !releaseTag || manifestFor('react').version.localeCompare('3.6.2', undefined, { numeric: true }) > 0;
+// For the inputs below, `undefined` means the same as not passing them. Their
+// types say so from the release that added `OptionalInput`; earlier tarballs
+// declared them `foo?: T` and cannot change.
+// The working tree is always checked.
+const acceptsUndefined =
+  !releaseTag ||
+  (exactOptional &&
+    readFileSync(join(out, 'node_modules/@ai-markdown/engine/dist/index.d.ts'), 'utf8').includes('OptionalInput'));
+// Each optional member of these types must therefore accept `undefined`, and
+// the members a resolved output guarantees must stay free of it. A member
+// declared `foo?: T` fails here by name.
+const INPUT_TYPES = [
+  [
+    '@ai-markdown/react',
+    'AIMarkdownProps',
+    'AIMarkdownDocumentsProps',
+    'UseSmoothStreamOptions',
+    'UseDocumentSmoothStreamOptions',
+    'AIMarkdownStreamingCursorProps',
+    'AIMarkdownCustomComponents',
+    'SmoothStreamOptions',
+  ],
+  [
+    '@ai-markdown/react/components',
+    'MarkdownCodeBlockOptions',
+    'MarkdownImageOptions',
+    'MarkdownTableOptions',
+    'CodeHighlightToken',
+    'CodeBlockOptions',
+  ],
+  ['@ai-markdown/react-mantine', 'MantineAIMarkdownProps', 'MantineBehaviorProps'],
+  ['@ai-markdown/vue', 'AIMarkdownProps', 'AIMarkdownDocumentsProps', 'SmoothStreamInput', 'DocumentSmoothStreamInput'],
+  [
+    '@ai-markdown/vue/components',
+    'MarkdownCodeBlockOptions',
+    'MarkdownImageOptions',
+    'MarkdownTableOptions',
+    'MarkdownComponentProps',
+  ],
+  ['@ai-markdown/core', 'PipelineFrameOptions', 'BuildBlocksOptions'],
+  ['@ai-markdown/core/components', 'CodeHighlightInput', 'CodeBlockInput', 'DiagramInput'],
+  [
+    '@ai-markdown/engine',
+    'ExtractContributionsOptions',
+    'LinkDef',
+    'FootnoteDef',
+    'RefRecord',
+    'CrossChunkHandlerOptions',
+    'DefLabelGrammarOptions',
+    'DefLabelScannerOptions',
+    'RehypeVerifyEngineTagsOptions',
+    'RehypeRebaseHashLinksOptions',
+  ],
+];
+const inputTypes = `
+type AcceptsUndefined<T> = { [K in keyof T]: {} extends Pick<T, K> ? undefined : T[K] } extends T ? true : never;
+${INPUT_TYPES.map(([from, ...names], group) =>
+  [
+    `import type { ${names.map((name) => `${name} as I${group}_${name}`).join(', ')} } from '${from}';`,
+    ...names.map(
+      (name) => `const i${group}_${name}: AcceptsUndefined<I${group}_${name}> = true; void i${group}_${name};`
+    ),
+  ].join('\n')
+).join('\n')}
+import type { ImagePreviewOptions } from '@ai-markdown/core/components';
+import { resolveCodeBlockPolicy, createPierreHighlightAdapter, createPeleLoader } from '@ai-markdown/core/components';
+import type { MarkdownComponents as VueComponents } from '@ai-markdown/vue';
+import { createMarkdownImage } from '@ai-markdown/react/components';
+import type { MantineCodeBlockOptions, ResolvedMantineCodeBlockOptions } from '@ai-markdown/react-mantine';
+import { advanceIncrementalParse, computeFreezeBoundary, resolveCrossChunkReference, createIncrementalLatexPreprocessor } from '@ai-markdown/engine';
+// The preview callbacks are method signatures, kept as they are for their parameter bivariance.
+const previewOptions: AcceptsUndefined<Omit<ImagePreviewOptions, 'onOpenChange' | 'afterOpenChange' | 'onChange' | 'onTransform'>> = true;
+const mantineOptions: AcceptsUndefined<MantineCodeBlockOptions> = true;
+const advanceOptions: AcceptsUndefined<Parameters<typeof advanceIncrementalParse>[2]> = true;
+const freezeOptions: AcceptsUndefined<Parameters<typeof computeFreezeBoundary>[1]> = true;
+const referenceInput: AcceptsUndefined<Parameters<typeof resolveCrossChunkReference>[0]> = true;
+const latexOptions: AcceptsUndefined<NonNullable<Parameters<typeof createIncrementalLatexPreprocessor>[0]>> = true;
+const pierreOptions: AcceptsUndefined<Parameters<typeof createPierreHighlightAdapter>[0]> = true;
+const diagramOptions: AcceptsUndefined<NonNullable<Parameters<typeof createPeleLoader>[1]>> = true;
+void [previewOptions, mantineOptions, advanceOptions, freezeOptions, referenceInput, latexOptions, pierreOptions, diagramOptions];
+// Resolved outputs carry no undefined, and stay assignable to an index signature.
+const policy = resolveCodeBlockPolicy();
+const formatJson: boolean = policy.formatJson;
+const interval: number = policy.highlightIntervalMs;
+declare const resolvedOptions: ResolvedMantineCodeBlockOptions;
+const expanded: boolean = resolvedOptions.defaultExpanded;
+const policyRecord: Record<string, unknown> = policy;
+const resolvedRecord: Record<string, unknown> = resolvedOptions;
+// A resolved component map holds components only.
+declare const vueComponents: VueComponents;
+const vueComponent: Parameters<typeof h>[0] = vueComponents.pre;
+void [formatJson, interval, expanded, policyRecord, resolvedRecord, vueComponent];
+// Forwarding a value that may be undefined needs no conditional spread.
+declare const maybeId: string | undefined;
+declare const maybeFlag: boolean | undefined;
+createElement(AIMarkdown, { content: '', documentId: maybeId, streaming: maybeFlag, customComponents: { pre: maybeFlag ? Code : undefined } });
+createElement(MantineAIMarkdown, { content: '', codeBlock: { defaultExpanded: maybeFlag, formatJson: maybeFlag } });
+createMarkdownCodeBlock({ formatJson: maybeFlag, renderers: { mermaid: undefined }, labels: { copy: maybeId } });
+createMarkdownImage({ icons: { close: undefined }, labels: {} });
+h(VueMarkdown, { content: '', documentId: maybeId, streaming: maybeFlag, components: { pre: maybeFlag ? VueCode : undefined } });
+`;
 const componentsProbe = `
 for (const suffix of ['components', 'components/code', 'components/code/plain', 'components/image', 'components/table']) {
   assert(await import('@ai-markdown/react/' + suffix)); assert(require('@ai-markdown/react/' + suffix));
@@ -219,7 +320,10 @@ import { MarkdownCodeBlock as MantineCode, MarkdownImage as MantineImage, Markdo
 createElement(MantineAIMarkdown, { content: '', customComponents: { pre: MantineCode, img: MantineImage, table: MantineTable } });
 `;
 for (const ext of ['mts', 'cts']) {
-  writeFileSync(join(out, `consumer.${ext}`), types + (hasComponents ? componentsTypes : ''));
+  writeFileSync(
+    join(out, `consumer.${ext}`),
+    types + (hasComponents ? componentsTypes : '') + (acceptsUndefined ? inputTypes : '')
+  );
   execFileSync(
     process.execPath,
     [

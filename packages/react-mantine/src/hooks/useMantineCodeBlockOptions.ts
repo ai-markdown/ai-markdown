@@ -12,6 +12,7 @@ import { resolveCodeBlockPolicy } from '@ai-markdown/core/components';
  * @module hooks/useMantineCodeBlockOptions
  */
 
+import type { OptionalInput } from '@ai-markdown/engine';
 import { resolveDiagramInterval } from '@ai-markdown/core/components';
 import { useMemo } from 'react';
 import { useAIMarkdownBehaviors } from '@ai-markdown/react';
@@ -36,17 +37,17 @@ const LANGUAGE_FORMATS = new Set<unknown>(Object.values(MantineLanguageFormat));
  * as the core narrow hooks.
  */
 export function useMantineCodeBlockOptions(
-  overrides?: Partial<MantineCodeBlockOptions>
+  overrides?: OptionalInput<MantineCodeBlockOptions>
 ): ResolvedMantineCodeBlockOptions {
   const behaviors = useAIMarkdownBehaviors();
   // The single assertion: the `codeBlock` group key is owned by this
   // package, contributed by `MantineAIMarkdown` via its behaviors Provider.
-  const group = behaviors.codeBlock as Partial<MantineCodeBlockOptions> | undefined;
+  const group = behaviors.codeBlock as OptionalInput<MantineCodeBlockOptions> | undefined;
   return useMemo(() => {
     // Field-wise `??` rather than a spread: `codeBlock={{ defaultExpanded:
     // undefined }}` type-checks, and a spread would let that explicit
     // undefined punch through the default while the signature promises
-    // `Required<…>` (2026-08 project review, pkg-small-12).
+    // every default applied (2026-08 project review, pkg-small-12).
     const resolved = { ...defaultMantineCodeBlockOptions } as ResolvedMantineCodeBlockOptions;
     for (const key of Object.keys(defaultMantineCodeBlockOptions) as Array<keyof MantineCodeBlockOptions>) {
       const value = overrides?.[key] ?? group?.[key];

@@ -14,7 +14,7 @@ import {
 import type { HighlightDemoState } from '../common/codeHighlighting';
 export const CodeHighlightingDemo = defineComponent({
   props: {
-    initialEngine: { type: String as PropType<DemoEngine> },
+    initialEngine: { type: String as PropType<DemoEngine | undefined> },
     scenario: { type: String as PropType<DemoScenario>, required: true },
     renderDocument: { type: Function as PropType<(state: HighlightDemoState) => VNodeChild>, required: true },
   },

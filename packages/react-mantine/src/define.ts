@@ -8,13 +8,14 @@
  * @module define
  */
 
+import type { OptionalInput } from '@ai-markdown/engine';
 import type { AIMarkdownBehaviorProps } from '@ai-markdown/react';
 import type { MantineCodeBlockOptions } from './defs';
 
 /** Behavior-system props packagable at integration time, mantine-widened. */
 export interface MantineBehaviorProps extends AIMarkdownBehaviorProps {
   /** The mantine `codeBlock` behavior group (atomic replacement; defaults applied at read time). */
-  codeBlock?: Partial<MantineCodeBlockOptions>;
+  codeBlock?: OptionalInput<MantineCodeBlockOptions> | undefined;
 }
 
 // NON-generic on purpose — see core's `define.ts`: a fresh literal is

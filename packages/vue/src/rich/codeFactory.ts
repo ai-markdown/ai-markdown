@@ -7,7 +7,7 @@ import {
 import { createMarkdownCodeBlock as createPlain, type MarkdownCodeBlockOptions as PlainOptions } from './code-plain';
 import { createDiagramRenderer } from './diagramRenderer';
 export interface MarkdownCodeBlockOptions extends PlainOptions {
-  diagramLabels?: LabelsOption<DiagramLabels>;
+  diagramLabels?: LabelsOption<DiagramLabels> | undefined;
 }
 export function createConfiguredCodeBlock(options: MarkdownCodeBlockOptions, defaultEngine?: DiagramEngineLoader) {
   return createPlain({

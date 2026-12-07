@@ -29,7 +29,7 @@ type Tone = 'good' | 'warn' | 'bad';
 interface Field {
   label: string;
   value: ReactNode;
-  tone?: Tone;
+  tone?: Tone | undefined;
   /** Smaller secondary text under the main value. */
   sub?: string;
 }

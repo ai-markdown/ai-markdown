@@ -54,7 +54,7 @@ export interface RehypeVerifyEngineTagsOptions {
   provenance: string;
   /** Capture ancestry only when the final a/img schema needs it. Data is
    * recorded after verification, never taken from authored attributes. */
-  referenceAncestors?: boolean;
+  referenceAncestors?: boolean | undefined;
 }
 
 type Parent = Root | Element;

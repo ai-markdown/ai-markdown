@@ -1,31 +1,32 @@
 import { resolveCodeHighlightInterval } from './codeHighlight';
+import type { OptionalInput } from '@ai-markdown/engine';
 import type { CodeBlockLabels, LabelsOption } from './labels';
-export interface CodeBlockOptions {
+/**
+ * The behavior of a code block once every default is applied. This is the
+ * source of truth: {@link CodeBlockOptions} derives its overridable members
+ * from it. UI integrations may override these defaults, not their resolution rules.
+ */
+export type CodeBlockPolicy = {
+  defaultExpanded: boolean;
+  autoDetectUnknownLanguage: boolean;
+  formatJson: boolean;
+  expandNestedJson: boolean;
+  highlightIntervalMs: number;
+};
+export interface CodeBlockOptions extends OptionalInput<CodeBlockPolicy> {
   /** Legacy callbacks default to highlight.js names. Adapters own their language format. */
-  languageFormat?: import('./codeHighlight').CodeLanguageResolver;
+  languageFormat?: import('./codeHighlight').CodeLanguageResolver | undefined;
   /** Takes precedence over the legacy framework highlight callback. Keep adapter identity stable. */
-  highlighter?: import('./codeHighlight').CodeHighlightAdapter;
-  defaultExpanded?: boolean;
-  autoDetectUnknownLanguage?: boolean;
-  formatJson?: boolean;
-  expandNestedJson?: boolean;
-  highlightIntervalMs?: number;
-  mermaidIntervalMs?: number;
+  highlighter?: import('./codeHighlight').CodeHighlightAdapter | undefined;
+  mermaidIntervalMs?: number | undefined;
   /** Optional renderer loader. Omit to use Mermaid. Keep its identity stable. */
-  mermaidEngine?: import('./diagram').DiagramEngineLoader | false;
+  mermaidEngine?: import('./diagram').DiagramEngineLoader | false | undefined;
   /** Standard entry only: fall back to Mermaid for a known unavailable type. Default true. */
-  mermaidFallback?: boolean;
+  mermaidFallback?: boolean | undefined;
   /** Text of the code block, as overrides of the English defaults. A function is called on every render. */
-  labels?: LabelsOption<CodeBlockLabels>;
+  labels?: LabelsOption<CodeBlockLabels> | undefined;
 }
 
-/** Common behavior defaults. UI integrations may override these defaults, not their resolution rules. */
-export type CodeBlockPolicy = Required<
-  Pick<
-    CodeBlockOptions,
-    'defaultExpanded' | 'autoDetectUnknownLanguage' | 'formatJson' | 'expandNestedJson' | 'highlightIntervalMs'
-  >
->;
 export const defaultCodeBlockPolicy: Readonly<CodeBlockPolicy> = Object.freeze({
   defaultExpanded: true,
   autoDetectUnknownLanguage: true,
@@ -34,9 +35,9 @@ export const defaultCodeBlockPolicy: Readonly<CodeBlockPolicy> = Object.freeze({
   highlightIntervalMs: 50,
 });
 export function resolveCodeBlockPolicy(
-  overrides?: Partial<CodeBlockPolicy>,
-  inherited?: Partial<CodeBlockPolicy>,
-  defaults: Partial<CodeBlockPolicy> = defaultCodeBlockPolicy
+  overrides?: OptionalInput<CodeBlockPolicy>,
+  inherited?: OptionalInput<CodeBlockPolicy>,
+  defaults: OptionalInput<CodeBlockPolicy> = defaultCodeBlockPolicy
 ): CodeBlockPolicy {
   const value = <K extends keyof CodeBlockPolicy>(key: K): CodeBlockPolicy[K] =>
     overrides?.[key] ?? inherited?.[key] ?? defaults[key] ?? defaultCodeBlockPolicy[key];

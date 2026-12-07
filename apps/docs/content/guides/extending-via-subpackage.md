@@ -105,13 +105,14 @@ import AIMarkdown, {
 import YourTypography from './components/Typography';
 import YourExtraStyles from './components/ExtraStyles';
 import YourPreCode from './components/PreCode';
+import type { OptionalInput } from '@ai-markdown/engine';
 import type { YourAIMarkdownMetadata, YourCodeBlockOptions } from './defs';
 
 export interface YourAIMarkdownProps<
   TMetadata extends YourAIMarkdownMetadata = YourAIMarkdownMetadata,
 > extends AIMarkdownProps<TMetadata> {
   /** Your behavior group. Atomic replacement; defaults applied inside the narrow hook. */
-  codeBlock?: Partial<YourCodeBlockOptions>;
+  codeBlock?: OptionalInput<YourCodeBlockOptions> | undefined;
 }
 
 /**
@@ -129,7 +130,7 @@ const NO_GROUPS: AIMarkdownBehaviorGroups = Object.freeze({});
  * below) are caught by the React adapter's wall.
  */
 const STABILITY_TABLE: AIMarkdownStabilityTable<{
-  codeBlock: Partial<YourCodeBlockOptions> | undefined;
+  codeBlock: OptionalInput<YourCodeBlockOptions> | undefined;
 }> = {
   codeBlock: AIMarkdownStabilityPolicy.DEEP_EQUAL,
 };
@@ -204,13 +205,14 @@ export default YourAIMarkdown as typeof YourAIMarkdownComponent;
 // packages/your-integration/src/hooks/useYourCodeBlockOptions.ts
 import { useMemo } from 'react';
 import { useAIMarkdownBehaviors } from '@ai-markdown/react';
+import type { OptionalInput } from '@ai-markdown/engine';
 import { defaultYourCodeBlockOptions, type YourCodeBlockOptions } from '../defs';
 
-export function useYourCodeBlockOptions(): Required<YourCodeBlockOptions> {
+export function useYourCodeBlockOptions(): YourCodeBlockOptions {
   const behaviors = useAIMarkdownBehaviors();
   // The single assertion: the `codeBlock` group key is owned by this package,
   // contributed by `YourAIMarkdown` via its behaviors Provider.
-  const group = behaviors.codeBlock as Partial<YourCodeBlockOptions> | undefined;
+  const group = behaviors.codeBlock as OptionalInput<YourCodeBlockOptions> | undefined;
   return useMemo(
     () => ({
       showCopyButton: group?.showCopyButton ?? defaultYourCodeBlockOptions.showCopyButton,
@@ -244,10 +246,11 @@ React adapter factories accept built-in fields only — passing `codeBlock` to t
 ```ts
 // packages/your-integration/src/define.ts
 import type { AIMarkdownBehaviorProps } from '@ai-markdown/react';
+import type { OptionalInput } from '@ai-markdown/engine';
 import type { YourCodeBlockOptions } from './defs';
 
 export interface YourBehaviorProps extends AIMarkdownBehaviorProps {
-  codeBlock?: Partial<YourCodeBlockOptions>;
+  codeBlock?: OptionalInput<YourCodeBlockOptions> | undefined;
 }
 
 /** Identity + your types + freeze; zero logic. */
@@ -327,6 +330,7 @@ import YourMermaidBlock from './MermaidBlock';
 import YourJsonBlock from './JsonBlock';
 
 type PreProps = ComponentProps<'pre'> & {
+  // The renderer always passes `node`, and its value can be undefined.
   node?: Element | undefined;
 };
 
@@ -423,6 +427,7 @@ Match the shape of `@ai-markdown/react-mantine`'s barrel for consistency. Re-exp
     "your-design-system": "^1.0.0",
   },
   "dependencies": {
+    // `@ai-markdown/engine`, in the same range as `@ai-markdown/react` above, for its `OptionalInput` type.
     // Direct deps your integration needs (e.g. a mermaid library, a syntax highlighter)
   },
 }

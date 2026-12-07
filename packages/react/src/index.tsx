@@ -57,21 +57,21 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    * metadata context (`useAIMarkdownMetadata`). Deliberately never
    * stabilized by the library — see the firewall table (`PASS_THROUGH`).
    */
-  metadata?: TMetadata;
+  metadata?: TMetadata | undefined;
   /**
    * Whether content is actively being streamed (e.g. token-by-token from an LLM).
    * When `true`, the flag is propagated via context so custom components can adapt
    * their behavior (show cursors, disable copy buttons, skip animations, etc.).
    * Defaults to `false`. `null` (from untyped/serialized callers) counts as absent.
    */
-  streaming?: boolean;
+  streaming?: boolean | undefined;
   /**
    * Base font size for the rendered output.
    * Accepts a CSS length string (e.g. `'14px'`, `'0.875rem'`) or a number
    * which is treated as pixels. Defaults to `'0.9375rem'`. `null` (from
    * untyped/serialized callers) and `''` count as absent.
    */
-  fontSize?: number | string;
+  fontSize?: number | string | undefined;
   /** Raw markdown content to render. */
   content: string;
   /**
@@ -80,13 +80,13 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    * optional streaming tail-repair factory for this slot —
    * {@link createRemendPreprocessor} (see apps/docs/content/guides/content-preprocessors.md).
    */
-  contentPreprocessors?: AIMDContentPreprocessor[];
+  contentPreprocessors?: AIMDContentPreprocessor[] | undefined;
   /**
    * Custom `react-markdown` component overrides.
    * Use this to replace the default renderers for specific HTML elements
    * (e.g. code blocks, links, images).
    */
-  customComponents?: AIMarkdownCustomComponents;
+  customComponents?: AIMarkdownCustomComponents | undefined;
   /**
    * Typography wrapper component. Receives `fontSize`, `variant`, and `colorScheme`.
    * Defaults to the built-in {@link DefaultTypography}; `null` counts as absent.
@@ -95,7 +95,7 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    * `streamingCursor` slot) — implementations must render `children`
    * verbatim; `Children.only` / `cloneElement`-style handling will break.
    */
-  Typography?: AIMarkdownTypographyComponent;
+  Typography?: AIMarkdownTypographyComponent | undefined;
   /**
    * Optional extra style wrapper component rendered between the typography
    * wrapper and the markdown content. Useful for injecting additional
@@ -104,11 +104,11 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    * Same `children` contract as `Typography`: may be a Fragment; render it
    * verbatim.
    */
-  ExtraStyles?: AIMarkdownExtraStylesComponent;
+  ExtraStyles?: AIMarkdownExtraStylesComponent | undefined;
   /** Typography variant name. Defaults to `'default'`; `null` counts as absent. */
-  variant?: AIMarkdownVariant;
+  variant?: AIMarkdownVariant | undefined;
   /** Color scheme name. Defaults to `'light'`; `null` counts as absent. */
-  colorScheme?: AIMarkdownColorScheme;
+  colorScheme?: AIMarkdownColorScheme | undefined;
   /**
    * Stable identifier for the *logical markdown document* this `<AIMarkdown>`
    * is rendering. Used as the id namespace for all clobberable attributes
@@ -139,7 +139,7 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    * Dev builds log a warning when this happens, since
    * the corruption usually indicates an upstream bug worth fixing.
    */
-  documentId?: string;
+  documentId?: string | undefined;
   /**
    * This chunk's position in the DOCUMENT, when several `<AIMarkdown>`
    * instances share a `documentId` inside `<AIMarkdownDocuments>`.
@@ -159,7 +159,7 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    * Ignored outside `<AIMarkdownDocuments>` (a standalone document is its
    * own chunk 0).
    */
-  documentIndex?: number;
+  documentIndex?: number | undefined;
   /**
    * Override the per-attribute URL rewriter (Gate 2 of the two-gate model).
    * Runs at render time during the hast traversal in `renderHastSubtree`,
@@ -213,7 +213,7 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    * per-attribute pass (see SECURITY.md and the URL sanitization guide);
    * the vendored `Markdown` options type admits `null` for the same reason.
    */
-  urlTransform?: UrlTransform | null;
+  urlTransform?: UrlTransform | null | undefined;
   /**
    * Override the `rehype-sanitize` schema applied to the rendered output.
    * The library default extends `rehype-sanitize`'s own `defaultSchema`
@@ -258,7 +258,7 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    * **API stability**: the `SanitizeSchema` type tracks the upstream
    * `rehype-sanitize` shape and may change with its major versions.
    */
-  sanitizeSchema?: SanitizeSchema;
+  sanitizeSchema?: SanitizeSchema | undefined;
   /**
    * Streaming cursor slot. While `streaming === true`, the given component
    * is rendered after the markdown content — inside the typography wrapper
@@ -280,7 +280,7 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    * identity in the memo wrapper — define the component at module scope, not
    * inline.
    */
-  streamingCursor?: ComponentType;
+  streamingCursor?: ComponentType | undefined;
   /**
    * Sealed engine plugin selection (v2 input surface; Engine-plugins system).
    * Accepts core-exported sealed plugins only — import them from
@@ -298,7 +298,7 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    * "Explicit" is `v != null` — passing `null` counts as absent (guards
    * serialization boundaries materializing "not passed" as `null`).
    */
-  enginePlugins?: readonly AIMarkdownEnginePlugin[];
+  enginePlugins?: readonly AIMarkdownEnginePlugin[] | undefined;
   /**
    * Behaviors system: block-level memoization. Output-invariant in
    * standalone rendering — flipping it changes no rendered byte (orphan
@@ -311,7 +311,7 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    *
    * `null` counts as absent (falls to the default). @default true
    */
-  blockMemo?: boolean;
+  blockMemo?: boolean | undefined;
   /**
    * Behaviors system: incremental (prefix-freeze) parsing for streaming
    * content. Output-invariant (enforced by the splice-equivalence suites).
@@ -330,7 +330,7 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    *
    * `null` counts as absent (falls to the default). @default true
    */
-  incrementalParse?: IncrementalParseMode;
+  incrementalParse?: IncrementalParseMode | undefined;
   /**
    * Behaviors system: protect orphan reference definitions (footnote/link
    * defs with no matching reference yet) in incomplete/streaming documents.
@@ -340,7 +340,7 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    *
    * `null` counts as absent (falls to the default). @default true
    */
-  preserveOrphanReferences?: boolean;
+  preserveOrphanReferences?: boolean | undefined;
 }
 
 /**
@@ -601,7 +601,7 @@ export interface AIMarkdownSmoothStreamProps<
    * arrival cadence — so there are no numeric speed props here; advanced
    * numeric overrides live on `createSmoothStreamController`.
    */
-  smoothPacing?: SmoothStreamPacing;
+  smoothPacing?: SmoothStreamPacing | undefined;
   /**
    * Fires when the post-stream drain completes (once per stream round);
    * content replacement never fires it. Correctness is identity-insensitive
@@ -614,7 +614,7 @@ export interface AIMarkdownSmoothStreamProps<
    * the reveal, so the eventual drain DOES fire it (the finally-revealed
    * message did complete).
    */
-  onSmoothDrained?: () => void;
+  onSmoothDrained?: (() => void) | undefined;
   /**
    * Default `true`. Inside `<AIMarkdownDocuments>`, chunks sharing a
    * `documentId` take turns revealing (one typewriter, one cursor); see
@@ -624,10 +624,10 @@ export interface AIMarkdownSmoothStreamProps<
    * e.g. a regenerated middle message). Coordination also requires an
    * explicit `documentId` prop; without one this flag is moot.
    */
-  smoothCoordination?: boolean;
+  smoothCoordination?: boolean | undefined;
   /** Reserve the document queue slot while awaiting input; clear on start
    * or completion of an empty result. Does not display a streaming cursor. */
-  smoothWaiting?: boolean;
+  smoothWaiting?: boolean | undefined;
 }
 
 /**

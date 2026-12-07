@@ -13,7 +13,7 @@ import {
 export type { TableLabels, LabelsOption } from '@ai-markdown/core/components';
 export interface MarkdownTableOptions {
   /** Text of the toolbar, as overrides of the English defaults. A function is read on every render. */
-  labels?: LabelsOption<TableLabels>;
+  labels?: LabelsOption<TableLabels> | undefined;
 }
 /** Configure once, then register the result directly as components.table. */
 export function createMarkdownTable(options: MarkdownTableOptions = {}): DefineComponent<MarkdownComponentProps> {

@@ -47,11 +47,11 @@ export interface UseDocumentSmoothStreamOptions extends UseSmoothStreamOptions {
    * `useSmoothStream`. Must be mount-stable: changing it mid-life is
    * undefined behavior.
    */
-  documentId?: string;
+  documentId?: string | undefined;
   /** Hold this queue slot before input starts, without showing a streaming
    * cursor. Clear when input starts OR when an empty result completes.
    * `streaming: false` alone still means a completed source. */
-  waiting?: boolean;
+  waiting?: boolean | undefined;
 }
 
 /** Dev-only stuck-flag warning threshold (§ ordering failure modes in the

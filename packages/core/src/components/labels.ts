@@ -1,3 +1,4 @@
+import type { OptionalInput } from '@ai-markdown/engine';
 import type { ImageActionIconName } from './imageIcons';
 
 /**
@@ -5,7 +6,7 @@ import type { ImageActionIconName } from './imageIcons';
  * A function is read on every render, so it can follow an application's own
  * i18n state. This package ships no translations.
  */
-export type LabelsOption<T> = Partial<T> | (() => Partial<T>);
+export type LabelsOption<T> = OptionalInput<T> | (() => OptionalInput<T>);
 
 /** The defaults with the supplied entries on top. An entry set to `undefined` keeps its default. */
 export function resolveLabels<T extends object>(defaults: T, option?: LabelsOption<T>): T {

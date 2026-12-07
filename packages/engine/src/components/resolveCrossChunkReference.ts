@@ -14,9 +14,9 @@ export function resolveCrossChunkReference(
   input: {
     tagName: 'a' | 'img';
     url: string;
-    title?: string;
-    alt?: string;
-    node?: Pick<Element, 'children' | 'position' | 'data'>;
+    title?: string | undefined;
+    alt?: string | undefined;
+    node?: Pick<Element, 'children' | 'position' | 'data'> | undefined;
   },
   schema: SanitizeSchema,
   urlTransform: UrlTransform,

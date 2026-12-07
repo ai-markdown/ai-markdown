@@ -24,6 +24,7 @@ if (isTrain) {
     ['core', ['engine']],
     ['react', ['core', 'engine']],
     ['vue', ['core', 'engine']],
+    ['react-mantine', ['core', 'engine']],
   ]) {
     const pkg = read(`packages/${name}/package.json`);
     for (const dependency of dependencies) assert.equal(pkg.dependencies[`@ai-markdown/${dependency}`], 'workspace:*');

@@ -1,5 +1,6 @@
 'use client';
 
+import type { OptionalInput } from '@ai-markdown/engine';
 import { diagramErrorText, resolveLabels, type DiagramEngineLoader } from '@ai-markdown/core/components';
 
 import React, { memo, useRef, useState, useCallback } from 'react';
@@ -86,7 +87,11 @@ const handleViewSVGInNewWindow = (svgElement: SVGElement | null | undefined, isD
  * @param props.code - Raw mermaid diagram source code to render.
  */
 const MantineAIMMermaidCode = memo(
-  (props: { code: string; options?: Partial<MantineCodeBlockOptions>; defaultEngine?: DiagramEngineLoader }) => {
+  (props: {
+    code: string;
+    options?: OptionalInput<MantineCodeBlockOptions> | undefined;
+    defaultEngine?: DiagramEngineLoader | undefined;
+  }) => {
     const { colorScheme, fontSize } = useAIMarkdownTheme();
     const { streaming } = useAIMarkdownState();
     const {

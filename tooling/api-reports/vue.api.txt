@@ -14,21 +14,21 @@ type MarkdownComponents = Readonly<Record<string, Component>>;
 type MarkdownElementSlot = (context: MarkdownElementContext) => VNodeChild;
 interface AIMarkdownProps {
     content: string;
-    documentId?: string;
-    documentIndex?: number;
-    streaming?: boolean;
-    incrementalParse?: IncrementalParseMode$1;
-    preserveOrphanReferences?: boolean;
-    enginePlugins?: readonly AIMarkdownEnginePlugin$1[];
-    contentPreprocessors?: readonly AIMDContentPreprocessor$1[];
-    sanitizeSchema?: SanitizeSchema$1;
-    urlTransform?: UrlTransform$1;
-    components?: MarkdownComponents;
+    documentId?: string | undefined;
+    documentIndex?: number | undefined;
+    streaming?: boolean | undefined;
+    incrementalParse?: IncrementalParseMode$1 | undefined;
+    preserveOrphanReferences?: boolean | undefined;
+    enginePlugins?: readonly AIMarkdownEnginePlugin$1[] | undefined;
+    contentPreprocessors?: readonly AIMDContentPreprocessor$1[] | undefined;
+    sanitizeSchema?: SanitizeSchema$1 | undefined;
+    urlTransform?: UrlTransform$1 | undefined;
+    components?: Readonly<Record<string, Component | undefined>> | undefined;
     metadata?: unknown;
-    streamingCursor?: boolean;
+    streamingCursor?: boolean | undefined;
 }
 interface AIMarkdownDocumentsProps {
-    preserveOrphanReferences?: boolean;
+    preserveOrphanReferences?: boolean | undefined;
 }
 export declare const AIMarkdown: DefineComponent<AIMarkdownProps>;
 export declare const AIMarkdownStreamingCursor: DefineComponent;
@@ -40,8 +40,8 @@ export declare function useAIMarkdownDocument(): AIMarkdownDocumentInfo;
 export declare const AIMarkdownDocuments: DefineComponent<AIMarkdownDocumentsProps>;
 interface SmoothStreamInput {
     content: string;
-    streaming?: boolean;
-    pacing?: SmoothStreamPacing$1;
+    streaming?: boolean | undefined;
+    pacing?: SmoothStreamPacing$1 | undefined;
 }
 export declare function useSmoothStream(input: () => SmoothStreamInput): {
     content: import("vue").ComputedRef<string>;
@@ -49,8 +49,8 @@ export declare function useSmoothStream(input: () => SmoothStreamInput): {
     flush: () => void | undefined;
 };
 interface DocumentSmoothStreamInput extends SmoothStreamInput {
-    documentId?: string;
-    coordinate?: boolean;
+    documentId?: string | undefined;
+    coordinate?: boolean | undefined;
 }
 export declare function useDocumentSmoothStream(input: () => DocumentSmoothStreamInput): {
     pending: import("vue").ComputedRef<boolean>;
@@ -59,8 +59,8 @@ export declare function useDocumentSmoothStream(input: () => DocumentSmoothStrea
     flush: () => void | undefined;
 };
 export declare const AIMarkdownSmoothStream: DefineComponent<AIMarkdownProps & {
-    pacing?: SmoothStreamPacing$1;
-    coordinate?: boolean;
+    pacing?: SmoothStreamPacing$1 | undefined;
+    coordinate?: boolean | undefined;
 }, {
     flush: () => void;
 }>;

@@ -32,7 +32,7 @@ export interface FreezeBoundaryOptions {
    *
    * All three are distinct checkpoint profiles.
    */
-  mathFlow?: boolean;
+  mathFlow?: boolean | undefined;
   /**
    * Whether blocker 5 (reference taint) applies. Default `true`: the
    * engine must reject candidates past an unresolved `[label]` because a
@@ -43,7 +43,7 @@ export interface FreezeBoundaryOptions {
    * collapses the boundary to the body's first reference, zeroing the
    * caching this profile exists for. `false` skips ref tracking entirely.
    */
-  referenceTaint?: boolean;
+  referenceTaint?: boolean | undefined;
   /**
    * Whether the grammar has GFM task-list items (remark-gfm). Default
    * `false`: under plain CommonMark `- [x] a` is a paragraph whose `[x]` a
@@ -58,7 +58,7 @@ export interface FreezeBoundaryOptions {
    * `mathFlow: true`. Part of the checkpoint profile: a checkpoint built
    * under one value is not resumable under the other.
    */
-  gfmTaskListItems?: boolean;
+  gfmTaskListItems?: boolean | undefined;
 }
 
 export interface FreezeScanResult {

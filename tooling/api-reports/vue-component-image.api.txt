@@ -5,14 +5,15 @@ export { type ImageIconName, type ImageLabels, type LabelsOption, MarkdownImage,
 // Relative declaration: dist/image-chunk.d.ts
 import { MarkdownComponentProps } from "./types-chunk.js";
 import { Component, DefineComponent, VNodeChild } from "vue";
+import { OptionalInput } from "@ai-markdown/engine";
 import { ImageIconName, ImageIconName as ImageIconName$1, ImageLabels, ImageLabels as ImageLabels$1, ImagePreviewOptions, LabelsOption, LabelsOption as LabelsOption$1 } from "@ai-markdown/core/components";
 export type MarkdownImagePreviewOptions = Omit<ImagePreviewOptions, 'closeDuration'>;
 export type MarkdownImageIcon = VNodeChild | Component;
 export interface MarkdownImageOptions {
-    icons?: Partial<Record<ImageIconName, MarkdownImageIcon>>;
-    group?: string | false;
-    preview?: boolean | MarkdownImagePreviewOptions;
-    labels?: LabelsOption<ImageLabels>;
+    icons?: OptionalInput<Record<ImageIconName, MarkdownImageIcon>> | undefined;
+    group?: string | false | undefined;
+    preview?: boolean | MarkdownImagePreviewOptions | undefined;
+    labels?: LabelsOption<ImageLabels> | undefined;
 }
 export declare function createMarkdownImage({ icons, group, preview: previewOption, labels: configuredLabels }?: MarkdownImageOptions): DefineComponent<MarkdownComponentProps>;
 export declare const MarkdownImage: DefineComponent<MarkdownComponentProps>;
@@ -21,7 +22,7 @@ export type { ImageIconName$1 as ImageIconName, ImageLabels$1 as ImageLabels, La
 // Relative declaration: dist/types-chunk.d.ts
 import { Element } from "hast";
 export interface MarkdownComponentProps {
-    node?: Element;
-    streaming?: boolean;
+    node?: Element | undefined;
+    streaming?: boolean | undefined;
     metadata?: unknown;
 }

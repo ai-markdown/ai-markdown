@@ -365,7 +365,7 @@ const FENCE_NAMES = [
   'zig',
 ] as const;
 
-const Mapped = ({ value, testId }: { value: string | null; testId?: string }) => (
+const Mapped = ({ value, testId }: { value: string | null; testId?: string | undefined }) => (
   <Code data-testid={testId}>{value === null ? 'null' : value}</Code>
 );
 

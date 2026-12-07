@@ -1,4 +1,5 @@
 // Generated from the built public declaration. Review changes before updating.
+import { OptionalInput } from "@ai-markdown/engine";
 import { CodeLanguage } from "@ai-markdown/code-language-detector";
 import { Element } from "hast";
 export declare enum CodeLanguageFormat {
@@ -11,9 +12,9 @@ export declare function resolveCodeHighlightLanguage(language: string, format?: 
 export declare function resolveCodeHighlightInterval(value: number | undefined, fallback?: number): number;
 interface CodeHighlightToken {
     text: string;
-    color?: string;
-    backgroundColor?: string;
-    fontStyle?: number;
+    color?: string | undefined;
+    backgroundColor?: string | undefined;
+    fontStyle?: number | undefined;
 }
 type CodeHighlightResult = {
     html: string;
@@ -39,13 +40,13 @@ interface CodeHighlightAdapter {
     highlight(request: CodeHighlightRequest): CodeHighlightResult | undefined;
 }
 interface CodeHighlightInput {
-    adapter?: CodeHighlightAdapter;
+    adapter?: CodeHighlightAdapter | undefined;
     code: string;
     language: string;
     colorScheme: 'light' | 'dark';
-    streaming?: boolean;
+    streaming?: boolean | undefined;
     generation: number;
-    active?: boolean;
+    active?: boolean | undefined;
 }
 interface CodeHighlightSnapshot {
     language: string;
@@ -80,7 +81,7 @@ type ImageActionIconName = 'rotateLeft' | 'rotateRight' | 'zoomIn' | 'zoomOut' |
 type ImageIconName = 'placeholder' | 'error' | 'preview' | 'gallery' | ImageActionIconName;
 export declare const imageIconPaths: Record<ImageIconName, readonly string[]>;
 export declare const imageActionNames: readonly ImageActionIconName[];
-type LabelsOption<T> = Partial<T> | (() => Partial<T>);
+type LabelsOption<T> = OptionalInput<T> | (() => OptionalInput<T>);
 export declare function resolveLabels<T extends object>(defaults: T, option?: LabelsOption<T>): T;
 interface CodeBlockLabels {
     actions: string;
@@ -181,22 +182,23 @@ export declare function createDiagramController(load: DiagramEngineLoader, publi
     retry(): void;
     dispose(): void;
 };
-interface CodeBlockOptions {
-    languageFormat?: CodeLanguageResolver;
-    highlighter?: CodeHighlightAdapter;
-    defaultExpanded?: boolean;
-    autoDetectUnknownLanguage?: boolean;
-    formatJson?: boolean;
-    expandNestedJson?: boolean;
-    highlightIntervalMs?: number;
-    mermaidIntervalMs?: number;
-    mermaidEngine?: DiagramEngineLoader | false;
-    mermaidFallback?: boolean;
-    labels?: LabelsOption<CodeBlockLabels>;
+type CodeBlockPolicy = {
+    defaultExpanded: boolean;
+    autoDetectUnknownLanguage: boolean;
+    formatJson: boolean;
+    expandNestedJson: boolean;
+    highlightIntervalMs: number;
+};
+interface CodeBlockOptions extends OptionalInput<CodeBlockPolicy> {
+    languageFormat?: CodeLanguageResolver | undefined;
+    highlighter?: CodeHighlightAdapter | undefined;
+    mermaidIntervalMs?: number | undefined;
+    mermaidEngine?: DiagramEngineLoader | false | undefined;
+    mermaidFallback?: boolean | undefined;
+    labels?: LabelsOption<CodeBlockLabels> | undefined;
 }
-type CodeBlockPolicy = Required<Pick<CodeBlockOptions, 'defaultExpanded' | 'autoDetectUnknownLanguage' | 'formatJson' | 'expandNestedJson' | 'highlightIntervalMs'>>;
 export declare const defaultCodeBlockPolicy: Readonly<CodeBlockPolicy>;
-export declare function resolveCodeBlockPolicy(overrides?: Partial<CodeBlockPolicy>, inherited?: Partial<CodeBlockPolicy>, defaults?: Partial<CodeBlockPolicy>): CodeBlockPolicy;
+export declare function resolveCodeBlockPolicy(overrides?: OptionalInput<CodeBlockPolicy>, inherited?: OptionalInput<CodeBlockPolicy>, defaults?: OptionalInput<CodeBlockPolicy>): CodeBlockPolicy;
 interface CodeSource {
     code: string;
     language: string;
@@ -222,7 +224,7 @@ export declare function createCodeLanguageTracker(onSettle: () => void): {
 interface CodeBlockInput {
     code: string;
     language: string;
-    identity?: string;
+    identity?: string | undefined;
     streaming: boolean;
     autoDetect: boolean;
     formatJson: boolean;
@@ -354,12 +356,12 @@ interface ImagePreviewHost {
     } | undefined;
 }
 interface ImagePreviewOptions {
-    closeDuration?: number | (() => number);
-    scaleStep?: number;
-    minScale?: number;
-    maxScale?: number;
-    movable?: boolean;
-    wheel?: boolean;
+    closeDuration?: number | (() => number) | undefined;
+    scaleStep?: number | undefined;
+    minScale?: number | undefined;
+    maxScale?: number | undefined;
+    movable?: boolean | undefined;
+    wheel?: boolean | undefined;
     onOpenChange?(open: boolean, info: {
         current: number;
         item: ImageGalleryItem | undefined;
@@ -413,7 +415,7 @@ interface SvgRendererModule<Options extends object = {
     }>;
 }
 interface DiagramAdapterOptions<Options extends object> {
-    renderOptions?: Omit<Options, 'idPrefix'>;
+    renderOptions?: Omit<Options, 'idPrefix'> | undefined;
 }
 export declare function createPeleLoader<Options extends object>(load: () => Promise<SvgRendererModule<Options>>, options?: DiagramAdapterOptions<Options>): DiagramEngineLoader;
 export declare function createOndineLoader<Options extends object>(load: () => Promise<SvgRendererModule<Options>>, options?: DiagramAdapterOptions<Options>): DiagramEngineLoader;
@@ -473,7 +475,7 @@ interface PierreHighlightRuntime<Language extends string, Theme> {
 }
 export declare function createPierreHighlightAdapter<Language extends string, Theme>(options: {
     load: () => Promise<PierreHighlightRuntime<Language, Theme>>;
-    incremental?: boolean;
+    incremental?: boolean | undefined;
 }): CodeHighlightAdapter;
 export declare class UnsupportedDiagramError extends Error {
     readonly diagramType: string;
@@ -488,9 +490,9 @@ interface DiagramInput {
     streaming: boolean;
     active: boolean;
     resetKey: string;
-    intervalMs?: number;
+    intervalMs?: number | undefined;
     load: DiagramEngineLoader;
-    fallback?: DiagramEngineLoader;
+    fallback?: DiagramEngineLoader | undefined;
 }
 export interface CodeRendererInput {
     code: string;

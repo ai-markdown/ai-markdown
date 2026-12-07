@@ -11,7 +11,7 @@ export interface CodeBlockInput {
   /** Explicit fence language, normalized. Empty when the fence has none. */
   language: string;
   /** Which block this is. A different value starts a new generation even when the text continues. */
-  identity?: string;
+  identity?: string | undefined;
   /** Document streaming state. */
   streaming: boolean;
   /** Detect the language of a block that has none. */

@@ -67,7 +67,7 @@ const Document = defineComponent({
 const Demo = defineComponent({
   props: {
     scenario: { type: String as PropType<DemoScenario>, required: true },
-    initialEngine: { type: String as PropType<DemoEngine> },
+    initialEngine: { type: String as PropType<DemoEngine | undefined> },
   },
   setup: (props) => () =>
     h(CodeHighlightingDemo, {

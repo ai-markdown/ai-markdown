@@ -119,7 +119,7 @@ function Document(state: HighlightDemoState) {
     </MantineProvider>
   );
 }
-function Demo({ scenario, initialEngine }: { scenario: DemoScenario; initialEngine?: DemoEngine }) {
+function Demo({ scenario, initialEngine }: { scenario: DemoScenario; initialEngine?: DemoEngine | undefined }) {
   return (
     <CodeHighlightingDemo
       initialEngine={initialEngine}

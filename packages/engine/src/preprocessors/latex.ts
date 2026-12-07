@@ -2007,21 +2007,21 @@ const DEFAULT_FREEZE_ATTEMPT_THRESHOLD = 512;
  */
 /** @soak-entry latex-preprocessor */
 export function createIncrementalLatexPreprocessor(options?: {
-  freezeThreshold?: number;
+  freezeThreshold?: number | undefined;
   /** Failure backoff (default on). Tests that rely on `freezeThreshold: 0`
    *  to attempt a freeze on EVERY call turn it off, so 1-char chunkings keep
    *  exercising the cut rules instead of skipping most attempts; backoff
    *  can only freeze LESS, so passing without it implies passing with it.
    *  @internal */
-  backoff?: boolean;
+  backoff?: boolean | undefined;
   /** Test hook: called once per freeze ATTEMPT (a scan of the active
    *  region) with the region's length and how many source bytes the
    *  attempt froze (0 = failed), so the backoff bound and freeze progress
    *  can be pinned. @internal */
-  onAttempt?: (info: { activeLength: number; frozenBytes: number }) => void;
+  onAttempt?: ((info: { activeLength: number; frozenBytes: number }) => void) | undefined;
   /** Test hook: called when the lineage degrades to whole-source legacy
    *  processing, with the reason. @internal */
-  onDegrade?: (reason: Exclude<DegradedReason, null>) => void;
+  onDegrade?: ((reason: Exclude<DegradedReason, null>) => void) | undefined;
 }): (content: string) => string {
   const freezeThreshold = options?.freezeThreshold ?? DEFAULT_FREEZE_ATTEMPT_THRESHOLD;
   const onAttempt = options?.onAttempt;

@@ -24,7 +24,7 @@ function Document(state: DiagramDemoState) {
     />
   );
 }
-function Demo(props: { initialEngine?: DiagramDemoEngine; scenario?: DiagramDemoScenario }) {
+function Demo(props: { initialEngine?: DiagramDemoEngine | undefined; scenario?: DiagramDemoScenario | undefined }) {
   return (
     <MantineProvider>
       <DiagramEnginesDemo {...props} renderDocument={(state) => <Document {...state} />} />

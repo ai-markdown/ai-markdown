@@ -56,18 +56,18 @@ export interface ImagePreviewHost {
 export interface ImagePreviewOptions {
   /** How long the leaving style stays up, in milliseconds. Zero closes at once. A function is read at each close,
    * so a host can answer zero while the user prefers reduced motion. Default 300. */
-  closeDuration?: number | (() => number);
+  closeDuration?: number | (() => number) | undefined;
   /** What one zoom step adds to the scale factor: the toolbar, a double click and a full wheel notch multiply or
    * divide by `1 + scaleStep`. Default 0.5. */
-  scaleStep?: number;
+  scaleStep?: number | undefined;
   /** Smallest scale the toolbar and the wheel reach, and the one a pinch returns to. Default 1. */
-  minScale?: number;
+  minScale?: number | undefined;
   /** Largest scale. Default 50. */
-  maxScale?: number;
+  maxScale?: number | undefined;
   /** Whether the image can be dragged and pinched. Default true. */
-  movable?: boolean;
+  movable?: boolean | undefined;
   /** Whether the wheel and a trackpad pinch zoom. Default true. */
-  wheel?: boolean;
+  wheel?: boolean | undefined;
   /** The preview started to open (true) or to close (false). */
   onOpenChange?(open: boolean, info: { current: number; item: ImageGalleryItem | undefined }): void;
   /** An opening or a closing ran to its end. One that was interrupted, by reopening while it closed or by

@@ -4,6 +4,7 @@ export { type ImageIconName, ImageIconProps, type ImageLabels, type LabelsOption
 
 // Relative declaration: dist/image-chunk.d.ts
 import { ComponentPropsWithoutRef, ComponentType, ReactNode } from "react";
+import { OptionalInput } from "@ai-markdown/engine";
 import { ImageIconName, ImageIconName as ImageIconName$1, ImageLabels, ImageLabels as ImageLabels$1, ImagePreviewOptions, LabelsOption, LabelsOption as LabelsOption$1 } from "@ai-markdown/core/components";
 import { Element } from "hast";
 export type MarkdownImagePreviewOptions = Omit<ImagePreviewOptions, 'closeDuration'>;
@@ -17,10 +18,10 @@ export interface ImageIconProps {
 }
 export type MarkdownImageIcon = ReactNode | ComponentType<ImageIconProps>;
 export interface MarkdownImageOptions {
-    icons?: Partial<Record<ImageIconName, MarkdownImageIcon>>;
-    group?: string | false;
-    preview?: boolean | MarkdownImagePreviewOptions;
-    labels?: LabelsOption<ImageLabels>;
+    icons?: OptionalInput<Record<ImageIconName, MarkdownImageIcon>> | undefined;
+    group?: string | false | undefined;
+    preview?: boolean | MarkdownImagePreviewOptions | undefined;
+    labels?: LabelsOption<ImageLabels> | undefined;
 }
 export declare function createMarkdownImage({ icons, group, preview: previewOption, labels: configuredLabels }?: MarkdownImageOptions): ({ node: _node, ...props }: MarkdownImageProps) => import("react").JSX.Element;
 export declare const MarkdownImage: ({ node: _node, ...props }: MarkdownImageProps) => import("react").JSX.Element;

@@ -42,7 +42,7 @@ export function rebaseHashHref(href: string, prefix: string): string {
 
 export interface RehypeRebaseHashLinksOptions {
   /** Prefix to apply. Must match the `clobberPrefix` used by `rehype-sanitize`. */
-  prefix?: string;
+  prefix?: string | undefined;
 }
 
 const rehypeRebaseHashLinks: Plugin<[RehypeRebaseHashLinksOptions?], Root> = (options) => {
