@@ -48,7 +48,7 @@ export function useImagePreview(options: {
   renderIcon: (name: ImageIconName) => VNodeChild;
   labels: () => ImageLabels;
   /** Zoom limits, switches and callbacks, as given to the factory. */
-  preview?: MarkdownImagePreviewOptions;
+  preview?: MarkdownImagePreviewOptions | undefined;
   /** The dialog is gone: return focus to what opened it. */
   onClosed: () => void;
 }) {

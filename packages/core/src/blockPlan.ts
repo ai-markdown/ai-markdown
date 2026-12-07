@@ -347,7 +347,7 @@ export interface BuildBlocksResult {
   /** 1:1 with `blocks` — the hast Element each BlockInfo refers to. */
   blockHasts: HastElement[];
   /** Synthesized footnote section, if present. */
-  synthetic?: HastElement;
+  synthetic?: HastElement | undefined;
 }
 
 const FOOTNOTE_SECTION_KEY = '__footnote_section__';

@@ -1028,7 +1028,7 @@ describe('referenceCtx — standalone key of reference-only blocks', () => {
   test('verification catches a carried block changed in place', () => {
     const content = 'See [go](/go).\n';
     const { mdast, hast } = runPipeline(content);
-    const g = globalThis as { __AIM_VERIFY_BLOCK_SHAPES__?: boolean };
+    const g = globalThis as { __AIM_VERIFY_BLOCK_SHAPES__?: boolean | undefined };
     const was = g.__AIM_VERIFY_BLOCK_SHAPES__;
     try {
       g.__AIM_VERIFY_BLOCK_SHAPES__ = true;

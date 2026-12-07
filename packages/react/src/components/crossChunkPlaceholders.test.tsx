@@ -20,7 +20,7 @@ function WithProvider({
   /** Optional override for the cross-chunk URL policy context. When omitted
    *  the placeholders fall back to the library defaults inside the
    *  components themselves — useful for verifying that fallback path. */
-  policy?: CrossChunkUrlPolicy;
+  policy?: CrossChunkUrlPolicy | undefined;
 }) {
   const inner = (
     <AIMarkdownProvider streaming={false} fontSize="14px" variant="default" colorScheme="light" documentId={documentId}>

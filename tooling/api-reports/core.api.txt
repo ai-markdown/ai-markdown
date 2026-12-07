@@ -57,7 +57,7 @@ interface BuildBlocksResult {
     ]>;
     blocks: BlockInfo[];
     blockHasts: Element[];
-    synthetic?: Element;
+    synthetic?: Element | undefined;
 }
 export declare function buildBlocks(mdast: Root$1, hast: Root, source: string, options?: BuildBlocksOptions): BuildBlocksResult;
 export declare function referenceCtx(info: BlockInfo, linkDefinitions: NonNullable<BuildBlocksResult['linkDefinitions']>): string | undefined;

@@ -61,19 +61,19 @@ export declare function createCodeHighlightSession(onChange: () => void): {
     dispose(): void;
 };
 type MermaidConfig = {
-    theme?: string;
-    securityLevel?: string;
-    darkMode?: boolean;
-    suppressErrorRendering?: boolean;
-    maxTextSize?: number;
+    theme?: string | undefined;
+    securityLevel?: string | undefined;
+    darkMode?: boolean | undefined;
+    suppressErrorRendering?: boolean | undefined;
+    maxTextSize?: number | undefined;
     themeVariables?: unknown;
 };
 type MermaidInitTarget = {
     initialize(config: MermaidConfig): void;
     mermaidAPI?: {
-        getSiteConfig?: () => MermaidConfig;
-        getConfig?: () => MermaidConfig;
-    };
+        getSiteConfig?: (() => MermaidConfig) | undefined;
+        getConfig?: (() => MermaidConfig) | undefined;
+    } | undefined;
 };
 export declare const getMermaidMaxTextSize: (mermaid: MermaidInitTarget) => number;
 export declare const ensureMermaidInitialized: (mermaid: MermaidInitTarget, isDark: boolean) => void;
@@ -125,21 +125,21 @@ interface TableLabels extends Record<TableExportReason, string> {
 }
 export declare const defaultTableLabels: Readonly<TableLabels>;
 interface DiagramEngine extends MermaidInitTarget {
-    kind?: 'mermaid';
+    kind?: 'mermaid' | undefined;
     parse(code: string): Promise<unknown>;
     render(id: string, code: string): Promise<{
         svg: string;
-        diagramType?: string;
+        diagramType?: string | undefined;
         bindFunctions?(element: object): void;
     }>;
 }
 interface SvgDiagramEngine {
-    palette?: 'pele' | 'ondine';
+    palette?: 'pele' | 'ondine' | undefined;
     kind: 'svg';
-    maxTextSize?: number;
+    maxTextSize?: number | undefined;
     render(id: string, code: string, dark: boolean): Promise<{
         svg: string;
-        diagramType?: string;
+        diagramType?: string | undefined;
         bindFunctions?(element: object): void | (() => void);
     }>;
 }
@@ -150,10 +150,10 @@ type DiagramView = {
     kind: 'diagram';
     svg: string;
     chartType: string;
-    palette?: 'pele' | 'ondine';
+    palette?: 'pele' | 'ondine' | undefined;
     dark?: boolean;
     onBindError?: (error: unknown) => void;
-    bind?: (element: object) => void | (() => void);
+    bind?: ((element: object) => void | (() => void)) | undefined;
 } | DiagramError;
 type DiagramError = {
     kind: 'error';
@@ -261,7 +261,7 @@ export declare const mermaidRenderQueue: {
 export declare function lockImagePreviewScroll(target: {
     style: {
         overflow: string;
-        paddingRight?: string;
+        paddingRight?: string | undefined;
     };
 }, scrollbarWidth?: number): () => void;
 type ImageLoadStatus = 'loading' | 'ready' | 'error';

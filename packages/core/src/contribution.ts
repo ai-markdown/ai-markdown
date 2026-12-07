@@ -45,7 +45,7 @@ export function createContributionSession(): ContributionSession {
       // bare mdast→hast walk) so def bodies inside the cross-chunk aggregate
       // render with full plugin output (math, raw HTML, defLists, …).
       const defMeta = new Map<string, { identifier: string; sourceIdentifier: string; contentSource: string }>();
-      const linkDefs = new Map<string, { identifier: string; url: string; title?: string }>();
+      const linkDefs = new Map<string, { identifier: string; url: string; title?: string | undefined }>();
       // Link-definition URLs enter the registry RAW: the render-time
       // `resolveCrossChunkReference` gate in the placeholders is the single point
       // of enforcement (schema + hash rebasing + urlTransform, per attribute

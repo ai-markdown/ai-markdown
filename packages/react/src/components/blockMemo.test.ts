@@ -438,7 +438,7 @@ describe('buildBlocks — half-built mdast position (v2.4.1 review)', () => {
     const { mdast, hast } = runPipeline(md);
     // A third-party remark plugin that emits `position.end` without offset.
     const second = mdast.children[1]!;
-    (second.position as { end: { offset?: number } }).end = { ...second.position!.end, offset: undefined };
+    (second.position as { end: { offset?: number | undefined } }).end = { ...second.position!.end, offset: undefined };
     const built = buildBlocks(mdast, hast, md);
     const kept = built.plan.filter((p) => p.kind === 'inline' && (p.el as HastElement).tagName === 'p');
     expect(kept).toHaveLength(1);

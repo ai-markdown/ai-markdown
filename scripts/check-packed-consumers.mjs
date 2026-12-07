@@ -197,7 +197,14 @@ const INPUT_TYPES = [
     'MarkdownComponentProps',
   ],
   ['@ai-markdown/core', 'PipelineFrameOptions', 'BuildBlocksOptions'],
-  ['@ai-markdown/core/components', 'CodeHighlightInput', 'CodeBlockInput', 'DiagramInput'],
+  [
+    '@ai-markdown/core/components',
+    'CodeHighlightInput',
+    'CodeBlockInput',
+    'DiagramInput',
+    'DiagramEngine',
+    'SvgDiagramEngine',
+  ],
   [
     '@ai-markdown/engine',
     'ExtractContributionsOptions',
@@ -237,7 +244,7 @@ const latexOptions: AcceptsUndefined<NonNullable<Parameters<typeof createIncreme
 const pierreOptions: AcceptsUndefined<Parameters<typeof createPierreHighlightAdapter>[0]> = true;
 const diagramOptions: AcceptsUndefined<NonNullable<Parameters<typeof createPeleLoader>[1]>> = true;
 void [previewOptions, mantineOptions, advanceOptions, freezeOptions, referenceInput, latexOptions, pierreOptions, diagramOptions];
-// Resolved outputs carry no undefined, and stay assignable to an index signature.
+// The members a resolved output guarantees carry no undefined, and it stays assignable to an index signature.
 const policy = resolveCodeBlockPolicy();
 const formatJson: boolean = policy.formatJson;
 const interval: number = policy.highlightIntervalMs;
@@ -256,6 +263,18 @@ createElement(AIMarkdown, { content: '', documentId: maybeId, streaming: maybeFl
 createElement(MantineAIMarkdown, { content: '', codeBlock: { defaultExpanded: maybeFlag, formatJson: maybeFlag } });
 createMarkdownCodeBlock({ formatJson: maybeFlag, renderers: { mermaid: undefined }, labels: { copy: maybeId } });
 createMarkdownImage({ icons: { close: undefined }, labels: {} });
+// An engine that wraps another hands on what the inner one gave.
+declare const innerEngine: I6_SvgDiagramEngine;
+const wrappedEngine: I6_SvgDiagramEngine = {
+  kind: 'svg',
+  palette: innerEngine.palette,
+  maxTextSize: innerEngine.maxTextSize,
+  render: async (id, code, dark) => {
+    const rendered = await innerEngine.render(id, code, dark);
+    return { svg: rendered.svg, diagramType: rendered.diagramType };
+  },
+};
+void wrappedEngine;
 h(VueMarkdown, { content: '', documentId: maybeId, streaming: maybeFlag, components: { pre: maybeFlag ? VueCode : undefined } });
 `;
 const componentsProbe = `

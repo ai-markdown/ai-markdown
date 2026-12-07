@@ -128,7 +128,9 @@ export function createCodeHighlightSession(onChange: () => void) {
         value: adapter.createSession(),
       };
       const result = backend.value.highlight(request);
-      snapshot = { language: request.language, status: result ? 'ready' : 'plain', result };
+      snapshot = result
+        ? { language: request.language, status: 'ready', result }
+        : { language: request.language, status: 'plain' };
     } catch (error) {
       release();
       snapshot = { language: request.language, status: 'error', error };
@@ -169,11 +171,9 @@ export function createCodeHighlightSession(onChange: () => void) {
         if (sameInput(cached?.input, input)) return cached!.snapshot;
         if (adapter.createSession) return { language: request.language, status: 'loading' };
         const result = adapter.highlight(request);
-        const snapshot: CodeHighlightSnapshot = {
-          language: request.language,
-          status: result ? 'ready' : 'plain',
-          result,
-        };
+        const snapshot: CodeHighlightSnapshot = result
+          ? { language: request.language, status: 'ready', result }
+          : { language: request.language, status: 'plain' };
         cached = { input: { ...input }, snapshot };
         return snapshot;
       } catch (error) {

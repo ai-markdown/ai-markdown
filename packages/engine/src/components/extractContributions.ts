@@ -28,7 +28,7 @@ export type Contribution =
       nestedIn?: string;
     }
   | { kind: 'fnDef'; label: string; sourceIdentifier: string; content: string }
-  | { kind: 'linkDef'; label: string; url: string; title?: string };
+  | { kind: 'linkDef'; label: string; url: string; title?: string | undefined };
 
 export interface ExtractContributionsOptions {
   /** Already-normalized labels that were phantom-injected at PASS 0.5.

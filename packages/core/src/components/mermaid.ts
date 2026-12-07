@@ -1,9 +1,9 @@
 type MermaidConfig = {
-  theme?: string;
-  securityLevel?: string;
-  darkMode?: boolean;
-  suppressErrorRendering?: boolean;
-  maxTextSize?: number;
+  theme?: string | undefined;
+  securityLevel?: string | undefined;
+  darkMode?: boolean | undefined;
+  suppressErrorRendering?: boolean | undefined;
+  maxTextSize?: number | undefined;
   themeVariables?: unknown;
 };
 
@@ -13,10 +13,12 @@ type MermaidConfig = {
  *  `getConfig` live (the default export has neither). */
 export type MermaidInitTarget = {
   initialize(config: MermaidConfig): void;
-  mermaidAPI?: {
-    getSiteConfig?: () => MermaidConfig;
-    getConfig?: () => MermaidConfig;
-  };
+  mermaidAPI?:
+    | {
+        getSiteConfig?: (() => MermaidConfig) | undefined;
+        getConfig?: (() => MermaidConfig) | undefined;
+      }
+    | undefined;
 };
 
 /**
