@@ -247,7 +247,7 @@ export interface HarnessInit {
   chunks: number;
   /** Track mid-stream content movement. See `anchorDriftPx`. */
   trackAnchor?: boolean;
-  onScroll?: () => Promise<{ jankFrames: number; driftPx: number }>;
+  onScroll?: (() => Promise<{ jankFrames: number; driftPx: number }>) | undefined;
 }
 
 export function installHarness(init: HarnessInit): void {

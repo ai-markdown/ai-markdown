@@ -9,7 +9,7 @@ const locks = new WeakMap<object, { count: number; overflow: string; paddingRigh
  * nothing, when the scrollbar takes no space.
  */
 export function lockImagePreviewScroll(
-  target: { style: { overflow: string; paddingRight?: string } },
+  target: { style: { overflow: string; paddingRight?: string | undefined } },
   scrollbarWidth = 0
 ): () => void {
   let lock = locks.get(target);

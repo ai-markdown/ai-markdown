@@ -25,7 +25,7 @@ import { buildAdvanceOptions, CATALOG, L4_REFERENCES } from './testPluginCatalog
 // fields land. The real functions receive the agreed flag; no implementation
 // is mocked and no @ts-ignore/any hides future type incompatibilities.
 type TaskProfile = FreezeBoundaryOptions & { gfmTaskListItems?: boolean };
-type TaskOptions = AdvanceOptions & { gfmTaskListItems?: boolean };
+type TaskOptions = AdvanceOptions & { gfmTaskListItems?: boolean | undefined };
 type Ending = '\n' | '\r\n' | '\r';
 const ENDINGS: readonly [string, Ending][] = [
   ['LF', '\n'],

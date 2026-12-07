@@ -49,7 +49,7 @@ export function useImagePreview(options: {
   renderIcon: (name: ImageIconName) => ReactNode;
   labels: ImageLabels;
   /** Zoom limits, switches and callbacks, as given to the factory. Read once, when the component mounts. */
-  preview?: MarkdownImagePreviewOptions;
+  preview?: MarkdownImagePreviewOptions | undefined;
   /** The dialog is gone: return focus to what opened it. */
   onClosed: () => void;
 }): { open(gallery: ImageGallery, id: object): boolean; close(): void; element: ReactNode } {

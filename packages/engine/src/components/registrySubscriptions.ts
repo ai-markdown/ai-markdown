@@ -3,12 +3,12 @@ import type { RegistryIndex } from './registryIndex';
 import { normalizeId } from './normalizeId';
 
 type Snapshot = {
-  owner?: symbol;
-  url?: string;
-  title?: string;
-  number?: number;
-  count?: number;
-  occurrences?: Map<symbol, { start: number; count: number }>;
+  owner?: symbol | undefined;
+  url?: string | undefined;
+  title?: string | undefined;
+  number?: number | undefined;
+  count?: number | undefined;
+  occurrences?: Map<symbol, { start: number; count: number }> | undefined;
 };
 type Group = { snapshot: Snapshot; listeners: Set<() => void> };
 

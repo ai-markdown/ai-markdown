@@ -1,8 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": {
-    "exactOptionalPropertyTypes": true
-  },
   "include": [
     "apps/storybook-*/.storybook",
     "apps/storybook-hub/stories",

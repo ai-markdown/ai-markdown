@@ -35,8 +35,12 @@ export function installMantineDomStubs() {
 export const flushEffects = () => act(async () => {});
 
 export function createMountHarness() {
-  const roots: { root: Root; container: HTMLElement; adapter: CodeHighlightAdapter; providerProps?: ProviderProps }[] =
-    [];
+  const roots: {
+    root: Root;
+    container: HTMLElement;
+    adapter: CodeHighlightAdapter;
+    providerProps?: ProviderProps | undefined;
+  }[] = [];
   const wrap = (ui: ReactNode, adapter: CodeHighlightAdapter, providerProps?: ProviderProps) => (
     <MantineProvider {...providerProps}>
       <CodeHighlightAdapterProvider adapter={adapter}>{ui}</CodeHighlightAdapterProvider>

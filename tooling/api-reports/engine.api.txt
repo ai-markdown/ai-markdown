@@ -158,7 +158,7 @@ type Contribution = {
     kind: 'linkDef';
     label: string;
     url: string;
-    title?: string;
+    title?: string | undefined;
 };
 interface ExtractContributionsOptions {
     phantomFootnoteLabels?: Set<string> | undefined;
@@ -264,7 +264,7 @@ interface CrossChunkHandlerOptions {
     documentId: string;
     provenance?: string | undefined;
 }
-export declare function buildCrossChunkHandlers(): Handlers;
+export declare function buildCrossChunkHandlers(): Handlers & Required<Pick<Handlers, 'footnoteDefinition' | 'linkReference' | 'imageReference' | 'footnoteReference'>>;
 type UrlAttrKey = 'href' | 'src';
 type UrlAttrTag = 'a' | 'img';
 export declare function sanitizeCrossChunkUrl(rawUrl: string, key: UrlAttrKey, tagName: UrlAttrTag, urlTransform: UrlTransform, schema: SanitizeSchema): string | null;

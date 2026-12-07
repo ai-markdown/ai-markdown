@@ -26,7 +26,7 @@ const customComponents: Components = {
 
 let container: HTMLDivElement;
 let root: Root;
-const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean | undefined };
 let previousActEnvironment: boolean | undefined;
 beforeEach(() => {
   previousActEnvironment = environment.IS_REACT_ACT_ENVIRONMENT;

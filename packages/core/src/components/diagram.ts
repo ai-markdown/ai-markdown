@@ -3,31 +3,44 @@ import { mermaidRenderQueue } from './renderQueue';
 import { ensureMermaidInitialized, getMermaidMaxTextSize, type MermaidInitTarget } from './mermaid';
 import { UnsupportedDiagramError, resolveDiagramInterval } from './diagramPolicy';
 import type { DiagramLabels } from './labels';
+import type { BivariantCallback } from './bivariantCallback';
+
+/**
+ * An engine's `bindFunctions`. A {@link BivariantCallback}, for both of its
+ * reasons: mermaid's own is `(element: Element) => void`, narrower than the
+ * `object` it is called with here, and an engine that wraps another hands on
+ * `bindFunctions: inner.bindFunctions`, which may be `undefined`.
+ */
+type DiagramBindFunctions<Result> = BivariantCallback<[element: object], Result>;
 
 export interface DiagramEngine extends MermaidInitTarget {
-  kind?: 'mermaid';
+  kind?: 'mermaid' | undefined;
   /** Resolves truthy for a source that parses; rejects, or resolves falsy, for one that does not. */
   parse(code: string): Promise<unknown>;
   render(
     id: string,
     code: string
-  ): Promise<{ svg: string; diagramType?: string; bindFunctions?(element: object): void }>;
+  ): Promise<{
+    svg: string;
+    diagramType?: string | undefined;
+    bindFunctions?: DiagramBindFunctions<void> | undefined;
+  }>;
 }
 
 /** A stateless SVG renderer. Output must be safe to insert into the document. */
 export interface SvgDiagramEngine {
   /** Identifies the built-in CSS palette, not a capability registry. */
-  palette?: 'pele' | 'ondine';
+  palette?: 'pele' | 'ondine' | undefined;
   kind: 'svg';
-  maxTextSize?: number;
+  maxTextSize?: number | undefined;
   render(
     id: string,
     code: string,
     dark: boolean
   ): Promise<{
     svg: string;
-    diagramType?: string;
-    bindFunctions?(element: object): void | (() => void);
+    diagramType?: string | undefined;
+    bindFunctions?: DiagramBindFunctions<void | (() => void)> | undefined;
   }>;
 }
 export type DiagramEngineLoader = () => Promise<DiagramEngine | SvgDiagramEngine>;
@@ -46,10 +59,10 @@ export type DiagramView =
       kind: 'diagram';
       svg: string;
       chartType: string;
-      palette?: 'pele' | 'ondine';
+      palette?: 'pele' | 'ondine' | undefined;
       dark?: boolean;
       onBindError?: (error: unknown) => void;
-      bind?: (element: object) => void | (() => void);
+      bind?: ((element: object) => void | (() => void)) | undefined;
     }
   | DiagramError;
 
@@ -252,7 +265,7 @@ export function createDiagramController(
       if (stale()) return;
       loadFailures = 0;
       // Keep only one rollback SVG, never a chain of closures retaining the entire stream.
-      const previousView: DiagramView = view.kind === 'diagram' ? { ...view, onBindError: undefined } : view;
+      const previousView: DiagramView = view.kind === 'diagram' ? { ...view } : view;
       if (previousView.kind === 'diagram') {
         previousView.onBindError = (error) => {
           if (disposed || view !== previousView) return;

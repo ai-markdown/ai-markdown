@@ -1,4 +1,5 @@
 import { normalizeHighlightJsLanguage, normalizeShikiLanguage } from '@ai-markdown/code-language-detector';
+import type { BivariantCallback } from './bivariantCallback';
 
 /** Engine spellings, independent of the UI package. */
 export enum CodeLanguageFormat {
@@ -45,15 +46,22 @@ export interface CodeHighlightBackend {
   highlight(request: CodeHighlightRequest): CodeHighlightResult | undefined;
   dispose(): void;
 }
-/** Inject engines from the application; core imports no highlighting runtime. */
+/**
+ * Inject engines from the application; core imports no highlighting runtime.
+ *
+ * The optional members are {@link BivariantCallback}s: an adapter that wraps
+ * another hands them on as it gets them (`supports: inner.supports`), so they
+ * accept `undefined`, and they keep the parameter comparison they had as
+ * methods.
+ */
 export interface CodeHighlightAdapter {
   languageFormat: CodeLanguageResolver;
   /** Optional incremental backend. Never created during rendering or SSR. */
-  createSession?(): CodeHighlightBackend;
-  supports?(language: string): boolean;
-  isReady?(request: CodeHighlightRequest): boolean;
+  createSession?: BivariantCallback<[], CodeHighlightBackend> | undefined;
+  supports?: BivariantCallback<[language: string], boolean> | undefined;
+  isReady?: BivariantCallback<[request: CodeHighlightRequest], boolean> | undefined;
   /** Called only after the framework commits. May load an engine, theme or language. */
-  prepare?(request: CodeHighlightRequest): void | Promise<void>;
+  prepare?: BivariantCallback<[request: CodeHighlightRequest], void | Promise<void>> | undefined;
   /** Synchronous after preparation. Return undefined to display plain source. */
   highlight(request: CodeHighlightRequest): CodeHighlightResult | undefined;
 }
@@ -128,7 +136,9 @@ export function createCodeHighlightSession(onChange: () => void) {
         value: adapter.createSession(),
       };
       const result = backend.value.highlight(request);
-      snapshot = { language: request.language, status: result ? 'ready' : 'plain', result };
+      snapshot = result
+        ? { language: request.language, status: 'ready', result }
+        : { language: request.language, status: 'plain' };
     } catch (error) {
       release();
       snapshot = { language: request.language, status: 'error', error };
@@ -169,11 +179,9 @@ export function createCodeHighlightSession(onChange: () => void) {
         if (sameInput(cached?.input, input)) return cached!.snapshot;
         if (adapter.createSession) return { language: request.language, status: 'loading' };
         const result = adapter.highlight(request);
-        const snapshot: CodeHighlightSnapshot = {
-          language: request.language,
-          status: result ? 'ready' : 'plain',
-          result,
-        };
+        const snapshot: CodeHighlightSnapshot = result
+          ? { language: request.language, status: 'ready', result }
+          : { language: request.language, status: 'plain' };
         cached = { input: { ...input }, snapshot };
         return snapshot;
       } catch (error) {

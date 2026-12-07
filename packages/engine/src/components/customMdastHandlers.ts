@@ -84,7 +84,8 @@ function localDefProps(s: StateShape, id: string): { localUrl?: string; localTit
   return def.title ? { localUrl: def.url, localTitle: def.title } : { localUrl: def.url };
 }
 
-export function buildCrossChunkHandlers(): Handlers {
+export function buildCrossChunkHandlers(): Handlers &
+  Required<Pick<Handlers, 'footnoteDefinition' | 'linkReference' | 'imageReference' | 'footnoteReference'>> {
   return {
     footnoteDefinition: (state: unknown, node: FootnoteDefinition): undefined => {
       const s = state as StateShape;
@@ -145,7 +146,7 @@ export function buildCrossChunkHandlers(): Handlers {
         },
         children: s.all(node) as HastElement['children'],
       };
-    }) as Handlers['linkReference'],
+    }) as NonNullable<Handlers['linkReference']>,
 
     imageReference: ((state: unknown, node: ImageReference): HastElement | undefined => {
       const s = state as StateShape;
@@ -166,7 +167,7 @@ export function buildCrossChunkHandlers(): Handlers {
         },
         children: [],
       };
-    }) as Handlers['imageReference'],
+    }) as NonNullable<Handlers['imageReference']>,
 
     footnoteReference: ((state: unknown, node: FootnoteReference): HastElement => {
       const s = state as StateShape;
@@ -212,6 +213,6 @@ export function buildCrossChunkHandlers(): Handlers {
         },
         children: [],
       };
-    }) as Handlers['footnoteReference'],
+    }) as NonNullable<Handlers['footnoteReference']>,
   };
 }

@@ -1,6 +1,7 @@
 /** The image preview as state and rules, with no framework and no DOM.
  * Interaction rules adapted from @rc-component/image 1.10.0 (MIT, Copyright (c) 2019-present react-component; see LICENSE). */
 import type { ImageActionIconName, ImageGallery, ImageGalleryItem, ImageLoadStatus } from './image';
+import type { BivariantCallback } from './bivariantCallback';
 import {
   imagePinchCenter,
   imageWheelRatio,
@@ -50,9 +51,14 @@ export interface ImagePreviewHost {
   frame(callback: () => void): () => void;
   /** Where the image registered under `id` sits on the page, as a viewport point: the centre of its thumbnail.
    * Undefined when it has none or it is out of view. Asked when the preview opens and again when it closes. */
-  anchor?(id: object): { x: number; y: number } | undefined;
+  anchor?: BivariantCallback<[id: object], { x: number; y: number } | undefined> | undefined;
 }
 
+/**
+ * The four callbacks are {@link BivariantCallback}s: a host forwards them as
+ * it gets them (`onOpenChange: props.onOpenChange`), so they accept
+ * `undefined`, and they keep the parameter comparison they had as methods.
+ */
 export interface ImagePreviewOptions {
   /** How long the leaving style stays up, in milliseconds. Zero closes at once. A function is read at each close,
    * so a host can answer zero while the user prefers reduced motion. Default 300. */
@@ -69,14 +75,15 @@ export interface ImagePreviewOptions {
   /** Whether the wheel and a trackpad pinch zoom. Default true. */
   wheel?: boolean | undefined;
   /** The preview started to open (true) or to close (false). */
-  onOpenChange?(open: boolean, info: { current: number; item: ImageGalleryItem | undefined }): void;
+  onOpenChange?:
+    BivariantCallback<[open: boolean, info: { current: number; item: ImageGalleryItem | undefined }], void> | undefined;
   /** An opening or a closing ran to its end. One that was interrupted, by reopening while it closed or by
    * `dispose`, reports nothing. */
-  afterOpenChange?(open: boolean): void;
+  afterOpenChange?: BivariantCallback<[open: boolean], void> | undefined;
   /** The user moved to another image of the gallery. */
-  onChange?(current: number, previous: number): void;
+  onChange?: BivariantCallback<[current: number, previous: number], void> | undefined;
   /** The transform changed. A drag or a wheel burst reports once per frame, with the last action. */
-  onTransform?(info: { transform: ImageTransform; action: ImagePreviewAction }): void;
+  onTransform?: BivariantCallback<[info: { transform: ImageTransform; action: ImagePreviewAction }], void> | undefined;
 }
 
 /** What changed the transform, as reported to `onTransform`. */

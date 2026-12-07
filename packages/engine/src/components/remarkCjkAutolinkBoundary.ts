@@ -44,7 +44,7 @@ const ATEXT_RE = /[-+.\w]/;
 interface Piece {
   start: number;
   end: number;
-  url?: string;
+  url?: string | undefined;
 }
 
 // --- The tokenizer -------------------------------------------------------

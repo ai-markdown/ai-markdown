@@ -262,8 +262,10 @@ describe('block cache — dependencies outside the block', () => {
   test('footnote definitions shifted down keep their positions current', () =>
     check(['Short\n\nSee[^a].\n\n[^a]: body\n', 'Short\n\nLine2\n\nSee[^a].\n\n[^a]: body\n'], {
       components: {
-        p: (props: { node?: { position?: { start: { line: number } } }; children?: ReactNode }) =>
-          createElement('p', { 'data-line': props.node?.position?.start.line }, props.children),
+        p: (props: {
+          node?: { position?: { start: { line: number } } | undefined } | undefined;
+          children?: ReactNode;
+        }) => createElement('p', { 'data-line': props.node?.position?.start.line }, props.children),
       },
     }));
 });
