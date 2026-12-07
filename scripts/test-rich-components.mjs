@@ -281,6 +281,22 @@ try {
     await update('Inline ![changed](/image.svg?v=2) image.');
     await page.waitForFunction(() => !document.querySelector('.aimd-image-preview[aria-modal="true"]'));
     checks++;
+    // Focus returns to a thumbnail that is only partly on screen; the browser must not scroll the page to show it whole.
+    await update('Inline ![plain](/image.svg) image.');
+    await trigger.waitFor();
+    await root.locator('.aimd-image[data-status="ready"]').waitFor();
+    const edge = await trigger.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      window.scrollTo(0, window.scrollY + box.bottom - 6);
+      return { x: box.left + box.width / 2, scrollY: window.scrollY };
+    });
+    await page.mouse.click(edge.x, 3);
+    await page.locator('.aimd-image-preview[aria-modal="true"]').waitFor();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.aimd-image-preview'));
+    check(await trigger.evaluate((node) => node === document.activeElement), true, 'closing refocuses the thumbnail');
+    check(await page.evaluate(() => window.scrollY), edge.scrollY, 'returning focus does not scroll the page');
+    await page.evaluate(() => window.scrollTo(0, 0));
     // Ready/loading/error surfaces and gallery navigation use installed adapters.
     await page.route('**/pending.svg', () => {});
     await page.route('**/broken.svg', (route) => route.fulfill({ contentType: 'image/svg+xml', body: 'not an image' }));
