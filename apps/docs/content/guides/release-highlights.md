@@ -6,6 +6,93 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+## 3.7.0 — Streaming image state, cursor entry and `undefined` inputs
+
+### 3.7.0
+
+This minor aligns engine, core, React, Vue and Mantine at `3.7.0`. The highlight plugin advances to `1.0.6` for a dependency floor; the code-language detector stays at `1.1.2` and is not republished.
+
+#### Images that are still streaming
+
+With the remend preprocessor, an image whose URL is still arriving renders a "Generating…" state instead of disappearing until the closing parenthesis.
+
+- The engine turns the unfinished image into `<img alt data-status="generating">` without `src` or `srcset`, so nothing is fetched early. It exports `GENERATING_IMAGE_STATUS`, and the default sanitize schema allows that one status value. `extendSanitizeSchema` merges appended `dataStatus` rules with it.
+- The default React and Vue image renderers draw a status pill (`span.aimd-image-generating`, `role="status"`). `MarkdownImage` renders `.aimd-image[data-status="generating"]` from the server render on, then `loading`, `ready` or `error` on the same element. The text is `labels.generating` and the icon is `icons.placeholder`; Mantine reuses the React component.
+- The state follows `streaming`. Once the message is no longer streaming the URL will never arrive, so the same element reports a failed image: `data-status="error"`, `role="alert"`, the error icon and `labels.loadFailed` with the `alt`.
+- A custom `img` component receives the same attributes and can take over both frames. `@ai-markdown/core/components` adds `isGeneratingImage`, `unfinishedImageStatus`, `imageStatusIcon`, `imageStatusText` and the `ImageStatus` type, and `@ai-markdown/core/styles/image-generating.css` holds the pill's rules for other adapters.
+- remend moves from `1.3.1` to `1.5.1`, the version that marks unfinished image destinations.
+- Vue's `dist/styles.css` and the component stylesheet are now bundled into single files without a package `@import`, so they load through a plain `<link>`.
+
+See [content preprocessors](content-preprocessors.md) and [rich components](rich-components.md).
+
+#### Cursor entry for custom elements
+
+The streaming cursor follows text only into elements whose tag it knows as a prose container. An element can now decide for itself with `data-aimd-cursor`:
+
+- `allow`: the cursor's walk may enter the element whatever its tag, for prose a component renders inside an `aside`, a `section` or a custom element.
+- `deny`: the walk does not enter the element although its tag is a prose container, for a badge or a status chip. As the tail of the content it hides the cursor.
+
+The declaration covers that element only, an ancestor's `deny` ends the walk, the content root is not asked, and any other value is ignored. The default sanitize schema removes the attribute from raw HTML, so Markdown content cannot set it. `CURSOR_ENTRY_ATTRIBUTE` and the `CursorEntry` type are exported from `@ai-markdown/react` and `@ai-markdown/vue`; `@ai-markdown/core/components` adds them together with `cursorMayEnter` and `CursorEntryElement`. See [cursor entry for your own elements](streaming-cursor.md#cursor-entry-for-your-own-elements-370).
+
+The built-in image renderers declare `deny`: an image at the tail hides the cursor while it is generating, loading or failed, as a finished image always did. The Vue cursor no longer judges the content root by its tag, asks a footnote item like any other element, and rejects `.katex-display` as well as `.katex`. All three match React.
+
+#### An explicit `undefined` means not set
+
+Passing `undefined` for an optional input now behaves like leaving it out, and the types say so.
+
+- A tag set to `undefined` in `customComponents` (React, Mantine) or `components` (Vue) keeps its default rendering. In React and Mantine this used to fail the render with "Element type is invalid".
+- A language set to `undefined` in `renderers` keeps the built-in renderer. Before, it shadowed the built-in one, which for Mermaid had the effect of `false`. Use `false` to turn a renderer off.
+- `createRemendPreprocessor({ linkMode: undefined })` keeps the `'text-only'` default.
+- Optional props and options of the three adapters, the smooth-stream options, the rich component options and the engine's option objects are declared `foo?: T | undefined`. A project that compiles with `exactOptionalPropertyTypes` can forward its own optional values without a conditional spread. `@ai-markdown/engine` exports the helper type `OptionalInput`.
+- The props of the bundled code block, table and image components accept `node: undefined`, so they are assignable to the component map under that option.
+- Callback members that may be absent (`bindFunctions` of a diagram engine, the four image-preview callbacks, the optional members of `CodeHighlightAdapter`, `anchor` of `ImagePreviewHost`) are properties that accept `undefined` and keep a method's parameter comparison.
+
+The repository itself now compiles with `exactOptionalPropertyTypes`.
+
+#### Bare URLs beside fullwidth punctuation
+
+A bare URL followed by fullwidth punctuation no longer swallows the punctuation and the text after it. The link ends at the first of `。．，、？！：；（）【】「」『』〈〉《》“”‘’`, and what follows is linked as the parser would link it alone.
+
+| Source                                              | 3.6.2                              | 3.7.0                            |
+| --------------------------------------------------- | ---------------------------------- | -------------------------------- |
+| `见 https://example.com/路径，然后`                 | the link includes `，然后`         | links `https://example.com/路径` |
+| `官网是 https://example.com。下一句`                | the host includes `。下一句`       | links `https://example.com`      |
+| `打开 https://example.com/a、https://example.com/b` | one link                           | two links                        |
+| `（https://example.com）`                           | the closing bracket is in the link | the brackets stay outside        |
+
+`<https://…>` autolinks and `[text](url)` links are unchanged. A URL that itself contains an unencoded fullwidth mark, such as `https://zh.wikipedia.org/wiki/中文（消歧义）`, now ends at the mark; percent-encoded URLs are unaffected.
+
+#### Image preview and styles
+
+- Closing the image preview returns focus to the thumbnail without scrolling it into view, so the page no longer jumps when the thumbnail is partly off screen.
+- The neutral component stylesheet carried two sets of thumbnail rules; they are merged. The image radius is `0.5rem`, like the code block and the table. `.aimd-image-img` and `.aimd-image-placeholder`, which no component rendered, are gone.
+- Disabled preview buttons no longer react to hover, and disabled toolbar actions are dimmed once instead of twice. `.aimd-code` follows an outer dark scheme like the table and the image. `prefers-reduced-motion` covers the close, switch and action buttons.
+- The toolbar and the loading and error text inherit the host font. Preview control sizes moved from px to the equivalent rem.
+
+#### Upgrade notes for 3.7.0
+
+Most applications need no change. Check these:
+
+- **`ImageLabels` has a new required key `generating`.** A hand-written complete `ImageLabels` object needs it. A partial `labels` override is unaffected.
+- **Types derived from the widened inputs.** A type built with `Required<>` from an option type keeps the `undefined`; use the resolved types (`CodeBlockPolicy`, `ResolvedMantineCodeBlockOptions`, `SmoothStreamPacingParams`). A `'key' in props` check no longer narrows `undefined` away; compare the value with `undefined`. An entry read back from a `renderers` map typed with the library's option type can be `undefined`. In Vue, the `components` prop accepts `undefined` entries while the exported `MarkdownComponents` type does not, so a wrapper that assigns `props.components` to a `MarkdownComponents` variable needs to drop them first.
+- **`renderers: { mermaid: undefined }`** keeps the built-in renderer. Use `false` to turn it off.
+- **A highlight snapshot without a result** has no `result` key instead of `result: undefined`. A custom highlight adapter always receives a boolean `streaming`; an input without one is not streaming.
+- **A custom `img` component with the remend preprocessor** now receives an unfinished image, with `data-status="generating"` and no `src`, where 3.6.2 dropped the image until its URL was complete. A component that assumes `src` is a string must handle its absence; `isGeneratingImage(props)` tells the two frames apart.
+- **Pass `streaming` while content arrives.** With the remend preprocessor and without `streaming`, an image shows as failed on every frame in which its URL is incomplete, and a finished message that ends inside an image URL shows the failure where 3.6.2 showed nothing.
+- **A custom image placeholder** should declare `data-aimd-cursor="deny"`, or the cursor sits after its text. The examples in the guides do.
+- **The cursor with images.** If your interface relied on the cursor showing after the "Generating…" label, it is now hidden there.
+- **Mantine** lists `@ai-markdown/engine` as a direct dependency. Nothing new is installed.
+
+#### Dependencies in 3.7.0
+
+`remend` `1.5.1`, `mdast-util-to-hast` `^13.2.2`, `hast-util-to-jsx-runtime` `^2.3.7`, and in the highlight plugin `mdast-util-to-markdown` `^2.2.5`. Mermaid stays an optional peer; the workspace's own override floors for `dompurify`, `minimatch` and `cross-spawn` were raised for security advisories and do not change the published packages.
+
+#### Verification of 3.7.0
+
+The local preflight on the release candidate passed all 24 steps: 3,859 unit tests (one existing todo), 252 Storybook tests, builds, type checks, lint/format, public API and package checks, the reused-version check (the detector at `1.1.2` is unchanged since publication; the highlight plugin advances to `1.0.6`), packed consumers, static and development Storybook acceptance, document lifetime checks, and Vue contracts in Chromium, Firefox and WebKit. The WebKit contracts ran in the Playwright container that CI uses, because the release machine lacks three system libraries the WebKit build needs; every other step ran on the machine itself.
+
+The fresh release-profile soak on source commit `chore(release): prepare v3.7.0 with the streaming image state and cursor entry declarations`, seed base `2026120720`, passed all six legs and 84/84 logical shards in 10,195 seconds (about 2 hours 50 minutes). Run `release-60071e7-2026120720` used 30 workers, the full release budgets and the optimistic reference rule, and the source tree remained clean and unchanged throughout. The toolchain smoke passed 12/12 shards on the tested commit. The tested commit is the release preparation candidate itself; the only change after it is this section. The release preserves the tested commit in its merge ancestry and validates evidence again before tagging; the tagged release workflow separately verifies published artifacts.
+
 ## 3.6.2 — Apostrophes beside CJK text
 
 ### 3.6.2

@@ -72,6 +72,8 @@ Two defaults differ from stock `remend`, one overridable and one not:
 
 On frames where remend recognizes an unfinished image and emits its marker, the engine produces an `img` node with the original `alt`, `data-status="generating"`, and no `src`. React and Vue show an image icon beside **Generating…** in a pill. Once the inline image syntax is complete, the image component receives the sanitized `src`, the generating attribute disappears, and the browser can start the download.
 
+The pill depends on `streaming`. While `streaming` is true, an unfinished image is still generating. Once the message has ended, its URL will never arrive, so the built-in renderers report the image as failed: the same pill shows the error icon and `labels.loadFailed` with the `alt`, `role="alert"` and `data-status="error"`. Pass `streaming` whenever content is still arriving; without it an image shows as failed on every frame in which its URL is incomplete. A custom image component receives `data-status="generating"` in both cases and decides with the `streaming` it reads itself (`useAIMarkdownState().streaming` in React, the `streaming` prop in Vue).
+
 A frame ending in `![alt]` can be a valid shortcut reference. It displays as source text when it has no matching definition. A destination with nested parentheses can also display as source text, as in `![a](x(y)`, until the next `)` completes the image. A reference-style image receives its `src` as soon as its definition is valid, even if the next frame extends the URL.
 
 Custom image renderers can handle both generating and complete images. Read the attribute from React props or Vue `attrs`. Both can use `isGeneratingImage` from `@ai-markdown/core/components` to avoid a literal string comparison.

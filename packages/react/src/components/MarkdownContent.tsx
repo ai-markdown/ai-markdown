@@ -72,7 +72,7 @@ import { crossChunkComponents, isHydratingServerHtml } from './crossChunkPlaceho
 import { CrossChunkUrlContext, type CrossChunkUrlPolicy } from './crossChunkUrlContext';
 import { AggregateFootnotesIfLast } from './aggregateFootnotesIfLast';
 import { ChunkSymbolContext } from './chunkSymbolContext';
-import { isGeneratingImage, omitUndefined } from '@ai-markdown/core/components';
+import { isGeneratingImage, omitUndefined, unfinishedImageStatus } from '@ai-markdown/core/components';
 import { GeneratingImage } from './GeneratingImage';
 import { useRegistryContribution } from './useRegistryContribution';
 
@@ -87,10 +87,14 @@ import { useRegistryContribution } from './useRegistryContribution';
 const REGISTRY_SERVER_VERSION = -1;
 const getRegistryServerVersion = () => REGISTRY_SERVER_VERSION;
 
+function UnfinishedImage({ alt }: { alt?: string | undefined }) {
+  return <GeneratingImage alt={alt} status={unfinishedImageStatus(useAIMarkdownState().streaming)} />;
+}
+
 /** Stable defaults avoid unnecessary re-renders when no custom components are given. */
 const DefaultCustomComponents: AIMarkdownCustomComponents = {
   img: ({ node: _node, ...props }) =>
-    isGeneratingImage(props) ? <GeneratingImage alt={props.alt} /> : <img {...props} />,
+    isGeneratingImage(props) ? <UnfinishedImage alt={props.alt} /> : <img {...props} />,
   // Default code blocks can overflow horizontally. Custom renderers own their
   // focus behavior; leave their HAST untouched for rich-code detection.
   pre: ({ node: _node, ...props }) => <pre tabIndex={0} {...props} />,

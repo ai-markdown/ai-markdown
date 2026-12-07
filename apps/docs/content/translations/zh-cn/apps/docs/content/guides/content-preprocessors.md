@@ -78,6 +78,8 @@ const PREPROCESSORS = [createRemendPreprocessor()];
 
 在 remend 识别并输出未完成图片标记的帧中，engine 会输出带有原始 `alt`、`data-status="generating"` 且没有 `src` 的 `img` 节点。React 和 Vue 默认显示带图片图标和 **Generating…** 文案的胶囊。行内图片语法完整后，图片组件会收到经过清洗的 `src`，表示生成中的属性随之消失，浏览器即可开始下载。
 
+胶囊的状态取决于 `streaming`。`streaming` 为 true 时，未完成的图片仍在生成。消息结束后它的 URL 不会再到达，因此内置渲染器把这张图片报告为失败：同一个胶囊改为显示错误图标和带 `alt` 的 `labels.loadFailed`，并带有 `role="alert"` 与 `data-status="error"`。只要内容还在到达就要传入 `streaming`；不传的话，图片在 URL 尚未完整的每一帧都会显示为失败。自定义图片组件在两种情况下收到的都是 `data-status="generating"`，由它根据自己读取的 `streaming` 决定（React 中是 `useAIMarkdownState().streaming`，Vue 中是 `streaming` prop）。
+
 以 `![alt]` 结尾的帧可能是合法的快捷引用。没有匹配的定义时，它显示为原文。含嵌套括号的地址也可能暂时显示为原文，例如 `![a](x(y)`，再收到一个 `)` 后才成为图片。引用式图片一旦获得合法定义就会收到 `src`，即使下一帧还会延长地址。
 
 自定义图片组件可以接管生成和完成两种图片状态。React 从图片 props 读取状态，Vue 从 `attrs` 读取。两者都可以使用 `@ai-markdown/core/components` 的 `isGeneratingImage` 判断状态，省去字符串比较。

@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { GENERATING_IMAGE_STATUS } from '@ai-markdown/engine';
 import {
   CURSOR_ENTRY_ATTRIBUTE,
   defaultImageLabels,
@@ -7,24 +6,33 @@ import {
   imageStatusIcon,
   imageStatusText,
   type CursorEntry,
+  type ImageLabels,
 } from '@ai-markdown/core/components';
 
+/**
+ * The pill drawn for an image whose URL never finished: "Generating…" while
+ * the message streams, the load failure once it has ended.
+ */
 export function GeneratingImage({
   alt,
-  label = imageStatusText(GENERATING_IMAGE_STATUS, defaultImageLabels),
+  status,
+  labels = defaultImageLabels,
   icon,
 }: {
   alt?: string | undefined;
-  label?: string;
+  /** From `unfinishedImageStatus(streaming)`. */
+  status: 'generating' | 'error';
+  labels?: ImageLabels;
   icon?: ReactNode;
 }) {
+  const label = imageStatusText(status, labels, alt);
   return (
     // An image tail hides the streaming cursor; so does its placeholder.
     <span
       className="aimd-image-generating"
-      data-status={GENERATING_IMAGE_STATUS}
+      data-status={status}
       {...{ [CURSOR_ENTRY_ATTRIBUTE]: 'deny' satisfies CursorEntry }}
-      role="status"
+      role={status === 'error' ? 'alert' : 'status'}
       title={alt || label}
     >
       {icon ?? (
@@ -40,7 +48,7 @@ export function GeneratingImage({
           aria-hidden="true"
           focusable="false"
         >
-          {imageIconPaths[imageStatusIcon(GENERATING_IMAGE_STATUS)].map((d) => (
+          {imageIconPaths[imageStatusIcon(status)].map((d) => (
             <path key={d} d={d} />
           ))}
         </svg>

@@ -10,8 +10,13 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { useAIMarkdownDocument, useAIMarkdownTheme, type AIMarkdownColorScheme } from '@ai-markdown/react';
-import { GENERATING_IMAGE_STATUS, type OptionalInput } from '@ai-markdown/engine';
+import {
+  useAIMarkdownDocument,
+  useAIMarkdownState,
+  useAIMarkdownTheme,
+  type AIMarkdownColorScheme,
+} from '@ai-markdown/react';
+import type { OptionalInput } from '@ai-markdown/engine';
 import { GeneratingImage } from '../components/GeneratingImage';
 import { useImagePreview, type MarkdownImagePreviewOptions } from './imagePreview';
 export type { MarkdownImagePreviewOptions } from './imagePreview';
@@ -33,7 +38,7 @@ import {
   type LabelsOption,
   type ImageLoadStatus,
 } from '@ai-markdown/core/components';
-import { CURSOR_ENTRY_ATTRIBUTE, type CursorEntry } from '@ai-markdown/core/components';
+import { CURSOR_ENTRY_ATTRIBUTE, unfinishedImageStatus, type CursorEntry } from '@ai-markdown/core/components';
 
 /**
  * An image tail hides the streaming cursor in every state: the wrapper's
@@ -250,17 +255,15 @@ export function createMarkdownImage({
   return function MarkdownImage({ node: _node, ...props }: MarkdownImageProps) {
     const labels = resolveLabels(defaultImageLabels, configuredLabels);
     const { colorScheme } = useAIMarkdownTheme();
+    // Generating while the message streams; failed once it has ended.
+    const unfinished = unfinishedImageStatus(useAIMarkdownState().streaming);
     return isGeneratingImage(props) ? (
-      <span
-        className="aimd-image"
-        data-color-scheme={colorScheme}
-        data-status={GENERATING_IMAGE_STATUS}
-        {...IMAGE_HIDES_CURSOR}
-      >
+      <span className="aimd-image" data-color-scheme={colorScheme} data-status={unfinished} {...IMAGE_HIDES_CURSOR}>
         <GeneratingImage
           alt={props.alt}
-          label={imageStatusText(GENERATING_IMAGE_STATUS, labels)}
-          icon={<ImageIcon name={imageStatusIcon(GENERATING_IMAGE_STATUS)} icons={icons} />}
+          status={unfinished}
+          labels={labels}
+          icon={<ImageIcon name={imageStatusIcon(unfinished)} icons={icons} />}
         />
       </span>
     ) : (
