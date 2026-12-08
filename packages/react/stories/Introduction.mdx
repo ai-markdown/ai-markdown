@@ -64,8 +64,8 @@ The sidebar is a reading order, top to bottom: evaluate, then integrate, then di
 - **Playground** — editable source and common rendering options. Start here to judge output quality.
 - **Basics** — what the renderer does with markdown: GFM basics, footnotes and
   definition lists, math, CJK and international text, and the engine plugin catalog.
-- **Customization / Theming** — design tokens, font size, color scheme.
-- **Customization** — custom components, metadata, URL sanitization, orphan references.
+- **Customization / Theming** — design tokens, font size, color scheme, custom Typography and ExtraStyles.
+- **Customization** — custom components, rich components, code highlighting, diagram engines, content preprocessors, metadata, URL sanitization, orphan references.
 - **Streaming** — the streaming feature set: basics, the cursor, smooth streaming,
   incremental parsing.
 - **Documents** — coordinating one answer split across several components.
@@ -111,7 +111,7 @@ Things worth knowing before you adopt this, all of them deliberate:
   highlighter, use `@ai-markdown/react-mantine`, or bring your own via a custom `pre` component.
 - **Mermaid diagrams are not in the base renderer.** Same reason — mermaid is a large
   dependency. The optional code block and the Mantine package render them.
-- **The React adapter ships one typography variant.** The token surface is large and fully overridable, but
+- **`@ai-markdown/styles` ships one typography variant.** The token surface is large and fully overridable, but
   there is no library of prebuilt looks to pick from.
 - **The engine plugin catalog is sealed.** You enable and disable what is in it; you cannot add
   arbitrary remark or rehype plugins through that prop. Content preprocessors and custom

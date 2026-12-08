@@ -6,6 +6,194 @@
 
 验证测试数量属于对应候选版本报告的历史数据，并非针对本次文档修订重新执行的测试。同样，零缺陷的模糊测试（fuzz）或 soak 测试轮次仅能证明其受测输入族与配置下的表现；后续条目将说明在扩展这些输入族时发现的其他缺陷。
 
+<span id="380--one-style-system-for-react-and-vue"></span>
+
+## 3.8.0 — React 与 Vue 共用一套样式体系
+
+### 3.8.0
+
+本次 minor 版本将六个包同步至 `3.8.0`：新增的纯 CSS 包 `@ai-markdown/styles` 与 engine、core、React、Vue 和 Mantine 一起发布。高亮插件保持 `1.0.6`，代码语言检测器保持 `1.1.2`，二者都不重新发布。本版本包含需要动手处理的破坏性变更，其中有几项改变页面外观却不会报错。升级前请先阅读下面的升级说明。
+
+<span id="upgrade-notes-for-380-changes-that-raise-no-error"></span>
+
+#### 3.8.0 升级说明：不会报错的变化
+
+- **所有 CSS 名称统一使用 `aimd` 前缀，主题改为属性。** CSS 自定义属性、类名和 data 属性都以 `aimd` 开头。变体和配色方案是每个带主题的根上的 `data-aimd-variant` 和 `data-aimd-color-scheme` 属性；带主题的根指默认排版外壳和每个富组件的根。3.7.0 在排版根上使用裸类名 `default`、`light`、`dark`，在富组件上使用 `data-color-scheme`。仍使用旧名称的样式表不会匹配任何元素。
+
+  | 3.7.0                                                                                  | 3.8.0                                                                                       |
+  | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+  | `--aim-*`（全部排版变量，以及 Mantine 的 `--aim-font-size-mantine-base`）              | `--aimd-*`                                                                                  |
+  | `.aim-typography-root`                                                                 | `.aimd-typography-root`                                                                     |
+  | `.aim-mantine-extra-styles`、`.aim-mantine-mermaid-code`、`.aim-mantine-mermaid-error` | `.aimd-mantine-extra-styles`、`.aimd-mantine-mermaid-code`、`.aimd-mantine-mermaid-error`   |
+  | `.aim-typography-root.default`                                                         | `.aimd-typography-root[data-aimd-variant='default']`                                        |
+  | `.aim-typography-root.light`、`.aim-typography-root.dark`                              | `.aimd-typography-root[data-aimd-color-scheme='light']`、`…[data-aimd-color-scheme='dark']` |
+  | `.aimd-code[data-color-scheme]`、`.aimd-table[data-color-scheme]`、`.aimd-image[…]`    | `.aimd-code[data-aimd-color-scheme]`、`.aimd-table[…]`、`.aimd-image[…]`                    |
+  | `--aimd-border`（富组件）                                                              | `--aimd-color-border`                                                                       |
+  | `--aimd-surface`（富组件）                                                             | `--aimd-color-surface`                                                                      |
+  | `--aimd-text`（富组件）                                                                | `--aimd-color-surface-text`                                                                 |
+  | `.aimd-vue`（Vue 的固定根）                                                            | `.aimd-typography-root`（Vue 的默认外壳）                                                   |
+  | `.aimd-vue-cursor`、`.aimd-vue-waiting`                                                | 已移除                                                                                      |
+
+  除前缀外，变量名其余部分不变；`tokens.css` 新增 `--aimd-color-surface`、`--aimd-color-surface-text` 和 `--aimd-color-blockquote-text`。请按顺序把下列替换应用到样式表、模板和组件中。它们是 Perl 兼容的正则表达式：
+
+  | #   | 查找                                                 | 替换为                                               |
+  | --- | ---------------------------------------------------- | ---------------------------------------------------- |
+  | 1   | `--aimd-border(?![\w-])`                             | `--aimd-color-border`                                |
+  | 2   | `--aimd-surface(?![\w-])`                            | `--aimd-color-surface`                               |
+  | 3   | `--aimd-text(?![\w-])`                               | `--aimd-color-surface-text`                          |
+  | 4   | `--aim-`                                             | `--aimd-`                                            |
+  | 5   | `\.aim-typography-root\.default(?![\w-])`            | `.aimd-typography-root[data-aimd-variant='default']` |
+  | 6   | `\.aim-typography-root\.(light\|dark)(?![\w-])`      | `.aimd-typography-root[data-aimd-color-scheme='$1']` |
+  | 7   | `(?<![\w-])aim-(typography-root\|mantine-)`          | `aimd-$1`                                            |
+  | 8   | `(\.aimd-(?:code\|table\|image))\[data-color-scheme` | `$1[data-aimd-color-scheme`                          |
+  | 9   | `\.aimd-image\[data-status=(['"])generating\1\]`     | `.aimd-image-generating`                             |
+  | 10  | `\.aimd-vue(?![\w-])`                                | `.aimd-typography-root`                              |
+
+  ```sh
+  perl -pi -e '
+    s/--aimd-border(?![\w-])/--aimd-color-border/g;
+    s/--aimd-surface(?![\w-])/--aimd-color-surface/g;
+    s/--aimd-text(?![\w-])/--aimd-color-surface-text/g;
+    s/--aim-/--aimd-/g;
+    s/\.aim-typography-root\.default(?![\w-])/.aimd-typography-root[data-aimd-variant=\x27default\x27]/g;
+    s/\.aim-typography-root\.(light|dark)(?![\w-])/.aimd-typography-root[data-aimd-color-scheme=\x27$1\x27]/g;
+    s/(?<![\w-])aim-(typography-root|mantine-)/aimd-$1/g;
+    s/(\.aimd-(?:code|table|image))\[data-color-scheme/$1\[data-aimd-color-scheme/g;
+    s/\.aimd-image\[data-status=([\x27"])generating\1\]/.aimd-image-generating/g;
+    s/\.aimd-vue(?![\w-])/.aimd-typography-root/g;
+  ' $(git ls-files '*.css' '*.scss' '*.less' '*.vue' '*.ts' '*.tsx' '*.js' '*.jsx')
+  ```
+
+  第 5、6 条保持旧选择器的作用范围和优先级。由于 `tokens.css` 以零优先级声明全部变量，覆盖不再依赖加载顺序；只写 `[data-aimd-color-scheme='dark']` 就能同时作用于排版和富组件。以下情况表达式看不到，需要手动检查：类名写在 `aim-typography-root` 之前（`.dark.aim-typography-root`）、自定义变体或配色的类名（如 `.aim-typography-root.compact`），以及用 `variant` 和 `colorScheme` 拼出类名字符串的自定义排版外壳。这样的外壳现在应渲染 `className="aimd-typography-root"`，并带上 `data-aimd-variant={variant}` 和 `data-aimd-color-scheme={colorScheme}`；参见[在自定义外壳中复用默认样式表](custom-typography.md#reusing-the-default-stylesheet-with-a-custom-wrapper)。第 10 条只适用于保留 Vue 默认外壳的情况。
+
+- **部分取值随名称一起改变。** 富组件改用排版的颜色（边框为 `#dee2e6` / `#30363d`，原为 `#d5d9e0` / `#424954`；深色面板为 `#161b22`，原为 `#222831`；面板文字为 `#1f2328` / `#c9d1d9`，原为 `#202630` / `#edf0f5`）。富组件的间距和字号跟随 `--aimd-font-size-root`，因此在默认的 `0.9375rem` 下比 3.7.0 的 `rem` 取值小约 6%；全屏图片预览保持 `rem` 尺寸。浅色方案中 `--aimd-color-code-text` 和 `--aimd-color-mark-text` 由 `inherit` 改为 `#1f2328`，深色方案的 `--aimd-color-mark-text` 为 `#f0f6fc`。浅色方案的 `--aimd-color-text` 和每个变体的 `--aimd-font-family-headings` 声明为 `initial`；你自己读取它们的规则需要像样式表一样写回退值：`var(--aimd-color-text, inherit)`。
+- **富组件只从渲染器获取配色。** 3.7.0 的组件样式表在祖先带有 `data-color-scheme="dark"` 或 `data-mantine-color-scheme="dark"` 时也会变为深色。3.8.0 的富组件从主题上下文读取 `colorScheme`，因此请把 `colorScheme` 传给 `<AIMarkdown>`。Mantine 渲染器已经传入 Mantine 计算出的配色。
+- **流式光标的动画在样式包中。** React 不再向页面注入关键帧。请引入 `@ai-markdown/styles/markdown.css` 或 `@ai-markdown/styles/cursor.css`；`@ai-markdown/react-mantine/styles.css` 已包含它。不引入时指示器仍会显示，但没有动画。
+- **Vue 的默认外观是共用的默认排版。** Vue 渲染 `div.aimd-typography-root`，带 `data-aimd-variant="default"`、`data-aimd-color-scheme="light"` 和 `0.9375rem` 字号，样式来自 `@ai-markdown/styles/markdown.css`。固定的 `div.aimd-vue` 根、它的行内 `position: relative` 和 `aria-busy` 均已移除；请像 React 一样把 `aria-busy` 标在自己的消息容器上。`AIMarkdownSmoothStream` 把等待插槽渲染在一个普通的 `div` 中，不再带 `aimd-vue-waiting` 类名和 `aria-busy`。
+- **Vue 的光标默认关闭。** 3.7.0 只要设置了 `streaming` 就显示光标，并通过 `#cursor` 插槽替换它。3.8.0 与 React 相同，只有 `streamingCursor` 收到光标外壳时才显示：`:streaming-cursor="AIMarkdownStreamingCursor"`。`#cursor` 插槽会被忽略。
+- **Vue 光标进入的元素与 React 相同。** 它不再进入未标记的 `div`；需要时用 `data-aimd-cursor="allow"` 标记。它现在会进入表格单元格、定义列表，以及 `b`、`i`、`s`、`u`、`ins`、`sub`、`sup`、`small` 等行内标签。两个适配器都使用 `@ai-markdown/core/components` 中的 `CURSOR_SAFE_TAGS`。
+- **未完成的图片只在消息流式期间显示为标签。** 消息结束后，富组件 `MarkdownImage` 显示图片框的失败态，与加载失败的图片相同（`.aimd-image[data-status="error"]`）；默认渲染输出带 `alt`、没有 `src` 的普通 `img`，由浏览器像呈现任何无法加载的图片那样呈现。`.aimd-image[data-status="generating"]` 不再存在：标签 `.aimd-image-generating` 自己就是带主题的根，并且没有 `data-status="error"` 或 `role="alert"` 状态。
+- **自定义变体名和配色名从默认值开始。** 在 3.7.0 中，没有自己规则的名称得不到任何变量。3.8.0 中每个 `[data-aimd-variant]` 根都带有共用的尺寸刻度，每个 `[data-aimd-color-scheme]` 根都带有浅色的颜色，因此自定义名称的规则只需覆盖不同的部分。
+- **Vue 富组件声明的属性更少。** `MarkdownCodeBlock` 和 `MarkdownTable` 只声明 `node`，`MarkdownImage` 不声明任何属性；它们从渲染器读取 `streaming` 和 `metadata`。在插槽里手动转发 `streaming` 或 `metadata`（或向 `MarkdownImage` 转发 `node`）时，这些值现在会作为属性落到组件的根元素上。请去掉这些转发。
+- **React 与 Mantine 一起升级。** `@ai-markdown/react-mantine@3.7.0` 通过 `^3.7.0` 的对等依赖接受 `@ai-markdown/react@3.8.0` 而不发出警告，但它的样式表从 `--aim-font-size-root` 推导 Mantine 的间距和字号变量，而 React 3.8.0 不再设置该变量，这些变量因此失效。请把 `@ai-markdown/react` 和 `@ai-markdown/react-mantine` 一起升级到 `3.8.0`。从 3.8.0 起，发布序列包之间的对等依赖都是精确版本，React 和 Vue 把同版本的 `@ai-markdown/styles` 声明为可选对等依赖，因此包管理器会报告序列版本混用。
+
+<span id="upgrade-notes-for-380-stylesheet-imports"></span>
+
+#### 3.8.0 升级说明：样式表引入
+
+core、React 和 Vue 不再附带 CSS。请安装与适配器同版本的 `@ai-markdown/styles`，并修改引入路径：
+
+| 3.8.0 中移除                                    | 改为引入                                                                                                                                      |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@ai-markdown/react/typography/default.css`     | `@ai-markdown/styles/markdown.css`                                                                                                            |
+| `@ai-markdown/react/typography/all.css`         | `@ai-markdown/styles/markdown.css`                                                                                                            |
+| `@ai-markdown/vue/styles.css`                   | `@ai-markdown/styles/markdown.css`                                                                                                            |
+| `@ai-markdown/react/components/styles.css`      | `@ai-markdown/styles/components.css`，或 `components/code.css`、`components/table.css`、`components/image.css`、`components/diagram.css` 之一 |
+| `@ai-markdown/vue/components/styles.css`        | 与 React 相同                                                                                                                                 |
+| `@ai-markdown/core/styles/image-generating.css` | `@ai-markdown/styles/image-generating.css`                                                                                                    |
+
+```bash
+npm install @ai-markdown/styles@3.8.0
+```
+
+`@ai-markdown/react-mantine/styles.css` 不变，也不需要其他样式表。
+
+<span id="upgrade-notes-for-380-api-changes"></span>
+
+#### 3.8.0 升级说明：API 变化
+
+以下变化会在类型检查或运行时报错：
+
+- **Vue：`createMarkdownCodeBlock` 没有 `colorScheme` 选项**，包括 `@ai-markdown/vue/components`、`components/code`、`code/plain` 和 `code/independent` 中的版本。请把 `color-scheme` 传给 `<AIMarkdown>`；每个富组件都从那里读取。纯 JavaScript 会忽略旧选项。
+- **Vue：`streamingCursor` 接收组件。** 布尔形式已移除。请传入 `AIMarkdownStreamingCursor`，或一个把自己的指示器绑定到 `indicator` 属性的光标外壳；参见[自定义指示器](streaming-cursor.md#custom-indicators)。
+- **Vue：富组件必须在 `<AIMarkdown>` 内渲染。** `MarkdownCodeBlock`、`MarkdownTable`、`MarkdownImage` 以及它们的工厂函数创建的组件从渲染器读取主题和流式状态，在其外部会抛错。
+- **React：`useAIMarkdownMetadata` 在 `<AIMarkdown>` 外调用会抛错**，与其他上下文 hook 一致；3.7.0 返回 `undefined`。在内部未传 `metadata` 时仍返回 `undefined`。
+- **React：`AIMarkdownTypographyProps.variant` 和 `colorScheme` 变为必有。** 渲染器总会传入它们；直接渲染排版组件的代码也必须传入。
+- **core：`unfinishedImageStatus` 已从 `@ai-markdown/core/components` 移除。** 未完成的图片在消息流式期间为生成中，之后为失败；`isGeneratingImage`、`imageStatusIcon` 和 `imageStatusText` 保留。
+
+<span id="the-ai-markdownstyles-package"></span>
+
+#### `@ai-markdown/styles` 包
+
+项目的全部 CSS 都在这一个与框架无关的包中，由 React、Vue 和 Mantine 共用。它不含 JavaScript，没有依赖，也不会被自动引入。
+
+| 入口                     | 内容                                                                                     |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| `markdown.css`           | 一次引入默认排版：`tokens.css`、`typography.css`、`image-generating.css` 和 `cursor.css` |
+| `tokens.css`             | 变量名与默认值                                                                           |
+| `typography.css`         | `.aimd-typography-root` 上的元素规则；只读取变量，不声明变量                             |
+| `image-generating.css`   | `.aimd-image-generating` 标签                                                            |
+| `cursor.css`             | 流式光标的闪烁、旋转、过渡与减少动态效果规则                                             |
+| `components.css`         | 全部富组件；引入下面四个文件                                                             |
+| `components/code.css`    | 代码块、其工具栏以及其中的图表（`components/code`、`code/plain`、`code/independent`）    |
+| `components/table.css`   | 表格及其工具栏（`components/table`）                                                     |
+| `components/image.css`   | 图片、其各状态、全屏预览和标签（`components/image`）                                     |
+| `components/diagram.css` | 图表视口（`components/diagram`）                                                         |
+
+每个组件样式表都可以单独使用，并自行引入所需的变量，因此排版与富组件彼此独立。Mantine 保留自己的 `@ai-markdown/react-mantine/styles.css`，其中现在包含标签和光标动画。参见 [`@ai-markdown/styles` README](../../../../packages/styles/README.md) 与 [CSS 设计变量](design-tokens.md)。
+
+<span id="themed-roots-and-tokens"></span>
+
+#### 带主题的根与变量
+
+- 每个带主题的根都带有 `data-aimd-color-scheme`、`data-aimd-variant` 和行内的 `--aimd-font-size-root`，取值都来自渲染器的主题。富组件在自己的根上标记主题，因此在自定义排版外壳下、甚至完全不用排版时，都保有自己的主题和尺寸。
+- `tokens.css` 在这些属性上以 `:where()` 声明变量。你写的任何选择器都能覆盖它们，与加载顺序无关。尺寸刻度作用于每个 `[data-aimd-variant]` 根，浅色颜色作用于每个 `[data-aimd-color-scheme]` 根，`[data-aimd-color-scheme='dark']` 整套替换它们。
+- 每个带主题的根都声明完整的一套颜色，因此嵌套在另一个渲染器中的渲染器不会沿用外层的颜色。浅色方案的正文颜色仍跟随宿主页面。
+- 自带底色的元素在每个方案中都有与底色配对的文字颜色：行内代码、高亮、引用块（`--aimd-color-blockquote-text`）以及组件面板（`--aimd-color-surface`、`--aimd-color-surface-text`）。浅色渲染器放在深色页面上时，这些元素保持可读。
+- 富组件与排版从同一组变量读取颜色和间距。富代码块的根不绘制底色，因此其自身文字跟随宿主；工具栏和代码区保持各自配对的颜色。
+
+<span id="vue-has-the-same-theme-system-as-react"></span>
+
+#### Vue 拥有与 React 相同的主题体系
+
+这是一项修复：3.7.0 的 Vue 适配器没有主题属性、主题上下文和可替换的外壳，富代码块的配色取自它自己的选项。3.8.0 让 Vue 与 React 对齐：
+
+- `<AIMarkdown>` 接受 `font-size`、`variant` 和 `color-scheme`，默认值与归一化方式与 React 相同（`0.9375rem`、`'default'`、`'light'`；数字视为像素）。
+- 新增 `useAIMarkdownTheme()`、`useAIMarkdownState()` 和 `useAIMarkdownMetadata()`，与 `useAIMarkdownDocument()` 并列。它们可在 `<AIMarkdown>` 内任意深度调用，返回只读的响应式值，在外部调用会抛错。元素组件仍以属性形式收到 `node`、`streaming` 和 `metadata`。
+- `typography` 和 `extraStyles` 属性用于替换外壳，与 React 的 `Typography` 和 `ExtraStyles` 对应。内容经默认插槽传入；外壳收到它声明过的主题属性，`--aimd-font-size-root` 样式以及写在 `<AIMarkdown>` 上的 `class` 和 `style` 透传到它的根上。导出类型 `AIMarkdownTypographyProps`、`AIMarkdownTypographyComponent`、`AIMarkdownExtraStylesComponent`、`AIMarkdownExtraStylesProps`、`AIMarkdownThemeInfo`、`AIMarkdownStateCore`、`AIMarkdownVariant`、`AIMarkdownColorScheme` 和 `AIMarkdownMetadata`。
+- 两个适配器都导出 `DefaultTypography`，它按属性渲染。
+- 富组件从上下文读取配色、变体、字号和流式状态。
+- `@ai-markdown/vue` 新增 `RemendPreprocessorOptions` 和 `AIMarkdownEnginePluginName`；`@ai-markdown/vue/components` 新增 `loadMermaid`、`CodeBlockInput` 和 `CodeBlockSnapshot`，与 React 的导出一致。
+
+参见 [Vue 自定义渲染与样式](vue-customization.md) 和 [Vue 参考](../reference/vue.md)。
+
+<span id="one-streaming-cursor"></span>
+
+#### 同一个流式光标
+
+React 与 Vue 渲染同一个指示器，即 React 在 3.7.0 中的设计：一个闪烁的圆点，在 `CURSOR_STALL_MS`（5 秒）内没有内容变化时变为旋转的圆环。它的几何尺寸和停顿判定是 `@ai-markdown/core/components` 中的纯函数（`cursorIndicatorGeometry`、`cursorIndicatorState`、`scheduleCursorStall`）；各适配器把几何尺寸写成行内样式，动画在 `cursor.css` 中。指示器带有 `data-aimd-streaming-indicator="streaming"` 或 `"stalled"`，以及 `aimd-cursor-dot`、`aimd-cursor-ring` 和 `aimd-cursor-accent` 类名。Vue 的光标接口与 React 相同：`streamingCursor` 接收光标外壳，外壳的 `indicator` 属性接收自定义外观；Vue 导出 `AIMarkdownStreamingCursorProps`、`AIMarkdownStreamingIndicatorProps` 和 `AIMarkdownStreamingIndicatorComponent`。光标可以进入的元素清单是 core 中的 `CURSOR_SAFE_TAGS`，`cursorMayEnter` 在未传入清单时使用它。参见[流式光标](streaming-cursor.md)。
+
+<span id="spacing-below-images"></span>
+
+#### 图片下方的间距
+
+生成中标签和富图片的外层容器与默认排版中的图片具有相同的下边距（`--aimd-spacing-xs`），因此换行排列时它们不再相互贴住。富图片内部的 `img` 不带排版的边距；间距只由外层容器给一次。
+
+<span id="other-fixes-in-380"></span>
+
+#### 3.8.0 的其他修复
+
+- React 光标位于缩放的祖先元素下（例如 CSS `transform: scale()`）时，指示器以正确的尺寸绘制，不再被缩放两次。
+- Vue 光标与 React 一样，只在自己根下的脚注区中查找脚注定义。没有落点时它会卸载指示器，指示器重新出现时重新开始计算停顿时间。
+- Vue 外壳只收到它声明过的主题属性（包括以短横线写法声明的属性），因此不会有主题属性作为 attribute 落到它的根上；没有 `props` 声明的函数式外壳收到全部三个。
+- 在 Vue 中，`mermaidEngine: false` 会显示源码，即使为 `mermaid` 注册了渲染器，与 React 一致。
+- 富组件的生成中标签取渲染器的字号，与替换它的失败图片框一致。
+- 行内 `code` 和 `kbd` 从排版根继承行高。
+
+<span id="dependencies-in-380"></span>
+
+#### 3.8.0 的依赖
+
+第三方依赖没有变化。React 和 Vue 新增可选对等依赖 `@ai-markdown/styles` `3.8.0`，Mantine 对 `@ai-markdown/react` 的对等依赖由 `^3.7.0` 改为 `3.8.0`。core、React 和 Vue 不再包含 CSS，因此声明 `"sideEffects": false`。
+
+<span id="verification-of-380"></span>
+
+#### 3.8.0 的验证
+
+发布候选上的本地 preflight 24 个步骤全部通过：3,897 个单元测试（另有 1 个既有待办）、262 个 Storybook 测试（React 176、Vue 86）、构建、类型检查、lint/格式、公开 API 与包检查、已发布版本复用检查（高亮插件 `1.0.6` 与语言探测器 `1.1.2` 自发布以来没有变化）、打包后的使用方检查、Storybook 静态站与开发模式验收、文档生命周期检查，以及 Vue 在 Chromium、Firefox 和 WebKit 中的契约测试。发布机器缺少 WebKit 所需的三个系统库，因此 WebKit 契约测试在 CI 使用的 Playwright 容器中运行。Storybook 故事在深色主题下同样通过；40 张视觉基线按新外观重新生成并逐一核对；拉取请求上的 CI、渲染性能和 GitHub Pages 工作流全部通过。
+
+本次发布没有改动 engine、其生成器或测试工具链：对照 3.7.0 运行 `pnpm check:soak-impact`，既不需要发布 soak，也不需要工具链 smoke，因此 3.8.0 没有运行 soak。打 tag 后的发布工作流会再次执行质量门禁并校验已发布的产物。
+
 <span id="370--streaming-image-state-cursor-entry-and-undefined-inputs"></span>
 
 ## 3.7.0 — 流式图片状态、光标进入声明与 `undefined` 输入

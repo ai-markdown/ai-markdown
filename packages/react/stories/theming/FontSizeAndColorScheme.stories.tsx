@@ -75,11 +75,11 @@ export const FontSizes: ReactStory = {
 
 /**
  * Both schemes at once, each panel painted with the page background its scheme
- * expects. This is the one story in the React catalog that deliberately ignores
- * the theme toolbar: the panels pass `colorScheme` as a literal, so switching
- * the toolbar changes the chrome around them and leaves the two renders alone.
+ * expects. Like NestedColorSchemes below, this story deliberately ignores the
+ * theme toolbar: the panels pass `colorScheme` as a literal, so switching the
+ * toolbar changes the chrome around them and leaves the two renders alone.
  *
- * That difference is the thing worth understanding. Every other story wires
+ * That difference is the thing worth understanding. Most other stories wire
  * the prop to the toolbar through a React context, which is how a real
  * application behaves — the app owns the decision (from a user setting, from
  * `prefers-color-scheme`, from whatever else) and passes the answer down. The
@@ -138,7 +138,8 @@ export const Variant: ReactStory = {
     variant: {
       control: 'select',
       options: ['default'],
-      description: 'Typography variant name. `default` is the only one core ships.',
+      description:
+        'Typography variant name. Every name gets the shared size scale; `@ai-markdown/styles` defines no other variant.',
     },
   },
   parameters: {

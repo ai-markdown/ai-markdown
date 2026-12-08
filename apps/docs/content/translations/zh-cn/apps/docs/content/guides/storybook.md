@@ -56,12 +56,12 @@ React 是信息架构的参考基准。其目录划分了使用章节（Basics�
 
 其余的 React 章节承担明确的框架或验证职责：
 
-| React 章节                                                 | Vue 对应边界                                                                                                                                       |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Customization/Extending/Contexts & Hooks; Define Factories | Vue 上下文在 Custom Components 和 Metadata 下记录；平滑组合式函数位于 Smooth Streaming 下。React Provider Hook 与定义工厂函数不是 Vue 的导出内容。 |
-| Integrations/Mantine（包括其 QA 章节）                     | 仅限 React 的集成。不隐含提供任何 Vue UI 库相关包。                                                                                                |
-| Performance Lab/Streaming Comparisons; Cross-Chunk Stress  | React 性能分析工具保留在 React 中。Vue 保留 Performance Lab/DOM Update 用于测量显式 DOM 提交耗时。                                                 |
-| QA（增量解析、光标、轮流呈现、状态隔离及其他回归用例）     | Vue 保留自身相关的回归用例与浏览器生命周期套件。共享的 engine 正确性由 engine 测试保证；单纯照搬 React 专用的检测工具并不能为 Vue 提供等价的覆盖。 |
+| React 章节                                                 | Vue 对应边界                                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Customization/Extending/Contexts & Hooks; Define Factories | Vue 用同名组合式函数（`useAIMarkdownTheme`、`useAIMarkdownState`、`useAIMarkdownMetadata`）读取主题、流式状态和元数据，示例在 Custom Components、Metadata 和 Theming 下；平滑组合式函数位于 Smooth Streaming 下。React 的 behaviors Hook、叠加式 Provider 与定义工厂函数不是 Vue 的导出内容。 |
+| Integrations/Mantine（包括其 QA 章节）                     | 仅限 React 的集成。不隐含提供任何 Vue UI 库相关包。                                                                                                                                                                                                                                           |
+| Performance Lab/Streaming Comparisons; Cross-Chunk Stress  | React 性能分析工具保留在 React 中。Vue 保留 Performance Lab/DOM Update 用于测量显式 DOM 提交耗时。                                                                                                                                                                                            |
+| QA（增量解析、光标、轮流呈现、状态隔离及其他回归用例）     | Vue 保留自身相关的回归用例与浏览器生命周期套件。共享的 engine 正确性由 engine 测试保证；单纯照搬 React 专用的检测工具并不能为 Vue 提供等价的覆盖。                                                                                                                                            |
 
 每个 Vue 使用章节均配有 Docs 说明。Controls 用于编辑有用的 props；按钮用于触发挂载后的生命周期转换。静态验收检查要求两个索引中均包含表中列出的共享章节标题，因此偶发的目录结构偏离会导致验证失败。
 
