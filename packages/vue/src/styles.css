@@ -20,14 +20,6 @@
   border: 1px solid currentColor;
   padding: 0.35em 0.65em;
 }
-.aimd-vue .sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 .aimd-vue-cursor {
   display: inline-block;
   animation: aimd-vue-blink 1s step-end infinite;
