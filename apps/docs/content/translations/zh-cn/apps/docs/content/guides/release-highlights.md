@@ -6,6 +6,50 @@
 
 验证测试数量属于对应候选版本报告的历史数据，并非针对本次文档修订重新执行的测试。同样，零缺陷的模糊测试（fuzz）或 soak 测试轮次仅能证明其受测输入族与配置下的表现；后续条目将说明在扩展这些输入族时发现的其他缺陷。
 
+<span id="381--markdown-keeps-its-wrapping-inside-chat-bubbles"></span>
+
+## 3.8.1 — 聊天气泡中的 Markdown 换行
+
+### 3.8.1
+
+本次补丁将 styles、engine、core、React、Vue 和 Mantine 同步升级至 `3.8.1`。高亮插件保持 `1.0.6`，代码语言检测器保持 `1.1.2`，二者都不重新发布。没有任何 prop、默认值或导出发生变化。
+
+<span id="wrapping-inside-chat-bubbles"></span>
+
+#### 聊天气泡中的换行
+
+聊天宿主常为纯文本消息设置 `white-space: pre-wrap` 和 `word-break: break-all`。这两个属性会继承，因此在 3.8.0 中它们会影响使用默认排版渲染的 Markdown：块之间的换行显示成空行，普通单词在任意字符处被拆开。Vue 3.8.0 还丢失了 3.7 中的长词换行。
+
+默认排版根节点现在会重置这三个换行属性，表格则改回 `break-word`：
+
+```css
+.aimd-typography-root {
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+.aimd-typography-root :where(table) {
+  overflow-wrap: break-word;
+}
+```
+
+- 即使气泡是没有设置 `min-width: 0` 的 `flex: 1` 子项或 `1fr` 网格轨道，超长 URL 或行内代码标识符也会换行。`anywhere` 会降低最小内容宽度；使用 `break-word` 时，实测一个 URL 就把 320 px 宽的聊天行撑到了 1,870 px。
+- 表格保持 `break-word`，窄列不会把 "Default" 这样的短词拆开。较宽的表格仍可能超出狭窄的气泡；如果气泡绝不能被撑宽，请为它设置 `min-width: 0`。
+- Mantine 的 `ExtraStyles` 根节点应用同样的重置，取代原来的 `word-wrap: break-word; overflow-wrap: break-word; word-break: break-word`。已废弃的 `word-break: break-word` 在任何位置（包括表格）都等同于 `overflow-wrap: anywhere`；Mantine 的表格现在与默认排版一样使用 `break-word`。
+- 依赖 `word-break: keep-all` 的韩文应用可在样式表之后恢复它，参见[在聊天气泡中换行](custom-typography.md#wrapping-inside-a-chat-bubble)。不使用 `aimd-typography-root` 类的自定义排版外壳不受影响。
+
+<span id="release-workflow-in-381"></span>
+
+#### 发布工作流
+
+首次发布令牌不再与特定标签绑定。手动运行发布工作流时在 `first_publish_package` 中填写新包名，只有该包会拿到 `FIRST_PUBLISH_NPM_TOKEN`；推送标签触发的运行永远不会拿到。`bootstrap_vue` 输入已移除。
+
+<span id="verification-of-381"></span>
+
+#### 验证
+
+发布候选上的本地 preflight 的 24 项检查全部通过；由于宿主机缺少 WebKit 的系统库，Vue 的 WebKit 契约测试在固定版本的 Playwright 容器中运行。检查涵盖 3,897 个单元测试（另有 1 个既有 todo）、266 个 Storybook 测试（包括 React 与 Vue 新增的 pre-wrap 宿主与 flex 气泡 story）、构建、类型检查、lint/format、公开 API 与包检查、重复版本检查、打包消费者、静态与开发 Storybook 验收、文档生命周期检查，以及 Chromium、Firefox 和 WebKit 下的 Vue 契约测试。40 张视觉回归截图与 3.8.0 基线一致。`check:soak-impact` 报告没有引擎影响，因此无需 soak 测试。
+
 <span id="380--one-style-system-for-react-and-vue"></span>
 
 ## 3.8.0 — React 与 Vue 共用一套样式体系

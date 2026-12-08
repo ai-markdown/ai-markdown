@@ -360,6 +360,8 @@ const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSiz
 
 底层实现代码参考：[`defs.ts`](../../../../packages/react/src/defs.ts)、[`Default.tsx`](../../../../packages/react/src/components/typography/Default.tsx) 以及 [`index.tsx`](../../../../packages/react/src/index.tsx) 中的 `contentBody` 组合逻辑。
 
+<span id="wrapping-inside-a-chat-bubble"></span>
+
 ## 在聊天气泡中换行
 
 聊天宿主常为纯文本消息设置会继承的换行属性。默认排版根节点会重置它们，避免影响渲染出的 Markdown：
