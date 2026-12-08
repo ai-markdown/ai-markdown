@@ -280,6 +280,9 @@ importers:
       '@ai-markdown/react':
         specifier: workspace:*
         version: link:../../packages/react
+      '@ai-markdown/styles':
+        specifier: workspace:*
+        version: link:../../packages/styles
       katex:
         specifier: 0.18.2
         version: 0.18.2
@@ -640,6 +643,9 @@ importers:
       '@ai-markdown/storybook-kit':
         specifier: workspace:*
         version: link:../../tooling/storybook-kit
+      '@ai-markdown/styles':
+        specifier: workspace:*
+        version: link:../styles
       '@types/lodash-es':
         specifier: ^4.17.12
         version: 4.17.12
@@ -743,6 +749,9 @@ importers:
       '@ai-markdown/storybook-kit':
         specifier: workspace:*
         version: link:../../tooling/storybook-kit
+      '@ai-markdown/styles':
+        specifier: workspace:*
+        version: link:../styles
       '@mantine/code-highlight':
         specifier: ^9.8.2
         version: 9.8.2(@mantine/core@9.8.2(@mantine/hooks@9.8.2(react@19.2.8))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(@mantine/hooks@9.8.2(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -826,6 +835,8 @@ importers:
         specifier: ^11.0.0
         version: 11.0.0
 
+  packages/styles: {}
+
   packages/vue:
     dependencies:
       '@ai-markdown/code-language-detector':
@@ -856,6 +867,9 @@ importers:
       '@ai-markdown/storybook-kit':
         specifier: workspace:*
         version: link:../../tooling/storybook-kit
+      '@ai-markdown/styles':
+        specifier: workspace:*
+        version: link:../styles
       '@storybook/vue3-vite':
         specifier: 10.6.9
         version: 10.6.9(storybook@10.6.9(@types/react@19.2.18)(prettier@3.10.1)(react@19.2.8))(typescript@6.0.3)(vite@8.3.8(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1))(vue@3.5.46(typescript@6.0.3))

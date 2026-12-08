@@ -71,6 +71,8 @@ Setup details:
 - **The stylesheets are yours to import.** The package ships components, not CSS side effects.
   KaTeX's stylesheet is only needed if your content contains math, but math is on by default, so
   in practice you want it.
+  The rich components from `@ai-markdown/react-mantine/components` take their neutral look from
+  `@ai-markdown/styles/components.css`, in the separately installed `@ai-markdown/styles`.
 - **`highlight.js` is a peer-level choice.** The adapter interface accepts other highlighters;
   `highlight.js` is what these stories use. Language detection is handled separately
   by `@ai-markdown/code-language-detector`, which is installed with the integration.

@@ -13,7 +13,7 @@ import {
 import { expect, within } from 'storybook/test';
 import { baseReactMeta, type ReactMeta, type ReactStory } from '../_shared/meta';
 import { ThemedAIMarkdown as AIMarkdown } from '../_shared/ThemedAIMarkdown';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 
 const preprocessors = [createRemendPreprocessor()];
 const meta: ReactMeta = {

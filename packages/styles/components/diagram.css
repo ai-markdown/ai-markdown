@@ -1,0 +1,20 @@
+.aimd-diagram {
+  padding: 1rem;
+}
+.aimd-diagram button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  padding: 0.2rem 0.5rem;
+}
+.aimd-diagram-viewport {
+  overflow: auto;
+}
+.aimd-diagram-viewport svg {
+  display: block;
+  max-width: 100%;
+  margin-inline: auto;
+}

@@ -1,0 +1,32 @@
+/* The header row of the code block and the table. Their stylesheets import this file. */
+.aimd-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.65rem;
+  background: var(--aimd-surface);
+  font-weight: 500;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.aimd-toolbar > span:first-child {
+  margin-inline-end: auto;
+}
+.aimd-toolbar button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  padding: 0.2rem 0.5rem;
+}
+.aimd-toolbar button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.aimd-toolbar button:focus-visible {
+  outline: 2px solid #4a85e8;
+  outline-offset: 2px;
+}

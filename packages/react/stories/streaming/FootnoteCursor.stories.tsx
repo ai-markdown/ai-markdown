@@ -20,7 +20,7 @@ import { expect, waitFor } from 'storybook/test';
 
 import AIMarkdown, { AIMarkdownStreamingCursor } from '../../src/index';
 import 'katex/dist/katex.min.css';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import { WithScheme } from '@ai-markdown/storybook-kit/react/colorScheme';
 import { getStreamingTheme } from '@ai-markdown/storybook-kit/react/theme';
 

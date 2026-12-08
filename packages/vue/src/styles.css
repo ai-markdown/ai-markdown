@@ -1,4 +1,4 @@
-@import '@ai-markdown/core/styles/image-generating.css';
+@import '@ai-markdown/styles/image-generating.css';
 
 .aimd-vue {
   overflow-wrap: anywhere;

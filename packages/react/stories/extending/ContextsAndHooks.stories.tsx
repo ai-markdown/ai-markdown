@@ -1,5 +1,5 @@
 import React, { type CSSProperties, type ReactNode } from 'react';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import AIMarkdown, {
   AIMarkdownBehaviorsProvider,
   useAIMarkdown,

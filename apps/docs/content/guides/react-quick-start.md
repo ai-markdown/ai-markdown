@@ -5,14 +5,14 @@ Use React and React DOM 19. Server/build consumers need Node `>=22.12.0`. Core a
 ## Installation
 
 ```bash
-pnpm add @ai-markdown/react react@^19 react-dom@^19 katex
+pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 ```
 
 ## Render Markdown
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 
 export function Answer() {

@@ -14,7 +14,9 @@ const version = releaseVersion(tag);
 const root = read(isTrain ? 'package.json' : `packages/${releaseDirectories(tag)[0]}/package.json`);
 assert.equal(root.version, version, 'Tag must match package version');
 if (isTrain) {
-  for (const name of TRAIN) {
+  // The train as of this version: a package that joined later is not part of an earlier release.
+  const released = releaseDirectories(tag);
+  for (const name of TRAIN.filter((name) => released.includes(name))) {
     const pkg = read(`packages/${name}/package.json`);
     assert.equal(pkg.name, `@ai-markdown/${name}`);
     assert.equal(pkg.version, version, `${name}: incomplete release train`);

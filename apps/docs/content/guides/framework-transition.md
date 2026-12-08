@@ -6,16 +6,16 @@ The first beta established the new package boundaries. Beta.2 added the Vue adap
 
 ## Package and import mapping
 
-| Legacy package or path                          | New package or path                        | Responsibility                                                                   |
-| ----------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------- |
-| `@ai-react-markdown/engine`                     | `@ai-markdown/engine`                      | Grammar, tree transforms, incremental algorithms, registry and URL primitives    |
-| Private `@ai-react-markdown/runtime`            | `@ai-markdown/core`                        | Sessions, plans, committed contributions, aggregate HAST and reveal coordination |
-| `@ai-react-markdown/core`                       | `@ai-markdown/react`                       | React components, hooks, contexts, node caches and DOM integration               |
-| `@ai-react-markdown/core/plugins`               | `@ai-markdown/react/plugins`               | React-facing plugin and preprocessing exports                                    |
-| `@ai-react-markdown/core/typography/<name>.css` | `@ai-markdown/react/typography/<name>.css` | Existing typography stylesheets                                                  |
-| `@ai-react-markdown/mantine`                    | `@ai-markdown/react-mantine`               | Mantine typography and code/diagram presentation                                 |
-| `@ai-react-markdown/mantine/styles.css`         | `@ai-markdown/react-mantine/styles.css`    | Mantine integration stylesheet                                                   |
-| `@ai-react-markdown/remark-mark-highlight`      | `@ai-markdown/remark-mark-highlight`       | Independently versioned unified plugin                                           |
+| Legacy package or path                          | New package or path                     | Responsibility                                                                   |
+| ----------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------- |
+| `@ai-react-markdown/engine`                     | `@ai-markdown/engine`                   | Grammar, tree transforms, incremental algorithms, registry and URL primitives    |
+| Private `@ai-react-markdown/runtime`            | `@ai-markdown/core`                     | Sessions, plans, committed contributions, aggregate HAST and reveal coordination |
+| `@ai-react-markdown/core`                       | `@ai-markdown/react`                    | React components, hooks, contexts, node caches and DOM integration               |
+| `@ai-react-markdown/core/plugins`               | `@ai-markdown/react/plugins`            | React-facing plugin and preprocessing exports                                    |
+| `@ai-react-markdown/core/typography/<name>.css` | `@ai-markdown/styles/markdown.css`      | Default typography stylesheet, in the separately installed `@ai-markdown/styles` |
+| `@ai-react-markdown/mantine`                    | `@ai-markdown/react-mantine`            | Mantine typography and code/diagram presentation                                 |
+| `@ai-react-markdown/mantine/styles.css`         | `@ai-markdown/react-mantine/styles.css` | Mantine integration stylesheet                                                   |
+| `@ai-react-markdown/remark-mark-highlight`      | `@ai-markdown/remark-mark-highlight`    | Independently versioned unified plugin                                           |
 
 **The old React core becomes `react`, not the new shared `core`.** Applications should install the framework package. Engine and shared core are normal dependencies and arrive automatically. Custom adapter authors can depend on both explicitly. No alias wrapper joins the old and new graphs; update application imports and integration dependencies together.
 
@@ -25,19 +25,19 @@ Vue has no legacy React import mapping. Install `@ai-markdown/vue` with Vue `^3.
 
 ```bash
 pnpm remove @ai-react-markdown/core
-pnpm add @ai-markdown/react react@^19 react-dom@^19
+pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19
 ```
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 
 export function Answer({ content, streaming }: { content: string; streaming: boolean }) {
   return <AIMarkdown content={content} streaming={streaming} />;
 }
 ```
 
-Continue passing the complete accumulated Markdown string. `AIMarkdown`, the narrow hooks, `AIMarkdownDocuments`, component slots and flat configuration names retain their React API. Existing custom typography uses the same variant filename under the new package path. Import `createRemendPreprocessor` from the React root and sealed plugin objects from `@ai-markdown/react/plugins`. The `/plugins` entry exports the catalog and its types, not preprocessors. Vue exports its catalog and preprocessor helpers from `@ai-markdown/vue` directly.
+Continue passing the complete accumulated Markdown string. `AIMarkdown`, the narrow hooks, `AIMarkdownDocuments`, component slots and flat configuration names retain their React API. The default typography stylesheet is `@ai-markdown/styles/markdown.css`. Import `createRemendPreprocessor` from the React root and sealed plugin objects from `@ai-markdown/react/plugins`. The `/plugins` entry exports the catalog and its types, not preprocessors. Vue exports its catalog and preprocessor helpers from `@ai-markdown/vue` directly.
 
 React 19 is the supported initial peer range. ESM/CJS, development/production conditions, declarations and the React `use client` directive are retained. KaTeX remains an optional peer; install it and import its stylesheet when using math rendering, following the [React reference](../reference/react.md). Custom renderers must still apply the documented final-element URL policy.
 

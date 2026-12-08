@@ -1,0 +1,28 @@
+@import './theme.css';
+@import './toolbar.css';
+
+.aimd-table {
+  border: 1px solid var(--aimd-border);
+  border-radius: 0.5rem;
+  margin-block: 1rem;
+  color: var(--aimd-text);
+  overflow: hidden;
+  background: var(--aimd-surface);
+}
+.aimd-table-scroll {
+  overflow-x: auto;
+}
+.aimd-table-scroll:focus-visible {
+  outline: 2px solid #4a85e8;
+  outline-offset: 2px;
+}
+.aimd-table-scroll table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+}
+.aimd-table-scroll th,
+.aimd-table-scroll td {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--aimd-border);
+}

@@ -189,7 +189,7 @@ A complete config for a Chinese-language site, using brand fonts and slightly lo
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 import './my-cjk-overrides.css'; // contains the CSS below
 
 function Article({ content }: { content: string }) {
@@ -265,4 +265,4 @@ Use `lang="zh-Hans"`, `lang="zh-Hant"`, `lang="ja"`, or `lang="ko"` on an applic
 
 For verification, include source with Chinese punctuation next to emphasis, Japanese brackets, Korean/Latin identifiers, currency next to math, inline code, table cells, and ruby annotations. Check both a completed string and prefixes that stop inside a delimiter. A final snapshot alone does not show how intermediate source is interpreted.
 
-The implementation reference is [`pluginChain.ts`](../../../../packages/engine/src/components/pluginChain.ts); default CSS lives in [`default.scss`](../../../../packages/react/src/components/typography/variants/default.scss). These files separate parser configuration from typography rules.
+The implementation reference is [`pluginChain.ts`](../../../../packages/engine/src/components/pluginChain.ts); default CSS lives in [`typography.css`](../../../../packages/styles/typography.css). These files separate parser configuration from typography rules.

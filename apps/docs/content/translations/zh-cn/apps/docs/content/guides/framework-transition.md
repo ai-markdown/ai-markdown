@@ -8,16 +8,16 @@
 
 ## 相关包与导入映射
 
-| 旧相关包或路径                                  | 新相关包或路径                             | 职责定位                                          |
-| ----------------------------------------------- | ------------------------------------------ | ------------------------------------------------- |
-| `@ai-react-markdown/engine`                     | `@ai-markdown/engine`                      | 语法解析、语法树转换、增量算法、注册表与 URL 原语 |
-| 私有 `@ai-react-markdown/runtime`               | `@ai-markdown/core`                        | 会话管理、规划、已提交贡献、聚合 HAST 与呈现协调  |
-| `@ai-react-markdown/core`                       | `@ai-markdown/react`                       | React 组件、Hook、Context、节点缓存与 DOM 集成    |
-| `@ai-react-markdown/core/plugins`               | `@ai-markdown/react/plugins`               | 面向 React 的插件与预处理导出                     |
-| `@ai-react-markdown/core/typography/<name>.css` | `@ai-markdown/react/typography/<name>.css` | 原有排版样式表                                    |
-| `@ai-react-markdown/mantine`                    | `@ai-markdown/react-mantine`               | Mantine 排版与代码/图表展示                       |
-| `@ai-react-markdown/mantine/styles.css`         | `@ai-markdown/react-mantine/styles.css`    | Mantine 集成样式表                                |
-| `@ai-react-markdown/remark-mark-highlight`      | `@ai-markdown/remark-mark-highlight`       | 独立版本发布的 unified 插件                       |
+| 旧相关包或路径                                  | 新相关包或路径                          | 职责定位                                               |
+| ----------------------------------------------- | --------------------------------------- | ------------------------------------------------------ |
+| `@ai-react-markdown/engine`                     | `@ai-markdown/engine`                   | 语法解析、语法树转换、增量算法、注册表与 URL 原语      |
+| 私有 `@ai-react-markdown/runtime`               | `@ai-markdown/core`                     | 会话管理、规划、已提交贡献、聚合 HAST 与呈现协调       |
+| `@ai-react-markdown/core`                       | `@ai-markdown/react`                    | React 组件、Hook、Context、节点缓存与 DOM 集成         |
+| `@ai-react-markdown/core/plugins`               | `@ai-markdown/react/plugins`            | 面向 React 的插件与预处理导出                          |
+| `@ai-react-markdown/core/typography/<name>.css` | `@ai-markdown/styles/markdown.css`      | 默认排版样式表，位于需单独安装的 `@ai-markdown/styles` |
+| `@ai-react-markdown/mantine`                    | `@ai-markdown/react-mantine`            | Mantine 排版与代码/图表展示                            |
+| `@ai-react-markdown/mantine/styles.css`         | `@ai-markdown/react-mantine/styles.css` | Mantine 集成样式表                                     |
+| `@ai-react-markdown/remark-mark-highlight`      | `@ai-markdown/remark-mark-highlight`    | 独立版本发布的 unified 插件                            |
 
 **旧版 React core 更名为 `react`，而非新的共享 `core`。** 应用程序应当安装对应的框架相关包。engine 与共享 core 属于常规依赖项，会自动随框架包引入。自定义适配器的开发者可以显式依赖二者。新旧依赖图谱之间不提供别名包装层；请同步更新应用程序的导入路径与集成依赖。
 
@@ -29,19 +29,19 @@ Vue 没有旧版 React 的导入映射。安装 `@ai-markdown/vue` 与 Vue `^3.5
 
 ```bash
 pnpm remove @ai-react-markdown/core
-pnpm add @ai-markdown/react react@^19 react-dom@^19
+pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19
 ```
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 
 export function Answer({ content, streaming }: { content: string; streaming: boolean }) {
   return <AIMarkdown content={content} streaming={streaming} />;
 }
 ```
 
-继续传入完整的累积 Markdown 字符串。`AIMarkdown`、窄粒度 Hook、`AIMarkdownDocuments`、组件插槽以及平铺配置名称均保持原有的 React API 规范。现有的自定义排版在新相关包路径下使用相同的变体文件名。从 React 根模块导入 `createRemendPreprocessor`，从 `@ai-markdown/react/plugins` 导入密封的插件对象。`/plugins` 入口导出插件清单及其类型，不导出预处理器。Vue 直接从 `@ai-markdown/vue` 导出其插件清单与预处理器辅助函数。
+继续传入完整的累积 Markdown 字符串。`AIMarkdown`、窄粒度 Hook、`AIMarkdownDocuments`、组件插槽以及平铺配置名称均保持原有的 React API 规范。默认排版样式表是 `@ai-markdown/styles/markdown.css`。从 React 根模块导入 `createRemendPreprocessor`，从 `@ai-markdown/react/plugins` 导入密封的插件对象。`/plugins` 入口导出插件清单及其类型，不导出预处理器。Vue 直接从 `@ai-markdown/vue` 导出其插件清单与预处理器辅助函数。
 
 React 19 是当前支持的初始对等依赖范围。保留了 ESM/CJS、开发/生产条件导出、类型声明以及 React `use client` 指令。KaTeX 仍为可选对等依赖；在进行数学公式渲染时，请根据 [React 参考文档](../reference/react.md) 安装它并引入其样式表。自定义渲染器仍须执行文档中说明的最终元素 URL 策略。
 

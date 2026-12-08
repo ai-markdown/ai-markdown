@@ -1,0 +1,72 @@
+/* --- Variant: default --- */
+.aim-typography-root.default {
+  /* Spacing — multipliers track the original rem values (1 == 1rem-equivalent). */
+  --aim-spacing-xs: calc(var(--aim-font-size-root) * 0.625);
+  --aim-spacing-sm: calc(var(--aim-font-size-root) * 0.75);
+  --aim-spacing-md: calc(var(--aim-font-size-root) * 1);
+  --aim-spacing-lg: calc(var(--aim-font-size-root) * 1.25);
+  --aim-spacing-xl: calc(var(--aim-font-size-root) * 1.5);
+  /* Font size — anchored to --aim-font-size-root so the fontSize prop scales everything. */
+  --aim-font-size-xs: calc(var(--aim-font-size-root) * 0.75);
+  --aim-font-size-sm: calc(var(--aim-font-size-root) * 0.875);
+  --aim-font-size-md: var(--aim-font-size-root);
+  --aim-font-size-lg: calc(var(--aim-font-size-root) * 1.125);
+  --aim-font-size-xl: calc(var(--aim-font-size-root) * 1.25);
+  /* Line height */
+  --aim-line-height: 1.55;
+  /* Radius */
+  --aim-radius-sm: 0.25rem;
+  /* Font weight — shared by headings and table headers. */
+  --aim-font-weight-strong: 700;
+  /* KaTeX — anchored to root so formula size stays absolute regardless of parent context. */
+  --aim-katex-font-size: var(--aim-font-size-root);
+  /* Font family */
+  --aim-font-family-monospace:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  --aim-font-family-headings: inherit;
+  /* Heading sizes — multipliers mirror Mantine's heading scale (h1=2.125, h2=1.625…). */
+  --aim-h1-font-size: calc(var(--aim-font-size-root) * 2.125);
+  --aim-h1-line-height: 1.3;
+  --aim-h1-font-weight: var(--aim-font-weight-strong);
+  --aim-h2-font-size: calc(var(--aim-font-size-root) * 1.625);
+  --aim-h2-line-height: 1.35;
+  --aim-h2-font-weight: var(--aim-font-weight-strong);
+  --aim-h3-font-size: calc(var(--aim-font-size-root) * 1.375);
+  --aim-h3-line-height: 1.4;
+  --aim-h3-font-weight: var(--aim-font-weight-strong);
+  --aim-h4-font-size: calc(var(--aim-font-size-root) * 1.125);
+  --aim-h4-line-height: 1.45;
+  --aim-h4-font-weight: var(--aim-font-weight-strong);
+  --aim-h5-font-size: var(--aim-font-size-root);
+  --aim-h5-line-height: 1.5;
+  --aim-h5-font-weight: var(--aim-font-weight-strong);
+  --aim-h6-font-size: calc(var(--aim-font-size-root) * 0.875);
+  --aim-h6-line-height: 1.5;
+  --aim-h6-font-weight: var(--aim-font-weight-strong);
+}
+
+/* --- Color Scheme: light --- */
+.aim-typography-root.light {
+  --aim-color-text: inherit;
+  --aim-color-dimmed: #626b73;
+  --aim-color-anchor: #1971c2;
+  --aim-color-border: #dee2e6;
+  --aim-color-code-bg: #f1f3f5;
+  --aim-color-code-text: inherit;
+  --aim-color-blockquote-bg: #f8f9fa;
+  --aim-color-mark-bg: #fff3bf;
+  --aim-color-mark-text: inherit;
+}
+
+/* --- Color Scheme: dark --- */
+.aim-typography-root.dark {
+  --aim-color-text: #c9d1d9;
+  --aim-color-dimmed: #8b949e;
+  --aim-color-anchor: #58a6ff;
+  --aim-color-border: #30363d;
+  --aim-color-code-bg: #161b22;
+  --aim-color-code-text: #c9d1d9;
+  --aim-color-blockquote-bg: #161b22;
+  --aim-color-mark-bg: #bb800926;
+  --aim-color-mark-text: inherit;
+}

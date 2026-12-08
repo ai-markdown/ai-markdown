@@ -13,7 +13,7 @@ import {
 } from '@ai-markdown/storybook-kit/common/diagramEngines';
 import type { DiagramEngineLoader } from '@ai-markdown/core/components';
 import { expect, waitFor, within, userEvent } from 'storybook/test';
-import '@ai-markdown/vue/components/styles.css';
+import '@ai-markdown/styles/components.css';
 const Demo = defineComponent({
   props: {
     initialEngine: { type: String as PropType<DiagramDemoEngine>, default: 'Pele' },

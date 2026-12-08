@@ -21,7 +21,7 @@ import {
   createMarkdownCodeBlock as createVueCode,
   createMarkdownImage as createVueImage,
 } from '@ai-markdown/vue/components';
-import '@ai-markdown/react/components/styles.css';
+import '@ai-markdown/styles/components.css';
 const sample: string = window.initialSource;
 const custom = createMarkdownCodeBlock({
   renderers: {

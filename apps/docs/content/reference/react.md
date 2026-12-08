@@ -33,6 +33,7 @@ The React adapter owns the React lifecycle, context hooks, document coordination
 | [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 renderer — components, scoped slots, SSR/hydration and smooth composables                                                                        | Release train; exact core and engine dependencies         |
 | [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI bindings — themed typography, code-highlight tabs, Mermaid, color-scheme wiring                                                               | Release train; compatible React 3.x peer                  |
 | [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | Framework-agnostic engine — incremental parsing, LaTeX preprocessing, plugin pipeline, cross-chunk registry                                              | Release train; pinned exactly by shared core and adapters |
+| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | Framework-independent stylesheets — design tokens, default typography, rich-component look; installed by applications that import them                   | Release train                                             |
 | [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | remark plugin for `==mark==` highlight syntax                                                                                                            | Independent semver                                        |
 | [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | Heuristic language detection for unlabelled code blocks, and fence language names mapped to Shiki or highlight.js names; used by the Mantine integration | Independent semver                                        |
 
@@ -51,16 +52,16 @@ The React adapter owns the React lifecycle, context hooks, document coordination
 
 ```bash
 # npm
-npm install @ai-markdown/react
+npm install @ai-markdown/react @ai-markdown/styles
 
 # pnpm
-pnpm add @ai-markdown/react
+pnpm add @ai-markdown/react @ai-markdown/styles
 
 # yarn
-yarn add @ai-markdown/react
+yarn add @ai-markdown/react @ai-markdown/styles
 ```
 
-The React adapter declares both `@ai-markdown/core` and `@ai-markdown/engine` as ordinary dependencies, pinned to the same train version when packed. Applications install `@ai-markdown/react`; the package manager resolves the shared layers automatically. Core owns sessions, planning and coordination, while engine owns parsing and tree algorithms. Adapter authors may depend on these layers directly and should keep their versions aligned. Exact pins reduce version mismatch; they do not guarantee a single module instance across arbitrary nested installations.
+The React adapter declares both `@ai-markdown/core` and `@ai-markdown/engine` as ordinary dependencies, pinned to the same train version when packed. Applications install `@ai-markdown/react`; the package manager resolves the shared layers automatically. The stylesheets are in `@ai-markdown/styles`, which is not a dependency of the adapter; install it when you import them. Core owns sessions, planning and coordination, while engine owns parsing and tree algorithms. Adapter authors may depend on these layers directly and should keep their versions aligned. Exact pins reduce version mismatch; they do not guarantee a single module instance across arbitrary nested installations.
 
 ### Peer Dependencies
 
@@ -91,12 +92,10 @@ npm install katex
 
 Skip the install only if you have no `import 'katex/…'` calls in your app and don't render math.
 
-For the built-in default typography, include the typography CSS:
+For the built-in default typography, include the typography CSS from `@ai-markdown/styles`:
 
 ```tsx
-import '@ai-markdown/react/typography/default.css';
-// or import all typography variants at once:
-import '@ai-markdown/react/typography/all.css';
+import '@ai-markdown/styles/markdown.css';
 ```
 
 ## Quick Start
@@ -104,7 +103,7 @@ import '@ai-markdown/react/typography/all.css';
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
 import 'katex/dist/katex.min.css';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 
 function App() {
   return <AIMarkdown content="Hello **world**! Math: $E = mc^2$" />;
@@ -384,7 +383,7 @@ The built-in `DefaultTypography` renders a `<div>` with CSS class names for the 
 Import the corresponding CSS to activate styles:
 
 ```tsx
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 ```
 
 #### Customization tokens

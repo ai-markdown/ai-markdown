@@ -2,7 +2,7 @@
 
 These `--aim-*` tokens belong to React’s typography stylesheet. Vue’s base stylesheet and Mantine’s presentation have separate styling contracts. See the [Vue guide](../reference/vue.md#minimal-component) and [package setup](getting-started.md).
 
-The default React typography stylesheet exposes CSS custom properties for spacing, text sizes, heading hierarchy, colors, and math. Override those properties to adapt Markdown to your design system while retaining the built-in element rules. The tokens belong to the React adapter's default stylesheet; Mantine uses its own typography and scoped Mantine variables.
+The default React typography stylesheet exposes CSS custom properties for spacing, text sizes, heading hierarchy, colors, and math. Override those properties to adapt Markdown to your design system while retaining the built-in element rules. The tokens are declared in `@ai-markdown/styles/tokens.css`, which the default typography stylesheet `@ai-markdown/styles/markdown.css` includes; Mantine uses its own typography and scoped Mantine variables.
 
 Most dimensions derive from the instance's `fontSize`. That makes a compact message and a larger article use the same proportions without maintaining separate stylesheets. It does not mean every CSS length scales: the default radius uses `rem`, and several borders and inline paddings use pixels. This guide lists the actual token defaults, their consumers, and the cascade rules that determine whether an override takes effect.
 
@@ -220,19 +220,23 @@ If you depend on a specific computed value, **override the token explicitly** ra
 
 ## Where these tokens live in the build
 
-The CSS variables ship in:
+The CSS variables ship in [`@ai-markdown/styles`](../../../../packages/styles/README.md), which you install next to `@ai-markdown/react`:
 
 ```text
-@ai-markdown/react/typography/default.css   # default variant only
-@ai-markdown/react/typography/all.css       # every shipped variant
+@ai-markdown/styles/markdown.css           # the default typography: tokens.css + typography.css + image-generating.css
+@ai-markdown/styles/tokens.css             # the token declarations only
+@ai-markdown/styles/typography.css         # the element rules that read the tokens
+@ai-markdown/styles/image-generating.css   # the generating-image chip
 ```
 
-Import whichever fits your bundle:
+Import the whole default typography, or compose it from the pieces:
 
 ```ts
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 // or
-import '@ai-markdown/react/typography/all.css';
+import '@ai-markdown/styles/tokens.css';
+import '@ai-markdown/styles/typography.css';
+import '@ai-markdown/styles/image-generating.css';
 ```
 
 If you write a [custom typography component](custom-typography.md), you can also ship your own CSS file that declares these tokens (or your own) on your custom root selector. The token names themselves are not required when you fully replace the typography — they're a contract specifically between the built-in `default` variant's CSS and consumer overrides.
@@ -292,7 +296,7 @@ The light and dark classes declare the same property names. This table records t
 
 ## A predictable override workflow
 
-1. Import the React adapter's typography CSS, then your application stylesheet.
+1. Import `@ai-markdown/styles/markdown.css`, then your application stylesheet.
 2. Supply a valid absolute font-size value (`15`, `'15px'`, or `'0.9375rem'`) through the component prop. Numeric zero remains zero; an empty string uses the shipped default.
 3. Override semantic tokens under an application scope rather than repeating element rules.
 4. Check computed values for a heading, a table cell, inline code, and KaTeX in a blockquote.
@@ -300,4 +304,4 @@ The light and dark classes declare the same property names. This table records t
 
 The root variable is supplied as an inline style. A normal stylesheet declaration will lose to that inline value immediately, not only after the next React render. Custom wrappers must forward `style` to preserve it. See [custom typography](custom-typography.md) for the wrapper and Fragment contracts.
 
-The maintained source is [`default.scss`](../../../../packages/react/src/components/typography/variants/default.scss). Token tables describe that file's current defaults; they do not promise that every generated or caller-supplied component consumes every token.
+The maintained sources are [`tokens.css`](../../../../packages/styles/tokens.css) for the tokens and [`typography.css`](../../../../packages/styles/typography.css) for the element rules that consume them. Token tables describe the current defaults in `tokens.css`; they do not promise that every generated or caller-supplied component consumes every token.

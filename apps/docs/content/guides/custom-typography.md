@@ -269,7 +269,7 @@ Typography root
 
 ## Reusing the default stylesheet with a custom wrapper
 
-The default stylesheet targets `.aim-typography-root`, with token declarations on `.default`, `.light`, and `.dark` variants. A custom wrapper named `.my-markdown` will not activate those selectors just because you imported the stylesheet. Either retain the expected classes or provide your own complete rules:
+The default stylesheet targets `.aim-typography-root`, with token declarations on `.default`, `.light`, and `.dark` variants. A custom wrapper named `.my-markdown` will not activate those selectors just because you imported the stylesheet. The tokens and element rules of that stylesheet are [`tokens.css`](../../../../packages/styles/tokens.css) and [`typography.css`](../../../../packages/styles/typography.css) in `@ai-markdown/styles`. Either retain the expected classes or provide your own complete rules:
 
 ```tsx
 const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (

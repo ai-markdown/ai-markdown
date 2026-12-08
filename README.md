@@ -69,10 +69,11 @@ Parsing features are shared by React and Vue. The context hooks, typography slot
 | [`@ai-markdown/react-mantine`](./packages/react-mantine)                   | React + Mantine typography, highlighted code and Mermaid.                                                                      | [![@ai-markdown/react-mantine stable](https://img.shields.io/npm/v/@ai-markdown/react-mantine?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/react-mantine?activeTab=versions)                                            | [![@ai-markdown/react-mantine monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/react-mantine?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/react-mantine)                            |
 | [`@ai-markdown/core`](./packages/core)                                     | Framework-independent sessions, block plans and coordination.                                                                  | [![@ai-markdown/core stable](https://img.shields.io/npm/v/@ai-markdown/core?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/core?activeTab=versions)                                                                       | [![@ai-markdown/core monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/core?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/core)                                                       |
 | [`@ai-markdown/engine`](./packages/engine)                                 | Parsing, preprocessing, incremental algorithms and reference registries.                                                       | [![@ai-markdown/engine stable](https://img.shields.io/npm/v/@ai-markdown/engine?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/engine?activeTab=versions)                                                                 | [![@ai-markdown/engine monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/engine?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/engine)                                                 |
+| [`@ai-markdown/styles`](./packages/styles)                                 | Framework-independent stylesheets: design tokens, default typography and the rich-component look.                              | [![@ai-markdown/styles stable](https://img.shields.io/npm/v/@ai-markdown/styles?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/styles?activeTab=versions)                                                                 | [![@ai-markdown/styles monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/styles?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/styles)                                                 |
 | [`@ai-markdown/remark-mark-highlight`](./packages/remark-mark-highlight)   | Standalone remark plugin for `==mark==` syntax.                                                                                | [![@ai-markdown/remark-mark-highlight latest](https://img.shields.io/npm/v/@ai-markdown/remark-mark-highlight/latest?label=npm%20latest&color=blue)](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight?activeTab=versions)    | [![@ai-markdown/remark-mark-highlight monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/remark-mark-highlight?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)    |
 | [`@ai-markdown/code-language-detector`](./packages/code-language-detector) | Streaming-aware language detection for unlabelled code blocks, and fence language names mapped to Shiki or highlight.js names. | [![@ai-markdown/code-language-detector latest](https://img.shields.io/npm/v/@ai-markdown/code-language-detector/latest?label=npm%20latest&color=blue)](https://www.npmjs.com/package/@ai-markdown/code-language-detector?activeTab=versions) | [![@ai-markdown/code-language-detector monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/code-language-detector?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/code-language-detector) |
 
-The five framework/shared packages track `latest`; the independently versioned highlight plugin and code language detector also track `latest`. Download counts are package-wide monthly totals across all versions, not counts for the displayed tag or unique applications. Core and engine are normally installed transitively by an adapter, and the code language detector by the Mantine integration.
+The six framework/shared packages track `latest`; the independently versioned highlight plugin and code language detector also track `latest`. Download counts are package-wide monthly totals across all versions, not counts for the displayed tag or unique applications. Core and engine are normally installed transitively by an adapter, and the code language detector by the Mantine integration. The stylesheets come from `@ai-markdown/styles`, which applications install alongside their framework package when they import them.
 
 ## Vue adapter
 
@@ -82,17 +83,17 @@ The Vue 3.5+ adapter has been stable since 3.0.0 and ships on the same release t
 
 ### React (any UI library)
 
-`@ai-markdown/core` and `@ai-markdown/engine` arrive as exact-version dependencies. Applications install only the framework package; adapter authors may install the shared layers explicitly.
+`@ai-markdown/core` and `@ai-markdown/engine` arrive as exact-version dependencies; adapter authors may install the shared layers explicitly. The stylesheets are in `@ai-markdown/styles`, which you install yourself.
 
 ```bash
 # npm
-npm install @ai-markdown/react
+npm install @ai-markdown/react @ai-markdown/styles
 
 # pnpm
-pnpm add @ai-markdown/react
+pnpm add @ai-markdown/react @ai-markdown/styles
 
 # yarn
-yarn add @ai-markdown/react
+yarn add @ai-markdown/react @ai-markdown/styles
 ```
 
 ### Vue 3.5
@@ -180,11 +181,10 @@ Pick the set that matches the package you installed.
 
 ```tsx
 import 'katex/dist/katex.min.css'; // required for math
-import '@ai-markdown/react/typography/default.css'; // default variant only
-// or: import '@ai-markdown/react/typography/all.css'; // every shipped variant
+import '@ai-markdown/styles/markdown.css'; // default typography
 ```
 
-**If you installed `@ai-markdown/react-mantine`** — the Mantine package provides its own typography wrapper, so you do **not** need the React typography CSS unless you also render the standalone `<AIMarkdown>` somewhere:
+**If you installed `@ai-markdown/react-mantine`** — the Mantine package provides its own typography wrapper, so you do **not** need `@ai-markdown/styles/markdown.css` unless you also render the standalone `<AIMarkdown>` somewhere:
 
 ```tsx
 import 'katex/dist/katex.min.css';
@@ -200,7 +200,7 @@ import '@ai-markdown/react-mantine/styles.css';
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
 import 'katex/dist/katex.min.css';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 
 export default function App() {
   return <AIMarkdown content="Hello **world**! Math: $E = mc^2$" />;
@@ -809,7 +809,7 @@ The Mantine package wraps `<AIMarkdown>` with:
 
 ## Development
 
-Public packages live in `packages/{engine,core,react,vue,react-mantine,remark-mark-highlight,code-language-detector}`. `apps/storybook-*`, `tooling/storybook-kit`, `corpus`, `benchmarks/*` and `prototypes/*` are private workspaces. `packages/react/plugins` is a React export subpath, not another published package. See the [development commands](https://ai-markdown.github.io/docs/guides/development-commands/) for the full command map.
+Public packages live in `packages/{styles,engine,core,react,vue,react-mantine,remark-mark-highlight,code-language-detector}`. `apps/storybook-*`, `tooling/storybook-kit`, `corpus`, `benchmarks/*` and `prototypes/*` are private workspaces. `packages/react/plugins` is a React export subpath, not another published package. See the [development commands](https://ai-markdown.github.io/docs/guides/development-commands/) for the full command map.
 
 ```bash
 # Install dependencies (pnpm required)

@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@ai-markdown/react": "workspace:*",
+    "@ai-markdown/styles": "workspace:*",
     "katex": "0.18.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"

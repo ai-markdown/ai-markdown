@@ -395,7 +395,7 @@ packages/react-mantine/src/
     └── useMantineAIMarkdownMetadata.ts
 ```
 
-`packages/remark-mark-highlight` 是由 engine 引入、遵循独立语义化版本发布的 remark 插件包，是仓库内的第六个公开包。`packages/code-language-detector` 是由 react-mantine 引入、零依赖且遵循独立语义化版本发布的代码语言探测器，是第七个公开包。`packages/react/plugins` 仅属于 `@ai-markdown/react` 的一个导出子路径。
+`packages/remark-mark-highlight` 是由 engine 引入、遵循独立语义化版本发布的 remark 插件包，是仓库内的第六个公开包。`packages/code-language-detector` 是由 react-mantine 引入、零依赖且遵循独立语义化版本发布的代码语言探测器，是第七个公开包。`packages/styles` 是只含 CSS 的样式表包，属于统一版本发布，是第八个公开包；应用直接导入其中的文件，React、Vue 和 Mantine 包不附带这些文件。`packages/react/plugins` 仅属于 `@ai-markdown/react` 的一个导出子路径。
 
 Storybook 应用位于 `apps/storybook-{hub,react,vue}`，共享工具位于 `tooling/storybook-kit`。这些工作区、核心测试语料库、性能基准套件以及归档的原型代码均属于私有维护资产。关于按包过滤构建与测试的命令，请参阅 [开发命令速查](development-commands.md)。
 

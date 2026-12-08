@@ -15,7 +15,7 @@ pnpm storybook
 
 组合入口打开于 `http://localhost:6006`，React 位于 `http://localhost:6007`，Vue 位于 `http://localhost:6008`。组合命令会在等待 React 和 Vue 的索引及预览端点就绪后，再启动组合入口。这使 Storybook 能够将本地目录识别为公开引用，并跨端口免密获取其索引。`[storybook]` 启动和 HTTP 就绪消息明确展示了此顺序；并发的 Storybook 横幅和后续编译消息并不代表执行顺序契约。该命令会同时启动所有三个服务；可通过 Ctrl+C 停止。关闭过程会等待所属进程组退出，并在三秒宽限期后强制终止所有遗留的子进程。端口是固定的：若请求的端口被占用，启动将直接失败，而不会静默切换到 6009 或其他端口。请在重试前停止占用端口的会话；启动器不会仅仅因为某进程占用了端口就终止无关进程。若只需针对单一渲染器开发，可使用 `pnpm storybook:react` 或 `pnpm storybook:vue`。
 
-开发命令会将各目录使用的 engine、core、highlight、React、Mantine 和 Vue 入口直接解析到工作区源码，包括引入的渲染器样式。无需预先构建相关包或启动单独的构建监视器。保存这些源码会触发 Vite 更新或预览重载；重载可能会重置当前示例的状态。静态构建保留了公开相关包的导出解析并优先构建相关包，因此已发布的入口和生成的样式仍能得到测试验证。
+开发命令会将各目录使用的 engine、core、highlight、React、Mantine 和 Vue 入口直接解析到工作区源码；从 `@ai-markdown/styles` 导入的样式表和 Vue 的基础样式表本身也是工作区源码文件。无需预先构建相关包或启动单独的构建监视器。保存这些源码会触发 Vite 更新或预览重载；重载可能会重置当前示例的状态。静态构建保留了公开相关包的导出解析并优先构建相关包，因此已发布的入口和生成的样式仍能得到测试验证。
 
 React 目录包含 Playground、Basics、Customization、Streaming、Documents、Integrations/Mantine、Performance Lab 和 QA。Vue 在受支持的范围内采用相同的功能分类。Vue 不提供 Mantine 部件或 React 渲染次数统计工具。组合分组属于导航边界：控件、主题状态和重播计时器在不同框架之间不会同步。
 

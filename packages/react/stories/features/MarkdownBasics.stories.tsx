@@ -1,4 +1,4 @@
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import AIMarkdown from '../../src/index';
 import { baseReactMeta, type ReactMeta, type ReactStory } from '../_shared/meta';
 import { docsLink } from '@ai-markdown/storybook-kit/common/docsLinks';

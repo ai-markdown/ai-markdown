@@ -6,10 +6,10 @@ A streaming chat integration needs three contracts: how the server frames a resp
 
 Start with one `<AIMarkdown>` per assistant message. Use separate renderers only for independently parseable logical sections that need their own UI or metadata. An HTTP read boundary is not a Markdown boundary: a read can end inside a UTF-8 character, an SSE event, a code fence, or a formula.
 
-The examples use React 19, browser Fetch/Streams APIs, and a Next.js-compatible route handler. Install the React adapter and explicitly install KaTeX when importing its stylesheet:
+The examples use React 19, browser Fetch/Streams APIs, and a Next.js-compatible route handler. Install the React adapter, `@ai-markdown/styles` for the typography stylesheet, and KaTeX explicitly when importing its stylesheet:
 
 ```sh
-pnpm add @ai-markdown/react katex
+pnpm add @ai-markdown/react @ai-markdown/styles katex
 ```
 
 ## What you'll build
@@ -244,7 +244,7 @@ A root layout is a predictable place to establish shared stylesheet order:
 // app/layout.tsx
 import type { ReactNode } from 'react';
 import 'katex/dist/katex.min.css';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 import './globals.css';
 
 export default function RootLayout({ children }: { children: ReactNode }) {

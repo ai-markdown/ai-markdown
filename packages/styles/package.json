@@ -1,0 +1,38 @@
+{
+  "name": "@ai-markdown/styles",
+  "version": "3.7.0",
+  "description": "Framework-independent stylesheets for ai-markdown: design tokens, the default typography and the default look of the built-in rich components.",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "files": [
+    "*.css",
+    "components/*.css"
+  ],
+  "exports": {
+    "./markdown.css": "./markdown.css",
+    "./tokens.css": "./tokens.css",
+    "./typography.css": "./typography.css",
+    "./image-generating.css": "./image-generating.css",
+    "./components.css": "./components.css",
+    "./components/code.css": "./components/code.css",
+    "./components/table.css": "./components/table.css",
+    "./components/image.css": "./components/image.css",
+    "./components/diagram.css": "./components/diagram.css",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ai-markdown/ai-markdown.git",
+    "directory": "packages/styles"
+  },
+  "homepage": "https://github.com/ai-markdown/ai-markdown/tree/main/packages/styles#readme",
+  "bugs": {
+    "url": "https://github.com/ai-markdown/ai-markdown/issues"
+  }
+}

@@ -1,6 +1,6 @@
 # Build a framework adapter
 
-Core and engine provide parsing and document coordination without React or Vue. Your adapter owns host rendering, lifecycle, styles, subscriptions and DOM measurement. If you are wrapping React for a design system, use [Build a React integration](extending-via-subpackage.md) instead.
+Core and engine provide parsing and document coordination without React or Vue. Your adapter owns host rendering, lifecycle, styles, subscriptions and DOM measurement. Core has no styles; to reuse the default typography and the rich-component look, import the stylesheets of [`@ai-markdown/styles`](../../../../packages/styles/README.md). If you are wrapping React for a design system, use [Build a React integration](extending-via-subpackage.md) instead.
 
 ## Begin with a standalone parse session
 

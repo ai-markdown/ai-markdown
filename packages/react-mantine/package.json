@@ -127,7 +127,8 @@
     "sass-embedded": "^1.108.2",
     "mermaid": "^11.17.2",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "@ai-markdown/styles": "workspace:*"
   },
   "typesVersions": {
     "*": {

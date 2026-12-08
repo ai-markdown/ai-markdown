@@ -1,0 +1,81 @@
+# @ai-markdown/styles
+
+[Documentation](https://ai-markdown.github.io/docs/) · [Examples](https://ai-markdown.github.io/examples/) · [Website](https://ai-markdown.github.io/)
+
+[![@ai-markdown/styles stable](https://img.shields.io/npm/v/@ai-markdown/styles?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/styles?activeTab=versions)
+[![@ai-markdown/styles monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/styles?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/styles)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE)
+
+Framework-independent stylesheets for ai-markdown: the default typography and the look of the built-in rich components. The package contains only CSS; it has no JavaScript and no type declarations.
+
+`@ai-markdown/core` is headless: it holds logic, state and labels, with no markup and no styles. Importing a component never imports a stylesheet: you import the ones you want from this package. The framework packages do not re-export them; `@ai-markdown/vue/styles.css` and `@ai-markdown/react-mantine/styles.css`, those packages' own stylesheets, include the rules of `image-generating.css`.
+
+## Who installs it
+
+An application that imports one of the entries below installs it next to its framework package, whichever framework that is. It is not a dependency of `@ai-markdown/react`, `@ai-markdown/vue` or `@ai-markdown/react-mantine`. Adapter authors install it to reuse the default look.
+
+```bash
+npm install @ai-markdown/styles
+```
+
+## Typography
+
+| Export                                     | Contents                                                                                                                                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@ai-markdown/styles/markdown.css`         | The default typography in one import: `tokens.css`, `typography.css` and `image-generating.css`.                                                                          |
+| `@ai-markdown/styles/tokens.css`           | The default typography design tokens: sizes, spacing and fonts on `.aim-typography-root.default`, colors on `.aim-typography-root.light` and `.aim-typography-root.dark`. |
+| `@ai-markdown/styles/typography.css`       | The element rules (headings, paragraphs, lists, tables, code and the rest) on `.aim-typography-root`. They read the tokens and declare none of their own.                 |
+| `@ai-markdown/styles/image-generating.css` | The `.aimd-image-generating` chip shown while an image is still being generated.                                                                                          |
+
+Import `markdown.css` for the default typography. Import the three pieces separately when you compose your own typography, for example your own tokens with the default element rules.
+
+## Components
+
+| Export                                       | Contents                                                                                            | JavaScript entry                                                 |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `@ai-markdown/styles/components.css`         | Every rich component: imports the four files below.                                                 | `components`                                                     |
+| `@ai-markdown/styles/components/code.css`    | Code block and its toolbar, plus the diagram styles, because a diagram renders inside a code block. | `components/code`, including `code/plain` and `code/independent` |
+| `@ai-markdown/styles/components/table.css`   | Table and its toolbar.                                                                              | `components/table`                                               |
+| `@ai-markdown/styles/components/image.css`   | Image, its loading and error states, the fullscreen preview and the generating chip.                | `components/image`                                               |
+| `@ai-markdown/styles/components/diagram.css` | Diagram viewport and controls.                                                                      | `components/diagram`                                             |
+
+Each component stylesheet is self-contained: it imports the shared colors (`--aimd-border`, `--aimd-surface`, `--aimd-text`), the toolbar and the generating chip it needs by relative path. `components.css` only aggregates the four files. The classes are scoped to `aimd-*`.
+
+See [design tokens](https://ai-markdown.github.io/docs/guides/design-tokens/) for the token reference and [rich components](https://ai-markdown.github.io/docs/guides/rich-components/) for the component classes and their variables.
+
+## Usage
+
+The default typography:
+
+```ts
+import '@ai-markdown/styles/markdown.css';
+```
+
+Every rich component:
+
+```ts
+import '@ai-markdown/styles/components.css';
+```
+
+One rich component, with its own stylesheet:
+
+```ts
+import { MarkdownTable } from '@ai-markdown/react/components/table';
+import '@ai-markdown/styles/components/table.css';
+```
+
+The typography rules apply to an element with the class `aim-typography-root`. The default sizes need the `default` class and `--aim-font-size-root` on that element, and the colors need `light` or `dark`. The React `Typography` component sets them; an adapter sets them itself:
+
+```html
+<div class="aim-typography-root default light" style="--aim-font-size-root: 16px">…</div>
+```
+
+The stylesheets use relative `@import`s. A bundler resolves them; if you serve the files directly, keep the package's directory layout.
+
+## Versioning
+
+This package is on the release train: it has the same version as `@ai-markdown/engine`, `@ai-markdown/core`, `@ai-markdown/react`, `@ai-markdown/vue` and `@ai-markdown/react-mantine`. It is first published with 3.8.0.
+
+## License
+
+MIT

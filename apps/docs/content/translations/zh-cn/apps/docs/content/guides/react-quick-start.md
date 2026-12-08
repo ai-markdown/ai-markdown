@@ -7,7 +7,7 @@
 ## 安装
 
 ```bash
-pnpm add @ai-markdown/react react@^19 react-dom@^19 katex
+pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 ```
 
 <span id="render-markdown"></span>
@@ -16,7 +16,7 @@ pnpm add @ai-markdown/react react@^19 react-dom@^19 katex
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 
 export function Answer() {

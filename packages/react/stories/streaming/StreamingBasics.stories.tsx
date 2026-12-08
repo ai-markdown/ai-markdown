@@ -1,7 +1,7 @@
 import { docsLink } from '@ai-markdown/storybook-kit/common/docsLinks';
 import type { StoryObj } from '@storybook/react-vite';
 import 'katex/dist/katex.min.css';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import AIMarkdown, { AIMarkdownStreamingCursor } from '../../src/index';
 import { WithScheme, type StoryColorScheme } from '@ai-markdown/storybook-kit/react/colorScheme';
 import type { ReactMeta } from '../_shared/meta';

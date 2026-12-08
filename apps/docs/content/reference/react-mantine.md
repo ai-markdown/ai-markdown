@@ -26,6 +26,7 @@ All React adapter features (GFM, LaTeX math, CJK support, streaming, metadata co
 | [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 renderer — components, scoped slots, SSR/hydration and smooth composables                                                                             | Release train; exact core and engine dependencies         |
 | [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI bindings — themed typography, code-highlight tabs, Mermaid, color-scheme wiring                                                                    | Release train; compatible React 3.x peer                  |
 | [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | Framework-agnostic engine — incremental parsing, LaTeX preprocessing, plugin pipeline, cross-chunk registry                                                   | Release train; pinned exactly by shared core and adapters |
+| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | Framework-independent stylesheets — design tokens, default typography, rich-component look; installed by applications that import them                        | Release train                                             |
 | [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | remark plugin for `==mark==` highlight syntax                                                                                                                 | Independent semver                                        |
 | [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | Heuristic language detection for unlabelled code blocks, and fence language names mapped to Shiki or highlight.js names; a regular dependency of this package | Independent semver                                        |
 
@@ -94,6 +95,8 @@ import '@ai-markdown/react-mantine/styles.css';
 // KaTeX styles (required for LaTeX math rendering)
 import 'katex/dist/katex.min.css';
 ```
+
+When you register the rich components from `@ai-markdown/react-mantine/components`, also install `@ai-markdown/styles` and import `@ai-markdown/styles/components.css` for the neutral look of the image and table; see [rich components](../guides/rich-components.md#mantine-and-styling).
 
 ## Quick Start
 

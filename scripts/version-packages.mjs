@@ -5,7 +5,7 @@
 //
 // Usage: node scripts/version-packages.mjs <new-version>
 //
-// - Updates "version" in every LOCKSTEP package (engine, core, react, react-mantine, vue — the
+// - Updates "version" in every LOCKSTEP package (styles, engine, core, react, react-mantine, vue — the
 //   release train); independently versioned packages (remark-mark-highlight,
 //   code-language-detector) are reported and skipped
 // - For integration lockstep packages, updates peerDependencies["@ai-markdown/react"] to ^<new-version>
@@ -42,6 +42,7 @@ const LOCKSTEP = new Set([
   '@ai-markdown/react-mantine',
   '@ai-markdown/engine',
   '@ai-markdown/vue',
+  '@ai-markdown/styles',
 ]);
 
 // Update root package.json

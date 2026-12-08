@@ -3,7 +3,7 @@ import { createElement as h } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/react';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/bench-style';
 import { install } from './workload.mjs';
 
 const root = createRoot(document.getElementById('root'));

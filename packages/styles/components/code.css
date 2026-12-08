@@ -1,0 +1,22 @@
+@import './theme.css';
+@import './toolbar.css';
+/* A diagram renders inside the code block that carries its source. */
+@import './diagram.css';
+
+.aimd-code {
+  border: 1px solid var(--aimd-border);
+  border-radius: 0.5rem;
+  margin-block: 1rem;
+  color: var(--aimd-text);
+  overflow: hidden;
+}
+.aimd-code .aimd-code-content pre {
+  margin: 0;
+  padding: 1rem;
+  overflow: auto;
+  border: 0;
+}
+.aimd-code-content[data-collapsed='true'] {
+  max-height: 20rem;
+  overflow: auto;
+}

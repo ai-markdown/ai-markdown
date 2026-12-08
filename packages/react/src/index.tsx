@@ -9,7 +9,7 @@
  *
  * ```tsx
  * import AIMarkdown from '@ai-markdown/react';
- * import '@ai-markdown/react/typography/default.css';
+ * import '@ai-markdown/styles/markdown.css';
  *
  * function App() {
  *   return <AIMarkdown content="Hello **world**!" />;

@@ -30,6 +30,7 @@
 | [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 渲染器——提供组件、作用域插槽、SSR/水合与平滑组合式函数                                              | 统一版本发布；精确依赖 core 与 engine              |
 | [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI 绑定——主题排版、代码高亮标签页、Mermaid、配色联动                                                | 统一版本发布；声明兼容的 React 3.x 对等依赖        |
 | [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | 框架中立引擎——增量解析、LaTeX 预处理、插件流水线与跨 chunk 注册表                                           | 统一版本发布；被共享 core 与适配器严格锁定依赖版本 |
+| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | 框架无关的样式表——设计变量、默认排版、富组件外观；由导入它们的应用自行安装                                  | 统一版本发布                                       |
 | [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | 支持 `==mark==` 高亮语法的 remark 插件                                                                      | 独立语义化版本                                     |
 | [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | 为未标注语言的代码块做启发式语言检测，并把围栏上的语言名映射为 Shiki 或 highlight.js 的写法；本包的常规依赖 | 独立语义化版本                                     |
 
@@ -106,6 +107,8 @@ import '@ai-markdown/react-mantine/styles.css';
 // KaTeX 样式（渲染 LaTeX 数学公式必需）
 import 'katex/dist/katex.min.css';
 ```
+
+注册 `@ai-markdown/react-mantine/components` 中的富组件时，还需安装 `@ai-markdown/styles` 并导入 `@ai-markdown/styles/components.css`，为图片和表格提供中性外观；参见[富组件](../guides/rich-components.md#mantine-and-styling)。
 
 <span id="quick-start"></span>
 

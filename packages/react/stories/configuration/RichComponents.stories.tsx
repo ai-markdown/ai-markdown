@@ -11,7 +11,7 @@ import {
   createMarkdownCodeBlock,
   createMarkdownImage,
 } from '@ai-markdown/react/components';
-import '@ai-markdown/react/components/styles.css';
+import '@ai-markdown/styles/components.css';
 import { WithScheme } from '@ai-markdown/storybook-kit/react/colorScheme';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import '@ai-markdown/storybook-kit/common/highlight.css';

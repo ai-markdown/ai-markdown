@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { readFileSync, mkdirSync, writeFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync, writeFileSync, realpathSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -84,7 +84,15 @@ try {
     for (const adapter of ['react', 'vue']) {
       const packageDir = resolve(path, `packages/${adapter}`);
       const manifest = JSON.parse(readFileSync(resolve(packageDir, 'package.json')));
-      const style = adapter === 'react' ? 'typography/default.css' : 'styles.css';
+      // The stylesheet each revision ships for this adapter. React's default
+      // typography moved from its own dist to the stylesheet package.
+      const shared = resolve(path, 'packages/styles/markdown.css');
+      const style =
+        adapter === 'vue'
+          ? resolve(packageDir, 'dist/styles.css')
+          : existsSync(shared)
+            ? shared
+            : resolve(packageDir, 'dist/typography/default.css');
       const result = await build({
         entryPoints: [resolve(here, `${adapter}.mjs`)],
         bundle: true,
@@ -99,7 +107,7 @@ try {
         alias: {
           ...frameworkAliases(packageDir, adapter),
           [`@ai-markdown/${adapter}`]: resolve(packageDir, manifest.exports['.'].import),
-          [`@ai-markdown/${adapter}/${style}`]: resolve(packageDir, `dist/${style}`),
+          '@ai-markdown/bench-style': style,
         },
         define: {
           'process.env.NODE_ENV': '"production"',

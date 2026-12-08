@@ -1,7 +1,7 @@
 import { createRemendPreprocessor } from '@ai-markdown/react';
 import { checkGeneratingChip } from '@ai-markdown/storybook-kit/common/generatingImageChecks';
 import { MarkdownCodeBlock, MarkdownImage, MarkdownTable } from '@ai-markdown/react-mantine/components';
-import '@ai-markdown/react/components/styles.css';
+import '@ai-markdown/styles/components.css';
 import { expect, waitFor } from 'storybook/test';
 import {
   RICH_COMPONENTS_EXAMPLE,

@@ -142,7 +142,7 @@ pnpm preflight
 
 `assert-boundary.mjs` 检查公开相关包标识、允许的生产依赖、源码导入方向以及折叠的环境门禁。React 分发防护要求引入外部 core 与 engine。core 的类型声明不得暴露 `RegistryInternal`、`SmoothCoordinatorInternal` 或私有的引用计数/订阅者容器。
 
-统一版本发布包含相同版本的 engine/core/react/react-mantine/vue。Vue 现在使用相同的共享契约；有关稳定签名以及从 beta.1 迁移的说明，请参阅 [API 契约](https://ai-markdown.github.io/docs/guides/api/core-engine-contracts/)。core 通过 `workspace:*` 依赖 engine，在发布的包清单中该项会被替换为精确的统一版本号。ESM 与 CJS 均提供生产与开发入口；每次构建会单独折叠环境门禁。core 不包含 `use client` 指令，也不内联第二份 engine 实现。
+统一版本发布包含相同版本的 styles/engine/core/react/react-mantine/vue。Vue 现在使用相同的共享契约；有关稳定签名以及从 beta.1 迁移的说明，请参阅 [API 契约](https://ai-markdown.github.io/docs/guides/api/core-engine-contracts/)。core 通过 `workspace:*` 依赖 engine，在发布的包清单中该项会被替换为精确的统一版本号。ESM 与 CJS 均提供生产与开发入口；每次构建会单独折叠环境门禁。core 不包含 `use client` 指令，也不内联第二份 engine 实现。
 
 <span id="public-api-and-write-capabilities"></span>
 

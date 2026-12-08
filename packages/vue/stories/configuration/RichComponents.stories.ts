@@ -14,7 +14,7 @@ import {
   createMarkdownImage,
   createMarkdownCodeBlock,
 } from '@ai-markdown/vue/components';
-import '@ai-markdown/vue/components/styles.css';
+import '@ai-markdown/styles/components.css';
 import '@ai-markdown/storybook-kit/common/highlight.css';
 import { highlightHtml } from '@ai-markdown/storybook-kit/common/highlight';
 import {

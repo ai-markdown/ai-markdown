@@ -299,7 +299,7 @@ Typography root
 
 ## 在自定义包装器中复用官方默认样式表
 
-官方默认样式表以 `.aim-typography-root` 作为选择器基准，并在 `.default`、`.light` 和 `.dark` 等变体类名上声明变量。如果自定义包装器仅仅命名为 `.my-markdown`，并不会仅仅因为你导入了样式表就激活这些选择器规则。请保留库预期的类名，或者编写完整的自定义 CSS 规则：
+官方默认样式表以 `.aim-typography-root` 作为选择器基准，并在 `.default`、`.light` 和 `.dark` 等变体类名上声明变量。如果自定义包装器仅仅命名为 `.my-markdown`，并不会仅仅因为你导入了样式表就激活这些选择器规则。该样式表的变量与元素规则分别是 `@ai-markdown/styles` 中的 [`tokens.css`](../../../../packages/styles/tokens.css) 和 [`typography.css`](../../../../packages/styles/typography.css)。请保留库预期的类名，或者编写完整的自定义 CSS 规则：
 
 ```tsx
 const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (

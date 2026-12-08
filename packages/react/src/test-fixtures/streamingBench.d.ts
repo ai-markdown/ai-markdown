@@ -1,1 +1,1 @@
-declare module '@ai-markdown/react/typography/default.css';
+declare module '@ai-markdown/styles/markdown.css';

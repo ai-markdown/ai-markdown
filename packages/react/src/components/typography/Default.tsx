@@ -3,8 +3,8 @@
  *
  * Renders a `<div>` container that applies CSS class names for the active
  * variant and color scheme, and sets the root font-size as an inline style.
- * The corresponding CSS custom properties are defined in the SCSS variant
- * files under `typography/variants/`.
+ * The corresponding CSS custom properties are defined in
+ * `@ai-markdown/styles/tokens.css`.
  *
  * Consumers can replace this with a custom {@link AIMarkdownTypographyComponent}
  * via the `Typography` prop on `<AIMarkdown>`.

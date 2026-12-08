@@ -1,0 +1,201 @@
+/* --- Base styles (consume variables only) --- */
+.aim-typography-root {
+  color: var(--aim-color-text);
+  line-height: var(--aim-line-height);
+}
+.aim-typography-root :first-child {
+  margin-top: 0;
+}
+.aim-typography-root :last-child {
+  margin-bottom: 0;
+}
+
+/* The streaming-cursor wrapper (a zero-height overlay) and the cursor's
+   tail marker (a display:none signal span, streaming-only) may sit after
+   the last content block; without this rule the real last block would
+   regain its bottom margin while they are mounted and the container
+   would visibly snap shorter when streaming ends. Kept as a SEPARATE
+   ruleset on purpose: `:nth-child(… of …)` is Baseline 2023, and a
+   comma-joined selector list is non-forgiving — engines without support
+   would drop the plain `:last-child` trim along with it. */
+.aim-typography-root :nth-last-child(1 of :not([data-aimd-streaming-cursor], [data-aimd-tail-kind])) {
+  margin-bottom: 0;
+}
+
+/* Headings */
+.aim-typography-root :where(h1, h2, h3, h4, h5, h6) {
+  margin-bottom: var(--aim-spacing-xs);
+  font-family: var(--aim-font-family-headings);
+}
+.aim-typography-root :where(h1) {
+  margin-top: calc(1.5 * var(--aim-spacing-xl));
+  font-size: var(--aim-h1-font-size);
+  line-height: var(--aim-h1-line-height);
+  font-weight: var(--aim-h1-font-weight);
+}
+.aim-typography-root :where(h2) {
+  margin-top: var(--aim-spacing-xl);
+  font-size: var(--aim-h2-font-size);
+  line-height: var(--aim-h2-line-height);
+  font-weight: var(--aim-h2-font-weight);
+}
+.aim-typography-root :where(h3) {
+  margin-top: calc(0.8 * var(--aim-spacing-xl));
+  font-size: var(--aim-h3-font-size);
+  line-height: var(--aim-h3-line-height);
+  font-weight: var(--aim-h3-font-weight);
+}
+.aim-typography-root :where(h4) {
+  margin-top: calc(0.8 * var(--aim-spacing-xl));
+  font-size: var(--aim-h4-font-size);
+  line-height: var(--aim-h4-line-height);
+  font-weight: var(--aim-h4-font-weight);
+}
+.aim-typography-root :where(h5) {
+  margin-top: calc(0.5 * var(--aim-spacing-xl));
+  font-size: var(--aim-h5-font-size);
+  line-height: var(--aim-h5-line-height);
+  font-weight: var(--aim-h5-font-weight);
+}
+.aim-typography-root :where(h6) {
+  margin-top: calc(0.5 * var(--aim-spacing-xl));
+  font-size: var(--aim-h6-font-size);
+  line-height: var(--aim-h6-line-height);
+  font-weight: var(--aim-h6-font-weight);
+}
+
+/* Paragraph */
+.aim-typography-root :where(p) {
+  margin-top: 0;
+  margin-bottom: var(--aim-spacing-lg);
+}
+
+/* Images */
+.aim-typography-root :where(img) {
+  max-width: 100%;
+  margin-bottom: var(--aim-spacing-xs);
+}
+
+/* Links */
+.aim-typography-root :where(a) {
+  color: var(--aim-color-anchor);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.aim-typography-root :where(a):hover {
+  text-decoration: underline;
+}
+
+/* Mark / Highlight */
+.aim-typography-root :where(mark) {
+  background-color: var(--aim-color-mark-bg);
+  color: var(--aim-color-mark-text);
+}
+
+/* Horizontal rule */
+.aim-typography-root :where(hr) {
+  margin-top: var(--aim-spacing-md);
+  margin-bottom: var(--aim-spacing-md);
+  border: 0;
+  border-top: 1px solid var(--aim-color-border);
+}
+
+/* Code (inline) */
+.aim-typography-root :where(code) {
+  line-height: var(--aim-line-height);
+  padding: 1px 5px;
+  border-radius: var(--aim-radius-sm);
+  font-family: var(--aim-font-family-monospace);
+  font-size: var(--aim-font-size-xs);
+  background-color: var(--aim-color-code-bg);
+  color: var(--aim-color-code-text);
+}
+
+/* Code (block) */
+.aim-typography-root :where(pre) {
+  padding: var(--aim-spacing-xs);
+  line-height: var(--aim-line-height);
+  margin: 0;
+  margin-top: var(--aim-spacing-md);
+  margin-bottom: var(--aim-spacing-md);
+  overflow-x: auto;
+  font-family: var(--aim-font-family-monospace);
+  font-size: var(--aim-font-size-xs);
+  border-radius: var(--aim-radius-sm);
+  background-color: var(--aim-color-code-bg);
+}
+.aim-typography-root :where(pre) :where(code) {
+  background-color: transparent;
+  padding: 0;
+  border-radius: 0;
+  color: inherit;
+  border: 0;
+}
+
+/* Lists */
+.aim-typography-root :where(ul, ol) {
+  margin-bottom: var(--aim-spacing-md);
+  padding-inline-start: var(--aim-spacing-xl);
+  list-style-position: outside;
+}
+
+/* Table */
+.aim-typography-root :where(table) {
+  width: 100%;
+  border-collapse: collapse;
+  caption-side: bottom;
+  margin-bottom: var(--aim-spacing-md);
+}
+.aim-typography-root :where(table) :where(caption) {
+  margin-top: var(--aim-spacing-xs);
+  font-size: var(--aim-font-size-sm);
+  color: var(--aim-color-dimmed);
+}
+.aim-typography-root :where(table) :where(th) {
+  text-align: left;
+  font-weight: var(--aim-font-weight-strong);
+  font-size: var(--aim-font-size-sm);
+  padding: var(--aim-spacing-xs) var(--aim-spacing-sm);
+}
+.aim-typography-root :where(table) :where(thead th) {
+  border-bottom: 1px solid var(--aim-color-border);
+}
+.aim-typography-root :where(table) :where(tfoot th) {
+  border-top: 1px solid var(--aim-color-border);
+}
+.aim-typography-root :where(table) :where(td) {
+  padding: var(--aim-spacing-xs) var(--aim-spacing-sm);
+  border-bottom: 1px solid var(--aim-color-border);
+  font-size: var(--aim-font-size-sm);
+}
+.aim-typography-root :where(table) :where(tr:last-of-type td) {
+  border-bottom: 0;
+}
+
+/* Blockquote */
+.aim-typography-root :where(blockquote) {
+  font-size: var(--aim-font-size-lg);
+  line-height: var(--aim-line-height);
+  margin: var(--aim-spacing-md) 0;
+  border-radius: var(--aim-radius-sm);
+  padding: var(--aim-spacing-md) var(--aim-spacing-lg);
+  background-color: var(--aim-color-blockquote-bg);
+}
+
+/* KaTeX -- override the default 1.21em with the root-anchored token */
+.aim-typography-root :where(.katex) {
+  font-size: var(--aim-katex-font-size);
+}
+
+/* Keyboard */
+.aim-typography-root :where(kbd) {
+  font-family: var(--aim-font-family-monospace);
+  line-height: var(--aim-line-height);
+  font-weight: 700;
+  padding: 3px 5px;
+  font-size: var(--aim-font-size-xs);
+  border-radius: var(--aim-radius-sm);
+  border: 1px solid var(--aim-color-border);
+  border-bottom-width: 3px;
+  background-color: var(--aim-color-code-bg);
+}

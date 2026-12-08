@@ -211,7 +211,7 @@ const SCHEMA = extendSanitizeSchema((s) => {
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 import './my-cjk-overrides.css'; // 包含下方的 CSS
 
 function Article({ content }: { content: string }) {
@@ -301,4 +301,4 @@ enginePlugins={PLUGINS}
 
 在编写验证用例时，建议构造包含以下特征的输入源：紧邻强调符号的中文标点、日文引号括号、韩文/拉丁混合标识符、紧邻数学公式的货币符号、行内代码、表格单元格以及注音旁注（ruby）。既要测试完整的文本字符串，也要测试停留在未闭合分隔符中间的流式截断前缀。仅看最终输出快照无法验证中间状态源码是如何被解析处理的。
 
-底层实现代码参考 [`pluginChain.ts`](../../../../packages/engine/src/components/pluginChain.ts)；默认的 CSS 样式定义位于 [`default.scss`](../../../../packages/react/src/components/typography/variants/default.scss)。这些文件清晰隔离了解析器配置与排版样式规则。
+底层实现代码参考 [`pluginChain.ts`](../../../../packages/engine/src/components/pluginChain.ts)；默认的 CSS 样式定义位于 [`typography.css`](../../../../packages/styles/typography.css)。这些文件清晰隔离了解析器配置与排版样式规则。

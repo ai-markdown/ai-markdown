@@ -1,5 +1,5 @@
 import React from 'react';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import AIMarkdown, { createRemendPreprocessor, type AIMDContentPreprocessor } from '../../src/index';
 import { ThemedAIMarkdown } from '../_shared/ThemedAIMarkdown';
 import { SideBySide } from '@ai-markdown/storybook-kit/react/layouts';

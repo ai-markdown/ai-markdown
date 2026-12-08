@@ -6,7 +6,7 @@
 
 ## Markdown 或数学没有样式
 
-检查适配器对应的样式表。React 使用它的排版 CSS；Vue 使用 `styles.css`；Mantine 需要在 Mantine 样式之后导入它自己的样式表。KaTeX CSS 要单独导入。[快速开始](getting-started.md)列出了确切的导入语句和对等依赖。导入 React 的 CSS 并不会配置 Vue 或 Mantine 的展示。
+检查适配器对应的样式表。React 使用 `@ai-markdown/styles/markdown.css`；Vue 使用 `styles.css`；Mantine 需要在 Mantine 样式之后导入它自己的样式表。KaTeX CSS 要单独导入。[快速开始](getting-started.md)列出了确切的导入语句和对等依赖。导入 React 的排版 CSS 并不会配置 Vue 或 Mantine 的展示。
 
 <span id="text-is-still-appearing-after-the-response-finished"></span>
 

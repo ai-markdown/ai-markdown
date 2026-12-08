@@ -22,7 +22,7 @@ import { createRoot } from 'react-dom/client';
 
 import AIMarkdown from '@ai-markdown/react';
 import 'katex/dist/katex.min.css';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 
 import { driveScenario, installHarness, scenarioById, scriptedScroll, SCENARIOS } from '@bench/kit';
 

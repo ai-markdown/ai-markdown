@@ -666,7 +666,7 @@ const BlockMemoizedRenderer = memo(
             // skew) that the source tail is inside a definition, and which
             // footer <li> the text is streaming into. Rendered ONLY while
             // streaming with a definition tail: a permanent marker would
-            // re-break the `:last-child` margin-trim fallbacks the SCSS
+            // re-break the `:last-child` margin-trim fallbacks the typography
             // keeps for pre-Baseline-2023 engines (the modern rulesets
             // exclude it explicitly, same as the cursor wrapper). display:
             // none keeps it out of layout; the anchor walk skips it by

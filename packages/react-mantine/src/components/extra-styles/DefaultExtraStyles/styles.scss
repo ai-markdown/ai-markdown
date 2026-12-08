@@ -1,4 +1,4 @@
-@use '@ai-markdown/core/styles/image-generating.css';
+@use '@ai-markdown/styles/image-generating.css';
 
 .aim-mantine-extra-styles {
   width: 100%;
@@ -44,8 +44,8 @@
   }
 
   /* Keep the real last block margin-free while the zero-height
-     streaming-cursor wrapper sits after it (core ships the same rule in
-     typography/variants/default.scss). Separate ruleset on purpose:
+     streaming-cursor wrapper sits after it (the default typography ships the same
+     rule in @ai-markdown/styles/typography.css). Separate ruleset on purpose:
      `:nth-child(… of …)` is Baseline 2023 and a comma-joined list would be
      dropped whole on older engines, taking `:last-child` down with it. */
   :nth-last-child(1 of :not([data-aimd-streaming-cursor], [data-aimd-tail-kind])) {

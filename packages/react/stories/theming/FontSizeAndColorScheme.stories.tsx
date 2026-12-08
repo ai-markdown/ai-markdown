@@ -1,4 +1,4 @@
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import AIMarkdown from '../../src/index';
 import { PAGE_PALETTE } from '@ai-markdown/storybook-kit/react/colorScheme';
 import { ThemedAIMarkdown } from '../_shared/ThemedAIMarkdown';
@@ -128,11 +128,11 @@ export const ColorSchemes: ReactStory = {
  * default light`), and the stylesheet scopes its token declarations to that
  * class. A consumer adding a variant therefore writes a stylesheet scoped to
  * `.aim-typography-root.mine`, imports it, and passes `variant="mine"` — the
- * package's own variants ship the same way, as CSS on the
- * `@ai-markdown/react/typography/*.css` subpath:
+ * package's own `default` variant ships the same way, as CSS in
+ * `@ai-markdown/styles`:
  *
  * ```ts
- * import '@ai-markdown/react/typography/default.css'; // or all.css
+ * import '@ai-markdown/styles/markdown.css';
  * ```
  *
  * Replacing the wrapper element rather than its tokens is a different job —

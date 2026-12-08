@@ -27,7 +27,7 @@ import {
   type AIMarkdownStreamingIndicatorComponent,
 } from '../../src/index';
 import 'katex/dist/katex.min.css';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import { sleep } from './scenarios';
 import { codePointSnapshots } from '../../../engine/src/components/incrementalParse/codePointSnapshots';
 

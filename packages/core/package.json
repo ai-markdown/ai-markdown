@@ -15,7 +15,6 @@
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
-    "styles/image-generating.css",
     "components"
   ],
   "exports": {
@@ -31,7 +30,6 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
-    "./styles/image-generating.css": "./styles/image-generating.css",
     "./package.json": "./package.json",
     "./components": {
       "types": {

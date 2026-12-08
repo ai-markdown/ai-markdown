@@ -21,7 +21,7 @@ import { AIMarkdownDocuments } from '../../src/components/AIMarkdownDocuments';
 import { subscribeStageTimings } from '@ai-markdown/engine';
 import { buildChunkSources, sliceChunkContents } from './crossChunkFixtures';
 import 'katex/dist/katex.min.css';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import { DEFAULT_PAYLOAD, withDefs } from '../../../engine/src/fixtures/scenarios';
 import { codePointSnapshots } from '../../../engine/src/components/incrementalParse/codePointSnapshots';
 import { normalizeClobberPrefix, useDomEqualityStats } from './useDomEqualityStats';

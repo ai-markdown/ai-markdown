@@ -6,12 +6,12 @@ The optional components register directly on Markdown. No AST wrapper or additio
 
 ## React
 
-Install `mermaid@^11.17.2` to use the default code component, then register the three HTML element renderers:
+Install `mermaid@^11.17.2` to use the default code component, and `@ai-markdown/styles` for the optional stylesheet, then register the three HTML element renderers:
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
 import { MarkdownCodeBlock, MarkdownImage, MarkdownTable } from '@ai-markdown/react/components';
-import '@ai-markdown/react/components/styles.css'; // optional neutral skin
+import '@ai-markdown/styles/components.css'; // optional neutral skin
 
 const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: MarkdownTable };
 
@@ -28,7 +28,7 @@ While the document streams, a diagram source is usually an incomplete prefix, so
 <script setup lang="ts">
 import { AIMarkdown } from '@ai-markdown/vue';
 import { MarkdownCodeBlock, MarkdownImage, MarkdownTable } from '@ai-markdown/vue/components';
-import '@ai-markdown/vue/components/styles.css';
+import '@ai-markdown/styles/components.css';
 
 const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: MarkdownTable };
 </script>
@@ -149,9 +149,9 @@ const AppImage = createMarkdownImage({
 
 The values shown are the defaults; every entry is optional. `onOpenChange` runs when the preview starts to open or to close, and `afterOpenChange` when an opening or a closing has run to its end; one that is interrupted, by reopening while it closes or by unmounting the image, reports no end. With `minScale` above 1 or `maxScale` below 1, an image starts at the nearest allowed scale. `onChange` runs when the user moves to another image of the gallery. `onTransform` reports each zoom, rotation, flip, drag and rebound with the action that caused it (`zoomIn`, `zoomOut`, `rotateLeft`, `rotateRight`, `flipX`, `flipY`, `wheel`, `doubleClick`, `move`, `pinch`, `rebound`, `prev`, `next`); a drag or a wheel burst reports once per frame. The Vue and Mantine factories take the same object.
 
-Import the optional component stylesheet to get the supplied fullscreen preview layout, or provide equivalent styles for `.aimd-image-preview-*`.
+Import the optional component stylesheet (`@ai-markdown/styles/components/image.css` or `components.css`) to get the supplied fullscreen preview layout, or provide equivalent styles for `.aimd-image-preview-*`.
 
-The optional stylesheet exposes `.aimd-image`, `.aimd-image-cover`, `.aimd-image-feedback` and `.aimd-image-icon`. An incomplete streaming image renders `.aimd-image[data-status="generating"]` around the chip during SSR, and `data-status="error"` once the message is no longer streaming. The chip itself is `.aimd-image-generating`; its rules ship with the adapters' own styles (React's default typography, Vue's `styles.css`, Mantine's default extra styles), so it is styled without the optional stylesheet, and it reads `--aimd-border`, `--aimd-surface` and `--aimd-text` with fallbacks derived from the text color. Once the URL completes, the mounted thumbnail exposes `loading`, `ready` or `error` on that same class. Business styles can override these selectors without wrapping the Markdown component.
+The optional stylesheet exposes `.aimd-image`, `.aimd-image-cover`, `.aimd-image-feedback` and `.aimd-image-icon`. An incomplete streaming image renders `.aimd-image[data-status="generating"]` around the chip during SSR, and `data-status="error"` once the message is no longer streaming. The chip itself is `.aimd-image-generating`; its rules ship with the default typography `@ai-markdown/styles/markdown.css`, with Vue's `styles.css` and with Mantine's `styles.css`, so it is styled without the optional stylesheet, and it reads `--aimd-border`, `--aimd-surface` and `--aimd-text` with fallbacks derived from the text color. Once the URL completes, the mounted thumbnail exposes `loading`, `ready` or `error` on that same class. Business styles can override these selectors without wrapping the Markdown component.
 
 ## Table export
 
@@ -215,9 +215,25 @@ Two texts come from elsewhere and are not labels. A Mermaid parse error is merma
 
 ## Mantine and styling
 
-`@ai-markdown/react-mantine/components` exports the same three registration components and its `createMarkdownCodeBlock` / `createMarkdownImage` / `createMarkdownTable` factories. Its code block and Mermaid block have their own labels, `labels` and `mermaidLabels` in the `codeBlock` options; see [Mantine code blocks](mantine-code-blocks.md#text-and-translation). Its ordinary code and built-in Mermaid retain Mantine's existing highlighter provider, JSON defaults and diagram interactions. Explicit language extensions use the neutral source/copy shell. The image and its preview are the React ones; the table uses the shared React component; import `@ai-markdown/react/components/styles.css` for their neutral skin alongside the usual Mantine styles.
+`@ai-markdown/react-mantine/components` exports the same three registration components and its `createMarkdownCodeBlock` / `createMarkdownImage` / `createMarkdownTable` factories. Its code block and Mermaid block have their own labels, `labels` and `mermaidLabels` in the `codeBlock` options; see [Mantine code blocks](mantine-code-blocks.md#text-and-translation). Its ordinary code and built-in Mermaid retain Mantine's existing highlighter provider, JSON defaults and diagram interactions. Explicit language extensions use the neutral source/copy shell. The image and its preview are the React ones; the table uses the shared React component; import `@ai-markdown/styles/components.css` for their neutral skin alongside the usual Mantine styles.
 
-The neutral CSS is optional and scoped to `aimd-*` classes. Code, table and image feedback surfaces expose `--aimd-border`, `--aimd-surface`, and `--aimd-text`. React components follow the Markdown theme, including the resolved Mantine theme. Vue code follows its factory option; Vue tables and image feedback inherit a `[data-color-scheme="dark"]` or `[data-mantine-color-scheme="dark"]` ancestor. HTML controls remain usable without this CSS. Override the classes and variables in application styles rather than wrapping the components solely to restyle them.
+The neutral CSS is optional and comes from `@ai-markdown/styles`, which you install next to the framework package; importing a component never imports its stylesheet. `components.css` imports one stylesheet per component entry, and each of them also works on its own:
+
+| Stylesheet                                   | JavaScript entry                                                 | Contents                                                                                     |
+| -------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `@ai-markdown/styles/components/code.css`    | `components/code`, including `code/plain` and `code/independent` | Code block and toolbar, plus the diagram styles, since a diagram renders inside a code block |
+| `@ai-markdown/styles/components/table.css`   | `components/table`                                               | Table and toolbar                                                                            |
+| `@ai-markdown/styles/components/image.css`   | `components/image`                                               | Image, loading and error feedback, fullscreen preview, generating chip                       |
+| `@ai-markdown/styles/components/diagram.css` | `components/diagram`                                             | Diagram viewport and controls                                                                |
+
+To use one component, import its stylesheet with it:
+
+```ts
+import { MarkdownTable } from '@ai-markdown/react/components/table';
+import '@ai-markdown/styles/components/table.css';
+```
+
+The classes are scoped to `aimd-*`. Code, table and image feedback surfaces expose `--aimd-border`, `--aimd-surface`, and `--aimd-text`. React components follow the Markdown theme, including the resolved Mantine theme. Vue code follows its factory option; Vue tables and image feedback inherit a `[data-color-scheme="dark"]` or `[data-mantine-color-scheme="dark"]` ancestor. HTML controls remain usable without this CSS. Override the classes and variables in application styles rather than wrapping the components solely to restyle them.
 
 A `pre` override owns ordinary fenced code. A separate `code` override still applies to inline code and fallback `pre` structures, but is not automatically composed into the enhanced block. Nonstandard `pre` structures or additional node attributes keep the original rendering intact.
 
@@ -241,7 +257,7 @@ A `pre` override owns ordinary fenced code. A separate `code` override still app
 | Merge a caller's component map   | `omitUndefined`                                                                                   |
 | Preview an image                 | `createImagePreviewController`, `imageTransformStyle`, `lockImagePreviewScroll`                   |
 
-An image adapter calls `isGeneratingImage(attrs)` before rendering a thumbnail. When it returns true, take the status from `unfinishedImageStatus(streaming)` (`generating` while the message streams, `error` once it has ended), render the status chip with the icon and text from `imageStatusIcon` and `imageStatusText`, and put `data-aimd-cursor="deny"` (`CURSOR_ENTRY_ATTRIBUTE`) on it so that the [streaming cursor](streaming-cursor.md#cursor-entry-for-your-own-elements-370) does not sit after its label. Start image loading when the destination arrives. Give the chip the class `aimd-image-generating` and include `@ai-markdown/core/styles/image-generating.css` in the adapter's stylesheet to get the supplied look; the React, Vue and Mantine stylesheets already contain it.
+An image adapter calls `isGeneratingImage(attrs)` before rendering a thumbnail. When it returns true, take the status from `unfinishedImageStatus(streaming)` (`generating` while the message streams, `error` once it has ended), render the status chip with the icon and text from `imageStatusIcon` and `imageStatusText`, and put `data-aimd-cursor="deny"` (`CURSOR_ENTRY_ATTRIBUTE`) on it so that the [streaming cursor](streaming-cursor.md#cursor-entry-for-your-own-elements-370) does not sit after its label. Start image loading when the destination arrives. Give the chip the class `aimd-image-generating` and include `@ai-markdown/styles/image-generating.css` in the adapter's stylesheet to get the supplied look. `@ai-markdown/styles/markdown.css`, `@ai-markdown/styles/components/image.css` (and so `components.css`), Vue's `styles.css` and Mantine's `styles.css` already contain it.
 
 ### Append or rewrite
 

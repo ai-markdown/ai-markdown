@@ -11,7 +11,6 @@ const sources = {
   '@ai-markdown/code-language-detector': 'packages/code-language-detector/src/index.ts',
   '@ai-markdown/react': 'packages/react/src/index.tsx',
   '@ai-markdown/react/plugins': 'packages/react/src/plugins/index.ts',
-  '@ai-markdown/react/typography/default.css': 'packages/react/src/components/typography/variants/default.scss',
   '@ai-markdown/react-mantine': 'packages/react-mantine/src/index.tsx',
   '@ai-markdown/vue': 'packages/vue/src/index.ts',
   '@ai-markdown/vue/styles.css': 'packages/vue/src/styles.css',
@@ -20,13 +19,11 @@ const sources = {
   '@ai-markdown/react/components/code/plain': 'packages/react/src/rich/code-plain.tsx',
   '@ai-markdown/react/components/image': 'packages/react/src/rich/image.tsx',
   '@ai-markdown/react/components/table': 'packages/react/src/rich/table.tsx',
-  '@ai-markdown/react/components/styles.css': 'packages/core/styles/components.css',
   '@ai-markdown/vue/components': 'packages/vue/src/rich/index.ts',
   '@ai-markdown/vue/components/code': 'packages/vue/src/rich/code.ts',
   '@ai-markdown/vue/components/code/plain': 'packages/vue/src/rich/code-plain.ts',
   '@ai-markdown/vue/components/image': 'packages/vue/src/rich/image.ts',
   '@ai-markdown/vue/components/table': 'packages/vue/src/rich/table.ts',
-  '@ai-markdown/vue/components/styles.css': 'packages/core/styles/components.css',
 };
 /** Development resolves one source instance per package; static builds retain exports resolution. */
 export function withWorkspaceSources(config: ViteConfig, configType: string): ViteConfig {

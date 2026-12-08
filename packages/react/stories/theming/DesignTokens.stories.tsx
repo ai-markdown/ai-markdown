@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { StoryObj } from '@storybook/react-vite';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import AIMarkdown from '../../src/index';
 import { ThemedAIMarkdown } from '../_shared/ThemedAIMarkdown';
 import { Labeled, SideBySide, TokenGrid } from '@ai-markdown/storybook-kit/react/layouts';
@@ -35,7 +35,7 @@ const meta: ReactMeta = {
           'story below does exactly that, and its source is the pattern to copy.',
           '',
           `Full reference: ${docsLink('design-tokens', 'design tokens')}. The declarations`,
-          `live in [\`packages/react/src/components/typography/variants/default.scss\`](${REPO_URL}/blob/main/packages/react/src/components/typography/variants/default.scss).`,
+          `live in [\`packages/styles/tokens.css\`](${REPO_URL}/blob/main/packages/styles/tokens.css).`,
         ].join('\n'),
       },
     },

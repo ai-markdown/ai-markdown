@@ -355,7 +355,7 @@ packages/react-mantine/src/
     └── useMantineAIMarkdownMetadata.ts
 ```
 
-`packages/remark-mark-highlight` is the independently versioned remark plugin consumed by engine, the sixth public package. `packages/code-language-detector` is the independently versioned, dependency-free language detector consumed by react-mantine, the seventh public package. `packages/react/plugins` is only an export subpath.
+`packages/remark-mark-highlight` is the independently versioned remark plugin consumed by engine, the sixth public package. `packages/code-language-detector` is the independently versioned, dependency-free language detector consumed by react-mantine, the seventh public package. `packages/styles` is the CSS-only stylesheet package on the release train, the eighth public package; applications import its files directly, and the React, Vue and Mantine packages do not ship them. `packages/react/plugins` is only an export subpath.
 
 Storybook apps live in `apps/storybook-{hub,react,vue}`, with shared helpers in `tooling/storybook-kit`. Those workspaces, the corpus, benchmarks and archived prototypes are private. See [development commands](development-commands.md) for package-filtered builds and tests.
 

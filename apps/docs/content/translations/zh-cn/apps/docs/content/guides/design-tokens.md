@@ -2,7 +2,7 @@
 
 这些 `--aim-*` 设计 Token 属于 React 的排版样式表。Vue 的基础样式表和 Mantine 的呈现有各自独立的样式契约。参见 [Vue 指南](../reference/vue.md#minimal-component)和[安装配置](getting-started.md)。
 
-React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号、标题层级、颜色和数学公式的设置。覆盖这些属性即可让 Markdown 适配你的设计系统，同时保留内置的元素规则。这些变量属于 React 适配器的默认样式表；Mantine 使用自己的排版组件和限定作用域的 Mantine 变量。
+React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号、标题层级、颜色和数学公式的设置。覆盖这些属性即可让 Markdown 适配你的设计系统，同时保留内置的元素规则。这些变量声明在 `@ai-markdown/styles/tokens.css` 中，默认排版样式表 `@ai-markdown/styles/markdown.css` 包含该文件；Mantine 使用自己的排版组件和限定作用域的 Mantine 变量。
 
 大多数尺寸由实例的 `fontSize` 推导而来，因此紧凑的消息和字号更大的文章可以使用相同的比例，无需维护多份样式表。但这并不意味着所有 CSS 长度都会缩放：默认圆角使用 `rem`，若干边框和行内内边距使用像素。本指南列出各变量的实际默认值、使用它们的元素，以及决定覆盖是否生效的层叠规则。
 
@@ -260,19 +260,23 @@ React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号
 
 ## 构建产物文件分布
 
-CSS 自定义属性变量打包在以下独立样式文件中：
+CSS 自定义属性变量由 [`@ai-markdown/styles`](../../../../packages/styles/README.md) 提供，需要在 `@ai-markdown/react` 之外另行安装：
 
 ```text
-@ai-markdown/react/typography/default.css   # 仅 default 变体
-@ai-markdown/react/typography/all.css       # 所有内置变体
+@ai-markdown/styles/markdown.css           # 默认排版：tokens.css + typography.css + image-generating.css
+@ai-markdown/styles/tokens.css             # 仅变量声明
+@ai-markdown/styles/typography.css         # 读取这些变量的元素规则
+@ai-markdown/styles/image-generating.css   # 图片生成中胶囊
 ```
 
-根据应用的打包策略按需引入对应文件：
+可以整体导入默认排版，也可以用各部分自行组合：
 
 ```ts
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 // 或
-import '@ai-markdown/react/typography/all.css';
+import '@ai-markdown/styles/tokens.css';
+import '@ai-markdown/styles/typography.css';
+import '@ai-markdown/styles/image-generating.css';
 ```
 
 如果你编写了 [自定义 Typography 组件](custom-typography.md)，你也可以编写自己的 CSS 文件并在自定义根选择器上声明这些变量（或完全属于你自己的变量体系）。当你彻底替换了排版包装器时，并不强制要求复用官方的变量命名——这些变量是官方内置 `default` 变体样式表与外部样式覆盖之间专用的协同契约。
@@ -342,7 +346,7 @@ import '@ai-markdown/react/typography/all.css';
 
 ## 样式覆盖步骤
 
-1. 先行引入 React 适配器的排版 CSS 样式文件，随后再引入你自己的应用样式表。
+1. 先行引入 `@ai-markdown/styles/markdown.css`，随后再引入你自己的应用样式表。
 2. 通过组件 prop 传入有效的绝对字号值（`15`、`'15px'` 或 `'0.9375rem'`）。数值零保持为零；空字符串使用内置默认值。
 3. 在具有应用级作用域的选择器下覆盖语义化变量，避免重复编写针对基础 HTML 元素的繁复规则。
 4. 重点抽检各级标题、表格单元格、行内代码以及嵌套在引用块内的 KaTeX 数学公式的实际计算样式。
@@ -350,4 +354,4 @@ import '@ai-markdown/react/typography/all.css';
 
 根变量是通过行内样式直接注入的。普通的外部样式表规则不仅在下次 React 渲染后会失效，从初次挂载起就会立即被行内样式压制。自定义包装器必须如实透传 `style` prop 以保留该变量。详细的包装器与 Fragment 规范请参阅 [自定义排版](custom-typography.md)。
 
-维护中的源文件是 [`default.scss`](../../../../packages/react/src/components/typography/variants/default.scss)。各变量表描述的是该文件当前的默认值；并不保证每个生成的组件或调用方提供的组件都会使用每一个变量。
+维护中的源文件是定义变量的 [`tokens.css`](../../../../packages/styles/tokens.css)，以及使用这些变量的元素规则 [`typography.css`](../../../../packages/styles/typography.css)。各变量表描述的是 `tokens.css` 当前的默认值；并不保证每个生成的组件或调用方提供的组件都会使用每一个变量。

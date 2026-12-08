@@ -129,7 +129,7 @@ const components = {
 </template>
 ```
 
-如需内置的加载中和加载失败反馈，从适配器的 `/components/image` 入口注册 `MarkdownImage`，并导入 `/components/styles.css`。要翻译胶囊上的文案，可以把 `createMarkdownImage({ labels: { generating: '生成中…' } })` 注册为图片组件。它的 `placeholder` 图标选项在生成阶段同样生效。富组件在 SSR 时会输出 `.aimd-image[data-status="generating"]`。默认胶囊的类名是 `.aimd-image-generating`，由适配器自带的样式提供外观。
+如需内置的加载中和加载失败反馈，从适配器的 `/components/image` 入口注册 `MarkdownImage`，并导入 `@ai-markdown/styles/components/image.css`。要翻译胶囊上的文案，可以把 `createMarkdownImage({ labels: { generating: '生成中…' } })` 注册为图片组件。它的 `placeholder` 图标选项在生成阶段同样生效。富组件在 SSR 时会输出 `.aimd-image[data-status="generating"]`。默认胶囊的类名是 `.aimd-image-generating`，外观由 `@ai-markdown/styles/image-generating.css` 提供，`@ai-markdown/styles/markdown.css`、`@ai-markdown/styles/components/image.css` 以及 Vue 和 Mantine 的 `styles.css` 都包含它。
 
 这个标记以 `data-status` 属性的形式通过清洗器。如果 `sanitizeSchema` 不是用 `extendSanitizeSchema` 派生的，或者替换了 `img` 的白名单，该属性就会被移除，未完成的帧会渲染出一个没有 `src` 的 `img`。
 
