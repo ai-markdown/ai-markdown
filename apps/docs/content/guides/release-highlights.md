@@ -6,6 +6,42 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+## 3.8.1 — Markdown keeps its wrapping inside chat bubbles
+
+### 3.8.1
+
+This patch aligns styles, engine, core, React, Vue and Mantine at `3.8.1`. The highlight plugin stays at `1.0.6` and the code-language detector at `1.1.2`; neither is republished. No prop, default or export changes.
+
+#### Wrapping inside chat bubbles
+
+Chat hosts often give plain-text messages `white-space: pre-wrap` and `word-break: break-all`. Both properties inherit, so in 3.8.0 they reached Markdown rendered with the default typography: the newlines between blocks showed as blank lines, and ordinary words split at any character. Vue 3.8.0 had also dropped the long-word wrapping it had in 3.7.
+
+The default typography root now resets the three wrapping properties, and tables switch back to `break-word`:
+
+```css
+.aimd-typography-root {
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+.aimd-typography-root :where(table) {
+  overflow-wrap: break-word;
+}
+```
+
+- A long URL or inline-code identifier wraps even when the bubble is a `flex: 1` item or a `1fr` grid track without `min-width: 0`. `anywhere` lowers the min-content width; with `break-word`, one URL stretched a measured 320 px chat row to 1,870 px.
+- Tables keep `break-word`, so a narrow column does not split a short word such as "Default". A wide table can still be wider than a narrow bubble; give the bubble `min-width: 0` if it must never grow.
+- The Mantine `ExtraStyles` root applies the same reset in place of `word-wrap: break-word; overflow-wrap: break-word; word-break: break-word`. The deprecated `word-break: break-word` acts as `overflow-wrap: anywhere` everywhere, tables included; Mantine tables now use `break-word` like the default typography.
+- Korean applications that rely on `word-break: keep-all` can restore it after the stylesheet; see [Wrapping inside a chat bubble](custom-typography.md#wrapping-inside-a-chat-bubble). A custom typography shell without the `aimd-typography-root` class is unaffected.
+
+#### Release workflow in 3.8.1
+
+The first-publication token is no longer tied to particular tags. A manual run of the release workflow names the new package in `first_publish_package`, and only that package receives `FIRST_PUBLISH_NPM_TOKEN`; tag pushes never do. The `bootstrap_vue` input is removed.
+
+#### Verification of 3.8.1
+
+The local preflight on the release candidate passed all 24 steps; the Vue WebKit contracts ran in the pinned Playwright container because the host lacks WebKit's system libraries. It covered 3,897 unit tests (one existing todo), 266 Storybook tests, including the new pre-wrap host and flex-bubble stories in React and Vue, builds, type checks, lint/format, public API and package checks, the reused-version check, packed consumers, static and development Storybook acceptance, document lifetime checks, and Vue contracts in Chromium, Firefox and WebKit. The 40 visual regression screenshots match the 3.8.0 baselines. `check:soak-impact` reports no engine impact, so no soak campaign is required.
+
 ## 3.8.0 — One style system for React and Vue
 
 ### 3.8.0
