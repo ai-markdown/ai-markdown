@@ -268,10 +268,11 @@ React 默认排版与 React、Vue 的富组件共用 `@ai-markdown/styles/tokens
 CSS 自定义属性变量由 [`@ai-markdown/styles`](../../../../packages/styles/README.md) 提供，需要在 `@ai-markdown/react` 之外另行安装：
 
 ```text
-@ai-markdown/styles/markdown.css           # 默认排版：tokens.css + typography.css + image-generating.css
+@ai-markdown/styles/markdown.css           # 默认排版：tokens.css + typography.css + image-generating.css + cursor.css
 @ai-markdown/styles/tokens.css             # 仅变量声明
 @ai-markdown/styles/typography.css         # 读取这些变量的元素规则
 @ai-markdown/styles/image-generating.css   # 图片生成中胶囊
+@ai-markdown/styles/cursor.css             # 默认流式光标
 ```
 
 可以整体导入默认排版，也可以用各部分自行组合：
@@ -282,6 +283,7 @@ import '@ai-markdown/styles/markdown.css';
 import '@ai-markdown/styles/tokens.css';
 import '@ai-markdown/styles/typography.css';
 import '@ai-markdown/styles/image-generating.css';
+import '@ai-markdown/styles/cursor.css';
 ```
 
 自定义排版可以独立定义正文规则。内置富组件各自在根元素上选择变量，使用自定义排版时也能独立工作。

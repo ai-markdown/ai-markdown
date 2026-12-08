@@ -37,7 +37,8 @@ export interface AIMarkdownProps {
   /** A tag set to `undefined` is not overridden and keeps its default. */
   components?: Readonly<Record<string, Component | undefined>> | undefined;
   metadata?: unknown;
-  streamingCursor?: boolean | undefined;
+  /** Cursor shell mounted while streaming. Omit to leave the cursor off. */
+  streamingCursor?: Component | undefined;
 }
 export interface AIMarkdownDocumentsProps {
   /** Default `true`. Orphan policy for every chunk in this scope; it wins

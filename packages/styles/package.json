@@ -13,6 +13,7 @@
   ],
   "exports": {
     "./markdown.css": "./markdown.css",
+    "./cursor.css": "./cursor.css",
     "./tokens.css": "./tokens.css",
     "./typography.css": "./typography.css",
     "./image-generating.css": "./image-generating.css",

@@ -532,6 +532,7 @@ const components: AIMarkdownCustomComponents = {
 
 ```tsx
 import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
 
 <AIMarkdown
   content={accumulatedMarkdown}
@@ -539,6 +540,8 @@ import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
   streamingCursor={AIMarkdownStreamingCursor}
 />;
 ```
+
+默认光标是闪烁的圆点。内容连续五秒没有变动时，圆点会变为旋转的圆环，内容再次变动时恢复为圆点。即使不导入 `@ai-markdown/styles/markdown.css` 或 `@ai-markdown/styles/cursor.css`，圆点和停顿时的圆环也会静态显示。导入任一样式表即可启用动画。
 
 光标必须独立于源文本之外。向 Markdown 源码末尾追加装饰性光标字符会破坏帧与帧之间的纯追加关系，并可能损坏代码或数学公式源码。内置光标采用 DOM 浮层定位，并在代码（行内代码或代码块）、数学公式及图片等不支持的尾部状态下主动隐去；未完成的图片与已完成的图片一样隐藏光标。自定义组件可以通过 [`data-aimd-cursor`](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370) 声明光标能否进入它的元素。
 

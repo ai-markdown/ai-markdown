@@ -22,12 +22,13 @@ npm install @ai-markdown/styles
 
 | Export                                     | Contents                                                                                                                                                               |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ai-markdown/styles/markdown.css`         | The default typography in one import: `tokens.css`, `typography.css` and `image-generating.css`.                                                                       |
+| `@ai-markdown/styles/markdown.css`         | The default typography in one import: `tokens.css`, `typography.css`, `image-generating.css` and `cursor.css`.                                                         |
 | `@ai-markdown/styles/tokens.css`           | Shared design tokens: sizes, spacing and fonts on `[data-aimd-variant="default"]`, colors on `[data-aimd-color-scheme="light"]` and `[data-aimd-color-scheme="dark"]`. |
 | `@ai-markdown/styles/typography.css`       | The element rules (headings, paragraphs, lists, tables, code and the rest) on `.aimd-typography-root`. They read the tokens and declare none of their own.             |
 | `@ai-markdown/styles/image-generating.css` | The `.aimd-image-generating` chip shown while an image is still being generated.                                                                                       |
+| `@ai-markdown/styles/cursor.css`           | Blink, spin, transitions and reduced-motion styles for the React and Vue streaming cursor.                                                                             |
 
-Import `markdown.css` for the default typography. Import the three pieces separately when you compose your own typography, for example your own tokens with the default element rules.
+The cursor is opt-in in both React and Vue. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them. Import `markdown.css` to include the default typography. Import individual stylesheets when you compose your own typography, for example your own tokens with the default element rules.
 
 ## Components
 

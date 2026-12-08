@@ -26,16 +26,16 @@ AI Markdown 支持在 React 19 或 Vue 3.5 中渲染累积的 Markdown 内容。
 
 ## 选择包
 
-| 包                                    | 直接安装的场景                                                            | 公开入口                                                                                                                                                                                           |
-| ------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ai-markdown/react`                  | 构建 React 应用                                                           | 根入口、`/plugins`                                                                                                                                                                                 |
-| `@ai-markdown/vue`                    | 构建 Vue 3.5 应用                                                         | 根入口、`/styles.css`                                                                                                                                                                              |
-| `@ai-markdown/react-mantine`          | 为 React 添加 Mantine 9 排版样式、代码高亮与 Mermaid 图表                 | 根入口、`/styles.css`                                                                                                                                                                              |
-| `@ai-markdown/core`                   | 构建需要会话管理、执行规划与跨文档协调的框架适配器                        | 根入口                                                                                                                                                                                             |
-| `@ai-markdown/engine`                 | 构建适配器或纯字符串 / AST 语法处理流水线                                 | 根入口                                                                                                                                                                                             |
-| `@ai-markdown/styles`                 | 导入默认排版或富组件样式表（无论使用哪个框架包），或构建适配器            | `/markdown.css`、`/tokens.css`、`/typography.css`、`/image-generating.css`、`/components.css`、`/components/code.css`、`/components/table.css`、`/components/image.css`、`/components/diagram.css` |
-| `@ai-markdown/remark-mark-highlight`  | 为独立的 unified 处理流水线添加 `==mark==` 语法                           | 根入口                                                                                                                                                                                             |
-| `@ai-markdown/code-language-detector` | 在 Mantine 集成之外检测未标注语言的代码，或把围栏语言名映射为高亮器的写法 | 根入口                                                                                                                                                                                             |
+| 包                                    | 直接安装的场景                                                            | 公开入口                                                                                                                                                                                                          |
+| ------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@ai-markdown/react`                  | 构建 React 应用                                                           | 根入口、`/plugins`                                                                                                                                                                                                |
+| `@ai-markdown/vue`                    | 构建 Vue 3.5 应用                                                         | 根入口、`/styles.css`                                                                                                                                                                                             |
+| `@ai-markdown/react-mantine`          | 为 React 添加 Mantine 9 排版样式、代码高亮与 Mermaid 图表                 | 根入口、`/styles.css`                                                                                                                                                                                             |
+| `@ai-markdown/core`                   | 构建需要会话管理、执行规划与跨文档协调的框架适配器                        | 根入口                                                                                                                                                                                                            |
+| `@ai-markdown/engine`                 | 构建适配器或纯字符串 / AST 语法处理流水线                                 | 根入口                                                                                                                                                                                                            |
+| `@ai-markdown/styles`                 | 导入默认排版或富组件样式表（无论使用哪个框架包），或构建适配器            | `/markdown.css`、`/tokens.css`、`/typography.css`、`/cursor.css`、`/image-generating.css`、`/components.css`、`/components/code.css`、`/components/table.css`、`/components/image.css`、`/components/diagram.css` |
+| `@ai-markdown/remark-mark-highlight`  | 为独立的 unified 处理流水线添加 `==mark==` 语法                           | 根入口                                                                                                                                                                                                            |
+| `@ai-markdown/code-language-detector` | 在 Mantine 集成之外检测未标注语言的代码，或把围栏语言名映射为高亮器的写法 | 根入口                                                                                                                                                                                                            |
 
 每个包均提供公开的 `/package.json`。应用只能导入公开导出的入口路径；不支持直接从 `src/` 或内部 `dist/` 路径导入。`@ai-markdown/react/plugins` 是 React 包的子路径导出，并非需要单独安装的独立包。Vue 则直接从根入口导出密封插件。
 
@@ -71,20 +71,22 @@ React 适配器要求 React 与 React DOM 19。Vue 要求 `^3.5.0`；Mantine 集
 
 ## React 与 Vue 的 API 差异
 
-| 任务                  | React / React Mantine                                             | Vue                                                                       |
-| --------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| 传入当前源文本        | `content={content}`                                               | `:content="content"`                                                      |
-| 声明生产端状态        | `streaming={streaming}`                                           | `:streaming="streaming"`                                                  |
-| 选择引擎功能插件      | 从 `@ai-markdown/react/plugins` 导出的清单中选择                  | 从 `@ai-markdown/vue` 导出的清单中选择                                    |
-| 替换 HTML 元素渲染    | `customComponents` 映射（React 组件）                             | `components` 映射或具名元素插槽；插槽优先                                 |
-| 读取元数据与流式状态  | `useAIMarkdownMetadata`、`useAIMarkdownState`                     | 映射到组件 props 或插槽上下文                                             |
-| 定制包装器样式        | `Typography`、`ExtraStyles`、`fontSize`、`variant`、`colorScheme` | 基础 CSS 与包装器 `class` / `style`                                       |
-| 显示流式光标          | 通过 `streamingCursor={AIMarkdownStreamingCursor}` 显式启用       | 默认启用；可通过 `:streaming-cursor="false"` 关闭；支持 `cursor` 插槽定制 |
-| 平滑流式展示          | `AIMarkdownSmoothStream`、接收当前配置对象的 Hooks                | `AIMarkdownSmoothStream`、接收实时 getter 的 setup 组合式函数             |
-| 自定义平滑等待状态 UI | `waiting` prop                                                    | `waiting` 插槽                                                            |
-| 共享引用上下文        | 使用 React 的 `AIMarkdownDocuments` 并传入显式 `documentId`       | 使用 Vue 的 `AIMarkdownDocuments` 并传入显式 `document-id`                |
-| 保留孤立引用定义      | 渲染器 prop 与文档 Provider 策略                                  | 渲染器 prop（默认 `false`）与 `AIMarkdownDocuments` 策略（默认 `true`）   |
-| 切换块级渲染缓存      | `blockMemo` prop                                                  | 无 `blockMemo` prop                                                       |
+| 任务                  | React / React Mantine                                             | Vue                                                                     |
+| --------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 传入当前源文本        | `content={content}`                                               | `:content="content"`                                                    |
+| 声明生产端状态        | `streaming={streaming}`                                           | `:streaming="streaming"`                                                |
+| 选择引擎功能插件      | 从 `@ai-markdown/react/plugins` 导出的清单中选择                  | 从 `@ai-markdown/vue` 导出的清单中选择                                  |
+| 替换 HTML 元素渲染    | `customComponents` 映射（React 组件）                             | `components` 映射或具名元素插槽；插槽优先                               |
+| 读取元数据与流式状态  | `useAIMarkdownMetadata`、`useAIMarkdownState`                     | 映射到组件 props 或插槽上下文                                           |
+| 定制包装器样式        | `Typography`、`ExtraStyles`、`fontSize`、`variant`、`colorScheme` | 基础 CSS 与包装器 `class` / `style`                                     |
+| 显示流式光标          | 通过 `streamingCursor={AIMarkdownStreamingCursor}` 显式启用       | 通过 `:streaming-cursor="AIMarkdownStreamingCursor"` 显式启用           |
+| 平滑流式展示          | `AIMarkdownSmoothStream`、接收当前配置对象的 Hooks                | `AIMarkdownSmoothStream`、接收实时 getter 的 setup 组合式函数           |
+| 自定义平滑等待状态 UI | `waiting` prop                                                    | `waiting` 插槽                                                          |
+| 共享引用上下文        | 使用 React 的 `AIMarkdownDocuments` 并传入显式 `documentId`       | 使用 Vue 的 `AIMarkdownDocuments` 并传入显式 `document-id`              |
+| 保留孤立引用定义      | 渲染器 prop 与文档 Provider 策略                                  | 渲染器 prop（默认 `false`）与 `AIMarkdownDocuments` 策略（默认 `true`） |
+| 切换块级渲染缓存      | `blockMemo` prop                                                  | 无 `blockMemo` prop                                                     |
+
+即使不导入 `@ai-markdown/styles/markdown.css` 或 `@ai-markdown/styles/cursor.css`，圆点和停顿时的圆环也会静态显示。导入任一样式表即可启用动画。
 
 两个适配器在客户端均默认启用增量解析。两者均接受 `enginePlugins`、`contentPreprocessors`、`sanitizeSchema` 与 `urlTransform`，但仅共享文档中明确规范的通用契约，并不保证所有 props 及默认值完全一致。在配置发生实际变更前，请保持插件数组和策略对象的引用稳定。传入自定义插件数组会整体替换已启用的插件集合，而不是在默认 remark 插件列表后追加任意插件。
 

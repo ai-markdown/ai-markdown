@@ -108,7 +108,7 @@ interface CursorSmokeProps {
    *  or hold the stream open forever to observe stall behavior (false). */
   finish: boolean;
   /** Append one extra chunk N ms after the indicator first reports
-   *  `data-stalled` (stall recovery). Reactive rather than wall-clock —
+   *  the stalled state (stall recovery). Reactive rather than wall-clock —
    *  scheduling from stream end raced the 5 s stall timer under load. */
   appendAfterStallMs?: number;
   /** Text direction of the content container. */
@@ -200,14 +200,19 @@ function CursorSmoke({
     let timer: ReturnType<typeof setTimeout> | null = null;
     const observer = new MutationObserver(() => {
       if (appendedRef.current || timer) return;
-      if (host.querySelector('[data-aimd-streaming-indicator][data-stalled]')) {
+      if (host.querySelector('[data-aimd-streaming-indicator="stalled"]')) {
         timer = setTimeout(() => {
           appendedRef.current = true;
           setContent((c) => `${c} resumed tail.`);
         }, appendAfterStallMs);
       }
     });
-    observer.observe(host, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-stalled'] });
+    observer.observe(host, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['data-aimd-streaming-indicator'],
+    });
     return () => {
       observer.disconnect();
       if (timer) clearTimeout(timer);
@@ -341,19 +346,17 @@ export const StallShape: Story = {
     await waitFor(
       () => {
         const el = indicatorIn(canvasElement);
-        if (!el?.hasAttribute('data-stalled')) throw new Error('not stalled yet');
+        if (el?.dataset.aimdStreamingIndicator !== 'stalled') throw new Error('not stalled yet');
       },
       { timeout: 12_000 }
     );
     const stalledIndicator = indicatorIn(canvasElement)!;
-    const ring = stalledIndicator.querySelector<HTMLElement>('[data-aimd-streaming-indicator-ring]');
-    expect(ring).not.toBeNull();
-    expect(ring!.style.animation).toContain('spin');
-    // Fade and scale live on the ring GROUP (the parent), so the top
-    // segment's spin never competes for `transform`.
-    const ringGroup = ring!.parentElement as HTMLElement;
-    expect(ringGroup.style.opacity).toBe('1');
-    expect(ringGroup.style.transform).toBe('scale(1)');
+    const ring = stalledIndicator.querySelector<HTMLElement>('.aimd-cursor-ring')!;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    expect(getComputedStyle(ring.querySelector('.aimd-cursor-accent')!).animationName).toBe(
+      reduced ? 'none' : 'aimd-cursor-spin'
+    );
+    await waitFor(() => expect(getComputedStyle(ring).opacity).toBe('1'));
   },
 };
 
@@ -366,7 +369,7 @@ export const StallRecovery: Story = {
     await waitFor(
       () => {
         const el = indicatorIn(canvasElement);
-        if (!el?.hasAttribute('data-stalled')) throw new Error('not stalled yet');
+        if (el?.dataset.aimdStreamingIndicator !== 'stalled') throw new Error('not stalled yet');
       },
       { timeout: 12_000 }
     );
@@ -374,7 +377,7 @@ export const StallRecovery: Story = {
       () => {
         const el = indicatorIn(canvasElement);
         if (!el) throw new Error('indicator disappeared during recovery');
-        if (el.hasAttribute('data-stalled')) throw new Error('still stalled after content resumed');
+        if (el.dataset.aimdStreamingIndicator !== 'streaming') throw new Error('still stalled after content resumed');
       },
       { timeout: 5_000 }
     );
@@ -414,10 +417,7 @@ export const RtlFollow: Story = {
   },
 };
 
-export const StyleDedup: Story = {
-  // Three concurrent instances must share ONE injected keyframes tag in
-  // document.head (useInsertionEffect dedup) — previously each indicator
-  // rendered its own inline <style> duplicate.
+export const ConcurrentCursors: Story = {
   render: () => (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
       <CursorSmoke payload="First instance streaming plain prose." finish={false} />
@@ -428,15 +428,15 @@ export const StyleDedup: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(
       () => {
-        const count = canvasElement.querySelectorAll('[data-aimd-streaming-indicator]').length;
-        if (count < 3) throw new Error(`only ${count}/3 indicators visible yet`);
+        const dots = canvasElement.querySelectorAll('.aimd-cursor-dot');
+        expect(dots).toHaveLength(3);
+        for (const dot of dots) {
+          expect(dot.getBoundingClientRect().width).toBeGreaterThan(0);
+          expect(getComputedStyle(dot).backgroundColor).toBe(getComputedStyle(dot).color);
+        }
       },
       { timeout: 10_000 }
     );
-    const styleTags = document.head.querySelectorAll('style[data-aimd-streaming-cursor-style]');
-    expect(styleTags.length).toBe(1);
-    // And none of the instances renders an inline duplicate anymore.
-    expect(canvasElement.querySelectorAll('style[data-aimd-streaming-cursor-style]').length).toBe(0);
   },
 };
 

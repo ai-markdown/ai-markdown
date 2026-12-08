@@ -345,7 +345,7 @@ for (const name of ${JSON.stringify(componentStylesheets)}) assert(require.resol
 // the exports map, and the relative import inside one resolves on disk.
 const stylesProbe = `
 const fs = require('node:fs'), path = require('node:path');
-const stylesheets = ['markdown', 'tokens', 'typography', 'image-generating', 'components', 'components/code', 'components/table', 'components/image', 'components/diagram'];
+const stylesheets = ['markdown', 'cursor', 'tokens', 'typography', 'image-generating', 'components', 'components/code', 'components/table', 'components/image', 'components/diagram'];
 for (const name of stylesheets) {
   const file = require.resolve('@ai-markdown/styles/' + name + '.css');
   // Every relative import inside a stylesheet has to be in the tarball.

@@ -16,7 +16,7 @@ Vue 3 Markdown rendering built on the framework-independent `@ai-markdown/core` 
 Install the stable release:
 
 ```bash
-pnpm add @ai-markdown/vue vue@^3.5.0 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
 ```
 
 See [Getting started](https://ai-markdown.github.io/docs/guides/getting-started/) for the package map and React/Vue API differences. The Vue package exposes its helpers from the root; it has no `/plugins` entry or React typography variants.
@@ -40,7 +40,7 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 
 Pass the **complete accumulated Markdown string**. Append decoded network data to your application state; the renderer does not own Fetch, SSE framing, UTF-8 decoding, cancellation or retries. Replacing the string is supported and invalidates retained parsing when necessary. `streaming` controls UI state; it is not the switch that enables incremental parsing.
 
-`styles.css` provides a small base stylesheet, including code overflow, tables and cursor animation. It is optional when the application supplies its own presentation. KaTeX CSS is separate. The renderer never uses `v-html` or `innerHTML` to insert the Markdown result.
+`styles.css` provides a small base stylesheet, including code overflow and tables. It is optional when the application supplies its own presentation. KaTeX CSS is separate. The renderer never uses `v-html` or `innerHTML` to insert the Markdown result.
 
 ## Component props
 
@@ -58,7 +58,7 @@ Pass the **complete accumulated Markdown string**. Append decoded network data t
 | `urlTransform`             | Safe default transform   | Final attribute-specific URL policy after sanitization                                                                                                                                                                     |
 | `components`               | `{}`                     | Tag-to-Vue-component mapping                                                                                                                                                                                               |
 | `metadata`                 | `undefined`              | Application-owned value passed to mapped components and scoped element slots                                                                                                                                               |
-| `streamingCursor`          | `true`                   | Enable the cursor while streaming; custom rendering uses the `cursor` slot                                                                                                                                                 |
+| `streamingCursor`          | —                        | Component to mount while streaming. Pass `AIMarkdownStreamingCursor` or a shell bound to a custom indicator.                                                                                                               |
 
 Root attributes such as `class`, `id` and `style` fall through to the wrapper. The wrapper establishes a relative positioning context for the cursor. Supplying a different `position` style can change that geometry.
 
@@ -135,7 +135,7 @@ Inside `AIMarkdownDocuments`, explicitly named smooth chunks share a turn-taking
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { AIMarkdownSmoothStream } from '@ai-markdown/vue';
+import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
 
 const content = ref('');
 const finished = ref(false);
@@ -143,9 +143,14 @@ const finished = ref(false);
 </script>
 
 <template>
-  <AIMarkdownSmoothStream :content="content" :streaming="!finished" pacing="responsive" document-id="answer-1">
+  <AIMarkdownSmoothStream
+    :content="content"
+    :streaming="!finished"
+    :streaming-cursor="AIMarkdownStreamingCursor"
+    pacing="responsive"
+    document-id="answer-1"
+  >
     <template #waiting><span>Waiting for the previous section…</span></template>
-    <template #cursor><span>▍</span></template>
   </AIMarkdownSmoothStream>
 </template>
 ```
@@ -185,19 +190,20 @@ Controllers and watchers are created on mount and released on unmount. Initial/S
 
 ## Slots and context types
 
-| Slot                                         | Context and behavior                                                                                                                               |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An HTML element name such as `strong` or `a` | Receives `MarkdownElementContext`; takes precedence over the matching `components` entry                                                           |
-| `cursor`                                     | Receives `{ streaming: true }`; supplies content inside the measured cursor shell while the renderer is streaming and `streamingCursor` is enabled |
-| `waiting`                                    | Smooth component only; no slot props; replaces the renderer while document turn-taking is pending                                                  |
+| Slot                                         | Context and behavior                                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| An HTML element name such as `strong` or `a` | Receives `MarkdownElementContext`; takes precedence over the matching `components` entry          |
+| `waiting`                                    | Smooth component only; no slot props; replaces the renderer while document turn-taking is pending |
 
-`MarkdownElementContext` contains `node` (the render-owned HAST element), `properties` (sanitized element properties), `children` (converted Vue children), `streaming` (boolean), and `metadata` (unknown application data). It is the element-slot contract, not the cursor-slot contract.
+`MarkdownElementContext` contains `node` (the render-owned HAST element), `properties` (sanitized element properties), `children` (converted Vue children), `streaming` (boolean), and `metadata` (unknown application data).
 
 `MarkdownComponents` is a read-only tag-to-Vue-component map. The `components` prop also accepts entries set to `undefined`, which keep the default rendering of that tag. Mapped components receive element attributes, plus whichever of `node`, `streaming` and `metadata` they declare as props, with converted children in their default slot. `MarkdownElementSlot` is a function from `MarkdownElementContext` to a Vue child value. See [custom rendering](../guides/vue-customization.md) for complete examples.
 
 `AIMarkdownDocuments` accepts its default slot and renders a fragment. Its one prop, `preserveOrphanReferences` (`AIMarkdownDocumentsProps`, default `true`), is the orphan policy for every chunk under it and wins over each chunk's own prop; see [Multiple chunks in one document](#multiple-chunks-in-one-document). It owns the document scope, rather than adding a layout element.
 
 ## Cursor behavior
+
+The cursor is opt-in in both React and Vue. In Vue, pass `:streaming-cursor="AIMarkdownStreamingCursor"` to show the default indicator while streaming. The default cursor blinks as a dot. After five seconds without content mutations it becomes a spinning ring, then returns to a dot when content changes. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them.
 
 The cursor measures the final visible prose text using DOM ranges and follows content mutation, resizing and scrolling. Code, math, image and unsupported element tails hide it rather than anchoring to an earlier paragraph. An unfinished image hides it like a finished one: its "Generating…" pill declares `data-aimd-cursor="deny"`. Shared `deriveTailSignal` identifies invisible link definitions and footnote-definition tails; a footnote cursor is shown only when its actual footer is in this component. Observers and animation frames are released on unmount. The default animation respects reduced motion.
 
@@ -218,7 +224,7 @@ const components: MarkdownComponents = {
 };
 ```
 
-The exported `AIMarkdownStreamingCursor` has no declared custom props. Its default slot supplies the indicator, falling back to `▍`. It measures its direct parent and renders an absolutely positioned, `aria-hidden` shell. Prefer the renderer's `cursor` slot, which keeps the component inside the correct measurement root and supplies the tail markers. If mounting the cursor directly, your wrapper owns its placement and mount/unmount condition; the standalone component does not read a `streaming` prop.
+The shell accepts an `indicator` component of type `AIMarkdownStreamingIndicatorComponent`. It passes the indicator `height` and `width` in pixels and `lastMutationAt`, the latest content mutation timestamp on the `performance.now()` clock. The prop types are `AIMarkdownStreamingCursorProps` and `AIMarkdownStreamingIndicatorProps`. See the [custom indicator example](../guides/streaming-cursor.md#custom-indicators).
 
 ## API and distribution
 

@@ -22,18 +22,19 @@ contracts. General examples read the same corpus documents across renderers.
 Vue 3.5+ renders real VNodes. Pass the complete accumulated Markdown string to
 `AIMarkdown`; the application owns fetching, transport decoding and cancellation.
 Use `AIMarkdownDocuments` to coordinate related chunks. Use `AIMarkdownSmoothStream`
-or `useSmoothStream` for paced reveal.
+or `useSmoothStream` for paced reveal. The cursor is opt-in in both React and Vue. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them.
 
 ```vue
 <script setup lang="ts">
-import AIMarkdown from '@ai-markdown/vue';
+import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
 import '@ai-markdown/vue/styles.css';
+import '@ai-markdown/styles/cursor.css';
 import 'katex/dist/katex.min.css';
 defineProps<{ content: string; streaming: boolean }>();
 </script>
 
 <template>
-  <AIMarkdown :content="content" :streaming="streaming" />
+  <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="AIMarkdownStreamingCursor" />
 </template>
 ```
 

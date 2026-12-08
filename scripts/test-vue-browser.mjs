@@ -43,7 +43,13 @@ try {
     logLevel: 'silent',
   });
   const source = await readFile(bundle);
-  const css = await readFile('packages/vue/dist/styles.css');
+  const css = (
+    await Promise.all(
+      ['@ai-markdown/vue/styles.css', '@ai-markdown/styles/cursor.css'].map((id) =>
+        readFile(vueRequire.resolve(id), 'utf8')
+      )
+    )
+  ).join('\n');
   server = createServer((req, res) => {
     res.setHeader(
       'Content-Type',
@@ -114,12 +120,13 @@ try {
   await page.evaluate(() => window.vueProbe.update({ show: true, doc: 'other' }));
   await page.waitForFunction(() => document.querySelector('#reference a[href="https://example.com/two"]'));
   assert((await page.locator('#reference [data-footnote-ref]').getAttribute('href')).includes('other'));
+  assert.equal(await page.locator('#custom [data-aimd-streaming-cursor]').count(), 1);
   await page.evaluate(() => window.vueProbe.update({ streaming: false, code: '```ts\nsecond\n```' }));
   await page.waitForFunction(
     () => document.querySelector('#custom output')?.getAttribute('data-streaming') === 'false'
   );
   assert((await page.locator('#custom output').innerText()).includes('second'));
-  assert.equal(await page.locator('#custom .aimd-vue-cursor').count(), 0);
+  assert.equal(await page.locator('#custom [data-aimd-streaming-cursor]').count(), 0);
   await page.evaluate(() =>
     window.vueProbe.update({ smooth: 'seed followed by an animated tail 👩‍💻', producing: true })
   );
@@ -133,14 +140,14 @@ try {
   await page.evaluate(() => window.vueProbe.update({ firstDone: true }));
   await page.waitForFunction(() => document.querySelector('#queue-second')?.textContent === 'second chunk');
   await page.waitForFunction(
-    () => document.querySelector('#cursor-probe .aimd-vue-cursor')?.style.visibility === 'visible'
+    () => document.querySelector('#cursor-probe [data-aimd-streaming-cursor]')?.style.visibility === 'visible'
   );
   await page.waitForFunction(
     () => document.querySelector('#math-link a')?.getAttribute('href') === 'https://example.com/math'
   );
   assert.equal(await page.locator('#math-ghost').innerText(), 'body[^a]', 'math text must not create a ghost footnote');
   assert.equal(await page.locator('#math-ghost [data-footnote-ref]').count(), 0);
-  const cursor = await page.locator('#cursor-probe .aimd-vue-cursor').boundingBox();
+  const cursor = await page.locator('#cursor-probe [data-aimd-streaming-cursor]').boundingBox();
   const paragraph = await page.locator('#cursor-probe p').boundingBox();
   assert(
     cursor && paragraph && Math.abs(cursor.y - paragraph.y) < paragraph.height,
@@ -149,7 +156,7 @@ try {
   for (const mode of ['ltr', 'rtl', 'scaled']) {
     const selector = `#cursor-border-${mode}`;
     await page.waitForFunction(
-      (selector) => document.querySelector(`${selector} .aimd-vue-cursor`)?.style.visibility === 'visible',
+      (selector) => document.querySelector(`${selector} [data-aimd-streaming-cursor]`)?.style.visibility === 'visible',
       selector
     );
     const offset = await page.locator(selector).evaluate((root) => {
@@ -158,7 +165,7 @@ try {
       range.setStart(text, text.textContent.length - 1);
       range.setEnd(text, text.textContent.length);
       const tail = range.getBoundingClientRect();
-      const marker = root.querySelector('.aimd-vue-cursor').getBoundingClientRect();
+      const marker = root.querySelector('[data-aimd-streaming-cursor]').getBoundingClientRect();
       const rtl = window.getComputedStyle(root).direction === 'rtl';
       return { x: rtl ? marker.right - tail.left : marker.left - tail.right, y: marker.top - tail.top };
     });
@@ -169,11 +176,11 @@ try {
   }
   await page.evaluate(() => window.vueProbe.update({ cursor: '[hidden]: https://example.com' }));
   await page.waitForFunction(
-    () => document.querySelector('#cursor-probe .aimd-vue-cursor')?.style.visibility === 'hidden'
+    () => document.querySelector('#cursor-probe [data-aimd-streaming-cursor]')?.style.visibility === 'hidden'
   );
   await page.evaluate(() => window.vueProbe.update({ cursor: '```ts\ncode tail\n```' }));
   assert.equal(
-    await page.locator('#cursor-probe .aimd-vue-cursor').evaluate((node) => node.style.visibility),
+    await page.locator('#cursor-probe [data-aimd-streaming-cursor]').evaluate((node) => node.style.visibility),
     'hidden'
   );
   // Deep raw HTML: thousands of nested <div> tags exceed the engine's

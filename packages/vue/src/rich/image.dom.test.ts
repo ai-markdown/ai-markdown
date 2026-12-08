@@ -26,7 +26,7 @@ afterEach(() => {
 const one = (name: string) => `![${name}](https://example.test/p/${name}.png)`;
 const components = { img: MarkdownImage };
 const markdown = (content: string, props: Record<string, unknown> = {}) =>
-  h(AIMarkdown, { content, streamingCursor: false, components, ...props });
+  h(AIMarkdown, { content, components, ...props });
 
 const show = async (render: () => VNode | VNode[]) => {
   const scope = (container = document.createElement('div'));

@@ -20,17 +20,3 @@
   border: 1px solid currentColor;
   padding: 0.35em 0.65em;
 }
-.aimd-vue-cursor {
-  display: inline-block;
-  animation: aimd-vue-blink 1s step-end infinite;
-}
-@keyframes aimd-vue-blink {
-  50% {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .aimd-vue-cursor {
-    animation: none;
-  }
-}

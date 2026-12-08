@@ -18,7 +18,7 @@ const meta: Meta<typeof AIMarkdown> = {
   title: 'Streaming/Streaming Images',
   component: AIMarkdown,
   tags: ['autodocs'],
-  args: { content: GENERATING_IMAGE, contentPreprocessors: preprocessors, streaming: true, streamingCursor: false },
+  args: { content: GENERATING_IMAGE, contentPreprocessors: preprocessors, streaming: true },
   render: (args) => ({ setup: () => () => h(AIMarkdown, args) }),
 };
 export default meta;
@@ -50,7 +50,6 @@ export const StreamReplay: Story = {
         h(AIMarkdown, {
           content: content.value,
           streaming: content.value !== COMPLETED_IMAGE,
-          streamingCursor: false,
           contentPreprocessors: preprocessors,
         }),
       ];

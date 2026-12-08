@@ -171,7 +171,6 @@ export const ImageGenerating: StoryObj<typeof AIMarkdown> = {
   args: {
     content: GENERATING_IMAGE,
     streaming: true,
-    streamingCursor: false,
     contentPreprocessors: [createRemendPreprocessor()],
   },
   render: (args, { globals }) => ({
@@ -190,7 +189,6 @@ export const BuiltinGeneratingIcons: StoryObj<typeof AIMarkdown> = {
   args: {
     content: GENERATING_IMAGE,
     streaming: true,
-    streamingCursor: false,
     contentPreprocessors: [createRemendPreprocessor()],
   },
   render: (args) => ({

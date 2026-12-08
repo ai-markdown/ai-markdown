@@ -3,7 +3,7 @@ import { LINKS } from '@ai-markdown/storybook-kit/common/corpus';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { defineComponent, h, ref } from 'vue';
-import AIMarkdown, { type MarkdownElementContext } from '../../src';
+import AIMarkdown, { AIMarkdownStreamingCursor, type MarkdownElementContext } from '../../src';
 const meta: Meta = {
   title: 'Customization/Metadata',
   tags: ['autodocs'],
@@ -67,7 +67,16 @@ export const ReactiveContext: Story = {
             h(
               ComparisonPanel,
               { label: 'Component mapping' },
-              { default: () => h(AIMarkdown, { content: LINKS, metadata, streaming, components: { a: ContextLink } }) }
+              {
+                default: () =>
+                  h(AIMarkdown, {
+                    content: LINKS,
+                    metadata,
+                    streaming,
+                    streamingCursor: AIMarkdownStreamingCursor,
+                    components: { a: ContextLink },
+                  }),
+              }
             ),
             h(
               ComparisonPanel,
@@ -76,7 +85,7 @@ export const ReactiveContext: Story = {
                 default: () =>
                   h(
                     AIMarkdown,
-                    { content: LINKS, metadata, streaming },
+                    { content: LINKS, metadata, streaming, streamingCursor: AIMarkdownStreamingCursor },
                     {
                       a: (context: MarkdownElementContext) =>
                         h(

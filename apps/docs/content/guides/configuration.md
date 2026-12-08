@@ -29,7 +29,7 @@ The plugin catalog accepts only the shipped objects. Arbitrary remark/rehype plu
 
 ## Check the scope before overriding
 
-`streaming` describes the producer; it is not the switch for incremental parsing. React's cursor is opt-in, while Vue's is enabled by default. React typography props and hooks do not apply to Vue.
+`streaming` describes the producer; it is not the switch for incremental parsing. The cursor is opt-in in both React and Vue. React typography props and hooks do not apply to Vue.
 
 URL transformation runs after sanitization. A custom component must also apply the application's output policy to URLs or HTML it creates. Follow [Links and HTML safety](url-sanitization.md) before changing either stage.
 

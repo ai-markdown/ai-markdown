@@ -18,10 +18,8 @@ const mount = (pre: Component = MarkdownCodeBlock) => {
   const scope = (container = document.createElement('div'));
   document.body.append(scope);
   const content = ref('');
-  // The cursor needs ResizeObserver, which jsdom does not have.
   app = createApp({
-    render: () =>
-      h(AIMarkdown, { content: content.value, streaming: true, streamingCursor: false, components: { pre } }),
+    render: () => h(AIMarkdown, { content: content.value, streaming: true, components: { pre } }),
   });
   app.mount(scope);
   const render = async (next: string) => {
@@ -79,7 +77,7 @@ describe('a code block that streams in mid-line chunks', () => {
     document.body.append(scope);
     const state = ref({ documentId: 'first', content: '```demo\nimport a\n```' });
     app = createApp({
-      render: () => h(AIMarkdown, { ...state.value, streamingCursor: false, components: { pre } }),
+      render: () => h(AIMarkdown, { ...state.value, components: { pre } }),
     });
     app.mount(scope);
     await nextTick();
@@ -256,7 +254,6 @@ test('hydrates a preloaded mutable adapter and preserves its session across Mark
       h(AIMarkdown, {
         content: '```tsx\n' + body.value,
         streaming: streaming.value,
-        streamingCursor: false,
         components: { pre },
       }),
   };

@@ -108,7 +108,6 @@ const Demo = defineComponent({
             key: document.value,
             content: diagramFence(streaming.value ? source.value.slice(0, length.value) : source.value),
             streaming: streaming.value,
-            streamingCursor: false,
             components: { pre: Block.value },
           }),
         ]

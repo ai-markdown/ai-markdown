@@ -14,7 +14,6 @@ import { provideDocumentInfo, useDocumentScope } from './documents';
 import { useMarkdownChunk } from './useMarkdownChunk';
 import { deriveTailSignal } from '@ai-markdown/core';
 import { omitUndefined } from '@ai-markdown/core/components';
-import { AIMarkdownStreamingCursor } from './cursor';
 import { createTreeRenderer, renderTree } from './render';
 import { stableComputed } from './stable';
 import type { AIMarkdownProps, MarkdownComponents } from './types';
@@ -43,7 +42,7 @@ export const markdownProps = {
   urlTransform: { type: Function as PropType<AIMarkdownProps['urlTransform']>, default: defaultUrlTransform },
   components: { type: Object as PropType<AIMarkdownProps['components']>, default: () => ({}) },
   metadata: null,
-  streamingCursor: { type: Boolean, default: true },
+  streamingCursor: [Object, Function] as PropType<NonNullable<AIMarkdownProps['streamingCursor']>>,
 } as const;
 
 export const AIMarkdown = defineComponent({
@@ -170,14 +169,7 @@ export const AIMarkdown = defineComponent({
             style: { display: 'none' },
           })
         );
-      if (cursor)
-        children.push(
-          h(
-            AIMarkdownStreamingCursor,
-            null,
-            slots.cursor ? { default: () => slots.cursor!({ streaming: true }) } : undefined
-          )
-        );
+      if (cursor) children.push(h(cursor));
       return h(
         'div',
         { class: 'aimd-vue', style: { position: 'relative' }, 'aria-busy': props.streaming ? 'true' : undefined },

@@ -52,7 +52,6 @@ function mount(state: State) {
         streaming: state.streaming,
         pacing: state.pacing,
         coordinate: false,
-        streamingCursor: false,
         enginePlugins: [],
         ref: (instance) => {
           exposed = instance as { flush: () => void } | null;

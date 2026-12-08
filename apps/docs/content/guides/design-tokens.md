@@ -228,10 +228,11 @@ If you depend on a specific computed value, **override the token explicitly** ra
 The CSS variables ship in [`@ai-markdown/styles`](../../../../packages/styles/README.md), which you install next to `@ai-markdown/react`:
 
 ```text
-@ai-markdown/styles/markdown.css           # the default typography: tokens.css + typography.css + image-generating.css
+@ai-markdown/styles/markdown.css           # the default typography: tokens.css + typography.css + image-generating.css + cursor.css
 @ai-markdown/styles/tokens.css             # the token declarations only
 @ai-markdown/styles/typography.css         # the element rules that read the tokens
 @ai-markdown/styles/image-generating.css   # the generating-image chip
+@ai-markdown/styles/cursor.css             # the default streaming cursor
 ```
 
 Import the whole default typography, or compose it from the pieces:
@@ -242,6 +243,7 @@ import '@ai-markdown/styles/markdown.css';
 import '@ai-markdown/styles/tokens.css';
 import '@ai-markdown/styles/typography.css';
 import '@ai-markdown/styles/image-generating.css';
+import '@ai-markdown/styles/cursor.css';
 ```
 
 A custom typography component can supply its own prose rules. Each built-in rich component selects its tokens on its own root, including when used with custom typography.

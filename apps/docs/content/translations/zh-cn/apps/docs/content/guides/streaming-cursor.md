@@ -1,11 +1,10 @@
-# React 流式光标
+# 流式光标
 
-以下介绍的组件插槽 API 为 React 专属设计。Vue 默认通过布尔 prop `streamingCursor` 开启光标，并通过 `cursor` 插槽进行自定义，详见 [Vue 指南](../reference/vue.md#cursor-behavior)与[包安装配置](getting-started.md)。
-
-`streamingCursor` 是一个用于展示“正在生成中”视觉状态的组件插槽。React 适配器仅在 `streaming` 为 true 时将其挂载到排版包装器内部。导出的 `AIMarkdownStreamingCursor` 会在最后一个支持的文本锚点之后定位一个浮层指示器，并在数据传输停顿期间持续播放动画。
+React 和 Vue 的流式光标都需要显式启用。向 `streamingCursor` prop 传入定位组件后，渲染器会在流式输出时挂载它。内置的 `AIMarkdownStreamingCursor` 在末尾受支持的文字旁显示指示器。
 
 ```tsx
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
 
 function StreamingMessage({ content, done }: { content: string; done: boolean }) {
   return (
@@ -16,7 +15,18 @@ function StreamingMessage({ content, done }: { content: string; done: boolean })
 }
 ```
 
-请确保 `content` 始终为实际累积的 Markdown 源文本。光标完全独立于解析器的输入，因此用户复制文本、提取代码以及解析器的增量追加判定，获取到的都是最原始纯净的内容。内置指示器无需单独导入样式表文件。当流式结束时，该插槽会自动卸载；当页面尾部不存在受支持的文本锚点时，即便流式仍处于活跃状态，光标也会保持隐藏。
+```vue
+<script setup lang="ts">
+import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+defineProps<{ content: string; done: boolean }>();
+</script>
+
+<template>
+  <AIMarkdown :content="content" :streaming="!done" :streaming-cursor="AIMarkdownStreamingCursor" />
+</template>
+```
+
+请确保 `content` 始终为实际累积的 Markdown 源文本。光标完全独立于解析器的输入，因此用户复制文本、提取代码以及解析器的增量追加判定，获取到的都是最原始纯净的内容。React 与 Vue 共用同一个默认指示器。即使不导入 `@ai-markdown/styles/markdown.css` 或 `@ai-markdown/styles/cursor.css`，圆点和停顿时的圆环也会静态显示。导入任一样式表即可启用动画。当流式结束时，该插槽会自动卸载；当页面尾部不存在受支持的文本锚点时，即便流式仍处于活跃状态，光标也会保持隐藏。
 
 对于平滑流式包装器，内层的流式状态会一直保持活跃直至排空动画结束。而对于尚未产生第一个字符的初始响应，请在 Markdown 组件外部渲染等待占位状态。
 
@@ -24,7 +34,7 @@ function StreamingMessage({ content, done }: { content: string; done: boolean })
 
 ## 为什么不能直接追加光标字符？
 
-最直观的做法——在流式生成期间传入 `content={content + '▍'}`——曾经写在本文档中，如今已是明确有害的做法：
+在流式生成期间传入 `content={content + '▍'}` 会影响解析和渲染。
 
 1. **它会在每一帧彻底破坏增量解析**。[前缀冻结引擎](streaming-and-performance.md#incremental-parse-prefix-freeze)的追加关卡要求每一帧的内容必须是上一帧的纯粹追加。`c1 + '▍'` 变为 `c1 + delta + '▍'` 绝不是纯追加（因为上一帧的 `▍` 被移除并在新位置重新添加），导致每一帧都静默回退为全量重新解析。
 2. **光标字符会破坏对源文本敏感的语法结构**。在尚未闭合的 `$$` 数学公式块内部，它会导致 KaTeX 解析报错；在流式输出中的 mermaid 围栏内部，它会污染图表源码（文本提取渲染器会将其读入）。
@@ -36,7 +46,7 @@ function StreamingMessage({ content, done }: { content: string; done: boolean })
 
 ## 运行机制
 
-整个系统分为三层，将定位机制与视觉呈现解耦：
+下面说明 React 渲染器、定位组件和指示器各自的职责。Vue 的定位机制见[光标行为](../reference/vue.md#cursor-behavior)。
 
 1. **插槽层**（`<AIMarkdown>` 上的 `streamingCursor?: ComponentType` prop）：React 适配器仅在 `streaming === true` 时，将传入的组件渲染在内容之后——包裹在排版包装器以及两个 Context Provider 内部。该插槽不注入任何 props，仅控制组件挂载的**时机**与**位置**。与 `Typography` 类似，该 prop 按引用进行相等性比对：**请在模块作用域定义它**。
 
@@ -51,7 +61,6 @@ function StreamingMessage({ content, done }: { content: string; done: boolean })
 一个闪烁的小圆点，尺寸与当前行高自适应（在标题行更大，在正文行更小）。在内容超过 **5 秒**没有发生任何 DOM 变动后，小圆点会平滑淡出并转为双色旋转圆环——提示“连接依然活跃，但当前流似乎停顿了”；一旦收到新 Token，圆环立即恢复为闪烁圆点。对于集成方而言的关键实现细节包括：
 
 - 纯 CSS 动画（仅使用 opacity 与 transform，不触发布局重排），在网络停顿期间持续动画且**重渲染次数为 0**。
-- 关键帧动画通过 `useInsertionEffect` 在每个 Document 的 `document.head` 中仅注入一次；多个并发流式消息共享同一个 `<style>` 标签。
 - 标记有 `aria-hidden="true"`——详见[可访问性](#accessibility)。
 - 遵循 `prefers-reduced-motion: reduce`：禁用闪烁、旋转与平滑过渡；仅保留静态的圆点或圆环以明确区分两种状态。
 
@@ -158,6 +167,29 @@ const MyCursor = () => <AIMarkdownStreamingCursor indicator={MyIndicator} />;
 <AIMarkdown content={content} streaming={!done} streamingCursor={MyCursor} />;
 ```
 
+Vue 同样可以用 `indicator` prop 绑定自定义指示器：
+
+```vue
+<script setup lang="ts">
+import { defineComponent, h } from 'vue';
+import AIMarkdown, { AIMarkdownStreamingCursor, type AIMarkdownStreamingIndicatorProps } from '@ai-markdown/vue';
+
+defineProps<{ content: string; streaming: boolean }>();
+const Bar = defineComponent(
+  (props: AIMarkdownStreamingIndicatorProps) => () =>
+    h('span', {
+      style: { display: 'block', width: '3px', height: `${props.height}px`, backgroundColor: 'currentColor' },
+    }),
+  { props: ['height', 'width', 'lastMutationAt'] }
+);
+const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStreamingCursor, { indicator: Bar }) });
+</script>
+
+<template>
+  <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="BarCursor" />
+</template>
+```
+
 props 契约规范：
 
 - `height` / `width` — 锚点字符的测量尺寸，具备相等性短路：仅当测量尺寸发生变化时才会触发更新。即使字号相同，不同的字形、字体或布局也可能改变尺寸；相等性检查可以避免无谓的重复渲染。
@@ -179,7 +211,7 @@ props 契约规范：
 
 ### 可访问性
 
-视觉光标标记为 `aria-hidden`——闪烁的字符对于屏幕阅读器而言纯属杂音，且每次光标位置变动都触发朗读会带来极差的体验。“正在生成中”的语义应当放置在你的**消息外层容器**上：在生成期间设置 `aria-busy="true"`（或维护带有 `role="status"` 的区域）。本库不会主动向正文树中注入动态区域行为。
+两个框架都为光标设置 `aria-hidden`。在流式渲染期间，Vue 会在渲染器的根元素上设置 `aria-busy="true"`。在 React 中，可以在消息容器上设置 `aria-busy`，向辅助技术传达相同的状态。
 
 ```tsx
 <div aria-busy={!done}>
@@ -191,7 +223,6 @@ props 契约规范：
 
 ## 已知边界限制
 
-- **Shadow DOM 与 iframe 宿主**：默认指示器的关键帧样式注入在 `document.head` 中；Shadow Root 无法直接继承该样式，而通过 Portal 挂载进 iframe 会将样式错误注入父级文档。这两种情况下，请改用自带内联样式的自定义指示器（外壳本身不含外部样式，在任何环境中均可正常定位）。
 - **仅修改属性导致的排版重排盲区**：若仅修改 class 或 style 导致文本换行，而没有发生 childList 或 characterData 变动，此时不会触发 MutationObserver 回调——光标会短暂停留在旧位置，直到下一个 Token 到达时自愈。本库有意未开启 `attributes: true` 监听。
 - **末行刚好占满整行宽度**：行内光标本身不占用任何排版空间；当最后一行文本恰好填满容器宽度时，真实的行内文字本该换行，而浮层光标会暂时被限制在容器边缘。此现象极为短暂（偏差 ≤ 几个像素，持续几帧），在下一次文本换行时自动恢复。
 

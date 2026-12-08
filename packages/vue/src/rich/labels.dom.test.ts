@@ -57,8 +57,7 @@ const show = async (render: () => VNode) => {
   await settle();
   return scope;
 };
-const markdown = (content: string, props: Record<string, unknown>) =>
-  h(AIMarkdown, { content, streamingCursor: false, ...props });
+const markdown = (content: string, props: Record<string, unknown>) => h(AIMarkdown, { content, ...props });
 
 test('code block: the toolbar uses the supplied text, and a function follows reactive state', async () => {
   const language = ref('zh');

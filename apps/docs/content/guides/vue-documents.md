@@ -47,7 +47,7 @@ Inside the same provider, use `AIMarkdownSmoothStream` for each paced section an
 - Completion stays sticky within a registration. Use fresh component identities for a new sequence that should queue again.
 - `:coordinate="false"` opts out of smooth turn-taking without removing the base renderer's document reference identity.
 
-Provide a `waiting` slot for queued content and a `cursor` slot for the active renderer. The [Vue streaming guide](vue-streaming.md) covers pacing and custom composables.
+Provide a `waiting` slot for queued content and pass `:streaming-cursor="AIMarkdownStreamingCursor"` to show the cursor on the active renderer. The [Vue streaming guide](vue-streaming.md) covers pacing and custom composables.
 
 ## Account for server rendering
 

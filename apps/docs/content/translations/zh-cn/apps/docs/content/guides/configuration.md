@@ -37,7 +37,7 @@ GFM、数学处理、Emoji、源文本换行、中日韩（CJK）分隔符解析
 
 ## 覆盖默认值前，先确认作用范围
 
-`streaming` 描述生成端状态，不是增量解析开关。React 的光标需要主动启用，Vue 则默认开启。React 排版 props 与 Hook 不适用于 Vue。
+`streaming` 描述生成端状态，不是增量解析开关。React 和 Vue 的流式光标都需要显式启用。React 排版 props 与 Hook 不适用于 Vue。
 
 URL 转换在安全清洗之后执行。自定义组件自行创建的 URL 或 HTML 也需要遵守应用的输出策略。修改这两个阶段前，请阅读[链接与 HTML 安全](url-sanitization.md)。
 

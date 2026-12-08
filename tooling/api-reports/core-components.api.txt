@@ -530,6 +530,19 @@ interface CursorEntryElement {
     };
 }
 export declare function cursorMayEnter(element: CursorEntryElement, safeTags: ReadonlySet<string>): boolean;
+export declare function cursorIndicatorGeometry(height: number): {
+    dotSize: number;
+    sideGap: number;
+    edgeKeep: number;
+    ringGrow: number;
+    ringDiameter: number;
+    ringBorderWidth: number;
+    ringRestScale: number;
+    marginTop: number;
+};
+export declare const CURSOR_STALL_MS = 5000;
+export declare function cursorIndicatorState(lastMutationAt: number, checkedAt: number | null): 'streaming' | 'stalled';
+export declare function scheduleCursorStall(lastMutationAt: number, onStall: (deadline: number) => void): () => void;
 export interface CodeRendererInput {
     code: string;
     language: string;

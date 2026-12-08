@@ -1,11 +1,135 @@
-import { type DefineComponent, defineComponent, h, onMounted, onUnmounted, ref } from 'vue';
+import {
+  type Component,
+  type CSSProperties,
+  type DefineComponent,
+  type PropType,
+  defineComponent,
+  h,
+  onMounted,
+  onUnmounted,
+  ref,
+  watchEffect,
+} from 'vue';
 import { footnoteSafeId } from '@ai-markdown/engine';
-import { cursorMayEnter } from '@ai-markdown/core/components';
+import {
+  cursorIndicatorGeometry,
+  cursorIndicatorState,
+  cursorMayEnter,
+  scheduleCursorStall,
+} from '@ai-markdown/core/components';
+
+export interface AIMarkdownStreamingIndicatorProps {
+  /** Measured character dimensions in local pixels. */
+  height: number;
+  width: number;
+  /** Timestamp of the latest content mutation on the performance clock. */
+  lastMutationAt: number;
+}
+
+export type AIMarkdownStreamingIndicatorComponent = Component<AIMarkdownStreamingIndicatorProps>;
+
+export interface AIMarkdownStreamingCursorProps {
+  /** Visual component positioned by the shell. Defaults to the dot and ring. */
+  indicator?: AIMarkdownStreamingIndicatorComponent | undefined;
+}
+
+const DefaultStreamingIndicator = defineComponent({
+  props: {
+    width: { type: Number, required: true },
+    height: { type: Number, required: true },
+    lastMutationAt: { type: Number, required: true },
+  },
+  setup(props) {
+    const checkedAt = ref<number | null>(null);
+    watchEffect((onCleanup) => {
+      const cancel = scheduleCursorStall(props.lastMutationAt, (deadline) => {
+        checkedAt.value = deadline;
+      });
+      onCleanup(cancel);
+    });
+    return () => {
+      const state = cursorIndicatorState(props.lastMutationAt, checkedAt.value);
+      const stalled = state === 'stalled';
+      const { dotSize, sideGap, edgeKeep, ringGrow, ringDiameter, ringBorderWidth, ringRestScale, marginTop } =
+        cursorIndicatorGeometry(props.height);
+      const ringLayer: CSSProperties = {
+        position: 'absolute',
+        inset: 0,
+        boxSizing: 'border-box',
+        borderRadius: '50%',
+        borderStyle: 'solid',
+        borderWidth: `${ringBorderWidth}px`,
+      };
+      return h(
+        'span',
+        {
+          class: 'aimd-cursor-indicator',
+          'data-aimd-streaming-indicator': state,
+          style: {
+            display: 'block',
+            position: 'relative',
+            width: `${dotSize + 2 * sideGap}px`,
+            height: `${dotSize}px`,
+            marginTop: `${marginTop}px`,
+            userSelect: 'none',
+          },
+        },
+        [
+          h('span', {
+            class: 'aimd-cursor-dot',
+            style: {
+              position: 'absolute',
+              top: 0,
+              left: `${sideGap}px`,
+              width: `${dotSize}px`,
+              height: `${dotSize}px`,
+              borderRadius: '50%',
+              backgroundColor: 'currentColor',
+              opacity: stalled ? 0 : 1,
+            },
+          }),
+          h(
+            'span',
+            {
+              class: 'aimd-cursor-ring',
+              style: {
+                position: 'absolute',
+                top: `${-ringGrow}px`,
+                left: `${edgeKeep}px`,
+                width: `${ringDiameter}px`,
+                height: `${ringDiameter}px`,
+                opacity: stalled ? 1 : 0,
+                transform: `scale(${stalled ? 1 : ringRestScale})`,
+              },
+            },
+            [
+              h('span', { style: { ...ringLayer, borderColor: 'currentColor', opacity: 0.25 } }),
+              h('span', {
+                class: 'aimd-cursor-accent',
+                style: { ...ringLayer, borderColor: 'transparent', borderTopColor: 'currentColor' },
+              }),
+            ]
+          ),
+        ]
+      );
+    };
+  },
+});
+
+// Keep the initial style stable so Vue does not reapply 'hidden' after measure() reveals the shell.
+const shellStyle: CSSProperties = { position: 'absolute', pointerEvents: 'none', visibility: 'hidden' };
+
 /** Vue owns layout observation; engine/core never read browser globals. */
 export const AIMarkdownStreamingCursor = defineComponent({
   name: 'AIMarkdownStreamingCursor',
-  setup(_props, { slots }) {
+  props: {
+    indicator: [Object, Function] as PropType<AIMarkdownStreamingIndicatorComponent>,
+  },
+  setup(props) {
     const shell = ref<HTMLElement>();
+    const height = ref(0);
+    const width = ref(0);
+    const lastMutationAt = ref(0);
     let mutation: MutationObserver | undefined;
     let resize: ResizeObserver | undefined;
     let frame = 0;
@@ -82,12 +206,19 @@ export const AIMarkdownStreamingCursor = defineComponent({
       marker.style.height = `${rect.height / scale}px`;
       marker.style.lineHeight = `${rect.height / scale}px`;
       marker.style.transform = rtl ? 'translateX(-100%)' : '';
+      width.value = Math.round(rect.width / scale);
+      height.value = Math.round(rect.height / scale);
       marker.style.visibility = 'visible';
     }
     onMounted(() => {
       root = shell.value?.parentElement ?? null;
       if (!root) return;
-      mutation = new MutationObserver(schedule);
+      lastMutationAt.value = performance.now();
+      mutation = new MutationObserver((records) => {
+        if (records.every((record) => shell.value?.contains(record.target))) return;
+        lastMutationAt.value = performance.now();
+        schedule();
+      });
       mutation.observe(root, { childList: true, characterData: true, subtree: true });
       resize = new ResizeObserver(schedule);
       resize.observe(root);
@@ -107,11 +238,19 @@ export const AIMarkdownStreamingCursor = defineComponent({
         'span',
         {
           ref: shell,
-          class: 'aimd-vue-cursor',
+          'data-aimd-streaming-cursor': '',
           'aria-hidden': 'true',
-          style: { position: 'absolute', pointerEvents: 'none', visibility: 'hidden' },
+          style: shellStyle,
         },
-        slots.default?.() ?? '▍'
+        height.value
+          ? [
+              h(props.indicator ?? DefaultStreamingIndicator, {
+                height: height.value,
+                width: width.value,
+                lastMutationAt: lastMutationAt.value,
+              }),
+            ]
+          : []
       );
   },
-}) as DefineComponent;
+}) as DefineComponent<AIMarkdownStreamingCursorProps>;

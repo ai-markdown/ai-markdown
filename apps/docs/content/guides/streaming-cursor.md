@@ -1,11 +1,10 @@
-# React streaming cursor
+# Streaming cursor
 
-The component-slot API below is React-specific. Vue enables its cursor by default with a boolean `streamingCursor` prop and customizes it through the `cursor` slot. See the [Vue guide](../reference/vue.md#cursor-behavior) and [package setup](getting-started.md).
-
-`streamingCursor` is a component slot for a visual “still generating” indicator. The React adapter mounts it inside the typography wrapper while `streaming` is true. The exported `AIMarkdownStreamingCursor` positions a small overlay after the final supported text anchor and keeps animating during pauses in delivery.
+The cursor is opt-in in both React and Vue. Pass a shell component to `streamingCursor` to mount it while streaming. The built-in `AIMarkdownStreamingCursor` positions an indicator after the last supported text anchor.
 
 ```tsx
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
 
 function StreamingMessage({ content, done }: { content: string; done: boolean }) {
   return (
@@ -16,13 +15,24 @@ function StreamingMessage({ content, done }: { content: string; done: boolean })
 }
 ```
 
-Keep `content` equal to the actual accumulated Markdown. The cursor is separate from the parser input, so copying text, extracting code, and incremental append checks receive the original source. The built-in indicator needs no stylesheet import. When streaming ends the slot unmounts; when no supported anchor exists it remains hidden even if streaming is still active.
+```vue
+<script setup lang="ts">
+import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+defineProps<{ content: string; done: boolean }>();
+</script>
+
+<template>
+  <AIMarkdown :content="content" :streaming="!done" :streaming-cursor="AIMarkdownStreamingCursor" />
+</template>
+```
+
+Keep `content` equal to the actual accumulated Markdown. The cursor is separate from the parser input, so copying text, extracting code, and incremental append checks receive the original source. React and Vue share the same default indicator. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them. When streaming ends the slot unmounts; when no supported anchor exists it remains hidden even if streaming is still active.
 
 For a smooth-stream wrapper, the inner streaming flag remains active until the reveal drains. For a response that has not produced its first character, render a waiting placeholder outside the Markdown component.
 
 ## Why not append a cursor character?
 
-The obvious approach — `content={content + '▍'}` while streaming — used to be documented here and is now actively harmful:
+Appending a character with `content={content + '▍'}` during streaming affects parsing and rendering in three ways.
 
 1. **It defeats incremental parsing on every frame.** The [prefix-freeze engine](streaming-and-performance.md#incremental-parse-prefix-freeze)'s append gate requires each frame's content to be a pure append of the previous frame's. `c1 + '▍'` → `c1 + delta + '▍'` is never a pure append (the `▍` is removed and re-added), so every frame silently falls back to a full parse.
 2. **The character lands inside source-sensitive constructs.** Inside an unclosed `$$` block it breaks the KaTeX parse; inside a streaming mermaid fence it corrupts the diagram source (text-extracting renderers see it).
@@ -32,7 +42,7 @@ The obvious approach — `content={content + '▍'}` while streaming — used to
 
 ## How it works
 
-Three layers, mechanics separated from visuals:
+In React the renderer, shell, and indicator divide the work as follows. For Vue positioning details, see [Cursor behavior](../reference/vue.md#cursor-behavior).
 
 1. **The slot** (`streamingCursor?: ComponentType` on `<AIMarkdown>`): the React adapter renders the given component after the content — inside the typography wrapper and both context providers — only while `streaming === true`. No props are injected; the slot controls only _when_ and _where_ the component mounts. Like `Typography`, it is compared by identity: **define it at module scope**.
 
@@ -45,7 +55,6 @@ Three layers, mechanics separated from visuals:
 A blinking dot sized to the current line (taller on headings, smaller on body text). After **5 seconds** without content mutations it cross-fades into a two-tone spinner ring — "still alive, but the stream looks stalled" — and springs back to the dot when tokens resume. Implementation notes that matter to integrators:
 
 - Pure CSS animation (opacity/transform only — no layout properties), so it keeps moving during stalls with **zero re-renders**.
-- Keyframes are injected once per document into `document.head` (deduped via `useInsertionEffect`); N concurrent streaming messages share one `<style>` tag.
 - `aria-hidden="true"` — see [Accessibility](#accessibility).
 - Honors `prefers-reduced-motion: reduce`: blink/spin/transitions are disabled; the static dot vs. ring still distinguishes the two states.
 
@@ -145,6 +154,29 @@ const MyCursor = () => <AIMarkdownStreamingCursor indicator={MyIndicator} />;
 <AIMarkdown content={content} streaming={!done} streamingCursor={MyCursor} />;
 ```
 
+In Vue, bind the same `indicator` prop when defining the shell component.
+
+```vue
+<script setup lang="ts">
+import { defineComponent, h } from 'vue';
+import AIMarkdown, { AIMarkdownStreamingCursor, type AIMarkdownStreamingIndicatorProps } from '@ai-markdown/vue';
+
+defineProps<{ content: string; streaming: boolean }>();
+const Bar = defineComponent(
+  (props: AIMarkdownStreamingIndicatorProps) => () =>
+    h('span', {
+      style: { display: 'block', width: '3px', height: `${props.height}px`, backgroundColor: 'currentColor' },
+    }),
+  { props: ['height', 'width', 'lastMutationAt'] }
+);
+const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStreamingCursor, { indicator: Bar }) });
+</script>
+
+<template>
+  <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="BarCursor" />
+</template>
+```
+
 Contract semantics:
 
 - `height` / `width` — rendered size of the anchor character, equality-short-circuited: they update when the measured dimensions differ. A different glyph, font, or layout can change them even at the same font size; equality avoids updates when the measurements stay equal.
@@ -162,7 +194,7 @@ Contract semantics:
 
 ### Accessibility
 
-The visual cursor is `aria-hidden` — a blinking glyph is noise to screen readers, and re-announcing on every anchor move would be worse. The "still generating" semantic belongs on your **message container**: set `aria-busy="true"` (or manage a `role="status"` region) while streaming. The library deliberately does not inject live-region behavior into the content tree.
+The cursor is `aria-hidden` in both frameworks. Vue sets `aria-busy="true"` on the renderer root while streaming. In React, set `aria-busy` on the message container to communicate the same state to assistive technology.
 
 ```tsx
 <div aria-busy={!done}>
@@ -172,7 +204,6 @@ The visual cursor is `aria-hidden` — a blinking glyph is noise to screen reade
 
 ## Known boundaries
 
-- **Shadow DOM / iframe hosts**: the default indicator's keyframes live in `document.head`; a shadow root doesn't see them, and a portal into an iframe injects into the _parent_ document. Both cases: use a self-styled custom indicator (the shell itself is style-free and works anywhere).
 - **Attribute-only reflow blind spot**: a class/style change that re-wraps text without childList/characterData mutations moves the anchor with no observer callback — the cursor sits at the old spot until the next token (self-healing). `attributes: true` observation is deliberately not enabled.
 - **Full-width last line**: the inline cursor takes no layout space; when the last line exactly fills the container, real inline content would wrap but the overlay clamps to the container edge instead. Transient (≤ a few px, a few frames), resolves on the next wrap.
 

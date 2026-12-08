@@ -486,6 +486,7 @@ Update `content` with the full accumulated string and set `streaming` from the s
 
 ```tsx
 import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
 
 <AIMarkdown
   content={accumulatedMarkdown}
@@ -493,6 +494,8 @@ import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
   streamingCursor={AIMarkdownStreamingCursor}
 />;
 ```
+
+The default cursor blinks as a dot. After five seconds without content mutations it becomes a spinning ring, then returns to a dot when content changes. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them.
 
 A cursor belongs outside the source string. Appending a decorative character to Markdown breaks the append-only relationship between frames and can corrupt code or math text. The built-in cursor uses a DOM overlay and hides for unsupported tails such as code, math, and images; an unfinished image hides it like a finished one. A custom component declares whether the cursor may enter its element with [`data-aimd-cursor`](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370).
 

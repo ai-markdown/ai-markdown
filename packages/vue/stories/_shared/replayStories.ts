@@ -3,7 +3,7 @@ import { useCorpusReplay } from '@ai-markdown/storybook-kit/vue/replay';
 import type { StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { h } from 'vue';
-import AIMarkdown, { AIMarkdownSmoothStream } from '../../src';
+import AIMarkdown, { AIMarkdownStreamingCursor, AIMarkdownSmoothStream } from '../../src';
 type Story = StoryObj;
 export function replay(smooth: boolean) {
   return {
@@ -42,6 +42,7 @@ export function replay(smooth: boolean) {
           h(smooth ? AIMarkdownSmoothStream : AIMarkdown, {
             content: content.value,
             streaming: live.value,
+            streamingCursor: AIMarkdownStreamingCursor,
             ...(smooth ? { pacing: 'responsive' as const } : {}),
           }),
         ]);

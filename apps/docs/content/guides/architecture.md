@@ -233,7 +233,7 @@ Every one of these uses **public** extension points from core. No internal acces
 
 - `useId()` powers the auto-generated `documentId` — SSR-safe, stable across re-renders, distinct per component instance.
 - React 19's Strict Mode double-mount semantics are handled by the microtask-deferred cleanup in `documentRegistry` (releaseSymbol → microtask → identity check → maybe delete).
-- React 19 is the declared peer requirement. The implementation also uses `useSyncExternalStore` for registry/controller subscriptions and `useInsertionEffect` for cursor styles; the presence of an older Hook is not evidence of support for an older React major.
+- React 19 is the declared peer requirement. The implementation also uses `useSyncExternalStore` for registry/controller subscriptions; the presence of an older Hook is not evidence of support for an older React major.
 
 ---
 

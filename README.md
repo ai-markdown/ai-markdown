@@ -255,10 +255,13 @@ The recipes, props, hooks and typography reference below use `@ai-markdown/react
 
 ### Stream from an LLM
 
+The cursor is opt-in in both React and Vue. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them.
+
 The `streaming` flag describes the source lifecycle and controls the cursor slot — pass `true` while tokens are still arriving so descendants can adapt (deferred copy buttons, skipped animations, etc.). The renderer itself remains stable across re-renders thanks to block-level memoization. Add `streamingCursor` for a built-in "still generating" indicator that tracks the last streamed character and stays visible through token stalls ([docs](https://ai-markdown.github.io/docs/guides/streaming-cursor/)):
 
 ```tsx
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
 
 function ChatMessage({ message }: { message: { content: string; pending: boolean } }) {
   return (

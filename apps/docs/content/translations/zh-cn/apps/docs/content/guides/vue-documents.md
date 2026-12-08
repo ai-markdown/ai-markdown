@@ -53,7 +53,7 @@ const sections = ref([
 - 同一次注册完成后不会重新排队。需要开始全新队列时，应使用新的组件身份。
 - `:coordinate="false"` 关闭轮流呈现，但保留基础渲染器的文档引用身份。
 
-用 `waiting` 插槽显示排队中的内容，用 `cursor` 插槽为当前活动的渲染器提供光标。节奏控制和自定义组合式函数见 [Vue 流式指南](vue-streaming.md)。
+用 `waiting` 插槽显示排队中的内容，向活动的渲染器传入 `:streaming-cursor="AIMarkdownStreamingCursor"` 以显示光标。节奏控制和自定义组合式函数见 [Vue 流式指南](vue-streaming.md)。
 
 <span id="account-for-server-rendering"></span>
 

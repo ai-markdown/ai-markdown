@@ -4,7 +4,7 @@ Use CSS for presentation, `components` for reusable Vue renderers, and named ele
 
 ## Start with the wrapper
 
-Import `@ai-markdown/vue/styles.css` for base table/code layout and cursor animation. Set `class` or `style` on `AIMarkdown` to style the root wrapper. These attributes fall through. The wrapper establishes relative positioning for the cursor; changing its `position` can change cursor geometry.
+Import `@ai-markdown/vue/styles.css` for base table and code layout. The cursor is opt-in in both React and Vue. In Vue, pass `:streaming-cursor="AIMarkdownStreamingCursor"` to show the default indicator while streaming. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them. Set `class` or `style` on `AIMarkdown` to style the root wrapper. These attributes fall through. The wrapper establishes relative positioning for the cursor; changing its `position` can change cursor geometry.
 
 The base stylesheet is optional when your application supplies presentation. KaTeX's stylesheet is separate. React's `--aimd-*` token reference is not a Vue styling API.
 

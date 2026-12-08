@@ -59,7 +59,6 @@ const Document = defineComponent({
         key: props.state.document,
         content: props.state.content,
         streaming: props.state.streaming,
-        streamingCursor: false,
         components: { pre: Block.value },
       });
   },

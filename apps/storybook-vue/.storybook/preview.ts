@@ -12,7 +12,7 @@ import {
   colorThemeInitialGlobals,
   syncColorTheme,
 } from '@ai-markdown/storybook-kit/common/colorThemeGlobals';
-import '@ai-markdown/vue/styles.css';
+import '../../../packages/vue/stories/preview.css';
 import 'katex/dist/katex.min.css';
 syncColorTheme();
 

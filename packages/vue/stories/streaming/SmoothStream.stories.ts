@@ -2,7 +2,12 @@ import { EMPHASIS, QUOTES, STREAMING_SAMPLE } from '@ai-markdown/storybook-kit/c
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { h, ref } from 'vue';
-import AIMarkdown, { AIMarkdownSmoothStream, useSmoothStream, type SmoothStreamPacing } from '../../src';
+import AIMarkdown, {
+  AIMarkdownStreamingCursor,
+  AIMarkdownSmoothStream,
+  useSmoothStream,
+  type SmoothStreamPacing,
+} from '../../src';
 import { play, replay } from '../_shared/replayStories';
 const meta: Meta = {
   title: 'Streaming/Smooth Streaming',
@@ -73,7 +78,11 @@ export const ComposableFlush: Story = {
           ),
           h('output', { 'data-producer': '' }, producing.value ? 'Producer active' : 'Producer finished'),
           h('output', { 'data-reveal': '' }, `${smooth.content.value.length}/${source.value.length}`),
-          h(AIMarkdown, { content: smooth.content.value, streaming: smooth.streaming.value }),
+          h(AIMarkdown, {
+            content: smooth.content.value,
+            streaming: smooth.streaming.value,
+            streamingCursor: AIMarkdownStreamingCursor,
+          }),
         ]);
     },
   }),
@@ -116,7 +125,12 @@ export const InitialSnapshot: Story = {
   },
   render: (args) => ({
     setup: () => () =>
-      h(AIMarkdownSmoothStream, { content: args.content ?? EMPHASIS, streaming: args.streaming, pacing: args.pacing }),
+      h(AIMarkdownSmoothStream, {
+        content: args.content ?? EMPHASIS,
+        streaming: args.streaming,
+        streamingCursor: AIMarkdownStreamingCursor,
+        pacing: args.pacing,
+      }),
   }),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('strong')).not.toBeNull());

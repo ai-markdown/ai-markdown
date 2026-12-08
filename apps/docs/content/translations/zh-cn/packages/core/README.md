@@ -38,7 +38,7 @@
 
 engine 依然负责语法解析、预处理、插件链、扫描器、增量解析算法、注册表存储/索引、引用解析以及 URL 策略原语。共享 core 使用这些算法来实现可复用的渲染决策。
 
-框架适配器保留组件构建与生命周期集成职责。React 保留 `ReactNode` 缓存、Context、Effect、`useSyncExternalStore`、注册生命周期、溯源凭据分配、最终元素转换以及 DOM 光标测量。共享 core 的根模块不依赖 React、Vue、Svelte 或 DOM。其生产源码在不引入 DOM 类型库的环境下通过类型检查。Node 类型仅为跨宿主原语（如 `queueMicrotask`）提供类型声明，不会引入 Node 运行时依赖。
+框架适配器保留组件构建与生命周期集成职责。React 保留 `ReactNode` 缓存、Context、Effect、`useSyncExternalStore`、注册生命周期、溯源凭据分配、最终元素转换以及 DOM 光标测量。`@ai-markdown/core/components` 为两个适配器提供光标几何尺寸计算、停顿期限和状态判断。共享 core 的根模块不依赖 React、Vue、Svelte 或 DOM。其生产源码在不引入 DOM 类型库的环境下通过类型检查。Node 类型仅为跨宿主原语（如 `queueMicrotask`）提供类型声明，不会引入 Node 运行时依赖。
 
 <span id="a-pipeline-session-is-local-to-one-consumer"></span>
 

@@ -269,7 +269,7 @@ clobberPrefix = `${encodeURIComponent(shortenDocumentId(documentId))}-user-conte
 
 - `useId()` 用于生成自动化的 `documentId`——具备 SSR 安全性，在多次重渲染间保持稳定，且在不同组件实例间天然严格唯一。
 - 兼容 React 19 Strict Mode 严格模式下的双重挂载行为，通过 `documentRegistry` 中的微任务延迟清理机制实现平滑过渡（releaseSymbol → microtask → 身份一致性校验 → 决策是否物理销毁）。
-- 明确将 React 19 声明为对等依赖要求。内部同时合理运用了用于注册表/控制器订阅的 `useSyncExternalStore` 以及注入光标样式的 `useInsertionEffect`；代码中存在早期 Hook 并不能作为支持旧版本 React 主版本的依据。
+- 明确将 React 19 声明为对等依赖要求。内部使用 `useSyncExternalStore` 订阅注册表和控制器；代码中存在早期 Hook 并不能作为支持旧版本 React 主版本的依据。
 
 ---
 

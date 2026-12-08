@@ -37,7 +37,7 @@ function CodeWithCopy({ children, onCopy }: { children?: React.ReactNode; onCopy
 ```
 
 - **Hide interactive UI while streaming** — copy buttons, edit buttons, expand buttons. Mid-stream code is rarely actionable.
-- **Show typing/streaming cursor** at the end of partial content. The cursor element receives `display: inline-block` and a CSS blink animation; toggled off when `streaming === false`.
+- **Show typing/streaming cursor** at the end of partial content. Import `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css` for the blinking dot and stalled ring. The cursor unmounts when `streaming === false`.
 - **Skip animations** during streaming — e.g. Mermaid diagrams fade in only after streaming completes; mid-stream renders show source.
 - **Defer heavy rehydration** — components that produce side effects (analytics, route prefetch) can skip while content is mutating.
 

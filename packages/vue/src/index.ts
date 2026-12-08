@@ -1,4 +1,9 @@
 export { AIMarkdown, AIMarkdown as default } from './AIMarkdown';
+export type {
+  AIMarkdownStreamingCursorProps,
+  AIMarkdownStreamingIndicatorProps,
+  AIMarkdownStreamingIndicatorComponent,
+} from './cursor';
 export { AIMarkdownStreamingCursor } from './cursor';
 // What a rendered element declares to let the streaming cursor in or keep it out.
 export { CURSOR_ENTRY_ATTRIBUTE } from '@ai-markdown/core/components';

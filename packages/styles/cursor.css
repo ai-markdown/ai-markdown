@@ -1,0 +1,39 @@
+.aimd-cursor-dot {
+  animation: aimd-cursor-blink 900ms ease-in-out infinite;
+  transition: opacity 300ms ease;
+}
+.aimd-cursor-ring {
+  transition:
+    opacity 300ms ease,
+    transform 300ms ease;
+}
+[data-aimd-streaming-indicator='stalled'] .aimd-cursor-dot {
+  animation: none;
+}
+[data-aimd-streaming-indicator='stalled'] .aimd-cursor-accent {
+  animation: aimd-cursor-spin 800ms linear infinite;
+}
+
+@keyframes aimd-cursor-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}
+@keyframes aimd-cursor-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aimd-cursor-dot,
+  .aimd-cursor-ring,
+  [data-aimd-streaming-indicator='stalled'] .aimd-cursor-accent {
+    animation: none;
+    transition: none;
+  }
+}

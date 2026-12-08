@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, ref } from 'vue';
 import { createRemendPreprocessor } from '@ai-markdown/engine';
-import { AIMarkdown } from './index';
+import { AIMarkdown, AIMarkdownStreamingCursor } from './index';
 import { MarkdownImage, createMarkdownImage } from './rich/image';
 
 const frames: FrameRequestCallback[] = [];
@@ -46,6 +46,7 @@ it.each([
         h(AIMarkdown, {
           content: content.value,
           streaming: true,
+          streamingCursor: AIMarkdownStreamingCursor,
           contentPreprocessors: preprocessors,
           ...(rich ? { components: { img: rich } } : {}),
         }),

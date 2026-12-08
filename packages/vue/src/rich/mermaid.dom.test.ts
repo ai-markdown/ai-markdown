@@ -49,9 +49,8 @@ const mount = async (content: string, streaming: boolean, block = Block) => {
   const scope = (container = document.createElement('div'));
   document.body.append(scope);
   const props = ref({ content, streaming });
-  // The cursor needs ResizeObserver, which jsdom does not have.
   app = createApp({
-    render: () => h(AIMarkdown, { ...props.value, streamingCursor: false, components: { pre: block } }),
+    render: () => h(AIMarkdown, { ...props.value, components: { pre: block } }),
   });
   app.mount(scope);
   await settle();

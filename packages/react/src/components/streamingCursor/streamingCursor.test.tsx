@@ -3,8 +3,7 @@ import { renderToString } from 'react-dom/server';
 import AIMarkdown, { AIMarkdownStreamingCursor } from '../../index';
 
 // Node-environment coverage: slot gating and SSR shape. Client behavior
-// (measurement, positioning, observers, stall styling) needs a real layout
-// engine and lives in the StreamingCursor Storybook smoke.
+// with a measured anchor is covered by the DOM and Storybook tests.
 
 const CONTENT = 'Hello **world**.';
 
@@ -48,7 +47,7 @@ describe('<AIMarkdownStreamingCursor> SSR shape', () => {
     const wrapperIndex = html.indexOf('data-aimd-streaming-cursor');
     expect(wrapperIndex).toBeGreaterThan(-1);
     const shellHtml = html.slice(wrapperIndex);
-    expect(shellHtml).not.toContain('data-aimd-streaming-indicator');
+    expect(shellHtml).not.toContain('aimd-cursor-indicator');
   });
 
   test('the shell wrapper is aria-hidden', () => {

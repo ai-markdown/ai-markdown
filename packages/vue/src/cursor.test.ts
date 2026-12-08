@@ -7,8 +7,9 @@
 // here; the branch a measurement took is read from whether it reached
 // `document.createRange` and on which text node.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp, h, type App } from 'vue';
-import { AIMarkdownStreamingCursor } from './cursor';
+import { expectIndicator } from '../../../tests/cursor/indicator';
+import { createApp, defineComponent, h, nextTick, type App } from 'vue';
+import { AIMarkdown, AIMarkdownStreamingCursor, type AIMarkdownStreamingIndicatorProps } from './index';
 
 type Callback = (...args: unknown[]) => void;
 /** Every observer the cursor constructs, with its callback and spies. */
@@ -76,13 +77,78 @@ function mount(children: () => ReturnType<typeof h>[]): { app: App; root: HTMLEl
   });
   app.mount(host);
   const root = host.firstElementChild as HTMLElement;
-  const marker = root.querySelector<HTMLElement>('.aimd-vue-cursor')!;
+  const marker = root.querySelector<HTMLElement>('[data-aimd-streaming-cursor]')!;
   return { app, root, marker };
 }
 const tail = (kind: string, extra: Record<string, string> = {}) =>
   h('span', { 'data-aimd-tail-kind': kind, 'data-aimd-clobber-prefix': 'doc-', style: { display: 'none' }, ...extra });
 
 describe('AIMarkdownStreamingCursor', () => {
+  it('renders the shared dot and ring and resets the stall clock only for content mutations', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+    Object.defineProperty(Range.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => [new DOMRect(10, 20, 8, 20)],
+    });
+    const { app, root, marker } = mount(() => [h('p', 'hello')]);
+    try {
+      runFrames();
+      await nextTick();
+      expect(marker.style.visibility).toBe('visible');
+      expectIndicator(marker, 'streaming');
+      vi.advanceTimersByTime(4999);
+      observers[0].callback([{ target: marker.firstElementChild }]);
+      observers[1].callback([]);
+      runFrames();
+      vi.advanceTimersByTime(1);
+      await nextTick();
+      expect(marker.style.visibility).toBe('visible');
+      expectIndicator(marker, 'stalled');
+      observers[0].callback([{ target: root.querySelector('p')! }]);
+      await nextTick();
+      expect(marker.style.visibility).toBe('visible');
+      expectIndicator(marker, 'streaming');
+    } finally {
+      app.unmount();
+      expect(vi.getTimerCount()).toBe(0);
+      vi.useRealTimers();
+    }
+  });
+  it('supplies the measured character and mutation clock to a bound custom indicator', async () => {
+    let characterWidth = 8;
+    Object.defineProperty(Range.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => [new DOMRect(10, 20, characterWidth, 20)],
+    });
+    const now = vi.spyOn(performance, 'now').mockReturnValue(100);
+    const Bar = defineComponent(
+      (props: AIMarkdownStreamingIndicatorProps) => () =>
+        h('i', `${props.width}/${props.height}/${props.lastMutationAt}`),
+      { props: ['width', 'height', 'lastMutationAt'] }
+    );
+    const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStreamingCursor, { indicator: Bar }) });
+    const host = document.createElement('div');
+    const app = createApp(AIMarkdown, { content: 'hello', streaming: true, streamingCursor: BarCursor });
+    app.mount(host);
+    try {
+      runFrames();
+      await nextTick();
+      const bar = host.querySelector('i')!;
+      expect(bar.textContent).toBe('8/20/100');
+      now.mockReturnValue(200);
+      characterWidth = 12;
+      observers[1].callback([]);
+      runFrames();
+      await nextTick();
+      expect(bar.textContent).toBe('12/20/100');
+      observers[0].callback([{ target: host.querySelector('p')! }]);
+      runFrames();
+      await nextTick();
+      expect(bar.textContent).toBe('12/20/200');
+    } finally {
+      app.unmount();
+    }
+  });
   it('observes its parent on mount and measures on the next frame', () => {
     const { app, root, marker } = mount(() => [h('p', 'hello')]);
     expect(marker.parentElement).toBe(root);

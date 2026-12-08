@@ -10,7 +10,7 @@ Document contributions are not registered or published during SSR or the first h
 
 ## Own state at the right lifetime
 
-Call smooth composables during setup with getters over live state. The adapter creates browser controllers and watchers on mount and releases them on unmount. Cursor observers and animation frames are also released on unmount.
+Call smooth composables during setup with getters over live state. The adapter creates browser controllers and watchers on mount and releases them on unmount. When you opt in to the cursor, its observers and animation frames are created on the client and released on unmount.
 
 Use stable component keys for the same section and new identities for new coordinated sequences. A document switch releases the previous registration. Keep any application-owned mutable document state local to its request or owning component, rather than sharing it globally between SSR requests.
 

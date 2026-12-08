@@ -7,7 +7,7 @@
 ## 安装
 
 ```bash
-pnpm add @ai-markdown/vue vue@^3.5.0 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
 ```
 
 <span id="render-markdown"></span>
@@ -29,7 +29,7 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 </template>
 ```
 
-将累积的完整字符串作为 `content` 传入。由应用负责数据分帧、请求取消与重试。基础样式文件提供代码块、表格样式和光标动画；KaTeX CSS 需单独引入。
+将累积的完整字符串作为 `content` 传入。由应用负责数据分帧、请求取消与重试。Vue 基础样式表提供代码块和表格样式。React 和 Vue 的流式光标都需要显式启用。在 Vue 中传入 `:streaming-cursor="AIMarkdownStreamingCursor"`，即可在流式渲染期间显示默认指示器。即使不导入 `@ai-markdown/styles/markdown.css` 或 `@ai-markdown/styles/cursor.css`，圆点和停顿时的圆环也会静态显示。导入任一样式表即可启用动画。KaTeX CSS 需单独引入。
 
 Vue 适配器使用 `components` 选项和具名元素插槽进行定制。它不提供 React Context Hooks、`blockMemo` prop、React 排版变体或 Mantine 集成。Nuxt 特定的打包方式以及与 KeepAlive / Suspense 的组合需要单独的集成测试覆盖。
 

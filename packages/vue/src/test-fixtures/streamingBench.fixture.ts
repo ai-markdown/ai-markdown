@@ -1,7 +1,14 @@
 import { createApp, defineComponent, h, nextTick, shallowRef, type PropType } from 'vue';
-import { AIMarkdown, AIMarkdownDocuments, useDocumentSmoothStream, defaultUrlTransform } from '@ai-markdown/vue';
+import {
+  AIMarkdownStreamingCursor,
+  AIMarkdown,
+  AIMarkdownDocuments,
+  useDocumentSmoothStream,
+  defaultUrlTransform,
+} from '@ai-markdown/vue';
 import { installInteractionProbe, type StreamChunk } from '../../../../benchmarks/streaming/contract';
 import '@ai-markdown/vue/styles.css';
+import '@ai-markdown/styles/cursor.css';
 
 const params = new URLSearchParams(location.search);
 const plain = params.get('mode') === 'plain';
@@ -33,6 +40,7 @@ const SmoothChunk = defineComponent({
           h(AIMarkdown, {
             content: smooth.content.value,
             streaming: smooth.streaming.value,
+            streamingCursor: AIMarkdownStreamingCursor,
             documentId: coordinated ? 'benchmark' : undefined,
           }),
         ]
@@ -53,7 +61,7 @@ createApp({
                   'data-visible': chunk.content.length,
                   'data-active': chunk.streaming,
                 },
-                [h(AIMarkdown, { ...chunk, urlTransform })]
+                [h(AIMarkdown, { ...chunk, urlTransform, streamingCursor: AIMarkdownStreamingCursor })]
               )
             : h(SmoothChunk, { key: index, chunk, index })
         ),

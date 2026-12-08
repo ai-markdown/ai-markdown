@@ -26,13 +26,22 @@ interface AIMarkdownProps {
     urlTransform?: UrlTransform$1 | undefined;
     components?: Readonly<Record<string, Component | undefined>> | undefined;
     metadata?: unknown;
-    streamingCursor?: boolean | undefined;
+    streamingCursor?: Component | undefined;
 }
 interface AIMarkdownDocumentsProps {
     preserveOrphanReferences?: boolean | undefined;
 }
 export declare const AIMarkdown: DefineComponent<AIMarkdownProps>;
-export declare const AIMarkdownStreamingCursor: DefineComponent;
+interface AIMarkdownStreamingIndicatorProps {
+    height: number;
+    width: number;
+    lastMutationAt: number;
+}
+type AIMarkdownStreamingIndicatorComponent = Component<AIMarkdownStreamingIndicatorProps>;
+interface AIMarkdownStreamingCursorProps {
+    indicator?: AIMarkdownStreamingIndicatorComponent | undefined;
+}
+export declare const AIMarkdownStreamingCursor: DefineComponent<AIMarkdownStreamingCursorProps>;
 interface AIMarkdownDocumentInfo {
     documentId: ComputedRef<string>;
     scope: ComputedRef<object>;
@@ -65,4 +74,4 @@ export declare const AIMarkdownSmoothStream: DefineComponent<AIMarkdownProps & {
 }, {
     flush: () => void;
 }>;
-export { type AIMDContentPreprocessor, type AIMarkdownDocumentInfo, type AIMarkdownDocumentsProps, type AIMarkdownEnginePlugin, type AIMarkdownProps, CURSOR_ENTRY_ATTRIBUTE, type CursorEntry, type DocumentSmoothStreamInput, type IncrementalParseMode, type MarkdownComponents, type MarkdownElementContext, type MarkdownElementSlot, type SanitizeSchema, type SmoothStreamInput, type SmoothStreamPacing, type UrlTransform, createRemendPreprocessor, AIMarkdown as default, defaultEnginePlugins, defaultUrlTransform, definitionList, extendSanitizeSchema, highlight, pangu, preprocessLaTeX, removeComments, smartypants };
+export { type AIMDContentPreprocessor, type AIMarkdownDocumentInfo, type AIMarkdownDocumentsProps, type AIMarkdownEnginePlugin, type AIMarkdownProps, type AIMarkdownStreamingCursorProps, type AIMarkdownStreamingIndicatorComponent, type AIMarkdownStreamingIndicatorProps, CURSOR_ENTRY_ATTRIBUTE, type CursorEntry, type DocumentSmoothStreamInput, type IncrementalParseMode, type MarkdownComponents, type MarkdownElementContext, type MarkdownElementSlot, type SanitizeSchema, type SmoothStreamInput, type SmoothStreamPacing, type UrlTransform, createRemendPreprocessor, AIMarkdown as default, defaultEnginePlugins, defaultUrlTransform, definitionList, extendSanitizeSchema, highlight, pangu, preprocessLaTeX, removeComments, smartypants };

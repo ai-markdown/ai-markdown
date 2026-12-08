@@ -1,26 +1,32 @@
 import { h } from 'vue';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, waitFor } from 'storybook/test';
-import AIMarkdown from '../src';
+import AIMarkdown, { AIMarkdownStreamingCursor, type AIMarkdownProps } from '../src';
 import { SHOWCASE } from '@ai-markdown/storybook-kit/common/corpus';
 
-const meta: Meta<typeof AIMarkdown> = {
+type PlaygroundArgs = Omit<AIMarkdownProps, 'streamingCursor'> & { showCursor: boolean };
+const meta: Meta<PlaygroundArgs> = {
   title: 'Playground',
   component: AIMarkdown,
   tags: ['autodocs'],
-  args: { content: SHOWCASE, streaming: false, incrementalParse: true, streamingCursor: true },
+  args: { content: SHOWCASE, streaming: false, incrementalParse: true, showCursor: true },
   argTypes: {
     content: { control: 'text', description: 'Complete accumulated Markdown. Sample: corpus/documents excerpts.' },
     streaming: { control: 'boolean' },
     incrementalParse: { control: 'select', options: [true, 'conservative', false] },
-    streamingCursor: { control: 'boolean' },
+    showCursor: { control: 'boolean', description: 'Pass AIMarkdownStreamingCursor while streaming.' },
     preserveOrphanReferences: { control: 'boolean' },
     enginePlugins: { table: { disable: true } },
     components: { table: { disable: true } },
     contentPreprocessors: { table: { disable: true } },
     urlTransform: { table: { disable: true } },
   },
-  render: (args) => ({ setup: () => () => h(AIMarkdown, args) }),
+  render: (args) => ({
+    setup: () => () => {
+      const { showCursor, ...props } = args;
+      return h(AIMarkdown, { ...props, streamingCursor: showCursor ? AIMarkdownStreamingCursor : undefined });
+    },
+  }),
   parameters: {
     docs: {
       description: {
@@ -31,7 +37,7 @@ const meta: Meta<typeof AIMarkdown> = {
   },
 };
 export default meta;
-type Story = StoryObj<typeof AIMarkdown>;
+type Story = StoryObj<PlaygroundArgs>;
 export const Interactive: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => {
