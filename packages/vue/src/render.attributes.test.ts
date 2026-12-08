@@ -50,14 +50,12 @@ it('renders the default generating chip in both adapters and lets img overrides 
     expect(html).toContain('<svg');
     expect(html).not.toContain('<img');
   }
-  // The message ended with the URL unfinished: it will never arrive, so the image has failed.
+  // The message ended with the URL unfinished: a plain image without a source, left to the browser.
   for (const html of [reactSSR(partial, ended), await vueSSR(partial, ended)]) {
-    expect(html).toContain('aimd-image-generating');
-    expect(html).toContain('data-status="error"');
-    expect(html).toContain('role="alert"');
-    expect(html).toContain('Image could not be loaded. diagram');
+    expect(html).toMatch(/<img alt="diagram"\/?>/);
+    expect(html).not.toContain('aimd-image-generating');
+    expect(html).not.toContain('data-status');
     expect(html).not.toContain('Generating…');
-    expect(html).not.toContain('<img');
   }
 
   for (const content of [partial, partial + '.png)']) {

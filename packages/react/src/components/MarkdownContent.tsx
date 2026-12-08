@@ -41,6 +41,7 @@
  */
 
 import { Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { ComponentProps } from 'react';
 import Markdown, { defaultUrlTransform, type Options as MarkdownOptions } from './markdown';
 
 type RemarkPlugins = NonNullable<MarkdownOptions['remarkPlugins']>;
@@ -72,7 +73,7 @@ import { crossChunkComponents, isHydratingServerHtml } from './crossChunkPlaceho
 import { CrossChunkUrlContext, type CrossChunkUrlPolicy } from './crossChunkUrlContext';
 import { AggregateFootnotesIfLast } from './aggregateFootnotesIfLast';
 import { ChunkSymbolContext } from './chunkSymbolContext';
-import { isGeneratingImage, omitUndefined, unfinishedImageStatus } from '@ai-markdown/core/components';
+import { isGeneratingImage, omitUndefined } from '@ai-markdown/core/components';
 import { GeneratingImage } from './GeneratingImage';
 import { useRegistryContribution } from './useRegistryContribution';
 
@@ -87,14 +88,21 @@ import { useRegistryContribution } from './useRegistryContribution';
 const REGISTRY_SERVER_VERSION = -1;
 const getRegistryServerVersion = () => REGISTRY_SERVER_VERSION;
 
-function UnfinishedImage({ alt }: { alt?: string | undefined }) {
-  return <GeneratingImage alt={alt} status={unfinishedImageStatus(useAIMarkdownState().streaming)} />;
+/**
+ * An image whose URL never finished: the generating chip while the message
+ * streams, and once it has ended a plain `img` without a source, which the
+ * browser presents like any image it could not load.
+ */
+function UnfinishedImage({
+  'data-status': _generating,
+  ...props
+}: ComponentProps<'img'> & { 'data-status'?: unknown }) {
+  return useAIMarkdownState().streaming ? <GeneratingImage alt={props.alt} /> : <img {...props} />;
 }
 
 /** Stable defaults avoid unnecessary re-renders when no custom components are given. */
 const DefaultCustomComponents: AIMarkdownCustomComponents = {
-  img: ({ node: _node, ...props }) =>
-    isGeneratingImage(props) ? <UnfinishedImage alt={props.alt} /> : <img {...props} />,
+  img: ({ node: _node, ...props }) => (isGeneratingImage(props) ? <UnfinishedImage {...props} /> : <img {...props} />),
   // Default code blocks can overflow horizontally. Custom renderers own their
   // focus behavior; leave their HAST untouched for rich-code detection.
   pre: ({ node: _node, ...props }) => <pre tabIndex={0} {...props} />,

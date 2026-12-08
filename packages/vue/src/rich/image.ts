@@ -284,8 +284,7 @@ export function createMarkdownImage({
         // An image whose URL never finished. While the message streams it is
         // still being written: a chip. Once the message has ended it is an
         // image that failed, drawn as the image box in its failed state.
-        if (state.streaming)
-          return generatingImage(alt, 'generating', labels, icon('placeholder', icons), themeAttributes(theme));
+        if (state.streaming) return generatingImage(alt, labels, icon('placeholder', icons), themeAttributes(theme));
         return h(
           'span',
           { class: 'aimd-image', ...themeAttributes(theme), 'data-status': 'error', ...IMAGE_HIDES_CURSOR },

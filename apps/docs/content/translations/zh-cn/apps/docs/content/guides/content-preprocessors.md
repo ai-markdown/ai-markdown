@@ -78,7 +78,7 @@ const PREPROCESSORS = [createRemendPreprocessor()];
 
 在 remend 识别并输出未完成图片标记的帧中，engine 会输出带有原始 `alt`、`data-status="generating"` 且没有 `src` 的 `img` 节点。React 和 Vue 默认显示带图片图标和 **Generating…** 文案的胶囊。行内图片语法完整后，图片组件会收到经过清洗的 `src`，表示生成中的属性随之消失，浏览器即可开始下载。
 
-胶囊的状态取决于 `streaming`。`streaming` 为 true 时，未完成的图片仍在生成。消息结束后它的 URL 不会再到达，因此内置渲染器把这张图片报告为失败，显示错误图标和带 `alt` 的 `labels.loadFailed`，并带有 `role="alert"`。默认渲染器在胶囊里显示这个状态（`data-status="error"`）；富组件 `MarkdownImage` 则把胶囊换成处于失败状态的图片框，与加载失败的图片相同。只要内容还在到达就要传入 `streaming`；不传的话，图片在 URL 尚未完整的每一帧都会显示为失败。自定义图片组件在两种情况下收到的都是 `data-status="generating"`，由它根据自己读取的 `streaming` 决定（React 和 Vue 中都是 `useAIMarkdownState().streaming`；Vue 还会把它作为 `streaming` prop 传入）。
+胶囊的状态取决于 `streaming`。`streaming` 为 true 时，未完成的图片仍在生成。消息结束后它的 URL 不会再到达，因此胶囊消失，这张图片成为一张失败的图片。默认渲染器输出带 `alt`、没有 `src` 的普通 `<img>`，浏览器按加载失败的图片来呈现。富组件 `MarkdownImage` 显示处于失败状态的图片框，与加载失败的图片相同：错误图标、带 `alt` 的 `labels.loadFailed`，以及 `role="alert"`。只要内容还在到达就要传入 `streaming`；不传的话，图片在 URL 尚未完整的每一帧都会显示为失败。自定义图片组件在两种情况下收到的都是 `data-status="generating"`，由它根据自己读取的 `streaming` 决定（React 和 Vue 中都是 `useAIMarkdownState().streaming`；Vue 还会把它作为 `streaming` prop 传入）。
 
 以 `![alt]` 结尾的帧可能是合法的快捷引用。没有匹配的定义时，它显示为原文。含嵌套括号的地址也可能暂时显示为原文，例如 `![a](x(y)`，再收到一个 `)` 后才成为图片。引用式图片一旦获得合法定义就会收到 `src`，即使下一帧还会延长地址。
 

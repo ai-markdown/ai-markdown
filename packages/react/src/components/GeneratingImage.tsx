@@ -9,34 +9,28 @@ import {
   type ImageLabels,
 } from '@ai-markdown/core/components';
 
-/**
- * The pill drawn for an image whose URL never finished: "Generating…" while
- * the message streams, the load failure once it has ended.
- */
+/** The pill drawn, while its message streams, for an image whose URL has not finished. */
 export function GeneratingImage({
   alt,
-  status = 'generating',
   labels = defaultImageLabels,
   icon,
   ...attributes
 }: {
   alt?: string | undefined;
-  /** From `unfinishedImageStatus(streaming)` where no image box is available to show the failure. */
-  status?: 'generating' | 'error';
   labels?: ImageLabels;
   icon?: ReactNode;
   /** Theme markers, when the chip is a themed root of its own. */
   style?: CSSProperties;
   [marker: `data-${string}`]: string;
 }) {
-  const label = imageStatusText(status, labels, alt);
+  const label = imageStatusText('generating', labels, alt);
   return (
     // An image tail hides the streaming cursor; so does its placeholder.
     <span
       className="aimd-image-generating"
-      data-status={status}
+      data-status="generating"
       {...{ [CURSOR_ENTRY_ATTRIBUTE]: 'deny' satisfies CursorEntry }}
-      role={status === 'error' ? 'alert' : 'status'}
+      role="status"
       title={alt || label}
       {...attributes}
     >
@@ -53,7 +47,7 @@ export function GeneratingImage({
           aria-hidden="true"
           focusable="false"
         >
-          {imageIconPaths[imageStatusIcon(status)].map((d) => (
+          {imageIconPaths[imageStatusIcon('generating')].map((d) => (
             <path key={d} d={d} />
           ))}
         </svg>
