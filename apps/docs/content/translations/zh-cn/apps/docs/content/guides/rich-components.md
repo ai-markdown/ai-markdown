@@ -38,7 +38,7 @@ const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: Markdown
 </template>
 ```
 
-组件本身是同步声明的普通 Vue 组件。Markdown 通过声明的 props 传入 `node`、`streaming` 和 `metadata`，其他元素属性走 attrs，已渲染的子内容走默认 slot，无需额外适配 scoped slot。
+组件本身是同步声明的普通 Vue 组件。它们从外层 `AIMarkdown` 读取主题和流式状态，接收元素节点，其他元素属性走 attrs，已渲染的子内容走默认 slot，无需额外适配 scoped slot。
 
 <span id="extend-a-code-language"></span>
 
@@ -64,7 +64,7 @@ Vue 从 `@ai-markdown/vue/components/code` 导出同名工厂，语言渲染器�
 
 渲染器接收 `code`、`language`、文档级 `streaming`、`colorScheme`、`active` 和不透明的 `resetKey`。追加源码保留组件实例，替换源码会切换代次。自定义异步渲染器需要在停用、代次变化和卸载时取消或使旧任务失效；组件渲染异常会回退源码，但自行启动的 Promise 仍需自行处理错误。`documentId` 变化时，自带的代码块也会开始新的代次，所以同一位置上的另一篇文档不会被当成追加。两篇文档的 id 和内容都完全相同时，请用不同的 Markdown key 重建生命周期。
 
-中性组件默认配置为 `defaultExpanded: true`、`autoDetectUnknownLanguage: true`、`highlightIntervalMs: 50`、`mermaidIntervalMs: 300`、`formatJson: false`、`expandNestedJson: false`。React 的优先级是工厂显式选项、既有 `codeBlock` 行为分组、默认值；分组传输仍按整组替换。Vue 从外层 `AIMarkdown` 读取 `colorScheme`。仅修改 CSS 不会自动改变 Mermaid 图表主题。
+中性组件默认配置为 `defaultExpanded: true`、`autoDetectUnknownLanguage: true`、`highlightIntervalMs: 50`、`mermaidIntervalMs: 300`、`formatJson: false`、`expandNestedJson: false`。React 的优先级是工厂显式选项、既有 `codeBlock` 行为分组、默认值；分组传输仍按整组替换。Vue 工厂没有 `colorScheme` 选项：代码块从外层 `AIMarkdown` 读取配色。仅修改 CSS 不会自动改变 Mermaid 图表主题。
 
 没有标注语言的代码块在流式输出过程中就会检测语言。`streaming` 描述的是整个文档，并不表示某个围栏已经闭合，所以代码块的文本连续 300 毫秒没有变化时，就按已完成判定并显示语言，即使文档的其余部分还在输出。文本被替换后检测重新开始。
 
@@ -247,7 +247,7 @@ import { MarkdownTable } from '@ai-markdown/react/components/table';
 import '@ai-markdown/styles/components/table.css';
 ```
 
-每份组件样式表都导入共享的 `tokens.css`。代码、表格和图片面板使用 `--aimd-color-border`、`--aimd-color-surface` 和 `--aimd-color-surface-text`。React 和 Vue 富组件在根元素上设置主题上下文中的 `data-aimd-color-scheme`、`data-aimd-variant` 和行内 `--aimd-font-size-root`，在自定义排版中也能使用这些变量。Mantine 复用的组件读取解析后的 React 主题。组件内的尺寸随根字号缩放，全屏图片预览使用固定的界面尺寸。
+每份组件样式表都导入共享的 `tokens.css`。代码、表格和图片面板使用 `--aimd-color-border`、`--aimd-color-surface` 和 `--aimd-color-surface-text`。React 和 Vue 富组件在根元素上设置主题上下文中的 `data-aimd-color-scheme`、`data-aimd-variant` 和行内 `--aimd-font-size-root`，在自定义排版中也是如此。尺寸变量（`--aimd-spacing-*`、`--aimd-line-height` 以及字号和标题变量）只在 `[data-aimd-variant='default']` 下声明，因此使用自定义变体名的应用须在 `[data-aimd-variant='<name>']` 上同样声明这些变量，内置富组件才能保留内边距和间距。默认排版规则同样作用于富组件内部的元素；各组件样式表在自己的根元素上覆盖所需的部分。Mantine 复用的组件读取解析后的 React 主题。组件内的尺寸随根字号缩放，全屏图片预览使用固定的界面尺寸。
 
 `pre` 注册项负责普通围栏代码；单独的 `code` 注册项仍用于行内代码和回退的非标准 pre 结构，不会自动组合进增强代码块。带额外节点属性或非标准子结构的 pre 保留原来的渲染结果。
 

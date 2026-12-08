@@ -83,7 +83,7 @@ function collectDeclared(source: unknown, into: Set<string>, seen: Set<object>):
   collectDeclared(options.extends, into, seen);
   if (Array.isArray(options.mixins)) for (const mixin of options.mixins) collectDeclared(mixin, into, seen);
 }
-function declaredProps(component: object): ReadonlySet<string> | null {
+export function declaredProps(component: object): ReadonlySet<string> | null {
   let declared = declaredCache.get(component);
   if (declared !== undefined) return declared;
   const options = component as { props?: unknown; __asyncResolved?: unknown };

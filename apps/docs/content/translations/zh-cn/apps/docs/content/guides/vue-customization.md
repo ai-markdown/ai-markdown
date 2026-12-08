@@ -8,7 +8,7 @@
 
 导入 `@ai-markdown/styles/markdown.css` 即可使用[共享设计变量](design-tokens.md)与默认元素样式。在 `AIMarkdown` 上设置 `font-size`、`variant` 或 `color-scheme`。
 
-默认的 `DefaultTypography` 渲染 `div.aimd-typography-root`。行内 `--aimd-font-size-root`、`class` 和 `style` 自动透传到单根排版组件。多根组件或设置 `inheritAttrs: false` 的组件可将 `$attrs` 绑定到指定元素。将渲染块和光标保留在同一个默认插槽中，光标自带定位容器。
+默认的 `DefaultTypography` 渲染 `div.aimd-typography-root`。自定义排版组件只有把 `fontSize`、`variant`、`colorScheme` 声明为 prop，才会收到它们；没有 `props` 选项的函数式组件会收到全部三项。行内 `--aimd-font-size-root`、`class` 和 `style` 自动透传到单根排版组件。多根组件或设置 `inheritAttrs: false` 的组件可将 `$attrs` 绑定到指定元素。将渲染块和光标保留在同一个默认插槽中，光标自带定位容器。
 
 在后代组件的 setup 中调用 `useAIMarkdownTheme()` 和 `useAIMarkdownState()`，即可从返回的只读对象读取 `theme.fontSize`、`theme.variant`、`theme.colorScheme` 和 `state.streaming`。`useAIMarkdownMetadata<T>()` 返回当前 metadata prop 的只读计算属性 ref，未传入时值为 `undefined`。脚本中使用 `metadata.value`。这三个组合式函数在 `AIMarkdown` 实例外调用时都会抛出异常。
 

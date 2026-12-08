@@ -1,6 +1,6 @@
 # 自定义排版
 
-React 使用 `Typography` 和 `ExtraStyles`，Vue 使用 `:typography` 与 `:extra-styles`。两个适配器都会传入解析后的字号、排版变体和配色。
+React 使用 `Typography` 和 `ExtraStyles`，Vue 使用 `:typography` 与 `:extra-styles`。两个适配器都会传入解析后的字号、排版变体和配色；Vue 外壳只接收自己声明为 prop 的那几项。
 
 `Typography` 插槽负责一个 Markdown 实例的外层呈现：根元素、字号、类名，以及外围的设计系统 Provider。当内置包装器无法表达你需要的结构时，可以替换它；如果只调整颜色、间距或标题字号，请先使用[设计 Token](design-tokens.md)，这样可以保留现有包装器和样式表。
 
@@ -41,7 +41,7 @@ const MyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, color
 
 `fontSize` 之所以还作为单独的 prop 提供（它同时也以 `--aimd-font-size-root` 的形式包含在 `style` 中），是因为大多数使用方希望直接在根元素上设置 `font-size`——而在 React 层面，平铺的 prop 比读取 CSS 自定义属性更顺手。
 
-在 Vue 中可定义如下单根组件 `ArticleShell.vue`。传入的 `style` 和 `class` 自动透传到 article，默认插槽保留全部内容。
+在 Vue 中可定义如下单根组件 `ArticleShell.vue`。声明外壳要用的主题 prop（`fontSize`、`variant`、`colorScheme`），渲染器只传入已声明的项；没有 `props` 选项的函数式组件会收到全部三项。传入的 `class`、`style` 和行内 `--aimd-font-size-root` 自动透传到 article。多根外壳或设置了 `inheritAttrs: false` 的外壳，可将 `$attrs` 绑定到选定的元素上。默认插槽保留全部内容。
 
 ```vue
 <script setup lang="ts">
@@ -356,6 +356,6 @@ const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSiz
 );
 ```
 
-自定义变体名称仅会激活你自己编写的 CSS 规则，它不会凭空自动合成一套新的设计 Token 尺寸阶梯。同理，自定义配色方案字符串也需要配套提供对应的颜色样式规则。在验证自定义包装器时，请使用包含嵌套列表、内含代码块的引用块、标题内数学公式以及处于流式结尾阶段的综合测试用例；这些复杂场景能够精准暴露出纯文本测试中不易察觉的样式继承与子元素布局隐患。
+自定义变体名称仅会激活你自己编写的 CSS 规则，它不会凭空自动合成一套新的设计 Token 尺寸阶梯。尺寸变量（`--aimd-spacing-*`、`--aimd-line-height` 以及字号和标题变量）只在 `[data-aimd-variant='default']` 下声明，因此使用自定义变体名的应用须在 `[data-aimd-variant='<name>']` 上同样声明这些变量，内置富组件才能保留内边距和间距。同理，自定义配色方案字符串也需要配套提供对应的颜色样式规则。在验证自定义包装器时，请使用包含嵌套列表、内含代码块的引用块、标题内数学公式以及处于流式结尾阶段的综合测试用例；这些复杂场景能够精准暴露出纯文本测试中不易察觉的样式继承与子元素布局隐患。
 
 底层实现代码参考：[`defs.ts`](../../../../packages/react/src/defs.ts)、[`Default.tsx`](../../../../packages/react/src/components/typography/Default.tsx) 以及 [`index.tsx`](../../../../packages/react/src/index.tsx) 中的 `contentBody` 组合逻辑。

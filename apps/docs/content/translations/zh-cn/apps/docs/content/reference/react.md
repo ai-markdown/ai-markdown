@@ -433,7 +433,7 @@ import '@ai-markdown/styles/markdown.css';
 
 ```css
 [data-aimd-variant='default'] {
-  --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.2); /* 段落更宽松 */
+  --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 1.5); /* 段落更宽松 */
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5); /* 更大的 H1 */
   --aimd-font-weight-strong: 600; /* 更细的标题与 th */
   --aimd-color-anchor: #ff6b6b; /* 红色链接 */

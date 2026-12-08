@@ -37,7 +37,7 @@ Only shipped catalog objects are accepted. `enginePlugins` is not an arbitrary r
 
 The React and Vue adapters render code text. Fences do not execute JavaScript, compile Vue templates or evaluate MDX. Custom renderers are application code and define their own behavior.
 
-Mantine adds code highlighting, JSON display formatting, copy controls and Mermaid diagrams to React. Complete its provider/CSS setup and read [Code blocks and diagrams](mantine-code-blocks.md). Vue has no built-in Mantine or Mermaid integration.
+Mantine adds code highlighting, JSON display formatting, copy controls and Mermaid diagrams to React. Complete its provider/CSS setup and read [Code blocks and diagrams](mantine-code-blocks.md). Without Mantine, the optional [rich components](rich-components.md) for React and Vue add a code block with copy controls, optional highlighting and Mermaid diagrams. Mantine is React-only.
 
 ## Math and incomplete input
 

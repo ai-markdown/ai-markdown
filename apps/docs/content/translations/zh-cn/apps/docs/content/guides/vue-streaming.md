@@ -37,7 +37,7 @@ function finish() {
 </template>
 ```
 
-`streaming` 控制忙碌状态和光标呈现，不是增量解析开关；客户端的 `incrementalParse` 默认已为 `true`。渲染数学时，还需按接入指南导入 KaTeX 样式。
+`streaming` 控制光标显示，并通过 `useAIMarkdownState()` 和 `streaming` prop 传给组件。库不会设置 `aria-busy`，请在自己的消息容器上标注。它不是增量解析开关；客户端的 `incrementalParse` 默认已为 `true`。渲染数学时，还需按接入指南导入 KaTeX 样式。
 
 <span id="smooth-the-visible-output"></span>
 

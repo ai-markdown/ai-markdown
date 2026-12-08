@@ -91,7 +91,7 @@ The walk to the last text node enters an element only when its tag is on a fixed
 | `allow` | The walk may enter this element, whatever its tag                               |
 | `deny`  | The walk does not enter this element. When it is the tail, the cursor is hidden |
 
-An element that declares neither is judged as before: by its tag, and never when it is KaTeX output.
+An element that declares neither is judged by its tag, and never entered when it is KaTeX output.
 
 ```tsx
 import { AIMarkdown, AIMarkdownStreamingCursor, type AIMarkdownCustomComponents } from '@ai-markdown/react';

@@ -1,6 +1,6 @@
 # Custom typography
 
-Pass `Typography` and `ExtraStyles` in React, or `:typography` and `:extra-styles` in Vue. Both adapters supply the resolved font size, variant and color scheme.
+Pass `Typography` and `ExtraStyles` in React, or `:typography` and `:extra-styles` in Vue. Both adapters supply the resolved font size, variant and color scheme; a Vue shell receives the ones it declares as props.
 
 The `Typography` slot owns the outer presentation of a Markdown instance: its root element, font size, classes, and any surrounding design-system providers. Replace it when the built-in wrapper cannot express the structure you need. For changes limited to colors, spacing, or heading sizes, start with [design tokens](design-tokens.md); those keep the existing wrapper and stylesheet.
 
@@ -39,7 +39,7 @@ const MyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, color
 
 `fontSize` is provided as a separate prop (in addition to being inside `style` as `--aimd-font-size-root`) because most consumers want to set `font-size` on the root element directly — and a flat prop is more ergonomic than reading from CSS custom properties at the React level.
 
-In Vue, define a single-root component such as `ArticleShell.vue`. The incoming `style` and `class` fall through to the article. Render the whole default slot.
+In Vue, define a single-root component such as `ArticleShell.vue`. Declare the theme props the shell uses (`fontSize`, `variant`, `colorScheme`); the renderer passes only the declared ones, or all three to a functional component without a `props` option. The incoming `class`, `style` and inline `--aimd-font-size-root` fall through to the article. A multi-root shell, or one with `inheritAttrs: false`, binds `$attrs` to its chosen element. Render the whole default slot.
 
 ```vue
 <script setup lang="ts">
@@ -326,6 +326,6 @@ const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSiz
 );
 ```
 
-A custom variant name selects only CSS that you supply. It does not synthesize a new token scale. Likewise, a custom color-scheme string needs corresponding color rules. Test the wrapper with nested lists, blockquotes containing code, formulas inside headings, and a streaming tail; these expose inheritance and child-layout mistakes that plain prose does not.
+A custom variant name selects only CSS that you supply. It does not synthesize a new token scale. The size tokens (`--aimd-spacing-*`, `--aimd-line-height`, and the font-size and heading tokens) are declared only under `[data-aimd-variant='default']`, so an application using its own variant name must declare them on `[data-aimd-variant='<name>']` for the built-in rich components to keep their padding and spacing. Likewise, a custom color-scheme string needs corresponding color rules. Test the wrapper with nested lists, blockquotes containing code, formulas inside headings, and a streaming tail; these expose inheritance and child-layout mistakes that plain prose does not.
 
 Implementation references: [`defs.ts`](../../../../packages/react/src/defs.ts), [`Default.tsx`](../../../../packages/react/src/components/typography/Default.tsx), and the `contentBody` composition in [`index.tsx`](../../../../packages/react/src/index.tsx).

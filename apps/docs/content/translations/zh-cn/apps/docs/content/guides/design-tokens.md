@@ -2,7 +2,7 @@
 
 React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`。各富组件样式表自行导入这些变量。Mantine 提供自己的排版。
 
-用共享变量调整间距、文字字号、标题层级、配色和数学公式字号。默认排版的元素规则以 `.aimd-typography-root` 为作用域，在嵌套的主题根元素前停止。
+用共享变量调整间距、文字字号、标题层级、配色和数学公式字号。默认排版的元素规则作用于 `.aimd-typography-root` 的所有后代元素，富组件内部的元素也不例外；各富组件样式表在自己的根元素上覆盖所需的规则。
 
 大多数尺寸由实例的 `fontSize` 推导而来，因此紧凑的消息和字号更大的文章可以使用相同的比例，无需维护多份样式表。但这并不意味着所有 CSS 长度都会缩放：默认圆角使用 `rem`，若干边框和行内内边距使用像素。本指南列出各变量的实际默认值、使用它们的元素，以及决定覆盖是否生效的层叠规则。
 
@@ -10,7 +10,7 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 
 ## 根字号：`--aimd-font-size-root`
 
-所有间距、字号以及标题变量均严格锚定于 `--aimd-font-size-root`，该变量由 渲染器根据组件的 `fontSize` prop 自动注入。默认排版变体的变量均定义为 `calc(var(--aimd-font-size-root) * k)` 公式——这意味着**更改 `fontSize` 会按比例联动缩放所有基于根变量计算的尺寸**。
+所有间距、字号以及标题变量均严格锚定于 `--aimd-font-size-root`，该变量由渲染器根据组件的 `fontSize` prop 自动注入。默认排版变体的变量均定义为 `calc(var(--aimd-font-size-root) * k)` 公式——这意味着**更改 `fontSize` 会按比例联动缩放所有基于根变量计算的尺寸**。
 
 ```tsx
 <AIMarkdown content={c} fontSize="0.875rem" /> // 约 14px——基于根变量的尺寸随之缩小
@@ -30,7 +30,7 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 
 ## 变量参考
 
-尺寸和字体使用 `:where([data-aimd-variant="default"])`，颜色使用 `:where([data-aimd-color-scheme="light"])` 和 `:where([data-aimd-color-scheme="dark"])`。这些选择器权重为零。用属性选择器直接匹配排版或富组件根元素即可覆盖。默认变体将 `--aimd-font-size-root` 设为 `0.9375rem`，两个适配器都在每个根元素上以行内样式设置解析后的 `fontSize`。
+尺寸和字体使用 `:where([data-aimd-variant="default"])`，颜色使用 `:where([data-aimd-color-scheme="light"])` 和 `:where([data-aimd-color-scheme="dark"])`。这些选择器权重为零。用属性选择器直接匹配排版或富组件根元素即可覆盖。默认变体将 `--aimd-font-size-root` 设为 `0.9375rem`，两个适配器都在每个根元素上以行内样式设置解析后的 `fontSize`。尺寸、间距和字体变量只在 `[data-aimd-variant='default']` 下声明；使用自定义变体名时，须在 `[data-aimd-variant='<name>']` 上声明这些变量，否则内置富组件会失去内边距和间距。
 
 ```css
 [data-aimd-variant='default'] {
@@ -53,7 +53,7 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 | `--aimd-spacing-sm` | `calc(var(--aimd-font-size-root) * 0.75)`  | 表格单元格水平内边距                                |
 | `--aimd-spacing-md` | `calc(var(--aimd-font-size-root) * 1)`     | `<hr>`、`<pre>`、列表、表格、引用块等块级元素外边距 |
 | `--aimd-spacing-lg` | `calc(var(--aimd-font-size-root) * 1.25)`  | 段落下边距、引用块水平内边距                        |
-| `--aimd-spacing-xl` | `calc(var(--aimd-font-size-root) * 1.5)`   | 主要章节间距                                        |
+| `--aimd-spacing-xl` | `calc(var(--aimd-font-size-root) * 1.5)`   | 标题上外边距、列表缩进                              |
 
 <span id="font-sizes-inline-scale"></span>
 
@@ -63,9 +63,11 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 | :-------------------- | :----------------------------------------- | :----------------------------------- |
 | `--aimd-font-size-xs` | `calc(var(--aimd-font-size-root) * 0.75)`  | 行内代码与代码块、键盘按键标签       |
 | `--aimd-font-size-sm` | `calc(var(--aimd-font-size-root) * 0.875)` | 表格标题、表头与单元格               |
-| `--aimd-font-size-md` | `calc(var(--aimd-font-size-root) * 1)`     | 正文文本                             |
+| `--aimd-font-size-md` | `var(--aimd-font-size-root)`               | 备选字号变量；默认无内置元素直接使用 |
 | `--aimd-font-size-lg` | `calc(var(--aimd-font-size-root) * 1.125)` | 引用块文本                           |
 | `--aimd-font-size-xl` | `calc(var(--aimd-font-size-root) * 1.25)`  | 备选字号变量；默认无内置元素直接使用 |
+
+正文字号来自 `fontSize` prop：默认排版外壳把它设为根元素的 `font-size`。要调整正文字号，请修改 `fontSize`，所有锚定在根字号上的变量会随之缩放。
 
 <span id="heading-sizes"></span>
 
@@ -77,7 +79,7 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 | `--aimd-h2-font-size` | `calc(var(--aimd-font-size-root) * 1.625)` |
 | `--aimd-h3-font-size` | `calc(var(--aimd-font-size-root) * 1.375)` |
 | `--aimd-h4-font-size` | `calc(var(--aimd-font-size-root) * 1.125)` |
-| `--aimd-h5-font-size` | `calc(var(--aimd-font-size-root) * 1)`     |
+| `--aimd-h5-font-size` | `var(--aimd-font-size-root)`               |
 | `--aimd-h6-font-size` | `calc(var(--aimd-font-size-root) * 0.875)` |
 
 乘数系数（`2.125`、`1.625` 等）对齐了 Mantine 的标题尺寸比例。如需进行非均匀微调，可针对特定标题级别单独覆盖。
@@ -270,7 +272,7 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 
 ## 构建产物文件分布
 
-CSS 自定义属性变量由 [`@ai-markdown/styles`](../../../../packages/styles/README.md) 提供，需要在 `@ai-markdown/react` 之外另行安装：
+CSS 自定义属性变量由 [`@ai-markdown/styles`](../../../../packages/styles/README.md) 提供，需要在框架包（`@ai-markdown/react` 或 `@ai-markdown/vue`）之外另行安装：
 
 ```text
 @ai-markdown/styles/markdown.css           # 默认排版：tokens.css + typography.css + image-generating.css + cursor.css
@@ -303,13 +305,13 @@ import '@ai-markdown/styles/cursor.css';
 
 ### 在 CSS 中直接覆盖 `--aimd-font-size-root`
 
-`--aimd-font-size-root` 是**由渲染器根据组件上的 `fontSize` prop 动态行内注入的**——在 CSS 样式表中强行覆盖它虽然在某些情况下有效，但极为脆弱（每次重新渲染时 React 都会再次注入行内 style，而除非使用 `!important`，否则 React 的行内样式特异性必定战胜外部 CSS）。请始终通过组件的 `fontSize` prop 进行配置：
+`--aimd-font-size-root` 是**渲染器根据 `fontSize` prop 以行内样式设置的**，排版外壳和每个富组件根元素上都有。样式表中的声明除非使用 `!important`，否则敌不过这条行内样式。请通过 `fontSize` prop 进行配置：
 
 ```tsx
 // ✅ 正确：使用 prop，根变量会自动设置。
 <AIMarkdown content={c} fontSize="1rem" />
 
-// ⚠️ 会被 React 注入的行内样式覆盖。
+// ⚠️ 会被渲染器设置的行内样式覆盖。
 // [data-aimd-variant="default"] { --aimd-font-size-root: 1rem; }
 ```
 

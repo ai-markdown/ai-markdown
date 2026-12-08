@@ -1,6 +1,6 @@
 # React metadata context
 
-The hooks and providers below are React-specific. Vue passes `metadata` and `streaming` to mapped components and scoped element slots. See the [Vue guide](../reference/vue.md#custom-vue-components-and-slots) and [package setup](getting-started.md).
+This page uses React. Vue has the same channel: call `useAIMarkdownMetadata<T>()` in the setup of a component rendered by `AIMarkdown` to get a read-only computed ref to the `metadata` prop, and `useAIMarkdownState()` for `streaming`. Mapped components and scoped element slots can also receive `metadata` and `streaming` directly. The provider structure and render-cost discussion below describe the React adapter. See the [Vue reference](../reference/vue.md#component-props) and [package setup](getting-started.md).
 
 `metadata` carries application data to custom Markdown components through a dedicated React context. Use it for message IDs, callbacks, citation records, and other information that a renderer needs without changing the Markdown parser's configuration. The library passes the value through without cloning or deep comparison.
 

@@ -135,3 +135,42 @@ test('rich roots carry all three markers even when custom typography supplies no
     expect(element.style.getPropertyValue('--aimd-font-size-root')).toBe('17px');
   }
 });
+
+test('a shell receives only the theme props it declares', async () => {
+  const Bare = defineComponent({
+    setup:
+      (_, { slots }) =>
+      () =>
+        h('article', slots.default?.()),
+  });
+  const OnlyScheme = defineComponent({
+    props: ['colorScheme'],
+    setup:
+      (props, { slots }) =>
+      () =>
+        h('article', { 'data-scheme': props.colorScheme }, slots.default?.()),
+  });
+  const host = document.createElement('div');
+  host.innerHTML = await renderToString(h(AIMarkdown, { content: 'Hello', typography: Bare, colorScheme: 'dark' }));
+  const bare = host.firstElementChild as HTMLElement;
+  expect(bare.getAttributeNames().sort()).toEqual(['style']);
+  expect(bare.style.getPropertyValue('--aimd-font-size-root')).toBe('0.9375rem');
+  host.innerHTML = await renderToString(
+    h(AIMarkdown, { content: 'Hello', typography: OnlyScheme, colorScheme: 'dark' })
+  );
+  expect((host.firstElementChild as HTMLElement).getAttributeNames().sort()).toEqual(['data-scheme', 'style']);
+});
+
+test('rich components take the streaming state from context, not from a forwarded prop', async () => {
+  // An element slot that renders the component without forwarding `streaming`.
+  const render = (streaming: boolean) =>
+    renderToString(
+      h(
+        AIMarkdown,
+        { content: '![chart](https://example.com/chart.png)', streaming },
+        { img: () => h(MarkdownImage, { alt: 'chart', 'data-status': 'generating' }) }
+      )
+    );
+  expect(await render(true)).toContain('data-status="generating"');
+  expect(await render(false)).toContain('data-status="error"');
+});

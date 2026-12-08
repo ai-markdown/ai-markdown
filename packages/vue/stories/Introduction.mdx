@@ -40,8 +40,9 @@ defineProps<{ content: string; streaming: boolean }>();
 ## Shared chapters, framework-specific APIs
 
 The same chapter name describes the same task, not identical prop names. Vue
-passes element context through component props and scoped slots; React also has
-context hooks and definition factories. A standalone Vue renderer hides
+passes element context through component props and scoped slots and reads theme,
+streaming state and metadata through composables; React reads them through context hooks
+and also has definition factories. A standalone Vue renderer hides
 unreferenced definitions by default; under `AIMarkdownDocuments` the wrapper's
 `preserveOrphanReferences` (default `true`) wins over each chunk's prop, as in React.
 

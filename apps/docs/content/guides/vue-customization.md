@@ -6,7 +6,7 @@ Use `components` for reusable element renderers and named slots for local overri
 
 Import `@ai-markdown/styles/markdown.css` for the [shared tokens](design-tokens.md) and default element styles. Set `font-size`, `variant` or `color-scheme` on `AIMarkdown`.
 
-The default `DefaultTypography` renders `div.aimd-typography-root`. The renderer passes the inline `--aimd-font-size-root`, `class` and `style` through to a single-root typography component. A multi-root shell or one with `inheritAttrs: false` can bind `$attrs` to its chosen element. Keep the rendered blocks and cursor together in the default slot. The cursor provides its own positioning wrapper.
+The default `DefaultTypography` renders `div.aimd-typography-root`. A custom typography component receives `fontSize`, `variant` and `colorScheme` only if it declares them as props; a functional component without a `props` option receives all three. The renderer passes the inline `--aimd-font-size-root`, `class` and `style` through to a single-root typography component. A multi-root shell or one with `inheritAttrs: false` can bind `$attrs` to its chosen element. Keep the rendered blocks and cursor together in the default slot. The cursor provides its own positioning wrapper.
 
 Call `useAIMarkdownTheme()` and `useAIMarkdownState()` in a descendant’s setup. Read `theme.fontSize`, `theme.variant`, `theme.colorScheme` and `state.streaming` from the returned read-only objects. `useAIMarkdownMetadata<T>()` returns a read-only computed ref to the current metadata prop (`undefined` when omitted). Read `metadata.value` in script. All three composables throw outside an `AIMarkdown` instance.
 

@@ -1,4 +1,4 @@
-import { useAIMarkdownTheme } from '../context';
+import { useAIMarkdownState, useAIMarkdownTheme } from '../context';
 import { themeAttributes } from './themeAttributes';
 import type { OptionalInput } from '@ai-markdown/engine';
 import { generatingImage } from '../generatingImage';
@@ -274,12 +274,13 @@ export function createMarkdownImage({
     name: 'MarkdownImage',
     inheritAttrs: false,
     props: { node: Object as PropType<Element>, streaming: Boolean, metadata: null },
-    setup(props, { attrs }) {
+    setup(_, { attrs }) {
       const theme = useAIMarkdownTheme();
+      const state = useAIMarkdownState();
       return () => {
         if (!isGeneratingImage(attrs)) return h(ResolvedImage, attrs);
         // Generating while the message streams; failed once it has ended.
-        const unfinished = unfinishedImageStatus(props.streaming === true);
+        const unfinished = unfinishedImageStatus(state.streaming);
         return h(
           'span',
           { class: 'aimd-image', ...themeAttributes(theme), 'data-status': unfinished, ...IMAGE_HIDES_CURSOR },

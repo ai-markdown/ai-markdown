@@ -347,9 +347,11 @@ packages/vue/src/                  ← @ai-markdown/vue（Vue 3.5）
 ├── documents.ts                   ← Provider 与文档作用域
 ├── render.ts                      ← HAST 转 VNode、组件与插槽
 ├── smooth.ts                      ← 平滑组件与组合式函数
+├── context.ts                     ← 主题、状态与元数据上下文及组合式函数
+├── typography.ts                  ← DefaultTypography 外壳
 ├── cursor.ts                      ← DOM 光标与观察器生命周期
-├── types.ts                       ← 公开 props 与元素上下文
-└── styles.css                     ← 基础样式
+├── rich/                          ← 可选富组件（`components` 入口）
+└── types.ts                       ← 公开 props 与元素上下文
 ```
 
 ```text
@@ -368,7 +370,7 @@ packages/react/src/                  ← @ai-markdown/react（React）
 │   ├── MarkdownContent.tsx     ← 实际的 Markdown 渲染器
 │   ├── markdown/               ← 内置分叉 react-markdown 中 React 的一半
 │   │                             (renderHastSubtree, <Markdown>)
-│   ├── typography/             ← 默认排版变体
+│   ├── typography/             ← DefaultTypography 外壳
 │   ├── blockMemo.ts            ← 块级缓存
 │   ├── AIMarkdownDocuments.tsx ← 跨 chunk 容器（注册表外层的 React 外壳）
 │   ├── crossChunkPlaceholders.tsx ← 占位符元素渲染器

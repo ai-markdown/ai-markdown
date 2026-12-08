@@ -134,7 +134,7 @@ try {
   await page.evaluate(() => window.vueProbe.update({ firstDone: true }));
   await page.waitForFunction(() => document.querySelector('#queue-second')?.textContent === 'second chunk');
   await page.waitForFunction(
-    () => document.querySelector('#cursor-probe [data-aimd-streaming-cursor]')?.style.visibility === 'visible'
+    () => document.querySelector('#cursor-probe [data-aimd-streaming-cursor] > span > *') !== null
   );
   await page.waitForFunction(
     () => document.querySelector('#math-link a')?.getAttribute('href') === 'https://example.com/math'
@@ -150,7 +150,7 @@ try {
   for (const mode of ['ltr', 'rtl', 'scaled']) {
     const selector = `#cursor-border-${mode}`;
     await page.waitForFunction(
-      (selector) => document.querySelector(`${selector} [data-aimd-streaming-cursor]`)?.style.visibility === 'visible',
+      (selector) => document.querySelector(`${selector} [data-aimd-streaming-cursor] > span > *`) !== null,
       selector
     );
     const offset = await page.locator(selector).evaluate((root) => {
@@ -170,12 +170,13 @@ try {
   }
   await page.evaluate(() => window.vueProbe.update({ cursor: '[hidden]: https://example.com' }));
   await page.waitForFunction(
-    () => document.querySelector('#cursor-probe [data-aimd-streaming-cursor]')?.style.visibility === 'hidden'
+    () => document.querySelector('#cursor-probe [data-aimd-streaming-cursor] > span > *') === null
   );
   await page.evaluate(() => window.vueProbe.update({ cursor: '```ts\ncode tail\n```' }));
   assert.equal(
-    await page.locator('#cursor-probe [data-aimd-streaming-cursor]').evaluate((node) => node.style.visibility),
-    'hidden'
+    await page.locator('#cursor-probe [data-aimd-streaming-cursor] > span > *').count(),
+    0,
+    'a code tail leaves the indicator unmounted'
   );
   // Deep raw HTML: thousands of nested <div> tags exceed the engine's
   // nesting bound at the raw-HTML step (and, unbounded, would exhaust the

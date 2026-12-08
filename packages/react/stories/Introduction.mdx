@@ -36,7 +36,7 @@ export function Answer({ text, done }: { text: string; done: boolean }) {
 The typography stylesheet from `@ai-markdown/styles` supplies the default presentation; KaTeX CSS is needed
 for math. In a React Server Components application, use a client boundary and
 import global CSS where your framework permits it. Code highlighting and Mermaid
-rendering require Mantine or a custom component.
+rendering come from the optional `@ai-markdown/react/components` entries, Mantine or a custom component.
 
 ## Packages
 
@@ -105,12 +105,12 @@ Story descriptions link to the relevant guide as they go. Browse the <a href={DO
 
 Things worth knowing before you adopt this, all of them deliberate:
 
-- **The React adapter does not highlight code.** It emits `<pre><code class="language-ts">` and stops.
+- **The base renderer does not highlight code.** It emits `<pre><code class="language-ts">` and stops.
   Bundling a highlighter would charge every consumer for a dependency many of them already
-  solve differently. Use `@ai-markdown/react-mantine`, or bring your own via a custom `pre`
-  component.
-- **Mermaid diagrams render in the Mantine package only.** Same reason — mermaid is a large
-  dependency, and it does not belong in the base renderer.
+  solve differently. Register the optional `@ai-markdown/react/components` code block with your
+  highlighter, use `@ai-markdown/react-mantine`, or bring your own via a custom `pre` component.
+- **Mermaid diagrams are not in the base renderer.** Same reason — mermaid is a large
+  dependency. The optional code block and the Mantine package render them.
 - **The React adapter ships one typography variant.** The token surface is large and fully overridable, but
   there is no library of prebuilt looks to pick from.
 - **The engine plugin catalog is sealed.** You enable and disable what is in it; you cannot add

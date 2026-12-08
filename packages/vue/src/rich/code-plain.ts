@@ -1,4 +1,4 @@
-import { useAIMarkdownTheme } from '../context';
+import { useAIMarkdownState, useAIMarkdownTheme } from '../context';
 import { themeAttributes } from './themeAttributes';
 import type { DefineComponent } from 'vue';
 import type { MarkdownComponentProps } from './types';
@@ -58,6 +58,7 @@ export function createMarkdownCodeBlock(
     props: { node: Object as PropType<Element>, streaming: Boolean, metadata: null },
     setup(props, { attrs, slots }) {
       const theme = useAIMarkdownTheme();
+      const state = useAIMarkdownState();
       const markdownDocument = useAIMarkdownDocument();
       const parsed = computed(() => extractCode(props.node));
       const code = computed(() => parsed.value?.code ?? '');
@@ -71,7 +72,7 @@ export function createMarkdownCodeBlock(
         language: language.value,
         // Another document at the same position is another block, even when its text continues this one.
         identity: `${markdownDocument.documentId.value}:${props.node?.position?.start.offset ?? ''}`,
-        streaming: Boolean(props.streaming),
+        streaming: state.streaming,
         autoDetect: config.autoDetectUnknownLanguage,
         formatJson: config.formatJson,
         expandNestedJson: config.expandNestedJson,
@@ -95,7 +96,7 @@ export function createMarkdownCodeBlock(
       const { result: highlightState } = useCodeHighlight(
         computed(() => ({
           adapter: options.highlighter,
-          streaming: Boolean(props.streaming),
+          streaming: state.streaming,
           code: formatted.value,
           language: detected.value,
           colorScheme: engineScheme.value,
@@ -216,7 +217,7 @@ export function createMarkdownCodeBlock(
                         h(Renderer, {
                           code: code.value,
                           language: language.value,
-                          streaming: Boolean(props.streaming),
+                          streaming: state.streaming,
                           colorScheme: engineScheme.value,
                           active: !source.value && expanded.value,
                           resetKey,

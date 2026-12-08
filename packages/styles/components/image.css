@@ -20,6 +20,8 @@
 }
 .aimd-image img {
   display: block;
+  /* The wrapper carries the spacing; the default typography's image margin stays outside. */
+  margin: 0;
   max-width: 100%;
 }
 .aimd-image-trigger {

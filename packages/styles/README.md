@@ -40,7 +40,7 @@ The cursor is opt-in in both React and Vue. Without `@ai-markdown/styles/markdow
 | `@ai-markdown/styles/components/image.css`   | Image, its loading and error states, the fullscreen preview and the generating chip.                | `components/image`                                               |
 | `@ai-markdown/styles/components/diagram.css` | Diagram viewport and controls.                                                                      | `components/diagram`                                             |
 
-Each component stylesheet is self-contained: it imports the shared colors (`--aimd-color-border`, `--aimd-color-surface`, `--aimd-color-surface-text`), the toolbar and the generating chip it needs by relative path. `components.css` only aggregates the four files. The classes are scoped to `aimd-*`.
+Each component stylesheet is self-contained: it imports `tokens.css` (the panels use `--aimd-color-border`, `--aimd-color-surface` and `--aimd-color-surface-text`), and the toolbar and the generating chip it needs, by relative path. `components.css` only aggregates the four files. The classes are scoped to `aimd-*`.
 
 See [design tokens](https://ai-markdown.github.io/docs/guides/design-tokens/) for the token reference and [rich components](https://ai-markdown.github.io/docs/guides/rich-components/) for the component classes and their variables.
 
@@ -65,7 +65,7 @@ import { MarkdownTable } from '@ai-markdown/react/components/table';
 import '@ai-markdown/styles/components/table.css';
 ```
 
-The `aimd-typography-root` class enables the element rules. Variant and scheme attributes select the tokens on each themed root. The default size anchor is `0.9375rem`. React sets it inline from `fontSize`. An adapter can emit the same markup:
+The `aimd-typography-root` class enables the element rules. Variant and scheme attributes select the tokens on each themed root. The default size anchor is `0.9375rem`. React and Vue set it inline from `fontSize` on the typography shell and on each rich-component root. An adapter can emit the same markup:
 
 ```html
 <div

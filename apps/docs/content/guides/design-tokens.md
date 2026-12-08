@@ -2,7 +2,7 @@
 
 The default typography and rich components in React and Vue share `@ai-markdown/styles/tokens.css`. Each rich-component stylesheet imports these tokens. Mantine supplies its own typography.
 
-Use the shared tokens to adjust spacing, text sizes, headings, colors and math. Default prose rules start at `.aimd-typography-root` and stop at the next themed root.
+Use the shared tokens to adjust spacing, text sizes, headings, colors and math. Default prose rules apply to every descendant of `.aimd-typography-root`, including elements inside rich components; each rich-component stylesheet overrides the rules it needs on its own root.
 
 Most dimensions derive from the instance's `fontSize`. That makes a compact message and a larger article use the same proportions without maintaining separate stylesheets. It does not mean every CSS length scales: the default radius uses `rem`, and several borders and inline paddings use pixels. This guide lists the actual token defaults, their consumers, and the cascade rules that determine whether an override takes effect.
 
@@ -26,7 +26,7 @@ You only need to override individual tokens when you want non-proportional chang
 
 ## Complete token reference
 
-Sizes and fonts use `:where([data-aimd-variant="default"])`. Colors use `:where([data-aimd-color-scheme="light"])` and `:where([data-aimd-color-scheme="dark"])`. All three selectors have zero specificity. Match the attribute on the typography or component root to override its tokens. The default variant sets `--aimd-font-size-root` to `0.9375rem`. Both adapters set the resolved `fontSize` inline on each root.
+Sizes and fonts use `:where([data-aimd-variant="default"])`. Colors use `:where([data-aimd-color-scheme="light"])` and `:where([data-aimd-color-scheme="dark"])`. All three selectors have zero specificity. Match the attribute on the typography or component root to override its tokens. The default variant sets `--aimd-font-size-root` to `0.9375rem`. Both adapters set the resolved `fontSize` inline on each root. Size, spacing and font tokens are declared only under `[data-aimd-variant='default']`; a custom variant name must declare them on `[data-aimd-variant='<name>']`, or the built-in rich components lose their padding and spacing.
 
 ```css
 [data-aimd-variant='default'] {
@@ -47,7 +47,7 @@ Sizes and fonts use `:where([data-aimd-variant="default"])`. Colors use `:where(
 | `--aimd-spacing-sm` | `calc(var(--aimd-font-size-root) * 0.75)`  | Table cell horizontal padding                                 |
 | `--aimd-spacing-md` | `calc(var(--aimd-font-size-root) * 1)`     | Block margins for `<hr>`, `<pre>`, lists, tables, blockquotes |
 | `--aimd-spacing-lg` | `calc(var(--aimd-font-size-root) * 1.25)`  | Paragraph bottom margin; blockquote horizontal padding        |
-| `--aimd-spacing-xl` | `calc(var(--aimd-font-size-root) * 1.5)`   | Major section spacing                                         |
+| `--aimd-spacing-xl` | `calc(var(--aimd-font-size-root) * 1.5)`   | Heading top margins, list indentation                         |
 
 ### Font sizes (inline scale)
 
@@ -55,9 +55,11 @@ Sizes and fonts use `:where([data-aimd-variant="default"])`. Colors use `:where(
 | --------------------- | ------------------------------------------ | -------------------------------------------------- |
 | `--aimd-font-size-xs` | `calc(var(--aimd-font-size-root) * 0.75)`  | Inline and block code; keyboard labels             |
 | `--aimd-font-size-sm` | `calc(var(--aimd-font-size-root) * 0.875)` | Table captions, headers, and cells                 |
-| `--aimd-font-size-md` | `calc(var(--aimd-font-size-root) * 1)`     | Body                                               |
+| `--aimd-font-size-md` | `var(--aimd-font-size-root)`               | Available scale token; no default element consumer |
 | `--aimd-font-size-lg` | `calc(var(--aimd-font-size-root) * 1.125)` | Blockquote text                                    |
 | `--aimd-font-size-xl` | `calc(var(--aimd-font-size-root) * 1.25)`  | Available scale token; no default element consumer |
+
+Body text takes its size from the `fontSize` prop: the default typography shell sets it as the root's `font-size`. To change the body size, change `fontSize`; every root-anchored token follows.
 
 ### Heading sizes
 
@@ -67,7 +69,7 @@ Sizes and fonts use `:where([data-aimd-variant="default"])`. Colors use `:where(
 | `--aimd-h2-font-size` | `calc(var(--aimd-font-size-root) * 1.625)` |
 | `--aimd-h3-font-size` | `calc(var(--aimd-font-size-root) * 1.375)` |
 | `--aimd-h4-font-size` | `calc(var(--aimd-font-size-root) * 1.125)` |
-| `--aimd-h5-font-size` | `calc(var(--aimd-font-size-root) * 1)`     |
+| `--aimd-h5-font-size` | `var(--aimd-font-size-root)`               |
 | `--aimd-h6-font-size` | `calc(var(--aimd-font-size-root) * 0.875)` |
 
 The multipliers (`2.125`, `1.625`, …) mirror Mantine's heading scale. Override individually for non-uniform changes.
@@ -230,7 +232,7 @@ If you depend on a specific computed value, **override the token explicitly** ra
 
 ## Where these tokens live in the build
 
-The CSS variables ship in [`@ai-markdown/styles`](../../../../packages/styles/README.md), which you install next to `@ai-markdown/react`:
+The CSS variables ship in [`@ai-markdown/styles`](../../../../packages/styles/README.md), which you install next to your framework package (`@ai-markdown/react` or `@ai-markdown/vue`):
 
 ```text
 @ai-markdown/styles/markdown.css           # the default typography: tokens.css + typography.css + image-generating.css + cursor.css
@@ -259,13 +261,13 @@ A custom typography component can supply its own prose rules. Each built-in rich
 
 ### Overriding `--aimd-font-size-root` directly
 
-`--aimd-font-size-root` is **injected by the renderer from the `fontSize` prop** — overriding it in CSS works but is fragile (the next render will re-inject the inline style, and React's inline style wins specificity unless you use `!important`). Use the `fontSize` prop instead:
+`--aimd-font-size-root` is **set inline by the renderer from the `fontSize` prop**, on the typography shell and on each rich-component root. A stylesheet declaration loses to that inline style unless it uses `!important`. Use the `fontSize` prop instead:
 
 ```tsx
 // ✅ Correct: use the prop, the root variable is set for you.
 <AIMarkdown content={c} fontSize="1rem" />
 
-// ⚠️ Will lose to the inline style React injects.
+// ⚠️ Loses to the inline style the renderer sets.
 // [data-aimd-variant="default"] { --aimd-font-size-root: 1rem; }
 ```
 

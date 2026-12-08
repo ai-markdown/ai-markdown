@@ -99,9 +99,10 @@ export const CursorTailKinds: Story = {
   }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const cursor = () => canvasElement.querySelector('[data-aimd-streaming-cursor]') as HTMLElement;
-    await waitFor(() => expect(cursor()).toBeVisible());
-    expect(canvasElement.querySelector('[data-custom-cursor]')).not.toBeNull();
+    const cursor = () => canvasElement.querySelector('[data-aimd-streaming-cursor]');
+    // The indicator is mounted only while the cursor has a place to show.
+    const indicator = () => canvasElement.querySelector('[data-custom-cursor]');
+    await waitFor(() => expect(indicator()).toBeVisible());
     for (const [name, selector] of [
       ['Code tail', 'pre code'],
       ['Math tail', '.katex'],
@@ -110,11 +111,11 @@ export const CursorTailKinds: Story = {
       await waitFor(() => {
         expect(canvasElement.querySelector(selector)).not.toBeNull();
         expect(cursor()).not.toBeNull();
-        expect(cursor()).not.toBeVisible();
+        expect(indicator()).toBeNull();
       });
     }
     await userEvent.click(canvas.getByRole('button', { name: 'Text tail' }));
-    await waitFor(() => expect(cursor()).toBeVisible());
+    await waitFor(() => expect(indicator()).toBeVisible());
     await userEvent.click(canvas.getByRole('button', { name: 'Finish' }));
     await waitFor(() => expect(cursor()).toBeNull());
   },

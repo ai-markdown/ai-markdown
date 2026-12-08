@@ -26,9 +26,9 @@ import { provideDocumentInfo, useDocumentScope } from './documents';
 import { useMarkdownChunk } from './useMarkdownChunk';
 import { deriveTailSignal } from '@ai-markdown/core';
 import { omitUndefined } from '@ai-markdown/core/components';
-import { createTreeRenderer, renderTree } from './render';
+import { createTreeRenderer, declaredProps, renderTree } from './render';
 import { stableComputed } from './stable';
-import type { AIMarkdownProps, MarkdownComponents } from './types';
+import type { AIMarkdownProps, AIMarkdownThemeInfo, MarkdownComponents } from './types';
 
 export const markdownProps = {
   content: { type: String, required: true },
@@ -61,6 +61,15 @@ export const markdownProps = {
   metadata: null,
   streamingCursor: [Object, Function] as PropType<NonNullable<AIMarkdownProps['streamingCursor']>>,
 } as const;
+
+/** A shell receives the theme values it declares; an undeclared one would land on its root as an attribute. */
+function themeProps(shell: Component, theme: AIMarkdownThemeInfo): Partial<AIMarkdownThemeInfo> {
+  const declared = declaredProps(shell);
+  if (declared === null) return { ...theme };
+  const out: Partial<Record<keyof AIMarkdownThemeInfo, string>> = {};
+  for (const key of ['fontSize', 'variant', 'colorScheme'] as const) if (declared.has(key)) out[key] = theme[key];
+  return out;
+}
 
 export const AIMarkdown = defineComponent({
   name: 'AIMarkdown',
@@ -192,7 +201,7 @@ export const AIMarkdown = defineComponent({
       const ExtraStyles = props.extraStyles;
       return h(
         Typography,
-        { ...theme, style: { '--aimd-font-size-root': theme.fontSize } },
+        { ...themeProps(Typography, theme), style: { '--aimd-font-size-root': theme.fontSize } },
         { default: () => (ExtraStyles ? h(ExtraStyles, null, { default: () => children }) : children) }
       );
     };

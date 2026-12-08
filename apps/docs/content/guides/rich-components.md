@@ -38,7 +38,7 @@ const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: Markdown
 </template>
 ```
 
-The components are ordinary synchronous Vue components. Markdown provides `node`, `streaming` and `metadata` as declared props, element attributes as attrs, and already-rendered children as a default slot. No slot adapter is necessary.
+The components are ordinary synchronous Vue components. They read the theme and the streaming state from the enclosing `AIMarkdown`, receive the element node, element attributes as attrs, and already-rendered children as a default slot. No slot adapter is necessary.
 
 ## Extend a code language
 
@@ -62,7 +62,7 @@ Vue exposes the same factory from `@ai-markdown/vue/components/code`; renderer v
 
 A renderer receives `code`, `language`, document-level `streaming`, `colorScheme`, `active`, and an opaque `resetKey`. Source append preserves its instance; replacement changes the generation. Stop or invalidate asynchronous work when `active` becomes false, `resetKey` changes, or the component unmounts. Rendering errors fall back to source, but arbitrary promises started by custom renderers must handle their own errors. The supplied code blocks also start a new generation when the `documentId` changes, so another document at the same position is never taken for an append. If two documents have the same id and identical input, use a different Markdown key to force a new lifecycle.
 
-Default neutral options are `defaultExpanded: true`, `autoDetectUnknownLanguage: true`, `highlightIntervalMs: 50`, `mermaidIntervalMs: 300`, `formatJson: false`, and `expandNestedJson: false`. React factory values override the existing `codeBlock` behavior group, which overrides these defaults. Group transport still replaces whole groups. Vue reads `colorScheme` from the enclosing `AIMarkdown`. Changing CSS colors alone does not change Mermaid's theme.
+Default neutral options are `defaultExpanded: true`, `autoDetectUnknownLanguage: true`, `highlightIntervalMs: 50`, `mermaidIntervalMs: 300`, `formatJson: false`, and `expandNestedJson: false`. React factory values override the existing `codeBlock` behavior group, which overrides these defaults. Group transport still replaces whole groups. The Vue factory has no `colorScheme` option: the code block reads the color scheme from the enclosing `AIMarkdown`. Changing CSS colors alone does not change Mermaid's theme.
 
 A block with no fence language is detected as it streams. `streaming` describes the document and does not say when one fence has closed, so a block whose text has not changed for 300 ms is judged as complete and labelled, even while the rest of the document is still arriving. A block whose text is replaced starts detection over.
 
@@ -233,7 +233,7 @@ import { MarkdownTable } from '@ai-markdown/react/components/table';
 import '@ai-markdown/styles/components/table.css';
 ```
 
-Each component stylesheet imports the shared tokens. Code, table and image panels use `--aimd-color-border`, `--aimd-color-surface` and `--aimd-color-surface-text`. Each React and Vue rich root sets `data-aimd-color-scheme`, `data-aimd-variant` and inline `--aimd-font-size-root` from context, including under custom typography. Components shared with Mantine read its resolved React theme. In-flow component dimensions scale with the anchor. The full-screen image viewer keeps its application chrome dimensions.
+Each component stylesheet imports the shared tokens. Code, table and image panels use `--aimd-color-border`, `--aimd-color-surface` and `--aimd-color-surface-text`. Each React and Vue rich root sets `data-aimd-color-scheme`, `data-aimd-variant` and inline `--aimd-font-size-root` from context, including under custom typography. The size tokens (`--aimd-spacing-*`, `--aimd-line-height`, and the font-size and heading tokens) are declared only under `[data-aimd-variant='default']`, so an application using its own variant name must declare them on `[data-aimd-variant='<name>']` for the built-in rich components to keep their padding and spacing. The default typography rules also reach elements inside a rich component; each component stylesheet overrides what it needs on its own root. Components shared with Mantine read its resolved React theme. In-flow component dimensions scale with the anchor. The full-screen image viewer keeps its application chrome dimensions.
 
 A `pre` override owns ordinary fenced code. A separate `code` override still applies to inline code and fallback `pre` structures, but is not automatically composed into the enhanced block. Nonstandard `pre` structures or additional node attributes keep the original rendering intact.
 

@@ -1,6 +1,6 @@
 # React 元数据上下文
 
-本页的 Hook 和 Context Provider 属于 React API。Vue 通过 props 把 `metadata` 和 `streaming` 传给自定义组件与元素插槽。参见 [Vue 指南](../reference/vue.md#custom-vue-components-and-slots)和[安装配置](getting-started.md)。
+本页示例使用 React。Vue 提供同样的通道：在 `AIMarkdown` 渲染的组件的 setup 中调用 `useAIMarkdownMetadata<T>()`，得到指向 `metadata` prop 的只读 computed ref；调用 `useAIMarkdownState()` 读取 `streaming`。映射组件和作用域元素插槽也可以直接接收 `metadata` 与 `streaming`。下文关于 Provider 结构和渲染开销的讨论针对 React 适配器。参见 [Vue 参考](../reference/vue.md#component-props)和[安装配置](getting-started.md)。
 
 `metadata` 通过独立的 React Context，把应用数据传给自定义 Markdown 组件，例如消息 ID、操作回调或引用记录。这些数据不需要参与 Markdown 解析配置。库会原样传递对象，不复制，也不做深比较。
 

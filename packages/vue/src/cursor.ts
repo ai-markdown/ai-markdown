@@ -116,7 +116,8 @@ const DefaultStreamingIndicator = defineComponent({
   },
 });
 
-// Keep the initial style stable so Vue does not reapply 'hidden' after measure() reveals the shell.
+// Constant objects: Vue skips a style it has already applied, so the offsets
+// measure() writes on the holder are never overwritten by a re-render.
 const shellStyle: CSSProperties = {
   position: 'relative',
   display: 'block',
@@ -124,8 +125,8 @@ const shellStyle: CSSProperties = {
   width: '100%',
   margin: 0,
   padding: 0,
-  visibility: 'hidden',
 };
+const holderStyle: CSSProperties = { position: 'absolute', top: 0, pointerEvents: 'none' };
 
 /** Vue owns layout observation; engine/core never read browser globals. */
 export const AIMarkdownStreamingCursor = defineComponent({
@@ -146,19 +147,23 @@ export const AIMarkdownStreamingCursor = defineComponent({
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(measure);
     };
+    // The indicator is mounted only while there is a place to show it, so a
+    // hidden cursor runs no stall timer.
+    const hide = () => {
+      height.value = 0;
+    };
     function measure() {
       frame = 0;
       const marker = shell.value;
       const positioned = holder.value;
       if (!marker || !positioned || !root) return;
-      marker.style.visibility = 'hidden';
       const signal = root.querySelector<HTMLElement>(':scope > [data-aimd-tail-kind]');
-      if (signal?.dataset.aimdTailKind === 'invisible-def') return;
+      if (signal?.dataset.aimdTailKind === 'invisible-def') return hide();
       let target: Element = root;
       if (signal?.dataset.aimdTailKind === 'footnote-def') {
         const id = `${signal.dataset.aimdClobberPrefix}fn-${footnoteSafeId(signal.dataset.aimdTailLabel ?? '')}`;
         const li = Array.from(root.querySelectorAll('[data-footnotes] li')).find((node) => node.id === id);
-        if (!li) return;
+        if (!li) return hide();
         target = li;
       }
       // Follow only the actual trailing branch. A code/math/image tail hides
@@ -188,7 +193,7 @@ export const AIMarkdownStreamingCursor = defineComponent({
         const element = node as Element;
         // The content root is where the walk starts, not an element it
         // decides to enter: only the elements below the root are asked.
-        if (element !== root && !cursorMayEnter(element, safe)) return;
+        if (element !== root && !cursorMayEnter(element, safe)) return hide();
         node = [...element.childNodes].reverse().find((child) => {
           if (child === marker || child.nodeType === Node.COMMENT_NODE) return false;
           if (child.nodeType === Node.TEXT_NODE) return !!child.textContent?.trim();
@@ -198,14 +203,14 @@ export const AIMarkdownStreamingCursor = defineComponent({
           );
         });
       }
-      if (!node || node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) return;
+      if (!node || node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) return hide();
       const end = node.textContent.trimEnd().length;
       const last = Array.from(node.textContent.slice(0, end)).at(-1)!;
       const range = document.createRange();
       range.setStart(node, end - last.length);
       range.setEnd(node, end);
       const rect = Array.from(range.getClientRects()).at(-1);
-      if (!rect || !rect.height) return;
+      if (!rect || !rect.height) return hide();
       const box = marker.getBoundingClientRect();
       const scale = marker.offsetWidth && box.width ? box.width / marker.offsetWidth : 1;
       const rtl = getComputedStyle(node.parentElement!).direction === 'rtl';
@@ -220,7 +225,6 @@ export const AIMarkdownStreamingCursor = defineComponent({
       positioned.style.transform = `translate(${x}px, ${(rect.top - box.top) / scale}px)`;
       width.value = Math.round(rect.width / scale);
       height.value = Math.round(rect.height / scale);
-      marker.style.visibility = 'visible';
     }
     onMounted(() => {
       root = shell.value?.parentElement ?? null;
@@ -257,7 +261,7 @@ export const AIMarkdownStreamingCursor = defineComponent({
         [
           h(
             'span',
-            { ref: holder, style: { position: 'absolute', top: 0, pointerEvents: 'none' } },
+            { ref: holder, style: holderStyle },
             height.value
               ? [
                   h(props.indicator ?? DefaultStreamingIndicator, {

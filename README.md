@@ -36,7 +36,7 @@ Choose `@ai-markdown/react` for React rendering or `@ai-markdown/vue` for Vue 3.
 
 ## Features
 
-Parsing features are shared by React and Vue. The context hooks, typography slots and React-node cache described below belong to the React adapter; Mantine adds its React UI features. For Vue equivalents and limitations, see the [API comparison](https://ai-markdown.github.io/docs/guides/getting-started/#react-and-vue-api-differences).
+Parsing features, the theme context and the typography slots are shared by React and Vue; Vue reads the context through composables. The React-node cache described below belongs to the React adapter; Mantine adds its React UI features. For Vue equivalents and limitations, see the [API comparison](https://ai-markdown.github.io/docs/guides/getting-started/#react-and-vue-api-differences).
 
 |                              |                                                                                                                                                                                                                                                                                                                                    |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -611,7 +611,7 @@ The default typography is driven by CSS custom properties anchored to `--aimd-fo
 
 ```css
 [data-aimd-variant='default'] {
-  --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.2); /* roomier paragraphs */
+  --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 1.5); /* roomier paragraphs */
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5);
   --aimd-font-weight-strong: 600;
   --aimd-color-anchor: #ff6b6b;
@@ -620,20 +620,20 @@ The default typography is driven by CSS custom properties anchored to `--aimd-fo
 
 Token groups:
 
-| Group                | Tokens                                                                                       |
-| -------------------- | -------------------------------------------------------------------------------------------- |
-| Spacing              | `--aimd-spacing-{xs,sm,md,lg,xl}`                                                            |
-| Font size            | `--aimd-font-size-{xs,sm,md,lg,xl}`                                                          |
-| Heading sizes        | `--aimd-h{1..6}-font-size`                                                                   |
-| Heading meta         | `--aimd-h{1..6}-line-height`, `--aimd-h{1..6}-font-weight`                                   |
-| Shared weight        | `--aimd-font-weight-strong` (default `700`)                                                  |
-| KaTeX                | `--aimd-katex-font-size`                                                                     |
-| Misc                 | `--aimd-line-height`, `--aimd-radius-sm`, `--aimd-font-family-{monospace,headings}`          |
-| Color (light / dark) | `--aimd-color-{text,dimmed,anchor,border,code-bg,code-text,blockquote-bg,mark-bg,mark-text}` |
+| Group                | Tokens                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Spacing              | `--aimd-spacing-{xs,sm,md,lg,xl}`                                                                                                 |
+| Font size            | `--aimd-font-size-{xs,sm,md,lg,xl}`                                                                                               |
+| Heading sizes        | `--aimd-h{1..6}-font-size`                                                                                                        |
+| Heading meta         | `--aimd-h{1..6}-line-height`, `--aimd-h{1..6}-font-weight`                                                                        |
+| Shared weight        | `--aimd-font-weight-strong` (default `700`)                                                                                       |
+| KaTeX                | `--aimd-katex-font-size`                                                                                                          |
+| Misc                 | `--aimd-line-height`, `--aimd-radius-sm`, `--aimd-font-family-{monospace,headings}`                                               |
+| Color (light / dark) | `--aimd-color-{text,dimmed,anchor,border,code-bg,code-text,surface,surface-text,blockquote-bg,blockquote-text,mark-bg,mark-text}` |
 
 > **Stability contract**: token _names_ and _roles_ follow semver. Exact default _values_ may shift under minor bumps as the visual design evolves — override what you need locked.
 
-Vue accepts `:typography="ArticleShell"` and `:extra-styles="StyleScope"`. The inline font-size anchor falls through to a single-root Vue shell. In React, replace the `Typography` prop; remember to forward `style` so injected CSS custom properties reach descendants. Full recipe in the [React README](./packages/react/README.md#custom-typography-component).
+Vue accepts `:typography="ArticleShell"` and `:extra-styles="StyleScope"`. A Vue shell receives the theme props it declares (`fontSize`, `variant`, `colorScheme`), and the inline font-size anchor falls through to its single root. In React, replace the `Typography` prop; remember to forward `style` so injected CSS custom properties reach descendants. Full recipe in the [React README](./packages/react/README.md#custom-typography-component).
 
 ## TypeScript
 

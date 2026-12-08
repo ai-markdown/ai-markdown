@@ -4,18 +4,20 @@
 
 The first beta established the new package boundaries. Beta.2 added the Vue adapter and narrowed the advanced engine/core APIs. This guide records the changes introduced in stable 3.0.0. For current versions, peer ranges and installation commands, use [Getting started](getting-started.md). All published versions of the four legacy `@ai-react-markdown` packages now carry package-specific migration notices. Existing versions and Git tags remain available; their dist-tags and tarballs are unchanged. The legacy line receives no new features; critical fixes are considered as needed.
 
+The stylesheet imports on this page use `@ai-markdown/styles`, which is published from 3.8.0. They require `@ai-markdown/react` or `@ai-markdown/vue` 3.8.0 or later. A 3.x release before 3.8.0 ships its stylesheets inside the framework package; follow the README of the version you install.
+
 ## Package and import mapping
 
-| Legacy package or path                          | New package or path                     | Responsibility                                                                   |
-| ----------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------- |
-| `@ai-react-markdown/engine`                     | `@ai-markdown/engine`                   | Grammar, tree transforms, incremental algorithms, registry and URL primitives    |
-| Private `@ai-react-markdown/runtime`            | `@ai-markdown/core`                     | Sessions, plans, committed contributions, aggregate HAST and reveal coordination |
-| `@ai-react-markdown/core`                       | `@ai-markdown/react`                    | React components, hooks, contexts, node caches and DOM integration               |
-| `@ai-react-markdown/core/plugins`               | `@ai-markdown/react/plugins`            | React-facing plugin and preprocessing exports                                    |
-| `@ai-react-markdown/core/typography/<name>.css` | `@ai-markdown/styles/markdown.css`      | Default typography stylesheet, in the separately installed `@ai-markdown/styles` |
-| `@ai-react-markdown/mantine`                    | `@ai-markdown/react-mantine`            | Mantine typography and code/diagram presentation                                 |
-| `@ai-react-markdown/mantine/styles.css`         | `@ai-markdown/react-mantine/styles.css` | Mantine integration stylesheet                                                   |
-| `@ai-react-markdown/remark-mark-highlight`      | `@ai-markdown/remark-mark-highlight`    | Independently versioned unified plugin                                           |
+| Legacy package or path                          | New package or path                     | Responsibility                                                                                     |
+| ----------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `@ai-react-markdown/engine`                     | `@ai-markdown/engine`                   | Grammar, tree transforms, incremental algorithms, registry and URL primitives                      |
+| Private `@ai-react-markdown/runtime`            | `@ai-markdown/core`                     | Sessions, plans, committed contributions, aggregate HAST and reveal coordination                   |
+| `@ai-react-markdown/core`                       | `@ai-markdown/react`                    | React components, hooks, contexts, node caches and DOM integration                                 |
+| `@ai-react-markdown/core/plugins`               | `@ai-markdown/react/plugins`            | React-facing plugin and preprocessing exports                                                      |
+| `@ai-react-markdown/core/typography/<name>.css` | `@ai-markdown/styles/markdown.css`      | Default typography stylesheet, in the separately installed `@ai-markdown/styles` (3.8.0 and later) |
+| `@ai-react-markdown/mantine`                    | `@ai-markdown/react-mantine`            | Mantine typography and code/diagram presentation                                                   |
+| `@ai-react-markdown/mantine/styles.css`         | `@ai-markdown/react-mantine/styles.css` | Mantine integration stylesheet                                                                     |
+| `@ai-react-markdown/remark-mark-highlight`      | `@ai-markdown/remark-mark-highlight`    | Independently versioned unified plugin                                                             |
 
 **The old React core becomes `react`, not the new shared `core`.** Applications should install the framework package. Engine and shared core are normal dependencies and arrive automatically. Custom adapter authors can depend on both explicitly. No alias wrapper joins the old and new graphs; update application imports and integration dependencies together.
 

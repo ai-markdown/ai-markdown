@@ -26,7 +26,7 @@ export function Answer() {
 
 将完整的当前字符串作为 `content` 传入，把解码后的网络数据持续追加到应用状态中。`streaming` 描述生成端的状态；增量解析是另一项独立的功能，默认开启。在 React Server Components 应用中，请在客户端边界内使用，并按照宿主框架的规范导入全局 CSS。
 
-基础的 Markdown 渲染把代码围栏仅作为代码文本渲染。语法高亮与 Mermaid 图表由可选的 [`@ai-markdown/react/components`](rich-components.md) 入口、Mantine 或自定义组件提供。富组件样式表与 Vue 共享 CSS 变量。主题上下文 Hook 是 React API。
+基础的 Markdown 渲染把代码围栏仅作为代码文本渲染。语法高亮与 Mermaid 图表由可选的 [`@ai-markdown/react/components`](rich-components.md) 入口、Mantine 或自定义组件提供。富组件样式表与 Vue 共享 CSS 变量，Vue 也通过组合式函数读取同样的主题上下文。
 
 <span id="choose-your-next-task"></span>
 

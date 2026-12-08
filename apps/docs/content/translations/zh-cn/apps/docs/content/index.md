@@ -38,7 +38,7 @@ AI Markdown 用于在 React 和 Vue 中渲染 Markdown，也支持逐步返回�
 | 你想做什么          | 接着看                                                                                                                                        |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | 替换渲染元素        | [React 自定义组件](guides/custom-components.md)或 [Vue 组件与样式](guides/vue-customization.md)                                               |
-| 调整排版            | [React 排版](guides/custom-typography.md)、[Vue 样式](guides/vue-customization.md)或 [Mantine 配置](reference/react-mantine.md#configuration) |
+| 调整排版            | [自定义排版](guides/custom-typography.md)、[Vue 样式](guides/vue-customization.md)或 [Mantine 配置](reference/react-mantine.md#configuration) |
 | 处理多语言混排内容  | [中日韩排版](guides/cjk-typography.md)                                                                                                        |
 | 控制链接与原始 HTML | [URL 与 HTML 策略](guides/url-sanitization.md)                                                                                                |
 | 使用服务端渲染      | [React SSR](guides/react-ssr.md)或 [Vue SSR](guides/vue-ssr.md)                                                                               |

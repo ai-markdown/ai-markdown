@@ -4,20 +4,22 @@
 
 第一个 Beta 版本确立了新的相关包边界。Beta.2 增加了 Vue 适配器，并收窄了进阶 engine/core API。本指南记录了在 3.0.0 稳定版中引入的变更。有关当前版本、对等依赖范围与安装命令，请参阅[快速开始](getting-started.md)。四个旧版 `@ai-react-markdown` 相关包的所有已发布版本均已附带各包专用的迁移通知。现有的版本与 Git 标签仍可访问，其 dist-tags 与 tarball 包保持不变。旧版本线不再接收新功能；紧急修复视情况进行评估。
 
+本页的样式表导入使用 `@ai-markdown/styles`，该包从 3.8.0 开始发布，因此要求 `@ai-markdown/react` 或 `@ai-markdown/vue` 为 3.8.0 或更高版本。3.8.0 之前的 3.x 版本把样式表放在框架包内，请按所安装版本的 README 操作。
+
 <span id="package-and-import-mapping"></span>
 
 ## 相关包与导入映射
 
-| 旧相关包或路径                                  | 新相关包或路径                          | 职责定位                                               |
-| ----------------------------------------------- | --------------------------------------- | ------------------------------------------------------ |
-| `@ai-react-markdown/engine`                     | `@ai-markdown/engine`                   | 语法解析、语法树转换、增量算法、注册表与 URL 原语      |
-| 私有 `@ai-react-markdown/runtime`               | `@ai-markdown/core`                     | 会话管理、规划、已提交贡献、聚合 HAST 与呈现协调       |
-| `@ai-react-markdown/core`                       | `@ai-markdown/react`                    | React 组件、Hook、Context、节点缓存与 DOM 集成         |
-| `@ai-react-markdown/core/plugins`               | `@ai-markdown/react/plugins`            | 面向 React 的插件与预处理导出                          |
-| `@ai-react-markdown/core/typography/<name>.css` | `@ai-markdown/styles/markdown.css`      | 默认排版样式表，位于需单独安装的 `@ai-markdown/styles` |
-| `@ai-react-markdown/mantine`                    | `@ai-markdown/react-mantine`            | Mantine 排版与代码/图表展示                            |
-| `@ai-react-markdown/mantine/styles.css`         | `@ai-markdown/react-mantine/styles.css` | Mantine 集成样式表                                     |
-| `@ai-react-markdown/remark-mark-highlight`      | `@ai-markdown/remark-mark-highlight`    | 独立版本发布的 unified 插件                            |
+| 旧相关包或路径                                  | 新相关包或路径                          | 职责定位                                                               |
+| ----------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------- |
+| `@ai-react-markdown/engine`                     | `@ai-markdown/engine`                   | 语法解析、语法树转换、增量算法、注册表与 URL 原语                      |
+| 私有 `@ai-react-markdown/runtime`               | `@ai-markdown/core`                     | 会话管理、规划、已提交贡献、聚合 HAST 与呈现协调                       |
+| `@ai-react-markdown/core`                       | `@ai-markdown/react`                    | React 组件、Hook、Context、节点缓存与 DOM 集成                         |
+| `@ai-react-markdown/core/plugins`               | `@ai-markdown/react/plugins`            | 面向 React 的插件与预处理导出                                          |
+| `@ai-react-markdown/core/typography/<name>.css` | `@ai-markdown/styles/markdown.css`      | 默认排版样式表，位于需单独安装的 `@ai-markdown/styles`（3.8.0 及以上） |
+| `@ai-react-markdown/mantine`                    | `@ai-markdown/react-mantine`            | Mantine 排版与代码/图表展示                                            |
+| `@ai-react-markdown/mantine/styles.css`         | `@ai-markdown/react-mantine/styles.css` | Mantine 集成样式表                                                     |
+| `@ai-react-markdown/remark-mark-highlight`      | `@ai-markdown/remark-mark-highlight`    | 独立版本发布的 unified 插件                                            |
 
 **旧版 React core 更名为 `react`，而非新的共享 `core`。** 应用程序应当安装对应的框架相关包。engine 与共享 core 属于常规依赖项，会自动随框架包引入。自定义适配器的开发者可以显式依赖二者。新旧依赖图谱之间不提供别名包装层；请同步更新应用程序的导入路径与集成依赖。
 

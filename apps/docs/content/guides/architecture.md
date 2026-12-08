@@ -307,9 +307,11 @@ packages/vue/src/                  ← @ai-markdown/vue (Vue 3.5)
 ├── documents.ts                   ← provider and document scopes
 ├── render.ts                      ← HAST to VNodes, components and slots
 ├── smooth.ts                      ← smooth component and composables
+├── context.ts                     ← theme, state and metadata context and composables
+├── typography.ts                  ← DefaultTypography shell
 ├── cursor.ts                      ← DOM cursor and observer lifecycle
-├── types.ts                       ← public props and element context
-└── styles.css                     ← base presentation
+├── rich/                          ← optional rich components (`components` entries)
+└── types.ts                       ← public props and element context
 ```
 
 ```text
@@ -328,7 +330,7 @@ packages/react/src/                  ← @ai-markdown/react (React)
 │   ├── MarkdownContent.tsx     ← the actual markdown renderer
 │   ├── markdown/               ← React half of the vendored react-markdown
 │   │                             (renderHastSubtree, <Markdown>)
-│   ├── typography/             ← default typography variant
+│   ├── typography/             ← DefaultTypography shell
 │   ├── blockMemo.ts            ← block-level memoization
 │   ├── AIMarkdownDocuments.tsx ← cross-chunk wrapper (React shell over the registry)
 │   ├── crossChunkPlaceholders.tsx ← placeholder element renderers

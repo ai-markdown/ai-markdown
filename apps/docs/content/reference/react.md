@@ -397,7 +397,7 @@ The default sizes and fonts are driven by CSS custom properties declared on `[da
 
 ```css
 [data-aimd-variant='default'] {
-  --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.2); /* roomier paragraphs */
+  --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 1.5); /* roomier paragraphs */
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5); /* bigger H1 */
   --aimd-font-weight-strong: 600; /* lighter headings + th */
   --aimd-color-anchor: #ff6b6b; /* red links */

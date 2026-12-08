@@ -103,7 +103,7 @@ defineProps<{ content: string; done: boolean }>();
 | `allow` | 无论标签是什么，都可以进入该元素       |
 | `deny`  | 不进入该元素。当它位于尾部时，光标隐藏 |
 
-两者都没有声明的元素按原有规则判断：看标签，且 KaTeX 输出一律不进入。
+两者都没有声明的元素按标签判断，且 KaTeX 输出一律不进入。
 
 ```tsx
 import { AIMarkdown, AIMarkdownStreamingCursor, type AIMarkdownCustomComponents } from '@ai-markdown/react';

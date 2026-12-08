@@ -58,7 +58,7 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 | `fontSize`                 | `0.9375rem`           | CSS 长度或像素数值。空字符串和 null 使用默认值。                                                                                                           |
 | `variant`                  | `default`             | 可自定义的排版变体名称                                                                                                                                     |
 | `colorScheme`              | `light`               | 可自定义的配色名称，样式表内置 light 与 dark                                                                                                               |
-| `typography`               | `DefaultTypography`   | 接收三个主题 prop 与默认插槽的容器组件                                                                                                                     |
+| `typography`               | `DefaultTypography`   | 接收其声明的主题 prop 与默认插槽的容器组件                                                                                                                 |
 | `extraStyles`              | —                     | 在排版容器内部包裹默认插槽的组件                                                                                                                           |
 | `streaming`                | `false`               | 传递给自定义组件与元素插槽，控制光标显示                                                                                                                   |
 | `incrementalParse`         | `true`                | 在浏览器端启用前缀冻结的增量解析；服务端渲染使用完整流水线。`'conservative'` 不使用乐观策略（见 React 的 `incrementalParse` prop）；`false` 则每帧全量解析 |
@@ -71,7 +71,7 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 | `metadata`                 | `undefined`           | 传递给映射组件与具名元素插槽的应用层数据                                                                                                                   |
 | `streamingCursor`          | —                     | 流式渲染时挂载的组件。传入 `AIMarkdownStreamingCursor` 或绑定了自定义指示器的定位组件。                                                                    |
 
-默认的 `DefaultTypography` 渲染 `div.aimd-typography-root`。行内 `--aimd-font-size-root`、`class` 和 `style` 自动透传到单根排版组件。多根组件或设置 `inheritAttrs: false` 的组件可将 `$attrs` 绑定到指定元素。将渲染块和光标保留在同一个默认插槽中，光标自带定位容器。
+默认的 `DefaultTypography` 渲染 `div.aimd-typography-root`。自定义排版组件只有把 `fontSize`、`variant`、`colorScheme` 声明为 prop，才会收到它们；没有 `props` 选项的函数式组件会收到全部三项。行内 `--aimd-font-size-root`、`class` 和 `style` 自动透传到单根排版组件。多根组件或设置 `inheritAttrs: false` 的组件可将 `$attrs` 绑定到指定元素。将渲染块和光标保留在同一个默认插槽中，光标自带定位容器。
 
 在后代组件的 setup 中调用 `useAIMarkdownTheme()` 和 `useAIMarkdownState()`，即可从返回的只读对象读取 `theme.fontSize`、`theme.variant`、`theme.colorScheme` 和 `state.streaming`。`useAIMarkdownMetadata<T>()` 返回当前 metadata prop 的只读计算属性 ref，未传入时值为 `undefined`。脚本中使用 `metadata.value`。这三个组合式函数在 `AIMarkdown` 实例外调用时都会抛出异常。
 
