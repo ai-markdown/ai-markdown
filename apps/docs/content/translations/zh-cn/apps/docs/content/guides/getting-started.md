@@ -71,20 +71,20 @@ React 适配器要求 React 与 React DOM 19。Vue 要求 `^3.5.0`；Mantine 集
 
 ## React 与 Vue 的 API 差异
 
-| 任务                  | React / React Mantine                                             | Vue                                                                     |
-| --------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| 传入当前源文本        | `content={content}`                                               | `:content="content"`                                                    |
-| 声明生产端状态        | `streaming={streaming}`                                           | `:streaming="streaming"`                                                |
-| 选择引擎功能插件      | 从 `@ai-markdown/react/plugins` 导出的清单中选择                  | 从 `@ai-markdown/vue` 导出的清单中选择                                  |
-| 替换 HTML 元素渲染    | `customComponents` 映射（React 组件）                             | `components` 映射或具名元素插槽；插槽优先                               |
-| 读取元数据与流式状态  | `useAIMarkdownMetadata`、`useAIMarkdownState`                     | 同名组合式函数，也可使用元素 props 和插槽上下文                         |
-| 定制包装器样式        | `Typography`、`ExtraStyles`、`fontSize`、`variant`、`colorScheme` | `typography`, `extraStyles`, `fontSize`, `variant`, `colorScheme`       |
-| 显示流式光标          | 通过 `streamingCursor={AIMarkdownStreamingCursor}` 显式启用       | 通过 `:streaming-cursor="AIMarkdownStreamingCursor"` 显式启用           |
-| 平滑流式展示          | `AIMarkdownSmoothStream`、接收当前配置对象的 Hooks                | `AIMarkdownSmoothStream`、接收实时 getter 的 setup 组合式函数           |
-| 自定义平滑等待状态 UI | `waiting` prop                                                    | `waiting` 插槽                                                          |
-| 共享引用上下文        | 使用 React 的 `AIMarkdownDocuments` 并传入显式 `documentId`       | 使用 Vue 的 `AIMarkdownDocuments` 并传入显式 `document-id`              |
-| 保留孤立引用定义      | 渲染器 prop 与文档 Provider 策略                                  | 渲染器 prop（默认 `false`）与 `AIMarkdownDocuments` 策略（默认 `true`） |
-| 切换块级渲染缓存      | `blockMemo` prop                                                  | 无 `blockMemo` prop                                                     |
+| 任务                       | React / React Mantine                                             | Vue                                                                     |
+| -------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 传入当前源文本             | `content={content}`                                               | `:content="content"`                                                    |
+| 声明生产端状态             | `streaming={streaming}`                                           | `:streaming="streaming"`                                                |
+| 选择引擎功能插件           | 从 `@ai-markdown/react/plugins` 导出的清单中选择                  | 从 `@ai-markdown/vue` 导出的清单中选择                                  |
+| 替换 HTML 元素渲染         | `customComponents` 映射（React 组件）                             | `components` 映射或具名元素插槽；插槽优先                               |
+| 读取元数据与流式状态       | `useAIMarkdownMetadata`、`useAIMarkdownState`                     | 同名组合式函数，也可使用元素 props 和插槽上下文                         |
+| 定制包装器样式             | `Typography`、`ExtraStyles`、`fontSize`、`variant`、`colorScheme` | `typography`, `extraStyles`, `fontSize`, `variant`, `colorScheme`       |
+| 显示流式光标               | 通过 `streamingCursor={AIMarkdownStreamingCursor}` 显式启用       | 通过 `:streaming-cursor="AIMarkdownStreamingCursor"` 显式启用           |
+| 平滑流式展示               | `AIMarkdownSmoothStream`、接收当前配置对象的 Hooks                | `AIMarkdownSmoothStream`、接收实时 getter 的 setup 组合式函数           |
+| 平滑消息排队等待时显示界面 | 由应用自行渲染；`smoothWaiting` 只负责占位排队                    | `waiting` 插槽                                                          |
+| 共享引用上下文             | 使用 React 的 `AIMarkdownDocuments` 并传入显式 `documentId`       | 使用 Vue 的 `AIMarkdownDocuments` 并传入显式 `document-id`              |
+| 保留孤立引用定义           | 渲染器 prop 与文档 Provider 策略                                  | 渲染器 prop（默认 `false`）与 `AIMarkdownDocuments` 策略（默认 `true`） |
+| 切换块级渲染缓存           | `blockMemo` prop                                                  | 无 `blockMemo` prop                                                     |
 
 圆点和停顿圆环的动画由 `@ai-markdown/styles/cursor.css` 提供，未加载动画时两者仍然可见。`@ai-markdown/styles/markdown.css` 和 `@ai-markdown/react-mantine/styles.css` 都包含这些动画。
 

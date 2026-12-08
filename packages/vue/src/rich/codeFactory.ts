@@ -15,6 +15,8 @@ export function createConfiguredCodeBlock(options: MarkdownCodeBlockOptions, def
     renderers: {
       mermaid: options.mermaidEngine === false ? false : createDiagramRenderer(options, defaultEngine),
       ...normalizeRenderers(options.renderers ?? {}),
+      // Disabling the engine shows the source, whatever renderer is registered for the fence.
+      ...(options.mermaidEngine === false && { mermaid: false }),
     },
   });
 }

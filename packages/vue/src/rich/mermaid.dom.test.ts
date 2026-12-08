@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest';
-import { createApp, h, nextTick, ref, type App } from 'vue';
+import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue';
 import { AIMarkdown } from '../AIMarkdown';
 import { createMarkdownCodeBlock, createPeleLoader } from './code';
 
@@ -126,4 +126,15 @@ test('false disables the diagram and leaves ordinary source controls', async () 
   expect(container?.querySelector('.aimd-diagram')).toBeNull();
   expect(container?.querySelector('code')?.textContent).toContain('A-->B');
   expect(mermaidMock.renders).toEqual([]);
+});
+
+test('false also wins over a renderer registered for the fence', async () => {
+  const Preview = defineComponent({ props: ['code'], setup: () => () => h('output', 'custom preview') });
+  await mount(
+    fence('graph LR; A-->B;'),
+    false,
+    createMarkdownCodeBlock({ mermaidEngine: false, renderers: { mermaid: Preview } })
+  );
+  expect(container?.querySelector('output')).toBeNull();
+  expect(container?.querySelector('code')?.textContent).toContain('A-->B');
 });

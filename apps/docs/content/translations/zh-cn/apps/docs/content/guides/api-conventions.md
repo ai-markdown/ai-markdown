@@ -27,7 +27,7 @@
 
 ## 共享包
 
-`@ai-markdown/core` 负责与框架无关的会话、规划、贡献及平滑协调；`@ai-markdown/engine` 负责语法解析、语法树算法及注册表原语。两者均为具有明确导出的公开包。安装 `@ai-markdown/react` 或 `@ai-markdown/vue` 时，会将二者解析为精确版本依赖项。适配器开发者可以直接使用它们，保持五个统一版本发布相关包（engine、core、react、vue 和 react-mantine）处于严格相同的版本。对其已记录公开契约的破坏性变更需要升级主版本；React 包提供了在应用指南中使用的组件和 Hook API。已记录的契约本身见 [core 与 engine 契约](api/core-engine-contracts.md)。
+`@ai-markdown/core` 负责与框架无关的会话、规划、贡献及平滑协调；`@ai-markdown/engine` 负责语法解析、语法树算法及注册表原语。两者均为具有明确导出的公开包。安装 `@ai-markdown/react` 或 `@ai-markdown/vue` 时，会将二者解析为精确版本依赖项。适配器开发者可以直接使用它们，保持六个统一版本发布相关包（styles、engine、core、react、vue 和 react-mantine）处于严格相同的版本。对其已记录公开契约的破坏性变更需要升级主版本；React 包提供了在应用指南中使用的组件和 Hook API。已记录的契约本身见 [core 与 engine 契约](api/core-engine-contracts.md)。
 
 <span id="conventions-used-in-the-guides"></span>
 

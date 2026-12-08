@@ -5,6 +5,10 @@
 .aimd-image-generating {
   margin-bottom: var(--aimd-spacing-xs);
 }
+/* As a themed root of its own the chip takes its size from the instance, like the failed box that replaces it. */
+.aimd-image-generating[data-aimd-variant] {
+  font-size: var(--aimd-font-size-sm);
+}
 .aimd-image {
   position: relative;
   display: inline-block;

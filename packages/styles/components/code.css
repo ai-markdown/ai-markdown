@@ -9,7 +9,8 @@
   border: 1px solid var(--aimd-color-border);
   border-radius: calc(var(--aimd-font-size-root) * 0.5);
   margin-block: var(--aimd-spacing-md);
-  color: var(--aimd-color-surface-text);
+  /* The root paints no background, so its text follows the host like prose does. */
+  color: var(--aimd-color-text, inherit);
   overflow: hidden;
 }
 .aimd-code .aimd-code-content pre {

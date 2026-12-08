@@ -100,7 +100,7 @@ soak 测试配置与测试证据要求请参阅 [soak 测试覆盖](soak-coverag
 | `pnpm bench:web:scale`            | 文档规模伸缩性测试，每 24 个字符推送一次。                                                                                                   |
 | `pnpm bench:web:scale:cold`       | 文档规模伸缩性测试，单次完整更新。                                                                                                           |
 | `pnpm bench:web:scale:steps`      | 文档规模伸缩性测试，固定 100 次更新。                                                                                                        |
-| `pnpm version-packages <version>` | 重写根目录和五个统一版本发布相关包的版本及相关引用。高亮插件与代码语言探测器保持独立版本。该命令不会发布；执行后需同步 lockfile 并进行审查。 |
+| `pnpm version-packages <version>` | 重写根目录和六个统一版本发布相关包的版本及相关引用。高亮插件与代码语言探测器保持独立版本。该命令不会发布；执行后需同步 lockfile 并进行审查。 |
 
 在解读性能测试结果前，请参阅[浏览器基准测试指南](../../../../benchmarks/README.md)。实际的 npm 发布属于发布工作流的职责范畴。
 
