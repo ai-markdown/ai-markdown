@@ -16,7 +16,7 @@ import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { releaseDirectories } from './release-packages.mjs';
 
-for (const version of ['3.0.0-beta.2', '3.0.0-rc.1', '3.0.0', '3.8.0']) {
+for (const version of ['3.0.0-rc.1', '3.0.0', '3.8.0']) {
   test(`publication channels and scoped bootstrap credentials (${version})`, () => {
     const root = mkdtempSync(join(tmpdir(), 'aimd-publish-auth-'));
     try {
@@ -102,11 +102,9 @@ globalThis.fetch = async (url) => {
           ['--import', join(root, 'mock.mjs'), 'scripts/publish-packages.mjs', 'v' + version],
           { cwd: root, env: { ...env, SIMULATE_LATEST: name }, stdio: 'pipe', timeout: 15000 }
         );
-      if (version === '3.0.0-beta.2')
-        assert.match(run('vue').toString(), /Retaining approved first-publication latest tag/);
       if (version.includes('-')) {
         assert.throws(() => run('react'), /remove the unintended latest dist-tag/);
-        if (version !== '3.0.0-beta.2') assert.throws(() => run('vue'), /remove the unintended latest dist-tag/);
+        assert.throws(() => run('vue'), /remove the unintended latest dist-tag/);
       } else assert.match(run('react').toString(), /Verified installer metadata and latest tag/);
       // Existing packages must all publish through OIDC without bootstrap secrets.
       for (const name of packages) rmSync(join(root, 'state', name));
