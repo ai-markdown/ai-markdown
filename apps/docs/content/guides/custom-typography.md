@@ -326,6 +326,6 @@ const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSiz
 );
 ```
 
-Every variant receives the shared size, spacing and typography tokens. Override only the values that differ on `[data-aimd-variant='compact']` or the selector for your variant. A custom color-scheme string needs corresponding color rules. Test the wrapper with nested lists, blockquotes containing code, formulas inside headings, and a streaming tail; these expose inheritance and child-layout mistakes that plain prose does not.
+Every variant receives the shared size, spacing and typography tokens. Override only the values that differ on `[data-aimd-variant='compact']` or the selector for your variant. A custom color-scheme string starts from the light colors; override the ones that differ on `[data-aimd-color-scheme='<name>']`. Test the wrapper with nested lists, blockquotes containing code, formulas inside headings, and a streaming tail; these expose inheritance and child-layout mistakes that plain prose does not.
 
 Implementation references: [`defs.ts`](../../../../packages/react/src/defs.ts), [`Default.tsx`](../../../../packages/react/src/components/typography/Default.tsx), and the `contentBody` composition in [`index.tsx`](../../../../packages/react/src/index.tsx).

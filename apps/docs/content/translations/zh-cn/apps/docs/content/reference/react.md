@@ -449,7 +449,7 @@ import '@ai-markdown/styles/markdown.css';
 | 字重             | `--aimd-font-weight-strong`                                                                                                       | 所有标题与 `<th>` 共享；默认值为 `700`                                                                                                          |
 | KaTeX 数学       | `--aimd-katex-font-size`                                                                                                          | 默认为 `var(--aimd-font-size-root)`，确保公式大小在无论何种父级上下文（引用块、标题）下均与组件根字号保持一致。如需相对父级缩放，可重写为 `1em` |
 | 其他基础         | `--aimd-line-height`, `--aimd-radius-sm`, `--aimd-font-family-{monospace,headings}`                                               | 无单位 / rem / 字体族常量                                                                                                                       |
-| 颜色（浅色模式） | `--aimd-color-{text,dimmed,anchor,border,code-bg,code-text,surface,surface-text,blockquote-bg,blockquote-text,mark-bg,mark-text}` | 声明在 `[data-aimd-color-scheme="light"]` 上；暗色变体对应声明在 `[data-aimd-color-scheme="dark"]` 上                                           |
+| 颜色（浅色模式） | `--aimd-color-{text,dimmed,anchor,border,code-bg,code-text,surface,surface-text,blockquote-bg,blockquote-text,mark-bg,mark-text}` | 声明在每个带 `[data-aimd-color-scheme]` 的根元素上；`[data-aimd-color-scheme="dark"]` 整套替换                                                  |
 
 > **稳定性约定**：这些 Token 的**名称**与**职责**遵循语义化版本规范。随着视觉设计的迭代演进，具体的默认**数值**（倍数、色值）可能在次版本中发生微调——若需要严格锁定特定数值，请在应用层样式表中重写该 Token。
 

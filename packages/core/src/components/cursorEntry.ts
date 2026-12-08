@@ -34,7 +34,12 @@ export interface CursorEntryElement {
   classList: { contains(name: string): boolean };
 }
 
-const SAFE_CONTAINERS = new Set([
+/**
+ * The elements the cursor enters when they declare nothing, as upper-case tag
+ * names: the containers Markdown prose is rendered into. The built-in React
+ * and Vue cursors use this list.
+ */
+export const CURSOR_SAFE_TAGS: ReadonlySet<string> = new Set([
   // Block containers
   'P',
   'H1',
@@ -74,12 +79,17 @@ const SAFE_CONTAINERS = new Set([
   'SPAN',
 ]);
 
-export function cursorMayEnter(element: CursorEntryElement): boolean {
+/**
+ * @param element - The element the walk has reached.
+ * @param safeTags - The elements entered without a declaration. An adapter
+ *   for another renderer may pass its own.
+ */
+export function cursorMayEnter(element: CursorEntryElement, safeTags: ReadonlySet<string> = CURSOR_SAFE_TAGS): boolean {
   const declared = element.getAttribute(CURSOR_ENTRY_ATTRIBUTE);
   if (declared === 'allow') return true;
   if (declared === 'deny') return false;
   return (
-    SAFE_CONTAINERS.has(element.tagName) &&
+    safeTags.has(element.tagName) &&
     !element.classList.contains('katex') &&
     !element.classList.contains('katex-display')
   );

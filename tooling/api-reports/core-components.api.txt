@@ -528,7 +528,8 @@ interface CursorEntryElement {
         contains(name: string): boolean;
     };
 }
-export declare function cursorMayEnter(element: CursorEntryElement): boolean;
+export declare const CURSOR_SAFE_TAGS: ReadonlySet<string>;
+export declare function cursorMayEnter(element: CursorEntryElement, safeTags?: ReadonlySet<string>): boolean;
 export declare function cursorIndicatorGeometry(height: number): {
     dotSize: number;
     sideGap: number;

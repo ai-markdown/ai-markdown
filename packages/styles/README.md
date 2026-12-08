@@ -20,13 +20,13 @@ npm install @ai-markdown/styles
 
 ## Typography
 
-| Export                                     | Contents                                                                                                                                                                |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ai-markdown/styles/markdown.css`         | The default typography in one import: `tokens.css`, `typography.css`, `image-generating.css` and `cursor.css`.                                                          |
-| `@ai-markdown/styles/tokens.css`           | Shared design tokens: sizes, spacing and fonts on every `[data-aimd-variant]` root, colors on `[data-aimd-color-scheme="light"]` and `[data-aimd-color-scheme="dark"]`. |
-| `@ai-markdown/styles/typography.css`       | The element rules (headings, paragraphs, lists, tables, code and the rest) on `.aimd-typography-root`. They read the tokens and declare none of their own.              |
-| `@ai-markdown/styles/image-generating.css` | The `.aimd-image-generating` chip shown while an image is still being generated.                                                                                        |
-| `@ai-markdown/styles/cursor.css`           | Blink, spin, transitions and reduced-motion styles for the React and Vue streaming cursor.                                                                              |
+| Export                                     | Contents                                                                                                                                                                                              |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@ai-markdown/styles/markdown.css`         | The default typography in one import: `tokens.css`, `typography.css`, `image-generating.css` and `cursor.css`.                                                                                        |
+| `@ai-markdown/styles/tokens.css`           | Shared design tokens: sizes, spacing and fonts on every `[data-aimd-variant]` root, the light colors on every `[data-aimd-color-scheme]` root and the dark ones on `[data-aimd-color-scheme="dark"]`. |
+| `@ai-markdown/styles/typography.css`       | The element rules (headings, paragraphs, lists, tables, code and the rest) on `.aimd-typography-root`. They read the tokens and declare none of their own.                                            |
+| `@ai-markdown/styles/image-generating.css` | The `.aimd-image-generating` chip shown while an image is still being generated.                                                                                                                      |
+| `@ai-markdown/styles/cursor.css`           | Blink, spin, transitions and reduced-motion styles for the React and Vue streaming cursor.                                                                                                            |
 
 The cursor is opt-in in both React and Vue. The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation. Import `markdown.css` to include the default typography. Import individual stylesheets when you compose your own typography, for example your own tokens with the default element rules.
 

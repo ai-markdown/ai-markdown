@@ -26,7 +26,7 @@ You only need to override individual tokens when you want non-proportional chang
 
 ## Complete token reference
 
-Sizes and fonts use `:where([data-aimd-variant])`. Colors use `:where([data-aimd-color-scheme="light"])` and `:where([data-aimd-color-scheme="dark"])`. All three selectors have zero specificity. Match the attribute on the typography or component root to override its tokens. The shared size rule sets `--aimd-font-size-root` to `0.9375rem`. Both adapters set the resolved `fontSize` inline on each root. Every variant receives the shared size, spacing and typography tokens. Override only the values that differ on `[data-aimd-variant='compact']` or the selector for your variant.
+Sizes and fonts use `:where([data-aimd-variant])`. Colors use `:where([data-aimd-color-scheme])`, which gives every scheme name the light set, and `:where([data-aimd-color-scheme="dark"])`, which replaces it. All three selectors have zero specificity. Match the attribute on the typography or component root to override its tokens. The shared size rule sets `--aimd-font-size-root` to `0.9375rem`. Both adapters set the resolved `fontSize` inline on each root. Every variant receives the shared size, spacing and typography tokens. Override only the values that differ on `[data-aimd-variant='compact']` or the selector for your variant.
 
 ```css
 [data-aimd-variant='compact'] {
@@ -106,7 +106,7 @@ Lower to `500` or `600` for lighter visual hierarchy. This single token is usual
 
 ### Colors (light)
 
-Declared on `[data-aimd-color-scheme="light"]`:
+Declared on every `[data-aimd-color-scheme]` root, whatever its name:
 
 | Token                          | Role                              |
 | ------------------------------ | --------------------------------- |
@@ -125,7 +125,7 @@ Declared on `[data-aimd-color-scheme="light"]`:
 
 ### Colors (dark)
 
-Each scheme declares the complete color set on its own root. Define every color below when supplying a custom scheme.
+The dark scheme replaces every color of the shared set. A custom scheme starts from the light values: on `[data-aimd-color-scheme='sepia']` or the selector for your scheme, override only the colors that differ. Body text follows the host in the light set, so a scheme with its own background also sets `--aimd-color-text`. Each root that carries a scheme attribute declares its full set, so a renderer nested in another never takes the outer one's colors.
 
 ```css
 [data-aimd-color-scheme='dark'] {

@@ -133,7 +133,7 @@ The rules are short:
 
 The built-in image renderers use the same attribute. The "Generating…" pill of an unfinished image is a `span` with text and declares `deny`, and so does the wrapper `MarkdownImage` draws its loading and error feedback in, which is why an image tail hides the cursor in every state. An `img` component of your own that renders a text placeholder should declare `deny` on it too.
 
-`CURSOR_ENTRY_ATTRIBUTE` (the attribute name) and the `CursorEntry` type (`'allow' | 'deny'`) are exported from `@ai-markdown/react` and `@ai-markdown/vue` for code that sets the attribute programmatically. React and Vue use the same tag allowlist. Both enter table cells and enter a `div` only when it declares `data-aimd-cursor="allow"`. An adapter built on `@ai-markdown/core` that implements its own cursor applies the same decision with `cursorMayEnter(element)` from `@ai-markdown/core/components`.
+`CURSOR_ENTRY_ATTRIBUTE` (the attribute name) and the `CursorEntry` type (`'allow' | 'deny'`) are exported from `@ai-markdown/react` and `@ai-markdown/vue` for code that sets the attribute programmatically. React and Vue use the same tag allowlist. Both enter table cells and enter a `div` only when it declares `data-aimd-cursor="allow"`. An adapter built on `@ai-markdown/core` that implements its own cursor applies the same decision with `cursorMayEnter(element)` from `@ai-markdown/core/components`. The list is exported as `CURSOR_SAFE_TAGS`; such an adapter can pass its own as the second argument.
 
 ## Custom indicators
 

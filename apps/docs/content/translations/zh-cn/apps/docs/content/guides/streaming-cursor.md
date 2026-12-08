@@ -144,7 +144,7 @@ const components: AIMarkdownCustomComponents = {
 
 内置的图片渲染器用的就是这个属性。未完成图片的“Generating…”胶囊是一个带文本的 `span`，它声明了 `deny`；`MarkdownImage` 用来显示加载与错误反馈的包装元素同样如此，所以图片位于尾部时，无论处于哪种状态，光标都会隐藏。你自己的 `img` 组件如果渲染文字占位，也应当在它上面声明 `deny`。
 
-`CURSOR_ENTRY_ATTRIBUTE`（属性名）和 `CursorEntry` 类型（`'allow' | 'deny'`）从 `@ai-markdown/react` 与 `@ai-markdown/vue` 导出，供以编程方式设置该属性的代码使用。React 和 Vue 使用同一份标签名单。两者都会进入表格单元格，只有声明了 `data-aimd-cursor="allow"` 才会进入 `div`。基于 `@ai-markdown/core` 构建并自行实现光标的适配器，可以通过 `@ai-markdown/core/components` 的 `cursorMayEnter(element)` 应用同样的判断。
+`CURSOR_ENTRY_ATTRIBUTE`（属性名）和 `CursorEntry` 类型（`'allow' | 'deny'`）从 `@ai-markdown/react` 与 `@ai-markdown/vue` 导出，供以编程方式设置该属性的代码使用。React 和 Vue 使用同一份标签名单。两者都会进入表格单元格，只有声明了 `data-aimd-cursor="allow"` 才会进入 `div`。基于 `@ai-markdown/core` 构建并自行实现光标的适配器，可以通过 `@ai-markdown/core/components` 的 `cursorMayEnter(element)` 应用同样的判断。这份名单以 `CURSOR_SAFE_TAGS` 导出；这类适配器也可以把自己的名单作为第二个参数传入。
 
 <span id="custom-indicators"></span>
 

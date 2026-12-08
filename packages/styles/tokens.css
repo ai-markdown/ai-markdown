@@ -46,8 +46,8 @@
   --aimd-h6-font-weight: var(--aimd-font-weight-strong);
 }
 
-/* --- Color Scheme: light --- */
-:where([data-aimd-color-scheme='light']) {
+/* Colors of every scheme: the light set. A scheme of another name starts from it. */
+:where([data-aimd-color-scheme]) {
   --aimd-color-text: initial;
   --aimd-color-dimmed: #626b73;
   --aimd-color-anchor: #1971c2;
@@ -62,7 +62,7 @@
   --aimd-color-mark-text: #1f2328;
 }
 
-/* --- Color Scheme: dark --- */
+/* --- Color Scheme: dark --- Declared after the shared set, which it replaces. */
 :where([data-aimd-color-scheme='dark']) {
   --aimd-color-text: #c9d1d9;
   --aimd-color-dimmed: #8b949e;

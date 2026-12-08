@@ -30,7 +30,7 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 
 ## 变量参考
 
-尺寸和字体使用 `:where([data-aimd-variant])`，颜色使用 `:where([data-aimd-color-scheme="light"])` 和 `:where([data-aimd-color-scheme="dark"])`。这些选择器权重为零。用属性选择器直接匹配排版或富组件根元素即可覆盖。共享尺寸规则将 `--aimd-font-size-root` 设为 `0.9375rem`，两个适配器都在每个根元素上以行内样式设置解析后的 `fontSize`。每个变体都使用共享的尺寸、间距和排版变量。在 `[data-aimd-variant='compact']` 或其他变体对应的选择器中，只需覆盖要调整的值。
+尺寸和字体使用 `:where([data-aimd-variant])`，颜色使用 `:where([data-aimd-color-scheme])`（任何配色名都得到浅色这一套）和 `:where([data-aimd-color-scheme="dark"])`（整套替换）。这些选择器权重为零。用属性选择器直接匹配排版或富组件根元素即可覆盖。共享尺寸规则将 `--aimd-font-size-root` 设为 `0.9375rem`，两个适配器都在每个根元素上以行内样式设置解析后的 `fontSize`。每个变体都使用共享的尺寸、间距和排版变量。在 `[data-aimd-variant='compact']` 或其他变体对应的选择器中，只需覆盖要调整的值。
 
 ```css
 [data-aimd-variant='compact'] {
@@ -126,7 +126,7 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 
 ### 浅色模式色彩（Light）
 
-声明在 `[data-aimd-color-scheme="light"]` 选择器上：
+声明在每个带 `[data-aimd-color-scheme]` 的根元素上，与配色名无关：
 
 | 变量名称                       | 视觉角色                |
 | :----------------------------- | :---------------------- |
@@ -147,7 +147,7 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 
 ### 深色模式色彩（Dark）
 
-每个配色方案在自己的根元素上完整声明一套颜色变量。自定义配色方案也应定义下表中的每个颜色。
+深色方案替换共享这一套里的每个颜色。自定义配色方案以浅色的值为底：在 `[data-aimd-color-scheme='sepia']` 或你的配色对应的选择器上，只覆盖不同的颜色即可。浅色这一套里正文颜色跟随宿主，所以自带底色的配色方案还要设置 `--aimd-color-text`。每个带配色属性的根元素都会声明完整的一套，嵌套在另一个渲染器里的渲染器不会拿到外层的颜色。
 
 ```css
 [data-aimd-color-scheme='dark'] {

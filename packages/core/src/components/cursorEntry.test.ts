@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { CURSOR_ENTRY_ATTRIBUTE, cursorMayEnter } from './cursorEntry';
+import { CURSOR_ENTRY_ATTRIBUTE, CURSOR_SAFE_TAGS, cursorMayEnter } from './cursorEntry';
 
 const element = (tagName: string, declared?: string | null, classes: string[] = []) => ({
   tagName,
@@ -11,6 +11,13 @@ describe('cursorMayEnter', () => {
   test('the allowlist decides for an element that declares nothing', () => {
     expect(cursorMayEnter(element('P'))).toBe(true);
     expect(cursorMayEnter(element('SECTION'))).toBe(false);
+  });
+
+  test('an adapter can decide with a list of its own', () => {
+    const own = new Set([...CURSOR_SAFE_TAGS, 'SECTION']);
+    expect(cursorMayEnter(element('SECTION'), own)).toBe(true);
+    expect(cursorMayEnter(element('P'), new Set())).toBe(false);
+    expect(cursorMayEnter(element('P', 'allow'), new Set())).toBe(true);
   });
 
   test('allow lets the walk into a tag outside the allowlist', () => {

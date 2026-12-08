@@ -112,6 +112,6 @@ export {
 } from './diagramPolicy';
 export type { DiagramInput } from './diagramPolicy';
 export type { DiagramAdapterOptions } from './diagramEngines';
-export { CURSOR_ENTRY_ATTRIBUTE, cursorMayEnter } from './cursorEntry';
+export { CURSOR_ENTRY_ATTRIBUTE, CURSOR_SAFE_TAGS, cursorMayEnter } from './cursorEntry';
 export type { CursorEntry, CursorEntryElement } from './cursorEntry';
 export { CURSOR_STALL_MS, cursorIndicatorGeometry, cursorIndicatorState, scheduleCursorStall } from './cursorIndicator';
