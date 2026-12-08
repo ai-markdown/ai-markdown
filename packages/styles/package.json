@@ -1,6 +1,6 @@
 {
   "name": "@ai-markdown/styles",
-  "version": "3.7.0",
+  "version": "3.8.0",
   "description": "Framework-independent stylesheets for ai-markdown: design tokens, the default typography and the default look of the built-in rich components.",
   "type": "module",
   "license": "MIT",
