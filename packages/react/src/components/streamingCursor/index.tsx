@@ -282,8 +282,9 @@ export const AIMarkdownStreamingCursor = ({
       const y = (rect.top - wrapperRect.top) / scale;
       holder.style.display = 'block';
       holder.style.transform = `translate(${x}px, ${y}px)`;
-      const width = Math.round(rect.width);
-      const height = Math.round(rect.height);
+      // The indicator is drawn inside the scaled subtree, so it takes local sizes.
+      const width = Math.round(rect.width / scale);
+      const height = Math.round(rect.height / scale);
       const prev = anchorStateRef.current;
       const lastMutationAt = isMutation || !prev ? performance.now() : prev.lastMutationAt;
       if (!prev || prev.width !== width || prev.height !== height || prev.lastMutationAt !== lastMutationAt) {
