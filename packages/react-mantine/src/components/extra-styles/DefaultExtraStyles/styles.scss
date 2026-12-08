@@ -8,10 +8,11 @@
   justify-items: flex-start;
   align-items: flex-start;
 
+  // Same wrapping reset as the default typography root: anywhere on the
+  // root, break-word on tables.
   white-space: normal;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: anywhere;
 
   text-rendering: optimizeLegibility;
 
@@ -105,6 +106,8 @@
   }
 
   table {
+    overflow-wrap: break-word;
+
     caption {
       font-size: var(--mantine-font-size-md);
     }
@@ -115,9 +118,7 @@
 
   pre code {
     white-space: pre-wrap;
-    word-wrap: break-word;
     overflow-wrap: break-word;
-    word-break: break-word;
   }
 
   dl {

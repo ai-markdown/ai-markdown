@@ -99,7 +99,7 @@ The production chain always includes `remark-breaks`. Within a paragraph, a sour
 | `English with\na soft break`    | `English with<br>a soft break`            |
 | `中文 mixed with\nEnglish text` | A line break between the two source lines |
 
-Here `\n` denotes an actual newline in the input. A blank line still separates blocks, and code blocks retain their own whitespace semantics. Browser wrapping caused by a narrow container is different again: it depends on CSS, font metrics, and available width.
+Here `\n` denotes an actual newline in the input. A blank line still separates blocks, and code blocks retain their own whitespace semantics. Browser wrapping caused by a narrow container is different again: it depends on CSS, font metrics, and available width. The default typography root sets `word-break: normal`; Korean applications that prefer `keep-all` can restore it as described in [Custom typography](custom-typography.md#wrapping-inside-a-chat-bubble).
 
 The CJK extensions matter for examples such as `前面**「重点」**后面` and the corresponding `~~…~~` form. They let the parser recognize emphasis or strikethrough around punctuation in places where the unpatched delimiter rules would leave literal markers. They do not provide fonts, change East Asian glyph widths, or define a browser line-wrapping algorithm.
 

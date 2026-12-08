@@ -329,3 +329,25 @@ const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSiz
 Every variant receives the shared size, spacing and typography tokens. Override only the values that differ on `[data-aimd-variant='compact']` or the selector for your variant. A custom color-scheme string starts from the light colors; override the ones that differ on `[data-aimd-color-scheme='<name>']`. Test the wrapper with nested lists, blockquotes containing code, formulas inside headings, and a streaming tail; these expose inheritance and child-layout mistakes that plain prose does not.
 
 Implementation references: [`defs.ts`](../../../../packages/react/src/defs.ts), [`Default.tsx`](../../../../packages/react/src/components/typography/Default.tsx), and the `contentBody` composition in [`index.tsx`](../../../../packages/react/src/index.tsx).
+
+## Wrapping inside a chat bubble
+
+Chat hosts often style plain-text messages with inherited wrapping properties. The default typography root resets them so they do not leak into rendered Markdown:
+
+```css
+.aimd-typography-root {
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+.aimd-typography-root :where(table) {
+  overflow-wrap: break-word;
+}
+```
+
+- `white-space: normal`: an inherited `pre-wrap` would show the newlines between rendered blocks as blank lines.
+- `word-break: normal`: an inherited `break-all` would split ordinary words at any character.
+- `overflow-wrap: anywhere`: a long URL or inline-code identifier wraps even when the bubble is a `flex: 1` item or a `1fr` grid track without `min-width: 0`. `anywhere` lowers the min-content width; `break-word` would let one token stretch the whole row.
+- Tables use `break-word`, which keeps column widths readable. A wide table can still be wider than a narrow bubble. If the bubble must never grow, give it `min-width: 0` (or use `minmax(0, 1fr)` for the grid track).
+
+Korean applications that rely on `word-break: keep-all` can restore it after the stylesheet with `.aimd-typography-root { word-break: keep-all; }`. The Mantine `ExtraStyles` root applies the same reset. A custom shell that does not use the `aimd-typography-root` class receives none of these rules, so copy them if your host sets these properties.

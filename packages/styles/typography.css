@@ -2,6 +2,14 @@
 .aimd-typography-root {
   color: var(--aimd-color-text, inherit);
   line-height: var(--aimd-line-height);
+  /* Reset the wrapping properties a host (often a chat bubble) passes down:
+     an inherited pre-wrap turns the newlines between blocks into blank lines,
+     break-all splits ordinary words. anywhere also lowers min-content width,
+     so one long URL cannot widen a flex or grid bubble that lacks min-width: 0;
+     tables switch back to break-word below to keep their columns readable. */
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: anywhere;
 }
 
 .aimd-typography-root :first-child {
@@ -141,8 +149,10 @@
   list-style-position: outside;
 }
 
-/* Table */
+/* Table: break-word wraps only what overflows, so columns keep their
+   min-content width (anywhere would split "Default" into "Defa / ult"). */
 .aimd-typography-root :where(table) {
+  overflow-wrap: break-word;
   width: 100%;
   border-collapse: collapse;
   caption-side: bottom;
