@@ -63,7 +63,7 @@ export const ReactiveContext: Story = {
             },
             updated.value ? 'Reset context' : 'Update context'
           ),
-          h('div', { class: 'aim-comparison' }, [
+          h('div', { class: 'aimd-comparison' }, [
             h(
               ComparisonPanel,
               { label: 'Component mapping' },

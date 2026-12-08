@@ -1,16 +1,16 @@
 # React CSS 设计 Token
 
-这些 `--aim-*` 设计 Token 属于 React 的排版样式表。Vue 的基础样式表和 Mantine 的呈现有各自独立的样式契约。参见 [Vue 指南](../reference/vue.md#minimal-component)和[安装配置](getting-started.md)。
+这些 `--aimd-*` 设计 Token 属于 React 的排版样式表。Vue 的基础样式表和 Mantine 的呈现有各自独立的样式契约。参见 [Vue 指南](../reference/vue.md#minimal-component)和[安装配置](getting-started.md)。
 
 React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号、标题层级、颜色和数学公式的设置。覆盖这些属性即可让 Markdown 适配你的设计系统，同时保留内置的元素规则。这些变量声明在 `@ai-markdown/styles/tokens.css` 中，默认排版样式表 `@ai-markdown/styles/markdown.css` 包含该文件；Mantine 使用自己的排版组件和限定作用域的 Mantine 变量。
 
 大多数尺寸由实例的 `fontSize` 推导而来，因此紧凑的消息和字号更大的文章可以使用相同的比例，无需维护多份样式表。但这并不意味着所有 CSS 长度都会缩放：默认圆角使用 `rem`，若干边框和行内内边距使用像素。本指南列出各变量的实际默认值、使用它们的元素，以及决定覆盖是否生效的层叠规则。
 
-<span id="token-anchor---aim-font-size-root"></span>
+<span id="token-anchor---aimd-font-size-root"></span>
 
-## 根字号：`--aim-font-size-root`
+## 根字号：`--aimd-font-size-root`
 
-所有间距、字号以及标题变量均严格锚定于 `--aim-font-size-root`，该变量由 React 渲染器根据组件的 `fontSize` prop 自动注入。默认排版变体的变量均定义为 `calc(var(--aim-font-size-root) * k)` 公式——这意味着**更改 `fontSize` 会按比例联动缩放所有基于根变量计算的尺寸**。
+所有间距、字号以及标题变量均严格锚定于 `--aimd-font-size-root`，该变量由 React 渲染器根据组件的 `fontSize` prop 自动注入。默认排版变体的变量均定义为 `calc(var(--aimd-font-size-root) * k)` 公式——这意味着**更改 `fontSize` 会按比例联动缩放所有基于根变量计算的尺寸**。
 
 ```tsx
 <AIMarkdown content={c} fontSize="0.875rem" /> // 约 14px——基于根变量的尺寸随之缩小
@@ -25,14 +25,14 @@ React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号
 
 ## 变量参考
 
-所有变量均声明在 `.aim-typography-root.default` 作用域下。在你的应用样式表中通过该选择器（或更高优先级的选择器）进行属性覆盖：
+所有变量均声明在 `.aimd-typography-root.default` 作用域下。在你的应用样式表中通过该选择器（或更高优先级的选择器）进行属性覆盖：
 
 ```css
-.aim-typography-root.default {
-  --aim-spacing-md: calc(var(--aim-font-size-root) * 1.2);
-  --aim-h1-font-size: calc(var(--aim-font-size-root) * 2.5);
-  --aim-font-weight-strong: 600;
-  --aim-color-anchor: #ff6b6b;
+.aimd-typography-root.default {
+  --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.2);
+  --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5);
+  --aimd-font-weight-strong: 600;
+  --aimd-color-anchor: #ff6b6b;
 }
 ```
 
@@ -40,38 +40,38 @@ React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号
 
 ### 间距阶梯（Spacing scale）
 
-| 变量名称           | 默认计算公式                              | 使用此变量的元素                                    |
-| :----------------- | :---------------------------------------- | :-------------------------------------------------- |
-| `--aim-spacing-xs` | `calc(var(--aim-font-size-root) * 0.625)` | 标题/图片外边距、代码块内边距、表格单元格垂直内边距 |
-| `--aim-spacing-sm` | `calc(var(--aim-font-size-root) * 0.75)`  | 表格单元格水平内边距                                |
-| `--aim-spacing-md` | `calc(var(--aim-font-size-root) * 1)`     | `<hr>`、`<pre>`、列表、表格、引用块等块级元素外边距 |
-| `--aim-spacing-lg` | `calc(var(--aim-font-size-root) * 1.25)`  | 段落下边距、引用块水平内边距                        |
-| `--aim-spacing-xl` | `calc(var(--aim-font-size-root) * 1.5)`   | 主要章节间距                                        |
+| 变量名称            | 默认计算公式                               | 使用此变量的元素                                    |
+| :------------------ | :----------------------------------------- | :-------------------------------------------------- |
+| `--aimd-spacing-xs` | `calc(var(--aimd-font-size-root) * 0.625)` | 标题/图片外边距、代码块内边距、表格单元格垂直内边距 |
+| `--aimd-spacing-sm` | `calc(var(--aimd-font-size-root) * 0.75)`  | 表格单元格水平内边距                                |
+| `--aimd-spacing-md` | `calc(var(--aimd-font-size-root) * 1)`     | `<hr>`、`<pre>`、列表、表格、引用块等块级元素外边距 |
+| `--aimd-spacing-lg` | `calc(var(--aimd-font-size-root) * 1.25)`  | 段落下边距、引用块水平内边距                        |
+| `--aimd-spacing-xl` | `calc(var(--aimd-font-size-root) * 1.5)`   | 主要章节间距                                        |
 
 <span id="font-sizes-inline-scale"></span>
 
 ### 字号阶梯（行内字号）
 
-| 变量名称             | 默认计算公式                              | 使用此变量的元素                     |
-| :------------------- | :---------------------------------------- | :----------------------------------- |
-| `--aim-font-size-xs` | `calc(var(--aim-font-size-root) * 0.75)`  | 行内代码与代码块、键盘按键标签       |
-| `--aim-font-size-sm` | `calc(var(--aim-font-size-root) * 0.875)` | 表格标题、表头与单元格               |
-| `--aim-font-size-md` | `calc(var(--aim-font-size-root) * 1)`     | 正文文本                             |
-| `--aim-font-size-lg` | `calc(var(--aim-font-size-root) * 1.125)` | 引用块文本                           |
-| `--aim-font-size-xl` | `calc(var(--aim-font-size-root) * 1.25)`  | 备选字号变量；默认无内置元素直接使用 |
+| 变量名称              | 默认计算公式                               | 使用此变量的元素                     |
+| :-------------------- | :----------------------------------------- | :----------------------------------- |
+| `--aimd-font-size-xs` | `calc(var(--aimd-font-size-root) * 0.75)`  | 行内代码与代码块、键盘按键标签       |
+| `--aimd-font-size-sm` | `calc(var(--aimd-font-size-root) * 0.875)` | 表格标题、表头与单元格               |
+| `--aimd-font-size-md` | `calc(var(--aimd-font-size-root) * 1)`     | 正文文本                             |
+| `--aimd-font-size-lg` | `calc(var(--aimd-font-size-root) * 1.125)` | 引用块文本                           |
+| `--aimd-font-size-xl` | `calc(var(--aimd-font-size-root) * 1.25)`  | 备选字号变量；默认无内置元素直接使用 |
 
 <span id="heading-sizes"></span>
 
 ### 标题字号阶梯
 
-| 变量名称             | 默认计算公式                              |
-| :------------------- | :---------------------------------------- |
-| `--aim-h1-font-size` | `calc(var(--aim-font-size-root) * 2.125)` |
-| `--aim-h2-font-size` | `calc(var(--aim-font-size-root) * 1.625)` |
-| `--aim-h3-font-size` | `calc(var(--aim-font-size-root) * 1.375)` |
-| `--aim-h4-font-size` | `calc(var(--aim-font-size-root) * 1.125)` |
-| `--aim-h5-font-size` | `calc(var(--aim-font-size-root) * 1)`     |
-| `--aim-h6-font-size` | `calc(var(--aim-font-size-root) * 0.875)` |
+| 变量名称              | 默认计算公式                               |
+| :-------------------- | :----------------------------------------- |
+| `--aimd-h1-font-size` | `calc(var(--aimd-font-size-root) * 2.125)` |
+| `--aimd-h2-font-size` | `calc(var(--aimd-font-size-root) * 1.625)` |
+| `--aimd-h3-font-size` | `calc(var(--aimd-font-size-root) * 1.375)` |
+| `--aimd-h4-font-size` | `calc(var(--aimd-font-size-root) * 1.125)` |
+| `--aimd-h5-font-size` | `calc(var(--aimd-font-size-root) * 1)`     |
+| `--aimd-h6-font-size` | `calc(var(--aimd-font-size-root) * 0.875)` |
 
 乘数系数（`2.125`、`1.625` 等）对齐了 Mantine 的标题尺寸比例。如需进行非均匀微调，可针对特定标题级别单独覆盖。
 
@@ -79,18 +79,18 @@ React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号
 
 ### 标题排版元数据
 
-| 变量名称                    | 默认取值                         | 说明                             |
-| :-------------------------- | :------------------------------- | :------------------------------- |
-| `--aim-h{1..6}-line-height` | `1.3, 1.35, 1.4, 1.45, 1.5, 1.5` | 无单位数值，按 h1 至 h6 顺序排列 |
-| `--aim-h{1..6}-font-weight` | `var(--aim-font-weight-strong)`  | 默认所有标题级别均共享此粗细     |
+| 变量名称                     | 默认取值                         | 说明                             |
+| :--------------------------- | :------------------------------- | :------------------------------- |
+| `--aimd-h{1..6}-line-height` | `1.3, 1.35, 1.4, 1.45, 1.5, 1.5` | 无单位数值，按 h1 至 h6 顺序排列 |
+| `--aimd-h{1..6}-font-weight` | `var(--aimd-font-weight-strong)` | 默认所有标题级别均共享此粗细     |
 
 <span id="shared-weight"></span>
 
 ### 共享字重权重
 
-| 变量名称                   | 默认取值 | 使用此变量的元素                                                                                 |
-| :------------------------- | :------- | :----------------------------------------------------------------------------------------------- |
-| `--aim-font-weight-strong` | `700`    | 所有标题（通过 `--aim-h*-font-weight` 间接引用）、`<th>` 表头——`<strong>` 则保留浏览器的默认粗体 |
+| 变量名称                    | 默认取值 | 使用此变量的元素                                                                                  |
+| :-------------------------- | :------- | :------------------------------------------------------------------------------------------------ |
+| `--aimd-font-weight-strong` | `700`    | 所有标题（通过 `--aimd-h*-font-weight` 间接引用）、`<th>` 表头——`<strong>` 则保留浏览器的默认粗体 |
 
 调低到 `500` 或 `600` 可以让视觉层级更轻。这一个变量通常是影响最大的覆盖项。
 
@@ -98,49 +98,49 @@ React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号
 
 ### KaTeX 数学公式
 
-| 变量名称                | 默认取值                    | 设计用途与行为                                                                                                             |
-| :---------------------- | :-------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
-| `--aim-katex-font-size` | `var(--aim-font-size-root)` | 数学公式字号——无论父元素是引用块还是各级标题，均始终锁定为组件根基准字号。若希望随父容器字号相对缩放，可显式设置为 `1em`。 |
+| 变量名称                 | 默认取值                     | 设计用途与行为                                                                                                             |
+| :----------------------- | :--------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| `--aimd-katex-font-size` | `var(--aimd-font-size-root)` | 数学公式字号——无论父元素是引用块还是各级标题，均始终锁定为组件根基准字号。若希望随父容器字号相对缩放，可显式设置为 `1em`。 |
 
 <span id="misc"></span>
 
 ### 其它杂项样式
 
-| 变量名称                      | 默认取值                  | 使用此变量的元素                           |
-| :---------------------------- | :------------------------ | :----------------------------------------- |
-| `--aim-line-height`           | `1.55`                    | 正文段落与代码块的基础行高                 |
-| `--aim-radius-sm`             | `0.25rem`                 | 代码块、键盘按键与引用块的圆角弧度         |
-| `--aim-font-family-monospace` | 系统等宽字体栈            | `<code>`、`<pre>`                          |
-| `--aim-font-family-headings`  | `inherit`（继承正文字体） | 所有标题（覆盖此项可使标题字体区别于正文） |
+| 变量名称                       | 默认取值                  | 使用此变量的元素                           |
+| :----------------------------- | :------------------------ | :----------------------------------------- |
+| `--aimd-line-height`           | `1.55`                    | 正文段落与代码块的基础行高                 |
+| `--aimd-radius-sm`             | `0.25rem`                 | 代码块、键盘按键与引用块的圆角弧度         |
+| `--aimd-font-family-monospace` | 系统等宽字体栈            | `<code>`、`<pre>`                          |
+| `--aimd-font-family-headings`  | `inherit`（继承正文字体） | 所有标题（覆盖此项可使标题字体区别于正文） |
 
 <span id="colors-light"></span>
 
 ### 浅色模式色彩（Light）
 
-声明在 `.aim-typography-root.light` 选择器上：
+声明在 `.aimd-typography-root.light` 选择器上：
 
-| 变量名称                    | 视觉角色                     |
-| :-------------------------- | :--------------------------- |
-| `--aim-color-text`          | 正文主文本颜色               |
-| `--aim-color-dimmed`        | 辅助说明、次级文本颜色       |
-| `--aim-color-anchor`        | 链接锚点颜色                 |
-| `--aim-color-border`        | 表格边框、引用块左侧高亮边框 |
-| `--aim-color-code-bg`       | 行内代码背景色               |
-| `--aim-color-code-text`     | 行内代码前景色               |
-| `--aim-color-blockquote-bg` | 引用块背景色                 |
-| `--aim-color-mark-bg`       | `<mark>` 高亮文本背景色      |
-| `--aim-color-mark-text`     | `<mark>` 高亮文本前景色      |
+| 变量名称                     | 视觉角色                     |
+| :--------------------------- | :--------------------------- |
+| `--aimd-color-text`          | 正文主文本颜色               |
+| `--aimd-color-dimmed`        | 辅助说明、次级文本颜色       |
+| `--aimd-color-anchor`        | 链接锚点颜色                 |
+| `--aimd-color-border`        | 表格边框、引用块左侧高亮边框 |
+| `--aimd-color-code-bg`       | 行内代码背景色               |
+| `--aimd-color-code-text`     | 行内代码前景色               |
+| `--aimd-color-blockquote-bg` | 引用块背景色                 |
+| `--aimd-color-mark-bg`       | `<mark>` 高亮文本背景色      |
+| `--aimd-color-mark-text`     | `<mark>` 高亮文本前景色      |
 
 <span id="colors-dark"></span>
 
 ### 深色模式色彩（Dark）
 
-变量名称完全一致，声明在 `.aim-typography-root.dark` 选择器上。根据当前生效的类名自动应用对应的配色方案。
+变量名称完全一致，声明在 `.aimd-typography-root.dark` 选择器上。根据当前生效的类名自动应用对应的配色方案。
 
 ```css
-.aim-typography-root.dark {
-  --aim-color-text: #c9d1d9;
-  --aim-color-anchor: #58a6ff;
+.aimd-typography-root.dark {
+  --aimd-color-text: #c9d1d9;
+  --aimd-color-anchor: #58a6ff;
   /* … */
 }
 ```
@@ -156,10 +156,10 @@ React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号
 ### 宽松舒朗的长文阅读排版
 
 ```css
-.aim-typography-root.default {
-  --aim-spacing-md: calc(var(--aim-font-size-root) * 1.4);
-  --aim-spacing-lg: calc(var(--aim-font-size-root) * 1.8);
-  --aim-line-height: 1.75;
+.aimd-typography-root.default {
+  --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.4);
+  --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 1.8);
+  --aimd-line-height: 1.75;
 }
 ```
 
@@ -168,12 +168,12 @@ React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号
 ### 紧凑型聊天界面布局（压缩垂直空间）
 
 ```css
-.aim-typography-root.default {
-  --aim-spacing-md: calc(var(--aim-font-size-root) * 0.8);
-  --aim-spacing-lg: calc(var(--aim-font-size-root) * 1);
-  --aim-h1-font-size: calc(var(--aim-font-size-root) * 1.6);
-  --aim-h2-font-size: calc(var(--aim-font-size-root) * 1.3);
-  --aim-line-height: 1.5;
+.aimd-typography-root.default {
+  --aimd-spacing-md: calc(var(--aimd-font-size-root) * 0.8);
+  --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 1);
+  --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 1.6);
+  --aimd-h2-font-size: calc(var(--aimd-font-size-root) * 1.3);
+  --aimd-line-height: 1.5;
 }
 ```
 
@@ -182,25 +182,25 @@ React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号
 ### 强化标题字重、弱化正文粗体
 
 ```css
-.aim-typography-root.default {
-  --aim-h1-font-weight: 800;
-  --aim-h2-font-weight: 700;
-  --aim-font-weight-strong: 600; /* 不会覆盖上面按级别设置的标题字重 */
+.aimd-typography-root.default {
+  --aimd-h1-font-weight: 800;
+  --aimd-h2-font-weight: 700;
+  --aimd-font-weight-strong: 600; /* 不会覆盖上面按级别设置的标题字重 */
 }
 ```
 
-各个级别的标题字重变量默认回退至 `--aim-font-weight-strong`，因此单独覆盖 `--aim-font-weight-strong` 会同时影响所有标题级别。如需精细控制某一级别的标题，请直接覆盖对应的 `--aim-h{N}-font-weight`。
+各个级别的标题字重变量默认回退至 `--aimd-font-weight-strong`，因此单独覆盖 `--aimd-font-weight-strong` 会同时影响所有标题级别。如需精细控制某一级别的标题，请直接覆盖对应的 `--aimd-h{N}-font-weight`。
 
 <span id="brand-accent-link-color"></span>
 
 ### 品牌强调色链接样式
 
 ```css
-.aim-typography-root.light {
-  --aim-color-anchor: #6366f1;
+.aimd-typography-root.light {
+  --aimd-color-anchor: #6366f1;
 }
-.aim-typography-root.dark {
-  --aim-color-anchor: #a5b4fc;
+.aimd-typography-root.dark {
+  --aimd-color-anchor: #a5b4fc;
 }
 ```
 
@@ -209,8 +209,8 @@ React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号
 ### 为标题指定独立字体系列
 
 ```css
-.aim-typography-root.default {
-  --aim-font-family-headings: 'Source Serif Pro', Georgia, serif;
+.aimd-typography-root.default {
+  --aimd-font-family-headings: 'Source Serif Pro', Georgia, serif;
 }
 ```
 
@@ -221,8 +221,8 @@ React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号
 上述选择器属于全局样式规则。如需将样式限定在特定局部范围，可通过增加父级容器类名来提升选择器特异性（specificity）：
 
 ```css
-.chat-message .aim-typography-root.default {
-  --aim-spacing-md: calc(var(--aim-font-size-root) * 0.8);
+.chat-message .aimd-typography-root.default {
+  --aimd-spacing-md: calc(var(--aimd-font-size-root) * 0.8);
 }
 ```
 
@@ -236,7 +236,7 @@ React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号
 
 | 规范层面                                | 次版本（Minor 版本）升级下的稳定性保证           |
 | :-------------------------------------- | :----------------------------------------------- |
-| 变量**名称**（如 `--aim-spacing-md`）   | 稳定。移除或更名需要主版本（Major）升级          |
+| 变量**名称**（如 `--aimd-spacing-md`）  | 稳定。移除或更名需要主版本（Major）升级          |
 | 变量**职责**（变量注入的具体 CSS 属性） | 保证严格稳定                                     |
 | 默认**取值**（乘数系数、基准色彩）      | 随着视觉设计规范的演进，在次版本更新中可能会调整 |
 
@@ -245,12 +245,12 @@ React 默认排版样式表通过 CSS 自定义属性暴露间距、文字字号
 ```css
 /* ⚠️ 依赖默认值——次版本升级时可能变化。 */
 .my-app h1 {
-  /* 假定默认的 --aim-h1-font-size 为 2.125rem */
+  /* 假定默认的 --aimd-h1-font-size 为 2.125rem */
 }
 
 /* ✅ 显式锁定——不受默认值变化影响。 */
-.aim-typography-root.default {
-  --aim-h1-font-size: 2rem;
+.aimd-typography-root.default {
+  --aimd-h1-font-size: 2rem;
 }
 ```
 
@@ -287,18 +287,18 @@ import '@ai-markdown/styles/image-generating.css';
 
 ## 避坑指南
 
-<span id="overriding---aim-font-size-root-directly"></span>
+<span id="overriding---aimd-font-size-root-directly"></span>
 
-### 在 CSS 中直接覆盖 `--aim-font-size-root`
+### 在 CSS 中直接覆盖 `--aimd-font-size-root`
 
-`--aim-font-size-root` 是**由渲染器根据组件上的 `fontSize` prop 动态行内注入的**——在 CSS 样式表中强行覆盖它虽然在某些情况下有效，但极为脆弱（每次重新渲染时 React 都会再次注入行内 style，而除非使用 `!important`，否则 React 的行内样式特异性必定战胜外部 CSS）。请始终通过组件的 `fontSize` prop 进行配置：
+`--aimd-font-size-root` 是**由渲染器根据组件上的 `fontSize` prop 动态行内注入的**——在 CSS 样式表中强行覆盖它虽然在某些情况下有效，但极为脆弱（每次重新渲染时 React 都会再次注入行内 style，而除非使用 `!important`，否则 React 的行内样式特异性必定战胜外部 CSS）。请始终通过组件的 `fontSize` prop 进行配置：
 
 ```tsx
 // ✅ 正确：使用 prop，根变量会自动设置。
 <AIMarkdown content={c} fontSize="1rem" />
 
 // ⚠️ 会被 React 注入的行内样式覆盖。
-// .aim-typography-root.default { --aim-font-size-root: 1rem; }
+// .aimd-typography-root.default { --aimd-font-size-root: 1rem; }
 ```
 
 <span id="specificity-wars-with-downstream-resets"></span>
@@ -307,20 +307,20 @@ import '@ai-markdown/styles/image-generating.css';
 
 在盲目提升选择器权重之前，请先在浏览器开发者工具中检查实际胜出的 CSS 声明。Cascade Layers（层叠层）、`!important`、选择器特异性权重以及源码书写顺序属于不同的层叠维度；在同一层级内，后出现的规则并不会自动击败权重更高的前置规则。
 
-官方提供的元素样式规则采用了类似 `.aim-typography-root :where(h1)` 的选择器结构。`:where(...)` 伪类本身具有零特异性（zero specificity）；根类名仍然贡献一个 class 的权重。一个纯粹的 `h1` 标签选择器权重低于它，而带有应用级作用域限定的选择器则能实现样式覆盖：
+官方提供的元素样式规则采用了类似 `.aimd-typography-root :where(h1)` 的选择器结构。`:where(...)` 伪类本身具有零特异性（zero specificity）；根类名仍然贡献一个 class 的权重。一个纯粹的 `h1` 标签选择器权重低于它，而带有应用级作用域限定的选择器则能实现样式覆盖：
 
 ```css
-.chat-message .aim-typography-root {
-  --aim-h1-font-size: calc(var(--aim-font-size-root) * 1.8);
+.chat-message .aimd-typography-root {
+  --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 1.8);
 }
 
 /* 只有 Token 无法表达所需改动时，才覆盖元素样式。 */
-.chat-message .aim-typography-root h1 {
+.chat-message .aimd-typography-root h1 {
   letter-spacing: -0.02em;
 }
 ```
 
-对于变量声明，内置的 `.aim-typography-root.default` 拥有两个 class 的特异性权重。请添加你自己的父级作用域，或在库样式表之后引入具有同等权重的覆盖样式表。使用 `:where()` 包裹选择器只会降低其权重，并不会提升权重。避免过度使用 `!important`，这会增加后续应用层样式的调试与推理难度。
+对于变量声明，内置的 `.aimd-typography-root.default` 拥有两个 class 的特异性权重。请添加你自己的父级作用域，或在库样式表之后引入具有同等权重的覆盖样式表。使用 `:where()` 包裹选择器只会降低其权重，并不会提升权重。避免过度使用 `!important`，这会增加后续应用层样式的调试与推理难度。
 
 <span id="default-color-values"></span>
 
@@ -328,17 +328,17 @@ import '@ai-markdown/styles/image-generating.css';
 
 浅色（light）与深色（dark）模式声明了完全相同的属性变量集合。下表完整记录了当前版本的基准预设值，方便设计师在规划主题时直接对照比对，而无需逆向解析编译后的打包 CSS：
 
-| 变量后缀（`--aim-color-…`） | 浅色模式（Light） | 深色模式（Dark） |
-| :-------------------------- | :---------------- | :--------------- |
-| `text`                      | `inherit`         | `#c9d1d9`        |
-| `dimmed`                    | `#868e96`         | `#8b949e`        |
-| `anchor`                    | `#228be6`         | `#58a6ff`        |
-| `border`                    | `#dee2e6`         | `#30363d`        |
-| `code-bg`                   | `#f1f3f5`         | `#161b22`        |
-| `code-text`                 | `inherit`         | `#c9d1d9`        |
-| `blockquote-bg`             | `#f8f9fa`         | `#161b22`        |
-| `mark-bg`                   | `#fff3bf`         | `#bb800926`      |
-| `mark-text`                 | `inherit`         | `inherit`        |
+| 变量后缀（`--aimd-color-…`） | 浅色模式（Light） | 深色模式（Dark） |
+| :--------------------------- | :---------------- | :--------------- |
+| `text`                       | `inherit`         | `#c9d1d9`        |
+| `dimmed`                     | `#868e96`         | `#8b949e`        |
+| `anchor`                     | `#228be6`         | `#58a6ff`        |
+| `border`                     | `#dee2e6`         | `#30363d`        |
+| `code-bg`                    | `#f1f3f5`         | `#161b22`        |
+| `code-text`                  | `inherit`         | `#c9d1d9`        |
+| `blockquote-bg`              | `#f8f9fa`         | `#161b22`        |
+| `mark-bg`                    | `#fff3bf`         | `#bb800926`      |
+| `mark-text`                  | `inherit`         | `inherit`        |
 
 取值为 `inherit` 意味着其实际呈现依赖于外层环境样式，因此请结合实际的消息背景色进行色彩校准。样式表本身并不负责加载网络字体文件。正文的 `font-family` 请声明在根节点上，所有所需的字体资源均需由宿主应用程序自行引入。
 

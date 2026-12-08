@@ -36,7 +36,7 @@ export const BrokenTailComparison: StoryObj = {
           ),
           h(
             'div',
-            { class: 'aim-comparison' },
+            { class: 'aimd-comparison' },
             [false, true].map((enabled) =>
               h(
                 ComparisonPanel,

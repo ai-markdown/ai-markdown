@@ -6,8 +6,8 @@ export const ComparisonPanel = defineComponent({
   setup:
     (props, { slots }) =>
     () =>
-      h('section', { class: 'aim-comparison-panel' }, [
-        h('p', { class: 'aim-panel-label' }, props.label),
-        h('div', { class: 'aim-panel-content' }, slots.default?.()),
+      h('section', { class: 'aimd-comparison-panel' }, [
+        h('p', { class: 'aimd-panel-label' }, props.label),
+        h('div', { class: 'aimd-panel-content' }, slots.default?.()),
       ]),
 });

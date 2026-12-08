@@ -14,7 +14,7 @@
 | Hook 签名（五个窄粒度 Hook、`useAIMarkdown`、`useDocumentRegistry`、`useStableValue`、`useStableRecord`） | 稳定                                                                  |
 | 平铺 prop **名称**与**职责**（包括密封插件名称）                                                          | 稳定                                                                  |
 | 平铺 prop **默认值**                                                                                      | 可能会随默认行为优化在次版本中微调——若需锁定行为请显式覆盖            |
-| CSS 自定义属性**名称**（例如 `--aim-spacing-md`）                                                         | 稳定                                                                  |
+| CSS 自定义属性**名称**（例如 `--aimd-spacing-md`）                                                        | 稳定                                                                  |
 | CSS 自定义属性**默认值**                                                                                  | 可能会随视觉设计演进在次版本中调整                                    |
 | `UrlTransform`、`SanitizeSchema` 类型                                                                     | 跟踪上游 `react-markdown` / `rehype-sanitize`；随上游主版本升级而变更 |
 | `Registry` 接口                                                                                           | 稳定的只读接口；修改器方法故意不导出                                  |

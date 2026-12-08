@@ -45,13 +45,13 @@ export const Streaming: Story = { args: { initialEngine: 'Ondine', scenario: 'st
 export const FinalError: Story = {
   args: { scenario: 'invalid' },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('.aim-mantine-mermaid-error')).not.toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('.aimd-mantine-mermaid-error')).not.toBeNull());
   },
 };
 export const FailureAndRetry: Story = {
   args: { scenario: 'failure' },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelector('.aim-mantine-mermaid-error')).not.toBeNull(), {
+    await waitFor(() => expect(canvasElement.querySelector('.aimd-mantine-mermaid-error')).not.toBeNull(), {
       timeout: 15000,
     });
     const c = within(canvasElement);
@@ -74,7 +74,7 @@ export const UnsupportedFallback: Story = {
 export const Disabled: Story = {
   args: { initialEngine: 'Disabled' },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('.aim-mantine-mermaid-code')).toBeNull();
+    await expect(canvasElement.querySelector('.aimd-mantine-mermaid-code')).toBeNull();
     await expect(canvasElement.textContent).toContain('A[Source]');
   },
 };

@@ -23,13 +23,13 @@ const meta: ReactMeta = {
         component: [
           'The default variant declares 43 custom properties — spacing, font sizes,',
           'line heights, heading scale, radii, font families, and one colour set per',
-          'scheme — and consumes a 44th, `--aim-font-size-root`, which the renderer',
+          'scheme — and consumes a 44th, `--aimd-font-size-root`, which the renderer',
           'writes inline from the `fontSize` prop. Nothing in the variant is an',
           'absolute length, so every dimension is derived from that one anchor.',
           '',
           'Retheming means overriding tokens in your own stylesheet; no JavaScript is',
           'involved. One thing to get right: the tokens are declared **on** the',
-          '`.aim-typography-root.default` element, not on `:root`. A declaration on an',
+          '`.aimd-typography-root.default` element, not on `:root`. A declaration on an',
           'ancestor therefore loses — the cascade beats inheritance — so an override',
           'has to match that element with at least equal specificity. The BrandOverride',
           'story below does exactly that, and its source is the pattern to copy.',
@@ -46,27 +46,27 @@ export default meta;
 
 /** Ten tokens worth watching, module-level so the readout's identity is stable. */
 const HEADLINE_TOKENS: readonly string[] = [
-  '--aim-font-size-root',
-  '--aim-h1-font-size',
-  '--aim-line-height',
-  '--aim-spacing-md',
-  '--aim-radius-sm',
-  '--aim-color-anchor',
-  '--aim-color-border',
-  '--aim-color-code-bg',
-  '--aim-color-blockquote-bg',
-  '--aim-color-mark-bg',
+  '--aimd-font-size-root',
+  '--aimd-h1-font-size',
+  '--aimd-line-height',
+  '--aimd-spacing-md',
+  '--aimd-radius-sm',
+  '--aimd-color-anchor',
+  '--aimd-color-border',
+  '--aimd-color-code-bg',
+  '--aimd-color-blockquote-bg',
+  '--aimd-color-mark-bg',
 ];
 
 /**
- * Holds the rendered `.aim-typography-root` element so the token readout can
+ * Holds the rendered `.aimd-typography-root` element so the token readout can
  * resolve values from inside the scope that declares them. The ref callback
  * runs after the children are committed, which is why the lookup works.
  */
 const useTypographyRoot = () => {
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const attach = useCallback(
-    (node: HTMLDivElement | null) => setRoot(node?.querySelector<HTMLElement>('.aim-typography-root') ?? null),
+    (node: HTMLDivElement | null) => setRoot(node?.querySelector<HTMLElement>('.aimd-typography-root') ?? null),
     []
   );
   return { attach, root };
@@ -115,7 +115,7 @@ interface BrandArgs {
   cornerRadius: string;
 }
 
-const BRAND_CLASS = 'aim-brand-override';
+const BRAND_CLASS = 'aimd-brand-override';
 
 /**
  * The right-hand panel: the same component, wrapped in a class that carries a
@@ -129,16 +129,16 @@ const BRAND_CLASS = 'aim-brand-override';
  */
 const BrandPanel = ({ content, ...brand }: { content: string } & BrandArgs) => {
   const declarations = [
-    `--aim-color-anchor: light-dark(${brand.anchorColor}, color-mix(in srgb, ${brand.anchorColor}, white 55%));`,
-    `--aim-color-border: ${brand.borderColor};`,
-    `--aim-color-code-bg: light-dark(${brand.codeBackground}, color-mix(in srgb, ${brand.codeBackground}, #161b22 90%));`,
-    `--aim-color-blockquote-bg: light-dark(${brand.blockquoteBackground}, color-mix(in srgb, ${brand.blockquoteBackground}, #161b22 90%));`,
-    `--aim-h1-font-size: ${brand.headingScale};`,
-    `--aim-radius-sm: ${brand.cornerRadius};`,
+    `--aimd-color-anchor: light-dark(${brand.anchorColor}, color-mix(in srgb, ${brand.anchorColor}, white 55%));`,
+    `--aimd-color-border: ${brand.borderColor};`,
+    `--aimd-color-code-bg: light-dark(${brand.codeBackground}, color-mix(in srgb, ${brand.codeBackground}, #161b22 90%));`,
+    `--aimd-color-blockquote-bg: light-dark(${brand.blockquoteBackground}, color-mix(in srgb, ${brand.blockquoteBackground}, #161b22 90%));`,
+    `--aimd-h1-font-size: ${brand.headingScale};`,
+    `--aimd-radius-sm: ${brand.cornerRadius};`,
   ].join(' ');
   return (
     <div className={BRAND_CLASS}>
-      <style>{`.${BRAND_CLASS} .aim-typography-root.default { ${declarations} }`}</style>
+      <style>{`.${BRAND_CLASS} .aimd-typography-root.default { ${declarations} }`}</style>
       <ThemedAIMarkdown content={content} />
     </div>
   );
@@ -160,7 +160,7 @@ const BrandComparison = ({ content, ...brand }: { content: string } & BrandArgs)
  *
  * This is the whole retheming story. There is no theme object, no provider,
  * and no build step: a consumer ships one CSS rule matching
- * `.aim-typography-root.default` and the renderer picks it up. Read the story
+ * `.aimd-typography-root.default` and the renderer picks it up. Read the story
  * source for the selector, which is the part that is easy to get wrong.
  */
 export const BrandOverride: StoryObj<typeof BrandComparison> = {
@@ -170,17 +170,17 @@ export const BrandOverride: StoryObj<typeof BrandComparison> = {
     borderColor: '#f3a8c4',
     codeBackground: '#fff0f6',
     blockquoteBackground: '#fff0f6',
-    headingScale: 'calc(var(--aim-font-size-root) * 2.75)',
+    headingScale: 'calc(var(--aimd-font-size-root) * 2.75)',
     cornerRadius: '0.5rem',
   },
   argTypes: {
     content: { control: 'text' },
-    anchorColor: { control: 'color', description: '`--aim-color-anchor` — links.' },
-    borderColor: { control: 'color', description: '`--aim-color-border` — table rules and thematic breaks.' },
-    codeBackground: { control: 'color', description: '`--aim-color-code-bg` — code spans and fenced blocks.' },
-    blockquoteBackground: { control: 'color', description: '`--aim-color-blockquote-bg`.' },
-    headingScale: { control: 'text', description: '`--aim-h1-font-size` — any CSS length or `calc()`.' },
-    cornerRadius: { control: 'text', description: '`--aim-radius-sm` — code and blockquote corners.' },
+    anchorColor: { control: 'color', description: '`--aimd-color-anchor` — links.' },
+    borderColor: { control: 'color', description: '`--aimd-color-border` — table rules and thematic breaks.' },
+    codeBackground: { control: 'color', description: '`--aimd-color-code-bg` — code spans and fenced blocks.' },
+    blockquoteBackground: { control: 'color', description: '`--aimd-color-blockquote-bg`.' },
+    headingScale: { control: 'text', description: '`--aimd-h1-font-size` — any CSS length or `calc()`.' },
+    cornerRadius: { control: 'text', description: '`--aimd-radius-sm` — code and blockquote corners.' },
   },
   parameters: {
     controls: {

@@ -126,18 +126,18 @@ CJK 扩展的关键作用体现在如 `前面**「重点」**后面` 以及对�
 如果你希望指定特定的 CJK 字体系列，可以通过覆盖字体变量来实现：
 
 ```css
-.aim-typography-root.default {
-  --aim-font-family-headings: 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
+.aimd-typography-root.default {
+  --aimd-font-family-headings: 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
   /* 正文字体没有单独的 Token——直接在排版根元素上设置： */
   font-family: 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
 }
 ```
 
-针对代码块内的等宽字体，现有 `--aim-font-family-monospace` 变量已经完成了配置——但如果你希望 `<code>` 内部的 CJK 字符使用不同于西文的回退字体，现代浏览器会根据字体所包含的 CJK 字形自动处理回退。该变量仅在你的等宽字体缺乏 CJK 字形且你希望显式指定具备 CJK 能力的回退字体时发挥作用：
+针对代码块内的等宽字体，现有 `--aimd-font-family-monospace` 变量已经完成了配置——但如果你希望 `<code>` 内部的 CJK 字符使用不同于西文的回退字体，现代浏览器会根据字体所包含的 CJK 字形自动处理回退。该变量仅在你的等宽字体缺乏 CJK 字形且你希望显式指定具备 CJK 能力的回退字体时发挥作用：
 
 ```css
-.aim-typography-root.default {
-  --aim-font-family-monospace: 'Fira Code', 'Noto Sans Mono CJK SC', monospace;
+.aimd-typography-root.default {
+  --aimd-font-family-monospace: 'Fira Code', 'Noto Sans Mono CJK SC', monospace;
 }
 ```
 
@@ -149,11 +149,11 @@ CJK 扩展的关键作用体现在如 `前面**「重点」**后面` 以及对�
 
 ## CJK 行高调整
 
-相比拉丁字母，中日韩文字在视觉密度上显著更高——在相同的标称行高（line-height）下，CJK 文本看起来会更紧凑且更难阅读。默认的 `--aim-line-height` 针对中西文混排进行了平衡调优；对于**以 CJK 为主**的阅读布局（例如通过 `<AIMarkdown>` 渲染的纯中文博客），建议适当调大行高：
+相比拉丁字母，中日韩文字在视觉密度上显著更高——在相同的标称行高（line-height）下，CJK 文本看起来会更紧凑且更难阅读。默认的 `--aimd-line-height` 针对中西文混排进行了平衡调优；对于**以 CJK 为主**的阅读布局（例如通过 `<AIMarkdown>` 渲染的纯中文博客），建议适当调大行高：
 
 ```css
-.aim-typography-root.default {
-  --aim-line-height: 1.8; /* 内置默认值：1.55；请按实际使用的字体选择取值 */
+.aimd-typography-root.default {
+  --aimd-line-height: 1.8; /* 内置默认值：1.55；请按实际使用的字体选择取值 */
 }
 ```
 
@@ -221,12 +221,12 @@ function Article({ content }: { content: string }) {
 
 ```css
 /* my-cjk-overrides.css */
-.aim-typography-root.default {
+.aimd-typography-root.default {
   font-family: 'PingFang SC', 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
-  --aim-font-family-headings: 'PingFang SC', 'Source Han Serif SC', serif;
-  --aim-font-family-monospace: 'Fira Code', 'Noto Sans Mono CJK SC', monospace;
-  --aim-line-height: 1.8;
-  --aim-spacing-md: calc(var(--aim-font-size-root) * 1.15);
+  --aimd-font-family-headings: 'PingFang SC', 'Source Han Serif SC', serif;
+  --aimd-font-family-monospace: 'Fira Code', 'Noto Sans Mono CJK SC', monospace;
+  --aimd-line-height: 1.8;
+  --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.15);
 }
 ```
 
@@ -283,7 +283,7 @@ enginePlugins={PLUGINS}
 
 ### 覆盖字体时遗漏了根节点的 `font-family`
 
-`--aim-font-family-headings` 变量专门用于控制标题字体。但设计 Token 中并不存在等价的正文字体变量；正文文本直接继承自排版根容器。因此，如果你需要为 CJK 布局指定不同的正文字体，请直接在 `.aim-typography-root.default` 容器类名上声明 `font-family`（如上文快速实践示例所示）——仅覆盖 `--aim-font-family-headings` 会导致正文继续沿用系统默认的回退字体。
+`--aimd-font-family-headings` 变量专门用于控制标题字体。但设计 Token 中并不存在等价的正文字体变量；正文文本直接继承自排版根容器。因此，如果你需要为 CJK 布局指定不同的正文字体，请直接在 `.aimd-typography-root.default` 容器类名上声明 `font-family`（如上文快速实践示例所示）——仅覆盖 `--aimd-font-family-headings` 会导致正文继续沿用系统默认的回退字体。
 
 <span id="diagnosing-multilingual-output"></span>
 

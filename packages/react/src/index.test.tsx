@@ -22,7 +22,7 @@ describe('AIMarkdown fontSize normalization', () => {
 
   // Regression: `fontSize=""` (a blanked text input, or a Storybook `text`
   // control left empty) used to be forwarded verbatim. An empty custom
-  // property is the guaranteed-invalid value, so `--aim-font-size-root`
+  // property is the guaranteed-invalid value, so `--aimd-font-size-root`
   // vanished from the Typography root and every variable derived from it fell
   // back to browser defaults — visibly, code-block language labels rendered
   // at the inherited 16px instead of the intended 0.75em.

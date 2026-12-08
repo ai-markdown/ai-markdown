@@ -46,14 +46,14 @@ export const SideBySide = ({
   rightLabel: ReactNode;
 }) => {
   return (
-    <div className="aim-comparison">
-      <div className="aim-comparison-panel">
-        <div className="aim-panel-label">{leftLabel}</div>
-        <div className="aim-panel-content">{left}</div>
+    <div className="aimd-comparison">
+      <div className="aimd-comparison-panel">
+        <div className="aimd-panel-label">{leftLabel}</div>
+        <div className="aimd-panel-content">{left}</div>
       </div>
-      <div className="aim-comparison-panel">
-        <div className="aim-panel-label">{rightLabel}</div>
-        <div className="aim-panel-content">{right}</div>
+      <div className="aimd-comparison-panel">
+        <div className="aimd-panel-label">{rightLabel}</div>
+        <div className="aimd-panel-content">{right}</div>
       </div>
     </div>
   );
@@ -67,7 +67,7 @@ export const SideBySide = ({
  * override or the color-scheme switch did to it.
  *
  * `target` must be an element INSIDE the typography root (the root itself is
- * ideal). The library declares its tokens on `.aim-typography-root.default`
+ * ideal). The library declares its tokens on `.aimd-typography-root.default`
  * and on the color-scheme classes beside it, so nothing above that element —
  * `document.documentElement` included — resolves them to anything.
  */

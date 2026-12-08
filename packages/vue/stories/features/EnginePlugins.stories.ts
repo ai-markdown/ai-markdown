@@ -103,7 +103,7 @@ export const ReactiveSelection: Story = {
 function comparePlugin(content: () => string, omitted: AIMarkdownEnginePlugin) {
   return {
     setup: () => () =>
-      h('div', { class: 'aim-comparison' }, [
+      h('div', { class: 'aimd-comparison' }, [
         h(
           ComparisonPanel,
           { label: 'Default plugins' },

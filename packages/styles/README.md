@@ -20,12 +20,12 @@ npm install @ai-markdown/styles
 
 ## Typography
 
-| Export                                     | Contents                                                                                                                                                                  |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ai-markdown/styles/markdown.css`         | The default typography in one import: `tokens.css`, `typography.css` and `image-generating.css`.                                                                          |
-| `@ai-markdown/styles/tokens.css`           | The default typography design tokens: sizes, spacing and fonts on `.aim-typography-root.default`, colors on `.aim-typography-root.light` and `.aim-typography-root.dark`. |
-| `@ai-markdown/styles/typography.css`       | The element rules (headings, paragraphs, lists, tables, code and the rest) on `.aim-typography-root`. They read the tokens and declare none of their own.                 |
-| `@ai-markdown/styles/image-generating.css` | The `.aimd-image-generating` chip shown while an image is still being generated.                                                                                          |
+| Export                                     | Contents                                                                                                                                                                     |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@ai-markdown/styles/markdown.css`         | The default typography in one import: `tokens.css`, `typography.css` and `image-generating.css`.                                                                             |
+| `@ai-markdown/styles/tokens.css`           | The default typography design tokens: sizes, spacing and fonts on `.aimd-typography-root.default`, colors on `.aimd-typography-root.light` and `.aimd-typography-root.dark`. |
+| `@ai-markdown/styles/typography.css`       | The element rules (headings, paragraphs, lists, tables, code and the rest) on `.aimd-typography-root`. They read the tokens and declare none of their own.                   |
+| `@ai-markdown/styles/image-generating.css` | The `.aimd-image-generating` chip shown while an image is still being generated.                                                                                             |
 
 Import `markdown.css` for the default typography. Import the three pieces separately when you compose your own typography, for example your own tokens with the default element rules.
 
@@ -64,10 +64,10 @@ import { MarkdownTable } from '@ai-markdown/react/components/table';
 import '@ai-markdown/styles/components/table.css';
 ```
 
-The typography rules apply to an element with the class `aim-typography-root`. The default sizes need the `default` class and `--aim-font-size-root` on that element, and the colors need `light` or `dark`. The React `Typography` component sets them; an adapter sets them itself:
+The typography rules apply to an element with the class `aimd-typography-root`. The default sizes need the `default` class and `--aimd-font-size-root` on that element, and the colors need `light` or `dark`. The React `Typography` component sets them; an adapter sets them itself:
 
 ```html
-<div class="aim-typography-root default light" style="--aim-font-size-root: 16px">…</div>
+<div class="aimd-typography-root default light" style="--aimd-font-size-root: 16px">…</div>
 ```
 
 The stylesheets use relative `@import`s. A bundler resolves them; if you serve the files directly, keep the package's directory layout.

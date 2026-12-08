@@ -303,7 +303,7 @@ const YourTypography: AIMarkdownTypographyComponent = ({ children, fontSize, var
       style={{
         fontSize,
         fontFamily: theme.fonts.body,
-        ...style, // ← 必须展开 style，--aim-font-size-root 才能传递到后代元素
+        ...style, // ← 必须展开 style，--aimd-font-size-root 才能传递到后代元素
       }}
     >
       {children}

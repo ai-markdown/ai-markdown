@@ -58,11 +58,11 @@ try {
   // with a manager query. MDX-only pages must show their real tables and code.
   await page.goto(`${base}?path=/docs/ai-markdown-overview--docs`);
   const hub = page.frameLocator('iframe[src*="iframe.html"]');
-  await hub.locator('.aim-catalog-link').first().waitFor();
+  await hub.locator('.aimd-catalog-link').first().waitFor();
   assert.equal(await hub.locator('a[href*="%7B"]').count(), 0, 'MDX links must not contain literal expressions');
-  await hub.locator('.aim-catalog-link[href*="vue_introduction"]').click();
+  await hub.locator('.aimd-catalog-link[href*="vue_introduction"]').click();
   await page.waitForURL(`${base}?path=/docs/vue_introduction--docs`);
-  await page.frameLocator('iframe[src*="/vue/iframe.html"]').locator('.aim-docs-code').waitFor();
+  await page.frameLocator('iframe[src*="/vue/iframe.html"]').locator('.aimd-docs-code').waitFor();
   for (const [framework, id] of [
     ['react', 'introduction--docs'],
     ['vue', 'introduction--docs'],
@@ -70,7 +70,7 @@ try {
   ]) {
     await page.goto(`${base}${framework}/iframe.html?id=${id}&viewMode=docs&globals=theme:light`);
     await page.locator('.sbdocs-content > table').waitFor();
-    const samples = page.locator('.aim-docs-code');
+    const samples = page.locator('.aimd-docs-code');
     await samples.first().waitFor();
     assert(
       (await samples.first().innerText()).includes('import') ||
@@ -90,20 +90,20 @@ try {
   // theme. Verify both shell and embedded renderer without reloading.
   await page.goto(`${base}vue/?path=/docs/customization-custom-components--docs&globals=theme:light`);
   const docs = page.frameLocator('iframe[src*="iframe.html"]');
-  await docs.locator('.aim-story').first().waitFor();
+  await docs.locator('.aimd-story').first().waitFor();
   for (const theme of ['Dark', 'Light']) {
     await page.getByRole('button', { name: /Preview color scheme/ }).click();
     await page.getByRole('option', { name: theme, exact: true }).click();
     const frame = page.frames().find((f) => f.url().includes('/vue/iframe.html'));
     await frame.waitForFunction(
       (scheme) =>
-        document.querySelector('.aim-docs')?.style.colorScheme === scheme &&
-        [...document.querySelectorAll('.aim-story')].every((node) => node.style.colorScheme === scheme),
+        document.querySelector('.aimd-docs')?.style.colorScheme === scheme &&
+        [...document.querySelectorAll('.aimd-story')].every((node) => node.style.colorScheme === scheme),
       theme.toLowerCase()
     );
   }
   assert(
-    (await docs.locator('.aim-story').first().boundingBox()).height < 600,
+    (await docs.locator('.aimd-story').first().boundingBox()).height < 600,
     'Embedded samples should fit their content'
   );
   // The Theme toolbar offers System next to Light and Dark. On System the preview follows the system setting;
@@ -111,14 +111,14 @@ try {
   const vueFrame = () => page.frames().find((f) => f.url().includes('/vue/iframe.html'));
   const previewScheme = (scheme) =>
     vueFrame().waitForFunction(
-      (expected) => document.querySelector('.aim-docs')?.style.colorScheme === expected,
+      (expected) => document.querySelector('.aimd-docs')?.style.colorScheme === expected,
       scheme
     );
   const pickTheme = async (name) => {
     await page.getByRole('button', { name: /Preview color scheme/ }).click();
     await page.getByRole('option', { name, exact: true }).click();
   };
-  const savedMode = () => page.evaluate(() => localStorage.getItem('aim-storybook-color-scheme-mode'));
+  const savedMode = () => page.evaluate(() => localStorage.getItem('aimd-storybook-color-scheme-mode'));
   assert.equal(await savedMode(), 'light', 'a fixed scheme is remembered');
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.waitForTimeout(300);

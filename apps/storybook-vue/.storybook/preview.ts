@@ -82,7 +82,7 @@ const preview: Preview = {
             h(
               'div',
               {
-                class: presentation.bare ? undefined : 'aim-story',
+                class: presentation.bare ? undefined : 'aimd-story',
                 'data-embedded': context.viewMode === 'docs',
                 style: { ...catalogVariables(scheme()), colorScheme: scheme(), color: CATALOG_COLORS[scheme()].text },
               },
@@ -90,12 +90,12 @@ const preview: Preview = {
                 ? [h(story())]
                 : [
                     presentation.heading
-                      ? h('header', { class: 'aim-story-header' }, [
-                          h('p', { class: 'aim-story-breadcrumb' }, presentation.breadcrumb),
-                          h('p', { class: 'aim-story-title' }, presentation.name),
+                      ? h('header', { class: 'aimd-story-header' }, [
+                          h('p', { class: 'aimd-story-breadcrumb' }, presentation.breadcrumb),
+                          h('p', { class: 'aimd-story-title' }, presentation.name),
                         ])
                       : null,
-                    h('div', { class: 'aim-story-body' }, [h(story())]),
+                    h('div', { class: 'aimd-story-body' }, [h(story())]),
                   ]
             );
         },

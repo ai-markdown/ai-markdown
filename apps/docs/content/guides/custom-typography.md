@@ -20,7 +20,7 @@ interface AIMarkdownTypographyProps {
 }
 ```
 
-The `style` prop is **the critical part**. The React renderer injects CSS custom properties (currently `--aim-font-size-root`, more may be added in future minor versions) through `style`. Your typography component **must** merge `style` onto its root element — otherwise descendant CSS rules that reference `var(--aim-font-size-root)` (including the built-in `default` variant and all design tokens) will fall back to their inherited values.
+The `style` prop is **the critical part**. The React renderer injects CSS custom properties (currently `--aimd-font-size-root`, more may be added in future minor versions) through `style`. Your typography component **must** merge `style` onto its root element — otherwise descendant CSS rules that reference `var(--aimd-font-size-root)` (including the built-in `default` variant and all design tokens) will fall back to their inherited values.
 
 ```tsx
 import AIMarkdown, { type AIMarkdownTypographyComponent } from '@ai-markdown/react';
@@ -37,7 +37,7 @@ const MyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, color
 <AIMarkdown content={markdown} Typography={MyTypography} />;
 ```
 
-`fontSize` is provided as a separate prop (in addition to being inside `style` as `--aim-font-size-root`) because most consumers want to set `font-size` on the root element directly — and a flat prop is more ergonomic than reading from CSS custom properties at the React level.
+`fontSize` is provided as a separate prop (in addition to being inside `style` as `--aimd-font-size-root`) because most consumers want to set `font-size` on the root element directly — and a flat prop is more ergonomic than reading from CSS custom properties at the React level.
 
 ---
 
@@ -104,10 +104,10 @@ const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, fontS
 
 ## Multiple variants via class names
 
-The built-in `DefaultTypography` exposes `variant` and `colorScheme` as class names on a `<div className="aim-typography-root">`:
+The built-in `DefaultTypography` exposes `variant` and `colorScheme` as class names on a `<div className="aimd-typography-root">`:
 
 ```html
-<div class="aim-typography-root default light" style="--aim-font-size-root: 0.9375rem">
+<div class="aimd-typography-root default light" style="--aimd-font-size-root: 0.9375rem">
   <!-- markdown content -->
 </div>
 ```
@@ -177,7 +177,7 @@ const MyExtraStyles: AIMarkdownExtraStylesComponent = ({ children }) => (
 `@ai-markdown/react-mantine` ships:
 
 - `MantineAIMarkdownTypography` — Mantine's `<Typography>` with `w="100%"` and `fz={fontSize}`
-- `MantineAIMDefaultExtraStyles` — `<div className="aim-mantine-extra-styles">` that activates the package's em-based CSS overrides
+- `MantineAIMDefaultExtraStyles` — `<div className="aimd-mantine-extra-styles">` that activates the package's em-based CSS overrides
 
 Both are exported. You can re-use them, wrap them, or replace them:
 
@@ -200,7 +200,7 @@ const WrappedTypography: AIMarkdownTypographyComponent = (props) => (
 
 ### Forgetting to spread `style`
 
-This is the single most common Typography bug. The rendered markdown looks right at the wrapper level but inner elements (KaTeX, code blocks, headings) fall back to inherited values because `var(--aim-font-size-root)` resolves to `<empty>`:
+This is the single most common Typography bug. The rendered markdown looks right at the wrapper level but inner elements (KaTeX, code blocks, headings) fall back to inherited values because `var(--aimd-font-size-root)` resolves to `<empty>`:
 
 ```tsx
 // ⚠️ Missing the style spread — descendant CSS variables won't apply.
@@ -269,12 +269,12 @@ Typography root
 
 ## Reusing the default stylesheet with a custom wrapper
 
-The default stylesheet targets `.aim-typography-root`, with token declarations on `.default`, `.light`, and `.dark` variants. A custom wrapper named `.my-markdown` will not activate those selectors just because you imported the stylesheet. The tokens and element rules of that stylesheet are [`tokens.css`](../../../../packages/styles/tokens.css) and [`typography.css`](../../../../packages/styles/typography.css) in `@ai-markdown/styles`. Either retain the expected classes or provide your own complete rules:
+The default stylesheet targets `.aimd-typography-root`, with token declarations on `.default`, `.light`, and `.dark` variants. A custom wrapper named `.my-markdown` will not activate those selectors just because you imported the stylesheet. The tokens and element rules of that stylesheet are [`tokens.css`](../../../../packages/styles/tokens.css) and [`typography.css`](../../../../packages/styles/typography.css) in `@ai-markdown/styles`. Either retain the expected classes or provide your own complete rules:
 
 ```tsx
 const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
   <article
-    className={`aim-typography-root ${variant} ${colorScheme}`}
+    className={`aimd-typography-root ${variant} ${colorScheme}`}
     aria-label="Assistant message"
     style={{ fontSize, ...style }}
   >

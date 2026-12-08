@@ -424,8 +424,8 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
   // value. Branch on `== null` (not truthiness) so `fontSize={0}` resolves
   // to `'0px'`; `''` is excluded by an explicit check because it is not a CSS
   // length. It would reach the Typography root as an empty
-  // `--aim-font-size-root`, i.e. the guaranteed-invalid value, and every
-  // variable chained off it — core's `--aim-*` scale and the Mantine
+  // `--aimd-font-size-root`, i.e. the guaranteed-invalid value, and every
+  // variable chained off it — core's `--aimd-*` scale and the Mantine
   // wrapper's `--mantine-*` overrides — would collapse to browser defaults.
   const usedFontSize =
     fontSize == null || fontSize === '' ? '0.9375rem' : typeof fontSize === 'number' ? `${fontSize}px` : fontSize;
@@ -496,7 +496,7 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
 
   // Stabilize the inline style passed to Typography; otherwise its memo wrapper
   // breaks on every parent render even when the font-size hasn't changed.
-  const typographyStyle = useMemo(() => ({ '--aim-font-size-root': usedFontSize }) as CSSProperties, [usedFontSize]);
+  const typographyStyle = useMemo(() => ({ '--aimd-font-size-root': usedFontSize }) as CSSProperties, [usedFontSize]);
 
   // The streaming-cursor slot must be a DOM sibling of the rendered blocks
   // (its shell finds the content root via `parentElement`), so it renders
@@ -536,7 +536,7 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
           variant={usedVariant}
           colorScheme={usedColorScheme}
           // Inject CSS custom properties onto the Typography root element.
-          // --aim-font-size-root: absolute font-size anchor so inner CSS can
+          // --aimd-font-size-root: absolute font-size anchor so inner CSS can
           //   bypass em-compounding in deeply nested markdown structures.
           // See AIMarkdownTypographyProps.style JSDoc for the full variable list.
           style={typographyStyle}

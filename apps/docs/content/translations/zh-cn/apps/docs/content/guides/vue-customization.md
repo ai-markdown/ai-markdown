@@ -8,7 +8,7 @@
 
 导入 `@ai-markdown/vue/styles.css` 可以获得基础表格/代码块布局以及光标动画。直接在 `AIMarkdown` 上设置 `class` 或 `style` 可以控制根包装器的样式，这些属性会自动透传到包装器。该包装器为光标建立了相对定位（relative positioning）上下文；改变其 `position` 属性可能会影响光标几何测量与定位计算。
 
-当应用程序自身已具备完整视觉样式规范时，该基础样式表为可选引入。KaTeX 的样式表需要独立引入。React 的 `--aim-*` 设计 Token 参考并非 Vue 的样式 API。
+当应用程序自身已具备完整视觉样式规范时，该基础样式表为可选引入。KaTeX 的样式表需要独立引入。React 的 `--aimd-*` 设计 Token 参考并非 Vue 的样式 API。
 
 <span id="map-an-element-to-a-vue-component"></span>
 

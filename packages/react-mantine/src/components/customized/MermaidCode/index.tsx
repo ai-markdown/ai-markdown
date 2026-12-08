@@ -188,7 +188,7 @@ const MantineAIMMermaidCode = memo(
           <Text
             component="pre"
             role="status"
-            className="aim-mantine-mermaid-error"
+            className="aimd-mantine-mermaid-error"
             fz="xs"
             c={isDark ? '#ffa8a8' : '#c92a2a'}
             mt={-10}
@@ -204,7 +204,7 @@ const MantineAIMMermaidCode = memo(
           </button>
         )}
         <div
-          className={`aim-mantine-mermaid-code ${isDark ? 'dark' : ''}`}
+          className={`aimd-mantine-mermaid-code ${isDark ? 'dark' : ''}`}
           style={
             showSourceFallback
               ? {

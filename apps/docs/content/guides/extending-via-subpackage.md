@@ -287,7 +287,7 @@ const YourTypography: AIMarkdownTypographyComponent = ({ children, fontSize, var
       style={{
         fontSize,
         fontFamily: theme.fonts.body,
-        ...style, // ← MUST spread style for --aim-font-size-root to reach descendants
+        ...style, // ← MUST spread style for --aimd-font-size-root to reach descendants
       }}
     >
       {children}

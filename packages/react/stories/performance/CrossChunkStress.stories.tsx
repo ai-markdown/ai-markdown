@@ -218,8 +218,8 @@ export const SixtyChunksThreeDocs: StoryObj<typeof meta> = {
       // The footer is rendered by the document's LAST chunk: every chunk root
       // of that document precedes it, and the next document's first chunk
       // (or nothing) follows it.
-      const roots = Array.from(canvasElement.querySelectorAll('.aim-typography-root'));
-      const footerRoot = footer.closest('.aim-typography-root');
+      const roots = Array.from(canvasElement.querySelectorAll('.aimd-typography-root'));
+      const footerRoot = footer.closest('.aimd-typography-root');
       expect(footerRoot).not.toBeNull();
       const rootIndex = roots.indexOf(footerRoot as Element);
       // 20 chunks per doc → the footer root is the 20th root of its document.

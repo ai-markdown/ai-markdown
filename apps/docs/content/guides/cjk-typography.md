@@ -112,18 +112,18 @@ The default typography variant doesn't pin a specific CJK font — it lets the O
 If you want a specific CJK font, override the font-family tokens:
 
 ```css
-.aim-typography-root.default {
-  --aim-font-family-headings: 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
+.aimd-typography-root.default {
+  --aimd-font-family-headings: 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
   /* The body font isn't a separate token — set it on the typography root directly: */
   font-family: 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
 }
 ```
 
-For monospace inside code blocks, the existing `--aim-font-family-monospace` token handles it — but if you want CJK characters inside `<code>` to use a different fallback than Latin chars, browsers handle this automatically via the font's CJK glyphs. The token only matters when your monospace font has no CJK glyphs and you want a CJK-capable fallback:
+For monospace inside code blocks, the existing `--aimd-font-family-monospace` token handles it — but if you want CJK characters inside `<code>` to use a different fallback than Latin chars, browsers handle this automatically via the font's CJK glyphs. The token only matters when your monospace font has no CJK glyphs and you want a CJK-capable fallback:
 
 ```css
-.aim-typography-root.default {
-  --aim-font-family-monospace: 'Fira Code', 'Noto Sans Mono CJK SC', monospace;
+.aimd-typography-root.default {
+  --aimd-font-family-monospace: 'Fira Code', 'Noto Sans Mono CJK SC', monospace;
 }
 ```
 
@@ -133,11 +133,11 @@ See [Design tokens](design-tokens.md) for the full token surface.
 
 ## Line height for CJK
 
-CJK characters are visually denser than Latin — at the same nominal line-height, CJK text looks tighter and harder to read. The default `--aim-line-height` is tuned for mixed-script content; for **CJK-dominant** layouts (e.g. a Chinese-only blog rendered through `<AIMarkdown>`), bump it slightly:
+CJK characters are visually denser than Latin — at the same nominal line-height, CJK text looks tighter and harder to read. The default `--aimd-line-height` is tuned for mixed-script content; for **CJK-dominant** layouts (e.g. a Chinese-only blog rendered through `<AIMarkdown>`), bump it slightly:
 
 ```css
-.aim-typography-root.default {
-  --aim-line-height: 1.8; /* shipped default: 1.55; choose the value for your actual font */
+.aimd-typography-root.default {
+  --aimd-line-height: 1.8; /* shipped default: 1.55; choose the value for your actual font */
 }
 ```
 
@@ -199,12 +199,12 @@ function Article({ content }: { content: string }) {
 
 ```css
 /* my-cjk-overrides.css */
-.aim-typography-root.default {
+.aimd-typography-root.default {
   font-family: 'PingFang SC', 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
-  --aim-font-family-headings: 'PingFang SC', 'Source Han Serif SC', serif;
-  --aim-font-family-monospace: 'Fira Code', 'Noto Sans Mono CJK SC', monospace;
-  --aim-line-height: 1.8;
-  --aim-spacing-md: calc(var(--aim-font-size-root) * 1.15);
+  --aimd-font-family-headings: 'PingFang SC', 'Source Han Serif SC', serif;
+  --aimd-font-family-monospace: 'Fira Code', 'Noto Sans Mono CJK SC', monospace;
+  --aimd-line-height: 1.8;
+  --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.15);
 }
 ```
 
@@ -249,7 +249,7 @@ Pangu in this library inserts a **regular ASCII space** (`U+0020`), not a typogr
 
 ### Font-family override forgetting `font-family` on the root
 
-The `--aim-font-family-headings` token controls heading fonts. There's no equivalent body-font token; body text inherits from the typography root. So if you want a different body font for a CJK layout, set `font-family` on `.aim-typography-root.default` directly (as shown in the Quick recipe above) — overriding only `--aim-font-family-headings` will leave body text using the system fallback.
+The `--aimd-font-family-headings` token controls heading fonts. There's no equivalent body-font token; body text inherits from the typography root. So if you want a different body font for a CJK layout, set `font-family` on `.aimd-typography-root.default` directly (as shown in the Quick recipe above) — overriding only `--aimd-font-family-headings` will leave body text using the system fallback.
 
 ## Diagnosing multilingual output
 

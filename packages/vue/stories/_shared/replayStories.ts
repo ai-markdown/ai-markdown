@@ -35,7 +35,7 @@ export function replay(smooth: boolean) {
           !content.value && !live.value
             ? h(
                 'p',
-                { class: 'aim-demo-hint' },
+                { class: 'aimd-demo-hint' },
                 'Replay the sample to watch Markdown arrive, then try finish, replace or cancel.'
               )
             : null,

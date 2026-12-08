@@ -1,6 +1,6 @@
 @use '@ai-markdown/styles/image-generating.css';
 
-.aim-mantine-extra-styles {
+.aimd-mantine-extra-styles {
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -14,26 +14,26 @@
 
   text-rendering: optimizeLegibility;
 
-  --aim-font-size-mantine-base: calc(var(--aim-font-size-root) * var(--mantine-scale));
+  --aimd-font-size-mantine-base: calc(var(--aimd-font-size-root) * var(--mantine-scale));
 
-  --mantine-spacing-xs: calc(var(--aim-font-size-mantine-base) * 0.75);
-  --mantine-spacing-sm: calc(var(--aim-font-size-mantine-base) * 0.875);
-  --mantine-spacing-md: calc(var(--aim-font-size-mantine-base) * 1);
-  --mantine-spacing-lg: calc(var(--aim-font-size-mantine-base) * 1.125);
-  --mantine-spacing-xl: calc(var(--aim-font-size-mantine-base) * 1.25);
+  --mantine-spacing-xs: calc(var(--aimd-font-size-mantine-base) * 0.75);
+  --mantine-spacing-sm: calc(var(--aimd-font-size-mantine-base) * 0.875);
+  --mantine-spacing-md: calc(var(--aimd-font-size-mantine-base) * 1);
+  --mantine-spacing-lg: calc(var(--aimd-font-size-mantine-base) * 1.125);
+  --mantine-spacing-xl: calc(var(--aimd-font-size-mantine-base) * 1.25);
 
-  --mantine-font-size-xs: calc(var(--aim-font-size-mantine-base) * 0.75);
-  --mantine-font-size-sm: calc(var(--aim-font-size-mantine-base) * 0.875);
-  --mantine-font-size-md: calc(var(--aim-font-size-mantine-base) * 1);
-  --mantine-font-size-lg: calc(var(--aim-font-size-mantine-base) * 1.25);
-  --mantine-font-size-xl: calc(var(--aim-font-size-mantine-base) * 2);
+  --mantine-font-size-xs: calc(var(--aimd-font-size-mantine-base) * 0.75);
+  --mantine-font-size-sm: calc(var(--aimd-font-size-mantine-base) * 0.875);
+  --mantine-font-size-md: calc(var(--aimd-font-size-mantine-base) * 1);
+  --mantine-font-size-lg: calc(var(--aimd-font-size-mantine-base) * 1.25);
+  --mantine-font-size-xl: calc(var(--aimd-font-size-mantine-base) * 2);
 
-  --mantine-h1-font-size: calc(var(--aim-font-size-mantine-base) * 2.125);
-  --mantine-h2-font-size: calc(var(--aim-font-size-mantine-base) * 1.625);
-  --mantine-h3-font-size: calc(var(--aim-font-size-mantine-base) * 1.375);
-  --mantine-h4-font-size: calc(var(--aim-font-size-mantine-base) * 1.125);
-  --mantine-h5-font-size: calc(var(--aim-font-size-mantine-base) * 1);
-  --mantine-h6-font-size: calc(var(--aim-font-size-mantine-base) * 0.875);
+  --mantine-h1-font-size: calc(var(--aimd-font-size-mantine-base) * 2.125);
+  --mantine-h2-font-size: calc(var(--aimd-font-size-mantine-base) * 1.625);
+  --mantine-h3-font-size: calc(var(--aimd-font-size-mantine-base) * 1.375);
+  --mantine-h4-font-size: calc(var(--aimd-font-size-mantine-base) * 1.125);
+  --mantine-h5-font-size: calc(var(--aimd-font-size-mantine-base) * 1);
+  --mantine-h6-font-size: calc(var(--aimd-font-size-mantine-base) * 0.875);
 
   :first-child {
     margin-top: 0;
@@ -56,11 +56,11 @@
   ol {
     list-style-position: outside;
 
-    margin-bottom: calc(var(--aim-font-size-mantine-base) * 0.55);
-    padding-inline-start: calc(var(--aim-font-size-mantine-base) * 1.5);
+    margin-bottom: calc(var(--aimd-font-size-mantine-base) * 0.55);
+    padding-inline-start: calc(var(--aimd-font-size-mantine-base) * 1.5);
 
     li {
-      margin-bottom: calc(var(--aim-font-size-mantine-base) * 0.275);
+      margin-bottom: calc(var(--aimd-font-size-mantine-base) * 0.275);
     }
   }
 
@@ -87,7 +87,7 @@
   }
 
   p {
-    margin-bottom: calc(var(--aim-font-size-mantine-base) * 0.5);
+    margin-bottom: calc(var(--aimd-font-size-mantine-base) * 0.5);
 
     &:last-child {
       margin-bottom: 0;
@@ -126,7 +126,7 @@
     max-width: 670px;
   }
   dl > * {
-    padding-top: calc(var(--aim-font-size-mantine-base) * 0.5);
+    padding-top: calc(var(--aimd-font-size-mantine-base) * 0.5);
   }
   /* Logical properties, like the ul/ol rules above: a RTL container mirrors
      the definition list too (r2 P3). LTR rendering is unchanged. */
@@ -137,18 +137,18 @@
   }
   dd {
     width: 60%;
-    padding-inline-start: calc(var(--aim-font-size-mantine-base) * 0.5);
+    padding-inline-start: calc(var(--aimd-font-size-mantine-base) * 0.5);
     margin-inline-start: 0px;
   }
   dd + dd {
     width: 100%;
-    padding-inline-start: calc(30% + var(--aim-font-size-mantine-base));
+    padding-inline-start: calc(30% + var(--aimd-font-size-mantine-base));
   }
   dt + dt {
     padding-inline-end: 60%;
   }
   dt + dt + dd {
-    margin-top: calc(var(--aim-font-size-mantine-base) * -1.625);
-    padding-inline-start: calc(30% + var(--aim-font-size-mantine-base));
+    margin-top: calc(var(--aimd-font-size-mantine-base) * -1.625);
+    padding-inline-start: calc(30% + var(--aimd-font-size-mantine-base));
   }
 }

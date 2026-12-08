@@ -86,14 +86,14 @@ export const StreamingContract: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const next = canvas.getByRole('button', { name: 'next frame' });
-    const svg = () => canvasElement.querySelector('.aim-mantine-mermaid-code svg');
+    const svg = () => canvasElement.querySelector('.aimd-mantine-mermaid-code svg');
     const diagramVisible = () => {
-      const host = canvasElement.querySelector<HTMLElement>('.aim-mantine-mermaid-code');
+      const host = canvasElement.querySelector<HTMLElement>('.aimd-mantine-mermaid-code');
       return !!host && host.style.display !== 'none' && !!host.querySelector('svg');
     };
     const errorTab = () =>
       Array.from(canvasElement.querySelectorAll('*')).some((el) => el.textContent === 'Mermaid Render Error');
-    const chartTag = () => canvasElement.querySelector('.aim-mantine-mermaid-code .chart-type-tag')?.textContent ?? '';
+    const chartTag = () => canvasElement.querySelector('.aimd-mantine-mermaid-code .chart-type-tag')?.textContent ?? '';
     const stepIs = async (n: number) => waitFor(() => expect(canvas.getByTestId('step').textContent).toBe(String(n)));
     const settle = () => new Promise((r) => setTimeout(r, 400));
 

@@ -18,7 +18,7 @@ const meta: ReactMeta = {
   component: AIMarkdown,
   parameters: {
     // 'error' holds here, which is worth a note because it looks like it
-    // should not: the library's default `--aim-color-anchor` misses 4.5:1
+    // should not: the library's default `--aimd-color-anchor` misses 4.5:1
     // against white, and it fires on ordinary links elsewhere in this
     // Storybook. Neither link shape in a footnoted document trips the rule —
     // the superscript marker and the `↩` back-reference are both evaluated as

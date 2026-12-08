@@ -22,7 +22,7 @@ const meta: ReactMeta = {
       description: {
         component: [
           '`fontSize` accepts any CSS length (a bare number is read as pixels) and is',
-          'written straight onto the typography root as `--aim-font-size-root`. Because',
+          'written straight onto the typography root as `--aimd-font-size-root`. Because',
           'the default variant defines every spacing, heading, and body size as a',
           'multiple of that anchor, one prop rescales the entire document rather than',
           'just its body text.',
@@ -124,10 +124,10 @@ export const ColorSchemes: ReactStory = {
  * select is here so the prop is visible, not to suggest there is a second
  * theme to switch to.
  *
- * The value becomes a class on the typography root (`aim-typography-root
+ * The value becomes a class on the typography root (`aimd-typography-root
  * default light`), and the stylesheet scopes its token declarations to that
  * class. A consumer adding a variant therefore writes a stylesheet scoped to
- * `.aim-typography-root.mine`, imports it, and passes `variant="mine"` — the
+ * `.aimd-typography-root.mine`, imports it, and passes `variant="mine"` — the
  * package's own `default` variant ships the same way, as CSS in
  * `@ai-markdown/styles`:
  *

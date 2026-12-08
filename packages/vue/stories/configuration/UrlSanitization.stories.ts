@@ -57,7 +57,7 @@ export const AllowCustomScheme: Story = {
   },
   render: () => ({
     setup: () => () =>
-      h('div', { class: 'aim-comparison' }, [
+      h('div', { class: 'aimd-comparison' }, [
         h(
           ComparisonPanel,
           { label: 'URL transform only' },

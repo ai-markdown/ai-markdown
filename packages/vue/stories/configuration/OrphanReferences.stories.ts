@@ -34,7 +34,7 @@ export const PausedStreamComparison: StoryObj = {
           ),
           h(
             'div',
-            { class: 'aim-comparison' },
+            { class: 'aimd-comparison' },
             [true, false].map((preserveOrphanReferences) =>
               h(
                 ComparisonPanel,

@@ -89,7 +89,7 @@ const PluginComparison = ({ content, omit, name }: { content: string; omit: AIMa
 
 /**
  * `==text==` becomes a `<mark>` element, painted with the
- * `--aim-color-mark-bg` token. Remove the plugin and the equals signs are
+ * `--aimd-color-mark-bg` token. Remove the plugin and the equals signs are
  * ordinary characters, so they render literally.
  *
  * The name is the one piece of this catalog that reliably misleads. This

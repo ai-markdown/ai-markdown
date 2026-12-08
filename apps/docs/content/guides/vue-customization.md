@@ -6,7 +6,7 @@ Use CSS for presentation, `components` for reusable Vue renderers, and named ele
 
 Import `@ai-markdown/vue/styles.css` for base table/code layout and cursor animation. Set `class` or `style` on `AIMarkdown` to style the root wrapper. These attributes fall through. The wrapper establishes relative positioning for the cursor; changing its `position` can change cursor geometry.
 
-The base stylesheet is optional when your application supplies presentation. KaTeX's stylesheet is separate. React's `--aim-*` token reference is not a Vue styling API.
+The base stylesheet is optional when your application supplies presentation. KaTeX's stylesheet is separate. React's `--aimd-*` token reference is not a Vue styling API.
 
 ## Map an element to a Vue component
 

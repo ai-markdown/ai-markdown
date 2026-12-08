@@ -12,7 +12,7 @@ Public APIs follow semantic versioning from 3.0.0. Upgrade the release-train pac
 | Hook signatures (the five narrow hooks, `useAIMarkdown`, `useDocumentRegistry`, `useStableValue`, `useStableRecord`) | Stable                                                                              |
 | Flat prop **names** and **roles** (incl. the sealed plugin names)                                                    | Stable                                                                              |
 | Flat prop **default values**                                                                                         | May shift under minor bumps as defaults evolve — override what you need locked      |
-| CSS custom property **names** (e.g. `--aim-spacing-md`)                                                              | Stable                                                                              |
+| CSS custom property **names** (e.g. `--aimd-spacing-md`)                                                             | Stable                                                                              |
 | CSS custom property **default values**                                                                               | May shift under minor bumps as the visual design evolves                            |
 | `UrlTransform`, `SanitizeSchema` types                                                                               | Track upstream `react-markdown` / `rehype-sanitize`; may change with their majors   |
 | `Registry` interface                                                                                                 | Stable read-only surface; mutator methods are intentionally not exported            |

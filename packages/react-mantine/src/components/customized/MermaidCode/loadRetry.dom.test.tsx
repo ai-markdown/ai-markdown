@@ -63,13 +63,13 @@ test('a failed mermaid import keeps the source view without an error and retries
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const container = await harness.mount(<MantineAIMarkdown content={fence(BASE)} />, adapter);
   await settle();
-  const host = container.querySelector('.aim-mantine-mermaid-code') as HTMLElement;
+  const host = container.querySelector('.aimd-mantine-mermaid-code') as HTMLElement;
   // First attempt: the download failed. Nothing parsed, source view up, no error tab.
   expect(mermaidMock.imports).toBe(1);
   expect(mermaidMock.parses).toEqual([]);
   expect(host.style.display).toBe('none');
   expect(container.textContent).not.toContain('Mermaid Render Error');
-  expect(container.querySelector('.aim-mantine-mermaid-error')).toBeNull();
+  expect(container.querySelector('.aimd-mantine-mermaid-error')).toBeNull();
   expect(vi.getTimerCount()).toBe(1);
   // The retry is not early.
   await act(async () => {

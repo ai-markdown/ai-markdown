@@ -22,7 +22,7 @@ interface AIMarkdownTypographyProps {
 }
 ```
 
-`style` prop 是**关键所在**。React 渲染器通过 `style` 注入 CSS 自定义属性（目前为 `--aim-font-size-root`，后续次版本可能增加更多）。你的排版组件**必须**把 `style` 合并到根元素上——否则引用 `var(--aim-font-size-root)` 的后代 CSS 规则（包括内置的 `default` 变体和全部设计 Token）会回退到继承值。
+`style` prop 是**关键所在**。React 渲染器通过 `style` 注入 CSS 自定义属性（目前为 `--aimd-font-size-root`，后续次版本可能增加更多）。你的排版组件**必须**把 `style` 合并到根元素上——否则引用 `var(--aimd-font-size-root)` 的后代 CSS 规则（包括内置的 `default` 变体和全部设计 Token）会回退到继承值。
 
 ```tsx
 import AIMarkdown, { type AIMarkdownTypographyComponent } from '@ai-markdown/react';
@@ -39,7 +39,7 @@ const MyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, color
 <AIMarkdown content={markdown} Typography={MyTypography} />;
 ```
 
-`fontSize` 之所以还作为单独的 prop 提供（它同时也以 `--aim-font-size-root` 的形式包含在 `style` 中），是因为大多数使用方希望直接在根元素上设置 `font-size`——而在 React 层面，平铺的 prop 比读取 CSS 自定义属性更顺手。
+`fontSize` 之所以还作为单独的 prop 提供（它同时也以 `--aimd-font-size-root` 的形式包含在 `style` 中），是因为大多数使用方希望直接在根元素上设置 `font-size`——而在 React 层面，平铺的 prop 比读取 CSS 自定义属性更顺手。
 
 ---
 
@@ -118,10 +118,10 @@ const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, fontS
 
 ## 通过类名实现多套排版变体
 
-内置的 `DefaultTypography` 将 `variant` 和 `colorScheme` 作为 CSS 类名直接挂载在 `<div className="aim-typography-root">` 上：
+内置的 `DefaultTypography` 将 `variant` 和 `colorScheme` 作为 CSS 类名直接挂载在 `<div className="aimd-typography-root">` 上：
 
 ```html
-<div class="aim-typography-root default light" style="--aim-font-size-root: 0.9375rem">
+<div class="aimd-typography-root default light" style="--aimd-font-size-root: 0.9375rem">
   <!-- Markdown 内容 -->
 </div>
 ```
@@ -195,7 +195,7 @@ const MyExtraStyles: AIMarkdownExtraStylesComponent = ({ children }) => (
 `@ai-markdown/react-mantine` 导出了以下两个组件：
 
 - `MantineAIMarkdownTypography`——带有 `w="100%"` 与 `fz={fontSize}` 的 Mantine `<Typography>` 容器
-- `MantineAIMDefaultExtraStyles`——渲染 `<div className="aim-mantine-extra-styles">`，用于激活该包基于 em 的 CSS 变量覆盖
+- `MantineAIMDefaultExtraStyles`——渲染 `<div className="aimd-mantine-extra-styles">`，用于激活该包基于 em 的 CSS 变量覆盖
 
 两者均已公开导出。你可以直接复用它们、在其外层再次包装、或者彻底将其替换：
 
@@ -222,7 +222,7 @@ const WrappedTypography: AIMarkdownTypographyComponent = (props) => (
 
 ### 遗漏展开 `style` prop
 
-这是编写自定义 Typography 时最常见的高频 Bug。渲染后的 Markdown 在包装器自身层级看起来正常，但内层子元素（KaTeX 数学公式、代码块、各级标题）全部回退到了系统默认继承值，原因在于 `var(--aim-font-size-root)` 解析成了 `<empty>`：
+这是编写自定义 Typography 时最常见的高频 Bug。渲染后的 Markdown 在包装器自身层级看起来正常，但内层子元素（KaTeX 数学公式、代码块、各级标题）全部回退到了系统默认继承值，原因在于 `var(--aimd-font-size-root)` 解析成了 `<empty>`：
 
 ```tsx
 // ⚠️ 缺少 style 展开——后代元素的 CSS 变量不会生效。
@@ -299,12 +299,12 @@ Typography root
 
 ## 在自定义包装器中复用官方默认样式表
 
-官方默认样式表以 `.aim-typography-root` 作为选择器基准，并在 `.default`、`.light` 和 `.dark` 等变体类名上声明变量。如果自定义包装器仅仅命名为 `.my-markdown`，并不会仅仅因为你导入了样式表就激活这些选择器规则。该样式表的变量与元素规则分别是 `@ai-markdown/styles` 中的 [`tokens.css`](../../../../packages/styles/tokens.css) 和 [`typography.css`](../../../../packages/styles/typography.css)。请保留库预期的类名，或者编写完整的自定义 CSS 规则：
+官方默认样式表以 `.aimd-typography-root` 作为选择器基准，并在 `.default`、`.light` 和 `.dark` 等变体类名上声明变量。如果自定义包装器仅仅命名为 `.my-markdown`，并不会仅仅因为你导入了样式表就激活这些选择器规则。该样式表的变量与元素规则分别是 `@ai-markdown/styles` 中的 [`tokens.css`](../../../../packages/styles/tokens.css) 和 [`typography.css`](../../../../packages/styles/typography.css)。请保留库预期的类名，或者编写完整的自定义 CSS 规则：
 
 ```tsx
 const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
   <article
-    className={`aim-typography-root ${variant} ${colorScheme}`}
+    className={`aimd-typography-root ${variant} ${colorScheme}`}
     aria-label="Assistant message"
     style={{ fontSize, ...style }}
   >

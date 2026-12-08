@@ -49,7 +49,7 @@ Each layer has a single, documented responsibility:
 | `<AIMarkdown>`                 | Single-point flat-prop resolution against shipped defaults, preprocessing pipeline orchestration, the stability firewall            |
 | `<AIMarkdownMetadataProvider>` | Isolate opaque user data from the render-facing contexts                                                                            |
 | `<AIMarkdownProvider>`         | Hold the resolved document/state/theme/behaviors payloads (four contexts; state and behaviors merge outer additive-Provider groups) |
-| `<Typography>`                 | Apply font-family, base font-size, theme class names; inject CSS custom properties (`--aim-*`) via `style`                          |
+| `<Typography>`                 | Apply font-family, base font-size, theme class names; inject CSS custom properties (`--aimd-*`) via `style`                         |
 | `<ExtraStyles>`                | Optional CSS-scope wrapper (used by Mantine integration for em-based token overrides)                                               |
 | `<AIMarkdownContent>`          | Vendor-forked react-markdown pipeline + block memoization + cross-chunk resolution                                                  |
 

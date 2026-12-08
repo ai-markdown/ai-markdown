@@ -55,22 +55,22 @@ export interface AIMarkdownTypographyProps extends PropsWithChildren {
    *
    * | Variable                | Value          | Purpose                                                  |
    * |-------------------------|----------------|----------------------------------------------------------|
-   * | `--aim-font-size-root`  | `fontSize` prop | Absolute font-size anchor for the component instance.   |
+   * | `--aimd-font-size-root`  | `fontSize` prop | Absolute font-size anchor for the component instance.   |
    *
-   * #### Why `--aim-font-size-root`?
+   * #### Why `--aimd-font-size-root`?
    *
    * Markdown content frequently nests elements that use relative `em` units
    * (blockquotes, lists, code blocks). Each nesting level compounds the
    * effective size — a `0.875em` code span inside a `1.125em` blockquote
    * becomes `0.984375em` of the parent, not `0.875em` of the root.
    *
-   * `--aim-font-size-root` provides the component-level root font-size as an
+   * `--aimd-font-size-root` provides the component-level root font-size as an
    * absolute reference so that inner CSS rules can use
-   * `font-size: var(--aim-font-size-root)` to opt out of `em` compounding
+   * `font-size: var(--aimd-font-size-root)` to opt out of `em` compounding
    * when a stable size is needed.
    *
    * The built-in `default` variant consumes this variable: its spacing,
-   * font-size, and heading tokens are defined as `calc(var(--aim-font-size-root) * k)`,
+   * font-size, and heading tokens are defined as `calc(var(--aimd-font-size-root) * k)`,
    * so the `fontSize` prop proportionally scales every rendered dimension.
    *
    * @example

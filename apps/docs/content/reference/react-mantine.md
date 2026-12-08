@@ -230,13 +230,13 @@ function MyComponent() {
 
 ### `MantineAIMarkdownTypography`
 
-Default typography wrapper. Renders Mantine's `<Typography>` with `w="100%"` and `fz={fontSize}`, so all rendered markdown inherits the active theme's font family, line height, and color tokens. Receives the `style` prop carrying the React adapter's CSS custom properties (`--aim-font-size-root`) and forwards it onto the Mantine root.
+Default typography wrapper. Renders Mantine's `<Typography>` with `w="100%"` and `fz={fontSize}`, so all rendered markdown inherits the active theme's font family, line height, and color tokens. Receives the `style` prop carrying the React adapter's CSS custom properties (`--aimd-font-size-root`) and forwards it onto the Mantine root.
 
 Replace it via the `Typography` prop when you need different theming, but consider extending rather than replacing -- the wrapper is intentionally minimal.
 
 ### `MantineAIMDefaultExtraStyles`
 
-Default `ExtraStyles` wrapper. Renders a `<div className="aim-mantine-extra-styles">` that activates the package's scoped CSS overrides:
+Default `ExtraStyles` wrapper. Renders a `<div className="aimd-mantine-extra-styles">` that activates the package's scoped CSS overrides:
 
 - Mantine spacing and font-size CSS custom properties switched to relative `em` units (consistent scaling at any base font size)
 - Heading, list, paragraph, blockquote, and inline-code spacing tuned for AI-generated markdown
@@ -350,7 +350,7 @@ See [apps/docs/content/guides/smooth-streaming.md](https://ai-markdown.github.io
 <MantineAIMarkdown>
   └─ wraps <AIMarkdown> with Mantine defaults:
        Typography          = MantineAIMarkdownTypography      (Mantine <Typography>)
-       ExtraStyles         = MantineAIMDefaultExtraStyles     (aim-mantine-extra-styles scope)
+       ExtraStyles         = MantineAIMDefaultExtraStyles     (aimd-mantine-extra-styles scope)
        customComponents.pre = MantineAIMPreCode               (CodeHighlight + Mermaid + JSON pretty-print)
        colorScheme         = provider scheme / system query    (when not overridden)
 ```
@@ -410,7 +410,7 @@ Everything below applies unchanged through `<MantineAIMarkdown>`; the mantine-sp
 | [Streaming cursor](https://ai-markdown.github.io/docs/guides/streaming-cursor/)                                                                                                                                                                   | The overlay cursor that tracks the streaming tail                                        |
 | [Cross-chunk coordination](https://ai-markdown.github.io/docs/guides/cross-chunk-coordination/)                                                                                                                                                   | `<AIMarkdownDocuments>`, footnotes and link references across chunks, the registry       |
 | [URL sanitization & custom schemes](https://ai-markdown.github.io/docs/guides/url-sanitization/)                                                                                                                                                  | The two-gate model, `urlTransform`, `extendSanitizeSchema`                               |
-| [Custom components](https://ai-markdown.github.io/docs/guides/custom-components/) · [Custom typography](https://ai-markdown.github.io/docs/guides/custom-typography/) · [Design tokens](https://ai-markdown.github.io/docs/guides/design-tokens/) | Swapping renderers, theming, the `--aim-*` variables                                     |
+| [Custom components](https://ai-markdown.github.io/docs/guides/custom-components/) · [Custom typography](https://ai-markdown.github.io/docs/guides/custom-typography/) · [Design tokens](https://ai-markdown.github.io/docs/guides/design-tokens/) | Swapping renderers, theming, the `--aimd-*` variables                                    |
 | [CJK typography](https://ai-markdown.github.io/docs/guides/cjk-typography/)                                                                                                                                                                       | Line breaking, spacing, pangu                                                            |
 | [Metadata context](https://ai-markdown.github.io/docs/guides/metadata-context/) · [TypeScript generics](https://ai-markdown.github.io/docs/guides/typescript-generics/)                                                                           | Passing typed metadata to custom components                                              |
 | [Content preprocessors](https://ai-markdown.github.io/docs/guides/content-preprocessors/)                                                                                                                                                         | Rewriting the source before it parses                                                    |

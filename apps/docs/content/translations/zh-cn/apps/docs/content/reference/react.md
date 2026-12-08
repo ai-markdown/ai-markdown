@@ -409,7 +409,7 @@ extendSanitizeSchema((s) => {
 内置的 `DefaultTypography` 会渲染一个带有当前变体和配色方案 CSS 类名的 `<div>`：
 
 ```html
-<div class="aim-typography-root default light" style="width: 100%; font-size: 0.9375rem">
+<div class="aimd-typography-root default light" style="width: 100%; font-size: 0.9375rem">
   <!-- Markdown 内容 -->
 </div>
 ```
@@ -424,27 +424,27 @@ import '@ai-markdown/styles/markdown.css';
 
 #### 定制 Token 变量
 
-所有 `default` 变体的样式均由声明在 `.aim-typography-root.default` 上的 CSS 自定义属性驱动。间距、字号和标题 Token **均锚定在 `--aim-font-size-root`**（由渲染器根据 `fontSize` prop 注入），因此这些尺寸会随 `fontSize` 等比例缩放；圆角常量、边框宽度和无单位数值遵循其各自的声明。若需定制，可在你自己的样式表中重写任意 Token：
+所有 `default` 变体的样式均由声明在 `.aimd-typography-root.default` 上的 CSS 自定义属性驱动。间距、字号和标题 Token **均锚定在 `--aimd-font-size-root`**（由渲染器根据 `fontSize` prop 注入），因此这些尺寸会随 `fontSize` 等比例缩放；圆角常量、边框宽度和无单位数值遵循其各自的声明。若需定制，可在你自己的样式表中重写任意 Token：
 
 ```css
-.aim-typography-root.default {
-  --aim-spacing-md: calc(var(--aim-font-size-root) * 1.2); /* 段落更宽松 */
-  --aim-h1-font-size: calc(var(--aim-font-size-root) * 2.5); /* 更大的 H1 */
-  --aim-font-weight-strong: 600; /* 更细的标题与 th */
-  --aim-color-anchor: #ff6b6b; /* 红色链接 */
+.aimd-typography-root.default {
+  --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.2); /* 段落更宽松 */
+  --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5); /* 更大的 H1 */
+  --aimd-font-weight-strong: 600; /* 更细的标题与 th */
+  --aimd-color-anchor: #ff6b6b; /* 红色链接 */
 }
 ```
 
-| 属性组           | 变量名                                                                                      | 说明                                                                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 间距             | `--aim-spacing-{xs,sm,md,lg,xl}`                                                            | `calc(var(--aim-font-size-root) * k)`，其中 `k ∈ {0.625, 0.75, 1, 1.25, 1.5}`                                                                  |
-| 字体大小         | `--aim-font-size-{xs,sm,md,lg,xl}`                                                          | `k ∈ {0.75, 0.875, 1, 1.125, 1.25}`                                                                                                            |
-| 标题字号         | `--aim-h{1..6}-font-size`                                                                   | 倍数与 Mantine 的标题比例保持一致（`{2.125, 1.625, 1.375, 1.125, 1, 0.875}`）                                                                  |
-| 标题元数据       | `--aim-h{1..6}-line-height`, `--aim-h{1..6}-font-weight`                                    | 行高为无单位数值；字重默认继承 `var(--aim-font-weight-strong)`                                                                                 |
-| 字重             | `--aim-font-weight-strong`                                                                  | 所有标题与 `<th>` 共享；默认值为 `700`                                                                                                         |
-| KaTeX 数学       | `--aim-katex-font-size`                                                                     | 默认为 `var(--aim-font-size-root)`，确保公式大小在无论何种父级上下文（引用块、标题）下均与组件根字号保持一致。如需相对父级缩放，可重写为 `1em` |
-| 其他基础         | `--aim-line-height`, `--aim-radius-sm`, `--aim-font-family-{monospace,headings}`            | 无单位 / rem / 字体族常量                                                                                                                      |
-| 颜色（浅色模式） | `--aim-color-{text,dimmed,anchor,border,code-bg,code-text,blockquote-bg,mark-bg,mark-text}` | 声明在 `.aim-typography-root.light` 上；暗色变体对应声明在 `.aim-typography-root.dark` 上                                                      |
+| 属性组           | 变量名                                                                                       | 说明                                                                                                                                            |
+| ---------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 间距             | `--aimd-spacing-{xs,sm,md,lg,xl}`                                                            | `calc(var(--aimd-font-size-root) * k)`，其中 `k ∈ {0.625, 0.75, 1, 1.25, 1.5}`                                                                  |
+| 字体大小         | `--aimd-font-size-{xs,sm,md,lg,xl}`                                                          | `k ∈ {0.75, 0.875, 1, 1.125, 1.25}`                                                                                                             |
+| 标题字号         | `--aimd-h{1..6}-font-size`                                                                   | 倍数与 Mantine 的标题比例保持一致（`{2.125, 1.625, 1.375, 1.125, 1, 0.875}`）                                                                   |
+| 标题元数据       | `--aimd-h{1..6}-line-height`, `--aimd-h{1..6}-font-weight`                                   | 行高为无单位数值；字重默认继承 `var(--aimd-font-weight-strong)`                                                                                 |
+| 字重             | `--aimd-font-weight-strong`                                                                  | 所有标题与 `<th>` 共享；默认值为 `700`                                                                                                          |
+| KaTeX 数学       | `--aimd-katex-font-size`                                                                     | 默认为 `var(--aimd-font-size-root)`，确保公式大小在无论何种父级上下文（引用块、标题）下均与组件根字号保持一致。如需相对父级缩放，可重写为 `1em` |
+| 其他基础         | `--aimd-line-height`, `--aimd-radius-sm`, `--aimd-font-family-{monospace,headings}`          | 无单位 / rem / 字体族常量                                                                                                                       |
+| 颜色（浅色模式） | `--aimd-color-{text,dimmed,anchor,border,code-bg,code-text,blockquote-bg,mark-bg,mark-text}` | 声明在 `.aimd-typography-root.light` 上；暗色变体对应声明在 `.aimd-typography-root.dark` 上                                                     |
 
 > **稳定性约定**：这些 Token 的**名称**与**职责**遵循语义化版本规范。随着视觉设计的迭代演进，具体的默认**数值**（倍数、色值）可能在次版本中发生微调——若需要严格锁定特定数值，请在应用层样式表中重写该 Token。
 
@@ -474,13 +474,13 @@ function MyTypography({ children, fontSize, variant, colorScheme, style }: AIMar
 
 React 渲染器通过 Typography 的 `style` prop 注入以下 CSS 自定义属性：
 
-| 变量                   | 取值            | 用途说明                                                                                                                                              |
-| ---------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--aim-font-size-root` | `fontSize` prop | 组件实例的绝对字号基准。深层嵌套的 Markdown 结构（如引用块中的代码）可通过 `var(--aim-font-size-root)` 绕过 `em` 复合叠加计算，保持字号与根组件一致。 |
+| 变量                    | 取值            | 用途说明                                                                                                                                               |
+| ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--aimd-font-size-root` | `fontSize` prop | 组件实例的绝对字号基准。深层嵌套的 Markdown 结构（如引用块中的代码）可通过 `var(--aimd-font-size-root)` 绕过 `em` 复合叠加计算，保持字号与根组件一致。 |
 
-**为什么需要 `--aim-font-size-root`？** Markdown 内容经常包含嵌套使用相对 `em` 单位的元素——如引用块、列表、代码块。每一层嵌套都会复合缩放实际尺寸：一个处于 `1.125em` 引用块中的 `0.875em` 代码片段，其最终计算大小相当于父级的 `0.984em`，而非根组件的 `0.875em`。该变量提供了一个稳定的绝对参考基准，使内部 CSS 规则在需要固定尺寸时能够主动退出复合叠加。
+**为什么需要 `--aimd-font-size-root`？** Markdown 内容经常包含嵌套使用相对 `em` 单位的元素——如引用块、列表、代码块。每一层嵌套都会复合缩放实际尺寸：一个处于 `1.125em` 引用块中的 `0.875em` 代码片段，其最终计算大小相当于父级的 `0.984em`，而非根组件的 `0.875em`。该变量提供了一个稳定的绝对参考基准，使内部 CSS 规则在需要固定尺寸时能够主动退出复合叠加。
 
-内置的 `default` 变体已经充分使用了该变量——其所有间距、字号和标题 Token 均定义为 `calc(var(--aim-font-size-root) * k)`，因此在 `<AIMarkdown>` 上修改 `fontSize` prop 只会等比缩放锚定在根字号上的维度，而不会影响独立的 rem/px 常量。完整变量表详见上文[定制 Token 变量](#customization-tokens)。
+内置的 `default` 变体已经充分使用了该变量——其所有间距、字号和标题 Token 均定义为 `calc(var(--aimd-font-size-root) * k)`，因此在 `<AIMarkdown>` 上修改 `fontSize` prop 只会等比缩放锚定在根字号上的维度，而不会影响独立的 rem/px 常量。完整变量表详见上文[定制 Token 变量](#customization-tokens)。
 
 <span id="extra-styles-wrapper"></span>
 
@@ -721,7 +721,7 @@ const metadata = useAIMarkdownMetadata<MyMetadata>();
 | [流式光标](https://ai-markdown.github.io/docs/guides/streaming-cursor/)                                                                                                                                                          | 跟随流式追加尾部的定位光标                                   |
 | [跨 chunk 协调](https://ai-markdown.github.io/docs/guides/cross-chunk-coordination/)                                                                                                                                             | `<AIMarkdownDocuments>`、跨 chunk 脚注与链接引用、注册表     |
 | [URL 清洗与自定义协议](https://ai-markdown.github.io/docs/guides/url-sanitization/)                                                                                                                                              | 两道关卡模型、`urlTransform`、`extendSanitizeSchema`         |
-| [自定义组件](https://ai-markdown.github.io/docs/guides/custom-components/) · [自定义排版](https://ai-markdown.github.io/docs/guides/custom-typography/) · [设计 Token](https://ai-markdown.github.io/docs/guides/design-tokens/) | 替换渲染器、主题定制与 `--aim-*` CSS 变量                    |
+| [自定义组件](https://ai-markdown.github.io/docs/guides/custom-components/) · [自定义排版](https://ai-markdown.github.io/docs/guides/custom-typography/) · [设计 Token](https://ai-markdown.github.io/docs/guides/design-tokens/) | 替换渲染器、主题定制与 `--aimd-*` CSS 变量                   |
 | [中文排版](https://ai-markdown.github.io/docs/guides/cjk-typography/)                                                                                                                                                            | 换行、间距与盘古空格（pangu）                                |
 | [元数据上下文](https://ai-markdown.github.io/docs/guides/metadata-context/) · [TypeScript 泛型](https://ai-markdown.github.io/docs/guides/typescript-generics/)                                                                  | 向自定义组件传递类型安全的业务元数据                         |
 | [内容预处理器](https://ai-markdown.github.io/docs/guides/content-preprocessors/)                                                                                                                                                 | 在 Markdown 解析之前重写源文本                               |

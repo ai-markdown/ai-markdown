@@ -46,7 +46,7 @@ export const SnapshotComparison: StoryObj = {
           ),
           h(
             'div',
-            { class: 'aim-comparison' },
+            { class: 'aimd-comparison' },
             [true, false].map((incrementalParse) =>
               h(
                 ComparisonPanel,

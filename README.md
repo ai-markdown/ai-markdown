@@ -487,7 +487,7 @@ The full list with all subtleties lives in [`@ai-markdown/react` README](./packa
 | `content`                  | `string`                            | **required**                      | Raw markdown to render                                                                                                                                                                                                                                                |
 | `streaming`                | `boolean`                           | `false`                           | Propagated via context for streaming-aware renderers                                                                                                                                                                                                                  |
 | `streamingCursor`          | `ComponentType`                     | —                                 | "Still generating" indicator slot, mounted after the last streamed character while `streaming` — see [Streaming cursor](https://ai-markdown.github.io/docs/guides/streaming-cursor/)                                                                                  |
-| `fontSize`                 | `number \| string`                  | `'0.9375rem'`                     | Base font size (numbers → px). Anchors `--aim-font-size-root`                                                                                                                                                                                                         |
+| `fontSize`                 | `number \| string`                  | `'0.9375rem'`                     | Base font size (numbers → px). Anchors `--aimd-font-size-root`                                                                                                                                                                                                        |
 | `variant`                  | `AIMarkdownVariant`                 | `'default'`                       | Typography variant name                                                                                                                                                                                                                                               |
 | `colorScheme`              | `AIMarkdownColorScheme`             | `'light'`                         | `'light'`, `'dark'`, or custom                                                                                                                                                                                                                                        |
 | `metadata`                 | `TMetadata`                         | —                                 | Arbitrary data for custom components (separate context)                                                                                                                                                                                                               |
@@ -604,29 +604,29 @@ The Mantine package adds:
 
 ## Typography & Theming
 
-The default typography is driven by CSS custom properties anchored to `--aim-font-size-root` — which means **changing the `fontSize` prop scales root-anchored dimensions** (spacing, headings, KaTeX, etc.). Override any token in your own stylesheet:
+The default typography is driven by CSS custom properties anchored to `--aimd-font-size-root` — which means **changing the `fontSize` prop scales root-anchored dimensions** (spacing, headings, KaTeX, etc.). Override any token in your own stylesheet:
 
 ```css
-.aim-typography-root.default {
-  --aim-spacing-md: calc(var(--aim-font-size-root) * 1.2); /* roomier paragraphs */
-  --aim-h1-font-size: calc(var(--aim-font-size-root) * 2.5);
-  --aim-font-weight-strong: 600;
-  --aim-color-anchor: #ff6b6b;
+.aimd-typography-root.default {
+  --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.2); /* roomier paragraphs */
+  --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5);
+  --aimd-font-weight-strong: 600;
+  --aimd-color-anchor: #ff6b6b;
 }
 ```
 
 Token groups:
 
-| Group                | Tokens                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------- |
-| Spacing              | `--aim-spacing-{xs,sm,md,lg,xl}`                                                            |
-| Font size            | `--aim-font-size-{xs,sm,md,lg,xl}`                                                          |
-| Heading sizes        | `--aim-h{1..6}-font-size`                                                                   |
-| Heading meta         | `--aim-h{1..6}-line-height`, `--aim-h{1..6}-font-weight`                                    |
-| Shared weight        | `--aim-font-weight-strong` (default `700`)                                                  |
-| KaTeX                | `--aim-katex-font-size`                                                                     |
-| Misc                 | `--aim-line-height`, `--aim-radius-sm`, `--aim-font-family-{monospace,headings}`            |
-| Color (light / dark) | `--aim-color-{text,dimmed,anchor,border,code-bg,code-text,blockquote-bg,mark-bg,mark-text}` |
+| Group                | Tokens                                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| Spacing              | `--aimd-spacing-{xs,sm,md,lg,xl}`                                                            |
+| Font size            | `--aimd-font-size-{xs,sm,md,lg,xl}`                                                          |
+| Heading sizes        | `--aimd-h{1..6}-font-size`                                                                   |
+| Heading meta         | `--aimd-h{1..6}-line-height`, `--aimd-h{1..6}-font-weight`                                   |
+| Shared weight        | `--aimd-font-weight-strong` (default `700`)                                                  |
+| KaTeX                | `--aimd-katex-font-size`                                                                     |
+| Misc                 | `--aimd-line-height`, `--aimd-radius-sm`, `--aimd-font-family-{monospace,headings}`          |
+| Color (light / dark) | `--aimd-color-{text,dimmed,anchor,border,code-bg,code-text,blockquote-bg,mark-bg,mark-text}` |
 
 > **Stability contract**: token _names_ and _roles_ follow semver. Exact default _values_ may shift under minor bumps as the visual design evolves — override what you need locked.
 

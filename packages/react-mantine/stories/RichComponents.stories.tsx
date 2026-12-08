@@ -32,7 +32,7 @@ export const DirectRegistration: MantineStory = {
   play: async ({ canvasElement }) => {
     await waitFor(
       () =>
-        expect(canvasElement.querySelector('.aim-mantine-mermaid-code .aimd-diagram-viewport > svg')).not.toBeNull(),
+        expect(canvasElement.querySelector('.aimd-mantine-mermaid-code .aimd-diagram-viewport > svg')).not.toBeNull(),
       {
         timeout: 15000,
       }
