@@ -21,6 +21,7 @@ import {
   type RegistryController,
 } from '@ai-markdown/engine';
 import { DefaultTypography } from './typography';
+import { themeAttributes } from './themeAttributes';
 import { provideMarkdownContext } from './context';
 import { provideDocumentInfo, useDocumentScope } from './documents';
 import { useMarkdownChunk } from './useMarkdownChunk';
@@ -201,7 +202,7 @@ export const AIMarkdown = defineComponent({
       const ExtraStyles = props.extraStyles;
       return h(
         Typography,
-        { ...themeProps(Typography, theme), style: { '--aimd-font-size-root': theme.fontSize } },
+        { ...themeProps(Typography, theme), style: themeAttributes(theme).style },
         { default: () => (ExtraStyles ? h(ExtraStyles, null, { default: () => children }) : children) }
       );
     };

@@ -20,7 +20,3 @@
   background: var(--aimd-color-code-bg);
   color: var(--aimd-color-code-text);
 }
-.aimd-code-content[data-collapsed='true'] {
-  max-height: calc(var(--aimd-font-size-root) * 20);
-  overflow: auto;
-}

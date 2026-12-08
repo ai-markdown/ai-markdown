@@ -86,7 +86,7 @@ React 适配器要求 React 与 React DOM 19。Vue 要求 `^3.5.0`；Mantine 集
 | 保留孤立引用定义      | 渲染器 prop 与文档 Provider 策略                                  | 渲染器 prop（默认 `false`）与 `AIMarkdownDocuments` 策略（默认 `true`） |
 | 切换块级渲染缓存      | `blockMemo` prop                                                  | 无 `blockMemo` prop                                                     |
 
-即使不导入 `@ai-markdown/styles/markdown.css` 或 `@ai-markdown/styles/cursor.css`，圆点和停顿时的圆环也会静态显示。导入任一样式表即可启用动画。
+圆点和停顿圆环的动画由 `@ai-markdown/styles/cursor.css` 提供，未加载动画时两者仍然可见。`@ai-markdown/styles/markdown.css` 和 `@ai-markdown/react-mantine/styles.css` 都包含这些动画。
 
 两个适配器在客户端均默认启用增量解析。两者均接受 `enginePlugins`、`contentPreprocessors`、`sanitizeSchema` 与 `urlTransform`，但仅共享文档中明确规范的通用契约，并不保证所有 props 及默认值完全一致。在配置发生实际变更前，请保持插件数组和策略对象的引用稳定。传入自定义插件数组会整体替换已启用的插件集合，而不是在默认 remark 插件列表后追加任意插件。
 

@@ -15,15 +15,6 @@ export function isGeneratingImage(
   return attrs['data-status'] === generatingStatus;
 }
 
-/**
- * The status of an image whose URL never finished. While its message streams
- * the URL may still arrive; once the message has ended it never will, and the
- * image has failed like one that could not be loaded.
- */
-export function unfinishedImageStatus(streaming: boolean): 'generating' | 'error' {
-  return streaming ? generatingStatus : 'error';
-}
-
 export function imageStatusIcon(status: ImageStatus): ImageIconName {
   if (status === 'ready') return 'preview';
   return status === 'error' ? 'error' : 'placeholder';

@@ -60,7 +60,7 @@ export function Answer() {
 
 Mantine supplies its own typography and theme. The shared rich table, image and custom-language code shell use the resolved React theme to set their own scheme and variant attributes and inline font-size anchor.
 
-Both providers and the stylesheet imports are part of this setup. KaTeX CSS is required for the math example. Keep the adapter object stable. Replacing the `pre` renderer transfers code formatting, copy, highlighting and diagram behavior to your component.
+The Mantine adapter stylesheet includes the streaming cursor animation and the generating-image chip styles. Both providers and the stylesheet imports are part of this setup. KaTeX CSS is required for the math example. Keep the adapter object stable. Replacing the `pre` renderer transfers code formatting, copy, highlighting and diagram behavior to your component.
 
 Language auto-detection for unlabelled fences is on by default and uses [`@ai-markdown/code-language-detector`](https://ai-markdown.github.io/docs/plugins/code-language-detector/), a dependency of this package, so it needs no further setup. Detection is synchronous and runs during render, server rendering included. A block the detector cannot place with confidence stays plaintext labelled "unknown", and the detector never overrides an explicit fence language. `codeBlock.languageFormat` names your adapter (highlight.js by default), and every language, whether written on the fence or detected, is handed to the highlighter in that adapter's spelling: ` ```objc ` reaches highlight.js as `objectivec`, and ` ```txt ` reaches Shiki as `text`. The tab label keeps the name as written:
 

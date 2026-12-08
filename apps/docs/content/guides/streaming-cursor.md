@@ -18,6 +18,7 @@ function StreamingMessage({ content, done }: { content: string; done: boolean })
 ```vue
 <script setup lang="ts">
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
 defineProps<{ content: string; done: boolean }>();
 </script>
 
@@ -26,7 +27,7 @@ defineProps<{ content: string; done: boolean }>();
 </template>
 ```
 
-Keep `content` equal to the actual accumulated Markdown. The cursor is separate from the parser input, so copying text, extracting code, and incremental append checks receive the original source. React and Vue share the same default indicator. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them. When streaming ends the slot unmounts; when no supported anchor exists it remains hidden even if streaming is still active.
+Keep `content` equal to the actual accumulated Markdown. The cursor is separate from the parser input, so copying text, extracting code, and incremental append checks receive the original source. React and Vue share the same default indicator. The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation. When streaming ends the slot unmounts; when no supported anchor exists it remains hidden even if streaming is still active.
 
 For a smooth-stream wrapper, the inner streaming flag remains active until the reveal drains. For a response that has not produced its first character, render a waiting placeholder outside the Markdown component.
 
@@ -132,7 +133,7 @@ The rules are short:
 
 The built-in image renderers use the same attribute. The "Generating…" pill of an unfinished image is a `span` with text and declares `deny`, and so does the wrapper `MarkdownImage` draws its loading and error feedback in, which is why an image tail hides the cursor in every state. An `img` component of your own that renders a text placeholder should declare `deny` on it too.
 
-`CURSOR_ENTRY_ATTRIBUTE` (the attribute name) and the `CursorEntry` type (`'allow' | 'deny'`) are exported from `@ai-markdown/react` and `@ai-markdown/vue` for code that sets the attribute programmatically. The Vue cursor reads the same attribute; the two adapters' tag lists are not identical (for example, Vue enters a `div` and React does not; React enters table cells and Vue does not), so a component used with both should declare instead of relying on its tag. An adapter built on `@ai-markdown/core` that implements its own cursor applies the same decision with `cursorMayEnter(element, safeTags)` from `@ai-markdown/core/components`.
+`CURSOR_ENTRY_ATTRIBUTE` (the attribute name) and the `CursorEntry` type (`'allow' | 'deny'`) are exported from `@ai-markdown/react` and `@ai-markdown/vue` for code that sets the attribute programmatically. React and Vue use the same tag allowlist. Both enter table cells and enter a `div` only when it declares `data-aimd-cursor="allow"`. An adapter built on `@ai-markdown/core` that implements its own cursor applies the same decision with `cursorMayEnter(element)` from `@ai-markdown/core/components`.
 
 ## Custom indicators
 
@@ -143,7 +144,7 @@ import AIMarkdown, { AIMarkdownStreamingCursor, type AIMarkdownStreamingIndicato
 
 function MyIndicator({ height, width, lastMutationAt }: AIMarkdownStreamingIndicatorProps) {
   // height/width: rendered size (px) of the last character — match the line.
-  // lastMutationAt: performance.now() timestamp of the last content change —
+  // lastMutationAt: performance.now() timestamp when the indicator appeared or content last changed —
   // derive your own stall styling from it if you want one.
   return <span style={{ display: 'block', width: 3, height, backgroundColor: 'currentColor' }} />;
 }
@@ -181,7 +182,7 @@ Contract semantics:
 
 - `height` / `width` — rendered size of the anchor character, equality-short-circuited: they update when the measured dimensions differ. A different glyph, font, or layout can change them even at the same font size; equality avoids updates when the measurements stay equal.
 - **Vertical centering is the indicator's job.** The shell top-aligns its holder to the anchor character's box; an indicator shorter than `height` renders at the top of the line unless it centers itself — e.g. `marginTop: Math.round((height - size) / 2)` for a `size`-tall dot (exactly what the default indicator does). Full-`height` visuals (like the bar in the example above) need nothing.
-- `lastMutationAt` — updates once per mutation batch, so a relevant DOM mutation batch can update the indicator. Mutation batches and transport tokens do not have a one-to-one relationship. It's a leaf component, so this is negligible — and it's what lets a plain `useEffect` implement stall timers with no subscription machinery.
+- `lastMutationAt` — starts when the indicator appears and updates once per relevant DOM mutation batch. Mutation batches and transport tokens do not have a one-to-one relationship. It's a leaf component, so this is negligible — and it's what lets a plain `useEffect` implement stall timers with no subscription machinery.
 - Position (x/y) is **not** in the contract. It changes every token and must land in the same frame as the content change, so the shell applies it imperatively. Indicators never need to know where they are.
 
 ## Behavior details

@@ -8,7 +8,7 @@ Most dimensions derive from the instance's `fontSize`. That makes a compact mess
 
 ## Token anchor: `--aimd-font-size-root`
 
-All spacing, font-size, and heading tokens are anchored to `--aimd-font-size-root`, which each renderer injects from the `fontSize` prop. The default variant's tokens are defined as `calc(var(--aimd-font-size-root) * k)` — meaning **changing `fontSize` scales the dimensions expressed through the root token**.
+All spacing, font-size, and heading tokens are anchored to `--aimd-font-size-root`, which each renderer injects from the `fontSize` prop. The shared scale uses expressions such as `calc(var(--aimd-font-size-root) * k)` — meaning **changing `fontSize` scales the dimensions expressed through the root token**.
 
 ```tsx
 <AIMarkdown content={c} fontSize="0.875rem" /> // 14px-ish — root-token dimensions scale down
@@ -26,10 +26,10 @@ You only need to override individual tokens when you want non-proportional chang
 
 ## Complete token reference
 
-Sizes and fonts use `:where([data-aimd-variant="default"])`. Colors use `:where([data-aimd-color-scheme="light"])` and `:where([data-aimd-color-scheme="dark"])`. All three selectors have zero specificity. Match the attribute on the typography or component root to override its tokens. The default variant sets `--aimd-font-size-root` to `0.9375rem`. Both adapters set the resolved `fontSize` inline on each root. Size, spacing and font tokens are declared only under `[data-aimd-variant='default']`; a custom variant name must declare them on `[data-aimd-variant='<name>']`, or the built-in rich components lose their padding and spacing.
+Sizes and fonts use `:where([data-aimd-variant])`. Colors use `:where([data-aimd-color-scheme="light"])` and `:where([data-aimd-color-scheme="dark"])`. All three selectors have zero specificity. Match the attribute on the typography or component root to override its tokens. The shared size rule sets `--aimd-font-size-root` to `0.9375rem`. Both adapters set the resolved `fontSize` inline on each root. Every variant receives the shared size, spacing and typography tokens. Override only the values that differ on `[data-aimd-variant='compact']` or the selector for your variant.
 
 ```css
-[data-aimd-variant='default'] {
+[data-aimd-variant='compact'] {
   --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.2);
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5);
   --aimd-font-weight-strong: 600;
@@ -97,12 +97,12 @@ Lower to `500` or `600` for lighter visual hierarchy. This single token is usual
 
 ### Misc
 
-| Token                          | Default                             | Used by                                            |
-| ------------------------------ | ----------------------------------- | -------------------------------------------------- |
-| `--aimd-line-height`           | `1.55`                              | Body and code line height                          |
-| `--aimd-radius-sm`             | `0.25rem`                           | Code, keyboard, and blockquote corner radius       |
-| `--aimd-font-family-monospace` | system mono stack                   | `<code>`, `<pre>`                                  |
-| `--aimd-font-family-headings`  | `initial` (uses the inherited font) | All headings (override to differentiate from body) |
+| Token                          | Default                             | Used by                                                                |
+| ------------------------------ | ----------------------------------- | ---------------------------------------------------------------------- |
+| `--aimd-line-height`           | `1.55`                              | Body line height. `code` and `kbd` inherit their parent’s line height. |
+| `--aimd-radius-sm`             | `0.25rem`                           | Code, keyboard, and blockquote corner radius                           |
+| `--aimd-font-family-monospace` | system mono stack                   | `<code>`, `<pre>`                                                      |
+| `--aimd-font-family-headings`  | `initial` (uses the inherited font) | All headings (override to differentiate from body)                     |
 
 ### Colors (light)
 

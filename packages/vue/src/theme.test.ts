@@ -122,12 +122,15 @@ test('rich roots carry all three markers even when custom typography supplies no
     h(AIMarkdown, {
       content: '```js\ncode\n```\n\n| cell |\n| --- |\n| value |\n\n![photo](/image.png)',
       typography: shell,
+      streaming: true,
+      metadata: { label: 'private' },
       variant: 'book',
       fontSize: 17,
       colorScheme: 'sepia',
       components: { pre: MarkdownCodeBlock, table: MarkdownTable, img: MarkdownImage },
     })
   );
+  expect(host.querySelector('[streaming], [metadata], [node]')).toBeNull();
   for (const selector of ['.aimd-code', '.aimd-table', '.aimd-image']) {
     const element = host.querySelector<HTMLElement>(selector)!;
     expect(element.dataset.aimdVariant).toBe('book');
@@ -159,6 +162,17 @@ test('a shell receives only the theme props it declares', async () => {
     h(AIMarkdown, { content: 'Hello', typography: OnlyScheme, colorScheme: 'dark' })
   );
   expect((host.firstElementChild as HTMLElement).getAttributeNames().sort()).toEqual(['data-scheme', 'style']);
+});
+
+test('a shell with kebab-case prop declarations receives the resolved theme', async () => {
+  const Shell = defineComponent({
+    props: ['font-size', 'color-scheme'],
+    setup: (props: Record<string, unknown>) => () => h('article', [props.fontSize, props.colorScheme].join('/')),
+  });
+  const html = await renderToString(
+    h(AIMarkdown, { content: 'Hello', typography: Shell, fontSize: 18, colorScheme: 'dark' })
+  );
+  expect(html).toContain('>18px/dark</article>');
 });
 
 test('rich components take the streaming state from context, not from a forwarded prop', async () => {

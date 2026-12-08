@@ -1,5 +1,5 @@
 'use client';
-import { themeAttributes } from './themeAttributes';
+import { themeAttributes } from '../themeAttributes';
 import { useMemo, useState, type ComponentProps } from 'react';
 import type { Element } from 'hast';
 import { useAIMarkdownTheme } from '@ai-markdown/react';

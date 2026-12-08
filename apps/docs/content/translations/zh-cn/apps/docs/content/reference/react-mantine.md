@@ -266,7 +266,7 @@ function MyComponent() {
 - 针对 AI 生成内容的标题、列表、段落、引用块以及行内代码间距进行了微调
 - 优化了定义列表布局
 
-在应用入口导入 `@ai-markdown/react-mantine/styles.css` 即可生效。传入自定义 `ExtraStyles` prop 可绕过这些默认样式。
+在应用入口导入 `@ai-markdown/react-mantine/styles.css` 即可生效。传入自定义 `ExtraStyles` prop 可替换排版包装器。该样式表还包含流式光标的动画和图片生成胶囊的样式。
 
 <span id="code-block-rendering"></span>
 

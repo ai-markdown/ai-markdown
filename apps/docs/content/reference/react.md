@@ -372,7 +372,7 @@ The `<AIMarkdown>` component wraps its content in a typography component that co
 
 ### Built-in Default Typography
 
-The built-in `DefaultTypography` renders a `<div>` with data attributes for the active variant and color scheme:
+`@ai-markdown/react` exports `DefaultTypography`. It uses its theme props to render a `<div>` with data attributes for the active variant and color scheme:
 
 ```html
 <div
@@ -393,7 +393,7 @@ import '@ai-markdown/styles/markdown.css';
 
 #### Customization tokens
 
-The default sizes and fonts are driven by CSS custom properties declared on `[data-aimd-variant="default"]`. Spacing, font-size, and heading tokens are **anchored to `--aimd-font-size-root`** (injected by the renderer from the `fontSize` prop), so those dimensions scale with `fontSize`; radius constants, border widths, and unitless values follow their own declarations. To customize, override any token in your own stylesheet:
+The default sizes and fonts are driven by CSS custom properties declared on `[data-aimd-variant]`. Spacing, font-size, and heading tokens are **anchored to `--aimd-font-size-root`** (injected by the renderer from the `fontSize` prop), so those dimensions scale with `fontSize`; radius constants, border widths, and unitless values follow their own declarations. To customize, override any token in your own stylesheet:
 
 ```css
 [data-aimd-variant='default'] {
@@ -495,7 +495,7 @@ import '@ai-markdown/styles/markdown.css';
 />;
 ```
 
-The default cursor blinks as a dot. After five seconds without content mutations it becomes a spinning ring, then returns to a dot when content changes. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them.
+The default cursor blinks as a dot. After five seconds without content mutations it becomes a spinning ring, then returns to a dot when content changes. The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation.
 
 A cursor belongs outside the source string. Appending a decorative character to Markdown breaks the append-only relationship between frames and can corrupt code or math text. The built-in cursor uses a DOM overlay and hides for unsupported tails such as code, math, and images; an unfinished image hides it like a finished one. A custom component declares whether the cursor may enter its element with [`data-aimd-cursor`](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370).
 
@@ -588,6 +588,7 @@ State is deliberately split across five per-system contexts (document, metadata,
 
 ### Components
 
+- `DefaultTypography` renders the default shell from `fontSize`, `variant` and `colorScheme`.
 - `AIMarkdownDocuments` -- optional outer wrapper enabling cross-chunk coordination
 - `AIMarkdownStreamingCursor` -- built-in inline cursor for the `streamingCursor` slot
 - `CURSOR_ENTRY_ATTRIBUTE` -- the `data-aimd-cursor` attribute name; its values are the `CursorEntry` type

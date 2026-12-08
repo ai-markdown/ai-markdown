@@ -255,7 +255,7 @@ The recipes, props, hooks and typography reference below use `@ai-markdown/react
 
 ### Stream from an LLM
 
-The cursor is opt-in in both React and Vue. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them.
+The cursor is opt-in in both React and Vue. The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation.
 
 The `streaming` flag describes the source lifecycle and controls the cursor slot — pass `true` while tokens are still arriving so descendants can adapt (deferred copy buttons, skipped animations, etc.). The renderer itself remains stable across re-renders thanks to block-level memoization. Add `streamingCursor` for a built-in "still generating" indicator that tracks the last streamed character and stays visible through token stalls ([docs](https://ai-markdown.github.io/docs/guides/streaming-cursor/)):
 
@@ -607,7 +607,7 @@ The Mantine package adds:
 
 ## Typography & Theming
 
-The default typography is driven by CSS custom properties anchored to `--aimd-font-size-root` — which means **changing the `fontSize` prop scales root-anchored dimensions** (spacing, headings, KaTeX, etc.). Override any token in your own stylesheet:
+The default typography is driven by CSS custom properties anchored to `--aimd-font-size-root` — which means **changing the `fontSize` prop scales root-anchored dimensions** (spacing, headings, KaTeX, etc.). Every variant receives the shared scale. Override individual tokens in your own stylesheet:
 
 ```css
 [data-aimd-variant='default'] {
@@ -685,7 +685,7 @@ The `preserveOrphanReferences` prop on `<AIMarkdownDocuments>` unconditionally o
 import AIMarkdown from '@ai-markdown/react';
 
 // Components
-import { AIMarkdownDocuments, AIMarkdownStreamingCursor } from '@ai-markdown/react';
+import { AIMarkdownDocuments, AIMarkdownStreamingCursor, DefaultTypography } from '@ai-markdown/react';
 
 // Additive Providers (extension-group transport for wrappers / apps)
 import { AIMarkdownBehaviorsProvider, AIMarkdownStateProvider } from '@ai-markdown/react';

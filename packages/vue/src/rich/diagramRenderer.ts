@@ -1,37 +1,30 @@
-import { useAIMarkdownTheme } from '../context';
-import { themeAttributes } from './themeAttributes';
-import { computed, defineComponent, h } from 'vue';
+import { computed, defineComponent, h, type PropType } from 'vue';
 import {
   defaultDiagramLabels,
   diagramErrorText,
   resolveLabels,
+  type CodeRendererInput,
   type DiagramEngineLoader,
 } from '@ai-markdown/core/components';
 import type { MarkdownCodeBlockOptions } from './codeFactory';
 import { useDiagram, DiagramViewport } from './diagram';
-export function createDiagramRenderer(
-  options: MarkdownCodeBlockOptions,
-  defaultEngine?: DiagramEngineLoader,
-  placement: 'standalone' | 'code-block' = 'standalone'
-) {
+export function createDiagramRenderer(options: MarkdownCodeBlockOptions, defaultEngine?: DiagramEngineLoader) {
   const load = options.mermaidEngine || defaultEngine;
   if (!load) throw new Error('An explicit diagram engine is required');
   return defineComponent({
     name: 'MermaidRenderer',
-    inheritAttrs: false,
     props: {
       code: { type: String, required: true },
       streaming: Boolean,
       active: Boolean,
       resetKey: { type: String, required: true },
       language: String,
+      colorScheme: { type: String as PropType<CodeRendererInput['colorScheme']>, required: true },
     },
     setup(props) {
-      const theme = useAIMarkdownTheme();
       const { state, retry } = useDiagram(
         computed(() => ({
           ...props,
-          colorScheme: theme.colorScheme === 'dark' ? 'dark' : 'light',
           intervalMs: options.mermaidIntervalMs,
           load,
           fallback: (options.mermaidFallback ?? true) && load !== defaultEngine ? defaultEngine : undefined,
@@ -45,7 +38,6 @@ export function createDiagramRenderer(
           'div',
           {
             class: 'aimd-diagram',
-            ...(placement === 'standalone' && themeAttributes(theme)),
             'aria-busy': waiting,
           },
           [

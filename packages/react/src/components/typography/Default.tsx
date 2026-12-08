@@ -12,19 +12,17 @@
  * @module components/typography/Default
  */
 
-import { memo, useMemo } from 'react';
-import { useAIMarkdownTheme } from '../../context';
+import { memo } from 'react';
+import { themeAttributes } from '../../themeAttributes';
 import type { AIMarkdownTypographyProps } from '../../defs';
 
-const DefaultTypography = memo(({ children, style }: AIMarkdownTypographyProps) => {
-  const { fontSize, variant, colorScheme } = useAIMarkdownTheme();
-  const mergedStyle = useMemo(() => ({ width: '100%' as const, fontSize, ...style }), [fontSize, style]);
+const DefaultTypography = memo(({ children, style, ...theme }: AIMarkdownTypographyProps) => {
+  const attributes = themeAttributes(theme);
   return (
     <div
       className="aimd-typography-root"
-      data-aimd-variant={variant}
-      data-aimd-color-scheme={colorScheme}
-      style={mergedStyle}
+      {...attributes}
+      style={{ width: '100%', fontSize: theme.fontSize, ...attributes.style, ...style }}
     >
       {children}
     </div>

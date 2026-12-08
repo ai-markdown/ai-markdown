@@ -282,7 +282,6 @@ type ImageStatus = 'generating' | ImageLoadStatus;
 export declare function isGeneratingImage(attrs: Readonly<Record<string, unknown>> | {
     readonly 'data-status'?: unknown;
 }): boolean;
-export declare function unfinishedImageStatus(streaming: boolean): 'generating' | 'error';
 export declare function imageStatusIcon(status: ImageStatus): ImageIconName;
 export declare function imageStatusText(status: ImageStatus, labels: ImageLabels, alt?: string): string;
 interface ImageGalleryItem {
@@ -529,7 +528,7 @@ interface CursorEntryElement {
         contains(name: string): boolean;
     };
 }
-export declare function cursorMayEnter(element: CursorEntryElement, safeTags: ReadonlySet<string>): boolean;
+export declare function cursorMayEnter(element: CursorEntryElement): boolean;
 export declare function cursorIndicatorGeometry(height: number): {
     dotSize: number;
     sideGap: number;

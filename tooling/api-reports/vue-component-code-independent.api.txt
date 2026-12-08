@@ -7,7 +7,7 @@ interface MarkdownCodeBlockOptions extends MarkdownCodeBlockOptions$1 {
 }
 export declare function createMarkdownCodeBlock(options: MarkdownCodeBlockOptions & {
     mermaidEngine: DiagramEngineLoader$1 | false;
-}): import("vue").DefineComponent<MarkdownComponentProps>;
+}): import("vue").DefineComponent<Pick<MarkdownComponentProps, "node">>;
 export { type DiagramEngineLoader, type MarkdownCodeBlockOptions, createOndineLoader, createPeleLoader, preloadDiagramEngine };
 
 // Relative declaration: dist/types-chunk.d.ts
@@ -31,6 +31,6 @@ export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
     renderers?: Readonly<Record<string, Component | false | undefined>> | undefined;
     highlight?: ((code: string, language: string) => VNodeChild) | undefined;
 }
-export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): DefineComponent<MarkdownComponentProps>;
-export declare const MarkdownCodeBlock: DefineComponent<MarkdownComponentProps>;
+export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): DefineComponent<Pick<MarkdownComponentProps, 'node'>>;
+export declare const MarkdownCodeBlock: DefineComponent<Pick<MarkdownComponentProps, "node">>;
 export { type CodeBlockLabels, type CodeBlockOptions$1 as CodeBlockOptions, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput, type LabelsOption$1 as LabelsOption, createPierreHighlightAdapter, resolveCodeHighlightLanguage$1 as resolveCodeHighlightLanguage };

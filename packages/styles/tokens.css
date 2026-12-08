@@ -1,5 +1,5 @@
-/* --- Variant: default --- */
-:where([data-aimd-variant='default']) {
+/* Shared size and typography scale for every variant. */
+:where([data-aimd-variant]) {
   --aimd-font-size-root: 0.9375rem;
   /* Spacing — multipliers track the original rem values (1 == 1rem-equivalent). */
   --aimd-spacing-xs: calc(var(--aimd-font-size-root) * 0.625);

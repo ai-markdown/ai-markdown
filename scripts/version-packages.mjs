@@ -5,8 +5,7 @@
 //
 // Usage: node scripts/version-packages.mjs <new-version>
 //
-// - Updates "version" in every LOCKSTEP package (styles, engine, core, react, react-mantine, vue — the
-//   release train); independently versioned packages (remark-mark-highlight,
+// - Updates "version" in every release-train package; independently versioned packages (remark-mark-highlight,
 //   code-language-detector) are reported and skipped
 // - For integration lockstep packages, updates peerDependencies["@ai-markdown/react"] to ^<new-version>
 // - Rewrites React version references in README files and an allowlist of guides
@@ -14,6 +13,7 @@
 
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { TRAIN } from './release-packages.mjs';
 
 const newVersion = process.argv[2];
 if (!newVersion) {
@@ -29,21 +29,6 @@ if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(newVersion)) {
 const ROOT = resolve(import.meta.dirname, '..');
 const PACKAGES_DIR = join(ROOT, 'packages');
 const REACT_PKG_NAME = '@ai-markdown/react';
-
-// Release-train LOCKSTEP set: these ship together at the train version and
-// get their React peer range rewritten. Every other workspace package (e.g.
-// plugin packages like @ai-markdown/remark-mark-highlight) versions
-// INDEPENDENTLY: it is skipped here, published from a train tag only when
-// its own version was bumped (`pnpm publish -r` skips already-published
-// versions), or standalone via a `<pkg>-vX.Y.Z` tag.
-const LOCKSTEP = new Set([
-  REACT_PKG_NAME,
-  '@ai-markdown/core',
-  '@ai-markdown/react-mantine',
-  '@ai-markdown/engine',
-  '@ai-markdown/vue',
-  '@ai-markdown/styles',
-]);
 
 // Update root package.json
 const rootPkgPath = join(ROOT, 'package.json');
@@ -68,7 +53,7 @@ for (const dir of packageDirs) {
     continue;
   }
 
-  if (!LOCKSTEP.has(pkg.name)) {
+  if (!TRAIN.includes(dir)) {
     console.log(`${pkg.name}: ${oldVersion} (independent — not part of the release train)`);
     continue;
   }

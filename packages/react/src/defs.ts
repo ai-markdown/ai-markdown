@@ -43,9 +43,9 @@ export interface AIMarkdownTypographyProps extends PropsWithChildren {
   /** Resolved CSS font-size value (e.g. `'14px'`, `'0.875rem'`). */
   fontSize: string;
   /** Active typography variant. */
-  variant?: AIMarkdownVariant;
+  variant: AIMarkdownVariant;
   /** Active color scheme. */
-  colorScheme?: AIMarkdownColorScheme;
+  colorScheme: AIMarkdownColorScheme;
   /**
    * Inline styles for custom typography. Merge into your shell's `style` when
    * its prose rules use the instance font-size anchor. Built-in rich components
@@ -69,8 +69,8 @@ export interface AIMarkdownTypographyProps extends PropsWithChildren {
    * `font-size: var(--aimd-font-size-root)` to opt out of `em` compounding
    * when a stable size is needed.
    *
-   * The built-in `default` variant consumes this variable: its spacing,
-   * font-size, and heading tokens are defined as `calc(var(--aimd-font-size-root) * k)`,
+   * The shared spacing, font-size, and heading tokens use this anchor
+   * in expressions such as `calc(var(--aimd-font-size-root) * k)`,
    * so the `fontSize` prop proportionally scales those dimensions.
    *
    * @example

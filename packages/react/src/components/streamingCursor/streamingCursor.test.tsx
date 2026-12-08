@@ -47,7 +47,7 @@ describe('<AIMarkdownStreamingCursor> SSR shape', () => {
     const wrapperIndex = html.indexOf('data-aimd-streaming-cursor');
     expect(wrapperIndex).toBeGreaterThan(-1);
     const shellHtml = html.slice(wrapperIndex);
-    expect(shellHtml).not.toContain('aimd-cursor-indicator');
+    expect(shellHtml).not.toContain('data-aimd-streaming-indicator');
   });
 
   test('the shell wrapper is aria-hidden', () => {

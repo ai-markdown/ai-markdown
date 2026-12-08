@@ -18,6 +18,7 @@ function StreamingMessage({ content, done }: { content: string; done: boolean })
 ```vue
 <script setup lang="ts">
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
 defineProps<{ content: string; done: boolean }>();
 </script>
 
@@ -26,7 +27,7 @@ defineProps<{ content: string; done: boolean }>();
 </template>
 ```
 
-请确保 `content` 始终为实际累积的 Markdown 源文本。光标完全独立于解析器的输入，因此用户复制文本、提取代码以及解析器的增量追加判定，获取到的都是最原始纯净的内容。React 与 Vue 共用同一个默认指示器。即使不导入 `@ai-markdown/styles/markdown.css` 或 `@ai-markdown/styles/cursor.css`，圆点和停顿时的圆环也会静态显示。导入任一样式表即可启用动画。当流式结束时，该插槽会自动卸载；当页面尾部不存在受支持的文本锚点时，即便流式仍处于活跃状态，光标也会保持隐藏。
+请确保 `content` 始终为实际累积的 Markdown 源文本。光标完全独立于解析器的输入，因此用户复制文本、提取代码以及解析器的增量追加判定，获取到的都是最原始纯净的内容。React 与 Vue 共用同一个默认指示器。圆点和停顿圆环的动画由 `@ai-markdown/styles/cursor.css` 提供，未加载动画时两者仍然可见。`@ai-markdown/styles/markdown.css` 和 `@ai-markdown/react-mantine/styles.css` 都包含这些动画。当流式结束时，该插槽会自动卸载；当页面尾部不存在受支持的文本锚点时，即便流式仍处于活跃状态，光标也会保持隐藏。
 
 对于平滑流式包装器，内层的流式状态会一直保持活跃直至排空动画结束。而对于尚未产生第一个字符的初始响应，请在 Markdown 组件外部渲染等待占位状态。
 
@@ -143,7 +144,7 @@ const components: AIMarkdownCustomComponents = {
 
 内置的图片渲染器用的就是这个属性。未完成图片的“Generating…”胶囊是一个带文本的 `span`，它声明了 `deny`；`MarkdownImage` 用来显示加载与错误反馈的包装元素同样如此，所以图片位于尾部时，无论处于哪种状态，光标都会隐藏。你自己的 `img` 组件如果渲染文字占位，也应当在它上面声明 `deny`。
 
-`CURSOR_ENTRY_ATTRIBUTE`（属性名）和 `CursorEntry` 类型（`'allow' | 'deny'`）从 `@ai-markdown/react` 与 `@ai-markdown/vue` 导出，供以编程方式设置该属性的代码使用。Vue 光标读取同一个属性；两个适配器的标签名单并不完全相同（例如 Vue 会进入 `div` 而 React 不会；React 会进入表格单元格而 Vue 不会），因此同时用于两者的组件应当显式声明，而不是依赖标签。基于 `@ai-markdown/core` 构建并自行实现光标的适配器，可以通过 `@ai-markdown/core/components` 的 `cursorMayEnter(element, safeTags)` 应用同样的判断。
+`CURSOR_ENTRY_ATTRIBUTE`（属性名）和 `CursorEntry` 类型（`'allow' | 'deny'`）从 `@ai-markdown/react` 与 `@ai-markdown/vue` 导出，供以编程方式设置该属性的代码使用。React 和 Vue 使用同一份标签名单。两者都会进入表格单元格，只有声明了 `data-aimd-cursor="allow"` 才会进入 `div`。基于 `@ai-markdown/core` 构建并自行实现光标的适配器，可以通过 `@ai-markdown/core/components` 的 `cursorMayEnter(element)` 应用同样的判断。
 
 <span id="custom-indicators"></span>
 
@@ -156,7 +157,7 @@ import AIMarkdown, { AIMarkdownStreamingCursor, type AIMarkdownStreamingIndicato
 
 function MyIndicator({ height, width, lastMutationAt }: AIMarkdownStreamingIndicatorProps) {
   // height/width：最后一个字符的渲染尺寸（px），用于匹配行高。
-  // lastMutationAt：最后一次内容变动的 performance.now() 时间戳——
+  // lastMutationAt：指示器出现或内容变动时的 performance.now() 时间戳——
   // 如需自定义停顿样式，可据此推导。
   return <span style={{ display: 'block', width: 3, height, backgroundColor: 'currentColor' }} />;
 }
@@ -194,7 +195,7 @@ props 契约规范：
 
 - `height` / `width` — 锚点字符的测量尺寸，具备相等性短路：仅当测量尺寸发生变化时才会触发更新。即使字号相同，不同的字形、字体或布局也可能改变尺寸；相等性检查可以避免无谓的重复渲染。
 - **垂直居中由指示器自身负责**。定位外壳将其持有器顶部与锚点字符的边框盒顶部对齐；如果指示器的高度小于 `height`，它默认会渲染在行顶，除非自身进行居中调整——例如对于高度为 `size` 的小圆点，可设置 `marginTop: Math.round((height - size) / 2)`（默认指示器正是如此处理的）。占满 `height` 的元素（如上方示例中的竖条）则无需任何额外偏移。
-- `lastMutationAt` — 每个变动批次更新一次，因此相关的 DOM 变动批次可以更新指示器。DOM 变动批次与传输层 Token 并非严格的一对一关系。指示器属于叶子组件，此项开销微乎其微——正是借助这一 prop，普通的 `useEffect` 即可轻松实现停顿计时，无需复杂的订阅机制。
+- `lastMutationAt` — 指示器出现时开始计时，每批相关的 DOM 变动都会刷新时间戳。DOM 变动批次与传输层 Token 并非严格的一对一关系。指示器属于叶子组件，此项开销微乎其微——正是借助这一 prop，普通的 `useEffect` 即可轻松实现停顿计时，无需复杂的订阅机制。
 - 坐标位置（x/y）**不属于**该 props 契约。坐标随每个 Token 变化，且必须与内容更新呈现在同一帧内，因此由外壳通过命令式样式直接操作。自定义指示器本身无需关心自身的具体绝对坐标。
 
 <span id="behavior-details"></span>

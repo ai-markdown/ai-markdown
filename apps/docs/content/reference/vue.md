@@ -214,7 +214,7 @@ The cursor is opt-in in both React and Vue. In Vue, pass `:streaming-cursor="AIM
 
 The cursor measures the final visible prose text using DOM ranges and follows content mutation, resizing and scrolling. Code, math, image and unsupported element tails hide it rather than anchoring to an earlier paragraph. An unfinished image hides it like a finished one: its "Generating…" pill declares `data-aimd-cursor="deny"`. Shared `deriveTailSignal` identifies invisible link definitions and footnote-definition tails; a footnote cursor is shown only when its actual footer is in this component. Observers and animation frames are released on unmount. The default animation respects reduced motion.
 
-A component in `components` can overrule the tag-based decision for the element it renders with `data-aimd-cursor`: `allow` lets the cursor follow text into a tag that is not a prose container, and `deny` keeps it out of one that is, hiding the cursor while that element is the tail. The attribute falls through to a component's single root element. The rules are the same as in React and are listed under [cursor entry for your own elements](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370); `CURSOR_ENTRY_ATTRIBUTE` and the `CursorEntry` type are exported from `@ai-markdown/vue`.
+A component in `components` can overrule the tag-based decision for the element it renders with `data-aimd-cursor`: `allow` lets the cursor follow text into a tag that is not a prose container, and `deny` keeps it out of one that is, hiding the cursor while that element is the tail. The attribute falls through to a component's single root element. React and Vue share the tag allowlist. Both enter table cells and require `allow` to enter a `div`. See [cursor entry for your own elements](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370); `CURSOR_ENTRY_ATTRIBUTE` and the `CursorEntry` type are exported from `@ai-markdown/vue`.
 
 ```ts
 import { defineComponent, h } from 'vue';
@@ -231,7 +231,7 @@ const components: MarkdownComponents = {
 };
 ```
 
-The shell accepts an `indicator` component of type `AIMarkdownStreamingIndicatorComponent`. It passes the indicator `height` and `width` in pixels and `lastMutationAt`, the latest content mutation timestamp on the `performance.now()` clock. The prop types are `AIMarkdownStreamingCursorProps` and `AIMarkdownStreamingIndicatorProps`. See the [custom indicator example](../guides/streaming-cursor.md#custom-indicators).
+The shell accepts an `indicator` component of type `AIMarkdownStreamingIndicatorComponent`. It passes the indicator `height` and `width` in pixels and `lastMutationAt`, the `performance.now()` timestamp when the indicator appeared or content last changed. The prop types are `AIMarkdownStreamingCursorProps` and `AIMarkdownStreamingIndicatorProps`. See the [custom indicator example](../guides/streaming-cursor.md#custom-indicators).
 
 ## API and distribution
 

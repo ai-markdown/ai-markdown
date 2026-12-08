@@ -13,7 +13,7 @@ export function createConfiguredCodeBlock(options: MarkdownCodeBlockOptions, def
   return createPlain({
     ...options,
     renderers: {
-      mermaid: options.mermaidEngine === false ? false : createDiagramRenderer(options, defaultEngine, 'code-block'),
+      mermaid: options.mermaidEngine === false ? false : createDiagramRenderer(options, defaultEngine),
       ...normalizeRenderers(options.renderers ?? {}),
     },
   });

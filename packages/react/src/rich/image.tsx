@@ -1,5 +1,5 @@
 'use client';
-import { themeAttributes } from './themeAttributes';
+import { themeAttributes } from '../themeAttributes';
 import {
   createElement,
   useCallback,
@@ -112,6 +112,14 @@ export function createMarkdownImage({
 }: MarkdownImageOptions = {}) {
   const allowPreview = previewOption !== false;
   const previewOptions = typeof previewOption === 'object' ? previewOption : undefined;
+  function feedback(status: 'loading' | 'error', labels: ImageLabels, alt?: string) {
+    return (
+      <span className="aimd-image-feedback" role={status === 'error' ? 'alert' : 'status'}>
+        <ImageIcon name={imageStatusIcon(status)} icons={icons} />
+        <span>{imageStatusText(status, labels, alt)}</span>
+      </span>
+    );
+  }
   function ResolvedImage({
     theme,
     labels,
@@ -206,16 +214,10 @@ export function createMarkdownImage({
         }}
       />
     );
-    const feedback = mounted && status !== 'ready' && (
-      <span className="aimd-image-feedback" role={status === 'error' ? 'alert' : 'status'}>
-        <ImageIcon name={imageStatusIcon(status)} icons={icons} />
-        <span>{imageStatusText(status, labels, props.alt)}</span>
-      </span>
-    );
     const contents = (
       <>
         {img}
-        {feedback}
+        {mounted && status !== 'ready' && feedback(status, labels, props.alt)}
         {enabled && status === 'ready' && (
           <span className="aimd-image-cover">
             <ImageIcon name={multi ? 'gallery' : 'preview'} icons={icons} />
@@ -272,10 +274,7 @@ export function createMarkdownImage({
       );
     return (
       <span className="aimd-image" {...themeAttributes(theme)} data-status="error" {...IMAGE_HIDES_CURSOR}>
-        <span className="aimd-image-feedback" role="alert">
-          <ImageIcon name="error" icons={icons} />
-          <span>{imageStatusText('error', labels, props.alt)}</span>
-        </span>
+        {feedback('error', labels, props.alt)}
       </span>
     );
   };

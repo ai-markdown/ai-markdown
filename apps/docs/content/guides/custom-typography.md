@@ -14,8 +14,8 @@ In React the exported type extends `PropsWithChildren`. It supplies `fontSize`, 
 interface AIMarkdownTypographyProps {
   children?: React.ReactNode;
   fontSize: string; // resolved (e.g. '0.9375rem')
-  variant?: AIMarkdownVariant; // 'default' | string
-  colorScheme?: AIMarkdownColorScheme; // 'light' | 'dark' | string
+  variant: AIMarkdownVariant; // 'default' | string
+  colorScheme: AIMarkdownColorScheme; // 'light' | 'dark' | string
   style?: React.CSSProperties; // CSS custom properties injected by the React renderer
 }
 ```
@@ -127,7 +127,7 @@ const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, fontS
 
 ## Multiple variants via attributes
 
-The built-in `DefaultTypography` exposes `variant` and `colorScheme` as data attributes on a `<div className="aimd-typography-root">`:
+The `DefaultTypography` component exported by `@ai-markdown/react` exposes `variant` and `colorScheme` as data attributes on a `<div className="aimd-typography-root">`:
 
 ```html
 <div
@@ -326,6 +326,6 @@ const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSiz
 );
 ```
 
-A custom variant name selects only CSS that you supply. It does not synthesize a new token scale. The size tokens (`--aimd-spacing-*`, `--aimd-line-height`, and the font-size and heading tokens) are declared only under `[data-aimd-variant='default']`, so an application using its own variant name must declare them on `[data-aimd-variant='<name>']` for the built-in rich components to keep their padding and spacing. Likewise, a custom color-scheme string needs corresponding color rules. Test the wrapper with nested lists, blockquotes containing code, formulas inside headings, and a streaming tail; these expose inheritance and child-layout mistakes that plain prose does not.
+Every variant receives the shared size, spacing and typography tokens. Override only the values that differ on `[data-aimd-variant='compact']` or the selector for your variant. A custom color-scheme string needs corresponding color rules. Test the wrapper with nested lists, blockquotes containing code, formulas inside headings, and a streaming tail; these expose inheritance and child-layout mistakes that plain prose does not.
 
 Implementation references: [`defs.ts`](../../../../packages/react/src/defs.ts), [`Default.tsx`](../../../../packages/react/src/components/typography/Default.tsx), and the `contentBody` composition in [`index.tsx`](../../../../packages/react/src/index.tsx).

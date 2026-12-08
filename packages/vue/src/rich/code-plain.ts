@@ -1,5 +1,5 @@
 import { useAIMarkdownState, useAIMarkdownTheme } from '../context';
-import { themeAttributes } from './themeAttributes';
+import { themeAttributes } from '../themeAttributes';
 import type { DefineComponent } from 'vue';
 import type { MarkdownComponentProps } from './types';
 import { useAIMarkdownDocument } from '../documents';
@@ -49,13 +49,13 @@ const RendererBoundary = defineComponent({
  * element attributes as attrs, and rendered children in the default slot. */
 export function createMarkdownCodeBlock(
   options: MarkdownCodeBlockOptions = {}
-): DefineComponent<MarkdownComponentProps> {
+): DefineComponent<Pick<MarkdownComponentProps, 'node'>> {
   const renderers = normalizeRenderers(options.renderers ?? {});
   const config = resolveCodeBlockPolicy(options);
   return defineComponent({
     name: 'MarkdownCodeBlock',
     inheritAttrs: false,
-    props: { node: Object as PropType<Element>, streaming: Boolean, metadata: null },
+    props: { node: Object as PropType<Element> },
     setup(props, { attrs, slots }) {
       const theme = useAIMarkdownTheme();
       const state = useAIMarkdownState();
@@ -231,7 +231,7 @@ export function createMarkdownCodeBlock(
         ]);
       };
     },
-  }) as DefineComponent<MarkdownComponentProps>;
+  }) as DefineComponent<Pick<MarkdownComponentProps, 'node'>>;
 }
 export const MarkdownCodeBlock = createMarkdownCodeBlock();
 

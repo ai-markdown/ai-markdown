@@ -1,5 +1,5 @@
 import { useAIMarkdownState, useAIMarkdownTheme } from '../context';
-import { themeAttributes } from './themeAttributes';
+import { themeAttributes } from '../themeAttributes';
 import type { OptionalInput } from '@ai-markdown/engine';
 import { generatingImage } from '../generatingImage';
 import { useImagePreview, type MarkdownImagePreviewOptions } from './imagePreview';
@@ -15,11 +15,8 @@ import {
   nextTick,
   type Component,
   type DefineComponent,
-  type PropType,
   type VNodeChild,
 } from 'vue';
-import type { Element } from 'hast';
-import type { MarkdownComponentProps } from './types';
 import { useAIMarkdownDocument } from '../documents';
 import {
   getImageGallery,
@@ -86,13 +83,18 @@ export function createMarkdownImage({
   group,
   preview: previewOption = true,
   labels: configuredLabels,
-}: MarkdownImageOptions = {}): DefineComponent<MarkdownComponentProps> {
+}: MarkdownImageOptions = {}): DefineComponent {
   const allowPreview = previewOption !== false;
   const previewOptions = typeof previewOption === 'object' ? previewOption : undefined;
+  function feedback(state: 'loading' | 'error', labels: ImageLabels, alt: string) {
+    return h('span', { class: 'aimd-image-feedback', role: state === 'error' ? 'alert' : 'status' }, [
+      icon(imageStatusIcon(state), icons),
+      h('span', imageStatusText(state, labels, alt)),
+    ]);
+  }
   const ResolvedImage = defineComponent({
     name: 'ResolvedMarkdownImage',
     inheritAttrs: false,
-    props: { node: Object as PropType<Element>, streaming: Boolean, metadata: null },
     setup(_, { attrs }) {
       const theme = useAIMarkdownTheme();
       const markdownDocument = useAIMarkdownDocument();
@@ -203,13 +205,6 @@ export function createMarkdownImage({
       onBeforeUnmount(() => observer?.disconnect());
       return () => {
         const labels = resolveLabels(defaultImageLabels, configuredLabels);
-        const feedback = (state: ImageLoadStatus, alt = '') =>
-          mounted.value &&
-          state !== 'ready' &&
-          h('span', { class: 'aimd-image-feedback', role: state === 'error' ? 'alert' : 'status' }, [
-            icon(imageStatusIcon(state), icons),
-            h('span', imageStatusText(state, labels, alt)),
-          ]);
         const img = h('img', {
           ...attrs,
           ref: image,
@@ -230,7 +225,7 @@ export function createMarkdownImage({
         });
         const content = [
           img,
-          feedback(status.value, String(attrs.alt ?? '')),
+          mounted.value && status.value !== 'ready' && feedback(status.value, labels, String(attrs.alt ?? '')),
           enabled.value &&
             status.value === 'ready' &&
             h('span', { class: 'aimd-image-cover' }, [icon(multi.value ? 'gallery' : 'preview', icons)]),
@@ -273,7 +268,6 @@ export function createMarkdownImage({
   return defineComponent({
     name: 'MarkdownImage',
     inheritAttrs: false,
-    props: { node: Object as PropType<Element>, streaming: Boolean, metadata: null },
     setup(_, { attrs }) {
       const theme = useAIMarkdownTheme();
       const state = useAIMarkdownState();
@@ -288,15 +282,10 @@ export function createMarkdownImage({
         return h(
           'span',
           { class: 'aimd-image', ...themeAttributes(theme), 'data-status': 'error', ...IMAGE_HIDES_CURSOR },
-          [
-            h('span', { class: 'aimd-image-feedback', role: 'alert' }, [
-              icon('error', icons),
-              h('span', imageStatusText('error', labels, alt)),
-            ]),
-          ]
+          [feedback('error', labels, alt)]
         );
       };
     },
-  }) as DefineComponent<MarkdownComponentProps>;
+  }) as DefineComponent;
 }
 export const MarkdownImage = createMarkdownImage();

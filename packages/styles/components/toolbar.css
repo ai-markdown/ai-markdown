@@ -14,7 +14,7 @@
 .aimd-toolbar > span:first-child {
   margin-inline-end: auto;
 }
-.aimd-toolbar button {
+:is(.aimd-toolbar, .aimd-diagram) button {
   font: inherit;
   color: inherit;
   cursor: pointer;
@@ -23,11 +23,11 @@
   border-radius: calc(var(--aimd-font-size-root) * 0.25);
   padding: calc(var(--aimd-font-size-root) * 0.2) calc(var(--aimd-font-size-root) * 0.5);
 }
-.aimd-toolbar button:disabled {
+:is(.aimd-toolbar, .aimd-diagram) button:disabled {
   opacity: 0.55;
   cursor: default;
 }
-.aimd-toolbar button:focus-visible {
+:is(.aimd-toolbar, .aimd-diagram) button:focus-visible {
   outline: 2px solid #4a85e8;
   outline-offset: 2px;
 }

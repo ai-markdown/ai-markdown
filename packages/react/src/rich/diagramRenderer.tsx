@@ -1,6 +1,5 @@
 'use client';
-import { themeAttributes } from './themeAttributes';
-import { useAIMarkdownBehaviors, useAIMarkdownTheme } from '@ai-markdown/react';
+import { useAIMarkdownBehaviors } from '@ai-markdown/react';
 import {
   defaultDiagramLabels,
   diagramErrorText,
@@ -11,13 +10,8 @@ import {
 } from '@ai-markdown/core/components';
 import type { MarkdownCodeBlockOptions } from './codeFactory';
 import { useDiagram, DiagramViewport } from './diagram';
-export function createDiagramRenderer(
-  options: MarkdownCodeBlockOptions,
-  defaultEngine?: DiagramEngineLoader,
-  placement: 'standalone' | 'code-block' = 'standalone'
-) {
+export function createDiagramRenderer(options: MarkdownCodeBlockOptions, defaultEngine?: DiagramEngineLoader) {
   return function DiagramRenderer(props: CodeRendererInput) {
-    const theme = useAIMarkdownTheme();
     const group = useAIMarkdownBehaviors().codeBlock as CodeBlockOptions | undefined;
     const engine = options.mermaidEngine ?? group?.mermaidEngine ?? defaultEngine;
     if (!engine) throw new Error('An explicit diagram engine is required');
@@ -34,7 +28,7 @@ export function createDiagramRenderer(
     const labels = resolveLabels(defaultDiagramLabels, options.diagramLabels);
     const waiting = view.kind === 'source' && !loadFailed;
     return (
-      <div className="aimd-diagram" {...(placement === 'standalone' && themeAttributes(theme))} aria-busy={waiting}>
+      <div className="aimd-diagram" aria-busy={waiting}>
         <DiagramViewport className="aimd-diagram-viewport" view={view} />
         {waiting && <p role="status">{props.streaming ? labels.waiting : labels.rendering}</p>}
         {(view.kind === 'error' || loadFailed) && (

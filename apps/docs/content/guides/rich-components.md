@@ -233,7 +233,7 @@ import { MarkdownTable } from '@ai-markdown/react/components/table';
 import '@ai-markdown/styles/components/table.css';
 ```
 
-Each component stylesheet imports the shared tokens. Code, table and image panels use `--aimd-color-border`, `--aimd-color-surface` and `--aimd-color-surface-text`. Each React and Vue rich root sets `data-aimd-color-scheme`, `data-aimd-variant` and inline `--aimd-font-size-root` from context, including under custom typography. The size tokens (`--aimd-spacing-*`, `--aimd-line-height`, and the font-size and heading tokens) are declared only under `[data-aimd-variant='default']`, so an application using its own variant name must declare them on `[data-aimd-variant='<name>']` for the built-in rich components to keep their padding and spacing. The default typography rules also reach elements inside a rich component; each component stylesheet overrides what it needs on its own root. Components shared with Mantine read its resolved React theme. In-flow component dimensions scale with the anchor. The full-screen image viewer keeps its application chrome dimensions.
+Each component stylesheet imports the shared tokens. Code, table and image panels use `--aimd-color-border`, `--aimd-color-surface` and `--aimd-color-surface-text`. Each React and Vue rich root sets `data-aimd-color-scheme`, `data-aimd-variant` and inline `--aimd-font-size-root` from context, including under custom typography. Every variant receives the shared size, spacing and typography tokens. Override only the values that differ on `[data-aimd-variant='compact']` or the selector for your variant. The default typography rules also reach elements inside a rich component; each component stylesheet overrides what it needs on its own root. Components shared with Mantine read its resolved React theme. In-flow component dimensions scale with the anchor. The full-screen image viewer keeps its application chrome dimensions.
 
 A `pre` override owns ordinary fenced code. A separate `code` override still applies to inline code and fallback `pre` structures, but is not automatically composed into the enhanced block. Nonstandard `pre` structures or additional node attributes keep the original rendering intact.
 
@@ -241,23 +241,23 @@ A `pre` override owns ordinary fenced code. A separate `code` override still app
 
 `@ai-markdown/core/components` holds the logic the React, Vue and Mantine components share. It has no framework or DOM types. Use it to write a custom language renderer, to replace one of the supplied components, or to write the components for another framework. `@ai-markdown/core` depends on `@ai-markdown/code-language-detector` for the language helper.
 
-| Task                             | Exports                                                                                           |
-| -------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Read a `pre` node                | `extractCode`, `normalizeRenderers`                                                               |
-| Tell an append from a rewrite    | `extendsCode`                                                                                     |
-| Build a code block               | `createCodeBlockSession`                                                                          |
-| Throttle displayed code          | `nextCodeFrame`, `createCodeFrame`                                                                |
-| Detect an unlabelled language    | `createCodeLanguageTracker`                                                                       |
-| Format JSON                      | `createJsonCompletenessScanner`, `jsonLooksComplete`, `prettyPrintJson`                           |
-| Render a Mermaid diagram         | `createDiagramController`                                                                         |
-| Call Mermaid next to our diagram | `mermaidRenderQueue`, `ensureMermaidInitialized`, `getMermaidMaxTextSize`                         |
-| Export a table                   | `projectTable`, `serializeTable`                                                                  |
-| Render image status              | `ImageStatus`, `isGeneratingImage`, `unfinishedImageStatus`, `imageStatusIcon`, `imageStatusText` |
-| Group images                     | `getImageGallery`                                                                                 |
-| Merge a caller's component map   | `omitUndefined`                                                                                   |
-| Preview an image                 | `createImagePreviewController`, `imageTransformStyle`, `lockImagePreviewScroll`                   |
+| Task                             | Exports                                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------- |
+| Read a `pre` node                | `extractCode`, `normalizeRenderers`                                             |
+| Tell an append from a rewrite    | `extendsCode`                                                                   |
+| Build a code block               | `createCodeBlockSession`                                                        |
+| Throttle displayed code          | `nextCodeFrame`, `createCodeFrame`                                              |
+| Detect an unlabelled language    | `createCodeLanguageTracker`                                                     |
+| Format JSON                      | `createJsonCompletenessScanner`, `jsonLooksComplete`, `prettyPrintJson`         |
+| Render a Mermaid diagram         | `createDiagramController`                                                       |
+| Call Mermaid next to our diagram | `mermaidRenderQueue`, `ensureMermaidInitialized`, `getMermaidMaxTextSize`       |
+| Export a table                   | `projectTable`, `serializeTable`                                                |
+| Render image status              | `ImageStatus`, `isGeneratingImage`, `imageStatusIcon`, `imageStatusText`        |
+| Group images                     | `getImageGallery`                                                               |
+| Merge a caller's component map   | `omitUndefined`                                                                 |
+| Preview an image                 | `createImagePreviewController`, `imageTransformStyle`, `lockImagePreviewScroll` |
 
-An image adapter calls `isGeneratingImage(attrs)` before rendering a thumbnail. When it returns true, take the status from `unfinishedImageStatus(streaming)` (`generating` while the message streams, `error` once it has ended). For `generating`, render the status chip with the icon and text from `imageStatusIcon` and `imageStatusText`; for `error`, render the adapter's failed-image state, as for an image that could not be loaded. Put `data-aimd-cursor="deny"` (`CURSOR_ENTRY_ATTRIBUTE`) on either so that the [streaming cursor](streaming-cursor.md#cursor-entry-for-your-own-elements-370) does not sit after its label. Start image loading when the destination arrives. Give the chip the class `aimd-image-generating` and include `@ai-markdown/styles/image-generating.css` in the adapter's stylesheet to get the supplied look. `@ai-markdown/styles/markdown.css`, `@ai-markdown/styles/components/image.css` (and so `components.css`) and Mantine's `styles.css` already contain it.
+An image adapter calls `isGeneratingImage(attrs)` before rendering a thumbnail. When it returns true, read the message’s `streaming` state. While streaming, render the generating chip. Once streaming ends, render the adapter’s failed-image state, just as for a load error. Put `data-aimd-cursor="deny"` (`CURSOR_ENTRY_ATTRIBUTE`) on either so that the [streaming cursor](streaming-cursor.md#cursor-entry-for-your-own-elements-370) does not sit after its label. Start image loading when the destination arrives. Give the chip the class `aimd-image-generating` and include `@ai-markdown/styles/image-generating.css` in the adapter's stylesheet to get the supplied look. `@ai-markdown/styles/markdown.css`, `@ai-markdown/styles/components/image.css` (and so `components.css`) and Mantine's `styles.css` already contain it.
 
 ### Append or rewrite
 

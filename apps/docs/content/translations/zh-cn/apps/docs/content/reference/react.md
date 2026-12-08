@@ -406,7 +406,7 @@ extendSanitizeSchema((s) => {
 
 ### 内置默认排版组件
 
-内置的 `DefaultTypography` 会渲染一个带有当前变体和配色方案数据属性的 `<div>`：
+`@ai-markdown/react` 导出 `DefaultTypography`。它根据传入的主题 props 渲染一个带有当前变体和配色方案数据属性的 `<div>`：
 
 ```html
 <div
@@ -429,7 +429,7 @@ import '@ai-markdown/styles/markdown.css';
 
 #### 定制 Token 变量
 
-`default` 变体的尺寸与字体均由声明在 `[data-aimd-variant="default"]` 上的 CSS 自定义属性驱动。间距、字号和标题 Token **均锚定在 `--aimd-font-size-root`**（由渲染器根据 `fontSize` prop 注入），因此这些尺寸会随 `fontSize` 等比例缩放；圆角常量、边框宽度和无单位数值遵循其各自的声明。若需定制，可在你自己的样式表中重写任意 Token：
+各变体的尺寸与字体均由声明在 `[data-aimd-variant]` 上的 CSS 自定义属性驱动。间距、字号和标题 Token **均锚定在 `--aimd-font-size-root`**（由渲染器根据 `fontSize` prop 注入），因此这些尺寸会随 `fontSize` 等比例缩放；圆角常量、边框宽度和无单位数值遵循其各自的声明。若需定制，可在你自己的样式表中重写任意 Token：
 
 ```css
 [data-aimd-variant='default'] {
@@ -541,7 +541,7 @@ import '@ai-markdown/styles/markdown.css';
 />;
 ```
 
-默认光标是闪烁的圆点。内容连续五秒没有变动时，圆点会变为旋转的圆环，内容再次变动时恢复为圆点。即使不导入 `@ai-markdown/styles/markdown.css` 或 `@ai-markdown/styles/cursor.css`，圆点和停顿时的圆环也会静态显示。导入任一样式表即可启用动画。
+默认光标是闪烁的圆点。内容连续五秒没有变动时，圆点会变为旋转的圆环，内容再次变动时恢复为圆点。圆点和停顿圆环的动画由 `@ai-markdown/styles/cursor.css` 提供，未加载动画时两者仍然可见。`@ai-markdown/styles/markdown.css` 和 `@ai-markdown/react-mantine/styles.css` 都包含这些动画。
 
 光标必须独立于源文本之外。向 Markdown 源码末尾追加装饰性光标字符会破坏帧与帧之间的纯追加关系，并可能损坏代码或数学公式源码。内置光标采用 DOM 浮层定位，并在代码（行内代码或代码块）、数学公式及图片等不支持的尾部状态下主动隐去；未完成的图片与已完成的图片一样隐藏光标。自定义组件可以通过 [`data-aimd-cursor`](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370) 声明光标能否进入它的元素。
 
@@ -648,6 +648,7 @@ const metadata = useAIMarkdownMetadata<MyMetadata>();
 
 ### 组件
 
+- `DefaultTypography` 根据 `fontSize`、`variant` 和 `colorScheme` 渲染默认排版容器。
 - `AIMarkdownDocuments`：启用跨 chunk 文档协调的可选外层容器
 - `AIMarkdownStreamingCursor`：用于 `streamingCursor` 插槽的内置行内浮层光标
 - `CURSOR_ENTRY_ATTRIBUTE`：属性名 `data-aimd-cursor`；其取值即 `CursorEntry` 类型

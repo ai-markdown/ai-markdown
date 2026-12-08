@@ -5,8 +5,8 @@ import { LabelsOption, LabelsOption as LabelsOption$1, TableLabels, TableLabels 
 export interface MarkdownTableOptions {
     labels?: LabelsOption$1<TableLabels$1> | undefined;
 }
-export declare function createMarkdownTable(options?: MarkdownTableOptions): DefineComponent<MarkdownComponentProps>;
-export declare const MarkdownTable: DefineComponent<MarkdownComponentProps>;
+export declare function createMarkdownTable(options?: MarkdownTableOptions): DefineComponent<Pick<MarkdownComponentProps, 'node'>>;
+export declare const MarkdownTable: DefineComponent<Pick<MarkdownComponentProps, "node">>;
 export type { LabelsOption, TableLabels };
 
 // Relative declaration: dist/types-chunk.d.ts

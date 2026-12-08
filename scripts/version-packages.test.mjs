@@ -20,7 +20,8 @@ const document = (range, version) => peer(range) + inline(version);
 function fixture(version = '3.0.0') {
   const root = mkdtempSync(join(tmpdir(), 'aimd-version-packages-'));
   mkdirSync(join(root, 'scripts'));
-  copyFileSync(resolve('scripts', 'version-packages.mjs'), join(root, 'scripts', 'version-packages.mjs'));
+  for (const script of ['version-packages.mjs', 'release-packages.mjs'])
+    copyFileSync(resolve('scripts', script), join(root, 'scripts', script));
   writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'ai-markdown', version }));
   writeFileSync(join(root, 'README.md'), document(`^${version}`, version));
   const manifests = {

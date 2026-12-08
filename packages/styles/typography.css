@@ -19,7 +19,7 @@
    ruleset on purpose: `:nth-child(… of …)` is Baseline 2023, and a
    comma-joined selector list is non-forgiving — engines without support
    would drop the plain `:last-child` trim along with it. */
-.aimd-typography-root :nth-last-child(1 of :not([data-aimd-streaming-cursor], [data-aimd-tail-kind])) {
+.aimd-typography-root :nth-last-child(1 of :where(:not([data-aimd-streaming-cursor], [data-aimd-tail-kind]))) {
   margin-bottom: 0;
 }
 

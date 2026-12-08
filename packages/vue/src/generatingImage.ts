@@ -3,8 +3,6 @@ import {
   CURSOR_ENTRY_ATTRIBUTE,
   defaultImageLabels,
   imageIconPaths,
-  imageStatusIcon,
-  imageStatusText,
   type CursorEntry,
   type ImageLabels,
 } from '@ai-markdown/core/components';
@@ -17,7 +15,7 @@ export function generatingImage(
   /** Theme markers, when the chip is a themed root of its own. */
   attributes?: Record<string, unknown>
 ) {
-  const label = imageStatusText('generating', labels, alt);
+  const label = labels.generating;
   return h(
     'span',
     {
@@ -45,7 +43,7 @@ export function generatingImage(
             'aria-hidden': 'true',
             focusable: 'false',
           },
-          imageIconPaths[imageStatusIcon('generating')].map((d) => h('path', { d }))
+          imageIconPaths.placeholder.map((d) => h('path', { d }))
         ),
       label,
     ]

@@ -17,7 +17,7 @@ Render accumulated Markdown in React, including streaming responses, GFM, math a
 - Node `>=22.12.0` for server/build consumers.
 - ESM and CJS with TypeScript declarations. Core and engine are exact-version dependencies; applications do not install them separately.
 - KaTeX is an optional peer. Install it directly when importing its stylesheet for math.
-- The stylesheets are in `@ai-markdown/styles`, which is not a dependency of this package. Install it to import the default typography (`@ai-markdown/styles/markdown.css`) or the rich-component styles. The cursor is opt-in in both React and Vue. Pass `streamingCursor={AIMarkdownStreamingCursor}` to show it. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them.
+- The stylesheets are in `@ai-markdown/styles`, which is not a dependency of this package. Install it to import the default typography (`@ai-markdown/styles/markdown.css`) or the rich-component styles. The cursor is opt-in in both React and Vue. Pass `streamingCursor={AIMarkdownStreamingCursor}` to show it. The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation.
 - `<AIMarkdownDocuments>` uses `WeakRef` and `FinalizationRegistry` (ES2021) when the runtime provides them, so a per-document scope resolved by a render that never commits can be garbage collected. On a runtime without them the wrapper keeps strong references instead: scopes are still released when their last chunk unmounts, but a scope resolved only by an abandoned render stays cached until a chunk registers into it and later releases it.
 
 ## Installation
@@ -40,7 +40,7 @@ export function Answer() {
 
 Pass the complete current string as `content`, appending decoded transport text to your application state. `streaming` describes producer state; incremental parsing is enabled separately by default. In a React Server Components application, use a client boundary and import global CSS from the location permitted by your host framework.
 
-The default typography and built-in rich components read the React theme independently. Each root exposes `data-aimd-variant`, `data-aimd-color-scheme` and inline `--aimd-font-size-root`. Match the attributes in application CSS to override the shared tokens, including under custom typography.
+The exported `DefaultTypography` renders its theme props. Built-in rich components read the theme from context. Each root exposes `data-aimd-variant`, `data-aimd-color-scheme` and inline `--aimd-font-size-root`. Match the attributes in application CSS to override the shared tokens, including under custom typography.
 
 ## Documentation
 

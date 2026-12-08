@@ -72,28 +72,40 @@ Two defaults differ from stock `remend`, one overridable and one not:
 
 On frames where remend recognizes an unfinished image and emits its marker, the engine produces an `img` node with the original `alt`, `data-status="generating"`, and no `src`. React and Vue show an image icon beside **Generating…** in a pill. Once the inline image syntax is complete, the image component receives the sanitized `src`, the generating attribute disappears, and the browser can start the download.
 
-The pill depends on `streaming`. While `streaming` is true, an unfinished image is still generating. Once the message has ended, its URL will never arrive, so the pill is gone and the image is one that failed. The default renderer outputs a plain `<img>` with the `alt` and no `src`, which the browser presents like any image it could not load. The rich `MarkdownImage` shows its image box in the failed state, the same one it shows for an image that could not be loaded: the error icon, `labels.loadFailed` with the `alt`, and `role="alert"`. Pass `streaming` whenever content is still arriving; without it an image shows as failed on every frame in which its URL is incomplete. A custom image component receives `data-status="generating"` in both cases and decides with the `streaming` it reads itself (`useAIMarkdownState().streaming` in React and Vue; Vue also passes it as the `streaming` prop).
+The pill depends on `streaming`. While `streaming` is true, an unfinished image is still generating. Once the message has ended, its URL will never arrive, so the pill is gone and the image is one that failed. The default renderer outputs a plain `<img>` with the `alt` and no `src`, which the browser presents like any image it could not load. The rich `MarkdownImage` shows its image box in the failed state, the same one it shows for an image that could not be loaded: the error icon, `labels.loadFailed` with the `alt`, and `role="alert"`. Pass `streaming` whenever content is still arriving; without it an image shows as failed on every frame in which its URL is incomplete. A custom image component receives `data-status="generating"` in both cases and decides with the `streaming` it reads itself (`useAIMarkdownState().streaming` in React and Vue; Vue also passes it to components that declare a `streaming` prop).
 
 A frame ending in `![alt]` can be a valid shortcut reference. It displays as source text when it has no matching definition. A destination with nested parentheses can also display as source text, as in `![a](x(y)`, until the next `)` completes the image. A reference-style image receives its `src` as soon as its definition is valid, even if the next frame extends the URL.
 
 Custom image renderers can handle both generating and complete images. Read the attribute from React props or Vue `attrs`. Both can use `isGeneratingImage` from `@ai-markdown/core/components` to avoid a literal string comparison.
 
 ```tsx
-import AIMarkdown, { type AIMarkdownCustomComponents, createRemendPreprocessor } from '@ai-markdown/react';
+import AIMarkdown, {
+  type AIMarkdownCustomComponents,
+  createRemendPreprocessor,
+  useAIMarkdownState,
+} from '@ai-markdown/react';
 
 const preprocessors = [createRemendPreprocessor()];
 const components: AIMarkdownCustomComponents = {
-  img: ({ node: _node, ...props }) =>
-    props['data-status'] === 'generating' ? (
+  img: function Image({ node: _node, ...props }) {
+    const { streaming } = useAIMarkdownState();
+    if (!('data-status' in props) || props['data-status'] !== 'generating') return <img {...props} />;
+    return streaming ? (
       <span role="status" data-aimd-cursor="deny">
         Generating…
       </span>
     ) : (
-      <img {...props} />
-    ),
+      <img alt={props.alt} />
+    );
+  },
 };
 
-<AIMarkdown content={streamed} contentPreprocessors={preprocessors} customComponents={components} />;
+<AIMarkdown
+  content={streamed}
+  streaming={pending}
+  contentPreprocessors={preprocessors}
+  customComponents={components}
+/>;
 ```
 
 In Vue, an image component can read the attribute from `attrs`.
@@ -101,25 +113,33 @@ In Vue, an image component can read the attribute from `attrs`.
 ```vue
 <script setup>
 import { defineComponent, h } from 'vue';
-import { AIMarkdown, createRemendPreprocessor } from '@ai-markdown/vue';
+import { AIMarkdown, createRemendPreprocessor, useAIMarkdownState } from '@ai-markdown/vue';
 
-defineProps({ streamed: String });
+defineProps({ streamed: String, pending: Boolean });
 const preprocessors = [createRemendPreprocessor()];
 const components = {
   img: defineComponent({
     inheritAttrs: false,
     setup(_, { attrs }) {
-      return () =>
-        attrs['data-status'] === 'generating'
+      const state = useAIMarkdownState();
+      return () => {
+        if (attrs['data-status'] !== 'generating') return h('img', attrs);
+        return state.streaming
           ? h('span', { role: 'status', 'data-aimd-cursor': 'deny' }, 'Generating…')
-          : h('img', attrs);
+          : h('img', { alt: attrs.alt });
+      };
     },
   }),
 };
 </script>
 
 <template>
-  <AIMarkdown :content="streamed" :content-preprocessors="preprocessors" :components="components" />
+  <AIMarkdown
+    :content="streamed"
+    :streaming="pending"
+    :content-preprocessors="preprocessors"
+    :components="components"
+  />
 </template>
 ```
 

@@ -20,14 +20,15 @@ type AIMarkdownVariant = 'default' | (string & {});
 type AIMarkdownColorScheme = 'light' | 'dark' | (string & {});
 interface AIMarkdownTypographyProps extends PropsWithChildren {
     fontSize: string;
-    variant?: AIMarkdownVariant;
-    colorScheme?: AIMarkdownColorScheme;
+    variant: AIMarkdownVariant;
+    colorScheme: AIMarkdownColorScheme;
     style?: CSSProperties;
 }
 type AIMarkdownTypographyComponent = ComponentType<AIMarkdownTypographyProps>;
 interface AIMarkdownExtraStylesProps extends PropsWithChildren {
 }
 type AIMarkdownExtraStylesComponent = ComponentType<AIMarkdownExtraStylesProps>;
+declare const DefaultTypography: import("react").MemoExoticComponent<({ children, style, ...theme }: AIMarkdownTypographyProps) => import("react").JSX.Element>;
 interface AIMarkdownDocumentInfo {
     documentId: string;
     documentIdExplicit: boolean;
@@ -161,4 +162,4 @@ export interface AIMarkdownSmoothStreamProps<TMetadata extends AIMarkdownMetadat
 }
 declare const AIMarkdownSmoothStreamComponent: <TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata>({ smoothPacing, onSmoothDrained, smoothCoordination, smoothWaiting, content, streaming, ...rest }: AIMarkdownSmoothStreamProps<TMetadata>) => import("react").JSX.Element;
 export declare const AIMarkdownSmoothStream: typeof AIMarkdownSmoothStreamComponent;
-export { type AIMDContentPreprocessor, type AIMarkdownAggregate, type AIMarkdownBehaviorGroups, type AIMarkdownBehaviorProps, type AIMarkdownBehaviorsCore, type AIMarkdownColorScheme, type AIMarkdownCustomComponents, type AIMarkdownDocumentInfo, type AIMarkdownDocumentsProps, type AIMarkdownEnginePlugin, type AIMarkdownEnginePluginName, type AIMarkdownExtensionGroups, type AIMarkdownExtraStylesComponent, type AIMarkdownExtraStylesProps, type AIMarkdownMetadata, type AIMarkdownPipelineProps, type AIMarkdownStabilityTable, type AIMarkdownStateCore, type AIMarkdownStateGroups, type AIMarkdownStreamingCursorProps, type AIMarkdownStreamingIndicatorComponent, type AIMarkdownStreamingIndicatorProps, type AIMarkdownThemeInfo, type AIMarkdownThemeProps, type AIMarkdownTypographyComponent, type AIMarkdownTypographyProps, type AIMarkdownVariant, CURSOR_ENTRY_ATTRIBUTE, type ChunkData, type CursorEntry, type FootnoteDef, type IncrementalParseMode, type LinkDef, type RefKind, type RefRecord, type Registry, type RemendPreprocessorOptions, SMOOTH_STREAM_PACING_PRESETS, type SanitizeSchema, type SmoothStreamController, type SmoothStreamOptions, type SmoothStreamPacing, type SmoothStreamPacingParams, type UrlTransform, type UseDocumentSmoothStreamOptions, type UseSmoothStreamOptions, type UseSmoothStreamResult, createRemendPreprocessor, createSmoothStreamController, _default as default, defaultUrlTransform, extendSanitizeSchema, useStableRecord, useStableValue };
+export { type AIMDContentPreprocessor, type AIMarkdownAggregate, type AIMarkdownBehaviorGroups, type AIMarkdownBehaviorProps, type AIMarkdownBehaviorsCore, type AIMarkdownColorScheme, type AIMarkdownCustomComponents, type AIMarkdownDocumentInfo, type AIMarkdownDocumentsProps, type AIMarkdownEnginePlugin, type AIMarkdownEnginePluginName, type AIMarkdownExtensionGroups, type AIMarkdownExtraStylesComponent, type AIMarkdownExtraStylesProps, type AIMarkdownMetadata, type AIMarkdownPipelineProps, type AIMarkdownStabilityTable, type AIMarkdownStateCore, type AIMarkdownStateGroups, type AIMarkdownStreamingCursorProps, type AIMarkdownStreamingIndicatorComponent, type AIMarkdownStreamingIndicatorProps, type AIMarkdownThemeInfo, type AIMarkdownThemeProps, type AIMarkdownTypographyComponent, type AIMarkdownTypographyProps, type AIMarkdownVariant, CURSOR_ENTRY_ATTRIBUTE, type ChunkData, type CursorEntry, DefaultTypography, type FootnoteDef, type IncrementalParseMode, type LinkDef, type RefKind, type RefRecord, type Registry, type RemendPreprocessorOptions, SMOOTH_STREAM_PACING_PRESETS, type SanitizeSchema, type SmoothStreamController, type SmoothStreamOptions, type SmoothStreamPacing, type SmoothStreamPacingParams, type UrlTransform, type UseDocumentSmoothStreamOptions, type UseSmoothStreamOptions, type UseSmoothStreamResult, createRemendPreprocessor, createSmoothStreamController, _default as default, defaultUrlTransform, extendSanitizeSchema, useStableRecord, useStableValue };

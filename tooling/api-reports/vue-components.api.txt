@@ -28,8 +28,8 @@ export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
     renderers?: Readonly<Record<string, Component | false | undefined>> | undefined;
     highlight?: ((code: string, language: string) => VNodeChild) | undefined;
 }
-export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): DefineComponent<MarkdownComponentProps>;
-export declare const MarkdownCodeBlock: DefineComponent<MarkdownComponentProps>;
+export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): DefineComponent<Pick<MarkdownComponentProps, 'node'>>;
+export declare const MarkdownCodeBlock: DefineComponent<Pick<MarkdownComponentProps, "node">>;
 export { type CodeBlockLabels, type CodeBlockOptions$1 as CodeBlockOptions, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput, type LabelsOption$1 as LabelsOption, createPierreHighlightAdapter, resolveCodeHighlightLanguage$1 as resolveCodeHighlightLanguage };
 
 // Relative declaration: dist/code-chunk.d.ts
@@ -40,12 +40,11 @@ export declare function preloadCodeAssets(load?: DiagramEngineLoader): Promise<v
 export interface MarkdownCodeBlockOptions extends MarkdownCodeBlockOptions$1 {
     diagramLabels?: LabelsOption<DiagramLabels> | undefined;
 }
-export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): import("vue").DefineComponent<MarkdownComponentProps>;
-export declare const MarkdownCodeBlock: import("vue").DefineComponent<MarkdownComponentProps>;
+export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): import("vue").DefineComponent<Pick<MarkdownComponentProps, "node">>;
+export declare const MarkdownCodeBlock: import("vue").DefineComponent<Pick<MarkdownComponentProps, "node">>;
 export { type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type DiagramEngineLoader$1 as DiagramEngineLoader, type DiagramLabels$1 as DiagramLabels, createOndineLoader, createPeleLoader, createPierreHighlightAdapter, resolveCodeHighlightLanguage$1 as resolveCodeHighlightLanguage };
 
 // Relative declaration: dist/image-chunk.d.ts
-import { MarkdownComponentProps } from "./types-chunk.js";
 import { Component, DefineComponent, VNodeChild } from "vue";
 import { OptionalInput } from "@ai-markdown/engine";
 import { ImageIconName, ImageIconName as ImageIconName$1, ImageLabels, ImageLabels as ImageLabels$1, ImagePreviewOptions, LabelsOption, LabelsOption as LabelsOption$1 } from "@ai-markdown/core/components";
@@ -57,8 +56,8 @@ export interface MarkdownImageOptions {
     preview?: boolean | MarkdownImagePreviewOptions | undefined;
     labels?: LabelsOption<ImageLabels> | undefined;
 }
-export declare function createMarkdownImage({ icons, group, preview: previewOption, labels: configuredLabels }?: MarkdownImageOptions): DefineComponent<MarkdownComponentProps>;
-export declare const MarkdownImage: DefineComponent<MarkdownComponentProps>;
+export declare function createMarkdownImage({ icons, group, preview: previewOption, labels: configuredLabels }?: MarkdownImageOptions): DefineComponent;
+export declare const MarkdownImage: DefineComponent;
 export type { ImageIconName$1 as ImageIconName, ImageLabels$1 as ImageLabels, LabelsOption$1 as LabelsOption };
 
 // Relative declaration: dist/components/table.d.ts
@@ -68,6 +67,6 @@ import { LabelsOption, LabelsOption as LabelsOption$1, TableLabels, TableLabels 
 export interface MarkdownTableOptions {
     labels?: LabelsOption$1<TableLabels$1> | undefined;
 }
-export declare function createMarkdownTable(options?: MarkdownTableOptions): DefineComponent<MarkdownComponentProps>;
-export declare const MarkdownTable: DefineComponent<MarkdownComponentProps>;
+export declare function createMarkdownTable(options?: MarkdownTableOptions): DefineComponent<Pick<MarkdownComponentProps, 'node'>>;
+export declare const MarkdownTable: DefineComponent<Pick<MarkdownComponentProps, "node">>;
 export type { LabelsOption, TableLabels };

@@ -21,7 +21,7 @@
 
 'use client';
 
-import { useMemo, useState, memo, type ComponentType, type CSSProperties } from 'react';
+import { useMemo, useState, memo, type ComponentType } from 'react';
 import type { IncrementalParseMode } from '@ai-markdown/core';
 import AIMarkdownProvider, { AIMarkdownMetadataProvider } from './context';
 import { AIMDContentPreprocessor } from '@ai-markdown/engine';
@@ -43,6 +43,7 @@ import useStableRecord, { AIMarkdownStabilityPolicy, type AIMarkdownStabilityTab
 import { resolveEngineValues } from './resolveFlatProps';
 import type { AIMarkdownEnginePlugin } from '@ai-markdown/engine';
 import DefaultTypography from './components/typography/Default';
+import { themeAttributes } from './themeAttributes';
 import { useDocumentSmoothStream } from './components/smoothStream/useDocumentSmoothStream';
 import type { SmoothStreamPacing } from '@ai-markdown/engine';
 
@@ -495,8 +496,11 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
   );
 
   // Stabilize the inline style passed to Typography; otherwise its memo wrapper
-  // breaks on every parent render even when the font-size hasn't changed.
-  const typographyStyle = useMemo(() => ({ '--aimd-font-size-root': usedFontSize }) as CSSProperties, [usedFontSize]);
+  // breaks on every parent render even when the theme is unchanged.
+  const typographyStyle = useMemo(
+    () => themeAttributes({ fontSize: usedFontSize, variant: usedVariant, colorScheme: usedColorScheme }).style,
+    [usedFontSize, usedVariant, usedColorScheme]
+  );
 
   // The streaming-cursor slot must be a DOM sibling of the rendered blocks
   // (its shell finds the content root via `parentElement`), so it renders
@@ -535,10 +539,6 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
           fontSize={usedFontSize}
           variant={usedVariant}
           colorScheme={usedColorScheme}
-          // Inject CSS custom properties onto the Typography root element.
-          // --aimd-font-size-root: absolute font-size anchor so inner CSS can
-          //   bypass em-compounding in deeply nested markdown structures.
-          // See AIMarkdownTypographyProps.style JSDoc for the full variable list.
           style={typographyStyle}
         >
           {ExtraStylesSlot ? <ExtraStylesSlot>{contentBody}</ExtraStylesSlot> : contentBody}
@@ -693,6 +693,8 @@ AIMarkdownSmoothStreamMemo.displayName = 'AIMarkdownSmoothStream';
 export const AIMarkdownSmoothStream = AIMarkdownSmoothStreamMemo as typeof AIMarkdownSmoothStreamComponent;
 
 // ── Public API re-exports ───────────────────────────────────────────────────
+
+export { DefaultTypography };
 
 // Types
 export type { AIMDContentPreprocessor };

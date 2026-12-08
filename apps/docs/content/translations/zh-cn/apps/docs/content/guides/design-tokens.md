@@ -10,7 +10,7 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 
 ## 根字号：`--aimd-font-size-root`
 
-所有间距、字号以及标题变量均严格锚定于 `--aimd-font-size-root`，该变量由渲染器根据组件的 `fontSize` prop 自动注入。默认排版变体的变量均定义为 `calc(var(--aimd-font-size-root) * k)` 公式——这意味着**更改 `fontSize` 会按比例联动缩放所有基于根变量计算的尺寸**。
+所有间距、字号以及标题变量均严格锚定于 `--aimd-font-size-root`，该变量由渲染器根据组件的 `fontSize` prop 自动注入。共享尺寸阶梯使用 `calc(var(--aimd-font-size-root) * k)` 公式——这意味着**更改 `fontSize` 会按比例联动缩放所有基于根变量计算的尺寸**。
 
 ```tsx
 <AIMarkdown content={c} fontSize="0.875rem" /> // 约 14px——基于根变量的尺寸随之缩小
@@ -30,10 +30,10 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 
 ## 变量参考
 
-尺寸和字体使用 `:where([data-aimd-variant="default"])`，颜色使用 `:where([data-aimd-color-scheme="light"])` 和 `:where([data-aimd-color-scheme="dark"])`。这些选择器权重为零。用属性选择器直接匹配排版或富组件根元素即可覆盖。默认变体将 `--aimd-font-size-root` 设为 `0.9375rem`，两个适配器都在每个根元素上以行内样式设置解析后的 `fontSize`。尺寸、间距和字体变量只在 `[data-aimd-variant='default']` 下声明；使用自定义变体名时，须在 `[data-aimd-variant='<name>']` 上声明这些变量，否则内置富组件会失去内边距和间距。
+尺寸和字体使用 `:where([data-aimd-variant])`，颜色使用 `:where([data-aimd-color-scheme="light"])` 和 `:where([data-aimd-color-scheme="dark"])`。这些选择器权重为零。用属性选择器直接匹配排版或富组件根元素即可覆盖。共享尺寸规则将 `--aimd-font-size-root` 设为 `0.9375rem`，两个适配器都在每个根元素上以行内样式设置解析后的 `fontSize`。每个变体都使用共享的尺寸、间距和排版变量。在 `[data-aimd-variant='compact']` 或其他变体对应的选择器中，只需覆盖要调整的值。
 
 ```css
-[data-aimd-variant='default'] {
+[data-aimd-variant='compact'] {
   --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.2);
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5);
   --aimd-font-weight-strong: 600;
@@ -117,7 +117,7 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 
 | 变量名称                       | 默认取值                    | 使用此变量的元素                           |
 | :----------------------------- | :-------------------------- | :----------------------------------------- |
-| `--aimd-line-height`           | `1.55`                      | 正文段落与代码块的基础行高                 |
+| `--aimd-line-height`           | `1.55`                      | 正文行高；`code` 和 `kbd` 继承父元素的行高 |
 | `--aimd-radius-sm`             | `0.25rem`                   | 代码块、键盘按键与引用块的圆角弧度         |
 | `--aimd-font-family-monospace` | 系统等宽字体栈              | `<code>`、`<pre>`                          |
 | `--aimd-font-family-headings`  | `initial`（使用继承的字体） | 所有标题（覆盖此项可使标题字体区别于正文） |

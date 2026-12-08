@@ -1,4 +1,4 @@
-import { Fragment, h, isVNode, cloneVNode, type VNodeChild, type Slots } from 'vue';
+import { camelize, Fragment, h, isVNode, cloneVNode, type VNodeChild, type Slots } from 'vue';
 import type { Element, Root, RootContent } from 'hast';
 import { isGeneratingImage } from '@ai-markdown/core/components';
 import { generatingImage } from './generatingImage';
@@ -76,9 +76,9 @@ function collectDeclared(source: unknown, into: Set<string>, seen: Set<object>):
   if (options.__asyncResolved) collectDeclared(options.__asyncResolved, into, seen);
   const props = options.props;
   if (Array.isArray(props)) {
-    for (const name of props) if (typeof name === 'string') into.add(name);
+    for (const name of props) if (typeof name === 'string') into.add(camelize(name));
   } else if (props && typeof props === 'object') {
-    for (const name of Object.keys(props)) into.add(name);
+    for (const name of Object.keys(props)) into.add(camelize(name));
   }
   collectDeclared(options.extends, into, seen);
   if (Array.isArray(options.mixins)) for (const mixin of options.mixins) collectDeclared(mixin, into, seen);

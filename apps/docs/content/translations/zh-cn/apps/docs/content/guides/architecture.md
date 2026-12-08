@@ -52,14 +52,14 @@
 
 每一层均承担单一且有严密规范的独立职责：
 
-| 架构分层                       | 核心职责                                                                                                                                |
-| :----------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
-| `<AIMarkdown>`                 | 单点平铺 props（Flat-prop）解析，合并官方默认配置；调度内容预处理流水线；维系稳定性防火墙（Stability firewall）                         |
-| `<AIMarkdownMetadataProvider>` | 将用户自定义的不透明业务数据与渲染层 Context 彻底物理隔离                                                                               |
-| `<AIMarkdownProvider>`         | 承载已解析的 document / state / theme / behaviors 数据载荷（四个独立 Context；state 与 behaviors 支持向上合并外层累加式 Provider 分组） |
-| `<Typography>`                 | 注入 font-family、基准 font-size 与主题类名；通过 `style` 行内注入 `--aimd-*` CSS 自定义属性变量                                        |
-| `<ExtraStyles>`                | 可选的局部 CSS 作用域包装器（Mantine 集成借助此层注入基于 em 的变量覆盖）                                                               |
-| `<AIMarkdownContent>`          | 深度定制的内置 react-markdown 流水线 + 块级缓存 + 跨 chunk 占位符动态解析                                                               |
+| 架构分层                       | 核心职责                                                                                                                                        |
+| :----------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<AIMarkdown>`                 | 单点平铺 props（Flat-prop）解析，合并官方默认配置；调度内容预处理流水线；维系稳定性防火墙（Stability firewall）                                 |
+| `<AIMarkdownMetadataProvider>` | 将用户自定义的不透明业务数据与渲染层 Context 彻底物理隔离                                                                                       |
+| `<AIMarkdownProvider>`         | 承载已解析的 document / state / theme / behaviors 数据载荷（四个独立 Context；state 与 behaviors 支持向上合并外层累加式 Provider 分组）         |
+| `<Typography>`                 | 默认容器 `div.aimd-typography-root` 设置 `data-aimd-variant`、`data-aimd-color-scheme`，并以行内样式设置 `font-size` 和 `--aimd-font-size-root` |
+| `<ExtraStyles>`                | 可选的局部 CSS 作用域包装器（Mantine 集成借助此层注入基于 em 的变量覆盖）                                                                       |
+| `<AIMarkdownContent>`          | 深度定制的内置 react-markdown 流水线 + 块级缓存 + 跨 chunk 占位符动态解析                                                                       |
 
 ---
 

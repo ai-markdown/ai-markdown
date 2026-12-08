@@ -22,7 +22,7 @@ export interface AIMarkdownStreamingIndicatorProps {
   /** Measured character dimensions in local pixels. */
   height: number;
   width: number;
-  /** Timestamp of the latest content mutation on the performance clock. */
+  /** Performance timestamp when the indicator appeared or content last changed. */
   lastMutationAt: number;
 }
 
@@ -63,7 +63,6 @@ const DefaultStreamingIndicator = defineComponent({
       return h(
         'span',
         {
-          class: 'aimd-cursor-indicator',
           'data-aimd-streaming-indicator': state,
           style: {
             display: 'block',
@@ -169,31 +168,11 @@ export const AIMarkdownStreamingCursor = defineComponent({
       // Follow only the actual trailing branch. A code/math/image tail hides
       // the cursor rather than pointing at an earlier paragraph.
       let node: Node | undefined = target;
-      const safe = new Set([
-        'DIV',
-        'P',
-        'SPAN',
-        'STRONG',
-        'EM',
-        'DEL',
-        'MARK',
-        'A',
-        'BLOCKQUOTE',
-        'UL',
-        'OL',
-        'LI',
-        'H1',
-        'H2',
-        'H3',
-        'H4',
-        'H5',
-        'H6',
-      ]);
       while (node?.nodeType === Node.ELEMENT_NODE) {
         const element = node as Element;
         // The content root is where the walk starts, not an element it
         // decides to enter: only the elements below the root are asked.
-        if (element !== root && !cursorMayEnter(element, safe)) return hide();
+        if (element !== root && !cursorMayEnter(element)) return hide();
         node = [...element.childNodes].reverse().find((child) => {
           if (child === marker || child.nodeType === Node.COMMENT_NODE) return false;
           if (child.nodeType === Node.TEXT_NODE) return !!child.textContent?.trim();
@@ -223,13 +202,13 @@ export const AIMarkdownStreamingCursor = defineComponent({
       positioned.style.left = rtl ? 'auto' : '0px';
       positioned.style.right = rtl ? '0px' : 'auto';
       positioned.style.transform = `translate(${x}px, ${(rect.top - box.top) / scale}px)`;
+      if (!height.value) lastMutationAt.value = performance.now();
       width.value = Math.round(rect.width / scale);
       height.value = Math.round(rect.height / scale);
     }
     onMounted(() => {
       root = shell.value?.parentElement ?? null;
       if (!root) return;
-      lastMutationAt.value = performance.now();
       mutation = new MutationObserver((records) => {
         if (records.every((record) => shell.value?.contains(record.target))) return;
         lastMutationAt.value = performance.now();

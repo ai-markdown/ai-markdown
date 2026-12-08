@@ -24,7 +24,7 @@ const meta: ReactMeta = {
         component: [
           '`fontSize` accepts any CSS length (a bare number is read as pixels) and is',
           'written straight onto the typography root as `--aimd-font-size-root`. Because',
-          'the default variant defines every spacing, heading, and body size as a',
+          'the shared scale defines every spacing, heading, and body size as a',
           'multiple of that anchor, one prop rescales the entire document rather than',
           'just its body text.',
           '',
@@ -45,7 +45,7 @@ export default meta;
 /**
  * The same document at three sizes. Only `fontSize` differs between the
  * panels — the heading scale, the vertical rhythm, the code-span size, and
- * the blockquote inset all follow from it, because the default variant holds
+ * the blockquote inset all follow from it, because the shared scale holds
  * no absolute lengths.
  *
  * The middle panel passes nothing, so it shows the built-in default of
@@ -124,7 +124,7 @@ export const ColorSchemes: ReactStory = {
  * theme to switch to.
  *
  * The renderer writes the value to `data-aimd-variant` on each themed root.
- * Define size tokens under `[data-aimd-variant="mine"]` for `variant="mine"`.
+ * Override individual size tokens under `[data-aimd-variant="mine"]` for `variant="mine"`.
  *
  * Replacing the wrapper element rather than its tokens is a different job —
  * that is the `Typography` prop, covered in the custom typography guide.

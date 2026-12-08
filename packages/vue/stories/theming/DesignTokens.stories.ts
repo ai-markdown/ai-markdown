@@ -18,7 +18,7 @@ export default {
     docs: {
       description: {
         component:
-          'Override the shared CSS variables on a themed root. The default variant derives its heading and spacing scale from the instance font size.',
+          'Override the shared CSS variables on a themed root. Every variant derives its heading and spacing scale from the instance font size.',
       },
     },
   },

@@ -16,8 +16,8 @@ React 使用 `Typography` 和 `ExtraStyles`，Vue 使用 `:typography` 与 `:ext
 interface AIMarkdownTypographyProps {
   children?: React.ReactNode;
   fontSize: string; // 已解析的值（如 '0.9375rem'）
-  variant?: AIMarkdownVariant; // 'default' | string
-  colorScheme?: AIMarkdownColorScheme; // 'light' | 'dark' | string
+  variant: AIMarkdownVariant; // 'default' | string
+  colorScheme: AIMarkdownColorScheme; // 'light' | 'dark' | string
   style?: React.CSSProperties; // React 渲染器注入的 CSS 自定义属性
 }
 ```
@@ -141,7 +141,7 @@ const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, fontS
 
 ## 通过属性实现多套排版变体
 
-内置的 `DefaultTypography` 将 `variant` 和 `colorScheme` 作为数据属性直接挂载在 `<div className="aimd-typography-root">` 上：
+`@ai-markdown/react` 导出的 `DefaultTypography` 将 `variant` 和 `colorScheme` 作为数据属性直接挂载在 `<div className="aimd-typography-root">` 上：
 
 ```html
 <div
@@ -340,7 +340,7 @@ Typography root
 
 ## 在自定义包装器中复用官方默认样式表
 
-保留 `aimd-typography-root` 类即可使用默认的元素规则。变体和配色属性选择共享变量，合并行内 `style` 即可传递字号。自定义排版可以使用自己的元素规则。React 内置富组件始终各自从主题上下文读取这三项。
+保留 `aimd-typography-root` 类即可使用默认的元素规则。变体和配色属性选择共享变量，合并行内 `style` 即可传递字号。自定义排版可以使用自己的元素规则。React 和 Vue 的内置富组件始终各自从主题上下文读取这三项。
 
 ```tsx
 const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
@@ -356,6 +356,6 @@ const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSiz
 );
 ```
 
-自定义变体名称仅会激活你自己编写的 CSS 规则，它不会凭空自动合成一套新的设计 Token 尺寸阶梯。尺寸变量（`--aimd-spacing-*`、`--aimd-line-height` 以及字号和标题变量）只在 `[data-aimd-variant='default']` 下声明，因此使用自定义变体名的应用须在 `[data-aimd-variant='<name>']` 上同样声明这些变量，内置富组件才能保留内边距和间距。同理，自定义配色方案字符串也需要配套提供对应的颜色样式规则。在验证自定义包装器时，请使用包含嵌套列表、内含代码块的引用块、标题内数学公式以及处于流式结尾阶段的综合测试用例；这些复杂场景能够精准暴露出纯文本测试中不易察觉的样式继承与子元素布局隐患。
+每个变体都使用共享的尺寸、间距和排版变量。在 `[data-aimd-variant='compact']` 或其他变体对应的选择器中，只需覆盖要调整的值。自定义配色方案字符串也需要配套提供对应的颜色样式规则。在验证自定义包装器时，请使用包含嵌套列表、内含代码块的引用块、标题内数学公式以及处于流式结尾阶段的综合测试用例；这些复杂场景能够精准暴露出纯文本测试中不易察觉的样式继承与子元素布局隐患。
 
 底层实现代码参考：[`defs.ts`](../../../../packages/react/src/defs.ts)、[`Default.tsx`](../../../../packages/react/src/components/typography/Default.tsx) 以及 [`index.tsx`](../../../../packages/react/src/index.tsx) 中的 `contentBody` 组合逻辑。

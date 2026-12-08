@@ -242,7 +242,7 @@ Default `ExtraStyles` wrapper. Renders a `<div className="aimd-mantine-extra-sty
 - Heading, list, paragraph, blockquote, and inline-code spacing tuned for AI-generated markdown
 - Definition list layout
 
-Activated by importing `@ai-markdown/react-mantine/styles.css` in your app entry. Pass a custom `ExtraStyles` prop to bypass these defaults.
+Import `@ai-markdown/react-mantine/styles.css` in your app entry. Pass a custom `ExtraStyles` prop to replace the typography styles wrapper. The stylesheet also includes the streaming cursor animation and generating-image chip styles.
 
 ## Code Block Rendering
 

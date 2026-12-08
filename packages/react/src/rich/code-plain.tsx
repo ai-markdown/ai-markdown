@@ -1,5 +1,5 @@
 'use client';
-import { themeAttributes } from './themeAttributes';
+import { themeAttributes } from '../themeAttributes';
 import {
   Component,
   useMemo,

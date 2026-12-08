@@ -1,4 +1,5 @@
 @import '../tokens.css';
+@import './toolbar.css';
 
 .aimd-diagram {
   color: var(--aimd-color-surface-text);
@@ -6,15 +7,6 @@
   font-size: var(--aimd-font-size-root);
   line-height: var(--aimd-line-height);
   padding: var(--aimd-spacing-md);
-}
-.aimd-diagram button {
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  background: transparent;
-  border: 1px solid currentColor;
-  border-radius: calc(var(--aimd-font-size-root) * 0.25);
-  padding: calc(var(--aimd-font-size-root) * 0.2) calc(var(--aimd-font-size-root) * 0.5);
 }
 .aimd-diagram-viewport {
   overflow: auto;

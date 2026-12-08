@@ -46,7 +46,7 @@ export interface AIMarkdownStreamingIndicatorProps {
    * cursors (e.g. `▍`) can use it to align with the character cell.
    */
   width: number;
-  /** Timestamp of the most recent content mutation (`performance.now()` basis). */
+  /** Performance timestamp when the indicator appeared or content last changed. */
   lastMutationAt: number;
 }
 
@@ -158,7 +158,6 @@ function DefaultStreamingIndicator({ height, lastMutationAt }: AIMarkdownStreami
   };
   return (
     <span
-      className="aimd-cursor-indicator"
       data-aimd-streaming-indicator={state}
       style={{
         display: 'block',

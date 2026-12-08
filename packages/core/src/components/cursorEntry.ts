@@ -34,16 +34,52 @@ export interface CursorEntryElement {
   classList: { contains(name: string): boolean };
 }
 
-/**
- * @param element - The element the walk has reached.
- * @param safeTags - The adapter's allowlist, as upper-case tag names.
- */
-export function cursorMayEnter(element: CursorEntryElement, safeTags: ReadonlySet<string>): boolean {
+const SAFE_CONTAINERS = new Set([
+  // Block containers
+  'P',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'UL',
+  'OL',
+  'LI',
+  'DL',
+  'DT',
+  'DD',
+  'TABLE',
+  'THEAD',
+  'TBODY',
+  'TFOOT',
+  'TR',
+  'TD',
+  'TH',
+  'BLOCKQUOTE',
+  // Inline containers
+  'A',
+  'EM',
+  'STRONG',
+  'B',
+  'I',
+  'S',
+  'U',
+  'DEL',
+  'INS',
+  'MARK',
+  'SUB',
+  'SUP',
+  'SMALL',
+  'SPAN',
+]);
+
+export function cursorMayEnter(element: CursorEntryElement): boolean {
   const declared = element.getAttribute(CURSOR_ENTRY_ATTRIBUTE);
   if (declared === 'allow') return true;
   if (declared === 'deny') return false;
   return (
-    safeTags.has(element.tagName) &&
+    SAFE_CONTAINERS.has(element.tagName) &&
     !element.classList.contains('katex') &&
     !element.classList.contains('katex-display')
   );

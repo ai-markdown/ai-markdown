@@ -2,7 +2,7 @@ import { expect } from 'vitest';
 
 /** Check the static rendering in both adapters without loading any CSS. */
 export function expectIndicator(shell: Element, state: 'streaming' | 'stalled') {
-  const indicator = shell.querySelector<HTMLElement>('.aimd-cursor-indicator')!;
+  const indicator = shell.querySelector<HTMLElement>('[data-aimd-streaming-indicator]')!;
   expect(indicator.tagName).toBe('SPAN');
   expect(indicator.dataset.aimdStreamingIndicator).toBe(state);
   expect(indicator.style).toMatchObject({ width: '13px', height: '9px', marginTop: '6px' });

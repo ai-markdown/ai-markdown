@@ -3,8 +3,6 @@ import {
   CURSOR_ENTRY_ATTRIBUTE,
   defaultImageLabels,
   imageIconPaths,
-  imageStatusIcon,
-  imageStatusText,
   type CursorEntry,
   type ImageLabels,
 } from '@ai-markdown/core/components';
@@ -23,7 +21,7 @@ export function GeneratingImage({
   style?: CSSProperties;
   [marker: `data-${string}`]: string;
 }) {
-  const label = imageStatusText('generating', labels, alt);
+  const label = labels.generating;
   return (
     // An image tail hides the streaming cursor; so does its placeholder.
     <span
@@ -47,7 +45,7 @@ export function GeneratingImage({
           aria-hidden="true"
           focusable="false"
         >
-          {imageIconPaths[imageStatusIcon('generating')].map((d) => (
+          {imageIconPaths.placeholder.map((d) => (
             <path key={d} d={d} />
           ))}
         </svg>

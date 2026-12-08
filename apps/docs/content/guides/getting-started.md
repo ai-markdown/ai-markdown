@@ -74,7 +74,7 @@ Follow the [Mantine quick start](react-mantine-quick-start.md) for installation,
 | Retain orphan references       | Renderer prop and document-provider policy                        | Renderer prop (default `false`) and `AIMarkdownDocuments` policy (default `true`) |
 | Toggle rendered block cache    | `blockMemo` prop                                                  | No `blockMemo` prop                                                               |
 
-Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them.
+The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation.
 
 Both adapters enable incremental parsing by default on the client. Both accept `enginePlugins`, `contentPreprocessors`, `sanitizeSchema` and `urlTransform`, but share only the documented contracts, not every prop or default. Keep plugin arrays and policy objects stable until configuration changes. Selecting plugins replaces the enabled set; it does not append arbitrary remark plugins.
 
