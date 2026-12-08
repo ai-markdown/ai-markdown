@@ -72,8 +72,7 @@ function mount(children: () => ReturnType<typeof h>[]): { app: App; root: HTMLEl
   const host = document.createElement('div');
   document.body.appendChild(host);
   const app = createApp({
-    render: () =>
-      h('div', { class: 'aimd-vue', style: { position: 'relative' } }, [...children(), h(AIMarkdownStreamingCursor)]),
+    render: () => h('article', [...children(), h(AIMarkdownStreamingCursor)]),
   });
   app.mount(host);
   const root = host.firstElementChild as HTMLElement;
@@ -112,6 +111,42 @@ describe('AIMarkdownStreamingCursor', () => {
       app.unmount();
       expect(vi.getTimerCount()).toBe(0);
       vi.useRealTimers();
+    }
+  });
+  it('positions the holder relative to its own wrapper under an unpositioned custom shell', async () => {
+    Object.defineProperty(Range.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => [new DOMRect(20, 40, 8, 16)],
+    });
+    const typography = defineComponent({
+      props: ['fontSize', 'variant', 'colorScheme'],
+      setup:
+        (_, { slots }) =>
+        () =>
+          h('article', slots.default?.()),
+    });
+    const host = document.createElement('div');
+    const app = createApp(AIMarkdown, {
+      content: 'Hello',
+      typography,
+      streaming: true,
+      streamingCursor: AIMarkdownStreamingCursor,
+    });
+    app.mount(host);
+    try {
+      const shell = host.querySelector('article')!;
+      const wrapper = shell.querySelector<HTMLElement>('[data-aimd-streaming-cursor]')!;
+      vi.spyOn(wrapper, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 100, 240, 0));
+      runFrames();
+      await nextTick();
+      const holder = wrapper.firstElementChild as HTMLElement;
+      expect(shell.style.position).toBe('');
+      expect(wrapper.style.position).toBe('relative');
+      expect(wrapper.style.height).toBe('0px');
+      expect(holder.style.position).toBe('absolute');
+      expect(holder.style.transform).toBe('translate(22px, -60px)');
+    } finally {
+      app.unmount();
     }
   });
   it('supplies the measured character and mutation clock to a bound custom indicator', async () => {

@@ -1,7 +1,8 @@
+import { ThemedMarkdown } from './_shared/themed';
 import { h, nextTick, ref } from 'vue';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, within, waitFor } from 'storybook/test';
-import AIMarkdown from '../src';
+
 import { SHOWCASE } from '@ai-markdown/storybook-kit/common/corpus';
 const meta: Meta = {
   title: 'Performance Lab/DOM Update',
@@ -49,7 +50,7 @@ export const CorpusCommit: StoryObj = {
                 'Run the measurement to render the shared corpus and inspect its DOM commit time.'
               )
             : null,
-          h(AIMarkdown, { content: source.value }),
+          h(ThemedMarkdown, { content: source.value }),
         ]);
     },
   }),

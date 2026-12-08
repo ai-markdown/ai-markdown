@@ -1,8 +1,9 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { DEFINITION_LIST_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { h, ref } from 'vue';
-import AIMarkdown, { defaultEnginePlugins } from '../../src';
+import { defaultEnginePlugins } from '../../src';
 const meta: Meta = {
   title: 'QA/Plugin Swap Refresh',
   tags: ['qa'],
@@ -32,7 +33,7 @@ export const DefinitionPluginSwitch: Story = {
             },
             'Toggle definitions'
           ),
-          h(AIMarkdown, { content: DEFINITION_LIST_DOC, enginePlugins: enabled.value ? defaultEnginePlugins : [] }),
+          h(ThemedMarkdown, { content: DEFINITION_LIST_DOC, enginePlugins: enabled.value ? defaultEnginePlugins : [] }),
         ]);
     },
   }),

@@ -211,7 +211,13 @@ props 契约规范：
 
 ### 可访问性
 
-两个框架都为光标设置 `aria-hidden`。在流式渲染期间，Vue 会在渲染器的根元素上设置 `aria-busy="true"`。在 React 中，可以在消息容器上设置 `aria-busy`，向辅助技术传达相同的状态。
+两个框架都为光标设置 `aria-hidden`。在应用自己的消息容器上设置 `aria-busy`，向辅助技术传达流式状态。
+
+```vue
+<div :aria-busy="!done">
+  <AIMarkdown :content="content" :streaming="!done" :streaming-cursor="AIMarkdownStreamingCursor" />
+</div>
+```
 
 ```tsx
 <div aria-busy={!done}>

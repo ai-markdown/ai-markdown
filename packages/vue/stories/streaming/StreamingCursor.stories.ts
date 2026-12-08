@@ -1,8 +1,9 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { CODE, EMPHASIS, MATH } from '@ai-markdown/storybook-kit/common/corpus';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { defineComponent, h, ref } from 'vue';
-import AIMarkdown, { AIMarkdownStreamingCursor, type AIMarkdownStreamingIndicatorProps } from '../../src';
+import { AIMarkdownStreamingCursor, type AIMarkdownStreamingIndicatorProps } from '../../src';
 const meta: Meta = {
   title: 'Streaming/Streaming Cursor',
   tags: ['autodocs'],
@@ -20,7 +21,7 @@ type Story = StoryObj;
 export const DefaultIndicator: Story = {
   render: () => ({
     setup: () => () =>
-      h(AIMarkdown, { content: EMPHASIS, streaming: true, streamingCursor: AIMarkdownStreamingCursor }),
+      h(ThemedMarkdown, { content: EMPHASIS, streaming: true, streamingCursor: AIMarkdownStreamingCursor }),
   }),
   play: async ({ canvasElement }) => {
     const dot = await waitFor(() => {
@@ -92,7 +93,7 @@ export const CursorTailKinds: Story = {
             },
             'Finish'
           ),
-          h(AIMarkdown, { content: source.value, streaming: streaming.value, streamingCursor: BarCursor }),
+          h(ThemedMarkdown, { content: source.value, streaming: streaming.value, streamingCursor: BarCursor }),
         ]);
     },
   }),

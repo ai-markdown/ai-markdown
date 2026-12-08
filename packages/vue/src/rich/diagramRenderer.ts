@@ -1,3 +1,4 @@
+import { useAIMarkdownTheme } from '../context';
 import { themeAttributes } from './themeAttributes';
 import { computed, defineComponent, h } from 'vue';
 import {
@@ -17,19 +18,20 @@ export function createDiagramRenderer(
   if (!load) throw new Error('An explicit diagram engine is required');
   return defineComponent({
     name: 'MermaidRenderer',
+    inheritAttrs: false,
     props: {
       code: { type: String, required: true },
-      colorScheme: String,
       streaming: Boolean,
       active: Boolean,
       resetKey: { type: String, required: true },
       language: String,
     },
     setup(props) {
+      const theme = useAIMarkdownTheme();
       const { state, retry } = useDiagram(
         computed(() => ({
           ...props,
-          colorScheme: props.colorScheme === 'dark' ? 'dark' : 'light',
+          colorScheme: theme.colorScheme === 'dark' ? 'dark' : 'light',
           intervalMs: options.mermaidIntervalMs,
           load,
           fallback: (options.mermaidFallback ?? true) && load !== defaultEngine ? defaultEngine : undefined,
@@ -43,7 +45,7 @@ export function createDiagramRenderer(
           'div',
           {
             class: 'aimd-diagram',
-            ...(placement === 'standalone' && themeAttributes(props.colorScheme)),
+            ...(placement === 'standalone' && themeAttributes(theme)),
             'aria-busy': waiting,
           },
           [

@@ -14,7 +14,7 @@ pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
 <script setup lang="ts">
 import { ref } from 'vue';
 import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 
 const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
@@ -25,9 +25,9 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 </template>
 ```
 
-Pass the complete accumulated string as `content`. Your application owns transport framing, cancellation and retries. The Vue base stylesheet supplies code and table layout. The cursor is opt-in in both React and Vue. In Vue, pass `:streaming-cursor="AIMarkdownStreamingCursor"` to show the default indicator while streaming. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them. KaTeX CSS is separate.
+Pass the complete accumulated string as `content`. Your application owns transport framing, cancellation and retries. React and Vue share the default typography and design tokens. The cursor is opt-in in both React and Vue. In Vue, pass `:streaming-cursor="AIMarkdownStreamingCursor"` to show the default indicator while streaming. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them. KaTeX CSS is separate.
 
-Vue uses `components` and named element slots for customization. It has no React context hooks, `blockMemo` prop, React typography variants or Mantine integration. Nuxt-specific packaging and KeepAlive/Suspense combinations require separate integration coverage.
+Vue uses `components` and named element slots for customization. Nested components can read the theme, streaming state and metadata with setup composables. Nuxt-specific packaging and KeepAlive/Suspense combinations require separate integration coverage.
 
 ## Choose your next task
 

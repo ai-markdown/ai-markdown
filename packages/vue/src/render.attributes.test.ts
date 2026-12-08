@@ -119,9 +119,9 @@ async function same(content: string, tag: string, extra: Record<string, unknown>
 
 it('renders the rich generating status during SSR before mounting an image', async () => {
   const ended = { contentPreprocessors: [createRemendPreprocessor()] };
-  const options = { ...ended, streaming: true };
+  const options = { ...ended, streaming: true, colorScheme: 'dark' };
   const partial = '![diagram](/fig';
-  const react = reactSSR(partial, { ...options, colorScheme: 'dark', customComponents: { img: ReactMarkdownImage } });
+  const react = reactSSR(partial, { ...options, customComponents: { img: ReactMarkdownImage } });
   const vue = await vueSSR(partial, { ...options, components: { img: VueMarkdownImage } });
   for (const html of [react, vue]) {
     expect(html).toMatch(
@@ -140,7 +140,7 @@ it('renders the rich generating status during SSR before mounting an image', asy
     expect(html).not.toContain('<img');
   }
   expect(react).toMatch(/class="aimd-image"[^>]*data-aimd-color-scheme="dark"/);
-  expect(vue).toMatch(/class="aimd-image"[^>]*data-aimd-color-scheme="light"/);
+  expect(vue).toMatch(/class="aimd-image"[^>]*data-aimd-color-scheme="dark"/);
 });
 
 it.each([

@@ -1,8 +1,9 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { EMPHASIS } from '@ai-markdown/storybook-kit/common/corpus';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, waitFor } from 'storybook/test';
 import { h } from 'vue';
-import AIMarkdown from '../../src';
+
 const meta: Meta = {
   title: 'Customization/Content Preprocessors',
   tags: ['autodocs'],
@@ -19,7 +20,8 @@ export default meta;
 type Story = StoryObj;
 export const Preprocessors: Story = {
   render: () => ({
-    setup: () => () => h(AIMarkdown, { content: EMPHASIS, contentPreprocessors: [(source) => source.toUpperCase()] }),
+    setup: () => () =>
+      h(ThemedMarkdown, { content: EMPHASIS, contentPreprocessors: [(source) => source.toUpperCase()] }),
   }),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.textContent).toContain('INLINE-EMPHASIS'));

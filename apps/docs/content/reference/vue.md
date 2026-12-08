@@ -1,8 +1,8 @@
 # Vue reference
 
-Vue 3 Markdown rendering built on the framework-independent `@ai-markdown/core` and `@ai-markdown/engine`. This package supplies real Vue VNodes, server rendering and hydration, scoped document references, component/slot customization, smooth streaming and a measured streaming cursor. It replaces the earlier private lifecycle prototype.
+Vue 3 Markdown rendering built on the framework-independent `@ai-markdown/core` and `@ai-markdown/engine`. The adapter renders Vue VNodes with server rendering and hydration, shared theme tokens, replaceable typography, scoped document references, component and slot customization, smooth streaming and a measured streaming cursor.
 
-**Stable since `3.0.0`.** Vue ships on the same release train and uses the same shared engine and core as React. Its first prerelease was `3.0.0-beta.2`; beta.1 did not include Vue.
+Vue and React ship on the same release train and share the engine, core and styles packages.
 
 ## Requirements and dependencies
 
@@ -19,7 +19,7 @@ Install the stable release:
 pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
 ```
 
-See [Getting started](https://ai-markdown.github.io/docs/guides/getting-started/) for the package map and React/Vue API differences. The Vue package exposes its helpers from the root; it has no `/plugins` entry or React typography variants.
+See [Getting started](https://ai-markdown.github.io/docs/guides/getting-started/) for the package map and React/Vue API differences. The Vue package exposes its helpers from the root; it has no `/plugins` entry.
 
 ## Minimal component
 
@@ -27,7 +27,7 @@ See [Getting started](https://ai-markdown.github.io/docs/guides/getting-started/
 <script setup lang="ts">
 import { ref } from 'vue';
 import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 
 const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
@@ -40,7 +40,7 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 
 Pass the **complete accumulated Markdown string**. Append decoded network data to your application state; the renderer does not own Fetch, SSE framing, UTF-8 decoding, cancellation or retries. Replacing the string is supported and invalidates retained parsing when necessary. `streaming` controls UI state; it is not the switch that enables incremental parsing.
 
-`styles.css` provides a small base stylesheet, including code overflow and tables. It is optional when the application supplies its own presentation. KaTeX CSS is separate. The renderer never uses `v-html` or `innerHTML` to insert the Markdown result.
+Import `@ai-markdown/styles/markdown.css` for design tokens, default typography and cursor animation. Import KaTeX CSS separately for math.
 
 ## Component props
 
@@ -49,7 +49,12 @@ Pass the **complete accumulated Markdown string**. Append decoded network data t
 | `content`                  | Required                 | Complete current source string                                                                                                                                                                                             |
 | `documentId`               | Vue `useId()`            | Explicit IDs coordinate only inside `AIMarkdownDocuments`; generated IDs stay standalone                                                                                                                                   |
 | `documentIndex`            | Mount order              | Optional ordering hint for the reference registry; supply it for reordered/remounted logical chunks                                                                                                                        |
-| `streaming`                | `false`                  | Passed to custom components and element slots, controls cursor and `aria-busy`                                                                                                                                             |
+| `fontSize`                 | `0.9375rem`              | CSS length or number in pixels. Empty string and null use the default.                                                                                                                                                     |
+| `variant`                  | `default`                | Open typography variant name                                                                                                                                                                                               |
+| `colorScheme`              | `light`                  | Open scheme name. The stylesheet includes light and dark.                                                                                                                                                                  |
+| `typography`               | `DefaultTypography`      | Component receiving the three resolved theme props and the default slot                                                                                                                                                    |
+| `extraStyles`              | —                        | Component wrapping the default slot inside the typography shell                                                                                                                                                            |
+| `streaming`                | `false`                  | Passed to custom components and element slots, controls cursor visibility                                                                                                                                                  |
 | `incrementalParse`         | `true`                   | Uses verified retained-prefix parsing in the browser; a server render uses the full pipeline. `'conservative'` drops the optimistic strategies (see the React `incrementalParse` prop); `false` parses every frame in full |
 | `preserveOrphanReferences` | `false` standalone       | Preserve unreferenced footnote definitions; inside `AIMarkdownDocuments` the wrapper's policy wins over this prop, see [below](#multiple-chunks-in-one-document)                                                           |
 | `enginePlugins`            | All five shipped plugins | Sealed catalog selection; membership changes, canonical ordering does not                                                                                                                                                  |
@@ -60,7 +65,9 @@ Pass the **complete accumulated Markdown string**. Append decoded network data t
 | `metadata`                 | `undefined`              | Application-owned value passed to mapped components and scoped element slots                                                                                                                                               |
 | `streamingCursor`          | —                        | Component to mount while streaming. Pass `AIMarkdownStreamingCursor` or a shell bound to a custom indicator.                                                                                                               |
 
-Root attributes such as `class`, `id` and `style` fall through to the wrapper. The wrapper establishes a relative positioning context for the cursor. Supplying a different `position` style can change that geometry.
+`DefaultTypography` renders `div.aimd-typography-root`. The renderer passes the inline `--aimd-font-size-root`, `class` and `style` through to a single-root typography component. A multi-root shell or one with `inheritAttrs: false` can bind `$attrs` to its chosen element. Keep the rendered blocks and cursor together in the default slot. The cursor provides its own positioning wrapper.
+
+Call `useAIMarkdownTheme()` and `useAIMarkdownState()` in a descendant’s setup. Read `theme.fontSize`, `theme.variant`, `theme.colorScheme` and `state.streaming` from the returned read-only objects. `useAIMarkdownMetadata<T>()` returns a read-only computed ref to the current metadata prop (`undefined` when omitted). Read `metadata.value` in script. All three composables throw outside an `AIMarkdown` instance.
 
 ## Custom Vue components and slots
 
@@ -228,9 +235,9 @@ The shell accepts an `indicator` component of type `AIMarkdownStreamingIndicator
 
 ## API and distribution
 
-The root exports `AIMarkdown` (also default), `AIMarkdownDocuments`, `AIMarkdownSmoothStream`, `AIMarkdownStreamingCursor`, `useSmoothStream`, `useDocumentSmoothStream` and `useAIMarkdownDocument`, plus their prop/context/input types, and `CURSOR_ENTRY_ATTRIBUTE` with its `CursorEntry` type. It re-exports the sealed plugin catalog, LaTeX/remend preprocessor factories, schema extension and default URL policy. See the [checked public declaration](../../../../tooling/api-reports/vue.api.txt) for exact names and signatures.
+The root exports `AIMarkdown` (also default), `AIMarkdownDocuments`, `AIMarkdownSmoothStream`, `AIMarkdownStreamingCursor`, `DefaultTypography`, `useSmoothStream`, `useDocumentSmoothStream`, `useAIMarkdownDocument`, `useAIMarkdownTheme`, `useAIMarkdownState` and `useAIMarkdownMetadata`, plus their prop/context/input types, and `CURSOR_ENTRY_ATTRIBUTE` with its `CursorEntry` type. It re-exports the sealed plugin catalog, LaTeX/remend preprocessor factories, schema extension and default URL policy. See the [checked public declaration](../../../../tooling/api-reports/vue.api.txt) for exact names and signatures.
 
-ESM and CJS each have development and production entries, with matching declaration files. Vue, core and engine remain external. There is no React peer, React context or `use client` directive. The public package exposes its root, its stylesheet, the optional `components` entries (see [code blocks, diagrams, images and tables](../guides/rich-components.md)) and `package.json`; lifecycle helpers and the HAST converter are implementation details. The adapter shares the core pipeline sessions and contribution preparation with React but not its block planner or per-block render cache: each frame's HAST is converted to VNodes whole and Vue's patcher diffs the result.
+ESM and CJS each have development and production entries, with matching declaration files. Vue, core and engine remain external. There is no React peer, React context or `use client` directive. The public package exposes its root, the optional `components` entries (see [code blocks, diagrams, images and tables](../guides/rich-components.md)) and `package.json`; lifecycle helpers and the HAST converter are implementation details. The adapter shares the core pipeline sessions and contribution preparation with React but not its block planner or per-block render cache: each frame's HAST is converted to VNodes whole and Vue's patcher diffs the result.
 
 ## Verification and scope
 
@@ -254,9 +261,9 @@ Run `pnpm storybook:vue` from the repository root. The development launcher reso
 
 The chapter names and order follow the React catalog. Start with **Streaming/Streaming Basics**, then **Incremental Parsing**, **Smooth Streaming**, **Streaming Cursor**, **Turn Taking** and **Error Recovery** for the corresponding lifecycle contracts. **Documents/Cross-Chunk Coordination** covers late definitions and repeated footnotes; **Definition Lifecycle** covers updates and isolation. **Basics/Engine Plugins** demonstrates reactive plugin selection. **Customization/Custom Components** and **Metadata** cover mapping, scoped slots and context; **URL Sanitization**, **Content Preprocessors** and **Orphan References** cover output policies. Each chapter includes usage notes and browser assertions; relevant examples expose editable Controls.
 
-The Vue code, table and image factories accept a `colorScheme` string or getter. Their roots use `data-aimd-color-scheme` and `data-aimd-variant="default"`. Their stylesheets import the shared tokens, including the CSS default font-size anchor of `0.9375rem`.
+The typography shell and rich components read the same instance theme. Each rich root sets `data-aimd-variant`, `data-aimd-color-scheme` and inline `--aimd-font-size-root`, including under custom typography.
 
-React typography wrappers, extra-style registries, context factories, Mantine widgets and render profiling remain separate. The Vue Introduction explains those boundaries; the shared catalog guide maps all common chapters and records renamed Vue story URLs.
+Explore **Customization/Theming** for examples of both wrappers and the shared tokens.
 
 General examples read corpus excerpts. Cross-chunk and plugin syntax fixtures remain purpose-built to isolate their contracts. See the [catalog guide](https://ai-markdown.github.io/docs/guides/storybook/) for comparable React examples and run `pnpm test:storybook:vue` to verify the Vue stories in Chromium.
 

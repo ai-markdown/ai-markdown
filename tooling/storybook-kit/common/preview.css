@@ -43,7 +43,7 @@
 }
 /* Native demo controls only: never restyle controls inside rendered Markdown
    or Mantine's components. Inline styles still own specialized controls. */
-.aimd-story-body :where(button:not([class])):not(:where(.aimd-typography-root *, .aimd-vue *, [class*='mantine-'] *)) {
+.aimd-story-body :where(button:not([class])):not(:where(.aimd-typography-root *, [class*='mantine-'] *)) {
   background: var(--catalog-surface);
   color: var(--catalog-text);
   border: 1px solid var(--catalog-border);
@@ -56,8 +56,7 @@
   margin: 0 8px 12px 0;
   cursor: pointer;
 }
-.aimd-story-body
-  :where(button:not([class])):not(:where(.aimd-typography-root *, .aimd-vue *, [class*='mantine-'] *)):hover {
+.aimd-story-body :where(button:not([class])):not(:where(.aimd-typography-root *, [class*='mantine-'] *)):hover {
   border-color: var(--catalog-accent);
 }
 .aimd-story :where(button, input, select, textarea, a):focus-visible,
@@ -69,7 +68,7 @@
   cursor: default;
   opacity: 0.6;
 }
-.aimd-story-body :where(output):not(:where(.aimd-typography-root *, .aimd-vue *)) {
+.aimd-story-body :where(output):not(:where(.aimd-typography-root *)) {
   display: inline-block;
   color: var(--catalog-muted);
   background: var(--catalog-background);

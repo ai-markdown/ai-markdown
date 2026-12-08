@@ -1,4 +1,14 @@
-import { computed, defineComponent, h, onMounted, shallowRef, useId, type DefineComponent, type PropType } from 'vue';
+import {
+  computed,
+  defineComponent,
+  h,
+  onMounted,
+  shallowRef,
+  useId,
+  type Component,
+  type DefineComponent,
+  type PropType,
+} from 'vue';
 import {
   isEnginePlugin,
   createIncrementalLatexPreprocessor,
@@ -10,6 +20,8 @@ import {
   isFootnoteSection,
   type RegistryController,
 } from '@ai-markdown/engine';
+import { DefaultTypography } from './typography';
+import { provideMarkdownContext } from './context';
 import { provideDocumentInfo, useDocumentScope } from './documents';
 import { useMarkdownChunk } from './useMarkdownChunk';
 import { deriveTailSignal } from '@ai-markdown/core';
@@ -23,6 +35,11 @@ export const markdownProps = {
   documentId: String,
   documentIndex: Number,
   streaming: Boolean,
+  fontSize: [Number, String] as PropType<string | number>,
+  variant: String,
+  colorScheme: String,
+  typography: [Object, Function] as PropType<NonNullable<AIMarkdownProps['typography']>>,
+  extraStyles: [Object, Function] as PropType<NonNullable<AIMarkdownProps['extraStyles']>>,
   // Boolean before String: a bare `incremental-parse` attribute casts to true.
   incrementalParse: {
     type: [Boolean, String] as PropType<NonNullable<AIMarkdownProps['incrementalParse']>>,
@@ -49,6 +66,7 @@ export const AIMarkdown = defineComponent({
   name: 'AIMarkdown',
   props: markdownProps,
   setup(props, { slots }) {
+    const theme = provideMarkdownContext(props);
     const renderBody = createTreeRenderer();
     const scope = useDocumentScope();
     const id = useId();
@@ -170,10 +188,12 @@ export const AIMarkdown = defineComponent({
           })
         );
       if (cursor) children.push(h(cursor));
+      const Typography: Component = props.typography ?? DefaultTypography;
+      const ExtraStyles = props.extraStyles;
       return h(
-        'div',
-        { class: 'aimd-vue', style: { position: 'relative' }, 'aria-busy': props.streaming ? 'true' : undefined },
-        children
+        Typography,
+        { ...theme, style: { '--aimd-font-size-root': theme.fontSize } },
+        { default: () => (ExtraStyles ? h(ExtraStyles, null, { default: () => children }) : children) }
       );
     };
   },

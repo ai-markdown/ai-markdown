@@ -1,5 +1,6 @@
 import { createApp, h, shallowRef, nextTick } from 'vue';
 import { AIMarkdown, AIMarkdownDocuments } from '@ai-markdown/vue';
+// Resolved by run.mjs against the revision being measured.
 import '@ai-markdown/bench-style';
 import { install } from './workload.mjs';
 

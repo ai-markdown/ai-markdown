@@ -84,15 +84,9 @@ try {
     for (const adapter of ['react', 'vue']) {
       const packageDir = resolve(path, `packages/${adapter}`);
       const manifest = JSON.parse(readFileSync(resolve(packageDir, 'package.json')));
-      // The stylesheet each revision ships for this adapter. React's default
-      // typography moved from its own dist to the stylesheet package.
       const shared = resolve(path, 'packages/styles/markdown.css');
-      const style =
-        adapter === 'vue'
-          ? resolve(packageDir, 'dist/styles.css')
-          : existsSync(shared)
-            ? shared
-            : resolve(packageDir, 'dist/typography/default.css');
+      const legacy = resolve(packageDir, adapter === 'vue' ? 'dist/styles.css' : 'dist/typography/default.css');
+      const style = existsSync(shared) && (adapter === 'react' || !existsSync(legacy)) ? shared : legacy;
       const result = await build({
         entryPoints: [resolve(here, `${adapter}.mjs`)],
         bundle: true,

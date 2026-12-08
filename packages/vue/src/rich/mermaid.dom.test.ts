@@ -102,6 +102,25 @@ test('uses an optional engine without rendering through Mermaid', async () => {
   expect(mermaidMock.renders).toEqual([]);
 });
 
+test('an existing diagram updates its palette when the enclosing scheme changes', async () => {
+  const colorScheme = ref('sepia');
+  const pre = createMarkdownCodeBlock({
+    mermaidEngine: createPeleLoader(async () => ({ render: () => ({ svg: '<svg></svg>', type: 'flowchart' }) })),
+  });
+  const scope = (container = document.createElement('div'));
+  app = createApp({
+    render: () =>
+      h(AIMarkdown, { content: fence('graph LR; A-->B;'), colorScheme: colorScheme.value, components: { pre } }),
+  });
+  app.mount(scope);
+  await settle();
+  const palette = () => scope.querySelector<SVGElement>('.aimd-diagram svg')?.style.colorScheme;
+  expect(palette()).toBe('light');
+  colorScheme.value = 'dark';
+  await settle();
+  expect(palette()).toBe('dark');
+});
+
 test('false disables the diagram and leaves ordinary source controls', async () => {
   await mount(fence('graph LR; A-->B;'), false, createMarkdownCodeBlock({ mermaidEngine: false }));
   expect(container?.querySelector('.aimd-diagram')).toBeNull();

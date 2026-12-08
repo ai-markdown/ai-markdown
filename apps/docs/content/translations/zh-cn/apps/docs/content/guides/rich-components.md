@@ -64,7 +64,7 @@ Vue 从 `@ai-markdown/vue/components/code` 导出同名工厂，语言渲染器�
 
 渲染器接收 `code`、`language`、文档级 `streaming`、`colorScheme`、`active` 和不透明的 `resetKey`。追加源码保留组件实例，替换源码会切换代次。自定义异步渲染器需要在停用、代次变化和卸载时取消或使旧任务失效；组件渲染异常会回退源码，但自行启动的 Promise 仍需自行处理错误。`documentId` 变化时，自带的代码块也会开始新的代次，所以同一位置上的另一篇文档不会被当成追加。两篇文档的 id 和内容都完全相同时，请用不同的 Markdown key 重建生命周期。
 
-中性组件默认配置为 `defaultExpanded: true`、`autoDetectUnknownLanguage: true`、`highlightIntervalMs: 50`、`mermaidIntervalMs: 300`、`formatJson: false`、`expandNestedJson: false`。React 的优先级是工厂显式选项、既有 `codeBlock` 行为分组、默认值；分组传输仍按整组替换。Vue 通过工厂配置，`colorScheme` 接受 `'light'`、`'dark'` 或响应式 getter。仅修改 CSS 不会自动改变 Mermaid 图表主题。
+中性组件默认配置为 `defaultExpanded: true`、`autoDetectUnknownLanguage: true`、`highlightIntervalMs: 50`、`mermaidIntervalMs: 300`、`formatJson: false`、`expandNestedJson: false`。React 的优先级是工厂显式选项、既有 `codeBlock` 行为分组、默认值；分组传输仍按整组替换。Vue 从外层 `AIMarkdown` 读取 `colorScheme`。仅修改 CSS 不会自动改变 Mermaid 图表主题。
 
 没有标注语言的代码块在流式输出过程中就会检测语言。`streaming` 描述的是整个文档，并不表示某个围栏已经闭合，所以代码块的文本连续 300 毫秒没有变化时，就按已完成判定并显示语言，即使文档的其余部分还在输出。文本被替换后检测重新开始。
 
@@ -159,7 +159,7 @@ const AppImage = createMarkdownImage({
 
 导入可选的组件样式表（`@ai-markdown/styles/components/image.css` 或 `components.css`）即可使用自带的全屏预览布局，也可以为 `.aimd-image-preview-*` 提供等效样式。
 
-可选样式表提供 `.aimd-image`、`.aimd-image-cover`、`.aimd-image-feedback` 和 `.aimd-image-icon`。流式图片的地址尚未完整时，SSR 就会输出包裹胶囊的 `.aimd-image[data-status="generating"]`；消息不再流式之后则是 `data-status="error"`。胶囊本身是 `.aimd-image-generating`；它的规则随默认排版 `@ai-markdown/styles/markdown.css`、Vue 的 `styles.css` 和 Mantine 的 `styles.css` 一起提供，所以不导入可选样式表也有样式，并且它读取 `--aimd-color-border`、`--aimd-color-surface` 和 `--aimd-color-surface-text`，回退值由文字颜色推导。地址完整后，已挂载的缩略图在同一个类上标记 `loading`、`ready` 或 `error`。业务样式可以直接覆盖这些选择器，不需要包裹 Markdown 组件。
+可选样式表提供 `.aimd-image`、`.aimd-image-cover`、`.aimd-image-feedback` 和 `.aimd-image-icon`。流式图片的地址尚未完整时，SSR 就会输出包裹胶囊的 `.aimd-image[data-status="generating"]`；消息不再流式之后则是 `data-status="error"`。胶囊本身是 `.aimd-image-generating`；它的规则随默认排版 `@ai-markdown/styles/markdown.css` 和 Mantine 的 `styles.css` 一起提供，所以不导入可选样式表也有样式，并且它读取 `--aimd-color-border`、`--aimd-color-surface` 和 `--aimd-color-surface-text`，回退值由文字颜色推导。地址完整后，已挂载的缩略图在同一个类上标记 `loading`、`ready` 或 `error`。业务样式可以直接覆盖这些选择器，不需要包裹 Markdown 组件。
 
 <span id="table-export"></span>
 
@@ -247,7 +247,7 @@ import { MarkdownTable } from '@ai-markdown/react/components/table';
 import '@ai-markdown/styles/components/table.css';
 ```
 
-每份组件样式表都导入共享的 `tokens.css`。代码、表格和图片面板使用 `--aimd-color-border`、`--aimd-color-surface` 和 `--aimd-color-surface-text`。React 富组件在根元素上设置主题上下文中的 `data-aimd-color-scheme`、`data-aimd-variant` 和行内 `--aimd-font-size-root`，在自定义排版中也能使用这些变量。Mantine 复用的组件读取解析后的 React 主题。Vue 代码、表格和图片工厂的 `colorScheme` 接受字符串或返回字符串的函数，默认值为 `light`。Vue 的根元素使用 `default` 变体，根字号由 CSS 提供。组件内的尺寸随根字号缩放，全屏图片预览使用固定的界面尺寸。
+每份组件样式表都导入共享的 `tokens.css`。代码、表格和图片面板使用 `--aimd-color-border`、`--aimd-color-surface` 和 `--aimd-color-surface-text`。React 和 Vue 富组件在根元素上设置主题上下文中的 `data-aimd-color-scheme`、`data-aimd-variant` 和行内 `--aimd-font-size-root`，在自定义排版中也能使用这些变量。Mantine 复用的组件读取解析后的 React 主题。组件内的尺寸随根字号缩放，全屏图片预览使用固定的界面尺寸。
 
 `pre` 注册项负责普通围栏代码；单独的 `code` 注册项仍用于行内代码和回退的非标准 pre 结构，不会自动组合进增强代码块。带额外节点属性或非标准子结构的 pre 保留原来的渲染结果。
 
@@ -273,7 +273,7 @@ import '@ai-markdown/styles/components/table.css';
 | 合并调用方的组件映射       | `omitUndefined`                                                                                   |
 | 预览图片                   | `createImagePreviewController`、`imageTransformStyle`、`lockImagePreviewScroll`                   |
 
-图片适配器在渲染缩略图前调用 `isGeneratingImage(attrs)`。返回 true 时，先用 `unfinishedImageStatus(streaming)` 取得状态（消息流式期间为 `generating`，结束后为 `error`），再用 `imageStatusIcon` 和 `imageStatusText` 取得图标与文案并渲染状态胶囊，并在胶囊上加 `data-aimd-cursor="deny"`（`CURSOR_ENTRY_ATTRIBUTE`），让[流式光标](streaming-cursor.md#cursor-entry-for-your-own-elements-370)不会停在其文案之后。地址到达后开始加载图片。给胶囊加上 `aimd-image-generating` 类，并在适配器的样式表中引入 `@ai-markdown/styles/image-generating.css`，即可得到自带的外观。`@ai-markdown/styles/markdown.css`、`@ai-markdown/styles/components/image.css`（因而也包括 `components.css`）、Vue 的 `styles.css` 和 Mantine 的 `styles.css` 已经包含它。
+图片适配器在渲染缩略图前调用 `isGeneratingImage(attrs)`。返回 true 时，先用 `unfinishedImageStatus(streaming)` 取得状态（消息流式期间为 `generating`，结束后为 `error`），再用 `imageStatusIcon` 和 `imageStatusText` 取得图标与文案并渲染状态胶囊，并在胶囊上加 `data-aimd-cursor="deny"`（`CURSOR_ENTRY_ATTRIBUTE`），让[流式光标](streaming-cursor.md#cursor-entry-for-your-own-elements-370)不会停在其文案之后。地址到达后开始加载图片。给胶囊加上 `aimd-image-generating` 类，并在适配器的样式表中引入 `@ai-markdown/styles/image-generating.css`，即可得到自带的外观。`@ai-markdown/styles/markdown.css`、`@ai-markdown/styles/components/image.css`（因而也包括 `components.css`） 和 Mantine 的 `styles.css` 已经包含它。
 
 <span id="append-or-rewrite"></span>
 

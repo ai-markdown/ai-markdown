@@ -123,7 +123,7 @@ const components = {
 </template>
 ```
 
-For built-in loading and error feedback, register `MarkdownImage` from the adapter’s `/components/image` entry and import `@ai-markdown/styles/components/image.css`. To translate the chip, register `createMarkdownImage({ labels: { generating: '生成中…' } })` as the image component. Its `placeholder` icon option also applies during generation. The rich component exposes `.aimd-image[data-status="generating"]` during SSR. The default pill is `.aimd-image-generating`, styled by `@ai-markdown/styles/image-generating.css`, which `@ai-markdown/styles/markdown.css`, `@ai-markdown/styles/components/image.css` and the Vue and Mantine `styles.css` include.
+For built-in loading and error feedback, register `MarkdownImage` from the adapter’s `/components/image` entry and import `@ai-markdown/styles/components/image.css`. To translate the chip, register `createMarkdownImage({ labels: { generating: '生成中…' } })` as the image component. Its `placeholder` icon option also applies during generation. The rich component exposes `.aimd-image[data-status="generating"]` during SSR. The default pill is `.aimd-image-generating`, styled by `@ai-markdown/styles/image-generating.css`, which `@ai-markdown/styles/markdown.css`, `@ai-markdown/styles/components/image.css` and Mantine’s `styles.css` include.
 
 The marker travels as `data-status` through the sanitizer. A `sanitizeSchema` that is not derived with `extendSanitizeSchema`, or that replaces the `img` allowlist, drops it, and an unfinished frame then renders an `img` without `src`.
 

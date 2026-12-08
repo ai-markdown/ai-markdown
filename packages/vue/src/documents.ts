@@ -80,10 +80,6 @@ export function useAIMarkdownDocument(): AIMarkdownDocumentInfo {
   if (!info) throw new Error('useAIMarkdownDocument must be called inside <AIMarkdown>.');
   return info;
 }
-/** For the supplied components, which also render outside a Markdown instance in tests and stories. */
-export function useOptionalAIMarkdownDocument(): AIMarkdownDocumentInfo | undefined {
-  return inject(documentInfo, undefined);
-}
 /** Scope registries to one Vue component tree. Only explicitly named chunks coordinate. */
 export const AIMarkdownDocuments = defineComponent({
   name: 'AIMarkdownDocuments',

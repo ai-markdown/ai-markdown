@@ -13,7 +13,6 @@ export declare function useCodeHighlight(input: ComputedRef<CodeHighlightInput>)
 };
 export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
     renderers?: Readonly<Record<string, Component | false | undefined>> | undefined;
-    colorScheme?: string | (() => string) | undefined;
     highlight?: ((code: string, language: string) => VNodeChild) | undefined;
 }
 export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): DefineComponent<MarkdownComponentProps>;

@@ -1,6 +1,6 @@
 # CJK Typography
 
-Parsing and Pangu behavior come from engine and apply to both adapters. Typography variants and tokens below are React-specific; Vue uses its base stylesheet and application CSS, and exports `pangu` from its root. See the [Vue guide](../reference/vue.md#minimal-component) and [package setup](getting-started.md).
+React and Vue share parsing, Pangu spacing, typography variants and CSS tokens. Vue exports `pangu` from its root.
 
 CJK rendering combines three separate concerns: recognizing Markdown delimiters beside Chinese, Japanese, or Korean punctuation; adding optional spaces at mixed-script boundaries; and laying out the result with an appropriate font and line height. The library supplies parser extensions and default typography, while your application chooses language, fonts, and editorial spacing policy.
 

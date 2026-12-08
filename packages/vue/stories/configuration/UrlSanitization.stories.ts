@@ -1,10 +1,11 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { ComparisonPanel } from '@ai-markdown/storybook-kit/vue/layouts';
 import { LINKS } from '@ai-markdown/storybook-kit/common/corpus';
 import { URL_SCHEMES_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, waitFor } from 'storybook/test';
 import { h } from 'vue';
-import AIMarkdown, { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '../../src';
+import { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '../../src';
 const meta: Meta = {
   title: 'Customization/URL Sanitization',
   tags: ['autodocs'],
@@ -22,7 +23,7 @@ type Story = StoryObj;
 export const LinkPolicy: Story = {
   render: () => ({
     setup: () => () =>
-      h(AIMarkdown, {
+      h(ThemedMarkdown, {
         content: LINKS.replace('[](https://example.test/c)', '[Example C](https://example.test/c)'),
         urlTransform: (url) => (url.startsWith('https:') ? url : undefined),
       }),
@@ -33,7 +34,7 @@ export const LinkPolicy: Story = {
   },
 };
 export const UnsafeURLs: Story = {
-  render: () => ({ setup: () => () => h(AIMarkdown, { content: URL_SCHEMES_DOC }) }),
+  render: () => ({ setup: () => () => h(ThemedMarkdown, { content: URL_SCHEMES_DOC }) }),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('p')).not.toBeNull());
     for (const a of canvasElement.querySelectorAll('[href], [src]'))
@@ -63,7 +64,11 @@ export const AllowCustomScheme: Story = {
           { label: 'URL transform only' },
           {
             default: () =>
-              h(AIMarkdown, { content: URL_SCHEMES_DOC, urlTransform: allowAppUrl, 'data-url-policy': 'transform' }),
+              h(ThemedMarkdown, {
+                content: URL_SCHEMES_DOC,
+                urlTransform: allowAppUrl,
+                'data-url-policy': 'transform',
+              }),
           }
         ),
         h(
@@ -71,7 +76,7 @@ export const AllowCustomScheme: Story = {
           { label: 'URL transform and schema' },
           {
             default: () =>
-              h(AIMarkdown, {
+              h(ThemedMarkdown, {
                 content: URL_SCHEMES_DOC,
                 urlTransform: allowAppUrl,
                 sanitizeSchema: appSchema,

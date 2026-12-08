@@ -13,7 +13,6 @@ const sources = {
   '@ai-markdown/react/plugins': 'packages/react/src/plugins/index.ts',
   '@ai-markdown/react-mantine': 'packages/react-mantine/src/index.tsx',
   '@ai-markdown/vue': 'packages/vue/src/index.ts',
-  '@ai-markdown/vue/styles.css': 'packages/vue/src/styles.css',
   '@ai-markdown/react/components': 'packages/react/src/rich/index.ts',
   '@ai-markdown/react/components/code': 'packages/react/src/rich/code.ts',
   '@ai-markdown/react/components/code/plain': 'packages/react/src/rich/code-plain.tsx',

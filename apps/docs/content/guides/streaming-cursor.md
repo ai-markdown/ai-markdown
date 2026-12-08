@@ -194,7 +194,13 @@ Contract semantics:
 
 ### Accessibility
 
-The cursor is `aria-hidden` in both frameworks. Vue sets `aria-busy="true"` on the renderer root while streaming. In React, set `aria-busy` on the message container to communicate the same state to assistive technology.
+The cursor is `aria-hidden` in both frameworks. Set `aria-busy` on your application’s message container to communicate streaming activity to assistive technology.
+
+```vue
+<div :aria-busy="!done">
+  <AIMarkdown :content="content" :streaming="!done" :streaming-cursor="AIMarkdownStreamingCursor" />
+</div>
+```
 
 ```tsx
 <div aria-busy={!done}>

@@ -1,3 +1,4 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { sampleReplay } from '../_shared/sampleReplay';
 import { MATH_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
@@ -8,7 +9,7 @@ const meta: Meta = {
   title: 'Basics/Math',
   tags: ['autodocs'],
   component: AIMarkdown,
-  render: (args) => ({ setup: () => () => h(AIMarkdown, { ...args, content: args.content ?? '' }) }),
+  render: (args) => ({ setup: () => () => h(ThemedMarkdown, { ...args, content: args.content ?? '' }) }),
   argTypes: { content: { control: 'text' } },
   parameters: {
     docs: {
@@ -42,10 +43,12 @@ export const StreamingMath: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Replay sample' }));
-    await waitFor(() => expect(canvasElement.querySelector('.aimd-vue')?.textContent?.length).toBeGreaterThan(0));
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.aimd-typography-root')?.textContent?.length).toBeGreaterThan(0)
+    );
     await userEvent.click(canvas.getByRole('button', { name: 'Complete sample' }));
     await waitFor(() => expect(canvasElement.querySelector('.katex')).not.toBeNull());
-    await waitFor(() => expect(canvasElement.querySelector('[aria-busy="true"]')).toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-aimd-streaming-cursor]')).toBeNull());
     expect(Array.from(canvasElement.querySelectorAll('.katex annotation')).at(-1)?.textContent?.trim()).toBe(
       MATH_DOC.split('$$').at(-2)?.trim()
     );

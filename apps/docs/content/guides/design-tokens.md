@@ -1,6 +1,6 @@
 # CSS design tokens
 
-The default React typography and the React and Vue rich components share `@ai-markdown/styles/tokens.css`. Each component stylesheet imports the tokens it uses. Vue’s base typography and Mantine’s typography have their own styles.
+The default typography and rich components in React and Vue share `@ai-markdown/styles/tokens.css`. Each rich-component stylesheet imports these tokens. Mantine supplies its own typography.
 
 Use the shared tokens to adjust spacing, text sizes, headings, colors and math. Default prose rules start at `.aimd-typography-root` and stop at the next themed root.
 
@@ -8,11 +8,16 @@ Most dimensions derive from the instance's `fontSize`. That makes a compact mess
 
 ## Token anchor: `--aimd-font-size-root`
 
-All spacing, font-size, and heading tokens are anchored to `--aimd-font-size-root`, which the React renderer injects from the `fontSize` prop. The default variant's tokens are defined as `calc(var(--aimd-font-size-root) * k)` — meaning **changing `fontSize` scales the dimensions expressed through the root token**.
+All spacing, font-size, and heading tokens are anchored to `--aimd-font-size-root`, which each renderer injects from the `fontSize` prop. The default variant's tokens are defined as `calc(var(--aimd-font-size-root) * k)` — meaning **changing `fontSize` scales the dimensions expressed through the root token**.
 
 ```tsx
 <AIMarkdown content={c} fontSize="0.875rem" /> // 14px-ish — root-token dimensions scale down
 <AIMarkdown content={c} fontSize="1.125rem" /> // 18px-ish — root-token dimensions scale up
+```
+
+```vue
+<AIMarkdown :content="c" font-size="0.875rem" />
+<AIMarkdown :content="c" :font-size="18" color-scheme="dark" />
 ```
 
 You only need to override individual tokens when you want non-proportional changes (e.g. tighter spacing without smaller text, larger H1 without bigger body, etc.).
@@ -21,7 +26,7 @@ You only need to override individual tokens when you want non-proportional chang
 
 ## Complete token reference
 
-Sizes and fonts use `:where([data-aimd-variant="default"])`. Colors use `:where([data-aimd-color-scheme="light"])` and `:where([data-aimd-color-scheme="dark"])`. All three selectors have zero specificity. Match the attribute on the typography or component root to override its tokens. The default variant sets `--aimd-font-size-root` to `0.9375rem`. React sets the resolved `fontSize` inline on each root.
+Sizes and fonts use `:where([data-aimd-variant="default"])`. Colors use `:where([data-aimd-color-scheme="light"])` and `:where([data-aimd-color-scheme="dark"])`. All three selectors have zero specificity. Match the attribute on the typography or component root to override its tokens. The default variant sets `--aimd-font-size-root` to `0.9375rem`. Both adapters set the resolved `fontSize` inline on each root.
 
 ```css
 [data-aimd-variant='default'] {
@@ -312,6 +317,6 @@ The light scheme resets its body text token with `initial`. The typography rule 
 4. Check computed values for a heading, a table cell, inline code, and KaTeX in a blockquote.
 5. Check both schemes, including a nested renderer on a host with the opposite scheme.
 
-The root variable is supplied as an inline style. A normal stylesheet declaration will lose to that inline value immediately, not only after the next React render. Custom wrappers must forward `style` to preserve it. See [custom typography](custom-typography.md) for the wrapper and Fragment contracts.
+The inline font-size anchor takes precedence over ordinary stylesheet declarations. In React, forward `style` to the root. Vue forwards the style to a single-root shell automatically. For a multi-root shell, bind `$attrs` to the intended root. See [custom typography](custom-typography.md).
 
 The maintained sources are [`tokens.css`](../../../../packages/styles/tokens.css) for the tokens and [`typography.css`](../../../../packages/styles/typography.css) for the element rules that consume them. Token tables describe the current defaults in `tokens.css`; they do not promise that every generated or caller-supplied component consumes every token.

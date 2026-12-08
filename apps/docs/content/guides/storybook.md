@@ -13,7 +13,7 @@ pnpm storybook
 
 The composition entry opens at `http://localhost:6006`, React at `http://localhost:6007`, and Vue at `http://localhost:6008`. The combined command waits for the React and Vue indexes and preview endpoints before starting the composition entry. This lets Storybook recognize the local catalogs as public references and fetch their indexes without credentials across ports. The `[storybook]` launch and HTTP-readiness messages show this sequence explicitly; concurrent Storybook banners and later compilation messages are not an ordering contract. The command starts all three servers; stop it with Ctrl+C. Shutdown waits for the owned process groups, then force-stops any remaining descendants after a three-second grace period. Ports are fixed: an occupied requested port causes startup to fail rather than silently selecting 6009 or another port. Stop the owning session before retrying; the launcher never kills an unrelated process just because it owns a port. To work on one renderer, use `pnpm storybook:react` or `pnpm storybook:vue`.
 
-Development commands resolve the engine, core, highlight, React, Mantine and Vue entry points used by the catalogs directly to workspace source; the stylesheets imported from `@ai-markdown/styles` and the Vue base stylesheet are workspace source files too. No initial package build or separate build watcher is required. Saving those sources triggers Vite updates or a preview reload; a reload can reset the current example state. Static builds retain public package export resolution and build the packages first, so published entry points and generated styles are still exercised.
+Development commands resolve the engine, core, highlight, React, Mantine and Vue entry points used by the catalogs directly to workspace source; the stylesheets imported from `@ai-markdown/styles` are workspace source files too. No initial package build or separate build watcher is required. Saving those sources triggers Vite updates or a preview reload; a reload can reset the current example state. Static builds retain public package export resolution and build the packages first, so published entry points and generated styles are still exercised.
 
 The React catalog contains Playground, Basics, Customization, Streaming, Documents, Integrations/Mantine, Performance Lab and QA. Vue uses the same capability categories where supported. Vue does not provide Mantine widgets or React render-count instrumentation. Composition groups are navigation boundaries: controls, theme state and replay clocks are not synchronized across frameworks.
 
@@ -23,41 +23,41 @@ React is the reference for the information architecture. Its catalog separates u
 
 The following usage chapters, including Playground, exist under identical titles in both catalogs. Their example counts can differ, but a visitor can switch frameworks without relearning where a capability lives.
 
-| Shared chapter                      | Behavior to explore in Vue                                                   |
-| ----------------------------------- | ---------------------------------------------------------------------------- |
-| Playground                          | Edit the accumulated source and rendering flags                              |
-| Basics/Markdown Basics              | Corpus headings, emphasis, tables, tasks and quotes                          |
-| Basics/Math                         | Inline/display KaTeX output and its stylesheet requirement                   |
-| Basics/CJK & International Text     | International punctuation and emphasis fixtures                              |
-| Basics/Footnotes & Definition Lists | Standalone footnotes, backlinks and semantic definition lists                |
-| Basics/Engine Plugins               | Defaults, highlight-only and empty plugin selections; reactive switching     |
-| Customization/Custom Components     | Mapped components, scoped slots, attribute forwarding and slot precedence    |
-| Customization/Rich Components       | Register rich components and customize image feedback                        |
-| Customization/Metadata              | Reactive metadata/streaming context in component props and slot arguments    |
-| Customization/URL Sanitization      | Default unsafe-scheme blocking and a stricter custom URL policy              |
-| Customization/Content Preprocessors | Source transformation before parsing                                         |
-| Customization/Orphan References     | Preserve or hide an uncited definition, then add/remove its reader           |
-| Streaming/Streaming Basics          | Accumulated corpus replay, producer completion, cancellation and replacement |
-| Streaming/Streaming Images          | Watch the generating pill become an image and try a custom image renderer    |
-| Streaming/Incremental Parsing       | Compare incremental/full parsing across snapshots and replacement            |
-| Streaming/Smooth Streaming          | Composable flush, pacing, producer completion and initial snapshots          |
-| Streaming/Streaming Cursor          | Custom marker and prose/code/math tail transitions                           |
-| Streaming/Turn Taking               | Finish or unmount a predecessor to admit a queued successor                  |
-| Streaming/Error Recovery            | Compare opt-in remend repair with unmodified incomplete Markdown             |
-| Documents/Cross-Chunk Coordination  | Late definitions, repeated footnote occurrences and valid backlinks          |
-| Documents/Definition Lifecycle      | Definition updates, removal, restoration and document isolation              |
+| Shared chapter                      | Behavior to explore in Vue                                                      |
+| ----------------------------------- | ------------------------------------------------------------------------------- |
+| Playground                          | Edit the accumulated source and rendering flags                                 |
+| Basics/Markdown Basics              | Corpus headings, emphasis, tables, tasks and quotes                             |
+| Basics/Math                         | Inline/display KaTeX output and its stylesheet requirement                      |
+| Basics/CJK & International Text     | International punctuation and emphasis fixtures                                 |
+| Basics/Footnotes & Definition Lists | Standalone footnotes, backlinks and semantic definition lists                   |
+| Basics/Engine Plugins               | Defaults, highlight-only and empty plugin selections; reactive switching        |
+| Customization/Custom Components     | Mapped components, scoped slots, attribute forwarding and slot precedence       |
+| Customization/Theming               | Font sizes and color schemes, custom typography, extra styles and design tokens |
+| Customization/Rich Components       | Register rich components and customize image feedback                           |
+| Customization/Metadata              | Reactive metadata/streaming context in component props and slot arguments       |
+| Customization/URL Sanitization      | Default unsafe-scheme blocking and a stricter custom URL policy                 |
+| Customization/Content Preprocessors | Source transformation before parsing                                            |
+| Customization/Orphan References     | Preserve or hide an uncited definition, then add/remove its reader              |
+| Streaming/Streaming Basics          | Accumulated corpus replay, producer completion, cancellation and replacement    |
+| Streaming/Streaming Images          | Watch the generating pill become an image and try a custom image renderer       |
+| Streaming/Incremental Parsing       | Compare incremental/full parsing across snapshots and replacement               |
+| Streaming/Smooth Streaming          | Composable flush, pacing, producer completion and initial snapshots             |
+| Streaming/Streaming Cursor          | Custom marker and prose/code/math tail transitions                              |
+| Streaming/Turn Taking               | Finish or unmount a predecessor to admit a queued successor                     |
+| Streaming/Error Recovery            | Compare opt-in remend repair with unmodified incomplete Markdown                |
+| Documents/Cross-Chunk Coordination  | Late definitions, repeated footnote occurrences and valid backlinks             |
+| Documents/Definition Lifecycle      | Definition updates, removal, restoration and document isolation                 |
 
 Shared chapter names do not imply identical adapter APIs. Vue receives element context through props/scoped slots. Its standalone `preserveOrphanReferences` defaults to `false`; inside `AIMarkdownDocuments` the wrapper prop of the same name (default `true`) wins over each chunk's own prop, as in React. A standalone React renderer defaults to `true`. Smooth turn order is registration order, while `documentIndex` orders references. Flushing an unfinished smooth stream retains its final tentative grapheme until another append or producer completion confirms it.
 
 The remaining React chapters have explicit framework or verification responsibilities:
 
-| React chapters                                                                                 | Vue boundary                                                                                                                                                                                        |
-| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Customization/Theming/Font Size & Color Scheme; Design Tokens; Custom Typography & ExtraStyles | Vue has a base stylesheet and ordinary class/style customization, but does not export React typography variants or the extra-style registry. The Vue preview theme controls its surrounding canvas. |
-| Customization/Extending/Contexts & Hooks; Define Factories                                     | Vue context is documented under Custom Components and Metadata; smooth composables are under Smooth Streaming. React provider hooks and definition factories are not Vue exports.                   |
-| Integrations/Mantine (including its QA chapters)                                               | React-only integration. No Vue UI-library package is implied.                                                                                                                                       |
-| Performance Lab/Streaming Comparisons; Cross-Chunk Stress                                      | React profiling instruments remain in React. Vue retains Performance Lab/DOM Update for explicit DOM commit measurement.                                                                            |
-| QA (incremental parsing, cursor, turn-taking, state isolation and other regressions)           | Vue keeps its own relevant regressions and browser lifecycle suite. Shared engine correctness stays in engine tests; copying React-only instrumentation would not add equivalent Vue coverage.      |
+| React chapters                                                                       | Vue boundary                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Customization/Extending/Contexts & Hooks; Define Factories                           | Vue context is documented under Custom Components and Metadata; smooth composables are under Smooth Streaming. React provider hooks and definition factories are not Vue exports.              |
+| Integrations/Mantine (including its QA chapters)                                     | React-only integration. No Vue UI-library package is implied.                                                                                                                                  |
+| Performance Lab/Streaming Comparisons; Cross-Chunk Stress                            | React profiling instruments remain in React. Vue retains Performance Lab/DOM Update for explicit DOM commit measurement.                                                                       |
+| QA (incremental parsing, cursor, turn-taking, state isolation and other regressions) | Vue keeps its own relevant regressions and browser lifecycle suite. Shared engine correctness stays in engine tests; copying React-only instrumentation would not add equivalent Vue coverage. |
 
 Each Vue usage chapter has a Docs description. Controls edit useful props; buttons exercise mounted lifecycle transitions. The static acceptance check requires the listed shared chapter titles in both indexes, so accidental catalog drift fails verification.
 
@@ -96,7 +96,7 @@ pnpm test:storybook:dev
 STORYBOOK_TEST_THEME=dark pnpm test:storybook
 ```
 
-The development check temporarily edits and restores renderer, core, engine and Vue stylesheet sources to verify browser updates without restarting the servers. Run it in an idle checkout; do not edit those files or run other browser suites concurrently. It also checks that Ctrl+C releases all three listening ports, while process-supervisor fixtures cover resistant descendants and startup failures.
+The development check temporarily edits and restores renderer, core, engine and shared stylesheet sources to verify browser updates without restarting the servers. Run it in an idle checkout; do not edit those files or run other browser suites concurrently. It also checks that Ctrl+C releases all three listening ports, while process-supervisor fixtures cover resistant descendants and startup failures.
 
 Vue explicitly uses `vue-component-meta` for build-time component documentation instead of the deprecated `vue-docgen-api` default. Server-side experimental docgen is not enabled.
 

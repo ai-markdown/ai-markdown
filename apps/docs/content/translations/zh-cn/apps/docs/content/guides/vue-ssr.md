@@ -8,6 +8,8 @@ Vue 适配器支持基于 Vue `^3.5.0` 的服务端渲染（SSR）与客户端�
 
 服务端采用全量解析模式并渲染出真实的 Vue VNode 树。它不会通过 `v-html` 或 `innerHTML` 注入 Markdown 解析结果。平滑流式组件在服务端会完整渲染其初始内容；组件仅在客户端挂载完成后，才开始对后续追加的新增内容进行动画播放。
 
+服务端渲染选定的排版容器及其主题属性。水合时使用相同的 `fontSize`、`variant` 和 `colorScheme`。在服务端和客户端，后代组件均可在 setup 中读取主题。
+
 在 SSR 渲染以及首帧水合渲染期间，文档贡献（document contributions）既不会被注册，也不会被发布。每个 chunk 在初始阶段仅包含局部的引用和脚注。跨 chunk 的引用解析仅在挂载阶段完成贡献提交（commit）后才会开始。当仅在服务端运行且需要完整解析文档内所有全局定义时，请使用单一渲染器传入完整源内容进行解析。
 
 <span id="own-state-at-the-right-lifetime"></span>

@@ -110,7 +110,7 @@ try {
       }
     }
   }
-  const stylesheet = 'packages/vue/src/styles.css';
+  const stylesheet = 'packages/styles/markdown.css';
   const originalStyle = await readFile(stylesheet, 'utf8');
   try {
     await writeFile(stylesheet, `${originalStyle}\n:root { --storybook-source-probe: ready; }\n`);

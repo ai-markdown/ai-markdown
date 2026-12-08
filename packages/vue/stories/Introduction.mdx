@@ -27,8 +27,7 @@ or `useSmoothStream` for paced reveal. The cursor is opt-in in both React and Vu
 ```vue
 <script setup lang="ts">
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
-import '@ai-markdown/styles/cursor.css';
+import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 defineProps<{ content: string; streaming: boolean }>();
 </script>
@@ -46,11 +45,7 @@ context hooks and definition factories. A standalone Vue renderer hides
 unreferenced definitions by default; under `AIMarkdownDocuments` the wrapper's
 `preserveOrphanReferences` (default `true`) wins over each chunk's prop, as in React.
 
-React's typography presets, extra-style registry,
-provider/factory helpers, Mantine widgets and React render profiling do not have
-matching Vue APIs. Vue can use ordinary CSS and custom components; the catalog
-does not advertise those React exports as Vue features. There is no Vue UI-library
-integration package in this catalog yet.
+The Theming chapter covers font sizes, color schemes, design tokens and the `typography` and `extraStyles` component props. Descendants can read theme, streaming state and metadata with setup composables. Mantine widgets and React render profiling are in the React catalog.
 
 Read the [Vue API reference](https://ai-markdown.github.io/docs/vue/)
 for API details and the [catalog guide](https://ai-markdown.github.io/docs/guides/storybook/)

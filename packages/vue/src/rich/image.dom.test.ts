@@ -57,20 +57,19 @@ const kinds = (scope: HTMLElement) =>
 test('renders the configured generating label and icon before loading the completed image', async () => {
   const scheme = ref('sepia');
   const img = createMarkdownImage({
-    colorScheme: () => scheme.value,
     labels: { generating: '生成中…' },
     icons: { placeholder: h('i', { 'data-custom-icon': '' }) },
   });
   const content = ref('Diagram ![arch](/diagram');
   const contentPreprocessors = [createRemendPreprocessor()];
   const { scope, settle } = await show(() =>
-    markdown(content.value, { streaming: true, contentPreprocessors, components: { img } })
+    markdown(content.value, { colorScheme: scheme.value, streaming: true, contentPreprocessors, components: { img } })
   );
   const wrapper = scope.querySelector('.aimd-image[data-status="generating"]');
   expect(wrapper?.querySelector(':scope > .aimd-image-generating')?.textContent).toBe('生成中…');
   expect(wrapper?.getAttribute('data-aimd-color-scheme')).toBe('sepia');
   expect(wrapper?.getAttribute('data-aimd-variant')).toBe('default');
-  expect(wrapper?.getAttribute('style') ?? '').not.toContain('--aimd-font-size-root');
+  expect(wrapper?.getAttribute('style') ?? '').toContain('--aimd-font-size-root: 0.9375rem');
   expect(scope.querySelector('.aimd-image-generating [data-custom-icon]')).not.toBeNull();
   expect(scope.querySelector('img')).toBeNull();
 

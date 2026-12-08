@@ -44,6 +44,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const StreamingProbe = () => h('span', { 'data-streaming': '' });
+
 function mount(state: State) {
   app = createApp({
     render: () =>
@@ -52,6 +54,7 @@ function mount(state: State) {
         streaming: state.streaming,
         pacing: state.pacing,
         coordinate: false,
+        streamingCursor: StreamingProbe,
         enginePlugins: [],
         ref: (instance) => {
           exposed = instance as { flush: () => void } | null;
@@ -62,8 +65,8 @@ function mount(state: State) {
 }
 /** Text the reader sees. Plain words render as one paragraph, so the text
  * is the revealed prefix plus the block separator newline. */
-const visible = () => (host.querySelector('.aimd-vue')?.textContent ?? '').replace(/\n$/, '');
-const busy = () => host.querySelector('.aimd-vue')?.getAttribute('aria-busy');
+const visible = () => (host.querySelector('.aimd-typography-root')?.textContent ?? '').replace(/\n$/, '');
+const streaming = () => host.querySelector('[data-streaming]') !== null;
 
 /** Advance one 16 ms frame and let Vue commit. */
 async function frame() {
@@ -119,7 +122,7 @@ describe('AIMarkdownSmoothStream', () => {
     await nextTick();
     // The initial content is complete at mount: nothing hides on hydration.
     expect(visible()).toBe('seed');
-    expect(busy()).toBe('true');
+    expect(streaming()).toBe(true);
     let last = 'seed';
     let animated = false;
     for (let i = 0; i < 12; i++) {
@@ -136,13 +139,13 @@ describe('AIMarkdownSmoothStream', () => {
     state.streaming = false;
     await nextTick();
     // Streaming stays reported while the backlog drains.
-    expect(busy()).toBe('true');
+    expect(streaming()).toBe(true);
     for (let f = 0; f < 600 && visible() !== state.content; f++) {
       await frame();
       last = check(state, last);
     }
     expect(visible()).toBe(state.content);
-    expect(busy()).toBeNull();
+    expect(streaming()).toBe(false);
   });
   it('flush() reveals the backlog at once', async () => {
     const state = reactive<State>({ content: 'seed', streaming: true, pacing: 'smooth' });
@@ -163,7 +166,7 @@ describe('AIMarkdownSmoothStream', () => {
     await nextTick();
     for (let f = 0; f < 20 && visible() !== state.content; f++) await frame();
     expect(visible()).toBe(state.content);
-    expect(busy()).toBeNull();
+    expect(streaming()).toBe(false);
   });
   it('a pacing switch mid-stream keeps the reveal monotone and still drains', async () => {
     const state = reactive<State>({ content: 'seed', streaming: true, pacing: 'smooth' });
@@ -216,10 +219,10 @@ describe('AIMarkdownSmoothStream', () => {
     expect(visible()).toBe(state.content);
     state.streaming = false;
     await nextTick();
-    for (let f = 0; f < 20 && busy() !== null; f++) await frame();
+    for (let f = 0; f < 20 && streaming(); f++) await frame();
     state.content = 'static ' + words(30);
     await nextTick();
     expect(visible()).toBe(state.content);
-    expect(busy()).toBeNull();
+    expect(streaming()).toBe(false);
   });
 });

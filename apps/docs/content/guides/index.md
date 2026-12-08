@@ -39,7 +39,7 @@ Once the first render works, [Configure rendering](configuration.md) explains wh
 | Transform the source before parsing                | [Content preprocessors](content-preprocessors.md)        | All                 |
 | Configure URL and HTML policies                    | [URL sanitization](url-sanitization.md)                  | All                 |
 | Replace rendered elements with your own components | [React custom components](custom-components.md)          | React               |
-| Swap the typography container                      | [React custom typography](custom-typography.md)          | React               |
+| Swap the typography container                      | [Custom typography](custom-typography.md)                | React / Vue         |
 | Theme spacing, colors and fonts with CSS variables | [CSS tokens](design-tokens.md)                           | React / Vue         |
 | Customize rendering and styles in Vue              | [Vue custom rendering and styling](vue-customization.md) | Vue                 |
 | Try your own Markdown in the browser               | [Examples and playgrounds](../examples.md)               | All                 |

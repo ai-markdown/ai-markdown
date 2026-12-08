@@ -19,7 +19,7 @@ The first beta established the new package boundaries. Beta.2 added the Vue adap
 
 **The old React core becomes `react`, not the new shared `core`.** Applications should install the framework package. Engine and shared core are normal dependencies and arrive automatically. Custom adapter authors can depend on both explicitly. No alias wrapper joins the old and new graphs; update application imports and integration dependencies together.
 
-Vue has no legacy React import mapping. Install `@ai-markdown/vue` with Vue `^3.5.0`, import `@ai-markdown/vue/styles.css`, and use the [Vue setup](getting-started.md#vue-35). React components and hooks cannot be migrated by substituting `/vue` in every import.
+Vue has no legacy React import mapping. Install `@ai-markdown/vue` and `@ai-markdown/styles` with Vue `^3.5.0`, import `@ai-markdown/styles/markdown.css`, and use the [Vue setup](getting-started.md#vue-35). React components and hooks cannot be migrated by substituting `/vue` in every import.
 
 ## React installation and API continuity
 

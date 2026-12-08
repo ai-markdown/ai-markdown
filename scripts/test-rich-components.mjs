@@ -174,8 +174,8 @@ try {
     );
     check(
       await trigger.locator('.aimd-image-cover svg').evaluate((node) => node.getBoundingClientRect().width),
-      24,
-      'thumbnail icon keeps its larger size'
+      22.5,
+      'thumbnail icon follows the root font size (1.5 × 0.9375rem)'
     );
     await page.keyboard.press('Escape');
     // While it leaves, the preview shrinks back into the same thumbnail.

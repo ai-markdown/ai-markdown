@@ -1,0 +1,137 @@
+// @vitest-environment jsdom
+import { renderToString } from '@vue/server-renderer';
+import { createApp, defineComponent, h, isReadonly, nextTick, ref } from 'vue';
+import { expect, test } from 'vitest';
+import AIMarkdown, {
+  useAIMarkdownMetadata,
+  useAIMarkdownState,
+  useAIMarkdownTheme,
+  type AIMarkdownProps,
+  type AIMarkdownTypographyProps,
+} from './index';
+import { MarkdownCodeBlock } from './rich/code-plain';
+import { MarkdownTable } from './rich/table';
+import { MarkdownImage } from './rich/image';
+
+test.each([
+  [undefined, '0.9375rem'],
+  [null, '0.9375rem'],
+  ['', '0.9375rem'],
+  [0, '0px'],
+  [16, '16px'],
+  ['1.2em', '1.2em'],
+])('default shell resolves fontSize %s on the server', async (fontSize, expected) => {
+  const host = document.createElement('div');
+  host.innerHTML = await renderToString(
+    h(AIMarkdown, {
+      content: 'Hello',
+      streaming: true,
+      fontSize: fontSize as AIMarkdownProps['fontSize'],
+    })
+  );
+  const root = host.firstElementChild as HTMLElement;
+  expect(root.matches('div.aimd-typography-root[data-aimd-variant="default"][data-aimd-color-scheme="light"]')).toBe(
+    true
+  );
+  expect(root.style.fontSize).toBe(expected);
+  expect(root.style.getPropertyValue('--aimd-font-size-root')).toBe(expected);
+  expect(root.hasAttribute('aria-busy')).toBe(false);
+  expect(root.querySelector('p')?.textContent).toBe('Hello');
+});
+
+test.each([useAIMarkdownTheme, useAIMarkdownState, useAIMarkdownMetadata])(
+  '%s requires an enclosing renderer',
+  async (useContext) => {
+    const Probe = defineComponent({
+      setup() {
+        useContext();
+        return () => null;
+      },
+    });
+    await expect(renderToString(h(Probe))).rejects.toThrow(`${useContext.name} must be called inside <AIMarkdown>`);
+  }
+);
+
+test('single-root shells receive attributes and nest the default slot; descendants track the nearest provider', async () => {
+  const Probe = defineComponent({
+    setup() {
+      const theme = useAIMarkdownTheme(),
+        state = useAIMarkdownState(),
+        metadata = useAIMarkdownMetadata<{ label: string }>();
+      expect([theme, state, metadata].every(isReadonly)).toBe(true);
+      return () =>
+        h(
+          'output',
+          [theme.fontSize, theme.variant, theme.colorScheme, state.streaming, metadata.value?.label].join('/')
+        );
+    },
+  });
+  const Shell = defineComponent(
+    (props: AIMarkdownTypographyProps, { slots }) =>
+      () =>
+        h('article', { title: props.colorScheme }, slots.default?.()),
+    { props: ['fontSize', 'variant', 'colorScheme'] }
+  );
+  const Extra = defineComponent({
+    setup:
+      (_, { slots }) =>
+      () =>
+        h('section', [h(Probe), slots.default?.()]),
+  });
+  const settings = ref<AIMarkdownProps>({ content: 'hello', streaming: true, metadata: { label: 'first' } });
+  const host = document.createElement('div');
+  const app = createApp({
+    render: () =>
+      h(AIMarkdown, {
+        ...settings.value,
+        typography: Shell,
+        extraStyles: Extra,
+        class: 'answer',
+        style: { padding: '7px' },
+        components: { p: () => h(AIMarkdown, { content: 'nested', components: { p: Probe } }) },
+      }),
+  });
+  app.mount(host);
+  try {
+    const shell = host.firstElementChild as HTMLElement;
+    const outer = shell.querySelector(':scope > section > output')!;
+    const inner = shell.querySelector('section > div > output')!;
+    expect(shell.matches('article.answer')).toBe(true);
+    expect(shell.style.padding).toBe('7px');
+    expect(outer.textContent).toBe('0.9375rem/default/light/true/first');
+    settings.value = { content: 'hello', fontSize: 20, variant: 'article', colorScheme: 'sepia' };
+    await nextTick();
+    expect(shell.title).toBe('sepia');
+    expect(shell.style.getPropertyValue('--aimd-font-size-root')).toBe('20px');
+    expect(outer.textContent).toBe('20px/article/sepia/false/');
+    expect(inner.textContent).toBe('0.9375rem/default/light/false/');
+  } finally {
+    app.unmount();
+  }
+});
+
+test('rich roots carry all three markers even when custom typography supplies none', async () => {
+  const shell = defineComponent(
+    (_: AIMarkdownTypographyProps, { slots }) =>
+      () =>
+        h('article', slots.default?.()),
+    { props: ['fontSize', 'variant', 'colorScheme'] }
+  );
+  const host = document.createElement('div');
+  host.innerHTML = await renderToString(
+    h(AIMarkdown, {
+      content: '```js\ncode\n```\n\n| cell |\n| --- |\n| value |\n\n![photo](/image.png)',
+      typography: shell,
+      variant: 'book',
+      fontSize: 17,
+      colorScheme: 'sepia',
+      components: { pre: MarkdownCodeBlock, table: MarkdownTable, img: MarkdownImage },
+    })
+  );
+  for (const selector of ['.aimd-code', '.aimd-table', '.aimd-image']) {
+    const element = host.querySelector<HTMLElement>(selector)!;
+    expect(element.dataset.aimdVariant).toBe('book');
+    expect(element.dataset.aimdColorScheme).toBe('sepia');
+    expect(element.style.getPropertyValue('--aimd-font-size-root')).toBe('17px');
+  }
+});

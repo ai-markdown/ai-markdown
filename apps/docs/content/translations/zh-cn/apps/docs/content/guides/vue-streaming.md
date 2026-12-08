@@ -10,8 +10,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
-import '@ai-markdown/styles/cursor.css';
+import '@ai-markdown/styles/markdown.css';
 
 const content = ref('');
 const streaming = ref(false);
@@ -50,8 +49,7 @@ function finish() {
 <script setup lang="ts">
 import { ref } from 'vue';
 import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
-import '@ai-markdown/styles/cursor.css';
+import '@ai-markdown/styles/markdown.css';
 
 const content = ref('');
 const streaming = ref(true);
@@ -82,8 +80,7 @@ const streaming = ref(true);
 <script setup lang="ts">
 import { ref } from 'vue';
 import AIMarkdown, { AIMarkdownStreamingCursor, useSmoothStream } from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
-import '@ai-markdown/styles/cursor.css';
+import '@ai-markdown/styles/markdown.css';
 
 const source = ref('');
 const producing = ref(true);

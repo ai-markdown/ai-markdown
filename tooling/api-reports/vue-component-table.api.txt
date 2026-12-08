@@ -3,7 +3,6 @@ import { MarkdownComponentProps } from "../types-chunk.js";
 import { DefineComponent } from "vue";
 import { LabelsOption, LabelsOption as LabelsOption$1, TableLabels, TableLabels as TableLabels$1 } from "@ai-markdown/core/components";
 export interface MarkdownTableOptions {
-    colorScheme?: string | (() => string) | undefined;
     labels?: LabelsOption$1<TableLabels$1> | undefined;
 }
 export declare function createMarkdownTable(options?: MarkdownTableOptions): DefineComponent<MarkdownComponentProps>;

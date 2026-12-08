@@ -117,7 +117,15 @@ const DefaultStreamingIndicator = defineComponent({
 });
 
 // Keep the initial style stable so Vue does not reapply 'hidden' after measure() reveals the shell.
-const shellStyle: CSSProperties = { position: 'absolute', pointerEvents: 'none', visibility: 'hidden' };
+const shellStyle: CSSProperties = {
+  position: 'relative',
+  display: 'block',
+  height: 0,
+  width: '100%',
+  margin: 0,
+  padding: 0,
+  visibility: 'hidden',
+};
 
 /** Vue owns layout observation; engine/core never read browser globals. */
 export const AIMarkdownStreamingCursor = defineComponent({
@@ -127,6 +135,7 @@ export const AIMarkdownStreamingCursor = defineComponent({
   },
   setup(props) {
     const shell = ref<HTMLElement>();
+    const holder = ref<HTMLElement>();
     const height = ref(0);
     const width = ref(0);
     const lastMutationAt = ref(0);
@@ -140,7 +149,8 @@ export const AIMarkdownStreamingCursor = defineComponent({
     function measure() {
       frame = 0;
       const marker = shell.value;
-      if (!marker || !root) return;
+      const positioned = holder.value;
+      if (!marker || !positioned || !root) return;
       marker.style.visibility = 'hidden';
       const signal = root.querySelector<HTMLElement>(':scope > [data-aimd-tail-kind]');
       if (signal?.dataset.aimdTailKind === 'invisible-def') return;
@@ -196,16 +206,18 @@ export const AIMarkdownStreamingCursor = defineComponent({
       range.setEnd(node, end);
       const rect = Array.from(range.getClientRects()).at(-1);
       if (!rect || !rect.height) return;
-      const box = root.getBoundingClientRect();
-      const scale = root.offsetWidth ? box.width / root.offsetWidth : 1;
-      // DOM rectangles start at the border edge; absolute offsets start at
-      // the padding edge, including an RTL scrollbar on the left.
+      const box = marker.getBoundingClientRect();
+      const scale = marker.offsetWidth && box.width ? box.width / marker.offsetWidth : 1;
       const rtl = getComputedStyle(node.parentElement!).direction === 'rtl';
-      marker.style.left = `${((rtl ? rect.left : rect.right) - box.left) / scale + root.scrollLeft - root.clientLeft}px`;
-      marker.style.top = `${(rect.top - box.top) / scale + root.scrollTop - root.clientTop}px`;
-      marker.style.height = `${rect.height / scale}px`;
-      marker.style.lineHeight = `${rect.height / scale}px`;
-      marker.style.transform = rtl ? 'translateX(-100%)' : '';
+      const gap = 4;
+      let x = rtl ? (rect.left - gap - box.right) / scale : (rect.right + gap - box.left) / scale;
+      if (marker.clientWidth > 0) {
+        const limit = marker.clientWidth - 1;
+        x = rtl ? Math.max(-limit, Math.min(0, x)) : Math.min(limit, Math.max(0, x));
+      }
+      positioned.style.left = rtl ? 'auto' : '0px';
+      positioned.style.right = rtl ? '0px' : 'auto';
+      positioned.style.transform = `translate(${x}px, ${(rect.top - box.top) / scale}px)`;
       width.value = Math.round(rect.width / scale);
       height.value = Math.round(rect.height / scale);
       marker.style.visibility = 'visible';
@@ -242,15 +254,21 @@ export const AIMarkdownStreamingCursor = defineComponent({
           'aria-hidden': 'true',
           style: shellStyle,
         },
-        height.value
-          ? [
-              h(props.indicator ?? DefaultStreamingIndicator, {
-                height: height.value,
-                width: width.value,
-                lastMutationAt: lastMutationAt.value,
-              }),
-            ]
-          : []
+        [
+          h(
+            'span',
+            { ref: holder, style: { position: 'absolute', top: 0, pointerEvents: 'none' } },
+            height.value
+              ? [
+                  h(props.indicator ?? DefaultStreamingIndicator, {
+                    height: height.value,
+                    width: width.value,
+                    lastMutationAt: lastMutationAt.value,
+                  }),
+                ]
+              : []
+          ),
+        ]
       );
   },
 }) as DefineComponent<AIMarkdownStreamingCursorProps>;

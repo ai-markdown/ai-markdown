@@ -38,7 +38,6 @@ const Document = defineComponent({
         legacy = legacyMode.value;
       return createMarkdownCodeBlock({
         highlighter,
-        colorScheme: () => props.state.colorScheme,
         formatJson: true,
         expandNestedJson: true,
         renderers: {
@@ -57,6 +56,7 @@ const Document = defineComponent({
     return () =>
       h(AIMarkdown, {
         key: props.state.document,
+        colorScheme: props.state.colorScheme,
         content: props.state.content,
         streaming: props.state.streaming,
         components: { pre: Block.value },

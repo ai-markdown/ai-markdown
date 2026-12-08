@@ -1,3 +1,4 @@
+import { useAIMarkdownTheme } from '../context';
 import { themeAttributes } from './themeAttributes';
 import type { DefineComponent } from 'vue';
 import type { MarkdownComponentProps } from './types';
@@ -13,7 +14,6 @@ import {
 } from '@ai-markdown/core/components';
 export type { TableLabels, LabelsOption } from '@ai-markdown/core/components';
 export interface MarkdownTableOptions {
-  colorScheme?: string | (() => string) | undefined;
   /** Text of the toolbar, as overrides of the English defaults. A function is read on every render. */
   labels?: LabelsOption<TableLabels> | undefined;
 }
@@ -24,6 +24,7 @@ export function createMarkdownTable(options: MarkdownTableOptions = {}): DefineC
     inheritAttrs: false,
     props: { node: Object as PropType<Element>, streaming: Boolean, metadata: null },
     setup(props, { attrs, slots }) {
+      const theme = useAIMarkdownTheme();
       const projection = computed(() => projectTable(props.node)),
         feedback = ref<'' | 'copied' | 'copyFailed'>('');
       const copy = async () => {
@@ -51,7 +52,7 @@ export function createMarkdownTable(options: MarkdownTableOptions = {}): DefineC
       return () => {
         const labels = resolveLabels(defaultTableLabels, options.labels);
         const refusal = projection.value.reason && labels[projection.value.reason];
-        return h('div', { class: 'aimd-table', ...themeAttributes(options.colorScheme) }, [
+        return h('div', { class: 'aimd-table', ...themeAttributes(theme) }, [
           h('div', { class: 'aimd-toolbar', role: 'group', 'aria-label': labels.actions }, [
             h(
               'button',

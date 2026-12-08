@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { createApp, defineComponent, h, nextTick, onMounted, ref, type App, type Component } from 'vue';
 import { AIMarkdown } from '../AIMarkdown';
-import { MarkdownCodeBlock, createMarkdownCodeBlock } from './code-plain';
+import { MarkdownCodeBlock, createMarkdownCodeBlock, CodeLanguageFormat } from './code-plain';
 
 let app: App | undefined;
 let container: HTMLElement | undefined;
@@ -37,6 +37,31 @@ const mount = (pre: Component = MarkdownCodeBlock) => {
 };
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)).then(nextTick);
+
+test('highlighting follows the renderer theme while preserving custom scheme names on the block', async () => {
+  const scheme = ref('dark');
+  const calls: string[] = [];
+  const pre = createMarkdownCodeBlock({
+    highlighter: {
+      languageFormat: CodeLanguageFormat.Shiki,
+      highlight({ code, colorScheme }) {
+        calls.push(colorScheme);
+        return { tokens: [{ text: code }] };
+      },
+    },
+  });
+  const scope = (container = document.createElement('div'));
+  app = createApp({
+    render: () => h(AIMarkdown, { content: '```js\nx\n```', colorScheme: scheme.value, components: { pre } }),
+  });
+  app.mount(scope);
+  await nextTick();
+  expect(calls.at(-1)).toBe('dark');
+  scheme.value = 'solarized';
+  await nextTick();
+  expect(calls.at(-1)).toBe('light');
+  expect(scope.querySelector('.aimd-code')?.getAttribute('data-aimd-color-scheme')).toBe('solarized');
+});
 
 describe('a code block that streams in mid-line chunks', () => {
   test('keeps one custom renderer mounted', async () => {

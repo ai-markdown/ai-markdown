@@ -129,7 +129,7 @@ for (const dir of packages) {
 // only what is their own.
 const hasStyles = packages.includes('styles');
 const adapterStylesheets = hasStyles
-  ? ['@ai-markdown/react-mantine/styles.css', '@ai-markdown/vue/styles.css']
+  ? ['@ai-markdown/react-mantine/styles.css']
   : [
       '@ai-markdown/react/typography/default.css',
       '@ai-markdown/react/typography/all.css',
@@ -351,7 +351,7 @@ for (const name of stylesheets) {
   // Every relative import inside a stylesheet has to be in the tarball.
   for (const [, target] of fs.readFileSync(file, 'utf8').matchAll(/@import '(\\.[^']+)'/g)) assert(fs.existsSync(path.join(file, '..', target)), name + ': ' + target);
 }
-for (const name of ['@ai-markdown/react/typography/default.css', '@ai-markdown/react/components/styles.css', '@ai-markdown/vue/components/styles.css', '@ai-markdown/core/styles/image-generating.css']) assert.throws(() => require.resolve(name), name);
+for (const name of ['@ai-markdown/vue/styles.css', '@ai-markdown/react/typography/default.css', '@ai-markdown/react/components/styles.css', '@ai-markdown/vue/components/styles.css', '@ai-markdown/core/styles/image-generating.css']) assert.throws(() => require.resolve(name), name);
 `;
 writeFileSync(join(out, 'probe.mjs'), probe + (hasComponents ? componentsProbe : '') + (hasStyles ? stylesProbe : ''));
 for (const conditions of [[], ['--conditions=development']])

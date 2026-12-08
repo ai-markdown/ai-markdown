@@ -21,7 +21,7 @@
 
 **旧版 React core 更名为 `react`，而非新的共享 `core`。** 应用程序应当安装对应的框架相关包。engine 与共享 core 属于常规依赖项，会自动随框架包引入。自定义适配器的开发者可以显式依赖二者。新旧依赖图谱之间不提供别名包装层；请同步更新应用程序的导入路径与集成依赖。
 
-Vue 没有旧版 React 的导入映射。安装 `@ai-markdown/vue` 与 Vue `^3.5.0`，导入 `@ai-markdown/vue/styles.css`，并按照 [Vue 安装指南](getting-started.md#vue-35) 进行配置。不能仅仅通过将导入中的路径简单替换为 `/vue` 来迁移 React 组件与 Hook。
+Vue 没有旧版 React 的导入映射。安装 `@ai-markdown/vue`、`@ai-markdown/styles` 与 Vue `^3.5.0`，导入 `@ai-markdown/styles/markdown.css`，并按照 [Vue 安装指南](getting-started.md#vue-35) 进行配置。不能仅仅通过将导入中的路径简单替换为 `/vue` 来迁移 React 组件与 Hook。
 
 <span id="react-installation-and-api-continuity"></span>
 

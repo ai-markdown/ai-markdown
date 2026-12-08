@@ -4,7 +4,7 @@ Start with the symptom below, then follow the linked framework or policy guide. 
 
 ## Markdown or math has no styling
 
-Check the stylesheet for your adapter. React uses `@ai-markdown/styles/markdown.css`; Vue uses `styles.css`; Mantine requires its own stylesheet after the Mantine styles. KaTeX CSS is separate. The [quick starts](getting-started.md) include exact imports and peers. Importing the React typography CSS does not configure Vue or Mantine presentation.
+Import `@ai-markdown/styles/markdown.css` for React or Vue. Mantine requires its own stylesheet after the Mantine styles. KaTeX CSS is separate. See the [quick starts](getting-started.md) for exact imports and peers.
 
 ## Text is still appearing after the response finished
 

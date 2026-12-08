@@ -1,8 +1,9 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { ComparisonPanel } from '@ai-markdown/storybook-kit/vue/layouts';
 import { h, ref } from 'vue';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, within, waitFor } from 'storybook/test';
-import AIMarkdown, { AIMarkdownStreamingCursor, createRemendPreprocessor } from '../../src';
+import { AIMarkdownStreamingCursor, createRemendPreprocessor } from '../../src';
 import { BROKEN_TAIL_FRAME } from '@ai-markdown/storybook-kit/common/fixtures';
 import { EMPHASIS } from '@ai-markdown/storybook-kit/common/corpus';
 const repair = [createRemendPreprocessor()];
@@ -43,7 +44,7 @@ export const BrokenTailComparison: StoryObj = {
                 { label: enabled ? 'With repair' : 'Without repair' },
                 {
                   default: () =>
-                    h(AIMarkdown, {
+                    h(ThemedMarkdown, {
                       content: complete.value ? EMPHASIS : BROKEN_TAIL_FRAME,
                       contentPreprocessors: enabled ? repair : [],
                       streaming: !complete.value,

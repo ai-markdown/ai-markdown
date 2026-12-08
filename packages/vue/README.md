@@ -31,7 +31,7 @@ pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
 <script setup lang="ts">
 import { ref } from 'vue';
 import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 
 const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
@@ -42,13 +42,13 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 </template>
 ```
 
-Pass the complete accumulated string as `content`. Your application owns transport framing, cancellation and retries. The Vue base stylesheet supplies code and table layout. KaTeX CSS is separate.
+Pass the complete accumulated string as `content`. Your application owns transport framing, cancellation and retries. React and Vue share the default typography and design tokens. KaTeX CSS is separate.
 
 The cursor is opt-in in both React and Vue. In Vue, pass `:streaming-cursor="AIMarkdownStreamingCursor"` to show the default indicator while streaming. The default cursor blinks as a dot. After five seconds without content mutations it becomes a spinning ring, then returns to a dot when content changes. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them. To customize it, bind your component to the shell’s `indicator` prop and pass that shell to `streamingCursor`.
 
-The optional rich-component stylesheets share tokens with React. The code, table and image factories accept a `colorScheme` string or getter. Each root exposes `data-aimd-color-scheme` (default `light`) and `data-aimd-variant="default"`. The stylesheet supplies the `0.9375rem` font-size anchor.
+Use `fontSize`, `variant` and `colorScheme` to theme a renderer. The default typography and each rich component set `data-aimd-variant`, `data-aimd-color-scheme` and inline `--aimd-font-size-root` from the instance theme. Pass `:typography="ArticleShell"` to replace the root or `:extra-styles="QuoteScope"` to wrap its contents. Each wrapper renders its default slot.
 
-Vue uses `components` and named element slots for customization. It has no React context hooks, `blockMemo` prop, React typography variants or Mantine integration. Nuxt-specific packaging and KeepAlive/Suspense combinations require separate integration coverage.
+Vue uses `components` and named element slots for customization. Nested components can read the theme, streaming state and metadata with setup composables. Nuxt-specific packaging and KeepAlive/Suspense combinations require separate integration coverage.
 
 A standalone `AIMarkdown` defaults `preserveOrphanReferences` to `false`. Inside `AIMarkdownDocuments` the wrapper's own `preserveOrphanReferences` prop (default `true`) applies to every chunk and wins over the chunk's prop, so a footnote definition whose reference never arrives stays in the document footer. Both adapters resolve the wrapper value first; standalone React defaults to `true`, while standalone Vue defaults to `false`.
 

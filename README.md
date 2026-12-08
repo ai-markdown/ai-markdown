@@ -99,10 +99,10 @@ yarn add @ai-markdown/react @ai-markdown/styles
 ### Vue 3.5
 
 ```bash
-pnpm add @ai-markdown/vue vue@^3.5.0
+pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0
 ```
 
-Import `@ai-markdown/vue/styles.css` for base presentation. For math, also install `katex` and import `katex/dist/katex.min.css`.
+Import `@ai-markdown/styles/markdown.css` for the shared typography and design tokens. For math, also install `katex` and import `katex/dist/katex.min.css`.
 
 ### Mantine integration
 
@@ -212,7 +212,7 @@ export default function App() {
 ```vue
 <script setup lang="ts">
 import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 </script>
 
@@ -633,7 +633,7 @@ Token groups:
 
 > **Stability contract**: token _names_ and _roles_ follow semver. Exact default _values_ may shift under minor bumps as the visual design evolves — override what you need locked.
 
-For a fully custom typography wrapper, replace the `Typography` prop; remember to forward `style` so injected CSS custom properties reach descendants. Full recipe in the [React README](./packages/react/README.md#custom-typography-component).
+Vue accepts `:typography="ArticleShell"` and `:extra-styles="StyleScope"`. The inline font-size anchor falls through to a single-root Vue shell. In React, replace the `Typography` prop; remember to forward `style` so injected CSS custom properties reach descendants. Full recipe in the [React README](./packages/react/README.md#custom-typography-component).
 
 ## TypeScript
 

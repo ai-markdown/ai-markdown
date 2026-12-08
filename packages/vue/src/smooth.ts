@@ -128,7 +128,7 @@ export const AIMarkdownSmoothStream = defineComponent({
     const smooth = useDocumentSmoothStream(() => props);
     expose({ flush: smooth.flush });
     return () => {
-      if (smooth.pending.value) return h('div', { class: 'aimd-vue-waiting', 'aria-busy': 'true' }, slots.waiting?.());
+      if (smooth.pending.value) return h('div', slots.waiting?.());
       // `coordinate` and `pacing` are this component's own props. AIMarkdown
       // does not declare them, so spreading them through would land on its
       // root element as attributes.

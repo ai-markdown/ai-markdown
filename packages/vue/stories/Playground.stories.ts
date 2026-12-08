@@ -1,3 +1,4 @@
+import { ThemedMarkdown } from './_shared/themed';
 import { h } from 'vue';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, waitFor } from 'storybook/test';
@@ -24,7 +25,7 @@ const meta: Meta<PlaygroundArgs> = {
   render: (args) => ({
     setup: () => () => {
       const { showCursor, ...props } = args;
-      return h(AIMarkdown, { ...props, streamingCursor: showCursor ? AIMarkdownStreamingCursor : undefined });
+      return h(ThemedMarkdown, { ...props, streamingCursor: showCursor ? AIMarkdownStreamingCursor : undefined });
     },
   }),
   parameters: {

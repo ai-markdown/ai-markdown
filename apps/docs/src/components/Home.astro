@@ -45,8 +45,7 @@ export function Message({ text, streaming }: Props) {
 }`;
 const vueExample = `<script setup lang="ts">
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
-import '@ai-markdown/styles/cursor.css';
+import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 
 defineProps<{ text: string; streaming: boolean }>();

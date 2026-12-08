@@ -1,9 +1,17 @@
+import '@ai-markdown/styles/markdown.css';
 import { startVueStress } from './stress.fixture';
 import { createApp, createSSRApp, defineComponent, h, nextTick, reactive } from 'vue';
 import type { MarkdownElementContext } from '../types';
 import { AIMarkdownStreamingCursor, AIMarkdown, AIMarkdownDocuments, AIMarkdownSmoothStream } from '../index';
 
 startVueStress();
+const CursorTypography = defineComponent({
+  props: { fontSize: String, variant: String, colorScheme: String },
+  setup:
+    (_, { slots }) =>
+    () =>
+      h('article', slots.default?.()),
+});
 const initial = '# Hydration\n\n**bold** $x^2$\n\nlocal[^x]\n\n[^x]: body';
 const hydration = createSSRApp({ render: () => h(AIMarkdown, { content: initial }) });
 hydration.mount('#hydration');
@@ -84,6 +92,7 @@ const app = createApp({
           content: mode === 'rtl' ? 'مرحبا بالعالم' : 'border cursor target',
           streaming: true,
           streamingCursor: AIMarkdownStreamingCursor,
+          typography: CursorTypography,
           id: `cursor-border-${mode}`,
           style: {
             width: '280px',

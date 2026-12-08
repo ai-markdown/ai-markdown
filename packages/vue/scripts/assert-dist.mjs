@@ -8,6 +8,7 @@ for (const file of ['index.js', 'index.cjs', 'index.dev.js', 'index.dev.cjs']) {
     assert(text.includes(dependency), `${file}: missing external ${dependency}`);
 }
 for (const file of readdirSync('dist', { recursive: true }).map(String)) {
+  assert(!file.endsWith('.css'), `${file}: styles belong to @ai-markdown/styles`);
   if (!/\.(?:js|cjs)$/.test(file)) continue;
   const source = readFileSync(`dist/${file}`, 'utf8');
   assert(!source.includes('@ai-react-markdown/'), `${file}: legacy dependency`);

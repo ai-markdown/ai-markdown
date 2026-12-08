@@ -1,8 +1,9 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { EMPHASIS, LINKS, QUOTES } from '@ai-markdown/storybook-kit/common/corpus';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { defineComponent, h, ref } from 'vue';
-import AIMarkdown, { type MarkdownElementContext } from '../../src';
+import { type MarkdownElementContext } from '../../src';
 const meta: Meta = {
   title: 'Customization/Custom Components',
   tags: ['autodocs'],
@@ -50,7 +51,7 @@ export const ScopedSlots: Story = {
   render: () => ({
     setup: () => () =>
       h(
-        AIMarkdown,
+        ThemedMarkdown,
         { content: EMPHASIS, metadata: 'Corpus emphasis' },
         {
           strong: ({ children, metadata }: MarkdownElementContext) =>
@@ -69,7 +70,7 @@ export const ScopedSlots: Story = {
   },
 };
 export const ComponentMapping: Story = {
-  render: () => ({ setup: () => () => h(AIMarkdown, { content: QUOTES, components: { blockquote: Quote } }) }),
+  render: () => ({ setup: () => () => h(ThemedMarkdown, { content: QUOTES, components: { blockquote: Quote } }) }),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-component="quote"]')).not.toBeNull());
   },
@@ -89,7 +90,7 @@ export const ReactiveContent: Story = {
             },
             'Replace source'
           ),
-          h(AIMarkdown, { content: source.value }),
+          h(ThemedMarkdown, { content: source.value }),
         ]);
     },
   }),
@@ -123,7 +124,7 @@ export const SlotPrecedence: Story = {
             slotEnabled.value ? 'Remove link slot' : 'Restore link slot'
           ),
           h(
-            AIMarkdown,
+            ThemedMarkdown,
             {
               content: LINKS.replace('[](https://example.test/c)', '[Example C](https://example.test/c)'),
               components: { a: ContextLink },

@@ -1,8 +1,9 @@
+import { ThemedSmoothStream } from '../_shared/themed';
 import { EMPHASIS, QUOTES } from '@ai-markdown/storybook-kit/common/corpus';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { h, ref } from 'vue';
-import { AIMarkdownStreamingCursor, AIMarkdownDocuments, AIMarkdownSmoothStream } from '../../src';
+import { AIMarkdownStreamingCursor, AIMarkdownDocuments } from '../../src';
 const meta: Meta = {
   title: 'Streaming/Turn Taking',
   tags: ['autodocs'],
@@ -57,7 +58,7 @@ export const CancelPredecessor: Story = {
           h(AIMarkdownDocuments, null, {
             default: () => [
               predecessor.value
-                ? h(AIMarkdownSmoothStream, {
+                ? h(ThemedSmoothStream, {
                     content: EMPHASIS,
                     streaming: producing.value,
                     streamingCursor: AIMarkdownStreamingCursor,
@@ -66,7 +67,7 @@ export const CancelPredecessor: Story = {
                   })
                 : null,
               h(
-                AIMarkdownSmoothStream,
+                ThemedSmoothStream,
                 {
                   content: source.value,
                   streaming: !started.value,

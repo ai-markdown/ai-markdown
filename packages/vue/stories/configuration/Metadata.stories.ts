@@ -1,9 +1,10 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { ComparisonPanel } from '@ai-markdown/storybook-kit/vue/layouts';
 import { LINKS } from '@ai-markdown/storybook-kit/common/corpus';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { defineComponent, h, ref } from 'vue';
-import AIMarkdown, { AIMarkdownStreamingCursor, type MarkdownElementContext } from '../../src';
+import { AIMarkdownStreamingCursor, type MarkdownElementContext } from '../../src';
 const meta: Meta = {
   title: 'Customization/Metadata',
   tags: ['autodocs'],
@@ -11,7 +12,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          'Compare metadata and streaming state in a mapped component and scoped slot. Both are reactive. Unlike React context hooks, Vue delivers these values directly through component props and scoped-slot arguments.',
+          'Compare metadata and streaming state in a mapped component and scoped slot. Both are reactive. Nested components can also read them with useAIMarkdownMetadata and useAIMarkdownState.',
       },
     },
   },
@@ -69,7 +70,7 @@ export const ReactiveContext: Story = {
               { label: 'Component mapping' },
               {
                 default: () =>
-                  h(AIMarkdown, {
+                  h(ThemedMarkdown, {
                     content: LINKS,
                     metadata,
                     streaming,
@@ -84,7 +85,7 @@ export const ReactiveContext: Story = {
               {
                 default: () =>
                   h(
-                    AIMarkdown,
+                    ThemedMarkdown,
                     { content: LINKS, metadata, streaming, streamingCursor: AIMarkdownStreamingCursor },
                     {
                       a: (context: MarkdownElementContext) =>

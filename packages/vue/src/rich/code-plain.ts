@@ -1,10 +1,10 @@
+import { useAIMarkdownTheme } from '../context';
 import { themeAttributes } from './themeAttributes';
 import type { DefineComponent } from 'vue';
 import type { MarkdownComponentProps } from './types';
-import { useOptionalAIMarkdownDocument } from '../documents';
+import { useAIMarkdownDocument } from '../documents';
 import {
   computed,
-  toValue,
   defineComponent,
   h,
   onErrorCaptured,
@@ -33,7 +33,6 @@ export { useCodeHighlight } from './useCodeHighlight';
 export type { CodeRendererInput, CodeBlockOptions, CodeBlockLabels, LabelsOption } from '@ai-markdown/core/components';
 export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
   renderers?: Readonly<Record<string, Component | false | undefined>> | undefined;
-  colorScheme?: string | (() => string) | undefined;
   highlight?: ((code: string, language: string) => VNodeChild) | undefined;
 }
 const RendererBoundary = defineComponent({
@@ -58,7 +57,8 @@ export function createMarkdownCodeBlock(
     inheritAttrs: false,
     props: { node: Object as PropType<Element>, streaming: Boolean, metadata: null },
     setup(props, { attrs, slots }) {
-      const markdownDocument = useOptionalAIMarkdownDocument();
+      const theme = useAIMarkdownTheme();
+      const markdownDocument = useAIMarkdownDocument();
       const parsed = computed(() => extractCode(props.node));
       const code = computed(() => parsed.value?.code ?? '');
       const language = computed(() => parsed.value?.language ?? '');
@@ -70,7 +70,7 @@ export function createMarkdownCodeBlock(
         code: code.value,
         language: language.value,
         // Another document at the same position is another block, even when its text continues this one.
-        identity: `${markdownDocument?.documentId.value ?? ''}:${props.node?.position?.start.offset ?? ''}`,
+        identity: `${markdownDocument.documentId.value}:${props.node?.position?.start.offset ?? ''}`,
         streaming: Boolean(props.streaming),
         autoDetect: config.autoDetectUnknownLanguage,
         formatJson: config.formatJson,
@@ -91,8 +91,7 @@ export function createMarkdownCodeBlock(
       });
       const detected = computed(() => block.value.language);
       const formatted = computed(() => block.value.text);
-      const scheme = computed(() => toValue(options.colorScheme) ?? 'light');
-      const engineScheme = computed<'light' | 'dark'>(() => (scheme.value === 'dark' ? 'dark' : 'light'));
+      const engineScheme = computed<'light' | 'dark'>(() => (theme.colorScheme === 'dark' ? 'dark' : 'light'));
       const { result: highlightState } = useCodeHighlight(
         computed(() => ({
           adapter: options.highlighter,
@@ -166,7 +165,7 @@ export function createMarkdownCodeBlock(
             ),
           ]);
         const resetKey = `${props.node?.position?.start.offset ?? ''}:${language.value}:${block.value.generation}`;
-        return h('section', { class: 'aimd-code', 'data-language': language.value, ...themeAttributes(scheme.value) }, [
+        return h('section', { class: 'aimd-code', 'data-language': language.value, ...themeAttributes(theme) }, [
           h('div', { class: 'aimd-toolbar', role: 'group', 'aria-label': labels.actions }, [
             h('span', detected.value || labels.plainText),
             h('button', { type: 'button', onClick: copy }, labels.copy),

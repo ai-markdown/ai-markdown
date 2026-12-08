@@ -1,6 +1,6 @@
-# React 自定义排版
+# 自定义排版
 
-`Typography`、`ExtraStyles` 以及变体相关 props 均为 React 专属 API。Vue 适配器使用其基础样式表、外层 class/style 属性透传以及元素插槽体系。参见 [Vue 指南](../reference/vue.md#minimal-component) 与 [安装配置](getting-started.md)。
+React 使用 `Typography` 和 `ExtraStyles`，Vue 使用 `:typography` 与 `:extra-styles`。两个适配器都会传入解析后的字号、排版变体和配色。
 
 `Typography` 插槽负责一个 Markdown 实例的外层呈现：根元素、字号、类名，以及外围的设计系统 Provider。当内置包装器无法表达你需要的结构时，可以替换它；如果只调整颜色、间距或标题字号，请先使用[设计 Token](design-tokens.md)，这样可以保留现有包装器和样式表。
 
@@ -10,7 +10,7 @@
 
 ## Typography 接口契约
 
-库导出的排版组件类型继承自 `PropsWithChildren`。除了 `children` 之外，它还提供了 `fontSize`、`variant`、`colorScheme` 和 `style`：
+在 React 中，排版组件类型继承自 `PropsWithChildren`。除了 `children` 之外，它还提供了 `fontSize`、`variant`、`colorScheme` 和 `style`：
 
 ```ts
 interface AIMarkdownTypographyProps {
@@ -40,6 +40,27 @@ const MyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, color
 ```
 
 `fontSize` 之所以还作为单独的 prop 提供（它同时也以 `--aimd-font-size-root` 的形式包含在 `style` 中），是因为大多数使用方希望直接在根元素上设置 `font-size`——而在 React 层面，平铺的 prop 比读取 CSS 自定义属性更顺手。
+
+在 Vue 中可定义如下单根组件 `ArticleShell.vue`。传入的 `style` 和 `class` 自动透传到 article，默认插槽保留全部内容。
+
+```vue
+<script setup lang="ts">
+import type { AIMarkdownTypographyProps } from '@ai-markdown/vue';
+defineProps<AIMarkdownTypographyProps>();
+</script>
+
+<template>
+  <article :data-aimd-variant="variant" :data-aimd-color-scheme="colorScheme" :style="{ fontSize }">
+    <slot />
+  </article>
+</template>
+```
+
+```vue
+<AIMarkdown :content="content" :typography="ArticleShell" :extra-styles="QuoteScope" />
+```
+
+`QuoteScope` 在 article 内渲染默认插槽，也可以在 setup 中调用 `useAIMarkdownTheme()`。
 
 ---
 
@@ -196,6 +217,14 @@ const MyExtraStyles: AIMarkdownExtraStylesComponent = ({ children }) => (
 );
 
 <AIMarkdown content={c} ExtraStyles={MyExtraStyles} />;
+```
+
+在 Vue 中，传入 `:extra-styles="QuoteScope"`。`QuoteScope.vue` 可通过单个元素为插槽内容添加 CSS 作用域。
+
+```vue
+<template>
+  <div class="my-markdown-extra-scope"><slot /></div>
+</template>
 ```
 
 ---

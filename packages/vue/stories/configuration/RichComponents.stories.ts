@@ -1,9 +1,10 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { createRemendPreprocessor } from '@ai-markdown/vue';
 import {
   checkBuiltinChipSizes,
   checkRichGeneratingChip,
 } from '@ai-markdown/storybook-kit/common/generatingImageChecks';
-import { h, toRaw } from 'vue';
+import { h } from 'vue';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { AIMarkdown } from '@ai-markdown/vue';
@@ -12,7 +13,6 @@ import {
   MarkdownImage,
   MarkdownTable,
   createMarkdownImage,
-  createMarkdownTable,
   createMarkdownCodeBlock,
 } from '@ai-markdown/vue/components';
 import '@ai-markdown/styles/components.css';
@@ -31,23 +31,8 @@ const meta: Meta<typeof AIMarkdown> = {
   component: AIMarkdown,
   tags: ['autodocs'],
   args: { content: RICH_COMPONENTS_EXAMPLE, components },
-  render: (args, { globals }) => ({
-    setup() {
-      const theme = { colorScheme: () => (globals.theme === 'dark' ? 'dark' : 'light') };
-      const themedCode = createMarkdownCodeBlock(theme);
-      const themedTable = createMarkdownTable(theme);
-      const themedImage = createMarkdownImage(theme);
-      return () =>
-        h(AIMarkdown, {
-          ...args,
-          components: {
-            ...args.components,
-            ...(toRaw(args.components?.table) === MarkdownTable ? { table: themedTable } : {}),
-            ...(toRaw(args.components?.img) === MarkdownImage ? { img: themedImage } : {}),
-            ...(toRaw(args.components?.pre) === MarkdownCodeBlock ? { pre: themedCode } : {}),
-          },
-        });
-    },
+  render: (args) => ({
+    setup: () => () => h(ThemedMarkdown, { ...args }),
   }),
   parameters: {
     docs: {
@@ -114,16 +99,15 @@ export const CodeExpandAndCollapse: StoryObj<typeof AIMarkdown> = {
  */
 export const CodeSyntaxHighlighting: StoryObj<typeof AIMarkdown> = {
   args: { content: CODE_HIGHLIGHT_EXAMPLE },
-  render: (args, { globals }) => ({
+  render: (args) => ({
     setup() {
       const highlightedCode = createMarkdownCodeBlock({
-        colorScheme: () => (globals.theme === 'dark' ? 'dark' : 'light'),
         highlight(code, language) {
           const html = highlightHtml(code, language);
           return html === undefined ? code : h('span', { innerHTML: html });
         },
       });
-      return () => h(AIMarkdown, { ...args, components: { ...args.components, pre: highlightedCode } });
+      return () => h(ThemedMarkdown, { ...args, components: { ...args.components, pre: highlightedCode } });
     },
   }),
   play: async ({ canvasElement }) => {
@@ -173,13 +157,12 @@ export const ImageGenerating: StoryObj<typeof AIMarkdown> = {
     streaming: true,
     contentPreprocessors: [createRemendPreprocessor()],
   },
-  render: (args, { globals }) => ({
+  render: (args) => ({
     setup() {
       const img = createMarkdownImage({
         ...generatingImageOptions,
-        colorScheme: () => (globals.theme === 'dark' ? 'dark' : 'light'),
       });
-      return () => h(AIMarkdown, { ...args, components: { img } });
+      return () => h(ThemedMarkdown, { ...args, components: { img } });
     },
   }),
   play: ({ canvasElement }) => checkRichGeneratingChip(canvasElement),
@@ -193,8 +176,8 @@ export const BuiltinGeneratingIcons: StoryObj<typeof AIMarkdown> = {
   },
   render: (args) => ({
     setup: () => () => [
-      h(AIMarkdown, { ...args, components: {} }),
-      h(AIMarkdown, { ...args, components: { img: MarkdownImage } }),
+      h(ThemedMarkdown, { ...args, components: {} }),
+      h(ThemedMarkdown, { ...args, components: { img: MarkdownImage } }),
     ],
   }),
   parameters: { chromatic: { disableSnapshot: true } },

@@ -97,7 +97,7 @@ const blocks = planBlocks(trees.mdast, trees.hast, content);
 
 这些函数不会执行注册、订阅、发布或修改传入的快照数据。请将标签集合与返回的对象视为不可变对象；仅在来自同一个逻辑使用方时才传入先前的结果。React 在 ref 中保留先前快照并配合记忆化；Vue 在计算属性中使用局部变量。当源内容被替换或保留的渲染被丢弃时，engine 与规划器仍能保证计算的正确性。
 
-已发布的 [Vue 适配器](../vue/README.md) 在其组件生命周期中采用了这些决策，同时避免将 AST/注册表对象放入深层响应式代理中。它提供 SSR、水合、插槽、基础样式以及光标支持，并在 Chromium、Firefox 与 WebKit 下通过了功能适配器检查，在 Chromium 下通过了强制 GC 生命周期检查。早期的私有原型已归档在 `prototypes/` 目录下，不再是应用入口。
+已发布的 [Vue 适配器](../vue/README.md) 在其组件生命周期中采用了这些决策，同时避免将 AST/注册表对象放入深层响应式代理中。它提供 SSR、水合、插槽、共享排版以及光标支持，并在 Chromium、Firefox 与 WebKit 下通过了功能适配器检查，在 Chromium 下通过了强制 GC 生命周期检查。早期的私有原型已归档在 `prototypes/` 目录下，不再是应用入口。
 
 <span id="preparation-and-commit-have-different-effects"></span>
 

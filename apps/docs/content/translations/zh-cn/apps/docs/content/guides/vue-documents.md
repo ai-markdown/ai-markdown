@@ -10,7 +10,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import '@ai-markdown/styles/markdown.css';
 
 const sections = ref([
   { id: 'claim', content: 'A claim[^source] and [site][url].' },

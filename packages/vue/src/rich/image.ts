@@ -1,3 +1,4 @@
+import { useAIMarkdownTheme } from '../context';
 import { themeAttributes } from './themeAttributes';
 import type { OptionalInput } from '@ai-markdown/engine';
 import { generatingImage } from '../generatingImage';
@@ -19,7 +20,7 @@ import {
 } from 'vue';
 import type { Element } from 'hast';
 import type { MarkdownComponentProps } from './types';
-import { useOptionalAIMarkdownDocument } from '../documents';
+import { useAIMarkdownDocument } from '../documents';
 import {
   getImageGallery,
   isGeneratingImage,
@@ -45,7 +46,6 @@ const IMAGE_HIDES_CURSOR = { [CURSOR_ENTRY_ATTRIBUTE]: 'deny' satisfies CursorEn
 export type { ImageIconName, ImageLabels, LabelsOption } from '@ai-markdown/core/components';
 export type MarkdownImageIcon = VNodeChild | Component;
 export interface MarkdownImageOptions {
-  colorScheme?: string | (() => string) | undefined;
   icons?: OptionalInput<Record<ImageIconName, MarkdownImageIcon>> | undefined;
   /** Images of one document form a gallery. A selector groups by the nearest matching ancestor instead; false disables grouping. */
   group?: string | false | undefined;
@@ -82,7 +82,6 @@ function icon(name: ImageIconName, icons?: MarkdownImageOptions['icons']) {
 }
 /** Configure once, then register the result directly as components.img. */
 export function createMarkdownImage({
-  colorScheme,
   icons,
   group,
   preview: previewOption = true,
@@ -95,7 +94,8 @@ export function createMarkdownImage({
     inheritAttrs: false,
     props: { node: Object as PropType<Element>, streaming: Boolean, metadata: null },
     setup(_, { attrs }) {
-      const markdownDocument = useOptionalAIMarkdownDocument();
+      const theme = useAIMarkdownTheme();
+      const markdownDocument = useAIMarkdownDocument();
       const image = ref<HTMLImageElement>(),
         trigger = ref<HTMLButtonElement>();
       const mounted = ref(false);
@@ -164,7 +164,7 @@ export function createMarkdownImage({
           attrs.srcSet,
           attrs.alt,
           loadedSource.value,
-          markdownDocument?.scope.value,
+          markdownDocument.scope.value,
         ],
         (_, __, onCleanup) => {
           const element = image.value;
@@ -174,7 +174,7 @@ export function createMarkdownImage({
           }
           const scope =
             group === undefined
-              ? (markdownDocument?.scope.value ?? element)
+              ? markdownDocument.scope.value
               : group === false
                 ? element
                 : (element.closest(group) ?? element);
@@ -240,7 +240,7 @@ export function createMarkdownImage({
             'span',
             {
               class: 'aimd-image',
-              ...themeAttributes(colorScheme),
+              ...themeAttributes(theme),
               'data-status': mounted.value ? status.value : undefined,
               ...IMAGE_HIDES_CURSOR,
             },
@@ -275,13 +275,14 @@ export function createMarkdownImage({
     inheritAttrs: false,
     props: { node: Object as PropType<Element>, streaming: Boolean, metadata: null },
     setup(props, { attrs }) {
+      const theme = useAIMarkdownTheme();
       return () => {
         if (!isGeneratingImage(attrs)) return h(ResolvedImage, attrs);
         // Generating while the message streams; failed once it has ended.
         const unfinished = unfinishedImageStatus(props.streaming === true);
         return h(
           'span',
-          { class: 'aimd-image', ...themeAttributes(colorScheme), 'data-status': unfinished, ...IMAGE_HIDES_CURSOR },
+          { class: 'aimd-image', ...themeAttributes(theme), 'data-status': unfinished, ...IMAGE_HIDES_CURSOR },
           [
             generatingImage(
               String(attrs.alt ?? ''),

@@ -15,7 +15,7 @@ pnpm storybook
 
 组合入口打开于 `http://localhost:6006`，React 位于 `http://localhost:6007`，Vue 位于 `http://localhost:6008`。组合命令会在等待 React 和 Vue 的索引及预览端点就绪后，再启动组合入口。这使 Storybook 能够将本地目录识别为公开引用，并跨端口免密获取其索引。`[storybook]` 启动和 HTTP 就绪消息明确展示了此顺序；并发的 Storybook 横幅和后续编译消息并不代表执行顺序契约。该命令会同时启动所有三个服务；可通过 Ctrl+C 停止。关闭过程会等待所属进程组退出，并在三秒宽限期后强制终止所有遗留的子进程。端口是固定的：若请求的端口被占用，启动将直接失败，而不会静默切换到 6009 或其他端口。请在重试前停止占用端口的会话；启动器不会仅仅因为某进程占用了端口就终止无关进程。若只需针对单一渲染器开发，可使用 `pnpm storybook:react` 或 `pnpm storybook:vue`。
 
-开发命令会将各目录使用的 engine、core、highlight、React、Mantine 和 Vue 入口直接解析到工作区源码；从 `@ai-markdown/styles` 导入的样式表和 Vue 的基础样式表本身也是工作区源码文件。无需预先构建相关包或启动单独的构建监视器。保存这些源码会触发 Vite 更新或预览重载；重载可能会重置当前示例的状态。静态构建保留了公开相关包的导出解析并优先构建相关包，因此已发布的入口和生成的样式仍能得到测试验证。
+开发命令会将各目录使用的 engine、core、highlight、React、Mantine 和 Vue 入口直接解析到工作区源码；从 `@ai-markdown/styles` 导入的样式表本身也是工作区源码文件。无需预先构建相关包或启动单独的构建监视器。保存这些源码会触发 Vite 更新或预览重载；重载可能会重置当前示例的状态。静态构建保留了公开相关包的导出解析并优先构建相关包，因此已发布的入口和生成的样式仍能得到测试验证。
 
 React 目录包含 Playground、Basics、Customization、Streaming、Documents、Integrations/Mantine、Performance Lab 和 QA。Vue 在受支持的范围内采用相同的功能分类。Vue 不提供 Mantine 部件或 React 渲染次数统计工具。组合分组属于导航边界：控件、主题状态和重播计时器在不同框架之间不会同步。
 
@@ -36,6 +36,7 @@ React 是信息架构的参考基准。其目录划分了使用章节（Basics�
 | Basics/Footnotes & Definition Lists | 独立脚注、反向链接与语义化定义列表                       |
 | Basics/Engine Plugins               | 默认配置、仅高亮与空插件选择；响应式动态切换             |
 | Customization/Custom Components     | 映射组件、作用域插槽、属性透传与插槽优先级               |
+| Customization/Theming               | 字号与配色、自定义排版、额外样式和设计变量               |
 | Customization/Rich Components       | 注册富组件并自定义图片反馈                               |
 | Customization/Metadata              | 组件 props 与插槽参数中的响应式元数据/流式上下文         |
 | Customization/URL Sanitization      | 默认不安全协议拦截与更严格的自定义 URL 策略              |
@@ -55,13 +56,12 @@ React 是信息架构的参考基准。其目录划分了使用章节（Basics�
 
 其余的 React 章节承担明确的框架或验证职责：
 
-| React 章节                                                                                     | Vue 对应边界                                                                                                                                       |
-| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Customization/Theming/Font Size & Color Scheme; Design Tokens; Custom Typography & ExtraStyles | Vue 提供基础样式表与常规 class/style 自定义，但不导出 React 排版变体或 extra-style 注册表。Vue 预览主题控制其外部画布。                            |
-| Customization/Extending/Contexts & Hooks; Define Factories                                     | Vue 上下文在 Custom Components 和 Metadata 下记录；平滑组合式函数位于 Smooth Streaming 下。React Provider Hook 与定义工厂函数不是 Vue 的导出内容。 |
-| Integrations/Mantine（包括其 QA 章节）                                                         | 仅限 React 的集成。不隐含提供任何 Vue UI 库相关包。                                                                                                |
-| Performance Lab/Streaming Comparisons; Cross-Chunk Stress                                      | React 性能分析工具保留在 React 中。Vue 保留 Performance Lab/DOM Update 用于测量显式 DOM 提交耗时。                                                 |
-| QA（增量解析、光标、轮流呈现、状态隔离及其他回归用例）                                         | Vue 保留自身相关的回归用例与浏览器生命周期套件。共享的 engine 正确性由 engine 测试保证；单纯照搬 React 专用的检测工具并不能为 Vue 提供等价的覆盖。 |
+| React 章节                                                 | Vue 对应边界                                                                                                                                       |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Customization/Extending/Contexts & Hooks; Define Factories | Vue 上下文在 Custom Components 和 Metadata 下记录；平滑组合式函数位于 Smooth Streaming 下。React Provider Hook 与定义工厂函数不是 Vue 的导出内容。 |
+| Integrations/Mantine（包括其 QA 章节）                     | 仅限 React 的集成。不隐含提供任何 Vue UI 库相关包。                                                                                                |
+| Performance Lab/Streaming Comparisons; Cross-Chunk Stress  | React 性能分析工具保留在 React 中。Vue 保留 Performance Lab/DOM Update 用于测量显式 DOM 提交耗时。                                                 |
+| QA（增量解析、光标、轮流呈现、状态隔离及其他回归用例）     | Vue 保留自身相关的回归用例与浏览器生命周期套件。共享的 engine 正确性由 engine 测试保证；单纯照搬 React 专用的检测工具并不能为 Vue 提供等价的覆盖。 |
 
 每个 Vue 使用章节均配有 Docs 说明。Controls 用于编辑有用的 props；按钮用于触发挂载后的生命周期转换。静态验收检查要求两个索引中均包含表中列出的共享章节标题，因此偶发的目录结构偏离会导致验证失败。
 

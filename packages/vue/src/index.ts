@@ -1,3 +1,5 @@
+export { DefaultTypography } from './typography';
+export { useAIMarkdownTheme, useAIMarkdownState, useAIMarkdownMetadata } from './context';
 export { AIMarkdown, AIMarkdown as default } from './AIMarkdown';
 export type {
   AIMarkdownStreamingCursorProps,
@@ -14,6 +16,15 @@ export { AIMarkdownSmoothStream, useSmoothStream, useDocumentSmoothStream } from
 export type { SmoothStreamInput, DocumentSmoothStreamInput } from './smooth';
 export type {
   AIMarkdownProps,
+  AIMarkdownMetadata,
+  AIMarkdownVariant,
+  AIMarkdownColorScheme,
+  AIMarkdownThemeInfo,
+  AIMarkdownStateCore,
+  AIMarkdownTypographyProps,
+  AIMarkdownTypographyComponent,
+  AIMarkdownExtraStylesProps,
+  AIMarkdownExtraStylesComponent,
   AIMarkdownDocumentsProps,
   MarkdownComponents,
   MarkdownElementContext,

@@ -7,9 +7,7 @@
   "engines": {
     "node": ">=22.12.0"
   },
-  "sideEffects": [
-    "**/*.css"
-  ],
+  "sideEffects": false,
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -31,7 +29,6 @@
       "require": "./dist/index.cjs"
     },
     "./package.json": "./package.json",
-    "./styles.css": "./dist/styles.css",
     "./components": {
       "types": {
         "import": "./dist/components/index.d.ts",
@@ -90,7 +87,7 @@
     }
   },
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsdown && node ../../scripts/strip-declaration-map-comments.mjs && esbuild src/styles.css --bundle --outfile=dist/styles.css && node scripts/assert-dist.mjs",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsdown && node ../../scripts/strip-declaration-map-comments.mjs && node scripts/assert-dist.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest --run"
   },

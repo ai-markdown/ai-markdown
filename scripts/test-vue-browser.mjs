@@ -43,13 +43,7 @@ try {
     logLevel: 'silent',
   });
   const source = await readFile(bundle);
-  const css = (
-    await Promise.all(
-      ['@ai-markdown/vue/styles.css', '@ai-markdown/styles/cursor.css'].map((id) =>
-        readFile(vueRequire.resolve(id), 'utf8')
-      )
-    )
-  ).join('\n');
+  const css = await readFile(join(directory, 'bundle.css'));
   server = createServer((req, res) => {
     res.setHeader(
       'Content-Type',
@@ -147,7 +141,7 @@ try {
   );
   assert.equal(await page.locator('#math-ghost').innerText(), 'body[^a]', 'math text must not create a ghost footnote');
   assert.equal(await page.locator('#math-ghost [data-footnote-ref]').count(), 0);
-  const cursor = await page.locator('#cursor-probe [data-aimd-streaming-cursor]').boundingBox();
+  const cursor = await page.locator('#cursor-probe [data-aimd-streaming-cursor] > span').boundingBox();
   const paragraph = await page.locator('#cursor-probe p').boundingBox();
   assert(
     cursor && paragraph && Math.abs(cursor.y - paragraph.y) < paragraph.height,
@@ -165,12 +159,12 @@ try {
       range.setStart(text, text.textContent.length - 1);
       range.setEnd(text, text.textContent.length);
       const tail = range.getBoundingClientRect();
-      const marker = root.querySelector('[data-aimd-streaming-cursor]').getBoundingClientRect();
+      const marker = root.querySelector('[data-aimd-streaming-cursor] > span').getBoundingClientRect();
       const rtl = window.getComputedStyle(root).direction === 'rtl';
       return { x: rtl ? marker.right - tail.left : marker.left - tail.right, y: marker.top - tail.top };
     });
     assert(
-      Math.abs(offset.x) < 1 && Math.abs(offset.y) < 1,
+      Math.abs(Math.abs(offset.x) - 4) < 1 && Math.abs(offset.y) < 1,
       `${mode}: borders must not displace the cursor from the final character (${JSON.stringify(offset)})`
     );
   }
@@ -267,7 +261,7 @@ try {
       'Vue stress: 24 lifecycles, 288 append updates, drain/cancellation, replacement, document switching, zero subscriptions and collectible document state PASS'
     );
   await page.evaluate(() => window.vueProbe.unmount());
-  assert.equal(await page.locator('#app .aimd-vue').count(), 0);
+  assert.equal(await page.locator('#app .aimd-typography-root').count(), 0);
   assert.deepEqual(errors, []);
   console.log(
     `Vue ${browserName}: hydration, references, isolation, definition removal, document switch, custom components, smooth drain/turn-taking, cursor layout, deep raw HTML degrade/recovery and unmount PASS`

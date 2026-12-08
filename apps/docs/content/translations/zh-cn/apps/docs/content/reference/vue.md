@@ -1,8 +1,8 @@
 # Vue 参考
 
-基于框架无关的 `@ai-markdown/core` 与 `@ai-markdown/engine` 构建的 Vue 3 Markdown 渲染适配器。本包提供真正的 Vue VNode 渲染、服务端渲染（SSR）与水合支持、作用域文档引用、组件与插槽定制、平滑流式输出以及经过布局测量的流式光标。它完全替代了早期的内部生命周期原型。
+基于框架无关的 `@ai-markdown/core` 与 `@ai-markdown/engine` 构建的 Vue 3 Markdown 渲染适配器。适配器渲染 Vue VNode，支持服务端渲染（SSR）与水合、共享主题令牌、可替换的排版组件、作用域文档引用、组件与插槽定制、平滑流式输出以及经过布局测量的流式光标。
 
-**自 `3.0.0` 起稳定发布。** Vue 适配器与 React 同属统一版本发布，并使用相同的共享 engine 与 core。首个预发布版本为 `3.0.0-beta.2`；beta.1 不包含 Vue。
+Vue 与 React 适配器同步发布，共享引擎、核心包和样式包。
 
 <span id="requirements-and-dependencies"></span>
 
@@ -21,7 +21,7 @@
 pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
 ```
 
-关于包结构与 React/Vue API 差异，请参阅[入门指南](https://ai-markdown.github.io/docs/guides/getting-started/)。Vue 包直接从根入口导出辅助工具；它不提供 `/plugins` 子路径，也不包含 React 的排版变体。
+关于包结构与 React/Vue API 差异，请参阅[入门指南](https://ai-markdown.github.io/docs/guides/getting-started/)。Vue 包直接从根入口导出辅助工具；它不提供 `/plugins` 子路径。
 
 <span id="minimal-component"></span>
 
@@ -31,7 +31,7 @@ pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
 <script setup lang="ts">
 import { ref } from 'vue';
 import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 
 const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
@@ -44,7 +44,7 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 
 请传入**累积的完整 Markdown 字符串**。由应用将解码后的网络数据持续追加到应用状态中；渲染器本身不负责 Fetch 请求、SSE 分帧、UTF-8 解码、请求取消或网络重试。支持直接替换字符串，并在必要时自动使保留的解析缓存失效。`streaming` 用于控制界面状态，并不是开启增量解析的开关。
 
-`styles.css` 提供了精简的基础样式，包含代码块溢出滚动和表格排版。当应用自行提供样式时可不引入该样式。KaTeX CSS 需独立导入。渲染器绝不使用 `v-html` 或 `innerHTML` 插入 Markdown 解析结果。
+导入 `@ai-markdown/styles/markdown.css` 可启用设计变量、默认排版和光标动画。数学公式使用单独的 KaTeX 样式表。
 
 <span id="component-props"></span>
 
@@ -55,7 +55,12 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 | `content`                  | 必填                  | 当前完整的 Markdown 源字符串                                                                                                                               |
 | `documentId`               | Vue `useId()`         | 显式传入的 ID 仅在 `AIMarkdownDocuments` 内部参与跨 chunk 协调；自动生成的 ID 保持独立单组件渲染                                                           |
 | `documentIndex`            | 挂载顺序              | 引用注册表的可选排序提示；当逻辑 chunk 存在乱序挂载或重新挂载时提供该序号                                                                                  |
-| `streaming`                | `false`               | 传递给自定义组件与元素插槽，控制光标显示与 `aria-busy` 状态                                                                                                |
+| `fontSize`                 | `0.9375rem`           | CSS 长度或像素数值。空字符串和 null 使用默认值。                                                                                                           |
+| `variant`                  | `default`             | 可自定义的排版变体名称                                                                                                                                     |
+| `colorScheme`              | `light`               | 可自定义的配色名称，样式表内置 light 与 dark                                                                                                               |
+| `typography`               | `DefaultTypography`   | 接收三个主题 prop 与默认插槽的容器组件                                                                                                                     |
+| `extraStyles`              | —                     | 在排版容器内部包裹默认插槽的组件                                                                                                                           |
+| `streaming`                | `false`               | 传递给自定义组件与元素插槽，控制光标显示                                                                                                                   |
 | `incrementalParse`         | `true`                | 在浏览器端启用前缀冻结的增量解析；服务端渲染使用完整流水线。`'conservative'` 不使用乐观策略（见 React 的 `incrementalParse` prop）；`false` 则每帧全量解析 |
 | `preserveOrphanReferences` | `false`（独立渲染时） | 保留未被引用的脚注定义；在 `AIMarkdownDocuments` 内，容器的策略优先于该 prop，见[下文](#multiple-chunks-in-one-document)                                   |
 | `enginePlugins`            | 全部内置 5 个插件     | 封闭目录选择；可选择启用哪些插件，规范执行顺序固定不变                                                                                                     |
@@ -66,7 +71,9 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 | `metadata`                 | `undefined`           | 传递给映射组件与具名元素插槽的应用层数据                                                                                                                   |
 | `streamingCursor`          | —                     | 流式渲染时挂载的组件。传入 `AIMarkdownStreamingCursor` 或绑定了自定义指示器的定位组件。                                                                    |
 
-根级属性（如 `class`、`id` 与 `style`）会自动透传至外层包装器。外层包装器为光标提供了相对定位上下文（relative positioning context）。传入自定义的 `position` 样式可能会影响光标的几何定位。
+默认的 `DefaultTypography` 渲染 `div.aimd-typography-root`。行内 `--aimd-font-size-root`、`class` 和 `style` 自动透传到单根排版组件。多根组件或设置 `inheritAttrs: false` 的组件可将 `$attrs` 绑定到指定元素。将渲染块和光标保留在同一个默认插槽中，光标自带定位容器。
+
+在后代组件的 setup 中调用 `useAIMarkdownTheme()` 和 `useAIMarkdownState()`，即可从返回的只读对象读取 `theme.fontSize`、`theme.variant`、`theme.colorScheme` 和 `state.streaming`。`useAIMarkdownMetadata<T>()` 返回当前 metadata prop 的只读计算属性 ref，未传入时值为 `undefined`。脚本中使用 `metadata.value`。这三个组合式函数在 `AIMarkdown` 实例外调用时都会抛出异常。
 
 <span id="custom-vue-components-and-slots"></span>
 
@@ -248,9 +255,9 @@ const components: MarkdownComponents = {
 
 ## API 与分发产物
 
-根入口导出 `AIMarkdown`（同时为默认导出）、`AIMarkdownDocuments`、`AIMarkdownSmoothStream`、`AIMarkdownStreamingCursor`、`useSmoothStream`、`useDocumentSmoothStream` 与 `useAIMarkdownDocument`，以及对应的 props、上下文和输入类型，另有 `CURSOR_ENTRY_ATTRIBUTE` 及其 `CursorEntry` 类型。同时重新导出了封闭的引擎插件目录、LaTeX 与 remend 预处理器工厂函数、schema 扩展工具与默认 URL 策略。确切的名称与签名请参阅[经过检查的公开声明](../../../../tooling/api-reports/vue.api.txt)。
+根入口导出 `AIMarkdown`（同时为默认导出）、`AIMarkdownDocuments`、`AIMarkdownSmoothStream`、`AIMarkdownStreamingCursor`、`DefaultTypography`、`useSmoothStream`、`useDocumentSmoothStream`、`useAIMarkdownDocument`、`useAIMarkdownTheme`、`useAIMarkdownState` 与 `useAIMarkdownMetadata`，以及对应的 props、上下文和输入类型，另有 `CURSOR_ENTRY_ATTRIBUTE` 及其 `CursorEntry` 类型。同时重新导出了封闭的引擎插件目录、LaTeX 与 remend 预处理器工厂函数、schema 扩展工具与默认 URL 策略。确切的名称与签名请参阅[经过检查的公开声明](../../../../tooling/api-reports/vue.api.txt)。
 
-ESM 与 CJS 产物均提供开发版与生产版入口，并配有对应的类型声明文件。Vue、core 与 engine 保持外部依赖。无 React 对等依赖、React Context 或 `use client` 指令。公开包暴露根入口、样式表、可选的 `components` 入口（见[代码块、图表、图片与表格](../guides/rich-components.md)）与 `package.json`；生命周期辅助函数与 HAST 转换器属于内部实现细节。适配器与 React 共享底层流水线会话与数据构建，但不共用 React 专属的块级规划器或块渲染缓存：每帧的 HAST 会全量转换为 VNode 树，由 Vue 的 patch 算法进行 diff 更新。
+ESM 与 CJS 产物均提供开发版与生产版入口，并配有对应的类型声明文件。Vue、core 与 engine 保持外部依赖。无 React 对等依赖、React Context 或 `use client` 指令。公开包暴露根入口、可选的 `components` 入口（见[代码块、图表、图片与表格](../guides/rich-components.md)）与 `package.json`；生命周期辅助函数与 HAST 转换器属于内部实现细节。适配器与 React 共享底层流水线会话与数据构建，但不共用 React 专属的块级规划器或块渲染缓存：每帧的 HAST 会全量转换为 VNode 树，由 Vue 的 patch 算法进行 diff 更新。
 
 <span id="verification-and-scope"></span>
 
@@ -278,9 +285,9 @@ pnpm test:packed-consumers
 
 章节名称与顺序与 React 目录对齐。建议依次查阅 **Streaming/Streaming Basics**、**Incremental Parsing**、**Smooth Streaming**、**Streaming Cursor**、**Turn Taking** 与 **Error Recovery** 了解对应生命周期。**Documents/Cross-Chunk Coordination** 演示了后置定义与重复脚注；**Definition Lifecycle** 展示了更新与隔离机制。**Basics/Engine Plugins** 演示了响应式插件选择。**Customization/Custom Components** 与 **Metadata** 展示了元素映射、作用域插槽与上下文；**URL Sanitization**、**Content Preprocessors** 与 **Orphan References** 展示了输出策略。每个章节均包含使用说明与浏览器断言；相关示例提供可编辑的 Controls 控件。
 
-Vue 的代码块、表格和图片工厂接受 `colorScheme` 字符串或取值函数。根元素设置 `data-aimd-color-scheme` 和 `data-aimd-variant="default"`。组件样式表导入共享变量，包括默认值为 `0.9375rem` 的根字号。
+排版容器和富组件读取同一实例主题。即使使用自定义排版，各富组件的根元素也会设置 `data-aimd-variant`、`data-aimd-color-scheme` 与行内 `--aimd-font-size-root`。
 
-React 的排版包装器、额外样式注册表、Context 工厂、Mantine 组件与渲染性能分析保持独立。Vue 的 Introduction 章节说明了这些边界；共享的目录指南列出了所有共有章节的对应关系，并记录了改名后的 Vue story URL。
+在 **Customization/Theming** 中可以查看两种容器和共享设计变量的示例。
 
 通用示例读取语料库节选。跨 chunk 与插件语法的测试夹具仍然是专门编写的，以便单独验证各自的契约。可对照的 React 示例请参阅[目录指南](https://ai-markdown.github.io/docs/guides/storybook/)，并运行 `pnpm test:storybook:vue` 在 Chromium 中验证 Vue 示例。
 

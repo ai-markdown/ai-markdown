@@ -1,3 +1,4 @@
+import { brandDeclarations, HEADLINE_TOKENS, type BrandArgs } from '@ai-markdown/storybook-kit/common/designTokens';
 import { useCallback, useState } from 'react';
 import type { StoryObj } from '@storybook/react-vite';
 import '@ai-markdown/styles/markdown.css';
@@ -36,20 +37,6 @@ const meta: ReactMeta = {
 };
 
 export default meta;
-
-/** Ten tokens worth watching, module-level so the readout's identity is stable. */
-const HEADLINE_TOKENS: readonly string[] = [
-  '--aimd-font-size-root',
-  '--aimd-h1-font-size',
-  '--aimd-line-height',
-  '--aimd-spacing-md',
-  '--aimd-radius-sm',
-  '--aimd-color-anchor',
-  '--aimd-color-border',
-  '--aimd-color-code-bg',
-  '--aimd-color-blockquote-bg',
-  '--aimd-color-mark-bg',
-];
 
 /**
  * Holds the rendered `.aimd-typography-root` element so the token readout can
@@ -99,15 +86,6 @@ export const Defaults: ReactStory = {
   render: (args) => <TokenReadout content={args.content ?? ''} />,
 };
 
-interface BrandArgs {
-  anchorColor: string;
-  borderColor: string;
-  codeBackground: string;
-  blockquoteBackground: string;
-  headingScale: string;
-  cornerRadius: string;
-}
-
 const BRAND_CLASS = 'aimd-brand-override';
 
 /**
@@ -121,14 +99,7 @@ const BRAND_CLASS = 'aimd-brand-override';
  * The brand class limits the override to this panel.
  */
 const BrandPanel = ({ content, ...brand }: { content: string } & BrandArgs) => {
-  const declarations = [
-    `--aimd-color-anchor: light-dark(${brand.anchorColor}, color-mix(in srgb, ${brand.anchorColor}, white 55%));`,
-    `--aimd-color-border: ${brand.borderColor};`,
-    `--aimd-color-code-bg: light-dark(${brand.codeBackground}, color-mix(in srgb, ${brand.codeBackground}, #161b22 90%));`,
-    `--aimd-color-blockquote-bg: light-dark(${brand.blockquoteBackground}, color-mix(in srgb, ${brand.blockquoteBackground}, #161b22 90%));`,
-    `--aimd-h1-font-size: ${brand.headingScale};`,
-    `--aimd-radius-sm: ${brand.cornerRadius};`,
-  ].join(' ');
+  const declarations = brandDeclarations(brand);
   return (
     <div className={BRAND_CLASS}>
       <style>{`.${BRAND_CLASS} [data-aimd-variant="default"] { ${declarations} }`}</style>

@@ -1,8 +1,9 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { REFERENCE_SCENARIO as scenario } from '@ai-markdown/storybook-kit/common/scenarios';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { h, ref } from 'vue';
-import AIMarkdown, { AIMarkdownDocuments } from '../../src';
+import { AIMarkdownDocuments } from '../../src';
 const meta: Meta = {
   title: 'Documents/Definition Lifecycle',
   tags: ['autodocs'],
@@ -62,7 +63,7 @@ export const DefinitionLifecycle: Story = {
           ),
           h(AIMarkdownDocuments, null, {
             default: () => [
-              h(AIMarkdown, {
+              h(ThemedMarkdown, {
                 content: scenario.reader,
                 documentId: documentId.value,
                 documentIndex: 0,
@@ -70,8 +71,8 @@ export const DefinitionLifecycle: Story = {
               }),
               definition.value === null
                 ? null
-                : h(AIMarkdown, { content: definition.value, documentId: 'answer', documentIndex: 1 }),
-              h(AIMarkdown, { content: scenario.reader, documentId: 'isolated', 'data-isolated': '' }),
+                : h(ThemedMarkdown, { content: definition.value, documentId: 'answer', documentIndex: 1 }),
+              h(ThemedMarkdown, { content: scenario.reader, documentId: 'isolated', 'data-isolated': '' }),
             ],
           }),
         ]);

@@ -77,6 +77,7 @@ export const CodeHighlightingDemo = defineComponent({
           class: 'aimd-highlight-demo',
           style: {
             padding: '16px',
+            colorScheme: colorScheme.value,
             background: colorScheme.value === 'dark' ? '#0d1117' : '#fff',
             color: colorScheme.value === 'dark' ? '#e6edf3' : '#24292f',
           },

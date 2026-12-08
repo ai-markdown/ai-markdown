@@ -1,6 +1,6 @@
-# React custom typography
+# Custom typography
 
-`Typography`, `ExtraStyles` and variant props are React APIs. Vue uses its base stylesheet, wrapper class/style attributes and element slots. See the [Vue guide](../reference/vue.md#minimal-component) and [package setup](getting-started.md).
+Pass `Typography` and `ExtraStyles` in React, or `:typography` and `:extra-styles` in Vue. Both adapters supply the resolved font size, variant and color scheme.
 
 The `Typography` slot owns the outer presentation of a Markdown instance: its root element, font size, classes, and any surrounding design-system providers. Replace it when the built-in wrapper cannot express the structure you need. For changes limited to colors, spacing, or heading sizes, start with [design tokens](design-tokens.md); those keep the existing wrapper and stylesheet.
 
@@ -8,7 +8,7 @@ A wrapper is part of the renderer's layout contract. It receives resolved theme 
 
 ## The Typography contract
 
-The exported type extends `PropsWithChildren`. It supplies `fontSize`, `variant`, `colorScheme`, and `style` in addition to `children`:
+In React the exported type extends `PropsWithChildren`. It supplies `fontSize`, `variant`, `colorScheme`, and `style` in addition to `children`:
 
 ```ts
 interface AIMarkdownTypographyProps {
@@ -38,6 +38,27 @@ const MyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, color
 ```
 
 `fontSize` is provided as a separate prop (in addition to being inside `style` as `--aimd-font-size-root`) because most consumers want to set `font-size` on the root element directly — and a flat prop is more ergonomic than reading from CSS custom properties at the React level.
+
+In Vue, define a single-root component such as `ArticleShell.vue`. The incoming `style` and `class` fall through to the article. Render the whole default slot.
+
+```vue
+<script setup lang="ts">
+import type { AIMarkdownTypographyProps } from '@ai-markdown/vue';
+defineProps<AIMarkdownTypographyProps>();
+</script>
+
+<template>
+  <article :data-aimd-variant="variant" :data-aimd-color-scheme="colorScheme" :style="{ fontSize }">
+    <slot />
+  </article>
+</template>
+```
+
+```vue
+<AIMarkdown :content="content" :typography="ArticleShell" :extra-styles="QuoteScope" />
+```
+
+`QuoteScope` renders its default slot inside the article and can read `useAIMarkdownTheme()` in setup.
 
 ---
 
@@ -182,6 +203,14 @@ const MyExtraStyles: AIMarkdownExtraStylesComponent = ({ children }) => (
 <AIMarkdown content={c} ExtraStyles={MyExtraStyles} />;
 ```
 
+In Vue, pass `:extra-styles="QuoteScope"`. A `QuoteScope.vue` component can add a CSS scope around the rendered slot.
+
+```vue
+<template>
+  <div class="my-markdown-extra-scope"><slot /></div>
+</template>
+```
+
 ---
 
 ## Mantine: extending vs replacing
@@ -281,7 +310,7 @@ Typography root
 
 ## Reusing the default stylesheet with a custom wrapper
 
-Use the `aimd-typography-root` class for the default element rules. Set the variant and color-scheme attributes to select shared tokens and forward the inline `style` for the font-size anchor. A custom shell can supply its own element rules. Built-in React rich components read all three theme values independently from context.
+Use the `aimd-typography-root` class for the default element rules. Set the variant and color-scheme attributes to select shared tokens and forward the inline `style` for the font-size anchor. A custom shell can supply its own element rules. Built-in React and Vue rich components read all three theme values independently from context.
 
 ```tsx
 const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (

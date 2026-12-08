@@ -8,7 +8,7 @@
 
 Framework-independent stylesheets for ai-markdown: the default typography and the look of the built-in rich components. The package contains only CSS; it has no JavaScript and no type declarations.
 
-`@ai-markdown/core` is headless: it holds logic, state and labels, with no markup and no styles. Importing a component never imports a stylesheet: you import the ones you want from this package. The framework packages do not re-export them; `@ai-markdown/vue/styles.css` and `@ai-markdown/react-mantine/styles.css`, those packages' own stylesheets, include the rules of `image-generating.css`.
+Import `@ai-markdown/styles/markdown.css` for the default React and Vue typography. Rich components have their own optional stylesheet entries below. Mantine also includes the generating-image rules in `@ai-markdown/react-mantine/styles.css`.
 
 ## Who installs it
 

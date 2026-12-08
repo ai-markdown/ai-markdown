@@ -108,7 +108,7 @@ describe('Vue SSR contracts', () => {
           }),
       })
     );
-    expect(html).toContain('class="aimd-vue host"');
+    expect(html).toContain('class="aimd-typography-root host"');
     expect(html).not.toMatch(/\bcoordinate=/);
     expect(html).not.toMatch(/\bpacing=/);
   });

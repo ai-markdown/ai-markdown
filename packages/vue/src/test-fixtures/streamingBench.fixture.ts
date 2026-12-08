@@ -7,8 +7,7 @@ import {
   defaultUrlTransform,
 } from '@ai-markdown/vue';
 import { installInteractionProbe, type StreamChunk } from '../../../../benchmarks/streaming/contract';
-import '@ai-markdown/vue/styles.css';
-import '@ai-markdown/styles/cursor.css';
+import '@ai-markdown/styles/markdown.css';
 
 const params = new URLSearchParams(location.search);
 const plain = params.get('mode') === 'plain';

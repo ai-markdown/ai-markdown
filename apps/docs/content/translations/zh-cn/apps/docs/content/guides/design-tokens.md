@@ -1,6 +1,6 @@
 # CSS 设计 Token
 
-React 默认排版与 React、Vue 的富组件共用 `@ai-markdown/styles/tokens.css`。各富组件的样式表自行导入这些变量。Vue 的基础排版与 Mantine 的排版各有自己的样式。
+React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`。各富组件样式表自行导入这些变量。Mantine 提供自己的排版。
 
 用共享变量调整间距、文字字号、标题层级、配色和数学公式字号。默认排版的元素规则以 `.aimd-typography-root` 为作用域，在嵌套的主题根元素前停止。
 
@@ -10,11 +10,16 @@ React 默认排版与 React、Vue 的富组件共用 `@ai-markdown/styles/tokens
 
 ## 根字号：`--aimd-font-size-root`
 
-所有间距、字号以及标题变量均严格锚定于 `--aimd-font-size-root`，该变量由 React 渲染器根据组件的 `fontSize` prop 自动注入。默认排版变体的变量均定义为 `calc(var(--aimd-font-size-root) * k)` 公式——这意味着**更改 `fontSize` 会按比例联动缩放所有基于根变量计算的尺寸**。
+所有间距、字号以及标题变量均严格锚定于 `--aimd-font-size-root`，该变量由 渲染器根据组件的 `fontSize` prop 自动注入。默认排版变体的变量均定义为 `calc(var(--aimd-font-size-root) * k)` 公式——这意味着**更改 `fontSize` 会按比例联动缩放所有基于根变量计算的尺寸**。
 
 ```tsx
 <AIMarkdown content={c} fontSize="0.875rem" /> // 约 14px——基于根变量的尺寸随之缩小
 <AIMarkdown content={c} fontSize="1.125rem" /> // 约 18px——基于根变量的尺寸随之放大
+```
+
+```vue
+<AIMarkdown :content="c" font-size="0.875rem" />
+<AIMarkdown :content="c" :font-size="18" color-scheme="dark" />
 ```
 
 你仅在需要进行非等比调整时才需要显式覆盖具体单个变量（例如：希望间距更紧凑但字号保持不变、或者加大 H1 字号但正文保持原样等）。
@@ -25,7 +30,7 @@ React 默认排版与 React、Vue 的富组件共用 `@ai-markdown/styles/tokens
 
 ## 变量参考
 
-尺寸和字体使用 `:where([data-aimd-variant="default"])`，颜色使用 `:where([data-aimd-color-scheme="light"])` 和 `:where([data-aimd-color-scheme="dark"])`。这些选择器权重为零。用属性选择器直接匹配排版或富组件根元素即可覆盖。默认变体将 `--aimd-font-size-root` 设为 `0.9375rem`，React 在每个根元素上以行内样式设置解析后的 `fontSize`。
+尺寸和字体使用 `:where([data-aimd-variant="default"])`，颜色使用 `:where([data-aimd-color-scheme="light"])` 和 `:where([data-aimd-color-scheme="dark"])`。这些选择器权重为零。用属性选择器直接匹配排版或富组件根元素即可覆盖。默认变体将 `--aimd-font-size-root` 设为 `0.9375rem`，两个适配器都在每个根元素上以行内样式设置解析后的 `fontSize`。
 
 ```css
 [data-aimd-variant='default'] {
@@ -362,6 +367,6 @@ import '@ai-markdown/styles/cursor.css';
 4. 重点抽检各级标题、表格单元格、行内代码以及嵌套在引用块内的 KaTeX 数学公式的实际计算样式。
 5. 检查两套配色，并在相反配色的宿主中验证嵌套渲染器。
 
-根变量是通过行内样式直接注入的。普通的外部样式表规则不仅在下次 React 渲染后会失效，从初次挂载起就会立即被行内样式压制。自定义包装器必须如实透传 `style` prop 以保留该变量。详细的包装器与 Fragment 规范请参阅 [自定义排版](custom-typography.md)。
+根字号通过行内样式设置。React 自定义排版组件应将 `style` 传给根元素。Vue 单根组件自动透传行内样式，多根组件可将 `$attrs` 绑定到选定的根元素。参阅[自定义排版](custom-typography.md)。
 
 维护中的源文件是定义变量的 [`tokens.css`](../../../../packages/styles/tokens.css)，以及使用这些变量的元素规则 [`typography.css`](../../../../packages/styles/typography.css)。各变量表描述的是 `tokens.css` 当前的默认值；并不保证每个生成的组件或调用方提供的组件都会使用每一个变量。

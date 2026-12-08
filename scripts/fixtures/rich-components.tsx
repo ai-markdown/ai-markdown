@@ -15,7 +15,9 @@ import {
   createMarkdownImage,
 } from '@ai-markdown/react/components';
 import {
-  createMarkdownTable as createVueTable,
+  MarkdownTable as VueTable,
+  MarkdownCodeBlock as VueCode,
+  MarkdownImage as VueImage,
   createMarkdownCodeBlock as createVueCode,
   createMarkdownImage as createVueImage,
 } from '@ai-markdown/vue/components';
@@ -31,12 +33,7 @@ const custom = createMarkdownCodeBlock({
   },
 });
 const vScheme = ref('light');
-const vueTheme = { colorScheme: () => vScheme.value };
-const VueCode = createVueCode(vueTheme);
-const VueImage = createVueImage(vueTheme);
-const VueTable = createVueTable(vueTheme);
 const vCustom = createVueCode({
-  ...vueTheme,
   renderers: {
     mermaid: defineComponent({
       props: ['code', 'streaming', 'active'],
@@ -50,7 +47,7 @@ const vCustom = createVueCode({
   },
 });
 const disabled = createMarkdownCodeBlock({ renderers: { mermaid: false } });
-const vDisabled = createVueCode({ ...vueTheme, renderers: { mermaid: false } });
+const vDisabled = createVueCode({ renderers: { mermaid: false } });
 const customImage = createMarkdownImage({
   icons: {
     placeholder: <span data-custom-icon="loading">Pending</span>,
@@ -60,7 +57,6 @@ const customImage = createMarkdownImage({
   },
 });
 const customVueImage = createVueImage({
-  ...vueTheme,
   icons: {
     placeholder: h('span', { 'data-custom-icon': 'loading' }, 'Pending'),
     error: () => h('span', { 'data-custom-icon': 'error' }, 'Unavailable'),
@@ -140,6 +136,7 @@ createSSRApp({
   setup: () => () =>
     h(VueMarkdown, {
       content: vContent.value,
+      colorScheme: vScheme.value,
       streaming: vStreaming.value,
       documentId: 'vue-rich',
       components: {

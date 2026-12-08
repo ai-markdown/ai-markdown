@@ -1,9 +1,10 @@
+import { ThemedMarkdown, ThemedSmoothStream } from './themed';
 import { QUOTES, SHOWCASE } from '@ai-markdown/storybook-kit/common/corpus';
 import { useCorpusReplay } from '@ai-markdown/storybook-kit/vue/replay';
 import type { StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { h } from 'vue';
-import AIMarkdown, { AIMarkdownStreamingCursor, AIMarkdownSmoothStream } from '../../src';
+import { AIMarkdownStreamingCursor } from '../../src';
 type Story = StoryObj;
 export function replay(smooth: boolean) {
   return {
@@ -39,7 +40,7 @@ export function replay(smooth: boolean) {
                 'Replay the sample to watch Markdown arrive, then try finish, replace or cancel.'
               )
             : null,
-          h(smooth ? AIMarkdownSmoothStream : AIMarkdown, {
+          h(smooth ? ThemedSmoothStream : ThemedMarkdown, {
             content: content.value,
             streaming: live.value,
             streamingCursor: AIMarkdownStreamingCursor,
@@ -54,7 +55,9 @@ export const play: NonNullable<Story['play']> = async ({ canvasElement }) => {
   await userEvent.click(canvas.getByRole('button', { name: 'Replay corpus' }));
   await waitFor(() => expect(canvasElement.querySelector('strong')).not.toBeNull());
   await userEvent.click(canvas.getByRole('button', { name: 'Finish' }));
-  await waitFor(() => expect(canvasElement.querySelector('[aria-busy="true"]')).toBeNull(), { timeout: 10000 });
+  await waitFor(() => expect(canvasElement.querySelector('[data-aimd-streaming-cursor]')).toBeNull(), {
+    timeout: 10000,
+  });
   await waitFor(() => {
     const lastFormula = Array.from(canvasElement.querySelectorAll('.katex annotation')).at(-1);
     expect(lastFormula?.textContent?.trim()).toBe(SHOWCASE.split('$$').at(-2)?.trim());
