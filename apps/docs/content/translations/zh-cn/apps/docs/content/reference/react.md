@@ -35,7 +35,7 @@ React 适配器负责管理 React 生命周期、Context Hooks、文档协调与
 | [`@ai-markdown/core`](https://www.npmjs.com/package/@ai-markdown/core)                                     | 框架无关的会话管理、块级规划、贡献管理与平滑协调                                                                 | 统一版本发布；以精确版本依赖 engine                |
 | [`@ai-markdown/react`](https://www.npmjs.com/package/@ai-markdown/react)                                   | React 渲染器——提供 `<AIMarkdown>`、`<AIMarkdownSmoothStream>`、`<AIMarkdownDocuments>`、Hooks 与 Provider        | 统一版本发布                                       |
 | [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 渲染器——提供组件、作用域插槽、SSR/水合与平滑组合式函数                                                   | 统一版本发布；精确依赖 core 与 engine              |
-| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI 绑定——主题排版、代码高亮标签页、Mermaid、配色联动                                                     | 统一版本发布；声明兼容的 React 3.x 对等依赖        |
+| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI 绑定——主题排版、代码高亮标签页、Mermaid、配色联动                                                     | 统一版本发布；声明同版本 React 对等依赖            |
 | [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | 框架中立引擎——增量解析、LaTeX 预处理、插件流水线与跨 chunk 注册表                                                | 统一版本发布；被共享 core 与适配器严格锁定依赖版本 |
 | [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | 框架无关的样式表——设计变量、默认排版、富组件外观；由导入它们的应用自行安装                                       | 统一版本发布                                       |
 | [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | 支持 `==mark==` 高亮语法的 remark 插件                                                                           | 独立语义化版本                                     |
@@ -69,7 +69,7 @@ pnpm add @ai-markdown/react @ai-markdown/styles
 yarn add @ai-markdown/react @ai-markdown/styles
 ```
 
-React 适配器将 `@ai-markdown/core` 与 `@ai-markdown/engine` 作为常规依赖声明，在发包时严格锁定在相同的统一版本号上。应用程序只需安装 `@ai-markdown/react`，包管理器会自动解析底层共享层。样式表位于 `@ai-markdown/styles`，它不是适配器的依赖，导入样式表时需自行安装。core 负责会话、规划与协调，engine 负责解析与树算法。适配器开发者可直接依赖这些共享层，但应保持其版本严格一致。精确的版本锁定能减少版本不匹配，但无法保证在任意嵌套安装中只安装一个模块实例。
+React 适配器将 `@ai-markdown/core` 与 `@ai-markdown/engine` 作为常规依赖声明，在发包时严格锁定在相同的统一版本号上。应用程序只需安装 `@ai-markdown/react`，包管理器会自动解析底层共享层。样式表位于 `@ai-markdown/styles`，它不是适配器的依赖，导入样式表时需自行安装；适配器把同版本的它声明为可选对等依赖。core 负责会话、规划与协调，engine 负责解析与树算法。适配器开发者可直接依赖这些共享层，但应保持其版本严格一致。精确的版本锁定能减少版本不匹配，但无法保证在任意嵌套安装中只安装一个模块实例。
 
 <span id="peer-dependencies"></span>
 

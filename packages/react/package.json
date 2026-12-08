@@ -180,13 +180,17 @@
     "katex": "^0.16.0 || ^0.17.0 || ^0.18.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "mermaid": "^11.17.2"
+    "mermaid": "^11.17.2",
+    "@ai-markdown/styles": "3.7.0"
   },
   "peerDependenciesMeta": {
     "katex": {
       "optional": true
     },
     "mermaid": {
+      "optional": true
+    },
+    "@ai-markdown/styles": {
       "optional": true
     }
   },

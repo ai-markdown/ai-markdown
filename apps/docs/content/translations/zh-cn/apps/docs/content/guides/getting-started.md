@@ -39,7 +39,7 @@ AI Markdown 支持在 React 19 或 Vue 3.5 中渲染累积的 Markdown 内容。
 
 每个包均提供公开的 `/package.json`。应用只能导入公开导出的入口路径；不支持直接从 `src/` 或内部 `dist/` 路径导入。`@ai-markdown/react/plugins` 是 React 包的子路径导出，并非需要单独安装的独立包。Vue 则直接从根入口导出密封插件。
 
-React 和 Vue 分别依赖完全同版本的 core 与 engine。core 本身依赖 engine。Mantine 声明了兼容的 React 适配器作为对等依赖；升级时请参阅其[对等依赖要求](../reference/react-mantine.md#peer-dependencies)并将两者一同升级。应用通常只需安装所选的框架适配器及其对等依赖。样式表位于 `@ai-markdown/styles`，它不是任何适配器的依赖：导入这些样式表的应用需在适配器之外自行安装它。它与框架主包使用同一个统一版本。高亮插件是 engine 的依赖项，代码语言探测器是 Mantine 集成的依赖项，二者都与框架主包分开独立管理版本。
+React 和 Vue 分别依赖完全同版本的 core 与 engine。core 本身依赖 engine。Mantine 把同版本的 React 适配器声明为对等依赖；升级时请参阅其[对等依赖要求](../reference/react-mantine.md#peer-dependencies)并将两者一同升级。应用通常只需安装所选的框架适配器及其对等依赖。样式表位于 `@ai-markdown/styles`，它不是任何适配器的依赖：导入这些样式表的应用需在适配器之外自行安装它。它与框架主包使用同一个统一版本，React 和 Vue 把同版本的它声明为可选对等依赖，样式包与适配器版本不一致时包管理器会提示。高亮插件是 engine 的依赖项，代码语言探测器是 Mantine 集成的依赖项，二者都与框架主包分开独立管理版本。
 
 早期的旧包 `@ai-react-markdown/core` 是一个 React 渲染器；其替代者是 `@ai-markdown/react`。新的 `@ai-markdown/core` 中不包含任何 React 组件或 Vue 组件。在重命名现有导入语句前，请先参阅[包迁移指南](framework-transition.md)。
 

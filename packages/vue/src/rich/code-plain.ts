@@ -30,7 +30,14 @@ import { useCodeBlock } from './useCodeBlock';
 import { useCodeHighlight } from './useCodeHighlight';
 export { useCodeBlock } from './useCodeBlock';
 export { useCodeHighlight } from './useCodeHighlight';
-export type { CodeRendererInput, CodeBlockOptions, CodeBlockLabels, LabelsOption } from '@ai-markdown/core/components';
+export type {
+  CodeRendererInput,
+  CodeBlockOptions,
+  CodeBlockInput,
+  CodeBlockSnapshot,
+  CodeBlockLabels,
+  LabelsOption,
+} from '@ai-markdown/core/components';
 export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
   renderers?: Readonly<Record<string, Component | false | undefined>> | undefined;
   highlight?: ((code: string, language: string) => VNodeChild) | undefined;

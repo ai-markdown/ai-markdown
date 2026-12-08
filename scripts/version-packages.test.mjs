@@ -25,7 +25,11 @@ function fixture(version = '3.0.0') {
   writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'ai-markdown', version }));
   writeFileSync(join(root, 'README.md'), document(`^${version}`, version));
   const manifests = {
-    react: { name: '@ai-markdown/react', version },
+    react: {
+      name: '@ai-markdown/react',
+      version,
+      peerDependencies: { '@ai-markdown/styles': version, '@ai-markdown/code-language-detector': '^1.0.0' },
+    },
     'react-mantine': {
       name: '@ai-markdown/react-mantine',
       version,
@@ -72,7 +76,7 @@ test('the READMEs and the allowlisted guides follow the train version; historica
   const root = fixture();
   try {
     run(root, '3.1.0');
-    const rewritten = document('^3.1.0', '3.1.0');
+    const rewritten = document('3.1.0', '3.1.0');
     for (const file of [
       ['README.md'],
       ['packages', 'react-mantine', 'README.md'],
@@ -81,9 +85,13 @@ test('the READMEs and the allowlisted guides follow the train version; historica
       ['apps', 'docs', 'content', 'reference', 'vue.md'],
       ['apps', 'docs', 'content', 'reference', 'react-mantine.md'],
       ['apps', 'docs', 'content', 'guides', 'getting-started.md'],
-      ['apps', 'docs', 'content', 'guides', 'extending-via-subpackage.md'],
     ])
       assert.equal(read(root, ...file), rewritten, file.join('/'));
+    // Third-party integrations do not ship with the train: their guide keeps a caret range.
+    assert.equal(
+      read(root, 'apps', 'docs', 'content', 'guides', 'extending-via-subpackage.md'),
+      document('^3.1.0', '3.1.0')
+    );
     const historical = document('^3.0.0', '3.0.0');
     for (const name of [
       'index.md',
@@ -99,14 +107,19 @@ test('the READMEs and the allowlisted guides follow the train version; historica
     assert.equal(JSON.parse(read(root, 'packages', 'react', 'package.json')).version, '3.1.0');
     const mantine = JSON.parse(read(root, 'packages', 'react-mantine', 'package.json'));
     assert.equal(mantine.version, '3.1.0');
-    assert.equal(mantine.peerDependencies['@ai-markdown/react'], '^3.1.0');
+    assert.equal(mantine.peerDependencies['@ai-markdown/react'], '3.1.0');
+    const react = JSON.parse(read(root, 'packages', 'react', 'package.json'));
+    assert.deepEqual(react.peerDependencies, {
+      '@ai-markdown/styles': '3.1.0',
+      '@ai-markdown/code-language-detector': '^1.0.0',
+    });
     assert.equal(JSON.parse(read(root, 'packages', 'remark-mark-highlight', 'package.json')).version, '1.0.2');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('a pre-release writes an exact peer range and the next stable bump restores the caret', () => {
+test('pre-releases and stable releases both pin the peer to the exact train version', () => {
   const root = fixture();
   try {
     run(root, '3.1.0-beta.1');
@@ -118,9 +131,11 @@ test('a pre-release writes an exact peer range and the next stable bump restores
       '3.1.0-beta.1'
     );
     run(root, '3.1.0');
-    const caret = document('^3.1.0', '3.1.0');
-    assert.equal(read(root, 'packages', 'react-mantine', 'README.md'), caret);
-    assert.equal(read(root, 'apps', 'docs', 'content', 'guides', 'extending-via-subpackage.md'), caret);
+    assert.equal(read(root, 'packages', 'react-mantine', 'README.md'), document('3.1.0', '3.1.0'));
+    assert.equal(
+      read(root, 'apps', 'docs', 'content', 'guides', 'extending-via-subpackage.md'),
+      document('^3.1.0', '3.1.0')
+    );
     assert.equal(read(root, 'apps', 'docs', 'content', 'guides', 'release-highlights.md'), document('^3.0.0', '3.0.0'));
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -183,20 +198,7 @@ test('current integration peer snippets match the Mantine manifest', () => {
   ];
   for (const path of [
     ['apps', 'docs', 'content', 'reference', 'react-mantine.md'],
-    ['apps', 'docs', 'content', 'guides', 'extending-via-subpackage.md'],
     ['apps', 'docs', 'content', 'translations', 'zh-cn', 'apps', 'docs', 'content', 'reference', 'react-mantine.md'],
-    [
-      'apps',
-      'docs',
-      'content',
-      'translations',
-      'zh-cn',
-      'apps',
-      'docs',
-      'content',
-      'guides',
-      'extending-via-subpackage.md',
-    ],
   ]) {
     const ranges = [...read(resolve('.'), ...path).matchAll(/"@ai-markdown\/react":\s*"([^"]+)"/g)].map(
       ([, range]) => range
@@ -230,10 +232,13 @@ test('Chinese current snippets follow candidate and stable versions while transl
     }
     for (const [version, range] of [
       ['3.1.0-rc.1', '3.1.0-rc.1'],
-      ['3.1.0', '^3.1.0'],
+      ['3.1.0', '3.1.0'],
     ]) {
       run(root, version);
-      for (const file of currentPaths) assert.equal(read(translated, file), document(range, version), file);
+      for (const file of currentPaths) {
+        const expected = file.endsWith('extending-via-subpackage.md') && !version.includes('-') ? `^${range}` : range;
+        assert.equal(read(translated, file), document(expected, version), file);
+      }
       for (const file of historicalPaths) assert.equal(read(translated, file), document('^3.0.0', '3.0.0'), file);
     }
   } finally {

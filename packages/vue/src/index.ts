@@ -45,7 +45,9 @@ export {
 export type { IncrementalParseMode } from '@ai-markdown/core';
 export type {
   AIMarkdownEnginePlugin,
+  AIMarkdownEnginePluginName,
   AIMDContentPreprocessor,
+  RemendPreprocessorOptions,
   SanitizeSchema,
   UrlTransform,
   SmoothStreamPacing,

@@ -92,7 +92,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "peerDependencies": {
-    "@ai-markdown/react": "^3.7.0",
+    "@ai-markdown/react": "3.7.0",
     "@mantine/code-highlight": "^9.0.0",
     "@mantine/core": "^9.0.0",
     "highlight.js": "^11.11.2",

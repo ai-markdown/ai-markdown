@@ -8,7 +8,7 @@ export interface MarkdownCodeBlockOptions extends PlainCodeBlockOptions {
   /** Text of the built-in Mermaid renderer, as overrides of the English defaults. */
   diagramLabels?: LabelsOption<DiagramLabels> | undefined;
 }
-export { preloadCodeAssets } from './mermaid';
+export { preloadCodeAssets, loadMermaid } from './mermaid';
 export function createMarkdownCodeBlock(options: MarkdownCodeBlockOptions = {}) {
   return createConfiguredCodeBlock(options, loadMermaid);
 }

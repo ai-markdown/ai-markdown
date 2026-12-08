@@ -12,7 +12,7 @@ Import `@ai-markdown/styles/markdown.css` for the default React and Vue typograp
 
 ## Who installs it
 
-An application that imports one of the entries below installs it next to its framework package, whichever framework that is. It is not a dependency of `@ai-markdown/react`, `@ai-markdown/vue` or `@ai-markdown/react-mantine`. Adapter authors install it to reuse the default look.
+An application that imports one of the entries below installs it next to its framework package, whichever framework that is. It is not a dependency of `@ai-markdown/react`, `@ai-markdown/vue` or `@ai-markdown/react-mantine`; React and Vue declare it as an optional peer of their own version, so install the same version as the adapter. Adapter authors install it to reuse the default look.
 
 ```bash
 npm install @ai-markdown/styles

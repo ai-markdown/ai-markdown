@@ -35,8 +35,9 @@ for (const version of ['3.0.0-beta.2', '3.0.0-rc.1', '3.0.0', '3.8.0']) {
         mkdirSync(join(root, 'packages', name), { recursive: true });
         const manifest = JSON.parse(readFileSync(resolve('packages', name, 'package.json'), 'utf8'));
         if (!['remark-mark-highlight', 'code-language-detector'].includes(name)) manifest.version = version;
-        if (name === 'react-mantine')
-          manifest.peerDependencies['@ai-markdown/react'] = version.includes('-') ? version : `^${version}`;
+        // Peers on another train package carry the exact train version.
+        for (const peer of Object.keys(manifest.peerDependencies ?? {}))
+          if (/^@ai-markdown\/(?:react|styles)$/.test(peer)) manifest.peerDependencies[peer] = version;
         writeFileSync(join(root, 'packages', name, 'package.json'), JSON.stringify(manifest));
       }
       const command = `#!/usr/bin/env node
