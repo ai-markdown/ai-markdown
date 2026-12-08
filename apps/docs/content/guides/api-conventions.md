@@ -12,7 +12,7 @@ Public APIs follow semantic versioning from 3.0.0. Upgrade the release-train pac
 | Hook signatures (the five narrow hooks, `useAIMarkdown`, `useDocumentRegistry`, `useStableValue`, `useStableRecord`) | Stable                                                                              |
 | Flat prop **names** and **roles** (incl. the sealed plugin names)                                                    | Stable                                                                              |
 | Flat prop **default values**                                                                                         | May shift under minor bumps as defaults evolve — override what you need locked      |
-| CSS custom property **names** (e.g. `--aim-spacing-md`)                                                              | Stable                                                                              |
+| CSS custom property **names** (e.g. `--aimd-spacing-md`)                                                             | Stable                                                                              |
 | CSS custom property **default values**                                                                               | May shift under minor bumps as the visual design evolves                            |
 | `UrlTransform`, `SanitizeSchema` types                                                                               | Track upstream `react-markdown` / `rehype-sanitize`; may change with their majors   |
 | `Registry` interface                                                                                                 | Stable read-only surface; mutator methods are intentionally not exported            |
@@ -23,7 +23,7 @@ When in doubt, pin your overrides explicitly rather than relying on defaults.
 
 ## Shared packages
 
-`@ai-markdown/core` owns framework-independent sessions, planning, contributions and smooth coordination; `@ai-markdown/engine` owns parsing, tree algorithms and registry primitives. Both are public packages with explicit exports. Installing `@ai-markdown/react` or `@ai-markdown/vue` resolves both as exact-version dependencies. Adapter authors can use them directly, keeping the five release-train packages (engine, core, react, vue and react-mantine) aligned at the same exact train version. Breaking changes to their documented public contracts require a new major version; the React package supplies the component and hook API used in the application guides. The documented contracts themselves are listed in [Core and engine contracts](api/core-engine-contracts.md).
+`@ai-markdown/core` owns framework-independent sessions, planning, contributions and smooth coordination; `@ai-markdown/engine` owns parsing, tree algorithms and registry primitives. Both are public packages with explicit exports. Installing `@ai-markdown/react` or `@ai-markdown/vue` resolves both as exact-version dependencies. Adapter authors can use them directly, keeping the six release-train packages (styles, engine, core, react, vue and react-mantine) aligned at the same exact train version. Breaking changes to their documented public contracts require a new major version; the React package supplies the component and hook API used in the application guides. The documented contracts themselves are listed in [Core and engine contracts](api/core-engine-contracts.md).
 
 ## Conventions used in the guides
 

@@ -298,12 +298,12 @@ const YourTypography: AIMarkdownTypographyComponent = ({ children, fontSize, var
   const theme = useTheme();
   return (
     <Box
-      data-variant={variant}
-      data-color-scheme={colorScheme}
+      data-aimd-variant={variant}
+      data-aimd-color-scheme={colorScheme}
       style={{
         fontSize,
         fontFamily: theme.fonts.body,
-        ...style, // ← 必须展开 style，--aim-font-size-root 才能传递到后代元素
+        ...style, // ← 必须展开 style，--aimd-font-size-root 才能传递到后代元素
       }}
     >
       {children}
@@ -447,7 +447,7 @@ export type { YourBehaviorProps } from './define';
 // packages/your-integration/package.json
 {
   "peerDependencies": {
-    "@ai-markdown/react": "^3.7.0",
+    "@ai-markdown/react": "^3.8.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "your-design-system": "^1.0.0",
@@ -552,7 +552,7 @@ function ChatMessage({ content, aborted, toolCallInProgress }: ChatMessageProps)
 
 ### 正确配置 `@ai-markdown/react` 的对等依赖版本范围
 
-针对稳定版 v3，当集成使用的是 3.0.0 中已有的 API 时，应将 React 适配器的对等依赖声明为 `^3.0.0`。如果完全对齐 Mantine 的包规范，请匹配其 [声明的 React 对等依赖范围](../reference/react-mantine.md#peer-dependencies)。当使用了后续版本引入的 API 时请相应提升最低版本，并在使用方测试中验证该受支持的范围。如果明确要测试某个预发布版本，请精确匹配该候选版本。旧版的 `^2.13.2` 依赖范围根本无法解析新一轮统一版本发布的包。
+针对稳定版 v3，当集成使用的是 3.0.0 中已有的 API 时，应将 React 适配器的对等依赖声明为 `^3.0.0`。当使用了后续版本引入的 API 时请相应提升最低版本，并在使用方测试中验证该受支持的范围。如果明确要测试某个预发布版本，请精确匹配该候选版本。旧版的 `^2.13.2` 依赖范围根本无法解析新一轮统一版本发布的包。
 
 <span id="re-exporting-internal-react-adapter-types"></span>
 

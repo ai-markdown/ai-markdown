@@ -31,8 +31,9 @@ The React adapter owns the React lifecycle, context hooks, document coordination
 | [`@ai-markdown/core`](https://www.npmjs.com/package/@ai-markdown/core)                                     | Framework-independent sessions, block planning, contributions and smooth coordination                                                                    | Release train; exact engine dependency                    |
 | [`@ai-markdown/react`](https://www.npmjs.com/package/@ai-markdown/react)                                   | The React renderer — `<AIMarkdown>`, `<AIMarkdownSmoothStream>`, `<AIMarkdownDocuments>`, hooks, providers                                               | Release train                                             |
 | [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 renderer — components, scoped slots, SSR/hydration and smooth composables                                                                        | Release train; exact core and engine dependencies         |
-| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI bindings — themed typography, code-highlight tabs, Mermaid, color-scheme wiring                                                               | Release train; compatible React 3.x peer                  |
+| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI bindings — themed typography, code-highlight tabs, Mermaid, color-scheme wiring                                                               | Release train; same-version React peer                    |
 | [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | Framework-agnostic engine — incremental parsing, LaTeX preprocessing, plugin pipeline, cross-chunk registry                                              | Release train; pinned exactly by shared core and adapters |
+| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | Framework-independent stylesheets — design tokens, default typography, rich-component look; installed by applications that import them                   | Release train                                             |
 | [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | remark plugin for `==mark==` highlight syntax                                                                                                            | Independent semver                                        |
 | [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | Heuristic language detection for unlabelled code blocks, and fence language names mapped to Shiki or highlight.js names; used by the Mantine integration | Independent semver                                        |
 
@@ -51,16 +52,16 @@ The React adapter owns the React lifecycle, context hooks, document coordination
 
 ```bash
 # npm
-npm install @ai-markdown/react
+npm install @ai-markdown/react @ai-markdown/styles
 
 # pnpm
-pnpm add @ai-markdown/react
+pnpm add @ai-markdown/react @ai-markdown/styles
 
 # yarn
-yarn add @ai-markdown/react
+yarn add @ai-markdown/react @ai-markdown/styles
 ```
 
-The React adapter declares both `@ai-markdown/core` and `@ai-markdown/engine` as ordinary dependencies, pinned to the same train version when packed. Applications install `@ai-markdown/react`; the package manager resolves the shared layers automatically. Core owns sessions, planning and coordination, while engine owns parsing and tree algorithms. Adapter authors may depend on these layers directly and should keep their versions aligned. Exact pins reduce version mismatch; they do not guarantee a single module instance across arbitrary nested installations.
+The React adapter declares both `@ai-markdown/core` and `@ai-markdown/engine` as ordinary dependencies, pinned to the same train version when packed. Applications install `@ai-markdown/react`; the package manager resolves the shared layers automatically. The stylesheets are in `@ai-markdown/styles`, which is not a dependency of the adapter; install it when you import them. The adapter declares it as an optional peer of its own version. Core owns sessions, planning and coordination, while engine owns parsing and tree algorithms. Adapter authors may depend on these layers directly and should keep their versions aligned. Exact pins reduce version mismatch; they do not guarantee a single module instance across arbitrary nested installations.
 
 ### Peer Dependencies
 
@@ -91,12 +92,10 @@ npm install katex
 
 Skip the install only if you have no `import 'katex/…'` calls in your app and don't render math.
 
-For the built-in default typography, include the typography CSS:
+For the built-in default typography, include the typography CSS from `@ai-markdown/styles`:
 
 ```tsx
-import '@ai-markdown/react/typography/default.css';
-// or import all typography variants at once:
-import '@ai-markdown/react/typography/all.css';
+import '@ai-markdown/styles/markdown.css';
 ```
 
 ## Quick Start
@@ -104,7 +103,7 @@ import '@ai-markdown/react/typography/all.css';
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
 import 'katex/dist/katex.min.css';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 
 function App() {
   return <AIMarkdown content="Hello **world**! Math: $E = mc^2$" />;
@@ -373,10 +372,15 @@ The `<AIMarkdown>` component wraps its content in a typography component that co
 
 ### Built-in Default Typography
 
-The built-in `DefaultTypography` renders a `<div>` with CSS class names for the active variant and color scheme:
+`@ai-markdown/react` exports `DefaultTypography`. It uses its theme props to render a `<div>` with data attributes for the active variant and color scheme:
 
 ```html
-<div class="aim-typography-root default light" style="width: 100%; font-size: 0.9375rem">
+<div
+  class="aimd-typography-root"
+  data-aimd-variant="default"
+  data-aimd-color-scheme="light"
+  style="width: 100%; font-size: 0.9375rem; --aimd-font-size-root: 0.9375rem"
+>
   <!-- markdown content -->
 </div>
 ```
@@ -384,32 +388,32 @@ The built-in `DefaultTypography` renders a `<div>` with CSS class names for the 
 Import the corresponding CSS to activate styles:
 
 ```tsx
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 ```
 
 #### Customization tokens
 
-All `default`-variant styles are driven by CSS custom properties declared on `.aim-typography-root.default`. Spacing, font-size, and heading tokens are **anchored to `--aim-font-size-root`** (injected by the renderer from the `fontSize` prop), so those dimensions scale with `fontSize`; radius constants, border widths, and unitless values follow their own declarations. To customize, override any token in your own stylesheet:
+The default sizes and fonts are driven by CSS custom properties declared on `[data-aimd-variant]`. Spacing, font-size, and heading tokens are **anchored to `--aimd-font-size-root`** (injected by the renderer from the `fontSize` prop), so those dimensions scale with `fontSize`; radius constants, border widths, and unitless values follow their own declarations. To customize, override any token in your own stylesheet:
 
 ```css
-.aim-typography-root.default {
-  --aim-spacing-md: calc(var(--aim-font-size-root) * 1.2); /* roomier paragraphs */
-  --aim-h1-font-size: calc(var(--aim-font-size-root) * 2.5); /* bigger H1 */
-  --aim-font-weight-strong: 600; /* lighter headings + th */
-  --aim-color-anchor: #ff6b6b; /* red links */
+[data-aimd-variant='default'] {
+  --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 1.5); /* roomier paragraphs */
+  --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5); /* bigger H1 */
+  --aimd-font-weight-strong: 600; /* lighter headings + th */
+  --aimd-color-anchor: #ff6b6b; /* red links */
 }
 ```
 
-| Group         | Tokens                                                                                      | Notes                                                                                                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Spacing       | `--aim-spacing-{xs,sm,md,lg,xl}`                                                            | `calc(var(--aim-font-size-root) * k)` where `k ∈ {0.625, 0.75, 1, 1.25, 1.5}`                                                                                                           |
-| Font size     | `--aim-font-size-{xs,sm,md,lg,xl}`                                                          | `k ∈ {0.75, 0.875, 1, 1.125, 1.25}`                                                                                                                                                     |
-| Heading sizes | `--aim-h{1..6}-font-size`                                                                   | Multipliers mirror Mantine's heading scale (`{2.125, 1.625, 1.375, 1.125, 1, 0.875}`)                                                                                                   |
-| Heading meta  | `--aim-h{1..6}-line-height`, `--aim-h{1..6}-font-weight`                                    | line-heights are unitless; weights default to `var(--aim-font-weight-strong)`                                                                                                           |
-| Weight        | `--aim-font-weight-strong`                                                                  | Shared by all headings and `<th>`. Default `700`.                                                                                                                                       |
-| KaTeX         | `--aim-katex-font-size`                                                                     | Defaults to `var(--aim-font-size-root)`, so formulas stay at the component-root size regardless of parent context (blockquote, heading). Override to `1em` if you want parent-relative. |
-| Misc          | `--aim-line-height`, `--aim-radius-sm`, `--aim-font-family-{monospace,headings}`            | Unitless / rem / font-stack constants.                                                                                                                                                  |
-| Color (light) | `--aim-color-{text,dimmed,anchor,border,code-bg,code-text,blockquote-bg,mark-bg,mark-text}` | Declared on `.aim-typography-root.light`; dark variants on `.aim-typography-root.dark`.                                                                                                 |
+| Group         | Tokens                                                                                                                            | Notes                                                                                                                                                                                    |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spacing       | `--aimd-spacing-{xs,sm,md,lg,xl}`                                                                                                 | `calc(var(--aimd-font-size-root) * k)` where `k ∈ {0.625, 0.75, 1, 1.25, 1.5}`                                                                                                           |
+| Font size     | `--aimd-font-size-{xs,sm,md,lg,xl}`                                                                                               | `k ∈ {0.75, 0.875, 1, 1.125, 1.25}`                                                                                                                                                      |
+| Heading sizes | `--aimd-h{1..6}-font-size`                                                                                                        | Multipliers mirror Mantine's heading scale (`{2.125, 1.625, 1.375, 1.125, 1, 0.875}`)                                                                                                    |
+| Heading meta  | `--aimd-h{1..6}-line-height`, `--aimd-h{1..6}-font-weight`                                                                        | line-heights are unitless; weights default to `var(--aimd-font-weight-strong)`                                                                                                           |
+| Weight        | `--aimd-font-weight-strong`                                                                                                       | Shared by all headings and `<th>`. Default `700`.                                                                                                                                        |
+| KaTeX         | `--aimd-katex-font-size`                                                                                                          | Defaults to `var(--aimd-font-size-root)`, so formulas stay at the component-root size regardless of parent context (blockquote, heading). Override to `1em` if you want parent-relative. |
+| Misc          | `--aimd-line-height`, `--aimd-radius-sm`, `--aimd-font-family-{monospace,headings}`                                               | Unitless / rem / font-stack constants.                                                                                                                                                   |
+| Color (light) | `--aimd-color-{text,dimmed,anchor,border,code-bg,code-text,surface,surface-text,blockquote-bg,blockquote-text,mark-bg,mark-text}` | Declared on every `[data-aimd-color-scheme]` root; `[data-aimd-color-scheme="dark"]` replaces them.                                                                                      |
 
 > **Stability contract:** the _names_ and _roles_ of these tokens follow semver. The exact default _values_ (multipliers, colors) may shift under minor bumps as the visual design evolves — override the token if you need a specific value to be locked.
 
@@ -435,13 +439,13 @@ function MyTypography({ children, fontSize, variant, colorScheme, style }: AIMar
 
 The React renderer injects the following CSS custom properties via the Typography `style` prop:
 
-| Variable               | Value           | Purpose                                                                                                                                                                                             |
-| ---------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--aim-font-size-root` | `fontSize` prop | Absolute font-size anchor for the component instance. Inner CSS can use `var(--aim-font-size-root)` to bypass `em` compounding in deeply nested markdown structures (e.g. code inside blockquotes). |
+| Variable                | Value           | Purpose                                                                                                                                                                                              |
+| ----------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--aimd-font-size-root` | `fontSize` prop | Absolute font-size anchor for the component instance. Inner CSS can use `var(--aimd-font-size-root)` to bypass `em` compounding in deeply nested markdown structures (e.g. code inside blockquotes). |
 
-**Why `--aim-font-size-root`?** Markdown content frequently nests elements that use relative `em` units — blockquotes, lists, code blocks. Each nesting level compounds the effective size: a `0.875em` code span inside a `1.125em` blockquote resolves to `0.984em` of the parent, not `0.875em` of the root. This variable provides a stable, absolute reference that inner CSS rules can use to opt out of compounding when a fixed size is needed.
+**Why `--aimd-font-size-root`?** Markdown content frequently nests elements that use relative `em` units — blockquotes, lists, code blocks. Each nesting level compounds the effective size: a `0.875em` code span inside a `1.125em` blockquote resolves to `0.984em` of the parent, not `0.875em` of the root. This variable provides a stable, absolute reference that inner CSS rules can use to opt out of compounding when a fixed size is needed.
 
-The built-in `default` variant already consumes this variable — all of its spacing, font-size, and heading tokens are defined as `calc(var(--aim-font-size-root) * k)`, so changing the `fontSize` prop on `<AIMarkdown>` scales the root-anchored dimensions, without changing independent rem/px constants. See [Customization tokens](#customization-tokens) above for the full surface.
+The shared scale of every variant consumes this variable — its spacing, font-size, and heading tokens are defined from `--aimd-font-size-root`, most as `calc(var(--aimd-font-size-root) * k)`, so changing the `fontSize` prop on `<AIMarkdown>` scales the root-anchored dimensions, without changing independent rem/px constants. See [Customization tokens](#customization-tokens) above for the full surface.
 
 ### Extra Styles Wrapper
 
@@ -482,6 +486,7 @@ Update `content` with the full accumulated string and set `streaming` from the s
 
 ```tsx
 import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
 
 <AIMarkdown
   content={accumulatedMarkdown}
@@ -489,6 +494,8 @@ import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
   streamingCursor={AIMarkdownStreamingCursor}
 />;
 ```
+
+The default cursor blinks as a dot. After five seconds without content mutations it becomes a spinning ring, then returns to a dot when content changes. The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation.
 
 A cursor belongs outside the source string. Appending a decorative character to Markdown breaks the append-only relationship between frames and can corrupt code or math text. The built-in cursor uses a DOM overlay and hides for unsupported tails such as code, math, and images; an unfinished image hides it like a finished one. A custom component declares whether the cursor may enter its element with [`data-aimd-cursor`](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370).
 
@@ -581,6 +588,7 @@ State is deliberately split across five per-system contexts (document, metadata,
 
 ### Components
 
+- `DefaultTypography` renders the default shell from `fontSize`, `variant` and `colorScheme`.
 - `AIMarkdownDocuments` -- optional outer wrapper enabling cross-chunk coordination
 - `AIMarkdownStreamingCursor` -- built-in inline cursor for the `streamingCursor` slot
 - `CURSOR_ENTRY_ATTRIBUTE` -- the `data-aimd-cursor` attribute name; its values are the `CursorEntry` type
@@ -650,7 +658,7 @@ State is deliberately split across five per-system contexts (document, metadata,
 | [Streaming cursor](https://ai-markdown.github.io/docs/guides/streaming-cursor/)                                                                                                                                                                   | The overlay cursor that tracks the streaming tail                                        |
 | [Cross-chunk coordination](https://ai-markdown.github.io/docs/guides/cross-chunk-coordination/)                                                                                                                                                   | `<AIMarkdownDocuments>`, footnotes and link references across chunks, the registry       |
 | [URL sanitization & custom schemes](https://ai-markdown.github.io/docs/guides/url-sanitization/)                                                                                                                                                  | The two-gate model, `urlTransform`, `extendSanitizeSchema`                               |
-| [Custom components](https://ai-markdown.github.io/docs/guides/custom-components/) · [Custom typography](https://ai-markdown.github.io/docs/guides/custom-typography/) · [Design tokens](https://ai-markdown.github.io/docs/guides/design-tokens/) | Swapping renderers, theming, the `--aim-*` variables                                     |
+| [Custom components](https://ai-markdown.github.io/docs/guides/custom-components/) · [Custom typography](https://ai-markdown.github.io/docs/guides/custom-typography/) · [Design tokens](https://ai-markdown.github.io/docs/guides/design-tokens/) | Swapping renderers, theming, the `--aimd-*` variables                                    |
 | [CJK typography](https://ai-markdown.github.io/docs/guides/cjk-typography/)                                                                                                                                                                       | Line breaking, spacing, pangu                                                            |
 | [Metadata context](https://ai-markdown.github.io/docs/guides/metadata-context/) · [TypeScript generics](https://ai-markdown.github.io/docs/guides/typescript-generics/)                                                                           | Passing typed metadata to custom components                                              |
 | [Content preprocessors](https://ai-markdown.github.io/docs/guides/content-preprocessors/)                                                                                                                                                         | Rewriting the source before it parses                                                    |

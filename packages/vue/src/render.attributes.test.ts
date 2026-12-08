@@ -50,14 +50,12 @@ it('renders the default generating chip in both adapters and lets img overrides 
     expect(html).toContain('<svg');
     expect(html).not.toContain('<img');
   }
-  // The message ended with the URL unfinished: it will never arrive, so the image has failed.
+  // The message ended with the URL unfinished: a plain image without a source, left to the browser.
   for (const html of [reactSSR(partial, ended), await vueSSR(partial, ended)]) {
-    expect(html).toContain('aimd-image-generating');
-    expect(html).toContain('data-status="error"');
-    expect(html).toContain('role="alert"');
-    expect(html).toContain('Image could not be loaded. diagram');
+    expect(html).toMatch(/<img alt="diagram"\/?>/);
+    expect(html).not.toContain('aimd-image-generating');
+    expect(html).not.toContain('data-status');
     expect(html).not.toContain('Generating…');
-    expect(html).not.toContain('<img');
   }
 
   for (const content of [partial, partial + '.png)']) {
@@ -119,28 +117,28 @@ async function same(content: string, tag: string, extra: Record<string, unknown>
 
 it('renders the rich generating status during SSR before mounting an image', async () => {
   const ended = { contentPreprocessors: [createRemendPreprocessor()] };
-  const options = { ...ended, streaming: true };
+  const options = { ...ended, streaming: true, colorScheme: 'dark' };
   const partial = '![diagram](/fig';
-  const react = reactSSR(partial, { ...options, colorScheme: 'dark', customComponents: { img: ReactMarkdownImage } });
+  const react = reactSSR(partial, { ...options, customComponents: { img: ReactMarkdownImage } });
   const vue = await vueSSR(partial, { ...options, components: { img: VueMarkdownImage } });
   for (const html of [react, vue]) {
-    expect(html).toMatch(
-      /<span class="aimd-image"[^>]*data-status="generating"[^>]*><span class="aimd-image-generating"/
-    );
+    expect(html).toMatch(/<span class="aimd-image-generating"[^>]*data-status="generating"/);
+    expect(html).toMatch(/class="aimd-image-generating"[^>]*data-aimd-color-scheme="dark"/);
+    expect(html).not.toContain('class="aimd-image"');
     expect(html).not.toContain('<img');
   }
-  // Once the message has ended, the same element reports the failure.
+  // Once the message has ended it is an image that failed: the image box, not the chip.
   for (const html of [
     reactSSR(partial, { ...ended, customComponents: { img: ReactMarkdownImage } }),
     await vueSSR(partial, { ...ended, components: { img: VueMarkdownImage } }),
   ]) {
-    expect(html).toMatch(/<span class="aimd-image"[^>]*data-status="error"[^>]*><span class="aimd-image-generating"/);
-    expect(html).toContain('role="alert"');
+    expect(html).toMatch(
+      /<span class="aimd-image"[^>]*data-status="error"[^>]*><span class="aimd-image-feedback" role="alert"/
+    );
+    expect(html).not.toContain('aimd-image-generating');
     expect(html).not.toContain('Generating…');
     expect(html).not.toContain('<img');
   }
-  expect(react).toMatch(/class="aimd-image"[^>]*data-color-scheme="dark"/);
-  expect(vue).not.toMatch(/class="aimd-image"[^>]*data-color-scheme=/);
 });
 
 it.each([

@@ -1,15 +1,13 @@
 {
   "name": "@ai-markdown/vue",
-  "version": "3.7.0",
+  "version": "3.8.0",
   "description": "Vue 3 Markdown rendering, document coordination and streaming composables for ai-markdown.",
   "type": "module",
   "license": "MIT",
   "engines": {
     "node": ">=22.12.0"
   },
-  "sideEffects": [
-    "**/*.css"
-  ],
+  "sideEffects": false,
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -31,7 +29,6 @@
       "require": "./dist/index.cjs"
     },
     "./package.json": "./package.json",
-    "./styles.css": "./dist/styles.css",
     "./components": {
       "types": {
         "import": "./dist/components/index.d.ts",
@@ -72,7 +69,6 @@
       "import": "./dist/components/table.js",
       "require": "./dist/components/table.cjs"
     },
-    "./components/styles.css": "./dist/components/styles.css",
     "./components/diagram": {
       "types": {
         "import": "./dist/components/diagram.d.ts",
@@ -91,7 +87,7 @@
     }
   },
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsdown && node ../../scripts/strip-declaration-map-comments.mjs && esbuild src/styles.css --bundle --outfile=dist/styles.css && node scripts/assert-dist.mjs && node ../../scripts/copy-component-styles.mjs",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsdown && node ../../scripts/strip-declaration-map-comments.mjs && node scripts/assert-dist.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest --run"
   },
@@ -112,7 +108,8 @@
     "@types/node": "^25.9.12",
     "@ai-markdown/storybook-kit": "workspace:*",
     "@storybook/vue3-vite": "10.6.9",
-    "mermaid": "^11.17.2"
+    "mermaid": "^11.17.2",
+    "@ai-markdown/styles": "workspace:*"
   },
   "publishConfig": {
     "access": "public"
@@ -129,13 +126,17 @@
   "peerDependencies": {
     "vue": "^3.5.0",
     "katex": "^0.16 || ^0.17 || ^0.18.2",
-    "mermaid": "^11.17.2"
+    "mermaid": "^11.17.2",
+    "@ai-markdown/styles": "3.8.0"
   },
   "peerDependenciesMeta": {
     "katex": {
       "optional": true
     },
     "mermaid": {
+      "optional": true
+    },
+    "@ai-markdown/styles": {
       "optional": true
     }
   },

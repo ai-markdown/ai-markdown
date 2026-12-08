@@ -1,0 +1,203 @@
+/* --- Base styles (consume variables only) --- */
+.aimd-typography-root {
+  color: var(--aimd-color-text, inherit);
+  line-height: var(--aimd-line-height);
+}
+
+.aimd-typography-root :first-child {
+  margin-top: 0;
+}
+.aimd-typography-root :last-child {
+  margin-bottom: 0;
+}
+
+/* The streaming-cursor wrapper (a zero-height overlay) and the cursor's
+   tail marker (a display:none signal span, streaming-only) may sit after
+   the last content block; without this rule the real last block would
+   regain its bottom margin while they are mounted and the container
+   would visibly snap shorter when streaming ends. Kept as a SEPARATE
+   ruleset on purpose: `:nth-child(… of …)` is Baseline 2023, and a
+   comma-joined selector list is non-forgiving — engines without support
+   would drop the plain `:last-child` trim along with it. */
+.aimd-typography-root :nth-last-child(1 of :where(:not([data-aimd-streaming-cursor], [data-aimd-tail-kind]))) {
+  margin-bottom: 0;
+}
+
+/* Headings */
+.aimd-typography-root :where(h1, h2, h3, h4, h5, h6) {
+  margin-bottom: var(--aimd-spacing-xs);
+  font-family: var(--aimd-font-family-headings, inherit);
+}
+.aimd-typography-root :where(h1) {
+  margin-top: calc(1.5 * var(--aimd-spacing-xl));
+  font-size: var(--aimd-h1-font-size);
+  line-height: var(--aimd-h1-line-height);
+  font-weight: var(--aimd-h1-font-weight);
+}
+.aimd-typography-root :where(h2) {
+  margin-top: var(--aimd-spacing-xl);
+  font-size: var(--aimd-h2-font-size);
+  line-height: var(--aimd-h2-line-height);
+  font-weight: var(--aimd-h2-font-weight);
+}
+.aimd-typography-root :where(h3) {
+  margin-top: calc(0.8 * var(--aimd-spacing-xl));
+  font-size: var(--aimd-h3-font-size);
+  line-height: var(--aimd-h3-line-height);
+  font-weight: var(--aimd-h3-font-weight);
+}
+.aimd-typography-root :where(h4) {
+  margin-top: calc(0.8 * var(--aimd-spacing-xl));
+  font-size: var(--aimd-h4-font-size);
+  line-height: var(--aimd-h4-line-height);
+  font-weight: var(--aimd-h4-font-weight);
+}
+.aimd-typography-root :where(h5) {
+  margin-top: calc(0.5 * var(--aimd-spacing-xl));
+  font-size: var(--aimd-h5-font-size);
+  line-height: var(--aimd-h5-line-height);
+  font-weight: var(--aimd-h5-font-weight);
+}
+.aimd-typography-root :where(h6) {
+  margin-top: calc(0.5 * var(--aimd-spacing-xl));
+  font-size: var(--aimd-h6-font-size);
+  line-height: var(--aimd-h6-line-height);
+  font-weight: var(--aimd-h6-font-weight);
+}
+
+/* Paragraph */
+.aimd-typography-root :where(p) {
+  margin-top: 0;
+  margin-bottom: var(--aimd-spacing-lg);
+}
+
+/* Images, and the chip that stands in for one that has not arrived */
+.aimd-typography-root :where(img) {
+  max-width: 100%;
+}
+.aimd-typography-root :where(img, .aimd-image-generating) {
+  margin-bottom: var(--aimd-spacing-xs);
+}
+
+/* Links */
+.aimd-typography-root :where(a) {
+  color: var(--aimd-color-anchor);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.aimd-typography-root :where(a):hover {
+  text-decoration: underline;
+}
+
+/* Mark / Highlight */
+.aimd-typography-root :where(mark) {
+  background-color: var(--aimd-color-mark-bg);
+  color: var(--aimd-color-mark-text);
+}
+
+/* Horizontal rule */
+.aimd-typography-root :where(hr) {
+  margin-top: var(--aimd-spacing-md);
+  margin-bottom: var(--aimd-spacing-md);
+  border: 0;
+  border-top: 1px solid var(--aimd-color-border);
+}
+
+/* Code (inline) */
+.aimd-typography-root :where(code) {
+  padding: 1px 5px;
+  border-radius: var(--aimd-radius-sm);
+  font-family: var(--aimd-font-family-monospace);
+  font-size: var(--aimd-font-size-xs);
+  background-color: var(--aimd-color-code-bg);
+  color: var(--aimd-color-code-text);
+}
+
+/* Code (block) */
+.aimd-typography-root :where(pre) {
+  padding: var(--aimd-spacing-xs);
+  margin: 0;
+  margin-top: var(--aimd-spacing-md);
+  margin-bottom: var(--aimd-spacing-md);
+  overflow-x: auto;
+  font-family: var(--aimd-font-family-monospace);
+  font-size: var(--aimd-font-size-xs);
+  border-radius: var(--aimd-radius-sm);
+  background-color: var(--aimd-color-code-bg);
+  color: var(--aimd-color-code-text);
+}
+.aimd-typography-root :where(pre) :where(code) {
+  background-color: transparent;
+  padding: 0;
+  border-radius: 0;
+  color: inherit;
+  border: 0;
+}
+
+/* Lists */
+.aimd-typography-root :where(ul, ol) {
+  margin-bottom: var(--aimd-spacing-md);
+  padding-inline-start: var(--aimd-spacing-xl);
+  list-style-position: outside;
+}
+
+/* Table */
+.aimd-typography-root :where(table) {
+  width: 100%;
+  border-collapse: collapse;
+  caption-side: bottom;
+  margin-bottom: var(--aimd-spacing-md);
+}
+.aimd-typography-root :where(table) :where(caption) {
+  margin-top: var(--aimd-spacing-xs);
+  font-size: var(--aimd-font-size-sm);
+  color: var(--aimd-color-dimmed);
+}
+.aimd-typography-root :where(table) :where(th) {
+  text-align: left;
+  font-weight: var(--aimd-font-weight-strong);
+  font-size: var(--aimd-font-size-sm);
+  padding: var(--aimd-spacing-xs) var(--aimd-spacing-sm);
+}
+.aimd-typography-root :where(table) :where(thead th) {
+  border-bottom: 1px solid var(--aimd-color-border);
+}
+.aimd-typography-root :where(table) :where(tfoot th) {
+  border-top: 1px solid var(--aimd-color-border);
+}
+.aimd-typography-root :where(table) :where(td) {
+  padding: var(--aimd-spacing-xs) var(--aimd-spacing-sm);
+  border-bottom: 1px solid var(--aimd-color-border);
+  font-size: var(--aimd-font-size-sm);
+}
+.aimd-typography-root :where(table) :where(tr:last-of-type td) {
+  border-bottom: 0;
+}
+
+/* Blockquote */
+.aimd-typography-root :where(blockquote) {
+  font-size: var(--aimd-font-size-lg);
+  margin: var(--aimd-spacing-md) 0;
+  border-radius: var(--aimd-radius-sm);
+  padding: var(--aimd-spacing-md) var(--aimd-spacing-lg);
+  background-color: var(--aimd-color-blockquote-bg);
+  color: var(--aimd-color-blockquote-text);
+}
+
+/* KaTeX -- override the default 1.21em with the root-anchored token */
+.aimd-typography-root :where(.katex) {
+  font-size: var(--aimd-katex-font-size);
+}
+
+/* Keyboard */
+.aimd-typography-root :where(kbd) {
+  font-family: var(--aimd-font-family-monospace);
+  font-weight: 700;
+  padding: 3px 5px;
+  font-size: var(--aimd-font-size-xs);
+  border-radius: var(--aimd-radius-sm);
+  border: 1px solid var(--aimd-color-border);
+  border-bottom-width: 3px;
+  background-color: var(--aimd-color-code-bg);
+  color: var(--aimd-color-code-text);
+}

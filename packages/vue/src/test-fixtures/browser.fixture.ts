@@ -1,9 +1,17 @@
+import '@ai-markdown/styles/markdown.css';
 import { startVueStress } from './stress.fixture';
 import { createApp, createSSRApp, defineComponent, h, nextTick, reactive } from 'vue';
 import type { MarkdownElementContext } from '../types';
-import { AIMarkdown, AIMarkdownDocuments, AIMarkdownSmoothStream } from '../index';
+import { AIMarkdownStreamingCursor, AIMarkdown, AIMarkdownDocuments, AIMarkdownSmoothStream } from '../index';
 
 startVueStress();
+const CursorTypography = defineComponent({
+  props: { fontSize: String, variant: String, colorScheme: String },
+  setup:
+    (_, { slots }) =>
+    () =>
+      h('article', slots.default?.()),
+});
 const initial = '# Hydration\n\n**bold** $x^2$\n\nlocal[^x]\n\n[^x]: body';
 const hydration = createSSRApp({ render: () => h(AIMarkdown, { content: initial }) });
 hydration.mount('#hydration');
@@ -66,12 +74,25 @@ const app = createApp({
           h(AIMarkdown, { content: '[label][url]', documentId: 'isolated', id: 'isolated' }),
         ],
       }),
-      h(AIMarkdown, { content: state.code, streaming: state.streaming, components: { code: Code }, id: 'custom' }),
-      h(AIMarkdown, { content: state.cursor, streaming: true, id: 'cursor-probe' }),
+      h(AIMarkdown, {
+        content: state.code,
+        streaming: state.streaming,
+        streamingCursor: AIMarkdownStreamingCursor,
+        components: { code: Code },
+        id: 'custom',
+      }),
+      h(AIMarkdown, {
+        content: state.cursor,
+        streaming: true,
+        streamingCursor: AIMarkdownStreamingCursor,
+        id: 'cursor-probe',
+      }),
       ...(['ltr', 'rtl', 'scaled'] as const).map((mode) =>
         h(AIMarkdown, {
           content: mode === 'rtl' ? 'مرحبا بالعالم' : 'border cursor target',
           streaming: true,
+          streamingCursor: AIMarkdownStreamingCursor,
+          typography: CursorTypography,
           id: `cursor-border-${mode}`,
           style: {
             width: '280px',
@@ -104,12 +125,19 @@ const app = createApp({
           h(AIMarkdownSmoothStream, {
             content: state.first,
             streaming: !state.firstDone,
+            streamingCursor: AIMarkdownStreamingCursor,
             documentId: 'queue',
             id: 'queue-first',
           }),
           h(
             AIMarkdownSmoothStream,
-            { content: state.second, streaming: !state.secondDone, documentId: 'queue', id: 'queue-second' },
+            {
+              content: state.second,
+              streaming: !state.secondDone,
+              streamingCursor: AIMarkdownStreamingCursor,
+              documentId: 'queue',
+              id: 'queue-second',
+            },
             { waiting: () => h('em', 'waiting turn') }
           ),
         ],
@@ -117,6 +145,7 @@ const app = createApp({
       h(AIMarkdownSmoothStream, {
         content: state.smooth,
         streaming: state.producing,
+        streamingCursor: AIMarkdownStreamingCursor,
         pacing: 'responsive',
         id: 'smooth',
       }),

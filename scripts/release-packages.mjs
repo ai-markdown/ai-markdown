@@ -3,7 +3,19 @@
 
 // The release train: versioned in lockstep and published from a `vX.Y.Z` tag,
 // in dependency order.
-export const TRAIN = ['engine', 'core', 'react', 'react-mantine', 'vue'];
+export const TRAIN = ['styles', 'engine', 'core', 'react', 'react-mantine', 'vue'];
+
+// The first train version of a package that joined after the train began.
+// An earlier tag neither contains nor publishes it, so the scripts that
+// audit an existing release must not look for it there.
+const JOINED = { styles: [3, 8, 0] };
+function inTrain(directory, version) {
+  const joined = JOINED[directory];
+  if (!joined) return true;
+  const parts = version.split('-')[0].split('.').map(Number);
+  const at = joined.findIndex((part, index) => part !== parts[index]);
+  return at < 0 || parts[at] > joined[at];
+}
 
 // Independently versioned packages. Each is released alone from a
 // `<directory>-vX.Y.Z` tag; a train tag also publishes one whose version was
@@ -22,7 +34,9 @@ function taggedPackage(tag) {
 /** Package directories a release tag publishes and verifies, in publication order. */
 export function releaseDirectories(tag) {
   const directory = taggedPackage(tag);
-  return directory ? [directory] : [...INDEPENDENT, ...TRAIN];
+  if (directory) return [directory];
+  const version = releaseVersion(tag);
+  return [...INDEPENDENT, ...TRAIN.filter((name) => inTrain(name, version))];
 }
 
 /** The version a release tag names. */

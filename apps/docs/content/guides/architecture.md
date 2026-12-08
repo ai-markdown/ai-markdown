@@ -44,14 +44,14 @@ The current stable `@ai-markdown/vue` adapter uses the same pipeline sessions an
 
 Each layer has a single, documented responsibility:
 
-| Layer                          | Responsibility                                                                                                                      |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `<AIMarkdown>`                 | Single-point flat-prop resolution against shipped defaults, preprocessing pipeline orchestration, the stability firewall            |
-| `<AIMarkdownMetadataProvider>` | Isolate opaque user data from the render-facing contexts                                                                            |
-| `<AIMarkdownProvider>`         | Hold the resolved document/state/theme/behaviors payloads (four contexts; state and behaviors merge outer additive-Provider groups) |
-| `<Typography>`                 | Apply font-family, base font-size, theme class names; inject CSS custom properties (`--aim-*`) via `style`                          |
-| `<ExtraStyles>`                | Optional CSS-scope wrapper (used by Mantine integration for em-based token overrides)                                               |
-| `<AIMarkdownContent>`          | Vendor-forked react-markdown pipeline + block memoization + cross-chunk resolution                                                  |
+| Layer                          | Responsibility                                                                                                                                |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<AIMarkdown>`                 | Single-point flat-prop resolution against shipped defaults, preprocessing pipeline orchestration, the stability firewall                      |
+| `<AIMarkdownMetadataProvider>` | Isolate opaque user data from the render-facing contexts                                                                                      |
+| `<AIMarkdownProvider>`         | Hold the resolved document/state/theme/behaviors payloads (four contexts; state and behaviors merge outer additive-Provider groups)           |
+| `<Typography>`                 | The default `div.aimd-typography-root` sets `data-aimd-variant`, `data-aimd-color-scheme`, and inline `font-size` and `--aimd-font-size-root` |
+| `<ExtraStyles>`                | Optional CSS-scope wrapper (used by Mantine integration for em-based token overrides)                                                         |
+| `<AIMarkdownContent>`          | Vendor-forked react-markdown pipeline + block memoization + cross-chunk resolution                                                            |
 
 ---
 
@@ -233,7 +233,7 @@ Every one of these uses **public** extension points from core. No internal acces
 
 - `useId()` powers the auto-generated `documentId` — SSR-safe, stable across re-renders, distinct per component instance.
 - React 19's Strict Mode double-mount semantics are handled by the microtask-deferred cleanup in `documentRegistry` (releaseSymbol → microtask → identity check → maybe delete).
-- React 19 is the declared peer requirement. The implementation also uses `useSyncExternalStore` for registry/controller subscriptions and `useInsertionEffect` for cursor styles; the presence of an older Hook is not evidence of support for an older React major.
+- React 19 is the declared peer requirement. The implementation also uses `useSyncExternalStore` for registry/controller subscriptions; the presence of an older Hook is not evidence of support for an older React major.
 
 ---
 
@@ -307,9 +307,11 @@ packages/vue/src/                  ← @ai-markdown/vue (Vue 3.5)
 ├── documents.ts                   ← provider and document scopes
 ├── render.ts                      ← HAST to VNodes, components and slots
 ├── smooth.ts                      ← smooth component and composables
+├── context.ts                     ← theme, state and metadata context and composables
+├── typography.ts                  ← DefaultTypography shell
 ├── cursor.ts                      ← DOM cursor and observer lifecycle
-├── types.ts                       ← public props and element context
-└── styles.css                     ← base presentation
+├── rich/                          ← optional rich components (`components` entries)
+└── types.ts                       ← public props and element context
 ```
 
 ```text
@@ -328,7 +330,7 @@ packages/react/src/                  ← @ai-markdown/react (React)
 │   ├── MarkdownContent.tsx     ← the actual markdown renderer
 │   ├── markdown/               ← React half of the vendored react-markdown
 │   │                             (renderHastSubtree, <Markdown>)
-│   ├── typography/             ← default typography variant
+│   ├── typography/             ← DefaultTypography shell
 │   ├── blockMemo.ts            ← block-level memoization
 │   ├── AIMarkdownDocuments.tsx ← cross-chunk wrapper (React shell over the registry)
 │   ├── crossChunkPlaceholders.tsx ← placeholder element renderers
@@ -355,7 +357,7 @@ packages/react-mantine/src/
     └── useMantineAIMarkdownMetadata.ts
 ```
 
-`packages/remark-mark-highlight` is the independently versioned remark plugin consumed by engine, the sixth public package. `packages/code-language-detector` is the independently versioned, dependency-free language detector consumed by react-mantine, the seventh public package. `packages/react/plugins` is only an export subpath.
+`packages/remark-mark-highlight` is the independently versioned remark plugin consumed by engine, the sixth public package. `packages/code-language-detector` is the independently versioned, dependency-free language detector consumed by react-mantine, the seventh public package. `packages/styles` is the CSS-only stylesheet package on the release train, the eighth public package; applications import its files directly, and the React, Vue and Mantine packages do not ship them. `packages/react/plugins` is only an export subpath.
 
 Storybook apps live in `apps/storybook-{hub,react,vue}`, with shared helpers in `tooling/storybook-kit`. Those workspaces, the corpus, benchmarks and archived prototypes are private. See [development commands](development-commands.md) for package-filtered builds and tests.
 

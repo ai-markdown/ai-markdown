@@ -1,6 +1,6 @@
 # React 元数据上下文
 
-本页的 Hook 和 Context Provider 属于 React API。Vue 通过 props 把 `metadata` 和 `streaming` 传给自定义组件与元素插槽。参见 [Vue 指南](../reference/vue.md#custom-vue-components-and-slots)和[安装配置](getting-started.md)。
+本页示例使用 React。Vue 提供同样的通道：在 `AIMarkdown` 渲染的组件的 setup 中调用 `useAIMarkdownMetadata<T>()`，得到指向 `metadata` prop 的只读 computed ref；调用 `useAIMarkdownState()` 读取 `streaming`。映射组件和作用域元素插槽也可以直接接收 `metadata` 与 `streaming`。下文关于 Provider 结构和渲染开销的讨论针对 React 适配器。参见 [Vue 参考](../reference/vue.md#component-props)和[安装配置](getting-started.md)。
 
 `metadata` 通过独立的 React Context，把应用数据传给自定义 Markdown 组件，例如消息 ID、操作回调或引用记录。这些数据不需要参与 Markdown 解析配置。库会原样传递对象，不复制，也不做深比较。
 
@@ -38,7 +38,7 @@ const COMPONENTS = { pre: CopyablePre } satisfies AIMarkdownCustomComponents;
 />;
 ```
 
-Hook 返回 `ChatMeta | undefined`，需要处理未提供元数据的情况。泛型只提供编译期类型信息，不能保证运行时存在 Provider。包含 HTML 回退和剪贴板错误处理的复制示例见[自定义组件](custom-components.md#custom-code-block-with-copy-button-react-no-mantine)。
+Hook 返回 `ChatMeta | undefined`，需要处理未提供元数据的情况。泛型只提供编译期类型信息，不能保证运行时渲染器确实收到了匹配的元数据。包含 HTML 回退和剪贴板错误处理的复制示例见[自定义组件](custom-components.md#custom-code-block-with-copy-button-react-no-mantine)。
 
 <span id="why-a-separate-context"></span>
 
@@ -296,7 +296,7 @@ const metadata = useMemo(() => ({ onCopy, messageId }), [onCopy, messageId]);
 
 ### 在自定义组件外部错误调用 `useAIMarkdownMetadata`
 
-只有在 `<AIMarkdown>` 组件树内部调用时，该 Hook 才会返回值。在树外调用（例如一个仅仅渲染在 `<AIMarkdown>` 旁边的兄弟组件），它返回 `undefined`。请把读取逻辑移到树内（作为自定义组件），或直接从原始来源（state、props、Store）读取同一份数据。
+该 Hook 只能在 `<AIMarkdown>` 组件树内部调用。在树外调用（例如一个仅仅渲染在 `<AIMarkdown>` 旁边的兄弟组件）会抛出错误，与其他上下文 Hook 一致，React 和 Vue 都是如此。请把读取逻辑移到树内（作为自定义组件），或直接从原始来源（state、props、Store）读取同一份数据。
 
 <span id="stable-containers-and-live-subscriptions"></span>
 

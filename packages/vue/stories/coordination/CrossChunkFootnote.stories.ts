@@ -1,8 +1,9 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { REFERENCE_SCENARIO as scenario } from '@ai-markdown/storybook-kit/common/scenarios';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { h, ref } from 'vue';
-import AIMarkdown, { AIMarkdownDocuments } from '../../src';
+import { AIMarkdownDocuments } from '../../src';
 const meta: Meta = {
   title: 'Documents/Cross-Chunk Coordination',
   tags: ['autodocs'],
@@ -42,11 +43,11 @@ export const LateDefinitions: Story = {
           ),
           h(AIMarkdownDocuments, null, {
             default: () => [
-              h(AIMarkdown, { content: scenario.reader, documentId: 'late', documentIndex: 0, 'data-reader': '' }),
+              h(ThemedMarkdown, { content: scenario.reader, documentId: 'late', documentIndex: 0, 'data-reader': '' }),
               delivered.value
-                ? h(AIMarkdown, { content: scenario.definition, documentId: 'late', documentIndex: 1 })
+                ? h(ThemedMarkdown, { content: scenario.definition, documentId: 'late', documentIndex: 1 })
                 : null,
-              h(AIMarkdown, { content: scenario.reader, documentId: 'separate', 'data-isolated': '' }),
+              h(ThemedMarkdown, { content: scenario.reader, documentId: 'separate', 'data-isolated': '' }),
             ],
           }),
         ]);
@@ -96,11 +97,16 @@ export const RepeatedFootnotes: Story = {
           ),
           h(AIMarkdownDocuments, null, {
             default: () => [
-              h(AIMarkdown, { content: scenario.reader, documentId: 'repeated', documentIndex: 0, key: 'first' }),
+              h(ThemedMarkdown, { content: scenario.reader, documentId: 'repeated', documentIndex: 0, key: 'first' }),
               second.value
-                ? h(AIMarkdown, { content: scenario.reader, documentId: 'repeated', documentIndex: 1, key: 'second' })
+                ? h(ThemedMarkdown, {
+                    content: scenario.reader,
+                    documentId: 'repeated',
+                    documentIndex: 1,
+                    key: 'second',
+                  })
                 : null,
-              h(AIMarkdown, {
+              h(ThemedMarkdown, {
                 content: scenario.definition,
                 documentId: 'repeated',
                 documentIndex: 2,

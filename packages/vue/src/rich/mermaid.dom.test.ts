@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest';
-import { createApp, h, nextTick, ref, type App } from 'vue';
+import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue';
 import { AIMarkdown } from '../AIMarkdown';
 import { createMarkdownCodeBlock, createPeleLoader } from './code';
 
@@ -49,9 +49,8 @@ const mount = async (content: string, streaming: boolean, block = Block) => {
   const scope = (container = document.createElement('div'));
   document.body.append(scope);
   const props = ref({ content, streaming });
-  // The cursor needs ResizeObserver, which jsdom does not have.
   app = createApp({
-    render: () => h(AIMarkdown, { ...props.value, streamingCursor: false, components: { pre: block } }),
+    render: () => h(AIMarkdown, { ...props.value, components: { pre: block } }),
   });
   app.mount(scope);
   await settle();
@@ -103,9 +102,39 @@ test('uses an optional engine without rendering through Mermaid', async () => {
   expect(mermaidMock.renders).toEqual([]);
 });
 
+test('an existing diagram updates its palette when the enclosing scheme changes', async () => {
+  const colorScheme = ref('sepia');
+  const pre = createMarkdownCodeBlock({
+    mermaidEngine: createPeleLoader(async () => ({ render: () => ({ svg: '<svg></svg>', type: 'flowchart' }) })),
+  });
+  const scope = (container = document.createElement('div'));
+  app = createApp({
+    render: () =>
+      h(AIMarkdown, { content: fence('graph LR; A-->B;'), colorScheme: colorScheme.value, components: { pre } }),
+  });
+  app.mount(scope);
+  await settle();
+  const palette = () => scope.querySelector<SVGElement>('.aimd-diagram svg')?.style.colorScheme;
+  expect(palette()).toBe('light');
+  colorScheme.value = 'dark';
+  await settle();
+  expect(palette()).toBe('dark');
+});
+
 test('false disables the diagram and leaves ordinary source controls', async () => {
   await mount(fence('graph LR; A-->B;'), false, createMarkdownCodeBlock({ mermaidEngine: false }));
   expect(container?.querySelector('.aimd-diagram')).toBeNull();
   expect(container?.querySelector('code')?.textContent).toContain('A-->B');
   expect(mermaidMock.renders).toEqual([]);
+});
+
+test('false also wins over a renderer registered for the fence', async () => {
+  const Preview = defineComponent({ props: ['code'], setup: () => () => h('output', 'custom preview') });
+  await mount(
+    fence('graph LR; A-->B;'),
+    false,
+    createMarkdownCodeBlock({ mermaidEngine: false, renderers: { mermaid: Preview } })
+  );
+  expect(container?.querySelector('output')).toBeNull();
+  expect(container?.querySelector('code')?.textContent).toContain('A-->B');
 });

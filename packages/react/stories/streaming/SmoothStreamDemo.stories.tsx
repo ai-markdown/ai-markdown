@@ -6,7 +6,7 @@ import AIMarkdown, {
   type SmoothStreamPacing,
 } from '../../src/index';
 import 'katex/dist/katex.min.css';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import { WithScheme, type StoryColorScheme } from '@ai-markdown/storybook-kit/react/colorScheme';
 import type { ReactMeta, ReactStory } from '../_shared/meta';
 import { docsLink } from '@ai-markdown/storybook-kit/common/docsLinks';

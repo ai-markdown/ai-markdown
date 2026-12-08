@@ -1,14 +1,16 @@
 # Vue 自定义渲染与样式定制
 
-控制视觉外观优先使用 CSS，构建可复用的 Vue 渲染器使用 `components` 映射，局部覆盖特定标签则使用具名元素插槽。这些机制属于 Vue 原生体系；React 的 `customComponents`、排版变体（typography variants）与 Context Hooks 属于不同的接口契约。
+使用 `components` 注册可复用的元素渲染器，用具名插槽覆盖单个标签。
 
 <span id="start-with-the-wrapper"></span>
 
 ## 从包装器开始
 
-导入 `@ai-markdown/vue/styles.css` 可以获得基础表格/代码块布局以及光标动画。直接在 `AIMarkdown` 上设置 `class` 或 `style` 可以控制根包装器的样式，这些属性会自动透传到包装器。该包装器为光标建立了相对定位（relative positioning）上下文；改变其 `position` 属性可能会影响光标几何测量与定位计算。
+导入 `@ai-markdown/styles/markdown.css` 即可使用[共享设计变量](design-tokens.md)与默认元素样式。在 `AIMarkdown` 上设置 `font-size`、`variant` 或 `color-scheme`。
 
-当应用程序自身已具备完整视觉样式规范时，该基础样式表为可选引入。KaTeX 的样式表需要独立引入。React 的 `--aim-*` 设计 Token 参考并非 Vue 的样式 API。
+默认的 `DefaultTypography` 渲染 `div.aimd-typography-root`。自定义排版组件只有把 `fontSize`、`variant`、`colorScheme` 声明为 prop，才会收到它们；没有 `props` 选项的函数式组件会收到全部三项。行内 `--aimd-font-size-root`、`class` 和 `style` 自动透传到单根排版组件。多根组件或设置 `inheritAttrs: false` 的组件可将 `$attrs` 绑定到指定元素。将渲染块和光标保留在同一个默认插槽中，光标自带定位容器。
+
+在后代组件的 setup 中调用 `useAIMarkdownTheme()` 和 `useAIMarkdownState()`，即可从返回的只读对象读取 `theme.fontSize`、`theme.variant`、`theme.colorScheme` 和 `state.streaming`。`useAIMarkdownMetadata<T>()` 返回当前 metadata prop 的只读计算属性 ref，未传入时值为 `undefined`。脚本中使用 `metadata.value`。这三个组合式函数在 `AIMarkdown` 实例外调用时都会抛出异常。
 
 <span id="map-an-element-to-a-vue-component"></span>
 

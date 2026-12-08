@@ -1,8 +1,8 @@
 # Vue 参考
 
-基于框架无关的 `@ai-markdown/core` 与 `@ai-markdown/engine` 构建的 Vue 3 Markdown 渲染适配器。本包提供真正的 Vue VNode 渲染、服务端渲染（SSR）与水合支持、作用域文档引用、组件与插槽定制、平滑流式输出以及经过布局测量的流式光标。它完全替代了早期的内部生命周期原型。
+基于框架无关的 `@ai-markdown/core` 与 `@ai-markdown/engine` 构建的 Vue 3 Markdown 渲染适配器。适配器渲染 Vue VNode，支持服务端渲染（SSR）与水合、共享主题令牌、可替换的排版组件、作用域文档引用、组件与插槽定制、平滑流式输出以及经过布局测量的流式光标。
 
-**自 `3.0.0` 起稳定发布。** Vue 适配器与 React 同属统一版本发布，并使用相同的共享 engine 与 core。首个预发布版本为 `3.0.0-beta.2`；beta.1 不包含 Vue。
+Vue 与 React 适配器同步发布，共享引擎、核心包和样式包。
 
 <span id="requirements-and-dependencies"></span>
 
@@ -18,10 +18,10 @@
 安装稳定版本：
 
 ```bash
-pnpm add @ai-markdown/vue vue@^3.5.0 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
 ```
 
-关于包结构与 React/Vue API 差异，请参阅[入门指南](https://ai-markdown.github.io/docs/guides/getting-started/)。Vue 包直接从根入口导出辅助工具；它不提供 `/plugins` 子路径，也不包含 React 的排版变体。
+关于包结构与 React/Vue API 差异，请参阅[入门指南](https://ai-markdown.github.io/docs/guides/getting-started/)。Vue 包直接从根入口导出辅助工具；它不提供 `/plugins` 子路径。
 
 <span id="minimal-component"></span>
 
@@ -31,7 +31,7 @@ pnpm add @ai-markdown/vue vue@^3.5.0 katex
 <script setup lang="ts">
 import { ref } from 'vue';
 import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 
 const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
@@ -44,7 +44,7 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 
 请传入**累积的完整 Markdown 字符串**。由应用将解码后的网络数据持续追加到应用状态中；渲染器本身不负责 Fetch 请求、SSE 分帧、UTF-8 解码、请求取消或网络重试。支持直接替换字符串，并在必要时自动使保留的解析缓存失效。`streaming` 用于控制界面状态，并不是开启增量解析的开关。
 
-`styles.css` 提供了精简的基础样式，包含代码块溢出滚动、表格排版与光标动画。当应用自行提供样式时可不引入该样式。KaTeX CSS 需独立导入。渲染器绝不使用 `v-html` 或 `innerHTML` 插入 Markdown 解析结果。
+导入 `@ai-markdown/styles/markdown.css` 可启用设计变量、默认排版和光标动画。数学公式使用单独的 KaTeX 样式表。
 
 <span id="component-props"></span>
 
@@ -55,7 +55,12 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 | `content`                  | 必填                  | 当前完整的 Markdown 源字符串                                                                                                                               |
 | `documentId`               | Vue `useId()`         | 显式传入的 ID 仅在 `AIMarkdownDocuments` 内部参与跨 chunk 协调；自动生成的 ID 保持独立单组件渲染                                                           |
 | `documentIndex`            | 挂载顺序              | 引用注册表的可选排序提示；当逻辑 chunk 存在乱序挂载或重新挂载时提供该序号                                                                                  |
-| `streaming`                | `false`               | 传递给自定义组件与元素插槽，控制光标显示与 `aria-busy` 状态                                                                                                |
+| `fontSize`                 | `0.9375rem`           | CSS 长度或像素数值。空字符串和 null 使用默认值。                                                                                                           |
+| `variant`                  | `default`             | 可自定义的排版变体名称                                                                                                                                     |
+| `colorScheme`              | `light`               | 可自定义的配色名称，样式表内置 light 与 dark                                                                                                               |
+| `typography`               | `DefaultTypography`   | 接收其声明的主题 prop 与默认插槽的容器组件                                                                                                                 |
+| `extraStyles`              | —                     | 在排版容器内部包裹默认插槽的组件                                                                                                                           |
+| `streaming`                | `false`               | 传递给自定义组件与元素插槽，控制光标显示                                                                                                                   |
 | `incrementalParse`         | `true`                | 在浏览器端启用前缀冻结的增量解析；服务端渲染使用完整流水线。`'conservative'` 不使用乐观策略（见 React 的 `incrementalParse` prop）；`false` 则每帧全量解析 |
 | `preserveOrphanReferences` | `false`（独立渲染时） | 保留未被引用的脚注定义；在 `AIMarkdownDocuments` 内，容器的策略优先于该 prop，见[下文](#multiple-chunks-in-one-document)                                   |
 | `enginePlugins`            | 全部内置 5 个插件     | 封闭目录选择；可选择启用哪些插件，规范执行顺序固定不变                                                                                                     |
@@ -64,9 +69,11 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 | `urlTransform`             | 安全默认策略          | 清洗流程之后针对具体属性的最终 URL 策略                                                                                                                    |
 | `components`               | `{}`                  | HTML 标签到 Vue 组件的映射表                                                                                                                               |
 | `metadata`                 | `undefined`           | 传递给映射组件与具名元素插槽的应用层数据                                                                                                                   |
-| `streamingCursor`          | `true`                | 流式生成期间是否显示光标；自定义外观可使用 `cursor` 插槽                                                                                                   |
+| `streamingCursor`          | —                     | 流式渲染时挂载的组件。传入 `AIMarkdownStreamingCursor` 或绑定了自定义指示器的定位组件。                                                                    |
 
-根级属性（如 `class`、`id` 与 `style`）会自动透传至外层包装器。外层包装器为光标提供了相对定位上下文（relative positioning context）。传入自定义的 `position` 样式可能会影响光标的几何定位。
+默认的 `DefaultTypography` 渲染 `div.aimd-typography-root`。自定义排版组件只有把 `fontSize`、`variant`、`colorScheme` 声明为 prop，才会收到它们；没有 `props` 选项的函数式组件会收到全部三项。行内 `--aimd-font-size-root`、`class` 和 `style` 自动透传到单根排版组件。多根组件或设置 `inheritAttrs: false` 的组件可将 `$attrs` 绑定到指定元素。将渲染块和光标保留在同一个默认插槽中，光标自带定位容器。
+
+在后代组件的 setup 中调用 `useAIMarkdownTheme()` 和 `useAIMarkdownState()`，即可从返回的只读对象读取 `theme.fontSize`、`theme.variant`、`theme.colorScheme` 和 `state.streaming`。`useAIMarkdownMetadata<T>()` 返回当前 metadata prop 的只读计算属性 ref，未传入时值为 `undefined`。脚本中使用 `metadata.value`。这三个组合式函数在 `AIMarkdown` 实例外调用时都会抛出异常。
 
 <span id="custom-vue-components-and-slots"></span>
 
@@ -147,7 +154,7 @@ const chunks = ['A claim[^source] and [site][url].', '[^source]: Shared citation
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { AIMarkdownSmoothStream } from '@ai-markdown/vue';
+import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
 
 const content = ref('');
 const finished = ref(false);
@@ -155,9 +162,14 @@ const finished = ref(false);
 </script>
 
 <template>
-  <AIMarkdownSmoothStream :content="content" :streaming="!finished" pacing="responsive" document-id="answer-1">
+  <AIMarkdownSmoothStream
+    :content="content"
+    :streaming="!finished"
+    :streaming-cursor="AIMarkdownStreamingCursor"
+    pacing="responsive"
+    document-id="answer-1"
+  >
     <template #waiting><span>Waiting for the previous section…</span></template>
-    <template #cursor><span>▍</span></template>
   </AIMarkdownSmoothStream>
 </template>
 ```
@@ -201,13 +213,12 @@ const finished = ref(false);
 
 ## 插槽与上下文类型
 
-| 插槽                                   | 上下文与行为                                                                                      |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| 具体 HTML 标签名（如 `strong` 或 `a`） | 接收 `MarkdownElementContext`；优先级高于匹配的 `components` 映射项                               |
-| `cursor`                               | 接收 `{ streaming: true }`；在渲染器处于流式状态且开启 `streamingCursor` 时渲染光标外层内部的内容 |
-| `waiting`                              | 仅平滑组件提供；无插槽参数；在文档轮流呈现排队等待期间替换原有渲染内容                            |
+| 插槽                                   | 上下文与行为                                                           |
+| -------------------------------------- | ---------------------------------------------------------------------- |
+| 具体 HTML 标签名（如 `strong` 或 `a`） | 接收 `MarkdownElementContext`；优先级高于匹配的 `components` 映射项    |
+| `waiting`                              | 仅平滑组件提供；无插槽参数；在文档轮流呈现排队等待期间替换原有渲染内容 |
 
-`MarkdownElementContext` 包含 `node`（渲染拥有的 HAST 元素节点）、`properties`（清洗后的元素属性）、`children`（转换后的 Vue 子节点）、`streaming`（布尔值）与 `metadata`（应用层数据）。这是元素插槽的契约规范，与光标插槽不同。
+`MarkdownElementContext` 包含 `node`（渲染拥有的 HAST 元素节点）、`properties`（清洗后的元素属性）、`children`（转换后的 Vue 子节点）、`streaming`（布尔值）与 `metadata`（应用层数据）。
 
 `MarkdownComponents` 为只读的标签名到 Vue 组件的映射表。`components` prop 也接受值为 `undefined` 的条目，这类条目保留该标签的默认渲染。映射组件接收元素属性，以及 `node`、`streaming` 与 `metadata` 中它声明为 prop 的那些值，并在默认插槽中接收转换后的子节点。`MarkdownElementSlot` 是接收 `MarkdownElementContext` 并返回 Vue 子节点的函数类型。完整用法见[自定义渲染指南](../guides/vue-customization.md)。
 
@@ -217,9 +228,11 @@ const finished = ref(false);
 
 ## 光标行为
 
+React 和 Vue 的流式光标都需要显式启用。在 Vue 中传入 `:streaming-cursor="AIMarkdownStreamingCursor"`，即可在流式渲染期间显示默认指示器。默认光标是闪烁的圆点。内容连续五秒没有变动时，圆点会变为旋转的圆环，内容再次变动时恢复为圆点。即使不导入 `@ai-markdown/styles/markdown.css` 或 `@ai-markdown/styles/cursor.css`，圆点和停顿时的圆环也会静态显示。导入任一样式表即可启用动画。
+
 光标通过 DOM Range 测量最终可见的正文文本位置，并跟随内容变更、尺寸调整与页面滚动。当遇到代码（行内代码或代码块）、数学公式、图片或不支持的元素末尾时会自动隐藏，不会错误定位到前置段落。未完成的图片与已完成的图片一样隐藏光标：它的“Generating…”胶囊声明了 `data-aimd-cursor="deny"`。共享的 `deriveTailSignal` 能够识别不可见的链接定义与脚注定义末尾；仅当脚注的实际尾部列表项位于当前组件内时才显示光标。监听器与动画帧在组件卸载时自动释放。默认动画遵循系统的减弱动态效果设置。
 
-`components` 中的组件可以用 `data-aimd-cursor` 为自己渲染的元素推翻按标签做出的判断：`allow` 让光标跟随文本进入一个不属于正文容器的标签，`deny` 则让光标不进入一个属于正文容器的标签，并在该元素位于尾部时隐藏光标。该属性会透传到组件唯一的根元素上。规则与 React 相同，列在[让自己的元素决定光标能否进入](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370)一节；`CURSOR_ENTRY_ATTRIBUTE` 与 `CursorEntry` 类型从 `@ai-markdown/vue` 导出。
+`components` 中的组件可以用 `data-aimd-cursor` 为自己渲染的元素推翻按标签做出的判断：`allow` 让光标跟随文本进入一个不属于正文容器的标签，`deny` 则让光标不进入一个属于正文容器的标签，并在该元素位于尾部时隐藏光标。该属性会透传到组件唯一的根元素上。React 和 Vue 共用一份标签名单。两者都会进入表格单元格，只有声明了 `allow` 才会进入 `div`。完整规则列在[让自己的元素决定光标能否进入](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370)一节；`CURSOR_ENTRY_ATTRIBUTE` 与 `CursorEntry` 类型从 `@ai-markdown/vue` 导出。
 
 ```ts
 import { defineComponent, h } from 'vue';
@@ -236,15 +249,15 @@ const components: MarkdownComponents = {
 };
 ```
 
-导出的 `AIMarkdownStreamingCursor` 不声明自定义 props。其默认插槽用于自定义指示器图标，默认显示为 `▍`。该组件会测量直接父元素并渲染为绝对定位、带有 `aria-hidden` 的外层容器。推荐优先使用渲染器的 `cursor` 插槽，这样能保证组件位于正确的测量根节点内并获得准确的末尾标记。若直接挂载光标组件，应用需自行管理其定位与挂载/卸载时机；独立的光标组件不直接读取 `streaming` prop。
+定位组件的 `indicator` prop 接受 `AIMarkdownStreamingIndicatorComponent`。它会向指示器传入 `height` 和 `width`（末字符的像素尺寸），以及 `lastMutationAt`（指示器出现或内容变动时更新的 `performance.now()` 时间戳）。两组 props 的类型分别为 `AIMarkdownStreamingCursorProps` 和 `AIMarkdownStreamingIndicatorProps`。参见[自定义指示器示例](../guides/streaming-cursor.md#custom-indicators)。
 
 <span id="api-and-distribution"></span>
 
 ## API 与分发产物
 
-根入口导出 `AIMarkdown`（同时为默认导出）、`AIMarkdownDocuments`、`AIMarkdownSmoothStream`、`AIMarkdownStreamingCursor`、`useSmoothStream`、`useDocumentSmoothStream` 与 `useAIMarkdownDocument`，以及对应的 props、上下文和输入类型，另有 `CURSOR_ENTRY_ATTRIBUTE` 及其 `CursorEntry` 类型。同时重新导出了封闭的引擎插件目录、LaTeX 与 remend 预处理器工厂函数、schema 扩展工具与默认 URL 策略。确切的名称与签名请参阅[经过检查的公开声明](../../../../tooling/api-reports/vue.api.txt)。
+根入口导出 `AIMarkdown`（同时为默认导出）、`AIMarkdownDocuments`、`AIMarkdownSmoothStream`、`AIMarkdownStreamingCursor`、`DefaultTypography`、`useSmoothStream`、`useDocumentSmoothStream`、`useAIMarkdownDocument`、`useAIMarkdownTheme`、`useAIMarkdownState` 与 `useAIMarkdownMetadata`，以及对应的 props、上下文和输入类型，另有 `CURSOR_ENTRY_ATTRIBUTE` 及其 `CursorEntry` 类型。同时重新导出了封闭的引擎插件目录、LaTeX 与 remend 预处理器工厂函数、schema 扩展工具与默认 URL 策略。确切的名称与签名请参阅[经过检查的公开声明](../../../../tooling/api-reports/vue.api.txt)。
 
-ESM 与 CJS 产物均提供开发版与生产版入口，并配有对应的类型声明文件。Vue、core 与 engine 保持外部依赖。无 React 对等依赖、React Context 或 `use client` 指令。公开包暴露根入口、样式表、可选的 `components` 入口（见[代码块、图表、图片与表格](../guides/rich-components.md)）与 `package.json`；生命周期辅助函数与 HAST 转换器属于内部实现细节。适配器与 React 共享底层流水线会话与数据构建，但不共用 React 专属的块级规划器或块渲染缓存：每帧的 HAST 会全量转换为 VNode 树，由 Vue 的 patch 算法进行 diff 更新。
+ESM 与 CJS 产物均提供开发版与生产版入口，并配有对应的类型声明文件。Vue、core 与 engine 保持外部依赖。无 React 对等依赖、React Context 或 `use client` 指令。公开包暴露根入口、可选的 `components` 入口（见[代码块、图表、图片与表格](../guides/rich-components.md)）与 `package.json`；生命周期辅助函数与 HAST 转换器属于内部实现细节。适配器与 React 共享底层流水线会话与数据构建，但不共用 React 专属的块级规划器或块渲染缓存：每帧的 HAST 会全量转换为 VNode 树，由 Vue 的 patch 算法进行 diff 更新。
 
 <span id="verification-and-scope"></span>
 
@@ -272,7 +285,9 @@ pnpm test:packed-consumers
 
 章节名称与顺序与 React 目录对齐。建议依次查阅 **Streaming/Streaming Basics**、**Incremental Parsing**、**Smooth Streaming**、**Streaming Cursor**、**Turn Taking** 与 **Error Recovery** 了解对应生命周期。**Documents/Cross-Chunk Coordination** 演示了后置定义与重复脚注；**Definition Lifecycle** 展示了更新与隔离机制。**Basics/Engine Plugins** 演示了响应式插件选择。**Customization/Custom Components** 与 **Metadata** 展示了元素映射、作用域插槽与上下文；**URL Sanitization**、**Content Preprocessors** 与 **Orphan References** 展示了输出策略。每个章节均包含使用说明与浏览器断言；相关示例提供可编辑的 Controls 控件。
 
-React 专有的排版 Token、额外样式注册表、Context 工厂、Mantine 组件与渲染性能分析保持独立。Vue 的 Introduction 章节说明了这些边界；共享的目录指南列出了所有共有章节的对应关系，并记录了改名后的 Vue story URL。
+排版容器和富组件读取同一实例主题。即使使用自定义排版，各富组件的根元素也会设置 `data-aimd-variant`、`data-aimd-color-scheme` 与行内 `--aimd-font-size-root`。
+
+在 **Customization/Theming** 中可以查看两种容器和共享设计变量的示例。
 
 通用示例读取语料库节选。跨 chunk 与插件语法的测试夹具仍然是专门编写的，以便单独验证各自的契约。可对照的 React 示例请参阅[目录指南](https://ai-markdown.github.io/docs/guides/storybook/)，并运行 `pnpm test:storybook:vue` 在 Chromium 中验证 Vue 示例。
 

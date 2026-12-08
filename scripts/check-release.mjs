@@ -14,7 +14,9 @@ const version = releaseVersion(tag);
 const root = read(isTrain ? 'package.json' : `packages/${releaseDirectories(tag)[0]}/package.json`);
 assert.equal(root.version, version, 'Tag must match package version');
 if (isTrain) {
-  for (const name of TRAIN) {
+  // The train as of this version: a package that joined later is not part of an earlier release.
+  const released = releaseDirectories(tag);
+  for (const name of TRAIN.filter((name) => released.includes(name))) {
     const pkg = read(`packages/${name}/package.json`);
     assert.equal(pkg.name, `@ai-markdown/${name}`);
     assert.equal(pkg.version, version, `${name}: incomplete release train`);
@@ -29,10 +31,13 @@ if (isTrain) {
     const pkg = read(`packages/${name}/package.json`);
     for (const dependency of dependencies) assert.equal(pkg.dependencies[`@ai-markdown/${dependency}`], 'workspace:*');
   }
-  assert.equal(
-    read('packages/react-mantine/package.json').peerDependencies['@ai-markdown/react'],
-    version.includes('-') ? version : `^${version}`
-  );
+  // Peers on another train package pin the exact train version.
+  assert.equal(read('packages/react-mantine/package.json').peerDependencies['@ai-markdown/react'], version);
+  for (const name of released.includes('styles') ? ['react', 'vue'] : []) {
+    const pkg = read(`packages/${name}/package.json`);
+    assert.equal(pkg.peerDependencies['@ai-markdown/styles'], version);
+    assert.equal(pkg.peerDependenciesMeta['@ai-markdown/styles'].optional, true);
+  }
   // Independent packages are depended on by caret range, so a train release
   // does not pin them to the version current at the time.
   assert.equal(read('packages/engine/package.json').dependencies['@ai-markdown/remark-mark-highlight'], 'workspace:^');

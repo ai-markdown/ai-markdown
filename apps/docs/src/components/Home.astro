@@ -29,7 +29,7 @@ const docs = `${base}${chinese ? 'zh-cn/' : ''}docs/`;
 const reactExample = `import AIMarkdown, {
   AIMarkdownStreamingCursor,
 } from '@ai-markdown/react';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 
 type Props = { text: string; streaming: boolean };
@@ -44,15 +44,15 @@ export function Message({ text, streaming }: Props) {
   );
 }`;
 const vueExample = `<script setup lang="ts">
-import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 
 defineProps<{ text: string; streaming: boolean }>();
 </script>
 
 <template>
-  <AIMarkdown :content="text" :streaming="streaming" />
+  <AIMarkdown :content="text" :streaming="streaming" :streaming-cursor="AIMarkdownStreamingCursor" />
 </template>`;
 
 ---
@@ -90,7 +90,7 @@ defineProps<{ text: string; streaming: boolean }>();
           </TabItem>
           <TabItem label="Vue">
             <Code code={vueExample} lang="vue" />
-            <div class="setup-note"><p>{chinese ? "父组件传入当前完整文本和生成状态。Vue 默认显示流式光标。" : "Pass the accumulated text and producer state from your parent component. Vue shows the streaming cursor by default."}</p><a href={`${docs}guides/vue-quick-start/`}>{chinese ? "接入 Vue →" : "Set up Vue →"}</a></div>
+            <div class="setup-note"><p>{chinese ? "父组件传入当前完整文本和生成状态。传入光标组件即可启用流式光标。" : "Pass the accumulated text and producer state from your parent component. Pass the cursor component to opt in."}</p><a href={`${docs}guides/vue-quick-start/`}>{chinese ? "接入 Vue →" : "Set up Vue →"}</a></div>
           </TabItem>
         </Tabs>
       </div>

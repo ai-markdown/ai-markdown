@@ -97,7 +97,7 @@ describe('library-wide null guard — theme/state/component slices (§3.7)', () 
 
   test('fontSize={0} still resolves to 0px (guard branches on null, not truthiness)', () => {
     const html = renderToString(<AIMarkdown content="hello" fontSize={0} />);
-    expect(html).toContain('--aim-font-size-root:0px');
+    expect(html).toContain('--aimd-font-size-root:0px');
   });
 });
 

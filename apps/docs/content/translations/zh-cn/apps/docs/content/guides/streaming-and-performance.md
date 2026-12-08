@@ -41,7 +41,7 @@ function CodeWithCopy({ children, onCopy }: { children?: React.ReactNode; onCopy
 ```
 
 - **在流式输出期间隐藏交互控件**——如复制按钮、编辑按钮、展开折叠按钮。流式输出途中的半截代码通常不具备可操作性。
-- **展示打字机流式光标**——在部分到达的内容末尾展示光标。光标元素带有 `display: inline-block` 与 CSS 闪烁动画；在 `streaming === false` 时自动卸载。
+- **展示打字机流式光标**——在部分到达的内容末尾展示光标。导入 `@ai-markdown/styles/markdown.css` 或 `@ai-markdown/styles/cursor.css` 即可显示闪烁圆点和停顿时的旋转圆环。光标在 `streaming === false` 时自动卸载。
 - **跳过流式中间动画**——例如 Mermaid 图表在流式结束后才淡入呈现，中间帧仅以源码形式渲染。
 - **推迟高开销副作用**——产生外部副作用的组件（如埋点上报、路由预加载）可在文本频繁变动时先行跳过。
 

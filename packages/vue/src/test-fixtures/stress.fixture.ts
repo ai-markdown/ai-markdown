@@ -1,5 +1,5 @@
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue';
-import { AIMarkdown, AIMarkdownDocuments, AIMarkdownSmoothStream } from '../index';
+import { AIMarkdownStreamingCursor, AIMarkdown, AIMarkdownDocuments, AIMarkdownSmoothStream } from '../index';
 import { useDocumentScope } from '../documents';
 
 const state = reactive({ show: false, first: true, doc: '', content: '', tail: '', streaming: true });
@@ -48,6 +48,7 @@ const Instrument = defineComponent({
                   documentId: state.doc,
                   content: state.content,
                   streaming: state.streaming,
+                  streamingCursor: AIMarkdownStreamingCursor,
                   pacing: 'responsive',
                 })
               : null,

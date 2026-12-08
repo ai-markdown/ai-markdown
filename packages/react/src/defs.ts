@@ -43,35 +43,35 @@ export interface AIMarkdownTypographyProps extends PropsWithChildren {
   /** Resolved CSS font-size value (e.g. `'14px'`, `'0.875rem'`). */
   fontSize: string;
   /** Active typography variant. */
-  variant?: AIMarkdownVariant;
+  variant: AIMarkdownVariant;
   /** Active color scheme. */
-  colorScheme?: AIMarkdownColorScheme;
+  colorScheme: AIMarkdownColorScheme;
   /**
-   * Inline styles injected by the core renderer. Custom Typography implementations
-   * **must** merge this object into their root element's `style` to ensure CSS
-   * custom properties set by the core are available to all descendant nodes.
+   * Inline styles for custom typography. Merge into your shell's `style` when
+   * its prose rules use the instance font-size anchor. Built-in rich components
+   * set their own anchor from the theme context.
    *
    * ### Currently injected variables
    *
    * | Variable                | Value          | Purpose                                                  |
    * |-------------------------|----------------|----------------------------------------------------------|
-   * | `--aim-font-size-root`  | `fontSize` prop | Absolute font-size anchor for the component instance.   |
+   * | `--aimd-font-size-root`  | `fontSize` prop | Absolute font-size anchor for the component instance.   |
    *
-   * #### Why `--aim-font-size-root`?
+   * #### Why `--aimd-font-size-root`?
    *
    * Markdown content frequently nests elements that use relative `em` units
    * (blockquotes, lists, code blocks). Each nesting level compounds the
    * effective size — a `0.875em` code span inside a `1.125em` blockquote
    * becomes `0.984375em` of the parent, not `0.875em` of the root.
    *
-   * `--aim-font-size-root` provides the component-level root font-size as an
+   * `--aimd-font-size-root` provides the component-level root font-size as an
    * absolute reference so that inner CSS rules can use
-   * `font-size: var(--aim-font-size-root)` to opt out of `em` compounding
+   * `font-size: var(--aimd-font-size-root)` to opt out of `em` compounding
    * when a stable size is needed.
    *
-   * The built-in `default` variant consumes this variable: its spacing,
-   * font-size, and heading tokens are defined as `calc(var(--aim-font-size-root) * k)`,
-   * so the `fontSize` prop proportionally scales every rendered dimension.
+   * The shared spacing, font-size, and heading tokens use this anchor
+   * in expressions such as `calc(var(--aimd-font-size-root) * k)`,
+   * so the `fontSize` prop proportionally scales those dimensions.
    *
    * @example
    * ```tsx

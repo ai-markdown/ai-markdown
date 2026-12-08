@@ -26,7 +26,9 @@ import { SHIPPED_BEHAVIOR_DEFAULTS } from './resolveFlatProps';
 import useReferenceFlipWarning from './hooks/useReferenceFlipWarning';
 import { useDocumentScope } from './components/AIMarkdownDocuments';
 
-const AIMarkdownMetadataContext = createContext<AIMarkdownMetadata | undefined>(undefined);
+// Metadata is optional, so `undefined` is a provided value; the default marks "no <AIMarkdown> above".
+const OUTSIDE = Symbol('outside');
+const AIMarkdownMetadataContext = createContext<AIMarkdownMetadata | undefined | typeof OUTSIDE>(OUTSIDE);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The context layer (EXECUTION-PLAN §3.4): five contexts, five narrow
@@ -358,14 +360,17 @@ export function useAIMarkdown<
  *   {@link AIMarkdownMetadata}). Caller is responsible for ensuring the
  *   provider's `metadata` prop matches this shape.
  * @returns The current metadata, or `undefined` if none was provided.
+ * @throws When called outside an `<AIMarkdown>` tree.
  *
  * @see `@ai-markdown/react-mantine` — `useMantineAIMarkdownMetadata` applies
  *   the wrapper pattern to this hook, pinning `MantineAIMarkdownMetadata` in
  *   a single location.
  */
 export function useAIMarkdownMetadata<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata>() {
+  const metadata = useContext(AIMarkdownMetadataContext);
+  if (metadata === OUTSIDE) throw new Error('useAIMarkdownMetadata must be used within an <AIMarkdown /> component.');
   // `as` is intentional: TMetadata is a caller assertion (see JSDoc).
-  return useContext(AIMarkdownMetadataContext) as TMetadata | undefined;
+  return metadata as TMetadata | undefined;
 }
 
 /** Props for {@link AIMarkdownProvider}. All values arrive already resolved. */

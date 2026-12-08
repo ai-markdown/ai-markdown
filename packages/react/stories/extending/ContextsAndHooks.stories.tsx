@@ -1,5 +1,5 @@
 import React, { type CSSProperties, type ReactNode } from 'react';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import AIMarkdown, {
   AIMarkdownBehaviorsProvider,
   useAIMarkdown,
@@ -48,8 +48,8 @@ const meta: ReactMeta = {
           'metadata change. In a component rendered once per document that is free; in one',
           'rendered per list item during a stream it is not. Reach for a narrow hook there.',
           '',
-          'Document, state, theme and behavior hooks require their provider boundary.',
-          '`useAIMarkdownMetadata` instead returns `undefined` when no metadata was provided.',
+          'Every narrow hook throws outside `<AIMarkdown>`.',
+          'Inside it, `useAIMarkdownMetadata` returns `undefined` when no `metadata` was passed.',
           'The narrow hooks limit context notifications; ordinary parent renders still apply.',
           '',
           '### Contributing your own groups',

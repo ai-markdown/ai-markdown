@@ -1,11 +1,151 @@
-import { type DefineComponent, defineComponent, h, onMounted, onUnmounted, ref } from 'vue';
+import {
+  type Component,
+  type CSSProperties,
+  type DefineComponent,
+  type PropType,
+  defineComponent,
+  h,
+  onMounted,
+  onUnmounted,
+  ref,
+  watchEffect,
+} from 'vue';
 import { footnoteSafeId } from '@ai-markdown/engine';
-import { cursorMayEnter } from '@ai-markdown/core/components';
+import {
+  cursorIndicatorGeometry,
+  cursorIndicatorState,
+  cursorMayEnter,
+  scheduleCursorStall,
+} from '@ai-markdown/core/components';
+
+export interface AIMarkdownStreamingIndicatorProps {
+  /** Measured character dimensions in local pixels. */
+  height: number;
+  width: number;
+  /** Performance timestamp when the indicator appeared or content last changed. */
+  lastMutationAt: number;
+}
+
+export type AIMarkdownStreamingIndicatorComponent = Component<AIMarkdownStreamingIndicatorProps>;
+
+export interface AIMarkdownStreamingCursorProps {
+  /** Visual component positioned by the shell. Defaults to the dot and ring. */
+  indicator?: AIMarkdownStreamingIndicatorComponent | undefined;
+}
+
+const DefaultStreamingIndicator = defineComponent({
+  props: {
+    width: { type: Number, required: true },
+    height: { type: Number, required: true },
+    lastMutationAt: { type: Number, required: true },
+  },
+  setup(props) {
+    const checkedAt = ref<number | null>(null);
+    watchEffect((onCleanup) => {
+      const cancel = scheduleCursorStall(props.lastMutationAt, (deadline) => {
+        checkedAt.value = deadline;
+      });
+      onCleanup(cancel);
+    });
+    return () => {
+      const state = cursorIndicatorState(props.lastMutationAt, checkedAt.value);
+      const stalled = state === 'stalled';
+      const { dotSize, sideGap, edgeKeep, ringGrow, ringDiameter, ringBorderWidth, ringRestScale, marginTop } =
+        cursorIndicatorGeometry(props.height);
+      const ringLayer: CSSProperties = {
+        position: 'absolute',
+        inset: 0,
+        boxSizing: 'border-box',
+        borderRadius: '50%',
+        borderStyle: 'solid',
+        borderWidth: `${ringBorderWidth}px`,
+      };
+      return h(
+        'span',
+        {
+          'data-aimd-streaming-indicator': state,
+          style: {
+            display: 'block',
+            position: 'relative',
+            width: `${dotSize + 2 * sideGap}px`,
+            height: `${dotSize}px`,
+            marginTop: `${marginTop}px`,
+            userSelect: 'none',
+          },
+        },
+        [
+          h('span', {
+            class: 'aimd-cursor-dot',
+            style: {
+              position: 'absolute',
+              top: 0,
+              left: `${sideGap}px`,
+              width: `${dotSize}px`,
+              height: `${dotSize}px`,
+              borderRadius: '50%',
+              backgroundColor: 'currentColor',
+              opacity: stalled ? 0 : 1,
+            },
+          }),
+          h(
+            'span',
+            {
+              class: 'aimd-cursor-ring',
+              style: {
+                position: 'absolute',
+                top: `${-ringGrow}px`,
+                left: `${edgeKeep}px`,
+                width: `${ringDiameter}px`,
+                height: `${ringDiameter}px`,
+                opacity: stalled ? 1 : 0,
+                transform: `scale(${stalled ? 1 : ringRestScale})`,
+              },
+            },
+            [
+              h('span', { style: { ...ringLayer, borderColor: 'currentColor', opacity: 0.25 } }),
+              h('span', {
+                class: 'aimd-cursor-accent',
+                style: { ...ringLayer, borderColor: 'transparent', borderTopColor: 'currentColor' },
+              }),
+            ]
+          ),
+        ]
+      );
+    };
+  },
+});
+
+// Constant objects: Vue skips a style it has already applied, so the offsets
+// measure() writes on the holder are never overwritten by a re-render.
+const shellStyle: CSSProperties = {
+  position: 'relative',
+  display: 'block',
+  height: 0,
+  width: '100%',
+  margin: 0,
+  padding: 0,
+};
+const holderStyle: CSSProperties = { position: 'absolute', top: 0, pointerEvents: 'none' };
+
+/** Whether a child can hold the tail: visible text, or an element that is not cursor or footnote furniture. */
+function isTail(child: ChildNode, marker: Element): boolean {
+  if (child === marker || child.nodeType === Node.COMMENT_NODE) return false;
+  if (child.nodeType === Node.TEXT_NODE) return !!child.textContent?.trim();
+  return child instanceof Element && !child.matches('[data-footnotes], [data-footnote-backref], [data-aimd-tail-kind]');
+}
+
 /** Vue owns layout observation; engine/core never read browser globals. */
 export const AIMarkdownStreamingCursor = defineComponent({
   name: 'AIMarkdownStreamingCursor',
-  setup(_props, { slots }) {
+  props: {
+    indicator: [Object, Function] as PropType<AIMarkdownStreamingIndicatorComponent>,
+  },
+  setup(props) {
     const shell = ref<HTMLElement>();
+    const holder = ref<HTMLElement>();
+    const height = ref(0);
+    const width = ref(0);
+    const lastMutationAt = ref(0);
     let mutation: MutationObserver | undefined;
     let resize: ResizeObserver | undefined;
     let frame = 0;
@@ -13,81 +153,71 @@ export const AIMarkdownStreamingCursor = defineComponent({
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(measure);
     };
+    // The indicator is mounted only while there is a place to show it, so a
+    // hidden cursor runs no stall timer.
+    const hide = () => {
+      height.value = 0;
+    };
     function measure() {
       frame = 0;
       const marker = shell.value;
-      if (!marker || !root) return;
-      marker.style.visibility = 'hidden';
+      const positioned = holder.value;
+      if (!marker || !positioned || !root) return;
       const signal = root.querySelector<HTMLElement>(':scope > [data-aimd-tail-kind]');
-      if (signal?.dataset.aimdTailKind === 'invisible-def') return;
+      if (signal?.dataset.aimdTailKind === 'invisible-def') return hide();
       let target: Element = root;
       if (signal?.dataset.aimdTailKind === 'footnote-def') {
         const id = `${signal.dataset.aimdClobberPrefix}fn-${footnoteSafeId(signal.dataset.aimdTailLabel ?? '')}`;
-        const li = Array.from(root.querySelectorAll('[data-footnotes] li')).find((node) => node.id === id);
-        if (!li) return;
+        const li = Array.from(root.querySelectorAll(':scope > [data-footnotes] > ol > li')).find(
+          (node) => node.id === id
+        );
+        if (!li) return hide();
         target = li;
       }
       // Follow only the actual trailing branch. A code/math/image tail hides
       // the cursor rather than pointing at an earlier paragraph.
       let node: Node | undefined = target;
-      const safe = new Set([
-        'DIV',
-        'P',
-        'SPAN',
-        'STRONG',
-        'EM',
-        'DEL',
-        'MARK',
-        'A',
-        'BLOCKQUOTE',
-        'UL',
-        'OL',
-        'LI',
-        'H1',
-        'H2',
-        'H3',
-        'H4',
-        'H5',
-        'H6',
-      ]);
       while (node?.nodeType === Node.ELEMENT_NODE) {
         const element = node as Element;
         // The content root is where the walk starts, not an element it
         // decides to enter: only the elements below the root are asked.
-        if (element !== root && !cursorMayEnter(element, safe)) return;
-        node = [...element.childNodes].reverse().find((child) => {
-          if (child === marker || child.nodeType === Node.COMMENT_NODE) return false;
-          if (child.nodeType === Node.TEXT_NODE) return !!child.textContent?.trim();
-          return (
-            child instanceof Element &&
-            !child.matches('[data-footnotes], [data-footnote-backref], [data-aimd-tail-kind]')
-          );
-        });
+        if (element !== root && !cursorMayEnter(element)) return hide();
+        let last: ChildNode | null = element.lastChild;
+        while (last && !isTail(last, marker)) last = last.previousSibling;
+        node = last ?? undefined;
       }
-      if (!node || node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) return;
+      if (!node || node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) return hide();
       const end = node.textContent.trimEnd().length;
       const last = Array.from(node.textContent.slice(0, end)).at(-1)!;
       const range = document.createRange();
       range.setStart(node, end - last.length);
       range.setEnd(node, end);
       const rect = Array.from(range.getClientRects()).at(-1);
-      if (!rect || !rect.height) return;
-      const box = root.getBoundingClientRect();
-      const scale = root.offsetWidth ? box.width / root.offsetWidth : 1;
-      // DOM rectangles start at the border edge; absolute offsets start at
-      // the padding edge, including an RTL scrollbar on the left.
+      if (!rect || !rect.height) return hide();
+      const box = marker.getBoundingClientRect();
+      const scale = marker.offsetWidth && box.width ? box.width / marker.offsetWidth : 1;
       const rtl = getComputedStyle(node.parentElement!).direction === 'rtl';
-      marker.style.left = `${((rtl ? rect.left : rect.right) - box.left) / scale + root.scrollLeft - root.clientLeft}px`;
-      marker.style.top = `${(rect.top - box.top) / scale + root.scrollTop - root.clientTop}px`;
-      marker.style.height = `${rect.height / scale}px`;
-      marker.style.lineHeight = `${rect.height / scale}px`;
-      marker.style.transform = rtl ? 'translateX(-100%)' : '';
-      marker.style.visibility = 'visible';
+      const gap = 4;
+      let x = rtl ? (rect.left - gap - box.right) / scale : (rect.right + gap - box.left) / scale;
+      if (marker.clientWidth > 0) {
+        const limit = marker.clientWidth - 1;
+        x = rtl ? Math.max(-limit, Math.min(0, x)) : Math.min(limit, Math.max(0, x));
+      }
+      positioned.style.left = rtl ? 'auto' : '0px';
+      positioned.style.right = rtl ? '0px' : 'auto';
+      positioned.style.transform = `translate(${x}px, ${(rect.top - box.top) / scale}px)`;
+      if (!height.value) lastMutationAt.value = performance.now();
+      width.value = Math.round(rect.width / scale);
+      height.value = Math.round(rect.height / scale);
     }
     onMounted(() => {
       root = shell.value?.parentElement ?? null;
       if (!root) return;
-      mutation = new MutationObserver(schedule);
+      mutation = new MutationObserver((records) => {
+        if (records.every((record) => shell.value?.contains(record.target))) return;
+        lastMutationAt.value = performance.now();
+        schedule();
+      });
       mutation.observe(root, { childList: true, characterData: true, subtree: true });
       resize = new ResizeObserver(schedule);
       resize.observe(root);
@@ -107,11 +237,25 @@ export const AIMarkdownStreamingCursor = defineComponent({
         'span',
         {
           ref: shell,
-          class: 'aimd-vue-cursor',
+          'data-aimd-streaming-cursor': '',
           'aria-hidden': 'true',
-          style: { position: 'absolute', pointerEvents: 'none', visibility: 'hidden' },
+          style: shellStyle,
         },
-        slots.default?.() ?? '▍'
+        [
+          h(
+            'span',
+            { ref: holder, style: holderStyle },
+            height.value
+              ? [
+                  h(props.indicator ?? DefaultStreamingIndicator, {
+                    height: height.value,
+                    width: width.value,
+                    lastMutationAt: lastMutationAt.value,
+                  }),
+                ]
+              : []
+          ),
+        ]
       );
   },
-}) as DefineComponent;
+}) as DefineComponent<AIMarkdownStreamingCursorProps>;

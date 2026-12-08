@@ -38,7 +38,7 @@
 
 engine 依然负责语法解析、预处理、插件链、扫描器、增量解析算法、注册表存储/索引、引用解析以及 URL 策略原语。共享 core 使用这些算法来实现可复用的渲染决策。
 
-框架适配器保留组件构建与生命周期集成职责。React 保留 `ReactNode` 缓存、Context、Effect、`useSyncExternalStore`、注册生命周期、溯源凭据分配、最终元素转换以及 DOM 光标测量。共享 core 的根模块不依赖 React、Vue、Svelte 或 DOM。其生产源码在不引入 DOM 类型库的环境下通过类型检查。Node 类型仅为跨宿主原语（如 `queueMicrotask`）提供类型声明，不会引入 Node 运行时依赖。
+框架适配器保留组件构建与生命周期集成职责。React 保留 `ReactNode` 缓存、Context、Effect、`useSyncExternalStore`、注册生命周期、溯源凭据分配、最终元素转换以及 DOM 光标测量。`@ai-markdown/core/components` 为两个适配器提供光标几何尺寸计算、停顿期限和状态判断。共享 core 的根模块不依赖 React、Vue、Svelte 或 DOM。其生产源码在不引入 DOM 类型库的环境下通过类型检查。Node 类型仅为跨宿主原语（如 `queueMicrotask`）提供类型声明，不会引入 Node 运行时依赖。
 
 <span id="a-pipeline-session-is-local-to-one-consumer"></span>
 
@@ -97,7 +97,7 @@ const blocks = planBlocks(trees.mdast, trees.hast, content);
 
 这些函数不会执行注册、订阅、发布或修改传入的快照数据。请将标签集合与返回的对象视为不可变对象；仅在来自同一个逻辑使用方时才传入先前的结果。React 在 ref 中保留先前快照并配合记忆化；Vue 在计算属性中使用局部变量。当源内容被替换或保留的渲染被丢弃时，engine 与规划器仍能保证计算的正确性。
 
-已发布的 [Vue 适配器](../vue/README.md) 在其组件生命周期中采用了这些决策，同时避免将 AST/注册表对象放入深层响应式代理中。它提供 SSR、水合、插槽、基础样式以及光标支持，并在 Chromium、Firefox 与 WebKit 下通过了功能适配器检查，在 Chromium 下通过了强制 GC 生命周期检查。早期的私有原型已归档在 `prototypes/` 目录下，不再是应用入口。
+已发布的 [Vue 适配器](../vue/README.md) 在其组件生命周期中采用了这些决策，同时避免将 AST/注册表对象放入深层响应式代理中。它提供 SSR、水合、插槽、共享排版以及光标支持，并在 Chromium、Firefox 与 WebKit 下通过了功能适配器检查，在 Chromium 下通过了强制 GC 生命周期检查。早期的私有原型已归档在 `prototypes/` 目录下，不再是应用入口。
 
 <span id="preparation-and-commit-have-different-effects"></span>
 
@@ -142,7 +142,7 @@ pnpm preflight
 
 `assert-boundary.mjs` 检查公开相关包标识、允许的生产依赖、源码导入方向以及折叠的环境门禁。React 分发防护要求引入外部 core 与 engine。core 的类型声明不得暴露 `RegistryInternal`、`SmoothCoordinatorInternal` 或私有的引用计数/订阅者容器。
 
-统一版本发布包含相同版本的 engine/core/react/react-mantine/vue。Vue 现在使用相同的共享契约；有关稳定签名以及从 beta.1 迁移的说明，请参阅 [API 契约](https://ai-markdown.github.io/docs/guides/api/core-engine-contracts/)。core 通过 `workspace:*` 依赖 engine，在发布的包清单中该项会被替换为精确的统一版本号。ESM 与 CJS 均提供生产与开发入口；每次构建会单独折叠环境门禁。core 不包含 `use client` 指令，也不内联第二份 engine 实现。
+统一版本发布包含相同版本的 styles/engine/core/react/react-mantine/vue。Vue 使用相同的共享契约；有关稳定签名以及从 beta.1 迁移的说明，请参阅 [API 契约](https://ai-markdown.github.io/docs/guides/api/core-engine-contracts/)。core 通过 `workspace:*` 依赖 engine，在发布的包清单中该项会被替换为精确的统一版本号。ESM 与 CJS 均提供生产与开发入口；每次构建会单独折叠环境门禁。core 不包含 `use client` 指令，也不内联第二份 engine 实现。
 
 <span id="public-api-and-write-capabilities"></span>
 

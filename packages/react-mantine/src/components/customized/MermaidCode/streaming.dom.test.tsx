@@ -140,7 +140,7 @@ describe('mermaid maxTextSize gate', () => {
     expect(mermaidMock.renders).toEqual([]);
     expect(container.querySelector('[data-mock-diagram]')).toBeNull();
     expect(container.textContent).toContain('Mermaid Render Error');
-    const message = container.querySelector('.aim-mantine-mermaid-error');
+    const message = container.querySelector('.aimd-mantine-mermaid-error');
     expect(message?.textContent).toBe(
       `Diagram source is ${src(oversized).length} characters, above mermaid's maxTextSize of 20.`
     );

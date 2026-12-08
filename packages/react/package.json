@@ -1,6 +1,6 @@
 {
   "name": "@ai-markdown/react",
-  "version": "3.7.0",
+  "version": "3.8.0",
   "description": "React rendering, streaming components and hooks for ai-markdown.",
   "publishConfig": {
     "access": "public"
@@ -50,9 +50,7 @@
     "typescript",
     "ssr"
   ],
-  "sideEffects": [
-    "**/*.css"
-  ],
+  "sideEffects": false,
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -114,7 +112,6 @@
       "import": "./dist/plugins/index.js",
       "require": "./dist/plugins/index.cjs"
     },
-    "./typography/*.css": "./dist/typography/*.css",
     "./package.json": "./package.json",
     "./components": {
       "types": {
@@ -156,7 +153,6 @@
       "import": "./dist/components/table.js",
       "require": "./dist/components/table.cjs"
     },
-    "./components/styles.css": "./dist/components/styles.css",
     "./components/diagram": {
       "types": {
         "import": "./dist/components/diagram.d.ts",
@@ -176,8 +172,7 @@
   },
   "scripts": {
     "build:js": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsdown && node ../../scripts/strip-declaration-map-comments.mjs && node scripts/assert-dist-clean.mjs && node scripts/assert-prod-diagnostic-inert.mjs",
-    "build:css": "sass --load-path=node_modules src/components/typography/variants/:dist/typography/ && postcss dist/typography/*.css --replace",
-    "build": "pnpm run build:js && pnpm run build:css && node ../../scripts/copy-component-styles.mjs",
+    "build": "pnpm run build:js",
     "test": "vitest --run",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
@@ -185,13 +180,17 @@
     "katex": "^0.16.0 || ^0.17.0 || ^0.18.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "mermaid": "^11.17.2"
+    "mermaid": "^11.17.2",
+    "@ai-markdown/styles": "3.8.0"
   },
   "peerDependenciesMeta": {
     "katex": {
       "optional": true
     },
     "mermaid": {
+      "optional": true
+    },
+    "@ai-markdown/styles": {
       "optional": true
     }
   },
@@ -234,6 +233,7 @@
     "unified": "^11.0.5",
     "vfile": "^6.0.3",
     "@ai-markdown/storybook-kit": "workspace:*",
-    "mermaid": "^11.17.2"
+    "mermaid": "^11.17.2",
+    "@ai-markdown/styles": "workspace:*"
   }
 }

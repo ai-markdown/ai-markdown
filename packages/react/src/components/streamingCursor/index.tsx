@@ -29,7 +29,8 @@
  * @module components/streamingCursor
  */
 
-import { useEffect, useInsertionEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
+import { cursorIndicatorGeometry, cursorIndicatorState, scheduleCursorStall } from '@ai-markdown/core/components';
 import { detectAnchorTextNode } from './detectAnchor';
 
 /** Props the shell injects into the indicator (the actual visual layer). */
@@ -45,7 +46,7 @@ export interface AIMarkdownStreamingIndicatorProps {
    * cursors (e.g. `▍`) can use it to align with the character cell.
    */
   width: number;
-  /** Timestamp of the most recent content mutation (`performance.now()` basis). */
+  /** Performance timestamp when the indicator appeared or content last changed. */
   lastMutationAt: number;
 }
 
@@ -67,9 +68,6 @@ export interface AIMarkdownStreamingCursorProps {
 
 /** Horizontal gap (px) between the last character and the indicator. */
 const ANCHOR_GAP = 4;
-
-/** Stall threshold of the DEFAULT indicator. Internal detail, not API. */
-const STALL_MS = 5000;
 
 const WRAPPER_STYLE: CSSProperties = {
   position: 'relative',
@@ -94,56 +92,6 @@ const HOLDER_STYLE: CSSProperties = {
   top: 0,
   pointerEvents: 'none',
 };
-
-const STYLE_MARKER = 'data-aimd-streaming-cursor-style';
-/**
- * Marker VALUE = a fingerprint of the injected rules. Two library versions
- * on one page (micro-frontends, duplicated installs) each dedupe on their
- * own fingerprint, so a version that changes the rules injects its own tag
- * instead of silently inheriting the first-mounted version's. The animation
- * names carry the same suffix — CSS resolves `@keyframes` by name
- * globally, so a same-name/different-body pair would still race (2026-08
- * project review, core-render-07). Bump the fingerprint whenever the
- * keyframes change.
- */
-const STYLE_FINGERPRINT = 'v2'; // v2: keyframe names carry the suffix (2.4.2)
-/** Animation names DERIVE from the fingerprint, so bumping it versions
- *  the keyframes too — the cross-version isolation no longer rests on
- *  remembering to rename them by hand (v2.4.1 review). */
-const BLINK_ANIMATION = `aimd-streaming-cursor-blink-${STYLE_FINGERPRINT}`;
-const SPIN_ANIMATION = `aimd-streaming-cursor-spin-${STYLE_FINGERPRINT}`;
-
-const CURSOR_KEYFRAMES =
-  `@keyframes ${BLINK_ANIMATION}{0%,100%{opacity:1}50%{opacity:.15}}` +
-  `@keyframes ${SPIN_ANIMATION}{to{transform:rotate(360deg)}}` +
-  // Reduced motion: freeze blink/spin and state transitions. The static
-  // dot/ring still convey streaming vs stalled without movement.
-  '@media (prefers-reduced-motion:reduce){[data-aimd-streaming-indicator] span,[data-aimd-streaming-indicator]{animation:none!important;transition:none!important}}';
-
-/**
- * Injects the cursor keyframes into `document.head` once per document.
- * `useInsertionEffect` runs before layout effects (and never on the
- * server), so the rules exist before anything measures. The tag is
- * deliberately never removed on unmount: orphan keyframes are inert, and
- * refcounting unmounts buys nothing (standard CSS-in-JS practice).
- *
- * Trade-off vs the previous inline `<style>`-per-instance: N concurrent
- * streaming messages now share ONE tag instead of N duplicates. Known
- * boundaries: a Shadow DOM host doesn't see `document.head` styles, and a
- * component portaled into an iframe injects into the PARENT document's
- * head (module-global `document`), not the iframe's — in either case,
- * mount a self-styled custom indicator (the shell itself is style-free).
- */
-function useCursorKeyframes() {
-  useInsertionEffect(() => {
-    if (typeof document === 'undefined') return;
-    if (document.head.querySelector(`style[${STYLE_MARKER}="${STYLE_FINGERPRINT}"]`)) return;
-    const tag = document.createElement('style');
-    tag.setAttribute(STYLE_MARKER, STYLE_FINGERPRINT);
-    tag.textContent = CURSOR_KEYFRAMES;
-    document.head.appendChild(tag);
-  }, []);
-}
 
 interface AnchorMeasure {
   rect: DOMRect;
@@ -193,144 +141,63 @@ function measureAnchor(anchor: Text): AnchorMeasure | null {
   return { rect, rtl };
 }
 
-/**
- * Default indicator: a blinking circle whose diameter tracks the line
- * height. After {@link STALL_MS} of silence it cross-fades into a rotating
- * ring (spinner) in the two-tone style of the reference demo: a muted
- * full-circle track plus a full-strength top segment that rotates. Blinking
- * pauses while the ring spins — a spinner communicates "waiting" on its
- * own — and the filled blinking circle returns as soon as content flows
- * again.
- */
 function DefaultStreamingIndicator({ height, lastMutationAt }: AIMarkdownStreamingIndicatorProps) {
-  // `stalled` is derived, not set: the timer only records WHEN the stall
-  // verdict fired. The condition requires the verdict to be a full
-  // STALL_MS after the CURRENT `lastMutationAt` — not merely after it —
-  // which closes a race: a timer armed for an old prop can fire in the
-  // window between a fresh mutation and this effect's cleanup, and a bare
-  // `stalledSince > lastMutationAt` would then declare a stall 1 ms into
-  // active streaming. A newer mutation always un-stalls without any state
-  // write (and without a synchronous setState in the effect body, which
-  // react-hooks forbids).
-  useCursorKeyframes();
-  const [stalledSince, setStalledSince] = useState<number | null>(null);
-  const stalled = stalledSince !== null && stalledSince >= lastMutationAt + STALL_MS;
-  useEffect(() => {
-    // Chromium can fire timers marginally EARLY relative to
-    // `performance.now()`. A single-shot timer stamping `now` would then
-    // fail the deadline check by a fraction of a millisecond and never
-    // retry — a sub-millisecond coin flip that silently kills the stall
-    // state (found as a flaky StallRecovery story). So: re-check on fire
-    // and re-arm while the deadline hasn't truly passed, then stamp the
-    // DEADLINE itself — exact for this `lastMutationAt`, and still
-    // fail-closed against any newer mutation's later deadline.
-    let timer: ReturnType<typeof setTimeout>;
-    const arm = () => {
-      const remaining = STALL_MS - (performance.now() - lastMutationAt);
-      if (remaining <= 0) {
-        setStalledSince(lastMutationAt + STALL_MS);
-        return;
-      }
-      timer = setTimeout(arm, Math.max(1, Math.ceil(remaining)));
-    };
-    timer = setTimeout(arm, Math.max(0, Math.ceil(STALL_MS - (performance.now() - lastMutationAt))));
-    return () => clearTimeout(timer);
-  }, [lastMutationAt]);
-
-  const size = Math.max(4, Math.round(height * 0.45));
-  // Symmetric horizontal breathing room around the dot, reserved INSIDE the
-  // indicator's box (constant layout, direction-agnostic). When the spinner
-  // takes over it grows to exactly fill this reserved space — "growing by
-  // eating the whitespace" — so the enlargement is pure transform and the
-  // outer footprint never changes.
-  const sideGap = Math.max(2, Math.round(size * 0.25));
-  // The ring is authored at its FINAL diameter with a thin border and
-  // parked scaled-DOWN while the dot shows. Settling at scale(1) keeps the
-  // border at its exact CSS width — scaling a small ring UP would multiply
-  // (and blur) the border, which reads as chunky. The grown ring does NOT
-  // consume the whole reserved gap: a sliver (`edgeKeep`, ~1/3 of the gap)
-  // stays as breathing room around the spinner.
-  const edgeKeep = Math.max(1, Math.round(sideGap / 3));
-  const ringGrow = sideGap - edgeKeep;
-  const ringDiameter = size + 2 * ringGrow;
-  const ringWidth = Math.max(1.5, Math.round(ringDiameter * 0.12));
-  const ringRestScale = Math.round((size / ringDiameter) * 100) / 100;
-  // Stacked layers cross-faded by opacity (compositor-friendly — no layout
-  // property is ever animated). The demo's two-tone spinner (muted
-  // `--border-strong` track + accent `--fill-primary` top segment) is
-  // decomposed into a static 25%-opacity track ring and a rotating
-  // full-strength top-segment ring, so the whole visual stays
-  // currentColor-only with no color-mix dependency. The two rings live in a
-  // group that owns fade and scale, so the top segment's spin animation
-  // never competes for the same `transform`. The dot's blink animation is
-  // disabled while stalled so the opacity transition owns the property.
+  const [checkedAt, setCheckedAt] = useState<number | null>(null);
+  useEffect(() => scheduleCursorStall(lastMutationAt, setCheckedAt), [lastMutationAt]);
+  const state = cursorIndicatorState(lastMutationAt, checkedAt);
+  const stalled = state === 'stalled';
+  const { dotSize, sideGap, edgeKeep, ringGrow, ringDiameter, ringBorderWidth, ringRestScale, marginTop } =
+    cursorIndicatorGeometry(height);
   const ringLayer: CSSProperties = {
     position: 'absolute',
     inset: 0,
     boxSizing: 'border-box',
     borderRadius: '50%',
     borderStyle: 'solid',
-    borderWidth: ringWidth,
+    borderWidth: ringBorderWidth,
   };
   return (
     <span
-      data-aimd-streaming-indicator=""
-      data-stalled={stalled ? '' : undefined}
+      data-aimd-streaming-indicator={state}
       style={{
         display: 'block',
         position: 'relative',
-        width: size + 2 * sideGap,
-        height: size,
-        marginTop: Math.round((height - size) / 2),
+        width: dotSize + 2 * sideGap,
+        height: dotSize,
+        marginTop,
         userSelect: 'none',
       }}
     >
       <span
+        className="aimd-cursor-dot"
         style={{
           position: 'absolute',
-          left: sideGap,
           top: 0,
-          width: size,
-          height: size,
+          left: sideGap,
+          width: dotSize,
+          height: dotSize,
+          borderRadius: '50%',
+          backgroundColor: 'currentColor',
+          opacity: stalled ? 0 : 1,
+        }}
+      />
+      <span
+        className="aimd-cursor-ring"
+        style={{
+          position: 'absolute',
+          top: -ringGrow,
+          left: edgeKeep,
+          width: ringDiameter,
+          height: ringDiameter,
+          opacity: stalled ? 1 : 0,
+          transform: `scale(${stalled ? 1 : ringRestScale})`,
         }}
       >
+        <span style={{ ...ringLayer, borderColor: 'currentColor', opacity: 0.25 }} />
         <span
-          style={{
-            position: 'absolute',
-            inset: 0,
-            borderRadius: '50%',
-            backgroundColor: 'currentColor',
-            opacity: stalled ? 0 : 1,
-            transition: 'opacity 300ms ease',
-            animation: stalled ? 'none' : `${BLINK_ANIMATION} 900ms ease-in-out infinite`,
-          }}
+          className="aimd-cursor-accent"
+          style={{ ...ringLayer, borderColor: 'transparent', borderTopColor: 'currentColor' }}
         />
-        <span
-          style={{
-            position: 'absolute',
-            inset: -ringGrow,
-            opacity: stalled ? 1 : 0,
-            transform: stalled ? 'scale(1)' : `scale(${ringRestScale})`,
-            transition: 'opacity 300ms ease, transform 300ms ease',
-          }}
-        >
-          <span
-            style={{
-              ...ringLayer,
-              borderColor: 'currentColor',
-              opacity: 0.25,
-            }}
-          />
-          <span
-            data-aimd-streaming-indicator-ring=""
-            style={{
-              ...ringLayer,
-              borderColor: 'transparent',
-              borderTopColor: 'currentColor',
-              animation: stalled ? `${SPIN_ANIMATION} 800ms linear infinite` : 'none',
-            }}
-          />
-        </span>
       </span>
     </span>
   );
@@ -414,8 +281,9 @@ export const AIMarkdownStreamingCursor = ({
       const y = (rect.top - wrapperRect.top) / scale;
       holder.style.display = 'block';
       holder.style.transform = `translate(${x}px, ${y}px)`;
-      const width = Math.round(rect.width);
-      const height = Math.round(rect.height);
+      // The indicator is drawn inside the scaled subtree, so it takes local sizes.
+      const width = Math.round(rect.width / scale);
+      const height = Math.round(rect.height / scale);
       const prev = anchorStateRef.current;
       const lastMutationAt = isMutation || !prev ? performance.now() : prev.lastMutationAt;
       if (!prev || prev.width !== width || prev.height !== height || prev.lastMutationAt !== lastMutationAt) {

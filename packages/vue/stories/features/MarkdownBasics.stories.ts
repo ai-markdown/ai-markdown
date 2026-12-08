@@ -1,3 +1,4 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { GFM_BASICS, TABLES_DOC, TASK_LIST_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, waitFor } from 'storybook/test';
@@ -7,7 +8,7 @@ const meta: Meta = {
   title: 'Basics/Markdown Basics',
   tags: ['autodocs'],
   component: AIMarkdown,
-  render: (args) => ({ setup: () => () => h(AIMarkdown, { ...args, content: args.content ?? '' }) }),
+  render: (args) => ({ setup: () => () => h(ThemedMarkdown, { ...args, content: args.content ?? '' }) }),
   argTypes: { content: { control: 'text' } },
   parameters: {
     docs: {

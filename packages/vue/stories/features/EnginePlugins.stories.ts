@@ -1,3 +1,4 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { ComparisonPanel } from '@ai-markdown/storybook-kit/vue/layouts';
 import { SMARTYPANTS_DOC, CJK_MIXED_DOC, COMMENTS_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
 import { smartypants, pangu, removeComments, type AIMarkdownEnginePlugin } from '../../src';
@@ -11,7 +12,7 @@ const meta: Meta = {
   title: 'Basics/Engine Plugins',
   tags: ['autodocs'],
   component: AIMarkdown,
-  render: (args) => ({ setup: () => () => h(AIMarkdown, { ...args, content: args.content ?? '' }) }),
+  render: (args) => ({ setup: () => () => h(ThemedMarkdown, { ...args, content: args.content ?? '' }) }),
   argTypes: { content: { control: 'text' } },
   parameters: {
     docs: {
@@ -75,7 +76,7 @@ export const ReactiveSelection: Story = {
             'Reset to Controls'
           ),
           h('output', selection),
-          h(AIMarkdown, {
+          h(ThemedMarkdown, {
             content: `${MARK_HIGHLIGHT_DOC}\n\n${DEFINITION_LIST_DOC}`,
             enginePlugins:
               selection === 'defaults' ? defaultEnginePlugins : selection === 'highlight only' ? [highlight] : [],
@@ -103,18 +104,18 @@ export const ReactiveSelection: Story = {
 function comparePlugin(content: () => string, omitted: AIMarkdownEnginePlugin) {
   return {
     setup: () => () =>
-      h('div', { class: 'aim-comparison' }, [
+      h('div', { class: 'aimd-comparison' }, [
         h(
           ComparisonPanel,
           { label: 'Default plugins' },
-          { default: () => h(AIMarkdown, { content: content(), 'data-plugin-panel': 'enabled' }) }
+          { default: () => h(ThemedMarkdown, { content: content(), 'data-plugin-panel': 'enabled' }) }
         ),
         h(
           ComparisonPanel,
           { label: 'Without this plugin' },
           {
             default: () =>
-              h(AIMarkdown, {
+              h(ThemedMarkdown, {
                 content: content(),
                 enginePlugins: defaultEnginePlugins.filter((plugin) => plugin !== omitted),
                 'data-plugin-panel': 'disabled',

@@ -1,120 +1,35 @@
-@import './image-generating.css';
+@import '../tokens.css';
+@import '../image-generating.css';
 
-/* Optional neutral skin. All controls remain semantic without this file. */
-.aimd-code,
-.aimd-table,
-.aimd-image,
-.aimd-code[data-color-scheme='light'],
-.aimd-table[data-color-scheme='light'],
-.aimd-image[data-color-scheme='light'] {
-  --aimd-border: #d5d9e0;
-  --aimd-surface: #f6f8fa;
-  --aimd-text: #202630;
+/* The chip of an image still being written is no image box: it only shares the box's spacing. */
+.aimd-image-generating {
+  margin-bottom: var(--aimd-spacing-xs);
 }
-.aimd-code,
-.aimd-table {
-  border: 1px solid var(--aimd-border);
-  border-radius: 0.5rem;
-  margin-block: 1rem;
-  color: var(--aimd-text);
-  overflow: hidden;
-}
-.aimd-code[data-color-scheme='dark'],
-.aimd-table[data-color-scheme='dark'],
-.aimd-image[data-color-scheme='dark'],
-:where([data-color-scheme='dark'], [data-mantine-color-scheme='dark']) :is(.aimd-code, .aimd-table, .aimd-image) {
-  --aimd-border: #424954;
-  --aimd-surface: #222831;
-  --aimd-text: #edf0f5;
-}
-.aimd-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.4rem 0.65rem;
-  background: var(--aimd-surface);
-  font-weight: 500;
-  font-size: 0.8rem;
-  line-height: 1.5;
-}
-.aimd-toolbar > span:first-child {
-  margin-inline-end: auto;
-}
-.aimd-toolbar button,
-.aimd-diagram button {
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  background: transparent;
-  border: 1px solid currentColor;
-  border-radius: 0.25rem;
-  padding: 0.2rem 0.5rem;
-}
-.aimd-toolbar button:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.aimd-toolbar button:focus-visible,
-.aimd-table-scroll:focus-visible {
-  outline: 2px solid #4a85e8;
-  outline-offset: 2px;
-}
-.aimd-code .aimd-code-content pre {
-  margin: 0;
-  padding: 1rem;
-  overflow: auto;
-  border: 0;
-}
-.aimd-code-content[data-collapsed='true'] {
-  max-height: 20rem;
-  overflow: auto;
-}
-.aimd-diagram {
-  padding: 1rem;
-}
-.aimd-diagram-viewport {
-  overflow: auto;
-}
-.aimd-diagram-viewport svg {
-  display: block;
-  max-width: 100%;
-  margin-inline: auto;
-}
-.aimd-table {
-  background: var(--aimd-surface);
-}
-.aimd-table-scroll {
-  overflow-x: auto;
-}
-.aimd-table-scroll table {
-  width: 100%;
-  margin: 0;
-  border-collapse: collapse;
-}
-.aimd-table-scroll th,
-.aimd-table-scroll td {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--aimd-border);
+/* As a themed root of its own the chip takes its size from the instance, like the failed box that replaces it. */
+.aimd-image-generating[data-aimd-variant] {
+  font-size: var(--aimd-font-size-sm);
 }
 .aimd-image {
   position: relative;
   display: inline-block;
   max-width: 100%;
   vertical-align: middle;
-  border-radius: 0.5rem;
+  border-radius: calc(var(--aimd-font-size-root) * 0.5);
   overflow: hidden;
   line-height: 0;
+  margin-bottom: var(--aimd-spacing-xs);
 }
 .aimd-image[data-status='loading'],
 .aimd-image[data-status='error'] {
-  min-width: min(12rem, 100%);
-  min-height: 8rem;
-  background: var(--aimd-surface, #f1f3f5);
-  color: var(--aimd-text, #49515c);
+  min-width: min(calc(var(--aimd-font-size-root) * 12), 100%);
+  min-height: calc(var(--aimd-font-size-root) * 8);
+  background: var(--aimd-color-surface);
+  color: var(--aimd-color-surface-text);
 }
 .aimd-image img {
   display: block;
+  /* The wrapper carries the spacing; the default typography's image margin stays outside. */
+  margin: 0;
   max-width: 100%;
 }
 .aimd-image-trigger {
@@ -135,10 +50,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.65rem;
-  padding: 1rem;
-  font-size: 0.875rem;
   line-height: 1.5;
+}
+.aimd-image .aimd-image-feedback {
+  gap: calc(var(--aimd-font-size-root) * 0.65);
+  padding: var(--aimd-spacing-md);
+  font-size: var(--aimd-font-size-sm);
 }
 .aimd-image > .aimd-image-feedback,
 .aimd-image-trigger > .aimd-image-feedback {
@@ -155,8 +72,8 @@
   line-height: 1;
 }
 .aimd-image-icon > svg {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: var(--aimd-spacing-xl);
+  height: var(--aimd-spacing-xl);
 }
 .aimd-image-cover {
   position: absolute;
@@ -181,11 +98,6 @@
 .aimd-image:has(.aimd-image-trigger:focus-visible) {
   outline: 2px solid #4a85e8;
   outline-offset: 2px;
-}
-.aimd-image[data-status='generating'] {
-  border-radius: 999px;
-  overflow: visible;
-  line-height: normal;
 }
 
 /* Preview layout adapted from the supplied PreviewImage reference. */
@@ -341,6 +253,9 @@ dialog.aimd-image-preview::backdrop {
   outline: none;
 }
 .aimd-image-preview-body .aimd-image-feedback {
+  gap: 0.65rem;
+  padding: 1rem;
+  font-size: 0.875rem;
   position: absolute;
   inset: 0;
   color: white;
@@ -359,7 +274,7 @@ dialog.aimd-image-preview::backdrop {
 .aimd-image-preview-moving .aimd-image-preview-img {
   cursor: grabbing;
 }
-/* The supplied preview toolbar uses 1.125rem icons; thumbnail covers remain 1.5rem. */
+/* Preview toolbar icons keep their chrome size when thumbnail covers scale. */
 .aimd-image-preview .aimd-image-icon > svg {
   width: 1.125rem;
   height: 1.125rem;

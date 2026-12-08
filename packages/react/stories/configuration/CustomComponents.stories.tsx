@@ -1,5 +1,5 @@
 import { useState, type ComponentPropsWithoutRef } from 'react';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import AIMarkdown, { type AIMarkdownCustomComponents } from '../../src/index';
 import { ThemedAIMarkdown } from '../_shared/ThemedAIMarkdown';
 import { WithScheme } from '@ai-markdown/storybook-kit/react/colorScheme';

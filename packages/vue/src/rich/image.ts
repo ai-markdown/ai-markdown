@@ -1,3 +1,5 @@
+import { useAIMarkdownState, useAIMarkdownTheme } from '../context';
+import { themeAttributes } from '../themeAttributes';
 import type { OptionalInput } from '@ai-markdown/engine';
 import { generatingImage } from '../generatingImage';
 import { useImagePreview, type MarkdownImagePreviewOptions } from './imagePreview';
@@ -13,12 +15,9 @@ import {
   nextTick,
   type Component,
   type DefineComponent,
-  type PropType,
   type VNodeChild,
 } from 'vue';
-import type { Element } from 'hast';
-import type { MarkdownComponentProps } from './types';
-import { useOptionalAIMarkdownDocument } from '../documents';
+import { useAIMarkdownDocument } from '../documents';
 import {
   getImageGallery,
   isGeneratingImage,
@@ -33,7 +32,7 @@ import {
   defaultImageLabels,
   resolveLabels,
 } from '@ai-markdown/core/components';
-import { CURSOR_ENTRY_ATTRIBUTE, unfinishedImageStatus, type CursorEntry } from '@ai-markdown/core/components';
+import { CURSOR_ENTRY_ATTRIBUTE, type CursorEntry } from '@ai-markdown/core/components';
 
 /**
  * An image tail hides the streaming cursor in every state: the wrapper's
@@ -84,15 +83,21 @@ export function createMarkdownImage({
   group,
   preview: previewOption = true,
   labels: configuredLabels,
-}: MarkdownImageOptions = {}): DefineComponent<MarkdownComponentProps> {
+}: MarkdownImageOptions = {}): DefineComponent {
   const allowPreview = previewOption !== false;
   const previewOptions = typeof previewOption === 'object' ? previewOption : undefined;
+  function feedback(state: 'loading' | 'error', labels: ImageLabels, alt: string) {
+    return h('span', { class: 'aimd-image-feedback', role: state === 'error' ? 'alert' : 'status' }, [
+      icon(imageStatusIcon(state), icons),
+      h('span', imageStatusText(state, labels, alt)),
+    ]);
+  }
   const ResolvedImage = defineComponent({
     name: 'ResolvedMarkdownImage',
     inheritAttrs: false,
-    props: { node: Object as PropType<Element>, streaming: Boolean, metadata: null },
     setup(_, { attrs }) {
-      const markdownDocument = useOptionalAIMarkdownDocument();
+      const theme = useAIMarkdownTheme();
+      const markdownDocument = useAIMarkdownDocument();
       const image = ref<HTMLImageElement>(),
         trigger = ref<HTMLButtonElement>();
       const mounted = ref(false);
@@ -161,7 +166,7 @@ export function createMarkdownImage({
           attrs.srcSet,
           attrs.alt,
           loadedSource.value,
-          markdownDocument?.scope.value,
+          markdownDocument.scope.value,
         ],
         (_, __, onCleanup) => {
           const element = image.value;
@@ -171,7 +176,7 @@ export function createMarkdownImage({
           }
           const scope =
             group === undefined
-              ? (markdownDocument?.scope.value ?? element)
+              ? markdownDocument.scope.value
               : group === false
                 ? element
                 : (element.closest(group) ?? element);
@@ -200,13 +205,6 @@ export function createMarkdownImage({
       onBeforeUnmount(() => observer?.disconnect());
       return () => {
         const labels = resolveLabels(defaultImageLabels, configuredLabels);
-        const feedback = (state: ImageLoadStatus, alt = '') =>
-          mounted.value &&
-          state !== 'ready' &&
-          h('span', { class: 'aimd-image-feedback', role: state === 'error' ? 'alert' : 'status' }, [
-            icon(imageStatusIcon(state), icons),
-            h('span', imageStatusText(state, labels, alt)),
-          ]);
         const img = h('img', {
           ...attrs,
           ref: image,
@@ -227,7 +225,7 @@ export function createMarkdownImage({
         });
         const content = [
           img,
-          feedback(status.value, String(attrs.alt ?? '')),
+          mounted.value && status.value !== 'ready' && feedback(status.value, labels, String(attrs.alt ?? '')),
           enabled.value &&
             status.value === 'ready' &&
             h('span', { class: 'aimd-image-cover' }, [icon(multi.value ? 'gallery' : 'preview', icons)]),
@@ -235,7 +233,12 @@ export function createMarkdownImage({
         return [
           h(
             'span',
-            { class: 'aimd-image', 'data-status': mounted.value ? status.value : undefined, ...IMAGE_HIDES_CURSOR },
+            {
+              class: 'aimd-image',
+              ...themeAttributes(theme),
+              'data-status': mounted.value ? status.value : undefined,
+              ...IMAGE_HIDES_CURSOR,
+            },
             enabled.value
               ? [
                   h(
@@ -265,22 +268,24 @@ export function createMarkdownImage({
   return defineComponent({
     name: 'MarkdownImage',
     inheritAttrs: false,
-    props: { node: Object as PropType<Element>, streaming: Boolean, metadata: null },
-    setup(props, { attrs }) {
+    setup(_, { attrs }) {
+      const theme = useAIMarkdownTheme();
+      const state = useAIMarkdownState();
       return () => {
         if (!isGeneratingImage(attrs)) return h(ResolvedImage, attrs);
-        // Generating while the message streams; failed once it has ended.
-        const unfinished = unfinishedImageStatus(props.streaming === true);
-        return h('span', { class: 'aimd-image', 'data-status': unfinished, ...IMAGE_HIDES_CURSOR }, [
-          generatingImage(
-            String(attrs.alt ?? ''),
-            unfinished,
-            resolveLabels(defaultImageLabels, configuredLabels),
-            icon(imageStatusIcon(unfinished), icons)
-          ),
-        ]);
+        const labels = resolveLabels(defaultImageLabels, configuredLabels);
+        const alt = String(attrs.alt ?? '');
+        // An image whose URL never finished. While the message streams it is
+        // still being written: a chip. Once the message has ended it is an
+        // image that failed, drawn as the image box in its failed state.
+        if (state.streaming) return generatingImage(alt, labels, icon('placeholder', icons), themeAttributes(theme));
+        return h(
+          'span',
+          { class: 'aimd-image', ...themeAttributes(theme), 'data-status': 'error', ...IMAGE_HIDES_CURSOR },
+          [feedback('error', labels, alt)]
+        );
       };
     },
-  }) as DefineComponent<MarkdownComponentProps>;
+  }) as DefineComponent;
 }
 export const MarkdownImage = createMarkdownImage();

@@ -1,0 +1,5 @@
+/* Every rich component. Each file below also works on its own. */
+@import './components/code.css';
+@import './components/table.css';
+@import './components/diagram.css';
+@import './components/image.css';

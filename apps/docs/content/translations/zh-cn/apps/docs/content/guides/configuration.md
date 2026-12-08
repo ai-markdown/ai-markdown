@@ -13,7 +13,7 @@
 | 选择可选的语法转换     | `enginePlugins`                                             | [Markdown 功能](markdown-features.md#selectable-engine-plugins)                                                      |
 | 解析前整理源文本       | `contentPreprocessors`                                      | [内容预处理](content-preprocessors.md)                                                                               |
 | 替换链接、代码块等元素 | React 的 `customComponents`；Vue 的 `components` 或具名插槽 | [React](custom-components.md) · [Vue](vue-customization.md)                                                          |
-| 调整字体、间距和颜色   | React 排版与 CSS 变量；Vue 包装器样式；Mantine 主题         | [React](custom-typography.md) · [Vue](vue-customization.md) · [Mantine](../reference/react-mantine.md#configuration) |
+| 调整字体、间距和颜色   | React 与 Vue 排版及 CSS 变量；Mantine 主题                  | [React](custom-typography.md) · [Vue](vue-customization.md) · [Mantine](../reference/react-mantine.md#configuration) |
 | 控制允许的 HTML 与 URL | `sanitizeSchema` 和 `urlTransform`                          | [链接与 HTML 安全](url-sanitization.md)                                                                              |
 | 在文档各区块间共享引用 | `AIMarkdownDocuments` 与明确的文档 id                       | [文档与引用](documents-and-references.md)                                                                            |
 
@@ -37,7 +37,7 @@ GFM、数学处理、Emoji、源文本换行、中日韩（CJK）分隔符解析
 
 ## 覆盖默认值前，先确认作用范围
 
-`streaming` 描述生成端状态，不是增量解析开关。React 的光标需要主动启用，Vue 则默认开启。React 排版 props 与 Hook 不适用于 Vue。
+`streaming` 描述生成端状态，不是增量解析开关。React 和 Vue 的流式光标都需要显式启用。
 
 URL 转换在安全清洗之后执行。自定义组件自行创建的 URL 或 HTML 也需要遵守应用的输出策略。修改这两个阶段前，请阅读[链接与 HTML 安全](url-sanitization.md)。
 

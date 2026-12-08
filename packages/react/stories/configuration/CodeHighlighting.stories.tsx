@@ -17,7 +17,7 @@ import {
   type DemoScenario,
   type DemoEngine,
 } from '@ai-markdown/storybook-kit/common/codeHighlighting';
-import '@ai-markdown/react/components/styles.css';
+import '@ai-markdown/styles/components.css';
 import '@ai-markdown/storybook-kit/common/highlight.css';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 const Broken = () => {

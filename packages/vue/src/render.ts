@@ -1,6 +1,6 @@
-import { Fragment, h, isVNode, cloneVNode, type VNodeChild, type Slots } from 'vue';
+import { camelize, Fragment, h, isVNode, cloneVNode, type VNodeChild, type Slots } from 'vue';
 import type { Element, Root, RootContent } from 'hast';
-import { isGeneratingImage, unfinishedImageStatus } from '@ai-markdown/core/components';
+import { isGeneratingImage } from '@ai-markdown/core/components';
 import { generatingImage } from './generatingImage';
 import { find, html, svg } from 'property-information';
 import { visit } from 'unist-util-visit';
@@ -76,14 +76,14 @@ function collectDeclared(source: unknown, into: Set<string>, seen: Set<object>):
   if (options.__asyncResolved) collectDeclared(options.__asyncResolved, into, seen);
   const props = options.props;
   if (Array.isArray(props)) {
-    for (const name of props) if (typeof name === 'string') into.add(name);
+    for (const name of props) if (typeof name === 'string') into.add(camelize(name));
   } else if (props && typeof props === 'object') {
-    for (const name of Object.keys(props)) into.add(name);
+    for (const name of Object.keys(props)) into.add(camelize(name));
   }
   collectDeclared(options.extends, into, seen);
   if (Array.isArray(options.mixins)) for (const mixin of options.mixins) collectDeclared(mixin, into, seen);
 }
-function declaredProps(component: object): ReadonlySet<string> | null {
+export function declaredProps(component: object): ReadonlySet<string> | null {
   let declared = declaredCache.get(component);
   if (declared !== undefined) return declared;
   const options = component as { props?: unknown; __asyncResolved?: unknown };
@@ -241,8 +241,14 @@ function convertTree(tree: Root, options: RenderOptions, keyed: boolean): VNodeC
     // `node` and `metadata`.
     if (component)
       return h(component, { ...properties, ...contextProps(component, context) }, { default: () => children });
-    if (node.tagName === 'img' && isGeneratingImage(properties))
-      return generatingImage(String(properties.alt ?? ''), unfinishedImageStatus(options.streaming));
+    // An image whose URL never finished: the generating chip while the
+    // message streams, and once it has ended a plain `img` without a source,
+    // which the browser presents like any image it could not load.
+    if (node.tagName === 'img' && isGeneratingImage(properties)) {
+      if (options.streaming) return generatingImage(String(properties.alt ?? ''));
+      const { 'data-status': _generating, ...image } = properties;
+      return h('img', image);
+    }
     return h(node.tagName, node.tagName === 'pre' ? { tabindex: 0, ...properties } : properties, children);
   }
   function convert(node: RootContent, inSvg = false): VNodeChild {

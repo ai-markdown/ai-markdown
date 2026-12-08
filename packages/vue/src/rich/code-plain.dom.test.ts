@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import { createApp, defineComponent, h, nextTick, onMounted, ref, type App, type Component } from 'vue';
 import { AIMarkdown } from '../AIMarkdown';
-import { MarkdownCodeBlock, createMarkdownCodeBlock } from './code-plain';
+import { MarkdownCodeBlock, createMarkdownCodeBlock, CodeLanguageFormat } from './code-plain';
 
 let app: App | undefined;
 let container: HTMLElement | undefined;
@@ -18,10 +18,8 @@ const mount = (pre: Component = MarkdownCodeBlock) => {
   const scope = (container = document.createElement('div'));
   document.body.append(scope);
   const content = ref('');
-  // The cursor needs ResizeObserver, which jsdom does not have.
   app = createApp({
-    render: () =>
-      h(AIMarkdown, { content: content.value, streaming: true, streamingCursor: false, components: { pre } }),
+    render: () => h(AIMarkdown, { content: content.value, streaming: true, components: { pre } }),
   });
   app.mount(scope);
   const render = async (next: string) => {
@@ -39,6 +37,31 @@ const mount = (pre: Component = MarkdownCodeBlock) => {
 };
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)).then(nextTick);
+
+test('highlighting follows the renderer theme while preserving custom scheme names on the block', async () => {
+  const scheme = ref('dark');
+  const calls: string[] = [];
+  const pre = createMarkdownCodeBlock({
+    highlighter: {
+      languageFormat: CodeLanguageFormat.Shiki,
+      highlight({ code, colorScheme }) {
+        calls.push(colorScheme);
+        return { tokens: [{ text: code }] };
+      },
+    },
+  });
+  const scope = (container = document.createElement('div'));
+  app = createApp({
+    render: () => h(AIMarkdown, { content: '```js\nx\n```', colorScheme: scheme.value, components: { pre } }),
+  });
+  app.mount(scope);
+  await nextTick();
+  expect(calls.at(-1)).toBe('dark');
+  scheme.value = 'solarized';
+  await nextTick();
+  expect(calls.at(-1)).toBe('light');
+  expect(scope.querySelector('.aimd-code')?.getAttribute('data-aimd-color-scheme')).toBe('solarized');
+});
 
 describe('a code block that streams in mid-line chunks', () => {
   test('keeps one custom renderer mounted', async () => {
@@ -79,7 +102,7 @@ describe('a code block that streams in mid-line chunks', () => {
     document.body.append(scope);
     const state = ref({ documentId: 'first', content: '```demo\nimport a\n```' });
     app = createApp({
-      render: () => h(AIMarkdown, { ...state.value, streamingCursor: false, components: { pre } }),
+      render: () => h(AIMarkdown, { ...state.value, components: { pre } }),
     });
     app.mount(scope);
     await nextTick();
@@ -256,7 +279,6 @@ test('hydrates a preloaded mutable adapter and preserves its session across Mark
       h(AIMarkdown, {
         content: '```tsx\n' + body.value,
         streaming: streaming.value,
-        streamingCursor: false,
         components: { pre },
       }),
   };

@@ -17,7 +17,7 @@ import { expect, waitFor } from 'storybook/test';
 
 import { createRemendPreprocessor } from '../../src/index';
 import 'katex/dist/katex.min.css';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import { codePointSnapshots } from '../../../engine/src/components/incrementalParse/codePointSnapshots';
 
 const SMOKE_DOCUMENT_ID = 'remend-smoke';

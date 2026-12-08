@@ -39,56 +39,6 @@ const TAIL_KIND_ATTR = 'data-aimd-tail-kind';
 const TAIL_LABEL_ATTR = 'data-aimd-tail-label';
 const TAIL_CLOBBER_ATTR = 'data-aimd-clobber-prefix';
 
-/**
- * Elements the walk may enter. Block-level containers markdown rendering
- * produces, plus inline formatting containers. Everything absent is
- * conservatively unsafe — this is what makes raw-HTML output (arbitrary
- * tags) and void elements abort the walk without an explicit denylist.
- * `SPAN` is listed because typography helpers (e.g. CJK spacing) wrap prose
- * in spans; KaTeX output is also span-based, which is why `cursorMayEnter`
- * additionally rejects `.katex` / `.katex-display` by class. An element
- * that declares `data-aimd-cursor` overrides this list in either direction.
- */
-const SAFE_CONTAINERS = new Set([
-  // Block containers
-  'P',
-  'H1',
-  'H2',
-  'H3',
-  'H4',
-  'H5',
-  'H6',
-  'UL',
-  'OL',
-  'LI',
-  'DL',
-  'DT',
-  'DD',
-  'TABLE',
-  'THEAD',
-  'TBODY',
-  'TFOOT',
-  'TR',
-  'TD',
-  'TH',
-  'BLOCKQUOTE',
-  // Inline containers
-  'A',
-  'EM',
-  'STRONG',
-  'B',
-  'I',
-  'S',
-  'U',
-  'DEL',
-  'INS',
-  'MARK',
-  'SUB',
-  'SUP',
-  'SMALL',
-  'SPAN',
-]);
-
 function isWhitespaceOnlyText(node: Node): boolean {
   return node.nodeType === TEXT_NODE && !/\S/.test((node as Text).data);
 }
@@ -133,7 +83,7 @@ function descendToText(start: Node | null, skip?: (node: Node) => boolean): Text
     if (node.nodeType === TEXT_NODE) return node as Text;
     if (node.nodeType !== ELEMENT_NODE) return null;
     const el = node as Element;
-    if (!cursorMayEnter(el, SAFE_CONTAINERS)) return null;
+    if (!cursorMayEnter(el)) return null;
     node = lastMeaningfulChild(el, skip);
   }
   return null;

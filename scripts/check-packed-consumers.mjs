@@ -21,7 +21,19 @@ const manifestFor = (dir) =>
       : readFileSync(join(root, 'packages', dir, 'package.json'), 'utf8')
   );
 const out = mkdtempSync(join(tmpdir(), 'ai-markdown-consumers-'));
-const packages = [...INDEPENDENT, ...TRAIN];
+// A release tag is installed as published: without a package that joined the train after it.
+const atTag = (dir) => {
+  try {
+    execFileSync('git', ['cat-file', '-e', `${releaseTag}:packages/${dir}/package.json`], {
+      cwd: root,
+      stdio: 'ignore',
+    });
+    return true;
+  } catch {
+    return false;
+  }
+};
+const packages = [...INDEPENDENT, ...TRAIN].filter((dir) => !releaseTag || atTag(dir));
 const dependencies = {};
 for (const dir of packages) {
   const manifest = manifestFor(dir);
@@ -112,6 +124,21 @@ for (const dir of packages) {
   const installed = JSON.parse(readFileSync(join(out, 'node_modules/@ai-markdown', dir, 'package.json'), 'utf8'));
   assert.equal(installed.version, manifestFor(dir).version, `${dir}: installed version differs from release`);
 }
+// Releases up to 3.7.0 shipped stylesheets inside the adapter packages. From
+// 3.8.0 every stylesheet comes from @ai-markdown/styles, and the adapters keep
+// only what is their own.
+const hasStyles = packages.includes('styles');
+const adapterStylesheets = hasStyles
+  ? ['@ai-markdown/react-mantine/styles.css']
+  : [
+      '@ai-markdown/react/typography/default.css',
+      '@ai-markdown/react/typography/all.css',
+      '@ai-markdown/react-mantine/styles.css',
+      '@ai-markdown/vue/styles.css',
+    ];
+const componentStylesheets = hasStyles
+  ? []
+  : ['@ai-markdown/react/components/styles.css', '@ai-markdown/vue/components/styles.css'];
 const probe = `
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -146,7 +173,7 @@ for (const name of ['@ai-markdown/remark-mark-highlight', '@ai-markdown/code-lan
   assert(require(name));
   assert(await import(name));
 }
-for (const name of ['@ai-markdown/react/typography/default.css', '@ai-markdown/react/typography/all.css', '@ai-markdown/react-mantine/styles.css', '@ai-markdown/vue/styles.css']) assert(require.resolve(name).endsWith('.css'));
+for (const name of ${JSON.stringify(adapterStylesheets)}) assert(require.resolve(name).endsWith('.css'));
 assert.equal(typeof require('@ai-markdown/core').createPipelineSession, 'function');
 const detector = require('@ai-markdown/code-language-detector');
 assert.equal(detector.detectLanguage('fn main() {\\n    let mut total = 0;\\n    println!("{}", total);\\n}').language, detector.CodeLanguage.Rust);
@@ -304,7 +331,7 @@ for (const format of ['esm', 'cjs']) {
   const fence = String.fromCharCode(96).repeat(3);
   const markdown = [fence + 'mermaid', 'graph TD; A-->B', fence, '', 'text ![alt](https://example.com/image.png)', '', '| A | B |', '| - | - |', '| =SUM(A1) | -1 |'].join('\\n');
   const html = renderToString(React.createElement(adapter.default, { content: markdown, streaming: true, colorScheme: 'dark', customComponents: { pre: rich.MarkdownCodeBlock, img: rich.MarkdownImage, table: rich.MarkdownTable } }));
-  assert(html.includes('data-color-scheme="dark"')); assert(html.includes('graph TD;')); assert(html.includes('Copy table')); assert(!html.includes('<dialog')); assert(!html.includes('Preview image'));
+  assert(html.includes('${hasStyles ? 'data-aimd-color-scheme' : 'data-color-scheme'}="dark"')); assert(html.includes('graph TD;')); assert(html.includes('Copy table')); assert(!html.includes('<dialog')); assert(!html.includes('Preview image'));
   const v = await load('@ai-markdown/vue'); const vr = await load('@ai-markdown/vue/components');
   const vh = await vueServer.renderToString(Vue.createSSRApp({ render: () => Vue.h(v.AIMarkdown, { content: markdown, components: { pre: vr.MarkdownCodeBlock, img: vr.MarkdownImage, table: vr.MarkdownTable } }) }));
   assert(vh.includes('graph TD;')); assert(vh.includes('Copy table')); assert(!vh.includes('<dialog'));
@@ -312,9 +339,21 @@ for (const format of ['esm', 'cjs']) {
   const mantine = await load('@mantine/core');
   assert(renderToString(React.createElement(mantine.MantineProvider, {}, React.createElement(adapter.default, { content: markdown, customComponents: { pre: m.MarkdownCodeBlock, img: m.MarkdownImage, table: m.MarkdownTable } }))).includes('Copy table'));
 }
-for (const name of ['@ai-markdown/react/components/styles.css', '@ai-markdown/vue/components/styles.css']) assert(require.resolve(name).endsWith('.css'));
+for (const name of ${JSON.stringify(componentStylesheets)}) assert(require.resolve(name).endsWith('.css'));
 `;
-writeFileSync(join(out, 'probe.mjs'), probe + (hasComponents ? componentsProbe : ''));
+// The stylesheet package has no JavaScript entry; its files resolve through
+// the exports map, and the relative import inside one resolves on disk.
+const stylesProbe = `
+const fs = require('node:fs'), path = require('node:path');
+const stylesheets = ['markdown', 'cursor', 'tokens', 'typography', 'image-generating', 'components', 'components/code', 'components/table', 'components/image', 'components/diagram'];
+for (const name of stylesheets) {
+  const file = require.resolve('@ai-markdown/styles/' + name + '.css');
+  // Every relative import inside a stylesheet has to be in the tarball.
+  for (const [, target] of fs.readFileSync(file, 'utf8').matchAll(/@import '(\\.[^']+)'/g)) assert(fs.existsSync(path.join(file, '..', target)), name + ': ' + target);
+}
+for (const name of ['@ai-markdown/vue/styles.css', '@ai-markdown/react/typography/default.css', '@ai-markdown/react/components/styles.css', '@ai-markdown/vue/components/styles.css', '@ai-markdown/core/styles/image-generating.css']) assert.throws(() => require.resolve(name), name);
+`;
+writeFileSync(join(out, 'probe.mjs'), probe + (hasComponents ? componentsProbe : '') + (hasStyles ? stylesProbe : ''));
 for (const conditions of [[], ['--conditions=development']])
   execFileSync(process.execPath, [...conditions, 'probe.mjs'], { cwd: out, stdio: 'pipe', encoding: 'utf8' });
 const types = `

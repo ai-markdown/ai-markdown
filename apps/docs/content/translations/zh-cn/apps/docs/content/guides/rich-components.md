@@ -6,12 +6,12 @@
 
 ## React
 
-使用默认代码组件需要先安装 `mermaid@^11.17.2`，然后注册三个 HTML 元素渲染器：
+使用默认代码组件需要先安装 `mermaid@^11.17.2`，可选样式表需要安装 `@ai-markdown/styles`，然后注册三个 HTML 元素渲染器：
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
 import { MarkdownCodeBlock, MarkdownImage, MarkdownTable } from '@ai-markdown/react/components';
-import '@ai-markdown/react/components/styles.css'; // 可选的中性样式
+import '@ai-markdown/styles/components.css'; // 可选的中性样式
 
 const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: MarkdownTable };
 
@@ -28,7 +28,7 @@ Mermaid 是内置的**代码语言渲染器**，由显式的 `mermaid` 围栏触
 <script setup lang="ts">
 import { AIMarkdown } from '@ai-markdown/vue';
 import { MarkdownCodeBlock, MarkdownImage, MarkdownTable } from '@ai-markdown/vue/components';
-import '@ai-markdown/vue/components/styles.css';
+import '@ai-markdown/styles/components.css';
 
 const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: MarkdownTable };
 </script>
@@ -38,7 +38,7 @@ const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: Markdown
 </template>
 ```
 
-组件本身是同步声明的普通 Vue 组件。Markdown 通过声明的 props 传入 `node`、`streaming` 和 `metadata`，其他元素属性走 attrs，已渲染的子内容走默认 slot，无需额外适配 scoped slot。
+组件本身是同步声明的普通 Vue 组件。它们从外层 `AIMarkdown` 读取主题和流式状态，元素属性走 attrs，已渲染的子内容走默认 slot，无需额外适配 scoped slot。`MarkdownCodeBlock` 和 `MarkdownTable` 还声明了 `node` 属性；`MarkdownImage` 不声明任何属性。
 
 <span id="extend-a-code-language"></span>
 
@@ -64,7 +64,7 @@ Vue 从 `@ai-markdown/vue/components/code` 导出同名工厂，语言渲染器�
 
 渲染器接收 `code`、`language`、文档级 `streaming`、`colorScheme`、`active` 和不透明的 `resetKey`。追加源码保留组件实例，替换源码会切换代次。自定义异步渲染器需要在停用、代次变化和卸载时取消或使旧任务失效；组件渲染异常会回退源码，但自行启动的 Promise 仍需自行处理错误。`documentId` 变化时，自带的代码块也会开始新的代次，所以同一位置上的另一篇文档不会被当成追加。两篇文档的 id 和内容都完全相同时，请用不同的 Markdown key 重建生命周期。
 
-中性组件默认配置为 `defaultExpanded: true`、`autoDetectUnknownLanguage: true`、`highlightIntervalMs: 50`、`mermaidIntervalMs: 300`、`formatJson: false`、`expandNestedJson: false`。React 的优先级是工厂显式选项、既有 `codeBlock` 行为分组、默认值；分组传输仍按整组替换。Vue 通过工厂配置，`colorScheme` 接受 `'light'`、`'dark'` 或响应式 getter。仅修改 CSS 不会自动改变 Mermaid 图表主题。
+中性组件默认配置为 `defaultExpanded: true`、`autoDetectUnknownLanguage: true`、`highlightIntervalMs: 50`、`mermaidIntervalMs: 300`、`formatJson: false`、`expandNestedJson: false`。React 的优先级是工厂显式选项、既有 `codeBlock` 行为分组、默认值；分组传输仍按整组替换。Vue 工厂没有 `colorScheme` 选项：代码块从外层 `AIMarkdown` 读取配色。仅修改 CSS 不会自动改变 Mermaid 图表主题。
 
 没有标注语言的代码块在流式输出过程中就会检测语言。`streaming` 描述的是整个文档，并不表示某个围栏已经闭合，所以代码块的文本连续 300 毫秒没有变化时，就按已完成判定并显示语言，即使文档的其余部分还在输出。文本被替换后检测重新开始。
 
@@ -157,9 +157,9 @@ const AppImage = createMarkdownImage({
 
 示例里的值就是默认值，每一项都可以省略。`onOpenChange` 在预览开始打开或开始关闭时调用，`afterOpenChange` 在一次打开或关闭完整结束后调用；被打断的过程（关闭途中重新打开，或图片组件被卸载）不会报告结束。`minScale` 大于 1 或 `maxScale` 小于 1 时，图片从允许范围内最接近原始大小的倍数开始。`onChange` 在用户切换到图片组里的另一张图片时调用。`onTransform` 报告每一次缩放、旋转、翻转、拖拽和回弹，以及引起它的动作（`zoomIn`、`zoomOut`、`rotateLeft`、`rotateRight`、`flipX`、`flipY`、`wheel`、`doubleClick`、`move`、`pinch`、`rebound`、`prev`、`next`）；拖拽或连续滚轮每帧只报告一次。Vue 和 Mantine 的工厂接受同样的对象。
 
-导入可选的组件样式表即可使用自带的全屏预览布局，也可以为 `.aimd-image-preview-*` 提供等效样式。
+导入可选的组件样式表（`@ai-markdown/styles/components/image.css` 或 `components.css`）即可使用自带的全屏预览布局，也可以为 `.aimd-image-preview-*` 提供等效样式。
 
-可选样式表提供 `.aimd-image`、`.aimd-image-cover`、`.aimd-image-feedback` 和 `.aimd-image-icon`。流式图片的地址尚未完整时，SSR 就会输出包裹胶囊的 `.aimd-image[data-status="generating"]`；消息不再流式之后则是 `data-status="error"`。胶囊本身是 `.aimd-image-generating`；它的规则随各适配器自己的样式一起提供（React 的默认排版、Vue 的 `styles.css`、Mantine 的默认附加样式），所以不导入可选样式表也有样式，并且它读取 `--aimd-border`、`--aimd-surface` 和 `--aimd-text`，回退值由文字颜色推导。地址完整后，已挂载的缩略图在同一个类上标记 `loading`、`ready` 或 `error`。业务样式可以直接覆盖这些选择器，不需要包裹 Markdown 组件。
+可选样式表提供 `.aimd-image`、`.aimd-image-cover`、`.aimd-image-feedback` 和 `.aimd-image-icon`。消息流式期间，地址尚未完整的图片渲染为胶囊 `.aimd-image-generating`，主题属性直接标在胶囊上，外面不包 `.aimd-image`。消息不再流式之后，这张图片已经失败，渲染为 `.aimd-image[data-status="error"]`，其中的 `.aimd-image-feedback` 与加载失败的图片相同。两者在 SSR 时就会输出。胶囊的规则随默认排版 `@ai-markdown/styles/markdown.css` 和 Mantine 的 `styles.css` 一起提供，所以不导入可选样式表也有样式，并且它读取 `--aimd-color-border`、`--aimd-color-surface` 和 `--aimd-color-surface-text`，回退值由文字颜色推导。地址完整后，已挂载的缩略图在 `.aimd-image` 上标记 `loading`、`ready` 或 `error`。业务样式可以直接覆盖这些选择器，不需要包裹 Markdown 组件。
 
 <span id="table-export"></span>
 
@@ -229,9 +229,25 @@ const Table = createMarkdownTable({ labels: { copy: '复制表格', download: '�
 
 ## Mantine 与默认样式
 
-`@ai-markdown/react-mantine/components` 导出同样的三个注册组件，以及它自己的 `createMarkdownCodeBlock` / `createMarkdownImage` / `createMarkdownTable` 工厂。它的代码块和 Mermaid 图表块有自己的文案，即 `codeBlock` 选项里的 `labels` 和 `mermaidLabels`，见 [Mantine 代码块](mantine-code-blocks.md#text-and-translation)。普通代码和内置 Mermaid 保留原来的高亮器 Provider、JSON 默认值及图表交互；显式语言扩展使用中性源码/复制外框。图片及其预览就是 React 的组件，表格使用共享 React 组件；除原有 Mantine 样式外，可导入 `@ai-markdown/react/components/styles.css`。
+`@ai-markdown/react-mantine/components` 导出同样的三个注册组件，以及它自己的 `createMarkdownCodeBlock` / `createMarkdownImage` / `createMarkdownTable` 工厂。它的代码块和 Mermaid 图表块有自己的文案，即 `codeBlock` 选项里的 `labels` 和 `mermaidLabels`，见 [Mantine 代码块](mantine-code-blocks.md#text-and-translation)。普通代码和内置 Mermaid 保留原来的高亮器 Provider、JSON 默认值及图表交互；显式语言扩展使用中性源码/复制外框。图片及其预览就是 React 的组件，表格使用共享 React 组件；除原有 Mantine 样式外，可导入 `@ai-markdown/styles/components.css`。
 
-默认 CSS 是可选的，以 `aimd-*` 类限定范围。代码块、表格和图片反馈区域暴露 `--aimd-border`、`--aimd-surface`、`--aimd-text`。React 组件跟随 Markdown 主题，也会使用 Mantine 解析后的主题；Vue 代码块使用工厂主题配置，表格和图片反馈区域继承上层 `[data-color-scheme="dark"]` 或 `[data-mantine-color-scheme="dark"]`。不导入这份 CSS 时 HTML 控件仍然可用。应用可以直接覆盖类和变量，不需要为改样式再包组件。
+默认 CSS 是可选的，来自 `@ai-markdown/styles`，需要在框架包之外另行安装；导入组件不会导入它的样式表。`components.css` 为每个组件入口各引入一份样式表，每一份也都可以单独使用：
+
+| 样式表                                       | JavaScript 入口                                            | 内容                                                   |
+| -------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------ |
+| `@ai-markdown/styles/components/code.css`    | `components/code`，包括 `code/plain` 和 `code/independent` | 代码块及其工具栏，另含图表样式，因为图表渲染在代码块内 |
+| `@ai-markdown/styles/components/table.css`   | `components/table`                                         | 表格及其工具栏                                         |
+| `@ai-markdown/styles/components/image.css`   | `components/image`                                         | 图片、加载中和加载失败反馈、全屏预览、生成中胶囊       |
+| `@ai-markdown/styles/components/diagram.css` | `components/diagram`                                       | 图表视口和控件                                         |
+
+只用一个组件时，连同它的样式表一起导入：
+
+```ts
+import { MarkdownTable } from '@ai-markdown/react/components/table';
+import '@ai-markdown/styles/components/table.css';
+```
+
+每份组件样式表都导入共享的 `tokens.css`。代码、表格和图片面板使用 `--aimd-color-border`、`--aimd-color-surface` 和 `--aimd-color-surface-text`。React 和 Vue 富组件在根元素上设置主题上下文中的 `data-aimd-color-scheme`、`data-aimd-variant` 和行内 `--aimd-font-size-root`，在自定义排版中也是如此。每个变体都使用共享的尺寸、间距和排版变量。在 `[data-aimd-variant='compact']` 或其他变体对应的选择器中，只需覆盖要调整的值。默认排版规则同样作用于富组件内部的元素；各组件样式表在自己的根元素上覆盖所需的部分。Mantine 复用的组件读取解析后的 React 主题。组件内的尺寸随根字号缩放，全屏图片预览使用固定的界面尺寸。
 
 `pre` 注册项负责普通围栏代码；单独的 `code` 注册项仍用于行内代码和回退的非标准 pre 结构，不会自动组合进增强代码块。带额外节点属性或非标准子结构的 pre 保留原来的渲染结果。
 
@@ -241,23 +257,23 @@ const Table = createMarkdownTable({ labels: { copy: '复制表格', download: '�
 
 `@ai-markdown/core/components` 包含 React、Vue 和 Mantine 组件共用的逻辑，不含任何框架或 DOM 类型。编写自定义语言渲染器、替换某个自带组件，或者为其他框架编写组件时，都可以使用它。`@ai-markdown/core` 因语言检测函数而依赖 `@ai-markdown/code-language-detector`。
 
-| 用途                       | 导出                                                                                              |
-| -------------------------- | ------------------------------------------------------------------------------------------------- |
-| 读取 `pre` 节点            | `extractCode`、`normalizeRenderers`                                                               |
-| 区分追加和替换             | `extendsCode`                                                                                     |
-| 编写代码块                 | `createCodeBlockSession`                                                                          |
-| 对显示的代码节流           | `nextCodeFrame`、`createCodeFrame`                                                                |
-| 检测未标注的语言           | `createCodeLanguageTracker`                                                                       |
-| 格式化 JSON                | `createJsonCompletenessScanner`、`jsonLooksComplete`、`prettyPrintJson`                           |
-| 渲染 Mermaid 图表          | `createDiagramController`                                                                         |
-| 在内置图表之外调用 Mermaid | `mermaidRenderQueue`、`ensureMermaidInitialized`、`getMermaidMaxTextSize`                         |
-| 导出表格                   | `projectTable`、`serializeTable`                                                                  |
-| 渲染图片状态               | `ImageStatus`、`isGeneratingImage`、`unfinishedImageStatus`、`imageStatusIcon`、`imageStatusText` |
-| 图片分组                   | `getImageGallery`                                                                                 |
-| 合并调用方的组件映射       | `omitUndefined`                                                                                   |
-| 预览图片                   | `createImagePreviewController`、`imageTransformStyle`、`lockImagePreviewScroll`                   |
+| 用途                       | 导出                                                                            |
+| -------------------------- | ------------------------------------------------------------------------------- |
+| 读取 `pre` 节点            | `extractCode`、`normalizeRenderers`                                             |
+| 区分追加和替换             | `extendsCode`                                                                   |
+| 编写代码块                 | `createCodeBlockSession`                                                        |
+| 对显示的代码节流           | `nextCodeFrame`、`createCodeFrame`                                              |
+| 检测未标注的语言           | `createCodeLanguageTracker`                                                     |
+| 格式化 JSON                | `createJsonCompletenessScanner`、`jsonLooksComplete`、`prettyPrintJson`         |
+| 渲染 Mermaid 图表          | `createDiagramController`                                                       |
+| 在内置图表之外调用 Mermaid | `mermaidRenderQueue`、`ensureMermaidInitialized`、`getMermaidMaxTextSize`       |
+| 导出表格                   | `projectTable`、`serializeTable`                                                |
+| 渲染图片状态               | `ImageStatus`、`isGeneratingImage`、`imageStatusIcon`、`imageStatusText`        |
+| 图片分组                   | `getImageGallery`                                                               |
+| 合并调用方的组件映射       | `omitUndefined`                                                                 |
+| 预览图片                   | `createImagePreviewController`、`imageTransformStyle`、`lockImagePreviewScroll` |
 
-图片适配器在渲染缩略图前调用 `isGeneratingImage(attrs)`。返回 true 时，先用 `unfinishedImageStatus(streaming)` 取得状态（消息流式期间为 `generating`，结束后为 `error`），再用 `imageStatusIcon` 和 `imageStatusText` 取得图标与文案并渲染状态胶囊，并在胶囊上加 `data-aimd-cursor="deny"`（`CURSOR_ENTRY_ATTRIBUTE`），让[流式光标](streaming-cursor.md#cursor-entry-for-your-own-elements-370)不会停在其文案之后。地址到达后开始加载图片。给胶囊加上 `aimd-image-generating` 类，并在适配器的样式表中引入 `@ai-markdown/core/styles/image-generating.css`，即可得到自带的外观；React、Vue 和 Mantine 的样式表已经包含它。
+图片适配器在渲染缩略图前调用 `isGeneratingImage(attrs)`。返回 true 时，读取消息的 `streaming` 状态。流式期间渲染生成中的胶囊，消息结束后渲染适配器用于加载失败的图片状态。两种情况都加上 `data-aimd-cursor="deny"`（`CURSOR_ENTRY_ATTRIBUTE`），让[流式光标](streaming-cursor.md#cursor-entry-for-your-own-elements-370)不会停在其文案之后。地址到达后开始加载图片。给胶囊加上 `aimd-image-generating` 类，并在适配器的样式表中引入 `@ai-markdown/styles/image-generating.css`，即可得到自带的外观。`@ai-markdown/styles/markdown.css`、`@ai-markdown/styles/components/image.css`（因而也包括 `components.css`） 和 Mantine 的 `styles.css` 已经包含它。
 
 <span id="append-or-rewrite"></span>
 

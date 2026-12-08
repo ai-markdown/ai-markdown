@@ -1,6 +1,6 @@
 // A new key: the previous one stored every theme the toolbar ever showed, so
 // its values were never choices and must not pin anyone to a scheme.
-const STORAGE_KEY = 'aim-storybook-color-scheme-mode';
+const STORAGE_KEY = 'aimd-storybook-color-scheme-mode';
 
 export type ColorTheme = 'light' | 'dark';
 /** What the toolbar offers: follow the surroundings, or stay on one scheme. */

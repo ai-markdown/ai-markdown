@@ -8,7 +8,7 @@ import { MERMAID_STATIC_DOC } from './_shared/fixtures';
 import { StreamingReplay } from '@ai-markdown/storybook-kit/react/streaming';
 
 /**
- * Mermaid diagrams, which the Mantine package renders and core does not.
+ * Mermaid diagrams, drawn by the Mantine code block.
  */
 const meta: MantineMeta = {
   ...baseMantineMeta,
@@ -20,9 +20,9 @@ const meta: MantineMeta = {
     docs: {
       description: {
         component: [
-          'A fenced block tagged `mermaid` renders as a diagram. The React adapter leaves it as a code',
-          'block — diagram rendering pulls in a large dependency, so it lives in the',
-          'Mantine package rather than in the base renderer.',
+          'A fenced block tagged `mermaid` renders as a diagram. The base `<AIMarkdown>` leaves it as a',
+          'code block; diagrams come from the optional `@ai-markdown/react/components` code block or',
+          'from this package.',
           '',
           'The streaming behavior is the part worth watching. A diagram that is still',
           'being written is, by definition, syntactically invalid most of the time, so the',
@@ -43,7 +43,7 @@ const meta: MantineMeta = {
     const expected = (args.content?.match(/^```mermaid$/gm) ?? []).length;
     await waitFor(
       () =>
-        expect(canvasElement.querySelectorAll('.aim-mantine-mermaid-code .aimd-diagram-viewport > svg')).toHaveLength(
+        expect(canvasElement.querySelectorAll('.aimd-mantine-mermaid-code .aimd-diagram-viewport > svg')).toHaveLength(
           expected
         ),
       { timeout: 15000 }

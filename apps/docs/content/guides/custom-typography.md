@@ -1,6 +1,6 @@
-# React custom typography
+# Custom typography
 
-`Typography`, `ExtraStyles` and variant props are React APIs. Vue uses its base stylesheet, wrapper class/style attributes and element slots. See the [Vue guide](../reference/vue.md#minimal-component) and [package setup](getting-started.md).
+Pass `Typography` and `ExtraStyles` in React, or `:typography` and `:extra-styles` in Vue. Both adapters supply the resolved font size, variant and color scheme; a Vue shell receives the ones it declares as props.
 
 The `Typography` slot owns the outer presentation of a Markdown instance: its root element, font size, classes, and any surrounding design-system providers. Replace it when the built-in wrapper cannot express the structure you need. For changes limited to colors, spacing, or heading sizes, start with [design tokens](design-tokens.md); those keep the existing wrapper and stylesheet.
 
@@ -8,19 +8,19 @@ A wrapper is part of the renderer's layout contract. It receives resolved theme 
 
 ## The Typography contract
 
-The exported type extends `PropsWithChildren`. It supplies `fontSize`, `variant`, `colorScheme`, and `style` in addition to `children`:
+In React the exported type extends `PropsWithChildren`. It supplies `fontSize`, `variant`, `colorScheme`, and `style` in addition to `children`:
 
 ```ts
 interface AIMarkdownTypographyProps {
   children?: React.ReactNode;
   fontSize: string; // resolved (e.g. '0.9375rem')
-  variant?: AIMarkdownVariant; // 'default' | string
-  colorScheme?: AIMarkdownColorScheme; // 'light' | 'dark' | string
+  variant: AIMarkdownVariant; // 'default' | string
+  colorScheme: AIMarkdownColorScheme; // 'light' | 'dark' | string
   style?: React.CSSProperties; // CSS custom properties injected by the React renderer
 }
 ```
 
-The `style` prop is **the critical part**. The React renderer injects CSS custom properties (currently `--aim-font-size-root`, more may be added in future minor versions) through `style`. Your typography component **must** merge `style` onto its root element — otherwise descendant CSS rules that reference `var(--aim-font-size-root)` (including the built-in `default` variant and all design tokens) will fall back to their inherited values.
+If your prose uses shared size tokens, merge `style` onto your custom root to set `--aimd-font-size-root` from the instance’s `fontSize`. A typography component can also return `<>{children}</>` and let the host style the prose. Rich components read their own theme from context in either case.
 
 ```tsx
 import AIMarkdown, { type AIMarkdownTypographyComponent } from '@ai-markdown/react';
@@ -37,7 +37,28 @@ const MyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, color
 <AIMarkdown content={markdown} Typography={MyTypography} />;
 ```
 
-`fontSize` is provided as a separate prop (in addition to being inside `style` as `--aim-font-size-root`) because most consumers want to set `font-size` on the root element directly — and a flat prop is more ergonomic than reading from CSS custom properties at the React level.
+`fontSize` is provided as a separate prop (in addition to being inside `style` as `--aimd-font-size-root`) because most consumers want to set `font-size` on the root element directly — and a flat prop is more ergonomic than reading from CSS custom properties at the React level.
+
+In Vue, define a single-root component such as `ArticleShell.vue`. Declare the theme props the shell uses (`fontSize`, `variant`, `colorScheme`); the renderer passes only the declared ones, or all three to a functional component without a `props` option. The incoming `class`, `style` and inline `--aimd-font-size-root` fall through to the article. A multi-root shell, or one with `inheritAttrs: false`, binds `$attrs` to its chosen element. Render the whole default slot.
+
+```vue
+<script setup lang="ts">
+import type { AIMarkdownTypographyProps } from '@ai-markdown/vue';
+defineProps<AIMarkdownTypographyProps>();
+</script>
+
+<template>
+  <article :data-aimd-variant="variant" :data-aimd-color-scheme="colorScheme" :style="{ fontSize }">
+    <slot />
+  </article>
+</template>
+```
+
+```vue
+<AIMarkdown :content="content" :typography="ArticleShell" :extra-styles="QuoteScope" />
+```
+
+`QuoteScope` renders its default slot inside the article and can read `useAIMarkdownTheme()` in setup.
 
 ---
 
@@ -102,37 +123,49 @@ const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, fontS
 
 ---
 
-## Multiple variants via class names
+<span id="multiple-variants-via-class-names"></span>
 
-The built-in `DefaultTypography` exposes `variant` and `colorScheme` as class names on a `<div className="aim-typography-root">`:
+## Multiple variants via attributes
+
+The `DefaultTypography` component exported by `@ai-markdown/react` exposes `variant` and `colorScheme` as data attributes on a `<div className="aimd-typography-root">`:
 
 ```html
-<div class="aim-typography-root default light" style="--aim-font-size-root: 0.9375rem">
+<div
+  class="aimd-typography-root"
+  data-aimd-variant="default"
+  data-aimd-color-scheme="light"
+  style="--aimd-font-size-root: 0.9375rem"
+>
   <!-- markdown content -->
 </div>
 ```
 
-You can ship multiple typography variants by writing one component that emits class names and shipping CSS that targets each:
+You can ship multiple typography variants by writing one component that emits theme attributes and shipping CSS that targets each:
 
 ```tsx
 const MultiVariantTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
-  <div className={`my-typo my-typo--${variant} my-typo--${colorScheme}`} style={{ fontSize, ...style }}>
+  <div
+    className="my-typo"
+    data-aimd-variant={variant}
+    data-aimd-color-scheme={colorScheme}
+    style={{ fontSize, ...style }}
+  >
     {children}
   </div>
 );
 ```
 
 ```css
-.my-typo--compact {
+.my-typo[data-aimd-variant='compact'] {
   line-height: 1.4;
 }
-.my-typo--compact h1 {
+.my-typo[data-aimd-variant='compact'] h1 {
   margin-block: 0.5em;
 }
-.my-typo--prose {
+.my-typo[data-aimd-variant='prose'] {
   line-height: 1.7;
 }
-.my-typo--prose h1 {
+.my-typo[data-aimd-variant='prose'] h1 {
   margin-block: 1.2em;
 }
 ```
@@ -170,6 +203,14 @@ const MyExtraStyles: AIMarkdownExtraStylesComponent = ({ children }) => (
 <AIMarkdown content={c} ExtraStyles={MyExtraStyles} />;
 ```
 
+In Vue, pass `:extra-styles="QuoteScope"`. A `QuoteScope.vue` component can add a CSS scope around the rendered slot.
+
+```vue
+<template>
+  <div class="my-markdown-extra-scope"><slot /></div>
+</template>
+```
+
 ---
 
 ## Mantine: extending vs replacing
@@ -177,7 +218,7 @@ const MyExtraStyles: AIMarkdownExtraStylesComponent = ({ children }) => (
 `@ai-markdown/react-mantine` ships:
 
 - `MantineAIMarkdownTypography` — Mantine's `<Typography>` with `w="100%"` and `fz={fontSize}`
-- `MantineAIMDefaultExtraStyles` — `<div className="aim-mantine-extra-styles">` that activates the package's em-based CSS overrides
+- `MantineAIMDefaultExtraStyles` — `<div className="aimd-mantine-extra-styles">` that activates the package's em-based CSS overrides
 
 Both are exported. You can re-use them, wrap them, or replace them:
 
@@ -200,7 +241,7 @@ const WrappedTypography: AIMarkdownTypographyComponent = (props) => (
 
 ### Forgetting to spread `style`
 
-This is the single most common Typography bug. The rendered markdown looks right at the wrapper level but inner elements (KaTeX, code blocks, headings) fall back to inherited values because `var(--aim-font-size-root)` resolves to `<empty>`:
+Setting only CSS `font-size` leaves prose rules that read `--aimd-font-size-root` using the stylesheet default or an ancestor’s value. Forward `style` to give those rules the instance’s font size.
 
 ```tsx
 // ⚠️ Missing the style spread — descendant CSS variables won't apply.
@@ -241,7 +282,7 @@ Forward the HTML attributes you intend to expose, not the entire slot-prop objec
 const Broken: AIMarkdownTypographyComponent = (props) => <div {...props}>{props.children}</div>;
 
 const Explicit: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
-  <div style={{ fontSize, ...style }} data-variant={variant} data-color-scheme={colorScheme}>
+  <div style={{ fontSize, ...style }} data-aimd-variant={variant} data-aimd-color-scheme={colorScheme}>
     {children}
   </div>
 );
@@ -269,12 +310,14 @@ Typography root
 
 ## Reusing the default stylesheet with a custom wrapper
 
-The default stylesheet targets `.aim-typography-root`, with token declarations on `.default`, `.light`, and `.dark` variants. A custom wrapper named `.my-markdown` will not activate those selectors just because you imported the stylesheet. Either retain the expected classes or provide your own complete rules:
+Use the `aimd-typography-root` class for the default element rules. Set the variant and color-scheme attributes to select shared tokens and forward the inline `style` for the font-size anchor. A custom shell can supply its own element rules. Built-in React and Vue rich components read all three theme values independently from context.
 
 ```tsx
 const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
   <article
-    className={`aim-typography-root ${variant} ${colorScheme}`}
+    className="aimd-typography-root"
+    data-aimd-variant={variant}
+    data-aimd-color-scheme={colorScheme}
     aria-label="Assistant message"
     style={{ fontSize, ...style }}
   >
@@ -283,6 +326,6 @@ const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSiz
 );
 ```
 
-A custom variant name selects only CSS that you supply. It does not synthesize a new token scale. Likewise, a custom color-scheme string needs corresponding color rules. Test the wrapper with nested lists, blockquotes containing code, formulas inside headings, and a streaming tail; these expose inheritance and child-layout mistakes that plain prose does not.
+Every variant receives the shared size, spacing and typography tokens. Override only the values that differ on `[data-aimd-variant='compact']` or the selector for your variant. A custom color-scheme string starts from the light colors; override the ones that differ on `[data-aimd-color-scheme='<name>']`. Test the wrapper with nested lists, blockquotes containing code, formulas inside headings, and a streaming tail; these expose inheritance and child-layout mistakes that plain prose does not.
 
 Implementation references: [`defs.ts`](../../../../packages/react/src/defs.ts), [`Default.tsx`](../../../../packages/react/src/components/typography/Default.tsx), and the `contentBody` composition in [`index.tsx`](../../../../packages/react/src/index.tsx).

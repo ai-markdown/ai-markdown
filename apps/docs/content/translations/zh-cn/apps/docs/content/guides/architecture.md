@@ -52,14 +52,14 @@
 
 每一层均承担单一且有严密规范的独立职责：
 
-| 架构分层                       | 核心职责                                                                                                                                |
-| :----------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- |
-| `<AIMarkdown>`                 | 单点平铺 props（Flat-prop）解析，合并官方默认配置；调度内容预处理流水线；维系稳定性防火墙（Stability firewall）                         |
-| `<AIMarkdownMetadataProvider>` | 将用户自定义的不透明业务数据与渲染层 Context 彻底物理隔离                                                                               |
-| `<AIMarkdownProvider>`         | 承载已解析的 document / state / theme / behaviors 数据载荷（四个独立 Context；state 与 behaviors 支持向上合并外层累加式 Provider 分组） |
-| `<Typography>`                 | 注入 font-family、基准 font-size 与主题类名；通过 `style` 行内注入 `--aim-*` CSS 自定义属性变量                                         |
-| `<ExtraStyles>`                | 可选的局部 CSS 作用域包装器（Mantine 集成借助此层注入基于 em 的变量覆盖）                                                               |
-| `<AIMarkdownContent>`          | 深度定制的内置 react-markdown 流水线 + 块级缓存 + 跨 chunk 占位符动态解析                                                               |
+| 架构分层                       | 核心职责                                                                                                                                        |
+| :----------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<AIMarkdown>`                 | 单点平铺 props（Flat-prop）解析，合并官方默认配置；调度内容预处理流水线；维系稳定性防火墙（Stability firewall）                                 |
+| `<AIMarkdownMetadataProvider>` | 将用户自定义的不透明业务数据与渲染层 Context 彻底物理隔离                                                                                       |
+| `<AIMarkdownProvider>`         | 承载已解析的 document / state / theme / behaviors 数据载荷（四个独立 Context；state 与 behaviors 支持向上合并外层累加式 Provider 分组）         |
+| `<Typography>`                 | 默认容器 `div.aimd-typography-root` 设置 `data-aimd-variant`、`data-aimd-color-scheme`，并以行内样式设置 `font-size` 和 `--aimd-font-size-root` |
+| `<ExtraStyles>`                | 可选的局部 CSS 作用域包装器（Mantine 集成借助此层注入基于 em 的变量覆盖）                                                                       |
+| `<AIMarkdownContent>`          | 深度定制的内置 react-markdown 流水线 + 块级缓存 + 跨 chunk 占位符动态解析                                                                       |
 
 ---
 
@@ -269,7 +269,7 @@ clobberPrefix = `${encodeURIComponent(shortenDocumentId(documentId))}-user-conte
 
 - `useId()` 用于生成自动化的 `documentId`——具备 SSR 安全性，在多次重渲染间保持稳定，且在不同组件实例间天然严格唯一。
 - 兼容 React 19 Strict Mode 严格模式下的双重挂载行为，通过 `documentRegistry` 中的微任务延迟清理机制实现平滑过渡（releaseSymbol → microtask → 身份一致性校验 → 决策是否物理销毁）。
-- 明确将 React 19 声明为对等依赖要求。内部同时合理运用了用于注册表/控制器订阅的 `useSyncExternalStore` 以及注入光标样式的 `useInsertionEffect`；代码中存在早期 Hook 并不能作为支持旧版本 React 主版本的依据。
+- 明确将 React 19 声明为对等依赖要求。内部使用 `useSyncExternalStore` 订阅注册表和控制器；代码中存在早期 Hook 并不能作为支持旧版本 React 主版本的依据。
 
 ---
 
@@ -347,9 +347,11 @@ packages/vue/src/                  ← @ai-markdown/vue（Vue 3.5）
 ├── documents.ts                   ← Provider 与文档作用域
 ├── render.ts                      ← HAST 转 VNode、组件与插槽
 ├── smooth.ts                      ← 平滑组件与组合式函数
+├── context.ts                     ← 主题、状态与元数据上下文及组合式函数
+├── typography.ts                  ← DefaultTypography 外壳
 ├── cursor.ts                      ← DOM 光标与观察器生命周期
-├── types.ts                       ← 公开 props 与元素上下文
-└── styles.css                     ← 基础样式
+├── rich/                          ← 可选富组件（`components` 入口）
+└── types.ts                       ← 公开 props 与元素上下文
 ```
 
 ```text
@@ -368,7 +370,7 @@ packages/react/src/                  ← @ai-markdown/react（React）
 │   ├── MarkdownContent.tsx     ← 实际的 Markdown 渲染器
 │   ├── markdown/               ← 内置分叉 react-markdown 中 React 的一半
 │   │                             (renderHastSubtree, <Markdown>)
-│   ├── typography/             ← 默认排版变体
+│   ├── typography/             ← DefaultTypography 外壳
 │   ├── blockMemo.ts            ← 块级缓存
 │   ├── AIMarkdownDocuments.tsx ← 跨 chunk 容器（注册表外层的 React 外壳）
 │   ├── crossChunkPlaceholders.tsx ← 占位符元素渲染器
@@ -395,7 +397,7 @@ packages/react-mantine/src/
     └── useMantineAIMarkdownMetadata.ts
 ```
 
-`packages/remark-mark-highlight` 是由 engine 引入、遵循独立语义化版本发布的 remark 插件包，是仓库内的第六个公开包。`packages/code-language-detector` 是由 react-mantine 引入、零依赖且遵循独立语义化版本发布的代码语言探测器，是第七个公开包。`packages/react/plugins` 仅属于 `@ai-markdown/react` 的一个导出子路径。
+`packages/remark-mark-highlight` 是由 engine 引入、遵循独立语义化版本发布的 remark 插件包，是仓库内的第六个公开包。`packages/code-language-detector` 是由 react-mantine 引入、零依赖且遵循独立语义化版本发布的代码语言探测器，是第七个公开包。`packages/styles` 是只含 CSS 的样式表包，属于统一版本发布，是第八个公开包；应用直接导入其中的文件，React、Vue 和 Mantine 包不附带这些文件。`packages/react/plugins` 仅属于 `@ai-markdown/react` 的一个导出子路径。
 
 Storybook 应用位于 `apps/storybook-{hub,react,vue}`，共享工具位于 `tooling/storybook-kit`。这些工作区、核心测试语料库、性能基准套件以及归档的原型代码均属于私有维护资产。关于按包过滤构建与测试的命令，请参阅 [开发命令速查](development-commands.md)。
 

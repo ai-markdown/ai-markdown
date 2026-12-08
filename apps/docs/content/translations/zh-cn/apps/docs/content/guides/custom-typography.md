@@ -1,6 +1,6 @@
-# React 自定义排版
+# 自定义排版
 
-`Typography`、`ExtraStyles` 以及变体相关 props 均为 React 专属 API。Vue 适配器使用其基础样式表、外层 class/style 属性透传以及元素插槽体系。参见 [Vue 指南](../reference/vue.md#minimal-component) 与 [安装配置](getting-started.md)。
+React 使用 `Typography` 和 `ExtraStyles`，Vue 使用 `:typography` 与 `:extra-styles`。两个适配器都会传入解析后的字号、排版变体和配色；Vue 外壳只接收自己声明为 prop 的那几项。
 
 `Typography` 插槽负责一个 Markdown 实例的外层呈现：根元素、字号、类名，以及外围的设计系统 Provider。当内置包装器无法表达你需要的结构时，可以替换它；如果只调整颜色、间距或标题字号，请先使用[设计 Token](design-tokens.md)，这样可以保留现有包装器和样式表。
 
@@ -10,19 +10,19 @@
 
 ## Typography 接口契约
 
-库导出的排版组件类型继承自 `PropsWithChildren`。除了 `children` 之外，它还提供了 `fontSize`、`variant`、`colorScheme` 和 `style`：
+在 React 中，排版组件类型继承自 `PropsWithChildren`。除了 `children` 之外，它还提供了 `fontSize`、`variant`、`colorScheme` 和 `style`：
 
 ```ts
 interface AIMarkdownTypographyProps {
   children?: React.ReactNode;
   fontSize: string; // 已解析的值（如 '0.9375rem'）
-  variant?: AIMarkdownVariant; // 'default' | string
-  colorScheme?: AIMarkdownColorScheme; // 'light' | 'dark' | string
+  variant: AIMarkdownVariant; // 'default' | string
+  colorScheme: AIMarkdownColorScheme; // 'light' | 'dark' | string
   style?: React.CSSProperties; // React 渲染器注入的 CSS 自定义属性
 }
 ```
 
-`style` prop 是**关键所在**。React 渲染器通过 `style` 注入 CSS 自定义属性（目前为 `--aim-font-size-root`，后续次版本可能增加更多）。你的排版组件**必须**把 `style` 合并到根元素上——否则引用 `var(--aim-font-size-root)` 的后代 CSS 规则（包括内置的 `default` 变体和全部设计 Token）会回退到继承值。
+如果正文复用共享尺寸变量，请将 `style` 合并到自定义根元素，使 `--aimd-font-size-root` 与当前实例的 `fontSize` 一致。排版组件也可以直接返回 `<>{children}</>`，由宿主负责正文样式。两种方式下，富组件都从上下文读取自己的主题。
 
 ```tsx
 import AIMarkdown, { type AIMarkdownTypographyComponent } from '@ai-markdown/react';
@@ -39,7 +39,28 @@ const MyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, color
 <AIMarkdown content={markdown} Typography={MyTypography} />;
 ```
 
-`fontSize` 之所以还作为单独的 prop 提供（它同时也以 `--aim-font-size-root` 的形式包含在 `style` 中），是因为大多数使用方希望直接在根元素上设置 `font-size`——而在 React 层面，平铺的 prop 比读取 CSS 自定义属性更顺手。
+`fontSize` 之所以还作为单独的 prop 提供（它同时也以 `--aimd-font-size-root` 的形式包含在 `style` 中），是因为大多数使用方希望直接在根元素上设置 `font-size`——而在 React 层面，平铺的 prop 比读取 CSS 自定义属性更顺手。
+
+在 Vue 中可定义如下单根组件 `ArticleShell.vue`。声明外壳要用的主题 prop（`fontSize`、`variant`、`colorScheme`），渲染器只传入已声明的项；没有 `props` 选项的函数式组件会收到全部三项。传入的 `class`、`style` 和行内 `--aimd-font-size-root` 自动透传到 article。多根外壳或设置了 `inheritAttrs: false` 的外壳，可将 `$attrs` 绑定到选定的元素上。默认插槽保留全部内容。
+
+```vue
+<script setup lang="ts">
+import type { AIMarkdownTypographyProps } from '@ai-markdown/vue';
+defineProps<AIMarkdownTypographyProps>();
+</script>
+
+<template>
+  <article :data-aimd-variant="variant" :data-aimd-color-scheme="colorScheme" :style="{ fontSize }">
+    <slot />
+  </article>
+</template>
+```
+
+```vue
+<AIMarkdown :content="content" :typography="ArticleShell" :extra-styles="QuoteScope" />
+```
+
+`QuoteScope` 在 article 内渲染默认插槽，也可以在 setup 中调用 `useAIMarkdownTheme()`。
 
 ---
 
@@ -116,37 +137,49 @@ const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, fontS
 
 <span id="multiple-variants-via-class-names"></span>
 
-## 通过类名实现多套排版变体
+<span id="multiple-variants-via-attributes"></span>
 
-内置的 `DefaultTypography` 将 `variant` 和 `colorScheme` 作为 CSS 类名直接挂载在 `<div className="aim-typography-root">` 上：
+## 通过属性实现多套排版变体
+
+`@ai-markdown/react` 导出的 `DefaultTypography` 将 `variant` 和 `colorScheme` 作为数据属性直接挂载在 `<div className="aimd-typography-root">` 上：
 
 ```html
-<div class="aim-typography-root default light" style="--aim-font-size-root: 0.9375rem">
+<div
+  class="aimd-typography-root"
+  data-aimd-variant="default"
+  data-aimd-color-scheme="light"
+  style="--aimd-font-size-root: 0.9375rem"
+>
   <!-- Markdown 内容 -->
 </div>
 ```
 
-你可以编写一个输出对应类名的排版组件，并配合针对不同类名的 CSS 规则，从而在应用中发布多套排版变体：
+你可以编写一个输出主题属性的排版组件，并配合针对不同属性值的 CSS 规则，从而在应用中发布多套排版变体：
 
 ```tsx
 const MultiVariantTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
-  <div className={`my-typo my-typo--${variant} my-typo--${colorScheme}`} style={{ fontSize, ...style }}>
+  <div
+    className="my-typo"
+    data-aimd-variant={variant}
+    data-aimd-color-scheme={colorScheme}
+    style={{ fontSize, ...style }}
+  >
     {children}
   </div>
 );
 ```
 
 ```css
-.my-typo--compact {
+.my-typo[data-aimd-variant='compact'] {
   line-height: 1.4;
 }
-.my-typo--compact h1 {
+.my-typo[data-aimd-variant='compact'] h1 {
   margin-block: 0.5em;
 }
-.my-typo--prose {
+.my-typo[data-aimd-variant='prose'] {
   line-height: 1.7;
 }
-.my-typo--prose h1 {
+.my-typo[data-aimd-variant='prose'] h1 {
   margin-block: 1.2em;
 }
 ```
@@ -186,6 +219,14 @@ const MyExtraStyles: AIMarkdownExtraStylesComponent = ({ children }) => (
 <AIMarkdown content={c} ExtraStyles={MyExtraStyles} />;
 ```
 
+在 Vue 中，传入 `:extra-styles="QuoteScope"`。`QuoteScope.vue` 可通过单个元素为插槽内容添加 CSS 作用域。
+
+```vue
+<template>
+  <div class="my-markdown-extra-scope"><slot /></div>
+</template>
+```
+
 ---
 
 <span id="mantine-extending-vs-replacing"></span>
@@ -195,7 +236,7 @@ const MyExtraStyles: AIMarkdownExtraStylesComponent = ({ children }) => (
 `@ai-markdown/react-mantine` 导出了以下两个组件：
 
 - `MantineAIMarkdownTypography`——带有 `w="100%"` 与 `fz={fontSize}` 的 Mantine `<Typography>` 容器
-- `MantineAIMDefaultExtraStyles`——渲染 `<div className="aim-mantine-extra-styles">`，用于激活该包基于 em 的 CSS 变量覆盖
+- `MantineAIMDefaultExtraStyles`——渲染 `<div className="aimd-mantine-extra-styles">`，用于激活该包基于 em 的 CSS 变量覆盖
 
 两者均已公开导出。你可以直接复用它们、在其外层再次包装、或者彻底将其替换：
 
@@ -222,7 +263,7 @@ const WrappedTypography: AIMarkdownTypographyComponent = (props) => (
 
 ### 遗漏展开 `style` prop
 
-这是编写自定义 Typography 时最常见的高频 Bug。渲染后的 Markdown 在包装器自身层级看起来正常，但内层子元素（KaTeX 数学公式、代码块、各级标题）全部回退到了系统默认继承值，原因在于 `var(--aim-font-size-root)` 解析成了 `<empty>`：
+只设置 CSS 的 `font-size` 时，依赖 `--aimd-font-size-root` 的正文规则会使用样式表或祖先提供的值。展开 `style` 可使这些规则使用当前实例的字号。
 
 ```tsx
 // ⚠️ 缺少 style 展开——后代元素的 CSS 变量不会生效。
@@ -267,7 +308,7 @@ function App() {
 const Broken: AIMarkdownTypographyComponent = (props) => <div {...props}>{props.children}</div>;
 
 const Explicit: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
-  <div style={{ fontSize, ...style }} data-variant={variant} data-color-scheme={colorScheme}>
+  <div style={{ fontSize, ...style }} data-aimd-variant={variant} data-aimd-color-scheme={colorScheme}>
     {children}
   </div>
 );
@@ -299,12 +340,14 @@ Typography root
 
 ## 在自定义包装器中复用官方默认样式表
 
-官方默认样式表以 `.aim-typography-root` 作为选择器基准，并在 `.default`、`.light` 和 `.dark` 等变体类名上声明变量。如果自定义包装器仅仅命名为 `.my-markdown`，并不会仅仅因为你导入了样式表就激活这些选择器规则。请保留库预期的类名，或者编写完整的自定义 CSS 规则：
+保留 `aimd-typography-root` 类即可使用默认的元素规则。变体和配色属性选择共享变量，合并行内 `style` 即可传递字号。自定义排版可以使用自己的元素规则。React 和 Vue 的内置富组件始终各自从主题上下文读取这三项。
 
 ```tsx
 const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
   <article
-    className={`aim-typography-root ${variant} ${colorScheme}`}
+    className="aimd-typography-root"
+    data-aimd-variant={variant}
+    data-aimd-color-scheme={colorScheme}
     aria-label="Assistant message"
     style={{ fontSize, ...style }}
   >
@@ -313,6 +356,6 @@ const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSiz
 );
 ```
 
-自定义变体名称仅会激活你自己编写的 CSS 规则，它不会凭空自动合成一套新的设计 Token 尺寸阶梯。同理，自定义配色方案字符串也需要配套提供对应的颜色样式规则。在验证自定义包装器时，请使用包含嵌套列表、内含代码块的引用块、标题内数学公式以及处于流式结尾阶段的综合测试用例；这些复杂场景能够精准暴露出纯文本测试中不易察觉的样式继承与子元素布局隐患。
+每个变体都使用共享的尺寸、间距和排版变量。在 `[data-aimd-variant='compact']` 或其他变体对应的选择器中，只需覆盖要调整的值。自定义配色方案字符串以浅色的颜色为底；在 `[data-aimd-color-scheme='<名称>']` 上覆盖不同的颜色即可。在验证自定义包装器时，请使用包含嵌套列表、内含代码块的引用块、标题内数学公式以及处于流式结尾阶段的综合测试用例；这些复杂场景能够精准暴露出纯文本测试中不易察觉的样式继承与子元素布局隐患。
 
 底层实现代码参考：[`defs.ts`](../../../../packages/react/src/defs.ts)、[`Default.tsx`](../../../../packages/react/src/components/typography/Default.tsx) 以及 [`index.tsx`](../../../../packages/react/src/index.tsx) 中的 `contentBody` 组合逻辑。

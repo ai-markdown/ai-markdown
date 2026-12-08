@@ -30,14 +30,14 @@ export const IMAGE_GALLERY_EXAMPLE = [
   '![Gallery photo three](https://picsum.photos/seed/ai-markdown-forest/480/320)',
 ].join('\n');
 
-/** A code block that fits under the collapsed height of 320px, and one that does not. */
+/** A code block that fits under the collapsed height (twenty times the font size), and one that does not. */
 export const CODE_EXPAND_COLLAPSE_EXAMPLE = [
   '## Expand and collapse',
-  'A short block. It fits under the 320px cap, so collapsing it changes nothing:',
+  'A short block. It fits under the collapsed height, twenty times the font size, so collapsing it changes nothing:',
   '```ts',
   'export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));',
   '```',
-  'A long block. Collapsing it cuts it to 320px and makes it scroll:',
+  'A long block. Collapsing it cuts it to twenty times the font size and makes it scroll:',
   '```ts',
   'interface RetryOptions {',
   '  /** Attempts before the last error is thrown. */',

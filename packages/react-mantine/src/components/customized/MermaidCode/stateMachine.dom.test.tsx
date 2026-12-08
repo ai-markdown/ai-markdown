@@ -84,10 +84,10 @@ const settle = async () => {
 };
 
 const diagram = (container: HTMLElement) => container.querySelector('[data-mock-diagram]');
-const errorText = (container: HTMLElement) => container.querySelector('.aim-mantine-mermaid-error')?.textContent;
+const errorText = (container: HTMLElement) => container.querySelector('.aimd-mantine-mermaid-error')?.textContent;
 /** The diagram host is hidden while the source tabs show. */
 const hostHidden = (container: HTMLElement) =>
-  (container.querySelector('.aim-mantine-mermaid-code') as HTMLElement).style.display === 'none';
+  (container.querySelector('.aimd-mantine-mermaid-code') as HTMLElement).style.display === 'none';
 
 describe('streaming edges', () => {
   test('rising edge: a new generation on the same instance shows its source, never an error, while the prefix fails', async () => {
@@ -184,7 +184,7 @@ describe('same-input skip', () => {
     await harness.update(<MantineAIMarkdown content={fence(BASE)} colorScheme="dark" />);
     await settle();
     expect(mermaidMock.renders).toEqual([src(BASE), src(BASE)]);
-    expect(container.querySelector('.aim-mantine-mermaid-code.dark')).not.toBeNull();
+    expect(container.querySelector('.aimd-mantine-mermaid-code.dark')).not.toBeNull();
   });
 });
 
@@ -199,7 +199,7 @@ describe('error tab', () => {
     const container = await harness.mount(<MantineAIMarkdown content={fence(BASE)} />, adapter);
     await settle();
     expect(container.textContent).toContain('Mermaid Render Error');
-    const status = container.querySelector('.aim-mantine-mermaid-error');
+    const status = container.querySelector('.aimd-mantine-mermaid-error');
     expect(status?.getAttribute('role')).toBe('status');
     expect(status?.textContent).toBe(message);
     // The message is a text node, not markup.
@@ -291,7 +291,7 @@ test('disabling diagrams keeps ordinary source without touching Mermaid', async 
     adapter
   );
   await settle();
-  expect(container.querySelector('.aim-mantine-mermaid-code')).toBeNull();
+  expect(container.querySelector('.aimd-mantine-mermaid-code')).toBeNull();
   expect(container.textContent).toContain('A-->B');
   expect(mermaidMock.renders).toEqual([]);
 });

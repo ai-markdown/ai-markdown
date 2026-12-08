@@ -4,8 +4,8 @@ import { test, expect } from 'playwright/test';
 
 const base = 'http://127.0.0.1:6108/preview/storybook/';
 const cases = [
-  ['react-introduction', 'react', 'introduction--docs', 'docs', '.aim-docs-code'],
-  ['vue-introduction', 'vue', 'introduction--docs', 'docs', '.aim-docs-code'],
+  ['react-introduction', 'react', 'introduction--docs', 'docs', '.aimd-docs-code'],
+  ['vue-introduction', 'vue', 'introduction--docs', 'docs', '.aimd-docs-code'],
   ['react-markdown', 'react', 'basics-markdown-basics--overview', 'story', '.task-list-item'],
   ['vue-markdown', 'vue', 'basics-markdown-basics--gfm', 'story', '.task-list-item'],
   ...['react', 'vue'].flatMap((framework) => [

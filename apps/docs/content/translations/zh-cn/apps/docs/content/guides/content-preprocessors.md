@@ -78,28 +78,40 @@ const PREPROCESSORS = [createRemendPreprocessor()];
 
 在 remend 识别并输出未完成图片标记的帧中，engine 会输出带有原始 `alt`、`data-status="generating"` 且没有 `src` 的 `img` 节点。React 和 Vue 默认显示带图片图标和 **Generating…** 文案的胶囊。行内图片语法完整后，图片组件会收到经过清洗的 `src`，表示生成中的属性随之消失，浏览器即可开始下载。
 
-胶囊的状态取决于 `streaming`。`streaming` 为 true 时，未完成的图片仍在生成。消息结束后它的 URL 不会再到达，因此内置渲染器把这张图片报告为失败：同一个胶囊改为显示错误图标和带 `alt` 的 `labels.loadFailed`，并带有 `role="alert"` 与 `data-status="error"`。只要内容还在到达就要传入 `streaming`；不传的话，图片在 URL 尚未完整的每一帧都会显示为失败。自定义图片组件在两种情况下收到的都是 `data-status="generating"`，由它根据自己读取的 `streaming` 决定（React 中是 `useAIMarkdownState().streaming`，Vue 中是 `streaming` prop）。
+胶囊的状态取决于 `streaming`。`streaming` 为 true 时，未完成的图片仍在生成。消息结束后它的 URL 不会再到达，因此胶囊消失，这张图片成为一张失败的图片。默认渲染器输出带 `alt`、没有 `src` 的普通 `<img>`，浏览器按加载失败的图片来呈现。富组件 `MarkdownImage` 显示处于失败状态的图片框，与加载失败的图片相同：错误图标、带 `alt` 的 `labels.loadFailed`，以及 `role="alert"`。只要内容还在到达就要传入 `streaming`；不传的话，图片在 URL 尚未完整的每一帧都会显示为失败。自定义图片组件在两种情况下收到的都是 `data-status="generating"`，由它根据自己读取的 `streaming` 决定（React 和 Vue 中都是 `useAIMarkdownState().streaming`；Vue 也会将它传给声明了 `streaming` prop 的组件）。
 
 以 `![alt]` 结尾的帧可能是合法的快捷引用。没有匹配的定义时，它显示为原文。含嵌套括号的地址也可能暂时显示为原文，例如 `![a](x(y)`，再收到一个 `)` 后才成为图片。引用式图片一旦获得合法定义就会收到 `src`，即使下一帧还会延长地址。
 
 自定义图片组件可以接管生成和完成两种图片状态。React 从图片 props 读取状态，Vue 从 `attrs` 读取。两者都可以使用 `@ai-markdown/core/components` 的 `isGeneratingImage` 判断状态，省去字符串比较。
 
 ```tsx
-import AIMarkdown, { type AIMarkdownCustomComponents, createRemendPreprocessor } from '@ai-markdown/react';
+import AIMarkdown, {
+  type AIMarkdownCustomComponents,
+  createRemendPreprocessor,
+  useAIMarkdownState,
+} from '@ai-markdown/react';
 
 const preprocessors = [createRemendPreprocessor()];
 const components: AIMarkdownCustomComponents = {
-  img: ({ node: _node, ...props }) =>
-    props['data-status'] === 'generating' ? (
+  img: function Image({ node: _node, ...props }) {
+    const { streaming } = useAIMarkdownState();
+    if (!('data-status' in props) || props['data-status'] !== 'generating') return <img {...props} />;
+    return streaming ? (
       <span role="status" data-aimd-cursor="deny">
         Generating…
       </span>
     ) : (
-      <img {...props} />
-    ),
+      <img alt={props.alt} />
+    );
+  },
 };
 
-<AIMarkdown content={streamed} contentPreprocessors={preprocessors} customComponents={components} />;
+<AIMarkdown
+  content={streamed}
+  streaming={pending}
+  contentPreprocessors={preprocessors}
+  customComponents={components}
+/>;
 ```
 
 在 Vue 中，可通过组件的 `attrs` 读取状态。
@@ -107,29 +119,37 @@ const components: AIMarkdownCustomComponents = {
 ```vue
 <script setup>
 import { defineComponent, h } from 'vue';
-import { AIMarkdown, createRemendPreprocessor } from '@ai-markdown/vue';
+import { AIMarkdown, createRemendPreprocessor, useAIMarkdownState } from '@ai-markdown/vue';
 
-defineProps({ streamed: String });
+defineProps({ streamed: String, pending: Boolean });
 const preprocessors = [createRemendPreprocessor()];
 const components = {
   img: defineComponent({
     inheritAttrs: false,
     setup(_, { attrs }) {
-      return () =>
-        attrs['data-status'] === 'generating'
+      const state = useAIMarkdownState();
+      return () => {
+        if (attrs['data-status'] !== 'generating') return h('img', attrs);
+        return state.streaming
           ? h('span', { role: 'status', 'data-aimd-cursor': 'deny' }, 'Generating…')
-          : h('img', attrs);
+          : h('img', { alt: attrs.alt });
+      };
     },
   }),
 };
 </script>
 
 <template>
-  <AIMarkdown :content="streamed" :content-preprocessors="preprocessors" :components="components" />
+  <AIMarkdown
+    :content="streamed"
+    :streaming="pending"
+    :content-preprocessors="preprocessors"
+    :components="components"
+  />
 </template>
 ```
 
-如需内置的加载中和加载失败反馈，从适配器的 `/components/image` 入口注册 `MarkdownImage`，并导入 `/components/styles.css`。要翻译胶囊上的文案，可以把 `createMarkdownImage({ labels: { generating: '生成中…' } })` 注册为图片组件。它的 `placeholder` 图标选项在生成阶段同样生效。富组件在 SSR 时会输出 `.aimd-image[data-status="generating"]`。默认胶囊的类名是 `.aimd-image-generating`，由适配器自带的样式提供外观。
+如需内置的加载中和加载失败反馈，从适配器的 `/components/image` 入口注册 `MarkdownImage`，并导入 `@ai-markdown/styles/components/image.css`。要翻译胶囊上的文案，可以把 `createMarkdownImage({ labels: { generating: '生成中…' } })` 注册为图片组件。它的 `placeholder` 图标选项在生成阶段同样生效。两种渲染器的胶囊类名都是 `.aimd-image-generating`，SSR 时就会输出，外观由 `@ai-markdown/styles/image-generating.css` 提供，`@ai-markdown/styles/markdown.css`、`@ai-markdown/styles/components/image.css` 以及 Mantine 的 `styles.css` 都包含它。
 
 这个标记以 `data-status` 属性的形式通过清洗器。如果 `sanitizeSchema` 不是用 `extendSanitizeSchema` 派生的，或者替换了 `img` 的白名单，该属性就会被移除，未完成的帧会渲染出一个没有 `src` 的 `img`。
 

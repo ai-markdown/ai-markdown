@@ -57,6 +57,17 @@ describe('useAIMarkdownMetadata extended generic (wrapper-hook pattern)', () => 
     expect(html).toContain('data-testid="userId"></span>');
     expect(html).toContain('data-testid="role"></span>');
   });
+
+  test('throws outside the renderer, like the other hooks', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(() => renderToString(<MetadataProbe />)).toThrow(
+        'useAIMarkdownMetadata must be used within an <AIMarkdown /> component.'
+      );
+    } finally {
+      error.mockRestore();
+    }
+  });
 });
 
 // ── documentId resolution (single descent point in the provider) ─────────────

@@ -23,16 +23,16 @@
 
 ## 流式渲染
 
-| 任务                                | 指南                                                | 适用范围 |
-| ----------------------------------- | --------------------------------------------------- | -------- |
-| 理解累积输入、完成与取消机制        | [流式输入](streaming-input.md)                      | 全部     |
-| 构建随 Token 到达即时渲染的对话视图 | [React 流式聊天](streaming-chat-example.md)         | React    |
-| 平滑处理突发到达的 Token            | [React 平滑流式输出](smooth-streaming.md)           | React    |
-| 在流式边缘显示光标                  | [React 流式光标](streaming-cursor.md)               | React    |
-| 在 Vue 组件中流式渲染               | [Vue 流式渲染](vue-streaming.md)                    | Vue      |
-| 将逻辑文档拆分为共享引用的多个章节  | [文档与引用](documents-and-references.md)           | 全部     |
-| 在 React chunk 之间协调脚注与链接   | [React 文档与引用协调](cross-chunk-coordination.md) | React    |
-| 在 Vue chunk 之间协调脚注与链接     | [Vue 文档与引用](vue-documents.md)                  | Vue      |
+| 任务                                | 指南                                                | 适用范围    |
+| ----------------------------------- | --------------------------------------------------- | ----------- |
+| 理解累积输入、完成与取消机制        | [流式输入](streaming-input.md)                      | 全部        |
+| 构建随 Token 到达即时渲染的对话视图 | [React 流式聊天](streaming-chat-example.md)         | React       |
+| 平滑处理突发到达的 Token            | [React 平滑流式输出](smooth-streaming.md)           | React       |
+| 在流式边缘显示光标                  | [流式光标](streaming-cursor.md)                     | React / Vue |
+| 在 Vue 组件中流式渲染               | [Vue 流式渲染](vue-streaming.md)                    | Vue         |
+| 将逻辑文档拆分为共享引用的多个章节  | [文档与引用](documents-and-references.md)           | 全部        |
+| 在 React chunk 之间协调脚注与链接   | [React 文档与引用协调](cross-chunk-coordination.md) | React       |
+| 在 Vue chunk 之间协调脚注与链接     | [Vue 文档与引用](vue-documents.md)                  | Vue         |
 
 <span id="content-and-styling"></span>
 
@@ -47,8 +47,8 @@
 | 在解析前转换源文本                      | [内容预处理器](content-preprocessors.md)         | 全部                |
 | 配置 URL 与 HTML 安全策略               | [URL 清洗与安全策略](url-sanitization.md)        | 全部                |
 | 用自己的组件替换渲染出的元素            | [React 自定义组件](custom-components.md)         | React               |
-| 替换排版容器                            | [React 自定义排版](custom-typography.md)         | React               |
-| 通过 CSS 变量调整间距、颜色与字体       | [React CSS 设计 Token](design-tokens.md)         | React               |
+| 替换排版容器                            | [自定义排版](custom-typography.md)               | React / Vue         |
+| 通过 CSS 变量调整间距、颜色与字体       | [CSS 设计 Token](design-tokens.md)               | React / Vue         |
 | 在 Vue 中自定义渲染与样式               | [Vue 自定义渲染与样式定制](vue-customization.md) | Vue                 |
 | 在浏览器中试用自己的 Markdown           | [交互示例与 Playground](../examples.md)          | 全部                |
 

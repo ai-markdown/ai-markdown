@@ -2,7 +2,7 @@ import { docsLink } from '@ai-markdown/storybook-kit/common/docsLinks';
 import React, { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import AIMarkdown, { AIMarkdownDocuments, AIMarkdownStreamingCursor, useDocumentSmoothStream } from '../../src/index';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import { useStoryColorScheme, PAGE_PALETTE } from '@ai-markdown/storybook-kit/react/colorScheme';
 import { ThemedReplayButton } from '@ai-markdown/storybook-kit/react/streaming';
 import { getStreamingTheme } from '@ai-markdown/storybook-kit/react/theme';

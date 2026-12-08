@@ -17,16 +17,16 @@ Once the first render works, [Configure rendering](configuration.md) explains wh
 
 ## Streaming
 
-| Task                                                         | Guide                                                         | Applies to |
-| ------------------------------------------------------------ | ------------------------------------------------------------- | ---------- |
-| Understand accumulated input, completion and cancellation    | [Streaming input](streaming-input.md)                         | All        |
-| Build a chat view that renders tokens as they arrive         | [React streaming chat](streaming-chat-example.md)             | React      |
-| Smooth out bursty token delivery                             | [React smooth streaming](smooth-streaming.md)                 | React      |
-| Show a cursor at the streaming edge                          | [React streaming cursor](streaming-cursor.md)                 | React      |
-| Stream into a Vue component                                  | [Vue streaming](vue-streaming.md)                             | Vue        |
-| Split a logical document into sections that share references | [Documents and references](documents-and-references.md)       | All        |
-| Coordinate footnotes and links across React chunks           | [React documents and references](cross-chunk-coordination.md) | React      |
-| Coordinate footnotes and links across Vue chunks             | [Vue documents and references](vue-documents.md)              | Vue        |
+| Task                                                         | Guide                                                         | Applies to  |
+| ------------------------------------------------------------ | ------------------------------------------------------------- | ----------- |
+| Understand accumulated input, completion and cancellation    | [Streaming input](streaming-input.md)                         | All         |
+| Build a chat view that renders tokens as they arrive         | [React streaming chat](streaming-chat-example.md)             | React       |
+| Smooth out bursty token delivery                             | [React smooth streaming](smooth-streaming.md)                 | React       |
+| Show a cursor at the streaming edge                          | [Streaming cursor](streaming-cursor.md)                       | React / Vue |
+| Stream into a Vue component                                  | [Vue streaming](vue-streaming.md)                             | Vue         |
+| Split a logical document into sections that share references | [Documents and references](documents-and-references.md)       | All         |
+| Coordinate footnotes and links across React chunks           | [React documents and references](cross-chunk-coordination.md) | React       |
+| Coordinate footnotes and links across Vue chunks             | [Vue documents and references](vue-documents.md)              | Vue         |
 
 ## Content and styling
 
@@ -39,8 +39,8 @@ Once the first render works, [Configure rendering](configuration.md) explains wh
 | Transform the source before parsing                | [Content preprocessors](content-preprocessors.md)        | All                 |
 | Configure URL and HTML policies                    | [URL sanitization](url-sanitization.md)                  | All                 |
 | Replace rendered elements with your own components | [React custom components](custom-components.md)          | React               |
-| Swap the typography container                      | [React custom typography](custom-typography.md)          | React               |
-| Theme spacing, colors and fonts with CSS variables | [React CSS tokens](design-tokens.md)                     | React               |
+| Swap the typography container                      | [Custom typography](custom-typography.md)                | React / Vue         |
+| Theme spacing, colors and fonts with CSS variables | [CSS tokens](design-tokens.md)                           | React / Vue         |
 | Customize rendering and styles in Vue              | [Vue custom rendering and styling](vue-customization.md) | Vue                 |
 | Try your own Markdown in the browser               | [Examples and playgrounds](../examples.md)               | All                 |
 

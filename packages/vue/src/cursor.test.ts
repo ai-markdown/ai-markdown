@@ -7,8 +7,9 @@
 // here; the branch a measurement took is read from whether it reached
 // `document.createRange` and on which text node.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp, h, type App } from 'vue';
-import { AIMarkdownStreamingCursor } from './cursor';
+import { expectIndicator } from '../../../tests/cursor/indicator';
+import { createApp, defineComponent, h, nextTick, type App } from 'vue';
+import { AIMarkdown, AIMarkdownStreamingCursor, type AIMarkdownStreamingIndicatorProps } from './index';
 
 type Callback = (...args: unknown[]) => void;
 /** Every observer the cursor constructs, with its callback and spies. */
@@ -71,23 +72,209 @@ function mount(children: () => ReturnType<typeof h>[]): { app: App; root: HTMLEl
   const host = document.createElement('div');
   document.body.appendChild(host);
   const app = createApp({
-    render: () =>
-      h('div', { class: 'aimd-vue', style: { position: 'relative' } }, [...children(), h(AIMarkdownStreamingCursor)]),
+    render: () => h('article', [...children(), h(AIMarkdownStreamingCursor)]),
   });
   app.mount(host);
   const root = host.firstElementChild as HTMLElement;
-  const marker = root.querySelector<HTMLElement>('.aimd-vue-cursor')!;
+  const marker = root.querySelector<HTMLElement>('[data-aimd-streaming-cursor]')!;
   return { app, root, marker };
 }
+/** The indicator is mounted exactly while the cursor has a place to show. */
+const shown = (marker: HTMLElement) => marker.firstElementChild!.childElementCount > 0;
 const tail = (kind: string, extra: Record<string, string> = {}) =>
   h('span', { 'data-aimd-tail-kind': kind, 'data-aimd-clobber-prefix': 'doc-', style: { display: 'none' }, ...extra });
 
+/** The text the cursor was measured against, or null when it stayed hidden. */
+const anchor = (children: ReturnType<typeof h>[]) => {
+  const { app } = mount(() => children);
+  const range = vi.spyOn(document, 'createRange');
+  runFrames();
+  const measured = range.mock.results.at(-1)?.value as Range | undefined;
+  const anchored = measured?.startContainer.textContent ?? null;
+  range.mockRestore();
+  app.unmount();
+  return anchored;
+};
+
 describe('AIMarkdownStreamingCursor', () => {
+  it('renders the shared dot and ring and resets the stall clock only for content mutations', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+    Object.defineProperty(Range.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => [new DOMRect(10, 20, 8, 20)],
+    });
+    const { app, root, marker } = mount(() => [h('p', 'hello')]);
+    try {
+      runFrames();
+      await nextTick();
+      expect(shown(marker)).toBe(true);
+      expectIndicator(marker, 'streaming');
+      vi.advanceTimersByTime(4999);
+      observers[0].callback([{ target: marker.firstElementChild }]);
+      observers[1].callback([]);
+      runFrames();
+      vi.advanceTimersByTime(1);
+      await nextTick();
+      expect(shown(marker)).toBe(true);
+      expectIndicator(marker, 'stalled');
+      observers[0].callback([{ target: root.querySelector('p')! }]);
+      await nextTick();
+      expect(shown(marker)).toBe(true);
+      expectIndicator(marker, 'streaming');
+    } finally {
+      app.unmount();
+      expect(vi.getTimerCount()).toBe(0);
+      vi.useRealTimers();
+    }
+  });
+  it('starts a fresh stall window when a resize reveals the indicator', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+    let visible = true;
+    Object.defineProperty(Range.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => (visible ? [new DOMRect(10, 20, 8, 20)] : []),
+    });
+    const { app, marker } = mount(() => [h('p', 'hello')]);
+    const resize = async () => {
+      observers[1].callback([]);
+      runFrames();
+      await nextTick();
+    };
+    try {
+      await resize();
+      expectIndicator(marker, 'streaming');
+      visible = false;
+      await resize();
+      expect(shown(marker)).toBe(false);
+      vi.advanceTimersByTime(6000);
+      visible = true;
+      await resize();
+      vi.advanceTimersByTime(4999);
+      await nextTick();
+      expectIndicator(marker, 'streaming');
+      vi.advanceTimersByTime(1);
+      await nextTick();
+      expectIndicator(marker, 'stalled');
+    } finally {
+      app.unmount();
+      vi.useRealTimers();
+    }
+  });
+  it('positions the holder relative to its own wrapper under an unpositioned custom shell', async () => {
+    Object.defineProperty(Range.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => [new DOMRect(20, 40, 8, 16)],
+    });
+    const typography = defineComponent({
+      props: ['fontSize', 'variant', 'colorScheme'],
+      setup:
+        (_, { slots }) =>
+        () =>
+          h('article', slots.default?.()),
+    });
+    const host = document.createElement('div');
+    const app = createApp(AIMarkdown, {
+      content: 'Hello',
+      typography,
+      streaming: true,
+      streamingCursor: AIMarkdownStreamingCursor,
+    });
+    app.mount(host);
+    try {
+      const shell = host.querySelector('article')!;
+      const wrapper = shell.querySelector<HTMLElement>('[data-aimd-streaming-cursor]')!;
+      vi.spyOn(wrapper, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 100, 240, 0));
+      runFrames();
+      await nextTick();
+      const holder = wrapper.firstElementChild as HTMLElement;
+      expect(shell.style.position).toBe('');
+      expect(wrapper.style.position).toBe('relative');
+      expect(wrapper.style.height).toBe('0px');
+      expect(holder.style.position).toBe('absolute');
+      expect(holder.style.transform).toBe('translate(22px, -60px)');
+    } finally {
+      app.unmount();
+    }
+  });
+  it('supplies the measured character and mutation clock to a bound custom indicator', async () => {
+    let characterWidth = 8;
+    Object.defineProperty(Range.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => [new DOMRect(10, 20, characterWidth, 20)],
+    });
+    const now = vi.spyOn(performance, 'now').mockReturnValue(100);
+    const Bar = defineComponent(
+      (props: AIMarkdownStreamingIndicatorProps) => () =>
+        h('i', `${props.width}/${props.height}/${props.lastMutationAt}`),
+      { props: ['width', 'height', 'lastMutationAt'] }
+    );
+    const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStreamingCursor, { indicator: Bar }) });
+    const host = document.createElement('div');
+    const app = createApp(AIMarkdown, { content: 'hello', streaming: true, streamingCursor: BarCursor });
+    app.mount(host);
+    try {
+      runFrames();
+      await nextTick();
+      const bar = host.querySelector('i')!;
+      expect(bar.textContent).toBe('8/20/100');
+      now.mockReturnValue(200);
+      characterWidth = 12;
+      observers[1].callback([]);
+      runFrames();
+      await nextTick();
+      expect(bar.textContent).toBe('12/20/100');
+      observers[0].callback([{ target: host.querySelector('p')! }]);
+      runFrames();
+      await nextTick();
+      expect(bar.textContent).toBe('12/20/200');
+    } finally {
+      app.unmount();
+    }
+  });
+  it('unmounts the indicator when the tail stops being text, and keeps it through a restyled re-render', async () => {
+    let rect = new DOMRect(10, 20, 8, 20);
+    Object.defineProperty(Range.prototype, 'getClientRects', { configurable: true, value: () => [rect] });
+    const code = { on: false };
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const app = createApp({
+      render: () =>
+        h('article', [
+          h('p', 'hello'),
+          ...(code.on ? [h('pre', 'code')] : []),
+          // A caller's style merges into the shell's on every render.
+          h(AIMarkdownStreamingCursor, { style: { color: 'red' } }),
+        ]),
+    });
+    const instance = app.mount(host);
+    const marker = host.querySelector<HTMLElement>('[data-aimd-streaming-cursor]')!;
+    try {
+      runFrames();
+      await nextTick();
+      expect(shown(marker)).toBe(true);
+      // A taller line re-renders the shell; nothing may hide it again.
+      rect = new DOMRect(10, 60, 8, 32);
+      observers[0].callback([{ target: host.querySelector('p')! }]);
+      runFrames();
+      await nextTick();
+      expect(shown(marker)).toBe(true);
+      expect(marker.style.visibility).toBe('');
+      code.on = true;
+      instance.$forceUpdate();
+      await nextTick();
+      observers[0].callback([{ target: host.querySelector('article')! }]);
+      runFrames();
+      await nextTick();
+      expect(shown(marker)).toBe(false);
+    } finally {
+      app.unmount();
+    }
+  });
   it('observes its parent on mount and measures on the next frame', () => {
     const { app, root, marker } = mount(() => [h('p', 'hello')]);
     expect(marker.parentElement).toBe(root);
     expect(marker.getAttribute('aria-hidden')).toBe('true');
-    expect(marker.style.visibility).toBe('hidden');
+    expect(shown(marker)).toBe(false);
     const [mutation, resize] = observers;
     expect(mutation.kind).toBe('mutation');
     expect(mutation.observe).toHaveBeenCalledWith(root, { childList: true, characterData: true, subtree: true });
@@ -117,7 +304,7 @@ describe('AIMarkdownStreamingCursor', () => {
     const range = vi.spyOn(document, 'createRange');
     runFrames();
     expect(range).not.toHaveBeenCalled();
-    expect(marker.style.visibility).toBe('hidden');
+    expect(shown(marker)).toBe(false);
     app.unmount();
   });
   it('follows a footnote-definition tail into the matching footer item, or nowhere', () => {
@@ -170,26 +357,24 @@ describe('AIMarkdownStreamingCursor', () => {
       const range = vi.spyOn(document, 'createRange');
       runFrames();
       expect(range).not.toHaveBeenCalled();
-      expect(marker.style.visibility).toBe('hidden');
+      expect(shown(marker)).toBe(false);
       range.mockRestore();
       app.unmount();
     }
   });
+  it('anchors to text streaming into a table cell', () => {
+    const table = h('table', [h('tbody', [h('tr', [h('td', 'first'), h('td', 'tail')])])]);
+    expect(anchor([table])).toBe('tail');
+  });
+
+  it('enters a div only when it allows the cursor', () => {
+    expect(anchor([h('div', 'tail')])).toBeNull();
+    expect(anchor([h('div', { 'data-aimd-cursor': 'allow' }, 'tail')])).toBe('tail');
+  });
+
   it('lets an element declare whether the walk may enter it', () => {
     const allow = { 'data-aimd-cursor': 'allow' };
     const deny = { 'data-aimd-cursor': 'deny' };
-    /** The text the cursor was measured against, or null when it stayed hidden. */
-    const anchor = (children: ReturnType<typeof h>[]) => {
-      const { app } = mount(() => children);
-      const range = vi.spyOn(document, 'createRange');
-      runFrames();
-      const measured = range.mock.results.at(-1)?.value as Range | undefined;
-      const anchored = measured?.startContainer.textContent ?? null;
-      range.mockRestore();
-      app.unmount();
-      return anchored;
-    };
-
     // allow: a tag outside the list holds prose.
     expect(anchor([h('section', [h('p', 'prose')])])).toBeNull();
     expect(anchor([h('section', allow, [h('p', 'prose')])])).toBe('prose');

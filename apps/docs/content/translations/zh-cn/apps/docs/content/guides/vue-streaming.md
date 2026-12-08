@@ -9,8 +9,8 @@
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
 
 const content = ref('');
 const streaming = ref(false);
@@ -33,11 +33,11 @@ function finish() {
 </script>
 
 <template>
-  <AIMarkdown :content="content" :streaming="streaming" />
+  <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="AIMarkdownStreamingCursor" />
 </template>
 ```
 
-`streaming` 控制忙碌状态和光标呈现，不是增量解析开关；客户端的 `incrementalParse` 默认已为 `true`。渲染数学时，还需按接入指南导入 KaTeX 样式。
+`streaming` 控制光标显示，并通过 `useAIMarkdownState()` 和 `streaming` prop 传给组件。库不会设置 `aria-busy`，请在自己的消息容器上标注。它不是增量解析开关；客户端的 `incrementalParse` 默认已为 `true`。渲染数学时，还需按接入指南导入 KaTeX 样式。
 
 <span id="smooth-the-visible-output"></span>
 
@@ -48,8 +48,8 @@ function finish() {
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { AIMarkdownSmoothStream } from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
 
 const content = ref('');
 const streaming = ref(true);
@@ -57,7 +57,12 @@ const streaming = ref(true);
 </script>
 
 <template>
-  <AIMarkdownSmoothStream :content="content" :streaming="streaming" pacing="balanced" />
+  <AIMarkdownSmoothStream
+    :content="content"
+    :streaming="streaming"
+    :streaming-cursor="AIMarkdownStreamingCursor"
+    pacing="balanced"
+  />
 </template>
 ```
 
@@ -74,8 +79,8 @@ const streaming = ref(true);
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import AIMarkdown, { useSmoothStream } from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import AIMarkdown, { AIMarkdownStreamingCursor, useSmoothStream } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
 
 const source = ref('');
 const producing = ref(true);
@@ -87,7 +92,7 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 </script>
 
 <template>
-  <AIMarkdown :content="content" :streaming="streaming" />
+  <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="AIMarkdownStreamingCursor" />
   <button type="button" @click="flush">Reveal available text</button>
 </template>
 ```
@@ -108,7 +113,9 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 
 ## 定制光标
 
-Vue 在流式状态下默认启用光标。使用 `:streaming-cursor="false"` 关闭，或通过 `cursor` 插槽定制。默认动画遵循减少动态效果的系统偏好。代码、数学、图片以及不受支持的尾部会隐藏测量光标，不会将它放到前面的段落上；未完成的图片与已完成的图片一样隐藏光标。你自己的组件可以[声明光标能否进入它](../reference/vue.md#cursor-behavior)。
+React 和 Vue 的流式光标都需要显式启用。在 Vue 中传入 `:streaming-cursor="AIMarkdownStreamingCursor"`，即可在流式渲染期间显示默认指示器。即使不导入 `@ai-markdown/styles/markdown.css` 或 `@ai-markdown/styles/cursor.css`，圆点和停顿时的圆环也会静态显示。导入任一样式表即可启用动画。默认动画遵循减少动态效果的系统偏好。代码、数学、图片以及不受支持的尾部会隐藏测量光标，不会将它放到前面的段落上；未完成的图片与已完成的图片一样隐藏光标。你自己的组件可以[声明光标能否进入它](../reference/vue.md#cursor-behavior)。
+
+要替换外观，可将自己的指示器传给定位组件的 `indicator` prop，再通过 `streamingCursor` 传入绑定好的组件。参见[自定义指示器](streaming-cursor.md#custom-indicators)。
 
 `waiting` 插槽用于文档轮流呈现：只有位于 `AIMarkdownDocuments` 内、且前面的平滑参与者尚未完成时才显示。独立平滑组件不会等待其他消息。
 

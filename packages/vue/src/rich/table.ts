@@ -1,3 +1,5 @@
+import { useAIMarkdownTheme } from '../context';
+import { themeAttributes } from '../themeAttributes';
 import type { DefineComponent } from 'vue';
 import type { MarkdownComponentProps } from './types';
 import { computed, defineComponent, h, ref, type PropType } from 'vue';
@@ -16,12 +18,15 @@ export interface MarkdownTableOptions {
   labels?: LabelsOption<TableLabels> | undefined;
 }
 /** Configure once, then register the result directly as components.table. */
-export function createMarkdownTable(options: MarkdownTableOptions = {}): DefineComponent<MarkdownComponentProps> {
+export function createMarkdownTable(
+  options: MarkdownTableOptions = {}
+): DefineComponent<Pick<MarkdownComponentProps, 'node'>> {
   return defineComponent({
     name: 'MarkdownTable',
     inheritAttrs: false,
-    props: { node: Object as PropType<Element>, streaming: Boolean, metadata: null },
+    props: { node: Object as PropType<Element> },
     setup(props, { attrs, slots }) {
+      const theme = useAIMarkdownTheme();
       const projection = computed(() => projectTable(props.node)),
         feedback = ref<'' | 'copied' | 'copyFailed'>('');
       const copy = async () => {
@@ -49,7 +54,7 @@ export function createMarkdownTable(options: MarkdownTableOptions = {}): DefineC
       return () => {
         const labels = resolveLabels(defaultTableLabels, options.labels);
         const refusal = projection.value.reason && labels[projection.value.reason];
-        return h('div', { class: 'aimd-table' }, [
+        return h('div', { class: 'aimd-table', ...themeAttributes(theme) }, [
           h('div', { class: 'aimd-toolbar', role: 'group', 'aria-label': labels.actions }, [
             h(
               'button',
@@ -69,6 +74,6 @@ export function createMarkdownTable(options: MarkdownTableOptions = {}): DefineC
         ]);
       };
     },
-  }) as DefineComponent<MarkdownComponentProps>;
+  }) as DefineComponent<Pick<MarkdownComponentProps, 'node'>>;
 }
 export const MarkdownTable = createMarkdownTable();

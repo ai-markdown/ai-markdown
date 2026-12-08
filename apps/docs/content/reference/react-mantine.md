@@ -24,8 +24,9 @@ All React adapter features (GFM, LaTeX math, CJK support, streaming, metadata co
 | [`@ai-markdown/core`](https://www.npmjs.com/package/@ai-markdown/core)                                     | Framework-independent sessions, block planning, contributions and smooth coordination                                                                         | Release train; exact engine dependency                    |
 | [`@ai-markdown/react`](https://www.npmjs.com/package/@ai-markdown/react)                                   | The React renderer — `<AIMarkdown>`, `<AIMarkdownSmoothStream>`, `<AIMarkdownDocuments>`, hooks, providers                                                    | Release train                                             |
 | [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 renderer — components, scoped slots, SSR/hydration and smooth composables                                                                             | Release train; exact core and engine dependencies         |
-| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI bindings — themed typography, code-highlight tabs, Mermaid, color-scheme wiring                                                                    | Release train; compatible React 3.x peer                  |
+| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI bindings — themed typography, code-highlight tabs, Mermaid, color-scheme wiring                                                                    | Release train; same-version React peer                    |
 | [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | Framework-agnostic engine — incremental parsing, LaTeX preprocessing, plugin pipeline, cross-chunk registry                                                   | Release train; pinned exactly by shared core and adapters |
+| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | Framework-independent stylesheets — design tokens, default typography, rich-component look; installed by applications that import them                        | Release train                                             |
 | [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | remark plugin for `==mark==` highlight syntax                                                                                                                 | Independent semver                                        |
 | [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | Heuristic language detection for unlabelled code blocks, and fence language names mapped to Shiki or highlight.js names; a regular dependency of this package | Independent semver                                        |
 
@@ -38,7 +39,7 @@ All React adapter features (GFM, LaTeX math, CJK support, streaming, metadata co
 | React          | ^19.0.0                                                                                                  |
 | Node           | `>=22.12.0` (`engines.node`)                                                                             |
 | Module formats | ESM and CJS with types; the compiled stylesheet is exported as `@ai-markdown/react-mantine/styles.css`   |
-| React adapter  | [Peer range below](#peer-dependencies); upgrade both packages together                                   |
+| React adapter  | [The same version](#peer-dependencies); upgrade both packages together                                   |
 
 ## Installation
 
@@ -67,7 +68,7 @@ Mantine builds on the React adapter, which stays a peer. It depends directly on 
 {
   "react": "^19.0.0",
   "react-dom": "^19.0.0",
-  "@ai-markdown/react": "^3.7.0",
+  "@ai-markdown/react": "3.8.0",
   "@mantine/core": "^9.0.0",
   "@mantine/code-highlight": "^9.0.0",
   "highlight.js": "^11.11.2",
@@ -94,6 +95,8 @@ import '@ai-markdown/react-mantine/styles.css';
 // KaTeX styles (required for LaTeX math rendering)
 import 'katex/dist/katex.min.css';
 ```
+
+When you register the rich components from `@ai-markdown/react-mantine/components`, also install `@ai-markdown/styles` and import `@ai-markdown/styles/components.css` for the neutral look of the image and table; see [rich components](../guides/rich-components.md#mantine-and-styling).
 
 ## Quick Start
 
@@ -227,19 +230,19 @@ function MyComponent() {
 
 ### `MantineAIMarkdownTypography`
 
-Default typography wrapper. Renders Mantine's `<Typography>` with `w="100%"` and `fz={fontSize}`, so all rendered markdown inherits the active theme's font family, line height, and color tokens. Receives the `style` prop carrying the React adapter's CSS custom properties (`--aim-font-size-root`) and forwards it onto the Mantine root.
+Default typography wrapper. Renders Mantine's `<Typography>` with `w="100%"` and `fz={fontSize}`, so all rendered markdown inherits the active theme's font family, line height, and color tokens. Receives the `style` prop carrying the React adapter's CSS custom properties (`--aimd-font-size-root`) and forwards it onto the Mantine root.
 
 Replace it via the `Typography` prop when you need different theming, but consider extending rather than replacing -- the wrapper is intentionally minimal.
 
 ### `MantineAIMDefaultExtraStyles`
 
-Default `ExtraStyles` wrapper. Renders a `<div className="aim-mantine-extra-styles">` that activates the package's scoped CSS overrides:
+Default `ExtraStyles` wrapper. Renders a `<div className="aimd-mantine-extra-styles">` that activates the package's scoped CSS overrides:
 
 - Mantine spacing and font-size CSS custom properties switched to relative `em` units (consistent scaling at any base font size)
 - Heading, list, paragraph, blockquote, and inline-code spacing tuned for AI-generated markdown
 - Definition list layout
 
-Activated by importing `@ai-markdown/react-mantine/styles.css` in your app entry. Pass a custom `ExtraStyles` prop to bypass these defaults.
+Import `@ai-markdown/react-mantine/styles.css` in your app entry. Pass a custom `ExtraStyles` prop to replace the typography styles wrapper. The stylesheet also includes the streaming cursor animation and generating-image chip styles.
 
 ## Code Block Rendering
 
@@ -347,7 +350,7 @@ See [apps/docs/content/guides/smooth-streaming.md](https://ai-markdown.github.io
 <MantineAIMarkdown>
   └─ wraps <AIMarkdown> with Mantine defaults:
        Typography          = MantineAIMarkdownTypography      (Mantine <Typography>)
-       ExtraStyles         = MantineAIMDefaultExtraStyles     (aim-mantine-extra-styles scope)
+       ExtraStyles         = MantineAIMDefaultExtraStyles     (aimd-mantine-extra-styles scope)
        customComponents.pre = MantineAIMPreCode               (CodeHighlight + Mermaid + JSON pretty-print)
        colorScheme         = provider scheme / system query    (when not overridden)
 ```
@@ -407,7 +410,7 @@ Everything below applies unchanged through `<MantineAIMarkdown>`; the mantine-sp
 | [Streaming cursor](https://ai-markdown.github.io/docs/guides/streaming-cursor/)                                                                                                                                                                   | The overlay cursor that tracks the streaming tail                                        |
 | [Cross-chunk coordination](https://ai-markdown.github.io/docs/guides/cross-chunk-coordination/)                                                                                                                                                   | `<AIMarkdownDocuments>`, footnotes and link references across chunks, the registry       |
 | [URL sanitization & custom schemes](https://ai-markdown.github.io/docs/guides/url-sanitization/)                                                                                                                                                  | The two-gate model, `urlTransform`, `extendSanitizeSchema`                               |
-| [Custom components](https://ai-markdown.github.io/docs/guides/custom-components/) · [Custom typography](https://ai-markdown.github.io/docs/guides/custom-typography/) · [Design tokens](https://ai-markdown.github.io/docs/guides/design-tokens/) | Swapping renderers, theming, the `--aim-*` variables                                     |
+| [Custom components](https://ai-markdown.github.io/docs/guides/custom-components/) · [Custom typography](https://ai-markdown.github.io/docs/guides/custom-typography/) · [Design tokens](https://ai-markdown.github.io/docs/guides/design-tokens/) | Swapping renderers, theming, the `--aimd-*` variables                                    |
 | [CJK typography](https://ai-markdown.github.io/docs/guides/cjk-typography/)                                                                                                                                                                       | Line breaking, spacing, pangu                                                            |
 | [Metadata context](https://ai-markdown.github.io/docs/guides/metadata-context/) · [TypeScript generics](https://ai-markdown.github.io/docs/guides/typescript-generics/)                                                                           | Passing typed metadata to custom components                                              |
 | [Content preprocessors](https://ai-markdown.github.io/docs/guides/content-preprocessors/)                                                                                                                                                         | Rewriting the source before it parses                                                    |

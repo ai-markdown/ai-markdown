@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import AIMarkdown, { AIMarkdownDocuments, useDocumentSmoothStream } from '@ai-markdown/react';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 import { installInteractionProbe, type StreamChunk } from '../../../../benchmarks/streaming/contract';
 
 const mode = new URLSearchParams(location.search).get('mode');

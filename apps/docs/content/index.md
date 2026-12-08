@@ -29,13 +29,13 @@ For a chat response, append incoming text to one string and pass the complete cu
 
 ## Make it fit your application
 
-| You want to…                  | Read next                                                                                                                                                       |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Change rendered elements      | [React custom components](guides/custom-components.md) or [Vue components and styles](guides/vue-customization.md)                                              |
-| Adjust typography             | [React typography](guides/custom-typography.md), [Vue styles](guides/vue-customization.md) or [Mantine configuration](reference/react-mantine.md#configuration) |
-| Handle mixed-language content | [CJK typography](guides/cjk-typography.md)                                                                                                                      |
-| Control links and raw HTML    | [URL and HTML policies](guides/url-sanitization.md)                                                                                                             |
-| Use server rendering          | [React SSR](guides/react-ssr.md) or [Vue SSR](guides/vue-ssr.md)                                                                                                |
+| You want to…                  | Read next                                                                                                                                                        |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Change rendered elements      | [React custom components](guides/custom-components.md) or [Vue components and styles](guides/vue-customization.md)                                               |
+| Adjust typography             | [Custom typography](guides/custom-typography.md), [Vue styles](guides/vue-customization.md) or [Mantine configuration](reference/react-mantine.md#configuration) |
+| Handle mixed-language content | [CJK typography](guides/cjk-typography.md)                                                                                                                       |
+| Control links and raw HTML    | [URL and HTML policies](guides/url-sanitization.md)                                                                                                              |
+| Use server rendering          | [React SSR](guides/react-ssr.md) or [Vue SSR](guides/vue-ssr.md)                                                                                                 |
 
 The base adapters render code fences as code text. Syntax highlighting and Mermaid rendering require the Mantine integration or custom components.
 

@@ -3,8 +3,7 @@ import { renderToString } from 'react-dom/server';
 import AIMarkdown, { AIMarkdownStreamingCursor } from '../../index';
 
 // Node-environment coverage: slot gating and SSR shape. Client behavior
-// (measurement, positioning, observers, stall styling) needs a real layout
-// engine and lives in the StreamingCursor Storybook smoke.
+// with a measured anchor is covered by the DOM and Storybook tests.
 
 const CONTENT = 'Hello **world**.';
 

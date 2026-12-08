@@ -1,0 +1,30 @@
+@import '../tokens.css';
+@import './toolbar.css';
+
+.aimd-table {
+  font-size: var(--aimd-font-size-root);
+  line-height: var(--aimd-line-height);
+  border: 1px solid var(--aimd-color-border);
+  border-radius: calc(var(--aimd-font-size-root) * 0.5);
+  margin-block: var(--aimd-spacing-md);
+  color: var(--aimd-color-surface-text);
+  overflow: hidden;
+  background: var(--aimd-color-surface);
+}
+.aimd-table-scroll {
+  overflow-x: auto;
+}
+.aimd-table-scroll:focus-visible {
+  outline: 2px solid #4a85e8;
+  outline-offset: 2px;
+}
+.aimd-table-scroll table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+}
+.aimd-table-scroll th,
+.aimd-table-scroll td {
+  padding: calc(var(--aimd-font-size-root) * 0.5) var(--aimd-spacing-sm);
+  border: 1px solid var(--aimd-color-border);
+}

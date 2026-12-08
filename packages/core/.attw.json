@@ -1,4 +1,0 @@
-{
-  "//": "image-generating.css is a stylesheet export that adapters inline at build time; attw treats every exports subpath as a JS/types entrypoint and reports NoResolution on it, so excluding it keeps the JS entrypoints gated.",
-  "excludeEntrypoints": ["./styles/image-generating.css"]
-}

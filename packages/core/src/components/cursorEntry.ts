@@ -35,10 +35,56 @@ export interface CursorEntryElement {
 }
 
 /**
- * @param element - The element the walk has reached.
- * @param safeTags - The adapter's allowlist, as upper-case tag names.
+ * The elements the cursor enters when they declare nothing, as upper-case tag
+ * names: the containers Markdown prose is rendered into. The built-in React
+ * and Vue cursors use this list.
  */
-export function cursorMayEnter(element: CursorEntryElement, safeTags: ReadonlySet<string>): boolean {
+export const CURSOR_SAFE_TAGS: ReadonlySet<string> = new Set([
+  // Block containers
+  'P',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'UL',
+  'OL',
+  'LI',
+  'DL',
+  'DT',
+  'DD',
+  'TABLE',
+  'THEAD',
+  'TBODY',
+  'TFOOT',
+  'TR',
+  'TD',
+  'TH',
+  'BLOCKQUOTE',
+  // Inline containers
+  'A',
+  'EM',
+  'STRONG',
+  'B',
+  'I',
+  'S',
+  'U',
+  'DEL',
+  'INS',
+  'MARK',
+  'SUB',
+  'SUP',
+  'SMALL',
+  'SPAN',
+]);
+
+/**
+ * @param element - The element the walk has reached.
+ * @param safeTags - The elements entered without a declaration. An adapter
+ *   for another renderer may pass its own.
+ */
+export function cursorMayEnter(element: CursorEntryElement, safeTags: ReadonlySet<string> = CURSOR_SAFE_TAGS): boolean {
   const declared = element.getAttribute(CURSOR_ENTRY_ATTRIBUTE);
   if (declared === 'allow') return true;
   if (declared === 'deny') return false;

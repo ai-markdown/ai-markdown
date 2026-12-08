@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import AIMarkdown, { AIMarkdownStreamingCursor, type AIMarkdownStreamingIndicatorProps } from '../../src/index';
 import 'katex/dist/katex.min.css';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import { WithScheme } from '@ai-markdown/storybook-kit/react/colorScheme';
 import type { ReactMeta, ReactStory } from '../_shared/meta';
 import { docsLink } from '@ai-markdown/storybook-kit/common/docsLinks';
@@ -36,6 +36,8 @@ const meta: ReactMeta = {
           '',
           'The cursor handles all three cases — body tail, footer entry, and nothing to',
           'point at (where it hides rather than blinking at prose that stopped growing).',
+          '',
+          'The cursor is opt-in in both React and Vue. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them.',
           '',
           `See ${docsLink('streaming-cursor', 'streaming cursor')} for the tail-signal derivation.`,
         ].join('\n'),
@@ -196,9 +198,7 @@ const ElapsedCursor = () => <AIMarkdownStreamingCursor indicator={ElapsedPill} /
  *
  * The default indicator uses the same signal for its own stall behavior: after
  * five seconds of silence it cross-fades from a blinking dot into a spinning
- * ring. That threshold is an internal detail of the default indicator, not
- * part of the API — a custom indicator picks its own, as this one does with
- * its two-second fade.
+ * ring. This custom indicator starts fading after two seconds.
  */
 export const CustomIndicator: ReactStory = {
   render: () => (

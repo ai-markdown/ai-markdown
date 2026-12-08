@@ -6,6 +6,170 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+## 3.8.0 — One style system for React and Vue
+
+### 3.8.0
+
+This minor aligns six packages at `3.8.0`: the new CSS-only `@ai-markdown/styles` joins engine, core, React, Vue and Mantine. The highlight plugin stays at `1.0.6` and the code-language detector at `1.1.2`; neither is republished. The release contains breaking changes that need action, and several of them change the page without raising an error. Read the upgrade notes below before upgrading.
+
+#### Upgrade notes for 3.8.0: changes that raise no error
+
+- **Every CSS name uses the `aimd` prefix, and the theme is an attribute.** Custom properties, classes and data attributes all start with `aimd`. The variant and the color scheme are the attributes `data-aimd-variant` and `data-aimd-color-scheme` on each themed root: the default typography shell and the root of each rich component. 3.7.0 put them on the typography root as the bare classes `default`, `light` and `dark`, and on the rich components as `data-color-scheme`. A stylesheet that still uses the old names matches nothing.
+
+  | 3.7.0                                                                                  | 3.8.0                                                                                       |
+  | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+  | `--aim-*` (every typography token, and Mantine's `--aim-font-size-mantine-base`)       | `--aimd-*`                                                                                  |
+  | `.aim-typography-root`                                                                 | `.aimd-typography-root`                                                                     |
+  | `.aim-mantine-extra-styles`, `.aim-mantine-mermaid-code`, `.aim-mantine-mermaid-error` | `.aimd-mantine-extra-styles`, `.aimd-mantine-mermaid-code`, `.aimd-mantine-mermaid-error`   |
+  | `.aim-typography-root.default`                                                         | `.aimd-typography-root[data-aimd-variant='default']`                                        |
+  | `.aim-typography-root.light`, `.aim-typography-root.dark`                              | `.aimd-typography-root[data-aimd-color-scheme='light']`, `…[data-aimd-color-scheme='dark']` |
+  | `.aimd-code[data-color-scheme]`, `.aimd-table[data-color-scheme]`, `.aimd-image[…]`    | `.aimd-code[data-aimd-color-scheme]`, `.aimd-table[…]`, `.aimd-image[…]`                    |
+  | `--aimd-border` (rich components)                                                      | `--aimd-color-border`                                                                       |
+  | `--aimd-surface` (rich components)                                                     | `--aimd-color-surface`                                                                      |
+  | `--aimd-text` (rich components)                                                        | `--aimd-color-surface-text`                                                                 |
+  | `.aimd-vue` (Vue's fixed root)                                                         | `.aimd-typography-root` (Vue's default shell)                                               |
+  | `.aimd-vue-cursor`, `.aimd-vue-waiting`                                                | removed                                                                                     |
+
+  The token names after the prefix are otherwise unchanged; `tokens.css` adds `--aimd-color-surface`, `--aimd-color-surface-text` and `--aimd-color-blockquote-text`. Apply these replacements in order to stylesheets, templates and components. They are Perl-compatible regular expressions:
+
+  | #   | Find                                                 | Replace with                                         |
+  | --- | ---------------------------------------------------- | ---------------------------------------------------- |
+  | 1   | `--aimd-border(?![\w-])`                             | `--aimd-color-border`                                |
+  | 2   | `--aimd-surface(?![\w-])`                            | `--aimd-color-surface`                               |
+  | 3   | `--aimd-text(?![\w-])`                               | `--aimd-color-surface-text`                          |
+  | 4   | `--aim-`                                             | `--aimd-`                                            |
+  | 5   | `\.aim-typography-root\.default(?![\w-])`            | `.aimd-typography-root[data-aimd-variant='default']` |
+  | 6   | `\.aim-typography-root\.(light\|dark)(?![\w-])`      | `.aimd-typography-root[data-aimd-color-scheme='$1']` |
+  | 7   | `(?<![\w-])aim-(typography-root\|mantine-)`          | `aimd-$1`                                            |
+  | 8   | `(\.aimd-(?:code\|table\|image))\[data-color-scheme` | `$1[data-aimd-color-scheme`                          |
+  | 9   | `\.aimd-image\[data-status=(['"])generating\1\]`     | `.aimd-image-generating`                             |
+  | 10  | `\.aimd-vue(?![\w-])`                                | `.aimd-typography-root`                              |
+
+  ```sh
+  perl -pi -e '
+    s/--aimd-border(?![\w-])/--aimd-color-border/g;
+    s/--aimd-surface(?![\w-])/--aimd-color-surface/g;
+    s/--aimd-text(?![\w-])/--aimd-color-surface-text/g;
+    s/--aim-/--aimd-/g;
+    s/\.aim-typography-root\.default(?![\w-])/.aimd-typography-root[data-aimd-variant=\x27default\x27]/g;
+    s/\.aim-typography-root\.(light|dark)(?![\w-])/.aimd-typography-root[data-aimd-color-scheme=\x27$1\x27]/g;
+    s/(?<![\w-])aim-(typography-root|mantine-)/aimd-$1/g;
+    s/(\.aimd-(?:code|table|image))\[data-color-scheme/$1\[data-aimd-color-scheme/g;
+    s/\.aimd-image\[data-status=([\x27"])generating\1\]/.aimd-image-generating/g;
+    s/\.aimd-vue(?![\w-])/.aimd-typography-root/g;
+  ' $(git ls-files '*.css' '*.scss' '*.less' '*.vue' '*.ts' '*.tsx' '*.js' '*.jsx')
+  ```
+
+  Rules 5 and 6 keep the old selectors' scope and specificity. Because `tokens.css` declares every token at zero specificity, an override no longer depends on load order, and a bare `[data-aimd-color-scheme='dark']` reaches the typography and the rich components at once. Check by hand what the expressions cannot see: a typography class written before `aim-typography-root` (`.dark.aim-typography-root`), a custom variant or scheme class such as `.aim-typography-root.compact`, and a custom typography shell that built the class string from `variant` and `colorScheme`. Such a shell now renders `className="aimd-typography-root"` with `data-aimd-variant={variant}` and `data-aimd-color-scheme={colorScheme}`; see [reusing the default stylesheet with a custom wrapper](custom-typography.md#reusing-the-default-stylesheet-with-a-custom-wrapper). Rule 10 applies only if you keep Vue's default shell.
+
+- **Some values changed with the names.** The rich components use the typography's colors (border `#dee2e6` / `#30363d` instead of `#d5d9e0` / `#424954`, dark panel `#161b22` instead of `#222831`, panel text `#1f2328` / `#c9d1d9` instead of `#202630` / `#edf0f5`). Their spacing and type sizes follow `--aimd-font-size-root`, so at the default `0.9375rem` they are about 6% smaller than 3.7.0's `rem` values; the full-screen image preview keeps its `rem` sizes. In the light scheme `--aimd-color-code-text` and `--aimd-color-mark-text` are `#1f2328` instead of `inherit`, and the dark `--aimd-color-mark-text` is `#f0f6fc`. The light scheme's `--aimd-color-text` and every variant's `--aimd-font-family-headings` are declared `initial`; a rule of your own that reads them needs a fallback, as the stylesheet does: `var(--aimd-color-text, inherit)`.
+- **Rich components take the scheme from the renderer only.** 3.7.0's component stylesheet also turned dark under an ancestor with `data-color-scheme="dark"` or `data-mantine-color-scheme="dark"`. In 3.8.0 a rich component reads `colorScheme` from the theme context, so pass `colorScheme` to `<AIMarkdown>`. The Mantine renderer already passes Mantine's computed scheme.
+- **The streaming cursor's motion is in the stylesheet package.** React no longer injects keyframes into the document. Import `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`; `@ai-markdown/react-mantine/styles.css` includes it. Without it the indicator shows and does not animate.
+- **Vue's default appearance is the shared default typography.** Vue renders `div.aimd-typography-root` with `data-aimd-variant="default"`, `data-aimd-color-scheme="light"` and the `0.9375rem` font size, styled by `@ai-markdown/styles/markdown.css`. The fixed `div.aimd-vue` root, its inline `position: relative` and its `aria-busy` are gone; put `aria-busy` on your own message container, as in React. `AIMarkdownSmoothStream` renders its waiting slot in a plain `div` without the `aimd-vue-waiting` class or `aria-busy`.
+- **Vue's cursor is off by default.** 3.7.0 showed it whenever `streaming` was set and replaced it through a `#cursor` slot. 3.8.0 shows it only when `streamingCursor` receives a shell, as in React: `:streaming-cursor="AIMarkdownStreamingCursor"`. A `#cursor` slot is ignored.
+- **Vue's cursor enters the same elements as React's.** It no longer enters an unmarked `div`; mark one with `data-aimd-cursor="allow"`. It now enters table cells, definition lists and inline tags such as `b`, `i`, `s`, `u`, `ins`, `sub`, `sup` and `small`. Both adapters use `CURSOR_SAFE_TAGS` from `@ai-markdown/core/components`.
+- **An unfinished image is a chip only while its message streams.** Once the message has ended, the rich `MarkdownImage` shows its image box in the failed state, like an image that failed to load (`.aimd-image[data-status="error"]`), and the default renderer outputs a plain `img` with the `alt` and no `src`, which the browser presents like any image it could not load. `.aimd-image[data-status="generating"]` no longer exists: the chip `.aimd-image-generating` is a themed root of its own, and it has no `data-status="error"` or `role="alert"` state.
+- **Custom variant and color-scheme names start from the defaults.** In 3.7.0 a name without its own rules received no tokens. In 3.8.0 every `[data-aimd-variant]` root has the shared size scale and every `[data-aimd-color-scheme]` root the light colors, so rules for a custom name override only what differs.
+- **Vue rich components declare fewer props.** `MarkdownCodeBlock` and `MarkdownTable` declare only `node`, and `MarkdownImage` declares none; they read `streaming` and `metadata` from the renderer. A slot that forwards `streaming` or `metadata` (or `node` to `MarkdownImage`) by hand now puts them on the component's root element as attributes. Drop them.
+- **Upgrade React and Mantine together.** `@ai-markdown/react-mantine@3.7.0` accepts `@ai-markdown/react@3.8.0` through its `^3.7.0` peer without a warning, but its stylesheet derives Mantine's spacing and font-size variables from `--aim-font-size-root`, which React 3.8.0 no longer sets, so those variables become invalid. Install `@ai-markdown/react` and `@ai-markdown/react-mantine` at `3.8.0` together. From 3.8.0 on, peers between release-train packages are exact versions, and React and Vue declare `@ai-markdown/styles` as an optional peer of their own version, so the package manager reports a mix of train versions.
+
+#### Upgrade notes for 3.8.0: stylesheet imports
+
+Core, React and Vue no longer ship CSS. Install `@ai-markdown/styles` at the same version as your adapter and change the imports:
+
+| Removed in 3.8.0                                | Import instead                                                                                                                                  |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@ai-markdown/react/typography/default.css`     | `@ai-markdown/styles/markdown.css`                                                                                                              |
+| `@ai-markdown/react/typography/all.css`         | `@ai-markdown/styles/markdown.css`                                                                                                              |
+| `@ai-markdown/vue/styles.css`                   | `@ai-markdown/styles/markdown.css`                                                                                                              |
+| `@ai-markdown/react/components/styles.css`      | `@ai-markdown/styles/components.css`, or one of `components/code.css`, `components/table.css`, `components/image.css`, `components/diagram.css` |
+| `@ai-markdown/vue/components/styles.css`        | the same as React                                                                                                                               |
+| `@ai-markdown/core/styles/image-generating.css` | `@ai-markdown/styles/image-generating.css`                                                                                                      |
+
+```bash
+npm install @ai-markdown/styles@3.8.0
+```
+
+`@ai-markdown/react-mantine/styles.css` is unchanged and needs no other stylesheet.
+
+#### Upgrade notes for 3.8.0: API changes
+
+These fail at type checking or at run time:
+
+- **Vue: `createMarkdownCodeBlock` has no `colorScheme` option**, in `@ai-markdown/vue/components`, `components/code`, `code/plain` and `code/independent`. Pass `color-scheme` to `<AIMarkdown>`; every rich component reads it from there. Plain JavaScript ignores the old option.
+- **Vue: `streamingCursor` takes a component.** The boolean form is removed. Pass `AIMarkdownStreamingCursor`, or a shell that binds its `indicator` prop to your own indicator; see [custom indicators](streaming-cursor.md#custom-indicators).
+- **Vue: rich components must render inside `<AIMarkdown>`.** `MarkdownCodeBlock`, `MarkdownTable`, `MarkdownImage` and the components their factories create read the theme and the streaming state from the renderer and throw outside it.
+- **React: `useAIMarkdownMetadata` throws outside `<AIMarkdown>`**, like the other context hooks; 3.7.0 returned `undefined`. Inside it still returns `undefined` when no `metadata` is passed.
+- **React: `AIMarkdownTypographyProps.variant` and `colorScheme` are required.** The renderer always passes them; code that renders a typography component directly must pass them too.
+- **Core: `unfinishedImageStatus` is removed** from `@ai-markdown/core/components`. An unfinished image is generating while its message streams and failed afterwards; `isGeneratingImage`, `imageStatusIcon` and `imageStatusText` remain.
+
+#### The `@ai-markdown/styles` package
+
+All CSS of the project is in one framework-independent package, shared by React, Vue and Mantine. It has no JavaScript and no dependencies, and nothing is imported for you.
+
+| Entry                    | Contents                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `markdown.css`           | The default typography in one import: `tokens.css`, `typography.css`, `image-generating.css` and `cursor.css` |
+| `tokens.css`             | Token names and default values                                                                                |
+| `typography.css`         | Element rules on `.aimd-typography-root`; they read the tokens and declare none                               |
+| `image-generating.css`   | The `.aimd-image-generating` chip                                                                             |
+| `cursor.css`             | The streaming cursor's blink, spin, transitions and reduced-motion rule                                       |
+| `components.css`         | Every rich component; imports the four files below                                                            |
+| `components/code.css`    | Code block, its toolbar and the diagram inside it (`components/code`, `code/plain`, `code/independent`)       |
+| `components/table.css`   | Table and its toolbar (`components/table`)                                                                    |
+| `components/image.css`   | Image, its states, the full-screen preview and the chip (`components/image`)                                  |
+| `components/diagram.css` | Diagram viewport (`components/diagram`)                                                                       |
+
+Each component stylesheet works on its own and imports the tokens it needs, so the typography and the rich components stay independent of each other. Mantine keeps its own `@ai-markdown/react-mantine/styles.css`, which now includes the chip and the cursor motion. See the [`@ai-markdown/styles` README](../../../../packages/styles/README.md) and [CSS design tokens](design-tokens.md).
+
+#### Themed roots and tokens
+
+- Each themed root carries `data-aimd-color-scheme`, `data-aimd-variant` and an inline `--aimd-font-size-root`, all taken from the renderer's theme. The rich components mark their own roots, so they keep their theme and size under a custom typography shell or with no typography at all.
+- `tokens.css` declares the tokens on those attributes inside `:where()`. Any selector of yours overrides them, whatever the load order. The size scale applies to every `[data-aimd-variant]` root, the light colors to every `[data-aimd-color-scheme]` root, and `[data-aimd-color-scheme='dark']` replaces them.
+- Every themed root declares its full color set, so a renderer nested in another one takes none of the outer one's colors. The light scheme's body text still follows the host page.
+- Elements with their own background have a text color paired with it in every scheme: inline code, marks, block quotes (`--aimd-color-blockquote-text`) and component panels (`--aimd-color-surface`, `--aimd-color-surface-text`). A light renderer on a dark page keeps these readable.
+- Rich components read their colors and spacing from the same tokens as the typography. The rich code block root paints no background, so its own text follows the host; its toolbar and code area keep their paired colors.
+
+#### Vue has the same theme system as React
+
+This is a fix: 3.7.0's Vue adapter had no theme props, no theme context and no replaceable shell, and a rich code block took its scheme from its own option. 3.8.0 brings Vue to parity with React:
+
+- `<AIMarkdown>` takes `font-size`, `variant` and `color-scheme`, with React's defaults and normalization (`0.9375rem`, `'default'`, `'light'`; a number is pixels).
+- `useAIMarkdownTheme()`, `useAIMarkdownState()` and `useAIMarkdownMetadata()` join `useAIMarkdownDocument()`. They work at any depth inside `<AIMarkdown>`, return read-only reactive values and throw outside it. Element components still receive `node`, `streaming` and `metadata` as props.
+- The `typography` and `extraStyles` props replace the shell, as React's `Typography` and `ExtraStyles` do. Content arrives through the default slot; a shell receives the theme props it declares, and the `--aimd-font-size-root` style, `class` and `style` given to `<AIMarkdown>` fall through to its root. The types `AIMarkdownTypographyProps`, `AIMarkdownTypographyComponent`, `AIMarkdownExtraStylesComponent`, `AIMarkdownExtraStylesProps`, `AIMarkdownThemeInfo`, `AIMarkdownStateCore`, `AIMarkdownVariant`, `AIMarkdownColorScheme` and `AIMarkdownMetadata` are exported.
+- Both adapters export `DefaultTypography`, which renders from its props.
+- Rich components read the scheme, variant, size and streaming state from context.
+- `@ai-markdown/vue` adds `RemendPreprocessorOptions` and `AIMarkdownEnginePluginName`; `@ai-markdown/vue/components` adds `loadMermaid`, `CodeBlockInput` and `CodeBlockSnapshot`, as React exports them.
+
+See [Vue custom rendering and styling](vue-customization.md) and the [Vue reference](../reference/vue.md).
+
+#### One streaming cursor
+
+React and Vue render the same indicator, React's 3.7.0 design: a blinking dot that turns into a spinning ring when no content has changed for `CURSOR_STALL_MS` (5 seconds). Its geometry and the stall decision are pure functions in `@ai-markdown/core/components` (`cursorIndicatorGeometry`, `cursorIndicatorState`, `scheduleCursorStall`); each adapter applies the geometry as inline styles and `cursor.css` holds the motion. The indicator carries `data-aimd-streaming-indicator="streaming"` or `"stalled"` and the classes `aimd-cursor-dot`, `aimd-cursor-ring` and `aimd-cursor-accent`. Vue's cursor API is React's: `streamingCursor` takes the shell and the shell's `indicator` prop takes a custom look; Vue exports `AIMarkdownStreamingCursorProps`, `AIMarkdownStreamingIndicatorProps` and `AIMarkdownStreamingIndicatorComponent`. The list of elements the cursor may enter is `CURSOR_SAFE_TAGS` in core, and `cursorMayEnter` uses it when no list is passed. See [streaming cursor](streaming-cursor.md).
+
+#### Spacing below images
+
+The generating chip and the rich image's wrapper have the same bottom margin as an image in the default typography (`--aimd-spacing-xs`), so a wrapped row of them no longer touches. The `img` inside a rich image takes no typography margin; the wrapper carries the spacing once.
+
+#### Other fixes in 3.8.0
+
+- The React cursor under a scaled ancestor (for example a CSS `transform: scale()`) draws its indicator at the right size instead of scaling it twice.
+- The Vue cursor finds a footnote definition only in its own root's footnote section, as React does. It unmounts the indicator while it has no place to show, and starts a fresh stall window when the indicator reappears.
+- A Vue shell receives only the theme props it declares, including ones declared in kebab-case, so none lands on its root as an attribute; a functional shell without a `props` declaration receives all three.
+- `mermaidEngine: false` shows the source in Vue even when a renderer is registered for `mermaid`, as in React.
+- The rich generating chip takes the renderer's font size, like the failed image box that replaces it.
+- Inline `code` and `kbd` inherit their line height from the typography root.
+
+#### Dependencies in 3.8.0
+
+No third-party dependency changed. React and Vue add `@ai-markdown/styles` `3.8.0` as an optional peer, and Mantine's peer on `@ai-markdown/react` changes from `^3.7.0` to `3.8.0`. Core, React and Vue declare `"sideEffects": false`, since they contain no CSS.
+
+#### Verification of 3.8.0
+
+The local preflight on the release candidate passed all 24 steps: 3,897 unit tests (one existing todo), 262 Storybook tests (176 React, 86 Vue), builds, type checks, lint/format, public API and package checks, the reused-version check (the highlight plugin at `1.0.6` and the detector at `1.1.2` are unchanged since publication), packed consumers, static and development Storybook acceptance, document lifetime checks, and Vue contracts in Chromium, Firefox and WebKit. The WebKit contracts ran in the Playwright container that CI uses, because the release machine lacks three system libraries the WebKit build needs. The Storybook stories also passed under the dark theme, the 40 visual baselines were regenerated for the new appearance and reviewed, and the pull request's CI, renderer performance and GitHub Pages workflows passed.
+
+The release does not change the engine, its generators or the test toolchain: `pnpm check:soak-impact` against 3.7.0 requires neither a release soak nor the toolchain smoke, so no soak ran for 3.8.0. The tagged release workflow repeats the quality gate and verifies the published artifacts.
+
 ## 3.7.0 — Streaming image state, cursor entry and `undefined` inputs
 
 ### 3.7.0

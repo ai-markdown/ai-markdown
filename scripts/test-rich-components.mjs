@@ -174,8 +174,8 @@ try {
     );
     check(
       await trigger.locator('.aimd-image-cover svg').evaluate((node) => node.getBoundingClientRect().width),
-      24,
-      'thumbnail icon keeps its larger size'
+      22.5,
+      'thumbnail icon follows the root font size (1.5 × 0.9375rem)'
     );
     await page.keyboard.press('Escape');
     // While it leaves, the preview shrinks back into the same thumbnail.
@@ -210,24 +210,23 @@ try {
     const setTheme = async (dark) =>
       page.evaluate(
         ({ fw, dark }) => {
-          if (fw === 'react') window.themeReact(dark ? 'dark' : 'light');
-          else document.querySelector('#vue').setAttribute('data-color-scheme', dark ? 'dark' : 'light');
+          window[fw === 'react' ? 'themeReact' : 'themeVue'](dark ? 'dark' : 'light');
         },
         { fw: framework, dark }
       );
     await setTheme(true);
     await page.waitForFunction(
-      (fw) => getComputedStyle(document.querySelector(`#${fw} .aimd-table`)).color === 'rgb(237, 240, 245)',
+      (fw) => getComputedStyle(document.querySelector(`#${fw} .aimd-table`)).color === 'rgb(201, 209, 217)',
       framework
     );
     check(
       await root.locator('.aimd-table').evaluate((node) => getComputedStyle(node).backgroundColor),
-      'rgb(34, 40, 49)',
+      'rgb(22, 27, 34)',
       'dark table has a contrasting surface'
     );
     await setTheme(false);
     await page.waitForFunction(
-      (fw) => getComputedStyle(document.querySelector(`#${fw} .aimd-table`)).color === 'rgb(32, 38, 48)',
+      (fw) => getComputedStyle(document.querySelector(`#${fw} .aimd-table`)).color === 'rgb(31, 35, 40)',
       framework
     );
     await root.getByRole('button', { name: 'Copy table', exact: true }).click();
@@ -309,7 +308,7 @@ try {
     await page.waitForFunction(
       (fw) =>
         getComputedStyle(document.querySelector(`#${fw} .aimd-image[data-status=error]`)).backgroundColor ===
-        'rgb(34, 40, 49)',
+        'rgb(22, 27, 34)',
       framework
     );
     checks++;

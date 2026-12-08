@@ -4,7 +4,7 @@ Start with the symptom below, then follow the linked framework or policy guide. 
 
 ## Markdown or math has no styling
 
-Check the stylesheet for your adapter. React uses its typography CSS; Vue uses `styles.css`; Mantine requires its own stylesheet after the Mantine styles. KaTeX CSS is separate. The [quick starts](getting-started.md) include exact imports and peers. Importing React's CSS does not configure Vue or Mantine presentation.
+Import `@ai-markdown/styles/markdown.css` for React or Vue. Mantine requires its own stylesheet after the Mantine styles. KaTeX CSS is separate. See the [quick starts](getting-started.md) for exact imports and peers.
 
 ## Text is still appearing after the response finished
 
@@ -24,7 +24,7 @@ The sanitizer may reject the protocol before `urlTransform` runs, or the final t
 
 ## The streaming cursor is hidden
 
-The measured cursor hides for unsupported tails such as code, math and images (an unfinished image hides it like a finished one), or an invisible definition whose rendered text is elsewhere. A custom component whose tag is not a prose container also hides it until the component [declares `data-aimd-cursor="allow"`](streaming-cursor.md#cursor-entry-for-your-own-elements-370). It does not attach to an earlier paragraph to create the appearance of progress. React requires an explicit cursor component; Vue enables its cursor by default. Check [React cursor](streaming-cursor.md) or [Vue cursor behavior](../reference/vue.md#cursor-behavior).
+The measured cursor hides for unsupported tails such as code, math and images (an unfinished image hides it like a finished one), or an invisible definition whose rendered text is elsewhere. A custom component whose tag is not a prose container also hides it until the component [declares `data-aimd-cursor="allow"`](streaming-cursor.md#cursor-entry-for-your-own-elements-370). It does not attach to an earlier paragraph to create the appearance of progress. Both React and Vue require a cursor component in the `streamingCursor` prop. Check [Streaming cursor](streaming-cursor.md) or [Vue cursor behavior](../reference/vue.md#cursor-behavior).
 
 ## Server HTML and hydration differ
 

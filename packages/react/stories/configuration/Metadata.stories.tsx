@@ -1,5 +1,5 @@
 import type { ComponentPropsWithoutRef } from 'react';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import AIMarkdown, { useAIMarkdownMetadata, type AIMarkdownCustomComponents } from '../../src/index';
 import { ThemedAIMarkdown } from '../_shared/ThemedAIMarkdown';
 import { baseReactMeta, type ReactMeta, type ReactStory } from '../_shared/meta';

@@ -1,8 +1,8 @@
 # Vue reference
 
-Vue 3 Markdown rendering built on the framework-independent `@ai-markdown/core` and `@ai-markdown/engine`. This package supplies real Vue VNodes, server rendering and hydration, scoped document references, component/slot customization, smooth streaming and a measured streaming cursor. It replaces the earlier private lifecycle prototype.
+Vue 3 Markdown rendering built on the framework-independent `@ai-markdown/core` and `@ai-markdown/engine`. The adapter renders Vue VNodes with server rendering and hydration, shared theme tokens, replaceable typography, scoped document references, component and slot customization, smooth streaming and a measured streaming cursor.
 
-**Stable since `3.0.0`.** Vue ships on the same release train and uses the same shared engine and core as React. Its first prerelease was `3.0.0-beta.2`; beta.1 did not include Vue.
+Vue and React ship on the same release train and share the engine, core and styles packages.
 
 ## Requirements and dependencies
 
@@ -16,10 +16,10 @@ Vue 3 Markdown rendering built on the framework-independent `@ai-markdown/core` 
 Install the stable release:
 
 ```bash
-pnpm add @ai-markdown/vue vue@^3.5.0 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
 ```
 
-See [Getting started](https://ai-markdown.github.io/docs/guides/getting-started/) for the package map and React/Vue API differences. The Vue package exposes its helpers from the root; it has no `/plugins` entry or React typography variants.
+See [Getting started](https://ai-markdown.github.io/docs/guides/getting-started/) for the package map and React/Vue API differences. The Vue package exposes its helpers from the root; it has no `/plugins` entry.
 
 ## Minimal component
 
@@ -27,7 +27,7 @@ See [Getting started](https://ai-markdown.github.io/docs/guides/getting-started/
 <script setup lang="ts">
 import { ref } from 'vue';
 import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 
 const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
@@ -40,7 +40,7 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 
 Pass the **complete accumulated Markdown string**. Append decoded network data to your application state; the renderer does not own Fetch, SSE framing, UTF-8 decoding, cancellation or retries. Replacing the string is supported and invalidates retained parsing when necessary. `streaming` controls UI state; it is not the switch that enables incremental parsing.
 
-`styles.css` provides a small base stylesheet, including code overflow, tables and cursor animation. It is optional when the application supplies its own presentation. KaTeX CSS is separate. The renderer never uses `v-html` or `innerHTML` to insert the Markdown result.
+Import `@ai-markdown/styles/markdown.css` for design tokens, default typography and cursor animation. Import KaTeX CSS separately for math.
 
 ## Component props
 
@@ -49,7 +49,12 @@ Pass the **complete accumulated Markdown string**. Append decoded network data t
 | `content`                  | Required                 | Complete current source string                                                                                                                                                                                             |
 | `documentId`               | Vue `useId()`            | Explicit IDs coordinate only inside `AIMarkdownDocuments`; generated IDs stay standalone                                                                                                                                   |
 | `documentIndex`            | Mount order              | Optional ordering hint for the reference registry; supply it for reordered/remounted logical chunks                                                                                                                        |
-| `streaming`                | `false`                  | Passed to custom components and element slots, controls cursor and `aria-busy`                                                                                                                                             |
+| `fontSize`                 | `0.9375rem`              | CSS length or number in pixels. Empty string and null use the default.                                                                                                                                                     |
+| `variant`                  | `default`                | Open typography variant name                                                                                                                                                                                               |
+| `colorScheme`              | `light`                  | Open scheme name. The stylesheet includes light and dark.                                                                                                                                                                  |
+| `typography`               | `DefaultTypography`      | Component receiving the resolved theme props it declares and the default slot                                                                                                                                              |
+| `extraStyles`              | —                        | Component wrapping the default slot inside the typography shell                                                                                                                                                            |
+| `streaming`                | `false`                  | Passed to custom components and element slots, controls cursor visibility                                                                                                                                                  |
 | `incrementalParse`         | `true`                   | Uses verified retained-prefix parsing in the browser; a server render uses the full pipeline. `'conservative'` drops the optimistic strategies (see the React `incrementalParse` prop); `false` parses every frame in full |
 | `preserveOrphanReferences` | `false` standalone       | Preserve unreferenced footnote definitions; inside `AIMarkdownDocuments` the wrapper's policy wins over this prop, see [below](#multiple-chunks-in-one-document)                                                           |
 | `enginePlugins`            | All five shipped plugins | Sealed catalog selection; membership changes, canonical ordering does not                                                                                                                                                  |
@@ -58,9 +63,11 @@ Pass the **complete accumulated Markdown string**. Append decoded network data t
 | `urlTransform`             | Safe default transform   | Final attribute-specific URL policy after sanitization                                                                                                                                                                     |
 | `components`               | `{}`                     | Tag-to-Vue-component mapping                                                                                                                                                                                               |
 | `metadata`                 | `undefined`              | Application-owned value passed to mapped components and scoped element slots                                                                                                                                               |
-| `streamingCursor`          | `true`                   | Enable the cursor while streaming; custom rendering uses the `cursor` slot                                                                                                                                                 |
+| `streamingCursor`          | —                        | Component to mount while streaming. Pass `AIMarkdownStreamingCursor` or a shell bound to a custom indicator.                                                                                                               |
 
-Root attributes such as `class`, `id` and `style` fall through to the wrapper. The wrapper establishes a relative positioning context for the cursor. Supplying a different `position` style can change that geometry.
+`DefaultTypography` renders `div.aimd-typography-root`. A custom typography component receives `fontSize`, `variant` and `colorScheme` only if it declares them as props; a functional component without a `props` option receives all three. The renderer passes the inline `--aimd-font-size-root`, `class` and `style` through to a single-root typography component. A multi-root shell or one with `inheritAttrs: false` can bind `$attrs` to its chosen element. Keep the rendered blocks and cursor together in the default slot. The cursor provides its own positioning wrapper.
+
+Call `useAIMarkdownTheme()` and `useAIMarkdownState()` in a descendant’s setup. Read `theme.fontSize`, `theme.variant`, `theme.colorScheme` and `state.streaming` from the returned read-only objects. `useAIMarkdownMetadata<T>()` returns a read-only computed ref to the current metadata prop (`undefined` when omitted). Read `metadata.value` in script. All three composables throw outside an `AIMarkdown` instance.
 
 ## Custom Vue components and slots
 
@@ -135,7 +142,7 @@ Inside `AIMarkdownDocuments`, explicitly named smooth chunks share a turn-taking
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { AIMarkdownSmoothStream } from '@ai-markdown/vue';
+import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
 
 const content = ref('');
 const finished = ref(false);
@@ -143,9 +150,14 @@ const finished = ref(false);
 </script>
 
 <template>
-  <AIMarkdownSmoothStream :content="content" :streaming="!finished" pacing="responsive" document-id="answer-1">
+  <AIMarkdownSmoothStream
+    :content="content"
+    :streaming="!finished"
+    :streaming-cursor="AIMarkdownStreamingCursor"
+    pacing="responsive"
+    document-id="answer-1"
+  >
     <template #waiting><span>Waiting for the previous section…</span></template>
-    <template #cursor><span>▍</span></template>
   </AIMarkdownSmoothStream>
 </template>
 ```
@@ -185,13 +197,12 @@ Controllers and watchers are created on mount and released on unmount. Initial/S
 
 ## Slots and context types
 
-| Slot                                         | Context and behavior                                                                                                                               |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An HTML element name such as `strong` or `a` | Receives `MarkdownElementContext`; takes precedence over the matching `components` entry                                                           |
-| `cursor`                                     | Receives `{ streaming: true }`; supplies content inside the measured cursor shell while the renderer is streaming and `streamingCursor` is enabled |
-| `waiting`                                    | Smooth component only; no slot props; replaces the renderer while document turn-taking is pending                                                  |
+| Slot                                         | Context and behavior                                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| An HTML element name such as `strong` or `a` | Receives `MarkdownElementContext`; takes precedence over the matching `components` entry          |
+| `waiting`                                    | Smooth component only; no slot props; replaces the renderer while document turn-taking is pending |
 
-`MarkdownElementContext` contains `node` (the render-owned HAST element), `properties` (sanitized element properties), `children` (converted Vue children), `streaming` (boolean), and `metadata` (unknown application data). It is the element-slot contract, not the cursor-slot contract.
+`MarkdownElementContext` contains `node` (the render-owned HAST element), `properties` (sanitized element properties), `children` (converted Vue children), `streaming` (boolean), and `metadata` (unknown application data).
 
 `MarkdownComponents` is a read-only tag-to-Vue-component map. The `components` prop also accepts entries set to `undefined`, which keep the default rendering of that tag. Mapped components receive element attributes, plus whichever of `node`, `streaming` and `metadata` they declare as props, with converted children in their default slot. `MarkdownElementSlot` is a function from `MarkdownElementContext` to a Vue child value. See [custom rendering](../guides/vue-customization.md) for complete examples.
 
@@ -199,9 +210,11 @@ Controllers and watchers are created on mount and released on unmount. Initial/S
 
 ## Cursor behavior
 
+The cursor is opt-in in both React and Vue. In Vue, pass `:streaming-cursor="AIMarkdownStreamingCursor"` to show the default indicator while streaming. The default cursor blinks as a dot. After five seconds without content mutations it becomes a spinning ring, then returns to a dot when content changes. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them.
+
 The cursor measures the final visible prose text using DOM ranges and follows content mutation, resizing and scrolling. Code, math, image and unsupported element tails hide it rather than anchoring to an earlier paragraph. An unfinished image hides it like a finished one: its "Generating…" pill declares `data-aimd-cursor="deny"`. Shared `deriveTailSignal` identifies invisible link definitions and footnote-definition tails; a footnote cursor is shown only when its actual footer is in this component. Observers and animation frames are released on unmount. The default animation respects reduced motion.
 
-A component in `components` can overrule the tag-based decision for the element it renders with `data-aimd-cursor`: `allow` lets the cursor follow text into a tag that is not a prose container, and `deny` keeps it out of one that is, hiding the cursor while that element is the tail. The attribute falls through to a component's single root element. The rules are the same as in React and are listed under [cursor entry for your own elements](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370); `CURSOR_ENTRY_ATTRIBUTE` and the `CursorEntry` type are exported from `@ai-markdown/vue`.
+A component in `components` can overrule the tag-based decision for the element it renders with `data-aimd-cursor`: `allow` lets the cursor follow text into a tag that is not a prose container, and `deny` keeps it out of one that is, hiding the cursor while that element is the tail. The attribute falls through to a component's single root element. React and Vue share the tag allowlist. Both enter table cells and require `allow` to enter a `div`. See [cursor entry for your own elements](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370); `CURSOR_ENTRY_ATTRIBUTE` and the `CursorEntry` type are exported from `@ai-markdown/vue`.
 
 ```ts
 import { defineComponent, h } from 'vue';
@@ -218,13 +231,13 @@ const components: MarkdownComponents = {
 };
 ```
 
-The exported `AIMarkdownStreamingCursor` has no declared custom props. Its default slot supplies the indicator, falling back to `▍`. It measures its direct parent and renders an absolutely positioned, `aria-hidden` shell. Prefer the renderer's `cursor` slot, which keeps the component inside the correct measurement root and supplies the tail markers. If mounting the cursor directly, your wrapper owns its placement and mount/unmount condition; the standalone component does not read a `streaming` prop.
+The shell accepts an `indicator` component of type `AIMarkdownStreamingIndicatorComponent`. It passes the indicator `height` and `width` in pixels and `lastMutationAt`, the `performance.now()` timestamp when the indicator appeared or content last changed. The prop types are `AIMarkdownStreamingCursorProps` and `AIMarkdownStreamingIndicatorProps`. See the [custom indicator example](../guides/streaming-cursor.md#custom-indicators).
 
 ## API and distribution
 
-The root exports `AIMarkdown` (also default), `AIMarkdownDocuments`, `AIMarkdownSmoothStream`, `AIMarkdownStreamingCursor`, `useSmoothStream`, `useDocumentSmoothStream` and `useAIMarkdownDocument`, plus their prop/context/input types, and `CURSOR_ENTRY_ATTRIBUTE` with its `CursorEntry` type. It re-exports the sealed plugin catalog, LaTeX/remend preprocessor factories, schema extension and default URL policy. See the [checked public declaration](../../../../tooling/api-reports/vue.api.txt) for exact names and signatures.
+The root exports `AIMarkdown` (also default), `AIMarkdownDocuments`, `AIMarkdownSmoothStream`, `AIMarkdownStreamingCursor`, `DefaultTypography`, `useSmoothStream`, `useDocumentSmoothStream`, `useAIMarkdownDocument`, `useAIMarkdownTheme`, `useAIMarkdownState` and `useAIMarkdownMetadata`, plus their prop/context/input types, and `CURSOR_ENTRY_ATTRIBUTE` with its `CursorEntry` type. It re-exports the sealed plugin catalog, LaTeX/remend preprocessor factories, schema extension and default URL policy. See the [checked public declaration](../../../../tooling/api-reports/vue.api.txt) for exact names and signatures.
 
-ESM and CJS each have development and production entries, with matching declaration files. Vue, core and engine remain external. There is no React peer, React context or `use client` directive. The public package exposes its root, its stylesheet, the optional `components` entries (see [code blocks, diagrams, images and tables](../guides/rich-components.md)) and `package.json`; lifecycle helpers and the HAST converter are implementation details. The adapter shares the core pipeline sessions and contribution preparation with React but not its block planner or per-block render cache: each frame's HAST is converted to VNodes whole and Vue's patcher diffs the result.
+ESM and CJS each have development and production entries, with matching declaration files. Vue, core and engine remain external. There is no React peer, React context or `use client` directive. The public package exposes its root, the optional `components` entries (see [code blocks, diagrams, images and tables](../guides/rich-components.md)) and `package.json`; lifecycle helpers and the HAST converter are implementation details. The adapter shares the core pipeline sessions and contribution preparation with React but not its block planner or per-block render cache: each frame's HAST is converted to VNodes whole and Vue's patcher diffs the result.
 
 ## Verification and scope
 
@@ -248,7 +261,9 @@ Run `pnpm storybook:vue` from the repository root. The development launcher reso
 
 The chapter names and order follow the React catalog. Start with **Streaming/Streaming Basics**, then **Incremental Parsing**, **Smooth Streaming**, **Streaming Cursor**, **Turn Taking** and **Error Recovery** for the corresponding lifecycle contracts. **Documents/Cross-Chunk Coordination** covers late definitions and repeated footnotes; **Definition Lifecycle** covers updates and isolation. **Basics/Engine Plugins** demonstrates reactive plugin selection. **Customization/Custom Components** and **Metadata** cover mapping, scoped slots and context; **URL Sanitization**, **Content Preprocessors** and **Orphan References** cover output policies. Each chapter includes usage notes and browser assertions; relevant examples expose editable Controls.
 
-React-specific typography tokens, extra-style registries, context factories, Mantine widgets and render profiling remain separate. The Vue Introduction explains those boundaries; the shared catalog guide maps all common chapters and records renamed Vue story URLs.
+The typography shell and rich components read the same instance theme. Each rich root sets `data-aimd-variant`, `data-aimd-color-scheme` and inline `--aimd-font-size-root`, including under custom typography.
+
+Explore **Customization/Theming** for examples of both wrappers and the shared tokens.
 
 General examples read corpus excerpts. Cross-chunk and plugin syntax fixtures remain purpose-built to isolate their contracts. See the [catalog guide](https://ai-markdown.github.io/docs/guides/storybook/) for comparable React examples and run `pnpm test:storybook:vue` to verify the Vue stories in Chromium.
 

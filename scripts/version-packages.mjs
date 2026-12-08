@@ -5,15 +5,16 @@
 //
 // Usage: node scripts/version-packages.mjs <new-version>
 //
-// - Updates "version" in every LOCKSTEP package (engine, core, react, react-mantine, vue — the
-//   release train); independently versioned packages (remark-mark-highlight,
+// - Updates "version" in every release-train package; independently versioned packages (remark-mark-highlight,
 //   code-language-detector) are reported and skipped
-// - For integration lockstep packages, updates peerDependencies["@ai-markdown/react"] to ^<new-version>
+// - Pins every peer on another release-train package (the Mantine integration's React adapter, the
+//   adapters' optional stylesheet package) to exactly <new-version>
 // - Rewrites React version references in README files and an allowlist of guides
 //   (install snippets, examples)
 
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { TRAIN } from './release-packages.mjs';
 
 const newVersion = process.argv[2];
 if (!newVersion) {
@@ -29,20 +30,6 @@ if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(newVersion)) {
 const ROOT = resolve(import.meta.dirname, '..');
 const PACKAGES_DIR = join(ROOT, 'packages');
 const REACT_PKG_NAME = '@ai-markdown/react';
-
-// Release-train LOCKSTEP set: these ship together at the train version and
-// get their React peer range rewritten. Every other workspace package (e.g.
-// plugin packages like @ai-markdown/remark-mark-highlight) versions
-// INDEPENDENTLY: it is skipped here, published from a train tag only when
-// its own version was bumped (`pnpm publish -r` skips already-published
-// versions), or standalone via a `<pkg>-vX.Y.Z` tag.
-const LOCKSTEP = new Set([
-  REACT_PKG_NAME,
-  '@ai-markdown/core',
-  '@ai-markdown/react-mantine',
-  '@ai-markdown/engine',
-  '@ai-markdown/vue',
-]);
 
 // Update root package.json
 const rootPkgPath = join(ROOT, 'package.json');
@@ -67,17 +54,17 @@ for (const dir of packageDirs) {
     continue;
   }
 
-  if (!LOCKSTEP.has(pkg.name)) {
+  if (!TRAIN.includes(dir)) {
     console.log(`${pkg.name}: ${oldVersion} (independent — not part of the release train)`);
     continue;
   }
 
   pkg.version = newVersion;
 
-  // For integration packages, sync peerDependencies on React
-  if (pkg.name !== REACT_PKG_NAME && pkg.peerDependencies?.[REACT_PKG_NAME]) {
-    pkg.peerDependencies[REACT_PKG_NAME] = newVersion.includes('-') ? newVersion : `^${newVersion}`;
-  }
+  // The train ships together, so a peer on another train package is that exact version:
+  // a package manager then reports any mix of train versions.
+  for (const peer of Object.keys(pkg.peerDependencies ?? {}))
+    if (TRAIN.some((train) => peer === `@ai-markdown/${train}`)) pkg.peerDependencies[peer] = newVersion;
 
   writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
   console.log(`${pkg.name}: ${oldVersion} → ${newVersion}`);
@@ -86,10 +73,9 @@ for (const dir of packageDirs) {
 // Sync React version references in READMEs, adapter references and allowlisted guides
 // (peer-dep install snippets like `"@ai-markdown/react": "^1.4.5"` and inline
 // examples like `@ai-markdown/react@1.4.5`) so docs don't drift behind
-// releases. The peer snippet is rewritten to the same range package.json
-// receives (exact for a pre-release, caret otherwise), whether or not the
-// current text carries a caret: a pre-release snippet has none, and leaving
-// it caret-less on the following stable bump is how the docs drifted before.
+// releases. The peer snippet takes the exact version package.json receives,
+// except in the guide for third-party integration packages: those do not ship
+// with the train, so it recommends a caret range on the current version.
 //
 // Guides are an explicit allowlist, never a directory glob: release notes,
 // migration guides, release records and any guide that describes a specific
@@ -111,6 +97,7 @@ const TRANSLATED_CONTENT_DIR = join(
   'content'
 );
 const TRACKING_GUIDES = ['extending-via-subpackage.md', 'getting-started.md'];
+const THIRD_PARTY_GUIDE = 'extending-via-subpackage.md';
 const readmePaths = [
   join(ROOT, 'README.md'),
   ...packageDirs.map((dir) => join(PACKAGES_DIR, dir, 'README.md')),
@@ -120,18 +107,13 @@ const readmePaths = [
   ...['react', 'vue', 'react-mantine'].map((name) => join(TRANSLATED_CONTENT_DIR, 'reference', `${name}.md`)),
 ];
 const VERSION = String.raw`\d+\.\d+\.\d+(?:-[\w.]+)?`;
-const peerRange = newVersion.includes('-') ? newVersion : `^${newVersion}`;
-const README_PATTERNS = [
-  [new RegExp(`("${REACT_PKG_NAME}":\\s*")\\^?${VERSION}(")`, 'g'), `$1${peerRange}$2`],
-  [new RegExp(`(${REACT_PKG_NAME}@)${VERSION}`, 'g'), `$1${newVersion}`],
-];
+const PEER_SNIPPET = new RegExp(`("${REACT_PKG_NAME}":\\s*")\\^?${VERSION}(")`, 'g');
+const INLINE_REFERENCE = new RegExp(`(${REACT_PKG_NAME}@)${VERSION}`, 'g');
 for (const readmePath of readmePaths) {
   if (!existsSync(readmePath)) continue;
   const before = readFileSync(readmePath, 'utf-8');
-  let after = before;
-  for (const [pattern, replacement] of README_PATTERNS) {
-    after = after.replace(pattern, replacement);
-  }
+  const range = readmePath.endsWith(THIRD_PARTY_GUIDE) && !newVersion.includes('-') ? `^${newVersion}` : newVersion;
+  let after = before.replace(PEER_SNIPPET, `$1${range}$2`).replace(INLINE_REFERENCE, `$1${newVersion}`);
   // The requirements page names the checkout's train explicitly. Keep the
   // versioned statement narrow so historical release descriptions never move.
   if (readmePath === join(GUIDES_DIR, 'getting-started.md')) {

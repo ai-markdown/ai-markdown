@@ -1,6 +1,6 @@
 # 中日韩（CJK）排版与标点规范
 
-解析规则与盘古之白（Pangu）行为源自底层的 engine 层，对 React 和 Vue 两个适配器完全适用。下文中的排版变体（typography variants）与 CSS 变量属于 React 专属特性；Vue 适配器使用其基础样式表及应用程序自带的 CSS，并从根模块导出 `pangu`。参见 [Vue 指南](../reference/vue.md#minimal-component) 与 [安装配置](getting-started.md)。
+React 和 Vue 共用解析规则、Pangu 间距处理、排版变体与 CSS 变量。Vue 从根入口导出 `pangu`。
 
 CJK 渲染涉及三个互相独立的关注点：识别中日韩标点符号旁边的 Markdown 分隔符；在不同文字书写系统（中西文/半角全角）交界处按需插入空格；以及使用合适的字体与行高对最终结果进行排版布局。本库提供了相应的解析器扩展与默认排版样式，而具体使用哪种语言、字形字体以及具体的文案空格排版规范，则由应用程序自主决定。
 
@@ -126,18 +126,18 @@ CJK 扩展的关键作用体现在如 `前面**「重点」**后面` 以及对�
 如果你希望指定特定的 CJK 字体系列，可以通过覆盖字体变量来实现：
 
 ```css
-.aim-typography-root.default {
-  --aim-font-family-headings: 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
+[data-aimd-variant='default'] {
+  --aimd-font-family-headings: 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
   /* 正文字体没有单独的 Token——直接在排版根元素上设置： */
   font-family: 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
 }
 ```
 
-针对代码块内的等宽字体，现有 `--aim-font-family-monospace` 变量已经完成了配置——但如果你希望 `<code>` 内部的 CJK 字符使用不同于西文的回退字体，现代浏览器会根据字体所包含的 CJK 字形自动处理回退。该变量仅在你的等宽字体缺乏 CJK 字形且你希望显式指定具备 CJK 能力的回退字体时发挥作用：
+针对代码块内的等宽字体，现有 `--aimd-font-family-monospace` 变量已经完成了配置——但如果你希望 `<code>` 内部的 CJK 字符使用不同于西文的回退字体，现代浏览器会根据字体所包含的 CJK 字形自动处理回退。该变量仅在你的等宽字体缺乏 CJK 字形且你希望显式指定具备 CJK 能力的回退字体时发挥作用：
 
 ```css
-.aim-typography-root.default {
-  --aim-font-family-monospace: 'Fira Code', 'Noto Sans Mono CJK SC', monospace;
+[data-aimd-variant='default'] {
+  --aimd-font-family-monospace: 'Fira Code', 'Noto Sans Mono CJK SC', monospace;
 }
 ```
 
@@ -149,11 +149,11 @@ CJK 扩展的关键作用体现在如 `前面**「重点」**后面` 以及对�
 
 ## CJK 行高调整
 
-相比拉丁字母，中日韩文字在视觉密度上显著更高——在相同的标称行高（line-height）下，CJK 文本看起来会更紧凑且更难阅读。默认的 `--aim-line-height` 针对中西文混排进行了平衡调优；对于**以 CJK 为主**的阅读布局（例如通过 `<AIMarkdown>` 渲染的纯中文博客），建议适当调大行高：
+相比拉丁字母，中日韩文字在视觉密度上显著更高——在相同的标称行高（line-height）下，CJK 文本看起来会更紧凑且更难阅读。默认的 `--aimd-line-height` 针对中西文混排进行了平衡调优；对于**以 CJK 为主**的阅读布局（例如通过 `<AIMarkdown>` 渲染的纯中文博客），建议适当调大行高：
 
 ```css
-.aim-typography-root.default {
-  --aim-line-height: 1.8; /* 内置默认值：1.55；请按实际使用的字体选择取值 */
+[data-aimd-variant='default'] {
+  --aimd-line-height: 1.8; /* 内置默认值：1.55；请按实际使用的字体选择取值 */
 }
 ```
 
@@ -211,7 +211,7 @@ const SCHEMA = extendSanitizeSchema((s) => {
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 import './my-cjk-overrides.css'; // 包含下方的 CSS
 
 function Article({ content }: { content: string }) {
@@ -221,12 +221,12 @@ function Article({ content }: { content: string }) {
 
 ```css
 /* my-cjk-overrides.css */
-.aim-typography-root.default {
+[data-aimd-variant='default'] {
   font-family: 'PingFang SC', 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
-  --aim-font-family-headings: 'PingFang SC', 'Source Han Serif SC', serif;
-  --aim-font-family-monospace: 'Fira Code', 'Noto Sans Mono CJK SC', monospace;
-  --aim-line-height: 1.8;
-  --aim-spacing-md: calc(var(--aim-font-size-root) * 1.15);
+  --aimd-font-family-headings: 'PingFang SC', 'Source Han Serif SC', serif;
+  --aimd-font-family-monospace: 'Fira Code', 'Noto Sans Mono CJK SC', monospace;
+  --aimd-line-height: 1.8;
+  --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.15);
 }
 ```
 
@@ -283,7 +283,7 @@ enginePlugins={PLUGINS}
 
 ### 覆盖字体时遗漏了根节点的 `font-family`
 
-`--aim-font-family-headings` 变量专门用于控制标题字体。但设计 Token 中并不存在等价的正文字体变量；正文文本直接继承自排版根容器。因此，如果你需要为 CJK 布局指定不同的正文字体，请直接在 `.aim-typography-root.default` 容器类名上声明 `font-family`（如上文快速实践示例所示）——仅覆盖 `--aim-font-family-headings` 会导致正文继续沿用系统默认的回退字体。
+`--aimd-font-family-headings` 变量专门用于控制标题字体。但设计 Token 中并不存在等价的正文字体变量；正文文本直接继承自排版根容器。因此，如果你需要为 CJK 布局指定不同的正文字体，请直接在 `[data-aimd-variant="default"]` 属性选择器上声明 `font-family`（如上文快速实践示例所示）——仅覆盖 `--aimd-font-family-headings` 会导致正文继续沿用系统默认的回退字体。
 
 <span id="diagnosing-multilingual-output"></span>
 
@@ -301,4 +301,4 @@ enginePlugins={PLUGINS}
 
 在编写验证用例时，建议构造包含以下特征的输入源：紧邻强调符号的中文标点、日文引号括号、韩文/拉丁混合标识符、紧邻数学公式的货币符号、行内代码、表格单元格以及注音旁注（ruby）。既要测试完整的文本字符串，也要测试停留在未闭合分隔符中间的流式截断前缀。仅看最终输出快照无法验证中间状态源码是如何被解析处理的。
 
-底层实现代码参考 [`pluginChain.ts`](../../../../packages/engine/src/components/pluginChain.ts)；默认的 CSS 样式定义位于 [`default.scss`](../../../../packages/react/src/components/typography/variants/default.scss)。这些文件清晰隔离了解析器配置与排版样式规则。
+底层实现代码参考 [`pluginChain.ts`](../../../../packages/engine/src/components/pluginChain.ts)；默认的 CSS 样式定义位于 [`typography.css`](../../../../packages/styles/typography.css)。这些文件清晰隔离了解析器配置与排版样式规则。

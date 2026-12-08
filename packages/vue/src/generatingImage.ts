@@ -3,34 +3,29 @@ import {
   CURSOR_ENTRY_ATTRIBUTE,
   defaultImageLabels,
   imageIconPaths,
-  imageStatusIcon,
-  imageStatusText,
   type CursorEntry,
   type ImageLabels,
 } from '@ai-markdown/core/components';
 
-/**
- * The pill drawn for an image whose URL never finished: "Generating…" while
- * the message streams, the load failure once it has ended.
- *
- * @param status - From `unfinishedImageStatus(streaming)`.
- */
+/** The pill drawn, while its message streams, for an image whose URL has not finished. */
 export function generatingImage(
   alt: string,
-  status: 'generating' | 'error',
   labels: ImageLabels = defaultImageLabels,
-  icon?: VNodeChild
+  icon?: VNodeChild,
+  /** Theme markers, when the chip is a themed root of its own. */
+  attributes?: Record<string, unknown>
 ) {
-  const label = imageStatusText(status, labels, alt);
+  const label = labels.generating;
   return h(
     'span',
     {
       class: 'aimd-image-generating',
-      'data-status': status,
+      'data-status': 'generating',
       // An image tail hides the streaming cursor; so does its placeholder.
       [CURSOR_ENTRY_ATTRIBUTE]: 'deny' satisfies CursorEntry,
-      role: status === 'error' ? 'alert' : 'status',
+      role: 'status',
       title: alt || label,
+      ...attributes,
     },
     [
       icon ??
@@ -48,7 +43,7 @@ export function generatingImage(
             'aria-hidden': 'true',
             focusable: 'false',
           },
-          imageIconPaths[imageStatusIcon(status)].map((d) => h('path', { d }))
+          imageIconPaths.placeholder.map((d) => h('path', { d }))
         ),
       label,
     ]

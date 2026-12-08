@@ -1,6 +1,7 @@
 import { createApp, h, shallowRef, nextTick } from 'vue';
 import { AIMarkdown, AIMarkdownDocuments } from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+// Resolved by run.mjs against the revision being measured.
+import '@ai-markdown/bench-style';
 import { install } from './workload.mjs';
 
 const frame = shallowRef({ content: '', definitions: '' });

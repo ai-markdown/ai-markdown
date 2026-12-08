@@ -1,8 +1,9 @@
+import { ThemedMarkdown, ThemedSmoothStream } from '../_shared/themed';
 import { EMPHASIS, QUOTES, STREAMING_SAMPLE } from '@ai-markdown/storybook-kit/common/corpus';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { h, ref } from 'vue';
-import AIMarkdown, { AIMarkdownSmoothStream, useSmoothStream, type SmoothStreamPacing } from '../../src';
+import { AIMarkdownStreamingCursor, useSmoothStream, type SmoothStreamPacing } from '../../src';
 import { play, replay } from '../_shared/replayStories';
 const meta: Meta = {
   title: 'Streaming/Smooth Streaming',
@@ -73,14 +74,18 @@ export const ComposableFlush: Story = {
           ),
           h('output', { 'data-producer': '' }, producing.value ? 'Producer active' : 'Producer finished'),
           h('output', { 'data-reveal': '' }, `${smooth.content.value.length}/${source.value.length}`),
-          h(AIMarkdown, { content: smooth.content.value, streaming: smooth.streaming.value }),
+          h(ThemedMarkdown, {
+            content: smooth.content.value,
+            streaming: smooth.streaming.value,
+            streamingCursor: AIMarkdownStreamingCursor,
+          }),
         ]);
     },
   }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Receive corpus' }));
-    await waitFor(() => expect(canvasElement.querySelector('[aria-busy="true"]')).not.toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-aimd-streaming-cursor]')).not.toBeNull());
     await userEvent.click(canvas.getByRole('button', { name: 'Flush visible text' }));
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-reveal]')).toHaveTextContent(
@@ -90,7 +95,7 @@ export const ComposableFlush: Story = {
     expect(canvasElement.querySelector('[data-producer]')).toHaveTextContent('Producer active');
     expect(canvasElement.querySelector('table')).not.toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Finish producer' }));
-    await waitFor(() => expect(canvasElement.querySelector('[aria-busy="true"]')).toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-aimd-streaming-cursor]')).toBeNull());
     expect(canvasElement.querySelector('[data-reveal]')).toHaveTextContent(
       `${STREAMING_SAMPLE.length}/${STREAMING_SAMPLE.length}`
     );
@@ -116,10 +121,15 @@ export const InitialSnapshot: Story = {
   },
   render: (args) => ({
     setup: () => () =>
-      h(AIMarkdownSmoothStream, { content: args.content ?? EMPHASIS, streaming: args.streaming, pacing: args.pacing }),
+      h(ThemedSmoothStream, {
+        content: args.content ?? EMPHASIS,
+        streaming: args.streaming,
+        streamingCursor: AIMarkdownStreamingCursor,
+        pacing: args.pacing,
+      }),
   }),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('strong')).not.toBeNull());
-    expect(canvasElement.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(canvasElement.querySelector('[data-aimd-streaming-cursor]')).toBeNull();
   },
 };

@@ -1,4 +1,14 @@
-import { computed, defineComponent, h, onMounted, shallowRef, useId, type DefineComponent, type PropType } from 'vue';
+import {
+  computed,
+  defineComponent,
+  h,
+  onMounted,
+  shallowRef,
+  useId,
+  type Component,
+  type DefineComponent,
+  type PropType,
+} from 'vue';
 import {
   isEnginePlugin,
   createIncrementalLatexPreprocessor,
@@ -10,20 +20,27 @@ import {
   isFootnoteSection,
   type RegistryController,
 } from '@ai-markdown/engine';
+import { DefaultTypography } from './typography';
+import { themeAttributes } from './themeAttributes';
+import { provideMarkdownContext } from './context';
 import { provideDocumentInfo, useDocumentScope } from './documents';
 import { useMarkdownChunk } from './useMarkdownChunk';
 import { deriveTailSignal } from '@ai-markdown/core';
 import { omitUndefined } from '@ai-markdown/core/components';
-import { AIMarkdownStreamingCursor } from './cursor';
-import { createTreeRenderer, renderTree } from './render';
+import { createTreeRenderer, declaredProps, renderTree } from './render';
 import { stableComputed } from './stable';
-import type { AIMarkdownProps, MarkdownComponents } from './types';
+import type { AIMarkdownProps, AIMarkdownThemeInfo, MarkdownComponents } from './types';
 
 export const markdownProps = {
   content: { type: String, required: true },
   documentId: String,
   documentIndex: Number,
   streaming: Boolean,
+  fontSize: [Number, String] as PropType<string | number>,
+  variant: String,
+  colorScheme: String,
+  typography: [Object, Function] as PropType<NonNullable<AIMarkdownProps['typography']>>,
+  extraStyles: [Object, Function] as PropType<NonNullable<AIMarkdownProps['extraStyles']>>,
   // Boolean before String: a bare `incremental-parse` attribute casts to true.
   incrementalParse: {
     type: [Boolean, String] as PropType<NonNullable<AIMarkdownProps['incrementalParse']>>,
@@ -43,13 +60,23 @@ export const markdownProps = {
   urlTransform: { type: Function as PropType<AIMarkdownProps['urlTransform']>, default: defaultUrlTransform },
   components: { type: Object as PropType<AIMarkdownProps['components']>, default: () => ({}) },
   metadata: null,
-  streamingCursor: { type: Boolean, default: true },
+  streamingCursor: [Object, Function] as PropType<NonNullable<AIMarkdownProps['streamingCursor']>>,
 } as const;
+
+/** A shell receives the theme values it declares; an undeclared one would land on its root as an attribute. */
+function themeProps(shell: Component, theme: AIMarkdownThemeInfo): Partial<AIMarkdownThemeInfo> {
+  const declared = declaredProps(shell);
+  if (declared === null) return { ...theme };
+  const out: Partial<Record<keyof AIMarkdownThemeInfo, string>> = {};
+  for (const key of ['fontSize', 'variant', 'colorScheme'] as const) if (declared.has(key)) out[key] = theme[key];
+  return out;
+}
 
 export const AIMarkdown = defineComponent({
   name: 'AIMarkdown',
   props: markdownProps,
   setup(props, { slots }) {
+    const theme = provideMarkdownContext(props);
     const renderBody = createTreeRenderer();
     const scope = useDocumentScope();
     const id = useId();
@@ -170,18 +197,13 @@ export const AIMarkdown = defineComponent({
             style: { display: 'none' },
           })
         );
-      if (cursor)
-        children.push(
-          h(
-            AIMarkdownStreamingCursor,
-            null,
-            slots.cursor ? { default: () => slots.cursor!({ streaming: true }) } : undefined
-          )
-        );
+      if (cursor) children.push(h(cursor));
+      const Typography: Component = props.typography ?? DefaultTypography;
+      const ExtraStyles = props.extraStyles;
       return h(
-        'div',
-        { class: 'aimd-vue', style: { position: 'relative' }, 'aria-busy': props.streaming ? 'true' : undefined },
-        children
+        Typography,
+        { ...themeProps(Typography, theme), style: themeAttributes(theme).style },
+        { default: () => (ExtraStyles ? h(ExtraStyles, null, { default: () => children }) : children) }
       );
     };
   },

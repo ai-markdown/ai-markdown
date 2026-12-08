@@ -1,6 +1,6 @@
 import React from 'react';
 import 'katex/dist/katex.min.css';
-import '../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import AIMarkdown from '../src/index';
 import { WithScheme } from '@ai-markdown/storybook-kit/react/colorScheme';
 import { baseReactMeta, type ReactMeta, type ReactStory } from './_shared/meta';
@@ -45,8 +45,9 @@ export const Default: ReactStory = {
  * document — prose, four fenced blocks, a table, display and inline math, a
  * task list, and footnotes — so the replay shows how each of those block
  * types behaves while its own source is still arriving. One of those fences
- * is mermaid source, which stays a code block here: core ships no diagram
- * renderer, so it is the Mantine branch that draws it.
+ * is mermaid source, which stays a code block here because this story
+ * registers no code component. The optional `@ai-markdown/react/components`
+ * code block (Customization/Rich Components) or the Mantine branch draws it.
  *
  * Watch how incomplete constructs settle. An open code fence can already
  * render code text; the LaTeX preprocessor handles incomplete display-math

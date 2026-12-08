@@ -1,8 +1,9 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { ComparisonPanel } from '@ai-markdown/storybook-kit/vue/layouts';
 import { h, ref } from 'vue';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, within, waitFor } from 'storybook/test';
-import AIMarkdown from '../../src';
+
 import { REFERENCE_SCENARIO } from '@ai-markdown/storybook-kit/common/scenarios';
 const meta: Meta = {
   title: 'Customization/Orphan References',
@@ -34,14 +35,14 @@ export const PausedStreamComparison: StoryObj = {
           ),
           h(
             'div',
-            { class: 'aim-comparison' },
+            { class: 'aimd-comparison' },
             [true, false].map((preserveOrphanReferences) =>
               h(
                 ComparisonPanel,
                 { label: preserveOrphanReferences ? 'Preserve orphan definitions' : 'Hide orphan definitions' },
                 {
                   default: () =>
-                    h(AIMarkdown, {
+                    h(ThemedMarkdown, {
                       content: `${REFERENCE_SCENARIO.definition}${cited.value ? '\n\n' + REFERENCE_SCENARIO.reader : ''}`,
                       preserveOrphanReferences,
                       'data-preserve': String(preserveOrphanReferences),

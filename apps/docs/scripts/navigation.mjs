@@ -26,7 +26,7 @@ export const sidebar = [
       page('docs/guides/streaming-input', 'Input & completion', '输入与完成状态'),
       page('docs/guides/streaming-chat-example', 'React chat recipe', 'React 流式聊天'),
       page('docs/guides/smooth-streaming', 'React smooth streaming', 'React 平滑输出'),
-      page('docs/guides/streaming-cursor', 'React streaming cursor', 'React 流式光标'),
+      page('docs/guides/streaming-cursor', 'Streaming cursor', '流式光标'),
       page('docs/guides/vue-streaming', 'Vue streaming', 'Vue 流式输出'),
       page('docs/guides/documents-and-references', 'Shared documents & references', '文档与共享引用'),
       page('docs/guides/cross-chunk-coordination', 'React document coordination', 'React 文档协调'),

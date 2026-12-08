@@ -1,4 +1,5 @@
 'use client';
+import { themeAttributes } from '../themeAttributes';
 import {
   createElement,
   useCallback,
@@ -14,7 +15,7 @@ import {
   useAIMarkdownDocument,
   useAIMarkdownState,
   useAIMarkdownTheme,
-  type AIMarkdownColorScheme,
+  type AIMarkdownThemeInfo,
 } from '@ai-markdown/react';
 import type { OptionalInput } from '@ai-markdown/engine';
 import { GeneratingImage } from '../components/GeneratingImage';
@@ -38,7 +39,7 @@ import {
   type LabelsOption,
   type ImageLoadStatus,
 } from '@ai-markdown/core/components';
-import { CURSOR_ENTRY_ATTRIBUTE, unfinishedImageStatus, type CursorEntry } from '@ai-markdown/core/components';
+import { CURSOR_ENTRY_ATTRIBUTE, type CursorEntry } from '@ai-markdown/core/components';
 
 /**
  * An image tail hides the streaming cursor in every state: the wrapper's
@@ -111,11 +112,19 @@ export function createMarkdownImage({
 }: MarkdownImageOptions = {}) {
   const allowPreview = previewOption !== false;
   const previewOptions = typeof previewOption === 'object' ? previewOption : undefined;
+  function feedback(status: 'loading' | 'error', labels: ImageLabels, alt?: string) {
+    return (
+      <span className="aimd-image-feedback" role={status === 'error' ? 'alert' : 'status'}>
+        <ImageIcon name={imageStatusIcon(status)} icons={icons} />
+        <span>{imageStatusText(status, labels, alt)}</span>
+      </span>
+    );
+  }
   function ResolvedImage({
-    colorScheme,
+    theme,
     labels,
     ...props
-  }: MarkdownImageProps & { colorScheme: AIMarkdownColorScheme; labels: ImageLabels }) {
+  }: MarkdownImageProps & { theme: AIMarkdownThemeInfo; labels: ImageLabels }) {
     const mounted = useSyncExternalStore(subscribeClient, clientSnapshot, serverSnapshot);
     const { scope: documentScope } = useAIMarkdownDocument();
     const image = useRef<HTMLImageElement>(null),
@@ -205,16 +214,10 @@ export function createMarkdownImage({
         }}
       />
     );
-    const feedback = mounted && status !== 'ready' && (
-      <span className="aimd-image-feedback" role={status === 'error' ? 'alert' : 'status'}>
-        <ImageIcon name={imageStatusIcon(status)} icons={icons} />
-        <span>{imageStatusText(status, labels, props.alt)}</span>
-      </span>
-    );
     const contents = (
       <>
         {img}
-        {feedback}
+        {mounted && status !== 'ready' && feedback(status, labels, props.alt)}
         {enabled && status === 'ready' && (
           <span className="aimd-image-cover">
             <ImageIcon name={multi ? 'gallery' : 'preview'} icons={icons} />
@@ -226,7 +229,7 @@ export function createMarkdownImage({
       <>
         <span
           className="aimd-image"
-          data-color-scheme={colorScheme}
+          {...themeAttributes(theme)}
           data-status={mounted ? status : undefined}
           {...IMAGE_HIDES_CURSOR}
         >
@@ -254,20 +257,25 @@ export function createMarkdownImage({
 
   return function MarkdownImage({ node: _node, ...props }: MarkdownImageProps) {
     const labels = resolveLabels(defaultImageLabels, configuredLabels);
-    const { colorScheme } = useAIMarkdownTheme();
-    // Generating while the message streams; failed once it has ended.
-    const unfinished = unfinishedImageStatus(useAIMarkdownState().streaming);
-    return isGeneratingImage(props) ? (
-      <span className="aimd-image" data-color-scheme={colorScheme} data-status={unfinished} {...IMAGE_HIDES_CURSOR}>
+    const theme = useAIMarkdownTheme();
+    const { streaming } = useAIMarkdownState();
+    if (!isGeneratingImage(props)) return <ResolvedImage {...props} theme={theme} labels={labels} />;
+    // An image whose URL never finished. While the message streams it is
+    // still being written: a chip. Once the message has ended it is an image
+    // that failed, drawn as the image box in its failed state.
+    if (streaming)
+      return (
         <GeneratingImage
           alt={props.alt}
-          status={unfinished}
           labels={labels}
-          icon={<ImageIcon name={imageStatusIcon(unfinished)} icons={icons} />}
+          icon={<ImageIcon name="placeholder" icons={icons} />}
+          {...themeAttributes(theme)}
         />
+      );
+    return (
+      <span className="aimd-image" {...themeAttributes(theme)} data-status="error" {...IMAGE_HIDES_CURSOR}>
+        {feedback('error', labels, props.alt)}
       </span>
-    ) : (
-      <ResolvedImage {...props} colorScheme={colorScheme} labels={labels} />
     );
   };
 }

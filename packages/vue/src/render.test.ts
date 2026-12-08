@@ -4,7 +4,13 @@ import { renderTree } from './render';
 import { describe, it, expect } from 'vitest';
 import { createSSRApp, h, defineComponent, isVNode, type Component, type VNode } from 'vue';
 import { renderToString } from '@vue/server-renderer';
-import { AIMarkdown, AIMarkdownDocuments, AIMarkdownSmoothStream, extendSanitizeSchema } from './index';
+import {
+  AIMarkdown,
+  AIMarkdownDocuments,
+  AIMarkdownSmoothStream,
+  AIMarkdownStreamingCursor,
+  extendSanitizeSchema,
+} from './index';
 
 const render = (content: string, extra = {}) =>
   renderToString(createSSRApp({ render: () => h(AIMarkdown, { content, documentId: 'test', ...extra }) }));
@@ -102,17 +108,21 @@ describe('Vue SSR contracts', () => {
           }),
       })
     );
-    expect(html).toContain('class="aimd-vue host"');
+    expect(html).toContain('class="aimd-typography-root host"');
     expect(html).not.toMatch(/\bcoordinate=/);
     expect(html).not.toMatch(/\bpacing=/);
   });
   it('emits the cursor tail marker only while streaming with the cursor enabled', async () => {
     const source = 'See [site][u].\n\n[u]: https://example.com';
-    expect(await render(source)).not.toContain('data-aimd-tail-kind');
-    expect(await render(source, { streaming: true, streamingCursor: false })).not.toContain('data-aimd-tail-kind');
-    const streaming = await render(source, { streaming: true });
+    const enabled = { streamingCursor: AIMarkdownStreamingCursor };
+    for (const html of [await render(source, enabled), await render(source, { streaming: true })]) {
+      expect(html).not.toContain('data-aimd-tail-kind');
+      expect(html).not.toContain('data-aimd-streaming-cursor');
+    }
+    const streaming = await render(source, { streaming: true, ...enabled });
+    expect(streaming).toContain('data-aimd-streaming-cursor');
     expect(streaming).toContain('data-aimd-tail-kind="invisible-def"');
-    const footnote = await render('Claim[^n].\n\n[^n]: body', { streaming: true });
+    const footnote = await render('Claim[^n].\n\n[^n]: body', { streaming: true, ...enabled });
     expect(footnote).toContain('data-aimd-tail-kind="footnote-def"');
     expect(footnote).toContain('data-aimd-tail-label="n"');
   });

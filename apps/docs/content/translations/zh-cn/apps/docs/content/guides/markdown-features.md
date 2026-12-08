@@ -43,7 +43,7 @@ React 从 `@ai-markdown/react/plugins` 导入目录对象，Vue 从 `@ai-markdow
 
 React 和 Vue 适配器渲染的是代码文本。围栏不会执行 JavaScript、编译 Vue 模板或求值 MDX。自定义渲染器是应用代码，行为由它们自己决定。
 
-Mantine 为 React 添加代码高亮、JSON 显示格式化、复制控件和 Mermaid 图表。请完成它的 Provider 和 CSS 配置，并阅读[代码块与图表](mantine-code-blocks.md)。Vue 没有内置的 Mantine 或 Mermaid 集成。
+Mantine 为 React 添加代码高亮、JSON 显示格式化、复制控件和 Mermaid 图表。请完成它的 Provider 和 CSS 配置，并阅读[代码块与图表](mantine-code-blocks.md)。不使用 Mantine 时，React 与 Vue 的可选[富组件](rich-components.md)提供带复制控件的代码块、可选的语法高亮和 Mermaid 图表。Mantine 只用于 React。
 
 <span id="math-and-incomplete-input"></span>
 

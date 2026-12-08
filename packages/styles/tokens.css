@@ -1,0 +1,79 @@
+/* Shared size and typography scale for every variant. */
+:where([data-aimd-variant]) {
+  --aimd-font-size-root: 0.9375rem;
+  /* Spacing — multipliers track the original rem values (1 == 1rem-equivalent). */
+  --aimd-spacing-xs: calc(var(--aimd-font-size-root) * 0.625);
+  --aimd-spacing-sm: calc(var(--aimd-font-size-root) * 0.75);
+  --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1);
+  --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 1.25);
+  --aimd-spacing-xl: calc(var(--aimd-font-size-root) * 1.5);
+  /* Font size — anchored to --aimd-font-size-root so the fontSize prop scales everything. */
+  --aimd-font-size-xs: calc(var(--aimd-font-size-root) * 0.75);
+  --aimd-font-size-sm: calc(var(--aimd-font-size-root) * 0.875);
+  --aimd-font-size-md: var(--aimd-font-size-root);
+  --aimd-font-size-lg: calc(var(--aimd-font-size-root) * 1.125);
+  --aimd-font-size-xl: calc(var(--aimd-font-size-root) * 1.25);
+  /* Line height */
+  --aimd-line-height: 1.55;
+  /* Radius */
+  --aimd-radius-sm: 0.25rem;
+  /* Font weight — shared by headings and table headers. */
+  --aimd-font-weight-strong: 700;
+  /* KaTeX — anchored to root so formula size stays absolute regardless of parent context. */
+  --aimd-katex-font-size: var(--aimd-font-size-root);
+  /* Font family */
+  --aimd-font-family-monospace:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  --aimd-font-family-headings: initial;
+  /* Heading sizes — multipliers mirror Mantine's heading scale (h1=2.125, h2=1.625…). */
+  --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.125);
+  --aimd-h1-line-height: 1.3;
+  --aimd-h1-font-weight: var(--aimd-font-weight-strong);
+  --aimd-h2-font-size: calc(var(--aimd-font-size-root) * 1.625);
+  --aimd-h2-line-height: 1.35;
+  --aimd-h2-font-weight: var(--aimd-font-weight-strong);
+  --aimd-h3-font-size: calc(var(--aimd-font-size-root) * 1.375);
+  --aimd-h3-line-height: 1.4;
+  --aimd-h3-font-weight: var(--aimd-font-weight-strong);
+  --aimd-h4-font-size: calc(var(--aimd-font-size-root) * 1.125);
+  --aimd-h4-line-height: 1.45;
+  --aimd-h4-font-weight: var(--aimd-font-weight-strong);
+  --aimd-h5-font-size: var(--aimd-font-size-root);
+  --aimd-h5-line-height: 1.5;
+  --aimd-h5-font-weight: var(--aimd-font-weight-strong);
+  --aimd-h6-font-size: calc(var(--aimd-font-size-root) * 0.875);
+  --aimd-h6-line-height: 1.5;
+  --aimd-h6-font-weight: var(--aimd-font-weight-strong);
+}
+
+/* Colors of every scheme: the light set. A scheme of another name starts from it. */
+:where([data-aimd-color-scheme]) {
+  --aimd-color-text: initial;
+  --aimd-color-dimmed: #626b73;
+  --aimd-color-anchor: #1971c2;
+  --aimd-color-border: #dee2e6;
+  --aimd-color-surface: #f6f8fa;
+  --aimd-color-surface-text: #1f2328;
+  --aimd-color-blockquote-text: #1f2328;
+  --aimd-color-code-bg: #f1f3f5;
+  --aimd-color-code-text: #1f2328;
+  --aimd-color-blockquote-bg: #f8f9fa;
+  --aimd-color-mark-bg: #fff3bf;
+  --aimd-color-mark-text: #1f2328;
+}
+
+/* --- Color Scheme: dark --- Declared after the shared set, which it replaces. */
+:where([data-aimd-color-scheme='dark']) {
+  --aimd-color-text: #c9d1d9;
+  --aimd-color-dimmed: #8b949e;
+  --aimd-color-anchor: #58a6ff;
+  --aimd-color-border: #30363d;
+  --aimd-color-surface: #161b22;
+  --aimd-color-surface-text: #c9d1d9;
+  --aimd-color-blockquote-text: #c9d1d9;
+  --aimd-color-code-bg: #161b22;
+  --aimd-color-code-text: #c9d1d9;
+  --aimd-color-blockquote-bg: #161b22;
+  --aimd-color-mark-bg: #bb800926;
+  --aimd-color-mark-text: #f0f6fc;
+}

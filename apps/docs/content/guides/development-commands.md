@@ -4,17 +4,17 @@ Run these commands from the repository root after `pnpm install --frozen-lockfil
 
 ## Everyday development
 
-| Command                                       | Scope and prerequisites                                                                                                              |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm storybook`                              | Start React, Vue and the composition entry using workspace source. No package build required.                                        |
-| `pnpm storybook:react` / `pnpm storybook:vue` | Start one renderer catalog.                                                                                                          |
-| `pnpm build`                                  | Build all seven public packages and execute their distribution assertions. Excludes Storybook and benchmark applications.            |
-| `pnpm lint` / `pnpm lint:fix`                 | Check ESLint rules / apply available fixes.                                                                                          |
-| `pnpm format:check` / `pnpm format`           | Check formatting / rewrite files with Prettier.                                                                                      |
-| `pnpm typecheck`                              | Run both workspace and Storybook typechecks. Build packages first.                                                                   |
-| `pnpm typecheck:packages`                     | Recursive workspace typechecks, including public packages, corpus and benchmark applications.                                        |
-| `pnpm typecheck:storybook`                    | Storybook configuration, stories, shared tooling and root Vitest configuration.                                                      |
-| `pnpm test:unit`                              | Recursive workspace unit suites using each package's own configuration. Build packages first. Does not run Storybook browser suites. |
+| Command                                       | Scope and prerequisites                                                                                                                                                                        |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm storybook`                              | Start React, Vue and the composition entry using workspace source. No package build required.                                                                                                  |
+| `pnpm storybook:react` / `pnpm storybook:vue` | Start one renderer catalog.                                                                                                                                                                    |
+| `pnpm build`                                  | Build the seven public packages that have a build step and execute their distribution assertions; `@ai-markdown/styles` ships its source files. Excludes Storybook and benchmark applications. |
+| `pnpm lint` / `pnpm lint:fix`                 | Check ESLint rules / apply available fixes.                                                                                                                                                    |
+| `pnpm format:check` / `pnpm format`           | Check formatting / rewrite files with Prettier.                                                                                                                                                |
+| `pnpm typecheck`                              | Run both workspace and Storybook typechecks. Build packages first.                                                                                                                             |
+| `pnpm typecheck:packages`                     | Recursive workspace typechecks, including public packages, corpus and benchmark applications.                                                                                                  |
+| `pnpm typecheck:storybook`                    | Storybook configuration, stories, shared tooling and root Vitest configuration.                                                                                                                |
+| `pnpm test:unit`                              | Recursive workspace unit suites using each package's own configuration. Build packages first. Does not run Storybook browser suites.                                                           |
 
 `test:unit` clears `CORE_SEQUENCE_SEED`, `CORE_SEQUENCE_PATH` and `CORE_SEQUENCE_RUNS` so aggregate gates use the committed core sequence budget. For a targeted replay, use the core package test directly as described in [core testing](core-testing.md). The root Vitest configuration remains available for focused runs, but CI and preflight use `test:unit` followed by the separate Storybook suites.
 
@@ -80,15 +80,15 @@ Use [soak coverage](soak-coverage.md) for profiles and evidence requirements. En
 
 ## Performance and versions
 
-| Command                           | Purpose                                                                                                                                                                                                                             |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm bench:unit`                 | Vitest microbenchmarks; currently the LaTeX preprocessor.                                                                                                                                                                           |
-| `pnpm bench:web`                  | Production browser benchmark scenarios.                                                                                                                                                                                             |
-| `pnpm bench:web:selftest`         | Validate the browser benchmark harness itself.                                                                                                                                                                                      |
-| `pnpm bench:web:scale`            | Document-size scaling with delivery every 24 characters.                                                                                                                                                                            |
-| `pnpm bench:web:scale:cold`       | Document-size scaling with one complete update.                                                                                                                                                                                     |
-| `pnpm bench:web:scale:steps`      | Document-size scaling with exactly 100 updates.                                                                                                                                                                                     |
-| `pnpm version-packages <version>` | Rewrite the root and five release-train package versions and related references. The highlight plugin and code language detector remain independently versioned. Does not publish; follow with lockfile synchronization and review. |
+| Command                           | Purpose                                                                                                                                                                                                                            |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm bench:unit`                 | Vitest microbenchmarks; currently the LaTeX preprocessor.                                                                                                                                                                          |
+| `pnpm bench:web`                  | Production browser benchmark scenarios.                                                                                                                                                                                            |
+| `pnpm bench:web:selftest`         | Validate the browser benchmark harness itself.                                                                                                                                                                                     |
+| `pnpm bench:web:scale`            | Document-size scaling with delivery every 24 characters.                                                                                                                                                                           |
+| `pnpm bench:web:scale:cold`       | Document-size scaling with one complete update.                                                                                                                                                                                    |
+| `pnpm bench:web:scale:steps`      | Document-size scaling with exactly 100 updates.                                                                                                                                                                                    |
+| `pnpm version-packages <version>` | Rewrite the root and six release-train package versions and related references. The highlight plugin and code language detector remain independently versioned. Does not publish; follow with lockfile synchronization and review. |
 
 See the [browser benchmark guide](../../../../benchmarks/README.md) before interpreting performance results. Actual npm publication belongs to the release workflow.
 

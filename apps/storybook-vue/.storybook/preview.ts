@@ -1,6 +1,7 @@
 import { docsComponents } from '@ai-markdown/storybook-kit/react/docsComponents';
 import type { Preview } from '@storybook/vue3-vite';
-import { h, onMounted, onUpdated } from 'vue';
+import { h, onMounted, onUpdated, provide } from 'vue';
+import { catalogScheme } from '@ai-markdown/storybook-kit/vue/colorScheme';
 import { useGlobals } from 'storybook/preview-api';
 import { CATALOG_COLORS, catalogVariables } from '@ai-markdown/storybook-kit/common/catalogTheme';
 import { storyPresentation } from '@ai-markdown/storybook-kit/common/storyPresentation';
@@ -12,7 +13,7 @@ import {
   colorThemeInitialGlobals,
   syncColorTheme,
 } from '@ai-markdown/storybook-kit/common/colorThemeGlobals';
-import '@ai-markdown/vue/styles.css';
+import '../../../packages/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 syncColorTheme();
 
@@ -71,6 +72,7 @@ const preview: Preview = {
       return {
         setup() {
           const scheme = () => (globals.theme === 'dark' ? ('dark' as const) : ('light' as const));
+          provide(catalogScheme, scheme);
           const syncCanvas = () => {
             if (context.viewMode !== 'story') return;
             document.body.style.backgroundColor = CATALOG_COLORS[scheme()].surface;
@@ -82,7 +84,7 @@ const preview: Preview = {
             h(
               'div',
               {
-                class: presentation.bare ? undefined : 'aim-story',
+                class: presentation.bare ? undefined : 'aimd-story',
                 'data-embedded': context.viewMode === 'docs',
                 style: { ...catalogVariables(scheme()), colorScheme: scheme(), color: CATALOG_COLORS[scheme()].text },
               },
@@ -90,12 +92,12 @@ const preview: Preview = {
                 ? [h(story())]
                 : [
                     presentation.heading
-                      ? h('header', { class: 'aim-story-header' }, [
-                          h('p', { class: 'aim-story-breadcrumb' }, presentation.breadcrumb),
-                          h('p', { class: 'aim-story-title' }, presentation.name),
+                      ? h('header', { class: 'aimd-story-header' }, [
+                          h('p', { class: 'aimd-story-breadcrumb' }, presentation.breadcrumb),
+                          h('p', { class: 'aimd-story-title' }, presentation.name),
                         ])
                       : null,
-                    h('div', { class: 'aim-story-body' }, [h(story())]),
+                    h('div', { class: 'aimd-story-body' }, [h(story())]),
                   ]
             );
         },

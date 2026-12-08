@@ -282,12 +282,12 @@ const YourTypography: AIMarkdownTypographyComponent = ({ children, fontSize, var
   const theme = useTheme();
   return (
     <Box
-      data-variant={variant}
-      data-color-scheme={colorScheme}
+      data-aimd-variant={variant}
+      data-aimd-color-scheme={colorScheme}
       style={{
         fontSize,
         fontFamily: theme.fonts.body,
-        ...style, // ← MUST spread style for --aim-font-size-root to reach descendants
+        ...style, // ← MUST spread style for --aimd-font-size-root to reach descendants
       }}
     >
       {children}
@@ -421,7 +421,7 @@ Match the shape of `@ai-markdown/react-mantine`'s barrel for consistency. Re-exp
 // packages/your-integration/package.json
 {
   "peerDependencies": {
-    "@ai-markdown/react": "^3.7.0",
+    "@ai-markdown/react": "^3.8.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "your-design-system": "^1.0.0",
@@ -512,7 +512,7 @@ Don't fork `MarkdownContent` or the remark/rehype plugin chain. The React adapte
 
 ### Choosing the peer version of `@ai-markdown/react`
 
-For stable v3, use `^3.0.0` for the React adapter peer when your integration uses APIs available in 3.0.0. When following Mantine’s package configuration, match its [declared React peer range](../reference/react-mantine.md#peer-dependencies). Raise the minimum when using APIs introduced later, and validate the supported range in consumer tests. If explicitly testing a prerelease, match that candidate exactly. A legacy `^2.13.2` range cannot resolve the new package train.
+For stable v3, use `^3.0.0` for the React adapter peer when your integration uses APIs available in 3.0.0. Raise the minimum when using APIs introduced later, and validate the supported range in consumer tests. If explicitly testing a prerelease, match that candidate exactly. A legacy `^2.13.2` range cannot resolve the new package train.
 
 ### Re-exporting internal React adapter types
 

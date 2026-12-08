@@ -1,4 +1,5 @@
 'use client';
+import { themeAttributes } from '../themeAttributes';
 import {
   Component,
   useMemo,
@@ -57,7 +58,8 @@ export function createMarkdownCodeBlock(options: MarkdownCodeBlockOptions = {}) 
   const renderers = normalizeRenderers(options.renderers ?? {});
   function MarkdownCodeBlock({ node, children, ...props }: MarkdownCodeBlockProps) {
     const { streaming } = useAIMarkdownState();
-    const { colorScheme } = useAIMarkdownTheme();
+    const theme = useAIMarkdownTheme();
+    const { colorScheme } = theme;
     const document = useAIMarkdownDocument();
     const group = useAIMarkdownBehaviors().codeBlock as CodeBlockOptions | undefined;
     const config = resolveCodeBlockPolicy(options, group);
@@ -142,7 +144,7 @@ export function createMarkdownCodeBlock(options: MarkdownCodeBlockOptions = {}) 
     );
     const resetKey = `${identity}:${generation}`;
     return (
-      <section className="aimd-code" data-language={language} data-color-scheme={colorScheme}>
+      <section className="aimd-code" data-language={language} {...themeAttributes(theme)}>
         <div className="aimd-toolbar" role="group" aria-label={labels.actions}>
           <span>{detected || labels.plainText}</span>
           <button
@@ -174,7 +176,7 @@ export function createMarkdownCodeBlock(options: MarkdownCodeBlockOptions = {}) 
         <div
           className="aimd-code-content"
           data-collapsed={!expanded}
-          style={!expanded ? { maxHeight: 320, overflow: 'auto' } : undefined}
+          style={!expanded ? { maxHeight: 'calc(var(--aimd-font-size-root, 1em) * 20)', overflow: 'auto' } : undefined}
         >
           {(!mounted || source || !Renderer) && original}
           {mounted && Renderer && (

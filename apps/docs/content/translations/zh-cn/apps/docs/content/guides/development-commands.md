@@ -6,17 +6,17 @@
 
 ## 日常开发
 
-| 命令                                          | 适用范围与前置要求                                                                            |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `pnpm storybook`                              | 使用工作区源码启动 React、Vue 及组合入口。无需预先构建相关包。                                |
-| `pnpm storybook:react` / `pnpm storybook:vue` | 启动单一渲染器的组件目录。                                                                    |
-| `pnpm build`                                  | 构建全部七个公开相关包并执行其分发断言。不包含 Storybook 和基准测试应用。                     |
-| `pnpm lint` / `pnpm lint:fix`                 | 检查 ESLint 规范 / 自动修复可修复项。                                                         |
-| `pnpm format:check` / `pnpm format`           | 检查格式化 / 使用 Prettier 重新格式化文件。                                                   |
-| `pnpm typecheck`                              | 同时运行工作区和 Storybook 的类型检查。需先构建相关包。                                       |
-| `pnpm typecheck:packages`                     | 递归执行工作区类型检查，包含公开相关包、语料库和基准测试应用。                                |
-| `pnpm typecheck:storybook`                    | Storybook 配置、Stories、共享工具链与根目录 Vitest 配置的类型检查。                           |
-| `pnpm test:unit`                              | 使用各相关包自身配置递归运行工作区单元测试套件。需先构建相关包。不运行 Storybook 浏览器套件。 |
+| 命令                                          | 适用范围与前置要求                                                                                                      |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `pnpm storybook`                              | 使用工作区源码启动 React、Vue 及组合入口。无需预先构建相关包。                                                          |
+| `pnpm storybook:react` / `pnpm storybook:vue` | 启动单一渲染器的组件目录。                                                                                              |
+| `pnpm build`                                  | 构建七个带构建步骤的公开相关包并执行其分发断言；`@ai-markdown/styles` 直接发布源文件。不包含 Storybook 和基准测试应用。 |
+| `pnpm lint` / `pnpm lint:fix`                 | 检查 ESLint 规范 / 自动修复可修复项。                                                                                   |
+| `pnpm format:check` / `pnpm format`           | 检查格式化 / 使用 Prettier 重新格式化文件。                                                                             |
+| `pnpm typecheck`                              | 同时运行工作区和 Storybook 的类型检查。需先构建相关包。                                                                 |
+| `pnpm typecheck:packages`                     | 递归执行工作区类型检查，包含公开相关包、语料库和基准测试应用。                                                          |
+| `pnpm typecheck:storybook`                    | Storybook 配置、Stories、共享工具链与根目录 Vitest 配置的类型检查。                                                     |
+| `pnpm test:unit`                              | 使用各相关包自身配置递归运行工作区单元测试套件。需先构建相关包。不运行 Storybook 浏览器套件。                           |
 
 `test:unit` 会清除 `CORE_SEQUENCE_SEED`、`CORE_SEQUENCE_PATH` 与 `CORE_SEQUENCE_RUNS` 环境变量，使聚合测试门禁使用源码中提交的 core 序列预算。若需进行定向重放，请直接使用 core 相关包的测试，具体见 [core 测试](core-testing.md)。根目录的 Vitest 配置仍可用于针对性运行，但 CI 和预检会执行 `test:unit`，随后执行独立的 Storybook 套件。
 
@@ -100,7 +100,7 @@ soak 测试配置与测试证据要求请参阅 [soak 测试覆盖](soak-coverag
 | `pnpm bench:web:scale`            | 文档规模伸缩性测试，每 24 个字符推送一次。                                                                                                   |
 | `pnpm bench:web:scale:cold`       | 文档规模伸缩性测试，单次完整更新。                                                                                                           |
 | `pnpm bench:web:scale:steps`      | 文档规模伸缩性测试，固定 100 次更新。                                                                                                        |
-| `pnpm version-packages <version>` | 重写根目录和五个统一版本发布相关包的版本及相关引用。高亮插件与代码语言探测器保持独立版本。该命令不会发布；执行后需同步 lockfile 并进行审查。 |
+| `pnpm version-packages <version>` | 重写根目录和六个统一版本发布相关包的版本及相关引用。高亮插件与代码语言探测器保持独立版本。该命令不会发布；执行后需同步 lockfile 并进行审查。 |
 
 在解读性能测试结果前，请参阅[浏览器基准测试指南](../../../../benchmarks/README.md)。实际的 npm 发布属于发布工作流的职责范畴。
 

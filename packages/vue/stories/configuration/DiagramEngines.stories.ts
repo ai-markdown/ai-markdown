@@ -13,7 +13,7 @@ import {
 } from '@ai-markdown/storybook-kit/common/diagramEngines';
 import type { DiagramEngineLoader } from '@ai-markdown/core/components';
 import { expect, waitFor, within, userEvent } from 'storybook/test';
-import '@ai-markdown/vue/components/styles.css';
+import '@ai-markdown/styles/components.css';
 const Demo = defineComponent({
   props: {
     initialEngine: { type: String as PropType<DiagramDemoEngine>, default: 'Pele' },
@@ -40,14 +40,18 @@ const Demo = defineComponent({
       createMarkdownCodeBlock({
         mermaidEngine: props.scenario === 'failure' ? failure.load : diagramLoader(engine.value),
         mermaidFallback: fallback.value,
-        colorScheme: () => (dark.value ? 'dark' : 'light'),
       })
     );
     return () =>
       h(
         'section',
         {
-          style: { padding: '20px', background: dark.value ? '#202020' : '#fff', color: dark.value ? '#eee' : '#111' },
+          style: {
+            padding: '20px',
+            colorScheme: dark.value ? 'dark' : 'light',
+            background: dark.value ? '#202020' : '#fff',
+            color: dark.value ? '#eee' : '#111',
+          },
         },
         [
           h('label', [
@@ -106,9 +110,9 @@ const Demo = defineComponent({
           ),
           h(AIMarkdown, {
             key: document.value,
+            colorScheme: dark.value ? 'dark' : 'light',
             content: diagramFence(streaming.value ? source.value.slice(0, length.value) : source.value),
             streaming: streaming.value,
-            streamingCursor: false,
             components: { pre: Block.value },
           }),
         ]

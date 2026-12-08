@@ -1,6 +1,6 @@
 # 开发框架适配器
 
-core 与 engine 提供不依赖 React 或 Vue 的解析和文档协调。宿主渲染、生命周期、样式、订阅和 DOM 测量由你的适配器负责。如果你是为某个设计系统封装 React，请改看[构建 React 集成包](extending-via-subpackage.md)。
+core 与 engine 提供不依赖 React 或 Vue 的解析和文档协调。宿主渲染、生命周期、样式、订阅和 DOM 测量由你的适配器负责。core 不包含样式；如需复用默认排版和富组件外观，可导入 [`@ai-markdown/styles`](../../../../packages/styles/README.md) 的样式表。如果你是为某个设计系统封装 React，请改看[构建 React 集成包](extending-via-subpackage.md)。
 
 <span id="begin-with-a-standalone-parse-session"></span>
 

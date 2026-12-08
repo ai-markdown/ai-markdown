@@ -29,7 +29,7 @@ export const AimDocsContainer = (props: ComponentProps<typeof DocsContainer>) =>
   }, [scheme]);
 
   return (
-    <div className="aim-docs" style={{ ...catalogVariables(scheme), colorScheme: scheme }}>
+    <div className="aimd-docs" style={{ ...catalogVariables(scheme), colorScheme: scheme }}>
       <DocsContainer {...props} theme={CATALOG_THEMES[scheme]} />
     </div>
   );

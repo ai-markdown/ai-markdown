@@ -7,8 +7,8 @@ Use reactive application state for the complete Markdown source and producer sta
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
 
 const content = ref('');
 const streaming = ref(false);
@@ -31,11 +31,11 @@ function finish() {
 </script>
 
 <template>
-  <AIMarkdown :content="content" :streaming="streaming" />
+  <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="AIMarkdownStreamingCursor" />
 </template>
 ```
 
-`streaming` controls busy state and cursor presentation. It does not enable incremental parsing; `incrementalParse` already defaults to `true` on the client. Import KaTeX's stylesheet as described in setup when rendering math.
+`streaming` shows the cursor and reaches components through `useAIMarkdownState()` and the `streaming` prop. The library does not set `aria-busy`; mark your own message container. It does not enable incremental parsing; `incrementalParse` already defaults to `true` on the client. Import KaTeX's stylesheet as described in setup when rendering math.
 
 ## Smooth the visible output
 
@@ -44,8 +44,8 @@ Replace `AIMarkdown` with `AIMarkdownSmoothStream` to pace future appends:
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { AIMarkdownSmoothStream } from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
 
 const content = ref('');
 const streaming = ref(true);
@@ -53,7 +53,12 @@ const streaming = ref(true);
 </script>
 
 <template>
-  <AIMarkdownSmoothStream :content="content" :streaming="streaming" pacing="balanced" />
+  <AIMarkdownSmoothStream
+    :content="content"
+    :streaming="streaming"
+    :streaming-cursor="AIMarkdownStreamingCursor"
+    pacing="balanced"
+  />
 </template>
 ```
 
@@ -68,8 +73,8 @@ Call composables during setup. Pass a getter that reads the current reactive val
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import AIMarkdown, { useSmoothStream } from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import AIMarkdown, { AIMarkdownStreamingCursor, useSmoothStream } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
 
 const source = ref('');
 const producing = ref(true);
@@ -81,7 +86,7 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 </script>
 
 <template>
-  <AIMarkdown :content="content" :streaming="streaming" />
+  <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="AIMarkdownStreamingCursor" />
   <button type="button" @click="flush">Reveal available text</button>
 </template>
 ```
@@ -98,7 +103,9 @@ Call the composables during component setup. They create their controllers and w
 
 ## Customize the cursor
 
-Vue enables its cursor by default while streaming. Disable it with `:streaming-cursor="false"`, or supply a `cursor` slot. The default animation respects reduced motion. Code, math, images and unsupported tails hide the measured cursor instead of anchoring it to an earlier paragraph; an unfinished image hides it like a finished one. A component of yours can [declare whether the cursor may enter it](../reference/vue.md#cursor-behavior).
+The cursor is opt-in in both React and Vue. In Vue, pass `:streaming-cursor="AIMarkdownStreamingCursor"` to show the default indicator while streaming. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them. The default animation respects reduced motion. Code, math, images and unsupported tails hide the measured cursor instead of anchoring it to an earlier paragraph; an unfinished image hides it like a finished one. A component of yours can [declare whether the cursor may enter it](../reference/vue.md#cursor-behavior).
+
+For a custom look, bind your indicator with the shell’s `indicator` prop and pass the bound shell to `streamingCursor`. See [Custom indicators](streaming-cursor.md#custom-indicators).
 
 The `waiting` slot belongs to document turn-taking: it appears only inside `AIMarkdownDocuments` when an earlier smooth participant has not finished. A standalone smooth component does not wait for another message.
 

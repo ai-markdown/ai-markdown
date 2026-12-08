@@ -1,3 +1,4 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { h, defineComponent, onMounted, onUnmounted, ref } from 'vue';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, within } from 'storybook/test';
@@ -18,15 +19,15 @@ const meta: Meta<typeof AIMarkdown> = {
   title: 'Streaming/Streaming Images',
   component: AIMarkdown,
   tags: ['autodocs'],
-  args: { content: GENERATING_IMAGE, contentPreprocessors: preprocessors, streaming: true, streamingCursor: false },
-  render: (args) => ({ setup: () => () => h(AIMarkdown, args) }),
+  args: { content: GENERATING_IMAGE, contentPreprocessors: preprocessors, streaming: true },
+  render: (args) => ({ setup: () => () => h(ThemedMarkdown, args) }),
 };
 export default meta;
 type Story = StoryObj<typeof AIMarkdown>;
 
 export const DefaultChip: Story = {
   render: (args) => ({
-    setup: () => () => [h(AIMarkdown, args), h(AIMarkdown, { ...args, content: INLINE_GENERATING_IMAGE })],
+    setup: () => () => [h(ThemedMarkdown, args), h(ThemedMarkdown, { ...args, content: INLINE_GENERATING_IMAGE })],
   }),
   play: ({ canvasElement }) => checkGeneratingChip(canvasElement, 'Generating…', 2),
 };
@@ -47,10 +48,9 @@ export const StreamReplay: Story = {
       onUnmounted(() => clearTimeout(timer));
       return () => [
         h('button', { onClick: replay }, 'Replay stream'),
-        h(AIMarkdown, {
+        h(ThemedMarkdown, {
           content: content.value,
           streaming: content.value !== COMPLETED_IMAGE,
-          streamingCursor: false,
           contentPreprocessors: preprocessors,
         }),
       ];

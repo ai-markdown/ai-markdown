@@ -2,7 +2,7 @@ import React from 'react';
 import type { StoryObj } from '@storybook/react-vite';
 import AIMarkdown from '../../src/index';
 import 'katex/dist/katex.min.css';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import { WithScheme } from '@ai-markdown/storybook-kit/react/colorScheme';
 import type { ReactMeta } from '../_shared/meta';
 import { docsLink } from '@ai-markdown/storybook-kit/common/docsLinks';

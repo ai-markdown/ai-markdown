@@ -1,4 +1,5 @@
-import '../../src/components/typography/variants/all.scss';
+import { expect, within } from 'storybook/test';
+import '@ai-markdown/styles/markdown.css';
 import AIMarkdown from '../../src/index';
 import { PAGE_PALETTE } from '@ai-markdown/storybook-kit/react/colorScheme';
 import { ThemedAIMarkdown } from '../_shared/ThemedAIMarkdown';
@@ -22,15 +23,13 @@ const meta: ReactMeta = {
       description: {
         component: [
           '`fontSize` accepts any CSS length (a bare number is read as pixels) and is',
-          'written straight onto the typography root as `--aim-font-size-root`. Because',
-          'the default variant defines every spacing, heading, and body size as a',
+          'written straight onto the typography root as `--aimd-font-size-root`. Because',
+          'the shared scale defines every spacing, heading, and body size as a',
           'multiple of that anchor, one prop rescales the entire document rather than',
           'just its body text.',
           '',
-          "`colorScheme` selects between the variant's two colour sets, `'light'` and",
-          "`'dark'`. It is a plain prop, with no media query and no persistence behind",
-          'it — the component renders the scheme it is told to render, and deciding which',
-          'one that is stays with the application.',
+          '`colorScheme` accepts a scheme name. The package includes light and dark.',
+          'For a custom scheme, declare its colors on the matching `data-aimd-color-scheme` attribute.',
           '',
           `Related: ${docsLink('design-tokens', 'design tokens')} for the properties both`,
           `props drive, and ${docsLink('custom-typography', 'custom typography')} for`,
@@ -46,7 +45,7 @@ export default meta;
 /**
  * The same document at three sizes. Only `fontSize` differs between the
  * panels — the heading scale, the vertical rhythm, the code-span size, and
- * the blockquote inset all follow from it, because the default variant holds
+ * the blockquote inset all follow from it, because the shared scale holds
  * no absolute lengths.
  *
  * The middle panel passes nothing, so it shows the built-in default of
@@ -76,11 +75,11 @@ export const FontSizes: ReactStory = {
 
 /**
  * Both schemes at once, each panel painted with the page background its scheme
- * expects. This is the one story in the React catalog that deliberately ignores
- * the theme toolbar: the panels pass `colorScheme` as a literal, so switching
- * the toolbar changes the chrome around them and leaves the two renders alone.
+ * expects. Like NestedColorSchemes below, this story deliberately ignores the
+ * theme toolbar: the panels pass `colorScheme` as a literal, so switching the
+ * toolbar changes the chrome around them and leaves the two renders alone.
  *
- * That difference is the thing worth understanding. Every other story wires
+ * That difference is the thing worth understanding. Most other stories wire
  * the prop to the toolbar through a React context, which is how a real
  * application behaves — the app owns the decision (from a user setting, from
  * `prefers-color-scheme`, from whatever else) and passes the answer down. The
@@ -124,16 +123,8 @@ export const ColorSchemes: ReactStory = {
  * select is here so the prop is visible, not to suggest there is a second
  * theme to switch to.
  *
- * The value becomes a class on the typography root (`aim-typography-root
- * default light`), and the stylesheet scopes its token declarations to that
- * class. A consumer adding a variant therefore writes a stylesheet scoped to
- * `.aim-typography-root.mine`, imports it, and passes `variant="mine"` — the
- * package's own variants ship the same way, as CSS on the
- * `@ai-markdown/react/typography/*.css` subpath:
- *
- * ```ts
- * import '@ai-markdown/react/typography/default.css'; // or all.css
- * ```
+ * The renderer writes the value to `data-aimd-variant` on each themed root.
+ * Override individual size tokens under `[data-aimd-variant="mine"]` for `variant="mine"`.
  *
  * Replacing the wrapper element rather than its tokens is a different job —
  * that is the `Typography` prop, covered in the custom typography guide.
@@ -147,10 +138,34 @@ export const Variant: ReactStory = {
     variant: {
       control: 'select',
       options: ['default'],
-      description: 'Typography variant name. `default` is the only one core ships.',
+      description:
+        'Typography variant name. Every name gets the shared size scale; `@ai-markdown/styles` defines no other variant.',
     },
   },
   parameters: {
     controls: { include: ['content', 'variant'] },
+  },
+};
+
+const LightCard = () => (
+  <div style={{ color: 'black', background: 'white' }}>
+    <AIMarkdown colorScheme="light" content="Body inside the light card." />
+  </div>
+);
+export const NestedColorSchemes: ReactStory = {
+  render: () => (
+    <div style={{ color: 'white', background: '#161b22' }}>
+      <AIMarkdown colorScheme="dark" content={'> Card'} customComponents={{ blockquote: LightCard }} />
+      <AIMarkdown colorScheme="light" content="Inline `code on a dark host`." />
+    </div>
+  ),
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const darkRoot = canvasElement.querySelector('[data-aimd-color-scheme="dark"]')!;
+    expect(getComputedStyle(darkRoot).color).toBe('rgb(201, 209, 217)');
+    expect(getComputedStyle(canvas.getByText('Body inside the light card.')).color).toBe('rgb(0, 0, 0)');
+    const code = canvas.getByText('code on a dark host');
+    expect(getComputedStyle(code.parentElement!).color).toBe('rgb(255, 255, 255)');
+    expect(getComputedStyle(code).color).toBe('rgb(31, 35, 40)');
   },
 };

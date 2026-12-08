@@ -47,17 +47,17 @@ export const withColorScheme: Decorator = (Story, context) => {
         <Story />
       ) : (
         <div
-          className="aim-story"
+          className="aimd-story"
           data-embedded={context.viewMode === 'docs'}
           style={{ ...catalogVariables(scheme), colorScheme: scheme }}
         >
           {presentation.heading && (
-            <header className="aim-story-header">
-              <p className="aim-story-breadcrumb">{presentation.breadcrumb}</p>
-              <p className="aim-story-title">{presentation.name}</p>
+            <header className="aimd-story-header">
+              <p className="aimd-story-breadcrumb">{presentation.breadcrumb}</p>
+              <p className="aimd-story-title">{presentation.name}</p>
             </header>
           )}
-          <div className="aim-story-body">
+          <div className="aimd-story-body">
             <Story />
           </div>
         </div>

@@ -15,13 +15,13 @@ import {
   createMarkdownImage,
 } from '@ai-markdown/react/components';
 import {
+  MarkdownTable as VueTable,
   MarkdownCodeBlock as VueCode,
   MarkdownImage as VueImage,
-  MarkdownTable as VueTable,
   createMarkdownCodeBlock as createVueCode,
   createMarkdownImage as createVueImage,
 } from '@ai-markdown/vue/components';
-import '@ai-markdown/react/components/styles.css';
+import '@ai-markdown/styles/components.css';
 const sample: string = window.initialSource;
 const custom = createMarkdownCodeBlock({
   renderers: {
@@ -32,6 +32,7 @@ const custom = createMarkdownCodeBlock({
     ),
   },
 });
+const vScheme = ref('light');
 const vCustom = createVueCode({
   renderers: {
     mermaid: defineComponent({
@@ -118,6 +119,9 @@ const vContent = ref(sample),
   vStreaming = ref(false),
   vMode = ref('default');
 Object.assign(window, {
+  themeVue: (scheme: string) => {
+    vScheme.value = scheme;
+  },
   updateVue: (next: string, stream = false) => {
     vContent.value = next;
     vStreaming.value = stream;
@@ -132,6 +136,7 @@ createSSRApp({
   setup: () => () =>
     h(VueMarkdown, {
       content: vContent.value,
+      colorScheme: vScheme.value,
       streaming: vStreaming.value,
       documentId: 'vue-rich',
       components: {

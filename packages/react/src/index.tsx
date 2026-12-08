@@ -9,7 +9,7 @@
  *
  * ```tsx
  * import AIMarkdown from '@ai-markdown/react';
- * import '@ai-markdown/react/typography/default.css';
+ * import '@ai-markdown/styles/markdown.css';
  *
  * function App() {
  *   return <AIMarkdown content="Hello **world**!" />;
@@ -21,7 +21,7 @@
 
 'use client';
 
-import { useMemo, useState, memo, type ComponentType, type CSSProperties } from 'react';
+import { useMemo, useState, memo, type ComponentType } from 'react';
 import type { IncrementalParseMode } from '@ai-markdown/core';
 import AIMarkdownProvider, { AIMarkdownMetadataProvider } from './context';
 import { AIMDContentPreprocessor } from '@ai-markdown/engine';
@@ -43,6 +43,7 @@ import useStableRecord, { AIMarkdownStabilityPolicy, type AIMarkdownStabilityTab
 import { resolveEngineValues } from './resolveFlatProps';
 import type { AIMarkdownEnginePlugin } from '@ai-markdown/engine';
 import DefaultTypography from './components/typography/Default';
+import { themeAttributes } from './themeAttributes';
 import { useDocumentSmoothStream } from './components/smoothStream/useDocumentSmoothStream';
 import type { SmoothStreamPacing } from '@ai-markdown/engine';
 
@@ -424,8 +425,8 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
   // value. Branch on `== null` (not truthiness) so `fontSize={0}` resolves
   // to `'0px'`; `''` is excluded by an explicit check because it is not a CSS
   // length. It would reach the Typography root as an empty
-  // `--aim-font-size-root`, i.e. the guaranteed-invalid value, and every
-  // variable chained off it — core's `--aim-*` scale and the Mantine
+  // `--aimd-font-size-root`, i.e. the guaranteed-invalid value, and every
+  // variable chained off it — core's `--aimd-*` scale and the Mantine
   // wrapper's `--mantine-*` overrides — would collapse to browser defaults.
   const usedFontSize =
     fontSize == null || fontSize === '' ? '0.9375rem' : typeof fontSize === 'number' ? `${fontSize}px` : fontSize;
@@ -495,8 +496,13 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
   );
 
   // Stabilize the inline style passed to Typography; otherwise its memo wrapper
-  // breaks on every parent render even when the font-size hasn't changed.
-  const typographyStyle = useMemo(() => ({ '--aim-font-size-root': usedFontSize }) as CSSProperties, [usedFontSize]);
+  // breaks on every parent render even when the theme is unchanged.
+  const typographyStyle = useMemo(
+    () => themeAttributes({ fontSize: usedFontSize, variant: usedVariant, colorScheme: usedColorScheme }).style,
+    // Only the font size reaches the style.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [usedFontSize]
+  );
 
   // The streaming-cursor slot must be a DOM sibling of the rendered blocks
   // (its shell finds the content root via `parentElement`), so it renders
@@ -535,10 +541,6 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
           fontSize={usedFontSize}
           variant={usedVariant}
           colorScheme={usedColorScheme}
-          // Inject CSS custom properties onto the Typography root element.
-          // --aim-font-size-root: absolute font-size anchor so inner CSS can
-          //   bypass em-compounding in deeply nested markdown structures.
-          // See AIMarkdownTypographyProps.style JSDoc for the full variable list.
           style={typographyStyle}
         >
           {ExtraStylesSlot ? <ExtraStylesSlot>{contentBody}</ExtraStylesSlot> : contentBody}
@@ -693,6 +695,8 @@ AIMarkdownSmoothStreamMemo.displayName = 'AIMarkdownSmoothStream';
 export const AIMarkdownSmoothStream = AIMarkdownSmoothStreamMemo as typeof AIMarkdownSmoothStreamComponent;
 
 // ── Public API re-exports ───────────────────────────────────────────────────
+
+export { DefaultTypography };
 
 // Types
 export type { AIMDContentPreprocessor };

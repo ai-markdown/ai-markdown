@@ -35,8 +35,9 @@ React 适配器负责管理 React 生命周期、Context Hooks、文档协调与
 | [`@ai-markdown/core`](https://www.npmjs.com/package/@ai-markdown/core)                                     | 框架无关的会话管理、块级规划、贡献管理与平滑协调                                                                 | 统一版本发布；以精确版本依赖 engine                |
 | [`@ai-markdown/react`](https://www.npmjs.com/package/@ai-markdown/react)                                   | React 渲染器——提供 `<AIMarkdown>`、`<AIMarkdownSmoothStream>`、`<AIMarkdownDocuments>`、Hooks 与 Provider        | 统一版本发布                                       |
 | [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 渲染器——提供组件、作用域插槽、SSR/水合与平滑组合式函数                                                   | 统一版本发布；精确依赖 core 与 engine              |
-| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI 绑定——主题排版、代码高亮标签页、Mermaid、配色联动                                                     | 统一版本发布；声明兼容的 React 3.x 对等依赖        |
+| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI 绑定——主题排版、代码高亮标签页、Mermaid、配色联动                                                     | 统一版本发布；声明同版本 React 对等依赖            |
 | [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | 框架中立引擎——增量解析、LaTeX 预处理、插件流水线与跨 chunk 注册表                                                | 统一版本发布；被共享 core 与适配器严格锁定依赖版本 |
+| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | 框架无关的样式表——设计变量、默认排版、富组件外观；由导入它们的应用自行安装                                       | 统一版本发布                                       |
 | [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | 支持 `==mark==` 高亮语法的 remark 插件                                                                           | 独立语义化版本                                     |
 | [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | 为未标注语言的代码块做启发式语言检测，并把围栏上的语言名映射为 Shiki 或 highlight.js 的写法；供 Mantine 集成使用 | 独立语义化版本                                     |
 
@@ -59,16 +60,16 @@ React 适配器负责管理 React 生命周期、Context Hooks、文档协调与
 
 ```bash
 # npm
-npm install @ai-markdown/react
+npm install @ai-markdown/react @ai-markdown/styles
 
 # pnpm
-pnpm add @ai-markdown/react
+pnpm add @ai-markdown/react @ai-markdown/styles
 
 # yarn
-yarn add @ai-markdown/react
+yarn add @ai-markdown/react @ai-markdown/styles
 ```
 
-React 适配器将 `@ai-markdown/core` 与 `@ai-markdown/engine` 作为常规依赖声明，在发包时严格锁定在相同的统一版本号上。应用程序只需安装 `@ai-markdown/react`，包管理器会自动解析底层共享层。core 负责会话、规划与协调，engine 负责解析与树算法。适配器开发者可直接依赖这些共享层，但应保持其版本严格一致。精确的版本锁定能减少版本不匹配，但无法保证在任意嵌套安装中只安装一个模块实例。
+React 适配器将 `@ai-markdown/core` 与 `@ai-markdown/engine` 作为常规依赖声明，在发包时严格锁定在相同的统一版本号上。应用程序只需安装 `@ai-markdown/react`，包管理器会自动解析底层共享层。样式表位于 `@ai-markdown/styles`，它不是适配器的依赖，导入样式表时需自行安装；适配器把同版本的它声明为可选对等依赖。core 负责会话、规划与协调，engine 负责解析与树算法。适配器开发者可直接依赖这些共享层，但应保持其版本严格一致。精确的版本锁定能减少版本不匹配，但无法保证在任意嵌套安装中只安装一个模块实例。
 
 <span id="peer-dependencies"></span>
 
@@ -103,12 +104,10 @@ npm install katex
 
 只有在应用中完全不调用 `import 'katex/…'` 且不渲染数学公式时，才可跳过安装。
 
-若使用内置的默认排版样式，请引入排版 CSS：
+若使用内置的默认排版样式，请引入 `@ai-markdown/styles` 中的排版 CSS：
 
 ```tsx
-import '@ai-markdown/react/typography/default.css';
-// 或一次性导入全部排版变体：
-import '@ai-markdown/react/typography/all.css';
+import '@ai-markdown/styles/markdown.css';
 ```
 
 <span id="quick-start"></span>
@@ -118,7 +117,7 @@ import '@ai-markdown/react/typography/all.css';
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
 import 'katex/dist/katex.min.css';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 
 function App() {
   return <AIMarkdown content="Hello **world**! Math: $E = mc^2$" />;
@@ -407,10 +406,15 @@ extendSanitizeSchema((s) => {
 
 ### 内置默认排版组件
 
-内置的 `DefaultTypography` 会渲染一个带有当前变体和配色方案 CSS 类名的 `<div>`：
+`@ai-markdown/react` 导出 `DefaultTypography`。它根据传入的主题 props 渲染一个带有当前变体和配色方案数据属性的 `<div>`：
 
 ```html
-<div class="aim-typography-root default light" style="width: 100%; font-size: 0.9375rem">
+<div
+  class="aimd-typography-root"
+  data-aimd-variant="default"
+  data-aimd-color-scheme="light"
+  style="width: 100%; font-size: 0.9375rem; --aimd-font-size-root: 0.9375rem"
+>
   <!-- Markdown 内容 -->
 </div>
 ```
@@ -418,34 +422,34 @@ extendSanitizeSchema((s) => {
 引入对应的 CSS 即可激活样式：
 
 ```tsx
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 ```
 
 <span id="customization-tokens"></span>
 
 #### 定制 Token 变量
 
-所有 `default` 变体的样式均由声明在 `.aim-typography-root.default` 上的 CSS 自定义属性驱动。间距、字号和标题 Token **均锚定在 `--aim-font-size-root`**（由渲染器根据 `fontSize` prop 注入），因此这些尺寸会随 `fontSize` 等比例缩放；圆角常量、边框宽度和无单位数值遵循其各自的声明。若需定制，可在你自己的样式表中重写任意 Token：
+各变体的尺寸与字体均由声明在 `[data-aimd-variant]` 上的 CSS 自定义属性驱动。间距、字号和标题 Token **均锚定在 `--aimd-font-size-root`**（由渲染器根据 `fontSize` prop 注入），因此这些尺寸会随 `fontSize` 等比例缩放；圆角常量、边框宽度和无单位数值遵循其各自的声明。若需定制，可在你自己的样式表中重写任意 Token：
 
 ```css
-.aim-typography-root.default {
-  --aim-spacing-md: calc(var(--aim-font-size-root) * 1.2); /* 段落更宽松 */
-  --aim-h1-font-size: calc(var(--aim-font-size-root) * 2.5); /* 更大的 H1 */
-  --aim-font-weight-strong: 600; /* 更细的标题与 th */
-  --aim-color-anchor: #ff6b6b; /* 红色链接 */
+[data-aimd-variant='default'] {
+  --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 1.5); /* 段落更宽松 */
+  --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5); /* 更大的 H1 */
+  --aimd-font-weight-strong: 600; /* 更细的标题与 th */
+  --aimd-color-anchor: #ff6b6b; /* 红色链接 */
 }
 ```
 
-| 属性组           | 变量名                                                                                      | 说明                                                                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 间距             | `--aim-spacing-{xs,sm,md,lg,xl}`                                                            | `calc(var(--aim-font-size-root) * k)`，其中 `k ∈ {0.625, 0.75, 1, 1.25, 1.5}`                                                                  |
-| 字体大小         | `--aim-font-size-{xs,sm,md,lg,xl}`                                                          | `k ∈ {0.75, 0.875, 1, 1.125, 1.25}`                                                                                                            |
-| 标题字号         | `--aim-h{1..6}-font-size`                                                                   | 倍数与 Mantine 的标题比例保持一致（`{2.125, 1.625, 1.375, 1.125, 1, 0.875}`）                                                                  |
-| 标题元数据       | `--aim-h{1..6}-line-height`, `--aim-h{1..6}-font-weight`                                    | 行高为无单位数值；字重默认继承 `var(--aim-font-weight-strong)`                                                                                 |
-| 字重             | `--aim-font-weight-strong`                                                                  | 所有标题与 `<th>` 共享；默认值为 `700`                                                                                                         |
-| KaTeX 数学       | `--aim-katex-font-size`                                                                     | 默认为 `var(--aim-font-size-root)`，确保公式大小在无论何种父级上下文（引用块、标题）下均与组件根字号保持一致。如需相对父级缩放，可重写为 `1em` |
-| 其他基础         | `--aim-line-height`, `--aim-radius-sm`, `--aim-font-family-{monospace,headings}`            | 无单位 / rem / 字体族常量                                                                                                                      |
-| 颜色（浅色模式） | `--aim-color-{text,dimmed,anchor,border,code-bg,code-text,blockquote-bg,mark-bg,mark-text}` | 声明在 `.aim-typography-root.light` 上；暗色变体对应声明在 `.aim-typography-root.dark` 上                                                      |
+| 属性组           | 变量名                                                                                                                            | 说明                                                                                                                                            |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 间距             | `--aimd-spacing-{xs,sm,md,lg,xl}`                                                                                                 | `calc(var(--aimd-font-size-root) * k)`，其中 `k ∈ {0.625, 0.75, 1, 1.25, 1.5}`                                                                  |
+| 字体大小         | `--aimd-font-size-{xs,sm,md,lg,xl}`                                                                                               | `k ∈ {0.75, 0.875, 1, 1.125, 1.25}`                                                                                                             |
+| 标题字号         | `--aimd-h{1..6}-font-size`                                                                                                        | 倍数与 Mantine 的标题比例保持一致（`{2.125, 1.625, 1.375, 1.125, 1, 0.875}`）                                                                   |
+| 标题元数据       | `--aimd-h{1..6}-line-height`, `--aimd-h{1..6}-font-weight`                                                                        | 行高为无单位数值；字重默认继承 `var(--aimd-font-weight-strong)`                                                                                 |
+| 字重             | `--aimd-font-weight-strong`                                                                                                       | 所有标题与 `<th>` 共享；默认值为 `700`                                                                                                          |
+| KaTeX 数学       | `--aimd-katex-font-size`                                                                                                          | 默认为 `var(--aimd-font-size-root)`，确保公式大小在无论何种父级上下文（引用块、标题）下均与组件根字号保持一致。如需相对父级缩放，可重写为 `1em` |
+| 其他基础         | `--aimd-line-height`, `--aimd-radius-sm`, `--aimd-font-family-{monospace,headings}`                                               | 无单位 / rem / 字体族常量                                                                                                                       |
+| 颜色（浅色模式） | `--aimd-color-{text,dimmed,anchor,border,code-bg,code-text,surface,surface-text,blockquote-bg,blockquote-text,mark-bg,mark-text}` | 声明在每个带 `[data-aimd-color-scheme]` 的根元素上；`[data-aimd-color-scheme="dark"]` 整套替换                                                  |
 
 > **稳定性约定**：这些 Token 的**名称**与**职责**遵循语义化版本规范。随着视觉设计的迭代演进，具体的默认**数值**（倍数、色值）可能在次版本中发生微调——若需要严格锁定特定数值，请在应用层样式表中重写该 Token。
 
@@ -475,13 +479,13 @@ function MyTypography({ children, fontSize, variant, colorScheme, style }: AIMar
 
 React 渲染器通过 Typography 的 `style` prop 注入以下 CSS 自定义属性：
 
-| 变量                   | 取值            | 用途说明                                                                                                                                              |
-| ---------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--aim-font-size-root` | `fontSize` prop | 组件实例的绝对字号基准。深层嵌套的 Markdown 结构（如引用块中的代码）可通过 `var(--aim-font-size-root)` 绕过 `em` 复合叠加计算，保持字号与根组件一致。 |
+| 变量                    | 取值            | 用途说明                                                                                                                                               |
+| ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--aimd-font-size-root` | `fontSize` prop | 组件实例的绝对字号基准。深层嵌套的 Markdown 结构（如引用块中的代码）可通过 `var(--aimd-font-size-root)` 绕过 `em` 复合叠加计算，保持字号与根组件一致。 |
 
-**为什么需要 `--aim-font-size-root`？** Markdown 内容经常包含嵌套使用相对 `em` 单位的元素——如引用块、列表、代码块。每一层嵌套都会复合缩放实际尺寸：一个处于 `1.125em` 引用块中的 `0.875em` 代码片段，其最终计算大小相当于父级的 `0.984em`，而非根组件的 `0.875em`。该变量提供了一个稳定的绝对参考基准，使内部 CSS 规则在需要固定尺寸时能够主动退出复合叠加。
+**为什么需要 `--aimd-font-size-root`？** Markdown 内容经常包含嵌套使用相对 `em` 单位的元素——如引用块、列表、代码块。每一层嵌套都会复合缩放实际尺寸：一个处于 `1.125em` 引用块中的 `0.875em` 代码片段，其最终计算大小相当于父级的 `0.984em`，而非根组件的 `0.875em`。该变量提供了一个稳定的绝对参考基准，使内部 CSS 规则在需要固定尺寸时能够主动退出复合叠加。
 
-内置的 `default` 变体已经充分使用了该变量——其所有间距、字号和标题 Token 均定义为 `calc(var(--aim-font-size-root) * k)`，因此在 `<AIMarkdown>` 上修改 `fontSize` prop 只会等比缩放锚定在根字号上的维度，而不会影响独立的 rem/px 常量。完整变量表详见上文[定制 Token 变量](#customization-tokens)。
+所有变体共用的刻度都使用该变量——其间距、字号和标题 Token 均由 `--aimd-font-size-root` 定义，多数为 `calc(var(--aimd-font-size-root) * k)`，因此在 `<AIMarkdown>` 上修改 `fontSize` prop 只会等比缩放锚定在根字号上的维度，而不会影响独立的 rem/px 常量。完整变量表详见上文[定制 Token 变量](#customization-tokens)。
 
 <span id="extra-styles-wrapper"></span>
 
@@ -528,6 +532,7 @@ const components: AIMarkdownCustomComponents = {
 
 ```tsx
 import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
 
 <AIMarkdown
   content={accumulatedMarkdown}
@@ -535,6 +540,8 @@ import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
   streamingCursor={AIMarkdownStreamingCursor}
 />;
 ```
+
+默认光标是闪烁的圆点。内容连续五秒没有变动时，圆点会变为旋转的圆环，内容再次变动时恢复为圆点。圆点和停顿圆环的动画由 `@ai-markdown/styles/cursor.css` 提供，未加载动画时两者仍然可见。`@ai-markdown/styles/markdown.css` 和 `@ai-markdown/react-mantine/styles.css` 都包含这些动画。
 
 光标必须独立于源文本之外。向 Markdown 源码末尾追加装饰性光标字符会破坏帧与帧之间的纯追加关系，并可能损坏代码或数学公式源码。内置光标采用 DOM 浮层定位，并在代码（行内代码或代码块）、数学公式及图片等不支持的尾部状态下主动隐去；未完成的图片与已完成的图片一样隐藏光标。自定义组件可以通过 [`data-aimd-cursor`](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370) 声明光标能否进入它的元素。
 
@@ -641,6 +648,7 @@ const metadata = useAIMarkdownMetadata<MyMetadata>();
 
 ### 组件
 
+- `DefaultTypography` 根据 `fontSize`、`variant` 和 `colorScheme` 渲染默认排版容器。
 - `AIMarkdownDocuments`：启用跨 chunk 文档协调的可选外层容器
 - `AIMarkdownStreamingCursor`：用于 `streamingCursor` 插槽的内置行内浮层光标
 - `CURSOR_ENTRY_ATTRIBUTE`：属性名 `data-aimd-cursor`；其取值即 `CursorEntry` 类型
@@ -722,7 +730,7 @@ const metadata = useAIMarkdownMetadata<MyMetadata>();
 | [流式光标](https://ai-markdown.github.io/docs/guides/streaming-cursor/)                                                                                                                                                          | 跟随流式追加尾部的定位光标                                   |
 | [跨 chunk 协调](https://ai-markdown.github.io/docs/guides/cross-chunk-coordination/)                                                                                                                                             | `<AIMarkdownDocuments>`、跨 chunk 脚注与链接引用、注册表     |
 | [URL 清洗与自定义协议](https://ai-markdown.github.io/docs/guides/url-sanitization/)                                                                                                                                              | 两道关卡模型、`urlTransform`、`extendSanitizeSchema`         |
-| [自定义组件](https://ai-markdown.github.io/docs/guides/custom-components/) · [自定义排版](https://ai-markdown.github.io/docs/guides/custom-typography/) · [设计 Token](https://ai-markdown.github.io/docs/guides/design-tokens/) | 替换渲染器、主题定制与 `--aim-*` CSS 变量                    |
+| [自定义组件](https://ai-markdown.github.io/docs/guides/custom-components/) · [自定义排版](https://ai-markdown.github.io/docs/guides/custom-typography/) · [设计 Token](https://ai-markdown.github.io/docs/guides/design-tokens/) | 替换渲染器、主题定制与 `--aimd-*` CSS 变量                   |
 | [中文排版](https://ai-markdown.github.io/docs/guides/cjk-typography/)                                                                                                                                                            | 换行、间距与盘古空格（pangu）                                |
 | [元数据上下文](https://ai-markdown.github.io/docs/guides/metadata-context/) · [TypeScript 泛型](https://ai-markdown.github.io/docs/guides/typescript-generics/)                                                                  | 向自定义组件传递类型安全的业务元数据                         |
 | [内容预处理器](https://ai-markdown.github.io/docs/guides/content-preprocessors/)                                                                                                                                                 | 在 Markdown 解析之前重写源文本                               |

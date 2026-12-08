@@ -1,6 +1,6 @@
 {
   "name": "@ai-markdown/react-mantine",
-  "version": "3.7.0",
+  "version": "3.8.0",
   "description": "Mantine UI integration for ai-markdown React: typography, code highlighting and Mermaid diagrams.",
   "publishConfig": {
     "access": "public"
@@ -92,7 +92,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "peerDependencies": {
-    "@ai-markdown/react": "^3.7.0",
+    "@ai-markdown/react": "3.8.0",
     "@mantine/code-highlight": "^9.0.0",
     "@mantine/core": "^9.0.0",
     "highlight.js": "^11.11.2",
@@ -127,7 +127,8 @@
     "sass-embedded": "^1.108.2",
     "mermaid": "^11.17.2",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "@ai-markdown/styles": "workspace:*"
   },
   "typesVersions": {
     "*": {

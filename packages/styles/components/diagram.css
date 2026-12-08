@@ -1,0 +1,18 @@
+@import '../tokens.css';
+@import './toolbar.css';
+
+.aimd-diagram {
+  color: var(--aimd-color-surface-text);
+  background: var(--aimd-color-surface);
+  font-size: var(--aimd-font-size-root);
+  line-height: var(--aimd-line-height);
+  padding: var(--aimd-spacing-md);
+}
+.aimd-diagram-viewport {
+  overflow: auto;
+}
+.aimd-diagram-viewport svg {
+  display: block;
+  max-width: 100%;
+  margin-inline: auto;
+}

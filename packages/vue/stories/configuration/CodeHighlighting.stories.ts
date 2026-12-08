@@ -18,7 +18,7 @@ import {
   type DemoScenario,
   type DemoEngine,
 } from '@ai-markdown/storybook-kit/common/codeHighlighting';
-import '@ai-markdown/vue/components/styles.css';
+import '@ai-markdown/styles/components.css';
 import '@ai-markdown/storybook-kit/common/highlight.css';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 const Broken = defineComponent({
@@ -38,7 +38,6 @@ const Document = defineComponent({
         legacy = legacyMode.value;
       return createMarkdownCodeBlock({
         highlighter,
-        colorScheme: () => props.state.colorScheme,
         formatJson: true,
         expandNestedJson: true,
         renderers: {
@@ -57,9 +56,9 @@ const Document = defineComponent({
     return () =>
       h(AIMarkdown, {
         key: props.state.document,
+        colorScheme: props.state.colorScheme,
         content: props.state.content,
         streaming: props.state.streaming,
-        streamingCursor: false,
         components: { pre: Block.value },
       });
   },

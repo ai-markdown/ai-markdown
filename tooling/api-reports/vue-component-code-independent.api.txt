@@ -7,7 +7,7 @@ interface MarkdownCodeBlockOptions extends MarkdownCodeBlockOptions$1 {
 }
 export declare function createMarkdownCodeBlock(options: MarkdownCodeBlockOptions & {
     mermaidEngine: DiagramEngineLoader$1 | false;
-}): import("vue").DefineComponent<MarkdownComponentProps>;
+}): import("vue").DefineComponent<Pick<MarkdownComponentProps, "node">>;
 export { type DiagramEngineLoader, type MarkdownCodeBlockOptions, createOndineLoader, createPeleLoader, preloadDiagramEngine };
 
 // Relative declaration: dist/types-chunk.d.ts
@@ -21,7 +21,7 @@ export interface MarkdownComponentProps {
 // Relative declaration: dist/code-plain-chunk.d.ts
 import { MarkdownComponentProps } from "./types-chunk.js";
 import { Component, ComputedRef, DefineComponent, VNodeChild } from "vue";
-import { CodeBlockInput, CodeBlockLabels, CodeBlockOptions, CodeBlockOptions as CodeBlockOptions$1, CodeHighlightAdapter, CodeHighlightInput, CodeHighlightRequest, CodeHighlightResult, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, CodeRendererInput, LabelsOption as LabelsOption$1, createPierreHighlightAdapter, resolveCodeHighlightLanguage as resolveCodeHighlightLanguage$1 } from "@ai-markdown/core/components";
+import { CodeBlockInput, CodeBlockInput as CodeBlockInput$1, CodeBlockLabels, CodeBlockOptions, CodeBlockOptions as CodeBlockOptions$1, CodeBlockSnapshot, CodeHighlightAdapter, CodeHighlightInput, CodeHighlightRequest, CodeHighlightResult, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, CodeRendererInput, LabelsOption as LabelsOption$1, createPierreHighlightAdapter, resolveCodeHighlightLanguage as resolveCodeHighlightLanguage$1 } from "@ai-markdown/core/components";
 export declare function useCodeBlock(input: ComputedRef<CodeBlockInput>): ComputedRef<import("@ai-markdown/core/components").CodeBlockSnapshot>;
 export declare function useCodeHighlight(input: ComputedRef<CodeHighlightInput>): {
     result: ComputedRef<import("@ai-markdown/core/components").CodeHighlightSnapshot>;
@@ -29,9 +29,8 @@ export declare function useCodeHighlight(input: ComputedRef<CodeHighlightInput>)
 };
 export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
     renderers?: Readonly<Record<string, Component | false | undefined>> | undefined;
-    colorScheme?: 'light' | 'dark' | (() => 'light' | 'dark') | undefined;
     highlight?: ((code: string, language: string) => VNodeChild) | undefined;
 }
-export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): DefineComponent<MarkdownComponentProps>;
-export declare const MarkdownCodeBlock: DefineComponent<MarkdownComponentProps>;
-export { type CodeBlockLabels, type CodeBlockOptions$1 as CodeBlockOptions, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput, type LabelsOption$1 as LabelsOption, createPierreHighlightAdapter, resolveCodeHighlightLanguage$1 as resolveCodeHighlightLanguage };
+export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): DefineComponent<Pick<MarkdownComponentProps, 'node'>>;
+export declare const MarkdownCodeBlock: DefineComponent<Pick<MarkdownComponentProps, "node">>;
+export { type CodeBlockInput$1 as CodeBlockInput, type CodeBlockLabels, type CodeBlockOptions$1 as CodeBlockOptions, type CodeBlockSnapshot, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput, type LabelsOption$1 as LabelsOption, createPierreHighlightAdapter, resolveCodeHighlightLanguage$1 as resolveCodeHighlightLanguage };

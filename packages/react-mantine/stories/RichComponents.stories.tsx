@@ -1,7 +1,7 @@
 import { createRemendPreprocessor } from '@ai-markdown/react';
 import { checkGeneratingChip } from '@ai-markdown/storybook-kit/common/generatingImageChecks';
 import { MarkdownCodeBlock, MarkdownImage, MarkdownTable } from '@ai-markdown/react-mantine/components';
-import '@ai-markdown/react/components/styles.css';
+import '@ai-markdown/styles/components.css';
 import { expect, waitFor } from 'storybook/test';
 import {
   RICH_COMPONENTS_EXAMPLE,
@@ -32,7 +32,7 @@ export const DirectRegistration: MantineStory = {
   play: async ({ canvasElement }) => {
     await waitFor(
       () =>
-        expect(canvasElement.querySelector('.aim-mantine-mermaid-code .aimd-diagram-viewport > svg')).not.toBeNull(),
+        expect(canvasElement.querySelector('.aimd-mantine-mermaid-code .aimd-diagram-viewport > svg')).not.toBeNull(),
       {
         timeout: 15000,
       }
@@ -49,8 +49,8 @@ export const Dark: MantineStory = {
     await waitFor(() => {
       const table = canvasElement.querySelector('.aimd-table');
       expect(table).not.toBeNull();
-      expect(table?.getAttribute('data-color-scheme')).toBe('dark');
-      expect(getComputedStyle(table!).color).toBe('rgb(237, 240, 245)');
+      expect(table?.getAttribute('data-aimd-color-scheme')).toBe('dark');
+      expect(getComputedStyle(table!).color).toBe('rgb(201, 209, 217)');
     });
   },
 };

@@ -6,7 +6,7 @@
 
 ## Markdown 或数学没有样式
 
-检查适配器对应的样式表。React 使用它的排版 CSS；Vue 使用 `styles.css`；Mantine 需要在 Mantine 样式之后导入它自己的样式表。KaTeX CSS 要单独导入。[快速开始](getting-started.md)列出了确切的导入语句和对等依赖。导入 React 的 CSS 并不会配置 Vue 或 Mantine 的展示。
+React 与 Vue 使用 `@ai-markdown/styles/markdown.css`。Mantine 需要在 Mantine 样式之后导入它自己的样式表。KaTeX CSS 单独导入。[快速开始](getting-started.md)列出了导入语句和对等依赖。
 
 <span id="text-is-still-appearing-after-the-response-finished"></span>
 
@@ -34,7 +34,7 @@
 
 ## 流式光标被隐藏
 
-尾部是代码、数学、图片等不支持的内容时（未完成的图片与已完成的图片一样隐藏光标），或者是一个不可见、渲染文本在别处的定义时，测量光标会隐藏。标签不属于正文容器的自定义组件同样会隐藏光标，除非该组件[声明 `data-aimd-cursor="allow"`](streaming-cursor.md#cursor-entry-for-your-own-elements-370)。它不会为了显得有进展而附着到前面的段落上。React 需要显式传入光标组件；Vue 默认开启光标。请查看 [React 光标](streaming-cursor.md)或 [Vue 光标行为](../reference/vue.md#cursor-behavior)。
+尾部是代码、数学、图片等不支持的内容时（未完成的图片与已完成的图片一样隐藏光标），或者是一个不可见、渲染文本在别处的定义时，测量光标会隐藏。标签不属于正文容器的自定义组件同样会隐藏光标，除非该组件[声明 `data-aimd-cursor="allow"`](streaming-cursor.md#cursor-entry-for-your-own-elements-370)。它不会为了显得有进展而附着到前面的段落上。React 和 Vue 都需要通过 `streamingCursor` prop 显式传入光标组件。请查看[流式光标](streaming-cursor.md)或 [Vue 光标行为](../reference/vue.md#cursor-behavior)。
 
 <span id="server-html-and-hydration-differ"></span>
 

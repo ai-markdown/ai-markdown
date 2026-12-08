@@ -14,8 +14,9 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { releaseDirectories } from './release-packages.mjs';
 
-for (const version of ['3.0.0-beta.2', '3.0.0-rc.1', '3.0.0']) {
+for (const version of ['3.0.0-beta.2', '3.0.0-rc.1', '3.0.0', '3.8.0']) {
   test(`publication channels and scoped bootstrap credentials (${version})`, () => {
     const root = mkdtempSync(join(tmpdir(), 'aimd-publish-auth-'));
     try {
@@ -28,21 +29,15 @@ for (const version of ['3.0.0-beta.2', '3.0.0-rc.1', '3.0.0']) {
       const rootManifest = JSON.parse(readFileSync('package.json', 'utf8'));
       rootManifest.version = version;
       writeFileSync(join(root, 'package.json'), JSON.stringify(rootManifest));
-      const packages = [
-        'engine',
-        'core',
-        'react',
-        'react-mantine',
-        'vue',
-        'remark-mark-highlight',
-        'code-language-detector',
-      ];
+      // 3.8.0 is the first train that carries the stylesheet package.
+      const packages = releaseDirectories('v' + version);
       for (const name of packages) {
         mkdirSync(join(root, 'packages', name), { recursive: true });
         const manifest = JSON.parse(readFileSync(resolve('packages', name, 'package.json'), 'utf8'));
         if (!['remark-mark-highlight', 'code-language-detector'].includes(name)) manifest.version = version;
-        if (name === 'react-mantine')
-          manifest.peerDependencies['@ai-markdown/react'] = version.includes('-') ? version : `^${version}`;
+        // Peers on another train package carry the exact train version.
+        for (const peer of Object.keys(manifest.peerDependencies ?? {}))
+          if (/^@ai-markdown\/(?:react|styles)$/.test(peer)) manifest.peerDependencies[peer] = version;
         writeFileSync(join(root, 'packages', name, 'package.json'), JSON.stringify(manifest));
       }
       const command = `#!/usr/bin/env node

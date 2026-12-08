@@ -36,7 +36,7 @@ Choose `@ai-markdown/react` for React rendering or `@ai-markdown/vue` for Vue 3.
 
 ## Features
 
-Parsing features are shared by React and Vue. The context hooks, typography slots and React-node cache described below belong to the React adapter; Mantine adds its React UI features. For Vue equivalents and limitations, see the [API comparison](https://ai-markdown.github.io/docs/guides/getting-started/#react-and-vue-api-differences).
+Parsing features, the theme context and the typography slots are shared by React and Vue; Vue reads the context through composables. The React-node cache described below belongs to the React adapter; Mantine adds its React UI features. For Vue equivalents and limitations, see the [API comparison](https://ai-markdown.github.io/docs/guides/getting-started/#react-and-vue-api-differences).
 
 |                              |                                                                                                                                                                                                                                                                                                                                    |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -69,10 +69,11 @@ Parsing features are shared by React and Vue. The context hooks, typography slot
 | [`@ai-markdown/react-mantine`](./packages/react-mantine)                   | React + Mantine typography, highlighted code and Mermaid.                                                                      | [![@ai-markdown/react-mantine stable](https://img.shields.io/npm/v/@ai-markdown/react-mantine?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/react-mantine?activeTab=versions)                                            | [![@ai-markdown/react-mantine monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/react-mantine?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/react-mantine)                            |
 | [`@ai-markdown/core`](./packages/core)                                     | Framework-independent sessions, block plans and coordination.                                                                  | [![@ai-markdown/core stable](https://img.shields.io/npm/v/@ai-markdown/core?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/core?activeTab=versions)                                                                       | [![@ai-markdown/core monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/core?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/core)                                                       |
 | [`@ai-markdown/engine`](./packages/engine)                                 | Parsing, preprocessing, incremental algorithms and reference registries.                                                       | [![@ai-markdown/engine stable](https://img.shields.io/npm/v/@ai-markdown/engine?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/engine?activeTab=versions)                                                                 | [![@ai-markdown/engine monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/engine?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/engine)                                                 |
+| [`@ai-markdown/styles`](./packages/styles)                                 | Framework-independent stylesheets: design tokens, default typography and the rich-component look.                              | [![@ai-markdown/styles stable](https://img.shields.io/npm/v/@ai-markdown/styles?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/styles?activeTab=versions)                                                                 | [![@ai-markdown/styles monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/styles?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/styles)                                                 |
 | [`@ai-markdown/remark-mark-highlight`](./packages/remark-mark-highlight)   | Standalone remark plugin for `==mark==` syntax.                                                                                | [![@ai-markdown/remark-mark-highlight latest](https://img.shields.io/npm/v/@ai-markdown/remark-mark-highlight/latest?label=npm%20latest&color=blue)](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight?activeTab=versions)    | [![@ai-markdown/remark-mark-highlight monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/remark-mark-highlight?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)    |
 | [`@ai-markdown/code-language-detector`](./packages/code-language-detector) | Streaming-aware language detection for unlabelled code blocks, and fence language names mapped to Shiki or highlight.js names. | [![@ai-markdown/code-language-detector latest](https://img.shields.io/npm/v/@ai-markdown/code-language-detector/latest?label=npm%20latest&color=blue)](https://www.npmjs.com/package/@ai-markdown/code-language-detector?activeTab=versions) | [![@ai-markdown/code-language-detector monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/code-language-detector?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/code-language-detector) |
 
-The five framework/shared packages track `latest`; the independently versioned highlight plugin and code language detector also track `latest`. Download counts are package-wide monthly totals across all versions, not counts for the displayed tag or unique applications. Core and engine are normally installed transitively by an adapter, and the code language detector by the Mantine integration.
+The six framework/shared packages track `latest`; the independently versioned highlight plugin and code language detector also track `latest`. Download counts are package-wide monthly totals across all versions, not counts for the displayed tag or unique applications. Core and engine are normally installed transitively by an adapter, and the code language detector by the Mantine integration. The stylesheets come from `@ai-markdown/styles`, which applications install alongside their framework package when they import them.
 
 ## Vue adapter
 
@@ -82,26 +83,26 @@ The Vue 3.5+ adapter has been stable since 3.0.0 and ships on the same release t
 
 ### React (any UI library)
 
-`@ai-markdown/core` and `@ai-markdown/engine` arrive as exact-version dependencies. Applications install only the framework package; adapter authors may install the shared layers explicitly.
+`@ai-markdown/core` and `@ai-markdown/engine` arrive as exact-version dependencies; adapter authors may install the shared layers explicitly. The stylesheets are in `@ai-markdown/styles`, which you install yourself.
 
 ```bash
 # npm
-npm install @ai-markdown/react
+npm install @ai-markdown/react @ai-markdown/styles
 
 # pnpm
-pnpm add @ai-markdown/react
+pnpm add @ai-markdown/react @ai-markdown/styles
 
 # yarn
-yarn add @ai-markdown/react
+yarn add @ai-markdown/react @ai-markdown/styles
 ```
 
 ### Vue 3.5
 
 ```bash
-pnpm add @ai-markdown/vue vue@^3.5.0
+pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0
 ```
 
-Import `@ai-markdown/vue/styles.css` for base presentation. For math, also install `katex` and import `katex/dist/katex.min.css`.
+Import `@ai-markdown/styles/markdown.css` for the shared typography and design tokens. For math, also install `katex` and import `katex/dist/katex.min.css`.
 
 ### Mantine integration
 
@@ -180,11 +181,10 @@ Pick the set that matches the package you installed.
 
 ```tsx
 import 'katex/dist/katex.min.css'; // required for math
-import '@ai-markdown/react/typography/default.css'; // default variant only
-// or: import '@ai-markdown/react/typography/all.css'; // every shipped variant
+import '@ai-markdown/styles/markdown.css'; // default typography
 ```
 
-**If you installed `@ai-markdown/react-mantine`** — the Mantine package provides its own typography wrapper, so you do **not** need the React typography CSS unless you also render the standalone `<AIMarkdown>` somewhere:
+**If you installed `@ai-markdown/react-mantine`** — the Mantine package provides its own typography wrapper, so you do **not** need `@ai-markdown/styles/markdown.css` unless you also render the standalone `<AIMarkdown>` somewhere:
 
 ```tsx
 import 'katex/dist/katex.min.css';
@@ -200,7 +200,7 @@ import '@ai-markdown/react-mantine/styles.css';
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
 import 'katex/dist/katex.min.css';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 
 export default function App() {
   return <AIMarkdown content="Hello **world**! Math: $E = mc^2$" />;
@@ -212,7 +212,7 @@ export default function App() {
 ```vue
 <script setup lang="ts">
 import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/vue/styles.css';
+import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 </script>
 
@@ -255,10 +255,13 @@ The recipes, props, hooks and typography reference below use `@ai-markdown/react
 
 ### Stream from an LLM
 
+The cursor is opt-in in both React and Vue. The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation.
+
 The `streaming` flag describes the source lifecycle and controls the cursor slot — pass `true` while tokens are still arriving so descendants can adapt (deferred copy buttons, skipped animations, etc.). The renderer itself remains stable across re-renders thanks to block-level memoization. Add `streamingCursor` for a built-in "still generating" indicator that tracks the last streamed character and stays visible through token stalls ([docs](https://ai-markdown.github.io/docs/guides/streaming-cursor/)):
 
 ```tsx
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
 
 function ChatMessage({ message }: { message: { content: string; pending: boolean } }) {
   return (
@@ -487,7 +490,7 @@ The full list with all subtleties lives in [`@ai-markdown/react` README](./packa
 | `content`                  | `string`                            | **required**                      | Raw markdown to render                                                                                                                                                                                                                                                |
 | `streaming`                | `boolean`                           | `false`                           | Propagated via context for streaming-aware renderers                                                                                                                                                                                                                  |
 | `streamingCursor`          | `ComponentType`                     | —                                 | "Still generating" indicator slot, mounted after the last streamed character while `streaming` — see [Streaming cursor](https://ai-markdown.github.io/docs/guides/streaming-cursor/)                                                                                  |
-| `fontSize`                 | `number \| string`                  | `'0.9375rem'`                     | Base font size (numbers → px). Anchors `--aim-font-size-root`                                                                                                                                                                                                         |
+| `fontSize`                 | `number \| string`                  | `'0.9375rem'`                     | Base font size (numbers → px). Anchors `--aimd-font-size-root`                                                                                                                                                                                                        |
 | `variant`                  | `AIMarkdownVariant`                 | `'default'`                       | Typography variant name                                                                                                                                                                                                                                               |
 | `colorScheme`              | `AIMarkdownColorScheme`             | `'light'`                         | `'light'`, `'dark'`, or custom                                                                                                                                                                                                                                        |
 | `metadata`                 | `TMetadata`                         | —                                 | Arbitrary data for custom components (separate context)                                                                                                                                                                                                               |
@@ -604,33 +607,33 @@ The Mantine package adds:
 
 ## Typography & Theming
 
-The default typography is driven by CSS custom properties anchored to `--aim-font-size-root` — which means **changing the `fontSize` prop scales root-anchored dimensions** (spacing, headings, KaTeX, etc.). Override any token in your own stylesheet:
+The default typography is driven by CSS custom properties anchored to `--aimd-font-size-root` — which means **changing the `fontSize` prop scales root-anchored dimensions** (spacing, headings, KaTeX, etc.). Every variant receives the shared scale. Override individual tokens in your own stylesheet:
 
 ```css
-.aim-typography-root.default {
-  --aim-spacing-md: calc(var(--aim-font-size-root) * 1.2); /* roomier paragraphs */
-  --aim-h1-font-size: calc(var(--aim-font-size-root) * 2.5);
-  --aim-font-weight-strong: 600;
-  --aim-color-anchor: #ff6b6b;
+[data-aimd-variant='default'] {
+  --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 1.5); /* roomier paragraphs */
+  --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5);
+  --aimd-font-weight-strong: 600;
+  --aimd-color-anchor: #ff6b6b;
 }
 ```
 
 Token groups:
 
-| Group                | Tokens                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------- |
-| Spacing              | `--aim-spacing-{xs,sm,md,lg,xl}`                                                            |
-| Font size            | `--aim-font-size-{xs,sm,md,lg,xl}`                                                          |
-| Heading sizes        | `--aim-h{1..6}-font-size`                                                                   |
-| Heading meta         | `--aim-h{1..6}-line-height`, `--aim-h{1..6}-font-weight`                                    |
-| Shared weight        | `--aim-font-weight-strong` (default `700`)                                                  |
-| KaTeX                | `--aim-katex-font-size`                                                                     |
-| Misc                 | `--aim-line-height`, `--aim-radius-sm`, `--aim-font-family-{monospace,headings}`            |
-| Color (light / dark) | `--aim-color-{text,dimmed,anchor,border,code-bg,code-text,blockquote-bg,mark-bg,mark-text}` |
+| Group                | Tokens                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Spacing              | `--aimd-spacing-{xs,sm,md,lg,xl}`                                                                                                 |
+| Font size            | `--aimd-font-size-{xs,sm,md,lg,xl}`                                                                                               |
+| Heading sizes        | `--aimd-h{1..6}-font-size`                                                                                                        |
+| Heading meta         | `--aimd-h{1..6}-line-height`, `--aimd-h{1..6}-font-weight`                                                                        |
+| Shared weight        | `--aimd-font-weight-strong` (default `700`)                                                                                       |
+| KaTeX                | `--aimd-katex-font-size`                                                                                                          |
+| Misc                 | `--aimd-line-height`, `--aimd-radius-sm`, `--aimd-font-family-{monospace,headings}`                                               |
+| Color (light / dark) | `--aimd-color-{text,dimmed,anchor,border,code-bg,code-text,surface,surface-text,blockquote-bg,blockquote-text,mark-bg,mark-text}` |
 
 > **Stability contract**: token _names_ and _roles_ follow semver. Exact default _values_ may shift under minor bumps as the visual design evolves — override what you need locked.
 
-For a fully custom typography wrapper, replace the `Typography` prop; remember to forward `style` so injected CSS custom properties reach descendants. Full recipe in the [React README](./packages/react/README.md#custom-typography-component).
+Vue accepts `:typography="ArticleShell"` and `:extra-styles="StyleScope"`. A Vue shell receives the theme props it declares (`fontSize`, `variant`, `colorScheme`), and the inline font-size anchor falls through to its single root. In React, replace the `Typography` prop; remember to forward `style` so injected CSS custom properties reach descendants. Full recipe in the [React README](./packages/react/README.md#custom-typography-component).
 
 ## TypeScript
 
@@ -682,7 +685,7 @@ The `preserveOrphanReferences` prop on `<AIMarkdownDocuments>` unconditionally o
 import AIMarkdown from '@ai-markdown/react';
 
 // Components
-import { AIMarkdownDocuments, AIMarkdownStreamingCursor } from '@ai-markdown/react';
+import { AIMarkdownDocuments, AIMarkdownStreamingCursor, DefaultTypography } from '@ai-markdown/react';
 
 // Additive Providers (extension-group transport for wrappers / apps)
 import { AIMarkdownBehaviorsProvider, AIMarkdownStateProvider } from '@ai-markdown/react';
@@ -809,7 +812,7 @@ The Mantine package wraps `<AIMarkdown>` with:
 
 ## Development
 
-Public packages live in `packages/{engine,core,react,vue,react-mantine,remark-mark-highlight,code-language-detector}`. `apps/storybook-*`, `tooling/storybook-kit`, `corpus`, `benchmarks/*` and `prototypes/*` are private workspaces. `packages/react/plugins` is a React export subpath, not another published package. See the [development commands](https://ai-markdown.github.io/docs/guides/development-commands/) for the full command map.
+Public packages live in `packages/{styles,engine,core,react,vue,react-mantine,remark-mark-highlight,code-language-detector}`. `apps/storybook-*`, `tooling/storybook-kit`, `corpus`, `benchmarks/*` and `prototypes/*` are private workspaces. `packages/react/plugins` is a React export subpath, not another published package. See the [development commands](https://ai-markdown.github.io/docs/guides/development-commands/) for the full command map.
 
 ```bash
 # Install dependencies (pnpm required)
@@ -842,7 +845,7 @@ Issues and pull requests are welcome. For non-trivial changes, please open an is
 
 Reporting a bug helps most when it includes:
 
-- The package and version (`@ai-markdown/react@3.7.0` …)
+- The package and version (`@ai-markdown/react@3.8.0` …)
 - The relevant `<AIMarkdown>` / `<MantineAIMarkdown>` props
 - A minimal markdown sample that reproduces the issue
 - For streaming-related bugs: the chunk sequence (one string per chunk)

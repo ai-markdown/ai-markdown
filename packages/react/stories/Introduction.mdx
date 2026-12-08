@@ -20,12 +20,12 @@ state and context updates. Document coordination shares references between
 independently parsed sections; it does not join syntax split across network packets.
 
 ```bash
-npm install @ai-markdown/react react@^19 react-dom@^19 katex
+npm install @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 ```
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
 
 export function Answer({ text, done }: { text: string; done: boolean }) {
@@ -33,20 +33,21 @@ export function Answer({ text, done }: { text: string; done: boolean }) {
 }
 ```
 
-The typography stylesheet supplies the default presentation; KaTeX CSS is needed
+The typography stylesheet from `@ai-markdown/styles` supplies the default presentation; KaTeX CSS is needed
 for math. In a React Server Components application, use a client boundary and
 import global CSS where your framework permits it. Code highlighting and Mermaid
-rendering require Mantine or a custom component.
+rendering come from the optional `@ai-markdown/react/components` entries, Mantine or a custom component.
 
 ## Packages
 
-| Package                               | Install it when                                                                                                                  | In this Storybook                                                          |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `@ai-markdown/react`                  | You are rendering markdown in React, with any UI library or none.                                                                | The React catalog.                                                         |
-| `@ai-markdown/react-mantine`          | Your app already uses Mantine and you want highlighted code blocks, mermaid diagrams, and automatic color-scheme following.      | The **Integrations / Mantine** branch.                                     |
-| `@ai-markdown/engine`                 | You are building a renderer for another framework. It is the parsing engine, with no React in it.                                | Not shown — it has no UI to demonstrate.                                   |
-| `@ai-markdown/remark-mark-highlight`  | You want `==highlight==` syntax in some other remark pipeline.                                                                   | Not shown — it is a plugin, not a component.                               |
-| `@ai-markdown/code-language-detector` | You want to detect the language of unlabelled code, or map fence language names to Shiki or highlight.js names, without Mantine. | Used by **Integrations / Mantine / Code Blocks**; it has no UI of its own. |
+| Package                               | Install it when                                                                                                                               | In this Storybook                                                          |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `@ai-markdown/react`                  | You are rendering markdown in React, with any UI library or none.                                                                             | The React catalog.                                                         |
+| `@ai-markdown/react-mantine`          | Your app already uses Mantine and you want highlighted code blocks, mermaid diagrams, and automatic color-scheme following.                   | The **Integrations / Mantine** branch.                                     |
+| `@ai-markdown/engine`                 | You are building a renderer for another framework. It is the parsing engine, with no React in it.                                             | Not shown — it has no UI to demonstrate.                                   |
+| `@ai-markdown/styles`                 | You import the default typography or the rich-component styles, with any framework package, or are building an adapter for another framework. | Not shown — it is CSS only.                                                |
+| `@ai-markdown/remark-mark-highlight`  | You want `==highlight==` syntax in some other remark pipeline.                                                                                | Not shown — it is a plugin, not a component.                               |
+| `@ai-markdown/code-language-detector` | You want to detect the language of unlabelled code, or map fence language names to Shiki or highlight.js names, without Mantine.              | Used by **Integrations / Mantine / Code Blocks**; it has no UI of its own. |
 
 The Mantine package **wraps** the React adapter rather than replacing it: same props, same engine, same
 streaming behaviour, plus its own renderers. Its typography and color-scheme defaults differ, and `codeBlock` configures the
@@ -63,8 +64,8 @@ The sidebar is a reading order, top to bottom: evaluate, then integrate, then di
 - **Playground** — editable source and common rendering options. Start here to judge output quality.
 - **Basics** — what the renderer does with markdown: GFM basics, footnotes and
   definition lists, math, CJK and international text, and the engine plugin catalog.
-- **Customization / Theming** — design tokens, font size, color scheme.
-- **Customization** — custom components, metadata, URL sanitization, orphan references.
+- **Customization / Theming** — design tokens, font size, color scheme, custom Typography and ExtraStyles.
+- **Customization** — custom components, rich components, code highlighting, diagram engines, content preprocessors, metadata, URL sanitization, orphan references.
 - **Streaming** — the streaming feature set: basics, the cursor, smooth streaming,
   incremental parsing.
 - **Documents** — coordinating one answer split across several components.
@@ -104,13 +105,13 @@ Story descriptions link to the relevant guide as they go. Browse the <a href={DO
 
 Things worth knowing before you adopt this, all of them deliberate:
 
-- **The React adapter does not highlight code.** It emits `<pre><code class="language-ts">` and stops.
+- **The base renderer does not highlight code.** It emits `<pre><code class="language-ts">` and stops.
   Bundling a highlighter would charge every consumer for a dependency many of them already
-  solve differently. Use `@ai-markdown/react-mantine`, or bring your own via a custom `pre`
-  component.
-- **Mermaid diagrams render in the Mantine package only.** Same reason — mermaid is a large
-  dependency, and it does not belong in the base renderer.
-- **The React adapter ships one typography variant.** The token surface is large and fully overridable, but
+  solve differently. Register the optional `@ai-markdown/react/components` code block with your
+  highlighter, use `@ai-markdown/react-mantine`, or bring your own via a custom `pre` component.
+- **Mermaid diagrams are not in the base renderer.** Same reason — mermaid is a large
+  dependency. The optional code block and the Mantine package render them.
+- **`@ai-markdown/styles` ships one typography variant.** The token surface is large and fully overridable, but
   there is no library of prebuilt looks to pick from.
 - **The engine plugin catalog is sealed.** You enable and disable what is in it; you cannot add
   arbitrary remark or rehype plugins through that prop. Content preprocessors and custom

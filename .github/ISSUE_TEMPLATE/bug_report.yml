@@ -30,6 +30,7 @@ body:
         - '@ai-markdown/vue'
         - '@ai-markdown/core'
         - '@ai-markdown/engine'
+        - '@ai-markdown/styles'
         - '@ai-markdown/remark-mark-highlight'
         - 'Not sure'
     validations:

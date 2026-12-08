@@ -6,10 +6,10 @@
 
 对于常规的助手回复消息，每条消息推荐使用一个 `<AIMarkdown>` 实例。仅在确实需要为各个独立逻辑章节提供独立的 UI 控制或元数据时，才拆分为多个渲染器。HTTP 的网络读取边界绝不等于 Markdown 的语法边界：一次网络读取可能正好截断在一个 UTF-8 字符、一个 SSE 事件、一个代码块围栏或一个数学公式的中间。
 
-示例基于 React 19、浏览器原生的 Fetch/Streams API 以及与 Next.js 兼容的 Route Handler。安装 React 适配器，并在导入样式时显式安装 KaTeX：
+示例基于 React 19、浏览器原生的 Fetch/Streams API 以及与 Next.js 兼容的 Route Handler。安装 React 适配器、提供排版样式表的 `@ai-markdown/styles`，并在导入样式时显式安装 KaTeX：
 
 ```sh
-pnpm add @ai-markdown/react katex
+pnpm add @ai-markdown/react @ai-markdown/styles katex
 ```
 
 <span id="what-youll-build"></span>
@@ -258,7 +258,7 @@ React 适配器接收的是累积的完整内容，因此未修改的前缀能�
 // app/layout.tsx
 import type { ReactNode } from 'react';
 import 'katex/dist/katex.min.css';
-import '@ai-markdown/react/typography/default.css';
+import '@ai-markdown/styles/markdown.css';
 import './globals.css';
 
 export default function RootLayout({ children }: { children: ReactNode }) {

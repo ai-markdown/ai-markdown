@@ -31,7 +31,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import '@ai-markdown/storybook-kit/common/highlight.css';
 import '@mantine/core/styles.css';
 import '@mantine/code-highlight/styles.css';
-import '@ai-markdown/react/components/styles.css';
+import '@ai-markdown/styles/components.css';
 const escape = (text: string) =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 /** Demo bridge: the Mantine Provider remains the only owner of preparation. */

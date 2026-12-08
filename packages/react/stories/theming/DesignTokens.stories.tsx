@@ -1,6 +1,7 @@
+import { brandDeclarations, HEADLINE_TOKENS, type BrandArgs } from '@ai-markdown/storybook-kit/common/designTokens';
 import { useCallback, useState } from 'react';
 import type { StoryObj } from '@storybook/react-vite';
-import '../../src/components/typography/variants/all.scss';
+import '@ai-markdown/styles/markdown.css';
 import AIMarkdown from '../../src/index';
 import { ThemedAIMarkdown } from '../_shared/ThemedAIMarkdown';
 import { Labeled, SideBySide, TokenGrid } from '@ai-markdown/storybook-kit/react/layouts';
@@ -21,21 +22,14 @@ const meta: ReactMeta = {
     docs: {
       description: {
         component: [
-          'The default variant declares 43 custom properties — spacing, font sizes,',
-          'line heights, heading scale, radii, font families, and one colour set per',
-          'scheme — and consumes a 44th, `--aim-font-size-root`, which the renderer',
-          'writes inline from the `fontSize` prop. Nothing in the variant is an',
-          'absolute length, so every dimension is derived from that one anchor.',
-          '',
-          'Retheming means overriding tokens in your own stylesheet; no JavaScript is',
-          'involved. One thing to get right: the tokens are declared **on** the',
-          '`.aim-typography-root.default` element, not on `:root`. A declaration on an',
-          'ancestor therefore loses — the cascade beats inheritance — so an override',
-          'has to match that element with at least equal specificity. The BrandOverride',
-          'story below does exactly that, and its source is the pattern to copy.',
+          'The default typography and built-in rich components share spacing, font and color tokens.',
+          'React sets the font-size anchor inline on each themed root. Override size and font tokens',
+          'with `[data-aimd-variant="default"]` and colors with `[data-aimd-color-scheme="light"]`',
+          'or `[data-aimd-color-scheme="dark"]`. The library wraps its selectors in `:where()`,',
+          'so an attribute selector matching the same element wins in the same cascade layer.',
           '',
           `Full reference: ${docsLink('design-tokens', 'design tokens')}. The declarations`,
-          `live in [\`packages/react/src/components/typography/variants/default.scss\`](${REPO_URL}/blob/main/packages/react/src/components/typography/variants/default.scss).`,
+          `live in [\`packages/styles/tokens.css\`](${REPO_URL}/blob/main/packages/styles/tokens.css).`,
         ].join('\n'),
       },
     },
@@ -44,29 +38,15 @@ const meta: ReactMeta = {
 
 export default meta;
 
-/** Ten tokens worth watching, module-level so the readout's identity is stable. */
-const HEADLINE_TOKENS: readonly string[] = [
-  '--aim-font-size-root',
-  '--aim-h1-font-size',
-  '--aim-line-height',
-  '--aim-spacing-md',
-  '--aim-radius-sm',
-  '--aim-color-anchor',
-  '--aim-color-border',
-  '--aim-color-code-bg',
-  '--aim-color-blockquote-bg',
-  '--aim-color-mark-bg',
-];
-
 /**
- * Holds the rendered `.aim-typography-root` element so the token readout can
+ * Holds the rendered `.aimd-typography-root` element so the token readout can
  * resolve values from inside the scope that declares them. The ref callback
  * runs after the children are committed, which is why the lookup works.
  */
 const useTypographyRoot = () => {
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const attach = useCallback(
-    (node: HTMLDivElement | null) => setRoot(node?.querySelector<HTMLElement>('.aim-typography-root') ?? null),
+    (node: HTMLDivElement | null) => setRoot(node?.querySelector<HTMLElement>('.aimd-typography-root') ?? null),
     []
   );
   return { attach, root };
@@ -106,16 +86,7 @@ export const Defaults: ReactStory = {
   render: (args) => <TokenReadout content={args.content ?? ''} />,
 };
 
-interface BrandArgs {
-  anchorColor: string;
-  borderColor: string;
-  codeBackground: string;
-  blockquoteBackground: string;
-  headingScale: string;
-  cornerRadius: string;
-}
-
-const BRAND_CLASS = 'aim-brand-override';
+const BRAND_CLASS = 'aimd-brand-override';
 
 /**
  * The right-hand panel: the same component, wrapped in a class that carries a
@@ -125,20 +96,13 @@ const BRAND_CLASS = 'aim-brand-override';
  * on a wrapper `div`, and that is not a stylistic choice. Custom properties
  * are inherited, but the typography root declares these six itself, and a
  * declaration on the element always beats a value inherited from an ancestor.
- * Adding one class to the selector is the smallest thing that wins.
+ * The brand class limits the override to this panel.
  */
 const BrandPanel = ({ content, ...brand }: { content: string } & BrandArgs) => {
-  const declarations = [
-    `--aim-color-anchor: light-dark(${brand.anchorColor}, color-mix(in srgb, ${brand.anchorColor}, white 55%));`,
-    `--aim-color-border: ${brand.borderColor};`,
-    `--aim-color-code-bg: light-dark(${brand.codeBackground}, color-mix(in srgb, ${brand.codeBackground}, #161b22 90%));`,
-    `--aim-color-blockquote-bg: light-dark(${brand.blockquoteBackground}, color-mix(in srgb, ${brand.blockquoteBackground}, #161b22 90%));`,
-    `--aim-h1-font-size: ${brand.headingScale};`,
-    `--aim-radius-sm: ${brand.cornerRadius};`,
-  ].join(' ');
+  const declarations = brandDeclarations(brand);
   return (
     <div className={BRAND_CLASS}>
-      <style>{`.${BRAND_CLASS} .aim-typography-root.default { ${declarations} }`}</style>
+      <style>{`.${BRAND_CLASS} [data-aimd-variant="default"] { ${declarations} }`}</style>
       <ThemedAIMarkdown content={content} />
     </div>
   );
@@ -160,7 +124,7 @@ const BrandComparison = ({ content, ...brand }: { content: string } & BrandArgs)
  *
  * This is the whole retheming story. There is no theme object, no provider,
  * and no build step: a consumer ships one CSS rule matching
- * `.aim-typography-root.default` and the renderer picks it up. Read the story
+ * `[data-aimd-variant="default"]` and the renderer picks it up. Read the story
  * source for the selector, which is the part that is easy to get wrong.
  */
 export const BrandOverride: StoryObj<typeof BrandComparison> = {
@@ -170,17 +134,17 @@ export const BrandOverride: StoryObj<typeof BrandComparison> = {
     borderColor: '#f3a8c4',
     codeBackground: '#fff0f6',
     blockquoteBackground: '#fff0f6',
-    headingScale: 'calc(var(--aim-font-size-root) * 2.75)',
+    headingScale: 'calc(var(--aimd-font-size-root) * 2.75)',
     cornerRadius: '0.5rem',
   },
   argTypes: {
     content: { control: 'text' },
-    anchorColor: { control: 'color', description: '`--aim-color-anchor` — links.' },
-    borderColor: { control: 'color', description: '`--aim-color-border` — table rules and thematic breaks.' },
-    codeBackground: { control: 'color', description: '`--aim-color-code-bg` — code spans and fenced blocks.' },
-    blockquoteBackground: { control: 'color', description: '`--aim-color-blockquote-bg`.' },
-    headingScale: { control: 'text', description: '`--aim-h1-font-size` — any CSS length or `calc()`.' },
-    cornerRadius: { control: 'text', description: '`--aim-radius-sm` — code and blockquote corners.' },
+    anchorColor: { control: 'color', description: '`--aimd-color-anchor` — links.' },
+    borderColor: { control: 'color', description: '`--aimd-color-border` — table rules and thematic breaks.' },
+    codeBackground: { control: 'color', description: '`--aimd-color-code-bg` — code spans and fenced blocks.' },
+    blockquoteBackground: { control: 'color', description: '`--aimd-color-blockquote-bg`.' },
+    headingScale: { control: 'text', description: '`--aimd-h1-font-size` — any CSS length or `calc()`.' },
+    cornerRadius: { control: 'text', description: '`--aimd-radius-sm` — code and blockquote corners.' },
   },
   parameters: {
     controls: {

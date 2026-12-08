@@ -1,3 +1,4 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { sampleReplay } from '../_shared/sampleReplay';
 import { DEFINITION_LIST_DOC, FOOTNOTES_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
@@ -8,7 +9,7 @@ const meta: Meta = {
   title: 'Basics/Footnotes & Definition Lists',
   tags: ['autodocs'],
   component: AIMarkdown,
-  render: (args) => ({ setup: () => () => h(AIMarkdown, { ...args, content: args.content ?? '' }) }),
+  render: (args) => ({ setup: () => () => h(ThemedMarkdown, { ...args, content: args.content ?? '' }) }),
   argTypes: { content: { control: 'text' } },
   parameters: {
     docs: {
@@ -48,10 +49,12 @@ export const FootnotesStreaming: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Replay sample' }));
-    await waitFor(() => expect(canvasElement.querySelector('.aimd-vue')?.textContent?.length).toBeGreaterThan(0));
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.aimd-typography-root')?.textContent?.length).toBeGreaterThan(0)
+    );
     await userEvent.click(canvas.getByRole('button', { name: 'Complete sample' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-footnotes]')).not.toBeNull());
-    await waitFor(() => expect(canvasElement.querySelector('[aria-busy="true"]')).toBeNull());
+    await waitFor(() => expect(canvasElement.querySelector('[data-aimd-streaming-cursor]')).toBeNull());
     const ids = new Set(Array.from(canvasElement.querySelectorAll('[id]')).map((node) => node.id));
     const links = canvasElement.querySelectorAll('[data-footnote-ref], [data-footnote-backref]');
     expect(links.length).toBeGreaterThan(4);

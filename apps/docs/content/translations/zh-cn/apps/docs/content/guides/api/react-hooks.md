@@ -4,7 +4,7 @@ Context Hooks 从外层的 React 渲染器树读取状态。其中的稳定性�
 
 ## Hooks
 
-渲染状态被拆分在**五个独立的系统 Context** 中。每个窄订阅 Hook 仅订阅其中一个系统，因此无关 Context 的更新不会通知该 Hook。普通的父组件渲染规则仍然适用。所有 Hook 在对应的 Provider 边界之外调用时均会抛出错误（`useAIMarkdownMetadata` 除外，在未提供元数据时返回 `undefined`）。
+渲染状态被拆分在**五个独立的系统 Context** 中。每个窄订阅 Hook 仅订阅其中一个系统，因此无关 Context 的更新不会通知该 Hook。普通的父组件渲染规则仍然适用。所有 Hook 在对应的 Provider 边界之外调用时均会抛出错误。在边界之内，未提供元数据时 `useAIMarkdownMetadata` 返回 `undefined`。
 
 <span id="the-five-narrow-hooks"></span>
 

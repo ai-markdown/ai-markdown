@@ -1,3 +1,4 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { CJK_MIXED_DOC, CJK_EMPHASIS_REGRESSION, RTL_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, waitFor } from 'storybook/test';
@@ -7,7 +8,7 @@ const meta: Meta = {
   title: 'Basics/CJK & International Text',
   tags: ['autodocs'],
   component: AIMarkdown,
-  render: (args) => ({ setup: () => () => h(AIMarkdown, { ...args, content: args.content ?? '' }) }),
+  render: (args) => ({ setup: () => () => h(ThemedMarkdown, { ...args, content: args.content ?? '' }) }),
   argTypes: { content: { control: 'text' } },
   parameters: {
     docs: {
@@ -54,7 +55,7 @@ export const RTL: Story = {
     },
   },
   render: (args) => ({
-    setup: () => () => h('section', { dir: 'rtl' }, [h(AIMarkdown, { content: args.content ?? RTL_DOC })]),
+    setup: () => () => h('section', { dir: 'rtl' }, [h(ThemedMarkdown, { content: args.content ?? RTL_DOC })]),
   }),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('blockquote')).not.toBeNull());

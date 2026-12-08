@@ -26,7 +26,7 @@ afterEach(() => {
 const one = (name: string) => `![${name}](https://example.test/p/${name}.png)`;
 const components = { img: MarkdownImage };
 const markdown = (content: string, props: Record<string, unknown> = {}) =>
-  h(AIMarkdown, { content, streamingCursor: false, components, ...props });
+  h(AIMarkdown, { content, components, ...props });
 
 const show = async (render: () => VNode | VNode[]) => {
   const scope = (container = document.createElement('div'));
@@ -55,6 +55,7 @@ const kinds = (scope: HTMLElement) =>
   );
 
 test('renders the configured generating label and icon before loading the completed image', async () => {
+  const scheme = ref('sepia');
   const img = createMarkdownImage({
     labels: { generating: '生成中…' },
     icons: { placeholder: h('i', { 'data-custom-icon': '' }) },
@@ -62,19 +63,25 @@ test('renders the configured generating label and icon before loading the comple
   const content = ref('Diagram ![arch](/diagram');
   const contentPreprocessors = [createRemendPreprocessor()];
   const { scope, settle } = await show(() =>
-    markdown(content.value, { streaming: true, contentPreprocessors, components: { img } })
+    markdown(content.value, { colorScheme: scheme.value, streaming: true, contentPreprocessors, components: { img } })
   );
-  const wrapper = scope.querySelector('.aimd-image[data-status="generating"]');
-  expect(wrapper?.querySelector(':scope > .aimd-image-generating')?.textContent).toBe('生成中…');
-  expect(wrapper?.hasAttribute('data-color-scheme')).toBe(false);
+  // The chip is a themed root of its own, not an image box.
+  const chip = scope.querySelector('.aimd-image-generating');
+  expect(chip?.textContent).toBe('生成中…');
+  expect(chip?.getAttribute('data-aimd-color-scheme')).toBe('sepia');
+  expect(chip?.getAttribute('data-aimd-variant')).toBe('default');
+  expect(chip?.getAttribute('style') ?? '').toContain('--aimd-font-size-root: 0.9375rem');
+  expect(scope.querySelector('.aimd-image')).toBeNull();
   expect(scope.querySelector('.aimd-image-generating [data-custom-icon]')).not.toBeNull();
   expect(scope.querySelector('img')).toBeNull();
 
+  scheme.value = 'dark';
   content.value += '.png)';
   await nextTick();
   expect(scope.querySelector('.aimd-image-generating')).toBeNull();
   expect(scope.querySelector('img')?.getAttribute('src')).toBe('/diagram.png');
   expect(scope.querySelector('.aimd-image')?.getAttribute('data-status')).toBe('loading');
+  expect(scope.querySelector('.aimd-image')?.getAttribute('data-aimd-color-scheme')).toBe('dark');
   await settle();
   expect(scope.querySelector('.aimd-image')?.getAttribute('data-status')).toBe('ready');
 });

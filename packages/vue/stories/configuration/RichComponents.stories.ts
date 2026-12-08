@@ -1,9 +1,10 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { createRemendPreprocessor } from '@ai-markdown/vue';
 import {
   checkBuiltinChipSizes,
   checkRichGeneratingChip,
 } from '@ai-markdown/storybook-kit/common/generatingImageChecks';
-import { h, toRaw } from 'vue';
+import { h } from 'vue';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { AIMarkdown } from '@ai-markdown/vue';
@@ -14,7 +15,7 @@ import {
   createMarkdownImage,
   createMarkdownCodeBlock,
 } from '@ai-markdown/vue/components';
-import '@ai-markdown/vue/components/styles.css';
+import '@ai-markdown/styles/components.css';
 import '@ai-markdown/storybook-kit/common/highlight.css';
 import { highlightHtml } from '@ai-markdown/storybook-kit/common/highlight';
 import {
@@ -30,18 +31,8 @@ const meta: Meta<typeof AIMarkdown> = {
   component: AIMarkdown,
   tags: ['autodocs'],
   args: { content: RICH_COMPONENTS_EXAMPLE, components },
-  render: (args, { globals }) => ({
-    setup() {
-      const themedCode = createMarkdownCodeBlock({ colorScheme: () => (globals.theme === 'dark' ? 'dark' : 'light') });
-      return () =>
-        h(AIMarkdown, {
-          ...args,
-          components: {
-            ...args.components,
-            ...(toRaw(args.components?.pre) === MarkdownCodeBlock ? { pre: themedCode } : {}),
-          },
-        });
-    },
+  render: (args) => ({
+    setup: () => () => h(ThemedMarkdown, { ...args }),
   }),
   parameters: {
     docs: {
@@ -66,7 +57,7 @@ export const DirectRegistration: StoryObj<typeof AIMarkdown> = {
  * The Collapse button of the code block, on a block where it has an effect and
  * on one where it has none. Both start expanded, which is the default.
  *
- * Collapsing the long block cuts it to 320px and lets it scroll. Collapsing the
+ * Collapsing the long block caps it at twenty times the component font size and lets it scroll. Collapsing the
  * short block leaves its height as it is: the collapsed state is a maximum
  * height, and the block is already under it, so only the label of the button
  * changes. The button is shown on every block; the component does not measure
@@ -88,7 +79,7 @@ export const CodeExpandAndCollapse: StoryObj<typeof AIMarkdown> = {
       const expand = await within(block).findByRole('button', { name: 'Expand' });
       // The short block keeps its height; the long one is cut to the cap.
       if (index === 0) expect(height()).toBe(full);
-      else await waitFor(() => expect(height()).toBe(320));
+      else await waitFor(() => expect(height()).toBe(20 * parseFloat(getComputedStyle(block).fontSize)));
       await userEvent.click(expand);
       await waitFor(() => expect(height()).toBe(full));
     }
@@ -108,16 +99,15 @@ export const CodeExpandAndCollapse: StoryObj<typeof AIMarkdown> = {
  */
 export const CodeSyntaxHighlighting: StoryObj<typeof AIMarkdown> = {
   args: { content: CODE_HIGHLIGHT_EXAMPLE },
-  render: (args, { globals }) => ({
+  render: (args) => ({
     setup() {
       const highlightedCode = createMarkdownCodeBlock({
-        colorScheme: () => (globals.theme === 'dark' ? 'dark' : 'light'),
         highlight(code, language) {
           const html = highlightHtml(code, language);
           return html === undefined ? code : h('span', { innerHTML: html });
         },
       });
-      return () => h(AIMarkdown, { ...args, components: { ...args.components, pre: highlightedCode } });
+      return () => h(ThemedMarkdown, { ...args, components: { ...args.components, pre: highlightedCode } });
     },
   }),
   play: async ({ canvasElement }) => {
@@ -157,20 +147,23 @@ export const ImageLoadError: StoryObj<typeof AIMarkdown> = {
   },
 };
 
-const GeneratingImage = createMarkdownImage({
+const generatingImageOptions = {
   labels: { generating: '生成中…' },
   icons: { placeholder: h('span', { 'aria-hidden': true, 'data-generating-icon': '' }, '✦') },
-});
+};
 export const ImageGenerating: StoryObj<typeof AIMarkdown> = {
   args: {
     content: GENERATING_IMAGE,
     streaming: true,
-    streamingCursor: false,
     contentPreprocessors: [createRemendPreprocessor()],
-    components: { img: GeneratingImage },
   },
-  render: (args, { globals }) => ({
-    setup: () => () => h(AIMarkdown, { ...args, 'data-color-scheme': globals.theme }),
+  render: (args) => ({
+    setup() {
+      const img = createMarkdownImage({
+        ...generatingImageOptions,
+      });
+      return () => h(ThemedMarkdown, { ...args, components: { img } });
+    },
   }),
   play: ({ canvasElement }) => checkRichGeneratingChip(canvasElement),
 };
@@ -179,13 +172,12 @@ export const BuiltinGeneratingIcons: StoryObj<typeof AIMarkdown> = {
   args: {
     content: GENERATING_IMAGE,
     streaming: true,
-    streamingCursor: false,
     contentPreprocessors: [createRemendPreprocessor()],
   },
   render: (args) => ({
     setup: () => () => [
-      h(AIMarkdown, { ...args, components: {} }),
-      h(AIMarkdown, { ...args, components: { img: MarkdownImage } }),
+      h(ThemedMarkdown, { ...args, components: {} }),
+      h(ThemedMarkdown, { ...args, components: { img: MarkdownImage } }),
     ],
   }),
   parameters: { chromatic: { disableSnapshot: true } },

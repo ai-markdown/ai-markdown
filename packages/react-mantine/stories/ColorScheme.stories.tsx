@@ -59,12 +59,8 @@ const meta: MantineMeta = {
           '',
           '### Where the colours actually come from',
           '',
-          'Worth being precise about, because it is not what the React catalog would lead you',
-          "to expect. The wrapper substitutes its own `Typography`, so core's typography",
-          "root — and with it core's `--aim-*` token surface and its `.light` / `.dark`",
-          'classes — is **not** in the tree at all. Prose colour, code-block backgrounds,',
-          "table borders, and the blockquote rule are all Mantine's own CSS variables,",
-          'driven by the same provider.',
+          'Mantine Typography uses Mantine variables for prose, code backgrounds and table borders.',
+          'The shared rich components select their own tokens using the resolved theme.',
           '',
           "The resolved scheme is still handed to core's theme context, and the wrapper's",
           'own renderers read it from there: it is what makes mermaid re-render with its',
@@ -158,15 +154,15 @@ export const AutoFromProvider: MantineStory = {
     content: SCHEME_SAMPLE_DOC,
   },
   render: (args) => (
-    <div className="aim-scheme-panels">
+    <div className="aimd-scheme-panels">
       <style>
-        {'.aim-scheme-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }' +
-          '@media (max-width: 720px) { .aim-scheme-panels { grid-template-columns: 1fr; } }'}
+        {'.aimd-scheme-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }' +
+          '@media (max-width: 720px) { .aimd-scheme-panels { grid-template-columns: 1fr; } }'}
       </style>
-      <ScopedMantineRoot scheme="light" scopeClass="aim-scheme-scope-light">
+      <ScopedMantineRoot scheme="light" scopeClass="aimd-scheme-scope-light">
         <MantineAIMarkdown {...args} />
       </ScopedMantineRoot>
-      <ScopedMantineRoot scheme="dark" scopeClass="aim-scheme-scope-dark">
+      <ScopedMantineRoot scheme="dark" scopeClass="aimd-scheme-scope-dark">
         <MantineAIMarkdown {...args} />
       </ScopedMantineRoot>
     </div>

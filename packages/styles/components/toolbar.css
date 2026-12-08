@@ -1,0 +1,33 @@
+/* The header row of the code block and the table, and the buttons it shares with the diagram. The three stylesheets import this file. */
+.aimd-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--aimd-font-size-root) * 0.5);
+  padding: calc(var(--aimd-font-size-root) * 0.4) calc(var(--aimd-font-size-root) * 0.65);
+  background: var(--aimd-color-surface);
+  color: var(--aimd-color-surface-text);
+  font-weight: 500;
+  font-size: calc(var(--aimd-font-size-root) * 0.8);
+  line-height: 1.5;
+}
+.aimd-toolbar > span:first-child {
+  margin-inline-end: auto;
+}
+:is(.aimd-toolbar, .aimd-diagram) button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: calc(var(--aimd-font-size-root) * 0.25);
+  padding: calc(var(--aimd-font-size-root) * 0.2) calc(var(--aimd-font-size-root) * 0.5);
+}
+:is(.aimd-toolbar, .aimd-diagram) button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+:is(.aimd-toolbar, .aimd-diagram) button:focus-visible {
+  outline: 2px solid #4a85e8;
+  outline-offset: 2px;
+}

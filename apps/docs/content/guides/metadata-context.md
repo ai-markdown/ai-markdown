@@ -1,6 +1,6 @@
 # React metadata context
 
-The hooks and providers below are React-specific. Vue passes `metadata` and `streaming` to mapped components and scoped element slots. See the [Vue guide](../reference/vue.md#custom-vue-components-and-slots) and [package setup](getting-started.md).
+This page uses React. Vue has the same channel: call `useAIMarkdownMetadata<T>()` in the setup of a component rendered by `AIMarkdown` to get a read-only computed ref to the `metadata` prop, and `useAIMarkdownState()` for `streaming`. Mapped components and scoped element slots can also receive `metadata` and `streaming` directly. The provider structure and render-cost discussion below describe the React adapter. See the [Vue reference](../reference/vue.md#component-props) and [package setup](getting-started.md).
 
 `metadata` carries application data to custom Markdown components through a dedicated React context. Use it for message IDs, callbacks, citation records, and other information that a renderer needs without changing the Markdown parser's configuration. The library passes the value through without cloning or deep comparison.
 
@@ -38,7 +38,7 @@ const COMPONENTS = { pre: CopyablePre } satisfies AIMarkdownCustomComponents;
 />;
 ```
 
-The hook returns `ChatMeta | undefined`. Handle the absent value even when supplying a generic type argument: a type argument cannot establish that a matching provider exists at runtime. For a general-purpose code-copy component, including raw-HTML fallback and clipboard errors, see [custom components](custom-components.md#custom-code-block-with-copy-button-react-no-mantine).
+The hook returns `ChatMeta | undefined`. Handle the absent value even when supplying a generic type argument: a type argument cannot establish that the renderer was given matching metadata at runtime. For a general-purpose code-copy component, including raw-HTML fallback and clipboard errors, see [custom components](custom-components.md#custom-code-block-with-copy-button-react-no-mantine).
 
 ## Why a separate context?
 
@@ -270,7 +270,7 @@ For large state, keep `metadata` slim (selectors / ids) and read the big state f
 
 ### Calling `useAIMarkdownMetadata` outside a custom component
 
-The hook only returns a value when called from within the `<AIMarkdown>` tree. Outside it (e.g. a sibling that just renders next to `<AIMarkdown>`), it returns `undefined`. Either move the consumer inside the tree (as a custom component) or read the same data from its original source (state, props, store).
+The hook works only within the `<AIMarkdown>` tree. Outside it (e.g. a sibling that just renders next to `<AIMarkdown>`), it throws, like the other context hooks, in React and in Vue. Either move the consumer inside the tree (as a custom component) or read the same data from its original source (state, props, store).
 
 ## Stable containers and live subscriptions
 

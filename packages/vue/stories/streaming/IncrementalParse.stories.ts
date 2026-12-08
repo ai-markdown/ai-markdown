@@ -1,8 +1,9 @@
+import { ThemedMarkdown } from '../_shared/themed';
 import { ComparisonPanel } from '@ai-markdown/storybook-kit/vue/layouts';
 import { h, ref } from 'vue';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, within, waitFor } from 'storybook/test';
-import AIMarkdown from '../../src';
+
 import { STREAMING_SAMPLE, QUOTES } from '@ai-markdown/storybook-kit/common/corpus';
 const meta: Meta = {
   title: 'Streaming/Incremental Parsing',
@@ -46,14 +47,14 @@ export const SnapshotComparison: StoryObj = {
           ),
           h(
             'div',
-            { class: 'aim-comparison' },
+            { class: 'aimd-comparison' },
             [true, false].map((incrementalParse) =>
               h(
                 ComparisonPanel,
                 { label: incrementalParse ? 'Incremental parser' : 'Full parser' },
                 {
                   default: () =>
-                    h(AIMarkdown, {
+                    h(ThemedMarkdown, {
                       content: source.value,
                       incrementalParse,
                       streaming: false,

@@ -28,8 +28,9 @@
 | [`@ai-markdown/core`](https://www.npmjs.com/package/@ai-markdown/core)                                     | 框架无关的会话管理、块级规划、贡献管理与平滑协调                                                            | 统一版本发布；以精确版本依赖 engine                |
 | [`@ai-markdown/react`](https://www.npmjs.com/package/@ai-markdown/react)                                   | React 渲染器——提供 `<AIMarkdown>`、`<AIMarkdownSmoothStream>`、`<AIMarkdownDocuments>`、Hooks 与 Provider   | 统一版本发布                                       |
 | [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 渲染器——提供组件、作用域插槽、SSR/水合与平滑组合式函数                                              | 统一版本发布；精确依赖 core 与 engine              |
-| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI 绑定——主题排版、代码高亮标签页、Mermaid、配色联动                                                | 统一版本发布；声明兼容的 React 3.x 对等依赖        |
+| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI 绑定——主题排版、代码高亮标签页、Mermaid、配色联动                                                | 统一版本发布；声明同版本 React 对等依赖            |
 | [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | 框架中立引擎——增量解析、LaTeX 预处理、插件流水线与跨 chunk 注册表                                           | 统一版本发布；被共享 core 与适配器严格锁定依赖版本 |
+| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | 框架无关的样式表——设计变量、默认排版、富组件外观；由导入它们的应用自行安装                                  | 统一版本发布                                       |
 | [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | 支持 `==mark==` 高亮语法的 remark 插件                                                                      | 独立语义化版本                                     |
 | [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | 为未标注语言的代码块做启发式语言检测，并把围栏上的语言名映射为 Shiki 或 highlight.js 的写法；本包的常规依赖 | 独立语义化版本                                     |
 
@@ -44,7 +45,7 @@
 | React        | ^19.0.0                                                                                      |
 | Node         | `>=22.12.0`（`engines.node`）                                                                |
 | 模块格式     | 包含类型定义的 ESM 与 CJS；编译后的样式文件通过 `@ai-markdown/react-mantine/styles.css` 导出 |
-| React 适配器 | 参见[下方对等依赖范围](#peer-dependencies)；建议两个包保持同步升级                           |
+| React 适配器 | [同一版本](#peer-dependencies)；两个包一起升级                                               |
 
 <span id="installation"></span>
 
@@ -77,7 +78,7 @@ Mantine 集成基于 React 适配器构建，React 适配器仍是对等依赖�
 {
   "react": "^19.0.0",
   "react-dom": "^19.0.0",
-  "@ai-markdown/react": "^3.7.0",
+  "@ai-markdown/react": "3.8.0",
   "@mantine/core": "^9.0.0",
   "@mantine/code-highlight": "^9.0.0",
   "highlight.js": "^11.11.2",
@@ -106,6 +107,8 @@ import '@ai-markdown/react-mantine/styles.css';
 // KaTeX 样式（渲染 LaTeX 数学公式必需）
 import 'katex/dist/katex.min.css';
 ```
+
+注册 `@ai-markdown/react-mantine/components` 中的富组件时，还需安装 `@ai-markdown/styles` 并导入 `@ai-markdown/styles/components.css`，为图片和表格提供中性外观；参见[富组件](../guides/rich-components.md#mantine-and-styling)。
 
 <span id="quick-start"></span>
 
@@ -251,19 +254,19 @@ function MyComponent() {
 
 ### `MantineAIMarkdownTypography`
 
-默认排版包装器。渲染 Mantine 的 `<Typography>`，带有 `w="100%"` 与 `fz={fontSize}`，使所有渲染出的 Markdown 内容继承当前生效主题的字体系列、行高与颜色 Token。接收携带 React 适配器 CSS 自定义属性（`--aim-font-size-root`）的 `style` prop，并透传给 Mantine 根容器。
+默认排版包装器。渲染 Mantine 的 `<Typography>`，带有 `w="100%"` 与 `fz={fontSize}`，使所有渲染出的 Markdown 内容继承当前生效主题的字体系列、行高与颜色 Token。接收携带 React 适配器 CSS 自定义属性（`--aimd-font-size-root`）的 `style` prop，并透传给 Mantine 根容器。
 
 如需调整主题样式，可通过 `Typography` prop 传入自定义组件进行替换，但建议优先在其基础上扩展而非彻底重写——默认包装器本身保持了极简设计。
 
 ### `MantineAIMDefaultExtraStyles`
 
-默认 `ExtraStyles` 包装器。渲染一个 `<div className="aim-mantine-extra-styles">`，用于激活本包的作用域 CSS 覆盖规则：
+默认 `ExtraStyles` 包装器。渲染一个 `<div className="aimd-mantine-extra-styles">`，用于激活本包的作用域 CSS 覆盖规则：
 
 - 将 Mantine 的间距与字号 CSS 自定义属性转换为相对 `em` 单位（确保在任意基础字号下均等比例缩放）
 - 针对 AI 生成内容的标题、列表、段落、引用块以及行内代码间距进行了微调
 - 优化了定义列表布局
 
-在应用入口导入 `@ai-markdown/react-mantine/styles.css` 即可生效。传入自定义 `ExtraStyles` prop 可绕过这些默认样式。
+在应用入口导入 `@ai-markdown/react-mantine/styles.css` 即可生效。传入自定义 `ExtraStyles` prop 可替换排版包装器。该样式表还包含流式光标的动画和图片生成胶囊的样式。
 
 <span id="code-block-rendering"></span>
 
@@ -384,7 +387,7 @@ function ChatChunk({ id, markdown, pending }: { id: string; markdown: string; pe
 <MantineAIMarkdown>
   └─ wraps <AIMarkdown> with Mantine defaults:
        Typography          = MantineAIMarkdownTypography      (Mantine <Typography>)
-       ExtraStyles         = MantineAIMDefaultExtraStyles     (aim-mantine-extra-styles scope)
+       ExtraStyles         = MantineAIMDefaultExtraStyles     (aimd-mantine-extra-styles scope)
        customComponents.pre = MantineAIMPreCode               (CodeHighlight + Mermaid + JSON pretty-print)
        colorScheme         = provider scheme / system query    (when not overridden)
 ```
@@ -462,7 +465,7 @@ function ChatChunk({ id, markdown, pending }: { id: string; markdown: string; pe
 | [流式光标](https://ai-markdown.github.io/docs/guides/streaming-cursor/)                                                                                                                                                          | 跟随流式追加尾部的定位光标                                   |
 | [跨 chunk 协调](https://ai-markdown.github.io/docs/guides/cross-chunk-coordination/)                                                                                                                                             | `<AIMarkdownDocuments>`、跨 chunk 脚注与链接引用、注册表     |
 | [URL 清洗与自定义协议](https://ai-markdown.github.io/docs/guides/url-sanitization/)                                                                                                                                              | 两道关卡模型、`urlTransform`、`extendSanitizeSchema`         |
-| [自定义组件](https://ai-markdown.github.io/docs/guides/custom-components/) · [自定义排版](https://ai-markdown.github.io/docs/guides/custom-typography/) · [设计 Token](https://ai-markdown.github.io/docs/guides/design-tokens/) | 替换渲染器、主题定制与 `--aim-*` CSS 变量                    |
+| [自定义组件](https://ai-markdown.github.io/docs/guides/custom-components/) · [自定义排版](https://ai-markdown.github.io/docs/guides/custom-typography/) · [设计 Token](https://ai-markdown.github.io/docs/guides/design-tokens/) | 替换渲染器、主题定制与 `--aimd-*` CSS 变量                   |
 | [CJK 排版](https://ai-markdown.github.io/docs/guides/cjk-typography/)                                                                                                                                                            | 换行、间距与盘古空格（pangu）                                |
 | [元数据上下文](https://ai-markdown.github.io/docs/guides/metadata-context/) · [TypeScript 泛型](https://ai-markdown.github.io/docs/guides/typescript-generics/)                                                                  | 向自定义组件传递类型安全的业务元数据                         |
 | [内容预处理器](https://ai-markdown.github.io/docs/guides/content-preprocessors/)                                                                                                                                                 | 在 Markdown 解析之前重写源文本                               |
