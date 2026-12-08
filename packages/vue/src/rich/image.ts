@@ -35,7 +35,7 @@ import {
   defaultImageLabels,
   resolveLabels,
 } from '@ai-markdown/core/components';
-import { CURSOR_ENTRY_ATTRIBUTE, unfinishedImageStatus, type CursorEntry } from '@ai-markdown/core/components';
+import { CURSOR_ENTRY_ATTRIBUTE, type CursorEntry } from '@ai-markdown/core/components';
 
 /**
  * An image tail hides the streaming cursor in every state: the wrapper's
@@ -279,18 +279,21 @@ export function createMarkdownImage({
       const state = useAIMarkdownState();
       return () => {
         if (!isGeneratingImage(attrs)) return h(ResolvedImage, attrs);
-        // Generating while the message streams; failed once it has ended.
-        const unfinished = unfinishedImageStatus(state.streaming);
+        const labels = resolveLabels(defaultImageLabels, configuredLabels);
+        const alt = String(attrs.alt ?? '');
+        // An image whose URL never finished. While the message streams it is
+        // still being written: a chip. Once the message has ended it is an
+        // image that failed, drawn as the image box in its failed state.
+        if (state.streaming)
+          return generatingImage(alt, 'generating', labels, icon('placeholder', icons), themeAttributes(theme));
         return h(
           'span',
-          { class: 'aimd-image', ...themeAttributes(theme), 'data-status': unfinished, ...IMAGE_HIDES_CURSOR },
+          { class: 'aimd-image', ...themeAttributes(theme), 'data-status': 'error', ...IMAGE_HIDES_CURSOR },
           [
-            generatingImage(
-              String(attrs.alt ?? ''),
-              unfinished,
-              resolveLabels(defaultImageLabels, configuredLabels),
-              icon(imageStatusIcon(unfinished), icons)
-            ),
+            h('span', { class: 'aimd-image-feedback', role: 'alert' }, [
+              icon('error', icons),
+              h('span', imageStatusText('error', labels, alt)),
+            ]),
           ]
         );
       };

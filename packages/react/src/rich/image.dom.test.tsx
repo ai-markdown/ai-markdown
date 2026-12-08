@@ -67,9 +67,11 @@ test('renders the configured generating label and icon before loading the comple
     icons: { placeholder: <i data-custom-icon /> },
   });
   const { render, container: scope } = await mount('Diagram ![arch](/diagram', true, img);
-  const wrapper = scope.querySelector('.aimd-image[data-status="generating"]');
-  expect(wrapper?.querySelector(':scope > .aimd-image-generating')?.textContent).toBe('生成中…');
-  expect(wrapper?.getAttribute('data-aimd-color-scheme')).toBe('light');
+  // The chip is a themed root of its own, not an image box.
+  const chip = scope.querySelector('.aimd-image-generating');
+  expect(chip?.textContent).toBe('生成中…');
+  expect(chip?.getAttribute('data-aimd-color-scheme')).toBe('light');
+  expect(scope.querySelector('.aimd-image')).toBeNull();
   expect(scope.querySelector('.aimd-image-generating [data-custom-icon]')).not.toBeNull();
   expect(scope.querySelector('img')).toBeNull();
 

@@ -65,11 +65,13 @@ test('renders the configured generating label and icon before loading the comple
   const { scope, settle } = await show(() =>
     markdown(content.value, { colorScheme: scheme.value, streaming: true, contentPreprocessors, components: { img } })
   );
-  const wrapper = scope.querySelector('.aimd-image[data-status="generating"]');
-  expect(wrapper?.querySelector(':scope > .aimd-image-generating')?.textContent).toBe('生成中…');
-  expect(wrapper?.getAttribute('data-aimd-color-scheme')).toBe('sepia');
-  expect(wrapper?.getAttribute('data-aimd-variant')).toBe('default');
-  expect(wrapper?.getAttribute('style') ?? '').toContain('--aimd-font-size-root: 0.9375rem');
+  // The chip is a themed root of its own, not an image box.
+  const chip = scope.querySelector('.aimd-image-generating');
+  expect(chip?.textContent).toBe('生成中…');
+  expect(chip?.getAttribute('data-aimd-color-scheme')).toBe('sepia');
+  expect(chip?.getAttribute('data-aimd-variant')).toBe('default');
+  expect(chip?.getAttribute('style') ?? '').toContain('--aimd-font-size-root: 0.9375rem');
+  expect(scope.querySelector('.aimd-image')).toBeNull();
   expect(scope.querySelector('.aimd-image-generating [data-custom-icon]')).not.toBeNull();
   expect(scope.querySelector('img')).toBeNull();
 

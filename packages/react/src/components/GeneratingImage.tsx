@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import {
   CURSOR_ENTRY_ATTRIBUTE,
   defaultImageLabels,
@@ -15,15 +15,19 @@ import {
  */
 export function GeneratingImage({
   alt,
-  status,
+  status = 'generating',
   labels = defaultImageLabels,
   icon,
+  ...attributes
 }: {
   alt?: string | undefined;
-  /** From `unfinishedImageStatus(streaming)`. */
-  status: 'generating' | 'error';
+  /** From `unfinishedImageStatus(streaming)` where no image box is available to show the failure. */
+  status?: 'generating' | 'error';
   labels?: ImageLabels;
   icon?: ReactNode;
+  /** Theme markers, when the chip is a themed root of its own. */
+  style?: CSSProperties;
+  [marker: `data-${string}`]: string;
 }) {
   const label = imageStatusText(status, labels, alt);
   return (
@@ -34,6 +38,7 @@ export function GeneratingImage({
       {...{ [CURSOR_ENTRY_ATTRIBUTE]: 'deny' satisfies CursorEntry }}
       role={status === 'error' ? 'alert' : 'status'}
       title={alt || label}
+      {...attributes}
     >
       {icon ?? (
         <svg

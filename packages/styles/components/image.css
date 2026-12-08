@@ -1,6 +1,10 @@
 @import '../tokens.css';
 @import '../image-generating.css';
 
+/* The chip of an image still being written is no image box: it only shares the box's spacing. */
+.aimd-image-generating {
+  margin-bottom: var(--aimd-spacing-xs);
+}
 .aimd-image {
   position: relative;
   display: inline-block;
@@ -90,11 +94,6 @@
 .aimd-image:has(.aimd-image-trigger:focus-visible) {
   outline: 2px solid #4a85e8;
   outline-offset: 2px;
-}
-.aimd-image[data-status='generating'] {
-  border-radius: 999px;
-  overflow: visible;
-  line-height: normal;
 }
 
 /* Preview layout adapted from the supplied PreviewImage reference. */

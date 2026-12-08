@@ -4,7 +4,7 @@ Context hooks read the surrounding React renderer tree. The stability helpers ca
 
 ## Hooks
 
-State is split across **five per-system contexts**. Each narrow hook subscribes to one system, so updates to unrelated contexts do not themselves notify that hook. Normal parent rendering still applies. All throw if called outside the provider boundary (except `useAIMarkdownMetadata`, which returns `undefined` when no metadata was provided).
+State is split across **five per-system contexts**. Each narrow hook subscribes to one system, so updates to unrelated contexts do not themselves notify that hook. Normal parent rendering still applies. All throw if called outside the provider boundary. Inside it, `useAIMarkdownMetadata` returns `undefined` when no metadata was provided.
 
 ### The five narrow hooks
 

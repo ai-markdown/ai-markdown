@@ -9,7 +9,7 @@ export function checkGeneratingChip(canvas: HTMLElement, label = 'Generating…'
 
 export function checkRichGeneratingChip(canvas: HTMLElement) {
   checkGeneratingChip(canvas, '生成中…');
-  const chip = canvas.querySelector<HTMLElement>('.aimd-image[data-status="generating"] > .aimd-image-generating')!;
+  const chip = canvas.querySelector<HTMLElement>('.aimd-image-generating[data-aimd-color-scheme]')!;
   expect(chip.querySelector('[data-generating-icon]')).not.toBeNull();
   const styles = getComputedStyle(chip);
   // Resolve token colors through the browser (e.g. hex to rgb) before comparing.
@@ -34,7 +34,8 @@ export function checkRichGeneratingChip(canvas: HTMLElement) {
 export function checkBuiltinChipSizes(canvas: HTMLElement) {
   checkGeneratingChip(canvas, 'Generating…', 2);
   const [plain, rich] = canvas.querySelectorAll('.aimd-image-generating');
-  expect(rich.parentElement).toHaveClass('aimd-image');
+  expect(rich).toHaveAttribute('data-aimd-color-scheme');
+  expect(plain).not.toHaveAttribute('data-aimd-color-scheme');
   const plainIcon = plain.querySelector('svg')!.getBoundingClientRect();
   const richIcon = rich.querySelector('svg')!.getBoundingClientRect();
   expect(plainIcon.width).toBeGreaterThan(0);

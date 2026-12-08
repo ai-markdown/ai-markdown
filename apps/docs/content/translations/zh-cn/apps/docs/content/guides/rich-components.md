@@ -159,7 +159,7 @@ const AppImage = createMarkdownImage({
 
 导入可选的组件样式表（`@ai-markdown/styles/components/image.css` 或 `components.css`）即可使用自带的全屏预览布局，也可以为 `.aimd-image-preview-*` 提供等效样式。
 
-可选样式表提供 `.aimd-image`、`.aimd-image-cover`、`.aimd-image-feedback` 和 `.aimd-image-icon`。流式图片的地址尚未完整时，SSR 就会输出包裹胶囊的 `.aimd-image[data-status="generating"]`；消息不再流式之后则是 `data-status="error"`。胶囊本身是 `.aimd-image-generating`；它的规则随默认排版 `@ai-markdown/styles/markdown.css` 和 Mantine 的 `styles.css` 一起提供，所以不导入可选样式表也有样式，并且它读取 `--aimd-color-border`、`--aimd-color-surface` 和 `--aimd-color-surface-text`，回退值由文字颜色推导。地址完整后，已挂载的缩略图在同一个类上标记 `loading`、`ready` 或 `error`。业务样式可以直接覆盖这些选择器，不需要包裹 Markdown 组件。
+可选样式表提供 `.aimd-image`、`.aimd-image-cover`、`.aimd-image-feedback` 和 `.aimd-image-icon`。消息流式期间，地址尚未完整的图片渲染为胶囊 `.aimd-image-generating`，主题属性直接标在胶囊上，外面不包 `.aimd-image`。消息不再流式之后，这张图片已经失败，渲染为 `.aimd-image[data-status="error"]`，其中的 `.aimd-image-feedback` 与加载失败的图片相同。两者在 SSR 时就会输出。胶囊的规则随默认排版 `@ai-markdown/styles/markdown.css` 和 Mantine 的 `styles.css` 一起提供，所以不导入可选样式表也有样式，并且它读取 `--aimd-color-border`、`--aimd-color-surface` 和 `--aimd-color-surface-text`，回退值由文字颜色推导。地址完整后，已挂载的缩略图在同一个类上标记 `loading`、`ready` 或 `error`。业务样式可以直接覆盖这些选择器，不需要包裹 Markdown 组件。
 
 <span id="table-export"></span>
 
@@ -273,7 +273,7 @@ import '@ai-markdown/styles/components/table.css';
 | 合并调用方的组件映射       | `omitUndefined`                                                                                   |
 | 预览图片                   | `createImagePreviewController`、`imageTransformStyle`、`lockImagePreviewScroll`                   |
 
-图片适配器在渲染缩略图前调用 `isGeneratingImage(attrs)`。返回 true 时，先用 `unfinishedImageStatus(streaming)` 取得状态（消息流式期间为 `generating`，结束后为 `error`），再用 `imageStatusIcon` 和 `imageStatusText` 取得图标与文案并渲染状态胶囊，并在胶囊上加 `data-aimd-cursor="deny"`（`CURSOR_ENTRY_ATTRIBUTE`），让[流式光标](streaming-cursor.md#cursor-entry-for-your-own-elements-370)不会停在其文案之后。地址到达后开始加载图片。给胶囊加上 `aimd-image-generating` 类，并在适配器的样式表中引入 `@ai-markdown/styles/image-generating.css`，即可得到自带的外观。`@ai-markdown/styles/markdown.css`、`@ai-markdown/styles/components/image.css`（因而也包括 `components.css`） 和 Mantine 的 `styles.css` 已经包含它。
+图片适配器在渲染缩略图前调用 `isGeneratingImage(attrs)`。返回 true 时，先用 `unfinishedImageStatus(streaming)` 取得状态（消息流式期间为 `generating`，结束后为 `error`）。`generating` 时用 `imageStatusIcon` 和 `imageStatusText` 取得图标与文案并渲染状态胶囊；`error` 时渲染适配器自己的图片失败状态，与加载失败的图片一致。两种情况都加上 `data-aimd-cursor="deny"`（`CURSOR_ENTRY_ATTRIBUTE`），让[流式光标](streaming-cursor.md#cursor-entry-for-your-own-elements-370)不会停在其文案之后。地址到达后开始加载图片。给胶囊加上 `aimd-image-generating` 类，并在适配器的样式表中引入 `@ai-markdown/styles/image-generating.css`，即可得到自带的外观。`@ai-markdown/styles/markdown.css`、`@ai-markdown/styles/components/image.css`（因而也包括 `components.css`） 和 Mantine 的 `styles.css` 已经包含它。
 
 <span id="append-or-rewrite"></span>
 

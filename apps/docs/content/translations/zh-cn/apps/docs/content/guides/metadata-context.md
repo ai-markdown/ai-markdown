@@ -38,7 +38,7 @@ const COMPONENTS = { pre: CopyablePre } satisfies AIMarkdownCustomComponents;
 />;
 ```
 
-Hook 返回 `ChatMeta | undefined`，需要处理未提供元数据的情况。泛型只提供编译期类型信息，不能保证运行时存在 Provider。包含 HTML 回退和剪贴板错误处理的复制示例见[自定义组件](custom-components.md#custom-code-block-with-copy-button-react-no-mantine)。
+Hook 返回 `ChatMeta | undefined`，需要处理未提供元数据的情况。泛型只提供编译期类型信息，不能保证运行时渲染器确实收到了匹配的元数据。包含 HTML 回退和剪贴板错误处理的复制示例见[自定义组件](custom-components.md#custom-code-block-with-copy-button-react-no-mantine)。
 
 <span id="why-a-separate-context"></span>
 
@@ -296,7 +296,7 @@ const metadata = useMemo(() => ({ onCopy, messageId }), [onCopy, messageId]);
 
 ### 在自定义组件外部错误调用 `useAIMarkdownMetadata`
 
-只有在 `<AIMarkdown>` 组件树内部调用时，该 Hook 才会返回值。在树外调用（例如一个仅仅渲染在 `<AIMarkdown>` 旁边的兄弟组件），它返回 `undefined`。请把读取逻辑移到树内（作为自定义组件），或直接从原始来源（state、props、Store）读取同一份数据。
+该 Hook 只能在 `<AIMarkdown>` 组件树内部调用。在树外调用（例如一个仅仅渲染在 `<AIMarkdown>` 旁边的兄弟组件）会抛出错误，与其他上下文 Hook 一致，React 和 Vue 都是如此。请把读取逻辑移到树内（作为自定义组件），或直接从原始来源（state、props、Store）读取同一份数据。
 
 <span id="stable-containers-and-live-subscriptions"></span>
 

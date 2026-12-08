@@ -19,7 +19,9 @@ export function generatingImage(
   alt: string,
   status: 'generating' | 'error',
   labels: ImageLabels = defaultImageLabels,
-  icon?: VNodeChild
+  icon?: VNodeChild,
+  /** Theme markers, when the chip is a themed root of its own. */
+  attributes?: Record<string, unknown>
 ) {
   const label = imageStatusText(status, labels, alt);
   return h(
@@ -31,6 +33,7 @@ export function generatingImage(
       [CURSOR_ENTRY_ATTRIBUTE]: 'deny' satisfies CursorEntry,
       role: status === 'error' ? 'alert' : 'status',
       title: alt || label,
+      ...attributes,
     },
     [
       icon ??

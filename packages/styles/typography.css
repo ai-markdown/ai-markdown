@@ -105,7 +105,6 @@
 
 /* Code (inline) */
 .aimd-typography-root :where(code) {
-  line-height: var(--aimd-line-height);
   padding: 1px 5px;
   border-radius: var(--aimd-radius-sm);
   font-family: var(--aimd-font-family-monospace);
@@ -193,7 +192,6 @@
 /* Keyboard */
 .aimd-typography-root :where(kbd) {
   font-family: var(--aimd-font-family-monospace);
-  line-height: var(--aimd-line-height);
   font-weight: 700;
   padding: 3px 5px;
   font-size: var(--aimd-font-size-xs);
