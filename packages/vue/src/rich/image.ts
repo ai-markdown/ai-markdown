@@ -1,3 +1,4 @@
+import { themeAttributes } from './themeAttributes';
 import type { OptionalInput } from '@ai-markdown/engine';
 import { generatingImage } from '../generatingImage';
 import { useImagePreview, type MarkdownImagePreviewOptions } from './imagePreview';
@@ -44,6 +45,7 @@ const IMAGE_HIDES_CURSOR = { [CURSOR_ENTRY_ATTRIBUTE]: 'deny' satisfies CursorEn
 export type { ImageIconName, ImageLabels, LabelsOption } from '@ai-markdown/core/components';
 export type MarkdownImageIcon = VNodeChild | Component;
 export interface MarkdownImageOptions {
+  colorScheme?: string | (() => string) | undefined;
   icons?: OptionalInput<Record<ImageIconName, MarkdownImageIcon>> | undefined;
   /** Images of one document form a gallery. A selector groups by the nearest matching ancestor instead; false disables grouping. */
   group?: string | false | undefined;
@@ -80,6 +82,7 @@ function icon(name: ImageIconName, icons?: MarkdownImageOptions['icons']) {
 }
 /** Configure once, then register the result directly as components.img. */
 export function createMarkdownImage({
+  colorScheme,
   icons,
   group,
   preview: previewOption = true,
@@ -235,7 +238,12 @@ export function createMarkdownImage({
         return [
           h(
             'span',
-            { class: 'aimd-image', 'data-status': mounted.value ? status.value : undefined, ...IMAGE_HIDES_CURSOR },
+            {
+              class: 'aimd-image',
+              ...themeAttributes(colorScheme),
+              'data-status': mounted.value ? status.value : undefined,
+              ...IMAGE_HIDES_CURSOR,
+            },
             enabled.value
               ? [
                   h(
@@ -271,14 +279,18 @@ export function createMarkdownImage({
         if (!isGeneratingImage(attrs)) return h(ResolvedImage, attrs);
         // Generating while the message streams; failed once it has ended.
         const unfinished = unfinishedImageStatus(props.streaming === true);
-        return h('span', { class: 'aimd-image', 'data-status': unfinished, ...IMAGE_HIDES_CURSOR }, [
-          generatingImage(
-            String(attrs.alt ?? ''),
-            unfinished,
-            resolveLabels(defaultImageLabels, configuredLabels),
-            icon(imageStatusIcon(unfinished), icons)
-          ),
-        ]);
+        return h(
+          'span',
+          { class: 'aimd-image', ...themeAttributes(colorScheme), 'data-status': unfinished, ...IMAGE_HIDES_CURSOR },
+          [
+            generatingImage(
+              String(attrs.alt ?? ''),
+              unfinished,
+              resolveLabels(defaultImageLabels, configuredLabels),
+              icon(imageStatusIcon(unfinished), icons)
+            ),
+          ]
+        );
       };
     },
   }) as DefineComponent<MarkdownComponentProps>;

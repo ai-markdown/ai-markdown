@@ -1,4 +1,5 @@
 'use client';
+import { themeAttributes } from './themeAttributes';
 import { useMemo, useState, type ComponentProps } from 'react';
 import type { Element } from 'hast';
 import { useAIMarkdownTheme } from '@ai-markdown/react';
@@ -19,7 +20,7 @@ export interface MarkdownTableOptions {
 /** Create once, outside render. */
 export function createMarkdownTable(options: MarkdownTableOptions = {}) {
   return function MarkdownTable({ node, children, ...props }: MarkdownTableProps) {
-    const { colorScheme } = useAIMarkdownTheme();
+    const theme = useAIMarkdownTheme();
     const projection = useMemo(() => projectTable(node), [node]);
     const [feedback, setFeedback] = useState<'' | 'copied' | 'copyFailed'>('');
     const labels = resolveLabels(defaultTableLabels, options.labels);
@@ -47,7 +48,7 @@ export function createMarkdownTable(options: MarkdownTableOptions = {}) {
       setTimeout(() => URL.revokeObjectURL(url), 0);
     };
     return (
-      <div className="aimd-table" data-color-scheme={colorScheme}>
+      <div className="aimd-table" {...themeAttributes(theme)}>
         <div className="aimd-toolbar" role="group" aria-label={labels.actions}>
           <button type="button" disabled={!projection.rows} title={refusal} onClick={() => void copy()}>
             {labels.copy}

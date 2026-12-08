@@ -9,7 +9,7 @@
   --hl-comment: #57606a;
   --hl-built-in: #953800;
 }
-.aimd-code[data-color-scheme='dark'] {
+.aimd-code[data-aimd-color-scheme='dark'] {
   --hl-keyword: #ff7b72;
   --hl-string: #a5d6ff;
   --hl-number: #79c0ff;

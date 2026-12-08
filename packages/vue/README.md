@@ -44,6 +44,8 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 
 Pass the complete accumulated string as `content`. Your application owns transport framing, cancellation and retries. The base stylesheet supplies code/table layout and cursor animation; KaTeX CSS is separate.
 
+The optional rich-component stylesheets share tokens with React. The code, table and image factories accept a `colorScheme` string or getter. Each root exposes `data-aimd-color-scheme` (default `light`) and `data-aimd-variant="default"`. The stylesheet supplies the `0.9375rem` font-size anchor.
+
 Vue uses `components` and named element slots for customization. It has no React context hooks, `blockMemo` prop, React typography variants or Mantine integration. Nuxt-specific packaging and KeepAlive/Suspense combinations require separate integration coverage.
 
 A standalone `AIMarkdown` defaults `preserveOrphanReferences` to `false`. Inside `AIMarkdownDocuments` the wrapper's own `preserveOrphanReferences` prop (default `true`) applies to every chunk and wins over the chunk's prop, so a footnote definition whose reference never arrives stays in the document footer. Both adapters resolve the wrapper value first; standalone React defaults to `true`, while standalone Vue defaults to `false`.

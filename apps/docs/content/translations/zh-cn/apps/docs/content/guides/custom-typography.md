@@ -22,7 +22,7 @@ interface AIMarkdownTypographyProps {
 }
 ```
 
-`style` prop 是**关键所在**。React 渲染器通过 `style` 注入 CSS 自定义属性（目前为 `--aimd-font-size-root`，后续次版本可能增加更多）。你的排版组件**必须**把 `style` 合并到根元素上——否则引用 `var(--aimd-font-size-root)` 的后代 CSS 规则（包括内置的 `default` 变体和全部设计 Token）会回退到继承值。
+如果正文复用共享尺寸变量，请将 `style` 合并到自定义根元素，使 `--aimd-font-size-root` 与当前实例的 `fontSize` 一致。排版组件也可以直接返回 `<>{children}</>`，由宿主负责正文样式。两种方式下，富组件都从上下文读取自己的主题。
 
 ```tsx
 import AIMarkdown, { type AIMarkdownTypographyComponent } from '@ai-markdown/react';
@@ -116,37 +116,49 @@ const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, fontS
 
 <span id="multiple-variants-via-class-names"></span>
 
-## 通过类名实现多套排版变体
+<span id="multiple-variants-via-attributes"></span>
 
-内置的 `DefaultTypography` 将 `variant` 和 `colorScheme` 作为 CSS 类名直接挂载在 `<div className="aimd-typography-root">` 上：
+## 通过属性实现多套排版变体
+
+内置的 `DefaultTypography` 将 `variant` 和 `colorScheme` 作为数据属性直接挂载在 `<div className="aimd-typography-root">` 上：
 
 ```html
-<div class="aimd-typography-root default light" style="--aimd-font-size-root: 0.9375rem">
+<div
+  class="aimd-typography-root"
+  data-aimd-variant="default"
+  data-aimd-color-scheme="light"
+  style="--aimd-font-size-root: 0.9375rem"
+>
   <!-- Markdown 内容 -->
 </div>
 ```
 
-你可以编写一个输出对应类名的排版组件，并配合针对不同类名的 CSS 规则，从而在应用中发布多套排版变体：
+你可以编写一个输出主题属性的排版组件，并配合针对不同属性值的 CSS 规则，从而在应用中发布多套排版变体：
 
 ```tsx
 const MultiVariantTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
-  <div className={`my-typo my-typo--${variant} my-typo--${colorScheme}`} style={{ fontSize, ...style }}>
+  <div
+    className="my-typo"
+    data-aimd-variant={variant}
+    data-aimd-color-scheme={colorScheme}
+    style={{ fontSize, ...style }}
+  >
     {children}
   </div>
 );
 ```
 
 ```css
-.my-typo--compact {
+.my-typo[data-aimd-variant='compact'] {
   line-height: 1.4;
 }
-.my-typo--compact h1 {
+.my-typo[data-aimd-variant='compact'] h1 {
   margin-block: 0.5em;
 }
-.my-typo--prose {
+.my-typo[data-aimd-variant='prose'] {
   line-height: 1.7;
 }
-.my-typo--prose h1 {
+.my-typo[data-aimd-variant='prose'] h1 {
   margin-block: 1.2em;
 }
 ```
@@ -222,7 +234,7 @@ const WrappedTypography: AIMarkdownTypographyComponent = (props) => (
 
 ### 遗漏展开 `style` prop
 
-这是编写自定义 Typography 时最常见的高频 Bug。渲染后的 Markdown 在包装器自身层级看起来正常，但内层子元素（KaTeX 数学公式、代码块、各级标题）全部回退到了系统默认继承值，原因在于 `var(--aimd-font-size-root)` 解析成了 `<empty>`：
+只设置 CSS 的 `font-size` 时，依赖 `--aimd-font-size-root` 的正文规则会使用样式表或祖先提供的值。展开 `style` 可使这些规则使用当前实例的字号。
 
 ```tsx
 // ⚠️ 缺少 style 展开——后代元素的 CSS 变量不会生效。
@@ -267,7 +279,7 @@ function App() {
 const Broken: AIMarkdownTypographyComponent = (props) => <div {...props}>{props.children}</div>;
 
 const Explicit: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
-  <div style={{ fontSize, ...style }} data-variant={variant} data-color-scheme={colorScheme}>
+  <div style={{ fontSize, ...style }} data-aimd-variant={variant} data-aimd-color-scheme={colorScheme}>
     {children}
   </div>
 );
@@ -299,12 +311,14 @@ Typography root
 
 ## 在自定义包装器中复用官方默认样式表
 
-官方默认样式表以 `.aimd-typography-root` 作为选择器基准，并在 `.default`、`.light` 和 `.dark` 等变体类名上声明变量。如果自定义包装器仅仅命名为 `.my-markdown`，并不会仅仅因为你导入了样式表就激活这些选择器规则。该样式表的变量与元素规则分别是 `@ai-markdown/styles` 中的 [`tokens.css`](../../../../packages/styles/tokens.css) 和 [`typography.css`](../../../../packages/styles/typography.css)。请保留库预期的类名，或者编写完整的自定义 CSS 规则：
+保留 `aimd-typography-root` 类即可使用默认的元素规则。变体和配色属性选择共享变量，合并行内 `style` 即可传递字号。自定义排版可以使用自己的元素规则。React 内置富组件始终各自从主题上下文读取这三项。
 
 ```tsx
 const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
   <article
-    className={`aimd-typography-root ${variant} ${colorScheme}`}
+    className="aimd-typography-root"
+    data-aimd-variant={variant}
+    data-aimd-color-scheme={colorScheme}
     aria-label="Assistant message"
     style={{ fontSize, ...style }}
   >

@@ -20,12 +20,12 @@ npm install @ai-markdown/styles
 
 ## Typography
 
-| Export                                     | Contents                                                                                                                                                                     |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ai-markdown/styles/markdown.css`         | The default typography in one import: `tokens.css`, `typography.css` and `image-generating.css`.                                                                             |
-| `@ai-markdown/styles/tokens.css`           | The default typography design tokens: sizes, spacing and fonts on `.aimd-typography-root.default`, colors on `.aimd-typography-root.light` and `.aimd-typography-root.dark`. |
-| `@ai-markdown/styles/typography.css`       | The element rules (headings, paragraphs, lists, tables, code and the rest) on `.aimd-typography-root`. They read the tokens and declare none of their own.                   |
-| `@ai-markdown/styles/image-generating.css` | The `.aimd-image-generating` chip shown while an image is still being generated.                                                                                             |
+| Export                                     | Contents                                                                                                                                                               |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@ai-markdown/styles/markdown.css`         | The default typography in one import: `tokens.css`, `typography.css` and `image-generating.css`.                                                                       |
+| `@ai-markdown/styles/tokens.css`           | Shared design tokens: sizes, spacing and fonts on `[data-aimd-variant="default"]`, colors on `[data-aimd-color-scheme="light"]` and `[data-aimd-color-scheme="dark"]`. |
+| `@ai-markdown/styles/typography.css`       | The element rules (headings, paragraphs, lists, tables, code and the rest) on `.aimd-typography-root`. They read the tokens and declare none of their own.             |
+| `@ai-markdown/styles/image-generating.css` | The `.aimd-image-generating` chip shown while an image is still being generated.                                                                                       |
 
 Import `markdown.css` for the default typography. Import the three pieces separately when you compose your own typography, for example your own tokens with the default element rules.
 
@@ -39,7 +39,7 @@ Import `markdown.css` for the default typography. Import the three pieces separa
 | `@ai-markdown/styles/components/image.css`   | Image, its loading and error states, the fullscreen preview and the generating chip.                | `components/image`                                               |
 | `@ai-markdown/styles/components/diagram.css` | Diagram viewport and controls.                                                                      | `components/diagram`                                             |
 
-Each component stylesheet is self-contained: it imports the shared colors (`--aimd-border`, `--aimd-surface`, `--aimd-text`), the toolbar and the generating chip it needs by relative path. `components.css` only aggregates the four files. The classes are scoped to `aimd-*`.
+Each component stylesheet is self-contained: it imports the shared colors (`--aimd-color-border`, `--aimd-color-surface`, `--aimd-color-surface-text`), the toolbar and the generating chip it needs by relative path. `components.css` only aggregates the four files. The classes are scoped to `aimd-*`.
 
 See [design tokens](https://ai-markdown.github.io/docs/guides/design-tokens/) for the token reference and [rich components](https://ai-markdown.github.io/docs/guides/rich-components/) for the component classes and their variables.
 
@@ -64,10 +64,17 @@ import { MarkdownTable } from '@ai-markdown/react/components/table';
 import '@ai-markdown/styles/components/table.css';
 ```
 
-The typography rules apply to an element with the class `aimd-typography-root`. The default sizes need the `default` class and `--aimd-font-size-root` on that element, and the colors need `light` or `dark`. The React `Typography` component sets them; an adapter sets them itself:
+The `aimd-typography-root` class enables the element rules. Variant and scheme attributes select the tokens on each themed root. The default size anchor is `0.9375rem`. React sets it inline from `fontSize`. An adapter can emit the same markup:
 
 ```html
-<div class="aimd-typography-root default light" style="--aimd-font-size-root: 16px">…</div>
+<div
+  class="aimd-typography-root"
+  data-aimd-variant="default"
+  data-aimd-color-scheme="light"
+  style="--aimd-font-size-root: 16px"
+>
+  …
+</div>
 ```
 
 The stylesheets use relative `@import`s. A bundler resolves them; if you serve the files directly, keep the package's directory layout.

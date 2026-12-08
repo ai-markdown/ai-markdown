@@ -1,7 +1,7 @@
 /**
  * Default typography wrapper component.
  *
- * Renders a `<div>` container that applies CSS class names for the active
+ * Renders a `<div>` container that sets theme attributes for the active
  * variant and color scheme, and sets the root font-size as an inline style.
  * The corresponding CSS custom properties are defined in
  * `@ai-markdown/styles/tokens.css`.
@@ -13,16 +13,19 @@
  */
 
 import { memo, useMemo } from 'react';
+import { useAIMarkdownTheme } from '../../context';
 import type { AIMarkdownTypographyProps } from '../../defs';
 
-const DefaultTypography = memo(({ children, fontSize, variant, colorScheme, style }: AIMarkdownTypographyProps) => {
-  const className = useMemo(
-    () => ['aimd-typography-root', variant, colorScheme].filter(Boolean).join(' '),
-    [variant, colorScheme]
-  );
+const DefaultTypography = memo(({ children, style }: AIMarkdownTypographyProps) => {
+  const { fontSize, variant, colorScheme } = useAIMarkdownTheme();
   const mergedStyle = useMemo(() => ({ width: '100%' as const, fontSize, ...style }), [fontSize, style]);
   return (
-    <div className={className} style={mergedStyle}>
+    <div
+      className="aimd-typography-root"
+      data-aimd-variant={variant}
+      data-aimd-color-scheme={colorScheme}
+      style={mergedStyle}
+    >
       {children}
     </div>
   );

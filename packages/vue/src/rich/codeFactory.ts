@@ -13,16 +13,7 @@ export function createConfiguredCodeBlock(options: MarkdownCodeBlockOptions, def
   return createPlain({
     ...options,
     renderers: {
-      mermaid:
-        options.mermaidEngine === false
-          ? false
-          : createDiagramRenderer(
-              options.mermaidIntervalMs,
-              options.diagramLabels,
-              options.mermaidEngine,
-              defaultEngine,
-              options.mermaidFallback
-            ),
+      mermaid: options.mermaidEngine === false ? false : createDiagramRenderer(options, defaultEngine, 'code-block'),
       ...normalizeRenderers(options.renderers ?? {}),
     },
   });

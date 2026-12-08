@@ -57,7 +57,7 @@ React 是信息架构的参考基准。其目录划分了使用章节（Basics�
 
 | React 章节                                                                                     | Vue 对应边界                                                                                                                                       |
 | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Customization/Theming/Font Size & Color Scheme; Design Tokens; Custom Typography & ExtraStyles | Vue 提供基础样式表与常规 class/style 自定义，但不导出 React 排版变体、设计 Token 或 extra-style 注册表。Vue 预览主题控制其外部画布。               |
+| Customization/Theming/Font Size & Color Scheme; Design Tokens; Custom Typography & ExtraStyles | Vue 提供基础样式表与常规 class/style 自定义，但不导出 React 排版变体或 extra-style 注册表。Vue 预览主题控制其外部画布。                            |
 | Customization/Extending/Contexts & Hooks; Define Factories                                     | Vue 上下文在 Custom Components 和 Metadata 下记录；平滑组合式函数位于 Smooth Streaming 下。React Provider Hook 与定义工厂函数不是 Vue 的导出内容。 |
 | Integrations/Mantine（包括其 QA 章节）                                                         | 仅限 React 的集成。不隐含提供任何 Vue UI 库相关包。                                                                                                |
 | Performance Lab/Streaming Comparisons; Cross-Chunk Stress                                      | React 性能分析工具保留在 React 中。Vue 保留 Performance Lab/DOM Update 用于测量显式 DOM 提交耗时。                                                 |

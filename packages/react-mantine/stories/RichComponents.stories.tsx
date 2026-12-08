@@ -49,8 +49,8 @@ export const Dark: MantineStory = {
     await waitFor(() => {
       const table = canvasElement.querySelector('.aimd-table');
       expect(table).not.toBeNull();
-      expect(table?.getAttribute('data-color-scheme')).toBe('dark');
-      expect(getComputedStyle(table!).color).toBe('rgb(237, 240, 245)');
+      expect(table?.getAttribute('data-aimd-color-scheme')).toBe('dark');
+      expect(getComputedStyle(table!).color).toBe('rgb(201, 209, 217)');
     });
   },
 };

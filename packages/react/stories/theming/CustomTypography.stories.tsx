@@ -25,14 +25,10 @@ const meta: ReactMeta = {
           'Between the renderer and your markdown sit two component slots, and between',
           'them they own everything about how the output looks.',
           '',
-          '`Typography` is the outermost wrapper. The default one renders a `<div>` with',
-          '`aimd-typography-root`, the variant name, and the color scheme as class names —',
-          'which is what activates the `--aimd-*` token declarations. **Replacing it takes',
-          'the token surface with it**, because those tokens are declared on that element',
-          'rather than on `:root`. That is a fair trade when you are re-theming from',
-          "scratch (the Mantine package does exactly this, substituting Mantine's own",
-          '`<Typography>`), and a trap when you only wanted to nudge one thing — for that,',
-          'override the tokens instead and leave the slot alone.',
+          'The default `Typography` wrapper uses `aimd-typography-root` for element rules,',
+          'and selects tokens with `data-aimd-variant` and `data-aimd-color-scheme`.',
+          'A custom wrapper can use those attributes with its own prose rules. Built-in rich',
+          'components read the theme from context and mark their own roots.',
           '',
           '`ExtraStyles` is the inner wrapper, and it is the additive one. The default is a',
           'pass-through; a replacement can inject a `<style>` element, add a class, or wrap',
@@ -60,7 +56,7 @@ const meta: ReactMeta = {
 export default meta;
 
 /**
- * A replacement Typography: serif body, wider measure, no token classes.
+ * A replacement Typography: serif body, wider measure, no theme attributes.
  *
  * Module scope, `memo`'d, and it forwards `style` — the renderer writes
  * `--aimd-font-size-root` into that object, so dropping it silently breaks the
@@ -85,17 +81,8 @@ SerifTypography.displayName = 'SerifTypography';
 /**
  * The same document through the default typography and through a replacement.
  *
- * The right panel is not "the default plus a serif face" — it is a different
- * root element, so the `--aimd-*` tokens are gone and with them every default
- * the variant stylesheet provided: heading scale, paragraph rhythm, blockquote
- * rule, table borders, code background. What is left is what the replacement
- * declares plus the browser's own defaults, which is why the two panels differ
- * in far more than the font.
- *
- * That is the honest cost of the slot. Take it when you are theming the whole
- * surface and have your own stylesheet to put in its place; the panels here
- * deliberately show the unstyled floor rather than a polished substitute, so
- * the size of the job is visible.
+ * SerifTypography supplies body styles. Its prose uses the browser defaults
+ * for headings, paragraphs and tables because it omits the typography class.
  *
  * `fontSize` keeps working across the swap, because `SerifTypography` applies
  * the prop and spreads the `style` object the renderer hands it.
@@ -104,8 +91,8 @@ export const CustomTypography: ReactStory = {
   args: { content: PROSE_SAMPLE },
   render: (args) => (
     <SideBySide
-      leftLabel="default Typography — token root intact"
-      rightLabel="Typography={SerifTypography} — tokens gone with the root"
+      leftLabel="Default typography"
+      rightLabel="Custom serif typography"
       left={<ThemedAIMarkdown content={args.content ?? ''} fontSize={args.fontSize} />}
       right={<ThemedAIMarkdown content={args.content ?? ''} fontSize={args.fontSize} Typography={SerifTypography} />}
     />

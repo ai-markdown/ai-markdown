@@ -83,7 +83,7 @@ try {
     await page.goto(
       `${base}vue/iframe.html?id=customization-rich-components--direct-registration&viewMode=story&globals=theme:${theme}`
     );
-    await page.locator(`.aimd-code[data-color-scheme="${theme}"]`).first().waitFor();
+    await page.locator(`.aimd-code[data-aimd-color-scheme="${theme}"]`).first().waitFor();
     assert.equal(await page.locator('.aimd-code').count(), 2);
   }
   // A globals change can remount docs while its iframe URL still has the old
@@ -142,11 +142,11 @@ try {
   );
   await page.goto(`${base}embedding-page.html`);
   const embedded = page.frameLocator('#embedded-catalog');
-  await embedded.locator('.aimd-code[data-color-scheme="dark"]').first().waitFor();
+  await embedded.locator('.aimd-code[data-aimd-color-scheme="dark"]').first().waitFor();
   await page.evaluate(() => {
     document.documentElement.dataset.theme = 'light';
   });
-  await embedded.locator('.aimd-code[data-color-scheme="light"]').first().waitFor();
+  await embedded.locator('.aimd-code[data-aimd-color-scheme="light"]').first().waitFor();
   const react = await (await fetch(base + 'react/index.json')).json();
   const vue = await (await fetch(base + 'vue/index.json')).json();
   // Common capabilities must remain discoverable under identical chapter names.

@@ -21,18 +21,11 @@ const meta: ReactMeta = {
     docs: {
       description: {
         component: [
-          'The default variant declares 43 custom properties — spacing, font sizes,',
-          'line heights, heading scale, radii, font families, and one colour set per',
-          'scheme — and consumes a 44th, `--aimd-font-size-root`, which the renderer',
-          'writes inline from the `fontSize` prop. Nothing in the variant is an',
-          'absolute length, so every dimension is derived from that one anchor.',
-          '',
-          'Retheming means overriding tokens in your own stylesheet; no JavaScript is',
-          'involved. One thing to get right: the tokens are declared **on** the',
-          '`.aimd-typography-root.default` element, not on `:root`. A declaration on an',
-          'ancestor therefore loses — the cascade beats inheritance — so an override',
-          'has to match that element with at least equal specificity. The BrandOverride',
-          'story below does exactly that, and its source is the pattern to copy.',
+          'The default typography and built-in rich components share spacing, font and color tokens.',
+          'React sets the font-size anchor inline on each themed root. Override size and font tokens',
+          'with `[data-aimd-variant="default"]` and colors with `[data-aimd-color-scheme="light"]`',
+          'or `[data-aimd-color-scheme="dark"]`. The library wraps its selectors in `:where()`,',
+          'so an attribute selector matching the same element wins in the same cascade layer.',
           '',
           `Full reference: ${docsLink('design-tokens', 'design tokens')}. The declarations`,
           `live in [\`packages/styles/tokens.css\`](${REPO_URL}/blob/main/packages/styles/tokens.css).`,
@@ -125,7 +118,7 @@ const BRAND_CLASS = 'aimd-brand-override';
  * on a wrapper `div`, and that is not a stylistic choice. Custom properties
  * are inherited, but the typography root declares these six itself, and a
  * declaration on the element always beats a value inherited from an ancestor.
- * Adding one class to the selector is the smallest thing that wins.
+ * The brand class limits the override to this panel.
  */
 const BrandPanel = ({ content, ...brand }: { content: string } & BrandArgs) => {
   const declarations = [
@@ -138,7 +131,7 @@ const BrandPanel = ({ content, ...brand }: { content: string } & BrandArgs) => {
   ].join(' ');
   return (
     <div className={BRAND_CLASS}>
-      <style>{`.${BRAND_CLASS} .aimd-typography-root.default { ${declarations} }`}</style>
+      <style>{`.${BRAND_CLASS} [data-aimd-variant="default"] { ${declarations} }`}</style>
       <ThemedAIMarkdown content={content} />
     </div>
   );
@@ -160,7 +153,7 @@ const BrandComparison = ({ content, ...brand }: { content: string } & BrandArgs)
  *
  * This is the whole retheming story. There is no theme object, no provider,
  * and no build step: a consumer ships one CSS rule matching
- * `.aimd-typography-root.default` and the renderer picks it up. Read the story
+ * `[data-aimd-variant="default"]` and the renderer picks it up. Read the story
  * source for the selector, which is the part that is easy to get wrong.
  */
 export const BrandOverride: StoryObj<typeof BrandComparison> = {

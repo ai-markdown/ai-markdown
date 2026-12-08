@@ -607,7 +607,7 @@ The Mantine package adds:
 The default typography is driven by CSS custom properties anchored to `--aimd-font-size-root` — which means **changing the `fontSize` prop scales root-anchored dimensions** (spacing, headings, KaTeX, etc.). Override any token in your own stylesheet:
 
 ```css
-.aimd-typography-root.default {
+[data-aimd-variant='default'] {
   --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.2); /* roomier paragraphs */
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5);
   --aimd-font-weight-strong: 600;

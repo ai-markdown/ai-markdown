@@ -1,8 +1,8 @@
-# React CSS tokens
+# CSS design tokens
 
-These `--aimd-*` tokens belong to React’s typography stylesheet. Vue’s base stylesheet and Mantine’s presentation have separate styling contracts. See the [Vue guide](../reference/vue.md#minimal-component) and [package setup](getting-started.md).
+The default React typography and the React and Vue rich components share `@ai-markdown/styles/tokens.css`. Each component stylesheet imports the tokens it uses. Vue’s base typography and Mantine’s typography have their own styles.
 
-The default React typography stylesheet exposes CSS custom properties for spacing, text sizes, heading hierarchy, colors, and math. Override those properties to adapt Markdown to your design system while retaining the built-in element rules. The tokens are declared in `@ai-markdown/styles/tokens.css`, which the default typography stylesheet `@ai-markdown/styles/markdown.css` includes; Mantine uses its own typography and scoped Mantine variables.
+Use the shared tokens to adjust spacing, text sizes, headings, colors and math. Default prose rules start at `.aimd-typography-root` and stop at the next themed root.
 
 Most dimensions derive from the instance's `fontSize`. That makes a compact message and a larger article use the same proportions without maintaining separate stylesheets. It does not mean every CSS length scales: the default radius uses `rem`, and several borders and inline paddings use pixels. This guide lists the actual token defaults, their consumers, and the cascade rules that determine whether an override takes effect.
 
@@ -21,13 +21,15 @@ You only need to override individual tokens when you want non-proportional chang
 
 ## Complete token reference
 
-All tokens are scoped to `.aimd-typography-root.default`. Override at that selector (or a more specific one) in your own stylesheet:
+Sizes and fonts use `:where([data-aimd-variant="default"])`. Colors use `:where([data-aimd-color-scheme="light"])` and `:where([data-aimd-color-scheme="dark"])`. All three selectors have zero specificity. Match the attribute on the typography or component root to override its tokens. The default variant sets `--aimd-font-size-root` to `0.9375rem`. React sets the resolved `fontSize` inline on each root.
 
 ```css
-.aimd-typography-root.default {
+[data-aimd-variant='default'] {
   --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.2);
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5);
   --aimd-font-weight-strong: 600;
+}
+[data-aimd-color-scheme='light'] {
   --aimd-color-anchor: #ff6b6b;
 }
 ```
@@ -88,35 +90,38 @@ Lower to `500` or `600` for lighter visual hierarchy. This single token is usual
 
 ### Misc
 
-| Token                          | Default                    | Used by                                            |
-| ------------------------------ | -------------------------- | -------------------------------------------------- |
-| `--aimd-line-height`           | `1.55`                     | Body and code line height                          |
-| `--aimd-radius-sm`             | `0.25rem`                  | Code, keyboard, and blockquote corner radius       |
-| `--aimd-font-family-monospace` | system mono stack          | `<code>`, `<pre>`                                  |
-| `--aimd-font-family-headings`  | `inherit` (the body stack) | All headings (override to differentiate from body) |
+| Token                          | Default                             | Used by                                            |
+| ------------------------------ | ----------------------------------- | -------------------------------------------------- |
+| `--aimd-line-height`           | `1.55`                              | Body and code line height                          |
+| `--aimd-radius-sm`             | `0.25rem`                           | Code, keyboard, and blockquote corner radius       |
+| `--aimd-font-family-monospace` | system mono stack                   | `<code>`, `<pre>`                                  |
+| `--aimd-font-family-headings`  | `initial` (uses the inherited font) | All headings (override to differentiate from body) |
 
 ### Colors (light)
 
-Declared on `.aimd-typography-root.light`:
+Declared on `[data-aimd-color-scheme="light"]`:
 
-| Token                        | Role                                  |
-| ---------------------------- | ------------------------------------- |
-| `--aimd-color-text`          | Main body color                       |
-| `--aimd-color-dimmed`        | Captions, secondary text              |
-| `--aimd-color-anchor`        | Link color                            |
-| `--aimd-color-border`        | Table borders, blockquote left border |
-| `--aimd-color-code-bg`       | Inline code background                |
-| `--aimd-color-code-text`     | Inline code foreground                |
-| `--aimd-color-blockquote-bg` | Blockquote background                 |
-| `--aimd-color-mark-bg`       | `<mark>` (highlight) background       |
-| `--aimd-color-mark-text`     | `<mark>` foreground                   |
+| Token                          | Role                              |
+| ------------------------------ | --------------------------------- |
+| `--aimd-color-text`            | Main body color                   |
+| `--aimd-color-dimmed`          | Captions, secondary text          |
+| `--aimd-color-anchor`          | Link color                        |
+| `--aimd-color-border`          | Table, keyboard and panel borders |
+| `--aimd-color-code-bg`         | Inline code background            |
+| `--aimd-color-code-text`       | Inline code foreground            |
+| `--aimd-color-blockquote-bg`   | Blockquote background             |
+| `--aimd-color-mark-bg`         | `<mark>` (highlight) background   |
+| `--aimd-color-mark-text`       | Highlight foreground              |
+| `--aimd-color-surface`         | Component panel background        |
+| `--aimd-color-surface-text`    | Component panel foreground        |
+| `--aimd-color-blockquote-text` | Blockquote foreground             |
 
 ### Colors (dark)
 
-Same names, declared on `.aimd-typography-root.dark`. Either selector wins based on which class is present.
+Each scheme declares the complete color set on its own root. Define every color below when supplying a custom scheme.
 
 ```css
-.aimd-typography-root.dark {
+[data-aimd-color-scheme='dark'] {
   --aimd-color-text: #c9d1d9;
   --aimd-color-anchor: #58a6ff;
   /* … */
@@ -130,7 +135,7 @@ Same names, declared on `.aimd-typography-root.dark`. Either selector wins based
 ### "Roomier" reading layout
 
 ```css
-.aimd-typography-root.default {
+[data-aimd-variant='default'] {
   --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.4);
   --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 1.8);
   --aimd-line-height: 1.75;
@@ -140,7 +145,7 @@ Same names, declared on `.aimd-typography-root.dark`. Either selector wins based
 ### "Compact" chat layout (less vertical space)
 
 ```css
-.aimd-typography-root.default {
+[data-aimd-variant='default'] {
   --aimd-spacing-md: calc(var(--aimd-font-size-root) * 0.8);
   --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 1);
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 1.6);
@@ -152,7 +157,7 @@ Same names, declared on `.aimd-typography-root.dark`. Either selector wins based
 ### Heavier headings, lighter body strong
 
 ```css
-.aimd-typography-root.default {
+[data-aimd-variant='default'] {
   --aimd-h1-font-weight: 800;
   --aimd-h2-font-weight: 700;
   --aimd-font-weight-strong: 600; /* doesn't override per-heading weights above */
@@ -164,10 +169,10 @@ Per-heading weight tokens fall back to `--aimd-font-weight-strong`, so overridin
 ### Brand-accent link color
 
 ```css
-.aimd-typography-root.light {
+[data-aimd-color-scheme='light'] {
   --aimd-color-anchor: #6366f1;
 }
-.aimd-typography-root.dark {
+[data-aimd-color-scheme='dark'] {
   --aimd-color-anchor: #a5b4fc;
 }
 ```
@@ -175,7 +180,7 @@ Per-heading weight tokens fall back to `--aimd-font-weight-strong`, so overridin
 ### Different font for headings
 
 ```css
-.aimd-typography-root.default {
+[data-aimd-variant='default'] {
   --aimd-font-family-headings: 'Source Serif Pro', Georgia, serif;
 }
 ```
@@ -185,7 +190,7 @@ Per-heading weight tokens fall back to `--aimd-font-weight-strong`, so overridin
 The selectors above are global. To scope, raise specificity with a parent class:
 
 ```css
-.chat-message .aimd-typography-root.default {
+.chat-message [data-aimd-variant='default'] {
   --aimd-spacing-md: calc(var(--aimd-font-size-root) * 0.8);
 }
 ```
@@ -211,7 +216,7 @@ If you depend on a specific computed value, **override the token explicitly** ra
 }
 
 /* ✅ Locked explicitly — survives any default shift. */
-.aimd-typography-root.default {
+[data-aimd-variant='default'] {
   --aimd-h1-font-size: 2rem;
 }
 ```
@@ -239,7 +244,7 @@ import '@ai-markdown/styles/typography.css';
 import '@ai-markdown/styles/image-generating.css';
 ```
 
-If you write a [custom typography component](custom-typography.md), you can also ship your own CSS file that declares these tokens (or your own) on your custom root selector. The token names themselves are not required when you fully replace the typography — they're a contract specifically between the built-in `default` variant's CSS and consumer overrides.
+A custom typography component can supply its own prose rules. Each built-in rich component selects its tokens on its own root, including when used with custom typography.
 
 ---
 
@@ -254,7 +259,7 @@ If you write a [custom typography component](custom-typography.md), you can also
 <AIMarkdown content={c} fontSize="1rem" />
 
 // ⚠️ Will lose to the inline style React injects.
-// .aimd-typography-root.default { --aimd-font-size-root: 1rem; }
+// [data-aimd-variant="default"] { --aimd-font-size-root: 1rem; }
 ```
 
 ### Specificity wars with downstream resets
@@ -274,25 +279,28 @@ The shipped element rules use selectors such as `.aimd-typography-root :where(h1
 }
 ```
 
-For token declarations, the built-in `.aimd-typography-root.default` has two classes. Add your own scope or load an equal-specificity override after the library stylesheet. Wrapping a selector in `:where()` reduces specificity; it does not increase it. Avoid reaching immediately for `!important`, which makes later application overrides harder to reason about.
+The token declarations use zero-specificity `:where()`. An attribute selector matching the same root overrides the default in the same cascade layer.
 
 ## Default color values
 
-The light and dark classes declare the same property names. This table records the current values so a designer can compare a proposed theme without reverse-engineering the compiled CSS:
+The light and dark schemes declare the same property names. This table records the current values so a designer can compare a proposed theme without reverse-engineering the compiled CSS:
 
 | Token suffix (`--aimd-color-…`) | Light     | Dark        |
 | ------------------------------- | --------- | ----------- |
-| `text`                          | `inherit` | `#c9d1d9`   |
-| `dimmed`                        | `#868e96` | `#8b949e`   |
-| `anchor`                        | `#228be6` | `#58a6ff`   |
+| `text`                          | `initial` | `#c9d1d9`   |
+| `dimmed`                        | `#626b73` | `#8b949e`   |
+| `anchor`                        | `#1971c2` | `#58a6ff`   |
 | `border`                        | `#dee2e6` | `#30363d`   |
 | `code-bg`                       | `#f1f3f5` | `#161b22`   |
-| `code-text`                     | `inherit` | `#c9d1d9`   |
+| `code-text`                     | `#1f2328` | `#c9d1d9`   |
 | `blockquote-bg`                 | `#f8f9fa` | `#161b22`   |
 | `mark-bg`                       | `#fff3bf` | `#bb800926` |
-| `mark-text`                     | `inherit` | `inherit`   |
+| `mark-text`                     | `#1f2328` | `#f0f6fc`   |
+| `surface`                       | `#f6f8fa` | `#161b22`   |
+| `surface-text`                  | `#1f2328` | `#c9d1d9`   |
+| `blockquote-text`               | `#1f2328` | `#c9d1d9`   |
 
-`inherit` means the visible result depends on the surrounding style, so validate colors against the actual message background. The stylesheet does not load fonts. Set body `font-family` on the root and supply any font assets through your application.
+The light scheme resets its body text token with `initial`. The typography rule `color: var(--aimd-color-text, inherit)` then inherits the host’s actual text color. A light renderer in a black-on-white card inside a dark renderer therefore has black body text. Code, highlights, blockquotes and panels each use a foreground paired with their background. Light inline code keeps its `#1f2328` text even on a dark host page.
 
 ## A predictable override workflow
 
@@ -300,7 +308,7 @@ The light and dark classes declare the same property names. This table records t
 2. Supply a valid absolute font-size value (`15`, `'15px'`, or `'0.9375rem'`) through the component prop. Numeric zero remains zero; an empty string uses the shipped default.
 3. Override semantic tokens under an application scope rather than repeating element rules.
 4. Check computed values for a heading, a table cell, inline code, and KaTeX in a blockquote.
-5. Check both light and dark mode. A color declared on `.light` or `.dark` may compete with a generic variant override of equal specificity.
+5. Check both schemes, including a nested renderer on a host with the opposite scheme.
 
 The root variable is supplied as an inline style. A normal stylesheet declaration will lose to that inline value immediately, not only after the next React render. Custom wrappers must forward `style` to preserve it. See [custom typography](custom-typography.md) for the wrapper and Fragment contracts.
 

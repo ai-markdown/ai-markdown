@@ -1,8 +1,9 @@
 /* --- Base styles (consume variables only) --- */
 .aimd-typography-root {
-  color: var(--aimd-color-text);
+  color: var(--aimd-color-text, inherit);
   line-height: var(--aimd-line-height);
 }
+
 .aimd-typography-root :first-child {
   margin-top: 0;
 }
@@ -25,7 +26,7 @@
 /* Headings */
 .aimd-typography-root :where(h1, h2, h3, h4, h5, h6) {
   margin-bottom: var(--aimd-spacing-xs);
-  font-family: var(--aimd-font-family-headings);
+  font-family: var(--aimd-font-family-headings, inherit);
 }
 .aimd-typography-root :where(h1) {
   margin-top: calc(1.5 * var(--aimd-spacing-xl));
@@ -114,7 +115,6 @@
 /* Code (block) */
 .aimd-typography-root :where(pre) {
   padding: var(--aimd-spacing-xs);
-  line-height: var(--aimd-line-height);
   margin: 0;
   margin-top: var(--aimd-spacing-md);
   margin-bottom: var(--aimd-spacing-md);
@@ -123,6 +123,7 @@
   font-size: var(--aimd-font-size-xs);
   border-radius: var(--aimd-radius-sm);
   background-color: var(--aimd-color-code-bg);
+  color: var(--aimd-color-code-text);
 }
 .aimd-typography-root :where(pre) :where(code) {
   background-color: transparent;
@@ -175,11 +176,11 @@
 /* Blockquote */
 .aimd-typography-root :where(blockquote) {
   font-size: var(--aimd-font-size-lg);
-  line-height: var(--aimd-line-height);
   margin: var(--aimd-spacing-md) 0;
   border-radius: var(--aimd-radius-sm);
   padding: var(--aimd-spacing-md) var(--aimd-spacing-lg);
   background-color: var(--aimd-color-blockquote-bg);
+  color: var(--aimd-color-blockquote-text);
 }
 
 /* KaTeX -- override the default 1.21em with the root-anchored token */
@@ -198,4 +199,5 @@
   border: 1px solid var(--aimd-color-border);
   border-bottom-width: 3px;
   background-color: var(--aimd-color-code-bg);
+  color: var(--aimd-color-code-text);
 }

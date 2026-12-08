@@ -1,3 +1,4 @@
+import { themeAttributes } from './themeAttributes';
 import type { DefineComponent } from 'vue';
 import type { MarkdownComponentProps } from './types';
 import { computed, defineComponent, h, ref, type PropType } from 'vue';
@@ -12,6 +13,7 @@ import {
 } from '@ai-markdown/core/components';
 export type { TableLabels, LabelsOption } from '@ai-markdown/core/components';
 export interface MarkdownTableOptions {
+  colorScheme?: string | (() => string) | undefined;
   /** Text of the toolbar, as overrides of the English defaults. A function is read on every render. */
   labels?: LabelsOption<TableLabels> | undefined;
 }
@@ -49,7 +51,7 @@ export function createMarkdownTable(options: MarkdownTableOptions = {}): DefineC
       return () => {
         const labels = resolveLabels(defaultTableLabels, options.labels);
         const refusal = projection.value.reason && labels[projection.value.reason];
-        return h('div', { class: 'aimd-table' }, [
+        return h('div', { class: 'aimd-table', ...themeAttributes(options.colorScheme) }, [
           h('div', { class: 'aimd-toolbar', role: 'group', 'aria-label': labels.actions }, [
             h(
               'button',

@@ -1,5 +1,6 @@
 /* --- Variant: default --- */
-.aimd-typography-root.default {
+:where([data-aimd-variant='default']) {
+  --aimd-font-size-root: 0.9375rem;
   /* Spacing — multipliers track the original rem values (1 == 1rem-equivalent). */
   --aimd-spacing-xs: calc(var(--aimd-font-size-root) * 0.625);
   --aimd-spacing-sm: calc(var(--aimd-font-size-root) * 0.75);
@@ -23,7 +24,7 @@
   /* Font family */
   --aimd-font-family-monospace:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
-  --aimd-font-family-headings: inherit;
+  --aimd-font-family-headings: initial;
   /* Heading sizes — multipliers mirror Mantine's heading scale (h1=2.125, h2=1.625…). */
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.125);
   --aimd-h1-line-height: 1.3;
@@ -46,27 +47,33 @@
 }
 
 /* --- Color Scheme: light --- */
-.aimd-typography-root.light {
-  --aimd-color-text: inherit;
+:where([data-aimd-color-scheme='light']) {
+  --aimd-color-text: initial;
   --aimd-color-dimmed: #626b73;
   --aimd-color-anchor: #1971c2;
   --aimd-color-border: #dee2e6;
+  --aimd-color-surface: #f6f8fa;
+  --aimd-color-surface-text: #1f2328;
+  --aimd-color-blockquote-text: #1f2328;
   --aimd-color-code-bg: #f1f3f5;
-  --aimd-color-code-text: inherit;
+  --aimd-color-code-text: #1f2328;
   --aimd-color-blockquote-bg: #f8f9fa;
   --aimd-color-mark-bg: #fff3bf;
-  --aimd-color-mark-text: inherit;
+  --aimd-color-mark-text: #1f2328;
 }
 
 /* --- Color Scheme: dark --- */
-.aimd-typography-root.dark {
+:where([data-aimd-color-scheme='dark']) {
   --aimd-color-text: #c9d1d9;
   --aimd-color-dimmed: #8b949e;
   --aimd-color-anchor: #58a6ff;
   --aimd-color-border: #30363d;
+  --aimd-color-surface: #161b22;
+  --aimd-color-surface-text: #c9d1d9;
+  --aimd-color-blockquote-text: #c9d1d9;
   --aimd-color-code-bg: #161b22;
   --aimd-color-code-text: #c9d1d9;
   --aimd-color-blockquote-bg: #161b22;
   --aimd-color-mark-bg: #bb800926;
-  --aimd-color-mark-text: inherit;
+  --aimd-color-mark-text: #f0f6fc;
 }

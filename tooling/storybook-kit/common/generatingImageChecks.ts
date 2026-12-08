@@ -17,9 +17,9 @@ export function checkRichGeneratingChip(canvas: HTMLElement) {
   chip.append(probe);
   try {
     for (const [token, property] of [
-      ['--aimd-surface', 'background-color'],
-      ['--aimd-border', 'border-top-color'],
-      ['--aimd-text', 'color'],
+      ['--aimd-color-surface', 'background-color'],
+      ['--aimd-color-border', 'border-top-color'],
+      ['--aimd-color-surface-text', 'color'],
     ]) {
       const value = styles.getPropertyValue(token).trim();
       expect(value).not.toBe('');

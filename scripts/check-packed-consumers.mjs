@@ -331,7 +331,7 @@ for (const format of ['esm', 'cjs']) {
   const fence = String.fromCharCode(96).repeat(3);
   const markdown = [fence + 'mermaid', 'graph TD; A-->B', fence, '', 'text ![alt](https://example.com/image.png)', '', '| A | B |', '| - | - |', '| =SUM(A1) | -1 |'].join('\\n');
   const html = renderToString(React.createElement(adapter.default, { content: markdown, streaming: true, colorScheme: 'dark', customComponents: { pre: rich.MarkdownCodeBlock, img: rich.MarkdownImage, table: rich.MarkdownTable } }));
-  assert(html.includes('data-color-scheme="dark"')); assert(html.includes('graph TD;')); assert(html.includes('Copy table')); assert(!html.includes('<dialog')); assert(!html.includes('Preview image'));
+  assert(html.includes('data-aimd-color-scheme="dark"')); assert(html.includes('graph TD;')); assert(html.includes('Copy table')); assert(!html.includes('<dialog')); assert(!html.includes('Preview image'));
   const v = await load('@ai-markdown/vue'); const vr = await load('@ai-markdown/vue/components');
   const vh = await vueServer.renderToString(Vue.createSSRApp({ render: () => Vue.h(v.AIMarkdown, { content: markdown, components: { pre: vr.MarkdownCodeBlock, img: vr.MarkdownImage, table: vr.MarkdownTable } }) }));
   assert(vh.includes('graph TD;')); assert(vh.includes('Copy table')); assert(!vh.includes('<dialog'));

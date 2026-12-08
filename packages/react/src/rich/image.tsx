@@ -1,4 +1,5 @@
 'use client';
+import { themeAttributes } from './themeAttributes';
 import {
   createElement,
   useCallback,
@@ -14,7 +15,7 @@ import {
   useAIMarkdownDocument,
   useAIMarkdownState,
   useAIMarkdownTheme,
-  type AIMarkdownColorScheme,
+  type AIMarkdownThemeInfo,
 } from '@ai-markdown/react';
 import type { OptionalInput } from '@ai-markdown/engine';
 import { GeneratingImage } from '../components/GeneratingImage';
@@ -112,10 +113,10 @@ export function createMarkdownImage({
   const allowPreview = previewOption !== false;
   const previewOptions = typeof previewOption === 'object' ? previewOption : undefined;
   function ResolvedImage({
-    colorScheme,
+    theme,
     labels,
     ...props
-  }: MarkdownImageProps & { colorScheme: AIMarkdownColorScheme; labels: ImageLabels }) {
+  }: MarkdownImageProps & { theme: AIMarkdownThemeInfo; labels: ImageLabels }) {
     const mounted = useSyncExternalStore(subscribeClient, clientSnapshot, serverSnapshot);
     const { scope: documentScope } = useAIMarkdownDocument();
     const image = useRef<HTMLImageElement>(null),
@@ -226,7 +227,7 @@ export function createMarkdownImage({
       <>
         <span
           className="aimd-image"
-          data-color-scheme={colorScheme}
+          {...themeAttributes(theme)}
           data-status={mounted ? status : undefined}
           {...IMAGE_HIDES_CURSOR}
         >
@@ -254,11 +255,11 @@ export function createMarkdownImage({
 
   return function MarkdownImage({ node: _node, ...props }: MarkdownImageProps) {
     const labels = resolveLabels(defaultImageLabels, configuredLabels);
-    const { colorScheme } = useAIMarkdownTheme();
+    const theme = useAIMarkdownTheme();
     // Generating while the message streams; failed once it has ended.
     const unfinished = unfinishedImageStatus(useAIMarkdownState().streaming);
     return isGeneratingImage(props) ? (
-      <span className="aimd-image" data-color-scheme={colorScheme} data-status={unfinished} {...IMAGE_HIDES_CURSOR}>
+      <span className="aimd-image" {...themeAttributes(theme)} data-status={unfinished} {...IMAGE_HIDES_CURSOR}>
         <GeneratingImage
           alt={props.alt}
           status={unfinished}
@@ -267,7 +268,7 @@ export function createMarkdownImage({
         />
       </span>
     ) : (
-      <ResolvedImage {...props} colorScheme={colorScheme} labels={labels} />
+      <ResolvedImage {...props} theme={theme} labels={labels} />
     );
   };
 }

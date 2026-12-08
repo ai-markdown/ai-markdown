@@ -10,12 +10,13 @@ import { ImageIconName, ImageIconName as ImageIconName$1, ImageLabels, ImageLabe
 export type MarkdownImagePreviewOptions = Omit<ImagePreviewOptions, 'closeDuration'>;
 export type MarkdownImageIcon = VNodeChild | Component;
 export interface MarkdownImageOptions {
+    colorScheme?: string | (() => string) | undefined;
     icons?: OptionalInput<Record<ImageIconName, MarkdownImageIcon>> | undefined;
     group?: string | false | undefined;
     preview?: boolean | MarkdownImagePreviewOptions | undefined;
     labels?: LabelsOption<ImageLabels> | undefined;
 }
-export declare function createMarkdownImage({ icons, group, preview: previewOption, labels: configuredLabels }?: MarkdownImageOptions): DefineComponent<MarkdownComponentProps>;
+export declare function createMarkdownImage({ colorScheme, icons, group, preview: previewOption, labels: configuredLabels }?: MarkdownImageOptions): DefineComponent<MarkdownComponentProps>;
 export declare const MarkdownImage: DefineComponent<MarkdownComponentProps>;
 export type { ImageIconName$1 as ImageIconName, ImageLabels$1 as ImageLabels, LabelsOption$1 as LabelsOption };
 

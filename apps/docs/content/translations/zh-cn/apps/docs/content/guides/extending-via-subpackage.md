@@ -298,8 +298,8 @@ const YourTypography: AIMarkdownTypographyComponent = ({ children, fontSize, var
   const theme = useTheme();
   return (
     <Box
-      data-variant={variant}
-      data-color-scheme={colorScheme}
+      data-aimd-variant={variant}
+      data-aimd-color-scheme={colorScheme}
       style={{
         fontSize,
         fontFamily: theme.fonts.body,

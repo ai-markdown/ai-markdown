@@ -272,7 +272,9 @@ pnpm test:packed-consumers
 
 章节名称与顺序与 React 目录对齐。建议依次查阅 **Streaming/Streaming Basics**、**Incremental Parsing**、**Smooth Streaming**、**Streaming Cursor**、**Turn Taking** 与 **Error Recovery** 了解对应生命周期。**Documents/Cross-Chunk Coordination** 演示了后置定义与重复脚注；**Definition Lifecycle** 展示了更新与隔离机制。**Basics/Engine Plugins** 演示了响应式插件选择。**Customization/Custom Components** 与 **Metadata** 展示了元素映射、作用域插槽与上下文；**URL Sanitization**、**Content Preprocessors** 与 **Orphan References** 展示了输出策略。每个章节均包含使用说明与浏览器断言；相关示例提供可编辑的 Controls 控件。
 
-React 专有的排版 Token、额外样式注册表、Context 工厂、Mantine 组件与渲染性能分析保持独立。Vue 的 Introduction 章节说明了这些边界；共享的目录指南列出了所有共有章节的对应关系，并记录了改名后的 Vue story URL。
+Vue 的代码块、表格和图片工厂接受 `colorScheme` 字符串或取值函数。根元素设置 `data-aimd-color-scheme` 和 `data-aimd-variant="default"`。组件样式表导入共享变量，包括默认值为 `0.9375rem` 的根字号。
+
+React 的排版包装器、额外样式注册表、Context 工厂、Mantine 组件与渲染性能分析保持独立。Vue 的 Introduction 章节说明了这些边界；共享的目录指南列出了所有共有章节的对应关系，并记录了改名后的 Vue story URL。
 
 通用示例读取语料库节选。跨 chunk 与插件语法的测试夹具仍然是专门编写的，以便单独验证各自的契约。可对照的 React 示例请参阅[目录指南](https://ai-markdown.github.io/docs/guides/storybook/)，并运行 `pnpm test:storybook:vue` 在 Chromium 中验证 Vue 示例。
 

@@ -3,11 +3,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.4rem 0.65rem;
-  background: var(--aimd-surface);
+  gap: calc(var(--aimd-font-size-root) * 0.5);
+  padding: calc(var(--aimd-font-size-root) * 0.4) calc(var(--aimd-font-size-root) * 0.65);
+  background: var(--aimd-color-surface);
+  color: var(--aimd-color-surface-text);
   font-weight: 500;
-  font-size: 0.8rem;
+  font-size: calc(var(--aimd-font-size-root) * 0.8);
   line-height: 1.5;
 }
 .aimd-toolbar > span:first-child {
@@ -19,8 +20,8 @@
   cursor: pointer;
   background: transparent;
   border: 1px solid currentColor;
-  border-radius: 0.25rem;
-  padding: 0.2rem 0.5rem;
+  border-radius: calc(var(--aimd-font-size-root) * 0.25);
+  padding: calc(var(--aimd-font-size-root) * 0.2) calc(var(--aimd-font-size-root) * 0.5);
 }
 .aimd-toolbar button:disabled {
   opacity: 0.55;

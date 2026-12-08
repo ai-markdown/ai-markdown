@@ -406,10 +406,15 @@ extendSanitizeSchema((s) => {
 
 ### 内置默认排版组件
 
-内置的 `DefaultTypography` 会渲染一个带有当前变体和配色方案 CSS 类名的 `<div>`：
+内置的 `DefaultTypography` 会渲染一个带有当前变体和配色方案数据属性的 `<div>`：
 
 ```html
-<div class="aimd-typography-root default light" style="width: 100%; font-size: 0.9375rem">
+<div
+  class="aimd-typography-root"
+  data-aimd-variant="default"
+  data-aimd-color-scheme="light"
+  style="width: 100%; font-size: 0.9375rem; --aimd-font-size-root: 0.9375rem"
+>
   <!-- Markdown 内容 -->
 </div>
 ```
@@ -424,10 +429,10 @@ import '@ai-markdown/styles/markdown.css';
 
 #### 定制 Token 变量
 
-所有 `default` 变体的样式均由声明在 `.aimd-typography-root.default` 上的 CSS 自定义属性驱动。间距、字号和标题 Token **均锚定在 `--aimd-font-size-root`**（由渲染器根据 `fontSize` prop 注入），因此这些尺寸会随 `fontSize` 等比例缩放；圆角常量、边框宽度和无单位数值遵循其各自的声明。若需定制，可在你自己的样式表中重写任意 Token：
+`default` 变体的尺寸与字体均由声明在 `[data-aimd-variant="default"]` 上的 CSS 自定义属性驱动。间距、字号和标题 Token **均锚定在 `--aimd-font-size-root`**（由渲染器根据 `fontSize` prop 注入），因此这些尺寸会随 `fontSize` 等比例缩放；圆角常量、边框宽度和无单位数值遵循其各自的声明。若需定制，可在你自己的样式表中重写任意 Token：
 
 ```css
-.aimd-typography-root.default {
+[data-aimd-variant='default'] {
   --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.2); /* 段落更宽松 */
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5); /* 更大的 H1 */
   --aimd-font-weight-strong: 600; /* 更细的标题与 th */
@@ -435,16 +440,16 @@ import '@ai-markdown/styles/markdown.css';
 }
 ```
 
-| 属性组           | 变量名                                                                                       | 说明                                                                                                                                            |
-| ---------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 间距             | `--aimd-spacing-{xs,sm,md,lg,xl}`                                                            | `calc(var(--aimd-font-size-root) * k)`，其中 `k ∈ {0.625, 0.75, 1, 1.25, 1.5}`                                                                  |
-| 字体大小         | `--aimd-font-size-{xs,sm,md,lg,xl}`                                                          | `k ∈ {0.75, 0.875, 1, 1.125, 1.25}`                                                                                                             |
-| 标题字号         | `--aimd-h{1..6}-font-size`                                                                   | 倍数与 Mantine 的标题比例保持一致（`{2.125, 1.625, 1.375, 1.125, 1, 0.875}`）                                                                   |
-| 标题元数据       | `--aimd-h{1..6}-line-height`, `--aimd-h{1..6}-font-weight`                                   | 行高为无单位数值；字重默认继承 `var(--aimd-font-weight-strong)`                                                                                 |
-| 字重             | `--aimd-font-weight-strong`                                                                  | 所有标题与 `<th>` 共享；默认值为 `700`                                                                                                          |
-| KaTeX 数学       | `--aimd-katex-font-size`                                                                     | 默认为 `var(--aimd-font-size-root)`，确保公式大小在无论何种父级上下文（引用块、标题）下均与组件根字号保持一致。如需相对父级缩放，可重写为 `1em` |
-| 其他基础         | `--aimd-line-height`, `--aimd-radius-sm`, `--aimd-font-family-{monospace,headings}`          | 无单位 / rem / 字体族常量                                                                                                                       |
-| 颜色（浅色模式） | `--aimd-color-{text,dimmed,anchor,border,code-bg,code-text,blockquote-bg,mark-bg,mark-text}` | 声明在 `.aimd-typography-root.light` 上；暗色变体对应声明在 `.aimd-typography-root.dark` 上                                                     |
+| 属性组           | 变量名                                                                                                                            | 说明                                                                                                                                            |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 间距             | `--aimd-spacing-{xs,sm,md,lg,xl}`                                                                                                 | `calc(var(--aimd-font-size-root) * k)`，其中 `k ∈ {0.625, 0.75, 1, 1.25, 1.5}`                                                                  |
+| 字体大小         | `--aimd-font-size-{xs,sm,md,lg,xl}`                                                                                               | `k ∈ {0.75, 0.875, 1, 1.125, 1.25}`                                                                                                             |
+| 标题字号         | `--aimd-h{1..6}-font-size`                                                                                                        | 倍数与 Mantine 的标题比例保持一致（`{2.125, 1.625, 1.375, 1.125, 1, 0.875}`）                                                                   |
+| 标题元数据       | `--aimd-h{1..6}-line-height`, `--aimd-h{1..6}-font-weight`                                                                        | 行高为无单位数值；字重默认继承 `var(--aimd-font-weight-strong)`                                                                                 |
+| 字重             | `--aimd-font-weight-strong`                                                                                                       | 所有标题与 `<th>` 共享；默认值为 `700`                                                                                                          |
+| KaTeX 数学       | `--aimd-katex-font-size`                                                                                                          | 默认为 `var(--aimd-font-size-root)`，确保公式大小在无论何种父级上下文（引用块、标题）下均与组件根字号保持一致。如需相对父级缩放，可重写为 `1em` |
+| 其他基础         | `--aimd-line-height`, `--aimd-radius-sm`, `--aimd-font-family-{monospace,headings}`                                               | 无单位 / rem / 字体族常量                                                                                                                       |
+| 颜色（浅色模式） | `--aimd-color-{text,dimmed,anchor,border,code-bg,code-text,surface,surface-text,blockquote-bg,blockquote-text,mark-bg,mark-text}` | 声明在 `[data-aimd-color-scheme="light"]` 上；暗色变体对应声明在 `[data-aimd-color-scheme="dark"]` 上                                           |
 
 > **稳定性约定**：这些 Token 的**名称**与**职责**遵循语义化版本规范。随着视觉设计的迭代演进，具体的默认**数值**（倍数、色值）可能在次版本中发生微调——若需要严格锁定特定数值，请在应用层样式表中重写该 Token。
 

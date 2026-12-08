@@ -55,7 +55,9 @@ const kinds = (scope: HTMLElement) =>
   );
 
 test('renders the configured generating label and icon before loading the completed image', async () => {
+  const scheme = ref('sepia');
   const img = createMarkdownImage({
+    colorScheme: () => scheme.value,
     labels: { generating: '生成中…' },
     icons: { placeholder: h('i', { 'data-custom-icon': '' }) },
   });
@@ -66,15 +68,19 @@ test('renders the configured generating label and icon before loading the comple
   );
   const wrapper = scope.querySelector('.aimd-image[data-status="generating"]');
   expect(wrapper?.querySelector(':scope > .aimd-image-generating')?.textContent).toBe('生成中…');
-  expect(wrapper?.hasAttribute('data-color-scheme')).toBe(false);
+  expect(wrapper?.getAttribute('data-aimd-color-scheme')).toBe('sepia');
+  expect(wrapper?.getAttribute('data-aimd-variant')).toBe('default');
+  expect(wrapper?.getAttribute('style') ?? '').not.toContain('--aimd-font-size-root');
   expect(scope.querySelector('.aimd-image-generating [data-custom-icon]')).not.toBeNull();
   expect(scope.querySelector('img')).toBeNull();
 
+  scheme.value = 'dark';
   content.value += '.png)';
   await nextTick();
   expect(scope.querySelector('.aimd-image-generating')).toBeNull();
   expect(scope.querySelector('img')?.getAttribute('src')).toBe('/diagram.png');
   expect(scope.querySelector('.aimd-image')?.getAttribute('data-status')).toBe('loading');
+  expect(scope.querySelector('.aimd-image')?.getAttribute('data-aimd-color-scheme')).toBe('dark');
   await settle();
   expect(scope.querySelector('.aimd-image')?.getAttribute('data-status')).toBe('ready');
 });

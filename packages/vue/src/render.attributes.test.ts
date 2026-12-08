@@ -139,8 +139,8 @@ it('renders the rich generating status during SSR before mounting an image', asy
     expect(html).not.toContain('Generating…');
     expect(html).not.toContain('<img');
   }
-  expect(react).toMatch(/class="aimd-image"[^>]*data-color-scheme="dark"/);
-  expect(vue).not.toMatch(/class="aimd-image"[^>]*data-color-scheme=/);
+  expect(react).toMatch(/class="aimd-image"[^>]*data-aimd-color-scheme="dark"/);
+  expect(vue).toMatch(/class="aimd-image"[^>]*data-aimd-color-scheme="light"/);
 });
 
 it.each([

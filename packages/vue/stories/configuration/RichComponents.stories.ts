@@ -12,6 +12,7 @@ import {
   MarkdownImage,
   MarkdownTable,
   createMarkdownImage,
+  createMarkdownTable,
   createMarkdownCodeBlock,
 } from '@ai-markdown/vue/components';
 import '@ai-markdown/styles/components.css';
@@ -32,12 +33,17 @@ const meta: Meta<typeof AIMarkdown> = {
   args: { content: RICH_COMPONENTS_EXAMPLE, components },
   render: (args, { globals }) => ({
     setup() {
-      const themedCode = createMarkdownCodeBlock({ colorScheme: () => (globals.theme === 'dark' ? 'dark' : 'light') });
+      const theme = { colorScheme: () => (globals.theme === 'dark' ? 'dark' : 'light') };
+      const themedCode = createMarkdownCodeBlock(theme);
+      const themedTable = createMarkdownTable(theme);
+      const themedImage = createMarkdownImage(theme);
       return () =>
         h(AIMarkdown, {
           ...args,
           components: {
             ...args.components,
+            ...(toRaw(args.components?.table) === MarkdownTable ? { table: themedTable } : {}),
+            ...(toRaw(args.components?.img) === MarkdownImage ? { img: themedImage } : {}),
             ...(toRaw(args.components?.pre) === MarkdownCodeBlock ? { pre: themedCode } : {}),
           },
         });
@@ -66,7 +72,7 @@ export const DirectRegistration: StoryObj<typeof AIMarkdown> = {
  * The Collapse button of the code block, on a block where it has an effect and
  * on one where it has none. Both start expanded, which is the default.
  *
- * Collapsing the long block cuts it to 320px and lets it scroll. Collapsing the
+ * Collapsing the long block caps it at twenty times the component font size and lets it scroll. Collapsing the
  * short block leaves its height as it is: the collapsed state is a maximum
  * height, and the block is already under it, so only the label of the button
  * changes. The button is shown on every block; the component does not measure
@@ -88,7 +94,7 @@ export const CodeExpandAndCollapse: StoryObj<typeof AIMarkdown> = {
       const expand = await within(block).findByRole('button', { name: 'Expand' });
       // The short block keeps its height; the long one is cut to the cap.
       if (index === 0) expect(height()).toBe(full);
-      else await waitFor(() => expect(height()).toBe(320));
+      else await waitFor(() => expect(height()).toBe(20 * parseFloat(getComputedStyle(block).fontSize)));
       await userEvent.click(expand);
       await waitFor(() => expect(height()).toBe(full));
     }
@@ -157,20 +163,25 @@ export const ImageLoadError: StoryObj<typeof AIMarkdown> = {
   },
 };
 
-const GeneratingImage = createMarkdownImage({
+const generatingImageOptions = {
   labels: { generating: '生成中…' },
   icons: { placeholder: h('span', { 'aria-hidden': true, 'data-generating-icon': '' }, '✦') },
-});
+};
 export const ImageGenerating: StoryObj<typeof AIMarkdown> = {
   args: {
     content: GENERATING_IMAGE,
     streaming: true,
     streamingCursor: false,
     contentPreprocessors: [createRemendPreprocessor()],
-    components: { img: GeneratingImage },
   },
   render: (args, { globals }) => ({
-    setup: () => () => h(AIMarkdown, { ...args, 'data-color-scheme': globals.theme }),
+    setup() {
+      const img = createMarkdownImage({
+        ...generatingImageOptions,
+        colorScheme: () => (globals.theme === 'dark' ? 'dark' : 'light'),
+      });
+      return () => h(AIMarkdown, { ...args, components: { img } });
+    },
   }),
   play: ({ canvasElement }) => checkRichGeneratingChip(canvasElement),
 };

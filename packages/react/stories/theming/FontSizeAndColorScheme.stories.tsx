@@ -1,3 +1,4 @@
+import { expect, within } from 'storybook/test';
 import '@ai-markdown/styles/markdown.css';
 import AIMarkdown from '../../src/index';
 import { PAGE_PALETTE } from '@ai-markdown/storybook-kit/react/colorScheme';
@@ -27,10 +28,8 @@ const meta: ReactMeta = {
           'multiple of that anchor, one prop rescales the entire document rather than',
           'just its body text.',
           '',
-          "`colorScheme` selects between the variant's two colour sets, `'light'` and",
-          "`'dark'`. It is a plain prop, with no media query and no persistence behind",
-          'it — the component renders the scheme it is told to render, and deciding which',
-          'one that is stays with the application.',
+          '`colorScheme` accepts a scheme name. The package includes light and dark.',
+          'For a custom scheme, declare its colors on the matching `data-aimd-color-scheme` attribute.',
           '',
           `Related: ${docsLink('design-tokens', 'design tokens')} for the properties both`,
           `props drive, and ${docsLink('custom-typography', 'custom typography')} for`,
@@ -124,16 +123,8 @@ export const ColorSchemes: ReactStory = {
  * select is here so the prop is visible, not to suggest there is a second
  * theme to switch to.
  *
- * The value becomes a class on the typography root (`aimd-typography-root
- * default light`), and the stylesheet scopes its token declarations to that
- * class. A consumer adding a variant therefore writes a stylesheet scoped to
- * `.aimd-typography-root.mine`, imports it, and passes `variant="mine"` — the
- * package's own `default` variant ships the same way, as CSS in
- * `@ai-markdown/styles`:
- *
- * ```ts
- * import '@ai-markdown/styles/markdown.css';
- * ```
+ * The renderer writes the value to `data-aimd-variant` on each themed root.
+ * Define size tokens under `[data-aimd-variant="mine"]` for `variant="mine"`.
  *
  * Replacing the wrapper element rather than its tokens is a different job —
  * that is the `Typography` prop, covered in the custom typography guide.
@@ -152,5 +143,28 @@ export const Variant: ReactStory = {
   },
   parameters: {
     controls: { include: ['content', 'variant'] },
+  },
+};
+
+const LightCard = () => (
+  <div style={{ color: 'black', background: 'white' }}>
+    <AIMarkdown colorScheme="light" content="Body inside the light card." />
+  </div>
+);
+export const NestedColorSchemes: ReactStory = {
+  render: () => (
+    <div style={{ color: 'white', background: '#161b22' }}>
+      <AIMarkdown colorScheme="dark" content={'> Card'} customComponents={{ blockquote: LightCard }} />
+      <AIMarkdown colorScheme="light" content="Inline `code on a dark host`." />
+    </div>
+  ),
+  play: ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const darkRoot = canvasElement.querySelector('[data-aimd-color-scheme="dark"]')!;
+    expect(getComputedStyle(darkRoot).color).toBe('rgb(201, 209, 217)');
+    expect(getComputedStyle(canvas.getByText('Body inside the light card.')).color).toBe('rgb(0, 0, 0)');
+    const code = canvas.getByText('code on a dark host');
+    expect(getComputedStyle(code.parentElement!).color).toBe('rgb(255, 255, 255)');
+    expect(getComputedStyle(code).color).toBe('rgb(31, 35, 40)');
   },
 };

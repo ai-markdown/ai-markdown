@@ -372,10 +372,15 @@ The `<AIMarkdown>` component wraps its content in a typography component that co
 
 ### Built-in Default Typography
 
-The built-in `DefaultTypography` renders a `<div>` with CSS class names for the active variant and color scheme:
+The built-in `DefaultTypography` renders a `<div>` with data attributes for the active variant and color scheme:
 
 ```html
-<div class="aimd-typography-root default light" style="width: 100%; font-size: 0.9375rem">
+<div
+  class="aimd-typography-root"
+  data-aimd-variant="default"
+  data-aimd-color-scheme="light"
+  style="width: 100%; font-size: 0.9375rem; --aimd-font-size-root: 0.9375rem"
+>
   <!-- markdown content -->
 </div>
 ```
@@ -388,10 +393,10 @@ import '@ai-markdown/styles/markdown.css';
 
 #### Customization tokens
 
-All `default`-variant styles are driven by CSS custom properties declared on `.aimd-typography-root.default`. Spacing, font-size, and heading tokens are **anchored to `--aimd-font-size-root`** (injected by the renderer from the `fontSize` prop), so those dimensions scale with `fontSize`; radius constants, border widths, and unitless values follow their own declarations. To customize, override any token in your own stylesheet:
+The default sizes and fonts are driven by CSS custom properties declared on `[data-aimd-variant="default"]`. Spacing, font-size, and heading tokens are **anchored to `--aimd-font-size-root`** (injected by the renderer from the `fontSize` prop), so those dimensions scale with `fontSize`; radius constants, border widths, and unitless values follow their own declarations. To customize, override any token in your own stylesheet:
 
 ```css
-.aimd-typography-root.default {
+[data-aimd-variant='default'] {
   --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.2); /* roomier paragraphs */
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5); /* bigger H1 */
   --aimd-font-weight-strong: 600; /* lighter headings + th */
@@ -399,16 +404,16 @@ All `default`-variant styles are driven by CSS custom properties declared on `.a
 }
 ```
 
-| Group         | Tokens                                                                                       | Notes                                                                                                                                                                                    |
-| ------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Spacing       | `--aimd-spacing-{xs,sm,md,lg,xl}`                                                            | `calc(var(--aimd-font-size-root) * k)` where `k ∈ {0.625, 0.75, 1, 1.25, 1.5}`                                                                                                           |
-| Font size     | `--aimd-font-size-{xs,sm,md,lg,xl}`                                                          | `k ∈ {0.75, 0.875, 1, 1.125, 1.25}`                                                                                                                                                      |
-| Heading sizes | `--aimd-h{1..6}-font-size`                                                                   | Multipliers mirror Mantine's heading scale (`{2.125, 1.625, 1.375, 1.125, 1, 0.875}`)                                                                                                    |
-| Heading meta  | `--aimd-h{1..6}-line-height`, `--aimd-h{1..6}-font-weight`                                   | line-heights are unitless; weights default to `var(--aimd-font-weight-strong)`                                                                                                           |
-| Weight        | `--aimd-font-weight-strong`                                                                  | Shared by all headings and `<th>`. Default `700`.                                                                                                                                        |
-| KaTeX         | `--aimd-katex-font-size`                                                                     | Defaults to `var(--aimd-font-size-root)`, so formulas stay at the component-root size regardless of parent context (blockquote, heading). Override to `1em` if you want parent-relative. |
-| Misc          | `--aimd-line-height`, `--aimd-radius-sm`, `--aimd-font-family-{monospace,headings}`          | Unitless / rem / font-stack constants.                                                                                                                                                   |
-| Color (light) | `--aimd-color-{text,dimmed,anchor,border,code-bg,code-text,blockquote-bg,mark-bg,mark-text}` | Declared on `.aimd-typography-root.light`; dark variants on `.aimd-typography-root.dark`.                                                                                                |
+| Group         | Tokens                                                                                                                            | Notes                                                                                                                                                                                    |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spacing       | `--aimd-spacing-{xs,sm,md,lg,xl}`                                                                                                 | `calc(var(--aimd-font-size-root) * k)` where `k ∈ {0.625, 0.75, 1, 1.25, 1.5}`                                                                                                           |
+| Font size     | `--aimd-font-size-{xs,sm,md,lg,xl}`                                                                                               | `k ∈ {0.75, 0.875, 1, 1.125, 1.25}`                                                                                                                                                      |
+| Heading sizes | `--aimd-h{1..6}-font-size`                                                                                                        | Multipliers mirror Mantine's heading scale (`{2.125, 1.625, 1.375, 1.125, 1, 0.875}`)                                                                                                    |
+| Heading meta  | `--aimd-h{1..6}-line-height`, `--aimd-h{1..6}-font-weight`                                                                        | line-heights are unitless; weights default to `var(--aimd-font-weight-strong)`                                                                                                           |
+| Weight        | `--aimd-font-weight-strong`                                                                                                       | Shared by all headings and `<th>`. Default `700`.                                                                                                                                        |
+| KaTeX         | `--aimd-katex-font-size`                                                                                                          | Defaults to `var(--aimd-font-size-root)`, so formulas stay at the component-root size regardless of parent context (blockquote, heading). Override to `1em` if you want parent-relative. |
+| Misc          | `--aimd-line-height`, `--aimd-radius-sm`, `--aimd-font-family-{monospace,headings}`                                               | Unitless / rem / font-stack constants.                                                                                                                                                   |
+| Color (light) | `--aimd-color-{text,dimmed,anchor,border,code-bg,code-text,surface,surface-text,blockquote-bg,blockquote-text,mark-bg,mark-text}` | Declared on `[data-aimd-color-scheme="light"]`; dark variants on `[data-aimd-color-scheme="dark"]`.                                                                                      |
 
 > **Stability contract:** the _names_ and _roles_ of these tokens follow semver. The exact default _values_ (multipliers, colors) may shift under minor bumps as the visual design evolves — override the token if you need a specific value to be locked.
 

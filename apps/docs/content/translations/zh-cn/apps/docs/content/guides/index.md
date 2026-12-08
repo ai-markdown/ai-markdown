@@ -48,7 +48,7 @@
 | 配置 URL 与 HTML 安全策略               | [URL 清洗与安全策略](url-sanitization.md)        | 全部                |
 | 用自己的组件替换渲染出的元素            | [React 自定义组件](custom-components.md)         | React               |
 | 替换排版容器                            | [React 自定义排版](custom-typography.md)         | React               |
-| 通过 CSS 变量调整间距、颜色与字体       | [React CSS 设计 Token](design-tokens.md)         | React               |
+| 通过 CSS 变量调整间距、颜色与字体       | [CSS 设计 Token](design-tokens.md)               | React / Vue         |
 | 在 Vue 中自定义渲染与样式               | [Vue 自定义渲染与样式定制](vue-customization.md) | Vue                 |
 | 在浏览器中试用自己的 Markdown           | [交互示例与 Playground](../examples.md)          | 全部                |
 

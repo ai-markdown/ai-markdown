@@ -1,4 +1,4 @@
-@import './theme.css';
+@import '../tokens.css';
 @import '../image-generating.css';
 
 .aimd-image {
@@ -6,16 +6,16 @@
   display: inline-block;
   max-width: 100%;
   vertical-align: middle;
-  border-radius: 0.5rem;
+  border-radius: calc(var(--aimd-font-size-root) * 0.5);
   overflow: hidden;
   line-height: 0;
 }
 .aimd-image[data-status='loading'],
 .aimd-image[data-status='error'] {
-  min-width: min(12rem, 100%);
-  min-height: 8rem;
-  background: var(--aimd-surface, #f1f3f5);
-  color: var(--aimd-text, #49515c);
+  min-width: min(calc(var(--aimd-font-size-root) * 12), 100%);
+  min-height: calc(var(--aimd-font-size-root) * 8);
+  background: var(--aimd-color-surface);
+  color: var(--aimd-color-surface-text);
 }
 .aimd-image img {
   display: block;
@@ -39,10 +39,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.65rem;
-  padding: 1rem;
-  font-size: 0.875rem;
   line-height: 1.5;
+}
+.aimd-image .aimd-image-feedback {
+  gap: calc(var(--aimd-font-size-root) * 0.65);
+  padding: var(--aimd-spacing-md);
+  font-size: var(--aimd-font-size-sm);
 }
 .aimd-image > .aimd-image-feedback,
 .aimd-image-trigger > .aimd-image-feedback {
@@ -59,8 +61,8 @@
   line-height: 1;
 }
 .aimd-image-icon > svg {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: var(--aimd-spacing-xl);
+  height: var(--aimd-spacing-xl);
 }
 .aimd-image-cover {
   position: absolute;
@@ -245,6 +247,9 @@ dialog.aimd-image-preview::backdrop {
   outline: none;
 }
 .aimd-image-preview-body .aimd-image-feedback {
+  gap: 0.65rem;
+  padding: 1rem;
+  font-size: 0.875rem;
   position: absolute;
   inset: 0;
   color: white;
@@ -263,7 +268,7 @@ dialog.aimd-image-preview::backdrop {
 .aimd-image-preview-moving .aimd-image-preview-img {
   cursor: grabbing;
 }
-/* The supplied preview toolbar uses 1.125rem icons; thumbnail covers remain 1.5rem. */
+/* Preview toolbar icons keep their chrome size when thumbnail covers scale. */
 .aimd-image-preview .aimd-image-icon > svg {
   width: 1.125rem;
   height: 1.125rem;

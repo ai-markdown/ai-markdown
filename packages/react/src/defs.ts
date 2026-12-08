@@ -47,9 +47,9 @@ export interface AIMarkdownTypographyProps extends PropsWithChildren {
   /** Active color scheme. */
   colorScheme?: AIMarkdownColorScheme;
   /**
-   * Inline styles injected by the core renderer. Custom Typography implementations
-   * **must** merge this object into their root element's `style` to ensure CSS
-   * custom properties set by the core are available to all descendant nodes.
+   * Inline styles for custom typography. Merge into your shell's `style` when
+   * its prose rules use the instance font-size anchor. Built-in rich components
+   * set their own anchor from the theme context.
    *
    * ### Currently injected variables
    *
@@ -71,7 +71,7 @@ export interface AIMarkdownTypographyProps extends PropsWithChildren {
    *
    * The built-in `default` variant consumes this variable: its spacing,
    * font-size, and heading tokens are defined as `calc(var(--aimd-font-size-root) * k)`,
-   * so the `fontSize` prop proportionally scales every rendered dimension.
+   * so the `fontSize` prop proportionally scales those dimensions.
    *
    * @example
    * ```tsx

@@ -1,8 +1,10 @@
+import { themeAttributes } from './themeAttributes';
 import type { DefineComponent } from 'vue';
 import type { MarkdownComponentProps } from './types';
 import { useOptionalAIMarkdownDocument } from '../documents';
 import {
   computed,
+  toValue,
   defineComponent,
   h,
   onErrorCaptured,
@@ -31,7 +33,7 @@ export { useCodeHighlight } from './useCodeHighlight';
 export type { CodeRendererInput, CodeBlockOptions, CodeBlockLabels, LabelsOption } from '@ai-markdown/core/components';
 export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
   renderers?: Readonly<Record<string, Component | false | undefined>> | undefined;
-  colorScheme?: 'light' | 'dark' | (() => 'light' | 'dark') | undefined;
+  colorScheme?: string | (() => string) | undefined;
   highlight?: ((code: string, language: string) => VNodeChild) | undefined;
 }
 const RendererBoundary = defineComponent({
@@ -89,16 +91,15 @@ export function createMarkdownCodeBlock(
       });
       const detected = computed(() => block.value.language);
       const formatted = computed(() => block.value.text);
-      const scheme = computed(() =>
-        typeof options.colorScheme === 'function' ? options.colorScheme() : (options.colorScheme ?? 'light')
-      );
+      const scheme = computed(() => toValue(options.colorScheme) ?? 'light');
+      const engineScheme = computed<'light' | 'dark'>(() => (scheme.value === 'dark' ? 'dark' : 'light'));
       const { result: highlightState } = useCodeHighlight(
         computed(() => ({
           adapter: options.highlighter,
           streaming: Boolean(props.streaming),
           code: formatted.value,
           language: detected.value,
-          colorScheme: scheme.value,
+          colorScheme: engineScheme.value,
           generation: block.value.generation,
           active: !(renderers[language.value] && mounted.value && !source.value),
         }))
@@ -148,8 +149,6 @@ export function createMarkdownCodeBlock(
         if (!parsed.value) return h('pre', attrs, slots.default?.());
         const Renderer = renderers[language.value];
         const labels = resolveLabels(defaultCodeBlockLabels, options.labels);
-        const colorScheme =
-          typeof options.colorScheme === 'function' ? options.colorScheme() : (options.colorScheme ?? 'light');
         const original = () =>
           h('pre', attrs, [
             h(
@@ -167,7 +166,7 @@ export function createMarkdownCodeBlock(
             ),
           ]);
         const resetKey = `${props.node?.position?.start.offset ?? ''}:${language.value}:${block.value.generation}`;
-        return h('section', { class: 'aimd-code', 'data-language': language.value, 'data-color-scheme': colorScheme }, [
+        return h('section', { class: 'aimd-code', 'data-language': language.value, ...themeAttributes(scheme.value) }, [
           h('div', { class: 'aimd-toolbar', role: 'group', 'aria-label': labels.actions }, [
             h('span', detected.value || labels.plainText),
             h('button', { type: 'button', onClick: copy }, labels.copy),
@@ -201,7 +200,9 @@ export function createMarkdownCodeBlock(
             {
               class: 'aimd-code-content',
               'data-collapsed': !expanded.value,
-              style: !expanded.value ? { maxHeight: '320px', overflow: 'auto' } : undefined,
+              style: !expanded.value
+                ? { maxHeight: 'calc(var(--aimd-font-size-root, 1em) * 20)', overflow: 'auto' }
+                : undefined,
             },
             [
               (!mounted.value || source.value || !Renderer) && original(),
@@ -217,7 +218,7 @@ export function createMarkdownCodeBlock(
                           code: code.value,
                           language: language.value,
                           streaming: Boolean(props.streaming),
-                          colorScheme,
+                          colorScheme: engineScheme.value,
                           active: !source.value && expanded.value,
                           resetKey,
                         } satisfies CodeRendererInput),
