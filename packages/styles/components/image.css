@@ -9,6 +9,7 @@
   border-radius: calc(var(--aimd-font-size-root) * 0.5);
   overflow: hidden;
   line-height: 0;
+  margin-bottom: var(--aimd-spacing-xs);
 }
 .aimd-image[data-status='loading'],
 .aimd-image[data-status='error'] {

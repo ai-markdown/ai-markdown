@@ -71,9 +71,11 @@
   margin-bottom: var(--aimd-spacing-lg);
 }
 
-/* Images */
+/* Images, and the chip that stands in for one that has not arrived */
 .aimd-typography-root :where(img) {
   max-width: 100%;
+}
+.aimd-typography-root :where(img, .aimd-image-generating) {
   margin-bottom: var(--aimd-spacing-xs);
 }
 
