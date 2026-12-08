@@ -1,4 +1,4 @@
-/* The header row of the code block and the table. Their stylesheets import this file. */
+/* The header row of the code block and the table, and the buttons it shares with the diagram. The three stylesheets import this file. */
 .aimd-toolbar {
   display: flex;
   flex-wrap: wrap;

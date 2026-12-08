@@ -38,7 +38,7 @@ const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: Markdown
 </template>
 ```
 
-The components are ordinary synchronous Vue components. They read the theme and the streaming state from the enclosing `AIMarkdown`, receive the element node, element attributes as attrs, and already-rendered children as a default slot. No slot adapter is necessary.
+The components are ordinary synchronous Vue components. They read the theme and the streaming state from the enclosing `AIMarkdown`, and receive element attributes as attrs and already-rendered children as a default slot. `MarkdownCodeBlock` and `MarkdownTable` also declare the `node` prop; `MarkdownImage` declares no props. No slot adapter is necessary.
 
 ## Extend a code language
 

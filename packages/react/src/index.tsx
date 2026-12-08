@@ -499,7 +499,9 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
   // breaks on every parent render even when the theme is unchanged.
   const typographyStyle = useMemo(
     () => themeAttributes({ fontSize: usedFontSize, variant: usedVariant, colorScheme: usedColorScheme }).style,
-    [usedFontSize, usedVariant, usedColorScheme]
+    // Only the font size reaches the style.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [usedFontSize]
   );
 
   // The streaming-cursor slot must be a DOM sibling of the rendered blocks

@@ -125,7 +125,7 @@ Declared on every `[data-aimd-color-scheme]` root, whatever its name:
 
 ### Colors (dark)
 
-The dark scheme replaces every color of the shared set. A custom scheme starts from the light values: on `[data-aimd-color-scheme='sepia']` or the selector for your scheme, override only the colors that differ. Body text follows the host in the light set, so a scheme with its own background also sets `--aimd-color-text`. Each root that carries a scheme attribute declares its full set, so a renderer nested in another never takes the outer one's colors.
+The dark scheme replaces every color of the shared set. A custom scheme starts from the light values: on `[data-aimd-color-scheme='sepia']` or the selector for your scheme, override only the colors that differ. Body text follows the host in the light set, so a scheme with its own background also sets `--aimd-color-text`. Each root that carries a scheme attribute declares its full set, so a renderer nested in another takes none of the outer one's color tokens; its body text still inherits the surrounding text color unless `--aimd-color-text` is set.
 
 ```css
 [data-aimd-color-scheme='dark'] {

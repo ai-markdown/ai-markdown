@@ -77,7 +77,7 @@ Detection is deliberately conservative: if the content tail can't anchor a curso
 | A streaming link-reference definition (`[label]: …` at the tail)          | Renders nothing — there is no glyph to point at                                                                                                                                                |
 | A streaming footnote definition whose footer entry lives in another chunk | Under cross-chunk coordination the aggregate footer belongs to the last chunk; the cursor cannot truthfully point into another chunk's DOM                                                     |
 
-Everything else — paragraphs, headings, list items, table cells, blockquotes, definition lists, inline formatting — anchors normally.
+Everything else — paragraphs, headings, list items, table cells, blockquotes, definition lists, inline formatting — anchors normally. The rich `MarkdownTable` and `MarkdownCodeBlock` wrap their content in elements the cursor does not enter, so it hides while the tail is inside them.
 
 ### Definition-aware anchoring (2.2.1+)
 

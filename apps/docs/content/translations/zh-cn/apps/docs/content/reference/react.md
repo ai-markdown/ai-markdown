@@ -485,7 +485,7 @@ React 渲染器通过 Typography 的 `style` prop 注入以下 CSS 自定义属�
 
 **为什么需要 `--aimd-font-size-root`？** Markdown 内容经常包含嵌套使用相对 `em` 单位的元素——如引用块、列表、代码块。每一层嵌套都会复合缩放实际尺寸：一个处于 `1.125em` 引用块中的 `0.875em` 代码片段，其最终计算大小相当于父级的 `0.984em`，而非根组件的 `0.875em`。该变量提供了一个稳定的绝对参考基准，使内部 CSS 规则在需要固定尺寸时能够主动退出复合叠加。
 
-内置的 `default` 变体已经充分使用了该变量——其所有间距、字号和标题 Token 均定义为 `calc(var(--aimd-font-size-root) * k)`，因此在 `<AIMarkdown>` 上修改 `fontSize` prop 只会等比缩放锚定在根字号上的维度，而不会影响独立的 rem/px 常量。完整变量表详见上文[定制 Token 变量](#customization-tokens)。
+所有变体共用的刻度都使用该变量——其间距、字号和标题 Token 均由 `--aimd-font-size-root` 定义，多数为 `calc(var(--aimd-font-size-root) * k)`，因此在 `<AIMarkdown>` 上修改 `fontSize` prop 只会等比缩放锚定在根字号上的维度，而不会影响独立的 rem/px 常量。完整变量表详见上文[定制 Token 变量](#customization-tokens)。
 
 <span id="extra-styles-wrapper"></span>
 

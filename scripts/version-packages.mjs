@@ -7,7 +7,7 @@
 //
 // - Updates "version" in every release-train package; independently versioned packages (remark-mark-highlight,
 //   code-language-detector) are reported and skipped
-// - For integration lockstep packages, updates peerDependencies["@ai-markdown/react"] to ^<new-version>
+// - For release-train packages that depend on React, updates peerDependencies["@ai-markdown/react"] to ^<new-version>
 // - Rewrites React version references in README files and an allowlist of guides
 //   (install snippets, examples)
 

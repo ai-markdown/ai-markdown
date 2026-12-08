@@ -38,7 +38,7 @@ const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: Markdown
 </template>
 ```
 
-组件本身是同步声明的普通 Vue 组件。它们从外层 `AIMarkdown` 读取主题和流式状态，接收元素节点，其他元素属性走 attrs，已渲染的子内容走默认 slot，无需额外适配 scoped slot。
+组件本身是同步声明的普通 Vue 组件。它们从外层 `AIMarkdown` 读取主题和流式状态，元素属性走 attrs，已渲染的子内容走默认 slot，无需额外适配 scoped slot。`MarkdownCodeBlock` 和 `MarkdownTable` 还声明了 `node` 属性；`MarkdownImage` 不声明任何属性。
 
 <span id="extend-a-code-language"></span>
 

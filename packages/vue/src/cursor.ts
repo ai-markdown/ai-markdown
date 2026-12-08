@@ -127,6 +127,13 @@ const shellStyle: CSSProperties = {
 };
 const holderStyle: CSSProperties = { position: 'absolute', top: 0, pointerEvents: 'none' };
 
+/** Whether a child can hold the tail: visible text, or an element that is not cursor or footnote furniture. */
+function isTail(child: ChildNode, marker: Element): boolean {
+  if (child === marker || child.nodeType === Node.COMMENT_NODE) return false;
+  if (child.nodeType === Node.TEXT_NODE) return !!child.textContent?.trim();
+  return child instanceof Element && !child.matches('[data-footnotes], [data-footnote-backref], [data-aimd-tail-kind]');
+}
+
 /** Vue owns layout observation; engine/core never read browser globals. */
 export const AIMarkdownStreamingCursor = defineComponent({
   name: 'AIMarkdownStreamingCursor',
@@ -161,7 +168,9 @@ export const AIMarkdownStreamingCursor = defineComponent({
       let target: Element = root;
       if (signal?.dataset.aimdTailKind === 'footnote-def') {
         const id = `${signal.dataset.aimdClobberPrefix}fn-${footnoteSafeId(signal.dataset.aimdTailLabel ?? '')}`;
-        const li = Array.from(root.querySelectorAll('[data-footnotes] li')).find((node) => node.id === id);
+        const li = Array.from(root.querySelectorAll(':scope > [data-footnotes] > ol > li')).find(
+          (node) => node.id === id
+        );
         if (!li) return hide();
         target = li;
       }
@@ -173,14 +182,9 @@ export const AIMarkdownStreamingCursor = defineComponent({
         // The content root is where the walk starts, not an element it
         // decides to enter: only the elements below the root are asked.
         if (element !== root && !cursorMayEnter(element)) return hide();
-        node = [...element.childNodes].reverse().find((child) => {
-          if (child === marker || child.nodeType === Node.COMMENT_NODE) return false;
-          if (child.nodeType === Node.TEXT_NODE) return !!child.textContent?.trim();
-          return (
-            child instanceof Element &&
-            !child.matches('[data-footnotes], [data-footnote-backref], [data-aimd-tail-kind]')
-          );
-        });
+        let last: ChildNode | null = element.lastChild;
+        while (last && !isTail(last, marker)) last = last.previousSibling;
+        node = last ?? undefined;
       }
       if (!node || node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) return hide();
       const end = node.textContent.trimEnd().length;
