@@ -512,7 +512,7 @@ Don't fork `MarkdownContent` or the remark/rehype plugin chain. The React adapte
 
 ### Choosing the peer version of `@ai-markdown/react`
 
-For stable v3, use `^3.0.0` for the React adapter peer when your integration uses APIs available in 3.0.0. When following Mantine’s package configuration, match its [declared React peer range](../reference/react-mantine.md#peer-dependencies). Raise the minimum when using APIs introduced later, and validate the supported range in consumer tests. If explicitly testing a prerelease, match that candidate exactly. A legacy `^2.13.2` range cannot resolve the new package train.
+For stable v3, use `^3.0.0` for the React adapter peer when your integration uses APIs available in 3.0.0. Raise the minimum when using APIs introduced later, and validate the supported range in consumer tests. If explicitly testing a prerelease, match that candidate exactly. A legacy `^2.13.2` range cannot resolve the new package train.
 
 ### Re-exporting internal React adapter types
 
