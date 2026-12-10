@@ -78,39 +78,35 @@ export const useChatMeta = () => useAIMarkdownMetadata<ChatMeta>();
 
 每个自定义组件均引入 `useChatMeta()`；类型断言仅存在于单一文件中。
 
-对于**行为分组（behavior groups）**——即 v2 中替代扩展配置的机制——这一模式是唯一的通道，并且已内置在 API 设计之中。`useAIMarkdownBehaviors()` 是非泛型的：它返回三个核心行为开关加上一个不透明的扩展记录，唯独一次类型断言发生在封装层的窄粒度 Hook 内部。这正是 `@ai-markdown/react-mantine` 为其 `codeBlock` 分组所采用的实现方案：
+对于**行为分组（behavior groups）**——即 v2 中替代扩展配置的机制——这一模式是唯一的通道，并且已内置在 API 设计之中。`useAIMarkdownBehaviors()` 是非泛型的：它返回三个核心行为开关加上一个不透明的扩展记录，唯独一次类型断言发生在封装层的窄粒度 Hook 内部。`@ai-markdown/react-mantine` 的 `codeBlock` 分组就采用这一模式：
 
 ```ts
-// 等价的窄粒度 Hook 模式；应用代码中请直接使用包提供的 Hook。
+// 由包内 Hook 简化而来；应用代码中请直接使用 `useMantineCodeBlockOptions`。
 export function useMantineCodeBlockOptions(): ResolvedMantineCodeBlockOptions {
   const behaviors = useAIMarkdownBehaviors();
   // 唯一的一次断言：`codeBlock` 分组键归本包所有，
   // 由 `MantineAIMarkdown` 通过其 behaviors Provider 提供。
   const group = behaviors.codeBlock as OptionalInput<MantineCodeBlockOptions> | undefined;
-  return useMemo(
-    () => ({
-      defaultExpanded: group?.defaultExpanded ?? true,
-      autoDetectUnknownLanguage: group?.autoDetectUnknownLanguage ?? true,
-      languageFormat:
-        group?.languageFormat === MantineLanguageFormat.Shiki
-          ? MantineLanguageFormat.Shiki
-          : MantineLanguageFormat.HighlightJs,
-      formatJson: group?.formatJson ?? true,
-      expandNestedJson: group?.expandNestedJson ?? true,
-      highlightIntervalMs:
-        Number.isFinite(group?.highlightIntervalMs) && group!.highlightIntervalMs! >= 0
-          ? group!.highlightIntervalMs!
-          : 50,
-      mermaidIntervalMs:
-        Number.isFinite(group?.mermaidIntervalMs) && group!.mermaidIntervalMs! >= 0 ? group!.mermaidIntervalMs! : 300,
-      mermaidFallback: group?.mermaidFallback ?? true,
-    }),
-    [group]
-  );
+  return useMemo(() => {
+    // 逐字段处理而非展开：显式传入的 `undefined` 必须保留默认值。
+    const resolved = { ...defaultMantineCodeBlockOptions } as ResolvedMantineCodeBlockOptions;
+    for (const key of Object.keys(defaultMantineCodeBlockOptions) as Array<keyof MantineCodeBlockOptions>) {
+      const value = group?.[key];
+      if (value !== undefined) (resolved as Record<string, unknown>)[key] = value;
+    }
+    // 没有默认值的选项原样传递。
+    resolved.highlighter = group?.highlighter;
+    resolved.mermaidEngine = group?.mermaidEngine;
+    resolved.mermaidTheme = group?.mermaidTheme;
+    resolved.mermaidLook = group?.mermaidLook;
+    resolved.labels = group?.labels;
+    resolved.mermaidLabels = group?.mermaidLabels;
+    return resolved;
+  }, [group]);
 }
 ```
 
-分组默认值也在此处应用——该 Hook 是类型断言与默认值逻辑唯一共存的场所。有关封装层完整实现配方，请参阅[通过子包进行扩展](extending-via-subpackage.md)。
+分组默认值也在此处应用——该 Hook 是类型断言与默认值逻辑唯一共存的场所。包内的 Hook 还接受单个代码块的覆盖选项，并把无效的间隔值或未知的 `languageFormat` 替换为默认值。有关封装层完整实现配方，请参阅[通过子包进行扩展](extending-via-subpackage.md)。
 
 ---
 
@@ -187,10 +183,19 @@ import type {
   MantineAIMarkdownProps, // 在 AIMarkdownProps<TMetadata> 基础上增加 `codeBlock`
   MantineAIMarkdownMetadata,
   MantineCodeBlockOptions,
+  ResolvedMantineCodeBlockOptions, // useMantineCodeBlockOptions() 的返回值
+  MantineCodeBlockLabels,
+  MantineMermaidLabels,
   MantineBehaviorProps, // 放宽后的 defineMantineBehaviors 输入
+
+  // `codeBlock.mermaidTheme` 与 `codeBlock.mermaidLook` 的类型
+  MermaidTheme,
+  MermaidThemeName,
+  MermaidThemeSide,
+  MermaidLook,
 } from '@ai-markdown/react-mantine';
 
-// 值导出（一个枚举），也可用作 `codeBlock.languageFormat` 的类型：
+// 值导出（一个枚举）。`codeBlock.languageFormat` 接受它的成员，或一个 `(language) => string` 函数：
 import { MantineLanguageFormat } from '@ai-markdown/react-mantine';
 ```
 

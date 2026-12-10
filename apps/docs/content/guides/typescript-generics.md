@@ -74,39 +74,35 @@ export const useChatMeta = () => useAIMarkdownMetadata<ChatMeta>();
 
 Every custom component imports `useChatMeta()`; the assertion lives in one file.
 
-For **behavior groups** — the v2 successor of the extended config — the same pattern is the _only_ channel, and it's baked into the API shape. `useAIMarkdownBehaviors()` is non-generic: it returns the three core switches plus an opaque extension record, and the single type assertion happens inside the wrapper's narrow hook. This is exactly what `@ai-markdown/react-mantine` ships for its `codeBlock` group:
+For **behavior groups** — the v2 successor of the extended config — the same pattern is the _only_ channel, and it's baked into the API shape. `useAIMarkdownBehaviors()` is non-generic: it returns the three core switches plus an opaque extension record, and the single type assertion happens inside the wrapper's narrow hook. `@ai-markdown/react-mantine` follows this pattern for its `codeBlock` group:
 
 ```ts
-// Equivalent narrow-hook pattern; use the package hook in application code.
+// Simplified from the package hook; use `useMantineCodeBlockOptions` in application code.
 export function useMantineCodeBlockOptions(): ResolvedMantineCodeBlockOptions {
   const behaviors = useAIMarkdownBehaviors();
   // The single assertion: the `codeBlock` group key is owned by this
   // package, contributed by `MantineAIMarkdown` via its behaviors Provider.
   const group = behaviors.codeBlock as OptionalInput<MantineCodeBlockOptions> | undefined;
-  return useMemo(
-    () => ({
-      defaultExpanded: group?.defaultExpanded ?? true,
-      autoDetectUnknownLanguage: group?.autoDetectUnknownLanguage ?? true,
-      languageFormat:
-        group?.languageFormat === MantineLanguageFormat.Shiki
-          ? MantineLanguageFormat.Shiki
-          : MantineLanguageFormat.HighlightJs,
-      formatJson: group?.formatJson ?? true,
-      expandNestedJson: group?.expandNestedJson ?? true,
-      highlightIntervalMs:
-        Number.isFinite(group?.highlightIntervalMs) && group!.highlightIntervalMs! >= 0
-          ? group!.highlightIntervalMs!
-          : 50,
-      mermaidIntervalMs:
-        Number.isFinite(group?.mermaidIntervalMs) && group!.mermaidIntervalMs! >= 0 ? group!.mermaidIntervalMs! : 300,
-      mermaidFallback: group?.mermaidFallback ?? true,
-    }),
-    [group]
-  );
+  return useMemo(() => {
+    // Field by field, not a spread: an explicit `undefined` must keep the default.
+    const resolved = { ...defaultMantineCodeBlockOptions } as ResolvedMantineCodeBlockOptions;
+    for (const key of Object.keys(defaultMantineCodeBlockOptions) as Array<keyof MantineCodeBlockOptions>) {
+      const value = group?.[key];
+      if (value !== undefined) (resolved as Record<string, unknown>)[key] = value;
+    }
+    // Options without a default pass through as given.
+    resolved.highlighter = group?.highlighter;
+    resolved.mermaidEngine = group?.mermaidEngine;
+    resolved.mermaidTheme = group?.mermaidTheme;
+    resolved.mermaidLook = group?.mermaidLook;
+    resolved.labels = group?.labels;
+    resolved.mermaidLabels = group?.mermaidLabels;
+    return resolved;
+  }, [group]);
 }
 ```
 
-Group defaults are applied here too — the hook is the one place both the assertion and the defaults live. See [Extending via a Sub-package](extending-via-subpackage.md) for the full wrapper recipe.
+Group defaults are applied here too — the hook is the one place both the assertion and the defaults live. The package hook additionally takes per-block overrides and replaces an invalid interval or an unknown `languageFormat` with its default. See [Extending via a Sub-package](extending-via-subpackage.md) for the full wrapper recipe.
 
 ---
 
@@ -181,10 +177,19 @@ import type {
   MantineAIMarkdownProps, // extends AIMarkdownProps<TMetadata> with `codeBlock`
   MantineAIMarkdownMetadata,
   MantineCodeBlockOptions,
+  ResolvedMantineCodeBlockOptions, // useMantineCodeBlockOptions() result
+  MantineCodeBlockLabels,
+  MantineMermaidLabels,
   MantineBehaviorProps, // widened defineMantineBehaviors input
+
+  // Types of `codeBlock.mermaidTheme` and `codeBlock.mermaidLook`
+  MermaidTheme,
+  MermaidThemeName,
+  MermaidThemeSide,
+  MermaidLook,
 } from '@ai-markdown/react-mantine';
 
-// A value export (an enum), also usable as the type of `codeBlock.languageFormat`:
+// A value export (an enum). `codeBlock.languageFormat` takes one of its members or a `(language) => string` function:
 import { MantineLanguageFormat } from '@ai-markdown/react-mantine';
 ```
 
