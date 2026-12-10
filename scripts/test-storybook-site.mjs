@@ -214,6 +214,13 @@ try {
       .frameLocator(`iframe[src*="/${framework}/iframe.html"]`)
       .locator('#storybook-root table')
       .waitFor({ timeout: 30000 });
+    // The composed sidebar hides the QA checks; the top-level group always renders when shown.
+    await page.locator(`#${framework}_${entry.id}`).waitFor();
+    assert.equal(
+      await page.locator(`[id="${framework}_qa"]`).count(),
+      0,
+      `${framework}: QA group in the public sidebar`
+    );
     if (framework === 'vue') {
       const corpus = await readFile('corpus/documents/markdown.md', 'utf8');
       const sample = corpus
@@ -321,6 +328,16 @@ try {
   // A play that drives its story to check it does nothing here: the visitor
   // gets the failure the story opens on, not the retry the check clicks.
   const drivenStory = 'customization-code-highlighting--failure-and-retry';
+  // A single story tagged qa in a public component is hidden too; opening a
+  // sibling expands the component so the check cannot pass on a collapsed node.
+  const mermaidAppearance = 'react_customization-mermaid-appearance--';
+  await page.goto(`${base}?path=/story/${mermaidAppearance}themes-follow-the-scheme`);
+  await page.locator(`#${mermaidAppearance}gantt-uses-the-column-width`).waitFor();
+  assert.equal(
+    await page.locator(`#${mermaidAppearance}measurement-layer-falls-back-to-the-body`).count(),
+    0,
+    'react: a qa story in the public sidebar'
+  );
   for (const framework of ['react', 'vue']) {
     await page.goto(`${base}${framework}/iframe.html?id=${drivenStory}&viewMode=story`);
     await page.locator('#storybook-root [data-highlight-status="error"]').waitFor();
