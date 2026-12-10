@@ -38,7 +38,7 @@ function CodeWithCopy({ children, onCopy }: { children?: React.ReactNode; onCopy
 
 - **Hide interactive UI while streaming** — copy buttons, edit buttons, expand buttons. Mid-stream code is rarely actionable.
 - **Show typing/streaming cursor** at the end of partial content. Import `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css` for the blinking dot and stalled ring. The cursor unmounts when `streaming === false`.
-- **Throttle expensive renders and hold back errors** during streaming — e.g. the Mantine Mermaid block renders at most once every `codeBlock.mermaidIntervalMs`, shows the source until the first successful render, keeps the last good diagram while a truncated source fails to parse, and reports a parse error only after one final render once streaming ends.
+- **Throttle expensive renders and hold back errors** during streaming — e.g. the Mantine Mermaid block renders appended source at most once every `codeBlock.mermaidIntervalMs`, shows the source until the first successful render, keeps the last good diagram while a truncated source fails to parse, and reports a parse error only after one final render once streaming ends.
 - **Defer heavy rehydration** — components that produce side effects (analytics, route prefetch) can skip while content is mutating.
 
 ### What `streaming` does NOT do

@@ -42,7 +42,7 @@ function CodeWithCopy({ children, onCopy }: { children?: React.ReactNode; onCopy
 
 - **在流式输出期间隐藏交互控件**——如复制按钮、编辑按钮、展开折叠按钮。流式输出途中的半截代码通常不具备可操作性。
 - **展示打字机流式光标**——在部分到达的内容末尾展示光标。导入 `@ai-markdown/styles/markdown.css` 或 `@ai-markdown/styles/cursor.css` 即可显示闪烁圆点和停顿时的旋转圆环。光标在 `streaming === false` 时自动卸载。
-- **流式期间节流高开销渲染、暂缓报错**——例如 Mantine 的 Mermaid 代码块最多每隔 `codeBlock.mermaidIntervalMs` 尝试渲染一次；首次渲染成功前显示源码；被截断的源码解析失败时保留上一张成功的图；流式结束后再做一次最终渲染，只有这次失败才显示解析错误。
+- **流式期间节流高开销渲染、暂缓报错**——例如 Mantine 的 Mermaid 代码块在源码持续追加时最多每隔 `codeBlock.mermaidIntervalMs` 渲染一次；首次渲染成功前显示源码；被截断的源码解析失败时保留上一张成功的图；流式结束后再做一次最终渲染，只有这次失败才显示解析错误。
 - **推迟高开销副作用**——产生外部副作用的组件（如埋点上报、路由预加载）可在文本频繁变动时先行跳过。
 
 <span id="what-streaming-does-not-do"></span>
