@@ -8,7 +8,7 @@ interface MarkdownCodeBlockOptions extends MarkdownCodeBlockOptions$1 {
 export declare function createMarkdownCodeBlock(options: MarkdownCodeBlockOptions & {
     mermaidEngine: DiagramEngineLoader$1 | false;
 }): import("vue").DefineComponent<Pick<MarkdownComponentProps, "node">>;
-export { type DiagramEngineLoader, type MarkdownCodeBlockOptions, createOndineLoader, createPeleLoader, preloadDiagramEngine };
+export { type DiagramEngineLoader, type MarkdownCodeBlockOptions, type MarkdownComponentProps, createOndineLoader, createPeleLoader, preloadDiagramEngine };
 
 // Relative declaration: dist/types-chunk.d.ts
 import { Element } from "hast";

@@ -74,7 +74,7 @@ This host defaults to full parsing, suitable for server output. A client can ret
 
 Pipeline trees belong to the session. Clone before render-time mutation, as above. The structural clone does not recursively copy arbitrary nested plugin data. Your converter must map HAST to the framework's element model, forward allowed attributes deliberately and handle SVG namespaces correctly. Custom components are trusted application code; their output is not automatically sanitized again.
 
-A block planner is optional. React uses one with its block cache; Vue converts each frame's whole HAST and relies on its patcher. If adding a cache, stable block keys alone do not establish validity: reference dependencies, positions, URL policy and component identity also matter.
+A block planner is optional. React uses one with its block cache; Vue keys its VNode cache by retained HAST block identity and position. If adding a cache, stable block keys alone do not establish validity: reference dependencies, positions, URL policy and component identity also matter.
 
 ## Add coordination at the host lifecycle boundary
 
@@ -85,6 +85,8 @@ A block planner is optional. React uses one with its block cache; Vue converts e
 | Read references         | Use the shared resolver so late destinations receive sanitization, rebasing and final per-attribute URL policy     |
 | Render footnotes        | Let the last eligible chunk render the aggregate tree; do not mutate registry-owned bodies                         |
 | Switch document/unmount | Unsubscribe and pair every registration with release; release smooth coordinator membership too                    |
+
+To place an unindexed chunk in page order, pass a getter for its current root node as the final argument to `registerChunk` or `allocateSymbol`. A DOM node implements the engine’s exported `ChunkAnchor` interface. Without a usable anchor the registry falls back to registration order.
 
 SSR and hydration must agree before mounted contributions become readable. Do not share mutable sessions or registries across unrelated consumers or server requests. Read [Core and engine contracts](api/core-engine-contracts.md) before implementing this phase; the standalone example intentionally does not implement coordination.
 

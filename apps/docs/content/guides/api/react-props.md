@@ -68,7 +68,7 @@ React component overrides for specific HTML elements. Components receive the con
 
 Type: `AIMarkdownTypographyComponent`. Default: `DefaultTypography`.
 
-Outermost typography wrapper component.
+Outermost typography wrapper. In coordinated documents, attach the supplied `ref` to the element wrapping the content for automatic ordering. See [Custom typography](../custom-typography.md).
 
 ### `ExtraStyles`
 
@@ -84,9 +84,7 @@ Stable id for the _logical markdown document_ this `<AIMarkdown>` is rendering. 
 
 ### `documentIndex`
 
-Type: `number`. Default: mount order.
-
-This chunk's position in the DOCUMENT, for instances sharing a `documentId` under `<AIMarkdownDocuments>`. Cross-chunk state (footnote numbering, which chunk renders the aggregate footer) follows registration order, which defaults to mount order — correct when chunks mount once in document order. Pass a stable ordinal when chunks can mount out of order or remount (a virtualized transcript that unmounts messages scrolled out of view re-registers them at the end when they scroll back). Ignored outside `<AIMarkdownDocuments>`. See [Cross-chunk Coordination](../../reference/react.md#chunks-that-mount-out-of-order-virtualized-lists).
+Optional `number`. Sets this chunk’s position in a coordinated document. By default the registry uses connected DOM order at registration, including for remounted rows. For layouts that need an explicit order, set the index on every chunk. See [Cross-chunk coordination](../../reference/react.md#chunks-that-mount-out-of-order-virtualized-lists).
 
 ### `urlTransform`
 

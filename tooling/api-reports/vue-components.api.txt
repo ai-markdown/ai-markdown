@@ -70,4 +70,4 @@ export interface MarkdownTableOptions {
 }
 export declare function createMarkdownTable(options?: MarkdownTableOptions): DefineComponent<Pick<MarkdownComponentProps, 'node'>>;
 export declare const MarkdownTable: DefineComponent<Pick<MarkdownComponentProps, "node">>;
-export type { LabelsOption, TableLabels };
+export type { LabelsOption, MarkdownComponentProps, TableLabels };

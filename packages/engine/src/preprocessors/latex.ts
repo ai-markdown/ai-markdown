@@ -1833,7 +1833,7 @@ function emitRun(nodes: readonly RunNode[], mask: string): EmittedRun | null {
 function reportRestoreViolation(): void {
   if (process.env.NODE_ENV !== 'production') {
     console.error(
-      '[ai-react-markdown] LaTeX preprocessor: atom restoration violated its invariant (more masks in the output than atoms); the slice was re-processed on the legacy path. This is an engine defect — please report it.'
+      '[ai-markdown] LaTeX preprocessor: atom restoration violated its invariant (more masks in the output than atoms); the slice was re-processed on the legacy path. This is an engine defect — please report it.'
     );
   }
 }

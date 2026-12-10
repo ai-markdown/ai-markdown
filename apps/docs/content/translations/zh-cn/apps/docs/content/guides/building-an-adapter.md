@@ -78,7 +78,7 @@ export function createMarkdownHost(documentId: string, clobberPrefix: string) {
 
 流水线产出的树归会话所有。像上面那样，在渲染阶段修改之前先克隆。结构克隆不会递归复制任意嵌套的插件数据。你的转换器必须把 HAST 映射到框架的元素模型，有意识地转发允许的属性，并正确处理 SVG 命名空间。自定义组件是受信任的应用代码，它们的输出不会自动再清洗一遍。
 
-块规划器是可选的。React 把它和块级缓存配合使用；Vue 转换每一帧的整棵 HAST，依靠自己的 patch 机制。如果要加缓存，仅有稳定的块 key 并不能保证缓存有效：引用依赖、位置、URL 策略和组件身份同样有影响。
+块规划器是可选的。React 把它和块级缓存配合使用；Vue 根据保留的 HAST 块及其位置缓存 VNode。如果要加缓存，仅有稳定的块 key 并不能保证缓存有效：引用依赖、位置、URL 策略和组件身份同样有影响。
 
 <span id="add-coordination-at-the-host-lifecycle-boundary"></span>
 
@@ -91,6 +91,8 @@ export function createMarkdownHost(documentId: string, clobberPrefix: string) {
 | 读取引用      | 使用共享解析器，让晚到的目的地址得到清洗、重定基准和最终的逐属性 URL 策略 |
 | 渲染脚注      | 让最后一个符合条件的 chunk 渲染汇总树；不要修改归注册表所有的正文         |
 | 切换文档/卸载 | 取消订阅，每一次注册都要有配对的释放；平滑协调器的成员身份也要释放        |
+
+要按页面顺序放置未指定索引的分块，请将返回当前根节点的 getter 作为最后一个参数传给 `registerChunk` 或 `allocateSymbol`。DOM 节点实现了 engine 导出的 `ChunkAnchor` 接口。没有可用锚点时，注册表按注册顺序放置分块。
 
 在已挂载的贡献可读之前，SSR 和水合的结果必须一致。不要在互不相关的使用方或服务端请求之间共享可变的会话或注册表。实现这一阶段之前请阅读 [core 与 engine 契约](api/core-engine-contracts.md)；独立示例有意不实现协调。
 

@@ -16,11 +16,33 @@ const browserType = { chromium, firefox, webkit }[browserName];
 assert(browserType, `Unsupported browser: ${browserName}`);
 const require = createRequire(import.meta.url);
 const vueRequire = createRequire(resolve('packages/vue/package.json'));
-const { createSSRApp, h } = vueRequire('vue');
+const { createSSRApp, h, KeepAlive, Suspense } = vueRequire('vue');
 const { renderToString } = vueRequire('@vue/server-renderer');
-const { AIMarkdown } = await import('../packages/vue/dist/index.js');
+const { AIMarkdown, AIMarkdownDocuments } = await import('../packages/vue/dist/index.js');
 const markup = await renderToString(
   createSSRApp({ render: () => h(AIMarkdown, { content: '# Hydration\n\n**bold** $x^2$\n\nlocal[^x]\n\n[^x]: body' }) })
+);
+const lifecycleChunk = (label) =>
+  h(AIMarkdown, {
+    documentId: 'lifecycle',
+    id: 'chunk-' + label,
+    content: `${label}[^${label}]\n\n[^${label}]: note ${label}`,
+  });
+const lifecycleMarkup = await renderToString(
+  createSSRApp({
+    render: () =>
+      h(AIMarkdownDocuments, null, () => [
+        lifecycleChunk('a'),
+        h(Suspense, null, () =>
+          h({
+            async setup() {
+              return () => lifecycleChunk('b');
+            },
+          })
+        ),
+        h(KeepAlive, null, () => h({ render: () => lifecycleChunk('c') })),
+      ]),
+  })
 );
 const { build } = require('esbuild');
 const directory = await mkdtemp(join(tmpdir(), 'aimd-vue-browser-'));
@@ -54,7 +76,7 @@ try {
         ? source
         : req.url === '/style.css'
           ? css
-          : `<link rel="stylesheet" href="/style.css"><div id="hydration">${markup}</div><div id="app"></div><script type="module" src="/bundle.js"></script>`
+          : `<link rel="stylesheet" href="/style.css"><div id="hydration">${markup}</div><div id="lifecycle">${lifecycleMarkup}</div><div id="app"></div><script type="module" src="/bundle.js"></script>`
     );
   });
   await new Promise((resolve, reject) => {
@@ -83,7 +105,7 @@ try {
   // is tolerated, and only while the case runs, so any other engine error
   // during the deep frame still counts as a page error.
   const depthDiagnostic =
-    '[ai-react-markdown] raw HTML nested past the engine depth bound — rendering this frame as plain text:';
+    '[ai-markdown] raw HTML nested past the engine depth bound — rendering this frame as plain text:';
   let expectDegraded = false;
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (msg) => {
@@ -103,6 +125,29 @@ try {
   assert.equal(await page.locator('#reference sup[data-custom="yes"] [data-footnote-ref][data-slot="yes"]').count(), 1);
 
   assert(await page.locator('#hydration .katex').count());
+  const serverMiddle = await page.locator('#chunk-b').elementHandle();
+  await page.evaluate(() => window.vueProbe.resolveMiddle());
+  async function expectLifecycle(order) {
+    await page.waitForFunction((order) => {
+      const refs = [...document.querySelectorAll('#lifecycle [data-footnote-ref]')];
+      const footers = document.querySelectorAll('#lifecycle [data-footnotes]');
+      return (
+        refs.length === order.length &&
+        refs.every((ref, i) => ref.textContent === String(i + 1) && ref.closest('#chunk-' + order[i])) &&
+        footers.length === 1 &&
+        footers[0].closest('#chunk-' + order.at(-1))
+      );
+    }, order);
+  }
+  await expectLifecycle(['a', 'b', 'c']);
+  assert(
+    await serverMiddle.evaluate((node) => node === document.querySelector('#chunk-b')),
+    'middle chunk hydrates in place'
+  );
+  await page.evaluate(() => window.vueProbe.update({ cacheLast: true }));
+  await expectLifecycle(['a', 'b']);
+  await page.evaluate(() => window.vueProbe.update({ cacheLast: false }));
+  await expectLifecycle(['a', 'b', 'c']);
   await page.evaluate(() =>
     window.vueProbe.update({ definition: '[url]: https://example.com/two\n\n[^x]: updated body' })
   );
@@ -128,9 +173,9 @@ try {
   await page.waitForFunction(
     () => document.querySelector('#smooth')?.textContent === 'seed followed by an animated tail 👩‍💻'
   );
-  await page.waitForFunction(() => document.querySelector('#queue-second')?.textContent === 'waiting turn');
+  await page.waitForFunction(() => document.querySelector('#queue-second.aimd-typography-root')?.textContent === '');
   await page.evaluate(() => window.vueProbe.update({ first: 'first chunk', second: 'second chunk', secondDone: true }));
-  assert.equal(await page.locator('#queue-second').innerText(), 'waiting turn');
+  assert.equal(await page.locator('#queue-second').innerText(), '');
   await page.evaluate(() => window.vueProbe.update({ firstDone: true }));
   await page.waitForFunction(() => document.querySelector('#queue-second')?.textContent === 'second chunk');
   await page.waitForFunction(
@@ -207,7 +252,11 @@ try {
       for (let frame = 0; frame < 12; frame++) {
         content += ` frame${frame} 👩‍💻`;
         await page.evaluate((content) => window.vueStress.update({ content, tail: 'queued tail' }), content);
-        assert.equal(await page.locator('#stress-waiting').count(), 1, 'successor waits during sustained append');
+        assert.equal(
+          await page.locator('#stress-tail.aimd-typography-root').textContent(),
+          '',
+          'successor waits during sustained append'
+        );
       }
       if (cycle % 2 === 0) {
         await page.evaluate(() => window.vueStress.update({ streaming: false }));
@@ -265,7 +314,7 @@ try {
   assert.equal(await page.locator('#app .aimd-typography-root').count(), 0);
   assert.deepEqual(errors, []);
   console.log(
-    `Vue ${browserName}: hydration, references, isolation, definition removal, document switch, custom components, smooth drain/turn-taking, cursor layout, deep raw HTML degrade/recovery and unmount PASS`
+    `Vue ${browserName}: hydration, Suspense and KeepAlive document order, references, isolation, definition removal, document switch, custom components, smooth drain/turn-taking, cursor layout, deep raw HTML degrade/recovery and unmount PASS`
   );
 } finally {
   await browser?.close();

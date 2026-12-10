@@ -17,8 +17,8 @@ interface Message {
 function StreamedMessage({ message }: { message: Message }) {
   return (
     <AIMarkdownDocuments>
-      {message.chunks.map((chunk, index) => (
-        <AIMarkdown key={chunk.id} content={chunk.markdown} documentId={message.id} documentIndex={index} />
+      {message.chunks.map((chunk) => (
+        <AIMarkdown key={chunk.id} content={chunk.markdown} documentId={message.id} />
       ))}
     </AIMarkdownDocuments>
   );
@@ -177,7 +177,7 @@ function BacklinkPanel({ documentId, label }: { documentId: string; label: strin
 
 | 字段 / 方法                                         | 返回值类型                                     | 用途说明                                                                                                                                                                              |
 | --------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chunkOrder`                                        | `readonly symbol[]`                            | 按 `documentIndex` 排序的 chunk 标识符列表，挂载顺序作为回退/平局决胜依据                                                                                                             |
+| `chunkOrder`                                        | `readonly symbol[]`                            | 分块标识符。默认按注册时已连接的 DOM 节点顺序排列，显式设置 `documentIndex` 时按其升序排列。                                                                                          |
 | `chunkData`                                         | `ReadonlyMap<symbol, ChunkData>`               | 每个 chunk 贡献的引用/定义/链接映射表                                                                                                                                                 |
 | `labelSet`                                          | `{ footnoteLabels, linkLabels }` (ReadonlySet) | 所有 chunk 中自身定义的标签全集                                                                                                                                                       |
 | `version`                                           | `number`                                       | 单调递增的版本号计数器，每次注册表变更时递增                                                                                                                                          |
@@ -361,11 +361,11 @@ function GrowingMessage({ content, done }: { content: string; done: boolean }) {
 
 ### 进阶变体：多 chunk 结合虚拟化列表
 
-引入虚拟化滚动会改变当前实际挂载的 chunk 集合。`documentIndex` 只能维持**当前已挂载** chunk 的相对顺序；它无法保留已卸载 chunk 的定义、引用或编号。因此，当承载某个定义的 chunk 随滚动离开挂载窗口时，指向它的引用可能会重新变为未解析状态，而全局汇总脚注区则归属于当前已挂载 chunk 中按注册表排序的最后一个 chunk，而非完整数据集的最末项。
+引入虚拟化滚动会改变当前实际挂载的 chunk 集合。注册表只对**当前已挂载**的分块排序，默认使用 DOM 顺序，显式指定 `documentIndex` 时按该索引排序。分块卸载时，其定义、引用和编号也会移除。因此，当承载某个定义的 chunk 随滚动离开挂载窗口时，指向它的引用可能会重新变为未解析状态，而全局汇总脚注区则归属于当前已挂载 chunk 中按注册表排序的最后一个 chunk，而非完整数据集的最末项。
 
 仅在应用生命周期契合上述特征时才使用虚拟化。请尽量保持包含关键定义的 chunk 常驻挂载，或者在全文档必须随时可被跳转导航时保持完整渲染器挂载。仅仅预留一个数字索引并不能弥补已卸载正文的缺失。
 
-对于虚拟列表的一行，渲染器层面的接入契约如下：
+如果虚拟列表的显示顺序与 DOM 顺序不同，请给每行传入它在文档中的序号。
 
 ```tsx
 function DocumentRow({ id, index, markdown }: { id: string; index: number; markdown: string }) {
@@ -375,7 +375,11 @@ function DocumentRow({ id, index, markdown }: { id: string; index: number; markd
 
 外层的虚拟化容器负责管理滚动监听、总高度撑开占位、行绝对定位测量以及稳定的组件 key。请将单个 `<AIMarkdownDocuments>` 放置在所有已挂载行的外层。虚拟行的 React key 应当能够标识逻辑 chunk（即使它发生物理位移）；`documentIndex` 则描述其当前在文档中的位置次序。
 
-默认情况下，注册表顺序取决于挂载顺序。已释放的 chunk 若稍后重新挂载，若没有额外信息，会被直接追加到注册表末尾，从而可能导致其脚注与脚注区跑到文档中间。传入稳定的序号即可解决此乱序问题。带有索引的 chunk 总是排在无索引 chunk 之前；遇到相同索引或无索引时，按挂载时间排序。建议始终提供一致的索引以确保排序完全可控。
+默认按分块注册时已连接的 DOM 节点顺序排列。即使虚拟列表中的行先后乱序挂载，重新挂载的行也会回到页面上的对应位置。
+
+如果各分块所在的 DOM 根节点无法比较先后、只移动带 key 的行而不重新挂载，或注册时排版节点尚不存在，请给**每个分块**设置 `documentIndex`。React 自定义排版没有把 ref 绑定到 DOM 元素（包括使用类组件的情况），或通过 portal、Vue `<Teleport>` 将内容显示在别处时，也应显式指定顺序。
+
+带索引的分块排在所有无索引的分块之前。索引相同时按注册顺序排列。
 
 平滑流式输出的轮流呈现维护自身独立的挂载顺序队列。`documentIndex` **不会**改变平滑打字动画的排队次序；详见[平滑流式输出](smooth-streaming.md#chunks-inserted-out-of-mount-order)。
 
@@ -399,7 +403,7 @@ chunk 的注册与贡献发布属于 Commit 阶段的 Effect。渲染阶段仅�
 
 在服务端，React 的 Effect 不执行。因此每个 chunk 完全按照**独立模式**的语义渲染：本地定义的引用在本地解析，本地脚注标记与其局部的脚注列表保持一致。仅存在于其他 chunk 中的定义此时不可见，对应的引用在服务端输出阶段保持为未解析状态。
 
-客户端首轮渲染从完全相同的空注册表开始，从而严格保证水合一致（Hydration Agreement）。首轮水合渲染完全不读取任何注册表状态，因此即使 chunk 分散在不同的 `<Suspense>` 边界内且某些边界在兄弟节点已完成 Commit 注册后才开始水合，一致性依然成立：晚水合的 chunk 仍然会产生与服务端相同的 HTML 字节，而不是 React 不得不重新生成的已解析引用。水合彻底完成后，Effect 开始执行注册与贡献发布，此时引用会根据文档顺序解析到权威定义，脚注获得全局统一编号，局部脚注区退让给全局汇总脚注区。纯客户端渲染流程遵循相同的两阶段逻辑（省略水合比对）：首帧提交呈现独立模式输出，Effect 运行后立即平滑升级为协调解析后的完整形态。如果服务端生成的 HTML 必须包含跨 chunk 完全解析后的内容，请将完整字符串传给单个渲染器，而不要寄希望于在服务端运行 Effect。
+客户端首轮渲染从完全相同的空注册表开始，从而严格保证水合一致（Hydration Agreement）。首轮水合渲染完全不读取任何注册表状态，因此即使 chunk 分散在不同的 `<Suspense>` 边界内且某些边界在兄弟节点已完成 Commit 注册后才开始水合，一致性依然成立：晚水合的 chunk 仍然会产生与服务端相同的 HTML 字节，而不是 React 不得不重新生成的已解析引用。水合彻底完成后，Effect 开始执行注册与贡献发布，此时引用会根据文档顺序解析到权威定义，脚注获得全局统一编号，局部脚注区退让给全局汇总脚注区。在 React 纯客户端渲染中，引用文本可以立即显示。chunk 注册并提交数据后，渲染器才会生成脚注锚点 ID 和汇总脚注区。这样，即使某个 `<Activity>` 处于隐藏状态，脚注链接仍会指向可见的 chunk。如果服务端生成的 HTML 必须包含跨 chunk 完全解析后的内容，请将完整字符串传给单个渲染器，而不要寄希望于在服务端运行 Effect。
 
 <span id="footguns"></span>
 

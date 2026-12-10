@@ -144,7 +144,7 @@ const components = {
     :content="streamed"
     :streaming="pending"
     :content-preprocessors="preprocessors"
-    :components="components"
+    :custom-components="components"
   />
 </template>
 ```

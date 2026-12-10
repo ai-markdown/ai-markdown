@@ -15,9 +15,15 @@ A fence, table row, emphasis span or formula split across renderer boundaries is
 
 ## Identity, order and isolation
 
-Both adapters export their own `AIMarkdownDocuments`. Put coordinated renderers inside the provider from the same framework and give them the same explicit `documentId`. Automatically generated IDs keep standalone renderers independent. React additionally requires `blockMemo` to remain enabled (its default) for cross-chunk coordination; Vue has no `blockMemo` prop.
+Both adapters export their own `AIMarkdownDocuments`. Put coordinated renderers inside the provider from the same framework and give them the same explicit `documentId`. Automatically generated IDs keep standalone renderers independent. In both frameworks, reference coordination requires a nonempty ID and `blockMemo` enabled (the default).
 
-Use stable component keys. Supply `documentIndex` when your sections can reorder or remount, so reference ordering follows the intended document order. Smooth turn-taking uses registration order, not `documentIndex`.
+Use stable component keys. By default, a chunk takes its place among the connected DOM nodes when it registers. This puts a remounted row back in page order, even in a virtualized list.
+
+Set `documentIndex` on **every chunk** when their DOM roots cannot be compared, when keyed rows move without remounting, or when the typography node is missing at registration. Also supply indices if React custom typography does not attach its ref to a DOM element (including class components), or if a portal or Vue `<Teleport>` displays the content elsewhere.
+
+A chunk with no comparable DOM node is appended when it registers. If only some chunks have usable nodes, registration timing can affect their order. A chunk deactivated and reactivated before its registration is released can also keep its old position. Use explicit indices if that move must take effect.
+
+Only mounted rows contribute to numbering. Scrolling the only definition out of a virtualized window can leave a reference unresolved. Smooth turns follow their own queue in registration order.
 
 Different document IDs and different provider instances remain independent. Changing a section's document ID or unmounting it releases its old registration. Keep a provider scoped to the application area that owns those documents.
 

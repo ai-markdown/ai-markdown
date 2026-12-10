@@ -21,7 +21,7 @@ Shared core owns computation sessions, not React lifecycle. `MarkdownContent` ke
 
 ## Vue adapter
 
-The current stable `@ai-markdown/vue` adapter uses the same pipeline sessions and contribution preparation as React. It does not use the block planner: the plan keys React's per-block render cache, and Vue instead converts each frame's whole HAST to VNodes and lets Vue's patcher diff the result. It keeps AST and registry identities outside deep reactive proxies, selects stable plugin/schema inputs through computed refs, and publishes only after mount. Registry notifications reach a chunk through identity-stable computeds (phantom targets and the resolved facts behind its placeholders), so a publish elsewhere in the document re-parses or re-renders a chunk only when something it waits on or shows has changed. VNode conversion clones HAST before final URL policy; resolved cross-chunk links/images use the shared resolver. SSR and initial hydration do not allocate registries. Vue 3.5 useId supplies stable automatic IDs, and DOM observers belong to the Vue cursor component. See the [Vue reference](../reference/vue.md) and [shared API contracts](api/core-engine-contracts.md).
+The Vue adapter shares pipeline sessions and contribution preparation with React. React uses the block planner to key its render cache. Vue reuses VNodes by retained HAST block identity and position while the render inputs remain valid. It keeps AST and registry identities outside deep reactive proxies, selects stable plugin/schema inputs through computed refs, and publishes only after mount. Registry notifications reach a chunk through identity-stable computeds (phantom targets and the resolved facts behind its placeholders), so a publish elsewhere in the document re-parses or re-renders a chunk only when something it waits on or shows has changed. VNode conversion clones HAST before final URL policy; resolved cross-chunk links/images use the shared resolver. SSR and initial hydration do not allocate registries. Vue 3.5 useId supplies stable automatic IDs, and DOM observers belong to the Vue cursor component. See the [Vue reference](../reference/vue.md) and [shared API contracts](api/core-engine-contracts.md).
 
 ## The React component tree
 
@@ -303,7 +303,7 @@ packages/core/src/                 ← @ai-markdown/core (framework-independent)
 packages/vue/src/                  ← @ai-markdown/vue (Vue 3.5)
 ├── index.ts                       ← components, composables and shared helpers
 ├── AIMarkdown.ts                  ← props and Vue lifecycle
-├── useMarkdownChunk.ts            ← per-chunk session/planner integration
+├── useMarkdownChunk.ts            ← per-chunk parsing and registry contributions
 ├── documents.ts                   ← provider and document scopes
 ├── render.ts                      ← HAST to VNodes, components and slots
 ├── smooth.ts                      ← smooth component and composables

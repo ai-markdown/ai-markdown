@@ -39,6 +39,8 @@ For custom adapters, `collectDefLabels(source, { math: true })` provides the cor
 
 `createRegistry()` returns `RegistryController`. Its read side, `Registry`, exposes versions, readonly index snapshots, global/per-label subscriptions, and resolution selectors. The write side provides paired registration/release and contribution methods. Internal reference counts, subscriber containers, and notification functions do not appear in the public return type.
 
+Both `registerChunk` and `allocateSymbol` accept an optional `anchor: () => ChunkAnchor | null | undefined` after `documentIndex`. The engine exports `ChunkAnchor`, which requires `isConnected` and `compareDocumentPosition(other)`. The registry reads the getter at placement time. Explicit indices take precedence, connected anchors order unindexed chunks by page position, and an unindexed chunk without a usable anchor falls back to registration order.
+
 Every `registerChunk(chunkId, ...)` requires one `releaseSymbol(chunkId)`. A chunk may register again before deferred cleanup, but pairing is still mandatory. `onEmpty` executes in the final-release microtask. A containing map must check that its current entry still points to that registry before deleting it, avoiding removal of a newer instance.
 
 Call receiver-dependent methods as `registry.method()`; wrap or bind them when passing callbacks. Unmount must unsubscribe. Notifications may coalesce changes with no net effect, so consumers read the current snapshot rather than deriving semantics from callback counts. A URL selector alone cannot observe every aggregate-body change.

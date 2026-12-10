@@ -70,7 +70,9 @@ export const ScopedSlots: Story = {
   },
 };
 export const ComponentMapping: Story = {
-  render: () => ({ setup: () => () => h(ThemedMarkdown, { content: QUOTES, components: { blockquote: Quote } }) }),
+  render: () => ({
+    setup: () => () => h(ThemedMarkdown, { content: QUOTES, customComponents: { blockquote: Quote } }),
+  }),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-component="quote"]')).not.toBeNull());
   },
@@ -105,7 +107,7 @@ export const SlotPrecedence: Story = {
     docs: {
       description: {
         story:
-          'With both components.a and an a slot present, the slot renders the link. Remove the slot to fall back to the mapped component, then restore it. Keep forwarding properties and children so hrefs and link labels survive either route.',
+          'With both customComponents.a and an a slot present, the slot renders the link. Remove the slot to fall back to the mapped component, then restore it. Keep forwarding properties and children so hrefs and link labels survive either route.',
       },
     },
   },
@@ -127,7 +129,7 @@ export const SlotPrecedence: Story = {
             ThemedMarkdown,
             {
               content: LINKS.replace('[](https://example.test/c)', '[Example C](https://example.test/c)'),
-              components: { a: ContextLink },
+              customComponents: { a: ContextLink },
             },
             slotEnabled.value
               ? {

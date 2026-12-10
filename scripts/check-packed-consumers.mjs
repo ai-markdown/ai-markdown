@@ -178,6 +178,11 @@ assert.equal(typeof require('@ai-markdown/core').createPipelineSession, 'functio
 const detector = require('@ai-markdown/code-language-detector');
 assert.equal(detector.detectLanguage('fn main() {\\n    let mut total = 0;\\n    println!("{}", total);\\n}').language, detector.CodeLanguage.Rust);
 `;
+// Published Vue adapters through 3.8.1 used the original component-map prop.
+const vueComponentsProp =
+  releaseTag && manifestFor('vue').version.localeCompare('3.8.1', undefined, { numeric: true }) <= 0
+    ? 'components'
+    : 'customComponents';
 const hasComponents = Boolean(manifestFor('react').exports['./components']);
 // Releases up to 3.6.2 declared `node?: Element` on the rich components, which
 // `exactOptionalPropertyTypes` rejects in `customComponents`. Those published
@@ -317,7 +322,7 @@ const wrappedAdapter: I6_CodeHighlightAdapter = {
   highlight: (request) => innerAdapter.highlight(request),
 };
 void wrappedAdapter;
-h(VueMarkdown, { content: '', documentId: maybeId, streaming: maybeFlag, components: { pre: maybeFlag ? VueCode : undefined } });
+h(VueMarkdown, { content: '', documentId: maybeId, streaming: maybeFlag, ${vueComponentsProp}: { pre: maybeFlag ? VueCode : undefined } });
 `;
 const componentsProbe = `
 for (const suffix of ['components', 'components/code', 'components/code/plain', 'components/image', 'components/table']) {
@@ -333,7 +338,7 @@ for (const format of ['esm', 'cjs']) {
   const html = renderToString(React.createElement(adapter.default, { content: markdown, streaming: true, colorScheme: 'dark', customComponents: { pre: rich.MarkdownCodeBlock, img: rich.MarkdownImage, table: rich.MarkdownTable } }));
   assert(html.includes('${hasStyles ? 'data-aimd-color-scheme' : 'data-color-scheme'}="dark"')); assert(html.includes('graph TD;')); assert(html.includes('Copy table')); assert(!html.includes('<dialog')); assert(!html.includes('Preview image'));
   const v = await load('@ai-markdown/vue'); const vr = await load('@ai-markdown/vue/components');
-  const vh = await vueServer.renderToString(Vue.createSSRApp({ render: () => Vue.h(v.AIMarkdown, { content: markdown, components: { pre: vr.MarkdownCodeBlock, img: vr.MarkdownImage, table: vr.MarkdownTable } }) }));
+  const vh = await vueServer.renderToString(Vue.createSSRApp({ render: () => Vue.h(v.AIMarkdown, { content: markdown, ${vueComponentsProp}: { pre: vr.MarkdownCodeBlock, img: vr.MarkdownImage, table: vr.MarkdownTable } }) }));
   assert(vh.includes('graph TD;')); assert(vh.includes('Copy table')); assert(!vh.includes('<dialog'));
   const m = await load('@ai-markdown/react-mantine/components');
   const mantine = await load('@mantine/core');
@@ -388,7 +393,7 @@ createElement(AIMarkdown, { content: '', customComponents: { pre: Code, img: Ima
 const CustomCode = createMarkdownCodeBlock({ renderers: { mermaid: false, custom: (props: CodeRendererInput) => createElement('span', {}, props.code) } });
 createElement(AIMarkdown, { content: '', customComponents: { pre: CustomCode } });
 import { MarkdownCodeBlock as VueCode, MarkdownImage as VueImage, MarkdownTable as VueTable } from '@ai-markdown/vue/components';
-h(VueMarkdown, { content: '', components: { pre: VueCode, img: VueImage, table: VueTable } });
+h(VueMarkdown, { content: '', ${vueComponentsProp}: { pre: VueCode, img: VueImage, table: VueTable } });
 import { MarkdownCodeBlock as MantineCode, MarkdownImage as MantineImage, MarkdownTable as MantineTable } from '@ai-markdown/react-mantine/components';
 createElement(MantineAIMarkdown, { content: '', customComponents: { pre: MantineCode, img: MantineImage, table: MantineTable } });
 `;
@@ -458,7 +463,9 @@ console.log(`Packed ESM/CJS, development, SSR, CSS, plugin, TypeScript and Vue 3
 
 if (process.argv.includes('--browser')) {
   assert(hasComponents, 'Component browser verification requires component exports');
-  execFileSync(process.execPath, [join(root, 'scripts/test-rich-components.mjs'), out], {
+  const browserArgs = [join(root, 'scripts/test-rich-components.mjs'), out];
+  if (vueComponentsProp === 'components') browserArgs.push('--legacy-vue-components');
+  execFileSync(process.execPath, browserArgs, {
     cwd: root,
     stdio: 'inherit',
   });

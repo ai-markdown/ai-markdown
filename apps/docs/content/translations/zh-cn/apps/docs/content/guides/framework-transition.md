@@ -96,7 +96,9 @@ engine、core、react 与 react-mantine 在 `3.0.0-beta.1` 启用了统一版本
 
 [Vue 适配器](../reference/vue.md)现在同样采用相同的准备契约，并提供 VNode 转换、作用域引用、SSR 水合、组件/插槽扩展以及流式 UI。它要求 Vue `^3.5.0`；首个稳定版本为 3.0.0。原有的原型已被归档。稳定契约以及自 beta.1 以来的进阶 API 变更详见 [API 契约](api/core-engine-contracts.md)。
 
-Vue 已纳入发布的稳定统一版本发布之中。功能集成检查覆盖 Chromium、Firefox 与 WebKit；强制垃圾回收生命周期检查仍专属于 Chromium。Nuxt 专用集成以及 KeepAlive/Suspense 组合在对外宣传支持之前，仍需要建立自身的测试覆盖。
+Vue 已纳入发布的稳定统一版本发布之中。功能集成检查覆盖 Chromium、Firefox 与 WebKit；强制垃圾回收生命周期检查仍专属于 Chromium。Nuxt 专用打包仍需单独验证。
+
+React `<Activity>` 与 Vue `<KeepAlive>` 都支持跨分块协调。分块隐藏或被缓存时暂时退出文档，不占脚注编号、不渲染汇总脚注区，并让出平滑流式轮次。再次显示时，分块回到页面上的对应位置。已经轮到的分块从上次显示的位置继续，仍在排队的分块继续等待。Vue 也支持 `<Suspense>`，其中的异步分块在分支就绪后注册。
 
 <span id="documentation-site"></span>
 

@@ -48,7 +48,7 @@ it.each([
           streaming: true,
           streamingCursor: AIMarkdownStreamingCursor,
           contentPreprocessors: preprocessors,
-          ...(rich ? { components: { img: rich } } : {}),
+          ...(rich ? { customComponents: { img: rich } } : {}),
         }),
     });
     app.mount(host);

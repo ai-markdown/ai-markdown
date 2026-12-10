@@ -6,6 +6,34 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+<span id="unreleased-vue-upgrade-notes"></span>
+
+## Unreleased
+
+**Document order and visibility**
+
+- Coordinated chunks now take their place in connected DOM order when they register. Footnote numbering and the aggregate footer follow page order after mount or hydration, including when a middle chunk remounts. Server HTML uses local numbering. Use `documentIndex` on every chunk to specify the order explicitly. Smooth turns still follow queue registration order. See [Documents and references](documents-and-references.md#identity-order-and-isolation).
+- React supports `<Activity>`, and Vue supports `<KeepAlive>` and `<Suspense>`. A hidden or cached chunk leaves the numbering and footer and yields its smooth turn. When shown, it rejoins at its page position. An admitted chunk with unchanged input resumes from its retained progress. A queued chunk continues waiting. A Vue async branch joins when it resolves.
+- The engine exports `ChunkAnchor`. Adapters can pass an optional anchor getter to `registerChunk` and `allocateSymbol` for page order, or omit it to keep unindexed chunks in registration order.
+- React function typography components receive an optional `ref`. Attach it to the element wrapping the content. The default and Mantine wrappers already do this. Development builds warn once per typography component when an unindexed, coordinated chunk registers without a DOM node from the ref. It then falls back to registration order, which can move footnote numbers and the footer after a remount. See [Custom typography](custom-typography.md#the-typography-contract).
+
+**Vue upgrade notes**
+
+- Rename the `components` prop to `customComponents` on both Markdown components. In templates, change `:components` to `:custom-components`.
+- On `AIMarkdownSmoothStream`, rename `pacing` to `smoothPacing` and `coordinate` to `smoothCoordination` (template attributes `smooth-pacing` and `smooth-coordination`). The composables still accept `pacing`. Remove `coordinate` from `useDocumentSmoothStream` inputs. To pace independently, omit `documentId` from its getter.
+- Remove the `#waiting` slot. A queued chunk renders empty and holds its document position. For a custom wrapper, render the composable’s returned `content` and `streaming` directly. The public `pending` ref was removed. While queued, `content` is empty and `streaming` is false. Move any application-owned waiting indicator outside the renderer.
+- Replace template-ref calls to the smooth component’s `flush()` with the `flush` function returned by `useSmoothStream` or `useDocumentSmoothStream`.
+- Standalone `preserveOrphanReferences` now defaults to `true`. Set `:preserve-orphan-references="false"` to keep dropping unreferenced footnotes. Inside a document wrapper, set this policy on the wrapper.
+- Footnote and backreference IDs now start with `${id}-user-content-`, where `id` is the shortened, URL-encoded document ID. Saved fragment links using the old prefix break. Update stored links to the emitted IDs, for example `#answer-user-content-fn-source` for document `answer` and footnote `source`.
+- Nested `AIMarkdownDocuments` wrappers throw in development. Production logs an error and uses the outer wrapper. Use sibling wrappers or distinct document IDs within one wrapper. Footnote IDs come from the document ID, so documents shown on the same page need distinct IDs even in separate wrappers. An empty string or `null` document ID now selects a standalone renderer with a generated ID. Pass the same nonempty string to all chunks that should coordinate.
+
+**Vue rendering and streaming**
+
+- `blockMemo` defaults to `true`. Finished blocks can reuse their VNodes with ordinary `customComponents` maps, even if the map is recreated with the same tag-to-component entries. Scoped element slots and custom `urlTransform` functions can read reactive state and cause the whole chunk to be converted again. Set `:block-memo="false"` to parse and convert every update in full and keep references and footnotes local.
+- Use `smoothWaiting` on the component, or `waiting` in the document composable, to reserve a turn before input arrives. Clear it when input begins or an empty result completes. The document wrapper’s `smoothTurnTaking` defaults to `true`. Set `:smooth-turn-taking="false"` to let its chunks reveal independently.
+- Listen for `smoothDrained` (`@smooth-drained`) or pass `onDrained` to either smooth composable to observe each reveal backlog draining. At runtime, `null` content renders empty and `null` preprocessors select no custom transforms.
+- Development builds warn about unstable configuration references, unsealed or duplicate engine plugins, malformed UTF-16 in a document ID, and queued streams blocked behind a predecessor with no reveal progress. See the [Vue reference](../reference/vue.md#component-props).
+
 ## 3.8.1 — Markdown keeps its wrapping inside chat bubbles
 
 ### 3.8.1

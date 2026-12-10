@@ -219,22 +219,21 @@ export function renderBlocksWithCache(
     }
 
     if (item.kind === 'synthetic') {
-      // Cross-chunk coordination: in coordinated mode (registry AND this chunk's
-      // Symbol registered) the per-chunk local `<section data-footnotes>` is
+      // Cross-chunk coordination: with a live client registry, the per-chunk local `<section data-footnotes>` is
       // replaced by `<AggregateFootnotesIfLast>` mounted at the end of each
       // document's last chunk. Skip the local synthetic to avoid duplicate
       // footers across chunks.
       //
-      // The thisChunkSymbol guard preserves SSR semantics: during
+      // The registry guard preserves SSR semantics: during
       // `renderToStaticMarkup` useEffect doesn't fire, so the chunk hasn't
-      // registered with the registry yet (`thisChunkSymbol` undefined). Falling
+      // registered yet and the renderer withholds the registry. Falling
       // back to the local footer keeps each chunk's defs visible in the static
       // output — and the placeholders fall back to the same standalone facts
       // (local footnote number, own link def) in exactly this state, so the
       // static output of a wrapped chunk is byte-identical to its standalone
       // render (pinned in `byteEquivalence.test.tsx`), which is what users
       // doing SSR-without-hydration expect.
-      if (postOptions.registry && postOptions.thisChunkSymbol) {
+      if (postOptions.registry) {
         continue;
       }
       // Standalone mode (or SSR pre-registration): cache the local section by
@@ -267,9 +266,9 @@ export function renderBlocksWithCache(
     const occ = bucket.length;
 
     // Same coordinated-mode test as the top-level synthetic skip above
-    // (registry + a registered chunk Symbol): under SSR the chunk has not
+    // (live client registry): under SSR the chunk has not
     // registered yet and the local footer is the right output.
-    const stripSection = Boolean(block.containsFootnoteSection && postOptions.registry && postOptions.thisChunkSymbol);
+    const stripSection = Boolean(block.containsFootnoteSection && postOptions.registry);
 
     if (block.hasReference) {
       const useFingerprint =

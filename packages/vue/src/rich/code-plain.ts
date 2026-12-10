@@ -30,6 +30,7 @@ import { useCodeBlock } from './useCodeBlock';
 import { useCodeHighlight } from './useCodeHighlight';
 export { useCodeBlock } from './useCodeBlock';
 export { useCodeHighlight } from './useCodeHighlight';
+export type { MarkdownComponentProps } from './types';
 export type {
   CodeRendererInput,
   CodeBlockOptions,
@@ -57,7 +58,11 @@ const RendererBoundary = defineComponent({
 export function createMarkdownCodeBlock(
   options: MarkdownCodeBlockOptions = {}
 ): DefineComponent<Pick<MarkdownComponentProps, 'node'>> {
-  const renderers = normalizeRenderers(options.renderers ?? {});
+  const registered = normalizeRenderers(options.renderers ?? {});
+  // Disabling the engine shows the source, whatever renderer is registered for the fence.
+  // Normalized again so the map keeps its null prototype: a `constructor` fence must not find an inherited function.
+  const renderers =
+    options.mermaidEngine === false ? normalizeRenderers({ ...registered, mermaid: false as const }) : registered;
   const config = resolveCodeBlockPolicy(options);
   return defineComponent({
     name: 'MarkdownCodeBlock',
@@ -78,7 +83,7 @@ export function createMarkdownCodeBlock(
         code: code.value,
         language: language.value,
         // Another document at the same position is another block, even when its text continues this one.
-        identity: `${markdownDocument.documentId.value}:${props.node?.position?.start.offset ?? ''}`,
+        identity: `${markdownDocument.documentId.value}:${props.node?.position?.start.offset ?? ''}:${language.value}`,
         streaming: state.streaming,
         autoDetect: config.autoDetectUnknownLanguage,
         formatJson: config.formatJson,
@@ -172,7 +177,7 @@ export function createMarkdownCodeBlock(
               highlighted.value
             ),
           ]);
-        const resetKey = `${props.node?.position?.start.offset ?? ''}:${language.value}:${block.value.generation}`;
+        const resetKey = `${input.value.identity}:${block.value.generation}`;
         return h('section', { class: 'aimd-code', 'data-language': language.value, ...themeAttributes(theme) }, [
           h('div', { class: 'aimd-toolbar', role: 'group', 'aria-label': labels.actions }, [
             h('span', detected.value || labels.plainText),

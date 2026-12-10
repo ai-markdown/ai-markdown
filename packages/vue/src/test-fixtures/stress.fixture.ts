@@ -49,14 +49,16 @@ const Instrument = defineComponent({
                   content: state.content,
                   streaming: state.streaming,
                   streamingCursor: AIMarkdownStreamingCursor,
-                  pacing: 'responsive',
+                  smoothPacing: 'responsive',
                 })
               : null,
-            h(
-              AIMarkdownSmoothStream,
-              { id: 'stress-tail', documentId: state.doc, content: state.tail, streaming: false, pacing: 'responsive' },
-              { waiting: () => h('span', { id: 'stress-waiting' }, 'waiting') }
-            ),
+            h(AIMarkdownSmoothStream, {
+              id: 'stress-tail',
+              documentId: state.doc,
+              content: state.tail,
+              streaming: false,
+              smoothPacing: 'responsive',
+            }),
             h(AIMarkdown, { id: 'stress-reference', documentId: state.doc, content: '[link][target]' }),
             h(AIMarkdown, { documentId: state.doc, content: `[target]: https://example.com/${state.doc}` }),
           ])

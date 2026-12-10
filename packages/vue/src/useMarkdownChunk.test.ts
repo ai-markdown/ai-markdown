@@ -474,6 +474,28 @@ describe('a standalone AIMarkdown parses its first frame once', () => {
     expect(parseModes).toEqual([false]);
   });
 
+  test('blockMemo overrides the selected parse mode until re-enabled', async () => {
+    vi.stubGlobal('window', {});
+    reset();
+    const blockMemo = shallowRef(true);
+    const app = host.createApp({
+      render: () =>
+        h(AIMarkdown, { content: '# Prefix\n\ntail', blockMemo: blockMemo.value, incrementalParse: 'conservative' }),
+    });
+    try {
+      app.mount(node());
+      await settle();
+      blockMemo.value = false;
+      await settle();
+      blockMemo.value = true;
+      await settle();
+      expect(parseModes).toEqual(['conservative', false, 'conservative']);
+    } finally {
+      app.unmount();
+      vi.unstubAllGlobals();
+    }
+  });
+
   test('an incrementalParse outside true, false and conservative reaches the session as the default', async () => {
     vi.stubGlobal('window', {});
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -660,7 +682,7 @@ describe('top-level blocks keep their component instances by source offset', () 
     const content = shallowRef('One\n\nTwo');
     const root = node();
     const app = host.createApp({
-      render: () => h(AIMarkdown, { content: content.value, components: { p: P } }),
+      render: () => h(AIMarkdown, { content: content.value, customComponents: { p: P } }),
     });
     const snapshot = () => paragraphs(root).map((p) => [p.props['data-instance'], textOf(p)]);
     try {
@@ -741,8 +763,8 @@ describe('a documentId switch resolves the registry with the prefix', () => {
     // still lack the mark. A mark under one document's prefix next to the
     // other document's destination is the mixed frame this test forbids.
     const consistent = ({ link, mark }: { link: string | undefined; mark: string | undefined }) =>
-      (link === 'https://alpha.example/' && (mark === undefined || mark === '#aimd-alpha-fn-n')) ||
-      (link === 'https://beta.example/' && (mark === undefined || mark === '#aimd-beta-fn-n'));
+      (link === 'https://alpha.example/' && (mark === undefined || mark === '#alpha-user-content-fn-n')) ||
+      (link === 'https://beta.example/' && (mark === undefined || mark === '#beta-user-content-fn-n'));
     const app = host.createApp({
       render: () =>
         h(AIMarkdownDocuments, null, {
@@ -774,7 +796,7 @@ describe('a documentId switch resolves the registry with the prefix', () => {
       app.mount(root);
       await settle();
       record();
-      expect(frames.at(-1)).toEqual({ link: 'https://alpha.example/', mark: '#aimd-alpha-fn-n' });
+      expect(frames.at(-1)).toEqual({ link: 'https://alpha.example/', mark: '#alpha-user-content-fn-n' });
       const before = [...parseCounts];
       frames.length = 0;
       doc.value = 'beta';
@@ -785,7 +807,7 @@ describe('a documentId switch resolves the registry with the prefix', () => {
       expect(parseCounts.map((n, i) => n - before[i])).toEqual([1, 0, 0]);
       expect(frames.length).toBeGreaterThanOrEqual(1);
       expect(frames.filter((frame) => !consistent(frame))).toEqual([]);
-      expect(frames.at(-1)).toEqual({ link: 'https://beta.example/', mark: '#aimd-beta-fn-n' });
+      expect(frames.at(-1)).toEqual({ link: 'https://beta.example/', mark: '#beta-user-content-fn-n' });
       expect(textOf(root)).toContain('Beta body');
     } finally {
       app.unmount();

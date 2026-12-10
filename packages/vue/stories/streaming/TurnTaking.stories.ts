@@ -66,19 +66,15 @@ export const CancelPredecessor: Story = {
                     key: 'first',
                   })
                 : null,
-              h(
-                ThemedSmoothStream,
-                {
-                  content: source.value,
-                  streaming: !started.value,
-                  streamingCursor: AIMarkdownStreamingCursor,
-                  documentId: 'queue',
-                  key: 'second',
-                  'data-successor': '',
-                  pacing: 'responsive',
-                },
-                { waiting: () => h('span', 'Waiting for predecessor') }
-              ),
+              h(ThemedSmoothStream, {
+                content: source.value,
+                streaming: !started.value,
+                streamingCursor: AIMarkdownStreamingCursor,
+                documentId: 'queue',
+                key: 'second',
+                'data-successor': '',
+                smoothPacing: 'responsive',
+              }),
             ],
           }),
         ]);
@@ -87,13 +83,11 @@ export const CancelPredecessor: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Queue successor' }));
-    await waitFor(() => expect(canvas.getByText('Waiting for predecessor')).toBeInTheDocument());
-    expect(canvasElement.querySelector('[data-successor] blockquote')).toBeNull();
+    expect(canvasElement.querySelector('[data-successor].aimd-typography-root')).toBeEmptyDOMElement();
     await userEvent.click(canvas.getByRole('button', { name: 'Unmount predecessor' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-successor] blockquote')).not.toBeNull(), {
       timeout: 10000,
     });
-    await waitFor(() => expect(canvas.queryByText('Waiting for predecessor')).toBeNull());
   },
 };
 export const CompletePredecessor: Story = {
@@ -101,12 +95,10 @@ export const CompletePredecessor: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Queue successor' }));
-    await waitFor(() => expect(canvas.getByText('Waiting for predecessor')).toBeInTheDocument());
-    expect(canvasElement.querySelector('[data-successor] blockquote')).toBeNull();
+    expect(canvasElement.querySelector('[data-successor].aimd-typography-root')).toBeEmptyDOMElement();
     await userEvent.click(canvas.getByRole('button', { name: 'Finish predecessor' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-successor] blockquote')).not.toBeNull(), {
       timeout: 10000,
     });
-    await waitFor(() => expect(canvas.queryByText('Waiting for predecessor')).toBeNull());
   },
 };

@@ -178,7 +178,11 @@ export function FootnoteSupNumber({
       localNumber,
       {
         href: `#${clobberPrefix}fn-${safeId}`,
-        id: `${clobberPrefix}fnref-${safeId}${localSuffix}`,
+        // Unregistered client chunks can be hidden in the DOM alongside the active mark.
+        id:
+          registry && !chunkSym && snapshot !== SERVER_LABEL_SNAPSHOT
+            ? undefined
+            : `${clobberPrefix}fnref-${safeId}${localSuffix}`,
         dataFootnoteRef: '',
         ariaDescribedBy: [`${clobberPrefix}footnote-label`],
       },

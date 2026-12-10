@@ -46,10 +46,10 @@ const surfaces = [
     declaration: 'dist/components/code/independent.d.ts',
   },
   ...['react', 'vue'].flatMap((directory) =>
-    ['code/plain', 'code/independent', 'diagram', 'image', 'table'].map((subpath) => ({
+    ['code', 'code/plain', 'code/independent', 'diagram', 'image', 'table'].map((subpath) => ({
       name: `${directory}-component-${subpath.replace('/', '-')}`,
       directory,
-      entry: `src/rich/${subpath === 'code/plain' ? 'code-plain' : subpath === 'code/independent' ? 'code-independent' : subpath}.${directory === 'react' && subpath !== 'code/independent' ? 'tsx' : 'ts'}`,
+      entry: `src/rich/${subpath.replace('/', '-')}.${directory === 'react' && !['code', 'code/independent'].includes(subpath) ? 'tsx' : 'ts'}`,
       declaration: `dist/components/${subpath}.d.ts`,
     }))
   ),

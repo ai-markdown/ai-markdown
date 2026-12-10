@@ -30,7 +30,16 @@ export {
 export { extractContributions } from './components/extractContributions';
 export type { Contribution, ExtractContributionsOptions } from './components/extractContributions';
 export { createRegistry } from './registry';
-export type { Registry, RegistryController, ChunkData, FootnoteDef, LinkDef, RefKind, RefRecord } from './registry';
+export type {
+  Registry,
+  RegistryController,
+  ChunkAnchor,
+  ChunkData,
+  FootnoteDef,
+  LinkDef,
+  RefKind,
+  RefRecord,
+} from './registry';
 
 // ── M2: pipeline assembly ────────────────────────────────────────────────
 export {

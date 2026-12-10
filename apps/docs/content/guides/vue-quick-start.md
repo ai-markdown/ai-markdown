@@ -27,7 +27,9 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 
 Pass the complete accumulated string as `content`. Your application owns transport framing, cancellation and retries. React and Vue share the default typography and design tokens. The cursor is opt-in in both React and Vue. In Vue, pass `:streaming-cursor="AIMarkdownStreamingCursor"` to show the default indicator while streaming. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them. KaTeX CSS is separate.
 
-Vue uses `components` and named element slots for customization. Nested components can read the theme, streaming state and metadata with setup composables. Nuxt-specific packaging and KeepAlive/Suspense combinations require separate integration coverage.
+Vue uses `customComponents` and named element slots for customization. Nested components can read the theme, streaming state and metadata with setup composables. Nuxt-specific packaging requires separate integration coverage.
+
+Vue supports `<KeepAlive>` and `<Suspense>`. A cached chunk leaves the document, giving up its footnote numbers, the shared footer and its smooth-stream turn. On activation it returns to its page position. A chunk already admitted to the stream resumes from its retained progress. A queued chunk still waits for admission. An async chunk under `<Suspense>` joins in page order when its branch resolves.
 
 ## Choose your next task
 

@@ -293,7 +293,7 @@ describe('dev assertion — a phantom label must never be defined in the chunk i
       advanceIncrementalParse(null, content, { ...options, phantomSuffix: suffixFor(['X'], ['NOTE']) });
       expect(errors).toHaveBeenCalledTimes(1);
       const message = String(errors.mock.calls[0][0]);
-      expect(message).toContain('[ai-react-markdown]');
+      expect(message).toContain('[ai-markdown]');
       expect(message).toContain('X');
       expect(message).toContain('NOTE');
     } finally {

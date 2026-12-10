@@ -40,17 +40,19 @@ interface AIMarkdownProps {
     documentId?: string | undefined;
     documentIndex?: number | undefined;
     streaming?: boolean | undefined;
+    blockMemo?: boolean | undefined;
     incrementalParse?: IncrementalParseMode$1 | undefined;
     preserveOrphanReferences?: boolean | undefined;
     enginePlugins?: readonly AIMarkdownEnginePlugin$1[] | undefined;
     contentPreprocessors?: readonly AIMDContentPreprocessor$1[] | undefined;
     sanitizeSchema?: SanitizeSchema$1 | undefined;
     urlTransform?: UrlTransform$1 | undefined;
-    components?: Readonly<Record<string, Component | undefined>> | undefined;
+    customComponents?: Readonly<Record<string, Component | undefined>> | undefined;
     metadata?: AIMarkdownMetadata;
     streamingCursor?: Component | undefined;
 }
 interface AIMarkdownDocumentsProps {
+    smoothTurnTaking?: boolean | undefined;
     preserveOrphanReferences?: boolean | undefined;
 }
 export declare const DefaultTypography: import("vue").DefineSetupFnComponent<AIMarkdownThemeInfo, {}, {}, AIMarkdownThemeInfo & {}, import("vue").PublicProps>;
@@ -78,6 +80,7 @@ interface SmoothStreamInput {
     content: string;
     streaming?: boolean | undefined;
     pacing?: SmoothStreamPacing$1 | undefined;
+    onDrained?: (() => void) | undefined;
 }
 export declare function useSmoothStream(input: () => SmoothStreamInput): {
     content: import("vue").ComputedRef<string>;
@@ -86,18 +89,17 @@ export declare function useSmoothStream(input: () => SmoothStreamInput): {
 };
 interface DocumentSmoothStreamInput extends SmoothStreamInput {
     documentId?: string | undefined;
-    coordinate?: boolean | undefined;
+    waiting?: boolean | undefined;
 }
 export declare function useDocumentSmoothStream(input: () => DocumentSmoothStreamInput): {
-    pending: import("vue").ComputedRef<boolean>;
     content: import("vue").ComputedRef<string>;
     streaming: import("vue").ComputedRef<boolean>;
     flush: () => void | undefined;
 };
 export declare const AIMarkdownSmoothStream: DefineComponent<AIMarkdownProps & {
-    pacing?: SmoothStreamPacing$1 | undefined;
-    coordinate?: boolean | undefined;
-}, {
-    flush: () => void;
+    smoothPacing?: SmoothStreamPacing$1 | undefined;
+    smoothCoordination?: boolean | null | undefined;
+    smoothWaiting?: boolean | undefined;
+    onSmoothDrained?: (() => void) | undefined;
 }>;
 export { type AIMDContentPreprocessor, type AIMarkdownColorScheme, type AIMarkdownDocumentInfo, type AIMarkdownDocumentsProps, type AIMarkdownEnginePlugin, type AIMarkdownEnginePluginName, type AIMarkdownExtraStylesComponent, type AIMarkdownExtraStylesProps, type AIMarkdownMetadata, type AIMarkdownProps, type AIMarkdownStateCore, type AIMarkdownStreamingCursorProps, type AIMarkdownStreamingIndicatorComponent, type AIMarkdownStreamingIndicatorProps, type AIMarkdownThemeInfo, type AIMarkdownTypographyComponent, type AIMarkdownTypographyProps, type AIMarkdownVariant, CURSOR_ENTRY_ATTRIBUTE, type CursorEntry, type DocumentSmoothStreamInput, type IncrementalParseMode, type MarkdownComponents, type MarkdownElementContext, type MarkdownElementSlot, type RemendPreprocessorOptions, type SanitizeSchema, type SmoothStreamInput, type SmoothStreamPacing, type UrlTransform, createRemendPreprocessor, AIMarkdown as default, defaultEnginePlugins, defaultUrlTransform, definitionList, extendSanitizeSchema, highlight, pangu, preprocessLaTeX, removeComments, smartypants };

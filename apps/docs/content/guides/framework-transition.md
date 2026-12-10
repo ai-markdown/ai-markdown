@@ -82,7 +82,9 @@ Shared-core tests load production/development ESM and CJS in fresh Node processe
 
 The [Vue adapter](../reference/vue.md) now consumes the same preparation contracts and supplies VNode conversion, scoped references, SSR hydration, component/slot extension and streaming UI. It requires Vue `^3.5.0`; its first stable release was 3.0.0. The former prototype is archived. See the [API contracts](api/core-engine-contracts.md) for stable contracts and the advanced API changes since beta.1.
 
-Vue is part of the published stable release train. Functional integration checks cover Chromium, Firefox and WebKit; forced-GC lifecycle checks remain Chromium-specific. Nuxt-specific integration and KeepAlive/Suspense combinations still require their own coverage before being advertised.
+Vue is part of the published stable release train. Functional integration checks cover Chromium, Firefox and WebKit; forced-GC lifecycle checks remain Chromium-specific. Nuxt-specific packaging requires separate verification.
+
+React `<Activity>` and Vue `<KeepAlive>` support coordinated chunks. A hidden or cached chunk leaves the numbering, footer and smooth queue until shown again in its page position. An admitted chunk resumes from its retained progress, while a queued chunk waits for its turn. Vue `<Suspense>` also supports async chunks that register when their branch resolves.
 
 ## Documentation site
 

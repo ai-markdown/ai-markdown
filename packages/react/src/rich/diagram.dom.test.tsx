@@ -12,6 +12,7 @@ afterEach(() => {
   if (root) act(() => root!.unmount());
   root = undefined;
   host?.remove();
+  document.body.style.removeProperty('--pele-accent');
 });
 const input = (load: DiagramInput['load'], resetKey = 'one'): DiagramInput => ({
   load,
@@ -119,11 +120,22 @@ test('native palette overrides win, dark defaults follow input, and cloned SVG r
   const load = createPeleLoader(async () => ({
     render: () => ({ svg: '<svg class="pele"><text>hello</text></svg>' }),
   }));
+  // A page-level override reaches the SVG through inheritance and beats the default.
+  document.body.style.setProperty('--pele-accent', '#abcdef');
   await mount(input(load));
+  expect(host.querySelector('svg')?.style.getPropertyValue('--pele-accent')).toBe('#abcdef');
   expect(host.querySelector('svg')?.style.getPropertyValue('--pele-bg')).toBe('#ffffff');
-  await act(async () => root!.render(<View value={{ ...input(load), colorScheme: 'dark' }} />));
+  // Same element tree as the mount, so the existing diagram updates instead of remounting.
+  await act(async () =>
+    root!.render(
+      <StrictMode>
+        <View value={{ ...input(load), colorScheme: 'dark' }} />
+      </StrictMode>
+    )
+  );
   await settle();
   const svg = host.querySelector('svg')!;
   expect(svg.style.getPropertyValue('--pele-bg')).toBe('#242424');
+  expect(svg.style.getPropertyValue('--pele-accent')).toBe('#abcdef');
   expect((svg.cloneNode(true) as SVGElement).style.getPropertyValue('--pele-fg')).toBe('#eeeeee');
 });

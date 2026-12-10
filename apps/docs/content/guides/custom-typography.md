@@ -8,11 +8,12 @@ A wrapper is part of the renderer's layout contract. It receives resolved theme 
 
 ## The Typography contract
 
-In React the exported type extends `PropsWithChildren`. It supplies `fontSize`, `variant`, `colorScheme`, and `style` in addition to `children`:
+In React the exported type extends `PropsWithChildren`. It supplies `fontSize`, `variant`, `colorScheme`, `style`, and an optional `ref` in addition to `children`:
 
 ```ts
 interface AIMarkdownTypographyProps {
   children?: React.ReactNode;
+  ref?: React.RefCallback<Element>;
   fontSize: string; // resolved (e.g. '0.9375rem')
   variant: AIMarkdownVariant; // 'default' | string
   colorScheme: AIMarkdownColorScheme; // 'light' | 'dark' | string
@@ -22,11 +23,41 @@ interface AIMarkdownTypographyProps {
 
 If your prose uses shared size tokens, merge `style` onto your custom root to set `--aimd-font-size-root` from the instance’s `fontSize`. A typography component can also return `<>{children}</>` and let the host style the prose. Rich components read their own theme from context in either case.
 
+In a coordinated document, React uses the element attached to `ref` to place a chunk when it registers. Standalone renderers and chunks with an explicit `documentIndex` do not need this ref. The default and Mantine typography components already attach it to their roots.
+
+```tsx
+import type { AIMarkdownTypographyComponent } from '@ai-markdown/react';
+
+const Article: AIMarkdownTypographyComponent = ({ children, ref, style }) => (
+  <article ref={ref} style={style}>
+    {children}
+  </article>
+);
+
+const WithToolbar: AIMarkdownTypographyComponent = ({ children, ref, style }) => (
+  <>
+    <header>Answer</header>
+    <div ref={ref} style={style}>
+      {children}
+    </div>
+  </>
+);
+```
+
+1. Prefer the element wrapping the content. An element immediately before the content also works. An element after it can put a nested chunk ahead of its parent.
+2. Keep that element mounted for the lifetime of the chunk. A conditional heading can be missing when the chunk registers.
+3. Choose an element at the content’s actual page position. If the typography portals its content elsewhere, set `documentIndex` on every chunk.
+
+If your shell also needs a ref, merge the refs so both receive the element on mount and are cleaned up on detach. In React 19 a function component can read `ref` as a prop. A ref on a class component points to the instance. Use a function wrapper that attaches the ref to a DOM element around the content, or index every chunk.
+
+In development, React warns once per typography component if a coordinated chunk has no explicit index and its ref provides no DOM node at registration. That chunk falls back to registration order, so after a remount its footnote numbers or footer can move.
+
 ```tsx
 import AIMarkdown, { type AIMarkdownTypographyComponent } from '@ai-markdown/react';
 
-const MyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, colorScheme, style }) => (
+const MyTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, colorScheme, style }) => (
   <div
+    ref={ref}
     className={`my-markdown ${colorScheme}`}
     style={{ fontSize, ...style }} // ← spread style here
   >
@@ -38,6 +69,8 @@ const MyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, color
 ```
 
 `fontSize` is provided as a separate prop (in addition to being inside `style` as `--aimd-font-size-root`) because most consumers want to set `font-size` on the root element directly — and a flat prop is more ergonomic than reading from CSS custom properties at the React level.
+
+Vue uses the component’s own DOM node (the opening marker for a fragment). Custom typography needs no ref. If it uses `<Teleport>` to display the content elsewhere, set `documentIndex` on every chunk.
 
 In Vue, define a single-root component such as `ArticleShell.vue`. Declare the theme props the shell uses (`fontSize`, `variant`, `colorScheme`); the renderer passes only the declared ones, or all three to a functional component without a `props` option. The incoming `class`, `style` and inline `--aimd-font-size-root` fall through to the article. A multi-root shell, or one with `inheritAttrs: false`, binds `$attrs` to its chosen element. Render the whole default slot.
 
@@ -70,10 +103,11 @@ defineProps<AIMarkdownTypographyProps>();
 import type { AIMarkdownTypographyComponent } from '@ai-markdown/react';
 import { useTheme } from 'my-design-system';
 
-const ThemedTypography: AIMarkdownTypographyComponent = ({ children, fontSize, colorScheme, style }) => {
+const ThemedTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, colorScheme, style }) => {
   const theme = useTheme();
   return (
     <div
+      ref={ref}
       style={{
         fontSize,
         fontFamily: theme.fonts.body,
@@ -90,9 +124,11 @@ const ThemedTypography: AIMarkdownTypographyComponent = ({ children, fontSize, c
 ### Inject a Context provider above markdown content
 
 ```tsx
-const ChatContextTypography: AIMarkdownTypographyComponent = ({ children, fontSize, style }) => (
+const ChatContextTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, style }) => (
   <ChatToolbarContext.Provider value={{ showCopyButtons: true }}>
-    <div style={{ fontSize, ...style }}>{children}</div>
+    <div ref={ref} style={{ fontSize, ...style }}>
+      {children}
+    </div>
   </ChatToolbarContext.Provider>
 );
 ```
@@ -102,8 +138,8 @@ Any custom component rendered inside `<AIMarkdown>` can read `ChatToolbarContext
 ### Add ARIA landmarks for screen readers
 
 ```tsx
-const A11yTypography: AIMarkdownTypographyComponent = ({ children, fontSize, style }) => (
-  <article role="article" aria-label="Assistant message" style={{ fontSize, ...style }}>
+const A11yTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, style }) => (
+  <article ref={ref} role="article" aria-label="Assistant message" style={{ fontSize, ...style }}>
     {children}
   </article>
 );
@@ -114,8 +150,10 @@ const A11yTypography: AIMarkdownTypographyComponent = ({ children, fontSize, sty
 When the markdown lives inside a parent grid (e.g. chat messages in a row layout), the default `<div>` wrapper can disrupt grid placement. `display: contents` makes the wrapper transparent to grid layout:
 
 ```tsx
-const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, style }) => (
-  <div style={{ display: 'contents', fontSize, ...style }}>{children}</div>
+const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, style }) => (
+  <div ref={ref} style={{ display: 'contents', fontSize, ...style }}>
+    {children}
+  </div>
 );
 ```
 
@@ -143,8 +181,16 @@ The `DefaultTypography` component exported by `@ai-markdown/react` exposes `vari
 You can ship multiple typography variants by writing one component that emits theme attributes and shipping CSS that targets each:
 
 ```tsx
-const MultiVariantTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
+const MultiVariantTypography: AIMarkdownTypographyComponent = ({
+  children,
+  ref,
+  fontSize,
+  variant,
+  colorScheme,
+  style,
+}) => (
   <div
+    ref={ref}
     className="my-typo"
     data-aimd-variant={variant}
     data-aimd-color-scheme={colorScheme}
@@ -245,11 +291,17 @@ Setting only CSS `font-size` leaves prose rules that read `--aimd-font-size-root
 
 ```tsx
 // ⚠️ Missing the style spread — descendant CSS variables won't apply.
-const Broken: AIMarkdownTypographyComponent = ({ children, fontSize }) => <div style={{ fontSize }}>{children}</div>;
+const Broken: AIMarkdownTypographyComponent = ({ children, ref, fontSize }) => (
+  <div ref={ref} style={{ fontSize }}>
+    {children}
+  </div>
+);
 
 // ✅ Spread style after your own properties (or before — order doesn't matter here).
-const Fixed: AIMarkdownTypographyComponent = ({ children, fontSize, style }) => (
-  <div style={{ fontSize, ...style }}>{children}</div>
+const Fixed: AIMarkdownTypographyComponent = ({ children, ref, fontSize, style }) => (
+  <div ref={ref} style={{ fontSize, ...style }}>
+    {children}
+  </div>
 );
 ```
 
@@ -265,8 +317,10 @@ function App() {
 }
 
 // ✅ Module-scope.
-const MyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, style }) => (
-  <div style={{ fontSize, ...style }}>{children}</div>
+const MyTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, style }) => (
+  <div ref={ref} style={{ fontSize, ...style }}>
+    {children}
+  </div>
 );
 function App() {
   return <AIMarkdown content={c} Typography={MyTypography} />;
@@ -281,8 +335,8 @@ Forward the HTML attributes you intend to expose, not the entire slot-prop objec
 // Avoid forwarding component-only configuration as DOM attributes.
 const Broken: AIMarkdownTypographyComponent = (props) => <div {...props}>{props.children}</div>;
 
-const Explicit: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
-  <div style={{ fontSize, ...style }} data-aimd-variant={variant} data-aimd-color-scheme={colorScheme}>
+const Explicit: AIMarkdownTypographyComponent = ({ children, ref, fontSize, variant, colorScheme, style }) => (
+  <div ref={ref} style={{ fontSize, ...style }} data-aimd-variant={variant} data-aimd-color-scheme={colorScheme}>
     {children}
   </div>
 );
@@ -313,8 +367,16 @@ Typography root
 Use the `aimd-typography-root` class for the default element rules. Set the variant and color-scheme attributes to select shared tokens and forward the inline `style` for the font-size anchor. A custom shell can supply its own element rules. Built-in React and Vue rich components read all three theme values independently from context.
 
 ```tsx
-const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
+const CompatibleTypography: AIMarkdownTypographyComponent = ({
+  children,
+  ref,
+  fontSize,
+  variant,
+  colorScheme,
+  style,
+}) => (
   <article
+    ref={ref}
     className="aimd-typography-root"
     data-aimd-variant={variant}
     data-aimd-color-scheme={colorScheme}

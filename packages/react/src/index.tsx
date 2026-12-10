@@ -21,7 +21,7 @@
 
 'use client';
 
-import { useMemo, useState, memo, type ComponentType } from 'react';
+import { Fragment, useMemo, useState, memo, type ComponentType } from 'react';
 import type { IncrementalParseMode } from '@ai-markdown/core';
 import AIMarkdownProvider, { AIMarkdownMetadataProvider } from './context';
 import { AIMDContentPreprocessor } from '@ai-markdown/engine';
@@ -145,17 +145,9 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    * This chunk's position in the DOCUMENT, when several `<AIMarkdown>`
    * instances share a `documentId` inside `<AIMarkdownDocuments>`.
    *
-   * Cross-chunk state (footnote numbering, which chunk renders the
-   * aggregate footer) follows the order chunks register in. Without this
-   * prop that is MOUNT order, which is correct as long as chunks mount once
-   * in document order — the common case, so the prop is optional and the
-   * default behaviour is unchanged.
-   *
-   * Pass it when chunks can mount out of order or remount: a **virtualized
-   * transcript** that unmounts messages scrolled out of view re-registers
-   * them at the end when they scroll back, which renumbers footnotes and
-   * moves the aggregate footer under whichever chunk registered last. Any
-   * stable per-chunk ordinal works (the message's index in your list).
+   * By default, chunks register in page order using their typography elements.
+   * Set an explicit index on every chunk if those elements are unavailable,
+   * the content is portaled, or mounted chunks can change places.
    *
    * Ignored outside `<AIMarkdownDocuments>` (a standalone document is its
    * own chunk 0).
@@ -386,6 +378,22 @@ const CORE_STABILITY_TABLE: AIMarkdownStabilityTable<CoreStabilizedProps> = {
   metadata: AIMarkdownStabilityPolicy.PASS_THROUGH,
 };
 
+function createTypographyAnchor() {
+  let node: Element | null = null;
+  function getAnchor() {
+    if (!node?.parentNode) node = null;
+    return node;
+  }
+  function setTypographyNode(element: Element | null) {
+    // Suspense detaches refs while the hidden element still anchors its registry slot.
+    if (element === null) queueMicrotask(getAnchor);
+    else
+      node =
+        typeof element.nodeType === 'number' && typeof element.compareDocumentPosition === 'function' ? element : null;
+  }
+  return { getAnchor, setTypographyNode };
+}
+
 /**
  * Root component that preprocesses markdown content and renders it through
  * a configurable remark/rehype pipeline wrapped in typography and style layers.
@@ -468,6 +476,8 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
   );
   const { Typography: TypographySlot, ExtraStyles: ExtraStylesSlot, streamingCursor: StreamingCursor } = stable;
 
+  const { setTypographyNode, getAnchor } = useMemo(createTypographyAnchor, [TypographySlot]);
+
   // Single-point resolution of the engine-consumed fields: explicit prop
   // (`v != null`) over shipped default. Both the internal pipeline props and
   // the behaviors-context payload derive from this one resolution.
@@ -519,11 +529,15 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
         incrementalParse={resolvedEngine.incrementalParse}
         preserveOrphanReferences={resolvedEngine.preserveOrphanReferences}
         enginePlugins={resolvedEngine.enginePlugins}
+        getAnchor={getAnchor}
+        typography={TypographySlot}
         documentIndex={documentIndex}
       />
       {usedStreaming && StreamingCursor ? <StreamingCursor /> : null}
     </>
   );
+
+  const styledBody = ExtraStylesSlot ? <ExtraStylesSlot>{contentBody}</ExtraStylesSlot> : contentBody;
 
   return (
     <AIMarkdownMetadataProvider<TMetadata> metadata={stable.metadata as TMetadata | undefined}>
@@ -537,14 +551,19 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
         incrementalParse={resolvedEngine.incrementalParse}
         preserveOrphanReferences={resolvedEngine.preserveOrphanReferences}
       >
-        <TypographySlot
-          fontSize={usedFontSize}
-          variant={usedVariant}
-          colorScheme={usedColorScheme}
-          style={typographyStyle}
-        >
-          {ExtraStylesSlot ? <ExtraStylesSlot>{contentBody}</ExtraStylesSlot> : contentBody}
-        </TypographySlot>
+        {TypographySlot === Fragment ? (
+          styledBody
+        ) : (
+          <TypographySlot
+            ref={setTypographyNode}
+            fontSize={usedFontSize}
+            variant={usedVariant}
+            colorScheme={usedColorScheme}
+            style={typographyStyle}
+          >
+            {styledBody}
+          </TypographySlot>
+        )}
       </AIMarkdownProvider>
     </AIMarkdownMetadataProvider>
   );

@@ -22,6 +22,8 @@ import {
   createMarkdownImage as createVueImage,
 } from '@ai-markdown/vue/components';
 import '@ai-markdown/styles/components.css';
+declare const VUE_COMPONENTS_PROP: 'customComponents' | 'components';
+
 const sample: string = window.initialSource;
 const custom = createMarkdownCodeBlock({
   renderers: {
@@ -139,7 +141,7 @@ createSSRApp({
       colorScheme: vScheme.value,
       streaming: vStreaming.value,
       documentId: 'vue-rich',
-      components: {
+      [VUE_COMPONENTS_PROP]: {
         ...vComponents,
         pre: vMode.value === 'custom' ? vCustom : vMode.value === 'disabled' ? vDisabled : VueCode,
         img: vMode.value === 'icons' ? customVueImage : VueImage,

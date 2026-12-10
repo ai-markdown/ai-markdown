@@ -75,7 +75,7 @@ export const ReactiveContext: Story = {
                     metadata,
                     streaming,
                     streamingCursor: AIMarkdownStreamingCursor,
-                    components: { a: ContextLink },
+                    customComponents: { a: ContextLink },
                   }),
               }
             ),

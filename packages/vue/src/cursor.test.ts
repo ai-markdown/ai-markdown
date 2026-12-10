@@ -8,7 +8,7 @@
 // `document.createRange` and on which text node.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectIndicator } from '../../../tests/cursor/indicator';
-import { createApp, defineComponent, h, nextTick, type App } from 'vue';
+import { createApp, defineComponent, h, KeepAlive, nextTick, ref, type App } from 'vue';
 import { AIMarkdown, AIMarkdownStreamingCursor, type AIMarkdownStreamingIndicatorProps } from './index';
 
 type Callback = (...args: unknown[]) => void;
@@ -288,7 +288,7 @@ describe('AIMarkdownStreamingCursor', () => {
     expect(frames.size).toBe(0);
     app.unmount();
   });
-  it('coalesces mutation, resize, scroll and window resize signals into one pending frame', () => {
+  it('coalesces resize and scroll signals into one pending frame', () => {
     const { app, root } = mount(() => [h('p', 'hello')]);
     runFrames();
     expect(frames.size).toBe(0);
@@ -298,6 +298,93 @@ describe('AIMarkdownStreamingCursor', () => {
     expect(requestAnimationFrame).toHaveBeenCalledTimes(2);
     expect(frames.size).toBe(1);
     app.unmount();
+  });
+  it('measures content mutations synchronously even with a resize frame pending', () => {
+    const { app, root } = mount(() => [h('p', 'hello')]);
+    const range = vi.spyOn(document, 'createRange');
+    try {
+      observers[0].callback([{ target: root.querySelector('p') }]);
+      expect(range).toHaveBeenCalledTimes(1);
+      observers[1].callback([]);
+      expect(frames.size).toBe(1);
+      runFrames();
+      expect(range).toHaveBeenCalledTimes(2);
+    } finally {
+      app.unmount();
+    }
+  });
+
+  it.each([true, false])('attaches and measures on activation (initial streaming=%s)', async (initial) => {
+    const streaming = ref(initial);
+    const active = ref(true);
+    Object.defineProperty(Range.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => [new DOMRect(1, 2, 8, 20)],
+    });
+    vi.stubGlobal('ResizeObserver', undefined);
+    const View = {
+      render: () =>
+        h(AIMarkdown, { content: 'hello', streaming: streaming.value, streamingCursor: AIMarkdownStreamingCursor }),
+    };
+    const host = document.createElement('div');
+    const app = createApp({ render: () => h(KeepAlive, null, () => (active.value ? h(View) : null)) });
+    app.mount(host);
+    const marker = () => host.querySelector<HTMLElement>('[data-aimd-streaming-cursor]')!;
+    try {
+      runFrames();
+      await nextTick();
+      if (initial) expect(shown(marker())).toBe(true);
+      active.value = false;
+      await nextTick();
+      streaming.value = true;
+      await nextTick();
+      expect(frames.size).toBe(0);
+      expect(observers.length).toBe(initial ? 1 : 0);
+      for (const observer of observers) expect(observer.disconnect).toHaveBeenCalledTimes(1);
+      active.value = true;
+      await nextTick();
+      expect(shown(marker())).toBe(false);
+      runFrames();
+      await nextTick();
+      expect(shown(marker())).toBe(true);
+    } finally {
+      app.unmount();
+    }
+  });
+
+  it('ignores fonts from an ended attachment even after reactivation', async () => {
+    let ready!: () => void;
+    let fonts = new Promise<void>((resolve) => {
+      ready = resolve;
+    });
+    Object.defineProperty(document, 'fonts', { configurable: true, get: () => ({ ready: fonts }) });
+    const active = ref(true);
+    const View = { render: () => h('article', [h('p', 'text'), h(AIMarkdownStreamingCursor)]) };
+    const app = createApp({ render: () => h(KeepAlive, null, () => (active.value ? h(View) : null)) });
+    try {
+      app.mount(document.createElement('div'));
+      const oldReady = ready;
+      active.value = false;
+      await nextTick();
+      fonts = new Promise<void>((resolve) => {
+        ready = resolve;
+      });
+      active.value = true;
+      await nextTick();
+      runFrames();
+      const range = vi.spyOn(document, 'createRange');
+      oldReady();
+      await nextTick();
+      runFrames();
+      expect(range).not.toHaveBeenCalled();
+      ready();
+      await nextTick();
+      runFrames();
+      expect(range).toHaveBeenCalledTimes(1);
+    } finally {
+      app.unmount();
+      Reflect.deleteProperty(document, 'fonts');
+    }
   });
   it('stays hidden and skips measuring while the tail is an invisible definition', () => {
     const { app, marker } = mount(() => [h('p', 'See site.'), tail('invisible-def')]);

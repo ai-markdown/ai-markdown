@@ -107,6 +107,7 @@ export function useImagePreview(options: {
     return () => {
       modal.removeEventListener('wheel', block);
       modal.removeEventListener('touchmove', block);
+      if (modal.open) modal.close();
       release();
       onClosed.current();
     };
@@ -141,7 +142,14 @@ export function useImagePreview(options: {
     img.addEventListener('wheel', onWheel, { passive: false });
     return () => img.removeEventListener('wheel', onWheel);
   }, [controller, rendered, item?.src, current]);
-  useEffect(() => () => controller.dispose(), [controller]);
+  // Unmounted, or hidden by an Activity: the preview goes with its image, at once and without reporting a close.
+  useLayoutEffect(
+    () => () => {
+      controller.dispose();
+      setState(controller.state());
+    },
+    [controller]
+  );
 
   const button = (name: ImageActionIconName, className: string, disabled = false) => (
     <button

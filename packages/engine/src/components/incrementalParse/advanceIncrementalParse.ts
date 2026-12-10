@@ -145,7 +145,7 @@ function reportPhantomDefinedLocally(checkpoint: FreezeScanCheckpoint, options: 
   }
   if (collisions.length > 0) {
     console.error(
-      `[ai-react-markdown] incremental parse: phantom label(s) ${collisions.join(', ')} are also defined in the ` +
+      `[ai-markdown] incremental parse: phantom label(s) ${collisions.join(', ')} are also defined in the ` +
         'chunk itself. Phantom label sets are excluded from the engine deps key on the premise that a phantom is ' +
         'never locally defined; a frozen prefix may now carry a handler verdict the suffix can change. This is a ' +
         'coordination defect (the own-label subtraction in coordinationPreparation) — please report it.'

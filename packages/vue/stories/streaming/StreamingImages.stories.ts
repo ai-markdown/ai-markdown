@@ -77,13 +77,13 @@ const Image = defineComponent({
         : h('img', attrs),
 });
 export const CustomImage: Story = {
-  args: { components: { img: Image } },
+  args: { customComponents: { img: Image } },
   play: ({ canvasElement }) => {
     expect(within(canvasElement).getByRole('status')).toHaveTextContent('AI 正在画图');
     expect(canvasElement.querySelector('img')).toBeNull();
   },
 };
 export const CustomImageComplete: Story = {
-  args: { components: { img: Image }, content: COMPLETED_IMAGE, streaming: false },
+  args: { customComponents: { img: Image }, content: COMPLETED_IMAGE, streaming: false },
   play: ({ canvasElement }) => checkCompletedImage(canvasElement),
 };

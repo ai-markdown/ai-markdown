@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 const require = createRequire(import.meta.url);
 const { build } = require('esbuild');
 const consumer = resolve(process.argv[2]);
+const vueComponentsProp = process.argv.includes('--legacy-vue-components') ? 'components' : 'customComponents';
 const fixture = readFileSync(new URL('./fixtures/rich-components.tsx', import.meta.url), 'utf8');
 const result = await build({
   stdin: { contents: fixture, resolveDir: consumer, loader: 'tsx', sourcefile: 'rich-components.tsx' },
@@ -18,7 +19,7 @@ const result = await build({
   format: 'esm',
   platform: 'browser',
   jsx: 'automatic',
-  define: { 'process.env.NODE_ENV': '"development"' },
+  define: { 'process.env.NODE_ENV': '"development"', VUE_COMPONENTS_PROP: JSON.stringify(vueComponentsProp) },
   metafile: true,
 });
 // The browser must exercise installed tarballs, never workspace source.
@@ -58,7 +59,7 @@ import * as R from '@ai-markdown/react/components'; import * as V from '@ai-mark
 const content = ${JSON.stringify(sample)};
 const components = { pre: R.MarkdownCodeBlock, img: R.MarkdownImage, table: R.MarkdownTable, td: ({ node, children, ...props }) => React.createElement('td', props, children, React.createElement('span', { 'data-ui': true }, 'UI-only')) };
 const vc = { pre: V.MarkdownCodeBlock, img: V.MarkdownImage, table: V.MarkdownTable, td: defineComponent({ setup: (_, { attrs, slots }) => () => h('td', attrs, [slots.default?.(), h('span', { 'data-ui': '' }, 'UI-only')]) }) };
-process.stdout.write(JSON.stringify({ react: renderToString(React.createElement(AIMarkdown, { content, documentId: 'react-rich', customComponents: components })), vue: await renderVue(createSSRApp({ render: () => h(VueMarkdown, { content, documentId: 'vue-rich', components: vc }) })) }));
+process.stdout.write(JSON.stringify({ react: renderToString(React.createElement(AIMarkdown, { content, documentId: 'react-rich', customComponents: components })), vue: await renderVue(createSSRApp({ render: () => h(VueMarkdown, { content, documentId: 'vue-rich', [${JSON.stringify(vueComponentsProp)}]: vc }) })) }));
 `,
     ],
     { cwd: consumer, encoding: 'utf8' }

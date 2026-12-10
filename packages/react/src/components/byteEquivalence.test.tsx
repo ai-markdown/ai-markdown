@@ -29,7 +29,7 @@ import { describe, test, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import Markdown from './markdown';
 import AIMarkdownContent from './MarkdownContent';
-import AIMarkdown from '../index';
+import AIMarkdown, { DefaultTypography } from '../index';
 import { AIMarkdownDocuments } from './AIMarkdownDocuments';
 import AIMarkdownProvider from '../context';
 import remarkGfm from 'remark-gfm';
@@ -432,6 +432,8 @@ function renderNew(md: string, config: PluginConfig, blockMemo = true, increment
       incrementalParse={incrementalParse}
     >
       <AIMarkdownContent
+        getAnchor={() => null}
+        typography={DefaultTypography}
         content={md}
         blockMemo={blockMemo}
         incrementalParse={incrementalParse}

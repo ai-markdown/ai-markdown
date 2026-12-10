@@ -6,16 +6,16 @@
 
 ## 按需求选择配置
 
-| 你想做什么             | 使用什么配置                                                | 对应指南                                                                                                             |
-| ---------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| 展示持续返回的文本     | 更新累积的 `content`，用生成端状态驱动 `streaming`          | [流式输入](streaming-input.md)                                                                                       |
-| 平滑展示突发到达的文本 | 使用对应框架的平滑组件、Hook 或组合式函数                   | [React](smooth-streaming.md) · [Vue](vue-streaming.md)                                                               |
-| 选择可选的语法转换     | `enginePlugins`                                             | [Markdown 功能](markdown-features.md#selectable-engine-plugins)                                                      |
-| 解析前整理源文本       | `contentPreprocessors`                                      | [内容预处理](content-preprocessors.md)                                                                               |
-| 替换链接、代码块等元素 | React 的 `customComponents`；Vue 的 `components` 或具名插槽 | [React](custom-components.md) · [Vue](vue-customization.md)                                                          |
-| 调整字体、间距和颜色   | React 与 Vue 排版及 CSS 变量；Mantine 主题                  | [React](custom-typography.md) · [Vue](vue-customization.md) · [Mantine](../reference/react-mantine.md#configuration) |
-| 控制允许的 HTML 与 URL | `sanitizeSchema` 和 `urlTransform`                          | [链接与 HTML 安全](url-sanitization.md)                                                                              |
-| 在文档各区块间共享引用 | `AIMarkdownDocuments` 与明确的文档 id                       | [文档与引用](documents-and-references.md)                                                                            |
+| 你想做什么             | 使用什么配置                                                      | 对应指南                                                                                                             |
+| ---------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 展示持续返回的文本     | 更新累积的 `content`，用生成端状态驱动 `streaming`                | [流式输入](streaming-input.md)                                                                                       |
+| 平滑展示突发到达的文本 | 使用对应框架的平滑组件、Hook 或组合式函数                         | [React](smooth-streaming.md) · [Vue](vue-streaming.md)                                                               |
+| 选择可选的语法转换     | `enginePlugins`                                                   | [Markdown 功能](markdown-features.md#selectable-engine-plugins)                                                      |
+| 解析前整理源文本       | `contentPreprocessors`                                            | [内容预处理](content-preprocessors.md)                                                                               |
+| 替换链接、代码块等元素 | React 的 `customComponents`；Vue 的 `customComponents` 或具名插槽 | [React](custom-components.md) · [Vue](vue-customization.md)                                                          |
+| 调整字体、间距和颜色   | React 与 Vue 排版及 CSS 变量；Mantine 主题                        | [React](custom-typography.md) · [Vue](vue-customization.md) · [Mantine](../reference/react-mantine.md#configuration) |
+| 控制允许的 HTML 与 URL | `sanitizeSchema` 和 `urlTransform`                                | [链接与 HTML 安全](url-sanitization.md)                                                                              |
+| 在文档各区块间共享引用 | `AIMarkdownDocuments` 与明确的文档 id                             | [文档与引用](documents-and-references.md)                                                                            |
 
 <span id="know-what-is-enabled"></span>
 

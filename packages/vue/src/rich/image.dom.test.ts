@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, h, nextTick, ref, type App, type VNode } from 'vue';
+import { KeepAlive, createApp, h, nextTick, ref, type App, type Slots, type VNode } from 'vue';
 import { AIMarkdown, createRemendPreprocessor } from '../index';
 import { AIMarkdownDocuments } from '../documents';
 import { MarkdownImage, createMarkdownImage } from './image';
@@ -24,9 +24,9 @@ afterEach(() => {
 });
 
 const one = (name: string) => `![${name}](https://example.test/p/${name}.png)`;
-const components = { img: MarkdownImage };
+const customComponents = { img: MarkdownImage };
 const markdown = (content: string, props: Record<string, unknown> = {}) =>
-  h(AIMarkdown, { content, components, ...props });
+  h(AIMarkdown, { content, customComponents, ...props });
 
 const show = async (render: () => VNode | VNode[]) => {
   const scope = (container = document.createElement('div'));
@@ -63,7 +63,12 @@ test('renders the configured generating label and icon before loading the comple
   const content = ref('Diagram ![arch](/diagram');
   const contentPreprocessors = [createRemendPreprocessor()];
   const { scope, settle } = await show(() =>
-    markdown(content.value, { colorScheme: scheme.value, streaming: true, contentPreprocessors, components: { img } })
+    markdown(content.value, {
+      colorScheme: scheme.value,
+      streaming: true,
+      contentPreprocessors,
+      customComponents: { img },
+    })
   );
   // The chip is a themed root of its own, not an image box.
   const chip = scope.querySelector('.aimd-image-generating');
@@ -108,8 +113,57 @@ describe('image groups', () => {
     expect(kinds(scope)).toEqual(['preview', 'preview', 'preview', 'preview']);
   });
 
+  test('a custom typography root needs no marker to group its images', async () => {
+    const Plain = (_: unknown, { slots }: { slots: Slots }) => h('article', null, slots.default?.());
+    const { scope } = await show(() => markdown(`${one('a')}\n\n${one('b')}`, { typography: Plain }));
+    expect(scope.querySelector('article')).not.toBeNull();
+    expect(scope.querySelector('.aimd-typography-root')).toBeNull();
+    expect(kinds(scope)).toEqual(['gallery', 'gallery']);
+  });
+
   test('images of one renderer form a gallery', async () => {
     const { scope } = await show(() => markdown(`${one('a')}\n\n${one('b')}`));
+    expect(kinds(scope)).toEqual(['gallery', 'gallery']);
+  });
+
+  test('an image streamed into a cached view checks its link ancestor on activation', async () => {
+    const active = ref(true);
+    const content = ref('');
+    const View = { render: () => markdown(content.value, { streaming: true }) };
+    const { scope, settle } = await show(() =>
+      h('div', { role: 'link' }, [h(KeepAlive, null, () => (active.value ? h(View) : null))])
+    );
+    const view = scope.querySelector('.aimd-typography-root')!;
+    active.value = false;
+    await nextTick();
+    content.value = one('cached');
+    await nextTick();
+    expect(view.isConnected).toBe(false);
+    expect(view.querySelector('img')).not.toBeNull();
+    active.value = true;
+    await settle();
+    expect(scope.querySelector('[role="link"] .aimd-image')?.getAttribute('data-status')).toBe('ready');
+    expect(scope.querySelector('[role="link"] button.aimd-image-trigger:enabled')).toBeNull();
+    scope.querySelector('[role="link"]')!.removeAttribute('role');
+    await settle();
+    expect(scope.querySelector('button.aimd-image-trigger:enabled')).not.toBeNull();
+  });
+
+  test('a ready image leaves the gallery while cached and rejoins on activation', async () => {
+    const active = ref(true);
+    const Cached = { render: () => markdown(one('b'), { documentId: 'doc' }) };
+    const { scope, settle } = await show(() =>
+      h(AIMarkdownDocuments, null, () => [
+        markdown(one('a'), { documentId: 'doc' }),
+        h(KeepAlive, null, () => (active.value ? h(Cached) : null)),
+      ])
+    );
+    expect(kinds(scope)).toEqual(['gallery', 'gallery']);
+    active.value = false;
+    await settle();
+    expect(kinds(scope)).toEqual(['preview']);
+    active.value = true;
+    await settle();
     expect(kinds(scope)).toEqual(['gallery', 'gallery']);
   });
 
@@ -134,10 +188,10 @@ describe('image groups', () => {
     const Single = createMarkdownImage({ group: false });
     const Album = createMarkdownImage({ group: '[data-album]' });
     const { scope } = await show(() => [
-      markdown(`${one('a')}\n\n${one('b')}`, { components: { img: Single } }),
+      markdown(`${one('a')}\n\n${one('b')}`, { customComponents: { img: Single } }),
       h('div', { 'data-album': '' }, [
-        markdown(one('c'), { components: { img: Album } }),
-        markdown(one('d'), { components: { img: Album } }),
+        markdown(one('c'), { customComponents: { img: Album } }),
+        markdown(one('d'), { customComponents: { img: Album } }),
       ]),
     ]);
     expect(kinds(scope)).toEqual(['preview', 'preview', 'gallery', 'gallery']);
@@ -294,7 +348,9 @@ describe('preview dialog', () => {
         onTransform: ({ transform, action }) => log.push(`${action}:${transform.scale}`),
       },
     });
-    const { scope } = await show(() => markdown([one('a'), one('b')].join('\n\n'), { components: { img: Image } }));
+    const { scope } = await show(() =>
+      markdown([one('a'), one('b')].join('\n\n'), { customComponents: { img: Image } })
+    );
     await open(scope, 0);
     expect(log).toEqual(['open:true:0', 'after:true']);
     // Not movable: no grab cursor class, and a press starts nothing.
@@ -331,6 +387,30 @@ describe('preview dialog', () => {
     expect(document.documentElement.style.overflow).toBe('scroll');
     expect(document.body.style.overflow).toBe('');
     document.documentElement.style.overflow = '';
+  });
+
+  test('a KeepAlive that caches the page takes the open preview away with it, and it opens again on return', async () => {
+    const onOpenChange = vi.fn();
+    const img = createMarkdownImage({ preview: { onOpenChange } });
+    const page = ref(true);
+    const Page = { name: 'Page', render: () => markdown(three, { customComponents: { img } }) };
+    const { scope, settle } = await show(() => h(KeepAlive, null, { default: () => (page.value ? h(Page) : null) }));
+    await open(scope, 1);
+    expect(dialog()?.open).toBe(true);
+    onOpenChange.mockClear();
+    page.value = false;
+    await nextTick();
+    expect(dialog()).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+    expect(document.documentElement.style.overflow).toBe('');
+    // Leaving the page is not the user closing the preview.
+    expect(onOpenChange).not.toHaveBeenCalled();
+    page.value = true;
+    await settle();
+    expect(dialog()).toBeNull();
+    await open(scope, 0);
+    expect(dialog()?.open).toBe(true);
+    expect(counter()).toBe('1 / 3');
   });
 
   test('the preview closes when the source of its image changes', async () => {

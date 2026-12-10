@@ -1,25 +1,21 @@
 // @vitest-environment jsdom
 //
-// AIMarkdownSmoothStream mounted under fake timers: the revealed prefix is
-// always a prefix of the source, never shrinks, drains once streaming
-// ends, is revealed at once by `flush()`, and a pacing switch mid-stream
-// keeps all of that. The controller runs on `performance.now` and
-// `requestAnimationFrame`, so both are faked and the clock is stepped a
-// frame at a time.
+// Step the controller clock and animation frames together to observe the revealed prefix and drain events.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp, h, nextTick, reactive, type App } from 'vue';
+import { createApp, h, KeepAlive, nextTick, reactive, type App } from 'vue';
 import type { SmoothStreamPacing } from '@ai-markdown/engine';
-import { AIMarkdownSmoothStream, useDocumentSmoothStream } from './smooth';
+import { AIMarkdownSmoothStream, useDocumentSmoothStream, useSmoothStream } from './smooth';
+import { AIMarkdown } from './AIMarkdown';
 import { AIMarkdownDocuments } from './documents';
 
 interface State {
   content: string;
   streaming: boolean;
   pacing: SmoothStreamPacing;
+  onSmoothDrained?: () => void;
 }
 let app: App | undefined;
 let host: HTMLElement;
-let exposed: { flush: () => void } | null = null;
 
 beforeEach(() => {
   vi.useFakeTimers({
@@ -52,13 +48,10 @@ function mount(state: State) {
       h(AIMarkdownSmoothStream, {
         content: state.content,
         streaming: state.streaming,
-        pacing: state.pacing,
-        coordinate: false,
+        smoothPacing: state.pacing,
+        onSmoothDrained: state.onSmoothDrained,
         streamingCursor: StreamingProbe,
         enginePlugins: [],
-        ref: (instance) => {
-          exposed = instance as { flush: () => void } | null;
-        },
       }),
   });
   app.mount(host);
@@ -66,7 +59,7 @@ function mount(state: State) {
 /** Text the reader sees. Plain words render as one paragraph, so the text
  * is the revealed prefix plus the block separator newline. */
 const visible = () => (host.querySelector('.aimd-typography-root')?.textContent ?? '').replace(/\n$/, '');
-const streaming = () => host.querySelector('[data-streaming]') !== null;
+const streaming = () => host.querySelector('.aimd-typography-root [data-streaming]') !== null;
 
 /** Advance one 16 ms frame and let Vue commit. */
 async function frame() {
@@ -116,6 +109,211 @@ describe('AIMarkdownSmoothStream', () => {
     }
     expect(host.querySelector('#second')!.textContent).toBe(state.second.content);
   });
+  it('yields its turn while cached and resumes its prefix while the successor is still revealing', async () => {
+    const state = reactive({ active: true, a: '', b: '' });
+    const props = { documentId: 'doc', streaming: true, streamingCursor: StreamingProbe, enginePlugins: [] };
+    const A = { render: () => h(AIMarkdownSmoothStream, { ...props, id: 'a', content: state.a }) };
+    app = createApp({
+      render: () =>
+        h(AIMarkdownDocuments, null, () => [
+          h(KeepAlive, null, () => (state.active ? h(A) : null)),
+          h(AIMarkdownSmoothStream, { ...props, id: 'b', content: state.b }),
+        ]),
+    });
+    app.mount(host);
+    await nextTick();
+    state.a = words(80);
+    state.b = words(60);
+    await nextTick();
+    const a = host.querySelector('#a.aimd-typography-root')!;
+    for (let i = 0; i < 100 && !a.textContent; i++) await frame();
+    const prefix = a.textContent!;
+    expect(prefix.length).toBeGreaterThan(0);
+    expect(prefix.length).toBeLessThan(state.a.length);
+    expect(host.querySelector('#b.aimd-typography-root')?.textContent).toBe('');
+    expect(host.querySelector('#b [data-streaming]')).toBeNull();
+    state.active = false;
+    await nextTick();
+    for (let i = 0; i < 100 && !host.querySelector('#b.aimd-typography-root')?.textContent; i++) await frame();
+    expect(host.querySelector('#b.aimd-typography-root')!.textContent!.length).toBeGreaterThan(0);
+    expect(a.textContent).toBe(prefix);
+    state.active = true;
+    await nextTick();
+    expect(host.querySelector('#a.aimd-typography-root')).toBe(a);
+    expect(a.textContent).toBe(prefix);
+    expect(a.querySelector('[data-streaming]')).toBeTruthy();
+    const before = host.querySelector('#b.aimd-typography-root')!.textContent!;
+    for (let i = 0; i < 30; i++) await frame();
+    expect(host.querySelector('#b.aimd-typography-root')!.textContent!.length).toBeGreaterThan(before.length);
+    expect(a.textContent!.startsWith(prefix)).toBe(true);
+    expect(a.textContent!.length).toBeGreaterThan(prefix.length);
+  });
+
+  it.each([false, true])(
+    'queues a fresh empty chunk behind a predecessor returning in the same flush (nested=%s)',
+    async (nested) => {
+      const state = reactive({ active: true, fresh: false, producing: true, a: '', b: '' });
+      const A = {
+        render: () =>
+          h(AIMarkdownSmoothStream, { id: 'a', documentId: 'doc', content: state.a, streaming: state.producing }),
+      };
+      const cached = () => h(KeepAlive, null, () => (state.active ? h(A) : null));
+      const Child = { render: cached };
+      app = createApp({
+        render: () =>
+          h(AIMarkdownDocuments, null, () => [
+            nested ? h(Child) : cached(),
+            state.fresh && h(AIMarkdownSmoothStream, { id: 'b', documentId: 'doc', content: state.b }),
+          ]),
+      });
+      app.mount(host);
+      state.a = words(50);
+      await nextTick();
+      await frame();
+      expect(host.querySelector('#a')!.textContent.length).toBeGreaterThan(0);
+      expect(host.querySelector('#a')!.textContent.length).toBeLessThan(state.a.length);
+      state.active = false;
+      await nextTick();
+      state.active = true;
+      state.fresh = true;
+      await nextTick();
+      state.b = 'fresh text';
+      await nextTick();
+      await frame();
+      expect(host.querySelector('#b')!.textContent).toBe('');
+      state.producing = false;
+      await nextTick();
+      for (let i = 0; i < 200 && host.querySelector('#b')!.textContent !== state.b; i++) {
+        await frame();
+        if (host.querySelector('#a')!.textContent !== state.a) expect(host.querySelector('#b')!.textContent).toBe('');
+      }
+      expect(host.querySelector('#b')!.textContent).toBe(state.b);
+    }
+  );
+
+  it('restores a cached pair in page order until the streaming predecessor drains', async () => {
+    const state = reactive({ active: true, producing: true, a: '', b: '' });
+    const View = {
+      render: () => [
+        h(AIMarkdownSmoothStream, { documentId: 'doc', id: 'a', content: state.a, streaming: state.producing }),
+        h(AIMarkdownSmoothStream, { documentId: 'doc', id: 'b', content: state.b }),
+      ],
+    };
+    app = createApp({
+      render: () => h(AIMarkdownDocuments, null, () => h(KeepAlive, null, () => (state.active ? h(View) : null))),
+    });
+    app.mount(host);
+    state.a = words(30);
+    state.b = words(20);
+    await nextTick();
+    await frame();
+    expect(host.querySelector('#a')!.textContent.length).toBeGreaterThan(0);
+    expect(host.querySelector('#b')!.textContent).toBe('');
+    state.active = false;
+    await nextTick();
+    state.active = true;
+    await nextTick();
+    await frame();
+    expect(host.querySelector('#b')!.textContent).toBe('');
+    state.producing = false;
+    await nextTick();
+    for (let i = 0; i < 100 && host.querySelector('#b')!.textContent !== state.b; i++) {
+      await frame();
+      if (host.querySelector('#a')!.textContent !== state.a) expect(host.querySelector('#b')!.textContent).toBe('');
+    }
+    expect(host.querySelector('#b')!.textContent).toBe(state.b);
+  });
+
+  it('skips preprocessors on a queued chunk until its turn', async () => {
+    const state = reactive({ waiting: true, content: '' });
+    const prefix = vi.fn((source: string) => 'prefix ' + source);
+    const contentPreprocessors = [prefix];
+    app = createApp({
+      render: () =>
+        h(AIMarkdownDocuments, null, () => [
+          h(AIMarkdownSmoothStream, { documentId: 'doc', content: '', smoothWaiting: state.waiting }),
+          h(AIMarkdownSmoothStream, { documentId: 'doc', content: state.content, contentPreprocessors }),
+        ]),
+    });
+    app.mount(host);
+    state.content = 'ready';
+    await nextTick();
+    expect(host.textContent).toBe('');
+    expect(prefix).not.toHaveBeenCalled();
+    state.waiting = false;
+    await nextTick();
+    for (let i = 0; i < 100 && host.textContent !== 'prefix ready'; i++) await frame();
+    expect(host.textContent).toBe('prefix ready');
+  });
+
+  it('keeps a cached successor waiting after reactivation until its predecessor finishes', async () => {
+    const state = reactive({ active: true, producing: true, content: '' });
+    const B = {
+      render: () => h(AIMarkdownSmoothStream, { id: 'b', documentId: 'doc', content: state.content, streaming: false }),
+    };
+    app = createApp({
+      render: () =>
+        h(AIMarkdownDocuments, null, () => [
+          h(AIMarkdownSmoothStream, { documentId: 'doc', content: '', streaming: state.producing }),
+          h(KeepAlive, null, () => (state.active ? h(B) : null)),
+        ]),
+    });
+    app.mount(host);
+    await nextTick();
+    expect(host.querySelector('#b.aimd-typography-root')?.textContent).toBe('');
+    state.active = false;
+    await nextTick();
+    state.content = words(10);
+    await nextTick();
+    state.active = true;
+    await nextTick();
+    await frame();
+    expect(host.querySelector('#b.aimd-typography-root')?.textContent).toBe('');
+    state.producing = false;
+    await nextTick();
+    for (let i = 0; i < 100 && host.textContent !== state.content; i++) await frame();
+    expect(host.textContent).toBe(state.content);
+  });
+
+  it('a smooth chunk first mounted in a cached view waits to join the visible queue', async () => {
+    const state = reactive({ active: true, late: false, successor: false, done: false, content: '' });
+    const Cached = {
+      render: () =>
+        state.late
+          ? h(AIMarkdownSmoothStream, {
+              id: 'late',
+              documentId: 'doc',
+              content: state.content,
+              streaming: true,
+            })
+          : null,
+    };
+    app = createApp({
+      render: () =>
+        h(AIMarkdownDocuments, null, () => [
+          h(KeepAlive, null, () => (state.active ? h(Cached) : null)),
+          state.successor &&
+            h(AIMarkdownSmoothStream, { id: 'successor', documentId: 'doc', content: '', streaming: !state.done }),
+        ]),
+    });
+    app.mount(host);
+    state.active = false;
+    await nextTick();
+    state.late = true;
+    await nextTick();
+    state.successor = true;
+    await nextTick();
+    expect(host.querySelector('#successor.aimd-typography-root')).toBeTruthy();
+    state.content = words(10);
+    await nextTick();
+    state.active = true;
+    await nextTick();
+    expect(host.querySelector('#late.aimd-typography-root')?.textContent).toBe('');
+    state.done = true;
+    await nextTick();
+    for (let i = 0; i < 100 && !host.querySelector('#late.aimd-typography-root')?.textContent; i++) await frame();
+    expect(host.querySelector('#late.aimd-typography-root')!.textContent!.length).toBeGreaterThan(0);
+  });
   it('reveals a monotone prefix of the source and drains once streaming ends', async () => {
     const state = reactive<State>({ content: 'seed', streaming: true, pacing: 'balanced' });
     mount(state);
@@ -147,15 +345,31 @@ describe('AIMarkdownSmoothStream', () => {
     expect(visible()).toBe(state.content);
     expect(streaming()).toBe(false);
   });
-  it('flush() reveals the backlog at once', async () => {
-    const state = reactive<State>({ content: 'seed', streaming: true, pacing: 'smooth' });
-    mount(state);
+  it('the composable flush reveals the confirmed backlog at once', async () => {
+    const original = vi.fn();
+    const latest = vi.fn();
+    const state = reactive({ content: 'seed', streaming: true, pacing: 'smooth' as const, onDrained: original });
+    let flush!: () => void;
+    app = createApp({
+      setup() {
+        const smooth = useSmoothStream(() => state);
+        flush = smooth.flush;
+        return () =>
+          h(AIMarkdown, {
+            content: smooth.content.value,
+            streaming: smooth.streaming.value,
+            streamingCursor: StreamingProbe,
+          });
+      },
+    });
+    app.mount(host);
     await nextTick();
     state.content += ' ' + words(40);
     await nextTick();
     await frame();
     expect(visible().length).toBeLessThan(state.content.length);
-    exposed!.flush();
+    flush();
+    expect(original).not.toHaveBeenCalled();
     await nextTick();
     // While the stream is open the trailing grapheme stays held back (it
     // may be half of a cluster); everything before it is up.
@@ -163,8 +377,12 @@ describe('AIMarkdownSmoothStream', () => {
     expect(state.content.startsWith(flushed)).toBe(true);
     expect(flushed.length).toBeGreaterThanOrEqual(state.content.length - 1);
     state.streaming = false;
+    state.onDrained = latest;
     await nextTick();
-    for (let f = 0; f < 20 && visible() !== state.content; f++) await frame();
+    flush();
+    await nextTick();
+    expect(original).not.toHaveBeenCalled();
+    expect(latest).toHaveBeenCalledTimes(1);
     expect(visible()).toBe(state.content);
     expect(streaming()).toBe(false);
   });
@@ -205,7 +423,13 @@ describe('AIMarkdownSmoothStream', () => {
     expect(visible()).toBe(state.content);
   });
   it('a content replacement snaps instead of animating, and a static update shows at once', async () => {
-    const state = reactive<State>({ content: 'seed ' + words(10), streaming: true, pacing: 'balanced' });
+    const onSmoothDrained = vi.fn();
+    const state = reactive<State>({
+      content: 'seed ' + words(10),
+      streaming: true,
+      pacing: 'balanced',
+      onSmoothDrained,
+    });
     mount(state);
     await nextTick();
     state.content += ' ' + words(20, 10);
@@ -224,5 +448,310 @@ describe('AIMarkdownSmoothStream', () => {
     await nextTick();
     expect(visible()).toBe(state.content);
     expect(streaming()).toBe(false);
+    expect(onSmoothDrained).not.toHaveBeenCalled();
+  });
+
+  it('emits once per drain, including a single-grapheme round, to the current listener', async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const state = reactive<State>({ content: '', streaming: true, pacing: 'balanced', onSmoothDrained: first });
+    mount(state);
+    state.content = words(20);
+    await nextTick();
+    for (let i = 0; i < 100; i++) await frame();
+    expect(first).not.toHaveBeenCalled();
+    state.streaming = false;
+    await nextTick();
+    for (let i = 0; i < 200 && streaming(); i++) await frame();
+    expect(visible()).toBe(state.content);
+    expect(first).toHaveBeenCalledTimes(1);
+
+    state.streaming = true;
+    state.content += '。';
+    await nextTick();
+    state.onSmoothDrained = second;
+    await nextTick();
+    expect(second).not.toHaveBeenCalled();
+    state.streaming = false;
+    await nextTick();
+    for (let i = 0; i < 200 && streaming(); i++) await frame();
+    expect(visible()).toBe(state.content);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('a visible static append snaps while the previous stream is draining', async () => {
+    const onSmoothDrained = vi.fn();
+    const state = reactive<State>({ content: '', streaming: true, pacing: 'balanced', onSmoothDrained });
+    mount(state);
+    state.content = words(40);
+    state.streaming = false;
+    await nextTick();
+    await frame();
+    expect(visible().length).toBeGreaterThan(0);
+    expect(visible().length).toBeLessThan(state.content.length);
+    state.content += ' edited';
+    await nextTick();
+    expect(visible()).toBe(state.content);
+    expect(onSmoothDrained).not.toHaveBeenCalled();
+  });
+
+  it.each(['append', 'replacement', 'unchanged'])('handles a cached %s during a finished drain', async (edit) => {
+    const onDrained = vi.fn();
+    const state = reactive({ active: true, content: '', streaming: true });
+    const Chunk = {
+      setup() {
+        const smooth = useSmoothStream(() => ({ ...state, onDrained }));
+        return () => h('output', smooth.content.value);
+      },
+    };
+    app = createApp({ render: () => h(KeepAlive, null, () => (state.active ? h(Chunk) : null)) });
+    app.mount(host);
+    state.content = words(40);
+    state.streaming = false;
+    await nextTick();
+    await frame();
+    const prefix = host.textContent;
+    expect(prefix.length).toBeGreaterThan(0);
+    expect(prefix.length).toBeLessThan(state.content.length);
+    state.active = false;
+    await nextTick();
+    if (edit === 'append') state.content += ' cached';
+    if (edit === 'replacement') state.content = prefix + ' new ending';
+    await nextTick();
+    state.active = true;
+    await nextTick();
+    expect(host.textContent).toBe(edit === 'unchanged' ? prefix : state.content);
+    for (let i = 0; i < 200 && host.textContent !== state.content; i++) await frame();
+    expect(host.textContent).toBe(state.content);
+    state.content += ' later';
+    await nextTick();
+    expect(onDrained).toHaveBeenCalledTimes(edit === 'unchanged' ? 1 : 0);
+  });
+
+  it.each(['before caching', 'while cached'])(
+    'resumes a stream finished %s and cancels notifications on unmount',
+    async (finish) => {
+      const onDrained = vi.fn();
+      const state = reactive({ active: true, content: '', streaming: true });
+      const Chunk = {
+        setup() {
+          const smooth = useSmoothStream(() => ({ ...state, onDrained }));
+          return () => h('output', smooth.content.value);
+        },
+      };
+      app = createApp({ render: () => h(KeepAlive, null, () => (state.active ? h(Chunk) : null)) });
+      app.mount(host);
+      state.content = words(30);
+      await nextTick();
+      if (finish === 'before caching') {
+        state.streaming = false;
+        await nextTick();
+      }
+      await frame();
+      const prefix = host.textContent!;
+      expect(prefix.length).toBeGreaterThan(0);
+      expect(prefix.length).toBeLessThan(state.content.length);
+      state.active = false;
+      await nextTick();
+      state.streaming = false;
+      await nextTick();
+      vi.advanceTimersByTime(5000);
+      expect(onDrained).not.toHaveBeenCalled();
+      state.active = true;
+      await nextTick();
+      await frame();
+      expect(host.textContent!.length).toBeGreaterThan(prefix.length);
+      expect(host.textContent!.length).toBeLessThan(state.content.length);
+      for (let i = 0; i < 200 && host.textContent !== state.content; i++) await frame();
+      expect(onDrained).toHaveBeenCalledTimes(1);
+      state.content += ' again';
+      state.streaming = true;
+      await nextTick();
+      state.streaming = false;
+      await nextTick();
+      app.unmount();
+      app = undefined;
+      vi.advanceTimersByTime(5000);
+      expect(onDrained).toHaveBeenCalledTimes(1);
+    }
+  );
+});
+
+describe('document turn-taking', () => {
+  const mountQueue = () => {
+    const state = reactive({
+      waiting: true,
+      streaming: false,
+      content: '',
+      successor: '',
+      turnTaking: true,
+    });
+    const onDrained = vi.fn();
+    let flush: () => void;
+    const Successor = {
+      setup() {
+        const smooth = useDocumentSmoothStream(() => ({
+          documentId: 'doc',
+          content: state.successor,
+          onDrained,
+          streaming: false,
+        }));
+        flush = smooth.flush;
+        return () => h('output', { 'data-streaming': String(smooth.streaming.value) }, smooth.content.value);
+      },
+    };
+    app = createApp({
+      render: () =>
+        h(AIMarkdownDocuments, { smoothTurnTaking: state.turnTaking }, () => [
+          h(AIMarkdownSmoothStream, {
+            documentId: 'doc',
+            content: state.content,
+            streaming: state.streaming,
+            smoothWaiting: state.waiting,
+            streamingCursor: StreamingProbe,
+          }),
+          h(Successor),
+        ]),
+    });
+    app.mount(host);
+    return { state, onDrained, output: () => host.querySelector('output')!, flush: () => flush() };
+  };
+
+  it('waiting before input reserves the turn until the predecessor finishes and drains', async () => {
+    const { state, onDrained, output, flush } = mountQueue();
+    await nextTick();
+    expect(streaming()).toBe(false);
+    state.successor = 'aborted while gated';
+    await nextTick();
+    state.successor = words(60);
+    await nextTick();
+    flush();
+    expect(onDrained).not.toHaveBeenCalled();
+    expect(output().dataset.streaming).toBe('false');
+    expect(output().textContent).toBe('');
+
+    state.streaming = true;
+    state.content = words(30);
+    await nextTick();
+    await frame();
+    // Waiting only affects completion: streaming still shows its cursor and reveals.
+    expect(streaming()).toBe(true);
+    for (let i = 0; i < 40 && !visible(); i++) await frame();
+    expect(visible().length).toBeGreaterThan(0);
+    state.waiting = false;
+    await nextTick();
+    expect(output().textContent).toBe('');
+    state.streaming = false;
+    await nextTick();
+    for (let i = 0; i < 300 && output().dataset.streaming === 'false'; i++) await frame();
+    expect(visible()).toBe(state.content);
+    expect(output().dataset.streaming).toBe('true');
+    expect(output().textContent!.length).toBeLessThan(state.successor.length);
+    for (let i = 0; i < 300 && output().dataset.streaming === 'true'; i++) await frame();
+    expect(output().textContent).toBe(state.successor);
+    expect(onDrained).toHaveBeenCalledTimes(1);
+    expect(output().dataset.streaming).toBe('false');
+  });
+
+  it('clearing waiting releases an empty result without showing its cursor', async () => {
+    const { state, output } = mountQueue();
+    state.successor = 'ready';
+    await nextTick();
+    await frame();
+    expect(output().textContent).toBe('');
+    state.waiting = false;
+    await nextTick();
+    for (let i = 0; i < 80 && output().textContent !== 'ready'; i++) await frame();
+    expect(output().textContent).toBe('ready');
+    expect(streaming()).toBe(false);
+  });
+
+  it('turning off smoothTurnTaking releases a pending successor and turning it on never hides it again', async () => {
+    const { state, output } = mountQueue();
+    state.successor = 'ready';
+    await nextTick();
+    expect(output().textContent).toBe('');
+    state.turnTaking = false;
+    await nextTick();
+    expect(output().textContent).toBe('ready');
+    state.turnTaking = true;
+    await nextTick();
+    expect(output().textContent).toBe('ready');
+  });
+
+  it('a gated chunk owns the document footer before its turn and retains it when opting out', async () => {
+    const state = reactive({ coordination: null as boolean | null, content: '' });
+    app = createApp({
+      render: () =>
+        h(AIMarkdownDocuments, null, () => [
+          h(AIMarkdownSmoothStream, { content: 'First[^a].\n\n[^a]: shared note', documentId: 'doc', streaming: true }),
+          h(AIMarkdownSmoothStream, {
+            id: 'second',
+            documentId: 'doc',
+            content: state.content,
+            smoothCoordination: state.coordination,
+            streamingCursor: StreamingProbe,
+          }),
+        ]),
+    });
+    app.mount(host);
+    state.content = 'second body';
+    await nextTick();
+    await frame();
+    const chunk = host.querySelector('#second.aimd-typography-root')!;
+    expect(chunk.querySelector(':scope > p')).toBeNull();
+    expect(chunk.querySelector('[data-streaming]')).toBeNull();
+    expect(host.querySelectorAll('[data-footnotes]')).toHaveLength(1);
+    expect(chunk.querySelector('[data-footnotes]')?.textContent).toContain('shared note');
+    state.coordination = false;
+    await nextTick();
+    expect(chunk.querySelector(':scope > p')?.textContent).toBe(state.content);
+    expect(chunk.querySelector('[data-footnotes]')?.textContent).toContain('shared note');
+    state.coordination = true;
+    await nextTick();
+    expect(host.querySelector('#second')).toBe(chunk);
+    expect(chunk.querySelector(':scope > p')?.textContent).toBe(state.content);
+  });
+
+  it('rearms the stuck-predecessor warning on visible progress and warns once when progress stops', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { state } = mountQueue();
+      state.streaming = true;
+      await nextTick();
+      vi.advanceTimersByTime(9000);
+      state.content = words(5);
+      await nextTick();
+      for (let i = 0; i < 80; i++) await frame();
+      expect(visible().length).toBeGreaterThan(0);
+      expect(warn).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(20_000);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('stuck `streaming` flag'));
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
+
+for (const wrapped of [true, false]) {
+  it.each(['', null])(
+    'documentId %j leaves empty streaming siblings ungated (wrapper=' + wrapped + ')',
+    async (documentId) => {
+      const chunks = () =>
+        [0, 1].map((key) =>
+          h(AIMarkdownSmoothStream, {
+            documentId: documentId as string,
+            key,
+            content: '',
+            streaming: true,
+            streamingCursor: StreamingProbe,
+          })
+        );
+      app = createApp({ render: () => (wrapped ? h(AIMarkdownDocuments, null, chunks) : h('div', chunks())) });
+      app.mount(host);
+      await nextTick();
+      expect(host.querySelectorAll('[data-streaming]')).toHaveLength(2);
+    }
+  );
+}

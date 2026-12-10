@@ -2,7 +2,7 @@
 
 这些组件入口从 3.3.0 起提供。[自己写渲染器或适配器](#build-a-renderer-or-an-adapter)一节介绍的 `@ai-markdown/core/components` 共用函数以 3.4.0 为准。
 
-这些组件直接注册到 Markdown 即可使用，不需要自己提取 AST、再包一层组件或增加 Provider。React 使用 `customComponents`，Vue 使用 `components`。不导入这些组件时，基础 Markdown 渲染照常可用。
+这些组件直接注册到 Markdown 即可使用，不需要自己提取 AST、再包一层组件或增加 Provider。两个适配器都通过 `customComponents` 注册组件。不导入这些组件时，基础 Markdown 渲染照常可用。
 
 ## React
 
@@ -34,7 +34,7 @@ const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: Markdown
 </script>
 
 <template>
-  <AIMarkdown :content="content" :streaming="streaming" :components="components" />
+  <AIMarkdown :content="content" :streaming="streaming" :custom-components="components" />
 </template>
 ```
 
@@ -64,7 +64,7 @@ Vue 从 `@ai-markdown/vue/components/code` 导出同名工厂，语言渲染器�
 
 渲染器接收 `code`、`language`、文档级 `streaming`、`colorScheme`、`active` 和不透明的 `resetKey`。追加源码保留组件实例，替换源码会切换代次。自定义异步渲染器需要在停用、代次变化和卸载时取消或使旧任务失效；组件渲染异常会回退源码，但自行启动的 Promise 仍需自行处理错误。`documentId` 变化时，自带的代码块也会开始新的代次，所以同一位置上的另一篇文档不会被当成追加。两篇文档的 id 和内容都完全相同时，请用不同的 Markdown key 重建生命周期。
 
-中性组件默认配置为 `defaultExpanded: true`、`autoDetectUnknownLanguage: true`、`highlightIntervalMs: 50`、`mermaidIntervalMs: 300`、`formatJson: false`、`expandNestedJson: false`。React 的优先级是工厂显式选项、既有 `codeBlock` 行为分组、默认值；分组传输仍按整组替换。Vue 工厂没有 `colorScheme` 选项：代码块从外层 `AIMarkdown` 读取配色。仅修改 CSS 不会自动改变 Mermaid 图表主题。
+中性组件默认配置为 `defaultExpanded: true`、`autoDetectUnknownLanguage: true`、`highlightIntervalMs: 50`、`mermaidIntervalMs: 300`、`formatJson: false`、`expandNestedJson: false`。React 的优先级是工厂显式选项、既有 `codeBlock` 行为分组、默认值；分组传输仍按整组替换。两个框架的工厂都没有 `colorScheme` 选项：代码块从外层 `AIMarkdown` 读取配色。仅修改 CSS 不会自动改变 Mermaid 图表主题。
 
 没有标注语言的代码块在流式输出过程中就会检测语言。`streaming` 描述的是整个文档，并不表示某个围栏已经闭合，所以代码块的文本连续 300 毫秒没有变化时，就按已完成判定并显示语言，即使文档的其余部分还在输出。文本被替换后检测重新开始。
 
@@ -155,7 +155,7 @@ const AppImage = createMarkdownImage({
 });
 ```
 
-示例里的值就是默认值，每一项都可以省略。`onOpenChange` 在预览开始打开或开始关闭时调用，`afterOpenChange` 在一次打开或关闭完整结束后调用；被打断的过程（关闭途中重新打开，或图片组件被卸载）不会报告结束。`minScale` 大于 1 或 `maxScale` 小于 1 时，图片从允许范围内最接近原始大小的倍数开始。`onChange` 在用户切换到图片组里的另一张图片时调用。`onTransform` 报告每一次缩放、旋转、翻转、拖拽和回弹，以及引起它的动作（`zoomIn`、`zoomOut`、`rotateLeft`、`rotateRight`、`flipX`、`flipY`、`wheel`、`doubleClick`、`move`、`pinch`、`rebound`、`prev`、`next`）；拖拽或连续滚轮每帧只报告一次。Vue 和 Mantine 的工厂接受同样的对象。
+示例里的值就是默认值，每一项都可以省略。`onOpenChange` 在预览开始打开或开始关闭时调用，`afterOpenChange` 在一次打开或关闭完整结束后调用；被打断的过程（关闭途中重新打开，或图片组件被卸载）不会报告结束。图片组件被卸载、所在页面被 Vue 的 `KeepAlive` 缓存，或被 React 的 `Activity` 隐藏时，打开着的预览会立即消失，两个回调都不会调用。`minScale` 大于 1 或 `maxScale` 小于 1 时，图片从允许范围内最接近原始大小的倍数开始。`onChange` 在用户切换到图片组里的另一张图片时调用。`onTransform` 报告每一次缩放、旋转、翻转、拖拽和回弹，以及引起它的动作（`zoomIn`、`zoomOut`、`rotateLeft`、`rotateRight`、`flipX`、`flipY`、`wheel`、`doubleClick`、`move`、`pinch`、`rebound`、`prev`、`next`）；拖拽或连续滚轮每帧只报告一次。Vue 和 Mantine 的工厂接受同样的对象。
 
 导入可选的组件样式表（`@ai-markdown/styles/components/image.css` 或 `components.css`）即可使用自带的全屏预览布局，也可以为 `.aimd-image-preview-*` 提供等效样式。
 
@@ -327,7 +327,7 @@ session.dispose();
 - 相同的输入 `read` 给出相同的结果，并且不记录任何东西，所以被丢弃的渲染没有影响。`commit` 记录源码，让语言探测器查看它，并启动计时器；提交或计时器改变结果时，传给 `createCodeBlockSession` 的回调会执行。从不调用 `commit` 的宿主总是读到当前源码。
 - 复制时请使用原始的 `code`，不要用 `text`。
 
-React 应用可以调用 `@ai-markdown/react/components/code/plain` 导出的 `useCodeBlock(input)`，它返回同样的三个字段，并负责提交和清理。组成会话的零件也单独导出，供只需要其中一项的宿主使用：`nextCodeFrame` 和 `createCodeFrame`（显示节流）、`createCodeLanguageTracker`（检测和静止计时）、`createJsonCompletenessScanner` 和 `prettyPrintJson`。
+React 应用可以调用 `@ai-markdown/react/components/code/plain` 导出的 `useCodeBlock(input)`，它返回同样的三个字段，并负责提交和清理。Vue 应用从 `@ai-markdown/vue/components/code/plain` 引入 `useCodeBlock`：参数是输入的 `ComputedRef`，返回快照的 `ComputedRef`，挂载后才提交，卸载时释放会话。组成会话的零件也单独导出，供只需要其中一项的宿主使用：`nextCodeFrame` 和 `createCodeFrame`（显示节流）、`createCodeLanguageTracker`（检测和静止计时）、`createJsonCompletenessScanner` 和 `prettyPrintJson`。
 
 <span id="a-diagram-renderer"></span>
 

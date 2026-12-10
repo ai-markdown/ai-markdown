@@ -2,7 +2,7 @@
 
 These component entries are available from 3.3.0. The shared helpers in `@ai-markdown/core/components` described under [Build a renderer or an adapter](#build-a-renderer-or-an-adapter) are as of 3.4.0.
 
-The optional components register directly on Markdown. No AST wrapper or additional provider is needed. React uses `customComponents`; Vue uses `components`. Base Markdown rendering remains available without these imports.
+The optional components register directly on Markdown. No AST wrapper or additional provider is needed. Both adapters accept `customComponents`. Base Markdown rendering remains available without these imports.
 
 ## React
 
@@ -34,7 +34,7 @@ const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: Markdown
 </script>
 
 <template>
-  <AIMarkdown :content="content" :streaming="streaming" :components="components" />
+  <AIMarkdown :content="content" :streaming="streaming" :custom-components="components" />
 </template>
 ```
 
@@ -62,7 +62,7 @@ Vue exposes the same factory from `@ai-markdown/vue/components/code`; renderer v
 
 A renderer receives `code`, `language`, document-level `streaming`, `colorScheme`, `active`, and an opaque `resetKey`. Source append preserves its instance; replacement changes the generation. Stop or invalidate asynchronous work when `active` becomes false, `resetKey` changes, or the component unmounts. Rendering errors fall back to source, but arbitrary promises started by custom renderers must handle their own errors. The supplied code blocks also start a new generation when the `documentId` changes, so another document at the same position is never taken for an append. If two documents have the same id and identical input, use a different Markdown key to force a new lifecycle.
 
-Default neutral options are `defaultExpanded: true`, `autoDetectUnknownLanguage: true`, `highlightIntervalMs: 50`, `mermaidIntervalMs: 300`, `formatJson: false`, and `expandNestedJson: false`. React factory values override the existing `codeBlock` behavior group, which overrides these defaults. Group transport still replaces whole groups. The Vue factory has no `colorScheme` option: the code block reads the color scheme from the enclosing `AIMarkdown`. Changing CSS colors alone does not change Mermaid's theme.
+Default neutral options are `defaultExpanded: true`, `autoDetectUnknownLanguage: true`, `highlightIntervalMs: 50`, `mermaidIntervalMs: 300`, `formatJson: false`, and `expandNestedJson: false`. React factory values override the existing `codeBlock` behavior group, which overrides these defaults. Group transport still replaces whole groups. Neither factory takes a `colorScheme` option: the code block reads the color scheme from the enclosing `AIMarkdown`. Changing CSS colors alone does not change Mermaid's theme.
 
 A block with no fence language is detected as it streams. `streaming` describes the document and does not say when one fence has closed, so a block whose text has not changed for 300 ms is judged as complete and labelled, even while the rest of the document is still arriving. A block whose text is replaced starts detection over.
 
@@ -147,7 +147,7 @@ const AppImage = createMarkdownImage({
 });
 ```
 
-The values shown are the defaults; every entry is optional. `onOpenChange` runs when the preview starts to open or to close, and `afterOpenChange` when an opening or a closing has run to its end; one that is interrupted, by reopening while it closes or by unmounting the image, reports no end. With `minScale` above 1 or `maxScale` below 1, an image starts at the nearest allowed scale. `onChange` runs when the user moves to another image of the gallery. `onTransform` reports each zoom, rotation, flip, drag and rebound with the action that caused it (`zoomIn`, `zoomOut`, `rotateLeft`, `rotateRight`, `flipX`, `flipY`, `wheel`, `doubleClick`, `move`, `pinch`, `rebound`, `prev`, `next`); a drag or a wheel burst reports once per frame. The Vue and Mantine factories take the same object.
+The values shown are the defaults; every entry is optional. `onOpenChange` runs when the preview starts to open or to close, and `afterOpenChange` when an opening or a closing has run to its end; one that is interrupted, by reopening while it closes or by unmounting the image, reports no end. An open preview goes away at once, without calling either callback, when its image unmounts, when Vue's `KeepAlive` caches its page or when a React `Activity` hides it. With `minScale` above 1 or `maxScale` below 1, an image starts at the nearest allowed scale. `onChange` runs when the user moves to another image of the gallery. `onTransform` reports each zoom, rotation, flip, drag and rebound with the action that caused it (`zoomIn`, `zoomOut`, `rotateLeft`, `rotateRight`, `flipX`, `flipY`, `wheel`, `doubleClick`, `move`, `pinch`, `rebound`, `prev`, `next`); a drag or a wheel burst reports once per frame. The Vue and Mantine factories take the same object.
 
 Import the optional component stylesheet (`@ai-markdown/styles/components/image.css` or `components.css`) to get the supplied fullscreen preview layout, or provide equivalent styles for `.aimd-image-preview-*`.
 
@@ -307,7 +307,7 @@ session.dispose();
 - `read` gives an equal answer for equal input and does not record anything, so a render that is thrown away has no effect. `commit` records the source, lets the language detector look at it and starts the timers; the callback passed to `createCodeBlockSession` runs when a commit or a timer changes the answer. A host that never commits always reads the current source.
 - Copy the raw `code`, not `text`.
 
-React applications can call `useCodeBlock(input)` from `@ai-markdown/react/components/code/plain`, which returns the same three fields and does the commit and the cleanup. The parts the session is made of are exported too, for a host that needs only one of them: `nextCodeFrame` and `createCodeFrame` (the display throttle), `createCodeLanguageTracker` (detection and the settle timer), and `createJsonCompletenessScanner` with `prettyPrintJson`.
+React applications can call `useCodeBlock(input)` from `@ai-markdown/react/components/code/plain`, which returns the same three fields and does the commit and the cleanup. Vue applications import `useCodeBlock` from `@ai-markdown/vue/components/code/plain`: it takes a `ComputedRef` of the input, returns a `ComputedRef` of the snapshot, commits after mounting and disposes the session on unmount. The parts the session is made of are exported too, for a host that needs only one of them: `nextCodeFrame` and `createCodeFrame` (the display throttle), `createCodeLanguageTracker` (detection and the settle timer), and `createJsonCompletenessScanner` with `prettyPrintJson`.
 
 ### A diagram renderer
 

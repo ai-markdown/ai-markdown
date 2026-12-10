@@ -44,26 +44,31 @@ Import `@ai-markdown/styles/markdown.css` for design tokens, default typography 
 
 ## Component props
 
-| Prop                       | Default                  | Contract                                                                                                                                                                                                                   |
-| -------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `content`                  | Required                 | Complete current source string                                                                                                                                                                                             |
-| `documentId`               | Vue `useId()`            | Explicit IDs coordinate only inside `AIMarkdownDocuments`; generated IDs stay standalone                                                                                                                                   |
-| `documentIndex`            | Mount order              | Optional ordering hint for the reference registry; supply it for reordered/remounted logical chunks                                                                                                                        |
-| `fontSize`                 | `0.9375rem`              | CSS length or number in pixels. Empty string and null use the default.                                                                                                                                                     |
-| `variant`                  | `default`                | Open typography variant name                                                                                                                                                                                               |
-| `colorScheme`              | `light`                  | Open scheme name. The stylesheet includes light and dark.                                                                                                                                                                  |
-| `typography`               | `DefaultTypography`      | Component receiving the resolved theme props it declares and the default slot                                                                                                                                              |
-| `extraStyles`              | —                        | Component wrapping the default slot inside the typography shell                                                                                                                                                            |
-| `streaming`                | `false`                  | Passed to custom components and element slots, controls cursor visibility                                                                                                                                                  |
-| `incrementalParse`         | `true`                   | Uses verified retained-prefix parsing in the browser; a server render uses the full pipeline. `'conservative'` drops the optimistic strategies (see the React `incrementalParse` prop); `false` parses every frame in full |
-| `preserveOrphanReferences` | `false` standalone       | Preserve unreferenced footnote definitions; inside `AIMarkdownDocuments` the wrapper's policy wins over this prop, see [below](#multiple-chunks-in-one-document)                                                           |
-| `enginePlugins`            | All five shipped plugins | Sealed catalog selection; membership changes, canonical ordering does not                                                                                                                                                  |
-| `contentPreprocessors`     | `[]`                     | Synchronous string transforms after built-in LaTeX normalization                                                                                                                                                           |
-| `sanitizeSchema`           | Library schema           | Treat as immutable; derive a fresh schema with `extendSanitizeSchema`                                                                                                                                                      |
-| `urlTransform`             | Safe default transform   | Final attribute-specific URL policy after sanitization                                                                                                                                                                     |
-| `components`               | `{}`                     | Tag-to-Vue-component mapping                                                                                                                                                                                               |
-| `metadata`                 | `undefined`              | Application-owned value passed to mapped components and scoped element slots                                                                                                                                               |
-| `streamingCursor`          | —                        | Component to mount while streaming. Pass `AIMarkdownStreamingCursor` or a shell bound to a custom indicator.                                                                                                               |
+| Prop                       | Default                   | Contract                                                                                                                                                                                                                                                       |
+| -------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`                  | Required                  | Complete accumulated string. A runtime value of `null` renders empty.                                                                                                                                                                                          |
+| `documentId`               | Vue `useId()`             | Only a nonempty string identifies a shared document. Omitted, `null` and empty IDs use an automatic ID and stay standalone.                                                                                                                                    |
+| `documentIndex`            | DOM order at registration | Explicit ordering override for coordinated references and footnotes.                                                                                                                                                                                           |
+| `fontSize`                 | `0.9375rem`               | CSS length or number in pixels. Empty string and null use the default.                                                                                                                                                                                         |
+| `variant`                  | `default`                 | Open typography variant name                                                                                                                                                                                                                                   |
+| `colorScheme`              | `light`                   | Open scheme name. The stylesheet includes light and dark.                                                                                                                                                                                                      |
+| `typography`               | `DefaultTypography`       | Component receiving the resolved theme props it declares and the default slot                                                                                                                                                                                  |
+| `extraStyles`              | —                         | Component wrapping the default slot inside the typography shell                                                                                                                                                                                                |
+| `streaming`                | `false`                   | Passed to custom components and element slots, controls cursor visibility                                                                                                                                                                                      |
+| `blockMemo`                | `true`                    | Reuses converted blocks. Set to `false` to fully parse and convert each chunk, resolve references locally and render its own footnotes.                                                                                                                        |
+| `incrementalParse`         | `true`                    | Ignored when `blockMemo` is false. Uses verified retained-prefix parsing in the browser. Server rendering uses the full pipeline. `'conservative'` drops the optimistic strategies (see the React `incrementalParse` prop); `false` parses every frame in full |
+| `preserveOrphanReferences` | `true` standalone         | Preserve unreferenced footnote definitions; inside `AIMarkdownDocuments` the wrapper's policy wins over this prop, see [below](#multiple-chunks-in-one-document)                                                                                               |
+| `enginePlugins`            | All five shipped plugins  | Sealed catalog selection; membership changes, canonical ordering does not                                                                                                                                                                                      |
+| `contentPreprocessors`     | `[]`                      | Synchronous string transforms after built-in LaTeX normalization                                                                                                                                                                                               |
+| `sanitizeSchema`           | Library schema            | Treat as immutable; derive a fresh schema with `extendSanitizeSchema`                                                                                                                                                                                          |
+| `urlTransform`             | Safe default transform    | Final attribute-specific URL policy after sanitization                                                                                                                                                                                                         |
+| `customComponents`         | `{}`                      | Tag-to-Vue-component mapping                                                                                                                                                                                                                                   |
+| `metadata`                 | `undefined`               | Application-owned value passed to mapped components and scoped element slots                                                                                                                                                                                   |
+| `streamingCursor`          | —                         | Component to mount while streaming. Pass `AIMarkdownStreamingCursor` or a shell bound to a custom indicator.                                                                                                                                                   |
+
+Vue compares ordinary `customComponents` maps by tag and component identity. A slot or custom `urlTransform` can read reactive data, so either triggers whole-root conversion on every render. Maps with accessors or unresolved async components also bypass the cache, as do frames with a raw HTML node at the root of the HAST. Switching `blockMemo` remounts components inside the blocks. While streaming with memoization, a definition at the source tail gets a hidden marker even when the cursor is omitted. With memoization disabled, a configured cursor follows the body tail.
+
+Development builds warn about repeatedly recreated configuration props, unsealed or duplicate `enginePlugins` entries, an unpaired UTF-16 surrogate in `documentId`, and a smooth chunk blocked behind a predecessor with no reveal progress for about ten seconds. Keep component and callback references stable, use the exported plugins once each, check the source of the ID, and clear `streaming` when the producer finishes.
 
 `DefaultTypography` renders `div.aimd-typography-root`. A custom typography component receives `fontSize`, `variant` and `colorScheme` only if it declares them as props; a functional component without a `props` option receives all three. The renderer passes the inline `--aimd-font-size-root`, `class` and `style` through to a single-root typography component. A multi-root shell or one with `inheritAttrs: false` can bind `$attrs` to its chosen element. Keep the rendered blocks and cursor together in the default slot. The cursor provides its own positioning wrapper.
 
@@ -81,7 +86,7 @@ const components = { code: CodeBlock };
 </script>
 
 <template>
-  <AIMarkdown content="Use `const answer = 42` here." :components="components" :metadata="{ messageId: 'a' }" />
+  <AIMarkdown content="Use `const answer = 42` here." :custom-components="components" :metadata="{ messageId: 'a' }" />
 </template>
 ```
 
@@ -102,7 +107,7 @@ const render = () =>
   );
 ```
 
-An element slot takes precedence over the matching `components` entry. Markdown text is not interpreted as a Vue template. The adapter rejects event attributes and DOM insertion properties even if a broadened sanitizer admits them. Custom components and slots are trusted application code and are responsible for their own output policy.
+An element slot takes precedence over the matching `customComponents` entry. Markdown text is not interpreted as a Vue template. The adapter rejects event attributes and DOM insertion properties even if a broadened sanitizer admits them. Custom components and slots are trusted application code and are responsible for their own output policy.
 
 ## Multiple chunks in one document
 
@@ -127,17 +132,23 @@ const chunks = ['A claim[^source] and [site][url].', '[^source]: Shared citation
 
 Chunks are intentionally complete logical Markdown sections. A code fence, table row or other syntax construct split across arbitrary transport chunks is not joined by the registry. Prefer one accumulated `content` unless the application genuinely needs independently mounted sections.
 
+By default, a chunk takes its place among the connected DOM nodes when it registers. This puts a remounted row back in page order, even in a virtualized list. Set `documentIndex` on every chunk if the roots cannot be compared, keyed sections move without remounting, the typography node is missing at registration, or `<Teleport>` displays the content elsewhere.
+
 References may precede definitions. The shared registry supplies canonical link/image destinations, global footnote numbering and occurrence IDs. The last chunk in registry order renders the aggregate footer; `documentIndex` can change that order. Updating/removing a definition updates readers; switching `documentId` releases the old registration. Different IDs and different provider instances remain independent.
 
-The aggregate footer follows the orphan policy in force for each chunk. `AIMarkdownDocuments` accepts `preserveOrphanReferences` (default `true`) and applies it to every chunk under it, so a definition whose reference never arrives (a stream that stops early, a chunk that is never mounted) stays in the footer. The wrapper value wins over each chunk's own `preserveOrphanReferences`; both adapters resolve the wrapper value first, so this matches React's `<AIMarkdownDocuments>`. Outside the wrapper the chunk prop applies and defaults to `false`.
+Nesting `AIMarkdownDocuments` throws in development. In production it logs an error and uses the outer wrapper. Use sibling wrappers for separate scopes or distinct document IDs within one wrapper. Footnote IDs come from the document ID, so documents shown on the same page need distinct IDs even in separate wrappers.
 
-SSR renders each chunk's local content and local footnotes without registering or publishing contributions. The first hydration render uses the same path. Cross-chunk resolution becomes available after mounted contributions commit. Consequently, a definition supplied only by another chunk is not pre-resolved in server HTML. If server-only output needs fully resolved references, render the complete document through one component.
+Footnote IDs and their backreferences start with `${id}-user-content-`, where `id` is the shortened, URL-encoded document ID.
+
+The aggregate footer follows the orphan policy in force for each chunk. `AIMarkdownDocuments` accepts `preserveOrphanReferences` (default `true`) and applies it to every chunk under it, so a definition whose reference never arrives (a stream that stops early, a chunk that is never mounted) stays in the footer. The wrapper value wins over each chunk's own `preserveOrphanReferences`; both adapters resolve the wrapper value first, so this matches React's `<AIMarkdownDocuments>`. Outside the wrapper the chunk prop applies and defaults to `true`.
+
+SSR renders each chunk’s local content and local footnote numbers without registering or publishing contributions. The first hydration render uses the same path. Cross-chunk resolution becomes available after mounted contributions commit. Consequently, a definition supplied only by another chunk is not pre-resolved in server HTML. If server-only output needs fully resolved references, render the complete document through one component.
 
 ## Smooth streaming and turn-taking
 
-`AIMarkdownSmoothStream` accepts the base props plus `pacing` (`smooth`, `balanced`, `responsive`) and `coordinate` (default `true`). Its initial content is shown completely, including SSR and remounts. Future appends animate. Finishing the source drains the remaining reveal before clearing the rendered streaming state. Replacements snap rather than replaying unrelated content.
+`AIMarkdownSmoothStream` accepts the base props plus `smoothPacing` (`smooth`, `balanced`, `responsive`), `smoothCoordination` (default `true`), and `smoothWaiting` (default `false`). Its initial content is shown completely, including SSR and remounts. Future appends animate. Finishing the source drains the remaining reveal before clearing the rendered streaming state. Replacements snap rather than replaying unrelated content.
 
-Inside `AIMarkdownDocuments`, explicitly named smooth chunks share a turn-taking coordinator. A chunk mounted empty waits until earlier registered smooth chunks finish. A chunk mounted with content does not hide already visible text. Completion is sticky for the current registration: a later resumed stream does not re-gate successors. Reveal order is mount order; `documentIndex` orders references, not smooth turns.
+Inside `AIMarkdownDocuments`, explicitly named smooth chunks share a turn-taking coordinator. A chunk mounted empty waits until earlier registered smooth chunks finish. A chunk mounted with content does not hide already visible text. Completion is sticky for the current registration: a later resumed stream does not re-gate successors. Chunks that mount or reactivate in the same update join the queue together, after earlier registrations. Within that group, connected anchors follow page order, followed by chunks without a connected anchor. `documentIndex` controls reference ordering only.
 
 ```vue
 <script setup lang="ts">
@@ -154,59 +165,75 @@ const finished = ref(false);
     :content="content"
     :streaming="!finished"
     :streaming-cursor="AIMarkdownStreamingCursor"
-    pacing="responsive"
+    smooth-pacing="responsive"
     document-id="answer-1"
-  >
-    <template #waiting><span>Waiting for the previous section…</span></template>
-  </AIMarkdownSmoothStream>
+  />
 </template>
 ```
 
-The `waiting` slot is used only when this component is inside `AIMarkdownDocuments` and an earlier smooth chunk is still producing or draining. The standalone example above does not enter that waiting state.
+Set `smoothWaiting` to reserve this chunk’s turn before input arrives. Clear it when input starts or an empty result completes. A queued chunk renders empty and keeps its place in the document until its turn.
 
-The component exposes `flush()` through its template ref. Flushing respects the engine's grapheme hold-back while the source is live; it does not pretend that an unfinished grapheme is complete.
+The component emits `smoothDrained` (`@smooth-drained` in a template) once when a reveal backlog drains. Both smooth composables accept the `onDrained` callback.
 
-For your own wrapper, call `useSmoothStream` or `useDocumentSmoothStream` during setup with a getter returning current string/boolean values. Read `.value` from application refs inside that getter; see the [complete wrapper example](../guides/vue-streaming.md#build-a-custom-wrapper-with-a-live-getter). Returned `content` and `streaming` are read-only computed refs; the document variant also returns `pending`. Pass `.value` in render functions and let templates unwrap refs. Always pass a getter over live state rather than capturing a one-time object snapshot.
+For your own wrapper, call `useSmoothStream` or `useDocumentSmoothStream` during setup with a getter returning current string/boolean values. Read `.value` from application refs inside that getter; see the [complete wrapper example](../guides/vue-streaming.md#build-a-custom-wrapper-with-a-live-getter). Returned `content` and `streaming` are read-only computed refs. Pass `.value` in render functions and let templates unwrap refs. Always pass a getter over live state rather than capturing a one-time object snapshot.
 
 ## Composable reference
 
 Import both composables and their input types from `@ai-markdown/vue`. Call them during component setup; a getter supplies live configuration rather than a one-time snapshot.
 
-| Input field  | Type                 | Default / contract                                                                      |
-| ------------ | -------------------- | --------------------------------------------------------------------------------------- |
-| `content`    | `string`             | Required complete accumulated source                                                    |
-| `streaming`  | `boolean`            | Omitted means the producer is not active                                                |
-| `pacing`     | `SmoothStreamPacing` | `smooth`, `balanced`, or `responsive`; omitted uses the engine's balanced preset        |
-| `documentId` | `string`             | Document variant only; an explicit ID inside `AIMarkdownDocuments` enables coordination |
-| `coordinate` | `boolean`            | Document variant only; `false` opts out, otherwise eligible participants coordinate     |
+| Input field  | Type                 | Default / contract                                                                                                                                |
+| ------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`    | `string`             | Required complete accumulated source                                                                                                              |
+| `streaming`  | `boolean`            | Omitted means the producer is not active                                                                                                          |
+| `pacing`     | `SmoothStreamPacing` | `smooth`, `balanced`, or `responsive`; omitted uses the engine's balanced preset                                                                  |
+| `onDrained`  | `() => void`         | Called when a reveal backlog drains.                                                                                                              |
+| `documentId` | `string`             | Document variant only. Turn-taking requires an explicit ID and an `AIMarkdownDocuments` wrapper with `smoothTurnTaking` enabled (default `true`). |
+| `waiting`    | `boolean`            | Document variant only. Reserve the turn while awaiting input (default `false`).                                                                   |
 
-`SmoothStreamInput` contains the first three fields. `DocumentSmoothStreamInput` extends it with document identity and coordination. Both functions take `input: () => Input`.
+`SmoothStreamInput` contains the first four fields. `DocumentSmoothStreamInput` adds `documentId` and `waiting`, which reserves a turn before input arrives. Both functions take `input: () => Input`.
 
-| Returned member                   | Contract                                                                                                       |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `content: ComputedRef<string>`    | Read-only visible source; templates unwrap top-level refs and render functions use `.value`                    |
-| `streaming: ComputedRef<boolean>` | True while the producer is active or the visible source still differs from the input                           |
-| `flush(): void`                   | Reveals available text; before mounting there is no controller to flush; live grapheme hold-back still applies |
-| `pending: ComputedRef<boolean>`   | Document variant only; true while an empty-at-mount participant waits for its turn                             |
+| Returned member                   | Contract                                                                                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `content: ComputedRef<string>`    | Read-only visible source; templates unwrap top-level refs and render functions use `.value`                                                |
+| `streaming: ComputedRef<boolean>` | False while pending. Otherwise true while the producer is active or the reveal is draining                                                 |
+| `flush(): void`                   | Reveals available text, subject to live grapheme hold-back. Has no effect before mount, while queued, or while deactivated by `KeepAlive`. |
 
 Controllers and watchers are created on mount and released on unmount. Initial/SSR content is complete. Changing pacing updates the existing controller's live options. The document variant releases its previous coordinator subscription when document identity or coordination eligibility changes.
 
-`AIMarkdownSmoothStream` applies these results to `AIMarkdown`. Its extra props are `pacing` (default `balanced`) and `coordinate` (default `true`), and its template ref exposes `flush()`. It does not emit a completion event; use the returned computed state in a custom composable wrapper when your application needs to observe reveal completion.
+Omit `documentId` from the composable input to pace independently. On the component, `:smooth-coordination="false"` opts out of turn-taking while retaining the underlying renderer’s document ID for references.
 
-`useAIMarkdownDocument()` is for components rendered by `AIMarkdown`, such as an entry in `components`. Call it in their setup. It returns `{ documentId, scope }`, both computed refs: the resolved document ID, and an object that identifies the document. Renderers that share a `documentId` inside `AIMarkdownDocuments` share one `scope`; any other renderer has its own. It throws outside `AIMarkdown`.
+`useAIMarkdownDocument()` is for components rendered by `AIMarkdown`, such as an entry in `customComponents`. Call it in their setup. It returns `{ documentId, scope }`, both computed refs: the resolved document ID, and an object that identifies the document. Renderers that share a `documentId` inside `AIMarkdownDocuments` share one `scope`; any other renderer has its own. It throws outside `AIMarkdown`.
 
 ## Slots and context types
 
-| Slot                                         | Context and behavior                                                                              |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| An HTML element name such as `strong` or `a` | Receives `MarkdownElementContext`; takes precedence over the matching `components` entry          |
-| `waiting`                                    | Smooth component only; no slot props; replaces the renderer while document turn-taking is pending |
+| Slot                                         | Context and behavior                                                                           |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| An HTML element name such as `strong` or `a` | Receives `MarkdownElementContext`; takes precedence over the matching `customComponents` entry |
 
 `MarkdownElementContext` contains `node` (the render-owned HAST element), `properties` (sanitized element properties), `children` (converted Vue children), `streaming` (boolean), and `metadata` (unknown application data).
 
-`MarkdownComponents` is a read-only tag-to-Vue-component map. The `components` prop also accepts entries set to `undefined`, which keep the default rendering of that tag. Mapped components receive element attributes, plus whichever of `node`, `streaming` and `metadata` they declare as props, with converted children in their default slot. `MarkdownElementSlot` is a function from `MarkdownElementContext` to a Vue child value. See [custom rendering](../guides/vue-customization.md) for complete examples.
+`MarkdownComponents` is a read-only tag-to-Vue-component map. The `customComponents` prop also accepts entries set to `undefined`, which keep the default rendering of that tag. Mapped components receive element attributes, plus whichever of `node`, `streaming` and `metadata` they declare as props, with converted children in their default slot. `MarkdownElementSlot` is a function from `MarkdownElementContext` to a Vue child value. See [custom rendering](../guides/vue-customization.md) for complete examples.
 
-`AIMarkdownDocuments` accepts its default slot and renders a fragment. Its one prop, `preserveOrphanReferences` (`AIMarkdownDocumentsProps`, default `true`), is the orphan policy for every chunk under it and wins over each chunk's own prop; see [Multiple chunks in one document](#multiple-chunks-in-one-document). It owns the document scope, rather than adding a layout element.
+`AIMarkdownDocuments` accepts its default slot and renders a fragment. Both props in `AIMarkdownDocumentsProps` default to `true`. Set `smoothTurnTaking` to `false` to release queued chunks and let them reveal independently. The wrapper’s `preserveOrphanReferences` controls the orphan policy for every chunk under it and wins over each chunk's own prop; see [Multiple chunks in one document](#multiple-chunks-in-one-document). It owns the document scope, rather than adding a layout element.
+
+## Application state and shared configuration
+
+The React adapter has two additive channels for wrapper packages and applications: behavior groups (`AIMarkdownBehaviorsProvider`) and state groups (`AIMarkdownStateProvider`). Vue has neither, and `useAIMarkdownState()` returns only `streaming`. The React channels exist to work around React's rendering model, where a context change re-renders every consumer. They split contexts by change frequency and need stable values. Vue does not need that machinery.
+
+- **Application state for your components.** Use Vue's own `provide`/`inject`. A reactive value updates only the components that read it.
+- **Shared configuration of the optional rich components.** Create the component once with its factory and reuse it in every `customComponents` map. The factory options play the part of React's `codeBlock` behavior group.
+
+```ts
+import { provide, reactive } from 'vue';
+import { createMarkdownCodeBlock } from '@ai-markdown/vue/components/code';
+
+// Module scope: one configured code block for the whole application.
+export const CodeBlock = createMarkdownCodeBlock({ defaultExpanded: false });
+
+// In a parent component's setup: state that components in `customComponents` can inject.
+const chat = reactive({ aborted: false });
+provide('chat', chat);
+```
 
 ## Cursor behavior
 
@@ -214,7 +241,7 @@ The cursor is opt-in in both React and Vue. In Vue, pass `:streaming-cursor="AIM
 
 The cursor measures the final visible prose text using DOM ranges and follows content mutation, resizing and scrolling. Code, math, image and unsupported element tails hide it rather than anchoring to an earlier paragraph. An unfinished image hides it like a finished one: its "Generating…" pill declares `data-aimd-cursor="deny"`. Shared `deriveTailSignal` identifies invisible link definitions and footnote-definition tails; a footnote cursor is shown only when its actual footer is in this component. Observers and animation frames are released on unmount. The default animation respects reduced motion.
 
-A component in `components` can overrule the tag-based decision for the element it renders with `data-aimd-cursor`: `allow` lets the cursor follow text into a tag that is not a prose container, and `deny` keeps it out of one that is, hiding the cursor while that element is the tail. The attribute falls through to a component's single root element. React and Vue share the tag allowlist. Both enter table cells and require `allow` to enter a `div`. See [cursor entry for your own elements](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370); `CURSOR_ENTRY_ATTRIBUTE` and the `CursorEntry` type are exported from `@ai-markdown/vue`.
+A component in `customComponents` can overrule the tag-based decision for the element it renders with `data-aimd-cursor`: `allow` lets the cursor follow text into a tag that is not a prose container, and `deny` keeps it out of one that is, hiding the cursor while that element is the tail. The attribute falls through to a component's single root element. React and Vue share the tag allowlist. Both enter table cells and require `allow` to enter a `div`. See [cursor entry for your own elements](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370); `CURSOR_ENTRY_ATTRIBUTE` and the `CursorEntry` type are exported from `@ai-markdown/vue`.
 
 ```ts
 import { defineComponent, h } from 'vue';
@@ -237,7 +264,7 @@ The shell accepts an `indicator` component of type `AIMarkdownStreamingIndicator
 
 The root exports `AIMarkdown` (also default), `AIMarkdownDocuments`, `AIMarkdownSmoothStream`, `AIMarkdownStreamingCursor`, `DefaultTypography`, `useSmoothStream`, `useDocumentSmoothStream`, `useAIMarkdownDocument`, `useAIMarkdownTheme`, `useAIMarkdownState` and `useAIMarkdownMetadata`, plus their prop/context/input types, and `CURSOR_ENTRY_ATTRIBUTE` with its `CursorEntry` type. It re-exports the sealed plugin catalog, LaTeX/remend preprocessor factories, schema extension and default URL policy. See the [checked public declaration](../../../../tooling/api-reports/vue.api.txt) for exact names and signatures.
 
-ESM and CJS each have development and production entries, with matching declaration files. Vue, core and engine remain external. There is no React peer, React context or `use client` directive. The public package exposes its root, the optional `components` entries (see [code blocks, diagrams, images and tables](../guides/rich-components.md)) and `package.json`; lifecycle helpers and the HAST converter are implementation details. The adapter shares the core pipeline sessions and contribution preparation with React but not its block planner or per-block render cache: each frame's HAST is converted to VNodes whole and Vue's patcher diffs the result.
+ESM and CJS each have development and production entries, with matching declaration files. Vue, core and engine remain external. There is no React peer, React context or `use client` directive. The public package exposes its root, the optional `components` entries (see [code blocks, diagrams, images and tables](../guides/rich-components.md)) and `package.json`; lifecycle helpers and the HAST converter are implementation details. Vue shares the core pipeline and contribution sessions with React and caches VNodes by retained HAST block identity.
 
 ## Verification and scope
 
@@ -251,9 +278,11 @@ pnpm check:public-api
 pnpm test:packed-consumers
 ```
 
-Unit tests exercise SSR, sanitization, custom rendering and lifecycle publication/release. Browser tests cover three adapter integration paths: standalone hydration; cross-chunk references and document switching; customization, smooth waiting/drain and cursor layout. Packed consumers load ESM/CJS in both export conditions, compile installed declarations and resolve CSS outside the workspace.
+Unit tests exercise SSR, sanitization, custom rendering and lifecycle publication/release. Browser tests cover standalone hydration, cross-chunk references, document switching, customization, smooth waiting and draining, and cursor layout. Packed consumers load ESM/CJS in both export conditions, compile installed declarations and resolve CSS outside the workspace.
 
-This implementation does not claim React/Mantine UI parity: Mantine remains React-only. Base Markdown rendering in Vue leaves code fences as code text; the optional `@ai-markdown/vue/components` entries add the code block with Mermaid, the image preview and the table. Nuxt-specific packaging and KeepAlive/Suspense combinations require their own integration coverage before being advertised. Parsing correctness continues to use the repository's shared oracle and release soak gates.
+Vue supports `<KeepAlive>` and `<Suspense>`. A cached chunk leaves the document, giving up its footnote numbers, the shared footer and its smooth-stream turn. On activation it returns to its page position. An admitted chunk with unchanged input resumes from its retained prefix and keeps its remaining drain time. A static edit made while a finished stream is cached appears in full on activation without emitting `smoothDrained`. A queued chunk still waits for admission. An async chunk under `<Suspense>` joins in page order when its branch resolves.
+
+This implementation does not claim React/Mantine UI parity: Mantine remains React-only. Base Markdown rendering in Vue leaves code fences as code text; the optional `@ai-markdown/vue/components` entries add the code block with Mermaid, the image preview and the table. Nuxt-specific packaging requires separate verification. Parsing correctness continues to use the repository's shared oracle and release soak gates.
 
 ## Interactive examples
 
@@ -273,4 +302,4 @@ After building the workspace, run `pnpm test:vue-browser` from the repository ro
 
 The same command keeps a document provider mounted through 24 document lifecycles and 288 append updates. It checks that queued chunks wait for their predecessor, completion drains correctly, cancelling a producing predecessor releases its successor, replacement and document switches update the rendered result, and unmount releases every instrumented document subscription. Weak references to actual registries and smooth coordinators must clear after forced garbage collection while the provider remains mounted. This catches retained document state without relying on a noisy absolute heap-size threshold.
 
-These are bounded browser regressions, not an engine equivalence soak or a proof of unlimited-session memory stability. Forced-GC ownership checks remain Chromium-specific; Firefox/WebKit run the functional hydration, reference, customization, smooth-stream and cursor paths through `pnpm test:vue-browser:compat`. These checks do not establish Nuxt, KeepAlive or Suspense integration. The engine's separate six-leg campaign does not substitute for these Vue lifecycle checks.
+These are bounded browser regressions, not an engine equivalence soak or a proof of unlimited-session memory stability. Forced-GC ownership checks remain Chromium-specific; Firefox/WebKit run the functional hydration, reference, customization, smooth-stream and cursor paths through `pnpm test:vue-browser:compat`. The browser suite also exercises `<KeepAlive>` deactivation and `<Suspense>` hydration. The engine's separate six-leg campaign does not substitute for these Vue lifecycle checks.

@@ -16,7 +16,7 @@ Once the first render works, continue to [React streaming chat](streaming-chat-e
 
 ## Current release
 
-ai-markdown renders accumulated Markdown in React 19 or Vue 3.5. Both adapters use the same parsing engine and shared orchestration; their components, customization and lifecycle APIs follow their host framework. This guide targets the `3.8.1` package train. For a stable release, install without a dist-tag to select `latest`. Pin an exact version and retain your lockfile for reproducible integrations; prerelease testing requires an explicit candidate version.
+ai-markdown renders accumulated Markdown in React 19 or Vue 3.5. Both adapters use the same parsing engine and shared orchestration; their components, customization and lifecycle APIs follow their host framework. This guide targets the `3.8.1` package train. The API comparison includes [unreleased changes](release-highlights.md#unreleased). For a stable release, install without a dist-tag to select `latest`. Pin an exact version and retain your lockfile for reproducible integrations; prerelease testing requires an explicit candidate version.
 
 ## Choose a package
 
@@ -59,20 +59,20 @@ Follow the [Mantine quick start](react-mantine-quick-start.md) for installation,
 
 ## React and Vue API differences
 
-| Task                                          | React / React Mantine                                                  | Vue                                                                               |
-| --------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Render current source                         | `content={content}`                                                    | `:content="content"`                                                              |
-| Set producer state                            | `streaming={streaming}`                                                | `:streaming="streaming"`                                                          |
-| Select engine features                        | Catalog from `@ai-markdown/react/plugins`                              | Catalog from `@ai-markdown/vue`                                                   |
-| Replace HTML element rendering                | `customComponents` map of React components                             | `components` map or named element slots; slot wins                                |
-| Read metadata and stream state                | `useAIMarkdownMetadata`, `useAIMarkdownState`                          | Same composable names, plus element props and slot context                        |
-| Style the wrapper                             | `Typography`, `ExtraStyles`, `fontSize`, `variant`, `colorScheme`      | `typography`, `extraStyles`, `fontSize`, `variant`, `colorScheme`                 |
-| Show streaming cursor                         | Opt in with `streamingCursor={AIMarkdownStreamingCursor}`              | Opt in with `:streaming-cursor="AIMarkdownStreamingCursor"`                       |
-| Smooth a source                               | `AIMarkdownSmoothStream`, hooks accepting current option objects       | `AIMarkdownSmoothStream`, setup composables accepting live getters                |
-| Show UI while a smooth message waits its turn | Application-rendered; `smoothWaiting` only reserves the queue position | `waiting` slot                                                                    |
-| Share references                              | React `AIMarkdownDocuments` with explicit `documentId`                 | Vue `AIMarkdownDocuments` with explicit `document-id`                             |
-| Retain orphan references                      | Renderer prop and document-provider policy                             | Renderer prop (default `false`) and `AIMarkdownDocuments` policy (default `true`) |
-| Toggle rendered block cache                   | `blockMemo` prop                                                       | No `blockMemo` prop                                                               |
+| Task                                          | React / React Mantine                                                  | Vue                                                                              |
+| --------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Render current source                         | `content={content}`                                                    | `:content="content"`                                                             |
+| Set producer state                            | `streaming={streaming}`                                                | `:streaming="streaming"`                                                         |
+| Select engine features                        | Catalog from `@ai-markdown/react/plugins`                              | Catalog from `@ai-markdown/vue`                                                  |
+| Replace HTML element rendering                | `customComponents` map of React components                             | `customComponents` map or named element slots; slot wins                         |
+| Read metadata and stream state                | `useAIMarkdownMetadata`, `useAIMarkdownState`                          | Same composable names, plus element props and slot context                       |
+| Style the wrapper                             | `Typography`, `ExtraStyles`, `fontSize`, `variant`, `colorScheme`      | `typography`, `extraStyles`, `fontSize`, `variant`, `colorScheme`                |
+| Show streaming cursor                         | Opt in with `streamingCursor={AIMarkdownStreamingCursor}`              | Opt in with `:streaming-cursor="AIMarkdownStreamingCursor"`                      |
+| Smooth a source                               | `AIMarkdownSmoothStream`, hooks accepting current option objects       | `AIMarkdownSmoothStream`, setup composables accepting live getters               |
+| Show UI while a smooth message waits its turn | Application-rendered; `smoothWaiting` only reserves the queue position | Empty renderer holds its place. Render any waiting UI in the application.        |
+| Share references                              | React `AIMarkdownDocuments` with explicit `documentId`                 | Vue `AIMarkdownDocuments` with explicit `document-id`                            |
+| Retain orphan references                      | Renderer prop and document-provider policy                             | Renderer prop (default `true`) and `AIMarkdownDocuments` policy (default `true`) |
+| Toggle rendered block cache                   | `blockMemo` prop                                                       | `blockMemo` prop                                                                 |
 
 The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation.
 

@@ -48,7 +48,7 @@ The following usage chapters, including Playground, exist under identical titles
 | Documents/Cross-Chunk Coordination  | Late definitions, repeated footnote occurrences and valid backlinks             |
 | Documents/Definition Lifecycle      | Definition updates, removal, restoration and document isolation                 |
 
-Shared chapter names do not imply identical adapter APIs. Vue receives element context through props/scoped slots. Its standalone `preserveOrphanReferences` defaults to `false`; inside `AIMarkdownDocuments` the wrapper prop of the same name (default `true`) wins over each chunk's own prop, as in React. A standalone React renderer defaults to `true`. Smooth turn order is registration order, while `documentIndex` orders references. Flushing an unfinished smooth stream retains its final tentative grapheme until another append or producer completion confirms it.
+Shared chapter names do not imply identical adapter APIs. Vue receives element context through props/scoped slots. In both adapters, `preserveOrphanReferences` defaults to `true` and the wrapper’s value wins over the chunk’s prop. Smooth turn order is registration order, while `documentIndex` orders references. Flushing an unfinished smooth stream retains its final tentative grapheme until another append or producer completion confirms it.
 
 The remaining React chapters have explicit framework or verification responsibilities:
 

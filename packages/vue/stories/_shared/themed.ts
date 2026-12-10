@@ -8,10 +8,9 @@ export const ThemedMarkdown: FunctionalComponent<AIMarkdownProps> = (props, { sl
 };
 ThemedMarkdown.inheritAttrs = false;
 
-export const ThemedSmoothStream: FunctionalComponent<AIMarkdownProps & { pacing?: SmoothStreamPacing | undefined }> = (
-  props,
-  { slots }
-) => {
+export const ThemedSmoothStream: FunctionalComponent<
+  AIMarkdownProps & { smoothPacing?: SmoothStreamPacing | undefined }
+> = (props, { slots }) => {
   const scheme = inject(catalogScheme);
   return h(AIMarkdownSmoothStream, { ...props, colorScheme: props.colorScheme ?? scheme?.() }, slots);
 };

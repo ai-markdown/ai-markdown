@@ -211,8 +211,8 @@ const PLUGINS = defaultEnginePlugins.filter((p) => p !== pangu);
 import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/react';
 
 <AIMarkdownDocuments>
-  {message.chunks.map((c, i) => (
-    <AIMarkdown key={i} content={c} documentId={message.id} />
+  {message.chunks.map((chunk) => (
+    <AIMarkdown key={chunk.id} content={chunk.markdown} documentId={message.id} />
   ))}
 </AIMarkdownDocuments>;
 ```
@@ -223,19 +223,21 @@ import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/react';
 
 ### 乱序挂载的 chunk（虚拟化列表）
 
-跨 chunk 状态（脚注编号以及由哪个 chunk 承载汇总脚注区）默认取决于 chunk 的**注册顺序**，在默认情况下即为它们的组件挂载顺序。只要每个 chunk 按照文档顺序仅挂载一次，该逻辑就能正常工作。
+默认按分块注册时已连接的 DOM 节点顺序排列。即使虚拟列表中的行先后乱序挂载，重新挂载的行也会回到页面上的对应位置。
 
-虚拟列表会打破这一假设：当某条消息滚动离开可视区域时会被卸载，重新滚回时重新注册的时机就会**晚于**那些持续挂载的 chunk——导致脚注编号错乱且汇总脚注区发生位移。通过传入 `documentIndex`（任意稳定的 chunk 序号，如列表索引），注册顺序便不再受挂载时机影响：
+如果各分块所在的 DOM 根节点无法比较先后、只移动带 key 的行而不重新挂载，或注册时排版节点尚不存在，请给**每个分块**设置 `documentIndex`。React 自定义排版没有把 ref 绑定到 DOM 元素（包括使用类组件的情况），或通过 portal 将内容显示在别处时，也应显式指定顺序。
+
+例如，虚拟列表的显示顺序与 DOM 顺序不一致时，可以传入行在列表中的序号。
 
 ```tsx
 <AIMarkdownDocuments>
-  {message.chunks.map((c, i) => (
-    <AIMarkdown key={i} content={c} documentId={message.id} documentIndex={i} />
+  {message.chunks.map((chunk, i) => (
+    <AIMarkdown key={chunk.id} content={chunk.markdown} documentId={message.id} documentIndex={i} />
   ))}
 </AIMarkdownDocuments>
 ```
 
-该 prop 为可选项，当所有 chunk 按文档顺序依次挂载时无需传入，现有代码无需修改。
+React 支持 `<Activity>`。被隐藏的分块暂时退出文档，不占用脚注编号、不渲染汇总脚注区，并让出平滑流式输出的轮次。再次显示时，分块回到页面上的对应位置。已经轮到的分块若输入未变，会从上次显示的位置继续，并保留剩余的排空时间。若已结束的流在隐藏期间收到静态编辑，再次显示时会立即呈现全文，且不会调用 `onSmoothDrained`。仍在排队的分块继续等待。
 
 ### `<AIMarkdownDocuments>` props
 
@@ -462,9 +464,9 @@ import '@ai-markdown/styles/markdown.css';
 ```tsx
 import type { AIMarkdownTypographyProps } from '@ai-markdown/react';
 
-function MyTypography({ children, fontSize, variant, colorScheme, style }: AIMarkdownTypographyProps) {
+function MyTypography({ children, ref, fontSize, variant, colorScheme, style }: AIMarkdownTypographyProps) {
   return (
-    <div className={`my-markdown ${colorScheme}`} style={{ fontSize, ...style }}>
+    <div ref={ref} className={`my-markdown ${colorScheme}`} style={{ fontSize, ...style }}>
       {children}
     </div>
   );
@@ -472,6 +474,8 @@ function MyTypography({ children, fontSize, variant, colorScheme, style }: AIMar
 
 <AIMarkdown content={markdown} Typography={MyTypography} />;
 ```
+
+要按 DOM 位置自动排序，请把收到的 `ref` 绑定到包住内容的元素上。fragment 根节点、类组件和开发环境警告的说明见[自定义排版指南](../guides/custom-typography.md#the-typography-contract)。
 
 <span id="injected-css-custom-properties"></span>
 
@@ -545,7 +549,7 @@ import '@ai-markdown/styles/markdown.css';
 
 光标必须独立于源文本之外。向 Markdown 源码末尾追加装饰性光标字符会破坏帧与帧之间的纯追加关系，并可能损坏代码或数学公式源码。内置光标采用 DOM 浮层定位，并在代码（行内代码或代码块）、数学公式及图片等不支持的尾部状态下主动隐去；未完成的图片与已完成的图片一样隐藏光标。自定义组件可以通过 [`data-aimd-cursor`](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370) 声明光标能否进入它的元素。
 
-如需打字机节奏的视觉呈现，可使用 `AIMarkdownSmoothStream` 替换基础渲染器，或在自定义封装层中调用 `useSmoothStream({ content, streaming })`。数据源可能会在可见文本彻底排空之前结束；在排空期间，返回的流式标记会持续保持为 true。挂载时已有内容的文本会瞬间完整呈现，文本被整体替换时会在同步 Effect 之后瞬间切换，仅有发生真实积压的生成轮次才会触发排空完成回调。
+如需打字机节奏的视觉呈现，可使用 `AIMarkdownSmoothStream` 替换基础渲染器，或在自定义封装层中调用 `useSmoothStream({ content, streaming })`。数据源可能会在可见文本彻底排空之前结束；在排空期间，返回的流式标记会持续保持为 true。挂载时已有内容的文本会瞬间完整呈现，文本被整体替换时会在同步 Effect 之后瞬间切换，仅有发生真实积压的生成轮次才会触发排空完成回调。当 React 的 `<Activity>` 隐藏组件时，调用 `flush()` 无效。
 
 对于常规的数据传输流，一条消息使用单个渲染器即可。对于多 chunk 文档，多个逻辑 Markdown chunk 可以在开启块级缓存的前提下，在 `AIMarkdownDocuments` 中共享显式的文档 ID。该容器负责跨 chunk 协调引用，但不会拼接在任意 Token 边界被切断的代码围栏、表格或段落。
 
@@ -648,7 +652,7 @@ const metadata = useAIMarkdownMetadata<MyMetadata>();
 
 ### 组件
 
-- `DefaultTypography` 根据 `fontSize`、`variant` 和 `colorScheme` 渲染默认排版容器。
+- `DefaultTypography` 根据 `fontSize`、`variant` 和 `colorScheme` 渲染默认排版容器，并把排版 `ref` 绑定到根元素，用于文档排序。
 - `AIMarkdownDocuments`：启用跨 chunk 文档协调的可选外层容器
 - `AIMarkdownStreamingCursor`：用于 `streamingCursor` 插槽的内置行内浮层光标
 - `CURSOR_ENTRY_ATTRIBUTE`：属性名 `data-aimd-cursor`；其取值即 `CursorEntry` 类型

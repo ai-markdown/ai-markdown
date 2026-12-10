@@ -67,7 +67,7 @@ export function assertSealReleaseContained(cp: FreezeScanCheckpointInternal, ln:
   sealReleaseEvaluations += 1;
   if (!sealReleaseEnumerated(cp, ln, isBlockStart)) {
     console.error(
-      `[ai-react-markdown] seal-release containment broken at offset ${ln.start}: the derived predicate ` +
+      `[ai-markdown] seal-release containment broken at offset ${ln.start}: the derived predicate ` +
         `released a line the retired enumeration withheld (${JSON.stringify(ln.text.slice(0, 80))}).`
     );
   }

@@ -9,7 +9,7 @@
 - 公开 Node 使用端要求 `^20.19.0 || >=22.12.0`。早期 Node 20 版本在 CJS 输出加载 ESM 依赖项时会报错。CI 在打包后的使用端环境中对 Node 20.19.0、22.12.0 和 24.20.0 进行了完整测试。
 - React 需要 React 19；Vue 需要 `^3.5.0`。Mantine 集成遵循其声明的对等依赖范围，且仅适用于 React。打包使用端测试在工作区外部验证了 ESM/CJS、类型声明、样式表以及 React/Mantine/Vue 服务端渲染（SSR）。
 - 类型声明快照覆盖 engine、core、React、React 插件、Mantine 与 Vue。已记录的公开契约自 3.0.0 起遵循语义化版本规范；破坏性变更需要升级主版本。
-- Vue 浏览器测试套件覆盖 Chromium、Firefox 与 WebKit 环境下的水合、引用、更新、平滑流式、光标排版与卸载。强制 GC 生命周期断言仍仅在 Chromium 下运行。这并不代表支持 Nuxt、KeepAlive 或 Suspense。
+- Vue 浏览器测试套件覆盖 Chromium、Firefox 与 WebKit 环境下的水合、引用、更新、平滑流式、光标排版与卸载。强制 GC 生命周期断言仍仅在 Chromium 下运行。当前对 `<KeepAlive>` 和 `<Suspense>` 的支持见 [Vue SSR 与生命周期](vue-ssr.md)。Nuxt 专用打包仍需单独验证。
 
 <span id="candidate-acceptance"></span>
 

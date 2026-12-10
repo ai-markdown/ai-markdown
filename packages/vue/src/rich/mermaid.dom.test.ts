@@ -50,7 +50,7 @@ const mount = async (content: string, streaming: boolean, block = Block) => {
   document.body.append(scope);
   const props = ref({ content, streaming });
   app = createApp({
-    render: () => h(AIMarkdown, { ...props.value, components: { pre: block } }),
+    render: () => h(AIMarkdown, { ...props.value, customComponents: { pre: block } }),
   });
   app.mount(scope);
   await settle();
@@ -110,7 +110,7 @@ test('an existing diagram updates its palette when the enclosing scheme changes'
   const scope = (container = document.createElement('div'));
   app = createApp({
     render: () =>
-      h(AIMarkdown, { content: fence('graph LR; A-->B;'), colorScheme: colorScheme.value, components: { pre } }),
+      h(AIMarkdown, { content: fence('graph LR; A-->B;'), colorScheme: colorScheme.value, customComponents: { pre } }),
   });
   app.mount(scope);
   await settle();

@@ -1,6 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest';
-import { createApp, createSSRApp, computed, defineComponent, h, nextTick, shallowRef, type App } from 'vue';
+import {
+  createApp,
+  createSSRApp,
+  computed,
+  defineComponent,
+  h,
+  nextTick,
+  shallowRef,
+  type App,
+  type ShallowRef,
+} from 'vue';
 import { renderToString } from '@vue/server-renderer';
 import { useDiagram, DiagramViewport, type DiagramInput } from './diagram';
 let app: App | undefined;
@@ -9,6 +19,7 @@ afterEach(() => {
   app?.unmount();
   app = undefined;
   host?.remove();
+  document.body.style.removeProperty('--pele-accent');
 });
 const tick = async () => {
   for (let i = 0; i < 30; i++) await nextTick().then(() => Promise.resolve());
@@ -99,4 +110,70 @@ test('viewport cleans bindings on replacement, reports bind errors and installs 
   app.unmount();
   app = undefined;
   expect(cleanup).toHaveBeenCalledTimes(2);
+});
+
+const input = (load: DiagramInput['load']): DiagramInput => ({
+  load,
+  resetKey: 'one',
+  code: 'A',
+  colorScheme: 'light',
+  streaming: false,
+  active: true,
+  intervalMs: 0,
+});
+const mountView = async (value: ShallowRef<DiagramInput>) => {
+  const View = defineComponent({
+    setup() {
+      const { state, retry } = useDiagram(computed(() => value.value));
+      return () => [
+        h('output', state.value.view.kind),
+        h(DiagramViewport, { view: state.value.view }),
+        h('button', { onClick: retry }, 'Retry'),
+      ];
+    },
+  });
+  host = document.createElement('div');
+  document.body.append(host);
+  app = createApp(View);
+  app.mount(host);
+  await tick();
+};
+
+test('binding failure becomes a retryable diagram error and removes partial SVG', async () => {
+  let broken = true;
+  const load = async () => ({
+    kind: 'svg' as const,
+    render: async () => ({
+      svg: '<svg/>',
+      bindFunctions() {
+        if (broken) throw new Error('bind failed');
+      },
+    }),
+  });
+  await mountView(shallowRef(input(load)));
+  expect(host.querySelector('output')?.textContent).toBe('error');
+  expect(host.querySelector('svg')).toBeNull();
+  broken = false;
+  host.querySelector('button')!.click();
+  await tick();
+  expect(host.querySelector('svg')).not.toBeNull();
+});
+
+test('native palette overrides win, dark defaults follow input, and cloned SVG retains colors', async () => {
+  const { createPeleLoader } = await import('./diagram');
+  const load = createPeleLoader(async () => ({
+    render: () => ({ svg: '<svg class="pele"><text>hello</text></svg>' }),
+  }));
+  const value = shallowRef(input(load));
+  // A page-level override reaches the SVG through inheritance and beats the default.
+  document.body.style.setProperty('--pele-accent', '#abcdef');
+  await mountView(value);
+  expect(host.querySelector('svg')?.style.getPropertyValue('--pele-accent')).toBe('#abcdef');
+  expect(host.querySelector('svg')?.style.getPropertyValue('--pele-bg')).toBe('#ffffff');
+  value.value = { ...value.value, colorScheme: 'dark' };
+  await tick();
+  const svg = host.querySelector('svg')!;
+  expect(svg.style.getPropertyValue('--pele-bg')).toBe('#242424');
+  expect(svg.style.getPropertyValue('--pele-accent')).toBe('#abcdef');
+  expect((svg.cloneNode(true) as SVGElement).style.getPropertyValue('--pele-fg')).toBe('#eeeeee');
 });

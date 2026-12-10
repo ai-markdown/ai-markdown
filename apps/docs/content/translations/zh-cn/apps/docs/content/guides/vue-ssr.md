@@ -28,4 +28,6 @@ Vue 适配器支持基于 Vue `^3.5.0` 的服务端渲染（SSR）与客户端�
 
 代码库测试套件覆盖了在 Chromium、Firefox 与 WebKit 上的独立水合、文档引用与文档切换、自定义渲染、平滑等待/排空以及光标行为。有界的所有权与强制垃圾回收（forced-GC）检查属于 Chromium 专属测试。构建打包后的独立使用测试在工作区外部对 ESM/CJS、类型声明、CSS 和服务端渲染进行了端到端验证。
 
-这些验证并不等同于对 Nuxt 专属打包方案或 KeepAlive/Suspense 复合特性的支持保证。在将这些特定集成形态视为受支持之前，需要补充针对性测试。具体的执行命令与精确测试范围请参阅 [Vue 验证参考](../reference/vue.md#verification-and-scope)。
+Vue 支持 `<KeepAlive>` 和 `<Suspense>`。分块被缓存时会暂时退出文档，不占用脚注编号、不渲染汇总脚注区，并让出平滑流式输出的轮次。重新激活后，分块回到页面上的对应位置。已经轮到的分块从上次显示的位置继续，仍在排队的分块则继续等待。`<Suspense>` 中的异步分块在分支就绪后按页面位置加入文档。
+
+Nuxt 专用打包仍需单独验证。测试命令与范围见 [Vue 验证参考](../reference/vue.md#verification-and-scope)。

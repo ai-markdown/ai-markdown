@@ -57,14 +57,14 @@ const streaming = ref(true);
     :content="content"
     :streaming="streaming"
     :streaming-cursor="AIMarkdownStreamingCursor"
-    pacing="balanced"
+    smooth-pacing="balanced"
   />
 </template>
 ```
 
 Pacing accepts `smooth`, `balanced` (the component default), or `responsive`. Initial content is shown completely, including SSR and remounts. Future appends animate while streaming; replacements snap. When the source finishes, displayed streaming state remains active until the visible output drains.
 
-The component exposes `flush()` through its template ref. While the producer is live, flush still respects the engine's grapheme hold-back. It is not a signal that the producer has finished.
+The component emits `smoothDrained` (`@smooth-drained` in a template) once when a reveal backlog drains. Both smooth composables accept the `onDrained` callback.
 
 ## Build a custom wrapper with a live getter
 
@@ -93,13 +93,13 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 
 Returned `content` and `streaming` are read-only computed refs. Templates unwrap the top-level refs above; render functions must read `.value`. The composable releases its watcher and controller on unmount.
 
-For a document-aware wrapper, use `useDocumentSmoothStream` with a live getter that also supplies `documentId` and optionally `coordinate`. Set `coordinate: false` when the wrapper should not queue. It adds a computed `pending` ref. See [Vue documents](vue-documents.md) for queue ownership and waiting behavior.
+To share turns, mount the chunks inside an `AIMarkdownDocuments` wrapper with `smoothTurnTaking` enabled (the default). Return the same nonempty `documentId` from each chunk’s `useDocumentSmoothStream` getter. Omit it to pace independently. While queued, the composable returns empty `content` and `streaming` is false. See [Vue documents](vue-documents.md).
 
 ## Finish, replace and unmount
 
 `flush()` reveals the content that can be released now. On a live stream it may still hold back the last unconfirmed grapheme, and it does not abort the transport. Initial content and SSR output are not replayed from an empty string. Replacing the source snaps to the new content. Unmounting releases the controller, watchers and coordination membership. A change of document identity or coordination eligibility releases the previous subscription.
 
-Call the composables during component setup. They create their controllers and watchers after mount. The component emits no completion event. To observe when the visible output has finished, use a custom wrapper and watch the returned state. See the [Vue reference](../reference/vue.md).
+See the [Vue reference](../reference/vue.md#composable-reference) for composable inputs and return values.
 
 ## Customize the cursor
 
@@ -107,6 +107,6 @@ The cursor is opt-in in both React and Vue. In Vue, pass `:streaming-cursor="AIM
 
 For a custom look, bind your indicator with the shell’s `indicator` prop and pass the bound shell to `streamingCursor`. See [Custom indicators](streaming-cursor.md#custom-indicators).
 
-The `waiting` slot belongs to document turn-taking: it appears only inside `AIMarkdownDocuments` when an earlier smooth participant has not finished. A standalone smooth component does not wait for another message.
+A queued chunk renders empty and keeps its place in the document until its turn. Set `smoothWaiting` to reserve its turn before input arrives, then clear it when input begins or an empty result completes.
 
 Explore [Vue examples](storybook:vue/) and the [complete Vue reference](../reference/vue.md#smooth-streaming-and-turn-taking) for the component and composable contracts.

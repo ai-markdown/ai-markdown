@@ -114,3 +114,36 @@ test('false disables the diagram and leaves ordinary source controls', async () 
   expect(container?.querySelector('code')?.textContent).toContain('A-->B');
   expect(mermaidMock.renders).toEqual([]);
 });
+
+test('false also wins over a renderer registered for the fence', async () => {
+  const Preview = () => <output>custom preview</output>;
+  await mount(
+    fence('graph LR; A-->B;'),
+    false,
+    createMarkdownCodeBlock({ mermaidEngine: false, renderers: { mermaid: Preview } })
+  );
+  expect(container?.querySelector('output')).toBeNull();
+  expect(container?.querySelector('code')?.textContent).toContain('A-->B');
+});
+
+test('an existing diagram updates its palette when the enclosing scheme changes', async () => {
+  const pre = createMarkdownCodeBlock({
+    mermaidEngine: createPeleLoader(async () => ({ render: () => ({ svg: '<svg></svg>', type: 'flowchart' }) })),
+  });
+  const scope = (container = document.createElement('div'));
+  document.body.append(scope);
+  root = createRoot(scope);
+  const draw = async (colorScheme: string) => {
+    await act(async () =>
+      root!.render(
+        <AIMarkdown content={fence('graph LR; A-->B;')} colorScheme={colorScheme} customComponents={{ pre }} />
+      )
+    );
+    await settle();
+  };
+  await draw('sepia');
+  const palette = () => scope.querySelector<SVGElement>('.aimd-diagram svg')?.style.colorScheme;
+  expect(palette()).toBe('light');
+  await draw('dark');
+  expect(palette()).toBe('dark');
+});

@@ -230,7 +230,7 @@ function MyComponent() {
 
 ### `MantineAIMarkdownTypography`
 
-Default typography wrapper. Renders Mantine's `<Typography>` with `w="100%"` and `fz={fontSize}`, so all rendered markdown inherits the active theme's font family, line height, and color tokens. Receives the `style` prop carrying the React adapter's CSS custom properties (`--aimd-font-size-root`) and forwards it onto the Mantine root.
+Default typography wrapper. Renders Mantine's `<Typography>` with `w="100%"` and `fz={fontSize}`, so all rendered markdown inherits the active theme's font family, line height, and color tokens. Receives the `style` prop carrying the React adapter's CSS custom properties (`--aimd-font-size-root`) and forwards it onto the Mantine root. The wrapper attaches the typography `ref` to that same element for document ordering.
 
 Replace it via the `Typography` prop when you need different theming, but consider extending rather than replacing -- the wrapper is intentionally minimal.
 

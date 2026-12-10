@@ -1,12 +1,12 @@
 // Generated from the built public declaration. Review changes before updating.
-import { CSSProperties, ComponentType, FC, JSX as JSX$1, PropsWithChildren, ReactNode } from "react";
+import { CSSProperties, ComponentType, FC, JSX as JSX$1, PropsWithChildren, ReactNode, RefCallback } from "react";
 import { AIMDContentPreprocessor, AIMarkdownEnginePlugin, AIMarkdownEnginePlugin as AIMarkdownEnginePlugin$1, AIMarkdownEnginePluginName, ChunkData, FootnoteDef, LinkDef, RefKind, RefRecord, Registry, Registry as Registry$1, RemendPreprocessorOptions, SMOOTH_STREAM_PACING_PRESETS, SanitizeSchema, SanitizeSchema as SanitizeSchema$1, SmoothStreamController, SmoothStreamOptions, SmoothStreamOptions as SmoothStreamOptions$1, SmoothStreamPacing, SmoothStreamPacing as SmoothStreamPacing$1, SmoothStreamPacingParams, UrlTransform, createRemendPreprocessor, createSmoothStreamController, defaultUrlTransform, extendSanitizeSchema } from "@ai-markdown/engine";
 import { IncrementalParseMode, IncrementalParseMode as IncrementalParseMode$1 } from "@ai-markdown/core";
 import { CURSOR_ENTRY_ATTRIBUTE, CursorEntry } from "@ai-markdown/core/components";
-import { Element } from "hast";
+import { Element as Element$1 } from "hast";
 declare function useStableValue<T>(value: T): T;
 interface ExtraProps {
-    node?: Element | undefined;
+    node?: Element$1 | undefined;
 }
 type Components = {
     [Key in keyof JSX$1.IntrinsicElements]?: ComponentType<JSX$1.IntrinsicElements[Key] & ExtraProps & (Key extends 'img' ? {
@@ -19,6 +19,7 @@ interface AIMarkdownMetadata extends Record<string, any> {
 type AIMarkdownVariant = 'default' | (string & {});
 type AIMarkdownColorScheme = 'light' | 'dark' | (string & {});
 interface AIMarkdownTypographyProps extends PropsWithChildren {
+    ref?: RefCallback<Element> | undefined;
     fontSize: string;
     variant: AIMarkdownVariant;
     colorScheme: AIMarkdownColorScheme;
@@ -28,7 +29,7 @@ type AIMarkdownTypographyComponent = ComponentType<AIMarkdownTypographyProps>;
 interface AIMarkdownExtraStylesProps extends PropsWithChildren {
 }
 type AIMarkdownExtraStylesComponent = ComponentType<AIMarkdownExtraStylesProps>;
-declare const DefaultTypography: import("react").MemoExoticComponent<({ children, style, ...theme }: AIMarkdownTypographyProps) => import("react").JSX.Element>;
+declare const DefaultTypography: import("react").MemoExoticComponent<({ children, ref, style, ...theme }: AIMarkdownTypographyProps) => import("react").JSX.Element>;
 interface AIMarkdownDocumentInfo {
     documentId: string;
     documentIdExplicit: boolean;

@@ -2,15 +2,16 @@ import {
   computed,
   defineComponent,
   h,
-  onMounted,
   shallowRef,
   useId,
+  isReactive,
+  watch,
   type Component,
   type DefineComponent,
   type PropType,
 } from 'vue';
 import {
-  isEnginePlugin,
+  hasLoneSurrogate,
   createIncrementalLatexPreprocessor,
   preprocessAIMDContent,
   defaultEnginePlugins,
@@ -23,19 +24,22 @@ import {
 import { DefaultTypography } from './typography';
 import { themeAttributes } from './themeAttributes';
 import { provideMarkdownContext } from './context';
-import { provideDocumentInfo, useDocumentScope } from './documents';
+import { explicitDocumentId, provideDocumentInfo, useDocumentScope } from './documents';
 import { useMarkdownChunk } from './useMarkdownChunk';
 import { deriveTailSignal } from '@ai-markdown/core';
-import { omitUndefined } from '@ai-markdown/core/components';
-import { createTreeRenderer, declaredProps, renderTree } from './render';
-import { stableComputed } from './stable';
-import type { AIMarkdownProps, AIMarkdownThemeInfo, MarkdownComponents } from './types';
+import { createTreeRenderer, declaredProps } from './render';
+import { createPropStabilizer, deepEqual } from './stable';
+import { sanitizeEnginePlugins } from './sanitizeEnginePlugins';
+import type { AIMarkdownProps, AIMarkdownThemeInfo } from './types';
+
+const emptyComponents = Object.freeze({});
 
 export const markdownProps = {
-  content: { type: String, required: true },
+  content: { type: [String, null] as PropType<string>, required: true },
   documentId: String,
   documentIndex: Number,
   streaming: Boolean,
+  blockMemo: { type: Boolean, default: true },
   fontSize: [Number, String] as PropType<string | number>,
   variant: String,
   colorScheme: String,
@@ -58,7 +62,7 @@ export const markdownProps = {
     default: (): NonNullable<AIMarkdownProps['sanitizeSchema']> => sanitizeSchema,
   },
   urlTransform: { type: Function as PropType<AIMarkdownProps['urlTransform']>, default: defaultUrlTransform },
-  components: { type: Object as PropType<AIMarkdownProps['components']>, default: () => ({}) },
+  customComponents: { type: Object as PropType<AIMarkdownProps['customComponents']>, default: () => ({}) },
   metadata: null,
   streamingCursor: [Object, Function] as PropType<NonNullable<AIMarkdownProps['streamingCursor']>>,
 } as const;
@@ -80,15 +84,47 @@ export const AIMarkdown = defineComponent({
     const renderBody = createTreeRenderer();
     const scope = useDocumentScope();
     const id = useId();
-    const documentId = computed(() => props.documentId ?? id);
-    const clobberPrefix = computed(() => `aimd-${encodeURIComponent(shortenDocumentId(documentId.value))}-`);
+    const explicitId = computed(() => explicitDocumentId(props.documentId));
+    const documentId = computed(() => explicitId.value ?? id);
+    if (process.env.NODE_ENV !== 'production') {
+      let warnedFor: string | undefined;
+      watch(
+        explicitId,
+        (value) => {
+          if (value && warnedFor !== value && hasLoneSurrogate(value)) {
+            warnedFor = value;
+            console.warn(
+              '[AIMarkdown] documentId contains an unpaired UTF-16 surrogate — usually a string ' +
+                'truncated mid-emoji upstream. The id still works (ill-formed ids are hashed into ' +
+                'the prefix, distinctness preserved), but fix the id at its source: the corruption ' +
+                'likely affects more than this prop.'
+            );
+          }
+        },
+        { immediate: true }
+      );
+      // Vue recreates slot functions during rendering. Only props have an identity contract.
+      for (const key of [
+        'contentPreprocessors',
+        'urlTransform',
+        'typography',
+        'extraStyles',
+        'streamingCursor',
+      ] as const) {
+        const stabilize = createPropStabilizer(key);
+        watch(
+          () => props[key],
+          (value) => stabilize(value),
+          { immediate: true }
+        );
+      }
+    }
+    const clobberPrefix = computed(() => `${encodeURIComponent(shortenDocumentId(documentId.value))}-user-content-`);
     // Coordinated renderers share the wrapper's token; a standalone one keeps its own.
     const ownScope = {};
     provideDocumentInfo({
       documentId,
-      scope: computed(() =>
-        scope && props.documentId !== undefined ? scope.acquireScope(props.documentId) : ownScope
-      ),
+      scope: computed(() => (scope && explicitId.value ? scope.acquireScope(explicitId.value) : ownScope)),
     });
     // Whether a next frame can follow this one. A server render is one
     // shot, so it takes the full pipeline and retains no incremental state;
@@ -105,10 +141,19 @@ export const AIMarkdown = defineComponent({
     // so the chunk's computeds never see a change and no re-parse happens.
     // Below this boundary reference equality is trusted outright, as in the
     // React adapter's stability firewall.
-    const plugins = stableComputed(() => (props.enginePlugins ?? defaultEnginePlugins).filter(isEnginePlugin));
-    const schema = stableComputed(() => props.sanitizeSchema ?? sanitizeSchema);
+    const stabilizePlugins = createPropStabilizer<typeof defaultEnginePlugins>('enginePlugins', deepEqual);
+    const stabilizeSchema = createPropStabilizer<typeof sanitizeSchema>('sanitizeSchema', deepEqual);
+    const plugins = computed(() => {
+      const selected = props.enginePlugins ?? defaultEnginePlugins;
+      // Snapshot reactive arrays so in-place edits reach the identity-keyed parser.
+      return stabilizePlugins(sanitizeEnginePlugins(isReactive(selected) ? [...selected] : selected));
+    });
+    const schema = computed(() => stabilizeSchema(props.sanitizeSchema ?? sanitizeSchema));
     const latex = createIncrementalLatexPreprocessor();
-    const content = computed(() => preprocessAIMDContent(props.content, props.contentPreprocessors, latex));
+    const content = computed(() => {
+      const source = props.content ?? '';
+      return source ? preprocessAIMDContent(source, props.contentPreprocessors ?? undefined, latex) : '';
+    });
     // The registry is a computed over the same `documentId` that drives
     // `clobberPrefix`, so both change in the same reactive step and no frame
     // pairs the old registry with the new prefix. A post-mount watcher did
@@ -117,36 +162,39 @@ export const AIMarkdown = defineComponent({
     // registration watcher ran. Acquisition still starts after mount: a
     // server render and hydration's first render write nothing to the
     // registry, and a discarded setup cannot leave an empty document shell.
-    // The scope evicts a registry when its last chunk releases its symbol
-    // (useMarkdownChunk's registration cleanup), so nothing is released
-    // here; a chunk that never registered never acquired.
-    const mounted = shallowRef(false);
-    onMounted(() => {
-      mounted.value = true;
+    // Cached renders retain their previous registry. Its last symbol may
+    // have been released, so activation resolves the current registry again.
+    const blockMemo = computed(() => props.blockMemo ?? true);
+    const active = shallowRef(false);
+    let retainedRegistry: RegistryController | null = null;
+    const registry = computed(() => {
+      if (!blockMemo.value) retainedRegistry = null;
+      else if (active.value) retainedRegistry = scope && explicitId.value ? scope.acquire(explicitId.value) : null;
+      return retainedRegistry;
     });
-    const registry = computed<RegistryController | null>(() =>
-      mounted.value && scope && props.documentId !== undefined ? scope.acquire(props.documentId) : null
+    const chunk = useMarkdownChunk(
+      () => ({
+        content: content.value,
+        documentId: documentId.value,
+        documentIndex: props.documentIndex,
+        clobberPrefix: clobberPrefix.value,
+        registry: registry.value,
+        // Inside a documents wrapper its policy (default true) wins over the
+        // chunk's own prop. The standalone default also preserves orphans.
+        preserveOrphanReferences: scope?.preserveOrphanReferences.value ?? props.preserveOrphanReferences ?? true,
+        // The validator warns on any other value (dev); the default stands in
+        // for it, as in React — the engine would read it as the optimistic mode.
+        incrementalParse:
+          client && blockMemo.value
+            ? typeof props.incrementalParse === 'boolean' || props.incrementalParse === 'conservative'
+              ? props.incrementalParse
+              : true
+            : false,
+        enginePlugins: plugins.value,
+        sanitizeSchema: schema.value,
+      }),
+      active
     );
-    const chunk = useMarkdownChunk(() => ({
-      content: content.value,
-      documentId: documentId.value,
-      documentIndex: props.documentIndex,
-      clobberPrefix: clobberPrefix.value,
-      registry: registry.value,
-      // Inside a documents wrapper its policy (default true) wins over the
-      // chunk's own prop, as in React; the chunk prop applies standalone,
-      // where it defaults to false.
-      preserveOrphanReferences: scope?.preserveOrphanReferences.value ?? props.preserveOrphanReferences ?? false,
-      // The validator warns on any other value (dev); the default stands in
-      // for it, as in React — the engine would read it as the optimistic mode.
-      incrementalParse: client
-        ? typeof props.incrementalParse === 'boolean' || props.incrementalParse === 'conservative'
-          ? props.incrementalParse
-          : true
-        : false,
-      enginePlugins: plugins.value,
-      sanitizeSchema: schema.value,
-    }));
     return () => {
       const frame = chunk.prepared.value;
       // Registry facts behind this frame's placeholders; see useMarkdownChunk.
@@ -157,12 +205,7 @@ export const AIMarkdown = defineComponent({
         clobberPrefix: frame.clobberPrefix,
         sanitizeSchema: schema.value,
         urlTransform: props.urlTransform ?? defaultUrlTransform,
-        // Not stabilized: the map is only read here, per element, and the
-        // patcher compares the component values it yields, not the map.
-        // An equal map with the same component references keeps every
-        // instance either way; a deep compare would only add cost.
-        // The undefined entries are dropped here, so the map holds components only.
-        components: omitUndefined(props.components ?? {}) as MarkdownComponents,
+        customComponents: props.customComponents ?? emptyComponents,
         slots,
         streaming: props.streaming ?? false,
         metadata: props.metadata,
@@ -176,24 +219,16 @@ export const AIMarkdown = defineComponent({
               ),
             }
           : frame.trees.hast;
-      const children = renderBody(tree, options);
-      if (chunk.aggregate.value)
-        children.push(...renderTree({ type: 'root', children: [chunk.aggregate.value] }, options));
+      const children = renderBody(tree, options, blockMemo.value, chunk.aggregate.value);
       const cursor = props.streaming && props.streamingCursor;
-      // Tail marker for the cursor shell: says whether the source tail sits
-      // inside an invisible definition or a footnote definition, and which
-      // footer item the text is streaming into. Only the cursor reads it, so
-      // it exists only while the cursor does; a static document, SSR output
-      // of a finished answer, or a stream with the cursor disabled renders
-      // none. A permanent marker would also break `:last-child` styling of
-      // the real last block.
-      const tail = cursor ? deriveTailSignal(frame.trees.mdast, content.value.length) : null;
+      const tail =
+        props.streaming && blockMemo.value ? deriveTailSignal(frame.trees.mdast, content.value.length) : null;
       if (tail)
         children.push(
           h('span', {
             'data-aimd-tail-kind': tail.kind,
             'data-aimd-tail-label': tail.kind === 'footnote-def' ? tail.identifier : undefined,
-            'data-aimd-clobber-prefix': frame.clobberPrefix,
+            'data-aimd-clobber-prefix': tail.kind === 'footnote-def' ? frame.clobberPrefix : undefined,
             style: { display: 'none' },
           })
         );

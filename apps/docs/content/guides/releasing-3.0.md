@@ -7,7 +7,7 @@
 - Public Node consumers require `^20.19.0 || >=22.12.0`. Earlier Node 20 versions fail when CJS output loads ESM dependencies. CI exercises Node 20.19.0, 22.12.0 and 24.20.0 with packed consumers.
 - React requires React 19; Vue requires `^3.5.0`. Mantine integration follows its declared peer ranges and is React-only. Packed consumers exercise ESM/CJS, declarations, styles and React/Mantine/Vue SSR outside the workspace.
 - Declaration snapshots cover engine, core, React, React plugins, Mantine and Vue. Documented public contracts follow semantic versioning from 3.0.0; breaking changes require a major release.
-- The Vue browser suite covers hydration, references, updates, smooth streaming, cursor layout and unmount in Chromium, Firefox and WebKit. Forced-GC lifetime assertions remain Chromium-only. This does not establish Nuxt, KeepAlive or Suspense support.
+- The Vue browser suite covers hydration, references, updates, smooth streaming, cursor layout and unmount in Chromium, Firefox and WebKit. Forced-GC lifetime assertions remain Chromium-only. For current `<KeepAlive>` and `<Suspense>` support, see [Vue SSR and lifecycle](vue-ssr.md). Nuxt-specific packaging requires separate verification.
 
 ## Candidate acceptance
 

@@ -29,25 +29,31 @@ const sections = ref([
 </template>
 ```
 
-The stable key follows section identity; `documentIndex` follows its current position. Update or remove items in `sections` to update their contributions. Explicit IDs coordinate only inside this provider; another provider with the same ID has a separate document.
+By default, a chunk takes its place among the connected DOM nodes when it registers. This puts a remounted row back in page order, even in a virtualized list.
+
+Set `documentIndex` on every chunk if the roots cannot be compared, keyed sections move without remounting, the typography node is missing at registration, or `<Teleport>` displays the content elsewhere.
+
+In the example, the key identifies the section and the index tracks its current position even if the array is reordered. Only chunks sharing a nonempty ID inside the same wrapper coordinate.
 
 A reader may appear before its definition. Mounted contributions provide canonical destinations, global footnote numbering and occurrence IDs. Changing `documentId` releases the previous registration. Unmounting releases contributions and subscriptions.
 
 ## Vue-specific behavior
 
-Each component still parses its own string. The provider does not join a truncated code fence, math block or table across sections. Vue does not expose React's `blockMemo`, and coordination does not depend on it. `AIMarkdownDocuments` accepts `preserveOrphanReferences` (default `true`). It applies to every section inside the provider and takes precedence over each section's own `preserveOrphanReferences`, as React's `<AIMarkdownDocuments>` does. Outside a provider, the renderer's own prop applies and defaults to `false`.
+Each component parses its own source. Keep `blockMemo` enabled for shared references and footnotes. Unreferenced footnotes are preserved by default. Inside a wrapper, its `preserveOrphanReferences` setting wins over each chunk’s prop.
+
+Nesting `AIMarkdownDocuments` throws in development. In production it logs an error and uses the outer wrapper. Use sibling wrappers for separate scopes or distinct document IDs within one wrapper.
 
 ## Coordinate smooth sections
 
-Inside the same provider, use `AIMarkdownSmoothStream` for each paced section and give the participants the same explicit document ID. `coordinate` defaults to `true`. A custom wrapper can join the same turns through `useDocumentSmoothStream`.
+Inside the same provider, use `AIMarkdownSmoothStream` for each paced section and give the participants the same explicit document ID. `smoothCoordination` defaults to `true`. A custom wrapper can join the same turns through `useDocumentSmoothStream`.
 
 - An empty-at-mount section waits for earlier registered smooth sections to finish producing and draining.
 - A section mounted with existing content keeps that content visible.
-- Smooth turns follow registration order. `documentIndex` orders references, not reveal turns.
+- Smooth turns follow registration order. Chunks that mount or reactivate in the same update register in page order, with disconnected or missing anchors last. `documentIndex` controls reference ordering only.
 - Completion stays sticky within a registration. Use fresh component identities for a new sequence that should queue again.
-- `:coordinate="false"` opts out of smooth turn-taking without removing the base renderer's document reference identity.
+- `:smooth-coordination="false"` opts out of smooth turn-taking without removing the base renderer's document reference identity.
 
-Provide a `waiting` slot for queued content and pass `:streaming-cursor="AIMarkdownStreamingCursor"` to show the cursor on the active renderer. The [Vue streaming guide](vue-streaming.md) covers pacing and custom composables.
+A queued chunk renders empty and keeps its place in the document until its turn. Use `smoothWaiting` to reserve a turn before input arrives. Set `:smooth-turn-taking="false"` on the wrapper to let all its chunks reveal independently. See [Vue streaming](vue-streaming.md).
 
 ## Account for server rendering
 

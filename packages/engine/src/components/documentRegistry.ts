@@ -58,6 +58,16 @@ export interface RefRecord {
   nestedIn?: string | undefined;
 }
 
+/** Document-order primitives shared by DOM nodes and adapter anchors. */
+export interface ChunkAnchor {
+  readonly isConnected: boolean;
+  compareDocumentPosition(other: ChunkAnchor): number;
+}
+
+type AnchorGetter = () => ChunkAnchor | null | undefined;
+const DOCUMENT_POSITION_DISCONNECTED = 1;
+const DOCUMENT_POSITION_FOLLOWING = 4;
+
 export interface ChunkData {
   refs: RefRecord[];
   defs: Map<string, FootnoteDef>;
@@ -83,7 +93,7 @@ export interface ChunkData {
  * and subscriber containers remain implementation-only source interfaces.
  */
 export interface Registry {
-  /** Chunk mount-order Symbol list. **Read-only.** Direct mutation
+  /** Ordered chunk Symbol list. **Read-only.** Direct mutation
    *  (`.push`, `.splice`, index assignment) corrupts footnote numbering,
    *  "last chunk" detection, and eviction. */
   readonly chunkOrder: readonly symbol[];
@@ -150,16 +160,25 @@ export interface RegistryController extends Registry {
    *  keeps the version monotonic-by-1-per-mount which makes debugging
    *  easier). The granular `allocateSymbol` / `contributeLabels` methods
    *  remain available for tests that need to exercise each step. */
-  registerChunk(reactId: string, footnotes: Set<string>, links: Set<string>, documentIndex?: number): symbol;
-  /** `documentIndex` — the chunk's position in the DOCUMENT (not its mount
-   *  order). Without it a chunk joins `chunkOrder` at the end, which is
-   *  wrong for any list that unmounts and remounts chunks: a virtualized
-   *  transcript scrolling back re-registers an earlier chunk after the ones
-   *  still mounted, and footnote numbering plus "which chunk renders the
-   *  aggregate footer" follow that order (2026-08-19 review r2 P2-10).
-   *  Chunks that supply an index are kept sorted by it; chunks without one
-   *  keep mount order after them. */
-  allocateSymbol(reactId: string, documentIndex?: number): symbol;
+  registerChunk(
+    reactId: string,
+    footnotes: Set<string>,
+    links: Set<string>,
+    documentIndex?: number,
+    anchor?: AnchorGetter
+  ): symbol;
+  /** `documentIndex` — the chunk's position in the DOCUMENT, given
+   *  explicitly. Chunks that supply one are kept sorted by it, ahead of every
+   *  chunk without one. `anchor` — a getter for a node marking where the
+   *  chunk sits in the page, read at placement time (an adapter's root can be
+   *  replaced while the chunk lives). Un-indexed chunks are placed by their
+   *  anchors' current document order, so a chunk that remounts in a later
+   *  commit (conditional rendering, regeneration, a virtualized transcript
+   *  scrolling back, `<Activity>` / `<KeepAlive>`) returns to its page
+   *  position instead of joining the end (2026-08-19 review r2 P2-10 added
+   *  the index for that case; the anchor makes it the default). Without a
+   *  usable anchor a chunk keeps registration order. */
+  allocateSymbol(reactId: string, documentIndex?: number, anchor?: AnchorGetter): symbol;
   releaseSymbol(reactId: string): void;
   contributeLabels(symbol: symbol, footnotes: Set<string>, links: Set<string>): void;
   contributeChunkData(symbol: symbol, data: ChunkData): void;
@@ -170,6 +189,7 @@ export interface RegistryInternal extends RegistryController {
   _placeChunk(sym: symbol, documentIndex?: number): void;
   _reactIdMap: Map<string, { symbol: symbol; refcount: number }>;
   _chunkIndex: Map<symbol, number>;
+  _chunkAnchors: Map<symbol, AnchorGetter>;
   _subscribers: Set<() => void>;
   _notifyScheduled: boolean;
   _notify(): void;
@@ -208,10 +228,11 @@ export function createRegistry(onEmpty?: () => void): RegistryInternal {
     _reactIdMap: new Map<string, { symbol: symbol; refcount: number }>(),
     /** Symbol → its `documentIndex`, for chunks that supplied one. */
     _chunkIndex: new Map<symbol, number>(),
+    _chunkAnchors: new Map<symbol, AnchorGetter>(),
     _subscribers: new Set<() => void>(),
     _notifyScheduled: false,
 
-    allocateSymbol(reactId: string, rawDocumentIndex?: number): symbol {
+    allocateSymbol(reactId: string, rawDocumentIndex?: number, anchor?: AnchorGetter): symbol {
       // `NaN` compares false against everything, so it would act as a sort
       // BARRIER (no later chunk ever breaks in front of it) rather than being
       // ignored. Treat any non-finite value as "no index".
@@ -219,29 +240,21 @@ export function createRegistry(onEmpty?: () => void): RegistryInternal {
         rawDocumentIndex !== undefined && Number.isFinite(rawDocumentIndex) ? rawDocumentIndex : undefined;
       if (process.env.NODE_ENV !== 'production' && rawDocumentIndex !== undefined && documentIndex === undefined) {
         console.warn(
-          `[ai-react-markdown] documentIndex must be a finite number — received ${String(rawDocumentIndex)}; ignoring it for this chunk.`
+          `[ai-markdown] documentIndex must be a finite number — received ${String(rawDocumentIndex)}; ignoring it for this chunk.`
         );
       }
       const existing = this._reactIdMap.get(reactId);
       if (existing) {
         existing.refcount++;
-        // A LIVE chunk re-registering with a different position (the effect
-        // deps include `documentIndex`, so a consumer reordering chunks
-        // without remounting them lands here): move it. StrictMode's
-        // double-invoke passes the same value and falls through unchanged.
-        // Presence, not just value: going back to `undefined` (a consumer
-        // that computes the index conditionally) must ALSO take effect —
-        // otherwise `_chunkIndex` keeps a value nobody supplies and
-        // `_placeChunk`'s scan steers OTHER chunks by it. Testing
-        // `get(...) !== documentIndex` alone would regress the common case:
-        // `get` returns undefined for un-indexed chunks too, so every
-        // un-indexed chunk would jump to the tail on each re-register (which
-        // happens on every `ownLabels` change while streaming).
-        const moved =
-          documentIndex !== undefined
-            ? this._chunkIndex.get(existing.symbol) !== documentIndex
-            : this._chunkIndex.has(existing.symbol);
-        if (moved) {
+        // Refresh the getter before any re-placement below. Only a supplied
+        // one replaces it: a caller changing just the index keeps the anchor.
+        if (anchor !== undefined) this._chunkAnchors.set(existing.symbol, anchor);
+        // A LIVE chunk re-registering with a different index (the effect deps
+        // include `documentIndex`, so a consumer reordering chunks without
+        // remounting them lands here) moves; dropping the index moves it too,
+        // back to its anchor position. Label updates while streaming and
+        // StrictMode's double-invoke keep the same index and the live slot.
+        if (this._chunkIndex.get(existing.symbol) !== documentIndex) {
           const at = this.chunkOrder.indexOf(existing.symbol);
           if (at !== -1) this.chunkOrder.splice(at, 1);
           this._placeChunk(existing.symbol, documentIndex);
@@ -251,28 +264,31 @@ export function createRegistry(onEmpty?: () => void): RegistryInternal {
       }
       const sym = Symbol(reactId);
       this._reactIdMap.set(reactId, { symbol: sym, refcount: 1 });
+      if (anchor !== undefined) this._chunkAnchors.set(sym, anchor);
       this._placeChunk(sym, documentIndex);
       this._notify();
       return sym;
     },
 
-    /** Put `sym` into `chunkOrder` at its document position. Without an index
-     *  it goes last (mount order — the historical behaviour); with one it
-     *  sorts before the first chunk that sits later, where a chunk WITHOUT an
-     *  index counts as "later" so an indexed chunk never lands behind one
-     *  whose position is unknown. */
+    /** Put `sym` into `chunkOrder` at its document position. Indexed chunks
+     *  sort by index, before every un-indexed one. An un-indexed chunk goes
+     *  after the last chunk whose anchor precedes its own, or before the
+     *  first comparable one if none does; chunks without a usable anchor are
+     *  not compared, and a chunk without one goes last (registration
+     *  order). */
     _placeChunk(sym: symbol, documentIndex?: number): void {
       if (process.env.NODE_ENV !== 'production' && this.chunkOrder.length > 0) {
         // Mixing the two modes under one documentId is the default failure of
-        // a partial migration, and it FAILS LIKE THE BUG the prop exists to
-        // fix: every un-indexed chunk sorts after every indexed one, so
-        // numbering stops following DOM order and the aggregate footer lands
-        // on the last-MOUNTED un-indexed chunk (oracle review of 2.5.0).
-        const anyIndexed = documentIndex !== undefined || this.chunkOrder.some((s) => this._chunkIndex.has(s));
-        const anyPlain = documentIndex === undefined || this.chunkOrder.some((s) => !this._chunkIndex.has(s));
+        // a partial migration: every un-indexed chunk sorts after every
+        // indexed one, so numbering stops following DOM order and the
+        // aggregate footer lands on the last un-indexed chunk (oracle review
+        // of 2.5.0). Indexed chunks lead `chunkOrder`, so its ends suffice.
+        const anyIndexed = documentIndex !== undefined || this._chunkIndex.has(this.chunkOrder[0]);
+        const anyPlain =
+          documentIndex === undefined || !this._chunkIndex.has(this.chunkOrder[this.chunkOrder.length - 1]);
         if (anyIndexed && anyPlain) {
           console.warn(
-            '[ai-react-markdown] Some chunks of this document supply `documentIndex` and some do not. ' +
+            '[ai-markdown] Some chunks of this document supply `documentIndex` and some do not. ' +
               'Indexed chunks always sort ahead of un-indexed ones, so footnote numbering and aggregate-footer ' +
               'placement will not follow document order. Pass `documentIndex` to every chunk, or to none.'
           );
@@ -280,7 +296,26 @@ export function createRegistry(onEmpty?: () => void): RegistryInternal {
       }
       if (documentIndex === undefined) {
         this._chunkIndex.delete(sym);
-        this.chunkOrder.push(sym);
+        const node = this._chunkAnchors.get(sym)?.();
+        let at = this.chunkOrder.length;
+        if (node?.isConnected) {
+          // In-order mounts need only the last comparison. With no predecessor,
+          // insert before the first comparable chunk, leaving unknowns in place.
+          for (let i = at - 1; i >= 0; i--) {
+            const other = this.chunkOrder[i];
+            if (this._chunkIndex.has(other)) break;
+            const otherNode = this._chunkAnchors.get(other)?.();
+            if (!otherNode?.isConnected) continue;
+            const position = otherNode.compareDocumentPosition(node);
+            if (position & DOCUMENT_POSITION_DISCONNECTED) continue;
+            if (position & DOCUMENT_POSITION_FOLLOWING) {
+              at = i + 1;
+              break;
+            }
+            at = i;
+          }
+        }
+        this.chunkOrder.splice(at, 0, sym);
         return;
       }
       this._chunkIndex.set(sym, documentIndex);
@@ -295,12 +330,18 @@ export function createRegistry(onEmpty?: () => void): RegistryInternal {
       this.chunkOrder.splice(at, 0, sym);
     },
 
-    registerChunk(reactId: string, footnotes: Set<string>, links: Set<string>, documentIndex?: number): symbol {
+    registerChunk(
+      reactId: string,
+      footnotes: Set<string>,
+      links: Set<string>,
+      documentIndex?: number,
+      anchor?: AnchorGetter
+    ): symbol {
       // Composition of allocateSymbol + contributeLabels. Both `_notify`
       // calls coalesce into a single microtask wake-up, so the perf
       // shape is the same as the granular pair — the API just expresses
       // the canonical "register one chunk" intent.
-      const sym = this.allocateSymbol(reactId, documentIndex);
+      const sym = this.allocateSymbol(reactId, documentIndex, anchor);
       this.contributeLabels(sym, footnotes, links);
       return sym;
     },
@@ -316,7 +357,7 @@ export function createRegistry(onEmpty?: () => void): RegistryInternal {
         // eviction disabled (2026-08 project review, eng-stream-03).
         if (process.env.NODE_ENV !== 'production') {
           console.warn(
-            `[ai-react-markdown] Registry.releaseSymbol("${reactId}") called with no matching allocateSymbol — ignoring (unbalanced release).`
+            `[ai-markdown] Registry.releaseSymbol("${reactId}") called with no matching allocateSymbol — ignoring (unbalanced release).`
           );
         }
         return;
@@ -325,11 +366,12 @@ export function createRegistry(onEmpty?: () => void): RegistryInternal {
       if (entry.refcount === 0) {
         queueMicrotask(() => {
           const latest = this._reactIdMap.get(reactId);
-          if (latest && latest.refcount === 0) {
+          if (latest === entry && entry.refcount === 0) {
             this._reactIdMap.delete(reactId);
             const idx = this.chunkOrder.indexOf(entry.symbol);
             if (idx !== -1) this.chunkOrder.splice(idx, 1);
             this._chunkIndex.delete(entry.symbol);
+            this._chunkAnchors.delete(entry.symbol);
             this.chunkData.delete(entry.symbol);
             // Rebuild labelSet from the surviving chunks. The contribute paths
             // (`contributeLabels`, `contributeChunkData`) already rebuild this

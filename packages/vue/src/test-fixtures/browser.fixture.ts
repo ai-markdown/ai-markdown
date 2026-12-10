@@ -1,6 +1,6 @@
 import '@ai-markdown/styles/markdown.css';
 import { startVueStress } from './stress.fixture';
-import { createApp, createSSRApp, defineComponent, h, nextTick, reactive } from 'vue';
+import { createApp, createSSRApp, defineComponent, h, KeepAlive, nextTick, reactive, Suspense } from 'vue';
 import type { MarkdownElementContext } from '../types';
 import { AIMarkdownStreamingCursor, AIMarkdown, AIMarkdownDocuments, AIMarkdownSmoothStream } from '../index';
 
@@ -17,6 +17,7 @@ const hydration = createSSRApp({ render: () => h(AIMarkdown, { content: initial 
 hydration.mount('#hydration');
 const state = reactive({
   doc: 'doc',
+  cacheLast: false,
   reference: '[**label**][url] ![pic][url] note[^x]',
   definition: '[url]: https://example.com/one\n\n[^x]: footnote body',
   show: true,
@@ -34,6 +35,32 @@ const state = reactive({
   // frame, checking the plain-text degrade and the recovery in every browser.
   deep: 'shallow start',
 });
+const lifecycleChunk = (label: string) =>
+  h(AIMarkdown, {
+    documentId: 'lifecycle',
+    id: 'chunk-' + label,
+    content: `${label}[^${label}]\n\n[^${label}]: note ${label}`,
+  });
+let resolveMiddle!: () => void;
+const middleReady = new Promise<void>((resolve) => {
+  resolveMiddle = resolve;
+});
+const Middle = defineComponent({
+  async setup() {
+    await middleReady;
+    return () => lifecycleChunk('b');
+  },
+});
+const Last = { render: () => lifecycleChunk('c') };
+const lifecycle = createSSRApp({
+  render: () =>
+    h(AIMarkdownDocuments, null, () => [
+      lifecycleChunk('a'),
+      h(Suspense, null, () => h(Middle)),
+      h(KeepAlive, null, () => (state.cacheLast ? null : h(Last))),
+    ]),
+});
+lifecycle.mount('#lifecycle');
 const Code = defineComponent({
   props: ['streaming'],
   setup:
@@ -54,7 +81,7 @@ const app = createApp({
               documentIndex: 0,
               id: 'reference',
               urlTransform: (url: string) => (url.startsWith('#') ? '/reader' + url : url),
-              components: {
+              customComponents: {
                 sup: defineComponent({
                   setup:
                     (_props, { slots }) =>
@@ -78,7 +105,7 @@ const app = createApp({
         content: state.code,
         streaming: state.streaming,
         streamingCursor: AIMarkdownStreamingCursor,
-        components: { code: Code },
+        customComponents: { code: Code },
         id: 'custom',
       }),
       h(AIMarkdown, {
@@ -129,24 +156,20 @@ const app = createApp({
             documentId: 'queue',
             id: 'queue-first',
           }),
-          h(
-            AIMarkdownSmoothStream,
-            {
-              content: state.second,
-              streaming: !state.secondDone,
-              streamingCursor: AIMarkdownStreamingCursor,
-              documentId: 'queue',
-              id: 'queue-second',
-            },
-            { waiting: () => h('em', 'waiting turn') }
-          ),
+          h(AIMarkdownSmoothStream, {
+            content: state.second,
+            streaming: !state.secondDone,
+            streamingCursor: AIMarkdownStreamingCursor,
+            documentId: 'queue',
+            id: 'queue-second',
+          }),
         ],
       }),
       h(AIMarkdownSmoothStream, {
         content: state.smooth,
         streaming: state.producing,
         streamingCursor: AIMarkdownStreamingCursor,
-        pacing: 'responsive',
+        smoothPacing: 'responsive',
         id: 'smooth',
       }),
     ]),
@@ -154,10 +177,15 @@ const app = createApp({
 app.mount('#app');
 declare global {
   interface Window {
-    vueProbe: { update: (patch: Partial<typeof state>) => Promise<void>; unmount: () => void };
+    vueProbe: {
+      resolveMiddle: () => void;
+      update: (patch: Partial<typeof state>) => Promise<void>;
+      unmount: () => void;
+    };
   }
 }
 window.vueProbe = {
+  resolveMiddle,
   update: async (patch) => {
     Object.assign(state, patch);
     await nextTick();
@@ -165,5 +193,6 @@ window.vueProbe = {
   unmount: () => {
     app.unmount();
     hydration.unmount();
+    lifecycle.unmount();
   },
 };

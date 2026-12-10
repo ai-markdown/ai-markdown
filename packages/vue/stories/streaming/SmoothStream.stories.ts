@@ -12,7 +12,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          'Smooth reveal uses the same engine pacing contract as React. Producer completion drains the reveal; flush releases confirmed buffered text while preserving a tentative final grapheme. Vue exposes the controller through composables and component refs.',
+          'Smooth reveal uses the same engine pacing contract as React. Producer completion drains the reveal; flush releases confirmed buffered text while preserving a tentative final grapheme. The composables return flush.',
       },
     },
   },
@@ -104,12 +104,12 @@ export const ComposableFlush: Story = {
     expect(canvasElement.querySelector('table')).toBeNull();
   },
 };
-export const InitialSnapshot: Story = {
-  args: { content: EMPHASIS, streaming: false, pacing: 'balanced' },
+export const InitialSnapshot: StoryObj<{ content?: string; streaming?: boolean; smoothPacing?: SmoothStreamPacing }> = {
+  args: { content: EMPHASIS, streaming: false, smoothPacing: 'balanced' },
   argTypes: {
     content: { control: 'text' },
     streaming: { control: 'boolean' },
-    pacing: { control: 'select', options: ['balanced', 'responsive', 'smooth'] },
+    smoothPacing: { control: 'select', options: ['balanced', 'responsive', 'smooth'] },
   },
   parameters: {
     docs: {
@@ -125,7 +125,7 @@ export const InitialSnapshot: Story = {
         content: args.content ?? EMPHASIS,
         streaming: args.streaming,
         streamingCursor: AIMarkdownStreamingCursor,
-        pacing: args.pacing,
+        smoothPacing: args.smoothPacing,
       }),
   }),
   play: async ({ canvasElement }) => {

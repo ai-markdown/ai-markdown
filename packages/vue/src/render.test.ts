@@ -1,7 +1,7 @@
 import { sanitizeSchema, createRegistry, defaultUrlTransform } from '@ai-markdown/engine';
 import type { Element, Root } from 'hast';
 import { renderTree } from './render';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { createSSRApp, h, defineComponent, isVNode, type Component, type VNode } from 'vue';
 import { renderToString } from '@vue/server-renderer';
 import {
@@ -9,12 +9,35 @@ import {
   AIMarkdownDocuments,
   AIMarkdownSmoothStream,
   AIMarkdownStreamingCursor,
+  useAIMarkdownDocument,
+  useSmoothStream,
+  useDocumentSmoothStream,
   extendSanitizeSchema,
 } from './index';
 
 const render = (content: string, extra = {}) =>
   renderToString(createSSRApp({ render: () => h(AIMarkdown, { content, documentId: 'test', ...extra }) }));
 describe('Vue SSR contracts', () => {
+  it('treats null content and preprocessors as empty at the SSR boundary', async () => {
+    expect(await render(null as never, { contentPreprocessors: null })).toBe(await render(''));
+    expect(await render('**hello**', { contentPreprocessors: null })).toBe(await render('**hello**'));
+  });
+  it.each([
+    ['msg-7', 'msg-7'],
+    ['a/b c', 'a%2Fb%20c'],
+    ['550e8400-e29b-41d4-a716-446655440000', '[A-Za-z0-9]{1,6}'],
+  ])('shortens and encodes %s only in the DOM prefix', async (documentId, prefix) => {
+    const Probe = {
+      setup() {
+        const info = useAIMarkdownDocument();
+        return () => h('output', info.documentId.value);
+      },
+    };
+    const html = await render('**probe**[^x].\n\n[^x]: body', { documentId, customComponents: { strong: Probe } });
+    expect(html).toContain(`<output>${documentId}</output>`);
+    expect(html).toMatch(new RegExp(`id="${prefix}-user-content-fn-x"`));
+    expect(html).toMatch(new RegExp(`href="#${prefix}-user-content-fn-x"`));
+  });
   it('renders semantic definition lists only while their plugin is enabled', async () => {
     const source = 'Term\n: Definition';
     const enabled = await render(source);
@@ -51,7 +74,7 @@ describe('Vue SSR contracts', () => {
         () =>
           h('output', { 'data-streaming': String(props.streaming) }, slots.default?.()),
     });
-    const html = await render('```ts\nhello\n```', { streaming: true, components: { code: Code } });
+    const html = await render('```ts\nhello\n```', { streaming: true, customComponents: { code: Code } });
     expect(html).toContain('<output data-streaming="true"');
     expect(html).toContain('hello');
     const slot = await renderToString(
@@ -95,36 +118,43 @@ describe('Vue SSR contracts', () => {
     const other = await render('missing[^x]');
     expect(other).not.toContain('body');
   });
-  it('keeps smooth-stream control props off the rendered root element', async () => {
+  it.each([true, false])('renders the same SSR markup as AIMarkdown with streaming=%s', async (streaming) => {
+    const onSmoothDrained = vi.fn();
+    const base = { content: '**text**', documentId: 'test', streaming, streamingCursor: AIMarkdownStreamingCursor };
     const html = await renderToString(
       createSSRApp({
         render: () =>
           h(AIMarkdownSmoothStream, {
-            content: 'text',
-            documentId: 'smooth',
-            coordinate: false,
-            pacing: 'responsive',
+            ...base,
+            onSmoothDrained,
+            smoothCoordination: false,
+            smoothPacing: 'responsive',
+            smoothWaiting: true,
             class: 'host',
           }),
       })
     );
-    expect(html).toContain('class="aimd-typography-root host"');
-    expect(html).not.toMatch(/\bcoordinate=/);
-    expect(html).not.toMatch(/\bpacing=/);
+    expect(html).toBe(await render(base.content, { ...base, class: 'host' }));
+    expect(onSmoothDrained).not.toHaveBeenCalled();
   });
-  it('emits the cursor tail marker only while streaming with the cursor enabled', async () => {
+  it('emits definition markers only while streaming in memo mode', async () => {
     const source = 'See [site][u].\n\n[u]: https://example.com';
-    const enabled = { streamingCursor: AIMarkdownStreamingCursor };
-    for (const html of [await render(source, enabled), await render(source, { streaming: true })]) {
-      expect(html).not.toContain('data-aimd-tail-kind');
-      expect(html).not.toContain('data-aimd-streaming-cursor');
+    for (const streamingCursor of [undefined, AIMarkdownStreamingCursor]) {
+      const streaming = { streaming: true, streamingCursor };
+      const link = await render(source, streaming);
+      expect(link).toContain('data-aimd-tail-kind="invisible-def"');
+      expect(link).not.toContain('data-aimd-tail-label');
+      expect(link).not.toContain('data-aimd-clobber-prefix');
+      expect(await render(source, { ...streaming, blockMemo: null })).toBe(link);
+      const note = await render('Claim[^n].\n\n[^n]: body', streaming);
+      expect(note).toContain('data-aimd-tail-kind="footnote-def"');
+      expect(note).toContain('data-aimd-tail-label="n"');
+      expect(note).toContain('data-aimd-clobber-prefix="test-user-content-"');
+      const legacy = await render(source, { ...streaming, blockMemo: false });
+      expect(legacy).not.toContain('data-aimd-tail-kind');
+      expect(legacy.includes('data-aimd-streaming-cursor')).toBe(!!streamingCursor);
+      expect(await render(source, { streamingCursor })).not.toContain('data-aimd-tail-kind');
     }
-    const streaming = await render(source, { streaming: true, ...enabled });
-    expect(streaming).toContain('data-aimd-streaming-cursor');
-    expect(streaming).toContain('data-aimd-tail-kind="invisible-def"');
-    const footnote = await render('Claim[^n].\n\n[^n]: body', { streaming: true, ...enabled });
-    expect(footnote).toContain('data-aimd-tail-kind="footnote-def"');
-    expect(footnote).toContain('data-aimd-tail-label="n"');
   });
 });
 
@@ -157,7 +187,7 @@ it('applies URL policy and element overrides to coordinated footnote marks', asy
                 calls.push(url);
                 return '/reader' + url;
               },
-              components: {
+              customComponents: {
                 sup: defineComponent({
                   setup:
                     (_props, { slots }) =>
@@ -186,7 +216,7 @@ describe('top-level VNode keys', () => {
     clobberPrefix: 'k-',
     sanitizeSchema,
     urlTransform: defaultUrlTransform,
-    components: {},
+    customComponents: {},
     slots: {},
     streaming: false,
     metadata: undefined,
@@ -302,21 +332,21 @@ describe('context props reach only components that declare them', () => {
   const extra = { streaming: true, metadata: { id: 'm1' } };
 
   it('SSR emits no stray attributes for an undeclared component and the values for a declared one', async () => {
-    const undeclared = await render('text', { ...extra, components: { p: Undeclared } });
+    const undeclared = await render('text', { ...extra, customComponents: { p: Undeclared } });
     expect(undeclared).toContain('<p>text</p>');
     expect(undeclared).not.toMatch(/\bstreaming=/);
     expect(undeclared).not.toContain('[object Object]');
-    const declared = await render('text', { ...extra, components: { p: Declared } });
+    const declared = await render('text', { ...extra, customComponents: { p: Declared } });
     expect(declared).toContain('<p data-tag="p" data-streaming="true" data-meta="m1">text</p>');
-    const object = await render('text', { ...extra, components: { p: ObjectDeclared } });
+    const object = await render('text', { ...extra, customComponents: { p: ObjectDeclared } });
     expect(object).toContain('<p data-streaming="true">text</p>');
     expect(object).not.toContain('[object Object]');
-    const extended = await render('text', { ...extra, components: { p: Extended } });
+    const extended = await render('text', { ...extra, customComponents: { p: Extended } });
     expect(extended).toContain('<p data-meta="m1">text</p>');
     expect(extended).not.toMatch(/\bstreaming=/);
     // A functional component with no props option takes every attribute as
     // a prop; Vue falls only class, style and listeners through.
-    const functional = await render('text', { ...extra, components: { p: Functional } });
+    const functional = await render('text', { ...extra, customComponents: { p: Functional } });
     expect(functional).toContain('<p data-streaming="true">text</p>');
   });
   it('the client VNode carries context props only for a declaring component', () => {
@@ -339,7 +369,7 @@ describe('context props reach only components that declare them', () => {
     // The top-level VNode also carries its offset key; that is not a prop
     // the component sees.
     const props = (component: Component) => {
-      const { key: _key, ...rest } = (renderTree(tree, { ...options, components: { p: component } })[0] as VNode)
+      const { key: _key, ...rest } = (renderTree(tree, { ...options, customComponents: { p: component } })[0] as VNode)
         .props!;
       return rest;
     };
@@ -386,7 +416,7 @@ describe('DOM sink hardening', () => {
       clobberPrefix: 'c-',
       sanitizeSchema,
       urlTransform: defaultUrlTransform,
-      components: {},
+      customComponents: {},
       slots: {},
       streaming: false,
       metadata: undefined,
@@ -413,8 +443,8 @@ describe('orphan definitions inside AIMarkdownDocuments', () => {
     const html = await inDocuments({}, {});
     expect(html).toContain('data-footnotes');
     expect(html).toContain('Orphan body');
-    // Outside the wrapper the chunk default stays false.
-    expect(await render('[^o]: Orphan body')).not.toContain('Orphan body');
+    expect(await render('[^o]: Orphan body')).toContain('Orphan body');
+    expect(await render('[^o]: Orphan body', { preserveOrphanReferences: false })).not.toContain('Orphan body');
   });
   it('the wrapper value wins over the chunk prop, as in React', async () => {
     expect(await inDocuments({}, { preserveOrphanReferences: false })).toContain('Orphan body');
@@ -422,5 +452,72 @@ describe('orphan definitions inside AIMarkdownDocuments', () => {
     expect(await inDocuments({ preserveOrphanReferences: false }, { preserveOrphanReferences: true })).not.toContain(
       'Orphan body'
     );
+  });
+});
+
+describe('nested AIMarkdownDocuments', () => {
+  const nested = () =>
+    renderToString(
+      h(AIMarkdownDocuments, { preserveOrphanReferences: true }, () =>
+        h(AIMarkdownDocuments, { preserveOrphanReferences: false }, () =>
+          h(AIMarkdown, { content: '[^o]: Outer policy applies' })
+        )
+      )
+    );
+
+  it('throws in development', async () => {
+    await expect(nested()).rejects.toThrow(/must not be nested/);
+  });
+  it('logs once and renders the inner subtree with the outer policy in production', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv('NODE_ENV', 'production');
+    try {
+      expect(await nested()).toContain('Outer policy applies');
+      expect(error).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\[ai-markdown\/vue\].*must not be nested/));
+    } finally {
+      vi.unstubAllEnvs();
+      error.mockRestore();
+    }
+  });
+});
+
+describe('document smooth streaming on the first render', () => {
+  const probe = (content: string, documentId?: string, plain = false, streaming = true) =>
+    h({
+      setup() {
+        const input = () => ({ content, streaming, documentId });
+        const smooth = plain ? useSmoothStream(input) : useDocumentSmoothStream(input);
+        return () => h('pre', String(smooth.streaming.value) + '|' + smooth.content.value);
+      },
+    });
+
+  it('an empty streaming chunk renders empty and not-streaming (no cursor slot)', async () => {
+    const html = await renderToString(h(AIMarkdownDocuments, null, () => probe('', 'doc')));
+    expect(html).toContain('<pre>false|</pre>');
+  });
+  it('passes through nonempty chunks, including successors behind streaming predecessors', async () => {
+    const html = await renderToString(
+      h(AIMarkdownDocuments, null, () => [probe('first', 'doc'), probe('second', 'doc')])
+    );
+    expect(html).toContain('<pre>true|first</pre><pre>true|second</pre>');
+  });
+  it('uses plain smooth streaming without a scope, without an explicit id, or with turn-taking disabled', async () => {
+    for (const source of ['', 'existing', null as never]) {
+      for (const streaming of [true, false]) {
+        const plain = await renderToString(probe(source, undefined, true, streaming));
+        expect(plain).toBe(`<pre>${streaming}|${source ?? ''}</pre>`);
+        expect(await renderToString(probe(source, 'doc', false, streaming))).toBe(plain);
+        for (const id of [undefined, '', null as never]) {
+          expect(
+            await renderToString(h(AIMarkdownDocuments, null, () => probe(source, id, false, streaming)))
+          ).toContain(plain);
+        }
+        expect(
+          await renderToString(
+            h(AIMarkdownDocuments, { smoothTurnTaking: false }, () => probe(source, 'doc', false, streaming))
+          )
+        ).toContain(plain);
+      }
+    }
   });
 });

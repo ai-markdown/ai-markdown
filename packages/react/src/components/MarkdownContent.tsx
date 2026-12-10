@@ -63,7 +63,7 @@ import { measureStage } from '@ai-markdown/engine';
 import { useAIMarkdownDocument, useAIMarkdownState } from '../context';
 import { useProvenanceCredential } from './provenance';
 import { deriveTailSignal } from './streamingCursor/tailSignal';
-import { AIMarkdownCustomComponents } from '../defs';
+import type { AIMarkdownCustomComponents, AIMarkdownTypographyComponent } from '../defs';
 import type { AIMarkdownEnginePlugin } from '@ai-markdown/engine';
 import { collectDefLabels, createDefLabelScanner, type DefLabelScanner } from '@ai-markdown/engine';
 import { useDocumentRegistry, usePreserveOrphanReferences } from './AIMarkdownDocuments';
@@ -117,14 +117,18 @@ const EMPTY_DEF_LABELS: ReturnType<typeof collectDefLabels> = Object.freeze({
   linkLabels: new Set<string>(),
 });
 
+const warnedObjects = process.env.NODE_ENV !== 'production' ? new WeakSet<AIMarkdownTypographyComponent>() : null;
+const warnedPrimitives = process.env.NODE_ENV !== 'production' ? new Set<AIMarkdownTypographyComponent>() : null;
+
 interface AIMarkdownContentProps {
   /** Preprocessed markdown string to render. */
   content: string;
   /** Optional react-markdown component overrides (e.g. custom code block renderer). */
   customComponents?: AIMarkdownCustomComponents | undefined;
-  /** This chunk's position in the document — see the `documentIndex` prop
-   *  on `<AIMarkdown>`. Undefined keeps registration in mount order. */
+  /** Optional explicit order within the document. */
   documentIndex?: number | undefined;
+  getAnchor: () => Element | null;
+  typography: AIMarkdownTypographyComponent;
   /**
    * Optional URL transform applied during the hast pipeline. When omitted,
    * the vendored Markdown wrapper falls back to its built-in
@@ -151,11 +155,8 @@ interface AIMarkdownContentProps {
   enginePlugins: readonly AIMarkdownEnginePlugin[];
 }
 
-interface RendererProps {
+interface RendererProps extends Pick<AIMarkdownContentProps, 'documentIndex' | 'getAnchor' | 'typography'> {
   content: string;
-  /** This chunk's position in the document — see the `documentIndex` prop
-   *  on `<AIMarkdown>`. Undefined keeps registration in mount order. */
-  documentIndex?: number | undefined;
   usedComponents: AIMarkdownCustomComponents;
   remarkPlugins: RemarkPlugins;
   rehypePlugins: RehypePlugins;
@@ -193,6 +194,8 @@ const BlockMemoizedRenderer = memo(
   ({
     content,
     documentIndex,
+    getAnchor,
+    typography,
     usedComponents,
     remarkPlugins,
     rehypePlugins,
@@ -305,15 +308,34 @@ const BlockMemoizedRenderer = memo(
       return scanner.scan(content ?? '');
     }, [content, registry]);
 
+    // Keep registration passive: a child's layout effect runs before its ancestor's host ref attaches.
     useEffect(() => {
       if (!registry) return;
-      const s = registry.registerChunk(reactId, ownLabels.footnoteLabels, ownLabels.linkLabels, documentIndex);
+      // React.Fragment is a registered symbol and cannot be a WeakSet key.
+      const warnedTypographies =
+        typeof typography === 'object' || typeof typography === 'function' ? warnedObjects : warnedPrimitives;
+      if (warnedTypographies && documentIndex === undefined && !getAnchor() && !warnedTypographies.has(typography)) {
+        warnedTypographies.add(typography);
+        console.warn(
+          '[AIMarkdown] This chunk registered without a DOM node from its typography. After a remount ' +
+            '(conditional rendering, regeneration, virtualized lists, or <Activity>), footnote numbering and ' +
+            'footer position can be wrong. Attach the typography’s received `ref` to the element wrapping ' +
+            'the content, or set `documentIndex` on every chunk.'
+        );
+      }
+      const s = registry.registerChunk(
+        reactId,
+        ownLabels.footnoteLabels,
+        ownLabels.linkLabels,
+        documentIndex,
+        getAnchor
+      );
       setAllocation({ registry, sym: s });
       return () => {
         registry.releaseSymbol(reactId);
         setAllocation(null);
       };
-    }, [reactId, registry, ownLabels, documentIndex]);
+    }, [reactId, registry, ownLabels, documentIndex, getAnchor, typography]);
 
     // G3 — synchronous deps-diff flush. Discards the per-block cache when any
     // option that affects rendered output (but not parse output) changes
@@ -560,7 +582,8 @@ const BlockMemoizedRenderer = memo(
         skipHtml,
         unwrapDisallowed,
         // v6 fingerprint cache fields:
-        registry: registry ?? undefined,
+        // Hidden client chunks share the visible document’s id space. Reserve local footers for SSR and hydration.
+        registry: registryVersion === REGISTRY_SERVER_VERSION ? undefined : (registry ?? undefined),
         thisChunkSymbol: sym ?? undefined,
         clobberPrefix,
       }),
@@ -568,7 +591,6 @@ const BlockMemoizedRenderer = memo(
       // proper dep and postOptions refreshes when allocation completes.
       // `registryVersion` stays in deps so the per-block fingerprint cache
       // path sees the latest registry version on every coordinated update.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
       [
         usedComponents,
         urlTransform,
@@ -777,6 +799,8 @@ const AIMarkdownContent = memo(
   ({
     content,
     documentIndex,
+    getAnchor,
+    typography,
     customComponents,
     urlTransform,
     sanitizeSchema: customSanitizeSchema,
@@ -833,6 +857,8 @@ const AIMarkdownContent = memo(
       <Renderer
         content={content}
         documentIndex={documentIndex}
+        getAnchor={getAnchor}
+        typography={typography}
         usedComponents={usedComponents}
         remarkPlugins={remarkPlugins}
         rehypePlugins={rehypePlugins}

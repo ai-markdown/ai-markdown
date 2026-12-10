@@ -6,6 +6,35 @@
 
 验证测试数量属于对应候选版本报告的历史数据，并非针对本次文档修订重新执行的测试。同样，零缺陷的模糊测试（fuzz）或 soak 测试轮次仅能证明其受测输入族与配置下的表现；后续条目将说明在扩展这些输入族时发现的其他缺陷。
 
+<span id="unreleased-vue-upgrade-notes"></span>
+<span id="unreleased"></span>
+
+## 尚未发布
+
+**文档顺序与分块的显示和隐藏**
+
+- 分块注册时，按已连接的 DOM 节点在页面上的位置排序。挂载或水合后，脚注按页面顺序统一编号，最后一个分块渲染汇总脚注区。中间的分块重新挂载时也会回到相应位置。服务端 HTML 只包含各分块自己的编号。要显式指定顺序，请为每个分块设置 `documentIndex`。平滑流式输出仍按加入队列的先后轮流显示。详见[文档与引用](documents-and-references.md#identity-order-and-isolation)。
+- React 支持 `<Activity>`，Vue 支持 `<KeepAlive>` 和 `<Suspense>`。隐藏或被缓存的分块暂时退出文档，不占用脚注编号、不渲染汇总脚注区，并让出平滑流式轮次。再次显示时，分块回到页面上的对应位置。已经轮到且输入未变的分块从上次显示的位置继续，尚在排队的分块继续等待。Vue 的异步分支就绪后才加入文档。
+- engine 新增导出 `ChunkAnchor`。适配器可向 `registerChunk` 和 `allocateSymbol` 传入可选的锚点 getter 以按页面顺序放置分块；省略时，未指定索引的分块按注册顺序放置。
+- React 函数排版组件可以接收 `ref`，将其绑定到包住正文的元素即可。默认排版和 Mantine 排版都已处理。如果分块既未显式指定索引，注册时也没有从 ref 拿到 DOM 节点，开发环境会对该排版组件警告一次。此时只能按注册先后定位，重新挂载后脚注编号或脚注区位置可能改变。详见[自定义排版](custom-typography.md#the-typography-contract)。
+
+**Vue 升级说明**
+
+- 两个 Markdown 组件的 `components` prop 都改名为 `customComponents`。模板中的 `:components` 改为 `:custom-components`。
+- `AIMarkdownSmoothStream` 的 `pacing` 改为 `smoothPacing`，`coordinate` 改为 `smoothCoordination`，模板中分别写作 `smooth-pacing` 和 `smooth-coordination`。组合式函数仍使用 `pacing`。请从 `useDocumentSmoothStream` 的输入中移除 `coordinate`；需要独立显示时，在 getter 中省略 `documentId`。
+- 移除 `#waiting` 插槽。排队的分块在文档中留空占位。组合式函数也不再返回 `pending`；自定义封装可直接渲染返回的 `content` 与 `streaming`，两者在排队时分别为空字符串和 `false`。如果应用需要自己的等待提示，请将其放到渲染器外面。
+- 通过模板 ref 调用组件 `flush()` 的代码，请改为调用 `useSmoothStream` 或 `useDocumentSmoothStream` 返回的 `flush`。
+- 独立渲染时，`preserveOrphanReferences` 现在默认为 `true`。如果仍要丢弃未被引用的脚注，请设置 `:preserve-orphan-references="false"`。使用文档容器时，请在容器上设置。
+- 脚注及其回链的 ID 现在以 `${id}-user-content-` 开头，其中 `id` 是经过缩短处理和 URL 编码的文档 ID。使用旧前缀的已保存链接将失效，请按新生成的 ID 更新链接。例如，文档 `answer` 中脚注 `source` 的片段链接为 `#answer-user-content-fn-source`。
+- 嵌套 `AIMarkdownDocuments` 会在开发环境抛出异常。生产环境会记录错误，内层容器不起作用，分块仍归外层管理。请改用并列的容器，或在同一容器内使用不同的文档 ID。脚注 ID 由文档 ID 生成，因此同一页面上显示的文档即使位于不同容器，也需要使用不同的 ID。文档 ID 为空字符串或 `null` 时，现在会自动生成 ID 并独立渲染。需要协调的分块应传入相同的非空字符串。
+
+**Vue 渲染与平滑流式输出**
+
+- `blockMemo` 默认开启。使用普通的 `customComponents` 映射时，即使重新创建映射，只要各标签对应的组件相同，已完成的块仍可复用 VNode。作用域元素插槽和自定义 `urlTransform` 可以读取响应式状态，因此每次都重新转换整个分块。设置 `:block-memo="false"` 会在每次更新时全量解析和转换，并在各分块内单独处理引用和脚注。
+- 在组件上设置 `smoothWaiting`，或在文档组合式函数中设置 `waiting`，可以在输入到达前预留轮次。开始接收输入或确认结果为空时，将其设回 `false`。文档容器的 `smoothTurnTaking` 默认开启；设置 `:smooth-turn-taking="false"` 可让各分块独立显示。
+- 每次积压的文字显示完毕时，组件发出 `smoothDrained` 事件（模板中写作 `@smooth-drained`）。两个平滑流式组合式函数都可以通过 `onDrained` 回调获知。运行时传入 `null` 内容会渲染为空，预处理器列表传入 `null` 时仅执行内置处理。
+- 开发环境会针对以下情况发出警告：配置引用频繁变化，传入未封装或重复的引擎插件，文档 ID 含未配对的 UTF-16 代理码元，或队列中的分块长时间等不到前一分块显示新内容。详见 [Vue 参考](../reference/vue.md#component-props)。
+
 <span id="381--markdown-keeps-its-wrapping-inside-chat-bubbles"></span>
 
 ## 3.8.1 — 聊天气泡中的 Markdown 换行
