@@ -7,7 +7,7 @@
  * looks comprehensive and is not:
  *
  *  1. MERMAID PARSES. Every case goes through the installed `mermaid.parse`.
- *     Several of the 31 registered types are beta and their grammar moves
+ *     Several registered types are beta and their grammar moves
  *     between minors; without this, an upgrade turns a diagram into a
  *     rendered error box and every benchmark keeps reporting a number.
  *
@@ -128,6 +128,7 @@ const registered = (() => {
  *  written `journey`, `sequence` is `sequenceDiagram`). Mapped explicitly so a
  *  mismatch is a decision rather than a silent pass. */
 const DIR_TO_TYPE = {
+  agentflow: 'agentflow',
   architecture: 'architecture',
   block: 'block-beta',
   c4: 'C4Context',
@@ -156,6 +157,7 @@ const DIR_TO_TYPE = {
   timeline: 'timeline',
   treemap: 'treemap',
   treeView: 'treeView',
+  usecase: 'usecase',
   'user-journey': 'journey',
   venn: 'venn',
   wardley: 'wardley',

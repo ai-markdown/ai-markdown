@@ -1,7 +1,6 @@
 import {
   computed,
   shallowRef,
-  onMounted,
   onBeforeUnmount,
   watch,
   defineComponent,
@@ -14,10 +13,23 @@ import {
   createDiagramController,
   resolveDiagramInterval,
   type DiagramInput,
+  type DiagramRequest,
   type DiagramState,
   type DiagramView,
 } from '@ai-markdown/core/components';
 import { applyDiagramPalette } from './diagramPalette';
+import { onActiveMount } from '../activeMount';
+
+const toRequest = (next: DiagramInput): DiagramRequest => ({
+  code: next.code,
+  dark: next.colorScheme === 'dark',
+  streaming: next.streaming,
+  active: next.active,
+  interval: resolveDiagramInterval(next.intervalMs),
+  theme: next.theme,
+  look: next.look,
+  anchor: next.anchor,
+});
 
 /** Vue counterpart of the React hook; setup/SSR never starts an engine. */
 export function useDiagram(input: ComputedRef<DiagramInput>) {
@@ -51,22 +63,22 @@ export function useDiagram(input: ComputedRef<DiagramInput>) {
         );
         session.value = { load: next.load, fallback: next.fallback, resetKey: next.resetKey, controller };
       }
-      session.value!.controller.update({
-        code: next.code,
-        dark: next.colorScheme === 'dark',
-        streaming: next.streaming,
-        active: next.active,
-        interval: resolveDiagramInterval(next.intervalMs),
-      });
+      session.value!.controller.update(toRequest(next));
     },
     { flush: 'post' }
   );
-  onMounted(() => {
-    mounted.value = true;
-  });
-  onBeforeUnmount(() => {
+  // A KeepAlive-cached view stops without dropping its session: the diagram on
+  // screen and its inputs survive, so coming back does not render again.
+  const stop = () => {
     mounted.value = false;
     session.value?.controller.dispose();
+  };
+  onActiveMount(() => {
+    mounted.value = true;
+  }, stop);
+  // `onActiveMount` stops in `onUnmounted`, after this hook: dispose first, then drop the session.
+  onBeforeUnmount(() => {
+    stop();
     session.value = undefined;
   });
   return {
@@ -74,13 +86,7 @@ export function useDiagram(input: ComputedRef<DiagramInput>) {
     retry: () => {
       if (mounted.value && matches() && session.value) {
         const next = input.value;
-        session.value.controller.update({
-          code: next.code,
-          dark: next.colorScheme === 'dark',
-          streaming: next.streaming,
-          active: next.active,
-          interval: resolveDiagramInterval(next.intervalMs),
-        });
+        session.value.controller.update(toRequest(next));
         session.value.controller.retry();
       }
     },
@@ -122,4 +128,14 @@ export const DiagramViewport = defineComponent({
   },
 });
 export { createPeleLoader, createOndineLoader, preloadDiagramEngine } from '@ai-markdown/core/components';
-export type { DiagramInput, DiagramState, DiagramView, DiagramEngineLoader } from '@ai-markdown/core/components';
+export type {
+  DiagramAnchor,
+  DiagramInput,
+  DiagramState,
+  DiagramView,
+  DiagramEngineLoader,
+  MermaidLook,
+  MermaidTheme,
+  MermaidThemeName,
+  MermaidThemeSide,
+} from '@ai-markdown/core/components';

@@ -72,6 +72,7 @@ export declare function createCodeHighlightSession(onChange: () => void): {
 };
 type MermaidConfig = {
     theme?: string | undefined;
+    look?: string | undefined;
     securityLevel?: string | undefined;
     darkMode?: boolean | undefined;
     suppressErrorRendering?: boolean | undefined;
@@ -83,10 +84,52 @@ type MermaidInitTarget = {
     mermaidAPI?: {
         getSiteConfig?: (() => MermaidConfig) | undefined;
         getConfig?: (() => MermaidConfig) | undefined;
+        defaultConfig?: object | undefined;
+        reset?: (() => void) | undefined;
     } | undefined;
 };
+type MermaidThemeName = 'default' | 'base' | 'dark' | 'forest' | 'neutral' | 'neo' | 'neo-dark' | 'redux' | 'redux-dark' | 'redux-color' | 'redux-dark-color';
+type MermaidThemeSide = MermaidThemeName | {
+    theme: MermaidThemeName;
+    themeVariables?: Record<string, unknown> | undefined;
+};
+type MermaidTheme = 'redux-color' | 'redux' | 'neo' | 'base' | {
+    light: MermaidThemeSide;
+    dark: MermaidThemeSide;
+};
+type MermaidLook = 'classic' | 'handDrawn' | 'neo';
+type MermaidAppearance = {
+    theme: {
+        mode: 'paired';
+    } | {
+        mode: 'explicit';
+        name: MermaidThemeName;
+        variables?: Record<string, unknown> | undefined;
+    };
+    look?: MermaidLook | undefined;
+};
+export declare function resolveMermaidAppearance(theme: MermaidTheme | undefined, look: MermaidLook | undefined, dark: boolean): MermaidAppearance;
+export declare const mermaidAppearanceKey: (theme: MermaidTheme | undefined, look: MermaidLook | undefined, dark: boolean) => string;
 export declare const getMermaidMaxTextSize: (mermaid: MermaidInitTarget) => number;
-export declare const ensureMermaidInitialized: (mermaid: MermaidInitTarget, isDark: boolean) => void;
+export declare const ensureMermaidInitialized: (mermaid: MermaidInitTarget, options: {
+    dark: boolean;
+    theme?: MermaidTheme | undefined;
+    look?: MermaidLook | undefined;
+}) => void;
+interface DiagramAnchor {
+    readonly isConnected: boolean;
+    readonly clientWidth: number;
+    getClientRects(): {
+        readonly length: number;
+    };
+    getRootNode(): unknown;
+    appendChild(node: never): unknown;
+}
+interface DiagramStage {
+    readonly element: object;
+    close(): boolean;
+}
+export declare function openDiagramStage(anchor: DiagramAnchor | null | undefined): DiagramStage | undefined;
 type ImageActionIconName = 'rotateLeft' | 'rotateRight' | 'zoomIn' | 'zoomOut' | 'close' | 'prev' | 'next' | 'flipX' | 'flipY';
 type ImageIconName = 'placeholder' | 'error' | 'preview' | 'gallery' | ImageActionIconName;
 export declare const imageIconPaths: Record<ImageIconName, readonly string[]>;
@@ -140,7 +183,7 @@ type DiagramBindFunctions<Result> = BivariantCallback<[
 interface DiagramEngine extends MermaidInitTarget {
     kind?: 'mermaid' | undefined;
     parse(code: string): Promise<unknown>;
-    render(id: string, code: string): Promise<{
+    render(id: string, code: string, container?: object): Promise<{
         svg: string;
         diagramType?: string | undefined;
         bindFunctions?: DiagramBindFunctions<void> | undefined;
@@ -189,6 +232,9 @@ interface DiagramRequest {
     streaming: boolean;
     active: boolean;
     interval: number;
+    theme?: MermaidTheme | undefined;
+    look?: MermaidLook | undefined;
+    anchor?: (() => DiagramAnchor | null | undefined) | undefined;
 }
 export declare function createDiagramController(load: DiagramEngineLoader, publish: (state: DiagramState) => void, fallback?: DiagramEngineLoader): {
     update(next: DiagramRequest): void;
@@ -208,6 +254,8 @@ interface CodeBlockOptions extends OptionalInput<CodeBlockPolicy> {
     mermaidIntervalMs?: number | undefined;
     mermaidEngine?: DiagramEngineLoader | false | undefined;
     mermaidFallback?: boolean | undefined;
+    mermaidTheme?: MermaidTheme | undefined;
+    mermaidLook?: MermaidLook | undefined;
     labels?: LabelsOption<CodeBlockLabels> | undefined;
 }
 export declare const defaultCodeBlockPolicy: Readonly<CodeBlockPolicy>;
@@ -518,6 +566,9 @@ interface DiagramInput {
     intervalMs?: number | undefined;
     load: DiagramEngineLoader;
     fallback?: DiagramEngineLoader | undefined;
+    theme?: MermaidTheme | undefined;
+    look?: MermaidLook | undefined;
+    anchor?: (() => DiagramAnchor | null | undefined) | undefined;
 }
 export declare const CURSOR_ENTRY_ATTRIBUTE = "data-aimd-cursor";
 type CursorEntry = 'allow' | 'deny';
@@ -551,4 +602,4 @@ export interface CodeRendererInput {
     active: boolean;
     resetKey: string;
 }
-export type { CodeBlockInput, CodeBlockLabels, CodeBlockOptions, CodeBlockPolicy, CodeBlockSnapshot, CodeFrame, CodeHighlightAdapter, CodeHighlightBackend, CodeHighlightInput, CodeHighlightRequest, CodeHighlightResult, CodeHighlightSnapshot, CodeHighlightToken, CodeLanguageResolver, CodeSource, CursorEntry, CursorEntryElement, DiagramAdapterOptions, DiagramEngine, DiagramEngineLoader, DiagramError, DiagramInput, DiagramLabels, DiagramRequest, DiagramState, DiagramView, ImageActionIconName, ImageGallery, ImageGalleryItem, ImageGeometry, ImageIconName, ImageLabels, ImageLoadStatus, ImagePointer, ImagePreviewAction, ImagePreviewHost, ImagePreviewOptions, ImagePreviewPhase, ImagePreviewState, ImageStatus, ImageTransform, LabelsOption, MermaidInitTarget, PierreHighlightRuntime, PierreHighlightToken, PierreLiveTokenizer, SvgDiagramEngine, SvgRendererModule, TableExportReason, TableLabels, TableProjection };
+export type { CodeBlockInput, CodeBlockLabels, CodeBlockOptions, CodeBlockPolicy, CodeBlockSnapshot, CodeFrame, CodeHighlightAdapter, CodeHighlightBackend, CodeHighlightInput, CodeHighlightRequest, CodeHighlightResult, CodeHighlightSnapshot, CodeHighlightToken, CodeLanguageResolver, CodeSource, CursorEntry, CursorEntryElement, DiagramAdapterOptions, DiagramAnchor, DiagramEngine, DiagramEngineLoader, DiagramError, DiagramInput, DiagramLabels, DiagramRequest, DiagramStage, DiagramState, DiagramView, ImageActionIconName, ImageGallery, ImageGalleryItem, ImageGeometry, ImageIconName, ImageLabels, ImageLoadStatus, ImagePointer, ImagePreviewAction, ImagePreviewHost, ImagePreviewOptions, ImagePreviewPhase, ImagePreviewState, ImageStatus, ImageTransform, LabelsOption, MermaidAppearance, MermaidInitTarget, MermaidLook, MermaidTheme, MermaidThemeName, MermaidThemeSide, PierreHighlightRuntime, PierreHighlightToken, PierreLiveTokenizer, SvgDiagramEngine, SvgRendererModule, TableExportReason, TableLabels, TableProjection };

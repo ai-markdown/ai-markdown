@@ -6,7 +6,7 @@ The optional components register directly on Markdown. No AST wrapper or additio
 
 ## React
 
-Install `mermaid@^11.17.2` to use the default code component, and `@ai-markdown/styles` for the optional stylesheet, then register the three HTML element renderers:
+Install `mermaid@^12.4.1` to use the default code component, and `@ai-markdown/styles` for the optional stylesheet, then register the three HTML element renderers:
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
@@ -62,7 +62,7 @@ Vue exposes the same factory from `@ai-markdown/vue/components/code`; renderer v
 
 A renderer receives `code`, `language`, document-level `streaming`, `colorScheme`, `active`, and an opaque `resetKey`. Source append preserves its instance; replacement changes the generation. Stop or invalidate asynchronous work when `active` becomes false, `resetKey` changes, or the component unmounts. Rendering errors fall back to source, but arbitrary promises started by custom renderers must handle their own errors. The supplied code blocks also start a new generation when the `documentId` changes, so another document at the same position is never taken for an append. If two documents have the same id and identical input, use a different Markdown key to force a new lifecycle.
 
-Default neutral options are `defaultExpanded: true`, `autoDetectUnknownLanguage: true`, `highlightIntervalMs: 50`, `mermaidIntervalMs: 300`, `formatJson: false`, and `expandNestedJson: false`. React factory values override the existing `codeBlock` behavior group, which overrides these defaults. Group transport still replaces whole groups. Neither factory takes a `colorScheme` option: the code block reads the color scheme from the enclosing `AIMarkdown`. Changing CSS colors alone does not change Mermaid's theme.
+Default neutral options are `defaultExpanded: true`, `autoDetectUnknownLanguage: true`, `highlightIntervalMs: 50`, `mermaidIntervalMs: 300`, `formatJson: false`, and `expandNestedJson: false`. `mermaidTheme` and `mermaidLook` are unset, which keeps Mermaid's own per-type appearance; see [Mermaid theme and look](#mermaid-theme-and-look). React factory values override the existing `codeBlock` behavior group, which overrides these defaults. Group transport still replaces whole groups. Neither factory takes a `colorScheme` option: the code block reads the color scheme from the enclosing `AIMarkdown`. Changing CSS colors alone does not change Mermaid's theme.
 
 A block with no fence language is detected as it streams. `streaming` describes the document and does not say when one fence has closed, so a block whose text has not changed for 300 ms is judged as complete and labelled, even while the rest of the document is still arriving. A block whose text is replaced starts detection over.
 
@@ -241,21 +241,22 @@ A `pre` override owns ordinary fenced code. A separate `code` override still app
 
 `@ai-markdown/core/components` holds the logic the React, Vue and Mantine components share. It has no framework or DOM types. Use it to write a custom language renderer, to replace one of the supplied components, or to write the components for another framework. `@ai-markdown/core` depends on `@ai-markdown/code-language-detector` for the language helper.
 
-| Task                             | Exports                                                                         |
-| -------------------------------- | ------------------------------------------------------------------------------- |
-| Read a `pre` node                | `extractCode`, `normalizeRenderers`                                             |
-| Tell an append from a rewrite    | `extendsCode`                                                                   |
-| Build a code block               | `createCodeBlockSession`                                                        |
-| Throttle displayed code          | `nextCodeFrame`, `createCodeFrame`                                              |
-| Detect an unlabelled language    | `createCodeLanguageTracker`                                                     |
-| Format JSON                      | `createJsonCompletenessScanner`, `jsonLooksComplete`, `prettyPrintJson`         |
-| Render a Mermaid diagram         | `createDiagramController`                                                       |
-| Call Mermaid next to our diagram | `mermaidRenderQueue`, `ensureMermaidInitialized`, `getMermaidMaxTextSize`       |
-| Export a table                   | `projectTable`, `serializeTable`                                                |
-| Render image status              | `ImageStatus`, `isGeneratingImage`, `imageStatusIcon`, `imageStatusText`        |
-| Group images                     | `getImageGallery`                                                               |
-| Merge a caller's component map   | `omitUndefined`                                                                 |
-| Preview an image                 | `createImagePreviewController`, `imageTransformStyle`, `lockImagePreviewScroll` |
+| Task                             | Exports                                                                                       |
+| -------------------------------- | --------------------------------------------------------------------------------------------- |
+| Read a `pre` node                | `extractCode`, `normalizeRenderers`                                                           |
+| Tell an append from a rewrite    | `extendsCode`                                                                                 |
+| Build a code block               | `createCodeBlockSession`                                                                      |
+| Throttle displayed code          | `nextCodeFrame`, `createCodeFrame`                                                            |
+| Detect an unlabelled language    | `createCodeLanguageTracker`                                                                   |
+| Format JSON                      | `createJsonCompletenessScanner`, `jsonLooksComplete`, `prettyPrintJson`                       |
+| Render a Mermaid diagram         | `createDiagramController`                                                                     |
+| Call Mermaid next to our diagram | `mermaidRenderQueue`, `ensureMermaidInitialized`, `getMermaidMaxTextSize`, `openDiagramStage` |
+| Compare Mermaid appearances      | `mermaidAppearanceKey`, `resolveMermaidAppearance`                                            |
+| Export a table                   | `projectTable`, `serializeTable`                                                              |
+| Render image status              | `ImageStatus`, `isGeneratingImage`, `imageStatusIcon`, `imageStatusText`                      |
+| Group images                     | `getImageGallery`                                                                             |
+| Merge a caller's component map   | `omitUndefined`                                                                               |
+| Preview an image                 | `createImagePreviewController`, `imageTransformStyle`, `lockImagePreviewScroll`               |
 
 An image adapter calls `isGeneratingImage(attrs)` before rendering a thumbnail. When it returns true, read the message’s `streaming` state. While streaming, render the generating chip. Once streaming ends, render the adapter’s failed-image state, just as for a load error. Put `data-aimd-cursor="deny"` (`CURSOR_ENTRY_ATTRIBUTE`) on either so that the [streaming cursor](streaming-cursor.md#cursor-entry-for-your-own-elements-370) does not sit after its label. Start image loading when the destination arrives. Give the chip the class `aimd-image-generating` and include `@ai-markdown/styles/image-generating.css` in the adapter's stylesheet to get the supplied look. `@ai-markdown/styles/markdown.css`, `@ai-markdown/styles/components/image.css` (and so `components.css`) and Mantine's `styles.css` already contain it.
 
@@ -331,12 +332,14 @@ const controller = createDiagramController(
   }
 );
 
-controller.update({ code, dark, streaming, active, interval: 300 });
+controller.update({ code, dark, streaming, active, interval: 300, anchor: () => wrapper });
 controller.retry(); // from a Retry button
 controller.dispose(); // on unmount
 ```
 
 `view.svg` is mermaid's output under the `strict` or `sandbox` security level and is meant to be inserted as HTML. An error view carries a `reason` and no sentence of the library's own: `tooLarge` has the `length` and the `limit`, while `parse` and `render` have mermaid's `message`, which can be empty. `diagramErrorText(view, labels)` turns it into text with your labels; insert the result as a text node. `active: false` pauses attempts while the host shows something else. `loadFailed` is true once the download retries are spent, and `retry()` starts over with a new budget.
+
+`anchor` returns the element the diagram is shown in, one that stays laid out while the diagram is hidden or has failed (here `wrapper`, around `host`); Mermaid measures inside it when an attempt runs, and without it measures at the top of the page body, where a Gantt chart's width and the label fonts may not match. `theme` and `look` take the values of `mermaidTheme` and `mermaidLook`.
 
 ### An image preview
 
@@ -399,21 +402,40 @@ Mermaid keeps one global configuration and one global renderer. If the page rend
 
 ```ts
 import mermaid from 'mermaid';
-import { ensureMermaidInitialized, getMermaidMaxTextSize, mermaidRenderQueue } from '@ai-markdown/core/components';
+import {
+  ensureMermaidInitialized,
+  getMermaidMaxTextSize,
+  mermaidRenderQueue,
+  openDiagramStage,
+} from '@ai-markdown/core/components';
 
 const owner = {}; // one per diagram instance
 await mermaidRenderQueue.enqueue(owner, async () => {
-  ensureMermaidInitialized(mermaid, dark);
+  ensureMermaidInitialized(mermaid, { dark });
   if (code.length > getMermaidMaxTextSize(mermaid)) throw new Error('Diagram source is too large.');
-  const { svg } = await mermaid.render(id, code);
-  draw(svg);
+  const render = async (anchor: Element | null) => {
+    const stage = openDiagramStage(anchor);
+    let result: { svg: string } | { error: unknown };
+    try {
+      result = await mermaid.render(id, code, stage?.element as Element | undefined);
+    } catch (error) {
+      result = { error };
+    }
+    if (stage?.close()) return undefined; // hidden mid-render: the sizes are zero, even in an error
+    if ('error' in result) throw result.error;
+    return result.svg;
+  };
+  // `wrapper` is the element the diagram is shown in; the one retry measures in the body.
+  draw((await render(wrapper)) ?? (await render(null))!);
 });
 // On unmount:
 mermaidRenderQueue.cancel(owner);
 ```
 
 - The queue runs one task at a time and keeps at most one pending task per owner. Enqueueing again for the same owner replaces the pending task; the replaced call resolves without running.
-- `ensureMermaidInitialized` keeps the configuration the application passed to `mermaid.initialize`, raises `loose`, `antiscript` or an unset `securityLevel` to `strict`, leaves `sandbox` alone, and follows the color scheme only when the application has not chosen a theme. It does nothing when no key needs to change.
+- `ensureMermaidInitialized(mermaid, { dark, theme, look })` writes Mermaid's configuration on every call, after clearing the directives the previous diagram left behind, so call it inside the queue, right before `mermaid.render`. It keeps the keys the application passed to `mermaid.initialize` except the appearance keys (`theme`, `look`, `darkMode`, `themeVariables`, and `theme` or `look` inside a diagram section), raises `loose`, `antiscript` or an unset `securityLevel` to `strict`, and leaves `sandbox` alone. The theme and look come from its `theme` and `look` options, which take the same values as `mermaidTheme` and `mermaidLook`; when they are omitted, the rules under [Mermaid theme and look](#mermaid-theme-and-look) apply.
+- `openDiagramStage(anchor)` opens a hidden, zero-height layer inside `anchor` for Mermaid to measure in. Pass its `element` as the third argument of `mermaid.render`: without a container, Mermaid measures in a block it appends to the end of `document.body`, which can make the page overflow and shift. When the anchor is missing, detached, hidden, zero-width, or inside a shadow root or another document, the layer opens at the top of the global document's body instead; without a DOM the function returns `undefined`. `close()` removes the layer. It returns true when a layer inside the anchor left the page or was hidden during the render: the measured sizes are then zero and the render should run again. A layer in the body is already the fallback and never returns true.
+- `mermaidAppearanceKey(theme, look, dark)` returns a string that changes exactly when the written appearance or the color scheme changes, so it works alone as a memo key when the options are recreated on every render. `resolveMermaidAppearance` returns the appearance itself.
 - `getMermaidMaxTextSize` returns the effective `maxTextSize`. Check it before rendering: above the limit `mermaid.render` resolves with a placeholder diagram and does not reject.
 - The queue belongs to one copy of `@ai-markdown/core`. It serializes work only when the bundler resolves the components and the application to the same copy.
 
@@ -571,6 +593,11 @@ through `codeBlock={{ mermaidEngine: pele }}` or its code block factory.
   can retry. Wrap custom loaders with `createCachedDiagramLoader` when initialization
   should be shared across render attempts. `preloadCodeAssets(loader)` loads only, without rendering or changing themes.
   Mantine's legacy `preloadMantineCodeAssets` still swallows loading failures.
+- A custom Mermaid `DiagramEngine` receives a third `render` argument, `container`. Pass it on
+  as the third argument of `mermaid.render`, for example
+  `render(id, code, container) { return mermaid.render(id, code, container as Element | undefined); }`.
+  Without it the engine still works, but Mermaid measures at the end of `document.body`.
+  A wrapper should also pass `mermaidAPI` through unchanged: the library reads `getSiteConfig` and `defaultConfig` from it, and without both it keeps none of the configuration set with `mermaid.initialize`. It also calls `reset` to clear the directives a diagram's frontmatter leaves behind; without it, Mermaid is configured only after parsing.
 
 For Ondine, applications own WASM deployment:
 
@@ -624,9 +651,15 @@ const { state, retry } = useDiagram({
   resetKey,
   intervalMs: 300,
   load: pele,
+  anchor: () => wrapper.current,
 });
-// Render your own status/retry UI and <DiagramViewport view={state.view} />.
+// Render your own status/retry UI and <DiagramViewport view={state.view} /> inside `wrapper`.
 ```
+
+`anchor` returns the element that wraps the viewport and stays laid out while the diagram
+is hidden; Mermaid measures inside it. Without it, Mermaid measures at the top of the page
+body, where a Gantt chart's width and the label fonts may not match. `theme` and `look`
+take the values of `mermaidTheme` and `mermaidLook`.
 
 Vue exports the equivalent composable and viewport from its `components/diagram` entry.
 The composable takes a computed input and returns a computed `state` plus `retry`.
@@ -641,9 +674,81 @@ runs a binding's returned cleanup if present, then removes its content. Existing
 bindings remain valid. A binding exception clears partial markup and reports a diagram
 failure through the controller, preserving streaming failure policy.
 
+### Mermaid theme and look
+
+`mermaidTheme` and `mermaidLook` set the appearance of Mermaid diagrams. Pass them to
+`createMarkdownCodeBlock` in React or Vue, in React's `codeBlock` behavior group, or in
+Mantine's `codeBlock` group or code block factory. Pele and Ondine ignore them.
+
+```tsx
+const CodeBlock = createMarkdownCodeBlock({ mermaidTheme: 'neo', mermaidLook: 'classic' });
+```
+
+`mermaidTheme` takes a theme family, which follows the color scheme:
+
+| Family        | Light         | Dark               |
+| ------------- | ------------- | ------------------ |
+| `redux-color` | `redux-color` | `redux-dark-color` |
+| `redux`       | `redux`       | `redux-dark`       |
+| `neo`         | `neo`         | `neo-dark`         |
+| `base`        | `base`        | `dark`             |
+
+It also takes `{ light, dark }`. Each side is a theme name (`default`, `base`, `dark`,
+`forest`, `neutral`, `neo`, `neo-dark`, `redux`, `redux-dark`, `redux-color`,
+`redux-dark-color`) or `{ theme, themeVariables }` for custom colors:
+
+```ts
+const mermaidTheme = {
+  light: { theme: 'base', themeVariables: { primaryColor: '#e8f0fe' } },
+  dark: { theme: 'base', themeVariables: { darkMode: true, primaryColor: '#1e3a5f' } },
+} as const;
+```
+
+The `base` theme reads only `themeVariables.darkMode` when it derives its colors, so a
+dark side built on `base` needs `darkMode: true`; without it node text is `#333`, which is
+hard to read on a dark background. When `mermaidTheme` resolves to `dark`, edge labels get a `#444444` background:
+on Mermaid's own `#585858` their text falls short of 4.5:1 contrast. Set
+`edgeLabelBackground` in `themeVariables` to choose another. An unknown theme name counts as unset.
+
+`mermaidLook` is `classic`, `handDrawn` or `neo`, written as given in both color schemes.
+`neo` is in both options: as a theme it is a palette, as a look it is a drawing style.
+
+- Without `mermaidTheme`, light diagrams keep Mermaid 12's per-type defaults: flowchart,
+  sequence, class, state, ER, requirement, usecase, venn, swimlane and agentflow diagrams
+  use `redux-color`, the others `default`. In dark mode `redux-color` is paired with
+  `redux-dark-color` and every other type uses `dark`.
+- With `mermaidTheme`, its theme applies to every diagram type. `mermaidLook` likewise sets
+  one look for every type; without it each type keeps Mermaid's default look.
+- The two options resolve separately. With only `mermaidLook: 'classic'`, a dark flowchart
+  still uses `redux-dark-color`.
+- Precedence, highest first: the diagram's own frontmatter or `%%{init}%%` directive, then
+  `mermaidTheme` / `mermaidLook`, then Mermaid's per-type defaults. Keys locked by Mermaid's
+  `secure` list cannot be set from a diagram.
+- Changing either option or the color scheme renders the diagram again. A new object with
+  the same content does not.
+
+`theme`, `look`, `darkMode` and `themeVariables` set through `mermaid.initialize`,
+including per-type keys such as `flowchart.theme`, do not apply to Markdown diagrams. Use
+`mermaidTheme` and `mermaidLook`, or a diagram's frontmatter for a single diagram. Put the
+font in the top-level `fontFamily`; `themeVariables.fontFamily` is not kept. Other
+configuration still comes from `mermaid.initialize`: `fontFamily`, `flowchart.curve`,
+`layout`, `maxTextSize`, `securityLevel: 'sandbox'` and so on. A layout setting equal to
+Mermaid's default is dropped, so a per-type `layout` set back to the default under a
+non-default global `layout` has no effect; put it in that diagram's frontmatter
+`config.layout` instead.
+
+The components share the `mermaid` module with the application when the bundler resolves
+both to the same copy. Before each render they write Mermaid's theme, look and security
+settings. An application that chose its own theme with `mermaid.initialize`, such as
+`forest`, therefore sees the diagrams it renders elsewhere switch to the components' theme.
+To keep its own appearance, the application calls `initialize` right before each of its
+renders and runs them through `mermaidRenderQueue`; see
+[Calling Mermaid yourself](#calling-mermaid-yourself).
+
 ### Theme and support boundaries
 
-Mermaid keeps its existing safe initialization and host-theme protection. Pele/Ondine get
+Mermaid keeps `strict` or `sandbox` security and takes its theme and look from the options
+above. Pele/Ondine get
 basic light/dark palettes in the viewport; native `--pele-*` / `--ondine-*` variables on the
 SVG or ancestors take precedence when installed. Resolved palette values travel with the
 SVG when Mantine opens it in a separate window. Theme changes reapply the palette; external

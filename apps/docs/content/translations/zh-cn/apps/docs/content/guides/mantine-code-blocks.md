@@ -126,7 +126,13 @@ graph TD
 - 标题栏清晰展示当前图表类型标识
 - 遇到解析错误时平滑回退为源码展示；在流式生成期间遇到短暂的解析失败时，仍能保留最近一次成功渲染的图表
 
-`mermaid` 是本包的可选对等依赖。使用默认入口或 Mermaid 回退时，请安装 `mermaid@^11.17.2`；只使用独立入口并搭配其他引擎的应用可以不安装。
+`mermaid` 是本包的可选对等依赖。使用默认入口或 Mermaid 回退时，请安装 `mermaid@^12.4.1`；只使用独立入口并搭配其他引擎的应用可以不安装。
+
+`codeBlock` 的 `mermaidTheme` 和 `mermaidLook` 选项决定这些图表的主题和画法，与 React、Vue 代码块相同。通过 `mermaid.initialize` 设置的主题和画法不作用于 Markdown 中的图表，其他 Mermaid 配置仍然生效。取值和优先级见 [Mermaid 主题与画法](rich-components.md#mermaid-theme-and-look)。
+
+```tsx
+<MantineAIMarkdown content={content} codeBlock={{ mermaidTheme: 'redux', mermaidLook: 'classic' }} />
+```
 
 <span id="text-and-translation"></span>
 

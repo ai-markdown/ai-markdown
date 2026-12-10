@@ -35,6 +35,36 @@
 - 每次积压的文字显示完毕时，组件发出 `smoothDrained` 事件（模板中写作 `@smooth-drained`）。两个平滑流式组合式函数都可以通过 `onDrained` 回调获知。运行时传入 `null` 内容会渲染为空，预处理器列表传入 `null` 时仅执行内置处理。
 - 开发环境会针对以下情况发出警告：配置引用频繁变化，传入未封装或重复的引擎插件，文档 ID 含未配对的 UTF-16 代理码元，或队列中的分块长时间等不到前一分块显示新内容。详见 [Vue 参考](../reference/vue.md#component-props)。
 
+**Mermaid 12 升级说明**
+
+- 把 Mermaid 升级到 `^12.4.1`，要求 Node 22.12 以上、Safari 17.4 以上。React、Vue 和 Mantine 的 `mermaid` 对等依赖不再接受 11。
+- Markdown 中图表的主题和画法改由代码块选项决定。通过 `mermaid.initialize` 设置的 `theme`、`look`、`darkMode`、`themeVariables`，包括 `flowchart.theme` 这样按类型设置的键，不再作用于 Markdown 中的图表。请改用 `mermaidTheme` 和 `mermaidLook`。自定义配色用对象写法加 `themeVariables`；暗色那一边用 `base` 主题时，要在 `themeVariables` 里写 `darkMode: true`。只想给某一张图单独定外观的，写在那张图的 frontmatter 里。
+- 字体请写在顶层 `fontFamily`。3.8 会保留 `themeVariables.fontFamily`，现在不再保留。
+- 字体、`flowchart.curve`、`layout`、`maxTextSize`、`securityLevel: 'sandbox'` 等其他配置，照旧用 `mermaid.initialize` 设置。例外：值等于 Mermaid 默认值的布局设置会被丢掉。比如全局设了非默认的 `layout`、又给某类图单独设回默认值，这个单独设置会失效。遇到这种情况，请写在那张图 frontmatter 的 `config.layout` 里。
+- 宿主自己用 `mermaid.initialize` 选过非默认主题（如 `forest`）的：3.8 会保留这个主题，现在每次渲染 Markdown 图之前都会把它覆盖掉，因此宿主在别处自己画的图也会换成本库的主题。宿主的图需要自己的外观时，请在渲染前自行 `initialize`，并通过 `mermaidRenderQueue` 与本库排队。
+- 直接调用 `ensureMermaidInitialized` 的代码，改为传入选项对象：`ensureMermaidInitialized(mermaid, { dark })`。
+- 自己实现 `DiagramEngine` 的，把 `render` 收到的第三个参数 `container` 原样传给 `mermaid.render`，例如 `render(id, code, container?: Element) { return mermaid.render(id, code, container); }`。不传也能用，但抖动修复不生效。包装 Mermaid 的引擎还要把 `mermaidAPI` 原样转发：本库要从中读取 Mermaid 的 `getSiteConfig` 和 `defaultConfig`，缺任何一个都不会保留 `mermaid.initialize` 设置的配置。本库还会调用其中的 `reset`，清掉图表 frontmatter 留下的 directive；没有它时，只在解析之后才写入 Mermaid 配置。
+- 用 `createDiagramController` 或 `useDiagram` 自己拼界面的，请传入 `anchor`（代码块的常驻外框）。不传就会在 body 上量尺寸，甘特图宽度和标签字体可能对不上。
+
+**Mermaid 12 外观变化**
+
+- flowchart、sequence、class、state、ER 等 10 类图，默认改用 `redux-color` 主题和 `neo` 画法，部分图种的默认布局改为 ELK。甘特图、饼图、思维导图等其余类型使用 Mermaid 的全局主题：亮色是 `default`，而 3.8 写入的是 `base`，所以它们的亮色配色也会变；暗色仍是 `dark`。
+- Mermaid 12.3 起，边 ID 不能再包含 `[ ] ( ) { } |`，需要改名，例如把 `edge[1]` 改成 `edge_1`。
+- Mermaid 12 删除了 `flowchart`、`class`、`state` 的 `defaultRenderer`，设置了也会被忽略，请改用 `layout`。
+- 恢复 **Mermaid 11 的原生外观**：设置 `mermaidTheme: { light: 'default', dark: 'dark' }` 和 `mermaidLook: 'classic'`，布局另外用 `mermaid.initialize({ flowchart: { layout: 'dagre' }, class: { layout: 'dagre' }, state: { layout: 'dagre' }, er: { layout: 'dagre' }, requirement: { layout: 'dagre' } })` 设置。布局要按图种分别设：全局设 `layout: 'dagre'` 会把思维导图也一起改掉；而 ER 图和需求图直接读全局布局，漏写它们就仍是 ELK。
+- 恢复 **本库 3.8 的默认配色**：设置 `mermaidTheme: 'base'`（亮色 `base`、暗色 `dark`），画法和布局的设置同上。
+
+**Mermaid 主题与画法选项**
+
+- React、Vue 和 Mantine 新增代码块选项 `mermaidTheme` 和 `mermaidLook`。`mermaidTheme` 可以写跟随配色的主题系列（`redux-color`、`redux`、`neo`、`base`），也可以写 `{ light, dark }`，每一边写主题名或 `{ theme, themeVariables }`。`mermaidLook` 可选 `classic`、`handDrawn` 或 `neo`。优先级从高到低：图表的 frontmatter 或 `%%{init}%%` 指令、这两个选项、Mermaid 按图表类型的默认值。不设置 `mermaidTheme` 时，亮色保留 Mermaid 12 按类型的主题，暗色做配对（`redux-color` 配 `redux-dark-color`，其余配 `dark`）。详见 [Mermaid 主题与画法](rich-components.md#mermaid-theme-and-look)。
+- core 新增导出 `openDiagramStage`、`mermaidAppearanceKey`、`resolveMermaidAppearance`，以及 `DiagramAnchor`、`DiagramStage`、`MermaidTheme`、`MermaidThemeName`、`MermaidThemeSide`、`MermaidLook`、`MermaidAppearance` 类型。`DiagramRequest` 和 `DiagramInput` 新增 `theme`、`look` 和 `anchor`；`ensureMermaidInitialized` 每次调用都会写入配置。React 和 Vue 的 `/components` 入口同时导出 `DiagramAnchor`、`MermaidTheme`、`MermaidThemeName`、`MermaidThemeSide`、`MermaidLook`；Mantine 的根入口和 `/components` 导出其中四个外观类型。
+
+**Mermaid 渲染修复**
+
+- 渲染图表时，页面不再多出一条滚动条，内容也不再左右抖动。Mermaid 改在图表自身元素内一个高度为零的图层中量算，不再往 `document.body` 末尾追加临时块。
+- Mermaid 12 的 ELK 布局下，body 上的临时量算块不再闪现。
+- 流式输出结束时那次纠正渲染失败后，源码恢复成之前成功渲染的内容时，图表不再停在错误页。
+
 <span id="381--markdown-keeps-its-wrapping-inside-chat-bubbles"></span>
 
 ## 3.8.1 — 聊天气泡中的 Markdown 换行

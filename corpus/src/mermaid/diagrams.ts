@@ -1,6 +1,6 @@
 /**
- * Every diagram type mermaid 11.16 registers, plus sub-variants for the ones
- * a real document actually uses.
+ * Every diagram type registered by the installed version of mermaid, plus
+ * sub-variants for the ones a real document actually uses.
  *
  * WHY ONE PER TYPE IS THE FLOOR AND NOT THE TARGET. The previous corpus had
  * 40 copies of one flowchart, which measured flowchart layout forty times and
@@ -17,10 +17,9 @@
  * sake.
  *
  * EVERY ENTRY IS PARSE-VERIFIED. `scripts/validate.mjs` feeds each `src`
- * through the installed `mermaid.parse` and fails if any throws. That is what
- * makes "covers 31 types" a fact rather than a claim, and it is what will
- * catch a mermaid upgrade changing syntax under us — several of these types
- * are beta and their grammar does move.
+ * through the installed `mermaid.parse` and checks coverage against the
+ * registered types. Several types are beta, so the gate also catches grammar
+ * changes when mermaid is upgraded.
  */
 
 import { MERMAID_CJK } from './cjk.ts';
@@ -642,6 +641,21 @@ Reparsed tail,Commit,2163`,
   Reader -> Rendered answer
   Rendered answer -> Corpus
   Corpus -> KaTeX`,
+  },
+  {
+    id: 'agentflow-basic',
+    type: 'agentflow',
+    probes: 'a corpus selection task passes its case to a validation tool',
+    src: `agentflow LR
+  select(Select corpus case) --> check[[Validate diagram]]`,
+  },
+  {
+    id: 'usecase-basic',
+    type: 'usecase',
+    probes: 'an association connects the reader actor to a streaming preview use case',
+    src: `usecase-beta
+  actor reader(Reader)
+  reader --> preview(Preview streaming output)`,
   },
   {
     id: 'info-basic',

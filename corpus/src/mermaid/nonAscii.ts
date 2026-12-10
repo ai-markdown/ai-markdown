@@ -39,7 +39,6 @@
  *
  *   sankey        ASCII renders; CJK bare, CJK quoted and `"café"` quoted all
  *                 fail. The "no working form" claim is not a jsdom artefact.
- *   architecture  bare CJK rejected, quoted renders.
  *   wardley       bare CJK rejected, quoted renders.
  *   gitGraph, xychart, requirement — the quoted forms all render.
  *
@@ -192,23 +191,6 @@ export const MERMAID_NON_ASCII_LIMITS: readonly MermaidLimitCase[] = [
   dateFormat YYYY-MM-DD
   section 设计
   需求梳理 :a1, 2026-01-01, 5d`,
-  },
-  {
-    id: 'architecture-label',
-    type: 'architecture',
-    probes: 'the LABEL slot, not an identifier one — and it is still ASCII-only unless quoted',
-    cause: 'identifier-charset',
-    asciiAccepted: true,
-    rejected: `architecture-beta
-  group ws(cloud)[工作区]
-  service corpus(database)[语料] in ws`,
-    accepted: `architecture-beta
-  group ws(cloud)["工作区"]
-  service corpus(database)["语料"] in ws`,
-    // `[My Workspace]` with a space is accepted, so the bracket contents are
-    // not a bare identifier in the usual sense — the character class is the
-    // whole restriction.
-    alsoRejects: ['architecture-beta\n  group ws(cloud)[Café]', 'architecture-beta\n  group ws(cloud)[Работа]'],
   },
   {
     id: 'railroad-rule-name',

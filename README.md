@@ -110,7 +110,7 @@ Import `@ai-markdown/styles/markdown.css` for the shared typography and design t
 # pnpm (illustrative — the same applies to npm / yarn)
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
          @mantine/core@^9 @mantine/code-highlight@^9 highlight.js@^11.11.2 \
-         mermaid@^11.17.2
+         mermaid@^12.4.1
 ```
 
 ### Peer Dependencies
@@ -120,7 +120,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 | `react` / `react-dom`     | `react`, `react-mantine`                                          | `^19.0.0`                           |
 | `vue`                     | `vue`                                                             | `^3.5.0`                            |
 | `katex`                   | `react`, `vue`, `engine` (optional — for math)                    | `^0.16.0 \|\| ^0.17.0 \|\| ^0.18.2` |
-| `mermaid`                 | `react`, `vue`, `react-mantine` (optional — for Mermaid diagrams) | `^11.17.2`                          |
+| `mermaid`                 | `react`, `vue`, `react-mantine` (optional — for Mermaid diagrams) | `^12.4.1`                           |
 | `@mantine/core`           | `react-mantine`                                                   | `^9.0.0`                            |
 | `@mantine/code-highlight` | `react-mantine`                                                   | `^9.0.0`                            |
 | `highlight.js`            | `react-mantine` (optional — highlight.js adapter)                 | `^11.11.2`                          |
@@ -320,7 +320,7 @@ graph TD
 ```
 ````
 
-The Mantine integration renders this as an interactive SVG with dark/light theme switching, a source toggle, copy button, and "open in new window" . `mermaid` is an optional peer of `@ai-markdown/react-mantine`: install `mermaid@^11.17.2` to use it.
+The Mantine integration renders this as an interactive SVG with dark/light theme switching, a source toggle, copy button, and "open in new window" . `mermaid` is an optional peer of `@ai-markdown/react-mantine`: install `mermaid@^12.4.1` to use it.
 
 ### CJK text with auto pangu spacing
 

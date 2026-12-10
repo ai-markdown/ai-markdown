@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, type PropType } from 'vue';
+import { computed, defineComponent, h, ref, type PropType } from 'vue';
 import {
   defaultDiagramLabels,
   diagramErrorText,
@@ -22,10 +22,15 @@ export function createDiagramRenderer(options: MarkdownCodeBlockOptions, default
       colorScheme: { type: String as PropType<CodeRendererInput['colorScheme']>, required: true },
     },
     setup(props) {
+      const root = ref<HTMLElement | null>(null);
+      const anchor = () => root.value;
       const { state, retry } = useDiagram(
         computed(() => ({
           ...props,
           intervalMs: options.mermaidIntervalMs,
+          theme: options.mermaidTheme,
+          look: options.mermaidLook,
+          anchor,
           load,
           fallback: (options.mermaidFallback ?? true) && load !== defaultEngine ? defaultEngine : undefined,
         }))
@@ -37,6 +42,7 @@ export function createDiagramRenderer(options: MarkdownCodeBlockOptions, default
         return h(
           'div',
           {
+            ref: root,
             class: 'aimd-diagram',
             'aria-busy': waiting,
           },

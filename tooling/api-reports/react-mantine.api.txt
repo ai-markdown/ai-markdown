@@ -3,6 +3,7 @@ import { MantineAIMarkdownMetadata, MantineCodeBlockLabels, MantineCodeBlockOpti
 import { preloadMantineCodeAssets } from "./code-chunk.js";
 import { MantineAIMarkdownProps } from "./createMantineMarkdown-chunk.js";
 import { AIMarkdownBehaviorProps, AIMarkdownExtraStylesComponent, AIMarkdownTypographyProps } from "@ai-markdown/react";
+import { MermaidLook, MermaidTheme, MermaidThemeName, MermaidThemeSide } from "@ai-markdown/core/components";
 import { OptionalInput } from "@ai-markdown/engine";
 declare const MantineAIMarkdown: <TMetadata extends MantineAIMarkdownMetadata = MantineAIMarkdownMetadata>({ Typography, ExtraStyles, customComponents, colorScheme, codeBlock, ...props }: MantineAIMarkdownProps<TMetadata>) => import("react").JSX.Element;
 declare const MantineAIMarkdownTypography: import("react").MemoExoticComponent<({ children, fontSize, ref, style }: AIMarkdownTypographyProps) => import("react").JSX.Element>;
@@ -13,7 +14,7 @@ interface MantineBehaviorProps extends AIMarkdownBehaviorProps {
 }
 export declare function defineMantineBehaviors(values: MantineBehaviorProps): Readonly<MantineBehaviorProps>;
 export declare const useMantineAIMarkdownMetadata: <TMetadata extends MantineAIMarkdownMetadata = MantineAIMarkdownMetadata>() => TMetadata | undefined;
-export { MantineAIMDefaultExtraStyles, type MantineAIMarkdownMetadata, type MantineAIMarkdownProps, MantineAIMarkdownTypography, type MantineBehaviorProps, type MantineCodeBlockLabels, type MantineCodeBlockOptions, MantineLanguageFormat, type MantineMermaidLabels, type ResolvedMantineCodeBlockOptions, MantineAIMarkdown as default, defaultMantineCodeBlockLabels, defaultMantineCodeBlockOptions, defaultMantineMermaidLabels, preloadMantineCodeAssets };
+export { MantineAIMDefaultExtraStyles, type MantineAIMarkdownMetadata, type MantineAIMarkdownProps, MantineAIMarkdownTypography, type MantineBehaviorProps, type MantineCodeBlockLabels, type MantineCodeBlockOptions, MantineLanguageFormat, type MantineMermaidLabels, type MermaidLook, type MermaidTheme, type MermaidThemeName, type MermaidThemeSide, type ResolvedMantineCodeBlockOptions, MantineAIMarkdown as default, defaultMantineCodeBlockLabels, defaultMantineCodeBlockOptions, defaultMantineMermaidLabels, preloadMantineCodeAssets };
 
 // Relative declaration: dist/codeFactory-chunk.d.ts
 import { AIMarkdownMetadata } from "@ai-markdown/react";
@@ -68,6 +69,8 @@ export type ResolvedMantineCodeBlockOptions = {
     labels?: LabelsOption<MantineCodeBlockLabels> | undefined;
     mermaidLabels?: LabelsOption<MantineMermaidLabels> | undefined;
     mermaidEngine?: DiagramEngineLoader | false | undefined;
+    mermaidTheme?: CodeBlockOptions['mermaidTheme'];
+    mermaidLook?: CodeBlockOptions['mermaidLook'];
     highlighter?: CodeHighlightAdapter | undefined;
 };
 export declare const defaultMantineCodeBlockOptions: Readonly<MantineCodeBlockOptions>;

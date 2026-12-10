@@ -1,6 +1,6 @@
 // Generated from the built public declaration. Review changes before updating.
 import { ComputedRef, PropType } from "vue";
-import { DiagramEngineLoader, DiagramInput, DiagramInput as DiagramInput$1, DiagramState, DiagramState as DiagramState$1, DiagramView, DiagramView as DiagramView$1, createOndineLoader, createPeleLoader, preloadDiagramEngine } from "@ai-markdown/core/components";
+import { DiagramAnchor, DiagramEngineLoader, DiagramInput, DiagramInput as DiagramInput$1, DiagramState, DiagramState as DiagramState$1, DiagramView, DiagramView as DiagramView$1, MermaidLook, MermaidTheme, MermaidThemeName, MermaidThemeSide, createOndineLoader, createPeleLoader, preloadDiagramEngine } from "@ai-markdown/core/components";
 export declare function useDiagram(input: ComputedRef<DiagramInput$1>): {
     state: ComputedRef<DiagramState$1>;
     retry: () => void;
@@ -18,4 +18,4 @@ export declare const DiagramViewport: import("vue").DefineComponent<import("vue"
         required: true;
     };
 }>> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
-export { type DiagramEngineLoader, type DiagramInput, type DiagramState, type DiagramView, createOndineLoader, createPeleLoader, preloadDiagramEngine };
+export { type DiagramAnchor, type DiagramEngineLoader, type DiagramInput, type DiagramState, type DiagramView, type MermaidLook, type MermaidTheme, type MermaidThemeName, type MermaidThemeSide, createOndineLoader, createPeleLoader, preloadDiagramEngine };

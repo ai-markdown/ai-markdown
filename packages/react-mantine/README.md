@@ -26,7 +26,7 @@ Add Mantine presentation to the React Markdown renderer: themed typography, high
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
   react@^19 react-dom@^19 @mantine/core@^9 @mantine/code-highlight@^9 \
-  highlight.js@^11.11.2 katex mermaid@^11.17.2
+  highlight.js@^11.11.2 katex mermaid@^12.4.1
 ```
 
 Mermaid is now an optional peer. Existing applications using the default entry or
@@ -72,7 +72,7 @@ Language auto-detection for unlabelled fences is on by default and uses [`@ai-ma
 // codeBlock={{ autoDetectUnknownLanguage: false }}
 ```
 
-Mermaid renders while streaming are throttled by `codeBlock.mermaidIntervalMs` (default 300 ms; the final source always renders once streaming ends), and input above mermaid's `maxTextSize` shows an error instead of a placeholder diagram.
+Mermaid renders while streaming are throttled by `codeBlock.mermaidIntervalMs` (default 300 ms; the final source always renders once streaming ends), and input above mermaid's `maxTextSize` shows an error instead of a placeholder diagram. `codeBlock.mermaidTheme` and `codeBlock.mermaidLook` set the diagram theme and look; themes set through `mermaid.initialize` do not apply to Markdown diagrams.
 
 ## Documentation
 

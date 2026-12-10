@@ -87,6 +87,31 @@ export const FlowchartAndSequence: MantineStory = {
 };
 
 /**
+ * A Gantt chart sizes itself from the width mermaid measures in. The diagram
+ * card is hidden until the first diagram, so the block measures in its own
+ * always-laid-out wrapper and the first paint already has the column's width.
+ */
+export const GanttWidth: MantineStory = {
+  args: {
+    content:
+      '```mermaid\ngantt\n  dateFormat YYYY-MM-DD\n  section Release\n  Build :a1, 2026-01-01, 3d\n  Ship :after a1, 2d\n```\n',
+    streaming: false,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('.aimd-diagram-viewport svg')).not.toBeNull(), {
+      timeout: 20000,
+    });
+    const svg = canvasElement.querySelector<SVGSVGElement>('.aimd-diagram-viewport svg')!;
+    const card = canvasElement.querySelector('.aimd-mantine-mermaid-code')!;
+    const wrapper = card.parentElement!;
+    const measured = svg.viewBox.baseVal.width;
+    // Measured in the wrapper: at most the card's border and padding wider than the drawing area.
+    expect(measured).toBeGreaterThan(wrapper.clientWidth - 60);
+    expect(measured).toBeLessThanOrEqual(wrapper.clientWidth + 1);
+  },
+};
+
+/**
  * Streaming demo focused on the Mantine-specific renderers — mermaid diagrams
  * and highlighted code — arriving token by token.
  *

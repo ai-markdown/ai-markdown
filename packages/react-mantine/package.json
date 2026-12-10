@@ -98,7 +98,7 @@
     "highlight.js": "^11.11.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "mermaid": "^11.17.2"
+    "mermaid": "^12.4.1"
   },
   "peerDependenciesMeta": {
     "highlight.js": {
@@ -125,7 +125,7 @@
     "highlight.js": "^11.11.2",
     "postcss": "^8.5.34",
     "sass-embedded": "^1.108.2",
-    "mermaid": "^11.17.2",
+    "mermaid": "^12.4.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "@ai-markdown/styles": "workspace:*"

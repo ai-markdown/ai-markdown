@@ -6,10 +6,12 @@ import {
   useSyncExternalStore,
   useState,
   useLayoutEffect,
+  useRef,
   type HTMLAttributes,
 } from 'react';
 import {
   createDiagramController,
+  mermaidAppearanceKey,
   resolveDiagramInterval,
   type DiagramInput,
   type DiagramState,
@@ -57,12 +59,29 @@ function createSession(load: DiagramInput['load'], fallback: DiagramInput['fallb
 
 /** No engine imports. Render allocates only; effects commit and clean up the session. */
 export function useDiagram(input: DiagramInput) {
-  const { load, fallback, resetKey, code, colorScheme, streaming, active, intervalMs } = input;
+  const { load, fallback, resetKey, code, colorScheme, streaming, active, intervalMs, theme, look, anchor } = input;
   const session = useMemo(() => createSession(load, fallback, resetKey), [load, fallback, resetKey]);
   const state = useSyncExternalStore(session.subscribe, session.read, session.read);
+  const dark = colorScheme === 'dark';
+  // Hosts usually pass a new theme object on every render: the key keeps the request stable.
+  const appearance = mermaidAppearanceKey(theme, look, dark);
+  // The getter is read when an attempt runs; a new function identity is not a new request.
+  const anchorRef = useRef(anchor);
+  anchorRef.current = anchor;
   const current = useMemo(
-    () => ({ code, dark: colorScheme === 'dark', streaming, active, interval: resolveDiagramInterval(intervalMs) }),
-    [code, colorScheme, streaming, active, intervalMs]
+    () => ({
+      code,
+      dark,
+      streaming,
+      active,
+      interval: resolveDiagramInterval(intervalMs),
+      theme,
+      look,
+      anchor: () => anchorRef.current?.(),
+    }),
+    // `appearance` stands for theme and look, which are often new objects with the same content.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [code, dark, streaming, active, intervalMs, appearance]
   );
   useEffect(() => {
     session.commit(current);
@@ -108,4 +127,14 @@ export function DiagramViewport({ view, ...props }: DiagramViewportProps) {
 
 import { applyDiagramPalette } from './diagramPalette';
 export { createPeleLoader, createOndineLoader, preloadDiagramEngine } from '@ai-markdown/core/components';
-export type { DiagramInput, DiagramState, DiagramView, DiagramEngineLoader } from '@ai-markdown/core/components';
+export type {
+  DiagramAnchor,
+  DiagramInput,
+  DiagramState,
+  DiagramView,
+  DiagramEngineLoader,
+  MermaidLook,
+  MermaidTheme,
+  MermaidThemeName,
+  MermaidThemeSide,
+} from '@ai-markdown/core/components';

@@ -34,9 +34,8 @@
  * copies of one diagram would repeat the mistake the base set's header
  * describes.
  *
- * COVERAGE MIRRORS THE BASE SET CASE FOR CASE: 37 against its 39, differing
- * only by the two types that cannot have a CJK case at all. Every type the
- * base set subdivides is subdivided here on the same axis — sequence into
+ * This group mirrors the mermaid 11.16 base set, apart from the two
+ * exclusions below. It uses the same subdivisions — sequence into
  * basic / frames / notes, class into members / relations, state into flat /
  * composite — because the sub-variants exist to reach different RENDERER
  * paths, and a CJK label meets those paths separately too. Counting only
@@ -54,8 +53,8 @@
  * renderer, and they do not share a label renderer either, so the argument
  * for one case per type applies here for the same reason.
  *
- * Several types need their labels QUOTED to accept CJK — architecture,
- * gitGraph, requirement, wardley, xychart. Those are written here in the
+ * Several types need their labels QUOTED to accept CJK — gitGraph,
+ * requirement, wardley, xychart. Those are written here in the
  * working form and the rejected bare form is pinned in `nonAscii.ts`, so this
  * file stays "everything parses" and the limitation stays visible.
  */
@@ -374,12 +373,11 @@ export const MERMAID_CJK: readonly MermaidCase[] = [
   D["缓存层 · キャッシュ · 캐시"]:3`,
   },
 
-  // ── every remaining type that can carry CJK ──────────────────────────────
+  // ── other diagram types with CJK labels ─────────────────────────────────
   //
   // Built from each type's own syntax in `diagrams.ts` rather than from
-  // memory, then parse-checked one at a time. Five of them needed quoting
-  // that the ASCII originals did not; the bare forms are pinned as
-  // limitations rather than silently avoided.
+  // memory, then parse-checked one at a time. Where only the CJK form needs
+  // quoting, the rejected bare form is pinned in `nonAscii.ts`.
   {
     id: 'gitgraph-cjk',
     type: 'gitGraph',
@@ -449,12 +447,12 @@ export const MERMAID_CJK: readonly MermaidCase[] = [
   {
     id: 'architecture-cjk',
     type: 'architecture',
-    probes: 'CJK service and group labels, quoted — the bare form is rejected here too',
+    probes: 'unquoted Chinese, Japanese and Korean labels on a group and its services',
     src: `architecture-beta
-  group ws(cloud)["工作区"]
-  service corpus(database)["语料"] in ws
-  service engine(server)["エンジン"] in ws
-  service bench(server)["벤치마크"] in ws
+  group ws(cloud)[工作区]
+  service corpus(database)[语料] in ws
+  service engine(server)[エンジン] in ws
+  service bench(server)[벤치마크] in ws
   corpus:R --> L:engine
   corpus:B --> T:bench`,
   },
