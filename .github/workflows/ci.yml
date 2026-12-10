@@ -236,6 +236,14 @@ jobs:
         if: matrix.task == 'test'
         run: pnpm test:unit
 
+      # The corpus checks itself against the installed KaTeX, Mermaid and
+      # highlight.js. Run here, a dependency bump that drifts it fails its own
+      # PR instead of leaving main red for whoever runs it next. It rewrites
+      # the generated math in place to compare, so it runs after the tests.
+      - name: Corpus in sync with its dependencies
+        if: matrix.task == 'test'
+        run: pnpm check:corpus
+
       - name: Build (all packages)
         if: matrix.task == 'build'
         run: pnpm build

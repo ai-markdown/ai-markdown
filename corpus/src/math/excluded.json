@@ -1,5 +1,5 @@
 {
-  "katexVersion": "0.16.47",
+  "katexVersion": "0.18.2",
   "note": "Identifiers NOT in the corpus. `internals` is a decision (see INTERNALS in scripts/generate-math.mjs); `excluded` is everything no candidate shape could render, kept with the error so a real gap is distinguishable from a bad guess.",
   "internals": [
     "\\@binrel",
