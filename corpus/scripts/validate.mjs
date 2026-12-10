@@ -90,11 +90,14 @@ const mermaidVersion = JSON.parse(
 mermaid.initialize({ startOnLoad: false, securityLevel: 'loose' });
 
 const seenIds = new Set();
+/** What mermaid itself detects each case as: the registry id, which is what coverage is about. */
+const detectedAs = new Map();
 for (const c of MERMAID_CASES) {
   if (seenIds.has(c.id)) fail(`mermaid: duplicate id ${c.id}`);
   seenIds.add(c.id);
   try {
-    await mermaid.parse(c.src);
+    const { diagramType } = await mermaid.parse(c.src);
+    detectedAs.set(c.id, diagramType);
   } catch (e) {
     fail(
       `mermaid ${c.id} (${c.type}): ${String(e.message ?? e)
@@ -109,88 +112,50 @@ process.stdout.write(
 
 /**
  * Coverage against what mermaid REGISTERS, not against a number written by
- * hand. The registry is the only thing that knows when a version adds a type,
- * and a corpus that tracks a hand-copied list would go quietly out of date on
- * exactly the upgrade that matters.
+ * hand, and against the detector ids `mermaid.parse` reports — not the
+ * directories under `dist/diagrams`. One directory can hold several types:
+ * `railroad/` registers four (`railroad`, `railroadEbnf`, `railroadAbnf`,
+ * `railroadPeg`), and a directory scan counted them as one, so three went
+ * uncovered while this check reported full coverage.
  */
-const registered = (() => {
-  const dir = join(dirname(require.resolve('mermaid/package.json')), 'dist/diagrams');
-  const { readdirSync } = require('node:fs');
-  // `common` and `error` are infrastructure, not diagram types a document can
-  // name; `globalStyles.d.ts` is a file, not a directory.
-  const infra = new Set(['common', 'error']);
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory() && !infra.has(e.name))
-    .map((e) => e.name);
-})();
+const registered = mermaid.getRegisteredDiagramsMetadata().map((d) => d.id);
 
-/** mermaid's directory names and its keyword names differ (`user-journey` is
- *  written `journey`, `sequence` is `sequenceDiagram`). Mapped explicitly so a
- *  mismatch is a decision rather than a silent pass. */
-const DIR_TO_TYPE = {
-  agentflow: 'agentflow',
-  architecture: 'architecture',
-  block: 'block-beta',
-  c4: 'C4Context',
-  class: 'classDiagram',
-  cynefin: 'cynefin',
-  er: 'erDiagram',
-  eventmodeling: 'eventmodeling',
-  flowchart: 'flowchart',
-  gantt: 'gantt',
-  git: 'gitGraph',
-  info: 'info',
-  ishikawa: 'ishikawa',
-  kanban: 'kanban',
-  mindmap: 'mindmap',
-  packet: 'packet',
-  pie: 'pie',
-  'quadrant-chart': 'quadrantChart',
-  radar: 'radar-beta',
-  railroad: 'railroad',
-  requirement: 'requirementDiagram',
-  sankey: 'sankey-beta',
-  sequence: 'sequenceDiagram',
-  state: 'stateDiagram-v2',
-  // The directory is plural; the id mermaid registers is singular.
-  swimlanes: 'swimlane',
-  timeline: 'timeline',
-  treemap: 'treemap',
-  treeView: 'treeView',
-  usecase: 'usecase',
-  'user-journey': 'journey',
-  venn: 'venn',
-  wardley: 'wardley',
-  xychart: 'xychart-beta',
+/** Registered ids a document does not write as a type of its own. Each must
+ *  still be registered, so a stale entry here fails instead of hiding. */
+const NOT_A_DOCUMENT_TYPE = {
+  error: 'the error diagram mermaid draws for a failed parse',
+  '---': 'matches a bare frontmatter block, which names no diagram',
+  'flowchart-elk': 'the pre-`layout: elk` keyword; flowchart covers its renderer',
 };
-
-const covered = new Set(MERMAID_TYPES);
-/**
- * The INVERSE of the coverage check, and it exists because the coverage check
- * cannot see this: `covered` only has to be a superset of `registered`, so a
- * case that invents a type name — `'sequence'` where the registry says
- * `'sequenceDiagram'` — passes coverage untouched while inflating
- * `MERMAID_TYPES`, which the corpus document prints as "covering all N
- * diagram types". Caught exactly that way on 2026-09-03, at 37 types against
- * a real 31.
- */
-const knownTypes = new Set(Object.values(DIR_TO_TYPE));
-for (const c of MERMAID_CASES) {
-  if (!knownTypes.has(c.type)) {
-    fail(`mermaid ${c.id}: type '${c.type}' is not a registered diagram type — check DIR_TO_TYPE for the real name`);
-  }
+for (const id of Object.keys(NOT_A_DOCUMENT_TYPE)) {
+  if (!registered.includes(id)) fail(`mermaid: '${id}' is no longer registered — drop it from NOT_A_DOCUMENT_TYPE`);
 }
 
-const uncovered = registered.filter((d) => {
-  const t = DIR_TO_TYPE[d];
-  if (t === undefined) {
-    fail(`mermaid: registered diagram '${d}' has no entry in DIR_TO_TYPE — add it, then cover it`);
-    return false;
-  }
-  return !covered.has(t);
-});
+const detected = new Set(detectedAs.values());
+const uncovered = registered.filter((id) => !(id in NOT_A_DOCUMENT_TYPE) && !detected.has(id));
 if (uncovered.length > 0) fail(`mermaid: ${uncovered.length} registered type(s) uncovered: ${uncovered.join(', ')}`);
-else process.stdout.write(`[corpus] mermaid: ${registered.length}/${registered.length} registered types covered\n`);
+else process.stdout.write(`[corpus] mermaid: ${detected.size}/${detected.size} registered types covered\n`);
+
+/**
+ * The INVERSE of the coverage check, and it exists because the coverage check
+ * cannot see this: a case labelled with a type name that does not match what
+ * mermaid detects — `'sequence'` where another case says `'sequenceDiagram'` —
+ * inflates `MERMAID_TYPES`, which the corpus document prints as "covering all
+ * N diagram types". Caught exactly that way on 2026-09-03, at 37 types against
+ * a real 31. So the labels and the detected ids must map one to one.
+ */
+const labelOf = new Map();
+for (const c of MERMAID_CASES) {
+  const id = detectedAs.get(c.id);
+  if (id === undefined) continue;
+  const label = labelOf.get(id);
+  if (label === undefined) labelOf.set(id, c.type);
+  else if (label !== c.type)
+    fail(`mermaid ${c.id}: labelled '${c.type}', but '${label}' is already the label for ${id}`);
+}
+if (labelOf.size !== MERMAID_TYPES.length) {
+  fail(`mermaid: ${MERMAID_TYPES.length} type labels for ${labelOf.size} detected types — a label is spelled two ways`);
+}
 
 /**
  * Pinned limitations, asserted in BOTH directions.

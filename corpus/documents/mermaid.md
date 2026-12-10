@@ -1,6 +1,6 @@
 # Mermaid corpus
 
-78 cases covering all 33 diagram types that mermaid registers,
+81 cases covering all 36 diagram types a document can name in mermaid,
 including a CJK group whose labels are Chinese, Japanese and Korean. Every one
 is parse-verified against the installed version; several of these types are
 beta and their grammar moves between minors.
@@ -624,6 +624,41 @@ railroad-beta
   language = oneOrMore(terminal("a"));
   content = choice(terminal("code"), terminal("text"));
   fence = sequence(terminal("open"), optional(nonterminal("language")), terminal("close"));
+```
+
+### railroad-ebnf
+
+The ISO EBNF front end — optional `[ ]`, repetition `{ }`, exception `-`.
+
+```mermaid
+railroad-ebnf-beta
+  fence = open, [ language ], newline, { line }, close ;
+  open = "```" ;
+  language = letter, { letter | digit | "-" } ;
+  line = { character - newline }, newline ;
+```
+
+### railroad-abnf
+
+The ABNF front end — prefix repetition `*` and `3"~"`, alternation `/`.
+
+```mermaid
+railroad-abnf-beta
+  fence = open [language] CRLF *line close ;
+  open = 3"~" ;
+  language = ALPHA *(ALPHA / DIGIT / "-") ;
+  line = *VCHAR CRLF ;
+```
+
+### railroad-peg
+
+The PEG front end — postfix `?` and `*`, ordered choice, a `!` predicate and `.`.
+
+```mermaid
+railroad-peg-beta
+  Fence <- Open Language? Newline Line* Close ;
+  Language <- Letter (Letter / Digit / "-")* ;
+  Line <- (!Newline .)* Newline ;
 ```
 
 ### eventmodeling-basic

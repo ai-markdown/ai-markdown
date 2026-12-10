@@ -195,7 +195,7 @@ ${UNCLOSED_FENCE_DOC}`;
 
 export const MERMAID_DOCUMENT = `# Mermaid corpus
 
-${MERMAID_CASES.length} cases covering all ${MERMAID_TYPES.length} diagram types that mermaid registers,
+${MERMAID_CASES.length} cases covering all ${MERMAID_TYPES.length} diagram types a document can name in mermaid,
 including a CJK group whose labels are Chinese, Japanese and Korean. Every one
 is parse-verified against the installed version; several of these types are
 beta and their grammar moves between minors.

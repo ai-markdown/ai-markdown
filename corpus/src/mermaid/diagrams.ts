@@ -597,6 +597,37 @@ Reparsed tail,Commit,2163`,
   content = choice(terminal("code"), terminal("text"));
   fence = sequence(terminal("open"), optional(nonterminal("language")), terminal("close"));`,
   },
+  // The railroad renderer has three more front ends, each its own registered
+  // type with its own grammar: the same fence written in each notation.
+  {
+    id: 'railroad-ebnf',
+    type: 'railroad-ebnf-beta',
+    probes: 'the ISO EBNF front end — optional `[ ]`, repetition `{ }`, exception `-`',
+    src: `railroad-ebnf-beta
+  fence = open, [ language ], newline, { line }, close ;
+  open = "\`\`\`" ;
+  language = letter, { letter | digit | "-" } ;
+  line = { character - newline }, newline ;`,
+  },
+  {
+    id: 'railroad-abnf',
+    type: 'railroad-abnf-beta',
+    probes: 'the ABNF front end — prefix repetition `*` and `3"~"`, alternation `/`',
+    src: `railroad-abnf-beta
+  fence = open [language] CRLF *line close ;
+  open = 3"~" ;
+  language = ALPHA *(ALPHA / DIGIT / "-") ;
+  line = *VCHAR CRLF ;`,
+  },
+  {
+    id: 'railroad-peg',
+    type: 'railroad-peg-beta',
+    probes: 'the PEG front end — postfix `?` and `*`, ordered choice, a `!` predicate and `.`',
+    src: `railroad-peg-beta
+  Fence <- Open Language? Newline Line* Close ;
+  Language <- Letter (Letter / Digit / "-")* ;
+  Line <- (!Newline .)* Newline ;`,
+  },
   {
     id: 'eventmodeling-basic',
     type: 'eventmodeling',
