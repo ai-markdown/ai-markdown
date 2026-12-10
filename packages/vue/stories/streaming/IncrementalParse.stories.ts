@@ -5,6 +5,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, within, waitFor } from 'storybook/test';
 
 import { STREAMING_SAMPLE, QUOTES } from '@ai-markdown/storybook-kit/common/corpus';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const meta: Meta = {
   title: 'Streaming/Incremental Parsing',
   tags: ['autodocs'],
@@ -68,6 +69,7 @@ export const SnapshotComparison: StoryObj = {
     },
   }),
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
     const incremental = () => canvasElement.querySelector('[data-parser="incremental"]')!;
     const full = () => canvasElement.querySelector('[data-parser="full"]')!;

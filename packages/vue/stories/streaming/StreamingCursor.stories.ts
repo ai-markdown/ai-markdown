@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { defineComponent, h, ref } from 'vue';
 import { AIMarkdownStreamingCursor, type AIMarkdownStreamingIndicatorProps } from '../../src';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const meta: Meta = {
   title: 'Streaming/Streaming Cursor',
   tags: ['autodocs'],
@@ -98,6 +99,7 @@ export const CursorTailKinds: Story = {
     },
   }),
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
     const cursor = () => canvasElement.querySelector('[data-aimd-streaming-cursor]');
     // The indicator is mounted only while the cursor has a place to show.

@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { h, ref } from 'vue';
 import { AIMarkdownStreamingCursor, AIMarkdownDocuments } from '../../src';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const meta: Meta = {
   title: 'Streaming/Turn Taking',
   tags: ['autodocs'],
@@ -81,6 +82,7 @@ export const CancelPredecessor: Story = {
     },
   }),
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Queue successor' }));
     expect(canvasElement.querySelector('[data-successor].aimd-typography-root')).toBeEmptyDOMElement();
@@ -93,6 +95,7 @@ export const CancelPredecessor: Story = {
 export const CompletePredecessor: Story = {
   ...(CancelPredecessor.render && { render: CancelPredecessor.render }),
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Queue successor' }));
     expect(canvasElement.querySelector('[data-successor].aimd-typography-root')).toBeEmptyDOMElement();

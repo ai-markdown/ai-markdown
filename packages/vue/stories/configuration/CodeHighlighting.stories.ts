@@ -21,6 +21,7 @@ import {
 import '@ai-markdown/styles/components.css';
 import '@ai-markdown/storybook-kit/common/highlight.css';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const Broken = defineComponent({
   setup() {
     return () => {
@@ -82,6 +83,7 @@ type Story = StoryObj<typeof Demo>;
 export const Engines: Story = {
   args: { scenario: 'engines' },
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     await waitFor(() => expect(canvasElement.querySelector('[data-highlight-status="ready"]')).not.toBeNull(), {
       timeout: 15000,
     });
@@ -107,6 +109,7 @@ export const AsyncLoading: Story = {
 export const FailureAndRetry: Story = {
   args: { scenario: 'failure' },
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     await waitFor(() => expect(canvasElement.querySelector('[data-highlight-status="error"]')).not.toBeNull(), {
       timeout: 10000,
     });
@@ -159,6 +162,7 @@ export const PierreLoading: Story = {
 export const PierreFailureRetry: Story = {
   args: { scenario: 'failure', initialEngine: 'Pierre' },
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     await waitFor(() => expect(canvasElement.querySelector('[data-highlight-status="error"]')).not.toBeNull());
     expect(canvasElement.querySelector('code')?.textContent).toContain('export');
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Retry / reload engine' }));

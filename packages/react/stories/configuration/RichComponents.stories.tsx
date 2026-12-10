@@ -24,6 +24,7 @@ import {
   GENERATING_IMAGE,
 } from '@ai-markdown/storybook-kit/common/richComponents';
 import { baseReactMeta, type ReactMeta, type ReactStory } from '../_shared/meta';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: MarkdownTable };
 const meta: ReactMeta = {
   ...baseReactMeta,
@@ -64,6 +65,7 @@ export const DirectRegistration: ReactStory = {
 export const CodeExpandAndCollapse: ReactStory = {
   args: { content: CODE_EXPAND_COLLAPSE_EXAMPLE },
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const blocks = await waitFor(() => {
       const found = [...canvasElement.querySelectorAll<HTMLElement>('.aimd-code')];
       expect(found).toHaveLength(2);

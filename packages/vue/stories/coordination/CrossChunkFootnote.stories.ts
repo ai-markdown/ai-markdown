@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { h, ref } from 'vue';
 import { AIMarkdownDocuments } from '../../src';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const meta: Meta = {
   title: 'Documents/Cross-Chunk Coordination',
   tags: ['autodocs'],
@@ -54,6 +55,7 @@ export const LateDefinitions: Story = {
     },
   }),
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
     const reader = () => canvasElement.querySelector('[data-reader]')!;
     await waitFor(() => expect(reader()).toHaveTextContent('[the source][site]'));
@@ -118,6 +120,7 @@ export const RepeatedFootnotes: Story = {
     },
   }),
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const verify = async (count: number) =>
       waitFor(() => {
         const refs = Array.from(canvasElement.querySelectorAll('[data-footnote-ref]'));

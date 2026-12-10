@@ -11,6 +11,7 @@ import {
 } from '@ai-markdown/code-language-detector';
 import MantineAIMarkdown from '../src/index';
 import { baseMantineMeta, type MantineMeta, type MantineStory } from './_shared/meta';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 
 const DETECTOR_DOCS_URL = 'https://ai-markdown.github.io/docs/plugins/code-language-detector/';
 
@@ -313,6 +314,7 @@ export const Playground: MantineStory = {
   },
   render: () => <PlaygroundDemo />,
   play: async ({ canvasElement, step }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
 
     await step('the default Python sample is detected and labelled', async () => {
@@ -459,6 +461,7 @@ const FenceNameMappingDemo = () => {
 export const FenceNameMapping: MantineStory = {
   render: () => <FenceNameMappingDemo />,
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
 
     expect(canvas.getByTestId('row-objc-code').textContent).toBe('objective-c');

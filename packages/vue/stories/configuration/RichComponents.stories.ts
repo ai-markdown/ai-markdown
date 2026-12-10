@@ -25,6 +25,7 @@ import {
   IMAGE_GALLERY_EXAMPLE,
   GENERATING_IMAGE,
 } from '@ai-markdown/storybook-kit/common/richComponents';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const customComponents = { pre: MarkdownCodeBlock, img: MarkdownImage, table: MarkdownTable };
 const meta: Meta<typeof AIMarkdown> = {
   title: 'Customization/Rich Components',
@@ -66,6 +67,7 @@ export const DirectRegistration: StoryObj<typeof AIMarkdown> = {
 export const CodeExpandAndCollapse: StoryObj<typeof AIMarkdown> = {
   args: { content: CODE_EXPAND_COLLAPSE_EXAMPLE },
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const blocks = await waitFor(() => {
       const found = [...canvasElement.querySelectorAll<HTMLElement>('.aimd-code')];
       expect(found).toHaveLength(2);

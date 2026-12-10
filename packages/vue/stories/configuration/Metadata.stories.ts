@@ -5,6 +5,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { defineComponent, h, ref } from 'vue';
 import { AIMarkdownStreamingCursor, type MarkdownElementContext } from '../../src';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const meta: Meta = {
   title: 'Customization/Metadata',
   tags: ['autodocs'],
@@ -44,7 +45,7 @@ export const ReactiveContext: Story = {
     docs: {
       description: {
         story:
-          'The two renderers share the same corpus source and metadata. The first uses a mapped component with inheritAttrs disabled and explicit attribute forwarding. The second forwards slot properties and children. Change metadata or streaming in Controls to inspect both contexts without reparsing new text. Update context temporarily overrides both values; Reset context resumes the current Controls values. The automatic interaction check restores this Controls-driven state before finishing.',
+          'The two renderers share the same corpus source and metadata. The first uses a mapped component with inheritAttrs disabled and explicit attribute forwarding. The second forwards slot properties and children. Change metadata or streaming in Controls to inspect both contexts without reparsing new text. Update context temporarily overrides both values; Reset context resumes the current Controls values.',
       },
     },
   },
@@ -110,6 +111,7 @@ export const ReactiveContext: Story = {
     },
   }),
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     for (const owner of ['component', 'slot']) {
       await waitFor(() =>
         expect(canvasElement.querySelector(`[data-context-owner="${owner}"]`)).toHaveAttribute('title', 'Corpus links')

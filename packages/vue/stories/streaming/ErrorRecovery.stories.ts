@@ -6,6 +6,7 @@ import { expect, userEvent, within, waitFor } from 'storybook/test';
 import { AIMarkdownStreamingCursor, createRemendPreprocessor } from '../../src';
 import { BROKEN_TAIL_FRAME } from '@ai-markdown/storybook-kit/common/fixtures';
 import { EMPHASIS } from '@ai-markdown/storybook-kit/common/corpus';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const repair = [createRemendPreprocessor()];
 const meta: Meta = {
   title: 'Streaming/Error Recovery',
@@ -59,6 +60,7 @@ export const BrokenTailComparison: StoryObj = {
     },
   }),
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const repaired = () => canvasElement.querySelector('[data-repair="true"]')!;
     const raw = () => canvasElement.querySelector('[data-repair="false"]')!;
     await waitFor(() => expect(repaired().querySelector('strong')).not.toBeNull());

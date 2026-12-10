@@ -8,6 +8,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { h, ref } from 'vue';
 import AIMarkdown, { defaultEnginePlugins, highlight } from '../../src';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const meta: Meta = {
   title: 'Basics/Engine Plugins',
   tags: ['autodocs'],
@@ -86,6 +87,7 @@ export const ReactiveSelection: Story = {
     },
   }),
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
     await waitFor(() => expect(canvasElement.querySelector('dl')).not.toBeNull());
     expect(canvasElement.querySelector('mark')).not.toBeNull();

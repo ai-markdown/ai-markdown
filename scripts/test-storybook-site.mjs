@@ -288,7 +288,7 @@ try {
         document.querySelector(`[data-plugin-panel="${panel}"] pre code`)?.textContent?.includes('const x = 1;')
     )
   );
-  // Autoplay must leave the context example connected to the public Controls.
+  // The context example must stay connected to the public Controls.
   const contextStory = 'customization-metadata--reactive-context';
   // Keep the composed manager mounted while switching stories, as a visitor
   // does. A composed-manager reload can leave Controls on its loading
@@ -318,6 +318,23 @@ try {
     undefined,
     { timeout: 5000 }
   );
+  // A play that drives its story to check it does nothing here: the visitor
+  // gets the failure the story opens on, not the retry the check clicks.
+  const drivenStory = 'customization-code-highlighting--failure-and-retry';
+  for (const framework of ['react', 'vue']) {
+    await page.goto(`${base}${framework}/iframe.html?id=${drivenStory}&viewMode=story`);
+    await page.locator('#storybook-root [data-highlight-status="error"]').waitFor();
+    await page.waitForFunction(
+      (id) =>
+        window.__STORYBOOK_PREVIEW__?.storyRenders.some((render) => render.id === id && render.phase === 'finished'),
+      drivenStory
+    );
+    assert.equal(
+      await page.locator('#storybook-root [data-highlight-status="ready"]').count(),
+      0,
+      `${framework}: the failure story retried by itself`
+    );
+  }
   // Storybook runs play functions outside Vitest too. The public performance
   // instrument must remain idle until a visitor explicitly starts a measurement.
   await page.goto(`${base}vue/iframe.html?id=performance-lab-dom-update--corpus-commit&viewMode=story`);
