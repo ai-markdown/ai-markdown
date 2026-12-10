@@ -47,6 +47,8 @@ core 不会重新导出 engine 的全部 API，也不处理 ReactNode、VNode、
 
 调用 `createRegistry()` 会返回一个 `RegistryController` 控制器。其只读查询面 `Registry` 暴露了版本号、只读索引快照、全局及针对特定标签的订阅方法、以及引用解析选择器。其写入面则提供了必须成对调用的注册/释放机制与贡献提交方法。内部的引用计数器、订阅者集合容器以及广播通知函数均不会出现在对外暴露的公共返回类型中。
 
+`registerChunk` 和 `allocateSymbol` 均在 `documentIndex` 之后接受可选的 `anchor: () => ChunkAnchor | null | undefined`。engine 导出的 `ChunkAnchor` 接口要求实现 `isConnected` 和 `compareDocumentPosition(other)`。注册表在放置分块时读取 getter。显式索引优先，未指定索引的分块按已连接锚点的页面位置排列；没有可用锚点时则按注册顺序放置。
+
 每一次调用 `registerChunk(chunkId, ...)`，都必须严格配对一次 `releaseSymbol(chunkId)`。某个 chunk 在延迟清理触发之前可以再次注册，但配对调用的原则依旧不可破坏。`onEmpty` 回调会在最终释放的微任务队列中执行。持有注册表的外层映射容器在删除某个注册表前，必须检查其当前条目是否依然指向该注册表实例，以避免误删更新创建的同名新实例。
 
 调用依赖接收者上下文的方法时，请使用标准对象调用形式 `registry.method()`；在作为回调函数传递时请显式绑定上下文（bind）或使用箭头函数包裹。组件卸载时必须主动取消订阅。通知广播可能会将多次无净变动的更新进行合并，因此使用方应当始终直接读取当前的快照数据，而不能依赖回调被触发的绝对次数来推断业务语义。单靠一个 URL 解析选择器无法完整观测到所有汇总脚注主体的变更。

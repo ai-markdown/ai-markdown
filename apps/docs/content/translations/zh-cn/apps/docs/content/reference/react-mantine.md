@@ -254,7 +254,7 @@ function MyComponent() {
 
 ### `MantineAIMarkdownTypography`
 
-默认排版包装器。渲染 Mantine 的 `<Typography>`，带有 `w="100%"` 与 `fz={fontSize}`，使所有渲染出的 Markdown 内容继承当前生效主题的字体系列、行高与颜色 Token。接收携带 React 适配器 CSS 自定义属性（`--aimd-font-size-root`）的 `style` prop，并透传给 Mantine 根容器。
+默认排版包装器。渲染 Mantine 的 `<Typography>`，带有 `w="100%"` 与 `fz={fontSize}`，使所有渲染出的 Markdown 内容继承当前生效主题的字体系列、行高与颜色 Token。接收携带 React 适配器 CSS 自定义属性（`--aimd-font-size-root`）的 `style` prop，并透传给 Mantine 根容器。包装器也把排版 `ref` 绑定到同一元素上，供文档排序使用。
 
 如需调整主题样式，可通过 `Typography` prop 传入自定义组件进行替换，但建议优先在其基础上扩展而非彻底重写——默认包装器本身保持了极简设计。
 

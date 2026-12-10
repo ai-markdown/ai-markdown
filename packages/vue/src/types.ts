@@ -51,7 +51,9 @@ export interface AIMarkdownProps {
   documentId?: string | undefined;
   documentIndex?: number | undefined;
   streaming?: boolean | undefined;
-  /** `true` (default): incremental, including strategies that freeze
+  /** Reuse retained blocks (default true). False parses the whole chunk and resolves references locally. */
+  blockMemo?: boolean | undefined;
+  /** While blockMemo is enabled, `true` (default): incremental, including strategies that freeze
    *  optimistically and check afterwards. `'conservative'`: incremental
    *  with only the freeze rules that need no after-the-fact check. `false`:
    *  every frame parsed in full. The output is the same in every mode. */
@@ -62,12 +64,14 @@ export interface AIMarkdownProps {
   sanitizeSchema?: SanitizeSchema | undefined;
   urlTransform?: UrlTransform | undefined;
   /** A tag set to `undefined` is not overridden and keeps its default. */
-  components?: Readonly<Record<string, Component | undefined>> | undefined;
+  customComponents?: Readonly<Record<string, Component | undefined>> | undefined;
   metadata?: AIMarkdownMetadata;
   /** Cursor shell mounted while streaming. Omit to leave the cursor off. */
   streamingCursor?: Component | undefined;
 }
 export interface AIMarkdownDocumentsProps {
+  /** Default true. Smooth chunks sharing a document take turns revealing. */
+  smoothTurnTaking?: boolean | undefined;
   /** Default `true`. Orphan policy for every chunk in this scope; it wins
    * over each chunk's own `preserveOrphanReferences`, as React's wrapper
    * does. Coordination itself is gated by an explicit `documentId`, not by

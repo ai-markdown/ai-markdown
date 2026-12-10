@@ -61,14 +61,14 @@ const streaming = ref(true);
     :content="content"
     :streaming="streaming"
     :streaming-cursor="AIMarkdownStreamingCursor"
-    pacing="balanced"
+    smooth-pacing="balanced"
   />
 </template>
 ```
 
 节奏（pacing）接受 `smooth`、`balanced`（组件默认值）或 `responsive`。初始内容直接显示，包括 SSR 与重新挂载；后续追加可以逐步显示，替换则直接切换到新内容。生产端结束后可能仍有积压文本；显示状态的 `streaming` 在积压排空后才结束。
 
-通过组件模板 ref 可调用 `flush()`。生产端仍活跃时，它保留最后一个尚未确认的字素；调用它不代表生产端结束。
+每次积压的文本显示完毕时，组件发出一次 `smoothDrained` 事件（模板中写作 `@smooth-drained`）。两个平滑流式组合式函数都接受 `onDrained` 回调。
 
 <span id="build-a-custom-wrapper-with-a-live-getter"></span>
 
@@ -99,7 +99,7 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 
 返回的 `content` 和 `streaming` 是只读 computed ref。模板会解包上面这些顶层 ref；渲染函数必须读取 `.value`。组合式函数在卸载时释放其侦听器和控制器。
 
-需要感知文档的封装层时，使用 `useDocumentSmoothStream`，其实时 getter 还要提供 `documentId`，并可选提供 `coordinate`；不需要排队时设 `coordinate: false`。它额外返回 computed ref `pending`。队列归属和等待行为见 [Vue 文档与引用](vue-documents.md)。
+要轮流显示分块，请将它们挂载在同一个启用了 `smoothTurnTaking`（默认开启）的 `AIMarkdownDocuments` 容器中，各分块的 `useDocumentSmoothStream` getter 需返回相同的非空 `documentId`。省略该 ID 即可独立显示。排队期间，返回的 `content` 为空，`streaming` 为 `false`。详见 [Vue 文档与引用](vue-documents.md)。
 
 <span id="finish-replace-and-unmount"></span>
 
@@ -107,7 +107,7 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 
 `flush()` 显示当前可释放的内容，但活跃流最后一个未确认字素仍可能保留；它不会中止传输。初始内容与 SSR 不从空字符串回放。替换源文本会直接切换内容；卸载释放控制器、观察和协调成员关系。文档身份或协调资格变化会释放旧订阅。
 
-组合式函数应在组件 setup 调用，控制器及观察器在挂载后创建。组件本身不发出完成事件；若需要监听呈现结束，使用自定义封装层观察返回状态。详见 [Vue 参考](../reference/vue.md)。
+组合式函数的输入和返回值详见 [Vue 参考](../reference/vue.md#composable-reference)。
 
 <span id="customize-the-cursor"></span>
 
@@ -117,6 +117,6 @@ React 和 Vue 的流式光标都需要显式启用。在 Vue 中传入 `:streami
 
 要替换外观，可将自己的指示器传给定位组件的 `indicator` prop，再通过 `streamingCursor` 传入绑定好的组件。参见[自定义指示器](streaming-cursor.md#custom-indicators)。
 
-`waiting` 插槽用于文档轮流呈现：只有位于 `AIMarkdownDocuments` 内、且前面的平滑参与者尚未完成时才显示。独立平滑组件不会等待其他消息。
+排队中的分块渲染为空，在文档中保留自己的位置，直到轮到它显示。在输入到达前设置 `smoothWaiting` 可预留轮次。开始接收输入或确认结果为空时，将其设回 `false`。
 
 组件与组合式函数的契约，参阅 [Vue 示例](storybook:vue/)和[完整的 Vue 参考](../reference/vue.md#smooth-streaming-and-turn-taking)。

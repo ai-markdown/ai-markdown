@@ -14,14 +14,14 @@ React 和 Vue 使用同一个引擎和同样的 core 流水线会话。客户端
 
 ## 框架之间的差异
 
-| 阶段           | React                                                    | Vue                                                        |
-| -------------- | -------------------------------------------------------- | ---------------------------------------------------------- |
-| 解析与贡献准备 | 共享的 engine/core 会话                                  | 共享的 engine/core 会话                                    |
-| 块规划         | 使用 core 的块规划器                                     | 不运行块规划器                                             |
-| 框架转换       | 开启 `blockMemo`（默认 `true`）时可以复用缓存的 React 块 | 把这一帧的 HAST 转换为 VNode，由 Vue 的 patch 机制比较结果 |
-| 展示           | React 排版和自定义组件；可选的 Mantine 集成              | Vue 组件、插槽和应用 CSS                                   |
+| 阶段           | React                                                    | Vue                                                               |
+| -------------- | -------------------------------------------------------- | ----------------------------------------------------------------- |
+| 解析与贡献准备 | 共享的 engine/core 会话                                  | 共享的 engine/core 会话                                           |
+| 块规划         | 使用 core 的块规划器                                     | 不运行块规划器                                                    |
+| 框架转换       | 开启 `blockMemo`（默认 `true`）时可以复用缓存的 React 块 | 开启 `blockMemo`（默认 `true`）时可复用保留的 HAST 块对应的 VNode |
+| 展示           | React 排版和自定义组件；可选的 Mantine 集成              | Vue 组件、插槽和应用 CSS                                          |
 
-在 React 中，`incrementalParse` 只有在 `blockMemo` 开启时才生效；关闭 `blockMemo` 也会关闭跨 chunk 协调。使用协调文档时请保持它开启。React 的 `blockMemo` prop 和性能分析方法不适用于 Vue。两个适配器都不以 `streaming` 作为增量解析的开关。
+React 和 Vue 在 `blockMemo` 为 `false` 时都会忽略 `incrementalParse`。关闭 `blockMemo` 也会关闭跨分块的引用与脚注协调。增量解析独立于 `streaming` 标记。
 
 <span id="keep-update-costs-visible"></span>
 

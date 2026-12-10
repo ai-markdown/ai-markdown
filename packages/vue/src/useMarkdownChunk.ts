@@ -1,4 +1,4 @@
-import { computed, onMounted, onUnmounted, shallowRef, useId, watch, watchPostEffect } from 'vue';
+import { computed, getCurrentInstance, onUnmounted, shallowRef, useId, watch, watchPostEffect } from 'vue';
 import { visit } from 'unist-util-visit';
 import {
   buildCoreRemarkPlugins,
@@ -21,14 +21,14 @@ import {
   type CoordinationPolicy,
   type IncrementalParseMode,
 } from '@ai-markdown/core';
+import { onActiveMount } from './activeMount';
 
 export interface ChunkInput {
   /** Already preprocessed, accumulated source. */
   content: string;
   documentId: string;
   registry: RegistryController | null;
-  /** Per-chunk policy. Vue has no document-level override: the renderer's
-   * own prop decides, and `AIMarkdownDocuments` takes no such prop. */
+  /** Effective orphan policy, including the enclosing documents wrapper's override. */
   preserveOrphanReferences: boolean;
   incrementalParse: IncrementalParseMode;
   clobberPrefix: string;
@@ -88,9 +88,7 @@ export function createProvenance(): string {
  * source inputs, allocation and the monotonic registry notification signal.
  *
  * There is no block planner here. The plan exists to key a per-block render
- * cache, and React's block memo is the consumer. Vue's default renderer
- * caches by retained HAST identity instead; custom rendering converts the
- * whole frame and lets Vue's patcher diff the result.
+ * cache, and React's block memo is the consumer. Vue caches converted blocks by retained HAST identity.
  *
  * The notification signal is fanned out through two identity-stable
  * computeds rather than read by the pipeline directly. Every publish in the
@@ -105,7 +103,12 @@ export function createProvenance(): string {
  * memo is keyed on the ref-stable targets and placeholders subscribe per
  * label.
  */
-export function useMarkdownChunk(input: () => ChunkInput) {
+export function useMarkdownChunk(input: () => ChunkInput, active = shallowRef(false)) {
+  const instance = getCurrentInstance();
+  const anchor = () => {
+    const el = instance?.vnode.el as Node | null;
+    return typeof el?.nodeType === 'number' && typeof el.compareDocumentPosition === 'function' ? el : null;
+  };
   const pipeline = createPipelineSession();
   const publisher = createContributionSession();
   const scanner = createDefLabelScanner({ math: true });
@@ -189,7 +192,9 @@ export function useMarkdownChunk(input: () => ChunkInput) {
   });
   let stopRegistration: (() => void) | undefined;
   let stopPublishing: (() => void) | undefined;
-  onMounted(() => {
+  function start() {
+    if (active.value) return;
+    active.value = true;
     // Registration runs synchronously with the change that requires it (a
     // new registry, a changed label set, a new index), before the render
     // that follows. `prepared` reads the allocation: its policy differs
@@ -208,12 +213,17 @@ export function useMarkdownChunk(input: () => ChunkInput) {
         const unsubscribe = registry.subscribe(() => {
           version.value++;
         });
-        const sym = registry.registerChunk(chunkId, labels.footnoteLabels, labels.linkLabels, input().documentIndex);
+        const sym = registry.registerChunk(
+          chunkId,
+          labels.footnoteLabels,
+          labels.linkLabels,
+          input().documentIndex,
+          anchor
+        );
         allocation.value = { registry, sym };
         cleanup(() => {
           unsubscribe();
           registry.releaseSymbol(chunkId);
-          allocation.value = null;
         });
       },
       { immediate: true, flush: 'sync' }
@@ -230,10 +240,17 @@ export function useMarkdownChunk(input: () => ChunkInput) {
         chain: frame.chain,
       });
     });
-  });
-  onUnmounted(() => {
+  }
+  function stop() {
+    if (!active.value) return;
+    active.value = false;
     stopPublishing?.();
     stopRegistration?.();
+    stopPublishing = stopRegistration = undefined;
+  }
+  onActiveMount(start, stop);
+  onUnmounted(() => {
+    allocation.value = null;
   });
   const aggregate = computed(() => {
     void version.value;

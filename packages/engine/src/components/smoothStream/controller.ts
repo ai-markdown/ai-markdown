@@ -379,6 +379,7 @@ export const createSmoothStreamController = (options: SmoothStreamOptions = {}):
   let seam: number | undefined;
   /** Deadline (clock ms) by which a finished stream must be fully revealed. */
   let drainDeadlineAt: number | undefined;
+  let remainingDrainMs: number | undefined;
   let initialized = false;
 
   let visibleCache = '';
@@ -606,6 +607,7 @@ export const createSmoothStreamController = (options: SmoothStreamOptions = {}):
   const revive = () => {
     if (!disposed) return;
     disposed = false;
+    if (remainingDrainMs !== undefined) drainDeadlineAt = now() + remainingDrainMs;
     ensureScheduled();
   };
 
@@ -691,6 +693,9 @@ export const createSmoothStreamController = (options: SmoothStreamOptions = {}):
     getVisible: () => visibleCache,
     isDrained: () => visibleEnd === source.length,
     dispose() {
+      if (disposed) return;
+      // A hidden view consumes none of its remaining reveal time.
+      remainingDrainMs = drainDeadlineAt === undefined ? undefined : Math.max(0, drainDeadlineAt - now());
       disposed = true;
       cancelScheduled();
       listeners.clear();

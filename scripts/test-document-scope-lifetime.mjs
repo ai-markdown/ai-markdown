@@ -66,6 +66,29 @@ try {
     assert.deepEqual(observed.alive[`abandoned-${i}`], [false, false], 'aborted renders must not retain either scope');
   }
   assert.deepEqual(observed.alive['settled-2'], [true, true], 'committed consumers must keep both scopes alive');
+  for (const visible of [true, false, true]) {
+    await page.evaluate((visible) => window.scopeProbe.showActivity(visible), visible);
+    const numbers = visible ? ['1', '2', '3', '4', '3'] : ['1', '2', '3'];
+    await page.waitForFunction(
+      (numbers) =>
+        Array.from(document.querySelectorAll('[data-footnote-ref]'))
+          .filter((el) => el.getClientRects().length)
+          .map((el) => el.textContent)
+          .join() === numbers.join(),
+      numbers
+    );
+    assert.equal(await page.locator('section[data-footnotes]:visible').count(), 1);
+    const shared = page.locator('#last section[data-footnotes] li[id$="-fn-s"]');
+    assert.match(await shared.innerText(), visible ? /Middle definition/ : /Last definition/);
+    const refs = await page
+      .locator('[data-footnote-ref][href$="-fn-s"]:visible')
+      .evaluateAll((els) => els.map((el) => '#' + el.id));
+    assert.deepEqual(
+      await shared.locator('[data-footnote-backref]').evaluateAll((els) => els.map((el) => el.getAttribute('href'))),
+      refs
+    );
+  }
+  assert.deepEqual(errors, []);
   await page.evaluate(() => window.scopeProbe.unmount());
   for (let i = 0; i < 5; i++) await page.requestGC();
   assert.equal(
@@ -76,7 +99,7 @@ try {
     'unmount releases all scopes'
   );
   console.log(
-    'Document scope lifetime: PASS (StrictMode, Suspense aborts, sibling identity, active ownership, unmount)'
+    'Document scope lifetime: PASS (StrictMode, Suspense aborts, sibling identity, active ownership, Activity hide/show, unmount)'
   );
 } finally {
   await browser?.close();

@@ -1,6 +1,6 @@
 # React 自定义组件
 
-React 适配器使用 `customComponents` 与 React children 子组件树。Vue 适配器使用 `components` 或带有 `MarkdownElementContext` 上下文的具名元素插槽。参见 [Vue 指南](../reference/vue.md#custom-vue-components-and-slots) 与 [安装配置](getting-started.md)。
+React 适配器使用 `customComponents` 与 React children 子组件树。Vue 适配器使用 `customComponents` 或带有 `MarkdownElementContext` 上下文的具名元素插槽。参见 [Vue 指南](../reference/vue.md#custom-vue-components-and-slots) 与 [安装配置](getting-started.md)。
 
 `customComponents` 允许你替换由 Markdown 流水线生成的特定 HTML 标签对应的 React 渲染组件。常用于链接、图片、表格、各级标题、任务清单勾选框以及需要承载复杂业务逻辑的代码块。Markdown 核心语法解析依旧由底层流水线接管；你的自定义组件仅负责接收转换后的 HTML 元素属性、已解析的 React children，以及可选的底层 hast 语法树 `node` 节点。
 
@@ -214,7 +214,7 @@ function Parent({ content }) {
 
 ## 与 Mantine 默认组件的交互机制
 
-`@ai-markdown/react-mantine` 内置了其专属的 `customComponents.pre` 实现，用于驱动语法高亮、Mermaid 图表渲染以及 JSON 美化。调用方传入的自定义组件会**层叠合并**在 Mantine 默认组件之上——你的自定义覆盖具有最高优先级。值为 `undefined` 的标签（例如 `{ pre: enabled ? MyPre : undefined }`）不算覆盖，仍使用默认组件；`<AIMarkdown>` 和 Vue 的 `components` 也是如此：
+`@ai-markdown/react-mantine` 内置了其专属的 `customComponents.pre` 实现，用于驱动语法高亮、Mermaid 图表渲染以及 JSON 美化。调用方传入的自定义组件会**层叠合并**在 Mantine 默认组件之上——你的自定义覆盖具有最高优先级。值为 `undefined` 的标签（例如 `{ pre: enabled ? MyPre : undefined }`）不算覆盖，仍使用默认组件；`<AIMarkdown>` 和 Vue 的 `customComponents` 也是如此：
 
 ```tsx
 // Mantine 处理 <pre>，你处理 <a>：

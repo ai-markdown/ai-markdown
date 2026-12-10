@@ -1,6 +1,6 @@
 # Vue custom rendering and styling
 
-Use `components` for reusable element renderers and named slots for local overrides.
+Use `customComponents` for reusable element renderers and named slots for local overrides.
 
 ## Start with the wrapper
 
@@ -26,11 +26,11 @@ const AppLink = defineComponent({
   },
 });
 
-const components = { a: AppLink };
+const customComponents = { a: AppLink };
 
 export default defineComponent({
   setup() {
-    return () => h(AIMarkdown, { content: '[Read more](https://example.com)', components });
+    return () => h(AIMarkdown, { content: '[Read more](https://example.com)', customComponents });
   },
 });
 ```
@@ -64,7 +64,7 @@ export default defineComponent({
 });
 ```
 
-An element slot takes precedence over the matching `components` entry. `metadata` is application-owned data passed through to mapped components and element slots; it is not parsed from Markdown.
+An element slot takes precedence over the matching `customComponents` entry. `metadata` is application-owned data passed through to mapped components and element slots; it is not parsed from Markdown.
 
 ## Keep output policy explicit
 

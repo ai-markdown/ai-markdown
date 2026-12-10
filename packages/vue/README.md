@@ -48,9 +48,11 @@ The cursor is opt-in in both React and Vue. In Vue, pass `:streaming-cursor="AIM
 
 Use `fontSize`, `variant` and `colorScheme` to theme a renderer. The default typography and each rich component set `data-aimd-variant`, `data-aimd-color-scheme` and inline `--aimd-font-size-root` from the instance theme. Pass `:typography="ArticleShell"` to replace the root or `:extra-styles="QuoteScope"` to wrap its contents. Each wrapper renders its default slot.
 
-Vue uses `components` and named element slots for customization. Nested components can read the theme, streaming state and metadata with setup composables. Nuxt-specific packaging and KeepAlive/Suspense combinations require separate integration coverage.
+Vue uses `customComponents` and named element slots for customization. Nested components can read the theme, streaming state and metadata with setup composables. Nuxt-specific packaging requires separate verification.
 
-A standalone `AIMarkdown` defaults `preserveOrphanReferences` to `false`. Inside `AIMarkdownDocuments` the wrapper's own `preserveOrphanReferences` prop (default `true`) applies to every chunk and wins over the chunk's prop, so a footnote definition whose reference never arrives stays in the document footer. Both adapters resolve the wrapper value first; standalone React defaults to `true`, while standalone Vue defaults to `false`.
+Vue supports `<KeepAlive>` and `<Suspense>`. A cached chunk leaves the document, giving up its footnote numbers, the shared footer and its smooth-stream turn. On activation it returns to its page position. A chunk already admitted to the stream resumes from its retained progress. A queued chunk still waits for admission. An async chunk under `<Suspense>` joins in page order when its branch resolves.
+
+A standalone `AIMarkdown` preserves unreferenced footnote definitions by default. Under `AIMarkdownDocuments`, the wrapper’s `preserveOrphanReferences` setting applies to every chunk and also defaults to `true`.
 
 ## Documentation
 

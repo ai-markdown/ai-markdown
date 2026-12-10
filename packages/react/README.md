@@ -40,7 +40,7 @@ export function Answer() {
 
 Pass the complete current string as `content`, appending decoded transport text to your application state. `streaming` describes producer state; incremental parsing is enabled separately by default. In a React Server Components application, use a client boundary and import global CSS from the location permitted by your host framework.
 
-The exported `DefaultTypography` renders its theme props. Built-in rich components read the theme from context. Each root exposes `data-aimd-variant`, `data-aimd-color-scheme` and inline `--aimd-font-size-root`. Match the attributes in application CSS to override the shared tokens, including under custom typography.
+The exported `DefaultTypography` renders its theme props and attaches the typography `ref` to its root for automatic document ordering. Built-in rich components read the theme from context. Each root exposes `data-aimd-variant`, `data-aimd-color-scheme` and inline `--aimd-font-size-root`. Match the attributes in application CSS to override the shared tokens, including under custom typography.
 
 ## Documentation
 

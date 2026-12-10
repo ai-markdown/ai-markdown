@@ -234,7 +234,7 @@ export function createPipelineSession(): PipelineSession {
           if (!(error instanceof EngineRawHtmlDepthError)) throw error;
           if (process.env.NODE_ENV !== 'production') {
             console.error(
-              '[ai-react-markdown] raw HTML nested past the engine depth bound — rendering this frame as plain text:',
+              '[ai-markdown] raw HTML nested past the engine depth bound — rendering this frame as plain text:',
               error
             );
           }
@@ -298,7 +298,7 @@ export function createPipelineSession(): PipelineSession {
         // frame cannot take the surface down.
         state = null;
         if (process.env.NODE_ENV !== 'production') {
-          console.error('[ai-react-markdown] incremental parse failed — full parse fallback for this frame:', error);
+          console.error('[ai-markdown] incremental parse failed — full parse fallback for this frame:', error);
         }
         return fullPipeline();
       }

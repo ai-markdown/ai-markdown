@@ -1,5 +1,3 @@
-import { computed, type ComputedRef } from 'vue';
-
 /** Structural equality for prop values that are data, not behaviour: arrays,
  * plain objects, primitives and RegExp (the sanitize schema holds className
  * patterns). Functions and any other object kind (Set, Map, Date, class
@@ -28,20 +26,43 @@ export function deepEqual(a: unknown, b: unknown): boolean {
   return true;
 }
 
-/** A computed that keeps its previous value when the new one is deep-equal.
- * Vue only notifies dependents of a computed when its value changes
- * identity, so a parent that rebuilds an equal array or object literal on
- * every render does not reach the parse pipeline, whose retained state is
- * keyed by the identity of the plugin chain. This is the Vue counterpart of
- * the React adapter's DEEP_EQUAL stability policy. */
-export function stableComputed<T>(source: () => T): ComputedRef<T> {
+/** Component options can be recursive. Compare only the overrides selected for each tag. */
+export function sameEntries(a: Readonly<Record<string, unknown>> | null | undefined, b: typeof a): boolean {
+  if (!a || !b || Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && a[key] === b[key]);
+}
+
+/** Each prop keeps its own comparison policy and warning window for one renderer. */
+export function createPropStabilizer<T>(name: string, equal?: (a: T, b: T) => boolean) {
   let previous: T;
+  let previousSource: unknown;
+  let stable: T;
   let seeded = false;
-  return computed(() => {
-    const next = source();
-    if (seeded && deepEqual(previous, next)) return previous;
+  let flips = 0;
+  let lastFlip = -Infinity;
+  let lastWarning = -Infinity;
+  return (next: T, source: unknown = next): T => {
+    if (seeded && previous === next && previousSource === source) return stable;
+    const restored = seeded && stable !== next && equal?.(stable, next);
+    if (process.env.NODE_ENV !== 'production' && seeded && source !== previousSource && (!equal || restored)) {
+      const now = Date.now();
+      if (now - lastFlip > 10_000) flips = 0;
+      lastFlip = now;
+      if (++flips >= 3 && now - lastWarning >= 5000) {
+        lastWarning = now;
+        const change = equal
+          ? 'is re-created on every render with equal contents'
+          : 'reference is changing on every render';
+        console.warn(
+          `[AIMarkdown] \`${name}\` ${change}. Define it at module scope or keep a stable reference in setup.`
+        );
+      }
+    }
+    if (!restored) stable = next;
     previous = next;
+    previousSource = source;
     seeded = true;
-    return next;
-  });
+    return stable;
+  };
 }

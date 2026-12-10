@@ -19,7 +19,8 @@ interface DocumentScope {
   acquireSmooth(id: string): SmoothCoordinator;
   /** Identity token of a document in this wrapper; see `AIMarkdownDocumentInfo.scope`. */
   acquireScope(id: string): object;
-  /** The wrapper's orphan policy, read by chunks that set none of their own. */
+  smoothTurnTaking: ComputedRef<boolean>;
+  /** The wrapper's orphan policy takes precedence over each chunk's prop. */
   preserveOrphanReferences: ComputedRef<boolean>;
 }
 const documentScope: InjectionKey<DocumentScope> = Symbol('ai-markdown.documents');
@@ -80,17 +81,35 @@ export function useAIMarkdownDocument(): AIMarkdownDocumentInfo {
   if (!info) throw new Error('useAIMarkdownDocument must be called inside <AIMarkdown>.');
   return info;
 }
+/** Only a caller-supplied, nonempty string identifies a shared document. */
+export function explicitDocumentId(id: unknown): string | undefined {
+  return typeof id === 'string' && id.length > 0 ? id : undefined;
+}
+
+const NESTED_WRAPPER_MESSAGE =
+  '<AIMarkdownDocuments> must not be nested inside another <AIMarkdownDocuments>. Use a single top-level wrapper per coordinated scope.';
+
 /** Scope registries to one Vue component tree. Only explicitly named chunks coordinate. */
 export const AIMarkdownDocuments = defineComponent({
   name: 'AIMarkdownDocuments',
   props: {
     preserveOrphanReferences: { type: Boolean, default: true },
+    smoothTurnTaking: { type: Boolean, default: true },
   },
   setup(props, { slots }) {
+    const render = () => h(Fragment, slots.default?.());
+    if (useDocumentScope()) {
+      if (process.env.NODE_ENV !== 'production') throw new Error(NESTED_WRAPPER_MESSAGE);
+      console.error(
+        `[ai-markdown/vue] ${NESTED_WRAPPER_MESSAGE} Falling back to the outer wrapper; the inner wrapper is a no-op.`
+      );
+      return render;
+    }
     const registries = new Map<string, RegistryController>();
     const coordinators = new Map<string, SmoothCoordinator>();
     const scopes = createScopeTokens();
     provide(documentScope, {
+      smoothTurnTaking: computed(() => props.smoothTurnTaking ?? true),
       preserveOrphanReferences: computed(() => props.preserveOrphanReferences ?? true),
       acquireSmooth(id) {
         let coordinator = coordinators.get(id);
@@ -121,7 +140,7 @@ export const AIMarkdownDocuments = defineComponent({
       coordinators.clear();
       scopes.clear();
     });
-    return () => h(Fragment, slots.default?.());
+    return render;
   },
 }) as DefineComponent<AIMarkdownDocumentsProps>;
 export function useDocumentScope(): DocumentScope | undefined {

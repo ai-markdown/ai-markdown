@@ -128,7 +128,7 @@ describe('shared highlighting adapters', () => {
     expect(container?.querySelector('code span')?.textContent).toContain('<Widget />');
     expect(container?.querySelector('Widget')).toBeNull();
   });
-  test('async preparation renders latest source and falls back after failure', async () => {
+  test('async preparation renders latest source', async () => {
     const { CodeLanguageFormat } = await import('@ai-markdown/core/components');
     let done!: () => void;
     const Block = createMarkdownCodeBlock({
@@ -152,6 +152,24 @@ describe('shared highlighting adapters', () => {
     expect(container?.querySelector('code')?.getAttribute('data-highlight-status')).toBe('ready');
     expect(container?.querySelector('code')?.textContent).toContain('<Latest />');
   });
+  test('failed preparation shows the source and reports the error', async () => {
+    const { CodeLanguageFormat } = await import('@ai-markdown/core/components');
+    const Block = createMarkdownCodeBlock({
+      highlightIntervalMs: 0,
+      highlighter: {
+        languageFormat: CodeLanguageFormat.Shiki,
+        prepare: () => Promise.reject(new Error('engine failed')),
+        highlight: ({ code }) => ({ tokens: [{ text: code, color: '#123456' }] }),
+      },
+    });
+    await mount(Block).render('```ts\nconst x = 1;\n```');
+    await wait(0);
+    const code = container?.querySelector('code');
+    expect(code?.getAttribute('data-highlight-status')).toBe('error');
+    expect(code?.textContent).toContain('const x = 1;');
+    expect(code?.querySelector('[style]')).toBeNull();
+  });
+
   test('legacy callbacks keep their default names but may explicitly select Shiki', async () => {
     const { CodeLanguageFormat } = await import('@ai-markdown/core/components');
     const names: string[] = [];

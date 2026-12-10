@@ -88,7 +88,7 @@ test('single-root shells receive attributes and nest the default slot; descendan
         extraStyles: Extra,
         class: 'answer',
         style: { padding: '7px' },
-        components: { p: () => h(AIMarkdown, { content: 'nested', components: { p: Probe } }) },
+        customComponents: { p: () => h(AIMarkdown, { content: 'nested', customComponents: { p: Probe } }) },
       }),
   });
   app.mount(host);
@@ -127,7 +127,7 @@ test('rich roots carry all three markers even when custom typography supplies no
       variant: 'book',
       fontSize: 17,
       colorScheme: 'sepia',
-      components: { pre: MarkdownCodeBlock, table: MarkdownTable, img: MarkdownImage },
+      customComponents: { pre: MarkdownCodeBlock, table: MarkdownTable, img: MarkdownImage },
     })
   );
   expect(host.querySelector('[streaming], [metadata], [node]')).toBeNull();

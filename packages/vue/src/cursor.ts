@@ -5,8 +5,6 @@ import {
   type PropType,
   defineComponent,
   h,
-  onMounted,
-  onUnmounted,
   ref,
   watchEffect,
 } from 'vue';
@@ -17,6 +15,7 @@ import {
   cursorMayEnter,
   scheduleCursorStall,
 } from '@ai-markdown/core/components';
+import { onActiveMount } from './activeMount';
 
 export interface AIMarkdownStreamingIndicatorProps {
   /** Measured character dimensions in local pixels. */
@@ -148,10 +147,15 @@ export const AIMarkdownStreamingCursor = defineComponent({
     const lastMutationAt = ref(0);
     let mutation: MutationObserver | undefined;
     let resize: ResizeObserver | undefined;
-    let frame = 0;
+    let frame: number | undefined;
     let root: HTMLElement | null = null;
+    let attachment = 0;
     const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(measure);
+      if (!root || frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        measure();
+      });
     };
     // The indicator is mounted only while there is a place to show it, so a
     // hidden cursor runs no stall timer.
@@ -159,7 +163,6 @@ export const AIMarkdownStreamingCursor = defineComponent({
       height.value = 0;
     };
     function measure() {
-      frame = 0;
       const marker = shell.value;
       const positioned = holder.value;
       if (!marker || !positioned || !root) return;
@@ -210,28 +213,42 @@ export const AIMarkdownStreamingCursor = defineComponent({
       width.value = Math.round(rect.width / scale);
       height.value = Math.round(rect.height / scale);
     }
-    onMounted(() => {
+    function attach() {
+      if (root) return schedule();
       root = shell.value?.parentElement ?? null;
       if (!root) return;
+      const token = ++attachment;
       mutation = new MutationObserver((records) => {
-        if (records.every((record) => shell.value?.contains(record.target))) return;
+        if (!root || records.every((record) => shell.value?.contains(record.target))) return;
         lastMutationAt.value = performance.now();
-        schedule();
+        measure();
       });
       mutation.observe(root, { childList: true, characterData: true, subtree: true });
-      resize = new ResizeObserver(schedule);
-      resize.observe(root);
+      if (typeof ResizeObserver !== 'undefined') {
+        resize = new ResizeObserver(schedule);
+        resize.observe(root);
+      }
+      document.fonts?.ready.then(() => {
+        if (attachment === token) measure();
+      });
       window.addEventListener('resize', schedule);
       root.addEventListener('scroll', schedule, true);
       schedule();
-    });
-    onUnmounted(() => {
+    }
+    function detach() {
+      if (!root) return;
+      attachment++;
       mutation?.disconnect();
       resize?.disconnect();
-      cancelAnimationFrame(frame);
+      mutation = resize = undefined;
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      frame = undefined;
       window.removeEventListener('resize', schedule);
-      root?.removeEventListener('scroll', schedule, true);
-    });
+      root.removeEventListener('scroll', schedule, true);
+      root = null;
+      hide();
+    }
+    onActiveMount(attach, detach);
     return () =>
       h(
         'span',

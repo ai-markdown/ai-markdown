@@ -12,6 +12,7 @@ export function createRegistry(onEmpty?: () => void): RegistryController {
 export type {
   Registry,
   RegistryController,
+  ChunkAnchor,
   ChunkData,
   FootnoteDef,
   LinkDef,

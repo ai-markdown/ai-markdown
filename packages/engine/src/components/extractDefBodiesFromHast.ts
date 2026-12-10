@@ -96,7 +96,7 @@ export function sourceIdFromFootnoteLiId(idProp: string, clobberPrefix?: string)
     // guard was dead in bundler browser dev (Vite substitutes only the bare
     // text, `typeof process` stays 'undefined'); do not reintroduce it.
     if (process.env.NODE_ENV !== 'production') {
-      console.warn(`[ai-react-markdown] Malformed percent-encoding in footnote id "${raw}".`);
+      console.warn(`[ai-markdown] Malformed percent-encoding in footnote id "${raw}".`);
     }
     return raw;
   }

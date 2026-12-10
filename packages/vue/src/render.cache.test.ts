@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { createSSRApp, h, type VNode } from 'vue';
+import { createSSRApp, defineAsyncComponent, defineComponent, h, markRaw, useId, type VNode } from 'vue';
 import { renderToString } from '@vue/server-renderer';
 import type { Root, Element } from 'hast';
 import {
@@ -19,7 +19,7 @@ const options = {
   clobberPrefix: 'cache-',
   sanitizeSchema,
   urlTransform: defaultUrlTransform,
-  components: {},
+  customComponents: {},
   slots: {},
   streaming: true,
   metadata: undefined,
@@ -44,20 +44,58 @@ describe('default Vue render cache', () => {
     expect(await html(cached)).toBe(await html(uncached));
   });
 
-  test('inherited and non-enumerable component overrides retain their render behavior', () => {
+  test('inherited and non-enumerable component overrides retain their render behavior', async () => {
     const tree = root(paragraph('text'));
     const Strong = () => h('strong');
     const Em = () => h('em');
-    for (const components of [
+    for (const customComponents of [
       Object.create({ p: Strong }),
       Object.defineProperty({}, 'p', { value: Strong, writable: true }),
+      {
+        get p() {
+          return this.override;
+        },
+        set p(value) {
+          this.override = value;
+        },
+        override: Strong,
+      },
     ]) {
       const render = createTreeRenderer();
-      const context = { ...options, components };
-      expect((render(tree, context)[0] as VNode).type).toBe(Strong);
-      components.p = Em;
-      expect((render(tree, context)[0] as VNode).type).toBe(Em);
+      const context = { ...options, customComponents };
+      expect(await html(render(tree, context))).toContain('<strong>');
+      customComponents.p = Em;
+      expect(await html(render(tree, context))).toContain('<em>');
     }
+  });
+
+  test.each([null, false])('ignores a disabled component override (%s)', async (disabled) => {
+    const children = createTreeRenderer()(root(paragraph('text')), {
+      ...options,
+      customComponents: { p: disabled as never },
+    });
+    expect(await html(children)).toContain('<p>text</p>');
+  });
+
+  test('an async override starts caching only after its context props are known', async () => {
+    const tree = root(paragraph('text'));
+    const Async = defineAsyncComponent(async () =>
+      defineComponent({
+        props: ['metadata'],
+        setup(props) {
+          const id = useId();
+          return () => h('p', { id }, String(props.metadata));
+        },
+      })
+    );
+    const render = createTreeRenderer();
+    const context = { ...options, customComponents: { p: Async }, metadata: 'resolved' };
+    const unresolved = render(tree, context);
+    const first = await html(unresolved);
+    expect(first).toContain('>resolved</p>');
+    const resolved = render(tree, context);
+    expect(await html(resolved)).toBe(first);
+    expect(render(tree, context)[0]).toBe(resolved[0]);
   });
 
   test('a registry publication refreshes a cached reference without changing its HAST', async () => {
@@ -99,6 +137,14 @@ describe('default Vue render cache', () => {
     expect(await html(after)).toBe(await html(renderTree(tree, options)));
     render(root(), options);
     expect(render(root(first), options)[0]).not.toBe(before[0]);
+  });
+
+  test('reuses a retained block with a markRaw component map', () => {
+    const render = createTreeRenderer();
+    const first = paragraph('stable');
+    const context = { ...options, customComponents: markRaw({ p: () => h('p') }) };
+    const before = render(root(first, paragraph('tail')), context);
+    expect(render(root(first, paragraph('append')), context)[0]).toBe(before[0]);
   });
 
   test('invalidates render context and never shares VNodes across instances', () => {
@@ -147,14 +193,20 @@ describe('default Vue render cache', () => {
     const render = createTreeRenderer();
     let previous: ReturnType<typeof render> = [];
     let reused = 0;
-    const prefix = '# Title\n\n' + 'A **finished** paragraph.\n\n'.repeat(10);
+    const Link = () => h('b', 'mapped');
+    let component = Link;
+    const prefix = '[link](/url)\n\n# Title\n\n' + 'A **finished** paragraph.\n\n'.repeat(10);
     const sources = Array.from({ length: 20 }, (_, i) => prefix + 'tail '.repeat(i + 1));
     sources.push('Replacement\n\n[link](https://example.com)', '', prefix);
-    for (const content of sources) {
+    for (const [i, content] of sources.entries()) {
       const tree = session.parse({ ...parseOptions, content }).hast;
-      const cached = render(tree, options);
+      const context = { ...options, customComponents: { a: component, ...(i % 2 ? { p: undefined } : {}) } };
+      const cached = render(tree, context);
+      if (i > 0 && i < 20) expect(cached.at(-1)).not.toBe(previous.at(-1));
+      if (i === 10) expect(cached[0]).not.toBe(previous[0]);
       if (previous[0] && cached[0] === previous[0]) reused++;
-      expect(await html(cached)).toBe(await html(renderTree(tree, options)));
+      expect(await html(cached)).toBe(await html(renderTree(tree, context)));
+      if (i === 9) component = () => h('i', 'replacement');
       previous = cached;
     }
     expect(reused).toBeGreaterThanOrEqual(18);

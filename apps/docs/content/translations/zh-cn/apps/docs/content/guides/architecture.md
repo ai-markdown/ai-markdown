@@ -27,7 +27,7 @@
 
 ## Vue 适配器
 
-当前发布的 `@ai-markdown/vue` 稳定版适配器与 React 共享完全相同的底层流水线会话与贡献准备算法。它并未采用块规划器（Block planner）：因为块规划的核心目的是为 React 的逐块渲染缓存生成稳定的 key，而 Vue 则是将每一帧生成的完整 HAST 整体转换为 VNode 树，并交由 Vue 底层的高效虚拟 DOM Patch 算法执行 Diff 计算。它将 AST 语法树与注册表引用严格隔离在 Vue 深层响应式代理（Deep reactive proxy）之外，通过计算属性（Computed refs）按需选择稳定的插件与 schema 输入，且严格仅在挂载（Mounted）后才发布贡献数据。注册表发出的状态更新通知通过引用稳定的计算属性（幻影目标与占位符背后的解析事实）传递给目标 chunk，因此文档中其他 chunk 发布新定义时，仅当当前 chunk 正在等待或展示的数据确实发生变更时，才会触发该 chunk 的重新解析或重渲染。VNode 转换在应用最终 URL 策略之前会对 HAST 进行克隆；解析后的跨 chunk 链接/图片调用统一的共享解析器。SSR 与首帧水合阶段不分配注册表。Vue 3.5 的 useId 提供了稳定的自动化 ID，DOM 观察器则归属于 Vue 光标组件。参见 [Vue 参考文档](../reference/vue.md) 与 [共享 API 契约](api/core-engine-contracts.md)。
+Vue 与 React 共用流水线会话和分块贡献准备逻辑。React 用块规划器为渲染缓存生成键。Vue 根据保留的 HAST 块及其位置复用 VNode，渲染所依赖的输入发生变化时会重新转换。它将 AST 语法树与注册表引用严格隔离在 Vue 深层响应式代理（Deep reactive proxy）之外，通过计算属性（Computed refs）按需选择稳定的插件与 schema 输入，且严格仅在挂载（Mounted）后才发布贡献数据。注册表发出的状态更新通知通过引用稳定的计算属性（幻影目标与占位符背后的解析事实）传递给目标 chunk，因此文档中其他 chunk 发布新定义时，仅当当前 chunk 正在等待或展示的数据确实发生变更时，才会触发该 chunk 的重新解析或重渲染。VNode 转换在应用最终 URL 策略之前会对 HAST 进行克隆；解析后的跨 chunk 链接/图片调用统一的共享解析器。SSR 与首帧水合阶段不分配注册表。Vue 3.5 的 useId 提供了稳定的自动化 ID，DOM 观察器则归属于 Vue 光标组件。参见 [Vue 参考文档](../reference/vue.md) 与 [共享 API 契约](api/core-engine-contracts.md)。
 
 <span id="the-react-component-tree"></span>
 
@@ -343,7 +343,7 @@ packages/core/src/                 ← @ai-markdown/core（框架无关）
 packages/vue/src/                  ← @ai-markdown/vue（Vue 3.5）
 ├── index.ts                       ← 组件、组合式函数与共享辅助函数
 ├── AIMarkdown.ts                  ← props 与 Vue 生命周期
-├── useMarkdownChunk.ts            ← 每个 chunk 的会话/规划器集成
+├── useMarkdownChunk.ts            ← 分块解析与注册表贡献
 ├── documents.ts                   ← Provider 与文档作用域
 ├── render.ts                      ← HAST 转 VNode、组件与插槽
 ├── smooth.ts                      ← 平滑组件与组合式函数

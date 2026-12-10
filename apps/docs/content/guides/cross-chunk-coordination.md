@@ -17,8 +17,8 @@ interface Message {
 function StreamedMessage({ message }: { message: Message }) {
   return (
     <AIMarkdownDocuments>
-      {message.chunks.map((chunk, index) => (
-        <AIMarkdown key={chunk.id} content={chunk.markdown} documentId={message.id} documentIndex={index} />
+      {message.chunks.map((chunk) => (
+        <AIMarkdown key={chunk.id} content={chunk.markdown} documentId={message.id} />
       ))}
     </AIMarkdownDocuments>
   );
@@ -159,7 +159,7 @@ function BacklinkPanel({ documentId, label }: { documentId: string; label: strin
 
 | Field/Method                                        | Returns                                        | Purpose                                                                                                                                                                                                                                            |
 | --------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chunkOrder`                                        | `readonly symbol[]`                            | Chunk identifiers in documentIndex order, with mount order as fallback/tie-breaker                                                                                                                                                                 |
+| `chunkOrder`                                        | `readonly symbol[]`                            | Chunk identifiers in connected DOM order at registration, or ascending `documentIndex` when supplied.                                                                                                                                              |
 | `chunkData`                                         | `ReadonlyMap<symbol, ChunkData>`               | Per-chunk refs/defs/linkDefs                                                                                                                                                                                                                       |
 | `labelSet`                                          | `{ footnoteLabels, linkLabels }` (ReadonlySet) | Union of own-def labels across chunks                                                                                                                                                                                                              |
 | `version`                                           | `number`                                       | Monotonic counter; bumped on every mutation                                                                                                                                                                                                        |
@@ -325,11 +325,11 @@ No wrapper needed — there's only one instance. Block-level memoization minimiz
 
 ### Variant: hybrid (chunked + virtualization)
 
-Virtualization changes which contributions exist. `documentIndex` preserves the order of **mounted** chunks; it does not retain definitions, refs, or numbering from chunks that have unmounted. Consequently, a reference can become unresolved when its definition scrolls out of the mounted window, and the aggregate footer belongs to the last mounted chunk in registry order rather than necessarily the final chunk in your full data set.
+Virtualization changes which contributions exist. The registry orders only **mounted** chunks, using DOM order by default or `documentIndex` when supplied. Unmounting a chunk removes its definitions, references, and numbering. Consequently, a reference can become unresolved when its definition scrolls out of the mounted window, and the aggregate footer belongs to the last mounted chunk in registry order rather than necessarily the final chunk in your full data set.
 
 Use a virtualizer only when these lifetime semantics fit the application. Keep required definition-bearing chunks mounted, or keep a complete renderer mounted if the whole document must remain navigable. Reserving an ordinal alone cannot supply missing content.
 
-For a virtualized row, the renderer-facing contract is:
+If the virtualizer positions rows in a different order from the DOM, pass each row’s logical position explicitly.
 
 ```tsx
 function DocumentRow({ id, index, markdown }: { id: string; index: number; markdown: string }) {
@@ -339,7 +339,11 @@ function DocumentRow({ id, index, markdown }: { id: string; index: number; markd
 
 The surrounding virtualizer owns its scroll container, total-height spacer, absolute row positioning, measurements, and stable keys. Place one `<AIMarkdownDocuments>` above the mounted rows. The row's React key should identify the logical chunk even when it moves; `documentIndex` describes its current document position.
 
-By default, registration order is mount order. A released chunk that later remounts would otherwise be appended to the registry's order, potentially moving its footnotes and footer into the middle of the visual document. Supplying a stable ordinal fixes this ordering problem. Indexed chunks sort ahead of unindexed chunks; equal indices and unindexed chunks use mount order. Supply indices consistently for predictable ordering.
+By default, a chunk takes its place among the connected DOM nodes when it registers. This puts a remounted row back in page order, even in a virtualized list.
+
+Set `documentIndex` on **every chunk** when their DOM roots cannot be compared, when keyed rows move without remounting, or when the typography node is missing at registration. Also supply indices if React custom typography does not attach its ref to a DOM element (including class components), or if a portal or Vue `<Teleport>` displays the content elsewhere.
+
+Indexed chunks sort before unindexed chunks. Equal indices keep registration order.
 
 Smooth-stream turn-taking has its own mount-ordered queue. `documentIndex` does not reorder that queue; see [smooth streaming](smooth-streaming.md#chunks-inserted-out-of-mount-order).
 
@@ -359,7 +363,7 @@ The aggregate footer and reference placeholders subscribe to the resulting store
 
 On the server, contribution effects do not run. Each chunk therefore renders with standalone semantics: local definitions resolve locally and local footnote marks agree with their local footer. A definition located only in another chunk is unavailable, so its reference remains unresolved during this phase.
 
-The first client render starts from the same empty registry, preserving hydration agreement. A hydration render also reads no registry state at all, so the agreement holds when chunks sit in separate `<Suspense>` boundaries and one boundary hydrates after its siblings have already committed and registered their labels: the late chunk still produces the server's bytes rather than a resolved reference that React would have to regenerate. After hydration completes and effects register and contribute, references resolve against the canonical definitions in document order, footnotes receive shared numbers, and local footers give way to the aggregate footer. A client-only render behaves the same way without the hydration step: its first committed frame is the standalone output and the resolved output follows once the effects have run. If cross-chunk resolution must be present in server HTML, render one complete Markdown string instead of expecting effects to run on the server.
+The first client render starts from the same empty registry, preserving hydration agreement. A hydration render also reads no registry state at all, so the agreement holds when chunks sit in separate `<Suspense>` boundaries and one boundary hydrates after its siblings have already committed and registered their labels: the late chunk still produces the server's bytes rather than a resolved reference that React would have to regenerate. After hydration completes and effects register and contribute, references resolve against the canonical definitions in document order, footnotes receive shared numbers, and local footers give way to the aggregate footer. In a client-only React render, reference text can appear immediately. Registration and contribution publish the footnote anchor IDs and aggregate footer. This keeps links pointed at visible chunks while an `<Activity>` is hidden. If cross-chunk resolution must be present in server HTML, render one complete Markdown string instead of expecting effects to run on the server.
 
 ## Footguns
 

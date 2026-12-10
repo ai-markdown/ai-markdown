@@ -104,6 +104,8 @@
 .aimd-image-preview {
   position: fixed;
   overflow: hidden;
+  /* Safari still honours only the prefixed form, and this file ships unbuilt. */
+  -webkit-user-select: none;
   user-select: none;
   inset: 0;
   z-index: 1100;

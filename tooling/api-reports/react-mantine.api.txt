@@ -5,7 +5,7 @@ import { MantineAIMarkdownProps } from "./createMantineMarkdown-chunk.js";
 import { AIMarkdownBehaviorProps, AIMarkdownExtraStylesComponent, AIMarkdownTypographyProps } from "@ai-markdown/react";
 import { OptionalInput } from "@ai-markdown/engine";
 declare const MantineAIMarkdown: <TMetadata extends MantineAIMarkdownMetadata = MantineAIMarkdownMetadata>({ Typography, ExtraStyles, customComponents, colorScheme, codeBlock, ...props }: MantineAIMarkdownProps<TMetadata>) => import("react").JSX.Element;
-declare const MantineAIMarkdownTypography: import("react").MemoExoticComponent<({ children, fontSize, style }: AIMarkdownTypographyProps) => import("react").JSX.Element>;
+declare const MantineAIMarkdownTypography: import("react").MemoExoticComponent<({ children, fontSize, ref, style }: AIMarkdownTypographyProps) => import("react").JSX.Element>;
 declare const MantineAIMDefaultExtraStyles: AIMarkdownExtraStylesComponent;
 export declare function useMantineCodeBlockOptions(overrides?: OptionalInput<MantineCodeBlockOptions>): ResolvedMantineCodeBlockOptions;
 interface MantineBehaviorProps extends AIMarkdownBehaviorProps {

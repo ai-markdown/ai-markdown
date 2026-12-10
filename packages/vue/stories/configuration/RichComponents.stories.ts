@@ -25,12 +25,12 @@ import {
   IMAGE_GALLERY_EXAMPLE,
   GENERATING_IMAGE,
 } from '@ai-markdown/storybook-kit/common/richComponents';
-const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: MarkdownTable };
+const customComponents = { pre: MarkdownCodeBlock, img: MarkdownImage, table: MarkdownTable };
 const meta: Meta<typeof AIMarkdown> = {
   title: 'Customization/Rich Components',
   component: AIMarkdown,
   tags: ['autodocs'],
-  args: { content: RICH_COMPONENTS_EXAMPLE, components },
+  args: { content: RICH_COMPONENTS_EXAMPLE, customComponents },
   render: (args) => ({
     setup: () => () => h(ThemedMarkdown, { ...args }),
   }),
@@ -38,7 +38,7 @@ const meta: Meta<typeof AIMarkdown> = {
     docs: {
       description: {
         component:
-          'Register pre/img/table through components without a slot adapter. Mermaid is built into the code component; neutral styles are optional.',
+          'Register pre/img/table through customComponents without a slot adapter. Mermaid is built into the code component; neutral styles are optional.',
       },
     },
   },
@@ -107,7 +107,7 @@ export const CodeSyntaxHighlighting: StoryObj<typeof AIMarkdown> = {
           return html === undefined ? code : h('span', { innerHTML: html });
         },
       });
-      return () => h(ThemedMarkdown, { ...args, components: { ...args.components, pre: highlightedCode } });
+      return () => h(ThemedMarkdown, { ...args, customComponents: { ...args.customComponents, pre: highlightedCode } });
     },
   }),
   play: async ({ canvasElement }) => {
@@ -135,7 +135,7 @@ const BusinessImage = createMarkdownImage({
   },
 });
 export const CustomImageIcons: StoryObj<typeof AIMarkdown> = {
-  args: { content: IMAGE_GALLERY_EXAMPLE, components: { ...components, img: BusinessImage } },
+  args: { content: IMAGE_GALLERY_EXAMPLE, customComponents: { ...customComponents, img: BusinessImage } },
 };
 
 export const ImageLoadError: StoryObj<typeof AIMarkdown> = {
@@ -162,7 +162,7 @@ export const ImageGenerating: StoryObj<typeof AIMarkdown> = {
       const img = createMarkdownImage({
         ...generatingImageOptions,
       });
-      return () => h(ThemedMarkdown, { ...args, components: { img } });
+      return () => h(ThemedMarkdown, { ...args, customComponents: { img } });
     },
   }),
   play: ({ canvasElement }) => checkRichGeneratingChip(canvasElement),
@@ -176,8 +176,8 @@ export const BuiltinGeneratingIcons: StoryObj<typeof AIMarkdown> = {
   },
   render: (args) => ({
     setup: () => () => [
-      h(ThemedMarkdown, { ...args, components: {} }),
-      h(ThemedMarkdown, { ...args, components: { img: MarkdownImage } }),
+      h(ThemedMarkdown, { ...args, customComponents: {} }),
+      h(ThemedMarkdown, { ...args, customComponents: { img: MarkdownImage } }),
     ],
   }),
   parameters: { chromatic: { disableSnapshot: true } },

@@ -14,8 +14,8 @@ import type { AIMarkdownTypographyProps } from '@ai-markdown/react';
  *
  * @param props - Standard {@link AIMarkdownTypographyProps} from the core package.
  */
-const MantineAIMarkdownTypography = memo(({ children, fontSize, style }: AIMarkdownTypographyProps) => (
-  <Typography w="100%" fz={fontSize} style={style}>
+const MantineAIMarkdownTypography = memo(({ children, fontSize, ref, style }: AIMarkdownTypographyProps) => (
+  <Typography ref={ref} w="100%" fz={fontSize} style={style}>
     {children}
   </Typography>
 ));

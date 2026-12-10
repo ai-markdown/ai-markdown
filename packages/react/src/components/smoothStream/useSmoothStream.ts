@@ -78,6 +78,7 @@ export const useSmoothStream = ({
   now,
   schedule,
 }: UseSmoothStreamOptions): UseSmoothStreamResult => {
+  const source = content ?? '';
   // Live options object: the controller reads the preset at tick time, so
   // refreshing the field (in the every-render effect below) retunes
   // pacing without controller churn. It lives in state, not a ref, so the
@@ -85,7 +86,7 @@ export const useSmoothStream = ({
   const [{ controller, liveOptions }] = useState(() => {
     const initial: SmoothStreamOptions = { pacing, now, schedule };
     const created = createSmoothStreamController(initial);
-    created.snap(content);
+    created.snap(source);
     return { controller: created, liveOptions: initial };
   });
 
@@ -103,27 +104,40 @@ export const useSmoothStream = ({
     liveOptions.pacing = pacing;
   });
 
+  // Subscribe before the reaction can snap a replacement during Activity reconnect.
+  const visible = useSyncExternalStore(
+    controller.subscribe,
+    controller.getVisible,
+    // Server snapshot: the full content. Client mount snaps to the same
+    // value, so hydration sees identical text.
+    () => source
+  );
+
   // Drained-edge latch (armed = "currently caught up"). Declared before
   // the reaction effect below, which pre-arms it on content replacement.
   const wasDrainedRef = useRef(true);
 
   const prevStreamingRef = useRef(false);
-  const prevContentRef = useRef(content);
+  const prevContentRef = useRef(source);
   useEffect(() => {
     // Content replacement (not an append-extension) means the animating
     // message was aborted, not completed: pre-arm the drained latch so the
     // snap inside the controller can't fire a spurious onDrained for it.
-    if (!content.startsWith(prevContentRef.current)) wasDrainedRef.current = true;
-    prevContentRef.current = content;
+    const reconnect = source === prevContentRef.current && streaming === prevStreamingRef.current;
+    const extendsPrevious = source.startsWith(prevContentRef.current);
+    if (!extendsPrevious) wasDrainedRef.current = true;
+    prevContentRef.current = source;
 
     if (streaming) {
-      controller.update(content);
-    } else if (prevStreamingRef.current) {
-      // Stream just ended: make sure the final text is in, then drain.
-      controller.update(content);
+      controller.update(source);
+    } else if (prevStreamingRef.current || (reconnect && !controller.isDrained())) {
+      // Activity can reconnect mid-drain after the producer has already stopped.
+      controller.update(source);
       controller.finish();
     } else {
-      controller.snap(content);
+      // A visible snap notifies synchronously. A cached edit can snap with the drain listener disconnected.
+      wasDrainedRef.current = true;
+      controller.snap(source);
     }
     prevStreamingRef.current = streaming;
 
@@ -137,20 +151,24 @@ export const useSmoothStream = ({
     // and after a replacement, snap() leaves the controller drained, so
     // the pre-arm above is never overridden.
     if (!controller.isDrained()) wasDrainedRef.current = false;
-  }, [controller, content, streaming]);
+  }, [controller, source, streaming]);
 
   // Drained-edge detection: fire onDrained only when a real backlog
   // catches up, not on every static snap (those never leave the drained
   // state, so the edge never arms).
-  useEffect(
-    () =>
-      controller.subscribe(() => {
-        const drained = controller.isDrained();
-        if (drained && !wasDrainedRef.current) onDrainedRef.current?.();
-        wasDrainedRef.current = drained;
-      }),
-    [controller]
-  );
+  const connected = useRef(false);
+  useEffect(() => {
+    connected.current = true;
+    const unsubscribe = controller.subscribe(() => {
+      const drained = controller.isDrained();
+      if (drained && !wasDrainedRef.current) onDrainedRef.current?.();
+      wasDrainedRef.current = drained;
+    });
+    return () => {
+      connected.current = false;
+      unsubscribe();
+    };
+  }, [controller]);
 
   // Cleanup disposes; StrictMode's dev-only replay then REUSES this same
   // controller — the replayed effects above (update/snap) and the uSES
@@ -158,19 +176,13 @@ export const useSmoothStream = ({
   // real unmount nothing calls back in, so disposal sticks.
   useEffect(() => () => controller.dispose(), [controller]);
 
-  const visible = useSyncExternalStore(
-    controller.subscribe,
-    controller.getVisible,
-    // Server snapshot: the full content. Client mount snaps to the same
-    // value, so hydration sees identical text.
-    () => content
-  );
-
-  const flush = useCallback(() => controller.flush(), [controller]);
+  const flush = useCallback(() => {
+    if (connected.current) controller.flush();
+  }, [controller]);
 
   return {
     content: visible,
-    streaming: streaming || visible.length < content.length,
+    streaming: streaming || visible.length < source.length,
     flush,
   };
 };

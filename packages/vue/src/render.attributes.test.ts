@@ -69,7 +69,7 @@ it('renders the default generating chip in both adapters and lets img overrides 
       }),
       await vueSSR(content, {
         ...opts,
-        components: {
+        customComponents: {
           img: defineComponent({
             inheritAttrs: false,
             setup(_, { attrs }) {
@@ -120,7 +120,7 @@ it('renders the rich generating status during SSR before mounting an image', asy
   const options = { ...ended, streaming: true, colorScheme: 'dark' };
   const partial = '![diagram](/fig';
   const react = reactSSR(partial, { ...options, customComponents: { img: ReactMarkdownImage } });
-  const vue = await vueSSR(partial, { ...options, components: { img: VueMarkdownImage } });
+  const vue = await vueSSR(partial, { ...options, customComponents: { img: VueMarkdownImage } });
   for (const html of [react, vue]) {
     expect(html).toMatch(/<span class="aimd-image-generating"[^>]*data-status="generating"/);
     expect(html).toMatch(/class="aimd-image-generating"[^>]*data-aimd-color-scheme="dark"/);
@@ -130,7 +130,7 @@ it('renders the rich generating status during SSR before mounting an image', asy
   // Once the message has ended it is an image that failed: the image box, not the chip.
   for (const html of [
     reactSSR(partial, { ...ended, customComponents: { img: ReactMarkdownImage } }),
-    await vueSSR(partial, { ...ended, components: { img: VueMarkdownImage } }),
+    await vueSSR(partial, { ...ended, customComponents: { img: VueMarkdownImage } }),
   ]) {
     expect(html).toMatch(
       /<span class="aimd-image"[^>]*data-status="error"[^>]*><span class="aimd-image-feedback" role="alert"/
@@ -143,7 +143,7 @@ it('renders the rich generating status during SSR before mounting an image', asy
 
 it.each([
   ['React', reactSSR, { customComponents: { img: ReactMarkdownImage } }],
-  ['Vue', vueSSR, { components: { img: VueMarkdownImage } }],
+  ['Vue', vueSSR, { customComponents: { img: VueMarkdownImage } }],
 ] as const)('%s MarkdownImage forwards a status allowed by the application schema', async (_, render, components) => {
   const schema = extendSanitizeSchema((draft) => {
     draft.attributes!.img!.push(['dataStatus', 'archived']);
@@ -234,7 +234,7 @@ describe('client VNode props', () => {
     clobberPrefix: 'c-',
     sanitizeSchema,
     urlTransform: defaultUrlTransform,
-    components: {},
+    customComponents: {},
     slots: {},
     streaming: false,
     metadata: undefined,

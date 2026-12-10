@@ -19,7 +19,7 @@ const mount = (pre: Component = MarkdownCodeBlock) => {
   document.body.append(scope);
   const content = ref('');
   app = createApp({
-    render: () => h(AIMarkdown, { content: content.value, streaming: true, components: { pre } }),
+    render: () => h(AIMarkdown, { content: content.value, streaming: true, customComponents: { pre } }),
   });
   app.mount(scope);
   const render = async (next: string) => {
@@ -52,7 +52,7 @@ test('highlighting follows the renderer theme while preserving custom scheme nam
   });
   const scope = (container = document.createElement('div'));
   app = createApp({
-    render: () => h(AIMarkdown, { content: '```js\nx\n```', colorScheme: scheme.value, components: { pre } }),
+    render: () => h(AIMarkdown, { content: '```js\nx\n```', colorScheme: scheme.value, customComponents: { pre } }),
   });
   app.mount(scope);
   await nextTick();
@@ -61,6 +61,108 @@ test('highlighting follows the renderer theme while preserving custom scheme nam
   await nextTick();
   expect(calls.at(-1)).toBe('light');
   expect(scope.querySelector('.aimd-code')?.getAttribute('data-aimd-color-scheme')).toBe('solarized');
+});
+
+test('mermaidEngine: false shows highlighted source even over a registered mermaid renderer', async () => {
+  const Preview = defineComponent({ props: ['code'], setup: () => () => h('output', 'custom preview') });
+  const pre = createMarkdownCodeBlock({
+    mermaidEngine: false,
+    renderers: { mermaid: Preview },
+    highlighter: {
+      languageFormat: CodeLanguageFormat.Shiki,
+      highlight: ({ code }) => ({ tokens: [{ text: code, color: '#123456' }] }),
+    },
+  });
+  const scope = (container = document.createElement('div'));
+  document.body.append(scope);
+  app = createApp({
+    render: () => h(AIMarkdown, { content: '```mermaid\ngraph LR; A-->B;\n```', customComponents: { pre } }),
+  });
+  app.mount(scope);
+  await wait(0);
+  expect(scope.querySelector('output')).toBeNull();
+  const code = scope.querySelector('code');
+  expect(code?.textContent).toContain('A-->B');
+  // The block is not a preview, so its source is highlighted and offers no source/preview switch.
+  expect(code?.getAttribute('data-highlight-status')).toBe('ready');
+  expect(scope.querySelector('.aimd-toolbar button[aria-pressed]')).toBeNull();
+});
+
+// Fence languages are lowercased, so only all-lowercase members can collide.
+test.each(['constructor', '__proto__'])(
+  'mermaidEngine: false never resolves an unregistered %s fence to an inherited property',
+  async (language) => {
+    const pre = createMarkdownCodeBlock({ mermaidEngine: false });
+    const scope = (container = document.createElement('div'));
+    document.body.append(scope);
+    app = createApp({
+      render: () => h(AIMarkdown, { content: `~~~${language}\nbody\n~~~`, customComponents: { pre } }),
+    });
+    app.mount(scope);
+    await wait(0);
+    expect(scope.querySelector('.aimd-code')).not.toBeNull();
+    expect(scope.querySelector('code')?.textContent).toContain('body');
+    expect(scope.querySelector('.aimd-toolbar button[aria-pressed]')).toBeNull();
+  }
+);
+
+test('failed preparation shows the source and reports the error', async () => {
+  const pre = createMarkdownCodeBlock({
+    highlightIntervalMs: 0,
+    highlighter: {
+      languageFormat: CodeLanguageFormat.Shiki,
+      prepare: () => Promise.reject(new Error('engine failed')),
+      highlight: ({ code }) => ({ tokens: [{ text: code, color: '#123456' }] }),
+    },
+  });
+  const scope = (container = document.createElement('div'));
+  document.body.append(scope);
+  app = createApp({ render: () => h(AIMarkdown, { content: '```ts\nconst x = 1;\n```', customComponents: { pre } }) });
+  app.mount(scope);
+  await wait(0);
+  const code = scope.querySelector('code');
+  expect(code?.getAttribute('data-highlight-status')).toBe('error');
+  expect(code?.textContent).toContain('const x = 1;');
+  expect(code?.querySelector('[style]')).toBeNull();
+});
+
+test('unmounting releases every incremental session it allocated', async () => {
+  let created = 0;
+  const disposed = new Set<number>();
+  const pre = createMarkdownCodeBlock({
+    highlightIntervalMs: 0,
+    highlighter: {
+      languageFormat: CodeLanguageFormat.Pierre,
+      isReady: () => true,
+      highlight: () => {
+        throw new Error('stateless path must not run');
+      },
+      createSession: () => {
+        const id = ++created;
+        return {
+          highlight: ({ code }) => ({ tokens: [{ text: code, color: '#123456' }] }),
+          dispose: () => {
+            disposed.add(id);
+          },
+        };
+      },
+    },
+  });
+  const body = ref('const first = 1;');
+  const scope = (container = document.createElement('div'));
+  document.body.append(scope);
+  app = createApp({
+    render: () => h(AIMarkdown, { content: '```ts\n' + body.value, streaming: true, customComponents: { pre } }),
+  });
+  app.mount(scope);
+  await wait(0);
+  body.value = 'const first = 1;\nconst second = 2;';
+  await wait(0);
+  expect(scope.querySelector('code')?.getAttribute('data-highlight-status')).toBe('ready');
+  app.unmount();
+  app = undefined;
+  expect(created).toBeGreaterThan(0);
+  expect(disposed.size).toBe(created);
 });
 
 describe('a code block that streams in mid-line chunks', () => {
@@ -88,6 +190,26 @@ describe('a code block that streams in mid-line chunks', () => {
     expect(resetKeys.size).toBe(1);
   });
 
+  test('separate documents give independent blocks at offset zero distinct reset keys', async () => {
+    const Demo = defineComponent({
+      props: ['resetKey'],
+      setup: (props) => () => h('output', props.resetKey),
+    });
+    const pre = createMarkdownCodeBlock({ renderers: { demo: Demo } });
+    const scope = (container = document.createElement('div'));
+    app = createApp({
+      render: () =>
+        ['first', 'second'].map((documentId) =>
+          h(AIMarkdown, { documentId, content: '```demo\nexample\n```', customComponents: { pre } })
+        ),
+    });
+    app.mount(scope);
+    await nextTick();
+    const keys = Array.from(scope.querySelectorAll('output'), (node) => node.textContent);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).not.toBe(keys[1]);
+  });
+
   test('another document at the same position is another block, even when its text continues', async () => {
     let mounts = 0;
     const Demo = defineComponent({
@@ -102,7 +224,7 @@ describe('a code block that streams in mid-line chunks', () => {
     document.body.append(scope);
     const state = ref({ documentId: 'first', content: '```demo\nimport a\n```' });
     app = createApp({
-      render: () => h(AIMarkdown, { ...state.value, components: { pre } }),
+      render: () => h(AIMarkdown, { ...state.value, customComponents: { pre } }),
     });
     app.mount(scope);
     await nextTick();
@@ -237,7 +359,7 @@ test('server rendering never prepares async engines and escapes plaintext fallba
   });
   const html = await renderToString(
     createSSRApp({
-      render: () => h(AIMarkdown, { content: '```tsx\n<script>unsafe</script>\n```', components: { pre } }),
+      render: () => h(AIMarkdown, { content: '```tsx\n<script>unsafe</script>\n```', customComponents: { pre } }),
     })
   );
   expect(html).toContain('&lt;script&gt;');
@@ -279,7 +401,7 @@ test('hydrates a preloaded mutable adapter and preserves its session across Mark
       h(AIMarkdown, {
         content: '```tsx\n' + body.value,
         streaming: streaming.value,
-        components: { pre },
+        customComponents: { pre },
       }),
   };
   container = document.createElement('div');

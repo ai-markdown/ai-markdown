@@ -115,6 +115,27 @@ describe('smoothStream controller — mechanics', () => {
     expect(controller.getVisible()).toBe('abcdefghij');
   });
 
+  test('disposing mid-drain preserves the remaining drain window', () => {
+    function drainAfter(pause: number) {
+      const { controller, advance } = makeHarness({ drainMs: 200 });
+      controller.snap('');
+      controller.update('x'.repeat(200));
+      controller.finish();
+      advance(50);
+      if (pause) {
+        controller.dispose();
+        advance(pause);
+        controller.subscribe(() => {});
+      }
+      advance(16);
+      return controller.getVisible().length;
+    }
+    const uninterrupted = drainAfter(0);
+    expect(uninterrupted).toBeGreaterThan(0);
+    expect(uninterrupted).toBeLessThan(200);
+    expect(drainAfter(5000)).toBe(uninterrupted);
+  });
+
   test('finish() is re-enterable: a later update resumes animation', () => {
     const { controller, advance } = makeHarness(fixedRate(10));
     controller.update('round one.');

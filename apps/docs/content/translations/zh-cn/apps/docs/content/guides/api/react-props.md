@@ -70,7 +70,7 @@ React 组件映射表，用于替换特定 HTML 元素的渲染实现。组件�
 
 类型：`AIMarkdownTypographyComponent`。默认值：`DefaultTypography`。
 
-最外层的排版包装器组件。
+最外层的排版组件。在协调文档中，把收到的 `ref` 绑定到包住内容的元素上即可自动排序。详见[自定义排版](../custom-typography.md)。
 
 ### `ExtraStyles`
 
@@ -86,9 +86,7 @@ React 组件映射表，用于替换特定 HTML 元素的渲染实现。组件�
 
 ### `documentIndex`
 
-类型：`number`。默认值：组件挂载顺序。
-
-在 `<AIMarkdownDocuments>` 容器中，表示当前 chunk 在整个文档中的位置序号。跨 chunk 状态（如脚注编号、由哪个 chunk 渲染底部脚注区）以注册顺序为准，默认等同于挂载顺序。当 chunk 按文档顺序只挂载一次时，使用默认行为即可；当 chunk 可能乱序挂载或重新挂载时（例如虚拟滚动列表中，移出视口被卸载的消息在重新进入视口时会注册到末尾），请传入稳定的数字序号。在 `<AIMarkdownDocuments>` 容器之外，该 prop 会被自动忽略。详见[跨 chunk 协调](../../reference/react.md#chunks-that-mount-out-of-order-virtualized-lists)。
+可选的 `number`，用于显式指定分块在协调文档中的位置。默认按注册时已连接的 DOM 节点顺序排列，重新挂载的行也是如此。如果布局需要显式排序，请为每个分块设置索引。详见[跨分块协调](../../reference/react.md#chunks-that-mount-out-of-order-virtualized-lists)。
 
 ### `urlTransform`
 

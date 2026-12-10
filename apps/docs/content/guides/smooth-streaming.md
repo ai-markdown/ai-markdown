@@ -59,7 +59,7 @@ slow gaps in a row are enough to adapt to a coarser feed.
   goes near it.
 - **After the stream ends** — the deadline window is sized for rate
   continuity: the tail reveals at roughly twice the stream's measured
-  throughput, clamped to `[drainMs, 3 × drainMs]`. The controller targets that finite deadline instead of asymptotically approaching the end. The next scheduled frame at or after the deadline completes the reveal; background-tab throttling and a busy main thread can delay that frame.
+  throughput, clamped to `[drainMs, 3 × drainMs]`. The controller targets that finite deadline instead of asymptotically approaching the end. The next scheduled frame at or after the deadline completes the reveal; background-tab throttling and a busy main thread can delay that frame. Hiding a React `<Activity>` or deactivating a Vue `<KeepAlive>` pauses the drain timer until the view returns.
 
 The tuning surface is three named presets (`smoothPacing`), a deliberate
 echo of audio-plugin buffer settings — perceptual trade-offs resist
@@ -272,14 +272,14 @@ progress.
   immediately. This is what makes SSR hydration match (the server renders
   the full text) and keeps virtualized chat lists from replaying the
   typewriter every time a message scrolls back into view. Only content that
-  _arrives after mount_ animates.
+  _arrives after mount_ animates. A visible chunk displays static appends in full when `streaming` stays `false`, even during a previous stream’s drain.
 - **Regeneration snaps.** A `content` value that isn't an append-extension
   of the previous one (user hit "regenerate", an edit rewrote the message)
   renders instantly — replacement is not a stream. It also does not fire
   `onSmoothDrained`: the replaced message was aborted, not completed.
 - **Replacement applies one commit late.** The controller syncs to props in
   an effect, so the render that delivers a replaced `content` still shows
-  the previous text for that single commit before snapping. Appends don't
+  the previous text for that single commit before snapping. Streaming appends don't
   exhibit this (the paced prefix is by definition behind the source); it
   only matters if you interleave regeneration with same-frame screenshots
   or DOM assertions.

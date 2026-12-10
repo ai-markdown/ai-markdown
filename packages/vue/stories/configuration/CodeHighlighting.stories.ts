@@ -59,7 +59,7 @@ const Document = defineComponent({
         colorScheme: props.state.colorScheme,
         content: props.state.content,
         streaming: props.state.streaming,
-        components: { pre: Block.value },
+        customComponents: { pre: Block.value },
       });
   },
 });

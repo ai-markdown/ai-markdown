@@ -44,7 +44,7 @@ export function replay(smooth: boolean) {
             content: content.value,
             streaming: live.value,
             streamingCursor: AIMarkdownStreamingCursor,
-            ...(smooth ? { pacing: 'responsive' as const } : {}),
+            ...(smooth ? { smoothPacing: 'responsive' as const } : {}),
           }),
         ]);
     },

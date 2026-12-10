@@ -189,8 +189,8 @@ across chunks:
 import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/react';
 
 <AIMarkdownDocuments>
-  {message.chunks.map((c, i) => (
-    <AIMarkdown key={i} content={c} documentId={message.id} />
+  {message.chunks.map((chunk) => (
+    <AIMarkdown key={chunk.id} content={chunk.markdown} documentId={message.id} />
   ))}
 </AIMarkdownDocuments>;
 ```
@@ -201,27 +201,21 @@ behavior).
 
 ### Chunks that mount out of order (virtualized lists)
 
-Cross-chunk state — footnote numbering, and which chunk renders the
-aggregate footer — follows the order chunks **register** in, which by
-default is the order they mount. That is correct as long as each chunk
-mounts once, in document order.
+By default, a chunk takes its place among the connected DOM nodes when it registers. This puts a remounted row back in page order, even in a virtualized list.
 
-A virtualized transcript breaks that assumption: a message scrolled out of
-view unmounts, and scrolling back re-registers it _after_ the chunks that
-stayed mounted — so footnotes renumber and the footer moves. Pass
-`documentIndex` (any stable per-chunk ordinal — the message's index in your
-list) and registration order stops depending on mount order:
+Set `documentIndex` on **every chunk** when their DOM roots cannot be compared, when keyed rows move without remounting, or when the typography node is missing at registration. Also supply indices if React custom typography does not attach its ref to a DOM element (including class components), or if a portal displays the content elsewhere.
+
+For example, pass the logical row index when a virtualizer positions rows independently of DOM order.
 
 ```tsx
 <AIMarkdownDocuments>
-  {message.chunks.map((c, i) => (
-    <AIMarkdown key={i} content={c} documentId={message.id} documentIndex={i} />
+  {message.chunks.map((chunk, i) => (
+    <AIMarkdown key={chunk.id} content={chunk.markdown} documentId={message.id} documentIndex={i} />
   ))}
 </AIMarkdownDocuments>
 ```
 
-The prop is optional and changes nothing when every chunk mounts once in
-order, so existing code needs no update.
+React supports `<Activity>`. A hidden chunk leaves the document, giving up its footnote numbers, the shared footer and its smooth-stream turn. When shown, it returns to its page position. An admitted chunk with unchanged input resumes from its retained prefix and keeps its remaining drain time. A static edit made while a finished stream is hidden appears in full on return without calling `onSmoothDrained`. A queued chunk keeps waiting for its turn.
 
 ### `<AIMarkdownDocuments>` Props
 
@@ -424,9 +418,9 @@ Replace the typography wrapper by passing a custom component. The `style` prop c
 ```tsx
 import type { AIMarkdownTypographyProps } from '@ai-markdown/react';
 
-function MyTypography({ children, fontSize, variant, colorScheme, style }: AIMarkdownTypographyProps) {
+function MyTypography({ children, ref, fontSize, variant, colorScheme, style }: AIMarkdownTypographyProps) {
   return (
-    <div className={`my-markdown ${colorScheme}`} style={{ fontSize, ...style }}>
+    <div ref={ref} className={`my-markdown ${colorScheme}`} style={{ fontSize, ...style }}>
       {children}
     </div>
   );
@@ -434,6 +428,8 @@ function MyTypography({ children, fontSize, variant, colorScheme, style }: AIMar
 
 <AIMarkdown content={markdown} Typography={MyTypography} />;
 ```
+
+For automatic document ordering, attach the supplied `ref` to the element wrapping the content. The [typography guide](../guides/custom-typography.md#the-typography-contract) covers fragment roots, class components and the development warning.
 
 #### Injected CSS Custom Properties
 
@@ -499,7 +495,7 @@ The default cursor blinks as a dot. After five seconds without content mutations
 
 A cursor belongs outside the source string. Appending a decorative character to Markdown breaks the append-only relationship between frames and can corrupt code or math text. The built-in cursor uses a DOM overlay and hides for unsupported tails such as code, math, and images; an unfinished image hides it like a finished one. A custom component declares whether the cursor may enter its element with [`data-aimd-cursor`](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370).
 
-For paced presentation, replace the renderer with `AIMarkdownSmoothStream`, or pass `useSmoothStream({ content, streaming })` into a custom wrapper. The source may finish before the visible text has drained; the returned streaming flag remains true during that drain. Existing text snaps on mount, replacements snap after the sync effect, and only real backlog rounds produce drain callbacks.
+For paced presentation, replace the renderer with `AIMarkdownSmoothStream`, or pass `useSmoothStream({ content, streaming })` into a custom wrapper. The source may finish before the visible text has drained; the returned streaming flag remains true during that drain. Existing text snaps on mount, replacements snap after the sync effect, and only real backlog rounds produce drain callbacks. Calling `flush()` while a React `<Activity>` hides the component has no effect.
 
 Use one renderer for a normal transport stream. Multiple logical Markdown chunks can share an explicit document id under `AIMarkdownDocuments`, with block memoization enabled. The wrapper coordinates references; it does not reconnect fences, tables, or paragraphs split at arbitrary token boundaries.
 
@@ -588,7 +584,7 @@ State is deliberately split across five per-system contexts (document, metadata,
 
 ### Components
 
-- `DefaultTypography` renders the default shell from `fontSize`, `variant` and `colorScheme`.
+- `DefaultTypography` renders the default shell from `fontSize`, `variant` and `colorScheme`. It attaches the typography `ref` to its root element for document ordering.
 - `AIMarkdownDocuments` -- optional outer wrapper enabling cross-chunk coordination
 - `AIMarkdownStreamingCursor` -- built-in inline cursor for the `streamingCursor` slot
 - `CURSOR_ENTRY_ATTRIBUTE` -- the `data-aimd-cursor` attribute name; its values are the `CursorEntry` type

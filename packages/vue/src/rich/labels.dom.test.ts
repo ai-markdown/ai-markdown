@@ -75,7 +75,7 @@ test('code block: the toolbar uses the supplied text, and a function follows rea
           }
         : {},
   });
-  const scope = await show(() => markdown('```demo\nx\n```\n\n```\n?\n```', { components: { pre: Code } }));
+  const scope = await show(() => markdown('```demo\nx\n```\n\n```\n?\n```', { customComponents: { pre: Code } }));
   const toolbars = [...scope.querySelectorAll('.aimd-toolbar')];
   expect(toolbars[0].getAttribute('aria-label')).toBe('代码块操作');
   expect([...toolbars[0].querySelectorAll('button')].map((button) => button.textContent)).toEqual([
@@ -108,7 +108,7 @@ test('diagram: waiting, a failure with no engine text, and an oversized source',
   });
   const streaming = ref(true);
   const scope = await show(() =>
-    markdown('```mermaid\ngraph TD;\nA-->B;', { streaming: streaming.value, components: { pre: Code } })
+    markdown('```mermaid\ngraph TD;\nA-->B;', { streaming: streaming.value, customComponents: { pre: Code } })
   );
   expect(scope.querySelector('.aimd-diagram [role="status"]')?.textContent).toBe('等待图表…');
   streaming.value = false;
@@ -132,7 +132,7 @@ test('table: the toolbar and the reason an export is refused use the supplied te
     },
   });
   const content = ref('| a | b |\n| - | - |\n| 1 | 2 |');
-  const scope = await show(() => markdown(content.value, { components: { table: Table } }));
+  const scope = await show(() => markdown(content.value, { customComponents: { table: Table } }));
   expect(scope.querySelector('.aimd-toolbar')?.getAttribute('aria-label')).toBe('表格操作');
   expect([...scope.querySelectorAll('.aimd-toolbar button')].map((button) => button.textContent)).toEqual([
     '复制表格',
@@ -153,7 +153,7 @@ test('image: the thumbnail uses the supplied text', async () => {
   });
   const scope = await show(() =>
     markdown('![一只猫](https://example.test/cat.png)\n\n![狗](https://example.test/dog.png)', {
-      components: { img: Image },
+      customComponents: { img: Image },
     })
   );
   expect(scope.querySelector('.aimd-image-feedback')?.textContent).toBe('图片加载中…');
@@ -165,4 +165,26 @@ test('image: the thumbnail uses the supplied text', async () => {
   expect(scope.querySelector('button.aimd-image-trigger')?.getAttribute('aria-label')).toBe('预览图片：一只猫');
   expect(scope.querySelector('.aimd-image-feedback[role="alert"]')?.textContent).toBe('图片无法加载。 狗');
   expect(scope.querySelectorAll('button.aimd-image-trigger')[1]?.hasAttribute('aria-label')).toBe(false);
+});
+
+test('image: the preview dialog uses the supplied text', async () => {
+  const Image = createMarkdownImage({
+    labels: { open: (alt) => `预览图片：${alt}`, close: '关闭预览', zoomIn: '放大' },
+  });
+  const scope = await show(() =>
+    markdown('![一只猫](https://example.test/cat.png)', { customComponents: { img: Image } })
+  );
+  scope.querySelector('img')!.dispatchEvent(new Event('load'));
+  await settle();
+  (scope.querySelector('button.aimd-image-trigger') as HTMLButtonElement).click();
+  await settle();
+  const dialog = document.querySelector('dialog.aimd-image-preview') as HTMLDialogElement;
+  expect(dialog.open).toBe(true);
+  expect(dialog.getAttribute('aria-label')).toBe('一只猫');
+  const names = [...dialog.querySelectorAll('button')].map((node) => node.getAttribute('aria-label'));
+  expect(names).toContain('关闭预览');
+  expect(names).toContain('放大');
+  // An entry that was not overridden keeps its default.
+  expect(names).toContain('Zoom out');
+  expect(dialog.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Image preview actions');
 });

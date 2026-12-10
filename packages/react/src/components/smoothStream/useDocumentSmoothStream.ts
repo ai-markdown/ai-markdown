@@ -69,6 +69,7 @@ export const useDocumentSmoothStream = ({
   now,
   schedule,
 }: UseDocumentSmoothStreamOptions): UseSmoothStreamResult => {
+  const source = content ?? '';
   const ctx = useContext(SmoothCoordinatorContext);
   const getCoordinator = useCallback(
     (): SmoothCoordinator | null => (ctx && documentId ? ctx.getCoordinator(documentId) : null),
@@ -89,7 +90,7 @@ export const useDocumentSmoothStream = ({
   // would feed '' to the inner hook for one frame on non-empty mounts —
   // a hydration mismatch (the server renders full text) and a visible
   // flash-then-blank on remounts. Only empty-content mounts queue.
-  const [participates] = useState(() => coordinator !== null && content === '');
+  const [participates] = useState(() => coordinator !== null && source === '');
 
   // Released is sticky: predecessors' done is sticky and unmounts only
   // shrink the blocker set, so once true it can never flip back.
@@ -105,22 +106,25 @@ export const useDocumentSmoothStream = ({
   // every-render effect, declared BEFORE the watcher so it is fresh within
   // the same commit) because the watcher effect must not re-subscribe on
   // every token append.
-  const contentRef = useRef(content);
+  const contentRef = useRef(source);
   useEffect(() => {
-    contentRef.current = content;
+    contentRef.current = source;
   });
 
   // ── Registration (effect time; refcounted for Strict Mode) ───────────────
   useEffect(() => {
-    if (!coordinator) return;
-    coordinator.register(reactId);
-    return () => coordinator.release(reactId);
-  }, [coordinator, reactId]);
+    // Activity can reconnect an effect whose render-time coordinator was evicted.
+    const current = getCoordinator();
+    if (!current) return;
+    current.register(reactId);
+    return () => current.release(reactId);
+  }, [getCoordinator, reactId]);
 
   // ── Release watcher ──────────────────────────────────────────────────────
   useEffect(() => {
     if (released) return;
-    if (!coordinator) {
+    const current = getCoordinator();
+    if (!current) {
       // Coordination withdrawn while gated (`smoothCoordination` /
       // `smoothTurnTaking` flipped false, the documented escape hatch for a
       // wedged queue): release unconditionally. Without this branch the
@@ -134,8 +138,9 @@ export const useDocumentSmoothStream = ({
       setReleased(true);
       return;
     }
+    let active = true;
     const check = () => {
-      if (coordinator.isReleased(reactId)) {
+      if (active && current.isReleased(reactId)) {
         // Both set in one callback → one batched commit = beat 1. The
         // forced beat exists to protect a non-empty backlog from the snap
         // branch; an EMPTY chunk has nothing to protect, and forcing it
@@ -146,13 +151,18 @@ export const useDocumentSmoothStream = ({
         if (contentRef.current !== '') setForcedStreaming(true);
       }
     };
-    check();
-    return coordinator.subscribe(check);
-  }, [coordinator, released, reactId]);
+    // Decide after returning and newly mounted chunks have registered in this commit.
+    queueMicrotask(check);
+    const unsubscribe = current.subscribe(check);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [getCoordinator, released, reactId]);
 
   // ── Feed the inner hook ──────────────────────────────────────────────────
   const gatedPending = participates && !released;
-  const innerContent = gatedPending ? '' : content;
+  const innerContent = gatedPending ? '' : source;
   const innerStreaming = gatedPending ? false : forcedStreaming || streaming;
   // The inner hook is called unconditionally exactly once. It MUST be
   // called before the handshake-clearing effect below is declared: within a

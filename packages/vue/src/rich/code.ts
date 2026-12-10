@@ -4,6 +4,7 @@ import { loadMermaid } from './mermaid';
 import { createConfiguredCodeBlock } from './codeFactory';
 export type { CodeRendererInput, CodeBlockOptions, CodeBlockLabels, LabelsOption } from './code-plain';
 export type { DiagramLabels } from '@ai-markdown/core/components';
+export type { MarkdownComponentProps } from './types';
 export interface MarkdownCodeBlockOptions extends PlainCodeBlockOptions {
   /** Text of the built-in Mermaid renderer, as overrides of the English defaults. */
   diagramLabels?: LabelsOption<DiagramLabels> | undefined;

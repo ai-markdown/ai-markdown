@@ -1,0 +1,406 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  createApp,
+  createSSRApp,
+  defineAsyncComponent,
+  defineComponent,
+  h,
+  hydrateOnInteraction,
+  nextTick,
+  ref,
+  Suspense,
+  useId,
+  shallowReactive,
+  shallowRef,
+  type App,
+  type Component,
+  type VNodeChild,
+} from 'vue';
+import { renderToString } from '@vue/server-renderer';
+import { AIMarkdown, AIMarkdownDocuments, type MarkdownElementContext } from './index';
+import * as chunkModule from './useMarkdownChunk';
+import { useDocumentScope } from './documents';
+
+let host: HTMLElement;
+let app: App;
+beforeEach(() => {
+  host = document.createElement('main');
+  document.body.appendChild(host);
+});
+afterEach(() => {
+  app?.unmount();
+  host.remove();
+  vi.restoreAllMocks();
+});
+
+function mount(render: () => VNodeChild) {
+  app = createApp({ render });
+  app.mount(host);
+}
+
+test('an append skips a mapped block while its own dependencies and context stay live', async () => {
+  const label = ref('first');
+  const metadata = ref({ name: 'one' });
+  const streaming = ref(true);
+  const content = ref('# heading\n\nFinished.\n\ntail');
+  const render = vi.fn();
+  const setup = vi.fn();
+  const Heading = defineComponent({
+    props: ['streaming', 'metadata'],
+    setup(props, { slots }) {
+      setup();
+      return () => {
+        render();
+        return h('h1', [label.value, String(props.streaming), props.metadata.name, slots.default?.()]);
+      };
+    },
+  });
+  const map = shallowReactive<Record<string, Component | undefined>>({ h1: Heading });
+  const blockMemo = ref(true);
+  mount(() =>
+    h(AIMarkdown, {
+      content: content.value,
+      customComponents: map,
+      streaming: streaming.value,
+      metadata: metadata.value,
+      blockMemo: blockMemo.value,
+    })
+  );
+  const count = render.mock.calls.length;
+  content.value += ' token';
+  await nextTick();
+  expect(render).toHaveBeenCalledTimes(count);
+  label.value = 'second';
+  await nextTick();
+  expect(host.querySelector('h1')?.textContent).toBe('secondtrueoneheading');
+  metadata.value = { name: 'two' };
+  await nextTick();
+  expect(host.querySelector('h1')?.textContent).toBe('secondtruetwoheading');
+  metadata.value.name = 'three';
+  await nextTick();
+  expect(host.querySelector('h1')?.textContent).toBe('secondtruethreeheading');
+  streaming.value = false;
+  await nextTick();
+  expect(host.querySelector('h1')?.textContent).toBe('secondfalsethreeheading');
+  for (const enabled of [false, true]) {
+    blockMemo.value = enabled;
+    await nextTick();
+  }
+  expect(setup).toHaveBeenCalledTimes(3);
+  map.h1 = () => h('h2', 'changed');
+  await nextTick();
+  expect(host.querySelector('h2')?.textContent).toBe('changed');
+  map.h1 = undefined;
+  await nextTick();
+  expect(host.querySelector('h1')?.textContent).toBe('heading');
+});
+
+test('a mounted cold override receives context on its first resolved render', async () => {
+  const firstRender = vi.fn();
+  const Async = defineAsyncComponent(async () =>
+    defineComponent({
+      props: ['node', 'metadata', 'streaming'],
+      setup(props) {
+        return () => {
+          firstRender(props.node?.tagName, props.metadata, props.streaming);
+          return h('output', props.metadata);
+        };
+      },
+    })
+  );
+  const metadata = ref('ready');
+  mount(() =>
+    h(AIMarkdown, { content: 'text', streaming: true, metadata: metadata.value, customComponents: { p: Async } })
+  );
+  await vi.waitFor(() => expect(host.querySelector('output')).toBeTruthy());
+  expect(firstRender.mock.calls[0]).toEqual(['p', 'ready', true]);
+  expect(host.querySelector('output')!.textContent).toBe('ready');
+  metadata.value = 'updated';
+  await nextTick();
+  expect(host.querySelector('output')!.textContent).toBe('updated');
+});
+
+function coldParagraph(capture: (...values: unknown[]) => void, hydrate?: ReturnType<typeof hydrateOnInteraction>) {
+  const p = defineAsyncComponent({
+    ...(hydrate && { hydrate }),
+    loader: async () =>
+      defineComponent({
+        props: ['node', 'metadata', 'streaming'],
+        setup(props) {
+          const values = [props.node?.tagName, props.metadata, props.streaming];
+          capture(...values);
+          const id = useId();
+          return () => h('output', { id }, values.join('/'));
+        },
+      }),
+  });
+  return {
+    render: () => h(AIMarkdown, { content: 'text', metadata: 'ready', streaming: true, customComponents: { p } }),
+  };
+}
+
+test('a cold override under Suspense has its context during setup', async () => {
+  const capture = vi.fn();
+  const Page = coldParagraph(capture);
+  mount(() => h(Suspense, null, { default: () => h(Page) }));
+  await settle();
+  expect(capture.mock.calls).toEqual([['p', 'ready', true]]);
+  expect(host.querySelector('output')?.textContent).toBe('p/ready/true');
+});
+
+test('a fresh async wrapper hydrates the server element with the same setup props and id', async () => {
+  host.innerHTML = await renderToString(createSSRApp(coldParagraph(vi.fn())));
+  const server = host.querySelector('output')!;
+  expect(server.textContent).toBe('p/ready/true');
+  const id = server.id;
+  const capture = vi.fn();
+  const warn = vi.spyOn(console, 'warn');
+  const error = vi.spyOn(console, 'error');
+  app = createSSRApp(coldParagraph(capture));
+  app.mount(host);
+  await settle();
+  expect(capture.mock.calls).toEqual([['p', 'ready', true]]);
+  expect(host.querySelector('output')).toBe(server);
+  expect(server.id).toBe(id);
+  expect(server.textContent).toBe('p/ready/true');
+  expect([...warn.mock.calls, ...error.mock.calls].flat().join(' ')).not.toMatch(/hydration|mismatch/i);
+});
+
+test('a lazy async override hydrates the server element with context only after interaction', async () => {
+  host.innerHTML = await renderToString(createSSRApp(coldParagraph(vi.fn())));
+  const server = host.querySelector('output')!;
+  const capture = vi.fn();
+  app = createSSRApp(coldParagraph(capture, hydrateOnInteraction('click')));
+  app.mount(host);
+  await settle();
+  expect(capture).not.toHaveBeenCalled();
+  expect(host.querySelector('output')).toBe(server);
+  server.click();
+  await settle();
+  expect(capture).toHaveBeenCalledExactlyOnceWith('p', 'ready', true);
+  expect(host.querySelector('output')).toBe(server);
+});
+
+test('only fresh equal component maps count toward the reference warning', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const link = () => h('a', 'mapped');
+  const map = shallowRef({ a: link });
+  const content = ref('[x](/x)\n\ntail');
+  mount(() => h(AIMarkdown, { content: content.value, customComponents: map.value }));
+  for (let i = 0; i < 5; i++) {
+    content.value += ' x';
+    await nextTick();
+  }
+  expect(warn).not.toHaveBeenCalled();
+  for (let i = 0; i < 3; i++) {
+    map.value = { a: link };
+    await nextTick();
+  }
+  expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('`customComponents`'));
+});
+
+const mapped = {
+  a: defineComponent({
+    setup:
+      (_, { slots }) =>
+      () =>
+        h('a', { class: 'mapped' }, slots.default?.()),
+  }),
+};
+
+test.each(['slot', 'url'])('reactive %s bypass survives appends and can be removed', async (kind) => {
+  const content = ref('[x](/source)\n\nunchanged\n\ntail');
+  const target = ref('/first');
+  const bypass = ref(false);
+  const slot = ({ children }: MarkdownElementContext) => [h('a', { href: target.value }, children)];
+  const transform = () => target.value;
+  mount(() =>
+    h(
+      AIMarkdown,
+      {
+        content: content.value,
+        customComponents: mapped,
+        ...(bypass.value && kind === 'url' ? { urlTransform: transform } : {}),
+      },
+      bypass.value && kind === 'slot' ? { a: slot } : {}
+    )
+  );
+  const paragraph = host.querySelector('p');
+  const href = () => host.querySelector('a')?.getAttribute('href');
+  expect(href()).toBe('/source');
+  bypass.value = true;
+  await nextTick();
+  expect(href()).toBe('/first');
+  expect(host.querySelector('a')?.classList.contains('mapped')).toBe(kind === 'url');
+  target.value = '/second';
+  await nextTick();
+  expect(href()).toBe('/second');
+  content.value += ' next';
+  await nextTick();
+  target.value = '/third';
+  await nextTick();
+  expect(href()).toBe('/third');
+  bypass.value = false;
+  await nextTick();
+  expect(href()).toBe('/source');
+  expect(host.querySelector('a')?.className).toBe('mapped');
+  expect(host.querySelector('p')).toBe(paragraph);
+});
+
+async function settle() {
+  await nextTick();
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  await nextTick();
+}
+
+test.each(['block cache', 'URL transform bypass'])(
+  'an unclosed disclosure leaves only the aggregate footnote target with %s',
+  async (path) => {
+    const content = ref('Note[^x].\n\n[^x]: shared note');
+    mount(() =>
+      h(AIMarkdownDocuments, null, () =>
+        h(AIMarkdown, {
+          content: content.value,
+          documentId: 'doc',
+          streaming: true,
+          ...(path === 'URL transform bypass' && { urlTransform: (url: string) => url }),
+        })
+      )
+    );
+    await settle();
+    content.value += '\n\n<details><summary>More</summary><section data-footnotes>Authored</section>';
+    await settle();
+    const target = host.querySelector('[data-footnote-ref]')?.getAttribute('href');
+    expect(target).toBe('#doc-user-content-fn-x');
+    expect(host.querySelectorAll(target!)).toHaveLength(1);
+    expect(host.querySelector(target!)?.closest('details')).toBeNull();
+    expect(host.querySelector('details section[data-footnotes]')?.textContent).toBe('Authored');
+  }
+);
+
+test('mapped references refresh on publication, edits, removal and mode switches', async () => {
+  const destination = ref('');
+  const enabled = ref(true);
+  const first = 'First[^a] and [remote][r].\n\n[^a]: first note';
+  const second = 'Second[^b].\n\n[^b]: second note';
+  let scope: NonNullable<ReturnType<typeof useDocumentScope>>;
+  const Chunks = defineComponent({
+    setup() {
+      scope = useDocumentScope()!;
+      return () =>
+        [first, second + destination.value].map((content, index) =>
+          h('article', { key: index }, [
+            h(AIMarkdown, {
+              content,
+              documentId: 'doc',
+              documentIndex: index,
+              customComponents: mapped,
+              blockMemo: enabled.value,
+            }),
+          ])
+        );
+    },
+  });
+  mount(() => h(AIMarkdownDocuments, null, () => h(Chunks)));
+  await settle();
+  const registry = scope!.acquire('doc');
+  const [a, b] = host.querySelectorAll('article');
+  const href = () =>
+    a.querySelector('a.mapped:not([data-footnote-ref]):not([data-footnote-backref])')?.getAttribute('href');
+  const number = () => b.querySelector('a.mapped[data-footnote-ref]')?.textContent;
+  const coordinated = () => {
+    expect(scope.acquire('doc').chunkOrder).toHaveLength(2);
+    expect(number()).toBe('2');
+    expect(a.querySelector('[data-footnotes]')).toBeNull();
+    expect(b.querySelectorAll('[data-footnotes] li')).toHaveLength(2);
+  };
+  coordinated();
+  for (const url of ['/one', '/two', undefined, '/three']) {
+    destination.value = url ? '\n\n[r]: ' + url : '';
+    await settle();
+    expect(href()).toBe(url);
+  }
+  enabled.value = false;
+  await settle();
+  expect(registry.chunkOrder).toHaveLength(0);
+  expect(href()).toBeUndefined();
+  expect(number()).toBe('1');
+  for (const article of [a, b]) expect(article.querySelectorAll('[data-footnotes] li')).toHaveLength(1);
+  enabled.value = true;
+  await settle();
+  expect(href()).toBe('/three');
+  coordinated();
+});
+
+test.each([true, false])(
+  'hydrates a definition tail with blockMemo=%s and then resolves mounted chunks',
+  async (blockMemo) => {
+    const Root = {
+      render: () =>
+        h(AIMarkdownDocuments, null, () => [
+          h(AIMarkdown, { documentId: 'doc', content: 'See [remote][r].', blockMemo }),
+          h(AIMarkdown, {
+            documentId: 'doc',
+            content: '[r]: /remote\n\nNote[^x].\n\n[^x]: body',
+            streaming: true,
+            blockMemo,
+          }),
+        ]),
+    };
+    host.innerHTML = await renderToString(createSSRApp(Root));
+    const marker = () => host.querySelector('[data-aimd-tail-kind="footnote-def"]');
+    expect(!!marker()).toBe(blockMemo);
+    expect(host.querySelector('a[href="/remote"]')).toBeNull();
+    const warn = vi.spyOn(console, 'warn');
+    const error = vi.spyOn(console, 'error');
+    app = createSSRApp(Root);
+    app.mount(host);
+    await settle();
+    expect(!!marker()).toBe(blockMemo);
+    expect(!!host.querySelector('a[href="/remote"]')).toBe(blockMemo);
+    expect([...warn.mock.calls, ...error.mock.calls].flat().join(' ')).not.toMatch(/hydration|mismatch/i);
+  }
+);
+
+test.each([true, false])(
+  'streaming appends match full parsing with preserveOrphanReferences=%s',
+  async (preserveOrphanReferences) => {
+    const chunks = vi.spyOn(chunkModule, 'useMarkdownChunk');
+    const content = ref('Hello');
+    const streaming = ref(true);
+    mount(() =>
+      [true, false].map((blockMemo) =>
+        h('article', { key: String(blockMemo) }, [
+          h(AIMarkdown, {
+            documentId: 'test',
+            content: content.value,
+            streaming: streaming.value,
+            blockMemo,
+            preserveOrphanReferences,
+          }),
+        ])
+      )
+    );
+    const [memo, full] = host.querySelectorAll('article');
+    expect(chunks.mock.calls.map(([input]) => input().incrementalParse)).toEqual([true, false]);
+    for (const append of [
+      'World',
+      '<div>A</div><div>B</div>',
+      'See[^x].',
+      '[^x]: hello\n\nNext paragraph.',
+      '[^y]: defined first\n\nSee[^y].',
+      '[^o]: orphan body\n\nStill being written',
+      '## Sources\n\n[^s]: source\n[^t]: tag\n\nAnother paragraph',
+      'Intro with ==mark==.\n\nTerm\n:   Definition.',
+    ]) {
+      content.value += '\n\n' + append;
+      await nextTick();
+      expect(memo.innerHTML).toBe(full.innerHTML);
+    }
+    streaming.value = false;
+    await nextTick();
+    expect(memo.innerHTML).toBe(full.innerHTML);
+    expect(memo.textContent.includes('orphan body')).toBe(preserveOrphanReferences);
+  }
+);

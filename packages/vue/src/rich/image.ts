@@ -1,4 +1,5 @@
 import { useAIMarkdownState, useAIMarkdownTheme } from '../context';
+import { onActiveMount } from '../activeMount';
 import { themeAttributes } from '../themeAttributes';
 import type { OptionalInput } from '@ai-markdown/engine';
 import { generatingImage } from '../generatingImage';
@@ -8,7 +9,6 @@ import {
   defineComponent,
   h,
   isVNode,
-  onBeforeUnmount,
   onMounted,
   ref,
   watch,
@@ -77,7 +77,7 @@ function icon(name: ImageIconName, icons?: MarkdownImageOptions['icons']) {
         ),
   ]);
 }
-/** Configure once, then register the result directly as components.img. */
+/** Configure once, then register the result directly as customComponents.img. */
 export function createMarkdownImage({
   icons,
   group,
@@ -101,6 +101,7 @@ export function createMarkdownImage({
       const image = ref<HTMLImageElement>(),
         trigger = ref<HTMLButtonElement>();
       const mounted = ref(false);
+      const active = ref(false);
       const enabled = ref(false),
         multi = ref(false),
         status = ref<ImageLoadStatus>('loading'),
@@ -138,9 +139,20 @@ export function createMarkdownImage({
         if (element?.complete && (attrs.src || attrs.srcset || attrs.srcSet))
           status.value = element.naturalWidth > 0 ? 'ready' : 'error';
       };
+      onActiveMount(
+        () => {
+          if (active.value) return;
+          active.value = true;
+          // KeepAlive restores the outer ancestors when it moves the view back into the page.
+          observe();
+        },
+        () => {
+          active.value = false;
+          observer?.disconnect();
+        }
+      );
       onMounted(() => {
         mounted.value = true;
-        observe();
         syncCached();
       });
       watch(enabled, () => {
@@ -152,13 +164,14 @@ export function createMarkdownImage({
           preview.close();
           status.value = 'loading';
           void nextTick(() => {
-            observe();
+            if (active.value) observe();
             syncCached();
           });
         }
       );
       watch(
         () => [
+          active.value,
           enabled.value,
           status.value,
           attrs.src,
@@ -170,7 +183,7 @@ export function createMarkdownImage({
         ],
         (_, __, onCleanup) => {
           const element = image.value;
-          if (!element || !enabled.value || status.value !== 'ready') {
+          if (!active.value || !element || !enabled.value || status.value !== 'ready') {
             multi.value = false;
             return;
           }
@@ -202,7 +215,6 @@ export function createMarkdownImage({
         },
         { flush: 'post' }
       );
-      onBeforeUnmount(() => observer?.disconnect());
       return () => {
         const labels = resolveLabels(defaultImageLabels, configuredLabels);
         const img = h('img', {

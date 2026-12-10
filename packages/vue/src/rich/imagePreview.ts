@@ -1,4 +1,4 @@
-import { h, onBeforeUnmount, ref, shallowRef, Teleport, watch, type VNode, type VNodeChild } from 'vue';
+import { h, onBeforeUnmount, onDeactivated, ref, shallowRef, Teleport, watch, type VNode, type VNodeChild } from 'vue';
 import {
   createImagePreviewController,
   imageTransformStyle,
@@ -121,11 +121,16 @@ export function useImagePreview(options: {
     },
     { flush: 'post' }
   );
-  onBeforeUnmount(() => {
+  // Unmounted, or cached by KeepAlive while the page moves on: the preview goes with its image, at once and
+  // without reporting a close, as React does when an Activity hides it.
+  const dismiss = () => {
     controller.dispose();
+    state.value = controller.state();
     release?.();
     release = undefined;
-  });
+  };
+  onDeactivated(dismiss);
+  onBeforeUnmount(dismiss);
   const button = (name: ImageActionIconName, className: string, disabled = false) => {
     const labels = options.labels();
     return h(

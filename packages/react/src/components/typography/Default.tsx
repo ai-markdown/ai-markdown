@@ -16,10 +16,11 @@ import { memo } from 'react';
 import { themeAttributes } from '../../themeAttributes';
 import type { AIMarkdownTypographyProps } from '../../defs';
 
-const DefaultTypography = memo(({ children, style, ...theme }: AIMarkdownTypographyProps) => {
+const DefaultTypography = memo(({ children, ref, style, ...theme }: AIMarkdownTypographyProps) => {
   const attributes = themeAttributes(theme);
   return (
     <div
+      ref={ref}
       className="aimd-typography-root"
       {...attributes}
       style={{ width: '100%', fontSize: theme.fontSize, ...attributes.style, ...style }}

@@ -113,7 +113,7 @@ const Demo = defineComponent({
             colorScheme: dark.value ? 'dark' : 'light',
             content: diagramFence(streaming.value ? source.value.slice(0, length.value) : source.value),
             streaming: streaming.value,
-            components: { pre: Block.value },
+            customComponents: { pre: Block.value },
           }),
         ]
       );

@@ -10,11 +10,12 @@ React 使用 `Typography` 和 `ExtraStyles`，Vue 使用 `:typography` 与 `:ext
 
 ## Typography 接口契约
 
-在 React 中，排版组件类型继承自 `PropsWithChildren`。除了 `children` 之外，它还提供了 `fontSize`、`variant`、`colorScheme` 和 `style`：
+在 React 中，排版组件类型继承自 `PropsWithChildren`。除了 `children` 之外，它还提供了 `fontSize`、`variant`、`colorScheme`、`style` 和可选的 `ref`：
 
 ```ts
 interface AIMarkdownTypographyProps {
   children?: React.ReactNode;
+  ref?: React.RefCallback<Element>;
   fontSize: string; // 已解析的值（如 '0.9375rem'）
   variant: AIMarkdownVariant; // 'default' | string
   colorScheme: AIMarkdownColorScheme; // 'light' | 'dark' | string
@@ -24,11 +25,41 @@ interface AIMarkdownTypographyProps {
 
 如果正文复用共享尺寸变量，请将 `style` 合并到自定义根元素，使 `--aimd-font-size-root` 与当前实例的 `fontSize` 一致。排版组件也可以直接返回 `<>{children}</>`，由宿主负责正文样式。两种方式下，富组件都从上下文读取自己的主题。
 
+在协调文档中，React 根据 `ref` 指向的元素确定分块注册时的位置。独立渲染或显式指定 `documentIndex` 时，无需绑定这个 ref。默认排版和 Mantine 排版都会将它绑定到根元素。
+
+```tsx
+import type { AIMarkdownTypographyComponent } from '@ai-markdown/react';
+
+const Article: AIMarkdownTypographyComponent = ({ children, ref, style }) => (
+  <article ref={ref} style={style}>
+    {children}
+  </article>
+);
+
+const WithToolbar: AIMarkdownTypographyComponent = ({ children, ref, style }) => (
+  <>
+    <header>Answer</header>
+    <div ref={ref} style={style}>
+      {children}
+    </div>
+  </>
+);
+```
+
+1. 优先选包住内容的元素，也可以选紧靠内容之前的元素。选在内容之后，可能会让嵌套分块排到外层分块前面。
+2. 该元素要在分块的整个生命周期内保持挂载。按条件显示的标题可能在分块注册时还不存在。
+3. 该元素应能代表内容在页面上的实际位置。排版组件通过 portal 把内容放到别处时，请给每个分块设置 `documentIndex`。
+
+如果排版组件自己也需要 ref，请合并两个 ref，让两者在挂载时都拿到元素，并在解绑时都得到清理。React 19 的函数组件可以把 `ref` 作为 prop 读取；类组件上的 ref 指向组件实例。使用类组件时，可在外层包一个函数组件，将 ref 绑定到包住内容的 DOM 元素，也可以给每个分块设置索引。
+
+在开发环境，如果协调文档中的分块没有显式索引，注册时也没有从 ref 拿到 DOM 节点，React 会对该排版组件警告一次。此时分块只能按注册先后定位，重新挂载后脚注编号或脚注区位置可能改变。
+
 ```tsx
 import AIMarkdown, { type AIMarkdownTypographyComponent } from '@ai-markdown/react';
 
-const MyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, colorScheme, style }) => (
+const MyTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, colorScheme, style }) => (
   <div
+    ref={ref}
     className={`my-markdown ${colorScheme}`}
     style={{ fontSize, ...style }} // ← 在这里展开 style
   >
@@ -40,6 +71,8 @@ const MyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, color
 ```
 
 `fontSize` 之所以还作为单独的 prop 提供（它同时也以 `--aimd-font-size-root` 的形式包含在 `style` 中），是因为大多数使用方希望直接在根元素上设置 `font-size`——而在 React 层面，平铺的 prop 比读取 CSS 自定义属性更顺手。
+
+Vue 使用组件自身的 DOM 节点定位分块；多根组件使用 fragment 的起始节点。自定义排版无需传递 ref。如果通过 `<Teleport>` 把内容显示在别处，请为每个分块设置 `documentIndex`。
 
 在 Vue 中可定义如下单根组件 `ArticleShell.vue`。声明外壳要用的主题 prop（`fontSize`、`variant`、`colorScheme`），渲染器只传入已声明的项；没有 `props` 选项的函数式组件会收到全部三项。传入的 `class`、`style` 和行内 `--aimd-font-size-root` 自动透传到 article。多根外壳或设置了 `inheritAttrs: false` 的外壳，可将 `$attrs` 绑定到选定的元素上。默认插槽保留全部内容。
 
@@ -76,10 +109,11 @@ defineProps<AIMarkdownTypographyProps>();
 import type { AIMarkdownTypographyComponent } from '@ai-markdown/react';
 import { useTheme } from 'my-design-system';
 
-const ThemedTypography: AIMarkdownTypographyComponent = ({ children, fontSize, colorScheme, style }) => {
+const ThemedTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, colorScheme, style }) => {
   const theme = useTheme();
   return (
     <div
+      ref={ref}
       style={{
         fontSize,
         fontFamily: theme.fonts.body,
@@ -98,9 +132,11 @@ const ThemedTypography: AIMarkdownTypographyComponent = ({ children, fontSize, c
 ### 在 Markdown 内容外层注入 Context Provider
 
 ```tsx
-const ChatContextTypography: AIMarkdownTypographyComponent = ({ children, fontSize, style }) => (
+const ChatContextTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, style }) => (
   <ChatToolbarContext.Provider value={{ showCopyButtons: true }}>
-    <div style={{ fontSize, ...style }}>{children}</div>
+    <div ref={ref} style={{ fontSize, ...style }}>
+      {children}
+    </div>
   </ChatToolbarContext.Provider>
 );
 ```
@@ -112,8 +148,8 @@ const ChatContextTypography: AIMarkdownTypographyComponent = ({ children, fontSi
 ### 为屏幕朗读器添加 ARIA 地标
 
 ```tsx
-const A11yTypography: AIMarkdownTypographyComponent = ({ children, fontSize, style }) => (
-  <article role="article" aria-label="Assistant message" style={{ fontSize, ...style }}>
+const A11yTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, style }) => (
+  <article ref={ref} role="article" aria-label="Assistant message" style={{ fontSize, ...style }}>
     {children}
   </article>
 );
@@ -126,8 +162,10 @@ const A11yTypography: AIMarkdownTypographyComponent = ({ children, fontSize, sty
 当 Markdown 位于父级 Grid 网格中（例如在聊天界面的单行消息布局中），默认的 `<div>` 包装器可能会打乱网格单元的排布。使用 `display: contents` 可以让包装器对网格布局完全透明：
 
 ```tsx
-const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, style }) => (
-  <div style={{ display: 'contents', fontSize, ...style }}>{children}</div>
+const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, style }) => (
+  <div ref={ref} style={{ display: 'contents', fontSize, ...style }}>
+    {children}
+  </div>
 );
 ```
 
@@ -157,8 +195,16 @@ const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, fontS
 你可以编写一个输出主题属性的排版组件，并配合针对不同属性值的 CSS 规则，从而在应用中发布多套排版变体：
 
 ```tsx
-const MultiVariantTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
+const MultiVariantTypography: AIMarkdownTypographyComponent = ({
+  children,
+  ref,
+  fontSize,
+  variant,
+  colorScheme,
+  style,
+}) => (
   <div
+    ref={ref}
     className="my-typo"
     data-aimd-variant={variant}
     data-aimd-color-scheme={colorScheme}
@@ -267,11 +313,17 @@ const WrappedTypography: AIMarkdownTypographyComponent = (props) => (
 
 ```tsx
 // ⚠️ 缺少 style 展开——后代元素的 CSS 变量不会生效。
-const Broken: AIMarkdownTypographyComponent = ({ children, fontSize }) => <div style={{ fontSize }}>{children}</div>;
+const Broken: AIMarkdownTypographyComponent = ({ children, ref, fontSize }) => (
+  <div ref={ref} style={{ fontSize }}>
+    {children}
+  </div>
+);
 
 // ✅ 在自己的属性之后展开 style（之前也可以——这里顺序无关紧要）。
-const Fixed: AIMarkdownTypographyComponent = ({ children, fontSize, style }) => (
-  <div style={{ fontSize, ...style }}>{children}</div>
+const Fixed: AIMarkdownTypographyComponent = ({ children, ref, fontSize, style }) => (
+  <div ref={ref} style={{ fontSize, ...style }}>
+    {children}
+  </div>
 );
 ```
 
@@ -289,8 +341,10 @@ function App() {
 }
 
 // ✅ 定义在模块作用域。
-const MyTypography: AIMarkdownTypographyComponent = ({ children, fontSize, style }) => (
-  <div style={{ fontSize, ...style }}>{children}</div>
+const MyTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, style }) => (
+  <div ref={ref} style={{ fontSize, ...style }}>
+    {children}
+  </div>
 );
 function App() {
   return <AIMarkdown content={c} Typography={MyTypography} />;
@@ -307,8 +361,8 @@ function App() {
 // 避免把仅供组件使用的配置作为 DOM 属性转发。
 const Broken: AIMarkdownTypographyComponent = (props) => <div {...props}>{props.children}</div>;
 
-const Explicit: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
-  <div style={{ fontSize, ...style }} data-aimd-variant={variant} data-aimd-color-scheme={colorScheme}>
+const Explicit: AIMarkdownTypographyComponent = ({ children, ref, fontSize, variant, colorScheme, style }) => (
+  <div ref={ref} style={{ fontSize, ...style }} data-aimd-variant={variant} data-aimd-color-scheme={colorScheme}>
     {children}
   </div>
 );
@@ -343,8 +397,16 @@ Typography root
 保留 `aimd-typography-root` 类即可使用默认的元素规则。变体和配色属性选择共享变量，合并行内 `style` 即可传递字号。自定义排版可以使用自己的元素规则。React 和 Vue 的内置富组件始终各自从主题上下文读取这三项。
 
 ```tsx
-const CompatibleTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => (
+const CompatibleTypography: AIMarkdownTypographyComponent = ({
+  children,
+  ref,
+  fontSize,
+  variant,
+  colorScheme,
+  style,
+}) => (
   <article
+    ref={ref}
     className="aimd-typography-root"
     data-aimd-variant={variant}
     data-aimd-color-scheme={colorScheme}

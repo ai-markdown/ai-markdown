@@ -1,9 +1,22 @@
-import { camelize, Fragment, h, isVNode, cloneVNode, type VNodeChild, type Slots } from 'vue';
+import {
+  camelize,
+  defineComponent,
+  Fragment,
+  h,
+  isVNode,
+  onServerPrefetch,
+  cloneVNode,
+  type Component,
+  type VNode,
+  type VNodeChild,
+  type PropType,
+  type Slots,
+} from 'vue';
 import type { Element, Root, RootContent } from 'hast';
 import { isGeneratingImage } from '@ai-markdown/core/components';
 import { generatingImage } from './generatingImage';
 import { find, html, svg } from 'property-information';
-import { visit } from 'unist-util-visit';
+import { SKIP, visit } from 'unist-util-visit';
 import { cloneHastForRender } from '@ai-markdown/core';
 import {
   buildTransform,
@@ -15,7 +28,8 @@ import {
   type SanitizeSchema,
   type UrlTransform,
 } from '@ai-markdown/engine';
-import type { MarkdownComponents, MarkdownElementContext } from './types';
+import type { AIMarkdownProps, MarkdownComponents, MarkdownElementContext } from './types';
+import { createPropStabilizer, sameEntries } from './stable';
 
 interface RenderOptions {
   registry: Registry | null;
@@ -23,7 +37,7 @@ interface RenderOptions {
   clobberPrefix: string;
   sanitizeSchema: SanitizeSchema;
   urlTransform: UrlTransform;
-  components: MarkdownComponents;
+  customComponents: NonNullable<AIMarkdownProps['customComponents']>;
   slots: Slots;
   streaming: boolean;
   metadata: unknown;
@@ -108,6 +122,48 @@ function contextProps(
   for (const key of CONTEXT_KEYS) if (declared === null || declared.has(key)) out[key] = context[key] as never;
   return out;
 }
+interface AsyncOverride {
+  __asyncLoader: () => Promise<Component>;
+  __asyncResolved?: Component;
+}
+// Patching on loader resolution would trigger a lazy wrapper before its hydration strategy.
+const resolvedOverrides = new WeakMap<Component, Component>();
+const asyncContextRenderers = new WeakMap<Component, Component>();
+
+// Vue exposes no public resolution signal on a defineAsyncComponent wrapper.
+// Use its shared loader and keep the original wrapper for loading and error UI.
+function asyncContextRenderer(component: Component & AsyncOverride) {
+  const existing = asyncContextRenderers.get(component);
+  if (existing) return existing;
+  const renderer = defineComponent({
+    props: { context: { type: Object as PropType<MarkdownElementContext>, required: true } },
+    setup(props) {
+      let pendingProps: Record<string, unknown> | undefined;
+      const loaded = component.__asyncLoader().then(
+        (inner) => {
+          // Suspense and hydration can mount the inner component before our next render.
+          // Fill the props forwarded by the pending wrapper before its loader continuation runs.
+          if (pendingProps) Object.assign(pendingProps, contextProps(inner, props.context));
+          pendingProps = undefined;
+          resolvedOverrides.set(component, inner);
+        },
+        () => {} // The original wrapper handles the loader error.
+      );
+      // Register for warm loads too so Vue assigns the same useId prefix on hydration.
+      onServerPrefetch(() => loaded);
+      return () => {
+        const context = props.context;
+        const inner = resolvedOverrides.get(component) ?? component.__asyncResolved;
+        const forwarded = { ...context.properties, ...(inner && contextProps(inner, context)) };
+        if (!inner) pendingProps = forwarded;
+        return h(component, forwarded, { default: () => context.children });
+      };
+    },
+  });
+  asyncContextRenderers.set(component, renderer);
+  return renderer;
+}
+
 const text = (node: RootContent): string =>
   node.type === 'text' ? node.value : 'children' in node ? node.children.map(text).join('') : '';
 
@@ -141,29 +197,43 @@ export function renderTree(tree: Root, options: RenderOptions): VNodeChild[] {
   return convertTree(tree, options, true);
 }
 
-/** Per-instance cache for the engine's immutable, retained HAST blocks.
- * Custom components, slots and URL callbacks keep their every-render
- * semantics. Only the current frame is retained, so replacements/unmounts
- * cannot accumulate historical trees or VNodes. */
+// Vue may clone a mounted VNode with a dynamic default slot. A stable child prop
+// lets the patcher skip that subtree while its own reactive effects stay live.
+const Block = defineComponent({
+  name: 'MarkdownBlock',
+  props: { child: { type: Object as PropType<VNode>, required: true } },
+  setup: (props) => () => props.child,
+});
+
+function wrapBlock(child: VNodeChild): VNodeChild {
+  return isVNode(child) && child.key !== null ? h(Block, { key: child.key, child }) : child;
+}
+
+// Lookups through prototypes, descriptors or unresolved async wrappers can change
+// independently of the enumerable component references.
+function snapshotComponents(source: RenderOptions['customComponents']): MarkdownComponents | null {
+  const prototype = Object.getPrototypeOf(source);
+  if (prototype !== null && prototype !== Object.prototype) return null;
+  const snapshot: Record<string, Component> = Object.create(null);
+  for (const key of Reflect.ownKeys(source)) {
+    if (typeof key === 'string' && key.startsWith('__v_')) continue;
+    const descriptor = Object.getOwnPropertyDescriptor(source, key)!;
+    if (typeof key !== 'string' || !descriptor.enumerable || !('value' in descriptor)) return null;
+    const component = source[key]; // Read through the proxy to subscribe to in-place edits.
+    if (!component || (typeof component !== 'object' && typeof component !== 'function')) continue;
+    // Resolution lets the owning renderer start caching this override's blocks.
+    if ('__asyncResolved' in component && !resolvedOverrides.has(component) && !component.__asyncResolved) return null;
+    snapshot[key] = component;
+  }
+  return snapshot;
+}
+
 export function createTreeRenderer() {
+  const stabilize = createPropStabilizer<MarkdownComponents | null>('customComponents', sameEntries);
   let cache = new Map<RootContent, { index: number; child: VNodeChild }>();
   let previous: readonly unknown[] = [];
-  return (tree: Root, options: RenderOptions): VNodeChild[] => {
-    const componentPrototype = Object.getPrototypeOf(options.components);
-    if (
-      options.urlTransform !== defaultUrlTransform ||
-      Reflect.ownKeys(options.components).length > 0 ||
-      (componentPrototype !== null && componentPrototype !== Object.prototype) ||
-      Object.keys(options.slots).length > 0 ||
-      // The full transform removes raw nodes before assigning root keys.
-      // Converting isolated blocks would otherwise leave empty placeholders
-      // and shift the keys of positionless siblings.
-      tree.children.some((node) => node.type === 'raw')
-    ) {
-      cache.clear();
-      previous = [];
-      return renderTree(tree, options);
-    }
+
+  function renderBlocks(tree: Root, options: RenderOptions): VNodeChild[] {
     // Registry objects are mutable. Identity alone cannot validate resolved
     // destinations, numbering or occurrence counts after another chunk commits.
     const context = [
@@ -174,6 +244,7 @@ export function createTreeRenderer() {
       options.sanitizeSchema,
       options.streaming,
       options.metadata,
+      options.customComponents,
     ];
     if (context.length !== previous.length || context.some((value, i) => !Object.is(value, previous[i]))) {
       cache.clear();
@@ -187,15 +258,38 @@ export function createTreeRenderer() {
           ? hit
           : {
               index,
-              child: keyedChild(
-                convertTree({ type: 'root', children: [node] }, options, false)[0],
-                blockKey(node, index)
+              child: wrapBlock(
+                keyedChild(convertTree({ type: 'root', children: [node] }, options, false)[0], blockKey(node, index))
               ),
             };
       next.set(node, entry);
       return entry.child;
     });
     cache = next;
+    return children;
+  }
+
+  return (tree: Root, inputs: RenderOptions, blockMemo = true, footer?: Element | null): VNodeChild[] => {
+    const source = inputs.customComponents;
+    const components = stabilize(snapshotComponents(source), source);
+    const options = { ...inputs, customComponents: components ?? source };
+    let children;
+    if (
+      !blockMemo ||
+      !components ||
+      options.urlTransform !== defaultUrlTransform ||
+      Object.keys(options.slots).length ||
+      // Removing a raw root child changes the index keys of its siblings.
+      tree.children.some((node) => node.type === 'raw')
+    ) {
+      cache.clear();
+      previous = [];
+      children = renderTree(tree, options);
+      if (blockMemo) children = children.map(wrapBlock);
+    } else {
+      children = renderBlocks(tree, options);
+    }
+    if (footer) children.push(...renderTree({ type: 'root', children: [footer] }, options).map(wrapBlock));
     return children;
   };
 }
@@ -206,6 +300,15 @@ export function createTreeRenderer() {
  * in one paragraph would share a key. */
 function convertTree(tree: Root, options: RenderOptions, keyed: boolean): VNodeChild[] {
   const root = cloneHastForRender(tree);
+  if (options.registry && options.sym) {
+    // Raw HTML can swallow the local footer. The separately rendered aggregate is a root child.
+    visit(root, 'element', (node, index, parent) => {
+      if (parent?.type === 'element' && index !== undefined && isFootnoteSection(node)) {
+        parent.children.splice(index, 1);
+        return [SKIP, index];
+      }
+    });
+  }
   visit(
     root,
     buildTransform({
@@ -234,13 +337,16 @@ function convertTree(tree: Root, options: RenderOptions, keyed: boolean): VNodeC
     };
     const slot = options.slots[node.tagName];
     if (slot) return slot(context);
-    const component = options.components[node.tagName];
+    const component = options.customComponents[node.tagName];
     // Context props go only to components that declare them. An undeclared
     // prop is an attribute to Vue and falls through to the component's root
     // element: SSR would emit `streaming="true"` and `[object Object]` for
     // `node` and `metadata`.
-    if (component)
+    if (component && (typeof component === 'object' || typeof component === 'function')) {
+      if ('__asyncLoader' in component && typeof component.__asyncLoader === 'function')
+        return h(asyncContextRenderer(component as Component & AsyncOverride), { context });
       return h(component, { ...properties, ...contextProps(component, context) }, { default: () => children });
+    }
     // An image whose URL never finished: the generating chip while the
     // message streams, and once it has ended a plain `img` without a source,
     // which the browser presents like any image it could not load.

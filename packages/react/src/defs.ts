@@ -7,7 +7,7 @@
  * @module defs
  */
 
-import { ComponentType, CSSProperties, PropsWithChildren } from 'react';
+import { ComponentType, CSSProperties, PropsWithChildren, RefCallback } from 'react';
 import type { Components } from './components/markdown';
 
 /**
@@ -40,6 +40,12 @@ export type AIMarkdownColorScheme = 'light' | 'dark' | (string & {});
 
 /** Props accepted by a typography wrapper component. */
 export interface AIMarkdownTypographyProps extends PropsWithChildren {
+  /**
+   * Inside `<AIMarkdownDocuments>`, attach this ref to the element wrapping
+   * the content, or one preceding it. Keep that element mounted for the
+   * chunk’s lifetime. For portaled content, set `documentIndex` on every chunk.
+   */
+  ref?: RefCallback<Element> | undefined;
   /** Resolved CSS font-size value (e.g. `'14px'`, `'0.875rem'`). */
   fontSize: string;
   /** Active typography variant. */

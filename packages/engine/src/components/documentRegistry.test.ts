@@ -1,5 +1,5 @@
 import { describe, test, expect, vi } from 'vitest';
-import { createRegistry, type FootnoteDef, type Registry } from './documentRegistry';
+import { createRegistry, type ChunkAnchor, type FootnoteDef, type Registry } from './documentRegistry';
 
 // Compile-time guards that the exported `Registry` interface forbids direct
 // mutation of its structural fields AND forbids access to the internal
@@ -101,6 +101,146 @@ describe('documentIndex ordering (2026-08-19 review r2 P2-10)', () => {
     return Promise.resolve().then(() => {
       expect((r as unknown as { _chunkIndex: Map<symbol, number> })._chunkIndex.has(a)).toBe(false);
     });
+  });
+});
+
+// The interval spans the node and its descendants in document order.
+class TestAnchor implements ChunkAnchor {
+  isConnected = true;
+
+  constructor(
+    readonly start: number,
+    readonly end = start,
+    readonly root = 0
+  ) {}
+
+  compareDocumentPosition(other: TestAnchor): number {
+    if (this.root !== other.root) return 1 | 4 | 32;
+    if (other.start > this.start) return other.start <= this.end ? 16 | 4 : 4;
+    return this.start <= other.end ? 8 | 2 : 2;
+  }
+}
+
+describe('chunk anchor ordering', () => {
+  test.each([true, false])('out-of-order mounts with anchors = %s', (anchored) => {
+    const r = createRegistry();
+    const chunks = [3, 1, 4, 2].map((position) => {
+      const node = new TestAnchor(position);
+      return r.registerChunk(String(position), new Set(), new Set(), undefined, anchored ? () => node : undefined);
+    });
+    const [c, a, d, b] = chunks;
+    expect(r.chunkOrder).toEqual(anchored ? [a, b, c, d] : chunks);
+  });
+
+  test('in-order mounts compare only with their immediate predecessor', () => {
+    const r = createRegistry();
+    const nodes = [1, 2, 3, 4].map((position) => new TestAnchor(position));
+    const comparisons = nodes.map((node) => vi.spyOn(node, 'compareDocumentPosition'));
+    const chunks = nodes.map((node) => r.allocateSymbol(String(node.start), undefined, () => node));
+    expect(r.chunkOrder).toEqual(chunks);
+    expect(comparisons.map((compare) => compare.mock.calls.length)).toEqual([1, 1, 1, 0]);
+  });
+
+  test('ignores precedence bits between connected nodes in different roots', () => {
+    const r = createRegistry();
+    const late = r.allocateSymbol('late', undefined, () => new TestAnchor(3));
+    const foreign = r.allocateSymbol('foreign', undefined, () => new TestAnchor(1, 1, 1));
+    const early = r.allocateSymbol('early', undefined, () => new TestAnchor(2));
+    expect(r.chunkOrder).toEqual([early, late, foreign]);
+  });
+
+  test('missing and detached anchors append and are skipped when placing later mounts', () => {
+    const r = createRegistry();
+    const missing = r.allocateSymbol('missing', undefined, () => null);
+    const late = r.allocateSymbol('late', undefined, () => new TestAnchor(3));
+    const detachedNode = new TestAnchor(0);
+    detachedNode.isConnected = false;
+    const detached = r.allocateSymbol('detached', undefined, () => detachedNode);
+    const unknown = r.allocateSymbol('unknown', undefined, () => undefined);
+    expect(r.chunkOrder).toEqual([missing, late, detached, unknown]);
+
+    const early = r.allocateSymbol('early', undefined, () => new TestAnchor(1));
+    const middle = r.allocateSymbol('middle', undefined, () => new TestAnchor(2));
+    expect(r.chunkOrder).toEqual([missing, early, middle, late, detached, unknown]);
+  });
+
+  test.each([true, false])('container precedes its child with child mounted first = %s', (childFirst) => {
+    const r = createRegistry();
+    const parent = new TestAnchor(1, 3);
+    const child = new TestAnchor(2);
+    for (const node of childFirst ? [child, parent] : [parent, child]) {
+      r.allocateSymbol(node === parent ? 'parent' : 'child', undefined, () => node);
+    }
+    expect(r.chunkOrder.map((sym) => sym.description)).toEqual(['parent', 'child']);
+  });
+
+  test.each([true, false])('clearing an index uses the anchor, replaced on this call = %s', (replace) => {
+    const r = createRegistry();
+    const indexed = r.allocateSymbol('indexed', 0, () => new TestAnchor(4));
+    const moved = r.allocateSymbol('moved', 1, () => new TestAnchor(2));
+    const late = r.allocateSymbol('late', undefined, () => new TestAnchor(3));
+    const early = r.allocateSymbol('early', undefined, () => new TestAnchor(1));
+    expect(r.chunkOrder).toEqual([indexed, moved, early, late]);
+
+    r.allocateSymbol('moved', undefined, replace ? () => new TestAnchor(5) : undefined);
+    expect(r.chunkOrder).toEqual(replace ? [indexed, early, late, moved] : [indexed, early, moved, late]);
+  });
+
+  test('a live registration refreshes its getter without moving its slot', () => {
+    const r = createRegistry();
+    const a = r.allocateSymbol('a', undefined, () => new TestAnchor(2));
+    const b = r.allocateSymbol('b', undefined, () => new TestAnchor(3));
+    expect(r.allocateSymbol('b', undefined, () => new TestAnchor(0))).toBe(b);
+    expect(r.chunkOrder).toEqual([a, b]);
+    const c = r.allocateSymbol('c', undefined, () => new TestAnchor(1));
+    expect(r.chunkOrder).toEqual([a, b, c]);
+  });
+
+  test('reads the current node after an adapter replaces its root', () => {
+    const r = createRegistry();
+    let root = new TestAnchor(1);
+    const a = r.allocateSymbol('a', undefined, () => root);
+    root = new TestAnchor(3);
+    const b = r.allocateSymbol('b', undefined, () => new TestAnchor(2));
+    expect(r.chunkOrder).toEqual([b, a]);
+  });
+
+  test('same-tick remount keeps the slot and getter until final release', async () => {
+    const r = createRegistry();
+    const late = r.allocateSymbol('late', undefined, () => new TestAnchor(3));
+    const middle = r.allocateSymbol('middle', undefined, () => new TestAnchor(2));
+    r.releaseSymbol('middle');
+    expect(r.allocateSymbol('middle')).toBe(middle);
+    await Promise.resolve();
+    expect(r.chunkOrder).toEqual([middle, late]);
+    const early = r.allocateSymbol('early', undefined, () => new TestAnchor(1));
+    expect(r.chunkOrder).toEqual([early, middle, late]);
+
+    r.releaseSymbol('middle');
+    await Promise.resolve();
+    expect(r.chunkOrder).toEqual([early, late]);
+    expect(r._chunkAnchors.has(middle)).toBe(false);
+    const fresh = r.allocateSymbol('middle');
+    expect(r.chunkOrder).toEqual([early, late, fresh]);
+  });
+
+  test('a stale release lets the replacement entry clean up its own slot and getter', async () => {
+    const r = createRegistry();
+    const original = r.allocateSymbol('a', undefined, () => new TestAnchor(1));
+    r.releaseSymbol('a');
+    // The first cleanup removes the original before this runs. Its second
+    // cleanup will run after the replacement has scheduled its own release.
+    const replacement = Promise.resolve().then(() => {
+      const sym = r.registerChunk('a', new Set(['X']), new Set(), undefined, () => new TestAnchor(2));
+      r.releaseSymbol('a');
+      return sym;
+    });
+    expect(r.allocateSymbol('a')).toBe(original);
+    r.releaseSymbol('a');
+    expect(await replacement).not.toBe(original);
+    expect(r.chunkOrder).toEqual([]);
+    expect(r.labelSet.footnoteLabels.size).toBe(0);
+    expect(r._chunkAnchors.size).toBe(0);
   });
 });
 

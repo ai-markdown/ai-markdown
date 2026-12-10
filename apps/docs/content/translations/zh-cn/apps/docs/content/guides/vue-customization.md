@@ -1,6 +1,6 @@
 # Vue 自定义渲染与样式定制
 
-使用 `components` 注册可复用的元素渲染器，用具名插槽覆盖单个标签。
+使用 `customComponents` 注册可复用的元素渲染器，用具名插槽覆盖单个标签。
 
 <span id="start-with-the-wrapper"></span>
 
@@ -30,11 +30,11 @@ const AppLink = defineComponent({
   },
 });
 
-const components = { a: AppLink };
+const customComponents = { a: AppLink };
 
 export default defineComponent({
   setup() {
-    return () => h(AIMarkdown, { content: '[Read more](https://example.com)', components });
+    return () => h(AIMarkdown, { content: '[Read more](https://example.com)', customComponents });
   },
 });
 ```
@@ -70,7 +70,7 @@ export default defineComponent({
 });
 ```
 
-同名的元素插槽优先级高于 `components` 映射配置中的对应条目。`metadata` 是由应用程序掌控并直接透传给映射组件和元素插槽的数据；它不是从 Markdown 文本内容中解析出来的。
+同名的元素插槽优先级高于 `customComponents` 映射配置中的对应条目。`metadata` 是由应用程序掌控并直接透传给映射组件和元素插槽的数据；它不是从 Markdown 文本内容中解析出来的。
 
 <span id="keep-output-policy-explicit"></span>
 

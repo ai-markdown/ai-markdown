@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { act } from 'react';
+import { act, Activity } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 // Imported by package name, like the component itself, so both share one React context.
 import { AIMarkdown, AIMarkdownDocuments, createRemendPreprocessor } from '@ai-markdown/react';
@@ -83,6 +84,29 @@ test('renders the configured generating label and icon before loading the comple
   expect(scope.querySelector('.aimd-image')?.getAttribute('data-status')).toBe('ready');
 });
 
+test('an image streamed into a hidden Activity respects its link ancestor on reveal', async () => {
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  const render = (mode: 'visible' | 'hidden', content: string) =>
+    act(async () =>
+      root!.render(
+        <div role="link">
+          <Activity mode={mode}>
+            <AIMarkdown content={content} customComponents={{ img: MarkdownImage }} streaming />
+          </Activity>
+        </div>
+      )
+    );
+  await render('visible', '');
+  await render('hidden', images(1));
+  expect(container.querySelector('[role="link"] img')?.isConnected).toBe(true);
+  await render('visible', images(1));
+  await loadAll(container);
+  expect(container.querySelector('.aimd-image')?.getAttribute('data-status')).toBe('ready');
+  expect(container.querySelector('[role="link"] button.aimd-image-trigger:enabled')).toBeNull();
+});
+
 describe('image preview', () => {
   // Pins the host guard: the host must refresh while its selection is non-null, even when that
   // selection names another image after navigation. A guard of "selection is this element" fails here.
@@ -118,6 +142,44 @@ describe('preview dialog', () => {
     Object.defineProperty(event, 'pointerId', { value: 1 });
     return event;
   };
+
+  test('an Activity that hides the page takes the open preview away with it, and it opens again on return', async () => {
+    const onOpenChange = vi.fn();
+    const afterOpenChange = vi.fn();
+    const img = createMarkdownImage({ preview: { onOpenChange, afterOpenChange } });
+    const scope = (container = document.createElement('div'));
+    document.body.append(scope);
+    root = createRoot(scope);
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <AIMarkdown content={images(3)} customComponents={{ img }} />
+      </Activity>
+    );
+    await act(async () => root!.render(page('visible')));
+    await loadAll(scope);
+    await open(scope, 1);
+    expect(dialog()?.open).toBe(true);
+    await act(async () => (document.querySelector('.aimd-image-preview-switch-prev') as HTMLElement).click());
+    expect(counter()).toBe('1 / 3');
+    afterOpenChange.mockClear();
+    onOpenChange.mockClear();
+    const modal = dialog()!;
+    await act(async () => {
+      flushSync(() => root!.render(page('hidden')));
+      expect(modal.open).toBe(false);
+    });
+    expect(dialog()).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+    expect(document.documentElement.style.overflow).toBe('');
+    // Leaving the page is not the user closing the preview.
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(afterOpenChange).not.toHaveBeenCalled();
+    await act(async () => root!.render(page('visible')));
+    expect(dialog()).toBeNull();
+    await open(scope, 0);
+    expect(dialog()?.open).toBe(true);
+    expect(counter()).toBe('1 / 3');
+  });
 
   test('opens as a modal dialog on the image that was activated', async () => {
     const { container: scope } = await mount(images(3));

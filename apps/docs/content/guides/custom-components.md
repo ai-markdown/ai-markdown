@@ -1,6 +1,6 @@
 # React custom components
 
-React uses `customComponents` and React children. Vue uses `components` or named element slots with `MarkdownElementContext`. See the [Vue guide](../reference/vue.md#custom-vue-components-and-slots) and [package setup](getting-started.md).
+React uses `customComponents` and React children. Vue uses `customComponents` or named element slots with `MarkdownElementContext`. See the [Vue guide](../reference/vue.md#custom-vue-components-and-slots) and [package setup](getting-started.md).
 
 `customComponents` lets you replace the React renderer for an HTML element produced by the Markdown pipeline. Use it for links, images, tables, headings, task controls, and code blocks that need application behavior. The parser still owns Markdown syntax; your component receives the resulting element's attributes, React children, and an optional hast `node`.
 
@@ -195,7 +195,7 @@ function Parent({ content }) {
 
 ## Interaction with Mantine defaults
 
-`@ai-markdown/react-mantine` ships its own `customComponents.pre` that powers code highlighting, Mermaid, and JSON pretty-print. Caller-provided components are **merged on top** of the Mantine defaults — your overrides take precedence. A tag set to `undefined`, as in `{ pre: enabled ? MyPre : undefined }`, is not an override: its default stays. The same holds for `<AIMarkdown>` and for Vue's `components`:
+`@ai-markdown/react-mantine` ships its own `customComponents.pre` that powers code highlighting, Mermaid, and JSON pretty-print. Caller-provided components are **merged on top** of the Mantine defaults — your overrides take precedence. A tag set to `undefined`, as in `{ pre: enabled ? MyPre : undefined }`, is not an override: its default stays. The same holds for `<AIMarkdown>` and for Vue's `customComponents`:
 
 ```tsx
 // Mantine handles <pre>, you handle <a>:

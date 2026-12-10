@@ -18,7 +18,7 @@ const meta: Meta<PlaygroundArgs> = {
     showCursor: { control: 'boolean', description: 'Pass AIMarkdownStreamingCursor while streaming.' },
     preserveOrphanReferences: { control: 'boolean' },
     enginePlugins: { table: { disable: true } },
-    components: { table: { disable: true } },
+    customComponents: { table: { disable: true } },
     contentPreprocessors: { table: { disable: true } },
     urlTransform: { table: { disable: true } },
   },

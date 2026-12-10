@@ -22,4 +22,6 @@ If building a low-level wrapper around core, keep trees, registries and coordina
 
 Repository tests cover standalone hydration, document references and switching, customization, smooth waiting/drain and cursor behavior in Chromium, Firefox and WebKit. Bounded ownership/forced-GC checks are Chromium-specific. Packed consumers exercise ESM/CJS, declarations, CSS and server rendering outside the workspace.
 
-These checks do not establish Nuxt-specific packaging or KeepAlive/Suspense combinations. Those integrations need their own coverage before being treated as supported. See the [Vue verification reference](../reference/vue.md#verification-and-scope) for commands and the precise test scope.
+Vue supports `<KeepAlive>` and `<Suspense>`. A cached chunk leaves the document, giving up its footnote numbers, the shared footer and its smooth-stream turn. On activation it returns to its page position. A chunk already admitted to the stream resumes from its retained progress. A queued chunk still waits for admission. An async chunk under `<Suspense>` joins in page order when its branch resolves.
+
+Nuxt-specific packaging requires separate verification. See the [Vue verification reference](../reference/vue.md#verification-and-scope).
