@@ -6,7 +6,9 @@ import {
   computed,
   defineComponent,
   h,
+  KeepAlive,
   nextTick,
+  ref,
   shallowRef,
   type App,
   type ShallowRef,
@@ -176,4 +178,92 @@ test('native palette overrides win, dark defaults follow input, and cloned SVG r
   expect(svg.style.getPropertyValue('--pele-bg')).toBe('#242424');
   expect(svg.style.getPropertyValue('--pele-accent')).toBe('#abcdef');
   expect((svg.cloneNode(true) as SVGElement).style.getPropertyValue('--pele-fg')).toBe('#eeeeee');
+});
+
+test('KeepAlive: a render cut off by caching finishes on activation; a drawn diagram comes back without rendering', async () => {
+  const releases: Array<() => void> = [];
+  const render = vi.fn(
+    (_: string, code: string) =>
+      new Promise<{ svg: string }>((resolve) => releases.push(() => resolve({ svg: `<svg data-code="${code}"/>` })))
+  );
+  const load = async () => ({ kind: 'svg' as const, render });
+  const Diagram = defineComponent({
+    setup() {
+      const { state } = useDiagram(
+        computed(() => ({
+          code: 'A',
+          colorScheme: 'light' as const,
+          streaming: false,
+          active: true,
+          resetKey: 'k',
+          load,
+        }))
+      );
+      return () => h('section', [h('output', state.value.view.kind), h(DiagramViewport, { view: state.value.view })]);
+    },
+  });
+  const visible = ref(true);
+  const View = defineComponent({
+    setup: () => () => h(KeepAlive, null, [visible.value ? h(Diagram) : h('p', 'other')]),
+  });
+  host = document.createElement('div');
+  document.body.append(host);
+  app = createApp(View);
+  app.mount(host);
+  await tick();
+  expect(render).toHaveBeenCalledTimes(1);
+  // Cached while the first render is still running: its result is stale.
+  visible.value = false;
+  await tick();
+  releases.shift()!();
+  await tick();
+  visible.value = true;
+  await tick();
+  expect(render).toHaveBeenCalledTimes(2);
+  releases.shift()!();
+  await tick();
+  expect(host.querySelector('output')?.textContent).toBe('diagram');
+  // Cached and shown again with the diagram up: nothing renders, nothing flashes.
+  visible.value = false;
+  await tick();
+  visible.value = true;
+  await tick();
+  expect(render).toHaveBeenCalledTimes(2);
+  expect(host.querySelector('[data-code="A"]')).not.toBeNull();
+});
+
+test('unmounting disposes the session: a pending render publishes nothing and nothing retries', async () => {
+  let release!: () => void;
+  const render = vi.fn(
+    () => new Promise<{ svg: string }>((resolve) => (release = () => resolve({ svg: '<svg data-late="yes"/>' })))
+  );
+  const load = async () => ({ kind: 'svg' as const, render });
+  const shown = ref(true);
+  const Diagram = defineComponent({
+    setup() {
+      const { state } = useDiagram(
+        computed(() => ({
+          code: 'A',
+          colorScheme: 'light' as const,
+          streaming: false,
+          active: true,
+          resetKey: 'k',
+          load,
+        }))
+      );
+      return () => h(DiagramViewport, { view: state.value.view });
+    },
+  });
+  const View = defineComponent({ setup: () => () => (shown.value ? h(Diagram) : h('p', 'gone')) });
+  host = document.createElement('div');
+  document.body.append(host);
+  app = createApp(View);
+  app.mount(host);
+  await tick();
+  shown.value = false;
+  await tick();
+  release();
+  await tick();
+  expect(render).toHaveBeenCalledTimes(1);
+  expect(host.querySelector('[data-late]')).toBeNull();
 });

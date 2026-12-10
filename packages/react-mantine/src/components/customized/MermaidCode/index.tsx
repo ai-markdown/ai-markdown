@@ -99,11 +99,15 @@ const MantineAIMMermaidCode = memo(
       mermaidIntervalMs,
       mermaidEngine,
       mermaidFallback,
+      mermaidTheme,
+      mermaidLook,
       mermaidLabels: configuredLabels,
     } = useMantineCodeBlockOptions(props.options);
     const labels = resolveLabels(defaultMantineMermaidLabels, configuredLabels);
     const isDark = colorScheme === 'dark';
     const ref = useRef<HTMLDivElement>(null);
+    // Always laid out, unlike the diagram card (hidden until the first diagram): mermaid measures here.
+    const root = useRef<HTMLDivElement>(null);
     const { documentId } = useAIMarkdownDocument();
     const [showOriginalCode, setShowOriginalCode] = useState(false);
     const load = mermaidEngine || props.defaultEngine;
@@ -117,6 +121,9 @@ const MantineAIMMermaidCode = memo(
       intervalMs: mermaidIntervalMs,
       load,
       fallback: mermaidFallback !== false && load !== props.defaultEngine ? props.defaultEngine : undefined,
+      theme: mermaidTheme,
+      look: mermaidLook,
+      anchor: () => root.current,
     });
     const { view, loadFailed } = state;
 
@@ -132,7 +139,7 @@ const MantineAIMMermaidCode = memo(
     const showSourceFallback = showOriginalCode || view.kind !== 'diagram';
 
     return (
-      <>
+      <div ref={root}>
         {showSourceFallback && (
           <CodeHighlightTabs
             mb={15}
@@ -313,7 +320,7 @@ const MantineAIMMermaidCode = memo(
             <DiagramViewport className="aimd-diagram-viewport" view={view} />
           </div>
         </div>
-      </>
+      </div>
     );
   }
 );

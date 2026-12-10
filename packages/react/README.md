@@ -64,6 +64,7 @@ only for an identified unsupported type; `mermaidFallback: false` disables it.
 Engine-specific options belong to `createPeleLoader` / `createOndineLoader`.
 
 Use `components/code/independent` to supply an engine without importing Mermaid.
+`mermaidTheme` and `mermaidLook` set the theme and look of Mermaid diagrams.
 React/Vue expose `useDiagram` and `DiagramViewport` at `components/diagram`.
 Mantine's `independent` entry exports `createMantineAIMarkdown` for the same dependency isolation.
 See the [complete guide](../../apps/docs/content/guides/rich-components.md#mermaid-pele-and-ondine)

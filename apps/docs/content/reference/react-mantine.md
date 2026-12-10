@@ -57,7 +57,7 @@ yarn add @ai-markdown/react-mantine @ai-markdown/react
 The commands above add the integration and its React peer. For a new React application, also install the UI peers and KaTeX for the math example:
 
 ```bash
-pnpm add react@^19 react-dom@^19 @mantine/core@^9 @mantine/code-highlight@^9 highlight.js@^11.11.2 katex mermaid@^11.17.2
+pnpm add react@^19 react-dom@^19 @mantine/core@^9 @mantine/code-highlight@^9 highlight.js@^11.11.2 katex mermaid@^12.4.1
 ```
 
 Mantine builds on the React adapter, which stays a peer. It depends directly on `@ai-markdown/core` and `@ai-markdown/engine` for the code-block logic and types it shares with the other adapters; the package manager installs both. Vue applications use the [Vue adapter](vue.md); this integration provides React components only.
@@ -72,7 +72,7 @@ Mantine builds on the React adapter, which stays a peer. It depends directly on 
   "@mantine/core": "^9.0.0",
   "@mantine/code-highlight": "^9.0.0",
   "highlight.js": "^11.11.2",
-  "mermaid": "^11.17.2"
+  "mermaid": "^12.4.1"
 }
 ```
 
@@ -156,10 +156,12 @@ The `codeBlock` prop transports a partial behavior group. An absent or null grou
 | `expandNestedJson`          | `boolean`                              | `true`                              | While formatting, expand string values that contain JSON objects or arrays                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `highlightIntervalMs`       | `number`                               | `50`                                | Coalesce appended code display updates during streaming; zero displays every update                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `mermaidIntervalMs`         | `number`                               | `300`                               | Shortest time between two mermaid render attempts of one block while streaming; the final source renders once streaming ends; zero attempts every update                                                                                                                                                                                                                                                                                                                                               |
+| `mermaidTheme`              | `MermaidTheme`                         | `undefined`                         | Mermaid theme: a family (`redux-color`, `redux`, `neo`, `base`) that follows the color scheme, or `{ light, dark }` with a theme name or `{ theme, themeVariables }` per side. Unset keeps Mermaid's per-type themes, paired with dark ones in dark mode. Themes set through `mermaid.initialize` are not used. See [Mermaid theme and look](../guides/rich-components.md#mermaid-theme-and-look)                                                                                                      |
+| `mermaidLook`               | `MermaidLook`                          | `undefined`                         | Mermaid look: `classic`, `handDrawn` or `neo`. Unset keeps Mermaid's per-type looks. Looks set through `mermaid.initialize` are not used                                                                                                                                                                                                                                                                                                                                                               |
 | `labels`                    | `LabelsOption<MantineCodeBlockLabels>` | English                             | Text of the code block: a partial object, or a function returning one that is called on every render. See [text and translation](../guides/mantine-code-blocks.md#text-and-translation)                                                                                                                                                                                                                                                                                                                |
 | `mermaidLabels`             | `LabelsOption<MantineMermaidLabels>`   | English                             | Text of the Mermaid block, in the same form                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
-Explicit undefined fields retain their shipped defaults. Both intervals must be finite and non-negative; invalid values fall back to the defaults (50 ms and 300 ms). Do not assume that null is a supported value for individual fields merely because null at the group boundary counts as absent: no individual field accepts `null`.
+Explicit undefined fields retain their shipped defaults. Both intervals must be finite and non-negative; invalid values fall back to the defaults (50 ms and 300 ms). Do not assume that null is a supported value for individual fields merely because null at the group boundary counts as absent: no individual field accepts `null`. The `MermaidTheme` and `MermaidLook` types are exported from `@ai-markdown/react-mantine`, `@ai-markdown/react-mantine/components` and `@ai-markdown/core/components`.
 
 ### Example: Collapsed Code Blocks
 
@@ -275,7 +277,7 @@ See [Mermaid Diagrams](../guides/mantine-code-blocks.md#mermaid-diagrams) for th
 The resolved color scheme is forwarded to:
 
 - The core `<AIMarkdown>` for typography theming
-- Mermaid diagram rendering (dark / base theme selection)
+- Mermaid diagram rendering (the light or dark side of the Mermaid theme)
 - The extra-styles wrapper for color-aware CSS
 
 ## Custom Components

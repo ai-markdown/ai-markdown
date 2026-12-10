@@ -1,9 +1,10 @@
 // Generated from the built public declaration. Review changes before updating.
 import { CodeRendererInput, MantineMarkdownCodeBlockOptions, MarkdownCodeBlockProps } from "./codeFactory-chunk.js";
 import { MarkdownCodeBlock, createMarkdownCodeBlock } from "./code-chunk.js";
+import { MermaidLook, MermaidTheme, MermaidThemeName, MermaidThemeSide } from "@ai-markdown/core/components";
 import { ImageIconName, ImageIconProps, ImageLabels, MarkdownImage, MarkdownImageIcon, MarkdownImageOptions, MarkdownImagePreviewOptions, createMarkdownImage } from "@ai-markdown/react/components/image";
 import { MarkdownTable, MarkdownTableOptions, TableLabels, createMarkdownTable } from "@ai-markdown/react/components/table";
-export { type CodeRendererInput, type ImageIconName, type ImageIconProps, type ImageLabels, type MantineMarkdownCodeBlockOptions, MarkdownCodeBlock, type MarkdownCodeBlockProps, MarkdownImage, type MarkdownImageIcon, type MarkdownImageOptions, type MarkdownImagePreviewOptions, MarkdownTable, type MarkdownTableOptions, type TableLabels, createMarkdownCodeBlock, createMarkdownImage, createMarkdownTable };
+export { type CodeRendererInput, type ImageIconName, type ImageIconProps, type ImageLabels, type MantineMarkdownCodeBlockOptions, MarkdownCodeBlock, type MarkdownCodeBlockProps, MarkdownImage, type MarkdownImageIcon, type MarkdownImageOptions, type MarkdownImagePreviewOptions, MarkdownTable, type MarkdownTableOptions, type MermaidLook, type MermaidTheme, type MermaidThemeName, type MermaidThemeSide, type TableLabels, createMarkdownCodeBlock, createMarkdownImage, createMarkdownTable };
 
 // Relative declaration: dist/codeFactory-chunk.d.ts
 import { AIMarkdownMetadata } from "@ai-markdown/react";
@@ -58,6 +59,8 @@ export type ResolvedMantineCodeBlockOptions = {
     labels?: LabelsOption<MantineCodeBlockLabels> | undefined;
     mermaidLabels?: LabelsOption<MantineMermaidLabels> | undefined;
     mermaidEngine?: DiagramEngineLoader | false | undefined;
+    mermaidTheme?: CodeBlockOptions['mermaidTheme'];
+    mermaidLook?: CodeBlockOptions['mermaidLook'];
     highlighter?: CodeHighlightAdapter | undefined;
 };
 export declare const defaultMantineCodeBlockOptions: Readonly<MantineCodeBlockOptions>;

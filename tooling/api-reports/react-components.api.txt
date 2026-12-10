@@ -3,8 +3,8 @@ import { CodeBlockLabels, CodeBlockOptions, CodeRendererInput, LabelsOption, Mar
 import { DiagramLabels, MarkdownCodeBlock, MarkdownCodeBlockOptions, createMarkdownCodeBlock, preloadCodeAssets } from "../code-chunk.js";
 import { ImageIconName, ImageIconProps, ImageLabels, MarkdownImage, MarkdownImageIcon, MarkdownImageOptions, MarkdownImagePreviewOptions, MarkdownImageProps, createMarkdownImage } from "../image-chunk.js";
 import { MarkdownTable, MarkdownTableOptions, MarkdownTableProps, TableLabels, createMarkdownTable } from "./table.js";
-import { CodeHighlightAdapter, CodeHighlightRequest, CodeHighlightResult, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, createPierreHighlightAdapter, resolveCodeHighlightLanguage } from "@ai-markdown/core/components";
-export { type CodeBlockLabels, type CodeBlockOptions, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput, type DiagramLabels, type ImageIconName, type ImageIconProps, type ImageLabels, type LabelsOption, MarkdownCodeBlock, type MarkdownCodeBlockOptions, type MarkdownCodeBlockProps, MarkdownImage, type MarkdownImageIcon, type MarkdownImageOptions, type MarkdownImagePreviewOptions, type MarkdownImageProps, MarkdownTable, type MarkdownTableOptions, type MarkdownTableProps, type TableLabels, createMarkdownCodeBlock, createMarkdownImage, createMarkdownTable, createPierreHighlightAdapter, preloadCodeAssets, resolveCodeHighlightLanguage };
+import { CodeHighlightAdapter, CodeHighlightRequest, CodeHighlightResult, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, DiagramAnchor, MermaidLook, MermaidTheme, MermaidThemeName, MermaidThemeSide, createPierreHighlightAdapter, resolveCodeHighlightLanguage } from "@ai-markdown/core/components";
+export { type CodeBlockLabels, type CodeBlockOptions, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput, type DiagramAnchor, type DiagramLabels, type ImageIconName, type ImageIconProps, type ImageLabels, type LabelsOption, MarkdownCodeBlock, type MarkdownCodeBlockOptions, type MarkdownCodeBlockProps, MarkdownImage, type MarkdownImageIcon, type MarkdownImageOptions, type MarkdownImagePreviewOptions, type MarkdownImageProps, MarkdownTable, type MarkdownTableOptions, type MarkdownTableProps, type MermaidLook, type MermaidTheme, type MermaidThemeName, type MermaidThemeSide, type TableLabels, createMarkdownCodeBlock, createMarkdownImage, createMarkdownTable, createPierreHighlightAdapter, preloadCodeAssets, resolveCodeHighlightLanguage };
 
 // Relative declaration: dist/code-plain-chunk.d.ts
 import { ComponentProps, ComponentType, ReactNode } from "react";
@@ -31,7 +31,7 @@ export { type CodeBlockInput$1 as CodeBlockInput, type CodeBlockLabels, type Cod
 
 // Relative declaration: dist/code-chunk.d.ts
 import { MarkdownCodeBlockOptions as MarkdownCodeBlockOptions$1, MarkdownCodeBlockProps } from "./code-plain-chunk.js";
-import { CodeHighlightAdapter, CodeHighlightRequest, CodeHighlightResult, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, DiagramEngineLoader, DiagramEngineLoader as DiagramEngineLoader$1, DiagramLabels, DiagramLabels as DiagramLabels$1, LabelsOption, createOndineLoader, createPeleLoader, createPierreHighlightAdapter, resolveCodeHighlightLanguage as resolveCodeHighlightLanguage$1 } from "@ai-markdown/core/components";
+import { CodeHighlightAdapter, CodeHighlightRequest, CodeHighlightResult, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, DiagramEngineLoader, DiagramEngineLoader as DiagramEngineLoader$1, DiagramLabels, DiagramLabels as DiagramLabels$1, LabelsOption, MermaidLook, MermaidTheme, MermaidThemeName, MermaidThemeSide, createOndineLoader, createPeleLoader, createPierreHighlightAdapter, resolveCodeHighlightLanguage as resolveCodeHighlightLanguage$1 } from "@ai-markdown/core/components";
 export declare const loadMermaid: DiagramEngineLoader;
 export declare function preloadCodeAssets(load?: DiagramEngineLoader): Promise<void>;
 export interface MarkdownCodeBlockOptions extends MarkdownCodeBlockOptions$1 {
@@ -39,7 +39,7 @@ export interface MarkdownCodeBlockOptions extends MarkdownCodeBlockOptions$1 {
 }
 export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): ({ node, children, ...props }: MarkdownCodeBlockProps) => import("react").JSX.Element;
 export declare const MarkdownCodeBlock: ({ node, children, ...props }: MarkdownCodeBlockProps) => import("react").JSX.Element;
-export { type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type DiagramEngineLoader$1 as DiagramEngineLoader, type DiagramLabels$1 as DiagramLabels, createOndineLoader, createPeleLoader, createPierreHighlightAdapter, resolveCodeHighlightLanguage$1 as resolveCodeHighlightLanguage };
+export { type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type DiagramEngineLoader$1 as DiagramEngineLoader, type DiagramLabels$1 as DiagramLabels, type MermaidLook, type MermaidTheme, type MermaidThemeName, type MermaidThemeSide, createOndineLoader, createPeleLoader, createPierreHighlightAdapter, resolveCodeHighlightLanguage$1 as resolveCodeHighlightLanguage };
 
 // Relative declaration: dist/image-chunk.d.ts
 import { ComponentPropsWithoutRef, ComponentType, ReactNode } from "react";

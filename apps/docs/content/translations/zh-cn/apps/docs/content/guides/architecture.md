@@ -253,7 +253,7 @@ clobberPrefix = `${encodeURIComponent(shortenDocumentId(documentId))}-user-conte
 
 `@ai-markdown/react-mantine` 是一个轻量封装层，它：
 
-1. 提供 `codeBlock` 专属行为配置分组（`defaultExpanded`、`autoDetectUnknownLanguage`、`languageFormat`、`formatJson`、`expandNestedJson`、`highlightIntervalMs`、`mermaidIntervalMs`）——通过累加式 `AIMarkdownBehaviorsProvider` 注入，调用 `useMantineCodeBlockOptions()` 进行读取。
+1. 提供 `codeBlock` 专属行为配置分组（`defaultExpanded`、`autoDetectUnknownLanguage`、`languageFormat`、`formatJson`、`expandNestedJson`、`highlightIntervalMs`、`mermaidIntervalMs`、`mermaidTheme`、`mermaidLook`）——通过累加式 `AIMarkdownBehaviorsProvider` 注入，调用 `useMantineCodeBlockOptions()` 进行读取。
 2. 提供 `MantineAIMarkdownTypography`（内部封装了 Mantine 官方的 `<Typography>` 组件）。
 3. 提供 `MantineAIMDefaultExtraStyles`（用于承载基于 em 的 Mantine CSS 变量局部作用域覆盖）。
 4. 将 `customComponents.pre` 覆盖为 `MantineAIMPreCode`（集成 CodeHighlight 语法高亮、Mermaid 图表以及 JSON 美化）；开启 `autoDetectUnknownLanguage` 时，它借助 `@ai-markdown/code-language-detector` 识别未标注语言的代码块。

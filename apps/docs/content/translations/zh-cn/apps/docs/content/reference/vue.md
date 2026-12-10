@@ -13,7 +13,7 @@ Vue 与 React 适配器同步发布，共享引擎、核心包和样式包。
 - 支持现代浏览器，需具备 `ResizeObserver`、`MutationObserver`、`requestAnimationFrame` 与 Web Crypto 的 `getRandomValues`。不强制要求安全上下文（Secure Context）：适配器不依赖 `crypto.randomUUID`，因此普通 `http://` 域名亦可正常渲染。如果环境完全缺乏 Web Crypto，跨 chunk 占位凭据将降级为普通非保密唯一值，且开发构建中每个挂载的 chunk 会输出一条 `console.error`。浏览器验收测试覆盖了 Chromium、Firefox 与 WebKit；这并不表示每个浏览器及其每个版本都经过了验证。
 - `@ai-markdown/core` 与 `@ai-markdown/engine` 是常规依赖项，精确锁定为同一统一版本号，应用无需单独安装。Vue 本身作为对等依赖，在 ESM 与 CJS 产物中均作为外部依赖处理。
 - KaTeX 是可选对等依赖（`^0.16 || ^0.17 || ^0.18.2`）。导入其样式表时，请在应用中直接声明该依赖，不要依赖包管理器的依赖提升。
-- Mermaid 是可选对等依赖（`^11.17.2`）。注册默认的富代码块时请安装它，该代码块会渲染 Mermaid 图表。
+- Mermaid 是可选对等依赖（`^12.4.1`）。注册默认的富代码块时请安装它，该代码块会渲染 Mermaid 图表。
 
 安装稳定版本：
 

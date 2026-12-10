@@ -34,6 +34,36 @@ Verification counts are historical results reported for the corresponding candid
 - Listen for `smoothDrained` (`@smooth-drained`) or pass `onDrained` to either smooth composable to observe each reveal backlog draining. At runtime, `null` content renders empty and `null` preprocessors select no custom transforms.
 - Development builds warn about unstable configuration references, unsealed or duplicate engine plugins, malformed UTF-16 in a document ID, and queued streams blocked behind a predecessor with no reveal progress. See the [Vue reference](../reference/vue.md#component-props).
 
+**Mermaid 12 upgrade notes**
+
+- Upgrade Mermaid to `^12.4.1`, which requires Node 22.12 or later and Safari 17.4 or later. The `mermaid` peer of React, Vue and Mantine no longer accepts 11.
+- The theme and look of Markdown diagrams now come from the code block options. `theme`, `look`, `darkMode` and `themeVariables` set through `mermaid.initialize`, including per-type keys such as `flowchart.theme`, no longer apply to Markdown diagrams. Use `mermaidTheme` and `mermaidLook`. For custom colors, use the object form with `themeVariables`; on a dark side built on the `base` theme, set `darkMode: true` in `themeVariables`. To give a single diagram its own appearance, set it in that diagram's frontmatter.
+- Put the font in the top-level `fontFamily`. 3.8 kept `themeVariables.fontFamily`; it is no longer kept.
+- Other configuration, such as the font, `flowchart.curve`, `layout`, `maxTextSize` and `securityLevel: 'sandbox'`, is still set with `mermaid.initialize`. The exception is a layout setting equal to Mermaid's default, which is dropped: with a non-default global `layout`, a per-type `layout` set back to the default has no effect. Put it in that diagram's frontmatter `config.layout` instead.
+- An application that chose a non-default theme such as `forest` with `mermaid.initialize`: 3.8 kept that theme, and now it is overwritten before every Markdown diagram render, so the diagrams the application renders elsewhere also switch to the library's theme. If they need their own appearance, call `initialize` right before rendering them and queue them with the library through `mermaidRenderQueue`.
+- Code that calls `ensureMermaidInitialized` directly now passes an options object: `ensureMermaidInitialized(mermaid, { dark })`.
+- A custom `DiagramEngine` should pass the third argument of `render`, `container`, on to `mermaid.render`, for example `render(id, code, container?: Element) { return mermaid.render(id, code, container); }`. It still works without it, but the layout-shift fix does not apply. A wrapper around Mermaid should also pass `mermaidAPI` through unchanged: the library reads Mermaid's `getSiteConfig` and `defaultConfig` from it, and without both it keeps none of the configuration set with `mermaid.initialize`. It also calls `reset` to clear the directives a diagram's frontmatter leaves behind; without it, Mermaid is configured only after parsing.
+- Hosts that build their own UI with `createDiagramController` or `useDiagram` should pass `anchor`, the always-laid-out wrapper of the code block. Without it Mermaid measures on the body, and a Gantt chart's width and the label fonts may not match.
+
+**Mermaid 12 appearance changes**
+
+- Ten diagram types, including flowchart, sequence, class, state and ER, now default to the `redux-color` theme and the `neo` look, and some types default to the ELK layout. Gantt, pie, mindmap and the other types use Mermaid's global theme: `default` in light mode, where 3.8 wrote `base`, so their light colors change too; dark mode stays `dark`.
+- Mermaid 12.3 no longer accepts `[ ] ( ) { } |` in edge IDs. Rename them, for example `edge[1]` to `edge_1`.
+- Mermaid 12 removed `defaultRenderer` from `flowchart`, `class` and `state`; it is ignored when set. Use `layout`.
+- To restore **Mermaid 11's own appearance**, set `mermaidTheme: { light: 'default', dark: 'dark' }` and `mermaidLook: 'classic'`, and set the layout separately with `mermaid.initialize({ flowchart: { layout: 'dagre' }, class: { layout: 'dagre' }, state: { layout: 'dagre' }, er: { layout: 'dagre' }, requirement: { layout: 'dagre' } })`. Set the layout per diagram type: a global `layout: 'dagre'` also changes mindmaps, and ER and requirement diagrams read the global layout directly, so if they are left out they stay on ELK.
+- To restore **this library's 3.8 default colors**, set `mermaidTheme: 'base'` (`base` in light mode, `dark` in dark mode), with the same look and layout settings.
+
+**Mermaid theme and look options**
+
+- New code block options `mermaidTheme` and `mermaidLook` in React, Vue and Mantine. `mermaidTheme` takes a family (`redux-color`, `redux`, `neo`, `base`) that follows the color scheme, or `{ light, dark }` with a theme name or `{ theme, themeVariables }` per side. `mermaidLook` takes `classic`, `handDrawn` or `neo`. Precedence, highest first: the diagram's frontmatter or `%%{init}%%` directive, then these options, then Mermaid's per-type defaults. Without `mermaidTheme`, light mode keeps Mermaid 12's per-type themes and dark mode pairs them (`redux-color` with `redux-dark-color`, the others with `dark`). See [Mermaid theme and look](rich-components.md#mermaid-theme-and-look).
+- Core exports `openDiagramStage`, `mermaidAppearanceKey` and `resolveMermaidAppearance`, and the `DiagramAnchor`, `DiagramStage`, `MermaidTheme`, `MermaidThemeName`, `MermaidThemeSide`, `MermaidLook` and `MermaidAppearance` types. `DiagramRequest` and `DiagramInput` take `theme`, `look` and `anchor`; `ensureMermaidInitialized` writes the configuration on every call. React's and Vue's `/components` entries also export `DiagramAnchor`, `MermaidTheme`, `MermaidThemeName`, `MermaidThemeSide` and `MermaidLook`; Mantine's root and `/components` entries export the four appearance types.
+
+**Mermaid rendering fixes**
+
+- Rendering a diagram no longer adds a scrollbar to the page or shifts the content sideways. Mermaid measures in a zero-height layer inside the diagram's own element instead of a block appended to `document.body`.
+- With Mermaid 12's ELK layout, the temporary measuring block no longer flashes on the body.
+- When the corrective render at the end of a stream fails and the source then returns to the content that rendered before, the diagram no longer stays on the error view.
+
 ## 3.8.1 — Markdown keeps its wrapping inside chat bubbles
 
 ### 3.8.1

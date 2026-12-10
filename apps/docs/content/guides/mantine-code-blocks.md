@@ -114,7 +114,13 @@ Features:
 - Chart type label displayed in the header
 - Graceful fallback to source-code display on parse errors; the last successful render is preserved across transient parse failures during streaming
 
-`mermaid` is an optional peer of this package. Install `mermaid@^11.17.2` when you use the default entry or the Mermaid fallback; an application that uses only the independent entry with another engine can omit it.
+`mermaid` is an optional peer of this package. Install `mermaid@^12.4.1` when you use the default entry or the Mermaid fallback; an application that uses only the independent entry with another engine can omit it.
+
+The `codeBlock` options `mermaidTheme` and `mermaidLook` set the theme and look of these diagrams, as they do for the React and Vue code blocks. Themes and looks set through `mermaid.initialize` do not apply to Markdown diagrams; other Mermaid configuration still does. See [Mermaid theme and look](rich-components.md#mermaid-theme-and-look) for the values and their precedence.
+
+```tsx
+<MantineAIMarkdown content={content} codeBlock={{ mermaidTheme: 'redux', mermaidLook: 'classic' }} />
+```
 
 ## Text and translation
 

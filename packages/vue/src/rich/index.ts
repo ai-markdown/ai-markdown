@@ -7,6 +7,13 @@ export type {
   DiagramLabels,
   LabelsOption,
 } from './code';
+export type {
+  DiagramAnchor,
+  MermaidLook,
+  MermaidTheme,
+  MermaidThemeName,
+  MermaidThemeSide,
+} from '@ai-markdown/core/components';
 export { MarkdownImage, createMarkdownImage } from './image';
 export type {
   MarkdownImageOptions,

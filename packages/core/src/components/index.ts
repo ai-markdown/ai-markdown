@@ -28,8 +28,22 @@ export type { CodeFrame } from './codeFrame';
 export { prettyPrintJson } from './formatJson';
 export { createJsonCompletenessScanner, jsonLooksComplete } from './jsonCompleteness';
 export { mermaidRenderQueue } from './renderQueue';
-export { ensureMermaidInitialized, getMermaidMaxTextSize } from './mermaid';
-export type { MermaidInitTarget } from './mermaid';
+export {
+  ensureMermaidInitialized,
+  getMermaidMaxTextSize,
+  mermaidAppearanceKey,
+  resolveMermaidAppearance,
+} from './mermaid';
+export type {
+  MermaidInitTarget,
+  MermaidAppearance,
+  MermaidLook,
+  MermaidTheme,
+  MermaidThemeName,
+  MermaidThemeSide,
+} from './mermaid';
+export { openDiagramStage } from './diagramStage';
+export type { DiagramAnchor, DiagramStage } from './diagramStage';
 
 export interface CodeRendererInput {
   /** Raw accumulated source, including its trailing newline. */

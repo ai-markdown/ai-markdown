@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest';
-import { act, StrictMode } from 'react';
+import { act, Activity, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { useDiagram, DiagramViewport, type DiagramInput, type DiagramView } from './diagram';
@@ -138,4 +138,63 @@ test('native palette overrides win, dark defaults follow input, and cloned SVG r
   expect(svg.style.getPropertyValue('--pele-bg')).toBe('#242424');
   expect(svg.style.getPropertyValue('--pele-accent')).toBe('#abcdef');
   expect((svg.cloneNode(true) as SVGElement).style.getPropertyValue('--pele-fg')).toBe('#eeeeee');
+});
+
+test('Activity: hidden mid-render renders again when shown; a drawn diagram comes back without rendering', async () => {
+  const releases: Array<() => void> = [];
+  const render = vi.fn(
+    (_: string, code: string) =>
+      new Promise<{ svg: string }>((resolve) => releases.push(() => resolve({ svg: `<svg data-code="${code}"/>` })))
+  );
+  const value = input(async () => ({ kind: 'svg', render }));
+  const Host = ({ mode }: { mode: 'visible' | 'hidden' }) => (
+    <Activity mode={mode}>
+      <View value={value} />
+    </Activity>
+  );
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => root!.render(<Host mode="visible" />));
+  await settle();
+  expect(render).toHaveBeenCalledTimes(1);
+  await act(async () => root!.render(<Host mode="hidden" />));
+  releases.shift()!();
+  await settle();
+  await act(async () => root!.render(<Host mode="visible" />));
+  await settle();
+  expect(render).toHaveBeenCalledTimes(2);
+  releases.shift()!();
+  await settle();
+  expect(host.querySelector('output')?.textContent).toBe('diagram');
+  await act(async () => root!.render(<Host mode="hidden" />));
+  await act(async () => root!.render(<Host mode="visible" />));
+  await settle();
+  expect(render).toHaveBeenCalledTimes(2);
+  expect(host.querySelector('[data-code="A"]')).not.toBeNull();
+});
+
+test('a new theme object with the same content is the same request', async () => {
+  const render = vi.fn(async (_: string, code: string) => ({ svg: `<svg data-code="${code}"/>` }));
+  const load: DiagramInput['load'] = async () => ({ kind: 'svg', render });
+  const theme = () => ({ light: 'default' as const, dark: 'dark' as const });
+  await mount({ ...input(load), theme: theme() });
+  await settle();
+  // StrictMode replays the mount effects, so count from here.
+  const settled = render.mock.calls.length;
+  // Same tree as `mount`, so React updates rather than remounts.
+  const update = (value: DiagramInput) =>
+    act(async () =>
+      root!.render(
+        <StrictMode>
+          <View value={value} />
+        </StrictMode>
+      )
+    );
+  await update({ ...input(load), theme: theme() });
+  await settle();
+  expect(render).toHaveBeenCalledTimes(settled);
+  await update({ ...input(load), theme: theme(), look: 'classic' });
+  await settle();
+  expect(render).toHaveBeenCalledTimes(settled + 1);
 });

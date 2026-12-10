@@ -1,6 +1,12 @@
 import { expect, test, vi } from 'vitest';
 import { createOndineLoader, createPeleLoader } from './diagramEngines';
-import { createDiagramController, type DiagramState } from './diagram';
+import { createDiagramController, type DiagramEngine, type DiagramState, type SvgDiagramEngine } from './diagram';
+
+/** These loaders build SVG engines; narrowing the union keeps `render`'s third argument a boolean. */
+const svg = (engine: DiagramEngine | SvgDiagramEngine) => {
+  if (engine.kind !== 'svg') throw new Error('expected an SVG engine');
+  return engine;
+};
 
 const tick = async () => {
   for (let i = 0; i < 40; i++) await Promise.resolve();
@@ -15,7 +21,7 @@ test.each([createPeleLoader, createOndineLoader])('optional loader is lazy, shar
   const [a, b] = await Promise.all([load(), load()]);
   expect(a).toBe(b);
   expect(download).toHaveBeenCalledTimes(2);
-  await expect(a.render('unique-id', 'graph LR; A-->B', false)).resolves.toEqual({
+  await expect(svg(a).render('unique-id', 'graph LR; A-->B', false)).resolves.toEqual({
     svg: '<svg/>',
     diagramType: 'flowchart',
   });
@@ -53,7 +59,7 @@ test('native adapter options survive while IDs stay unique and limits are enforc
     svg: '<svg/>',
   }));
   const engine = await createPeleLoader(async () => ({ render }), { renderOptions: { fontSize: 20, limit: 12 } })();
-  await engine.render('owned-id', 'valid', false);
+  await svg(engine).render('owned-id', 'valid', false);
   expect(render).toHaveBeenCalledWith('valid', { fontSize: 20, limit: 12, idPrefix: 'owned-id' });
   expect(engine).toMatchObject({ maxTextSize: 12, palette: 'pele' });
 });

@@ -23,6 +23,15 @@ export interface CodeBlockOptions extends OptionalInput<CodeBlockPolicy> {
   mermaidEngine?: import('./diagram').DiagramEngineLoader | false | undefined;
   /** Standard entry only: fall back to Mermaid for a known unavailable type. Default true. */
   mermaidFallback?: boolean | undefined;
+  /**
+   * Mermaid theme. A family (`redux-color`, `redux`, `neo`, `base`) follows the
+   * color scheme; `{ light, dark }` names a theme, or a theme with
+   * `themeVariables`, per scheme. Omit to keep mermaid's per-type defaults, with
+   * dark mode paired. Themes set through `mermaid.initialize` are not used.
+   */
+  mermaidTheme?: import('./mermaid').MermaidTheme | undefined;
+  /** Mermaid look: `classic`, `handDrawn` or `neo`. Omit to keep mermaid's per-type defaults. */
+  mermaidLook?: import('./mermaid').MermaidLook | undefined;
   /** Text of the code block, as overrides of the English defaults. A function is called on every render. */
   labels?: LabelsOption<CodeBlockLabels> | undefined;
 }

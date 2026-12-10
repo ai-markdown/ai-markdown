@@ -1,6 +1,14 @@
 import { createCodeFrame, nextCodeFrame, type CodeFrame } from './codeFrame';
 import { mermaidRenderQueue } from './renderQueue';
-import { ensureMermaidInitialized, getMermaidMaxTextSize, type MermaidInitTarget } from './mermaid';
+import {
+  ensureMermaidInitialized,
+  getMermaidMaxTextSize,
+  mermaidAppearanceKey,
+  type MermaidInitTarget,
+  type MermaidLook,
+  type MermaidTheme,
+} from './mermaid';
+import { openDiagramStage, type DiagramAnchor } from './diagramStage';
 import { UnsupportedDiagramError, resolveDiagramInterval } from './diagramPolicy';
 import type { DiagramLabels } from './labels';
 import type { BivariantCallback } from './bivariantCallback';
@@ -17,9 +25,11 @@ export interface DiagramEngine extends MermaidInitTarget {
   kind?: 'mermaid' | undefined;
   /** Resolves truthy for a source that parses; rejects, or resolves falsy, for one that does not. */
   parse(code: string): Promise<unknown>;
+  /** `container` is where mermaid measures; pass it on to `mermaid.render` as its third argument. */
   render(
     id: string,
-    code: string
+    code: string,
+    container?: object
   ): Promise<{
     svg: string;
     diagramType?: string | undefined;
@@ -101,6 +111,12 @@ export interface DiagramRequest {
   active: boolean;
   /** Minimum time between attempts while streaming. Zero attempts every update. */
   interval: number;
+  /** Mermaid theme option. Ignored by SVG engines. */
+  theme?: MermaidTheme | undefined;
+  /** Mermaid look option. Ignored by SVG engines. */
+  look?: MermaidLook | undefined;
+  /** The element the diagram is shown in, where mermaid measures. Read when an attempt runs. */
+  anchor?: (() => DiagramAnchor | null | undefined) | undefined;
 }
 
 /** Longest error text published. A parse error is a few lines; anything longer is noise. */
@@ -152,7 +168,12 @@ const diagramId = () => `mermaid-${Date.now()}-${Math.random().toString(36).slic
  *
  * ## Always
  *
- * - An attempt whose source and theme match the diagram on screen is skipped.
+ * - An attempt whose source, color scheme and appearance (theme and look
+ *   options) match the diagram on screen is skipped. Only a diagram on screen
+ *   counts: after a corrective failure, returning to the earlier source renders.
+ * - Mermaid measures in a stage inside `anchor`, read when the attempt runs
+ *   (see `openDiagramStage`). If the stage left the page or was hidden while
+ *   mermaid measured, the result is dropped and the attempt runs once more.
  * - A source above the engine's `maxTextSize` is an error, not a render.
  * - A failed engine download is not a diagram error. It keeps the view, keeps a
  *   pending corrective pass, and is retried a bounded number of times.
@@ -177,12 +198,15 @@ export function createDiagramController(
   /** Armed when streaming ends; consumed by the next attempt that completes. */
   let needsCorrective = false;
   /** Inputs of the diagram on screen. */
-  let lastSuccess: { code: string; dark: boolean } | undefined;
+  let lastSuccess: { code: string; dark: boolean; appearance: string } | undefined;
+  /** Set when a measurement was lost and the attempt ran again; cleared by new inputs in `run` or a success. */
+  let stageRetried = false;
   let loadFailures = 0;
   /** Bumped to run again on unchanged inputs: a load retry, or `retry()`. */
   let nonce = 0;
   /** Inputs of the last run. A run with the same inputs does nothing. */
-  let ran: { code: string; dark: boolean; active: boolean; streaming: boolean; nonce: number } | undefined;
+  let ran:
+    { code: string; dark: boolean; appearance: string; active: boolean; streaming: boolean; nonce: number } | undefined;
   let epoch = 0;
   let disposed = false;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -206,8 +230,22 @@ export function createDiagramController(
     retryTimer = undefined;
   };
 
-  const attempt = async (code: string, dark: boolean, streaming: boolean, generation: number) => {
+  const attempt = async (
+    code: string,
+    dark: boolean,
+    appearance: { key: string; theme: MermaidTheme | undefined; look: MermaidLook | undefined },
+    streaming: boolean,
+    generation: number
+  ) => {
     const stale = () => generation !== epoch;
+    /** The stage of the last mermaid render left the page or was hidden: its sizes are zeros. */
+    let stageLost = false;
+    const retryLostStage = () => {
+      if (stageRetried) return;
+      stageRetried = true;
+      nonce++;
+      run();
+    };
     const loadFailedAttempt = () => {
       if (stale()) return;
       if (loadFailures < LOAD_RETRIES) {
@@ -234,16 +272,44 @@ export function createDiagramController(
     try {
       if (stale()) return;
       const render = async (target: DiagramEngine | SvgDiagramEngine) => {
-        if (target.kind !== 'svg') ensureMermaidInitialized(target, dark);
-        const maxTextSize = target.kind === 'svg' ? (target.maxTextSize ?? 50_000) : getMermaidMaxTextSize(target);
-        if (code.length > maxTextSize)
-          throw new DiagramFailure({ kind: 'error', reason: 'tooLarge', length: code.length, limit: maxTextSize });
-        reason = 'parse';
-        if (target.kind !== 'svg' && !(await target.parse(code)))
-          throw new DiagramFailure({ kind: 'error', reason: 'parse', message: '' });
-        reason = 'render';
-        if (stale()) return undefined;
-        return target.kind === 'svg' ? target.render(diagramId(), code, dark) : target.render(diagramId(), code);
+        stageLost = false;
+        if (target.kind === 'svg') {
+          const maxTextSize = target.maxTextSize ?? 50_000;
+          if (code.length > maxTextSize)
+            throw new DiagramFailure({ kind: 'error', reason: 'tooLarge', length: code.length, limit: maxTextSize });
+          if (stale()) return undefined;
+          return target.render(diagramId(), code, dark);
+        }
+        const write = () => ensureMermaidInitialized(target, { dark, theme: appearance.theme, look: appearance.look });
+        // The directives this diagram's frontmatter leaves in mermaid are cleared before the
+        // queue moves on, so the next task (ours or the host's) writes and parses without them.
+        const reset = target.mermaidAPI?.reset;
+        try {
+          // `parse` already derives theme variables: written before it too, so the previous
+          // diagram's colors cannot fail this one, and before the size check, which reads the
+          // limit this write puts in effect. Only with `reset`: without it, a leftover invalid
+          // directive would fail this write on every diagram, and `parse` clears it at its start.
+          if (reset) write();
+          const maxTextSize = getMermaidMaxTextSize(target);
+          if (code.length > maxTextSize)
+            throw new DiagramFailure({ kind: 'error', reason: 'tooLarge', length: code.length, limit: maxTextSize });
+          reason = 'parse';
+          if (!(await target.parse(code))) throw new DiagramFailure({ kind: 'error', reason: 'parse', message: '' });
+          reason = 'render';
+          if (stale()) return undefined;
+          // Written right before `render`: mermaid reads its config synchronously when
+          // its own queue is idle, so nothing can be written in between.
+          write();
+          // The one retry after a lost measurement goes to the body, which is never lost.
+          const stage = openDiagramStage(stageRetried ? null : request?.anchor?.());
+          try {
+            return await target.render(diagramId(), code, stage?.element);
+          } finally {
+            if (stage?.close()) stageLost = true;
+          }
+        } finally {
+          reset?.call(target.mermaidAPI);
+        }
       };
       let result;
       try {
@@ -263,7 +329,9 @@ export function createDiagramController(
       if (!result) return;
       const { svg, bindFunctions, diagramType } = result;
       if (stale()) return;
+      if (stageLost) return retryLostStage();
       loadFailures = 0;
+      stageRetried = false;
       // Keep only one rollback SVG, never a chain of closures retaining the entire stream.
       const previousView: DiagramView = view.kind === 'diagram' ? { ...view } : view;
       if (previousView.kind === 'diagram') {
@@ -275,7 +343,7 @@ export function createDiagramController(
       }
       const corrective = needsCorrective;
       needsCorrective = false;
-      lastSuccess = { code, dark };
+      lastSuccess = { code, dark, appearance: appearance.key };
       loadFailed = false;
       const nextView: Extract<DiagramView, { kind: 'diagram' }> = {
         kind: 'diagram',
@@ -293,6 +361,7 @@ export function createDiagramController(
       show(nextView);
     } catch (error) {
       if (stale()) return;
+      if (stageLost) return retryLostStage();
       // Expected while the source is still arriving. The corrective pass reports real errors.
       if (streaming) return;
       const failure: DiagramError =
@@ -309,18 +378,22 @@ export function createDiagramController(
 
   function run() {
     if (!request || !current || !shown) return;
-    const { dark, active, streaming, interval } = request;
+    const { dark, active, streaming, interval, theme, look } = request;
     const code = !streaming || interval === 0 || current.generation !== shown.generation ? request.code : shown.code;
+    const appearance = mermaidAppearanceKey(theme, look, dark);
     if (
       ran &&
       ran.code === code &&
       ran.dark === dark &&
+      ran.appearance === appearance &&
       ran.active === active &&
       ran.streaming === streaming &&
       ran.nonce === nonce
     )
       return;
-    ran = { code, dark, active, streaming, nonce };
+    // New input, not a forced rerun: a lost measurement may be retried once more.
+    if (!ran || ran.nonce === nonce) stageRetried = false;
+    ran = { code, dark, appearance, active, streaming, nonce };
     cancel();
     // Edges come before any early return: the first chunk of a new stream can arrive with an empty source.
     if (streaming && !previousStreaming) {
@@ -349,14 +422,22 @@ export function createDiagramController(
       return;
     }
     if (!active) return;
-    // The diagram on screen came from exactly this source and theme. That render
-    // is also the verdict a pending corrective pass was waiting for.
-    if (lastSuccess?.code === code && lastSuccess.dark === dark) {
+    // The diagram on screen came from exactly these inputs. That render is also the
+    // verdict a pending corrective pass was waiting for. After a corrective failure
+    // the error is on screen and `lastSuccess` still names the earlier diagram, so
+    // the view has to be a diagram too.
+    if (
+      view.kind === 'diagram' &&
+      lastSuccess?.code === code &&
+      lastSuccess.dark === dark &&
+      lastSuccess.appearance === appearance
+    ) {
       needsCorrective = false;
       return;
     }
     const generation = epoch;
-    void mermaidRenderQueue.enqueue(owner, () => attempt(code, dark, streaming, generation));
+    const inputs = { key: appearance, theme, look };
+    void mermaidRenderQueue.enqueue(owner, () => attempt(code, dark, inputs, streaming, generation));
   }
 
   return {

@@ -41,6 +41,9 @@ export type {
   ResolvedMantineCodeBlockOptions,
 } from './defs';
 
+/** Types of the `mermaidTheme` and `mermaidLook` options. */
+export type { MermaidLook, MermaidTheme, MermaidThemeName, MermaidThemeSide } from '@ai-markdown/core/components';
+
 /** The language names code blocks are handed to the highlighter in (`codeBlock.languageFormat`). */
 export { MantineLanguageFormat } from './defs';
 

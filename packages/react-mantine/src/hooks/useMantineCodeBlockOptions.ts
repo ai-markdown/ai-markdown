@@ -61,6 +61,8 @@ export function useMantineCodeBlockOptions(
     // No defaults here: each component merges its own label defaults at render time.
     resolved.highlighter = overrides?.highlighter ?? group?.highlighter;
     resolved.mermaidEngine = overrides?.mermaidEngine ?? group?.mermaidEngine;
+    resolved.mermaidTheme = overrides?.mermaidTheme ?? group?.mermaidTheme;
+    resolved.mermaidLook = overrides?.mermaidLook ?? group?.mermaidLook;
     resolved.labels = overrides?.labels ?? group?.labels;
     resolved.mermaidLabels = overrides?.mermaidLabels ?? group?.mermaidLabels;
     return resolved;

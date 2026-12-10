@@ -162,6 +162,8 @@ export type ResolvedMantineCodeBlockOptions = {
   labels?: LabelsOption<MantineCodeBlockLabels> | undefined;
   mermaidLabels?: LabelsOption<MantineMermaidLabels> | undefined;
   mermaidEngine?: DiagramEngineLoader | false | undefined;
+  mermaidTheme?: CodeBlockOptions['mermaidTheme'];
+  mermaidLook?: CodeBlockOptions['mermaidLook'];
   highlighter?: CodeHighlightAdapter | undefined;
 };
 

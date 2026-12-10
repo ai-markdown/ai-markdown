@@ -180,7 +180,7 @@
     "katex": "^0.16.0 || ^0.17.0 || ^0.18.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "mermaid": "^11.17.2",
+    "mermaid": "^12.4.1",
     "@ai-markdown/styles": "3.8.1"
   },
   "peerDependenciesMeta": {
@@ -233,7 +233,7 @@
     "unified": "^11.0.5",
     "vfile": "^6.0.3",
     "@ai-markdown/storybook-kit": "workspace:*",
-    "mermaid": "^11.17.2",
+    "mermaid": "^12.4.1",
     "@ai-markdown/styles": "workspace:*"
   }
 }

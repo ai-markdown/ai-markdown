@@ -11,7 +11,7 @@ Vue and React ship on the same release train and share the engine, core and styl
 - Modern browsers with `ResizeObserver`, `MutationObserver`, `requestAnimationFrame` and Web Crypto `getRandomValues`. A secure context is not required: the adapter does not use `crypto.randomUUID`, so plain `http://` origins render. Without Web Crypto at all the cross-chunk placeholder credential degrades to a unique but non-secret value and development builds log one `console.error` per mounted chunk. The browser acceptance suite runs Chromium, Firefox and WebKit; this is not a claim that every browser/version has been exercised.
 - `@ai-markdown/core` and `@ai-markdown/engine` are ordinary dependencies at the exact release-train version. Applications do not need to install them separately. Vue remains a peer and is external to both ESM and CJS output.
 - KaTeX is an optional peer (`^0.16 || ^0.17 || ^0.18.2`). Declare it directly when importing its stylesheet rather than depending on hoisting.
-- Mermaid is an optional peer (`^11.17.2`). Install it when you register the default rich code block, which renders Mermaid diagrams.
+- Mermaid is an optional peer (`^12.4.1`). Install it when you register the default rich code block, which renders Mermaid diagrams.
 
 Install the stable release:
 

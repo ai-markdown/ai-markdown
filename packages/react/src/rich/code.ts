@@ -10,7 +10,13 @@ export type {
   CodeBlockLabels,
   LabelsOption,
 } from './code-plain';
-export type { DiagramLabels } from '@ai-markdown/core/components';
+export type {
+  DiagramLabels,
+  MermaidLook,
+  MermaidTheme,
+  MermaidThemeName,
+  MermaidThemeSide,
+} from '@ai-markdown/core/components';
 export interface MarkdownCodeBlockOptions extends PlainCodeBlockOptions {
   /** Text of the built-in Mermaid renderer, as overrides of the English defaults. */
   diagramLabels?: LabelsOption<DiagramLabels> | undefined;

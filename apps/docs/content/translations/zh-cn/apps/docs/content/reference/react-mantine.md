@@ -65,7 +65,7 @@ yarn add @ai-markdown/react-mantine @ai-markdown/react
 上述命令安装集成包及其 React 对等依赖。若是全新的 React 应用，还需安装 UI 对等依赖以及数学公式所需的 KaTeX：
 
 ```bash
-pnpm add react@^19 react-dom@^19 @mantine/core@^9 @mantine/code-highlight@^9 highlight.js@^11.11.2 katex mermaid@^11.17.2
+pnpm add react@^19 react-dom@^19 @mantine/core@^9 @mantine/code-highlight@^9 highlight.js@^11.11.2 katex mermaid@^12.4.1
 ```
 
 Mantine 集成基于 React 适配器构建，React 适配器仍是对等依赖。它直接依赖 `@ai-markdown/core` 与 `@ai-markdown/engine`，以获得与其他适配器共用的代码块逻辑和类型；这两个包由包管理器自动安装。Vue 应用请参阅 [Vue 适配器参考](vue.md)；本包仅提供 React 组件。
@@ -82,7 +82,7 @@ Mantine 集成基于 React 适配器构建，React 适配器仍是对等依赖�
   "@mantine/core": "^9.0.0",
   "@mantine/code-highlight": "^9.0.0",
   "highlight.js": "^11.11.2",
-  "mermaid": "^11.17.2"
+  "mermaid": "^12.4.1"
 }
 ```
 
@@ -176,10 +176,12 @@ function StreamingChat({ content, isStreaming }: { content: string; isStreaming:
 | `expandNestedJson`          | `boolean`                              | `true`                              | 格式化时，将包含 JSON 对象或数组的字符串值展开                                                                                                                                                                                                                                                                                                                                          |
 | `highlightIntervalMs`       | `number`                               | `50`                                | 合并流式追加过程中的代码展示更新；设为 0 则每次更新立即刷新                                                                                                                                                                                                                                                                                                                             |
 | `mermaidIntervalMs`         | `number`                               | `300`                               | 流式期间同一代码块两次 Mermaid 渲染尝试之间的最短间隔；流结束后最终源码必定渲染一次；设为 0 则每次更新都尝试                                                                                                                                                                                                                                                                            |
+| `mermaidTheme`              | `MermaidTheme`                         | `undefined`                         | Mermaid 主题：跟随配色的主题系列（`redux-color`、`redux`、`neo`、`base`），或 `{ light, dark }`，每一边写主题名或 `{ theme, themeVariables }`。不设置时保留 Mermaid 按图表类型的主题，暗色下配对为对应的暗色主题。不使用通过 `mermaid.initialize` 设置的主题。见 [Mermaid 主题与画法](../guides/rich-components.md#mermaid-theme-and-look)                                              |
+| `mermaidLook`               | `MermaidLook`                          | `undefined`                         | Mermaid 画法：`classic`、`handDrawn` 或 `neo`。不设置时保留 Mermaid 按图表类型的画法。不使用通过 `mermaid.initialize` 设置的画法                                                                                                                                                                                                                                                        |
 | `labels`                    | `LabelsOption<MantineCodeBlockLabels>` | 英语                                | 代码块的文案：部分对象，或每次渲染都会调用的、返回部分对象的函数。见[文案与翻译](../guides/mantine-code-blocks.md#text-and-translation)                                                                                                                                                                                                                                                 |
 | `mermaidLabels`             | `LabelsOption<MantineMermaidLabels>`   | 英语                                | Mermaid 图表块的文案，形式相同                                                                                                                                                                                                                                                                                                                                                          |
 
-显式设为 undefined 的字段保留包默认值。两个间隔都必须为非负有限数字；非法数值自动回退为默认值（50 毫秒与 300 毫秒）。请勿因为组边界允许 null（视为未传）就假定单个具体字段也支持传入 null：没有任何单个字段接受 `null`。
+显式设为 undefined 的字段保留包默认值。两个间隔都必须为非负有限数字；非法数值自动回退为默认值（50 毫秒与 300 毫秒）。请勿因为组边界允许 null（视为未传）就假定单个具体字段也支持传入 null：没有任何单个字段接受 `null`。`MermaidTheme` 和 `MermaidLook` 类型从 `@ai-markdown/react-mantine`、`@ai-markdown/react-mantine/components` 和 `@ai-markdown/core/components` 导出。
 
 <span id="example-collapsed-code-blocks"></span>
 
@@ -304,7 +306,7 @@ function MyComponent() {
 解析出的配色方案将被透传给：
 
 - 核心 `<AIMarkdown>` 以供排版主题使用
-- Mermaid 图表渲染（用于选择 dark / base 主题）
+- Mermaid 图表渲染（选择 Mermaid 主题的亮色或暗色一边）
 - 额外样式包装器以应用适配色彩的 CSS 规则
 
 <span id="custom-components"></span>

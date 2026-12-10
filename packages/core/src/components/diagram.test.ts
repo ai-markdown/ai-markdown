@@ -31,13 +31,18 @@ const fakeEngine = (broken: (code: string) => string | null = () => null, maxTex
     maxTextSize,
   });
   const engine = {
-    initialize() {},
+    initialize: vi.fn((_config: Record<string, unknown>) => {}),
     parse: vi.fn((code: string) => {
       const reason = broken(code);
       return reason === null ? Promise.resolve(true) : Promise.reject(new Error(reason));
     }),
-    render: vi.fn(async (_: string, code: string) => ({ svg: code, diagramType: 'flowchart' })),
-    mermaidAPI: { getSiteConfig: config, getConfig: config },
+    render: vi.fn(
+      async (_: string, code: string, _container?: object): Promise<{ svg: string; diagramType?: string }> => ({
+        svg: code,
+        diagramType: 'flowchart',
+      })
+    ),
+    mermaidAPI: { getSiteConfig: config, getConfig: config, reset: vi.fn() },
   };
   return engine satisfies DiagramEngine;
 };
@@ -335,6 +340,318 @@ describe('engine download', () => {
     expect(load).toHaveBeenCalledTimes(5);
     expect(states.at(-1)).toEqual({ view: view(), loadFailed: false });
     expect(view()).toMatchObject({ kind: 'diagram', svg: BASE });
+    controller.dispose();
+  });
+});
+
+describe('appearance', () => {
+  test('the look alone, or an explicit default instead of the paired theme, renders again', async () => {
+    const engine = fakeEngine();
+    const { controller } = mount(engine);
+    controller.update(request(BASE));
+    await tick();
+    controller.update(request(BASE, { look: 'classic' }));
+    await tick();
+    controller.update(request(BASE, { look: 'classic', theme: { light: 'default', dark: 'dark' } }));
+    await tick();
+    expect(engine.render).toHaveBeenCalledTimes(3);
+    // A new object with the same content is the same appearance.
+    controller.update(request(BASE, { look: 'classic', theme: { light: 'default', dark: 'dark' } }));
+    await tick();
+    expect(engine.render).toHaveBeenCalledTimes(3);
+    controller.dispose();
+  });
+
+  test('mermaid is configured with the appearance before parse and again right before render', async () => {
+    const order: string[] = [];
+    const engine = fakeEngine();
+    engine.parse.mockImplementation(async () => (order.push('parse'), true));
+    engine.initialize.mockImplementation((config) => void order.push(`initialize ${String(config.theme)}`));
+    engine.render.mockImplementation(async (_: string, code: string) => (order.push('render'), { svg: code }));
+    engine.mermaidAPI.reset.mockImplementation(() => void order.push('reset'));
+    const { controller } = mount(engine);
+    controller.update(request(BASE, { dark: true, theme: 'neo' }));
+    await tick();
+    // ensureMermaidInitialized resets before each write; the last reset hands the queue on clean.
+    expect(order).toEqual(['reset', 'initialize neo-dark', 'parse', 'reset', 'initialize neo-dark', 'render', 'reset']);
+    controller.dispose();
+  });
+
+  test("a failed parse still clears the diagram's directives before the queue moves on", async () => {
+    const engine = fakeEngine(() => 'Parse error on line 1');
+    const { controller } = mount(engine);
+    controller.update(request(BASE));
+    await tick();
+    expect(engine.mermaidAPI.reset).toHaveBeenCalledTimes(2);
+    expect(engine.initialize).toHaveBeenCalledTimes(1);
+    controller.dispose();
+  });
+
+  test('without reset, mermaid is written only before render: parse clears what the last diagram left', async () => {
+    const order: string[] = [];
+    const engine = fakeEngine();
+    const { reset: _reset, ...api } = engine.mermaidAPI;
+    const bare = { ...engine, mermaidAPI: api };
+    engine.parse.mockImplementation(async () => (order.push('parse'), true));
+    engine.initialize.mockImplementation(() => void order.push('initialize'));
+    const { controller } = mount(bare);
+    controller.update(request(BASE));
+    await tick();
+    expect(order).toEqual(['parse', 'initialize']);
+    controller.dispose();
+  });
+
+  test('the size check reads the limit the write puts in effect', async () => {
+    let limit = 100;
+    const engine = fakeEngine();
+    engine.mermaidAPI.getSiteConfig = () => ({ securityLevel: 'strict', maxTextSize: limit }) as never;
+    engine.initialize.mockImplementation(() => void (limit = 12));
+    const { controller, view } = mount(engine);
+    controller.update(request(MORE));
+    await tick();
+    expect(view()).toEqual({ kind: 'error', reason: 'tooLarge', length: MORE.length, limit: 12 });
+    expect(engine.parse).not.toHaveBeenCalled();
+    controller.dispose();
+  });
+
+  test('after a corrective failure, returning to the earlier source renders it again', async () => {
+    const engine = fakeEngine((code) => (code === MORE ? 'Parse error on line 3' : null));
+    const { controller, view } = mount(engine);
+    controller.update(request(BASE, { streaming: true, interval: 0 }));
+    await tick();
+    controller.update(request(MORE));
+    await tick();
+    expect(view()?.kind).toBe('error');
+    controller.dispose();
+    controller.update(request(BASE));
+    await tick();
+    expect(view()).toMatchObject({ kind: 'diagram', svg: BASE });
+    controller.dispose();
+  });
+});
+
+describe('measurement stage', () => {
+  /** Just enough of a DOM for `openDiagramStage`: a body, and layers whose layout the test controls. */
+  const installDocument = () => {
+    const layers: { isConnected: boolean; rects: number; cssText: string }[] = [];
+    const createElement = () => {
+      const layer = { isConnected: false, rects: 0, cssText: '' };
+      layers.push(layer);
+      return {
+        get isConnected() {
+          return layer.isConnected;
+        },
+        style: {
+          get cssText() {
+            return layer.cssText;
+          },
+          set cssText(value: string) {
+            layer.cssText = value;
+          },
+        },
+        setAttribute() {},
+        getClientRects: () => ({ length: layer.rects }),
+        remove: () => void (layer.isConnected = false),
+        layer,
+      };
+    };
+    const attach = (node: { layer: { isConnected: boolean; rects: number } }) => {
+      node.layer.isConnected = true;
+      node.layer.rects = 1;
+    };
+    const doc = { createElement, body: { appendChild: attach }, documentElement: { clientWidth: 1024 } };
+    (globalThis as { document?: unknown }).document = doc;
+    /** A laid-out element in the page, 600px wide. */
+    const anchor = {
+      isConnected: true,
+      clientWidth: 600,
+      getClientRects: () => ({ length: 1 }),
+      getRootNode: () => doc,
+      appendChild: attach,
+    };
+    return { layers, anchor: () => anchor };
+  };
+  afterEach(() => {
+    delete (globalThis as { document?: unknown }).document;
+  });
+
+  test('render gets a dedicated layer, removed afterwards', async () => {
+    const { layers } = installDocument();
+    const engine = fakeEngine();
+    const { controller, view } = mount(engine);
+    controller.update(request(BASE));
+    await tick();
+    expect(engine.render.mock.calls[0][2]).toBeDefined();
+    expect(layers).toHaveLength(1);
+    expect(layers[0].cssText).toContain('position:fixed');
+    expect(layers[0].cssText).toContain('width:1024px');
+    expect(layers[0].isConnected).toBe(false);
+    expect(view()?.kind).toBe('diagram');
+    controller.dispose();
+  });
+
+  test('a layer in the anchor is used at its width', async () => {
+    const { layers, anchor } = installDocument();
+    const engine = fakeEngine();
+    const { controller } = mount(engine);
+    controller.update(request(BASE, { anchor }));
+    await tick();
+    expect(layers[0].cssText).toContain('position:absolute');
+    expect(layers[0].cssText).toContain('width:600px');
+    controller.dispose();
+  });
+
+  test('a layer in the body never counts as lost: it is already the fallback', async () => {
+    const { layers } = installDocument();
+    const engine = fakeEngine();
+    engine.render.mockImplementationOnce(async (_: string, code: string) => {
+      layers[0].rects = 0;
+      return { svg: code };
+    });
+    const { controller, view } = mount(engine);
+    controller.update(request(BASE));
+    await tick();
+    expect(engine.render).toHaveBeenCalledTimes(1);
+    expect(view()).toMatchObject({ kind: 'diagram', svg: BASE });
+    controller.dispose();
+  });
+
+  test('a layer hidden while mermaid measured drops the result and runs once more', async () => {
+    const { layers, anchor } = installDocument();
+    const engine = fakeEngine();
+    // The first render's layer is hidden mid-measurement, as `display:none` on an ancestor would.
+    engine.render.mockImplementationOnce(async (_: string, code: string) => {
+      layers[0].rects = 0;
+      return { svg: `lost ${code}`, diagramType: 'flowchart' };
+    });
+    const { controller, states, view } = mount(engine);
+    controller.update(request(BASE, { anchor }));
+    await tick();
+    expect(engine.render).toHaveBeenCalledTimes(2);
+    expect(states.some((state) => state.view.kind === 'diagram' && state.view.svg.startsWith('lost'))).toBe(false);
+    expect(view()).toMatchObject({ kind: 'diagram', svg: BASE });
+    controller.dispose();
+  });
+
+  test('the retry measures in the body, so a layer lost again cannot strand the diagram', async () => {
+    const { layers, anchor } = installDocument();
+    const engine = fakeEngine();
+    // Every layer is hidden mid-measurement; only one in the anchor can count as lost.
+    engine.render.mockImplementation(async (_: string, code: string) => {
+      layers.at(-1)!.rects = 0;
+      return { svg: code };
+    });
+    const { controller, view } = mount(engine);
+    controller.update(request(BASE, { anchor }));
+    await tick();
+    expect(engine.render).toHaveBeenCalledTimes(2);
+    expect(layers[1].cssText).toContain('position:fixed');
+    expect(view()).toMatchObject({ kind: 'diagram', svg: BASE });
+    // A success re-arms the anchor: the next input measures there again.
+    controller.update(request(MORE, { anchor }));
+    await tick();
+    expect(engine.render).toHaveBeenCalledTimes(4);
+    expect(layers[2].cssText).toContain('position:absolute');
+    expect(view()).toMatchObject({ kind: 'diagram', svg: MORE });
+    controller.dispose();
+  });
+
+  test('a lost measurement during the corrective pass is retried and still settles it', async () => {
+    const { layers, anchor } = installDocument();
+    const engine = fakeEngine((code) => (code === MORE ? 'Parse error on line 3' : null));
+    const { controller, view } = mount(engine);
+    controller.update(request(BASE, { streaming: true, interval: 0, anchor }));
+    await tick();
+    expect(view()?.kind).toBe('diagram');
+    // The final source renders, but its layer is hidden: dropped, retried in the body.
+    engine.render.mockImplementationOnce(async (_: string, code: string) => {
+      layers.at(-1)!.rects = 0;
+      return { svg: code };
+    });
+    const FINAL = 'graph TD;\nA-->B;\nB-->D;\n';
+    controller.update(request(FINAL, { anchor }));
+    await tick();
+    expect(view()).toMatchObject({ kind: 'diagram', svg: FINAL });
+    // The corrective obligation was spent by the retry: a later failure keeps the diagram.
+    controller.update(request(MORE, { anchor }));
+    await tick();
+    expect(view()).toMatchObject({ kind: 'diagram', svg: FINAL });
+    controller.dispose();
+  });
+
+  test('a corrective pass that is lost and then fails in the body still shows the error', async () => {
+    const { layers, anchor } = installDocument();
+    const engine = fakeEngine();
+    const { controller, view } = mount(engine);
+    controller.update(request(BASE, { streaming: true, interval: 0, anchor }));
+    await tick();
+    expect(view()?.kind).toBe('diagram');
+    engine.render
+      .mockImplementationOnce(async (_: string, code: string) => {
+        layers.at(-1)!.rects = 0;
+        return { svg: code };
+      })
+      .mockRejectedValueOnce(new Error('draw failed'));
+    controller.update(request(MORE, { anchor }));
+    await tick();
+    // The lost attempt did not spend the corrective obligation: the retry's failure is shown.
+    expect(view()).toEqual({ kind: 'error', reason: 'render', message: 'draw failed' });
+    controller.dispose();
+  });
+
+  test('the anchor is read when the attempt runs, not when it is queued', async () => {
+    const { layers, anchor } = installDocument();
+    let release!: () => void;
+    const engine = fakeEngine();
+    engine.render.mockImplementationOnce(
+      (_: string, code: string) => new Promise((resolve) => (release = () => resolve({ svg: code })))
+    );
+    const first = mount(engine);
+    const second = mount(engine);
+    first.controller.update(request(BASE));
+    await tick();
+    let current: typeof anchor | (() => null) = () => null;
+    second.controller.update(request(MORE, { anchor: () => current() }));
+    current = anchor;
+    release();
+    await tick();
+    expect(layers.at(-1)!.cssText).toContain('position:absolute');
+    first.controller.dispose();
+    second.controller.dispose();
+  });
+
+  test('a layer lost after dispose starts nothing', async () => {
+    const { layers, anchor } = installDocument();
+    let release!: () => void;
+    const engine = fakeEngine();
+    engine.render.mockImplementationOnce(
+      (_: string, code: string) =>
+        new Promise((resolve) => {
+          release = () => {
+            layers.at(-1)!.rects = 0;
+            resolve({ svg: code });
+          };
+        })
+    );
+    const { controller, states } = mount(engine);
+    controller.update(request(BASE, { anchor }));
+    await tick();
+    controller.dispose();
+    release();
+    await tick();
+    expect(engine.render).toHaveBeenCalledTimes(1);
+    expect(states).toEqual([]);
+  });
+
+  test('a draw-phase throw removes the layer and reports the error', async () => {
+    const { layers, anchor } = installDocument();
+    const engine = fakeEngine();
+    engine.render.mockRejectedValueOnce(new Error('draw failed'));
+    const { controller, view } = mount(engine);
+    controller.update(request(BASE, { anchor }));
+    await tick();
+    expect(layers[0].isConnected).toBe(false);
+    expect(view()).toEqual({ kind: 'error', reason: 'render', message: 'draw failed' });
     controller.dispose();
   });
 });

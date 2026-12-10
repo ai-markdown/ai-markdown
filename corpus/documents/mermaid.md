@@ -1,6 +1,6 @@
 # Mermaid corpus
 
-76 cases covering all 31 diagram types that mermaid registers,
+78 cases covering all 33 diagram types that mermaid registers,
 including a CJK group whose labels are Chinese, Japanese and Korean. Every one
 is parse-verified against the installed version; several of these types are
 beta and their grammar moves between minors.
@@ -679,6 +679,25 @@ wardley-beta
   Corpus -> KaTeX
 ```
 
+### agentflow-basic
+
+A corpus selection task passes its case to a validation tool.
+
+```mermaid
+agentflow LR
+  select(Select corpus case) --> check[[Validate diagram]]
+```
+
+### usecase-basic
+
+An association connects the reader actor to a streaming preview use case.
+
+```mermaid
+usecase-beta
+  actor reader(Reader)
+  reader --> preview(Preview streaming output)
+```
+
 ### info-basic
 
 The smallest registered diagram — a version banner.
@@ -1110,14 +1129,14 @@ kanban
 
 ### architecture-cjk
 
-CJK service and group labels, quoted — the bare form is rejected here too.
+Unquoted Chinese, Japanese and Korean labels on a group and its services.
 
 ```mermaid
 architecture-beta
-  group ws(cloud)["工作区"]
-  service corpus(database)["语料"] in ws
-  service engine(server)["エンジン"] in ws
-  service bench(server)["벤치마크"] in ws
+  group ws(cloud)[工作区]
+  service corpus(database)[语料] in ws
+  service engine(server)[エンジン] in ws
+  service bench(server)[벤치마크] in ws
   corpus:R --> L:engine
   corpus:B --> T:bench
 ```

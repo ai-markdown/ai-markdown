@@ -6,7 +6,7 @@
 
 ## React
 
-使用默认代码组件需要先安装 `mermaid@^11.17.2`，可选样式表需要安装 `@ai-markdown/styles`，然后注册三个 HTML 元素渲染器：
+使用默认代码组件需要先安装 `mermaid@^12.4.1`，可选样式表需要安装 `@ai-markdown/styles`，然后注册三个 HTML 元素渲染器：
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
@@ -64,7 +64,7 @@ Vue 从 `@ai-markdown/vue/components/code` 导出同名工厂，语言渲染器�
 
 渲染器接收 `code`、`language`、文档级 `streaming`、`colorScheme`、`active` 和不透明的 `resetKey`。追加源码保留组件实例，替换源码会切换代次。自定义异步渲染器需要在停用、代次变化和卸载时取消或使旧任务失效；组件渲染异常会回退源码，但自行启动的 Promise 仍需自行处理错误。`documentId` 变化时，自带的代码块也会开始新的代次，所以同一位置上的另一篇文档不会被当成追加。两篇文档的 id 和内容都完全相同时，请用不同的 Markdown key 重建生命周期。
 
-中性组件默认配置为 `defaultExpanded: true`、`autoDetectUnknownLanguage: true`、`highlightIntervalMs: 50`、`mermaidIntervalMs: 300`、`formatJson: false`、`expandNestedJson: false`。React 的优先级是工厂显式选项、既有 `codeBlock` 行为分组、默认值；分组传输仍按整组替换。两个框架的工厂都没有 `colorScheme` 选项：代码块从外层 `AIMarkdown` 读取配色。仅修改 CSS 不会自动改变 Mermaid 图表主题。
+中性组件默认配置为 `defaultExpanded: true`、`autoDetectUnknownLanguage: true`、`highlightIntervalMs: 50`、`mermaidIntervalMs: 300`、`formatJson: false`、`expandNestedJson: false`。`mermaidTheme` 和 `mermaidLook` 默认不设置，保留 Mermaid 按图表类型给出的外观，详见 [Mermaid 主题与画法](#mermaid-theme-and-look)。React 的优先级是工厂显式选项、既有 `codeBlock` 行为分组、默认值；分组传输仍按整组替换。两个框架的工厂都没有 `colorScheme` 选项：代码块从外层 `AIMarkdown` 读取配色。仅修改 CSS 不会自动改变 Mermaid 图表主题。
 
 没有标注语言的代码块在流式输出过程中就会检测语言。`streaming` 描述的是整个文档，并不表示某个围栏已经闭合，所以代码块的文本连续 300 毫秒没有变化时，就按已完成判定并显示语言，即使文档的其余部分还在输出。文本被替换后检测重新开始。
 
@@ -257,21 +257,22 @@ import '@ai-markdown/styles/components/table.css';
 
 `@ai-markdown/core/components` 包含 React、Vue 和 Mantine 组件共用的逻辑，不含任何框架或 DOM 类型。编写自定义语言渲染器、替换某个自带组件，或者为其他框架编写组件时，都可以使用它。`@ai-markdown/core` 因语言检测函数而依赖 `@ai-markdown/code-language-detector`。
 
-| 用途                       | 导出                                                                            |
-| -------------------------- | ------------------------------------------------------------------------------- |
-| 读取 `pre` 节点            | `extractCode`、`normalizeRenderers`                                             |
-| 区分追加和替换             | `extendsCode`                                                                   |
-| 编写代码块                 | `createCodeBlockSession`                                                        |
-| 对显示的代码节流           | `nextCodeFrame`、`createCodeFrame`                                              |
-| 检测未标注的语言           | `createCodeLanguageTracker`                                                     |
-| 格式化 JSON                | `createJsonCompletenessScanner`、`jsonLooksComplete`、`prettyPrintJson`         |
-| 渲染 Mermaid 图表          | `createDiagramController`                                                       |
-| 在内置图表之外调用 Mermaid | `mermaidRenderQueue`、`ensureMermaidInitialized`、`getMermaidMaxTextSize`       |
-| 导出表格                   | `projectTable`、`serializeTable`                                                |
-| 渲染图片状态               | `ImageStatus`、`isGeneratingImage`、`imageStatusIcon`、`imageStatusText`        |
-| 图片分组                   | `getImageGallery`                                                               |
-| 合并调用方的组件映射       | `omitUndefined`                                                                 |
-| 预览图片                   | `createImagePreviewController`、`imageTransformStyle`、`lockImagePreviewScroll` |
+| 用途                       | 导出                                                                                          |
+| -------------------------- | --------------------------------------------------------------------------------------------- |
+| 读取 `pre` 节点            | `extractCode`、`normalizeRenderers`                                                           |
+| 区分追加和替换             | `extendsCode`                                                                                 |
+| 编写代码块                 | `createCodeBlockSession`                                                                      |
+| 对显示的代码节流           | `nextCodeFrame`、`createCodeFrame`                                                            |
+| 检测未标注的语言           | `createCodeLanguageTracker`                                                                   |
+| 格式化 JSON                | `createJsonCompletenessScanner`、`jsonLooksComplete`、`prettyPrintJson`                       |
+| 渲染 Mermaid 图表          | `createDiagramController`                                                                     |
+| 在内置图表之外调用 Mermaid | `mermaidRenderQueue`、`ensureMermaidInitialized`、`getMermaidMaxTextSize`、`openDiagramStage` |
+| 比较 Mermaid 外观          | `mermaidAppearanceKey`、`resolveMermaidAppearance`                                            |
+| 导出表格                   | `projectTable`、`serializeTable`                                                              |
+| 渲染图片状态               | `ImageStatus`、`isGeneratingImage`、`imageStatusIcon`、`imageStatusText`                      |
+| 图片分组                   | `getImageGallery`                                                                             |
+| 合并调用方的组件映射       | `omitUndefined`                                                                               |
+| 预览图片                   | `createImagePreviewController`、`imageTransformStyle`、`lockImagePreviewScroll`               |
 
 图片适配器在渲染缩略图前调用 `isGeneratingImage(attrs)`。返回 true 时，读取消息的 `streaming` 状态。流式期间渲染生成中的胶囊，消息结束后渲染适配器用于加载失败的图片状态。两种情况都加上 `data-aimd-cursor="deny"`（`CURSOR_ENTRY_ATTRIBUTE`），让[流式光标](streaming-cursor.md#cursor-entry-for-your-own-elements-370)不会停在其文案之后。地址到达后开始加载图片。给胶囊加上 `aimd-image-generating` 类，并在适配器的样式表中引入 `@ai-markdown/styles/image-generating.css`，即可得到自带的外观。`@ai-markdown/styles/markdown.css`、`@ai-markdown/styles/components/image.css`（因而也包括 `components.css`） 和 Mantine 的 `styles.css` 已经包含它。
 
@@ -353,12 +354,14 @@ const controller = createDiagramController(
   }
 );
 
-controller.update({ code, dark, streaming, active, interval: 300 });
+controller.update({ code, dark, streaming, active, interval: 300, anchor: () => wrapper });
 controller.retry(); // 来自“重试”按钮
 controller.dispose(); // 卸载时
 ```
 
 `view.svg` 是 Mermaid 在 `strict` 或 `sandbox` 安全级别下的输出，应作为 HTML 插入。错误状态带有 `reason`，不带库自己写的句子：`tooLarge` 带 `length` 和 `limit`，`parse` 和 `render` 带 Mermaid 的 `message`（可能为空）。`diagramErrorText(view, labels)` 用你的文案把它变成文字，结果应作为文本节点插入。`active: false` 表示宿主正在显示别的内容，期间不进行渲染尝试。下载重试用尽后 `loadFailed` 为 true，`retry()` 会以新的重试次数重新开始。
+
+`anchor` 返回显示图表的元素，这个元素在图表隐藏或失败时也保持布局（这里是包住 `host` 的 `wrapper`）；每次渲染尝试时 Mermaid 在其中量算尺寸，不传时则在页面 body 顶部量算，甘特图的宽度和标签字体可能对不上。`theme` 和 `look` 的取值与 `mermaidTheme`、`mermaidLook` 相同。
 
 <span id="an-image-preview"></span>
 
@@ -425,21 +428,40 @@ Mermaid 只有一份全局配置和一个全局渲染器。如果页面在这些
 
 ```ts
 import mermaid from 'mermaid';
-import { ensureMermaidInitialized, getMermaidMaxTextSize, mermaidRenderQueue } from '@ai-markdown/core/components';
+import {
+  ensureMermaidInitialized,
+  getMermaidMaxTextSize,
+  mermaidRenderQueue,
+  openDiagramStage,
+} from '@ai-markdown/core/components';
 
 const owner = {}; // 每个图表实例一个
 await mermaidRenderQueue.enqueue(owner, async () => {
-  ensureMermaidInitialized(mermaid, dark);
+  ensureMermaidInitialized(mermaid, { dark });
   if (code.length > getMermaidMaxTextSize(mermaid)) throw new Error('Diagram source is too large.');
-  const { svg } = await mermaid.render(id, code);
-  draw(svg);
+  const render = async (anchor: Element | null) => {
+    const stage = openDiagramStage(anchor);
+    let result: { svg: string } | { error: unknown };
+    try {
+      result = await mermaid.render(id, code, stage?.element as Element | undefined);
+    } catch (error) {
+      result = { error };
+    }
+    if (stage?.close()) return undefined; // 渲染期间图层被隐藏：尺寸都是零，报错也作废
+    if ('error' in result) throw result.error;
+    return result.svg;
+  };
+  // `wrapper` 是显示图表的元素；唯一一次重试改在 body 上量算。
+  draw((await render(wrapper)) ?? (await render(null))!);
 });
 // 卸载时：
 mermaidRenderQueue.cancel(owner);
 ```
 
 - 队列一次只运行一个任务，每个 owner 最多保留一个等待中的任务。同一个 owner 再次入队会替换等待中的任务，被替换的那次调用不执行任务，直接完成。
-- `ensureMermaidInitialized` 保留应用传给 `mermaid.initialize` 的配置，把 `loose`、`antiscript` 或未设置的 `securityLevel` 提升为 `strict`，不改动 `sandbox`，并且只在应用没有选择主题时跟随明暗配色。没有需要修改的配置项时它什么也不做。
+- `ensureMermaidInitialized(mermaid, { dark, theme, look })` 每次调用都会先清掉上一张图留下的 directive，再写入 Mermaid 配置，所以请在队列中、紧挨着 `mermaid.render` 之前调用。它保留应用传给 `mermaid.initialize` 的配置项，外观相关的除外（`theme`、`look`、`darkMode`、`themeVariables`，以及各图表分节下的 `theme` 或 `look`）；把 `loose`、`antiscript` 或未设置的 `securityLevel` 提升为 `strict`，不改动 `sandbox`。主题和画法取自它的 `theme` 和 `look` 选项，取值与 `mermaidTheme`、`mermaidLook` 相同；省略时按 [Mermaid 主题与画法](#mermaid-theme-and-look) 中的规则处理。
+- `openDiagramStage(anchor)` 在 `anchor` 内打开一个隐藏、高度为零的图层，供 Mermaid 量算尺寸。把它的 `element` 作为 `mermaid.render` 的第三个参数传入：不传容器时，Mermaid 会在 `document.body` 末尾追加一个块来量算，可能让页面溢出、内容左右移动。锚点缺失、已脱离文档、被隐藏、宽度为零，或位于 shadow root 或另一个文档中时，图层改为开在全局文档的 body 顶部；没有 DOM 时函数返回 `undefined`。`close()` 移除图层。锚点内的图层如果在渲染期间离开了页面或被隐藏，`close()` 返回 true，此时量出的尺寸都是零，应当重新渲染一次。开在 body 上的图层本身就是兜底，永远不会返回 true。
+- `mermaidAppearanceKey(theme, look, dark)` 返回一个字符串，只在实际写入的外观或明暗变化时才变化，因此选项每次渲染都重新创建时，可以单独用它作为 memo 的键。`resolveMermaidAppearance` 返回外观本身。
 - `getMermaidMaxTextSize` 返回实际生效的 `maxTextSize`。渲染前请先检查：超过上限时 `mermaid.render` 会返回一张占位图，不会抛出错误。
 - 队列属于一份 `@ai-markdown/core`。只有打包器把组件和应用解析到同一份 core 时，它才能让两边的工作串行执行。
 
@@ -598,6 +620,7 @@ const CodeBlock = createMarkdownCodeBlock({
 - `mermaidFallback` 在普通入口中默认为 `true`。只有**已识别出类型、但该类型不可用的图表**才会尝试 Mermaid。未知或不完整的前缀、语法错误、超出上限、下载错误和内部异常都不会触发回退。库不维护图表支持表，也没有多引擎的重试链。
 - 引擎专用的参数留在各自的适配器里，不会传给回退引擎。
 - 加载器在渲染之外创建一次。它们共用成功的导入；失败的导入可以重试。需要在多次渲染尝试之间共用初始化时，用 `createCachedDiagramLoader` 包装自定义加载器。`preloadCodeAssets(loader)` 只加载，不渲染，也不改变主题。Mantine 旧有的 `preloadMantineCodeAssets` 仍会吞掉加载失败。
+- 自定义的 Mermaid `DiagramEngine` 的 `render` 会收到第三个参数 `container`。请把它原样作为 `mermaid.render` 的第三个参数传下去，例如 `render(id, code, container) { return mermaid.render(id, code, container as Element | undefined); }`。不传也能工作，但 Mermaid 会在 `document.body` 末尾量算。包装 Mermaid 的引擎还要把 `mermaidAPI` 原样转发，本库要从中读取 `getSiteConfig` 和 `defaultConfig`，缺任何一个都不会保留 `mermaid.initialize` 设置的配置。本库还会调用其中的 `reset`，清掉图表 frontmatter 留下的 directive；没有它时，只在解析之后才写入 Mermaid 配置。
 
 使用 Ondine 时，WASM 的部署由应用负责：
 
@@ -646,9 +669,12 @@ const { state, retry } = useDiagram({
   resetKey,
   intervalMs: 300,
   load: pele,
+  anchor: () => wrapper.current,
 });
-// 自行渲染状态/重试 UI 和 <DiagramViewport view={state.view} />。
+// 在 `wrapper` 中自行渲染状态/重试 UI 和 <DiagramViewport view={state.view} />。
 ```
+
+`anchor` 返回包住视口、在图表隐藏时也保持布局的元素，Mermaid 在其中量算尺寸。不传时 Mermaid 在页面 body 顶部量算，甘特图的宽度和标签字体可能对不上。`theme` 和 `look` 的取值与 `mermaidTheme`、`mermaidLook` 相同。
 
 Vue 从它的 `components/diagram` 入口导出对应的组合式函数和视口。这个组合式函数接受一个 computed 输入，返回 computed 的 `state` 和 `retry`。
 
@@ -656,11 +682,53 @@ Vue 从它的 `components/diagram` 入口导出对应的组合式函数和视口
 
 视口拥有它的子 SVG，外层容器归应用所有。替换或卸载时，如果绑定返回了清理函数，会先运行它，再移除内容。原有的无返回值绑定仍然有效。绑定抛出异常时，会清除不完整的标记，并通过控制器报告图表失败，流式期间的失败策略保持不变。
 
+<span id="mermaid-theme-and-look"></span>
+
+### Mermaid 主题与画法
+
+`mermaidTheme` 和 `mermaidLook` 决定 Mermaid 图表的外观。在 React 或 Vue 中传给 `createMarkdownCodeBlock`，或者放进 React 的 `codeBlock` 行为分组；Mantine 则放进 `codeBlock` 分组或传给它的代码块工厂。Pele 和 Ondine 忽略这两个选项。
+
+```tsx
+const CodeBlock = createMarkdownCodeBlock({ mermaidTheme: 'neo', mermaidLook: 'classic' });
+```
+
+`mermaidTheme` 可以写主题系列，亮暗跟随配色：
+
+| 系列          | 亮色          | 暗色               |
+| ------------- | ------------- | ------------------ |
+| `redux-color` | `redux-color` | `redux-dark-color` |
+| `redux`       | `redux`       | `redux-dark`       |
+| `neo`         | `neo`         | `neo-dark`         |
+| `base`        | `base`        | `dark`             |
+
+也可以写 `{ light, dark }`，分别指定亮、暗两边。每一边写主题名（`default`、`base`、`dark`、`forest`、`neutral`、`neo`、`neo-dark`、`redux`、`redux-dark`、`redux-color`、`redux-dark-color`），或者写 `{ theme, themeVariables }` 自定义配色：
+
+```ts
+const mermaidTheme = {
+  light: { theme: 'base', themeVariables: { primaryColor: '#e8f0fe' } },
+  dark: { theme: 'base', themeVariables: { darkMode: true, primaryColor: '#1e3a5f' } },
+} as const;
+```
+
+`base` 主题计算派生色时只读 `themeVariables.darkMode`，所以基于 `base` 的暗色一边需要写 `darkMode: true`，否则节点文字是 `#333`，在暗底上很难看清。`mermaidTheme` 解析为 `dark` 时，边标签背景改用 `#444444`：在 Mermaid 自带的 `#585858` 上，标签文字的对比度不到 4.5:1。想用别的颜色，在 `themeVariables` 里设 `edgeLabelBackground`。不认识的主题名按未设置处理。
+
+`mermaidLook` 可选 `classic`、`handDrawn` 或 `neo`，亮暗两种配色下都原样写入。两个选项里都有 `neo`：作为主题它是一套配色，作为画法它是一种绘制风格。
+
+- 不设置 `mermaidTheme` 时，亮色下保留 Mermaid 12 按图表类型的默认值：flowchart、sequence、class、state、ER、requirement、usecase、venn、swimlane 和 agentflow 图使用 `redux-color`，其余使用 `default`。暗色下 `redux-color` 配对为 `redux-dark-color`，其余类型使用 `dark`。
+- 设置了 `mermaidTheme` 时，它的主题作用于所有图表类型。`mermaidLook` 同样为所有类型设置同一种画法；不设置时，各类型保留 Mermaid 的默认画法。
+- 两个选项分开结算。只设置 `mermaidLook: 'classic'` 时，暗色下的流程图仍使用 `redux-dark-color`。
+- 优先级从高到低：图表自身的 frontmatter 或 `%%{init}%%` 指令，然后是 `mermaidTheme` / `mermaidLook`，最后是 Mermaid 按图表类型的默认值。被 Mermaid `secure` 列表锁定的配置项不能在图表里设置。
+- 修改任一选项或配色都会重新渲染图表。内容相同的新对象不会。
+
+通过 `mermaid.initialize` 设置的 `theme`、`look`、`darkMode` 和 `themeVariables`，包括 `flowchart.theme` 这样按类型设置的键，不作用于 Markdown 中的图表。请改用 `mermaidTheme` 和 `mermaidLook`，只想调整某一张图时写在那张图的 frontmatter 里。字体请写在顶层 `fontFamily`，`themeVariables.fontFamily` 不会保留。其他配置仍来自 `mermaid.initialize`：`fontFamily`、`flowchart.curve`、`layout`、`maxTextSize`、`securityLevel: 'sandbox'` 等。值等于 Mermaid 默认值的布局设置会被丢掉，所以在非默认的全局 `layout` 下，把某类图的 `layout` 单独设回默认值不会生效；请改写在那张图 frontmatter 的 `config.layout` 里。
+
+打包器把组件和应用解析到同一份 `mermaid` 时，两者共用这个模块。组件在每次渲染前写入 Mermaid 的主题、画法和安全设置。因此，应用如果用 `mermaid.initialize` 选了自己的主题（如 `forest`），它在别处渲染的图表也会换成组件的主题。要保留自己的外观，应用需要在自己的每次渲染之前调用 `initialize`，并通过 `mermaidRenderQueue` 排队，见 [自己调用 Mermaid](#calling-mermaid-yourself)。
+
 <span id="theme-and-support-boundaries"></span>
 
 ### 主题与支持范围
 
-Mermaid 保留原有的安全初始化和对宿主主题的保护。Pele/Ondine 在视口中得到基本的明暗调色板；SVG 或其祖先元素上设置了原生的 `--pele-*` / `--ondine-*` 变量时，以这些变量为准。Mantine 在单独的窗口中打开 SVG 时，解析后的调色板值会随 SVG 一起带过去。主题变化会重新应用调色板；安装之后仅由外部 CSS 引起的变化可能需要重新渲染。字体变化可能需要重新计算布局，不只是替换 CSS。
+Mermaid 保持 `strict` 或 `sandbox` 安全级别，主题和画法取自上面的选项。Pele/Ondine 在视口中得到基本的明暗调色板；SVG 或其祖先元素上设置了原生的 `--pele-*` / `--ondine-*` 变量时，以这些变量为准。Mantine 在单独的窗口中打开 SVG 时，解析后的调色板值会随 SVG 一起带过去。主题变化会重新应用调色板；安装之后仅由外部 CSS 引起的变化可能需要重新渲染。字体变化可能需要重新计算布局，不只是替换 CSS。
 
 三个引擎的布局和语法细节各不相同。这套集成使用它们的 SVG 渲染器，不使用 Pele 的 mount/zoom API，也不使用 Ondine 的构建时编译器。它不在 SSR 期间渲染 SVG，也不启用 JavaScript 点击回调。不保证各引擎的图表外观完全一致，也不保证功能完全对等。
 
