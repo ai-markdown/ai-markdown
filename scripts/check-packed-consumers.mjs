@@ -193,6 +193,21 @@ const exactOptional =
 // types say so from the release that added `OptionalInput`; earlier tarballs
 // declared them `foo?: T` and cannot change.
 // The working tree is always checked.
+// The Mermaid option types are importable from every entry that takes the
+// options. They were added after 3.8.1, so an audit of an earlier release skips them.
+const hasMermaidOptions =
+  !releaseTag || manifestFor('react').version.localeCompare('3.8.1', undefined, { numeric: true }) > 0;
+const mermaidTypes = `
+import type { MermaidTheme as ReactMermaidTheme, MermaidLook as ReactMermaidLook, DiagramAnchor as ReactDiagramAnchor } from '@ai-markdown/react/components';
+import type { MermaidTheme as VueMermaidTheme, DiagramAnchor as VueDiagramAnchor } from '@ai-markdown/vue/components';
+import type { MermaidTheme as MantineMermaidTheme, MermaidLook as MantineMermaidLook } from '@ai-markdown/react-mantine';
+import type { MermaidThemeSide as MantineMermaidThemeSide } from '@ai-markdown/react-mantine/components';
+const mermaidSide: MantineMermaidThemeSide = { theme: 'base', themeVariables: { darkMode: true } };
+const mermaidTheme: ReactMermaidTheme & VueMermaidTheme & MantineMermaidTheme = { light: 'default', dark: mermaidSide };
+const mermaidLook: ReactMermaidLook & MantineMermaidLook = 'classic';
+const mermaidAnchors: [ReactDiagramAnchor, VueDiagramAnchor] | undefined = undefined;
+void [mermaidTheme, mermaidLook, mermaidAnchors];
+`;
 const acceptsUndefined =
   !releaseTag ||
   (exactOptional &&
@@ -277,16 +292,6 @@ const latexOptions: AcceptsUndefined<NonNullable<Parameters<typeof createIncreme
 const pierreOptions: AcceptsUndefined<Parameters<typeof createPierreHighlightAdapter>[0]> = true;
 const diagramOptions: AcceptsUndefined<NonNullable<Parameters<typeof createPeleLoader>[1]>> = true;
 void [previewOptions, mantineOptions, advanceOptions, freezeOptions, referenceInput, latexOptions, pierreOptions, diagramOptions];
-// The Mermaid option types are importable from every entry that takes the options.
-import type { MermaidTheme as ReactMermaidTheme, MermaidLook as ReactMermaidLook, DiagramAnchor as ReactDiagramAnchor } from '@ai-markdown/react/components';
-import type { MermaidTheme as VueMermaidTheme, DiagramAnchor as VueDiagramAnchor } from '@ai-markdown/vue/components';
-import type { MermaidTheme as MantineMermaidTheme, MermaidLook as MantineMermaidLook } from '@ai-markdown/react-mantine';
-import type { MermaidThemeSide as MantineMermaidThemeSide } from '@ai-markdown/react-mantine/components';
-const mermaidSide: MantineMermaidThemeSide = { theme: 'base', themeVariables: { darkMode: true } };
-const mermaidTheme: ReactMermaidTheme & VueMermaidTheme & MantineMermaidTheme = { light: 'default', dark: mermaidSide };
-const mermaidLook: ReactMermaidLook & MantineMermaidLook = 'classic';
-const mermaidAnchors: [ReactDiagramAnchor, VueDiagramAnchor] | undefined = undefined;
-void [mermaidTheme, mermaidLook, mermaidAnchors];
 // The members a resolved output guarantees carry no undefined, and it stays assignable to an index signature.
 const policy = resolveCodeBlockPolicy();
 const formatJson: boolean = policy.formatJson;
@@ -410,7 +415,10 @@ createElement(MantineAIMarkdown, { content: '', customComponents: { pre: Mantine
 for (const ext of ['mts', 'cts']) {
   writeFileSync(
     join(out, `consumer.${ext}`),
-    types + (hasComponents ? componentsTypes : '') + (acceptsUndefined ? inputTypes : '')
+    types +
+      (hasComponents ? componentsTypes : '') +
+      (acceptsUndefined ? inputTypes : '') +
+      (hasMermaidOptions ? mermaidTypes : '')
   );
   execFileSync(
     process.execPath,

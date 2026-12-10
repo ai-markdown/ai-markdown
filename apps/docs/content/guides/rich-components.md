@@ -20,7 +20,7 @@ const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: Markdown
 
 Mermaid is a built-in **code language renderer**, selected by an explicit `mermaid` fence. It loads on the client; the server and initial hydration show source code. Copy always uses the latest raw source, including during streaming, regardless of the displayed preview or formatted code.
 
-While the document streams, a diagram source is usually an incomplete prefix, so a parse failure is not reported: the block keeps showing the source, or the last diagram that rendered. Attempts are spaced by `mermaidIntervalMs`. When streaming ends, one more pass renders the final source, and if that fails the block shows mermaid's own error message. If the engine module cannot be downloaded, the component retries three times, 1.5 seconds apart, and then shows "Diagram engine could not load." with a Retry button.
+While the document streams, a diagram source is usually an incomplete prefix, so a parse failure is not reported: until the first diagram renders, the React and Vue blocks show "Waiting for diagram…" and the Mantine block shows the source; after that, the last diagram that rendered stays up. While the source is appended, attempts are spaced by `mermaidIntervalMs`. When streaming ends, the final source is rendered once more unless the diagram on screen already came from it, and if that fails the block shows mermaid's own error message. If the engine module cannot be downloaded, the component retries three times, 1.5 seconds apart, and then shows "Diagram engine could not load." with a Retry button.
 
 ## Vue
 
@@ -732,10 +732,11 @@ including per-type keys such as `flowchart.theme`, do not apply to Markdown diag
 `mermaidTheme` and `mermaidLook`, or a diagram's frontmatter for a single diagram. Put the
 font in the top-level `fontFamily`; `themeVariables.fontFamily` is not kept. Other
 configuration still comes from `mermaid.initialize`: `fontFamily`, `flowchart.curve`,
-`layout`, `maxTextSize`, `securityLevel: 'sandbox'` and so on. A layout setting equal to
+`layout`, `maxTextSize`, `securityLevel: 'sandbox'` and so on. A setting equal to
 Mermaid's default is dropped, so a per-type `layout` set back to the default under a
 non-default global `layout` has no effect; put it in that diagram's frontmatter
-`config.layout` instead.
+`config.layout` instead. Likewise, a `fontFamily` equal to Mermaid's default font does not
+replace the font of a type's default theme.
 
 The components share the `mermaid` module with the application when the bundler resolves
 both to the same copy. Before each render they write Mermaid's theme, look and security
