@@ -21,6 +21,10 @@ export const QUOTES = excerpt(markdown, '### block-quotes', '### block-thematic-
 export const CODE = excerpt(code, '### lang-typescript', '### lang-rust');
 export const MATH = excerpt(math, '### authored-inline-density', '### authored-cases');
 export const DIAGRAMS = excerpt(mermaid, '### flowchart-basic', '### flowchart-shapes');
+/** Every Mermaid case in the corpus, one per section: all diagram types a document can name. */
+export const MERMAID_GALLERY = excerpt(mermaid, '### flowchart-basic');
+/** How many diagrams the gallery draws. */
+export const MERMAID_GALLERY_COUNT = MERMAID_GALLERY.split('\n```mermaid\n').length - 1;
 export const SHOWCASE = [EMPHASIS, TABLES, TASKS, QUOTES, CODE, MATH].join('\n\n');
 export const CORPUS_SOURCES = {
   markdown: 'corpus/documents/markdown.md',
