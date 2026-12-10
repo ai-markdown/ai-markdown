@@ -1,6 +1,6 @@
 # Math corpus
 
-Two layers. The generated one below covers KaTeX 0.16.47's vocabulary
+Two layers. The generated one below covers KaTeX 0.18.2's vocabulary
 exhaustively, derived from its own tables; the authored one covers what a TeX
 corpus structurally cannot — the markdown seams the engine's preprocessor acts
 on, and formulas shaped the way a real answer shapes them.

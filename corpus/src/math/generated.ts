@@ -5,7 +5,7 @@
  * `pnpm --filter @bench/corpus validate` fails if this file and the
  * installed KaTeX have drifted apart.
  *
- * Derived from KaTeX 0.16.47's own tables and then filtered by
+ * Derived from KaTeX 0.18.2's own tables and then filtered by
  * rendering every candidate with `throwOnError`. Coverage below is what
  * survived, not what was attempted; `excluded.json` carries the rest with
  * the error each one raised.
@@ -18,7 +18,7 @@
  *   environments     33 of   33
  */
 
-export const KATEX_VERSION = '0.16.47';
+export const KATEX_VERSION = '0.18.2';
 
 /** Every math-mode symbol KaTeX defines, grouped into inline formulas. */
 export const MATH_SYMBOLS: readonly string[] = [
