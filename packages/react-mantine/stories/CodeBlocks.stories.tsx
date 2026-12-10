@@ -6,6 +6,7 @@ import { EXPAND_COLLAPSE_DOC, JSON_PAYLOAD_DOC, LONG_CODE_DOC, UNLABELED_CODE_DO
 import { CODE_SAMPLES_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
 import { SideBySide } from '@ai-markdown/storybook-kit/react/layouts';
 import { docsLink } from '@ai-markdown/storybook-kit/common/docsLinks';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 
 /**
  * What the Mantine package puts in place of core's plain `<pre>`.
@@ -120,6 +121,7 @@ export const ExpandAndCollapse: MantineStory = {
     controls: { include: ['content'] },
   },
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     // The element Mantine caps, which also holds the controls of its block.
     const frameOf = (pre: HTMLElement) => pre.closest('[class*="-codeHighlight"]') as HTMLElement;
     const height = (pre: HTMLElement) => frameOf(pre).getBoundingClientRect().height;

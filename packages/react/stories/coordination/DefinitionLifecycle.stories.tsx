@@ -4,6 +4,7 @@ import { expect, userEvent, within, waitFor } from 'storybook/test';
 import AIMarkdown, { AIMarkdownDocuments } from '../../src';
 import '@ai-markdown/styles/markdown.css';
 import { REFERENCE_SCENARIO as scenario } from '@ai-markdown/storybook-kit/common/scenarios';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 function DefinitionLifecycle() {
   const [definition, setDefinition] = useState<string | null>(scenario.definition);
   const [documentId, setDocumentId] = useState('answer');
@@ -30,6 +31,7 @@ export default meta;
 export const Interactive: StoryObj = {
   render: () => <DefinitionLifecycle />,
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
     const reader = () => canvasElement.querySelector('[data-reader]');
     await waitFor(() => expect(reader()?.querySelector('a[href="https://example.test/original"]')).not.toBeNull());

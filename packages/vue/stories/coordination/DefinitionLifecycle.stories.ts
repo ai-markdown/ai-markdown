@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { h, ref } from 'vue';
 import { AIMarkdownDocuments } from '../../src';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const meta: Meta = {
   title: 'Documents/Definition Lifecycle',
   tags: ['autodocs'],
@@ -79,6 +80,7 @@ export const DefinitionLifecycle: Story = {
     },
   }),
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
     const reader = () => canvasElement.querySelector('[data-reader]');
     await waitFor(() => expect(reader()?.querySelector('a[href="https://example.test/original"]')).not.toBeNull());

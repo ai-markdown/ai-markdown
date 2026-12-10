@@ -5,6 +5,7 @@ import type { StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { h } from 'vue';
 import { AIMarkdownStreamingCursor } from '../../src';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 type Story = StoryObj;
 export function replay(smooth: boolean) {
   return {
@@ -51,6 +52,7 @@ export function replay(smooth: boolean) {
   };
 }
 export const play: NonNullable<Story['play']> = async ({ canvasElement }) => {
+  if (PUBLIC_DOCS_EXPORT) return;
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: 'Replay corpus' }));
   await waitFor(() => expect(canvasElement.querySelector('strong')).not.toBeNull());

@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { defineComponent, h, ref } from 'vue';
 import { type MarkdownElementContext } from '../../src';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const meta: Meta = {
   title: 'Customization/Custom Components',
   tags: ['autodocs'],
@@ -97,6 +98,7 @@ export const ReactiveContent: Story = {
     },
   }),
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Replace source' }));
     await waitFor(() => expect(canvasElement.querySelector('blockquote')).not.toBeNull());
     expect(canvasElement.textContent).not.toContain('inline-emphasis');
@@ -142,6 +144,7 @@ export const SlotPrecedence: Story = {
     },
   }),
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
     await waitFor(() => expect(canvasElement.querySelector('[data-context-owner="slot"]')).not.toBeNull());
     expect(canvasElement.querySelector('[data-context-owner="component"]')).toBeNull();

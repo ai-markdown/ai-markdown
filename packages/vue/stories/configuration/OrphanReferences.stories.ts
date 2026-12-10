@@ -5,6 +5,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, within, waitFor } from 'storybook/test';
 
 import { REFERENCE_SCENARIO } from '@ai-markdown/storybook-kit/common/scenarios';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const meta: Meta = {
   title: 'Customization/Orphan References',
   tags: ['autodocs'],
@@ -55,6 +56,7 @@ export const PausedStreamComparison: StoryObj = {
     },
   }),
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const preserved = () => canvasElement.querySelector('[data-preserve="true"]')!;
     const hidden = () => canvasElement.querySelector('[data-preserve="false"]')!;
     await waitFor(() => expect(preserved().querySelector('[data-footnotes]')).not.toBeNull());

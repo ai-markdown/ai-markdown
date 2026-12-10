@@ -5,6 +5,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, waitFor, userEvent, within } from 'storybook/test';
 import { h } from 'vue';
 import AIMarkdown from '../../src';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const meta: Meta = {
   title: 'Basics/Footnotes & Definition Lists',
   tags: ['autodocs'],
@@ -47,6 +48,7 @@ export const FootnotesStreaming: Story = {
   },
   render: () => sampleReplay(FOOTNOTES_DOC),
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Replay sample' }));
     await waitFor(() =>

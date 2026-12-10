@@ -14,6 +14,7 @@ import {
 import type { DiagramEngineLoader } from '@ai-markdown/core/components';
 import { expect, waitFor, within, userEvent } from 'storybook/test';
 import '@ai-markdown/styles/components.css';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const Demo = defineComponent({
   props: {
     initialEngine: { type: String as PropType<DiagramDemoEngine>, default: 'Pele' },
@@ -148,6 +149,7 @@ export const FinalError: Story = {
 export const FailureAndRetry: Story = {
   args: { scenario: 'failure' },
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     await waitFor(() => expect(canvasElement.querySelector('[role="alert"]')).not.toBeNull(), { timeout: 15000 });
     const c = within(canvasElement);
     await userEvent.click(c.getByText('Restore connection, then retry diagram'));
@@ -158,6 +160,7 @@ export const FailureAndRetry: Story = {
 export const UnsupportedFallback: Story = {
   args: { initialEngine: 'Ondine flowchart only' },
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     await rendered(canvasElement);
     await userEvent.selectOptions(within(canvasElement).getByLabelText('Diagram type'), 'sequence');
     await waitFor(
@@ -181,6 +184,7 @@ export const Disabled: Story = {
 export const ThemesAndDocuments: Story = {
   args: { initialEngine: 'Pele' },
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
     for (const engine of ['Pele', 'Ondine']) {
       await userEvent.selectOptions(canvas.getByLabelText('Diagram engine'), engine);

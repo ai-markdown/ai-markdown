@@ -5,6 +5,7 @@ import { createMarkdownCodeBlock } from '@ai-markdown/react/components/code';
 import { openDiagramStage, type CodeBlockOptions } from '@ai-markdown/core/components';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import '@ai-markdown/styles/components.css';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 
 const FLOW = '```mermaid\nflowchart LR\n  A[Prompt] --> B[Stream]\n  B --> C[Render]\n```\n';
 const GANTT =
@@ -134,6 +135,7 @@ const slow = { timeout: 20000 };
 
 export const ThemesFollowTheScheme: Story = {
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
     await rendered(canvasElement, 2);
     // Paired light: the flowchart keeps mermaid 12's per-type redux-color, gantt the global default.
@@ -156,6 +158,7 @@ export const ThemesFollowTheScheme: Story = {
 
 export const MeasuresWithoutShiftingThePage: Story = {
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
     await rendered(canvasElement, 2);
     await waitFor(() => expect(flowFill(canvasElement)).toBe('rgb(255, 255, 255)'), slow);

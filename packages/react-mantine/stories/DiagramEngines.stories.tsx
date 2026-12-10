@@ -9,6 +9,7 @@ import { DiagramEnginesDemo, type DiagramDemoState } from '@ai-markdown/storyboo
 import type { DiagramDemoEngine, DiagramDemoScenario } from '@ai-markdown/storybook-kit/common/diagramEngines';
 import { expect, waitFor, within, userEvent } from 'storybook/test';
 import '@ai-markdown/styles/components.css';
+import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 function Document(state: DiagramDemoState) {
   const pre = useMemo(
     () => createMarkdownCodeBlock({ mermaidEngine: state.engine, mermaidFallback: state.fallback }),
@@ -51,6 +52,7 @@ export const FinalError: Story = {
 export const FailureAndRetry: Story = {
   args: { scenario: 'failure' },
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     await waitFor(() => expect(canvasElement.querySelector('.aimd-mantine-mermaid-error')).not.toBeNull(), {
       timeout: 15000,
     });
@@ -63,6 +65,7 @@ export const FailureAndRetry: Story = {
 export const UnsupportedFallback: Story = {
   args: { initialEngine: 'Ondine flowchart only' },
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     await rendered!({ canvasElement } as Parameters<NonNullable<Story['play']>>[0]);
     await userEvent.selectOptions(within(canvasElement).getByLabelText('Diagram type'), 'sequence');
     await waitFor(
@@ -82,6 +85,7 @@ export const Disabled: Story = {
 export const ThemesAndDocuments: Story = {
   args: { initialEngine: 'Pele' },
   play: async ({ canvasElement }) => {
+    if (PUBLIC_DOCS_EXPORT) return;
     const canvas = within(canvasElement);
     for (const engine of ['Pele', 'Ondine']) {
       await userEvent.selectOptions(canvas.getByLabelText('Diagram engine'), engine);
