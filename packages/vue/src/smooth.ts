@@ -64,6 +64,11 @@ function useReveal(input: () => SmoothStreamInput, active: Ref<boolean>, admissi
       if (!active || state === 'pending') return;
       if (!controller) {
         controller = createSmoothStreamController(liveOptions);
+        // A queue grant animates the backlog from the empty frame. Otherwise the
+        // first active frame starts at the current input, as React's first
+        // commit does: text that arrived before mount (behind a Suspense
+        // fallback) is shown, not replayed.
+        if (previous !== 'pending') visible.value = previousContent = content();
         controller.snap(visible.value);
       }
       const current = controller;

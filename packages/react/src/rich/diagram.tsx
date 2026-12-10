@@ -66,8 +66,11 @@ export function useDiagram(input: DiagramInput) {
   // Hosts usually pass a new theme object on every render: the key keeps the request stable.
   const appearance = mermaidAppearanceKey(theme, look, dark);
   // The getter is read when an attempt runs; a new function identity is not a new request.
+  // Published at commit: a render that suspends must not redirect the committed request.
   const anchorRef = useRef(anchor);
-  anchorRef.current = anchor;
+  useLayoutEffect(() => {
+    anchorRef.current = anchor;
+  });
   const current = useMemo(
     () => ({
       code,

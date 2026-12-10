@@ -20,7 +20,7 @@ const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: Markdown
 
 Mermaid 是内置的**代码语言渲染器**，由显式的 `mermaid` 围栏触发。引擎在客户端按需加载，服务端和首次水合都输出源码。复制始终使用最新原始源码，流式输出期间也一样，不受当前显示的是预览还是格式化后的代码影响。
 
-文档流式输出期间，图表源码通常只是不完整的前缀，所以解析失败不会报错：代码块继续显示源码，或者显示上一次渲染成功的图表。两次尝试之间的间隔由 `mermaidIntervalMs` 决定。流式结束后会用最终源码再渲染一次，这次失败才显示 Mermaid 给出的错误信息。引擎模块下载失败时，组件会间隔 1.5 秒重试三次，之后显示“Diagram engine could not load.”和重试按钮。
+文档流式输出期间，图表源码通常只是不完整的前缀，所以解析失败不会报错：第一张图渲染出来之前，React 和 Vue 的代码块显示“Waiting for diagram…”（可通过 `diagramLabels` 改写），Mantine 的代码块显示源码；之后保留上一次渲染成功的图表。源码持续追加时，两次尝试之间的间隔由 `mermaidIntervalMs` 决定。流式结束后，除非屏幕上的图正是由最终源码画出的，否则会用最终源码再渲染一次，这次失败才显示 Mermaid 给出的错误信息。引擎模块下载失败时，组件会间隔 1.5 秒重试三次，之后显示“Diagram engine could not load.”和重试按钮。
 
 ## Vue
 
@@ -720,7 +720,7 @@ const mermaidTheme = {
 - 优先级从高到低：图表自身的 frontmatter 或 `%%{init}%%` 指令，然后是 `mermaidTheme` / `mermaidLook`，最后是 Mermaid 按图表类型的默认值。被 Mermaid `secure` 列表锁定的配置项不能在图表里设置。
 - 修改任一选项或配色都会重新渲染图表。内容相同的新对象不会。
 
-通过 `mermaid.initialize` 设置的 `theme`、`look`、`darkMode` 和 `themeVariables`，包括 `flowchart.theme` 这样按类型设置的键，不作用于 Markdown 中的图表。请改用 `mermaidTheme` 和 `mermaidLook`，只想调整某一张图时写在那张图的 frontmatter 里。字体请写在顶层 `fontFamily`，`themeVariables.fontFamily` 不会保留。其他配置仍来自 `mermaid.initialize`：`fontFamily`、`flowchart.curve`、`layout`、`maxTextSize`、`securityLevel: 'sandbox'` 等。值等于 Mermaid 默认值的布局设置会被丢掉，所以在非默认的全局 `layout` 下，把某类图的 `layout` 单独设回默认值不会生效；请改写在那张图 frontmatter 的 `config.layout` 里。
+通过 `mermaid.initialize` 设置的 `theme`、`look`、`darkMode` 和 `themeVariables`，包括 `flowchart.theme` 这样按类型设置的键，不作用于 Markdown 中的图表。请改用 `mermaidTheme` 和 `mermaidLook`，只想调整某一张图时写在那张图的 frontmatter 里。字体请写在顶层 `fontFamily`，`themeVariables.fontFamily` 不会保留。其他配置仍来自 `mermaid.initialize`：`fontFamily`、`flowchart.curve`、`layout`、`maxTextSize`、`securityLevel: 'sandbox'` 等。值等于 Mermaid 默认值的设置会被丢掉，所以在非默认的全局 `layout` 下，把某类图的 `layout` 单独设回默认值不会生效；请改写在那张图 frontmatter 的 `config.layout` 里。同样，`fontFamily` 设为 Mermaid 的默认字体时，不会替换某类图默认主题自带的字体。
 
 打包器把组件和应用解析到同一份 `mermaid` 时，两者共用这个模块。组件在每次渲染前写入 Mermaid 的主题、画法和安全设置。因此，应用如果用 `mermaid.initialize` 选了自己的主题（如 `forest`），它在别处渲染的图表也会换成组件的主题。要保留自己的外观，应用需要在自己的每次渲染之前调用 `initialize`，并通过 `mermaidRenderQueue` 排队，见 [自己调用 Mermaid](#calling-mermaid-yourself)。
 

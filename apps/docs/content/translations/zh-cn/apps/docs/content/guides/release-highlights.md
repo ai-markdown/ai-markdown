@@ -22,17 +22,18 @@
 
 - 两个 Markdown 组件的 `components` prop 都改名为 `customComponents`。模板中的 `:components` 改为 `:custom-components`。
 - `AIMarkdownSmoothStream` 的 `pacing` 改为 `smoothPacing`，`coordinate` 改为 `smoothCoordination`，模板中分别写作 `smooth-pacing` 和 `smooth-coordination`。组合式函数仍使用 `pacing`。请从 `useDocumentSmoothStream` 的输入中移除 `coordinate`；需要独立显示时，在 getter 中省略 `documentId`。
-- 移除 `#waiting` 插槽。排队的分块在文档中留空占位。组合式函数也不再返回 `pending`；自定义封装可直接渲染返回的 `content` 与 `streaming`，两者在排队时分别为空字符串和 `false`。如果应用需要自己的等待提示，请将其放到渲染器外面。
+- 移除 `#waiting` 插槽。排队的分块不渲染自身内容，但保留其在文档中的位置。如果它是文档的最后一个分块，可能已经显示文档的脚注区，因此不要把它的外层容器当作等待提示来隐藏。组合式函数也不再返回 `pending`；自定义封装可直接渲染返回的 `content` 与 `streaming`，两者在排队时分别为空字符串和 `false`。如果应用需要自己的等待提示，请将其放到渲染器外面。
 - 通过模板 ref 调用组件 `flush()` 的代码，请改为调用 `useSmoothStream` 或 `useDocumentSmoothStream` 返回的 `flush`。
 - 独立渲染时，`preserveOrphanReferences` 现在默认为 `true`。如果仍要丢弃未被引用的脚注，请设置 `:preserve-orphan-references="false"`。使用文档容器时，请在容器上设置。
-- 脚注及其回链的 ID 现在以 `${id}-user-content-` 开头，其中 `id` 是经过缩短处理和 URL 编码的文档 ID。使用旧前缀的已保存链接将失效，请按新生成的 ID 更新链接。例如，文档 `answer` 中脚注 `source` 的片段链接为 `#answer-user-content-fn-source`。
+- 脚注及其回链的 ID 现在以 `${id}-user-content-` 开头，其中 `id` 是经过缩短处理和 URL 编码的文档 ID。使用旧前缀的已保存链接将失效，请按新生成的 ID 更新链接。例如，文档 `answer` 中脚注 `source` 的片段链接为 `#answer-user-content-fn-source`。这个前缀现在作用于内容中的所有 ID，包括 Markdown 里原始 HTML 自带的 ID：文档 `answer` 中的 `<h2 id="intro">` 原为 `aimd-answer-intro`，现在是 `answer-user-content-intro`。内容中使用原始 ID 的链接（如 `[Jump](#intro)`）会随之更新；内容中写死旧前缀的链接请改回原始 ID，指向旧 ID 的外部目录和样式表也需要自行更新。
 - 嵌套 `AIMarkdownDocuments` 会在开发环境抛出异常。生产环境会记录错误，内层容器不起作用，分块仍归外层管理。请改用并列的容器，或在同一容器内使用不同的文档 ID。脚注 ID 由文档 ID 生成，因此同一页面上显示的文档即使位于不同容器，也需要使用不同的 ID。文档 ID 为空字符串或 `null` 时，现在会自动生成 ID 并独立渲染。需要协调的分块应传入相同的非空字符串。
 
 **Vue 渲染与平滑流式输出**
 
-- `blockMemo` 默认开启。使用普通的 `customComponents` 映射时，即使重新创建映射，只要各标签对应的组件相同，已完成的块仍可复用 VNode。作用域元素插槽和自定义 `urlTransform` 可以读取响应式状态，因此每次都重新转换整个分块。设置 `:block-memo="false"` 会在每次更新时全量解析和转换，并在各分块内单独处理引用和脚注。
+- `blockMemo` 默认开启。使用普通的 `customComponents` 映射时，即使重新创建映射，只要各标签对应的组件相同，已完成的块仍可复用 VNode。作用域元素插槽和自定义 `urlTransform` 可以读取响应式状态，因此每次都重新转换整个分块。设置 `:block-memo="false"` 会在每次更新时全量解析和转换，并在各分块内单独处理引用和脚注。此时脚注 ID 仍由文档 ID 生成：同一文档的两个分块若定义了同名脚注，会生成相同的 ID，因此这类分块需要使用不同的文档 ID。
 - 在组件上设置 `smoothWaiting`，或在文档组合式函数中设置 `waiting`，可以在输入到达前预留轮次。开始接收输入或确认结果为空时，将其设回 `false`。文档容器的 `smoothTurnTaking` 默认开启；设置 `:smooth-turn-taking="false"` 可让各分块独立显示。
-- 每次积压的文字显示完毕时，组件发出 `smoothDrained` 事件（模板中写作 `@smooth-drained`）。两个平滑流式组合式函数都可以通过 `onDrained` 回调获知。运行时传入 `null` 内容会渲染为空，预处理器列表传入 `null` 时仅执行内置处理。
+- 每次积压的文字显示完毕时，组件发出 `smoothDrained` 事件（模板中写作 `@smooth-drained`）。两个平滑流式组合式函数都可以通过 `onDrained` 回调获知。运行时传入 `null` 内容会渲染为空，预处理器列表传入 `null` 时仅执行内置处理。与 React 一致，空字符串不经过内容预处理器：空回答的占位内容请在渲染器外部渲染。
+- 开启 `blockMemo`（默认开启）时，流式输出期间，源码以链接引用定义结尾的分块会在末尾带一个隐藏的 `span[data-aimd-tail-kind]`，没有光标时也是如此。此时作用于排版根节点子元素的 `:last-child` 选择器不再匹配最后一个段落。
 - 开发环境会针对以下情况发出警告：配置引用频繁变化，传入未封装或重复的引擎插件，文档 ID 含未配对的 UTF-16 代理码元，或队列中的分块长时间等不到前一分块显示新内容。详见 [Vue 参考](../reference/vue.md#component-props)。
 
 **Mermaid 12 升级说明**
@@ -40,7 +41,7 @@
 - 把 Mermaid 升级到 `^12.4.1`，要求 Node 22.12 以上、Safari 17.4 以上。React、Vue 和 Mantine 的 `mermaid` 对等依赖不再接受 11。
 - Markdown 中图表的主题和画法改由代码块选项决定。通过 `mermaid.initialize` 设置的 `theme`、`look`、`darkMode`、`themeVariables`，包括 `flowchart.theme` 这样按类型设置的键，不再作用于 Markdown 中的图表。请改用 `mermaidTheme` 和 `mermaidLook`。自定义配色用对象写法加 `themeVariables`；暗色那一边用 `base` 主题时，要在 `themeVariables` 里写 `darkMode: true`。只想给某一张图单独定外观的，写在那张图的 frontmatter 里。
 - 字体请写在顶层 `fontFamily`。3.8 会保留 `themeVariables.fontFamily`，现在不再保留。
-- 字体、`flowchart.curve`、`layout`、`maxTextSize`、`securityLevel: 'sandbox'` 等其他配置，照旧用 `mermaid.initialize` 设置。例外：值等于 Mermaid 默认值的布局设置会被丢掉。比如全局设了非默认的 `layout`、又给某类图单独设回默认值，这个单独设置会失效。遇到这种情况，请写在那张图 frontmatter 的 `config.layout` 里。
+- 字体、`flowchart.curve`、`layout`、`maxTextSize`、`securityLevel: 'sandbox'` 等其他配置，照旧用 `mermaid.initialize` 设置。例外：值等于 Mermaid 默认值的设置会被丢掉。比如全局设了非默认的 `layout`、又给某类图单独设回默认值，这个单独设置会失效；遇到这种情况，请写在那张图 frontmatter 的 `config.layout` 里。同样，`fontFamily` 设为 Mermaid 的默认字体时，不会替换某类图默认主题自带的字体。
 - 宿主自己用 `mermaid.initialize` 选过非默认主题（如 `forest`）的：3.8 会保留这个主题，现在每次渲染 Markdown 图之前都会把它覆盖掉，因此宿主在别处自己画的图也会换成本库的主题。宿主的图需要自己的外观时，请在渲染前自行 `initialize`，并通过 `mermaidRenderQueue` 与本库排队。
 - 直接调用 `ensureMermaidInitialized` 的代码，改为传入选项对象：`ensureMermaidInitialized(mermaid, { dark })`。
 - 自己实现 `DiagramEngine` 的，把 `render` 收到的第三个参数 `container` 原样传给 `mermaid.render`，例如 `render(id, code, container?: Element) { return mermaid.render(id, code, container); }`。不传也能用，但抖动修复不生效。包装 Mermaid 的引擎还要把 `mermaidAPI` 原样转发：本库要从中读取 Mermaid 的 `getSiteConfig` 和 `defaultConfig`，缺任何一个都不会保留 `mermaid.initialize` 设置的配置。本库还会调用其中的 `reset`，清掉图表 frontmatter 留下的 directive；没有它时，只在解析之后才写入 Mermaid 配置。
@@ -49,6 +50,7 @@
 **Mermaid 12 外观变化**
 
 - flowchart、sequence、class、state、ER 等 10 类图，默认改用 `redux-color` 主题和 `neo` 画法，部分图种的默认布局改为 ELK。甘特图、饼图、思维导图等其余类型使用 Mermaid 的全局主题：亮色是 `default`，而 3.8 写入的是 `base`，所以它们的亮色配色也会变；暗色仍是 `dark`。
+- Mermaid 12 新增了一些图表类型，例如 `agentflow` 和 `usecase-beta`，Mermaid 11 会把它们当作未知类型拒绝。
 - Mermaid 12.3 起，边 ID 不能再包含 `[ ] ( ) { } |`，需要改名，例如把 `edge[1]` 改成 `edge_1`。
 - Mermaid 12 删除了 `flowchart`、`class`、`state` 的 `defaultRenderer`，设置了也会被忽略，请改用 `layout`。
 - 恢复 **Mermaid 11 的原生外观**：设置 `mermaidTheme: { light: 'default', dark: 'dark' }` 和 `mermaidLook: 'classic'`，布局另外用 `mermaid.initialize({ flowchart: { layout: 'dagre' }, class: { layout: 'dagre' }, state: { layout: 'dagre' }, er: { layout: 'dagre' }, requirement: { layout: 'dagre' } })` 设置。布局要按图种分别设：全局设 `layout: 'dagre'` 会把思维导图也一起改掉；而 ER 图和需求图直接读全局布局，漏写它们就仍是 ELK。

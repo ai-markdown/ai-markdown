@@ -2,7 +2,7 @@
 //
 // Step the controller clock and animation frames together to observe the revealed prefix and drain events.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp, h, KeepAlive, nextTick, reactive, type App } from 'vue';
+import { createApp, defineComponent, h, KeepAlive, nextTick, reactive, Suspense, type App } from 'vue';
 import type { SmoothStreamPacing } from '@ai-markdown/engine';
 import { AIMarkdownSmoothStream, useDocumentSmoothStream, useSmoothStream } from './smooth';
 import { AIMarkdown } from './AIMarkdown';
@@ -314,6 +314,45 @@ describe('AIMarkdownSmoothStream', () => {
     for (let i = 0; i < 100 && !host.querySelector('#late.aimd-typography-root')?.textContent; i++) await frame();
     expect(host.querySelector('#late.aimd-typography-root')!.textContent!.length).toBeGreaterThan(0);
   });
+  it('shows text that arrived behind a Suspense fallback instead of replaying it', async () => {
+    let resolve!: () => void;
+    const ready = new Promise<void>((done) => (resolve = done));
+    const Slow = defineComponent({
+      async setup() {
+        await ready;
+        return () => h('i');
+      },
+    });
+    const state = reactive({ content: 'seed', streaming: true });
+    app = createApp({
+      render: () =>
+        h(Suspense, null, {
+          default: () =>
+            h('div', [
+              h(AIMarkdownSmoothStream, {
+                content: state.content,
+                streaming: state.streaming,
+                smoothPacing: 'smooth',
+                streamingCursor: StreamingProbe,
+                enginePlugins: [],
+              }),
+              h(Slow),
+            ]),
+          fallback: () => h('p', 'loading'),
+        }),
+    });
+    app.mount(host);
+    await nextTick();
+    state.content = 'seed final answer';
+    state.streaming = false;
+    await nextTick();
+    resolve();
+    await ready;
+    for (let tick = 0; tick < 4; tick++) await nextTick();
+    expect(visible()).toBe('seed final answer');
+    expect(streaming()).toBe(false);
+  });
+
   it('reveals a monotone prefix of the source and drains once streaming ends', async () => {
     const state = reactive<State>({ content: 'seed', streaming: true, pacing: 'balanced' });
     mount(state);
