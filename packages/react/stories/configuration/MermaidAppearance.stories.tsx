@@ -246,8 +246,13 @@ export const OptionsPerBlockFrontmatterAndRecovery: StoryObj<typeof Mixed> = {
   },
 };
 
-/** Where the measurement layer opens for each kind of anchor. */
+/**
+ * Where the measurement layer opens for each kind of anchor. A check without a
+ * picture: it builds its anchors in the play function, so it stays out of the
+ * public sidebar.
+ */
 export const MeasurementLayerFallsBackToTheBody: StoryObj<typeof Mixed> = {
+  tags: ['qa'],
   render: () => <div data-testid="host" style={{ width: 400, padding: 8 }} />,
   play: async ({ canvasElement }) => {
     const host = within(canvasElement).getByTestId('host');
