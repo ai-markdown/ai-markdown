@@ -1,6 +1,6 @@
 {
   "name": "@ai-markdown/react",
-  "version": "3.8.1",
+  "version": "3.9.0",
   "description": "React rendering, streaming components and hooks for ai-markdown.",
   "publishConfig": {
     "access": "public"
@@ -181,7 +181,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "mermaid": "^12.4.1",
-    "@ai-markdown/styles": "3.8.1"
+    "@ai-markdown/styles": "3.9.0"
   },
   "peerDependenciesMeta": {
     "katex": {

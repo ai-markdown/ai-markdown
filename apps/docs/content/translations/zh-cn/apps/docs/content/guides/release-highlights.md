@@ -6,19 +6,26 @@
 
 验证测试数量属于对应候选版本报告的历史数据，并非针对本次文档修订重新执行的测试。同样，零缺陷的模糊测试（fuzz）或 soak 测试轮次仅能证明其受测输入族与配置下的表现；后续条目将说明在扩展这些输入族时发现的其他缺陷。
 
-<span id="unreleased-vue-upgrade-notes"></span>
-<span id="unreleased"></span>
+<span id="390--mermaid-12-page-ordered-documents-and-vue-on-reacts-contracts"></span>
 
-## 尚未发布
+## 3.9.0 — Mermaid 12、按页面排序的文档与对齐 React 契约的 Vue
 
-**文档顺序与分块的显示和隐藏**
+### 3.9.0
+
+本次次版本将 styles、engine、core、React、Vue 和 Mantine 同步升级至 `3.9.0`。高亮插件保持 `1.0.6`，代码语言检测器保持 `1.1.2`，二者都不重新发布。React、Vue 和 Mantine 的 `mermaid` peer 依赖改为 `^12.4.1`。Vue 用户和配置了 Mermaid 的应用需要处理破坏性变更，其中有几项会改变页面却不报错。升级前请先阅读下方的升级说明。
+
+<span id="document-order-and-visibility"></span>
+
+#### 文档顺序与分块的显示和隐藏
 
 - 分块注册时，按已连接的 DOM 节点在页面上的位置排序。挂载或水合后，脚注按页面顺序统一编号，最后一个分块渲染汇总脚注区。中间的分块重新挂载时也会回到相应位置。服务端 HTML 只包含各分块自己的编号。要显式指定顺序，请为每个分块设置 `documentIndex`。平滑流式输出仍按加入队列的先后轮流显示。详见[文档与引用](documents-and-references.md#identity-order-and-isolation)。
 - React 支持 `<Activity>`，Vue 支持 `<KeepAlive>` 和 `<Suspense>`。隐藏或被缓存的分块暂时退出文档，不占用脚注编号、不渲染汇总脚注区，并让出平滑流式轮次。再次显示时，分块回到页面上的对应位置。已经轮到且输入未变的分块从上次显示的位置继续，尚在排队的分块继续等待。Vue 的异步分支就绪后才加入文档。
 - engine 新增导出 `ChunkAnchor`。适配器可向 `registerChunk` 和 `allocateSymbol` 传入可选的锚点 getter 以按页面顺序放置分块；省略时，未指定索引的分块按注册顺序放置。
 - React 函数排版组件可以接收 `ref`，将其绑定到包住正文的元素即可。默认排版和 Mantine 排版都已处理。如果分块既未显式指定索引，注册时也没有从 ref 拿到 DOM 节点，开发环境会对该排版组件警告一次。此时只能按注册先后定位，重新挂载后脚注编号或脚注区位置可能改变。详见[自定义排版](custom-typography.md#the-typography-contract)。
 
-**Vue 升级说明**
+<span id="vue-upgrade-notes"></span>
+
+#### Vue 升级说明
 
 - 两个 Markdown 组件的 `components` prop 都改名为 `customComponents`。模板中的 `:components` 改为 `:custom-components`。
 - `AIMarkdownSmoothStream` 的 `pacing` 改为 `smoothPacing`，`coordinate` 改为 `smoothCoordination`，模板中分别写作 `smooth-pacing` 和 `smooth-coordination`。组合式函数仍使用 `pacing`。请从 `useDocumentSmoothStream` 的输入中移除 `coordinate`；需要独立显示时，在 getter 中省略 `documentId`。
@@ -28,7 +35,9 @@
 - 脚注及其回链的 ID 现在以 `${id}-user-content-` 开头，其中 `id` 是经过缩短处理和 URL 编码的文档 ID。使用旧前缀的已保存链接将失效，请按新生成的 ID 更新链接。例如，文档 `answer` 中脚注 `source` 的片段链接为 `#answer-user-content-fn-source`。这个前缀现在作用于内容中的所有 ID，包括 Markdown 里原始 HTML 自带的 ID：文档 `answer` 中的 `<h2 id="intro">` 原为 `aimd-answer-intro`，现在是 `answer-user-content-intro`。内容中使用原始 ID 的链接（如 `[Jump](#intro)`）会随之更新；内容中写死旧前缀的链接请改回原始 ID，指向旧 ID 的外部目录和样式表也需要自行更新。
 - 嵌套 `AIMarkdownDocuments` 会在开发环境抛出异常。生产环境会记录错误，内层容器不起作用，分块仍归外层管理。请改用并列的容器，或在同一容器内使用不同的文档 ID。脚注 ID 由文档 ID 生成，因此同一页面上显示的文档即使位于不同容器，也需要使用不同的 ID。文档 ID 为空字符串或 `null` 时，现在会自动生成 ID 并独立渲染。需要协调的分块应传入相同的非空字符串。
 
-**Vue 渲染与平滑流式输出**
+<span id="vue-rendering-and-streaming"></span>
+
+#### Vue 渲染与平滑流式输出
 
 - `blockMemo` 默认开启。使用普通的 `customComponents` 映射时，即使重新创建映射，只要各标签对应的组件相同，已完成的块仍可复用 VNode。作用域元素插槽和自定义 `urlTransform` 可以读取响应式状态，因此每次都重新转换整个分块。设置 `:block-memo="false"` 会在每次更新时全量解析和转换，并在各分块内单独处理引用和脚注。此时脚注 ID 仍由文档 ID 生成：同一文档的两个分块若定义了同名脚注，会生成相同的 ID，因此这类分块需要使用不同的文档 ID。
 - 在组件上设置 `smoothWaiting`，或在文档组合式函数中设置 `waiting`，可以在输入到达前预留轮次。开始接收输入或确认结果为空时，将其设回 `false`。文档容器的 `smoothTurnTaking` 默认开启；设置 `:smooth-turn-taking="false"` 可让各分块独立显示。
@@ -36,7 +45,9 @@
 - 开启 `blockMemo`（默认开启）时，流式输出期间，源码以链接引用定义结尾的分块会在末尾带一个隐藏的 `span[data-aimd-tail-kind]`，没有光标时也是如此。此时作用于排版根节点子元素的 `:last-child` 选择器不再匹配最后一个段落。
 - 开发环境会针对以下情况发出警告：配置引用频繁变化，传入未封装或重复的引擎插件，文档 ID 含未配对的 UTF-16 代理码元，或队列中的分块长时间等不到前一分块显示新内容。详见 [Vue 参考](../reference/vue.md#component-props)。
 
-**Mermaid 12 升级说明**
+<span id="mermaid-12-upgrade-notes"></span>
+
+#### Mermaid 12 升级说明
 
 - 把 Mermaid 升级到 `^12.4.1`，要求 Node 22.12 以上、Safari 17.4 以上。React、Vue 和 Mantine 的 `mermaid` 对等依赖不再接受 11。
 - Markdown 中图表的主题和画法改由代码块选项决定。通过 `mermaid.initialize` 设置的 `theme`、`look`、`darkMode`、`themeVariables`，包括 `flowchart.theme` 这样按类型设置的键，不再作用于 Markdown 中的图表。请改用 `mermaidTheme` 和 `mermaidLook`。自定义配色用对象写法加 `themeVariables`；暗色那一边用 `base` 主题时，要在 `themeVariables` 里写 `darkMode: true`。只想给某一张图单独定外观的，写在那张图的 frontmatter 里。
@@ -47,7 +58,9 @@
 - 自己实现 `DiagramEngine` 的，把 `render` 收到的第三个参数 `container` 原样传给 `mermaid.render`，例如 `render(id, code, container?: Element) { return mermaid.render(id, code, container); }`。不传也能用，但抖动修复不生效。包装 Mermaid 的引擎还要把 `mermaidAPI` 原样转发：本库要从中读取 Mermaid 的 `getSiteConfig` 和 `defaultConfig`，缺任何一个都不会保留 `mermaid.initialize` 设置的配置。本库还会调用其中的 `reset`，清掉图表 frontmatter 留下的 directive；没有它时，只在解析之后才写入 Mermaid 配置。
 - 用 `createDiagramController` 或 `useDiagram` 自己拼界面的，请传入 `anchor`（代码块的常驻外框）。不传就会在 body 上量尺寸，甘特图宽度和标签字体可能对不上。
 
-**Mermaid 12 外观变化**
+<span id="mermaid-12-appearance-changes"></span>
+
+#### Mermaid 12 外观变化
 
 - flowchart、sequence、class、state、ER 等 10 类图，默认改用 `redux-color` 主题和 `neo` 画法，部分图种的默认布局改为 ELK。甘特图、饼图、思维导图等其余类型使用 Mermaid 的全局主题：亮色是 `default`，而 3.8 写入的是 `base`，所以它们的亮色配色也会变；暗色仍是 `dark`。
 - Mermaid 12 新增了一些图表类型，例如 `agentflow` 和 `usecase-beta`，Mermaid 11 会把它们当作未知类型拒绝。
@@ -56,12 +69,16 @@
 - 恢复 **Mermaid 11 的原生外观**：设置 `mermaidTheme: { light: 'default', dark: 'dark' }` 和 `mermaidLook: 'classic'`，布局另外用 `mermaid.initialize({ flowchart: { layout: 'dagre' }, class: { layout: 'dagre' }, state: { layout: 'dagre' }, er: { layout: 'dagre' }, requirement: { layout: 'dagre' } })` 设置。布局要按图种分别设：全局设 `layout: 'dagre'` 会把思维导图也一起改掉；而 ER 图和需求图直接读全局布局，漏写它们就仍是 ELK。
 - 恢复 **本库 3.8 的默认配色**：设置 `mermaidTheme: 'base'`（亮色 `base`、暗色 `dark`），画法和布局的设置同上。
 
-**Mermaid 主题与画法选项**
+<span id="mermaid-theme-and-look-options"></span>
+
+#### Mermaid 主题与画法选项
 
 - React、Vue 和 Mantine 新增代码块选项 `mermaidTheme` 和 `mermaidLook`。`mermaidTheme` 可以写跟随配色的主题系列（`redux-color`、`redux`、`neo`、`base`），也可以写 `{ light, dark }`，每一边写主题名或 `{ theme, themeVariables }`。`mermaidLook` 可选 `classic`、`handDrawn` 或 `neo`。优先级从高到低：图表的 frontmatter 或 `%%{init}%%` 指令、这两个选项、Mermaid 按图表类型的默认值。不设置 `mermaidTheme` 时，亮色保留 Mermaid 12 按类型的主题，暗色做配对（`redux-color` 配 `redux-dark-color`，其余配 `dark`）。详见 [Mermaid 主题与画法](rich-components.md#mermaid-theme-and-look)。
 - core 新增导出 `openDiagramStage`、`mermaidAppearanceKey`、`resolveMermaidAppearance`，以及 `DiagramAnchor`、`DiagramStage`、`MermaidTheme`、`MermaidThemeName`、`MermaidThemeSide`、`MermaidLook`、`MermaidAppearance` 类型。`DiagramRequest` 和 `DiagramInput` 新增 `theme`、`look` 和 `anchor`；`ensureMermaidInitialized` 每次调用都会写入配置。React 和 Vue 的 `/components` 入口同时导出 `DiagramAnchor`、`MermaidTheme`、`MermaidThemeName`、`MermaidThemeSide`、`MermaidLook`；Mantine 的根入口和 `/components` 导出其中四个外观类型。
 
-**Mermaid 渲染修复**
+<span id="mermaid-rendering-fixes"></span>
+
+#### Mermaid 渲染修复
 
 - 渲染图表时，页面不再多出一条滚动条，内容也不再左右抖动。Mermaid 改在图表自身元素内一个高度为零的图层中量算，不再往 `document.body` 末尾追加临时块。
 - Mermaid 12 的 ELK 布局下，body 上的临时量算块不再闪现。
