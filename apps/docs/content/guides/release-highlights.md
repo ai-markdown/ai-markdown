@@ -68,6 +68,12 @@ This minor aligns styles, engine, core, React, Vue and Mantine at `3.9.0`. The h
 - With Mermaid 12's ELK layout, the temporary measuring block no longer flashes on the body.
 - When the corrective render at the end of a stream fails and the source then returns to the content that rendered before, the diagram no longer stays on the error view.
 
+#### Verification of 3.9.0
+
+The local preflight on the release candidate passed all 24 steps: 4,089 unit tests (one existing todo), 276 Storybook tests, builds, type checks, lint/format, public API and package checks, the reused-version check (the highlight plugin at `1.0.6` and the detector at `1.1.2` are unchanged since publication), packed consumers, static and development Storybook acceptance, document lifetime checks, and Vue contracts in Chromium, Firefox and WebKit. The WebKit contracts ran in the Playwright container that CI uses, because the release machine lacks three system libraries the WebKit build needs; every other step ran on the machine itself. The packed-consumer audit of the published `3.8.1` release also passes.
+
+The fresh release-profile soak on source commit `fix: pre-release review fixes for 3.9.0`, seed base `2026121200`, passed all six legs and 84/84 logical shards in 10,400 seconds (about 2 hours 53 minutes). Run `release-cd41a85-2026121200` used 30 workers, the full release budgets and the optimistic reference rule, and the source tree remained clean and unchanged throughout. The changes after the tested commit are the version bump and these release notes, which `check:soak-impact` classifies as having no engine impact. The release preserves the tested commit in its merge ancestry and validates evidence again before tagging; the tagged release workflow separately verifies published artifacts.
+
 ## 3.8.1 — Markdown keeps its wrapping inside chat bubbles
 
 ### 3.8.1

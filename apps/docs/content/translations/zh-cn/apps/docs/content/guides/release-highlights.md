@@ -84,6 +84,14 @@
 - Mermaid 12 的 ELK 布局下，body 上的临时量算块不再闪现。
 - 流式输出结束时那次纠正渲染失败后，源码恢复成之前成功渲染的内容时，图表不再停在错误页。
 
+<span id="verification-of-390"></span>
+
+#### 验证
+
+候选版本的本地 preflight 全部 24 个步骤通过：4,089 个单元测试（含一个既有的 todo）、276 个 Storybook 测试、构建、类型检查、lint 与格式检查、公共 API 与包检查、版本复用检查（高亮插件 `1.0.6` 和语言检测器 `1.1.2` 自发布以来未改动）、打包消费方测试、静态与开发模式 Storybook 验收、文档生命周期检查，以及 Vue 在 Chromium、Firefox 和 WebKit 中的契约测试。发布机器缺少 WebKit 构建所需的三个系统库，因此 WebKit 契约测试在 CI 使用的 Playwright 容器中运行；其余步骤都在发布机器上运行。对已发布的 `3.8.1` 版本做的打包消费方审计同样通过。
+
+在源码提交 `fix: pre-release review fixes for 3.9.0` 上，以种子基数 `2026121200` 运行的全新 release 配置 soak 测试通过了全部六组测试和 84/84 个逻辑分片，用时 10,400 秒（约 2 小时 53 分）。运行 `release-cd41a85-2026121200` 使用 30 个 worker、完整的发布预算和乐观引用规则，源码树全程保持干净且未改动。受测提交之后的改动只有版本号升级和本发布说明，`check:soak-impact` 判定其不影响引擎。发布会在合并历史中保留受测提交，并在打 tag 前再次校验证据；打 tag 后的发布工作流另行验证已发布的产物。
+
 <span id="381--markdown-keeps-its-wrapping-inside-chat-bubbles"></span>
 
 ## 3.8.1 — 聊天气泡中的 Markdown 换行
