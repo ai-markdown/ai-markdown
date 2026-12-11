@@ -20,7 +20,7 @@
 
 ## 当前版本
 
-AI Markdown 支持在 React 19 或 Vue 3.5 中渲染累积的 Markdown 内容。两个适配器共享底层解析引擎和协调逻辑；组件、定制方式和生命周期 API 遵循各自框架。本指南针对 `3.8.1` 版本系列。下方的 API 对照包含[尚未发布的变更](release-highlights.md#unreleased)。安装稳定版本时可以不加 dist-tag，直接安装 `latest`。需要保证构建可复现时，请固定版本并保留 lockfile；测试预发布版本时请使用明确的候选版本号。
+AI Markdown 支持在 React 19 或 Vue 3.5 中渲染累积的 Markdown 内容。两个适配器共享底层解析引擎和协调逻辑；组件、定制方式和生命周期 API 遵循各自框架。本指南针对 `3.9.0` 版本系列。安装稳定版本时可以不加 dist-tag，直接安装 `latest`。需要保证构建可复现时，请固定版本并保留 lockfile；测试预发布版本时请使用明确的候选版本号。
 
 <span id="choose-a-package"></span>
 

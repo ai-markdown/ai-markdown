@@ -6,18 +6,20 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
-<span id="unreleased-vue-upgrade-notes"></span>
+## 3.9.0 — Mermaid 12, page-ordered documents and Vue on React's contracts
 
-## Unreleased
+### 3.9.0
 
-**Document order and visibility**
+This minor aligns styles, engine, core, React, Vue and Mantine at `3.9.0`. The highlight plugin stays at `1.0.6` and the code-language detector at `1.1.2`; neither is republished. The `mermaid` peer of React, Vue and Mantine moves to `^12.4.1`. Vue users and applications that configure Mermaid have breaking changes to act on, and several change the page without raising an error. Read the upgrade notes below before upgrading.
+
+#### Document order and visibility
 
 - Coordinated chunks now take their place in connected DOM order when they register. Footnote numbering and the aggregate footer follow page order after mount or hydration, including when a middle chunk remounts. Server HTML uses local numbering. Use `documentIndex` on every chunk to specify the order explicitly. Smooth turns still follow queue registration order. See [Documents and references](documents-and-references.md#identity-order-and-isolation).
 - React supports `<Activity>`, and Vue supports `<KeepAlive>` and `<Suspense>`. A hidden or cached chunk leaves the numbering and footer and yields its smooth turn. When shown, it rejoins at its page position. An admitted chunk with unchanged input resumes from its retained progress. A queued chunk continues waiting. A Vue async branch joins when it resolves.
 - The engine exports `ChunkAnchor`. Adapters can pass an optional anchor getter to `registerChunk` and `allocateSymbol` for page order, or omit it to keep unindexed chunks in registration order.
 - React function typography components receive an optional `ref`. Attach it to the element wrapping the content. The default and Mantine wrappers already do this. Development builds warn once per typography component when an unindexed, coordinated chunk registers without a DOM node from the ref. It then falls back to registration order, which can move footnote numbers and the footer after a remount. See [Custom typography](custom-typography.md#the-typography-contract).
 
-**Vue upgrade notes**
+#### Vue upgrade notes
 
 - Rename the `components` prop to `customComponents` on both Markdown components. In templates, change `:components` to `:custom-components`.
 - On `AIMarkdownSmoothStream`, rename `pacing` to `smoothPacing` and `coordinate` to `smoothCoordination` (template attributes `smooth-pacing` and `smooth-coordination`). The composables still accept `pacing`. Remove `coordinate` from `useDocumentSmoothStream` inputs. To pace independently, omit `documentId` from its getter.
@@ -27,7 +29,7 @@ Verification counts are historical results reported for the corresponding candid
 - Footnote and backreference IDs now start with `${id}-user-content-`, where `id` is the shortened, URL-encoded document ID. Saved fragment links using the old prefix break. Update stored links to the emitted IDs, for example `#answer-user-content-fn-source` for document `answer` and footnote `source`. The same prefix now applies to every ID in the content, including ones written in the Markdown's raw HTML: `<h2 id="intro">` in document `answer` was `aimd-answer-intro` and is now `answer-user-content-intro`. Links inside the content that use the plain ID, such as `[Jump](#intro)`, follow. Change links in the content that spell out the old prefix back to the plain ID, and update external tables of contents and stylesheets that target the old IDs.
 - Nested `AIMarkdownDocuments` wrappers throw in development. Production logs an error and uses the outer wrapper. Use sibling wrappers or distinct document IDs within one wrapper. Footnote IDs come from the document ID, so documents shown on the same page need distinct IDs even in separate wrappers. An empty string or `null` document ID now selects a standalone renderer with a generated ID. Pass the same nonempty string to all chunks that should coordinate.
 
-**Vue rendering and streaming**
+#### Vue rendering and streaming
 
 - `blockMemo` defaults to `true`. Finished blocks can reuse their VNodes with ordinary `customComponents` maps, even if the map is recreated with the same tag-to-component entries. Scoped element slots and custom `urlTransform` functions can read reactive state and cause the whole chunk to be converted again. Set `:block-memo="false"` to parse and convert every update in full and keep references and footnotes local. Local footnote IDs still come from the document ID: two chunks of one document that define the same footnote label emit the same IDs, so give such chunks distinct document IDs.
 - Use `smoothWaiting` on the component, or `waiting` in the document composable, to reserve a turn before input arrives. Clear it when input begins or an empty result completes. The document wrapper’s `smoothTurnTaking` defaults to `true`. Set `:smooth-turn-taking="false"` to let its chunks reveal independently.
@@ -35,7 +37,7 @@ Verification counts are historical results reported for the corresponding candid
 - While streaming with `blockMemo` on (the default), a chunk whose source ends in a link reference definition ends with a hidden `span[data-aimd-tail-kind]`, also without a cursor. A `:last-child` selector on the typography root's children no longer matches the last paragraph then.
 - Development builds warn about unstable configuration references, unsealed or duplicate engine plugins, malformed UTF-16 in a document ID, and queued streams blocked behind a predecessor with no reveal progress. See the [Vue reference](../reference/vue.md#component-props).
 
-**Mermaid 12 upgrade notes**
+#### Mermaid 12 upgrade notes
 
 - Upgrade Mermaid to `^12.4.1`, which requires Node 22.12 or later and Safari 17.4 or later. The `mermaid` peer of React, Vue and Mantine no longer accepts 11.
 - The theme and look of Markdown diagrams now come from the code block options. `theme`, `look`, `darkMode` and `themeVariables` set through `mermaid.initialize`, including per-type keys such as `flowchart.theme`, no longer apply to Markdown diagrams. Use `mermaidTheme` and `mermaidLook`. For custom colors, use the object form with `themeVariables`; on a dark side built on the `base` theme, set `darkMode: true` in `themeVariables`. To give a single diagram its own appearance, set it in that diagram's frontmatter.
@@ -46,7 +48,7 @@ Verification counts are historical results reported for the corresponding candid
 - A custom `DiagramEngine` should pass the third argument of `render`, `container`, on to `mermaid.render`, for example `render(id, code, container?: Element) { return mermaid.render(id, code, container); }`. It still works without it, but the layout-shift fix does not apply. A wrapper around Mermaid should also pass `mermaidAPI` through unchanged: the library reads Mermaid's `getSiteConfig` and `defaultConfig` from it, and without both it keeps none of the configuration set with `mermaid.initialize`. It also calls `reset` to clear the directives a diagram's frontmatter leaves behind; without it, Mermaid is configured only after parsing.
 - Hosts that build their own UI with `createDiagramController` or `useDiagram` should pass `anchor`, the always-laid-out wrapper of the code block. Without it Mermaid measures on the body, and a Gantt chart's width and the label fonts may not match.
 
-**Mermaid 12 appearance changes**
+#### Mermaid 12 appearance changes
 
 - Ten diagram types, including flowchart, sequence, class, state and ER, now default to the `redux-color` theme and the `neo` look, and some types default to the ELK layout. Gantt, pie, mindmap and the other types use Mermaid's global theme: `default` in light mode, where 3.8 wrote `base`, so their light colors change too; dark mode stays `dark`.
 - Mermaid 12 adds diagram types, such as `agentflow` and `usecase-beta`, that Mermaid 11 rejected as unknown.
@@ -55,16 +57,22 @@ Verification counts are historical results reported for the corresponding candid
 - To restore **Mermaid 11's own appearance**, set `mermaidTheme: { light: 'default', dark: 'dark' }` and `mermaidLook: 'classic'`, and set the layout separately with `mermaid.initialize({ flowchart: { layout: 'dagre' }, class: { layout: 'dagre' }, state: { layout: 'dagre' }, er: { layout: 'dagre' }, requirement: { layout: 'dagre' } })`. Set the layout per diagram type: a global `layout: 'dagre'` also changes mindmaps, and ER and requirement diagrams read the global layout directly, so if they are left out they stay on ELK.
 - To restore **this library's 3.8 default colors**, set `mermaidTheme: 'base'` (`base` in light mode, `dark` in dark mode), with the same look and layout settings.
 
-**Mermaid theme and look options**
+#### Mermaid theme and look options
 
 - New code block options `mermaidTheme` and `mermaidLook` in React, Vue and Mantine. `mermaidTheme` takes a family (`redux-color`, `redux`, `neo`, `base`) that follows the color scheme, or `{ light, dark }` with a theme name or `{ theme, themeVariables }` per side. `mermaidLook` takes `classic`, `handDrawn` or `neo`. Precedence, highest first: the diagram's frontmatter or `%%{init}%%` directive, then these options, then Mermaid's per-type defaults. Without `mermaidTheme`, light mode keeps Mermaid 12's per-type themes and dark mode pairs them (`redux-color` with `redux-dark-color`, the others with `dark`). See [Mermaid theme and look](rich-components.md#mermaid-theme-and-look).
 - Core exports `openDiagramStage`, `mermaidAppearanceKey` and `resolveMermaidAppearance`, and the `DiagramAnchor`, `DiagramStage`, `MermaidTheme`, `MermaidThemeName`, `MermaidThemeSide`, `MermaidLook` and `MermaidAppearance` types. `DiagramRequest` and `DiagramInput` take `theme`, `look` and `anchor`; `ensureMermaidInitialized` writes the configuration on every call. React's and Vue's `/components` entries also export `DiagramAnchor`, `MermaidTheme`, `MermaidThemeName`, `MermaidThemeSide` and `MermaidLook`; Mantine's root and `/components` entries export the four appearance types.
 
-**Mermaid rendering fixes**
+#### Mermaid rendering fixes
 
 - Rendering a diagram no longer adds a scrollbar to the page or shifts the content sideways. Mermaid measures in a zero-height layer inside the diagram's own element instead of a block appended to `document.body`.
 - With Mermaid 12's ELK layout, the temporary measuring block no longer flashes on the body.
 - When the corrective render at the end of a stream fails and the source then returns to the content that rendered before, the diagram no longer stays on the error view.
+
+#### Verification of 3.9.0
+
+The local preflight on the release candidate passed all 24 steps: 4,089 unit tests (one existing todo), 276 Storybook tests, builds, type checks, lint/format, public API and package checks, the reused-version check (the highlight plugin at `1.0.6` and the detector at `1.1.2` are unchanged since publication), packed consumers, static and development Storybook acceptance, document lifetime checks, and Vue contracts in Chromium, Firefox and WebKit. The WebKit contracts ran in the Playwright container that CI uses, because the release machine lacks three system libraries the WebKit build needs; every other step ran on the machine itself. The packed-consumer audit of the published `3.8.1` release also passes.
+
+The fresh release-profile soak on source commit `fix: pre-release review fixes for 3.9.0`, seed base `2026121200`, passed all six legs and 84/84 logical shards in 10,400 seconds (about 2 hours 53 minutes). Run `release-cd41a85-2026121200` used 30 workers, the full release budgets and the optimistic reference rule, and the source tree remained clean and unchanged throughout. The changes after the tested commit are the version bump and these release notes, which `check:soak-impact` classifies as having no engine impact. The release preserves the tested commit in its merge ancestry and validates evidence again before tagging; the tagged release workflow separately verifies published artifacts.
 
 ## 3.8.1 — Markdown keeps its wrapping inside chat bubbles
 
