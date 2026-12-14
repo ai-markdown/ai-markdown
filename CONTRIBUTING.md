@@ -242,7 +242,7 @@ git tag vX.Y.Z
 git push origin main vX.Y.Z
 ```
 
-Stable versions of the six train packages use npm `latest` and a non-prerelease GitHub release; beta/RC versions use their corresponding npm channel and a GitHub prerelease. The highlight plugin, KaTeX plugin and code language detector each have their own stable 1.x line.
+Stable versions of the six train packages use npm `latest` and a non-prerelease GitHub release; beta/RC versions use their corresponding npm channel and a GitHub prerelease. The highlight plugin, KaTeX plugin and code language detector each have their own stable 1.x line. For an independent tag, the registry checks before and after publication cover only the tagged package. Local tarball checks still run for the whole workspace. The full train tests each independent package in isolation and then installs the packages together.
 
 Run `pnpm preflight` before tagging to catch local gate failures. CI and release also run environment-specific jobs, including compatibility matrices; preflight does not replace those jobs or release approval. There is deliberately no local publish path: a local `npm publish` cannot attach provenance, so publishing happens only via the tag flow.
 

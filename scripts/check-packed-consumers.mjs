@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { checkPackedKatex } from './check-packed-katex.mjs';
-import { INDEPENDENT, RELEASE_TAG_PATTERN, TRAIN } from './release-packages.mjs';
+import { checkPackedIndependent } from './check-packed-independent.mjs';
+import { INDEPENDENT, RELEASE_TAG_PATTERN, TRAIN, releaseDirectories } from './release-packages.mjs';
 
 // Install actual tarballs outside the workspace. No source aliases or symlinks
 // can hide missing dependencies, declaration leaks or broken CSS subpaths.
@@ -34,11 +34,11 @@ const atTag = (dir) => {
     return false;
   }
 };
-// The first standalone plugin tag may precede the engine release using it.
-const standaloneKatex = releaseTag?.startsWith('rehype-katex-v');
-const packages = standaloneKatex
-  ? ['rehype-katex']
-  : [...INDEPENDENT, ...TRAIN].filter((dir) => !releaseTag || atTag(dir));
+// Package tags can precede the train and any other independent package.
+const standalone = releaseTag && !releaseTag.startsWith('v');
+const packages = releaseTag
+  ? releaseDirectories(releaseTag).filter((dir) => standalone || atTag(dir))
+  : [...INDEPENDENT, ...TRAIN];
 const dependencies = {};
 let hostKatex = false;
 for (const dir of packages) {
@@ -79,7 +79,7 @@ for (const dir of packages) {
   }
   if (dir === 'engine') {
     hostKatex = Boolean(packed.dependencies['@ai-markdown/rehype-katex']);
-    if (!releaseTag || (releaseTag.startsWith('v') && packages.includes('rehype-katex'))) {
+    if (packages.includes('rehype-katex')) {
       assert(hostKatex, 'engine must use the standalone KaTeX plugin');
     }
     if (hostKatex) {
@@ -91,10 +91,17 @@ for (const dir of packages) {
     assert.equal(packed.dependencies['@ai-markdown/engine'], manifest.version);
   if (dir === 'react' || dir === 'vue') assert.equal(packed.dependencies['@ai-markdown/core'], manifest.version);
 }
-if (packages.includes('rehype-katex') && !defaultInstall) {
-  await checkPackedKatex(dependencies['@ai-markdown/rehype-katex'], process.argv.includes('--browser'));
+const browser = process.argv.includes('--browser');
+// Read the original package name from the tagged manifest, including
+// historical packages published before the scope rename.
+if (standalone || !defaultInstall) {
+  for (const dir of packages.filter((name) => INDEPENDENT.includes(name))) {
+    if (browser && !standalone && dir !== 'rehype-katex') continue;
+    const { name } = manifestFor(dir);
+    await checkPackedIndependent(name, dependencies[name], browser);
+  }
 }
-if (standaloneKatex) process.exit(0);
+if (standalone) process.exit(0);
 Object.assign(dependencies, {
   vue: '^3.5.0',
   '@vue/server-renderer': '^3.5.0',
@@ -114,7 +121,7 @@ Object.assign(dependencies, {
 });
 // The rich browser fixture uses default code blocks, whose Mermaid renderer
 // requires the optional peer. Plain consumer checks still omit it deliberately.
-if (process.argv.includes('--browser')) dependencies.mermaid = manifestFor('react').peerDependencies.mermaid;
+if (browser) dependencies.mermaid = manifestFor('react').peerDependencies.mermaid;
 // Local checks use the exact installed host versions; registry checks need no workspace build.
 if (!releaseTag) {
   for (const [dir, names] of [
@@ -527,7 +534,7 @@ for (const dir of ['engine', 'core']) {
 }
 console.log(`Packed ESM/CJS, development, SSR, CSS, plugin, TypeScript and Vue 3.5.0 consumers passed: ${out}`);
 
-if (process.argv.includes('--browser')) {
+if (browser) {
   assert(hasComponents, 'Component browser verification requires component exports');
   const browserArgs = [join(root, 'scripts/test-rich-components.mjs'), out];
   if (vueComponentsProp === 'components') browserArgs.push('--legacy-vue-components');

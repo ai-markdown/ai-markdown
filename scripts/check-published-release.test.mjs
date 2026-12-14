@@ -201,6 +201,20 @@ test('a reused independent version must match its published sources before publi
     '@ai-markdown/rehype-katex@1.0.0',
   ]);
 
+  // The same commit can carry an independent tag before its sibling
+  // packages exist on npm. Only this tag's version is being released.
+  for (const [directory, version] of Object.entries(versions)) {
+    const tag = `${directory}-v${version}`;
+    run('tag', tag);
+    asked.length = 0;
+    await verifyReusedVersions(tag, { cwd, published });
+    assert.deepEqual(asked, [`@ai-markdown/${directory}@${version}`]);
+  }
+  run('tag', 'v3.9.0');
+  asked.length = 0;
+  await verifyReusedVersions('v3.9.0', { cwd, published });
+  assert.deepEqual(asked, ['@ai-markdown/remark-mark-highlight@1.0.2', '@ai-markdown/code-language-detector@1.1.0']);
+
   // The 3.3.0 case: a build file changed under a version that is already on npm.
   write('remark-mark-highlight', 'tsdown.config.ts', 'export default {};');
   run('add', '.');
