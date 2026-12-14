@@ -204,7 +204,7 @@ Before changing planning or rendering, read the [shared core contracts](../../..
 The library default schema deep-clones and freezes an extension of `rehype-sanitize`'s `defaultSchema`. Its renderer-specific material includes:
 
 - The `<mark>` tag for `==highlight==`.
-- `math-inline` and `math-display` classes on `<code>` (the markers `remark-math` emits before `rehype-katex` consumes them). KaTeX's own output classes (`katex`, `katex-html`, …) are not in this allowlist — they survive because `rehype-katex` runs after `rehype-sanitize` in the rehype chain.
+- `math-inline` and `math-display` classes on `<code>` (the markers `remark-math` emits before `@ai-markdown/rehype-katex` consumes them). KaTeX's own output classes (`katex`, `katex-html`, …) are not in this allowlist — they survive because `@ai-markdown/rehype-katex` runs after `rehype-sanitize` in the rehype chain.
 - Cross-chunk coordination tags: `cross-chunk-link`, `cross-chunk-image`, `footnote-sup`.
 
 Hand-rolling a schema via `{ ...defaultSchema, … }` silently drops these. `extendSanitizeSchema` always works on a deep clone of the **library**'s default (not `rehype-sanitize`'s), so the additions survive.

@@ -31,7 +31,7 @@ Vue 没有旧版 React 的导入映射。安装 `@ai-markdown/vue`、`@ai-markdo
 
 ```bash
 pnpm remove @ai-react-markdown/core
-pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19
+pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 ```
 
 ```tsx
@@ -45,7 +45,7 @@ export function Answer({ content, streaming }: { content: string; streaming: boo
 
 继续传入完整的累积 Markdown 字符串。`AIMarkdown`、窄粒度 Hook、`AIMarkdownDocuments`、组件插槽以及平铺配置名称均保持原有的 React API 规范。默认排版样式表是 `@ai-markdown/styles/markdown.css`。从 React 根模块导入 `createRemendPreprocessor`，从 `@ai-markdown/react/plugins` 导入密封的插件对象。`/plugins` 入口导出插件清单及其类型，不导出预处理器。Vue 直接从 `@ai-markdown/vue` 导出其插件清单与预处理器辅助函数。
 
-React 19 是当前支持的初始对等依赖范围。保留了 ESM/CJS、开发/生产条件导出、类型声明以及 React `use client` 指令。KaTeX 仍为可选对等依赖；在进行数学公式渲染时，请根据 [React 参考文档](../reference/react.md) 安装它并引入其样式表。自定义渲染器仍须执行文档中说明的最终元素 URL 策略。
+React 19 是当前支持的初始对等依赖范围。保留了 ESM/CJS、开发/生产条件导出、类型声明以及 React `use client` 指令。KaTeX 是必需的对等依赖。请在应用中直接安装 `katex`，仅在展示数学公式时引入它的样式表。自定义渲染器仍须执行文档中说明的最终元素 URL 策略。
 
 <span id="mantine-integration"></span>
 

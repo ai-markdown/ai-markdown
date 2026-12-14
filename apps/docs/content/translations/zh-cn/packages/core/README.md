@@ -9,6 +9,8 @@
 
 为 ai-markdown 适配器提供与框架无关的编排能力，与 React 和 Vue 适配器同属一个统一版本发布。它提供流水线会话、块规划、跨 chunk 贡献、聚合脚注树以及流式协调能力。应用程序安装 `@ai-markdown/react` 或 `@ai-markdown/vue`；适配器开发者可直接安装 `@ai-markdown/core` 与 `@ai-markdown/engine`。
 
+KaTeX 是必需的对等依赖。请在应用中直接安装 `katex`，仅在展示数学公式时引入它的样式表。
+
 本包在旧版 v2.14.1 发布中为私有运行时。在当前版本中，它已成为两个框架适配器的实际外部依赖项，并具有显式的公开导出列表。旧版 `@ai-react-markdown/core` React 包对应于 `@ai-markdown/react`，而非本包。详情请参阅[迁移指南](https://ai-markdown.github.io/docs/guides/framework-transition/)。公开契约自 3.0.0 起遵循语义化版本规范；请保持共享包处于完全相同的统一版本号。
 
 <span id="responsibility-and-dependency-direction"></span>

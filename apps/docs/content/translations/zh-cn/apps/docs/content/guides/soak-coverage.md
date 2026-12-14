@@ -57,17 +57,17 @@ pnpm --filter @ai-markdown/engine soak:aggregate -- \
 
 `pnpm check:soak-impact` 比较已提交的候选版本与最近的前序统一版本发布标签。可用 `--base <commit-or-tag> --head <commit>` 检查指定祖先区间。PR CI 累计评估检出的合并候选版本，发布 CI 重新评估最终候选版本。报告分别列出**需要完整 soak 的原因**和**需要有界 smoke 的原因**：
 
-| 变更                                                                                                              | 所需验证                                     |
-| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| engine/highlight 实现、运行时导出、生成器、oracle、六项测试、模糊测试集、语料、构建配置与依赖、采样预算或发布契约 | 本地完整 release-profile soak 与发布审批     |
-| Vitest 及其执行依赖、包管理器/安装机制、验证任务的 Node 版本、执行器/报告工具，或字面量缓存/并发/超时设置         | 自动运行六项 smoke（`pnpm test:soak-smoke`） |
-| core/适配器/UI/文档、普通单测、基准测试、独立 evidence、Stryker 工具、影响判定/审批规则及其控制测试               | 对应的常规 CI 检查                           |
+| 变更                                                                                                          | 所需验证                                     |
+| ------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| engine 或插件实现、运行时导出、生成器、oracle、六项测试、模糊测试集、语料、构建配置与依赖、采样预算或发布契约 | 本地完整 release-profile soak 与发布审批     |
+| Vitest 及其执行依赖、包管理器/安装机制、验证任务的 Node 版本、执行器/报告工具，或字面量缓存/并发/超时设置     | 自动运行六项 smoke（`pnpm test:soak-smoke`） |
+| core/适配器/UI/文档、普通单测、基准测试、独立 evidence、Stryker 工具、影响判定/审批规则及其控制测试           | 对应的常规 CI 检查                           |
 
 单独升级测试框架不会使 engine 的大规模随机/穷举覆盖失效，但必须证明新工具能正确执行全部六项测试。smoke 使用两个分片、两个 worker、固定重放种子、每项 fuzz 1,000 个样本、oracle 100 个样本，以及 K=2 的 census/name 范围。它保留原有断言与防空转阈值，并校验测试数量、实际环境和结构化报告，不能替代完整的新种子发布测试。CI 和发布验证均按判定自动执行 smoke，失败会阻止验证通过。若同时存在两类变更，CI 跑 smoke，完整发布门禁也仍然生效。
 
 依赖影响沿历史 lockfile 的传递依赖和本地工作区依赖追踪。运行时与生成器依赖优先，即使测试工具也使用它们。完整依赖图只排除已知开发测试工具与 `@types/*`；未知的 engine 开发依赖仍视为有影响。仅影响 Stryker 的补丁与无关 override 不触发 soak；影响 engine/构建图的补丁需要完整 soak，影响执行工具的补丁需要 smoke。解析策略以 frozen lockfile 的实际依赖图为准。排除 engine 工作区 或无法解析依赖影响时保守要求完整 soak。engine 引用的生成器即使在 `packages/engine` 之外，其源码变化也会被追踪。`corpus/documents` 属于验证输入，不是普通文档。
 
-六项测试使用 `packages/engine/vitest.config.ts`。仅字面量缓存、worker、并行和超时设置可单独走 smoke；setup、alias、测试筛选、计算表达式与未知配置变化仍要求完整 soak。根目录/Storybook、highlight 单测、基准测试、mutation 与独立 evidence 配置由各自 CI 验证。控制测试检查 engine 与插件模块没有导入被排除的测试/基准测试/evidence 入口。注释和被擦除的 TypeScript 类型不触发 soak。
+六项测试使用 `packages/engine/vitest.config.ts`。仅字面量缓存、worker、并行和超时设置可单独走 smoke；setup、alias、测试筛选、计算表达式与未知配置变化仍要求完整 soak。根目录/Storybook、独立插件单测、基准测试、mutation 与独立 evidence 配置由各自 CI 验证。控制测试检查 engine 与插件模块没有导入被排除的测试/基准测试/evidence 入口。注释和被擦除的 TypeScript 类型不触发 soak。
 
 判定规则和控制测试由 `pnpm test:soak-control` 验证；算法 soak 本身不会执行这些规则。执行器、元数据和聚合工具变化另需 smoke。采样脚本、共享 soak 契约、release profile 和未知 soak 脚本仍触发完整测试。Node 固定版本按 engine 验证任务（含 matrix）比较，无关文档任务不触发 smoke；删除或更名验证任务需要兼容性验证。
 

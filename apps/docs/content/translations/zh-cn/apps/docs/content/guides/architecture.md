@@ -236,7 +236,7 @@ clobberPrefix = `${encodeURIComponent(shortenDocumentId(documentId))}-user-conte
 官方默认 schema 是基于 `rehype-sanitize` 原生 `defaultSchema` 扩展并全局深层冻结的单例。其包含的渲染器专属规则包括：
 
 - 放行用于 `==highlight==` 的 `<mark>` 标签。
-- 放行 `<code>` 标签上的 `math-inline` 与 `math-display` 数学类名（供 `remark-math` 标记，以便后续 `rehype-katex` 安全使用）。KaTeX 自身生成的深层类名（`katex`、`katex-html` 等）无需在此声明——它们能安全存活是因为 `rehype-katex` 运行在 `rehype-sanitize` 之后。
+- 放行 `<code>` 标签上的 `math-inline` 与 `math-display` 数学类名（供 `remark-math` 标记，以便后续 `@ai-markdown/rehype-katex` 安全使用）。KaTeX 自身生成的深层类名（`katex`、`katex-html` 等）无需在此声明——它们能安全存活是因为 `@ai-markdown/rehype-katex` 运行在 `rehype-sanitize` 之后。
 - 放行跨 chunk 协调专用标签：`cross-chunk-link`、`cross-chunk-image` 与 `footnote-sup`。
 
 若通过 `{ ...defaultSchema, … }` 手工硬编码 schema，上述重要规则会被全部静默抹杀。`extendSanitizeSchema` 始终在**本库专属的**默认配置的深克隆副本上操作，确保扩展时内置规则无一遗漏。

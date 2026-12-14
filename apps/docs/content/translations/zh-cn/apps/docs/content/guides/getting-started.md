@@ -49,7 +49,7 @@ React 和 Vue 分别依赖完全同版本的 core 与 engine。core 本身依赖
 
 服务端与构建环境要求 Node `>=22.12.0`。CJS 产物通过 Node 的 `require(ESM)` 支持来加载 ESM 依赖；在更早的 Node 22 版本中可能会因 `ERR_REQUIRE_ESM` 报错失败。仓库贡献者请遵循 [`.nvmrc`](../../../../.nvmrc) 与 [`package.json`](../../../../package.json) 中指定的运行时版本。
 
-React 适配器要求 React 与 React DOM 19。Vue 要求 `^3.5.0`；Mantine 集成基于 Mantine 9。下方的框架快速开始指南列出了各自所需的对等依赖与样式文件导入。KaTeX 是可选对等依赖：当需要渲染数学公式并导入其样式表时，请在业务项目中显式声明安装，避免依赖包管理器的偶然依赖提升。
+React 适配器要求 React 与 React DOM 19。Vue 要求 `^3.5.0`；Mantine 集成基于 Mantine 9。下方的框架快速开始指南列出了各自所需的对等依赖与样式文件导入。KaTeX 是必需的对等依赖。请在应用中直接安装 `katex`，仅在展示数学公式时引入它的样式表。
 
 浏览器端 API 要求与水合边界请参阅 [React 兼容性](../reference/react.md#compatibility)与 [Vue 环境要求与依赖](../reference/vue.md#requirements-and-dependencies)。共享同一套解析逻辑并不意味着框架层面或浏览器行为完全一致。
 

@@ -27,7 +27,7 @@ Vue has no legacy React import mapping. Install `@ai-markdown/vue` and `@ai-mark
 
 ```bash
 pnpm remove @ai-react-markdown/core
-pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19
+pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 ```
 
 ```tsx
@@ -41,7 +41,7 @@ export function Answer({ content, streaming }: { content: string; streaming: boo
 
 Continue passing the complete accumulated Markdown string. `AIMarkdown`, the narrow hooks, `AIMarkdownDocuments`, component slots and flat configuration names retain their React API. The default typography stylesheet is `@ai-markdown/styles/markdown.css`. Import `createRemendPreprocessor` from the React root and sealed plugin objects from `@ai-markdown/react/plugins`. The `/plugins` entry exports the catalog and its types, not preprocessors. Vue exports its catalog and preprocessor helpers from `@ai-markdown/vue` directly.
 
-React 19 is the supported initial peer range. ESM/CJS, development/production conditions, declarations and the React `use client` directive are retained. KaTeX remains an optional peer; install it and import its stylesheet when using math rendering, following the [React reference](../reference/react.md). Custom renderers must still apply the documented final-element URL policy.
+React 19 is the supported initial peer range. ESM/CJS, development/production conditions, declarations and the React `use client` directive are retained. KaTeX is a required peer. Install `katex` in your application and import its stylesheet only when displaying math. Custom renderers must still apply the documented final-element URL policy.
 
 ## Mantine integration
 
