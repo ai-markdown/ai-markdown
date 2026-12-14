@@ -789,6 +789,52 @@ importers:
         specifier: ^1.108.2
         version: 1.108.2
 
+  packages/rehype-katex:
+    dependencies:
+      '@types/hast':
+        specifier: ^3.0.5
+        version: 3.0.5
+      '@types/katex':
+        specifier: ^0.16.8
+        version: 0.16.8
+      hast-util-from-html-isomorphic:
+        specifier: ^2.0.0
+        version: 2.0.0
+      hast-util-to-text:
+        specifier: ^4.0.2
+        version: 4.0.2
+      unist-util-visit-parents:
+        specifier: ^6.0.2
+        version: 6.1.0
+      vfile:
+        specifier: ^6.0.3
+        version: 6.0.3
+    devDependencies:
+      hast-util-from-html:
+        specifier: ^2.0.3
+        version: 2.1.0
+      hast-util-to-html:
+        specifier: ^9.0.5
+        version: 9.0.6
+      katex:
+        specifier: 0.18.2
+        version: 0.18.2
+      rehype-katex:
+        specifier: 7.0.1
+        version: 7.0.1
+      remark-math:
+        specifier: ^6.0.0
+        version: 6.0.0(supports-color@8.1.1)
+      remark-parse:
+        specifier: ^11.0.0
+        version: 11.0.0(supports-color@8.1.1)
+      remark-rehype:
+        specifier: ^11.1.2
+        version: 11.1.2
+      unified:
+        specifier: ^11.0.5
+        version: 11.0.5
+
   packages/remark-mark-highlight:
     dependencies:
       '@types/mdast':
