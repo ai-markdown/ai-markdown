@@ -49,6 +49,8 @@ console.log(String(file));
 - `math` 围栏代码块生成 `pre > code.language-math`，插件将整个代码块替换为块级公式。独立的 `language-math` 标记默认为行内公式。
 - 错误会记录在 `file.messages` 中，来源为 `rehype-katex`。页面会显示错误内容，并继续渲染后面的公式。
 
+省略 `macros` 时，各公式独立渲染。传入 `macros: {}` 或包含初始宏定义的对象后，同一篇文档中的公式可以共享 `\gdef` 等全局定义。默认使用 `macroScope: 'document'`，每次运行处理器都会复制一份初始宏定义。
+
 处理不受信任的 Markdown 时，请保留 KaTeX 默认的信任策略。如果使用 rehype-sanitize，请放在本插件之前，并在 code 元素上放行公式标记类名。
 
 <span id="migrating-from-rehype-katex"></span>
@@ -63,7 +65,9 @@ const { rehypeKatex } = require('@ai-markdown/rehype-katex');
 
 插件使用宿主提供的渲染器，Markdown 流水线中的其他包可能仍有自己的 KaTeX 依赖。渲染器版本变化可能影响生成的标记与类名。例如，0.18 为多个内部类名添加了 `katex-` 前缀。
 
-本版本还修正了异常公式块内存在多个代码标记时误删同级节点的问题，并在回调抛出非 Error 值时记录诊断信息。
+如果应用依赖 7.0.1 将宏定义写回 `macros` 对象的行为，请传入 `{ macros, macroScope: 'shared' }`。每组独立文档应使用各自的宏对象，避免在不同用户或请求之间共享。
+
+替换公式块后，插件会跳过块内剩余的节点，避免重复调用回调或产生多余的诊断。即使回调抛出的值无法转换为字符串，插件也会记录诊断并继续渲染。
 
 <span id="credits"></span>
 

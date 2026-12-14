@@ -45,6 +45,8 @@ The default export accepts [KaTeX options](https://katex.org/docs/options.html).
 - A fenced `math` block produces `pre > code.language-math`. The plugin replaces the entire block with display math. A standalone `language-math` marker defaults to inline.
 - Errors appear in `file.messages` with source `rehype-katex`. Rendering continues with a visible fallback.
 
+Omit `macros` to keep formulas independent. Pass `macros: {}` or a map of initial definitions to share global definitions such as `\gdef` within a document. With the default `macroScope: 'document'`, each processor run starts with a fresh copy of that map.
+
 For untrusted Markdown, keep KaTeX's default trust policy. If using rehype-sanitize, run it before this plugin and allow the math marker classes on code elements.
 
 ## Migrating from rehype-katex
@@ -57,7 +59,9 @@ const { rehypeKatex } = require('@ai-markdown/rehype-katex');
 
 The plugin loads the host renderer. Other packages in a Markdown stack may have their own KaTeX dependencies. Changing the renderer version may change the generated markup and class names. In particular, 0.18 introduced the `katex-` prefix on several internal classes.
 
-This version also preserves unrelated siblings after a malformed math fence with multiple code children, and records non-Error exceptions from callbacks as diagnostics.
+If your application relied on 7.0.1 writing definitions back into your `macros` object, pass `{ macros, macroScope: 'shared' }` to keep that behavior. Use a separate map for each independent set of documents. Avoid sharing it across users or requests.
+
+Replacing a math fence now skips its remaining children, so they cannot trigger extra callbacks or diagnostics. Callback failures are reported even when the thrown value cannot be converted to a string.
 
 ## Credits
 

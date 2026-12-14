@@ -12,6 +12,8 @@ Verification counts are historical results reported for the corresponding candid
 
 ESM and CommonJS both use the host renderer through `@ai-markdown/rehype-katex`. Earlier ESM builds could pair 0.16 markup with 0.18 CSS. Keep the server and browser on the same version and review custom selectors targeting KaTeX internals. The plugin also works independently in unified projects.
 
+When migrating from `rehype-katex` 7.0.1, a supplied `macros` map is now copied for each document. To intentionally reuse definitions across documents, pass `{ macros, macroScope: 'shared' }`. Formulas remain independent when you omit `macros`.
+
 ## 3.9.0 — Mermaid 12, page-ordered documents and Vue on React's contracts
 
 ### 3.9.0

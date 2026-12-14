@@ -129,3 +129,109 @@ test('a fence passed as the entire tree has no parent in which to replace it', (
   expect(tree).toEqual(fence);
   expect(file.messages).toEqual([]);
 });
+
+describe('macro lifetime', () => {
+  const define = marker('\\gdef\\docname{A}\\docname');
+  const read = marker('\\docname');
+
+  test('a processor shares definitions within one document and resets them for the next', () => {
+    const macros = Object.freeze({ '\\seed': 'S' });
+    const processor = unified().use(rehypeKatex, { macros });
+    const render = (children: Element[]) => {
+      const file = new VFile();
+      const tree: Root = { type: 'root', children: structuredClone(children) };
+      processor.runSync(tree, file);
+      return { tree, messages: file.messages };
+    };
+    const first = render([define, read, marker('\\seed')]);
+    expect(first.messages).toHaveLength(0);
+    expect(first.tree.children).toMatchObject(Array(3).fill({ properties: { className: ['katex'] } }));
+    expect(render([read, marker('\\seed')]).messages).toMatchObject([{ ruleId: 'parseerror' }]);
+    expect(macros).toEqual({ '\\seed': 'S' });
+  });
+
+  test('global definitions cannot replace caller macros on a reused processor', () => {
+    const macros = { '\\RR': '\\mathbb{R}' };
+    const processor = unified().use(rehypeKatex, { macros });
+    const render = (value: string) => processor.runSync({ type: 'root', children: [marker(value)] });
+    const before = render('\\RR');
+    render('\\gdef\\RR{B}\\RR');
+    expect(render('\\RR')).toEqual(before);
+    expect(macros).toEqual({ '\\RR': '\\mathbb{R}' });
+  });
+
+  test('shared scope preserves upstream persistence when explicitly requested', () => {
+    const macros = {};
+    const processor = unified().use(rehypeKatex, { macros, macroScope: 'shared' });
+    processor.runSync({ type: 'root', children: [structuredClone(define)] });
+    const file = new VFile();
+    processor.runSync({ type: 'root', children: [structuredClone(read)] }, file);
+    expect(file.messages).toHaveLength(0);
+    expect(Object.hasOwn(macros, '\\docname')).toBe(true);
+  });
+
+  test('without a macro map formulas stay independent, as in the engine', () => {
+    expect(run(rehypeKatex, [define, read]).messages).toMatchObject([{ ruleId: 'parseerror' }]);
+  });
+});
+
+test.each([
+  ['null prototype', Object.create(null)],
+  ['invalid toString', { toString: 'invalid' }],
+  ['invalid name', Object.assign(new Error('failure'), { name: null })],
+  [
+    'throwing getter',
+    Object.defineProperty(new Error(), 'name', {
+      get() {
+        throw new Error('invalid');
+      },
+    }),
+  ],
+] as const)('a callback throwing a value with %s does not interrupt the document', (_, value) => {
+  const { tree, messages } = run(rehypeKatex, [marker('\\href{https://example.org}{x}'), marker('y')], {
+    trust() {
+      throw value;
+    },
+  });
+  expect(messages).toMatchObject([{ ruleId: 'error', fatal: false, cause: expect.any(Error) }]);
+  expect(tree.children).toMatchObject([
+    { properties: { className: ['katex-error'], title: expect.stringMatching(/.+/) } },
+    { properties: { className: ['katex'] } },
+  ]);
+});
+
+test('detached inline and nested markers do not add diagnostics for a valid fence', () => {
+  const pre: Element = {
+    ...fence,
+    children: [
+      marker('x^{', 'language-math'),
+      marker('2}'),
+      { type: 'element', tagName: 'span', properties: {}, children: [marker('y^{'), marker('3}')] },
+    ],
+  };
+  const { tree, messages } = run(rehypeKatex, [pre, marker('z')]);
+  expect(messages).toHaveLength(0);
+  expect(tree.children).toMatchObject([
+    { properties: { className: ['katex-display'] } },
+    { properties: { className: ['katex'] } },
+  ]);
+});
+
+test('a replaced fence invokes its trust callback only once', () => {
+  const trust = vi.fn(() => false);
+  const pre = { ...fence, children: [marker('x', 'language-math'), marker('\\href{https://example.org}{y}')] };
+  run(rehypeKatex, [pre], { trust });
+  expect(trust).toHaveBeenCalledTimes(1);
+});
+
+test('a callback removing its own marker cannot overwrite an unrelated sibling', () => {
+  const sibling = marker('keep', 'language-js');
+  const tree: Root = { type: 'root', children: [marker('\\href{https://example.org}{x}'), sibling] };
+  rehypeKatex({
+    trust() {
+      tree.children.shift();
+      return false;
+    },
+  })(tree, new VFile());
+  expect(tree.children).toEqual([sibling]);
+});

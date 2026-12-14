@@ -11,16 +11,37 @@ import { SKIP, visitParents } from 'unist-util-visit-parents';
 import type { VFile } from 'vfile';
 
 /** KaTeX settings. The plugin controls display mode and error recovery. */
-export type Options = Omit<KatexOptions, 'displayMode' | 'throwOnError'>;
+export type Options = Omit<KatexOptions, 'displayMode' | 'throwOnError'> & {
+  /** Copy a supplied macro map for each document (default), or let KaTeX update the caller's map across documents. */
+  macroScope?: 'document' | 'shared' | undefined;
+};
+
+// Callbacks can throw any value. Even reading its name or converting it
+// to a string can throw. Both the diagnostic and fallback use this snapshot.
+function describeFailure(error: unknown) {
+  try {
+    const title = String(error);
+    const cause = error instanceof Error ? error : new Error(title);
+    const name = cause.name;
+    return { cause, title, ruleId: typeof name === 'string' && name ? name.toLowerCase() : 'error' };
+  } catch {
+    const title = 'Unknown KaTeX error';
+    return { cause: new Error(title), title, ruleId: 'error' };
+  }
+}
 
 /**
  * Render math markers from remark-math and fenced math blocks in a HAST tree.
  * A failed formula produces a nonfatal VFile message and visible fallback.
  */
 export function rehypeKatex(options?: Readonly<Options> | null) {
-  const settings = options ?? {};
+  const { macroScope, ...defaults } = options ?? {};
 
   return function transform(tree: Root, file: VFile): undefined {
+    // KaTeX writes global definitions into the supplied map. Without a map
+    // each formula stays independent, including in incremental engine parses.
+    const settings =
+      defaults.macros && macroScope !== 'shared' ? { ...defaults, macros: { ...defaults.macros } } : defaults;
     visitParents(tree, 'element', (element, parents) => {
       const classes = element.properties.className;
       if (!Array.isArray(classes)) return;
@@ -38,23 +59,17 @@ export function rehypeKatex(options?: Readonly<Options> | null) {
       }
       if (!parent) return;
 
-      // visitParents can still encounter more code children of a pre
-      // we replaced. Splicing at -1 would overwrite an unrelated sibling.
-      const index = parent.children.indexOf(scope);
-      if (index < 0) return SKIP;
-
       const value = toText(scope, { whitespace: 'pre' });
       let result: string | ElementContent[];
       try {
         result = katex.renderToString(value, { ...settings, displayMode, throwOnError: true });
       } catch (error) {
-        // User-provided KaTeX callbacks can throw arbitrary values.
-        const cause = error instanceof Error ? error : new Error(String(error));
+        const { cause, title, ruleId } = describeFailure(error);
         file.message('Could not render math with KaTeX', {
           ancestors: [...parents, element],
           cause,
           place: element.position,
-          ruleId: cause.name.toLowerCase(),
+          ruleId,
           source: 'rehype-katex',
         });
 
@@ -69,7 +84,7 @@ export function rehypeKatex(options?: Readonly<Options> | null) {
               properties: {
                 className: ['katex-error'],
                 style: 'color:' + (settings.errorColor || '#cc0000'),
-                title: String(error),
+                title,
               },
               children: [{ type: 'text', value }],
             },
@@ -81,8 +96,12 @@ export function rehypeKatex(options?: Readonly<Options> | null) {
         // A KaTeX fragment contains no document type.
         result = fromHtmlIsomorphic(result, { fragment: true }).children as ElementContent[];
       }
-      parent.children.splice(index, 1, ...result);
-      return SKIP;
+      // A callback may have removed the original marker during rendering.
+      const index = parent.children.indexOf(scope);
+      if (index >= 0) parent.children.splice(index, 1, ...result);
+      // For a fence the visitor is still inside the old pre. Advance past
+      // all its remaining children before resuming at the next sibling.
+      return scope === element ? SKIP : [SKIP, scope.children.length];
     });
   };
 }

@@ -2,6 +2,8 @@
 import { KatexOptions } from "katex";
 import { Root } from "hast";
 import { VFile } from "vfile";
-export type Options = Omit<KatexOptions, 'displayMode' | 'throwOnError'>;
+export type Options = Omit<KatexOptions, 'displayMode' | 'throwOnError'> & {
+    macroScope?: 'document' | 'shared' | undefined;
+};
 export declare function rehypeKatex(options?: Readonly<Options> | null): (tree: Root, file: VFile) => undefined;
 export { rehypeKatex as default };

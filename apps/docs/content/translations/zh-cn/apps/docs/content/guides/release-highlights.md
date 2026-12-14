@@ -14,6 +14,8 @@
 
 ESM 和 CommonJS 现在都通过独立插件 `@ai-markdown/rehype-katex` 调用宿主版本。旧版 ESM 可能用 0.16 渲染并配上 0.18 的 CSS。请确保服务端和浏览器使用相同版本，并检查依赖 KaTeX 内部类名的自定义样式。插件也可单独用于 unified 项目。
 
+从 `rehype-katex` 7.0.1 迁移时请注意，插件默认会为每篇文档复制传入的 `macros` 对象。如需跨文档共享宏定义，请显式传入 `{ macros, macroScope: 'shared' }`。省略 `macros` 时，各公式仍然独立渲染。
+
 <span id="390--mermaid-12-page-ordered-documents-and-vue-on-reacts-contracts"></span>
 
 ## 3.9.0 — Mermaid 12、按页面排序的文档与对齐 React 契约的 Vue
