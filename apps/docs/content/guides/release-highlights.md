@@ -6,7 +6,11 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
-## Unreleased — Host KaTeX
+## 3.10.0 — Render math with the application’s KaTeX
+
+### 3.10.0
+
+This release updates styles, engine, core, React, Vue and Mantine together. The engine bundles the `remark-math` syntax parser for inline and display math in both ESM and CommonJS. Its dependencies include `@ai-markdown/rehype-katex` `^1.0.0`. Applications using ai-markdown need no separate installation of either plugin.
 
 **Install `katex` in your application when upgrading**, even if your documents contain no math. React, Vue, Mantine, core and engine now require this peer. New projects can run `pnpm add katex@^0.19`. Import `katex/dist/katex.min.css` only when displaying math.
 

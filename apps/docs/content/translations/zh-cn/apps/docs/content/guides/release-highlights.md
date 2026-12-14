@@ -6,9 +6,13 @@
 
 验证测试数量属于对应候选版本报告的历史数据，并非针对本次文档修订重新执行的测试。同样，零缺陷的模糊测试（fuzz）或 soak 测试轮次仅能证明其受测输入族与配置下的表现；后续条目将说明在扩展这些输入族时发现的其他缺陷。
 
-<span id="unreleased--host-katex"></span>
+<span id="3100--render-math-with-the-applications-katex"></span>
 
-## 尚未发布 — 使用宿主的 KaTeX
+## 3.10.0 — 使用应用安装的 KaTeX 渲染公式
+
+### 3.10.0
+
+本次同步更新 styles、engine、core、React、Vue 和 Mantine。engine 的 ESM 和 CommonJS 产物均已内置 `remark-math` 的行内与块级公式语法解析，并通过依赖自动安装 `@ai-markdown/rehype-katex`（`^1.0.0`）。使用 ai-markdown 的应用无需单独安装这两个插件。
 
 **升级时需要在应用中安装 `katex`**，即使内容不含公式。React、Vue、Mantine、core 和 engine 都将其声明为必需的对等依赖。新项目可运行 `pnpm add katex@^0.19`。仅在展示公式时引入 `katex/dist/katex.min.css`。
 

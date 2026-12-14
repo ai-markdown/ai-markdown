@@ -311,14 +311,13 @@ jobs:
           RELEASE_ARGS=()
           case "$VERSION" in *-*) RELEASE_ARGS=(--prerelease --latest=false);; esac
           # A `### <version>` heading followed by a space (title) or by end
-          # of line; the section runs to the next `### `. If the same version
-          # has more than one section, only the first is used — warn so the
-          # truncation is visible in the job log rather than discovered on
-          # the release page.
+          # of line. Stop at the next release line (##) or version (###).
+          # Warn if the version appears more than once. Only the first
+          # matching section is included in the GitHub release.
           SECTIONS="$(grep -cE "^### ${VERSION//./\\.}( |$)" apps/docs/content/guides/release-highlights.md || true)"
           awk -v ver="$VERSION" '
             index($0, "### " ver " ") == 1 || $0 == "### " ver { found = 1; next }
-            found && /^### / { exit }
+            found && /^###? / { exit }
             found { print }
           ' apps/docs/content/guides/release-highlights.md > /tmp/release-notes.md
           if [ "$SECTIONS" -gt 1 ]; then
