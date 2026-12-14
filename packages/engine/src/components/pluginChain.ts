@@ -24,7 +24,7 @@ import { defaultHandlers, type State } from 'mdast-util-to-hast';
 import type { Image } from 'mdast';
 import type { Element } from 'hast';
 import { INCOMPLETE_IMAGE_PLACEHOLDER } from 'remend';
-import rehypeKatex from 'rehype-katex';
+import { rehypeKatex } from '@ai-markdown/rehype-katex';
 import rehypeRawGuard from './rehypeRawGuard';
 import rehypeUnwrapImages from 'rehype-unwrap-images';
 import { rehypeUnwrapCrossChunkImages } from './rehypeUnwrapCrossChunkImages';

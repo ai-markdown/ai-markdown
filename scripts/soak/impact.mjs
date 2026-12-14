@@ -152,7 +152,7 @@ export function dependencyGraph(lockText, kind = 'full') {
   }
   if (kind === 'full') workspace('packages/engine');
   const roots = kind === 'full' ? BUILD_ROOTS : TOOL_ROOTS;
-  for (const importer of ['.', 'packages/engine', 'packages/remark-mark-highlight']) {
+  for (const importer of ['.', 'packages/engine', 'packages/remark-mark-highlight', 'packages/rehype-katex']) {
     const item = lock.importers?.[importer];
     for (const name of roots) {
       const dep = item?.devDependencies?.[name] ?? item?.dependencies?.[name];
@@ -211,6 +211,7 @@ export function workspaceInputs(text, lockText) {
     ...new Set([
       'packages/engine',
       'packages/remark-mark-highlight',
+      'packages/rehype-katex',
       'corpus',
       ...Object.keys(graph)
         .filter((key) => key.startsWith('workspace:'))
@@ -389,7 +390,7 @@ export function classify(paths, before, after) {
     } else if (/^\.github\/workflows\/(release|ci)\.yml$/.test(file)) {
       if (workflowRuntimeChanged(jobRuntimes(a), jobRuntimes(b)))
         smokeReasons.push(`${file}: verification Node runtime changed`);
-    } else if (/^packages\/(engine|remark-mark-highlight)\/package.json$/.test(file)) {
+    } else if (/^packages\/(engine|remark-mark-highlight|rehype-katex)\/package.json$/.test(file)) {
       if (!a || !b || manifestInputs(a) !== manifestInputs(b))
         reasons.push(`${file}: runtime, generator or build contract changed`);
       const tools = (text) => {
@@ -401,7 +402,7 @@ export function classify(paths, before, after) {
         );
       };
       if (tools(a) !== tools(b)) smokeReasons.push(`${file}: soak execution dependencies changed`);
-    } else if (/^packages\/(engine|remark-mark-highlight)\//.test(file)) {
+    } else if (/^packages\/(engine|remark-mark-highlight|rehype-katex)\//.test(file)) {
       if (
         /\.(md|txt)$|\/LICENSE$/.test(file) ||
         isNonLegUnitTest(file) ||
@@ -409,10 +410,11 @@ export function classify(paths, before, after) {
       )
         continue;
       if (
-        /^packages\/(engine|remark-mark-highlight)\/(stryker\.conf\.json|stryker\.vitest\.config\.ts|vitest\.evidence\.config\.ts)$/.test(
+        /^packages\/(engine|remark-mark-highlight|rehype-katex)\/(stryker\.conf\.json|stryker\.vitest\.config\.ts|vitest\.evidence\.config\.ts)$/.test(
           file
         ) ||
-        file === 'packages/remark-mark-highlight/vitest.config.ts'
+        file === 'packages/remark-mark-highlight/vitest.config.ts' ||
+        file === 'packages/rehype-katex/vitest.config.ts'
       )
         continue;
       if (/\.[cm]?[jt]sx?$/.test(file) && a && b && executable(a) === executable(b)) continue;

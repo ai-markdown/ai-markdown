@@ -40,6 +40,7 @@ const packages = standaloneKatex
   ? ['rehype-katex']
   : [...INDEPENDENT, ...TRAIN].filter((dir) => !releaseTag || atTag(dir));
 const dependencies = {};
+let hostKatex = false;
 for (const dir of packages) {
   const manifest = manifestFor(dir);
   if (releaseTag) {
@@ -74,6 +75,16 @@ for (const dir of packages) {
     for (const [name, version] of Object.entries(packed[field] ?? {})) {
       assert(!name.startsWith('@ai-react-markdown/'), `${dir}: legacy dependency`);
       assert(!version.startsWith('workspace:'), `${dir}: unpublished workspace specifier`);
+    }
+  }
+  if (dir === 'engine') {
+    hostKatex = Boolean(packed.dependencies['@ai-markdown/rehype-katex']);
+    if (!releaseTag || (releaseTag.startsWith('v') && packages.includes('rehype-katex'))) {
+      assert(hostKatex, 'engine must use the standalone KaTeX plugin');
+    }
+    if (hostKatex) {
+      assert.equal(packed.dependencies['rehype-katex'], undefined);
+      assert.equal(packed.dependencies['remark-math'], undefined);
     }
   }
   if (dir === 'core' || dir === 'react' || dir === 'vue')
@@ -131,6 +142,10 @@ execFileSync(
 );
 for (const dir of packages) {
   const installed = JSON.parse(readFileSync(join(out, 'node_modules/@ai-markdown', dir, 'package.json'), 'utf8'));
+  if (hostKatex && ['rehype-katex', 'engine', 'core', 'react', 'vue', 'react-mantine'].includes(dir)) {
+    assert.equal(installed.peerDependencies.katex, manifestFor('rehype-katex').peerDependencies.katex);
+    assert(!installed.peerDependenciesMeta?.katex?.optional, dir + ': KaTeX must be a required peer');
+  }
   assert.equal(installed.version, manifestFor(dir).version, `${dir}: installed version differs from release`);
 }
 // Releases up to 3.7.0 shipped stylesheets inside the adapter packages. From
@@ -177,6 +192,30 @@ assert(require('react-dom/server').renderToString(CjsReact.createElement(require
 if (require('@ai-markdown/react-mantine/package.json').dependencies?.['@ai-markdown/code-language-detector']) assert(renderToString(React.createElement(MantineProvider, {}, React.createElement(MantineMarkdown, { content: '\`\`\`\\nfn main() {\\n    let mut total = 0;\\n    println!("{}", total);\\n}\\n\`\`\`', codeBlock: { autoDetectUnknownLanguage: true } }))).includes('>rust<'));
 assert.equal(typeof core.createPipelineSession, 'function');
 assert.equal(typeof engine.createRegistry, 'function');
+if (${hostKatex}) {
+  // A matching version in npm ls says nothing about the renderer actually called.
+  for (const esm of [true, false]) {
+    const host = esm ? (await import('katex')).default : require('katex');
+    const render = host.renderToString;
+    const calls = [];
+    host.renderToString = (value, options) => {
+      calls.push([value.trim(), options.displayMode]);
+      return render(value, options);
+    };
+    try {
+      const content = '$$x^2$$\\n\\n$$\\ny\\n$$';
+      const R = esm ? react.default : require('@ai-markdown/react').default;
+      const V = esm ? adapter.AIMarkdown : cjsVue.AIMarkdown;
+      const reactHtml = renderToString(React.createElement(R, { content }));
+      assert.deepEqual(calls.splice(0), [['x^2', false], ['y', true]]);
+      const vueHtml = await vueServer.renderToString(Vue.createSSRApp({ render: () => Vue.h(V, { content }) }));
+      assert.deepEqual(calls, [['x^2', false], ['y', true]]);
+      for (const markup of [reactHtml, vueHtml]) assert(markup.includes('class="katex-display"'));
+    } finally {
+      host.renderToString = render;
+    }
+  }
+}
 assert(!('DEFAULT_PAYLOAD' in engine));
 for (const name of ['@ai-markdown/remark-mark-highlight', '@ai-markdown/code-language-detector', '@ai-markdown/core', '@ai-markdown/engine', '@ai-markdown/react', '@ai-markdown/react/plugins', '@ai-markdown/react-mantine', '@ai-markdown/vue']) {
   assert(require(name));

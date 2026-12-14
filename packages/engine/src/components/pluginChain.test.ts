@@ -8,7 +8,7 @@ import { GENERATING_IMAGE_STATUS } from './imageStatus';
 import { createRemendPreprocessor } from '../preprocessors/remend';
 import { describe, expect, test } from 'vitest';
 import { h } from 'hastscript';
-import rehypeKatex from 'rehype-katex';
+import { rehypeKatex } from '@ai-markdown/rehype-katex';
 import rehypeUnwrapImages from 'rehype-unwrap-images';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';

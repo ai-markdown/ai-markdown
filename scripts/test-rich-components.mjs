@@ -36,7 +36,11 @@ const sample = [
   'graph TD; A-->B',
   fence,
   '',
-  'Inline ![plain](/image.svg) image.',
+  'Inline ![plain](/image.svg) image and $$x^2$$.',
+  '',
+  '$$',
+  'y',
+  '$$',
   '',
   '[![linked](/image.svg)](#target)',
   '',
@@ -54,8 +58,12 @@ const ssr = JSON.parse(
       `
 import React from 'react'; import { renderToString } from 'react-dom/server';
 import { createSSRApp, h, defineComponent } from 'vue'; import { renderToString as renderVue } from '@vue/server-renderer';
-import AIMarkdown from '@ai-markdown/react'; import { AIMarkdown as VueMarkdown } from '@ai-markdown/vue';
-import * as R from '@ai-markdown/react/components'; import * as V from '@ai-markdown/vue/components';
+// Exercise CommonJS SSR against the browser's ESM renderer.
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const AIMarkdown = require('@ai-markdown/react').default;
+const VueMarkdown = require('@ai-markdown/vue').AIMarkdown;
+const R = require('@ai-markdown/react/components'); const V = require('@ai-markdown/vue/components');
 const content = ${JSON.stringify(sample)};
 const components = { pre: R.MarkdownCodeBlock, img: R.MarkdownImage, table: R.MarkdownTable, td: ({ node, children, ...props }) => React.createElement('td', props, children, React.createElement('span', { 'data-ui': true }, 'UI-only')) };
 const vc = { pre: V.MarkdownCodeBlock, img: V.MarkdownImage, table: V.MarkdownTable, td: defineComponent({ setup: (_, { attrs, slots }) => () => h('td', attrs, [slots.default?.(), h('span', { 'data-ui': '' }, 'UI-only')]) }) };
@@ -102,6 +110,7 @@ try {
   const staticPage = await noScript.newPage();
   await staticPage.goto(url);
   for (const framework of ['react', 'vue']) {
+    check(await staticPage.locator(`#${framework} .katex .katex-base`).count(), 2, 'SSR matches host CSS');
     const firstImage = staticPage.locator(`#${framework} .aimd-image img`).first();
     check(
       await firstImage.evaluate((img) => img.complete && img.naturalWidth > 0 && getComputedStyle(img).opacity === '1'),
@@ -126,6 +135,7 @@ try {
     console.log(`Checking ${framework} rich components`);
     const root = page.locator(`#${framework}`);
     await root.locator('.aimd-diagram svg').waitFor();
+    check(await root.locator('.katex .katex-base').count(), 2, 'hydrated inline and display math match host CSS');
     check(await root.locator('a .aimd-image-trigger').count(), 0, 'linked images stay links');
     const trigger = root.getByRole('button', { name: 'Preview image: plain' });
     await trigger.focus();

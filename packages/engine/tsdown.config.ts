@@ -106,11 +106,20 @@ export default defineConfig(
               dts: { alwaysBundle: [] },
             }
           : {
-              // ESM keeps every dependency external. lodash-es is the one
-              // dev-only package allowed inside the bundle; an import of
-              // any other undeclared package fails the build.
-              alwaysBundle: ['lodash-es'],
-              onlyBundle: ['lodash-es'],
+              // Native ESM eagerly evaluates micromark-extension-math's
+              // unused mathHtml re-export, loading a second KaTeX. Inline
+              // only the syntax path, just as the CJS build already does.
+              alwaysBundle: ['lodash-es', 'remark-math'],
+              onlyBundle: [
+                'lodash-es',
+                'remark-math',
+                'mdast-util-math',
+                'longest-streak',
+                'micromark-util-character',
+                'micromark-factory-space',
+                'micromark-extension-math',
+              ],
+              dts: { alwaysBundle: [] },
             },
     }))
   )

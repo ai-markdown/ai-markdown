@@ -27,7 +27,6 @@ for (const mapFile of readdirSync('dist').filter((name) => /\.(?:js|cjs)\.map$/.
 }
 const fallback = {
   'remark-math': 'remark-math',
-  'rehype-katex': 'remark-math',
   retext: 'retext',
   'retext-latin': 'retext',
   'retext-stringify': 'retext',

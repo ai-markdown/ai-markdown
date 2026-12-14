@@ -206,6 +206,10 @@ async function audit(tag, reportDirectory) {
             assert.equal(manifest.dependencies['@ai-markdown/engine'], expected.version);
           if (['react', 'vue'].includes(directory))
             assert.equal(manifest.dependencies['@ai-markdown/core'], expected.version);
+          if (directory === 'engine' && expected.dependencies['@ai-markdown/rehype-katex']) {
+            const plugin = JSON.parse(git(['show', `${target}:packages/rehype-katex/package.json`]));
+            assert.equal(manifest.dependencies['@ai-markdown/rehype-katex'], `^${plugin.version}`);
+          }
           if (directory === 'react-mantine') {
             assert.equal(
               manifest.peerDependencies['@ai-markdown/react'],

@@ -46,6 +46,7 @@ test('algorithm, plugin, build and verification changes require soak', () => {
   for (const p of [
     'packages/engine/src/x.ts',
     'packages/remark-mark-highlight/src/index.ts',
+    'packages/rehype-katex/src/index.ts',
     'packages/engine/tsdown.config.ts',
     'scripts/soak/profiles/release.json',
     'pnpm-workspace.yaml',
@@ -104,7 +105,11 @@ test('type declaration packages do not require soak, in the lockfile or an engin
   // A bump shows up as the package itself and as peer suffixes on everything that resolved against it.
   assert.equal(check('pnpm-lock.yaml', typedLock('25.9.5'), typedLock('25.9.6')), false);
   assert.equal(check('pnpm-lock.yaml', typedLock('25.9.5'), typedLock('25.9.6', '2')), true);
-  for (const manifest of ['packages/engine/package.json', 'packages/remark-mark-highlight/package.json']) {
+  for (const manifest of [
+    'packages/engine/package.json',
+    'packages/remark-mark-highlight/package.json',
+    'packages/rehype-katex/package.json',
+  ]) {
     assert.equal(
       check(manifest, '{"devDependencies":{"@types/node":"^25.9.5"}}', '{"devDependencies":{"@types/node":"^25.9.6"}}'),
       false,
@@ -123,6 +128,7 @@ test('unit tests outside the soak legs are CI gates; legs and fuzz suites still 
     'packages/engine/src/preprocessors/latex.test.ts',
     'packages/engine/src/components/rehypeRebaseHashLinks.test.tsx',
     'packages/remark-mark-highlight/src/index.test.ts',
+    'packages/rehype-katex/src/index.test.ts',
   ])
     assert.equal(check(file, 'const a=1;', 'const a=2;'), false, file);
   for (const leg of Object.values(TASK_FILES))
@@ -136,7 +142,7 @@ test('unit tests outside the soak legs are CI gates; legs and fuzz suites still 
 });
 
 test('engine and plugin modules never import the excluded test/benchmark/evidence entries', () => {
-  for (const directory of ['engine', 'remark-mark-highlight']) {
+  for (const directory of ['engine', 'remark-mark-highlight', 'rehype-katex']) {
     const root = new URL(`../../packages/${directory}/src/`, import.meta.url);
     const offenders = readdirSync(root, { recursive: true })
       .map(String)
@@ -355,7 +361,8 @@ test('private app/tooling workspace additions and equivalent globs do not invali
     false
   );
   assert.equal(
-    workspaceCheck(base, workspace(['corpus', 'packages/{engine,remark-mark-highlight}', 'packages/vue'])).required,
+    workspaceCheck(base, workspace(['corpus', 'packages/{engine,remark-mark-highlight,rehype-katex}', 'packages/vue']))
+      .required,
     false
   );
   assert.equal(workspaceCheck(base, workspace(['packages/*', 'corpus', '!apps/**'])).required, false);
@@ -370,6 +377,7 @@ test('workspace exclusions, missing dependency context and install policy change
     ['corpus', 'packages/vue'],
     ['packages/*', 'corpus', '!packages/engine'],
     ['packages/*', 'corpus', '!packages/remark-mark-highlight'],
+    ['packages/*', 'corpus', '!packages/rehype-katex'],
   ])
     assert.equal(workspaceCheck(base, workspace(packages)).required, true, JSON.stringify(packages));
   for (const options of [
