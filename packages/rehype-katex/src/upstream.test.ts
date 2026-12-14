@@ -6,16 +6,16 @@
 import type { Root } from 'hast';
 import { fromHtml } from 'hast-util-from-html';
 import { toHtml } from 'hast-util-to-html';
-import upstream from 'rehype-katex';
+import upstream, { type Options } from 'rehype-katex';
 import remarkMath from 'remark-math';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 import { VFile } from 'vfile';
 import { expect, test } from 'vitest';
-import rehypeKatex, { type Options } from './index';
+import rehypeKatex from './index';
 
-function render(plugin: typeof rehypeKatex, input: Root, options?: Options) {
+function render(plugin: typeof upstream, input: Root, options?: Options) {
   const file = new VFile();
   const tree = unified().use(plugin, options).runSync(structuredClone(input), file) as Root;
   const messages = file.messages.map(({ cause, ancestors, fatal, place, reason, ruleId, source }) => ({

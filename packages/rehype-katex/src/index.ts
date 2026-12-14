@@ -11,7 +11,9 @@ import { SKIP, visitParents } from 'unist-util-visit-parents';
 import type { VFile } from 'vfile';
 
 /** KaTeX settings. The plugin controls display mode and error recovery. */
-export type Options = Omit<KatexOptions, 'displayMode' | 'throwOnError'> & {
+export type Options = {
+  [K in Exclude<keyof KatexOptions, 'displayMode' | 'throwOnError'>]?: KatexOptions[K] | undefined;
+} & {
   /** Copy a supplied macro map for each document (default), or let KaTeX update the caller's map across documents. */
   macroScope?: 'document' | 'shared' | undefined;
 };
@@ -35,7 +37,12 @@ function describeFailure(error: unknown) {
  * A failed formula produces a nonfatal VFile message and visible fallback.
  */
 export function rehypeKatex(options?: Readonly<Options> | null) {
-  const { macroScope, ...defaults } = options ?? {};
+  const macroScope = options?.macroScope;
+  // Older hosts and current KaTeX declarations differ on explicit undefined.
+  // Normalize once, leaving the engine's no-options path allocation-light.
+  const defaults: KatexOptions = options
+    ? Object.fromEntries(Object.entries(options).filter(([key, value]) => key !== 'macroScope' && value !== undefined))
+    : {};
 
   return function transform(tree: Root, file: VFile): undefined {
     // KaTeX writes global definitions into the supplied map. Without a map

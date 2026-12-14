@@ -1,10 +1,10 @@
 import type { Element, Root } from 'hast';
 import katex from 'katex';
-import upstream from 'rehype-katex';
+import upstream, { type Options } from 'rehype-katex';
 import { unified } from 'unified';
 import { VFile } from 'vfile';
 import { describe, expect, test, vi } from 'vitest';
-import rehypeKatex, { rehypeKatex as named, type Options } from './index';
+import rehypeKatex, { rehypeKatex as named } from './index';
 
 function marker(value: string, className = 'math-inline'): Element {
   return {
@@ -23,7 +23,7 @@ const fence: Element = {
   children: [marker('x^2\n', 'language-math')],
 };
 
-function run(plugin: typeof rehypeKatex, children: Element[], options?: Options) {
+function run(plugin: typeof upstream, children: Element[], options?: Options) {
   const tree: Root = { type: 'root', children: structuredClone(children) };
   const file = new VFile();
   unified().use(plugin, options).runSync(tree, file);
@@ -234,4 +234,18 @@ test('a callback removing its own marker cannot overwrite an unrelated sibling',
     },
   })(tree, new VFile());
   expect(tree.children).toEqual([sibling]);
+});
+
+test('undefined settings are omitted and plugin options do not reach KaTeX', () => {
+  const render = vi.spyOn(katex, 'renderToString');
+  try {
+    const tree: Root = { type: 'root', children: [marker('x')] };
+    rehypeKatex({ macroScope: 'document', output: undefined, strict: undefined, macros: undefined, fleqn: false })(
+      tree,
+      new VFile()
+    );
+    expect(render.mock.calls[0][1]).toStrictEqual({ fleqn: false, displayMode: false, throwOnError: true });
+  } finally {
+    render.mockRestore();
+  }
 });

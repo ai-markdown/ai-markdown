@@ -55,7 +55,7 @@ pnpm lint
 pnpm format:check
 pnpm format          # auto-fix
 
-# Full local validation, including browser checks (requires Chromium)
+# Full local validation, including browser checks (requires Chromium, Firefox and WebKit)
 pnpm preflight
 ```
 

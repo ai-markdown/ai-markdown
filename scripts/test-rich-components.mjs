@@ -110,7 +110,7 @@ try {
   const staticPage = await noScript.newPage();
   await staticPage.goto(url);
   for (const framework of ['react', 'vue']) {
-    check(await staticPage.locator(`#${framework} .katex .katex-base`).count(), 2, 'SSR matches host CSS');
+    check(await staticPage.locator(`#${framework} .katex .katex-base`).count(), 2, 'SSR uses host KaTeX markup');
     const firstImage = staticPage.locator(`#${framework} .aimd-image img`).first();
     check(
       await firstImage.evaluate((img) => img.complete && img.naturalWidth > 0 && getComputedStyle(img).opacity === '1'),
@@ -135,7 +135,7 @@ try {
     console.log(`Checking ${framework} rich components`);
     const root = page.locator(`#${framework}`);
     await root.locator('.aimd-diagram svg').waitFor();
-    check(await root.locator('.katex .katex-base').count(), 2, 'hydrated inline and display math match host CSS');
+    check(await root.locator('.katex .katex-base').count(), 2, 'hydrated formulas retain host KaTeX markup');
     check(await root.locator('a .aimd-image-trigger').count(), 0, 'linked images stay links');
     const trigger = root.getByRole('button', { name: 'Preview image: plain' });
     await trigger.focus();

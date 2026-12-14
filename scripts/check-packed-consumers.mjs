@@ -91,8 +91,8 @@ for (const dir of packages) {
     assert.equal(packed.dependencies['@ai-markdown/engine'], manifest.version);
   if (dir === 'react' || dir === 'vue') assert.equal(packed.dependencies['@ai-markdown/core'], manifest.version);
 }
-if (standaloneKatex || (packages.includes('rehype-katex') && !defaultInstall && !process.argv.includes('--browser'))) {
-  checkPackedKatex(dependencies['@ai-markdown/rehype-katex']);
+if (packages.includes('rehype-katex') && !defaultInstall) {
+  await checkPackedKatex(dependencies['@ai-markdown/rehype-katex'], process.argv.includes('--browser'));
 }
 if (standaloneKatex) process.exit(0);
 Object.assign(dependencies, {

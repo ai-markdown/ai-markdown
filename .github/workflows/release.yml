@@ -208,6 +208,9 @@ jobs:
       - name: Concurrent document scope lifetime
         run: pnpm test:document-lifetime
 
+      - name: Packed rich components and KaTeX styles
+        run: pnpm test:rich-components
+
       - name: Vue browser adapter contracts
         run: |
           pnpm test:vue-browser

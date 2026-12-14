@@ -49,6 +49,21 @@ for (const mode of ['import', 'require']) {
       file.messages.map((message) => message.ruleId),
       ['parseerror']
     );
+    // A reused processor may share definitions within a run, never across
+    // documents unless the caller explicitly shares the mutable table.
+    const macros = {};
+    const processor = unified().use(plugin.default, { macros });
+    const doc = (...values) => ({ type: 'root', children: values.map((value) => marker(value, 'math-inline')) });
+    const first = new VFile();
+    processor.runSync(doc('\\gdef\\docname{A}', '\\docname'), first);
+    assert.equal(first.messages.length, 0);
+    assert.deepEqual(macros, {});
+    const second = new VFile();
+    processor.runSync(doc('\\docname'), second);
+    assert.deepEqual(
+      second.messages.map((message) => message.ruleId),
+      ['parseerror']
+    );
     if (mode === 'import') baseline = JSON.stringify(tree);
     else assert.equal(JSON.stringify(tree), baseline);
   } finally {
