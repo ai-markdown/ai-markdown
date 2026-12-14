@@ -7,8 +7,8 @@ name: Release
 #   git commit -am "chore(release): vX.Y.Z"
 #   git tag vX.Y.Z && git push origin main vX.Y.Z
 #
-# Independent (non-lockstep) packages — @ai-markdown/remark-mark-highlight
-# and @ai-markdown/code-language-detector, listed in
+# Independent (non-lockstep) packages — @ai-markdown/remark-mark-highlight,
+# @ai-markdown/rehype-katex and @ai-markdown/code-language-detector, listed in
 # scripts/release-packages.mjs — ride a train tag automatically
 # when their version was bumped (the publisher skips already-published
 # versions). To release ONE of them without a train, push a package tag:

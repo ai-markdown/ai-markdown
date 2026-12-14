@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { checkPackedKatex } from './check-packed-katex.mjs';
 import { INDEPENDENT, RELEASE_TAG_PATTERN, TRAIN } from './release-packages.mjs';
 
 // Install actual tarballs outside the workspace. No source aliases or symlinks
@@ -33,7 +34,11 @@ const atTag = (dir) => {
     return false;
   }
 };
-const packages = [...INDEPENDENT, ...TRAIN].filter((dir) => !releaseTag || atTag(dir));
+// The first standalone plugin tag may precede the engine release using it.
+const standaloneKatex = releaseTag?.startsWith('rehype-katex-v');
+const packages = standaloneKatex
+  ? ['rehype-katex']
+  : [...INDEPENDENT, ...TRAIN].filter((dir) => !releaseTag || atTag(dir));
 const dependencies = {};
 for (const dir of packages) {
   const manifest = manifestFor(dir);
@@ -75,6 +80,10 @@ for (const dir of packages) {
     assert.equal(packed.dependencies['@ai-markdown/engine'], manifest.version);
   if (dir === 'react' || dir === 'vue') assert.equal(packed.dependencies['@ai-markdown/core'], manifest.version);
 }
+if (standaloneKatex || (packages.includes('rehype-katex') && !defaultInstall && !process.argv.includes('--browser'))) {
+  checkPackedKatex(dependencies['@ai-markdown/rehype-katex']);
+}
+if (standaloneKatex) process.exit(0);
 Object.assign(dependencies, {
   vue: '^3.5.0',
   '@vue/server-renderer': '^3.5.0',

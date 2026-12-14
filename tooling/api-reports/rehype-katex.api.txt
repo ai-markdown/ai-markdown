@@ -1,0 +1,7 @@
+// Generated from the built public declaration. Review changes before updating.
+import { KatexOptions } from "katex";
+import { Root } from "hast";
+import { VFile } from "vfile";
+export type Options = Omit<KatexOptions, 'displayMode' | 'throwOnError'>;
+export declare function rehypeKatex(options?: Readonly<Options> | null): (tree: Root, file: VFile) => undefined;
+export { rehypeKatex as default };

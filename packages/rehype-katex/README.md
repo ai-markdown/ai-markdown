@@ -8,7 +8,7 @@ Render inline and display math in a [rehype](https://github.com/rehypejs/rehype)
 npm install @ai-markdown/rehype-katex katex@^0.19
 ```
 
-Use Node.js 22.12 or later. The package provides ESM, CommonJS and TypeScript declarations. KaTeX is a required peer. Use the same KaTeX version on the server and in the browser. For HTML output, load its stylesheet once in your client entry.
+Use Node.js 22.12 or later. The package provides ESM, CommonJS and TypeScript declarations. KaTeX is a required peer (`^0.16.0 || ^0.17.0 || ^0.18.2 || ^0.19.0`). Prefer a current patched release for new projects. Use the same KaTeX version on the server and in the browser. For HTML output, load its stylesheet once in your client entry.
 
 ```js
 import 'katex/dist/katex.min.css';
@@ -46,6 +46,18 @@ The default export accepts [KaTeX options](https://katex.org/docs/options.html).
 - Errors appear in `file.messages` with source `rehype-katex`. Rendering continues with a visible fallback.
 
 For untrusted Markdown, keep KaTeX's default trust policy. If using rehype-sanitize, run it before this plugin and allow the math marker classes on code elements.
+
+## Migrating from rehype-katex
+
+Change the import to `@ai-markdown/rehype-katex` and declare KaTeX directly. The default export and `Options` type follow 7.0.1. The named export also works from CommonJS.
+
+```js
+const { rehypeKatex } = require('@ai-markdown/rehype-katex');
+```
+
+The plugin loads the host renderer. Other packages in a Markdown stack may have their own KaTeX dependencies. Changing the renderer version may change the generated markup and class names. In particular, 0.18 introduced the `katex-` prefix on several internal classes.
+
+This version also preserves unrelated siblings after a malformed math fence with multiple code children, and records non-Error exceptions from callbacks as diagnostics.
 
 ## Credits
 

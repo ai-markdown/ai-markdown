@@ -17,7 +17,7 @@ export type Options = Omit<KatexOptions, 'displayMode' | 'throwOnError'>;
  * Render math markers from remark-math and fenced math blocks in a HAST tree.
  * A failed formula produces a nonfatal VFile message and visible fallback.
  */
-export default function rehypeKatex(options?: Readonly<Options> | null) {
+export function rehypeKatex(options?: Readonly<Options> | null) {
   const settings = options ?? {};
 
   return function transform(tree: Root, file: VFile): undefined {
@@ -38,12 +38,18 @@ export default function rehypeKatex(options?: Readonly<Options> | null) {
       }
       if (!parent) return;
 
+      // visitParents can still encounter more code children of a pre
+      // we replaced. Splicing at -1 would overwrite an unrelated sibling.
+      const index = parent.children.indexOf(scope);
+      if (index < 0) return SKIP;
+
       const value = toText(scope, { whitespace: 'pre' });
       let result: string | ElementContent[];
       try {
         result = katex.renderToString(value, { ...settings, displayMode, throwOnError: true });
       } catch (error) {
-        const cause = error as Error;
+        // User-provided KaTeX callbacks can throw arbitrary values.
+        const cause = error instanceof Error ? error : new Error(String(error));
         file.message('Could not render math with KaTeX', {
           ancestors: [...parents, element],
           cause,
@@ -75,8 +81,10 @@ export default function rehypeKatex(options?: Readonly<Options> | null) {
         // A KaTeX fragment contains no document type.
         result = fromHtmlIsomorphic(result, { fragment: true }).children as ElementContent[];
       }
-      parent.children.splice(parent.children.indexOf(scope), 1, ...result);
+      parent.children.splice(index, 1, ...result);
       return SKIP;
     });
   };
 }
+
+export default rehypeKatex;
