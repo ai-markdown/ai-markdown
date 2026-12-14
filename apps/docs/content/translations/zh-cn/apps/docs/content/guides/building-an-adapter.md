@@ -9,7 +9,7 @@ core 与 engine 提供不依赖 React 或 Vue 的解析和文档协调。宿主�
 安装统一版本号相同的 `@ai-markdown/core` 和 `@ai-markdown/engine`。本示例还使用 `unist-util-visit`，对归渲染方所有的树应用最终的 URL 策略。
 
 ```bash
-pnpm add @ai-markdown/core @ai-markdown/engine unist-util-visit
+pnpm add @ai-markdown/core @ai-markdown/engine katex unist-util-visit
 ```
 
 为每个独立的 Markdown 单元创建一个宿主。下面的函数返回 HAST，交给你的框架转换器；它不发布文档贡献，也不创建 DOM 节点。

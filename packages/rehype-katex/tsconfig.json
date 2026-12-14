@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": ["vitest/globals"] },
+  "include": ["src", "tsdown.config.ts"]
+}

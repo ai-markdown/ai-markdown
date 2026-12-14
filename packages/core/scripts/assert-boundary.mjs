@@ -6,6 +6,8 @@ import ts from 'typescript';
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 if (pkg.private || pkg.name !== '@ai-markdown/core') throw new Error('Shared core must be public.');
 const allowed = new Set([
+  // Pass the host peer through to engine in isolated installs. Source imports stay forbidden.
+  'katex',
   '@ai-markdown/code-language-detector',
   '@ai-markdown/engine',
   '@types/hast',

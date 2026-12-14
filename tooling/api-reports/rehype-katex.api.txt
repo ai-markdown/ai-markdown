@@ -1,0 +1,11 @@
+// Generated from the built public declaration. Review changes before updating.
+import { KatexOptions } from "katex";
+import { Root } from "hast";
+import { VFile } from "vfile";
+export type Options = {
+    [K in Exclude<keyof KatexOptions, 'displayMode' | 'throwOnError'>]?: KatexOptions[K] | undefined;
+} & {
+    macroScope?: 'document' | 'shared' | undefined;
+};
+export declare function rehypeKatex(options?: Readonly<Options> | null): (tree: Root, file: VFile) => undefined;
+export { rehypeKatex as default };

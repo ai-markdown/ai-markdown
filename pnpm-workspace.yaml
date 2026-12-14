@@ -57,7 +57,8 @@ minimumReleaseAgeExclude:
 overrides:
   # Security floors, including the follow-up IN_PLACE sanitization fix.
   dompurify: ^3.5.0
-  # Align rehype-katex rendering with the workspace stylesheet and patched release.
+  # Keep the upstream reference tests and workspace stylesheet on the same KaTeX.
+  # Packed consumers verify the published plugin separately without overrides.
   # Pin: 0.18.11 was deprecated upstream for accidental breaking changes.
   katex: 0.18.2
   source-map-js@>=1.0.0 <1.2.2: '>=1.2.2 <2'

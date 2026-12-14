@@ -42,7 +42,7 @@ The React adapter owns the React lifecycle, context hooks, document coordination
 | Item           | Requirement                                                                                                                                                                                                                                                  |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | React          | ^19.0.0 (`react`, `react-dom` peer dependencies)                                                                                                                                                                                                             |
-| KaTeX          | `^0.16`, `^0.17` or `^0.18.2` (optional peer — only if you render math)                                                                                                                                                                                      |
+| KaTeX          | `^0.16`, `^0.17`, `^0.18.2` or `^0.19` (required)                                                                                                                                                                                                            |
 | Node           | `>=22.12.0` (`engines.node`)                                                                                                                                                                                                                                 |
 | Module formats | ESM and CJS, TypeScript types for both, `sideEffects` declared                                                                                                                                                                                               |
 | Runtimes       | Browser, Node, edge/workers; server rendering via `renderToString`, and the bundle keeps its `"use client"` directive for React Server Components apps — see [Streaming & performance](https://ai-markdown.github.io/docs/guides/streaming-and-performance/) |
@@ -52,13 +52,13 @@ The React adapter owns the React lifecycle, context hooks, document coordination
 
 ```bash
 # npm
-npm install @ai-markdown/react @ai-markdown/styles
+npm install @ai-markdown/react @ai-markdown/styles katex
 
 # pnpm
-pnpm add @ai-markdown/react @ai-markdown/styles
+pnpm add @ai-markdown/react @ai-markdown/styles katex
 
 # yarn
-yarn add @ai-markdown/react @ai-markdown/styles
+yarn add @ai-markdown/react @ai-markdown/styles katex
 ```
 
 The React adapter declares both `@ai-markdown/core` and `@ai-markdown/engine` as ordinary dependencies, pinned to the same train version when packed. Applications install `@ai-markdown/react`; the package manager resolves the shared layers automatically. The stylesheets are in `@ai-markdown/styles`, which is not a dependency of the adapter; install it when you import them. The adapter declares it as an optional peer of its own version. Core owns sessions, planning and coordination, while engine owns parsing and tree algorithms. Adapter authors may depend on these layers directly and should keep their versions aligned. Exact pins reduce version mismatch; they do not guarantee a single module instance across arbitrary nested installations.
@@ -69,12 +69,12 @@ The React adapter declares both `@ai-markdown/core` and `@ai-markdown/engine` as
 {
   "react": "^19.0.0",
   "react-dom": "^19.0.0",
-  "katex": "^0.16.0 || ^0.17.0 || ^0.18.2",
+  "katex": "^0.16.0 || ^0.17.0 || ^0.18.2 || ^0.19.0",
   "mermaid": "^12.4.1"
 }
 ```
 
-`katex` and `mermaid` are optional. Install `mermaid` when you register the default rich code block, which renders Mermaid diagrams. For a new application using the math examples, also run `pnpm add react@^19 react-dom@^19 katex`; declare KaTeX directly when importing its CSS.
+KaTeX is a required peer. Install `katex` in your application and import its stylesheet only when displaying math. Mermaid remains optional. Install it when using the default rich code block.
 
 ### CSS Dependencies
 
@@ -84,13 +84,7 @@ For LaTeX math rendering, include the KaTeX stylesheet:
 import 'katex/dist/katex.min.css';
 ```
 
-`katex` is declared as an **optional peer dependency** — by this package and by `@ai-markdown/engine`, which owns the `rehype-katex` pipeline step. It ships transitively via `rehype-katex`, so a hoisted installation may expose the import transitively. Declare it in your own app when importing its CSS, so resolution does not depend on hoisting or installer configuration:
-
-```bash
-npm install katex
-```
-
-Skip the install only if you have no `import 'katex/…'` calls in your app and don't render math.
+Use the same KaTeX version on the server, in the browser and for CSS.
 
 For the built-in default typography, include the typography CSS from `@ai-markdown/styles`:
 

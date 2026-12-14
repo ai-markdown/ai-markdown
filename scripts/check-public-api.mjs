@@ -6,6 +6,7 @@ import { dirname, resolve, relative } from 'node:path';
 const update = process.argv.includes('--update');
 mkdirSync('tooling/api-reports', { recursive: true });
 const surfaces = [
+  { name: 'rehype-katex', directory: 'rehype-katex', entry: 'src/index.ts', shared: true },
   { name: 'engine', directory: 'engine', entry: 'src/index.ts', shared: true },
   { name: 'core', directory: 'core', entry: 'src/index.ts', shared: true },
   { name: 'code-language-detector', directory: 'code-language-detector', entry: 'src/index.ts', shared: true },

@@ -3,7 +3,7 @@ import { URL } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { classify, dependencyGraph } from './impact.mjs';
+import { classify, dependencyGraph, forRelease } from './impact.mjs';
 import { TASK_FILES } from './soak-contract.mjs';
 import ts from 'typescript';
 const assess = (file, a, b) =>
@@ -46,6 +46,7 @@ test('algorithm, plugin, build and verification changes require soak', () => {
   for (const p of [
     'packages/engine/src/x.ts',
     'packages/remark-mark-highlight/src/index.ts',
+    'packages/rehype-katex/src/index.ts',
     'packages/engine/tsdown.config.ts',
     'scripts/soak/profiles/release.json',
     'pnpm-workspace.yaml',
@@ -104,7 +105,11 @@ test('type declaration packages do not require soak, in the lockfile or an engin
   // A bump shows up as the package itself and as peer suffixes on everything that resolved against it.
   assert.equal(check('pnpm-lock.yaml', typedLock('25.9.5'), typedLock('25.9.6')), false);
   assert.equal(check('pnpm-lock.yaml', typedLock('25.9.5'), typedLock('25.9.6', '2')), true);
-  for (const manifest of ['packages/engine/package.json', 'packages/remark-mark-highlight/package.json']) {
+  for (const manifest of [
+    'packages/engine/package.json',
+    'packages/remark-mark-highlight/package.json',
+    'packages/rehype-katex/package.json',
+  ]) {
     assert.equal(
       check(manifest, '{"devDependencies":{"@types/node":"^25.9.5"}}', '{"devDependencies":{"@types/node":"^25.9.6"}}'),
       false,
@@ -123,6 +128,7 @@ test('unit tests outside the soak legs are CI gates; legs and fuzz suites still 
     'packages/engine/src/preprocessors/latex.test.ts',
     'packages/engine/src/components/rehypeRebaseHashLinks.test.tsx',
     'packages/remark-mark-highlight/src/index.test.ts',
+    'packages/rehype-katex/src/index.test.ts',
   ])
     assert.equal(check(file, 'const a=1;', 'const a=2;'), false, file);
   for (const leg of Object.values(TASK_FILES))
@@ -136,7 +142,7 @@ test('unit tests outside the soak legs are CI gates; legs and fuzz suites still 
 });
 
 test('engine and plugin modules never import the excluded test/benchmark/evidence entries', () => {
-  for (const directory of ['engine', 'remark-mark-highlight']) {
+  for (const directory of ['engine', 'remark-mark-highlight', 'rehype-katex']) {
     const root = new URL(`../../packages/${directory}/src/`, import.meta.url);
     const offenders = readdirSync(root, { recursive: true })
       .map(String)
@@ -355,7 +361,8 @@ test('private app/tooling workspace additions and equivalent globs do not invali
     false
   );
   assert.equal(
-    workspaceCheck(base, workspace(['corpus', 'packages/{engine,remark-mark-highlight}', 'packages/vue'])).required,
+    workspaceCheck(base, workspace(['corpus', 'packages/{engine,remark-mark-highlight,rehype-katex}', 'packages/vue']))
+      .required,
     false
   );
   assert.equal(workspaceCheck(base, workspace(['packages/*', 'corpus', '!apps/**'])).required, false);
@@ -370,6 +377,7 @@ test('workspace exclusions, missing dependency context and install policy change
     ['corpus', 'packages/vue'],
     ['packages/*', 'corpus', '!packages/engine'],
     ['packages/*', 'corpus', '!packages/remark-mark-highlight'],
+    ['packages/*', 'corpus', '!packages/rehype-katex'],
   ])
     assert.equal(workspaceCheck(base, workspace(packages)).required, true, JSON.stringify(packages));
   for (const options of [
@@ -543,6 +551,24 @@ test('benchmarks, standalone evidence and mutation config remain ordinary CI inp
     assert.equal(level(assess(file, 'const n=1;', 'const n=2;')), 'none', file);
   assert.equal(level(assess('packages/engine/src/strykerRuntime.ts', 'const n=1;', 'const n=2;')), 'full');
 });
+test('only independent releases skip the full engine gate, preserving smoke and cumulative impact', () => {
+  const impact = changed(
+    {},
+    { 'packages/engine/src/runtime.ts': 'export const x = 1;', 'scripts/soak/smoke.mjs': 'run();' }
+  );
+  assert.equal(impact.required, true);
+  assert.equal(impact.smokeRequired, true);
+  for (const name of ['remark-mark-highlight', 'code-language-detector', 'rehype-katex']) {
+    const result = forRelease(impact, `${name}-v1.0.0`);
+    assert.deepEqual(result, { ...impact, required: false, independentPackage: name });
+  }
+  assert.equal(forRelease(impact, 'v3.10.0-rc.1').required, true);
+  assert.equal(forRelease(changed({}, {}), 'v3.10.0').required, false);
+  for (const tag of [undefined, '', 'unknown-v1.0.0', 'rehype-katex-v1']) {
+    assert.throws(() => forRelease(impact, tag), /Invalid release tag/);
+  }
+});
+
 test('CI and release both enforce requested smoke, and policy commands cannot silently bypass assessment', async () => {
   const { parse } = await import('yaml');
   const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
@@ -554,7 +580,9 @@ test('CI and release both enforce requested smoke, and policy commands cannot si
   ]) {
     const workflow = parse(readFileSync(new URL(`../../.github/workflows/${file}`, import.meta.url), 'utf8'));
     const steps = workflow.jobs[jobId].steps;
-    assert.equal(steps.find((step) => step.id === stepId).run, 'pnpm check:soak-impact');
+    const command =
+      file === 'release.yml' ? 'pnpm check:soak-impact --release-tag "$RELEASE_TAG"' : 'pnpm check:soak-impact';
+    assert.equal(steps.find((step) => step.id === stepId).run, command);
     const smoke = steps.find((step) => step.run === 'pnpm test:soak-smoke');
     assert.equal(smoke.if, `steps.${stepId}.outputs.smoke_required == 'true'`);
     assert(!smoke['continue-on-error']);

@@ -1,0 +1,118 @@
+/* global process, console, URL */
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+// Compile and run one consumer in both module formats. Each temporary
+// install contains only the package under test and its host dependencies.
+function checkEntries(cwd, source) {
+  for (const ext of ['mts', 'cts']) writeFileSync(join(cwd, 'consumer.' + ext), source);
+  execFileSync(
+    process.execPath,
+    [
+      'node_modules/typescript/bin/tsc',
+      '--strict',
+      '--exactOptionalPropertyTypes',
+      '--module',
+      'NodeNext',
+      '--target',
+      'ES2022',
+      'consumer.mts',
+      'consumer.cts',
+    ],
+    { cwd, stdio: 'inherit' }
+  );
+  for (const ext of ['mjs', 'cjs']) execFileSync(process.execPath, ['consumer.' + ext], { cwd, stdio: 'inherit' });
+}
+
+async function withConsumer(dependencies, check) {
+  const cwd = mkdtempSync(join(tmpdir(), 'aimd-independent-'));
+  try {
+    writeFileSync(join(cwd, 'package.json'), JSON.stringify({ private: true, dependencies }));
+    execFileSync(
+      'npm',
+      ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org'],
+      { cwd, stdio: 'inherit' }
+    );
+    await check(cwd);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+const highlight = (name) => `
+import { unified } from 'unified';
+import remarkParse from 'remark-parse';
+import { remarkMarkHighlight } from ${JSON.stringify(name)};
+const tree = unified().use(remarkParse).use(remarkMarkHighlight).parse('==marked==');
+const paragraph = tree.children[0];
+if (paragraph.type !== 'paragraph' || paragraph.children[0].type !== 'mark') throw new Error('Missing mark');
+`;
+const detector = (name) => `
+import { CodeLanguage, detectLanguage } from ${JSON.stringify(name)};
+const result = detectLanguage('fn main() {\\n    let mut total = 0;\\n    println!("{}", total);\\n}');
+if (result.language !== CodeLanguage.Rust) throw new Error('Missing Rust detection');
+`;
+const katexTypes = `
+import plugin, { rehypeKatex, type Options } from '@ai-markdown/rehype-katex';
+import { unified } from 'unified';
+const options: Options = { macros: { R: 'R' }, output: 'htmlAndMathml', strict: 'ignore' };
+unified().use(plugin, options).use(rehypeKatex);
+const omitted: Options = { output: undefined, strict: undefined, macros: undefined, macroScope: undefined };
+plugin(omitted);
+plugin({ ...options, macroScope: 'shared' });
+// @ts-expect-error only the documented scopes are supported
+plugin({ macroScope: 'global' });
+// @ts-expect-error the marker determines display mode
+plugin({displayMode: true});
+// @ts-expect-error the plugin handles the two render attempts
+plugin({throwOnError: false});
+`;
+
+export async function checkPackedIndependent(name, tarball, browser = false) {
+  const directory = name.split('/').at(-1);
+  const dependencies = { [name]: tarball, typescript: '^6.0.3' };
+  if (directory === 'code-language-detector') {
+    await withConsumer(dependencies, (cwd) => checkEntries(cwd, detector(name)));
+  } else if (directory === 'remark-mark-highlight') {
+    await withConsumer({ ...dependencies, 'remark-parse': '^11.0.0', unified: '^11.0.5' }, (cwd) =>
+      checkEntries(cwd, highlight(name))
+    );
+  } else {
+    assert.equal(directory, 'rehype-katex', `Missing consumer check for ${directory}`);
+    await checkPackedKatex(tarball, browser);
+  }
+  console.log(`Isolated consumer passed for ${name}`);
+}
+
+// Exercise the oldest supported release in each line and a recent host.
+async function checkPackedKatex(tarball, browser) {
+  const probe = readFileSync(new URL('./fixtures/katex-consumer.mjs', import.meta.url));
+  for (const katex of ['0.16.0', '0.17.0', '0.18.2', '0.19.0', '0.19.1']) {
+    const dependencies = {
+      '@ai-markdown/rehype-katex': tarball,
+      katex,
+      unified: '^11.0.5',
+      vfile: '^6.0.3',
+      ...(browser ? { 'hast-util-to-html': '^9.0.5' } : { typescript: '^6.0.3' }),
+    };
+    await withConsumer(dependencies, async (cwd) => {
+      const lock = JSON.parse(readFileSync(join(cwd, 'package-lock.json'), 'utf8'));
+      assert.deepEqual(
+        Object.keys(lock.packages).filter((key) => key.endsWith('node_modules/katex')),
+        ['node_modules/katex']
+      );
+      if (browser) {
+        const { checkKatexBrowser } = await import('./test-katex-browser.mjs');
+        await checkKatexBrowser(cwd, katex);
+        return;
+      }
+      writeFileSync(join(cwd, 'probe.mjs'), probe);
+      execFileSync(process.execPath, ['probe.mjs', katex], { cwd, stdio: 'inherit' });
+      checkEntries(cwd, katexTypes);
+      console.log(`Standalone ESM/CJS plugin and declarations passed with KaTeX ${katex}`);
+    });
+  }
+}

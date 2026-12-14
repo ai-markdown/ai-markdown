@@ -38,6 +38,9 @@ if (isTrain) {
     assert.equal(pkg.peerDependencies['@ai-markdown/styles'], version);
     assert.equal(pkg.peerDependenciesMeta['@ai-markdown/styles'].optional, true);
   }
+  if (released.includes('rehype-katex')) {
+    assert.equal(read('packages/engine/package.json').dependencies['@ai-markdown/rehype-katex'], 'workspace:^');
+  }
   // Independent packages are depended on by caret range, so a train release
   // does not pin them to the version current at the time.
   assert.equal(read('packages/engine/package.json').dependencies['@ai-markdown/remark-mark-highlight'], 'workspace:^');

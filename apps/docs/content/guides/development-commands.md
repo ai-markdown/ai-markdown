@@ -31,10 +31,11 @@ Run these commands from the repository root after `pnpm install --frozen-lockfil
 | `pnpm test:release-control`     | Release authentication and publishing control logic. Does not publish packages.                                                                                                                          |
 | `pnpm packcheck`                | attw and publint checks for all public package distributions. Requires a build.                                                                                                                          |
 | `pnpm test:packed-consumers`    | Pack and install packages into an isolated consumer, then validate runtime and type entry points. Requires a build and dependency installation access.                                                   |
+| `pnpm test:rich-components`     | Check packed React and Vue components in Chromium and verify host KaTeX styles, fonts and layout in Chromium, Firefox and WebKit. Requires a build and dependency installation access.                   |
 | `pnpm test:document-lifetime`   | React concurrent document ownership and garbage-collection regression in Chromium.                                                                                                                       |
 | `pnpm test:vue-browser`         | Vue SSR, hydration and browser adapter regressions in Chromium.                                                                                                                                          |
 
-Install the browser with `pnpm exec playwright install chromium` before browser checks. Adapter browser checks require built package dependencies; the Vue check also reads its generated CSS.
+For the full browser suite, install the browsers with `pnpm exec playwright install chromium firefox webkit`. Adapter browser checks require built package dependencies; the Vue check also reads its generated CSS.
 
 ## Storybook validation and export
 

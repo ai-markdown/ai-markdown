@@ -48,7 +48,7 @@ React 适配器负责管理 React 生命周期、Context Hooks、文档协调与
 | 项目     | 规格要求                                                                                                                                                                                                                                    |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | React    | ^19.0.0（`react` 与 `react-dom` 对等依赖）                                                                                                                                                                                                  |
-| KaTeX    | `^0.16`、`^0.17` 或 `^0.18.2`（可选对等依赖——仅在需要渲染数学公式时安装）                                                                                                                                                                   |
+| KaTeX    | `^0.16`、`^0.17`、`^0.18.2` 或 `^0.19`（必需）                                                                                                                                                                                              |
 | Node     | `>=22.12.0`（`engines.node`）                                                                                                                                                                                                               |
 | 模块格式 | 包含类型声明的 ESM 与 CJS 产物，显式声明了 `sideEffects`                                                                                                                                                                                    |
 | 运行时   | 浏览器、Node、Edge / Workers；支持通过 `renderToString` 执行服务端渲染，打包产物保留了适用于 React Server Components 应用的 `"use client"` 指令——详见[流式与性能指南](https://ai-markdown.github.io/docs/guides/streaming-and-performance/) |
@@ -60,13 +60,13 @@ React 适配器负责管理 React 生命周期、Context Hooks、文档协调与
 
 ```bash
 # npm
-npm install @ai-markdown/react @ai-markdown/styles
+npm install @ai-markdown/react @ai-markdown/styles katex
 
 # pnpm
-pnpm add @ai-markdown/react @ai-markdown/styles
+pnpm add @ai-markdown/react @ai-markdown/styles katex
 
 # yarn
-yarn add @ai-markdown/react @ai-markdown/styles
+yarn add @ai-markdown/react @ai-markdown/styles katex
 ```
 
 React 适配器将 `@ai-markdown/core` 与 `@ai-markdown/engine` 作为常规依赖声明，在发包时严格锁定在相同的统一版本号上。应用程序只需安装 `@ai-markdown/react`，包管理器会自动解析底层共享层。样式表位于 `@ai-markdown/styles`，它不是适配器的依赖，导入样式表时需自行安装；适配器把同版本的它声明为可选对等依赖。core 负责会话、规划与协调，engine 负责解析与树算法。适配器开发者可直接依赖这些共享层，但应保持其版本严格一致。精确的版本锁定能减少版本不匹配，但无法保证在任意嵌套安装中只安装一个模块实例。
@@ -79,12 +79,12 @@ React 适配器将 `@ai-markdown/core` 与 `@ai-markdown/engine` 作为常规依
 {
   "react": "^19.0.0",
   "react-dom": "^19.0.0",
-  "katex": "^0.16.0 || ^0.17.0 || ^0.18.2",
+  "katex": "^0.16.0 || ^0.17.0 || ^0.18.2 || ^0.19.0",
   "mermaid": "^12.4.1"
 }
 ```
 
-`katex` 与 `mermaid` 均为可选依赖。注册默认的富代码块时请安装 `mermaid`，该代码块会渲染 Mermaid 图表。对于使用数学公式示例的新应用，还需运行 `pnpm add react@^19 react-dom@^19 katex`；在导入其 CSS 时应显式声明 KaTeX 依赖。
+KaTeX 是必需的对等依赖。请在应用中直接安装 `katex`，仅在展示数学公式时引入它的样式表。`mermaid` 仍为可选依赖，使用默认富代码块时需要安装。
 
 <span id="css-dependencies"></span>
 
@@ -96,13 +96,7 @@ React 适配器将 `@ai-markdown/core` 与 `@ai-markdown/engine` 作为常规依
 import 'katex/dist/katex.min.css';
 ```
 
-`katex` 被本包以及负责 `rehype-katex` 流水线步骤的 `@ai-markdown/engine` 声明为**可选对等依赖**。它通过 `rehype-katex` 进行传递，因此在某些依赖提升的安装环境下可能会隐式暴露。但在应用中直接导入其 CSS 时，建议在应用自身中显式声明该依赖，避免依赖不确定的提升机制或安装器策略：
-
-```bash
-npm install katex
-```
-
-只有在应用中完全不调用 `import 'katex/…'` 且不渲染数学公式时，才可跳过安装。
+服务端、浏览器和 CSS 应使用同一版本的 KaTeX。
 
 若使用内置的默认排版样式，请引入 `@ai-markdown/styles` 中的排版 CSS：
 

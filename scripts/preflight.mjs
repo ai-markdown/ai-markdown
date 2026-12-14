@@ -28,6 +28,7 @@ const steps = [
   ['test:storybook:site'],
   ['test:storybook:dev'],
   ['test:document-lifetime'],
+  ['test:rich-components'],
   ['test:vue-browser'],
   ['test:vue-browser:compat'],
 ];

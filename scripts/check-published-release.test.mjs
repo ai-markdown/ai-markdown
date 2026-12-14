@@ -175,7 +175,7 @@ test('a reused independent version must match its published sources before publi
       .toString()
       .trim();
   run('init');
-  const versions = { 'remark-mark-highlight': '1.0.2', 'code-language-detector': '1.1.0' };
+  const versions = { 'remark-mark-highlight': '1.0.2', 'code-language-detector': '1.1.0', 'rehype-katex': '1.0.0' };
   const write = (directory, file, content) => {
     mkdirSync(join(cwd, 'packages', directory), { recursive: true });
     writeFileSync(join(cwd, 'packages', directory, file), content);
@@ -195,6 +195,24 @@ test('a reused independent version must match its published sources before publi
     return version === '1.0.2' || version === '1.1.0' ? { commit } : null;
   };
   await verifyReusedVersions('HEAD', { cwd, published });
+  assert.deepEqual(asked, [
+    '@ai-markdown/remark-mark-highlight@1.0.2',
+    '@ai-markdown/code-language-detector@1.1.0',
+    '@ai-markdown/rehype-katex@1.0.0',
+  ]);
+
+  // The same commit can carry an independent tag before its sibling
+  // packages exist on npm. Only this tag's version is being released.
+  for (const [directory, version] of Object.entries(versions)) {
+    const tag = `${directory}-v${version}`;
+    run('tag', tag);
+    asked.length = 0;
+    await verifyReusedVersions(tag, { cwd, published });
+    assert.deepEqual(asked, [`@ai-markdown/${directory}@${version}`]);
+  }
+  run('tag', 'v3.9.0');
+  asked.length = 0;
+  await verifyReusedVersions('v3.9.0', { cwd, published });
   assert.deepEqual(asked, ['@ai-markdown/remark-mark-highlight@1.0.2', '@ai-markdown/code-language-detector@1.1.0']);
 
   // The 3.3.0 case: a build file changed under a version that is already on npm.
@@ -229,6 +247,7 @@ test('preflight checks reused versions only while the train version is unpublish
   };
   run('init');
   write('core', 'package.json', JSON.stringify({ name: '@ai-markdown/core', version: '3.6.1' }));
+  write('rehype-katex', 'package.json', JSON.stringify({ name: '@ai-markdown/rehype-katex', version: '1.0.0' }));
   write(
     'remark-mark-highlight',
     'package.json',

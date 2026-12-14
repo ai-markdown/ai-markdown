@@ -125,14 +125,11 @@
   },
   "peerDependencies": {
     "vue": "^3.5.0",
-    "katex": "^0.16 || ^0.17 || ^0.18.2",
+    "katex": "^0.16.0 || ^0.17.0 || ^0.18.2 || ^0.19.0",
     "mermaid": "^12.4.1",
     "@ai-markdown/styles": "3.9.0"
   },
   "peerDependenciesMeta": {
-    "katex": {
-      "optional": true
-    },
     "mermaid": {
       "optional": true
     },

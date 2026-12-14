@@ -34,10 +34,10 @@ For definition-label scanning, use `collectDefLabels(source, { math: true })` or
 ## Install
 
 ```bash
-npm install @ai-markdown/engine
+npm install @ai-markdown/engine katex
 ```
 
-Dual ESM/CJS build with types for both. ESM keeps pipeline dependencies external. The CJS build bundles ESM-only default-export plugins so Node receives callable plugins and does not try to resolve the import-only `remend` entry through `require`. Bundled third-party licenses ship in `dist/THIRD_PARTY_LICENSES.txt`. No React dependency. The only peer is `katex` (`^0.16 || ^0.17 || ^0.18.2`, **optional** — needed only if you render math). The pipeline also receives KaTeX transitively through `rehype-katex`. If your application imports KaTeX CSS, declare KaTeX directly so the import resolves independently of dependency hoisting. A tree-only consumer does not need to load a browser stylesheet.
+Both ESM and CJS include declarations and bundle the syntax path of `remark-math`. The CJS build also bundles ESM-only plugins that need default-export adaptation. Bundled licenses ship in `dist/THIRD_PARTY_LICENSES.txt`. The external `@ai-markdown/rehype-katex` plugin uses the host renderer. KaTeX is a required peer. Install `katex` in your application and import its stylesheet only when displaying math.
 
 ## Example: the LaTeX preprocessor on its own
 

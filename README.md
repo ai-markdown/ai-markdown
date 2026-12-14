@@ -70,6 +70,7 @@ Parsing features, the theme context and the typography slots are shared by React
 | [`@ai-markdown/core`](./packages/core)                                     | Framework-independent sessions, block plans and coordination.                                                                  | [![@ai-markdown/core stable](https://img.shields.io/npm/v/@ai-markdown/core?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/core?activeTab=versions)                                                                       | [![@ai-markdown/core monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/core?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/core)                                                       |
 | [`@ai-markdown/engine`](./packages/engine)                                 | Parsing, preprocessing, incremental algorithms and reference registries.                                                       | [![@ai-markdown/engine stable](https://img.shields.io/npm/v/@ai-markdown/engine?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/engine?activeTab=versions)                                                                 | [![@ai-markdown/engine monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/engine?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/engine)                                                 |
 | [`@ai-markdown/styles`](./packages/styles)                                 | Framework-independent stylesheets: design tokens, default typography and the rich-component look.                              | [![@ai-markdown/styles stable](https://img.shields.io/npm/v/@ai-markdown/styles?label=npm&color=blue)](https://www.npmjs.com/package/@ai-markdown/styles?activeTab=versions)                                                                 | [![@ai-markdown/styles monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/styles?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/styles)                                                 |
+| [`@ai-markdown/rehype-katex`](./packages/rehype-katex)                     | Standalone rehype plugin for math using the host KaTeX.                                                                        | [![@ai-markdown/rehype-katex latest](https://img.shields.io/npm/v/@ai-markdown/rehype-katex/latest?label=npm%20latest&color=blue)](https://www.npmjs.com/package/@ai-markdown/rehype-katex?activeTab=versions)                               | [![@ai-markdown/rehype-katex monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/rehype-katex?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/rehype-katex)                               |
 | [`@ai-markdown/remark-mark-highlight`](./packages/remark-mark-highlight)   | Standalone remark plugin for `==mark==` syntax.                                                                                | [![@ai-markdown/remark-mark-highlight latest](https://img.shields.io/npm/v/@ai-markdown/remark-mark-highlight/latest?label=npm%20latest&color=blue)](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight?activeTab=versions)    | [![@ai-markdown/remark-mark-highlight monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/remark-mark-highlight?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)    |
 | [`@ai-markdown/code-language-detector`](./packages/code-language-detector) | Streaming-aware language detection for unlabelled code blocks, and fence language names mapped to Shiki or highlight.js names. | [![@ai-markdown/code-language-detector latest](https://img.shields.io/npm/v/@ai-markdown/code-language-detector/latest?label=npm%20latest&color=blue)](https://www.npmjs.com/package/@ai-markdown/code-language-detector?activeTab=versions) | [![@ai-markdown/code-language-detector monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/code-language-detector?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/code-language-detector) |
 
@@ -87,22 +88,22 @@ The Vue 3.5+ adapter has been stable since 3.0.0 and ships on the same release t
 
 ```bash
 # npm
-npm install @ai-markdown/react @ai-markdown/styles
+npm install @ai-markdown/react @ai-markdown/styles katex
 
 # pnpm
-pnpm add @ai-markdown/react @ai-markdown/styles
+pnpm add @ai-markdown/react @ai-markdown/styles katex
 
 # yarn
-yarn add @ai-markdown/react @ai-markdown/styles
+yarn add @ai-markdown/react @ai-markdown/styles katex
 ```
 
 ### Vue 3.5
 
 ```bash
-pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0
+pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
 ```
 
-Import `@ai-markdown/styles/markdown.css` for the shared typography and design tokens. For math, also install `katex` and import `katex/dist/katex.min.css`.
+Import `@ai-markdown/styles/markdown.css` for the shared typography and design tokens. For math, also import `katex/dist/katex.min.css`.
 
 ### Mantine integration
 
@@ -110,22 +111,22 @@ Import `@ai-markdown/styles/markdown.css` for the shared typography and design t
 # pnpm (illustrative — the same applies to npm / yarn)
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
          @mantine/core@^9 @mantine/code-highlight@^9 highlight.js@^11.11.2 \
-         mermaid@^12.4.1
+         katex mermaid@^12.4.1
 ```
 
 ### Peer Dependencies
 
-| Peer                      | Required by                                                       | Version                             |
-| ------------------------- | ----------------------------------------------------------------- | ----------------------------------- |
-| `react` / `react-dom`     | `react`, `react-mantine`                                          | `^19.0.0`                           |
-| `vue`                     | `vue`                                                             | `^3.5.0`                            |
-| `katex`                   | `react`, `vue`, `engine` (optional — for math)                    | `^0.16.0 \|\| ^0.17.0 \|\| ^0.18.2` |
-| `mermaid`                 | `react`, `vue`, `react-mantine` (optional — for Mermaid diagrams) | `^12.4.1`                           |
-| `@mantine/core`           | `react-mantine`                                                   | `^9.0.0`                            |
-| `@mantine/code-highlight` | `react-mantine`                                                   | `^9.0.0`                            |
-| `highlight.js`            | `react-mantine` (optional — highlight.js adapter)                 | `^11.11.2`                          |
+| Peer                      | Required by                                                       | Version                                          |
+| ------------------------- | ----------------------------------------------------------------- | ------------------------------------------------ |
+| `react` / `react-dom`     | `react`, `react-mantine`                                          | `^19.0.0`                                        |
+| `vue`                     | `vue`                                                             | `^3.5.0`                                         |
+| `katex`                   | `react`, `vue`, `react-mantine`, `core`, `engine`, `rehype-katex` | `^0.16.0 \|\| ^0.17.0 \|\| ^0.18.2 \|\| ^0.19.0` |
+| `mermaid`                 | `react`, `vue`, `react-mantine` (optional — for Mermaid diagrams) | `^12.4.1`                                        |
+| `@mantine/core`           | `react-mantine`                                                   | `^9.0.0`                                         |
+| `@mantine/code-highlight` | `react-mantine`                                                   | `^9.0.0`                                         |
+| `highlight.js`            | `react-mantine` (optional — highlight.js adapter)                 | `^11.11.2`                                       |
 
-> `katex` is an **optional peer**, declared by `react`, `vue` and `engine` (the engine owns the `rehype-katex` step; applications import CSS). It ships transitively via `rehype-katex`, so hoisted installations resolve `'katex/dist/katex.min.css'` automatically. Strict-isolation installers (yarn PnP, `pnpm --node-linker=isolated`) must install it explicitly, in your own app — not alongside the engine. Skip this only if you never render math.
+> `katex` is a **required peer** even for documents without math. The engine uses [@ai-markdown/rehype-katex](./packages/rehype-katex) to render with your installed version. Keep server and client versions aligned. Only pages that display math need the KaTeX stylesheet.
 
 ### React version & framework compatibility
 
@@ -135,7 +136,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 | **Next.js (App Router)?**       | Yes. The React package marks `'use client'` at its barrel; the Mantine package's sub-components mark it where needed. In practice, import either component from a file you've marked `'use client'` yourself. CSS imports (KaTeX, typography, Mantine) go in your root `layout.tsx` |
 | **Next.js (Pages Router)?**     | Yes — standard CSR usage. The library is SSR-safe (`useId()` is SSR-stable), so server-rendering a static markdown string also works                                                                                                                                                |
 | **React Native?**               | No. The renderer depends on the DOM (`<div>`, `<span>`, KaTeX CSS). React Native would need a separate renderer                                                                                                                                                                     |
-| **Remix / Vite / CRA?**         | Yes — any React 19 host. The only environment-specific note is the strict-isolation pnpm/yarn-PnP `katex` install (see [Peer Dependencies](#peer-dependencies))                                                                                                                     |
+| **Remix / Vite / CRA?**         | Yes, with React 19 and the [required peers](#peer-dependencies).                                                                                                                                                                                                                    |
 
 ### Development vs production builds
 
@@ -221,7 +222,7 @@ import 'katex/dist/katex.min.css';
 </template>
 ```
 
-Install `katex` directly for the math stylesheet above. See [Getting started](https://ai-markdown.github.io/docs/guides/getting-started/) for complete dependency setup and a React/Vue API comparison.
+Import the math stylesheet from the same `katex` installation as the renderer. See [Getting started](https://ai-markdown.github.io/docs/guides/getting-started/) for complete dependency setup and a React/Vue API comparison.
 
 ### Mantine
 
@@ -777,7 +778,7 @@ import type {
 
 ## Architecture
 
-`engine` owns parsing and registry primitives; `core` owns framework-independent sessions, plans and coordination. React and Vue depend on both. Mantine composes the React adapter through an exact-version peer dependency. The standalone highlight plugin is a dependency of engine and has its own version; the code language detector is a dependency of the Mantine integration and also has its own version.
+`engine` owns parsing and registry primitives; `core` owns framework-independent sessions, plans and coordination. React and Vue depend on both. Mantine composes the React adapter through an exact-version peer dependency. Engine depends on the independently versioned highlight and KaTeX plugins. The code language detector is a dependency of the Mantine integration and also has its own version.
 
 The component tree below is React-specific; the [architecture guide](https://ai-markdown.github.io/docs/guides/architecture/) also covers Vue lifecycle and the workspace layout.
 
@@ -806,7 +807,7 @@ The Mantine package wraps `<AIMarkdown>` with:
 
 ## Development
 
-Public packages live in `packages/{styles,engine,core,react,vue,react-mantine,remark-mark-highlight,code-language-detector}`. `apps/storybook-*`, `tooling/storybook-kit`, `corpus`, `benchmarks/*` and `prototypes/*` are private workspaces. `packages/react/plugins` is a React export subpath, not another published package. See the [development commands](https://ai-markdown.github.io/docs/guides/development-commands/) for the full command map.
+Public packages live in `packages/{styles,engine,core,react,vue,react-mantine,remark-mark-highlight,rehype-katex,code-language-detector}`. `apps/storybook-*`, `tooling/storybook-kit`, `corpus`, `benchmarks/*` and `prototypes/*` are private workspaces. `packages/react/plugins` is a React export subpath, not another published package. See the [development commands](https://ai-markdown.github.io/docs/guides/development-commands/) for the full command map.
 
 ```bash
 # Install dependencies (pnpm required)

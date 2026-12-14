@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import ts from 'typescript';
 import { parse } from 'yaml';
+import { RELEASE_TAG_PATTERN, releaseDirectories } from '../release-packages.mjs';
 import { TASK_FILES } from './soak-contract.mjs';
 
 const canonical = (value) =>
@@ -152,7 +153,7 @@ export function dependencyGraph(lockText, kind = 'full') {
   }
   if (kind === 'full') workspace('packages/engine');
   const roots = kind === 'full' ? BUILD_ROOTS : TOOL_ROOTS;
-  for (const importer of ['.', 'packages/engine', 'packages/remark-mark-highlight']) {
+  for (const importer of ['.', 'packages/engine', 'packages/remark-mark-highlight', 'packages/rehype-katex']) {
     const item = lock.importers?.[importer];
     for (const name of roots) {
       const dep = item?.devDependencies?.[name] ?? item?.dependencies?.[name];
@@ -211,6 +212,7 @@ export function workspaceInputs(text, lockText) {
     ...new Set([
       'packages/engine',
       'packages/remark-mark-highlight',
+      'packages/rehype-katex',
       'corpus',
       ...Object.keys(graph)
         .filter((key) => key.startsWith('workspace:'))
@@ -389,7 +391,7 @@ export function classify(paths, before, after) {
     } else if (/^\.github\/workflows\/(release|ci)\.yml$/.test(file)) {
       if (workflowRuntimeChanged(jobRuntimes(a), jobRuntimes(b)))
         smokeReasons.push(`${file}: verification Node runtime changed`);
-    } else if (/^packages\/(engine|remark-mark-highlight)\/package.json$/.test(file)) {
+    } else if (/^packages\/(engine|remark-mark-highlight|rehype-katex)\/package.json$/.test(file)) {
       if (!a || !b || manifestInputs(a) !== manifestInputs(b))
         reasons.push(`${file}: runtime, generator or build contract changed`);
       const tools = (text) => {
@@ -401,7 +403,7 @@ export function classify(paths, before, after) {
         );
       };
       if (tools(a) !== tools(b)) smokeReasons.push(`${file}: soak execution dependencies changed`);
-    } else if (/^packages\/(engine|remark-mark-highlight)\//.test(file)) {
+    } else if (/^packages\/(engine|remark-mark-highlight|rehype-katex)\//.test(file)) {
       if (
         /\.(md|txt)$|\/LICENSE$/.test(file) ||
         isNonLegUnitTest(file) ||
@@ -409,10 +411,11 @@ export function classify(paths, before, after) {
       )
         continue;
       if (
-        /^packages\/(engine|remark-mark-highlight)\/(stryker\.conf\.json|stryker\.vitest\.config\.ts|vitest\.evidence\.config\.ts)$/.test(
+        /^packages\/(engine|remark-mark-highlight|rehype-katex)\/(stryker\.conf\.json|stryker\.vitest\.config\.ts|vitest\.evidence\.config\.ts)$/.test(
           file
         ) ||
-        file === 'packages/remark-mark-highlight/vitest.config.ts'
+        file === 'packages/remark-mark-highlight/vitest.config.ts' ||
+        file === 'packages/rehype-katex/vitest.config.ts'
       )
         continue;
       if (/\.[cm]?[jt]sx?$/.test(file) && a && b && executable(a) === executable(b)) continue;
@@ -480,18 +483,29 @@ export function inspect(base, head = 'HEAD', cwd = process.cwd()) {
   };
   return { base, head: target, ...classify(paths, read(base), read(target)) };
 }
+// An independent tag doesn't ship the engine or reset the next train's baseline.
+export function forRelease(impact, tag) {
+  if (!RELEASE_TAG_PATTERN.test(tag ?? '')) throw new Error(`Invalid release tag: ${tag}`);
+  const packages = releaseDirectories(tag);
+  if (packages.includes('engine')) return impact;
+  return { ...impact, required: false, independentPackage: packages[0] };
+}
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const value = (flag) => {
     const i = process.argv.indexOf(flag);
     return i < 0 ? undefined : process.argv[i + 1];
   };
-  const result = inspect(value('--base'), value('--head'));
+  const impact = inspect(value('--base'), value('--head'));
+  const result = process.argv.includes('--release-tag') ? forRelease(impact, value('--release-tag')) : impact;
   console.log(JSON.stringify(result, null, 2));
-  const label = result.required
+  const decisionLabel = result.required
     ? 'FULL soak required before publication'
     : result.smokeRequired
       ? 'SMOKE verification required; full soak not required'
       : 'No soak required';
+  const label = result.independentPackage
+    ? `${result.independentPackage} only (engine excluded). ${decisionLabel}`
+    : decisionLabel;
   if (process.env.GITHUB_ACTIONS === 'true')
     console.log(`::notice title=Engine soak impact::${label}. See the job summary for the baseline and reasons.`);
   if (process.env.GITHUB_OUTPUT)
@@ -502,6 +516,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `## Engine soak impact\n\nDecision: **${label}**\n\nBase: \`${result.base}\`\nCandidate: \`${result.head}\`\n\n### Full campaign reasons\n\n${result.reasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\n### Bounded smoke reasons\n\n${result.smokeReasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\nThis report is informational, not passing evidence. CI and release verification run the bounded smoke when requested. Full campaigns remain a local release gate. The range is cumulative since the preceding train tag; release CI reassesses the final candidate.\n`
+      `## Engine soak impact\n\nDecision: **${label}**\n\nBase: \`${result.base}\`\nCandidate: \`${result.head}\`\n\n### Full campaign reasons for the engine train\n\n${result.reasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\n### Bounded smoke reasons\n\n${result.smokeReasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\nThis report is informational, not passing evidence. CI and release verification run the bounded smoke when requested. Full campaigns remain a local release gate. The range is cumulative since the preceding train tag; release CI reassesses the final candidate.\n`
     );
 }

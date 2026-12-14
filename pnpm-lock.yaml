@@ -448,6 +448,9 @@ importers:
       '@types/mdast':
         specifier: ^4.0.4
         version: 4.0.4
+      katex:
+        specifier: 0.18.2
+        version: 0.18.2
       unist-util-visit:
         specifier: ^5.2.0
         version: 5.2.0
@@ -488,6 +491,9 @@ importers:
 
   packages/engine:
     dependencies:
+      '@ai-markdown/rehype-katex':
+        specifier: workspace:^
+        version: link:../rehype-katex
       '@ai-markdown/rehype-raw':
         specifier: 7.0.3
         version: 7.0.3
@@ -521,9 +527,6 @@ importers:
       micromark-util-sanitize-uri:
         specifier: ^2.0.1
         version: 2.0.1
-      rehype-katex:
-        specifier: ^7.0.1
-        version: 7.0.1
       rehype-sanitize:
         specifier: ^6.0.0
         version: 6.0.0
@@ -548,9 +551,6 @@ importers:
       remark-gfm:
         specifier: ^4.0.1
         version: 4.0.1(supports-color@8.1.1)
-      remark-math:
-        specifier: ^6.0.0
-        version: 6.0.0(supports-color@8.1.1)
       remark-pangu:
         specifier: ^2.2.0
         version: 2.2.0
@@ -606,6 +606,9 @@ importers:
       lodash-es:
         specifier: ^4.18.0
         version: 4.18.1
+      remark-math:
+        specifier: ^6.0.0
+        version: 6.0.0(supports-color@8.1.1)
       remark-smartypants:
         specifier: ^3.0.3
         version: 3.0.3
@@ -742,6 +745,9 @@ importers:
       '@ai-markdown/engine':
         specifier: workspace:*
         version: link:../engine
+      katex:
+        specifier: 0.18.2
+        version: 0.18.2
     devDependencies:
       '@ai-markdown/react':
         specifier: workspace:*
@@ -788,6 +794,52 @@ importers:
       sass-embedded:
         specifier: ^1.108.2
         version: 1.108.2
+
+  packages/rehype-katex:
+    dependencies:
+      '@types/hast':
+        specifier: ^3.0.5
+        version: 3.0.5
+      '@types/katex':
+        specifier: ^0.16.8
+        version: 0.16.8
+      hast-util-from-html-isomorphic:
+        specifier: ^2.0.0
+        version: 2.0.0
+      hast-util-to-text:
+        specifier: ^4.0.2
+        version: 4.0.2
+      unist-util-visit-parents:
+        specifier: ^6.0.2
+        version: 6.1.0
+      vfile:
+        specifier: ^6.0.3
+        version: 6.0.3
+    devDependencies:
+      hast-util-from-html:
+        specifier: ^2.0.3
+        version: 2.1.0
+      hast-util-to-html:
+        specifier: ^9.0.5
+        version: 9.0.6
+      katex:
+        specifier: 0.18.2
+        version: 0.18.2
+      rehype-katex:
+        specifier: 7.0.1
+        version: 7.0.1
+      remark-math:
+        specifier: ^6.0.0
+        version: 6.0.0(supports-color@8.1.1)
+      remark-parse:
+        specifier: ^11.0.0
+        version: 11.0.0(supports-color@8.1.1)
+      remark-rehype:
+        specifier: ^11.1.2
+        version: 11.1.2
+      unified:
+        specifier: ^11.0.5
+        version: 11.0.5
 
   packages/remark-mark-highlight:
     dependencies:

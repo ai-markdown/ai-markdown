@@ -35,10 +35,11 @@
 | `pnpm test:release-control`     | 发布认证与发布控制逻辑。不会发布相关包。                                                                                                                     |
 | `pnpm packcheck`                | 对所有公开相关包分发产物执行 attw 与 publint 检查。需要先完成构建。                                                                                          |
 | `pnpm test:packed-consumers`    | 打包并在隔离环境中安装相关包，验证运行时与类型入口。需要构建产物及依赖安装网络访问权限。                                                                     |
+| `pnpm test:rich-components`     | 在 Chromium 中检查打包后的 React 和 Vue 组件，并在 Chromium、Firefox 和 WebKit 中验证宿主 KaTeX 的样式、字体和公式布局。需要构建产物及依赖安装网络访问权限。 |
 | `pnpm test:document-lifetime`   | Chromium 下 React 并发文档所有权与垃圾回收回归测试。                                                                                                         |
 | `pnpm test:vue-browser`         | Chromium 下 Vue SSR、水合及浏览器适配器回归测试。                                                                                                            |
 
-在运行浏览器检查前，请先使用 `pnpm exec playwright install chromium` 安装浏览器。适配器浏览器检查需要已构建的相关包依赖；Vue 检查还会读取其生成的 CSS 样式。
+运行完整的浏览器测试前，请使用 `pnpm exec playwright install chromium firefox webkit` 安装浏览器。适配器浏览器检查需要已构建的相关包依赖；Vue 检查还会读取其生成的 CSS 样式。
 
 <span id="storybook-validation-and-export"></span>
 

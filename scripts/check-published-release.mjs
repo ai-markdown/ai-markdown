@@ -112,7 +112,10 @@ async function publishedSource(name, version) {
 // match the commit that version was published from. That audit runs after the
 // train packages are uploaded, so the same comparison runs here first.
 export async function verifyReusedVersions(target, { cwd = root, published = publishedSource } = {}) {
-  for (const directory of INDEPENDENT) {
+  // A branch or commit is a candidate for the full train. A tag is scoped
+  // to the packages that the publication and consumer checks will verify.
+  const directories = RELEASE_TAG_PATTERN.test(target) ? releaseDirectories(target) : INDEPENDENT;
+  for (const directory of directories.filter((name) => INDEPENDENT.includes(name))) {
     const { name, version } = JSON.parse(
       execFileSync('git', ['show', `${target}:packages/${directory}/package.json`], { cwd, encoding: 'utf8' })
     );
@@ -206,6 +209,10 @@ async function audit(tag, reportDirectory) {
             assert.equal(manifest.dependencies['@ai-markdown/engine'], expected.version);
           if (['react', 'vue'].includes(directory))
             assert.equal(manifest.dependencies['@ai-markdown/core'], expected.version);
+          if (directory === 'engine' && expected.dependencies['@ai-markdown/rehype-katex']) {
+            const plugin = JSON.parse(git(['show', `${target}:packages/rehype-katex/package.json`]));
+            assert.equal(manifest.dependencies['@ai-markdown/rehype-katex'], `^${plugin.version}`);
+          }
           if (directory === 'react-mantine') {
             assert.equal(
               manifest.peerDependencies['@ai-markdown/react'],

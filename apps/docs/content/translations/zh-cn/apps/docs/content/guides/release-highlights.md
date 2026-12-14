@@ -6,6 +6,16 @@
 
 验证测试数量属于对应候选版本报告的历史数据，并非针对本次文档修订重新执行的测试。同样，零缺陷的模糊测试（fuzz）或 soak 测试轮次仅能证明其受测输入族与配置下的表现；后续条目将说明在扩展这些输入族时发现的其他缺陷。
 
+<span id="unreleased--host-katex"></span>
+
+## 尚未发布 — 使用宿主的 KaTeX
+
+**升级时需要在应用中安装 `katex`**，即使内容不含公式。React、Vue、Mantine、core 和 engine 都将其声明为必需的对等依赖。新项目可运行 `pnpm add katex@^0.19`。仅在展示公式时引入 `katex/dist/katex.min.css`。
+
+ESM 和 CommonJS 现在都通过独立插件 `@ai-markdown/rehype-katex` 调用宿主版本。旧版 ESM 可能用 0.16 渲染并配上 0.18 的 CSS。请确保服务端和浏览器使用相同版本，并检查依赖 KaTeX 内部类名的自定义样式。插件也可单独用于 unified 项目。
+
+从 `rehype-katex` 7.0.1 迁移时请注意，插件默认会为每篇文档复制传入的 `macros` 对象。如需跨文档共享宏定义，请显式传入 `{ macros, macroScope: 'shared' }`。省略 `macros` 时，各公式仍然独立渲染。
+
 <span id="390--mermaid-12-page-ordered-documents-and-vue-on-reacts-contracts"></span>
 
 ## 3.9.0 — Mermaid 12、按页面排序的文档与对齐 React 契约的 Vue

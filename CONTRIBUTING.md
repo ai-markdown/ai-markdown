@@ -12,6 +12,7 @@ This is a **pnpm monorepo** with eight public packages:
 - [`packages/react`](./packages/react) — the React renderer built on the engine (the public entry point most users install).
 - [`packages/vue`](./packages/vue) — the Vue 3.5+ renderer built on the shared core.
 - [`packages/react-mantine`](./packages/react-mantine) — Mantine UI integration (lives on top of the React adapter).
+- [`packages/rehype-katex`](./packages/rehype-katex) — standalone rehype math plugin. Use `rehype-katex-vX.Y.Z` for an independent release.
 - [`packages/remark-mark-highlight`](./packages/remark-mark-highlight) — standalone `==highlight==` remark plugin, published on its own semver track.
 - [`packages/code-language-detector`](./packages/code-language-detector) — dependency-free heuristic language detection for unlabelled code blocks, used by react-mantine and published on its own semver track.
 
@@ -54,7 +55,7 @@ pnpm lint
 pnpm format:check
 pnpm format          # auto-fix
 
-# Full local validation, including browser checks (requires Chromium)
+# Full local validation, including browser checks (requires Chromium, Firefox and WebKit)
 pnpm preflight
 ```
 
@@ -230,7 +231,7 @@ By participating in this project you agree to abide by the [Contributor Covenant
 
 ## Releasing (maintainer-only)
 
-Releases publish from CI via [npm trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC) with provenance attached automatically. Every package that already exists on npm must have its trusted publisher configured for `ai-markdown/ai-markdown` and `release.yml`; the scope registration does not configure it. A package that does not exist on npm yet has no publisher to configure, so its first version bootstraps with the `FIRST_PUBLISH_NPM_TOKEN` secret: run the release workflow manually from the release tag with `first_publish_package` set to that package's name. Only that package receives the token; tag pushes never do. After the first publication, configure the package's trusted publisher: later tags publish it through OIDC only. Pushing a `v*` tag triggers `.github/workflows/release.yml`, which re-runs the full quality gate (lint, format, typecheck, tests, build), verifies the tag matches `package.json`, and publishes missing versions in dependency order: the independent packages first, then styles, engine, core, react, react-mantine, vue. The registry is checked between steps. The independent packages are listed once, in `scripts/release-packages.mjs` — currently `remark-mark-highlight` and `code-language-detector`. Each either rides the train tag when its version was bumped, or is released alone via a `<directory>-vX.Y.Z` tag such as `code-language-detector-vX.Y.Z`:
+Releases publish from CI via [npm trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC) with provenance attached automatically. Every package that already exists on npm must have its trusted publisher configured for `ai-markdown/ai-markdown` and `release.yml`; the scope registration does not configure it. A package that does not exist on npm yet has no publisher to configure, so its first version bootstraps with the `FIRST_PUBLISH_NPM_TOKEN` secret: run the release workflow manually from the release tag with `first_publish_package` set to that package's name. Only that package receives the token; tag pushes never do. After the first publication, configure the package's trusted publisher: later tags publish it through OIDC only. Pushing a `v*` tag triggers `.github/workflows/release.yml`, which re-runs the full quality gate (lint, format, typecheck, tests, build), verifies the tag matches `package.json`, and publishes missing versions in dependency order: the independent packages first, then styles, engine, core, react, react-mantine, vue. The registry is checked between steps. The independent packages are listed once, in `scripts/release-packages.mjs` — currently `remark-mark-highlight`, `rehype-katex` and `code-language-detector`. Each either rides the train tag when its version was bumped, or is released alone via a `<directory>-vX.Y.Z` tag such as `code-language-detector-vX.Y.Z`:
 
 ```bash
 # Sync versions across the monorepo (also rewrites README version refs)
@@ -241,7 +242,7 @@ git tag vX.Y.Z
 git push origin main vX.Y.Z
 ```
 
-Stable versions of the six train packages use npm `latest` and a non-prerelease GitHub release; beta/RC versions use their corresponding npm channel and a GitHub prerelease. The independent highlight plugin and code language detector stay on their own stable 1.x lines.
+Stable versions of the six train packages use npm `latest` and a non-prerelease GitHub release; beta/RC versions use their corresponding npm channel and a GitHub prerelease. The highlight plugin, KaTeX plugin and code language detector each have their own stable 1.x line. For an independent tag, the registry checks before and after publication cover only the tagged package. Local tarball checks still run for the whole workspace. The full train tests each independent package in isolation and then installs the packages together.
 
 Run `pnpm preflight` before tagging to catch local gate failures. CI and release also run environment-specific jobs, including compatibility matrices; preflight does not replace those jobs or release approval. There is deliberately no local publish path: a local `npm publish` cannot attach provenance, so publishing happens only via the tag flow.
 

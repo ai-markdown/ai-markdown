@@ -7,7 +7,7 @@ Core and engine provide parsing and document coordination without React or Vue. 
 Install matching train versions of `@ai-markdown/core` and `@ai-markdown/engine`. This example also uses `unist-util-visit` to apply final URL policy to a render-owned tree.
 
 ```bash
-pnpm add @ai-markdown/core @ai-markdown/engine unist-util-visit
+pnpm add @ai-markdown/core @ai-markdown/engine katex unist-util-visit
 ```
 
 Create one host per independent Markdown unit. The following function returns HAST for your framework converter; it does not publish document contributions or create DOM nodes.

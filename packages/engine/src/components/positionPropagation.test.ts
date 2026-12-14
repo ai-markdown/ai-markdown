@@ -26,7 +26,7 @@ import remarkCjkFriendlyGfmStrikethrough from 'remark-cjk-friendly-gfm-strikethr
 import remarkRehype from 'remark-rehype';
 import rehypeRaw from '@ai-markdown/rehype-raw';
 import rehypeSanitize from 'rehype-sanitize';
-import rehypeKatex from 'rehype-katex';
+import { rehypeKatex } from '@ai-markdown/rehype-katex';
 import rehypeUnwrapImages from 'rehype-unwrap-images';
 import rehypeRebaseHashLinks from './rehypeRebaseHashLinks';
 import remarkCjkAutolinkBoundary from './remarkCjkAutolinkBoundary';
