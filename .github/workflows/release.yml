@@ -114,13 +114,13 @@ jobs:
         timeout-minutes: 2
         run: node scripts/ci/check-browsers.mjs chromium firefox webkit
 
-      # Full campaigns run locally; required impact gates publication on human review.
-      - name: Assess engine soak requirement
-        id: soak
-        run: pnpm check:soak-impact
-
       - name: Verify tag matches package version
         run: node scripts/check-release.mjs "$RELEASE_TAG"
+
+      # Only a train ships the engine. Keep the bounded smoke check for all tags.
+      - name: Assess engine soak requirement
+        id: soak
+        run: pnpm check:soak-impact --release-tag "$RELEASE_TAG"
 
       # The post-publish audit compares an independent package that keeps its
       # version against the commit it was published from. Run that comparison

@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import ts from 'typescript';
 import { parse } from 'yaml';
+import { RELEASE_TAG_PATTERN, releaseDirectories } from '../release-packages.mjs';
 import { TASK_FILES } from './soak-contract.mjs';
 
 const canonical = (value) =>
@@ -482,18 +483,29 @@ export function inspect(base, head = 'HEAD', cwd = process.cwd()) {
   };
   return { base, head: target, ...classify(paths, read(base), read(target)) };
 }
+// An independent tag doesn't ship the engine or reset the next train's baseline.
+export function forRelease(impact, tag) {
+  if (!RELEASE_TAG_PATTERN.test(tag ?? '')) throw new Error(`Invalid release tag: ${tag}`);
+  const packages = releaseDirectories(tag);
+  if (packages.includes('engine')) return impact;
+  return { ...impact, required: false, independentPackage: packages[0] };
+}
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const value = (flag) => {
     const i = process.argv.indexOf(flag);
     return i < 0 ? undefined : process.argv[i + 1];
   };
-  const result = inspect(value('--base'), value('--head'));
+  const impact = inspect(value('--base'), value('--head'));
+  const result = process.argv.includes('--release-tag') ? forRelease(impact, value('--release-tag')) : impact;
   console.log(JSON.stringify(result, null, 2));
-  const label = result.required
+  const decisionLabel = result.required
     ? 'FULL soak required before publication'
     : result.smokeRequired
       ? 'SMOKE verification required; full soak not required'
       : 'No soak required';
+  const label = result.independentPackage
+    ? `${result.independentPackage} only (engine excluded). ${decisionLabel}`
+    : decisionLabel;
   if (process.env.GITHUB_ACTIONS === 'true')
     console.log(`::notice title=Engine soak impact::${label}. See the job summary for the baseline and reasons.`);
   if (process.env.GITHUB_OUTPUT)
@@ -504,6 +516,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `## Engine soak impact\n\nDecision: **${label}**\n\nBase: \`${result.base}\`\nCandidate: \`${result.head}\`\n\n### Full campaign reasons\n\n${result.reasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\n### Bounded smoke reasons\n\n${result.smokeReasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\nThis report is informational, not passing evidence. CI and release verification run the bounded smoke when requested. Full campaigns remain a local release gate. The range is cumulative since the preceding train tag; release CI reassesses the final candidate.\n`
+      `## Engine soak impact\n\nDecision: **${label}**\n\nBase: \`${result.base}\`\nCandidate: \`${result.head}\`\n\n### Full campaign reasons for the engine train\n\n${result.reasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\n### Bounded smoke reasons\n\n${result.smokeReasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\nThis report is informational, not passing evidence. CI and release verification run the bounded smoke when requested. Full campaigns remain a local release gate. The range is cumulative since the preceding train tag; release CI reassesses the final candidate.\n`
     );
 }

@@ -55,6 +55,8 @@ pnpm --filter @ai-markdown/engine soak:aggregate -- \
 
 这六个测试分支执行的是 engine 测试。它们并不直接验证 core 的状态管理或框架适配器。仅限于 core、React、Vue、Mantine、文档或包版本元数据的改动，使用其对应的 CI 门禁进行验证，本身不需要额外启动 engine 的 soak 测试轮次。
 
+`rehype-katex-v1.0.0` 等独立包标签不发布 engine。发布 CI 通过 `--release-tag` 识别这类标签，跳过完整 engine soak 及其审批，保留常规发布检查和按需运行的有界 smoke。下一次联合发布仍从上一个联合发布标签起累计评估所有改动，包括已独立发布的改动。
+
 `pnpm check:soak-impact` 比较已提交的候选版本与最近的前序统一版本发布标签。可用 `--base <commit-or-tag> --head <commit>` 检查指定祖先区间。PR CI 累计评估检出的合并候选版本，发布 CI 重新评估最终候选版本。报告分别列出**需要完整 soak 的原因**和**需要有界 smoke 的原因**：
 
 | 变更                                                                                                          | 所需验证                                     |
