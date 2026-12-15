@@ -245,7 +245,18 @@ describe('AggregateFootnotesIfLast', () => {
     reg.contributeChunkData(b, {
       refs: [{ label: 'Y', kind: 'footnote', nestedIn: 'X' }],
       defs: new Map([
-        ['X', { identifier: 'X', sourceIdentifier: 'x', contentSource: 'see y', bodyHast: [pHast('see y')] }],
+        [
+          'X',
+          {
+            identifier: 'X',
+            sourceIdentifier: 'x',
+            contentSource: 'see y',
+            bodyHast: [
+              pHast('see y'),
+              { type: 'element', tagName: 'footnote-sup', properties: { label: 'y' }, children: [] },
+            ],
+          },
+        ],
         ['Y', { identifier: 'Y', sourceIdentifier: 'y', contentSource: 'y body', bodyHast: [pHast('y body')] }],
       ]),
       linkDefs: new Map(),
@@ -259,8 +270,8 @@ describe('AggregateFootnotesIfLast', () => {
     expect(html).toMatch(/value="2"[^>]*doc-fn-y|doc-fn-y[^>]*value="2"/);
     expect(html.indexOf('doc-fn-x')).toBeLessThan(html.indexOf('doc-fn-y'));
     expect(html).toContain('y body');
-    // One backref each, both bare: the nested occurrence is never counted,
-    // so no `fnref-y-2` (or `fnref-x-2`) that no inline mark carries.
+    // Each actual mark has one matching backref. The nested Y mark is its first.
+    expect(html).toContain('id="doc-fnref-y"');
     expect(html.match(/<a [^>]*href="#doc-fnref-x[^"]*"/g)).toHaveLength(1);
     expect(html.match(/<a [^>]*href="#doc-fnref-y[^"]*"/g)).toHaveLength(1);
     expect(html).toContain('href="#doc-fnref-y"');

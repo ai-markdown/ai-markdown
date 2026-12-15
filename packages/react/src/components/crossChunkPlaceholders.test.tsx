@@ -103,13 +103,9 @@ describe('crossChunkPlaceholders', () => {
   });
 
   test('FootnoteSupNumber shows the global number while its own occurrence is still unregistered', () => {
-    // The label is numbered (another chunk contributed it) but THIS chunk's
-    // occurrence is not in the registry yet — contribute effect pending, or
-    // permanently for a ref inside a footnote definition body (contributions
-    // skip definition bodies). It used to render nothing (2026-08-19 review;
-    // oracle F2): the number is right either way, so show it — without an
-    // id (no footer backref will ever target this ref, and a chunk-local id
-    // would collide with another chunk's real `fnref-x` mark).
+    // A different chunk has already numbered the label. Until this
+    // chunk contributes its own occurrence, display the number without
+    // claiming the other mark's ID.
     const html = renderToString(
       <WithProvider documentId="doc">
         <SeedRegistryMidFlight>

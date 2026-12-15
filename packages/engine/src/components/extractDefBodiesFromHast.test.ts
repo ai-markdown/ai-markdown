@@ -467,12 +467,8 @@ describe('extractDefBodiesFromHast', () => {
   test('strips localOccurrence from harvested <footnote-sup> placeholders (nested-refs case)', () => {
     // A def body containing a nested footnote ref (e.g. `[^x]: see [^y]`)
     // renders to a `<footnote-sup>` whose `localOccurrence` is keyed to
-    // the parsing chunk's counter. When the aggregate footer renders the
-    // harvested body under the LAST chunk's ChunkSymbolContext, that local
-    // index is meaningless — `globalOccurrenceForRef(lastChunkSym, …)`
-    // walks the last chunk's refs and returns null, blanking the sup.
-    // Stripping `localOccurrence` from the harvested copy degrades the
-    // render to "bare first-occurrence href" rather than null.
+    // the parsing chunk's counter. Remove that index only from the copy
+    // because the aggregate assigns ordinals in final footer order.
     const tree: HastRoot = {
       type: 'root',
       children: [

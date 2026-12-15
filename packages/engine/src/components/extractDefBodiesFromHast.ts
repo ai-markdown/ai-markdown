@@ -201,25 +201,11 @@ function stripBackrefs(liChildren: ElementContent[]): ElementContent[] {
 }
 
 /**
- * Walk a body and clear `localOccurrence` props on any `<footnote-sup>`
- * placeholders we find. NESTED footnote refs inside a def body (`[^x]: see
- * [^y]`) emit placeholders whose `localOccurrence` is keyed to the parsing
- * chunk's `state.footnoteCounts`. When the aggregate footer renders the
- * harvested body under the LAST chunk's `ChunkSymbolContext.Provider`,
- * `globalOccurrenceForRef(lastChunkSym, label, localOccurrence)` resolves
- * against the wrong chunk — returning `null` and short-circuiting the
- * inline sup to render blank.
- *
- * The fix degrades gracefully: strip `localOccurrence` from harvested
- * placeholders so `FootnoteSupNumber` falls through to the
- * "no occurrence supplied" path — which renders a sup with the bare
- * `fnref-${label}` href (i.e. the first-occurrence anchor). Backref
- * navigation still works (any occurrence href is valid for "jump back");
- * the only loss is occurrence-precision for nested footnote refs in
- * aggregate-rendered bodies, which is an edge case GFM permits but rarely
- * exercised in practice. The PRIMARY render (the originating chunk's own
- * block output) is unaffected — it still has the full localOccurrence
- * resolved against the correct chunk symbol.
+ * A harvested mark belongs to a canonical definition body. The parsing
+ * chunk's local ordinal is meaningless in the chunk hosting the aggregate.
+ * Core allocates its final return target after all inline marks, in the
+ * order the visible bodies are assembled. Keep the original tree intact
+ * for the chunk's standalone render.
  */
 function stripLocalOccurrenceFromFootnoteSups(children: ElementContent[]): ElementContent[] {
   let changed = false;

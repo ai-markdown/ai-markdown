@@ -523,8 +523,8 @@ describe('Registry — contribute + selectors', () => {
     });
     expect(['A', 'B', 'C', 'D', 'E'].map((l) => reg.globalNumber(l))).toEqual([1, 2, 3, 4, 5]);
     expect(['A', 'B', 'C', 'D', 'E'].map((l) => reg.getRefsForLabel(l))).toEqual([1, 1, 0, 0, 0]);
-    // A nested ref has no occurrence range: the mark inside the harvested
-    // body renders without a suffixed id.
+    // Only the footer knows the rendered body order. Nested marks never
+    // take an occurrence from the chunk hosting the footer.
     expect(reg.globalOccurrenceForRef(chunk, 'C', 1)).toBe(null);
     expect(reg.globalOccurrenceForRef(chunk, 'A', 1)).toBe(1);
   });

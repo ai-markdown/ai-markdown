@@ -50,20 +50,33 @@ export function buildFootnoteMark(input: FootnoteMarkInput): Element | null {
   let includeId = !input.suppressLocalId;
   if (globalNumber !== null) {
     occurrence = registry && sym && local !== null ? registry.globalOccurrenceForRef(sym, label, local) : null;
-    // Harvested references inside a definition have no local ordinal. Their
-    // aggregate backref uses the bare target even in a different footer chunk.
+    // An occurrence that has not been contributed yet cannot claim a sibling's ID.
     includeId = occurrence !== null || local === null;
   }
 
+  return footnoteMarkElement(label, clobberPrefix, number, includeId ? (occurrence ?? 1) : null, globalNumber === null);
+}
+
+export function footnoteReferenceId(clobberPrefix: string, safeId: string, occurrence: number): string {
+  return `${clobberPrefix}fnref-${safeId}${occurrence > 1 ? `-${occurrence}` : ''}`;
+}
+
+/** Build the same anchor for a flow mark or a numbered mark in a cloned footer body. */
+export function footnoteMarkElement(
+  label: string,
+  clobberPrefix: string,
+  number: number,
+  occurrence: number | null,
+  standalone: boolean
+): Element {
   const safeId = footnoteSafeId(label);
-  const suffix = occurrence !== null && occurrence > 1 ? `-${occurrence}` : '';
   // Preserve standalone attribute order. Only the local footer has a label heading.
   const properties: Element['properties'] = {
     href: `#${clobberPrefix}fn-${safeId}`,
-    id: includeId ? `${clobberPrefix}fnref-${safeId}${suffix}` : undefined,
+    id: occurrence !== null ? footnoteReferenceId(clobberPrefix, safeId, occurrence) : undefined,
     dataFootnoteRef: '',
   };
-  if (globalNumber === null) properties.ariaDescribedBy = [`${clobberPrefix}footnote-label`];
+  if (standalone) properties.ariaDescribedBy = [`${clobberPrefix}footnote-label`];
   return {
     type: 'element',
     tagName: 'sup',

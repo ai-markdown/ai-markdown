@@ -6,6 +6,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import AIMarkdown from '../index';
 import { AIMarkdownDocuments } from './AIMarkdownDocuments';
 
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
 afterEach(async () => {
@@ -76,3 +78,36 @@ for (const { name, chunks, text } of cases) {
     }
   });
 }
+
+test.each([
+  { chunks: ['A[^a] [^b]', '[^a]: A and **[^b]** [^b]\n[^b]: B'], ids: ['a', 'b', 'b-2', 'b-3'] },
+  { chunks: ['[^a]', '[^a]: A [^b] [^b]', '[^b]: B'], ids: ['a', 'b', 'b-2'] },
+  { chunks: ['[^a]', '[^a]: A [^b] [^b]', '[^b] [^b]', '[^b]: B'], ids: ['a', 'b', 'b-2', 'b-3', 'b-4'] },
+  { chunks: ['[^a]', '[^a]: A [^a]'], ids: ['a', 'a-2'] },
+  { chunks: ['[^b] [^b-2]', '[^b]: B [^b]\n[^b-2]: Separate'], ids: ['b', 'b%2d2', 'b-2'] },
+  { chunks: ['[^a]', '[^a]: A [^b]', '[^a]: duplicate [^b] [^b]\n[^b]: B'], ids: ['a', 'b'] },
+  { chunks: ['[^a]: orphan with [^b] [^b]', '[^b]: B'], ids: ['b', 'b-2'] },
+  { chunks: ['[^b] [^a]', '[^a]: A [^b]', '[^b]: B [^a]'], ids: ['b', 'a', 'a-2', 'b-2'] },
+])('nested footnote marks and backrefs agree in rendered order: $ids', async ({ chunks, ids }) => {
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => {
+    root!.render(
+      <AIMarkdownDocuments>
+        {chunks.map((content, index) => (
+          <AIMarkdown key={index} content={content} documentId="doc" documentIndex={index} />
+        ))}
+      </AIMarkdownDocuments>
+    );
+  });
+  const marks = [...container.querySelectorAll('a[data-footnote-ref]')];
+  const targets = ids.map((id) => 'doc-user-content-fnref-' + id);
+  expect(marks.map((mark) => mark.id)).toEqual(targets);
+  const backrefs = [...container.querySelectorAll('a[data-footnote-backref]')];
+  expect(backrefs.map((a) => a.getAttribute('href')).sort()).toEqual(targets.map((id) => '#' + id).sort());
+  for (const mark of marks) {
+    const target = document.getElementById(mark.getAttribute('href')!.slice(1));
+    expect(target?.querySelector('[data-footnote-backref][href="#' + mark.id + '"]')).toBeTruthy();
+  }
+});

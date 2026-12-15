@@ -68,9 +68,8 @@ export function* extractContributions(
       // A footnote ref inside a def body is emitted with `nestedIn` set, and
       // is NOT a flow ref. It takes part in numbering — standalone numbers a
       // footnote that only a body references, after the flow refs — but it
-      // must not be counted as an occurrence: `[^x]: see [^a].` would
-      // otherwise inflate `getRefsForLabel('a')` so the aggregate emits a
-      // backref anchor to `#fnref-a-2` that no inline `<sup>` ever rendered.
+      // must not be counted as a flow occurrence. Only nested marks that
+      // survive into a displayed definition receive their own backrefs.
       out.push({
         kind: 'ref',
         refKind: 'footnote',
