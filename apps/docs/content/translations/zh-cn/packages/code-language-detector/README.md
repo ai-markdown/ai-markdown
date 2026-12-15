@@ -82,8 +82,10 @@ onFenceClose((full) => {
 import { DetectionCache } from '@ai-markdown/code-language-detector';
 
 const cache = new DetectionCache(500); // LRU，以内容哈希为键
-const result = cache.detect(code); // 相同内容只检测一次
+const result = cache.detect(code); // 命中缓存时复用检测结果
 ```
+
+缓存默认最多保留 500 条结果，优先淘汰最久未使用的条目。传入 `0` 可关闭缓存，每次调用都会重新检测。容量必须是非负安全整数，否则构造函数会抛出 `RangeError`。
 
 <span id="converters"></span>
 

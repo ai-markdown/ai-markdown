@@ -72,8 +72,10 @@ Use one detector per code block. Calling `update` or `finalize` again with the s
 import { DetectionCache } from '@ai-markdown/code-language-detector';
 
 const cache = new DetectionCache(500); // LRU, keyed by a content hash
-const result = cache.detect(code); // the same content is detected once
+const result = cache.detect(code); // reuses the result while it is cached
 ```
+
+The cache keeps up to 500 results by default and evicts the least recently used entry first. Pass `0` to detect on every call without storing results. The limit must be a non-negative safe integer. Other values cause the constructor to throw `RangeError`.
 
 ### Converters
 
