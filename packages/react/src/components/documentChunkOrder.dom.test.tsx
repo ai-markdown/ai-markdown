@@ -377,3 +377,26 @@ test('a displayed chunk keeps its page position when a sibling mounts during sus
   await act(async () => resolve());
   expectDocument('a', 'b', 'c');
 });
+
+test.each([false, true])('keeps distinct footnote targets and bodies (coordinated=%s)', async (coordinated) => {
+  const refs = 'A[^a%b] B[^a%25b] C[^a] D[^a-2] E[^a]';
+  const defs = '[^a%b]: Alpha\n\n[^a%25b]: Beta\n\n[^a]: Gamma\n\n[^a-2]: Delta';
+  if (coordinated) {
+    await render(
+      <>
+        <Chunk name="a" text={refs} />
+        <Chunk name="b" text={defs} />
+      </>
+    );
+  } else {
+    await act(async () => root.render(<AIMarkdown content={refs + '\n\n' + defs} />));
+  }
+
+  const marks = Array.from(container.querySelectorAll('a[data-footnote-ref]'));
+  const items = Array.from(container.querySelectorAll('section[data-footnotes] li'));
+  expect(items.map((item) => item.textContent?.trim().split(' ')[0])).toEqual(['Alpha', 'Beta', 'Gamma', 'Delta']);
+  expect(new Set([...marks, ...items].map((node) => node.id)).size).toBe(9);
+  expect(marks.map((mark) => mark.getAttribute('href'))).toEqual([0, 1, 2, 3, 2].map((i) => '#' + items[i].id));
+  const backrefs = Array.from(container.querySelectorAll('a[data-footnote-backref]'));
+  expect(backrefs.map((link) => link.getAttribute('href'))).toEqual([0, 1, 2, 4, 3].map((i) => '#' + marks[i].id));
+});

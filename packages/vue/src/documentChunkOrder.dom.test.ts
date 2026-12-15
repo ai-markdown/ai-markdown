@@ -337,3 +337,22 @@ for (const wrapper of [true, false]) {
     }
   );
 }
+
+test('keeps percent-escaped footnotes separate when the second definition changes', async () => {
+  const second = ref('Beta');
+  await mount(() => [
+    chunk('a', { text: 'A[^a%b] B[^a%25b]' }),
+    chunk('b', { text: '[^a%b]: Alpha\n\n[^a%25b]: ' + second.value }),
+  ]);
+  const check = (body: string) => {
+    const items = [...host.querySelectorAll('section[data-footnotes] li')];
+    const refs = [...host.querySelectorAll('a[data-footnote-ref]')];
+    expect(items.map((item) => item.textContent?.trim().split(' ')[0])).toEqual(['Alpha', body]);
+    expect(items[0].id).not.toBe(items[1].id);
+    expect(refs.map((node) => node.getAttribute('href'))).toEqual(items.map((item) => '#' + item.id));
+  };
+  check('Beta');
+  second.value = 'Updated';
+  await settle();
+  check('Updated');
+});
