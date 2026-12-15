@@ -30,10 +30,11 @@ import { provideDocumentInfo, provideMarkdownContext } from './context';
 import { explicitDocumentId, useDocumentScope } from './documents';
 import { useMarkdownChunk } from './useMarkdownChunk';
 import { deriveTailSignal } from '@ai-markdown/core';
-import { createTreeRenderer, declaredProps } from './render';
+import { createTreeRenderer } from './render';
+import { renderDeclaredComponent } from './componentProps';
 import { createPropStabilizer, deepEqual } from './stable';
 import { sanitizeEnginePlugins } from './sanitizeEnginePlugins';
-import type { AIMarkdownProps, AIMarkdownThemeInfo } from './types';
+import type { AIMarkdownProps } from './types';
 
 const emptyComponents = Object.freeze({});
 
@@ -69,15 +70,6 @@ export const markdownProps = {
   metadata: Object as PropType<AIMarkdownProps['metadata']>,
   streamingCursor: [Object, Function] as PropType<NonNullable<AIMarkdownProps['streamingCursor']>>,
 } as const;
-
-/** A shell receives the theme values it declares; an undeclared one would land on its root as an attribute. */
-function themeProps(shell: Component, theme: AIMarkdownThemeInfo): Partial<AIMarkdownThemeInfo> {
-  const declared = declaredProps(shell);
-  if (declared === null) return { ...theme };
-  const out: Partial<Record<keyof AIMarkdownThemeInfo, string>> = {};
-  for (const key of ['fontSize', 'variant', 'colorScheme'] as const) if (declared.has(key)) out[key] = theme[key];
-  return out;
-}
 
 export const AIMarkdown = defineComponent({
   name: 'AIMarkdown',
@@ -249,10 +241,7 @@ export const AIMarkdown = defineComponent({
           ? [h(ExtraStyles as Component, null, { default: () => children })]
           : children;
       if (Typography === Fragment) return h(Fragment, body());
-      const shell = mergeProps(
-        { ...themeProps(Typography as Component, theme), style: themeAttributes(theme).style },
-        attrs
-      );
+      const shell = mergeProps({ style: themeAttributes(theme).style }, attrs);
       // A stale component-valued prop must never fall through to the root DOM element.
       for (const key of ['typography', 'extraStyles', 'extra-styles', 'extrastyles']) {
         if (!Object.hasOwn(shell, key)) continue;
@@ -264,7 +253,7 @@ export const AIMarkdown = defineComponent({
           );
         }
       }
-      return h(Typography as Component, shell, { default: body });
+      return renderDeclaredComponent(Typography as Component, shell, { ...theme }, body);
     };
   },
 }) as DefineComponent<AIMarkdownProps>;
