@@ -5,15 +5,28 @@
  *
  * The node shape (from-markdown direction: mdast + hast) is pinned against
  * `remark-mark-highlight@0.1.1` by the parity corpus (`parity.test.ts`);
- * the to-markdown direction is covered by round-trip smokes only — the
- * baseline fixture records no upstream serializer output.
+ * the to-markdown direction is tested separately by re-parsing the output
+ * and comparing the trees without source positions.
  *
  * @module mdast
  */
 
-import type { Data, Parent, PhrasingContent } from 'mdast';
-import type { CompileContext, Extension as FromMarkdownExtension, Token } from 'mdast-util-from-markdown';
-import type { ConstructName, Handle as ToMarkdownHandle, Options as ToMarkdownExtension } from 'mdast-util-to-markdown';
+import type { Data, Parent, PhrasingContent, Root } from 'mdast';
+import {
+  fromMarkdown,
+  type Options as FromOptions,
+  type CompileContext,
+  type Extension as FromMarkdownExtension,
+  type Token,
+} from 'mdast-util-from-markdown';
+import type {
+  Attention,
+  ConstructName,
+  Handle as ToMarkdownHandle,
+  Options as ToMarkdownExtension,
+} from 'mdast-util-to-markdown';
+import { markHighlight } from './syntax.js';
+import { checkedHandlers } from './serialize.js';
 
 /** A `==highlight==` span, rendered as `<mark>` through `data.hName`.
  *  `data` stays assignable to mdast's `Data` (hProperties/hChildren etc.) so
@@ -74,12 +87,22 @@ const handleMark: ToMarkdownHandle = function (node: Mark, _, state, info) {
   return value;
 };
 
-(handleMark as ToMarkdownHandle & { peek(): string }).peek = function (): string {
-  return '=';
-};
+const attentionMark: Attention = () => ({ construct: 'highlight', markers: ['='], sizes: [2] });
+Object.assign(handleMark, { peek: () => '=', attention: attentionMark });
+
+export function parseMark(value: string): Root {
+  // The parser can resolve a different patch release of micromark-util-types
+  // with its own augmented token map.
+  const extensions = [markHighlight()] as FromOptions['extensions'];
+  return fromMarkdown(value, { extensions, mdastExtensions: [markHighlightFromMarkdown] });
+}
+
+export function createMarkWriter(parse: (source: string) => Root = parseMark): ToMarkdownExtension {
+  return {
+    unsafe: [{ character: '=', inConstruct: 'phrasing', notInConstruct: constructsWithoutEquals }],
+    handlers: { mark: handleMark, ...checkedHandlers(parse, handleMark) },
+  };
+}
 
 /** To-markdown extension: serialize `mark` nodes back to `==…==`. */
-export const markHighlightToMarkdown: ToMarkdownExtension = {
-  unsafe: [{ character: '=', inConstruct: 'phrasing', notInConstruct: constructsWithoutEquals }],
-  handlers: { mark: handleMark },
-};
+export const markHighlightToMarkdown: ToMarkdownExtension = createMarkWriter();

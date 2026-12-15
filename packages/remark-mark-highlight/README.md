@@ -81,7 +81,15 @@ Works with `remark-rehype` out of the box (`data.hName = 'mark'`); no custom han
 ## Behavior contract
 
 - Attention-style tokenizer (same family as GFM strikethrough): exactly two `=`, standard flanking rules, nesting with emphasis/strong, escapes and code spans respected, spans may contain line endings. Interplay with other attention extensions (e.g. GFM strikethrough) follows micromark's shared attention machinery but is not part of the pinned corpus, which runs the plugin without GFM.
-- **Byte-compatible with `remark-mark-highlight@0.1.1`**: a 50-case parity corpus (mdast with positions + hast), generated against the upstream before this package replaced it, runs in CI. Behavior changes would be a semver-major of this package.
+- **Parsing and HTML compatibility with `remark-mark-highlight@0.1.1`** — a 50-case parity corpus (mdast with positions + hast), generated against the upstream before this package replaced it, runs in CI. Behavior changes require a major version of this package.
+
+## Writing Markdown
+
+The Markdown writer can change delimiters to preserve nesting. For example, `_==*x*==_` parses as emphasis → mark → emphasis. Writing `*==*x*==*` would pair the stars across the mark boundary and lose the highlight. The default output for this example is `*==_x_==*`.
+
+For inline content that combines highlights with emphasis or strong, the plugin prefers underscores when the same kind of emphasis occurs on both sides of a highlight boundary. It checks the result with the active Markdown parser, including reference labels and table cell escaping. If the structure changes, it tries alternative delimiters and text escapes, including for mixed runs such as `___==***a**e*==___`. It uses the current tree, so editor-created nodes need no source positions. The raw `markHighlightToMarkdown` extension and stringify-only processors use the standalone highlight parser. Parsing Markdown for HTML does not run these checks.
+
+The search varies up to ten marker choices and groups repeated runs by nesting path in larger spans. It limits retries by both count and text length. Long paragraphs are checked span by span and then as a whole. If no spelling passes within the search budget, an unsupported node is present, or a custom handler restricts the available markers, the plugin keeps the ordinary writer output. Applications saving arbitrary edited trees should verify the result with their complete parser configuration.
 
 ## Footguns
 
@@ -109,6 +117,8 @@ Importing the plugin's types registers `Mark` in mdast's content maps. The resul
 The pinned 50-case parity corpus compares positional mdast and hast with `remark-mark-highlight@0.1.1`. It covers this plugin's standalone behavior; interactions with additional attention extensions such as GFM are not implied by that parity claim. Test your complete plugin combination if you depend on a particular nesting rule.
 
 For repository work, run `pnpm --filter @ai-markdown/remark-mark-highlight test` and the package build. When changing syntax or serialization, include both a parsed-tree example and a round-trip example: escaping every phrasing equals sign is an existing serializer contract, even where the source is not a highlight span. This package has independent semver, so its behavior changes are not automatically governed by the React adapter's version number.
+
+CI checks the built package. To repeat the check locally, build the package and run `node packages/remark-mark-highlight/scripts/audit-serialization.mjs` from the repository root. The check generates 16,000 seeded inputs and 52,500 combinations of adjacent and nested delimiters. It tests every input that parses with highlights under four writer preferences. Any structural difference after reparsing fails the check. Pass a previous build's ESM entry as the first argument to compare both writers using the same parser.
 
 ## License
 

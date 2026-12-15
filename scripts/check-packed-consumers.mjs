@@ -97,8 +97,8 @@ const browser = process.argv.includes('--browser');
 if (standalone || !defaultInstall) {
   for (const dir of packages.filter((name) => INDEPENDENT.includes(name))) {
     if (browser && !standalone && dir !== 'rehype-katex') continue;
-    const { name } = manifestFor(dir);
-    await checkPackedIndependent(name, dependencies[name], browser);
+    const { name, version } = manifestFor(dir);
+    await checkPackedIndependent(name, dependencies[name], browser, releaseTag ? version : undefined);
   }
 }
 if (standalone) process.exit(0);

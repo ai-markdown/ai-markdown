@@ -260,6 +260,10 @@ jobs:
         if: matrix.task == 'build'
         run: pnpm check:public-api
 
+      - name: Highlight delimiter round trips
+        if: matrix.task == 'build'
+        run: node packages/remark-mark-highlight/scripts/audit-serialization.mjs
+
       - name: Packed consumers outside workspace
         if: matrix.task == 'build'
         run: pnpm test:packed-consumers

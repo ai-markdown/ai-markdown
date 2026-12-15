@@ -50,6 +50,17 @@ const tree = unified().use(remarkParse).use(remarkMarkHighlight).parse('==marked
 const paragraph = tree.children[0];
 if (paragraph.type !== 'paragraph' || paragraph.children[0].type !== 'mark') throw new Error('Missing mark');
 `;
+const nestedHighlight = `
+import remarkStringify from 'remark-stringify';
+const writer = unified().use(remarkParse).use(remarkMarkHighlight).use(remarkStringify);
+const structure = (value: unknown) => JSON.stringify(value, (key, val) => key === 'position' ? undefined : val);
+for (const source of ['_==*x*==_', '___==***a**e*==___', '___*e*==word**=testword**(==(___']) {
+  const original = structure(writer.parse(source));
+  if (!original.includes('"type":"mark"')) throw new Error('Missing highlight in ' + source);
+  const output = writer.stringify(JSON.parse(original));
+  if (structure(writer.parse(output)) !== original) throw new Error('Changed nested highlight in ' + output);
+}
+`;
 const detector = (name) => `
 import { CodeLanguage, detectLanguage } from ${JSON.stringify(name)};
 const result = detectLanguage('fn main() {\\n    let mut total = 0;\\n    println!("{}", total);\\n}');
@@ -71,14 +82,17 @@ plugin({displayMode: true});
 plugin({throwOnError: false});
 `;
 
-export async function checkPackedIndependent(name, tarball, browser = false) {
+export async function checkPackedIndependent(name, tarball, browser = false, publishedVersion) {
   const directory = name.split('/').at(-1);
   const dependencies = { [name]: tarball, typescript: '^6.0.3' };
   if (directory === 'code-language-detector') {
     await withConsumer(dependencies, (cwd) => checkEntries(cwd, detector(name)));
   } else if (directory === 'remark-mark-highlight') {
+    // Published versions through 1.0.6 only guaranteed the original parser contract.
+    const nested = !publishedVersion || publishedVersion.localeCompare('1.0.6', undefined, { numeric: true }) > 0;
+    if (nested) dependencies['remark-stringify'] = '^11.0.0';
     await withConsumer({ ...dependencies, 'remark-parse': '^11.0.0', unified: '^11.0.5' }, (cwd) =>
-      checkEntries(cwd, highlight(name))
+      checkEntries(cwd, highlight(name) + (nested ? nestedHighlight : ''))
     );
   } else {
     assert.equal(directory, 'rehype-katex', `Missing consumer check for ${directory}`);
