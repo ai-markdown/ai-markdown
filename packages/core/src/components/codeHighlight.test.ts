@@ -134,6 +134,209 @@ describe('shared highlighter contract', () => {
   });
 });
 
+describe('resource readiness across commits', () => {
+  test.each([true, false])('reloads evicted resources once for the latest frame (preloaded=%s)', async (preloaded) => {
+    let ready = preloaded;
+    let finish!: () => void;
+    const prepare = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = () => {
+            ready = true;
+            resolve();
+          };
+        })
+    );
+    const highlight = vi.fn(({ code }) => ({ tokens: [{ text: code }] }));
+    const adapter = { languageFormat: CodeLanguageFormat.Shiki, isReady: () => ready, prepare, highlight };
+    const session = createCodeHighlightSession(vi.fn());
+    session.commit(input(adapter));
+    if (!preloaded) {
+      await tick();
+      finish();
+      await tick();
+    }
+    expect(session.read(input(adapter)).status).toBe('ready');
+    prepare.mockClear();
+    ready = false;
+    const next = input(adapter, { code: 'next' });
+    expect(session.read(next).status).toBe('loading');
+    expect(prepare).not.toHaveBeenCalled();
+    session.commit(next);
+    await tick();
+    expect(prepare).toHaveBeenCalledTimes(1);
+    const latest = input(adapter, { code: 'latest', generation: 1 });
+    session.commit(latest);
+    await tick();
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(highlight).toHaveBeenCalledTimes(1);
+    finish();
+    await tick();
+    expect(session.read(latest).result).toEqual({ tokens: [{ text: 'latest' }] });
+  });
+
+  test('eviction invalidates both the backend and its cached output, even for the same input', async () => {
+    let ready = true,
+      count = 0;
+    const dispose = vi.fn();
+    const adapter: CodeHighlightAdapter = {
+      languageFormat: CodeLanguageFormat.Shiki,
+      isReady: () => ready,
+      prepare: () => {
+        ready = true;
+      },
+      createSession: () => {
+        const revision = ++count;
+        return { highlight: () => ({ tokens: [{ text: String(revision) }] }), dispose };
+      },
+      highlight: vi.fn(),
+    };
+    const session = createCodeHighlightSession(vi.fn());
+    const frame = input(adapter);
+    session.commit(frame);
+    expect(session.read(frame).result).toEqual({ tokens: [{ text: '1' }] });
+    ready = false;
+    expect(session.read(frame).status).toBe('loading');
+    expect(dispose).not.toHaveBeenCalled();
+    session.commit(frame);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    await tick();
+    session.commit(frame);
+    expect(session.read(frame).result).toEqual({ tokens: [{ text: '2' }] });
+    session.dispose();
+    expect(dispose).toHaveBeenCalledTimes(2);
+  });
+
+  test('a fulfilled prepare must establish readiness, or fail once until retry', async () => {
+    let ready = false;
+    const prepare = vi.fn(async () => {});
+    const highlight = vi.fn(() => ({ tokens: [] }));
+    const adapter = { languageFormat: CodeLanguageFormat.Shiki, isReady: () => ready, prepare, highlight };
+    const notify = vi.fn();
+    const session = createCodeHighlightSession(notify);
+    const frame = input(adapter);
+    session.commit(frame);
+    await tick();
+    expect(session.read(frame)).toMatchObject({ status: 'error', error: expect.any(Error) });
+    session.commit(frame);
+    session.commit(input(adapter, { code: 'appended' }));
+    await tick();
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(highlight).not.toHaveBeenCalled();
+    prepare.mockImplementationOnce(async () => {
+      ready = true;
+    });
+    session.retry();
+    session.commit(frame);
+    await tick();
+    expect(session.read(frame).status).toBe('ready');
+  });
+
+  test.each([false, true])('a shared reload between read and commit refreshes the frame (backend=%s)', (mutable) => {
+    let ready = true;
+    const prepare = vi.fn();
+    const dispose = vi.fn();
+    const highlight = vi.fn(() => ({ tokens: [] }));
+    const frame = input({
+      languageFormat: CodeLanguageFormat.Shiki,
+      isReady: () => ready,
+      prepare,
+      createSession: mutable ? () => ({ highlight, dispose }) : undefined,
+      highlight,
+    });
+    const notify = vi.fn();
+    const session = createCodeHighlightSession(notify);
+    session.commit(frame);
+    expect(session.read(frame).status).toBe('ready');
+    notify.mockClear();
+    ready = false;
+    expect(session.read(frame).status).toBe('loading');
+    ready = true; // A sibling finished loading the grammar before the layout effect.
+    session.commit(frame);
+    expect(prepare).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(dispose).toHaveBeenCalledTimes(mutable ? 1 : 0);
+    expect(session.read(frame).status).toBe('ready');
+    expect(highlight).toHaveBeenCalledTimes(2);
+    session.commit(frame);
+    expect(notify).toHaveBeenCalledTimes(1);
+    session.dispose();
+  });
+
+  test('an externally managed resource without prepare waits for an explicit ready signal', () => {
+    let ready = false;
+    const highlight = vi.fn(() => ({ tokens: [] }));
+    const frame = input({ languageFormat: CodeLanguageFormat.Shiki, isReady: () => ready, highlight });
+    const session = createCodeHighlightSession(vi.fn());
+    expect(session.read(frame).status).toBe('loading');
+    session.commit(frame);
+    expect(highlight).not.toHaveBeenCalled();
+    ready = true;
+    expect(session.read(frame).status).toBe('ready');
+    session.commit(frame);
+    ready = false;
+    session.commit(frame);
+    expect(session.read(frame).status).toBe('loading');
+    expect(highlight).toHaveBeenCalledTimes(1);
+  });
+
+  test('switching to a preloaded target drops pending work and the previous implicit readiness', async () => {
+    const prepare = vi.fn(async () => {});
+    const adapter = { languageFormat: CodeLanguageFormat.Shiki, prepare, highlight: () => ({ tokens: [] }) };
+    const frame = input(adapter);
+    const preloaded = input({ ...adapter, isReady: () => true });
+    const session = createCodeHighlightSession(vi.fn());
+    session.commit(frame);
+    session.commit(preloaded);
+    await tick();
+    expect(prepare).not.toHaveBeenCalled();
+    session.commit(frame);
+    await tick();
+    expect(session.read(frame).status).toBe('ready');
+    session.commit(preloaded);
+    expect(session.read(frame).status).toBe('loading');
+  });
+
+  test('a late failure from an evicted resource cannot replace a newer load for the same key', async () => {
+    let ready = true;
+    let rejectOld!: (error: Error) => void;
+    const prepare = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_, reject) => {
+            rejectOld = reject;
+          })
+      )
+      .mockImplementationOnce(() => {
+        ready = true;
+      });
+    const adapter = {
+      languageFormat: CodeLanguageFormat.Shiki,
+      isReady: () => ready,
+      prepare,
+      highlight: () => ({ tokens: [] }),
+    };
+    const notify = vi.fn();
+    const session = createCodeHighlightSession(notify);
+    const frame = input(adapter);
+    session.commit(frame);
+    ready = false;
+    session.commit(frame);
+    await tick();
+    session.commit({ ...frame, active: false });
+    session.commit(frame);
+    await tick();
+    expect(prepare).toHaveBeenCalledTimes(2);
+    notify.mockClear();
+    rejectOld(new Error('stale'));
+    await tick();
+    expect(notify).not.toHaveBeenCalled();
+    expect(session.read(frame).status).toBe('ready');
+  });
+});
+
 describe('incremental backend ownership', () => {
   test('render/SSR never allocate; commits isolate blocks, cache frames and release on invalidation', () => {
     const instances: { highlight: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }[] = [];

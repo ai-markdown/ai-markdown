@@ -423,3 +423,35 @@ test('hydrates a preloaded mutable adapter and preserves its session across Mark
   expect(codes).toContain('abc\n');
   expect(container.querySelector('code')?.textContent).toBe('abc\nnext\n');
 });
+
+test('reprepares an evicted grammar without remounting the code block', async () => {
+  let ready = false;
+  let loads = 0;
+  const pre = createMarkdownCodeBlock({
+    highlightIntervalMs: 0,
+    highlighter: {
+      languageFormat: CodeLanguageFormat.Shiki,
+      isReady: () => ready,
+      prepare: async () => {
+        loads++;
+        ready = true;
+      },
+      highlight: ({ code }) => {
+        if (!ready) throw new Error('grammar missing');
+        return { tokens: [{ text: code }] };
+      },
+    },
+  });
+  const { render } = mount(pre);
+  await render('```ts\nfirst\n```');
+  await wait(0);
+  const block = container?.querySelector('code');
+  expect(block?.getAttribute('data-highlight-status')).toBe('ready');
+  ready = false;
+  await render('```ts\nfirst + second\n```');
+  await wait(0);
+  expect(container?.querySelector('code')).toBe(block);
+  expect(block?.getAttribute('data-highlight-status')).toBe('ready');
+  expect(block?.textContent).toContain('first + second');
+  expect(loads).toBe(2);
+});
