@@ -54,13 +54,14 @@ const Document = defineComponent({
           : undefined,
       });
     });
+    const customComponents = computed(() => ({ pre: Block.value }));
     return () =>
       h(AIMarkdown, {
         key: props.state.document,
         colorScheme: props.state.colorScheme,
         content: props.state.content,
         streaming: props.state.streaming,
-        customComponents: { pre: Block.value },
+        customComponents: customComponents.value,
       });
   },
 });

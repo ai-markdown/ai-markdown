@@ -5,6 +5,7 @@ import {
   h,
   mergeProps,
   shallowRef,
+  toRaw,
   useId,
   isReactive,
   watch,
@@ -116,7 +117,7 @@ export const AIMarkdown = defineComponent({
       ] as const) {
         const stabilize = createPropStabilizer(key);
         watch(
-          () => props[key],
+          () => toRaw(props[key]),
           (value) => stabilize(value),
           { immediate: true }
         );
@@ -226,7 +227,7 @@ export const AIMarkdown = defineComponent({
             }
           : frame.trees.hast;
       const children = renderBody(tree, options, blockMemo.value, chunk.aggregate.value);
-      const cursor = props.streaming && props.streamingCursor;
+      const cursor = props.streaming && toRaw(props.streamingCursor);
       const tail =
         props.streaming && blockMemo.value ? deriveTailSignal(frame.trees.mdast, content.value.length) : null;
       if (tail)
@@ -239,8 +240,8 @@ export const AIMarkdown = defineComponent({
           })
         );
       if (cursor) children.push(h(cursor));
-      const Typography = props.Typography ?? DefaultTypography;
-      const ExtraStyles = props.ExtraStyles;
+      const Typography = toRaw(props.Typography) ?? DefaultTypography;
+      const ExtraStyles = toRaw(props.ExtraStyles);
       // A Fragment is a symbol. It needs array children, not component slots,
       // and has neither a props declaration nor a root to inherit attributes.
       const body = () =>

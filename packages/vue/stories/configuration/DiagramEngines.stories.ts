@@ -43,6 +43,7 @@ const Demo = defineComponent({
         mermaidFallback: fallback.value,
       })
     );
+    const customComponents = computed(() => ({ pre: Block.value }));
     return () =>
       h(
         'section',
@@ -114,7 +115,7 @@ const Demo = defineComponent({
             colorScheme: dark.value ? 'dark' : 'light',
             content: diagramFence(streaming.value ? source.value.slice(0, length.value) : source.value),
             streaming: streaming.value,
-            customComponents: { pre: Block.value },
+            customComponents: customComponents.value,
           }),
         ]
       );

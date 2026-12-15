@@ -8,6 +8,7 @@ import {
   h,
   hydrateOnInteraction,
   nextTick,
+  reactive,
   ref,
   Suspense,
   useId,
@@ -93,6 +94,28 @@ test('an append skips a mapped block while its own dependencies and context stay
   map.h1 = undefined;
   await nextTick();
   expect(host.querySelector('h1')?.textContent).toBe('heading');
+});
+
+test('a component keeps its instance across plain and reactive maps and reacts to replacements', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const Paragraph = defineAsyncComponent(async () => defineComponent({ render: () => h('input') }));
+  const plain: AIMarkdownCustomComponents = { p: Paragraph };
+  const overrides = reactive<AIMarkdownCustomComponents>({ ...plain });
+  const active = shallowRef<AIMarkdownCustomComponents>(overrides);
+  mount(() => h(AIMarkdown, { content: 'text', customComponents: active.value }));
+  await settle();
+  const input = host.querySelector('input')!;
+  input.value = 'editing';
+  for (const map of [plain, overrides]) {
+    active.value = map;
+    await settle();
+    expect(host.querySelector('input')).toBe(input);
+    expect(input.value).toBe('editing');
+  }
+  overrides.p = defineComponent({ render: () => h('output', 'replaced') });
+  await nextTick();
+  expect(host.querySelector('output')?.textContent).toBe('replaced');
+  expect(warn).not.toHaveBeenCalled();
 });
 
 test('a mounted cold override receives context on its first resolved render', async () => {

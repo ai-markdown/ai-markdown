@@ -6,6 +6,7 @@ import {
   defineComponent,
   h,
   ref,
+  toRaw,
   watchEffect,
 } from 'vue';
 import { footnoteSafeId } from '@ai-markdown/engine';
@@ -264,7 +265,7 @@ export const AIMarkdownStreamingCursor = defineComponent({
             { ref: holder, style: holderStyle },
             height.value
               ? [
-                  h(props.indicator ?? DefaultStreamingIndicator, {
+                  h(toRaw(props.indicator) ?? DefaultStreamingIndicator, {
                     height: height.value,
                     width: width.value,
                     lastMutationAt: lastMutationAt.value,

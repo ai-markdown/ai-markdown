@@ -255,6 +255,7 @@ test.each([true, false])(
 test.each([
   ':Typography="Shell" :ExtraStyles="Extra"',
   'v-bind="theme"',
+  'v-bind="settings"',
   'v-bind="{ Typography: Shell, ExtraStyles: Extra }"',
 ])('passes component-valued theme props in a Vue template with %s', async (binding) => {
   const Shell = defineComponent({
@@ -273,11 +274,14 @@ test.each([
   const theme = defineTheme({ Typography: Shell, ExtraStyles: Extra });
   const app = createSSRApp({
     components: { AIMarkdown },
-    setup: () => ({ Shell, Extra, theme }),
+    setup: () => ({ Shell, Extra, theme, settings: ref({ ...theme }) }),
     template: `<AIMarkdown content="Hello" :font-size="18" class="article" ${binding} />`,
   });
+  const warn = vi.fn();
+  app.config.warnHandler = (message) => warn(message);
   const host = document.createElement('div');
   host.innerHTML = await renderToString(app);
+  expect(warn).not.toHaveBeenCalled();
   expect(host.querySelector('article.article[data-size="18px"] > aside > p')?.textContent).toBe('Hello');
 });
 

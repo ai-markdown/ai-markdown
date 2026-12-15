@@ -5,6 +5,7 @@ import {
   h,
   isVNode,
   onServerPrefetch,
+  toRaw,
   cloneVNode,
   type Component,
   type VNode,
@@ -202,7 +203,8 @@ function snapshotComponents(source: RenderOptions['customComponents']): Resolved
     if (typeof key === 'string' && key.startsWith('__v_')) continue;
     const descriptor = Object.getOwnPropertyDescriptor(source, key)!;
     if (typeof key !== 'string' || !descriptor.enumerable || !('value' in descriptor)) return null;
-    const component = source[key]; // Read through the proxy to subscribe to in-place edits.
+    // Track edits on the map, but key caches and VNodes by the component itself.
+    const component = toRaw(source[key]);
     if (typeof component === 'string' || component === Fragment) {
       snapshot[key] = component;
       continue;
@@ -377,7 +379,8 @@ function convertTree(tree: Root, options: RenderOptions, blockMemo: boolean, sta
     };
     const slot = options.slots[node.tagName];
     if (slot) return keyedChild(slot(context), key);
-    const component = options.customComponents[node.tagName];
+    // Accessors and unresolved async components can bypass the snapshot.
+    const component = toRaw(options.customComponents[node.tagName]);
     if (component === Fragment) return h(Fragment, { key }, children);
     // Context props go only to components that declare them. An undeclared
     // prop is an attribute to Vue and falls through to the component's root
