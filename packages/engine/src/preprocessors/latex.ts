@@ -22,12 +22,14 @@
  * @module preprocessors/latex
  */
 
+import { indentedCodeRanges, type IndentCache } from './indentedCode';
+
 /**
  * One lexed region of a slice. `text` segments are the analysed text; the
  * other four are PROTECTED — their bytes are never rewritten — and differ in
  * whether they also DELIMIT the analysed text (end a run):
  *
- * - `code` (fenced block, inline span) and `literal` (`<code>…</code>` and
+ * - `code` (fenced or indented block, inline span) and `literal` (`<code>…</code>` and
  *   the other LITERAL_CONTENT_TAGS regions): hard boundaries. Treating code
  *   as a maskable atom was measured wrong twice; it stays a boundary.
  * - `multilineTag`: a whitelisted tag whose own bytes span a line ending
@@ -232,20 +234,19 @@ function findClosingBacktickRun(content: string, start: number, n: number): numb
 
 /**
  * Split content into alternating text and protected segments.
- * Protected segments (isCode: true) are excluded from LaTeX processing:
+ * Protected segments are excluded from LaTeX processing:
  * - fenced multiline code blocks: 3+ backticks or tildes at the *start of a
  *   line* (any indentation — container-relative limits are not modelled).
- *   Mid-line runs are never fence openers. INDENTED code blocks (4+ spaces
- *   after a blank line, outside any container) are NOT modelled: without a
- *   container model they cannot be told from a list item's continuation
- *   paragraph, and protecting them would silence math in nested lists.
- *   Known limitation — `$` inside an indented code block may be rewritten.
+ *   Mid-line runs are never fence openers.
+ * - indented code blocks, identified with their Markdown container context.
  * - inline code spans: a run of N backticks closed by another run of exactly
  *   N backticks. May span newlines. Multi-backtick forms (e.g. `` `` `x` ``)
  *   are supported so literal backtick characters can appear inside.
  * - HTML tags (e.g. `<span>$</span>` where `$` should not be treated as LaTeX).
  */
-export function splitByProtectedRegions(content: string): Segment[] {
+export function splitByProtectedRegions(content: string, precedingText = '', cache?: IndentCache): Segment[] {
+  const indented = indentedCodeRanges(content, precedingText, cache);
+  let blockIndex = 0;
   const segments: Segment[] = [];
   let lastIndex = 0;
   let multilineStart = -1;
@@ -264,6 +265,22 @@ export function splitByProtectedRegions(content: string): Segment[] {
   let i = 0;
   while (i < content.length) {
     const char = content[i];
+
+    // A permissive fence opener in a paragraph may never have opened a
+    // Markdown fence. A real indented block takes priority, even if its
+    // first line would look like that fence's closer. A tag or code span
+    // may also have advanced i past the start of the block.
+    if (indented) {
+      while (blockIndex < indented.length && indented[blockIndex].end <= i) blockIndex++;
+      const block = indented[blockIndex];
+      if (block && i >= block.start) {
+        pushProtected(multilineStart === -1 ? i : multilineStart, block.end, 'code');
+        multilineStart = -1;
+        i = block.end;
+        blockIndex++;
+        continue;
+      }
+    }
 
     // Inside a fenced code block: only look for a closing fence line.
     if (multilineStart !== -1) {
@@ -1489,6 +1506,9 @@ export interface SliceResult {
    *  with only whitespace before the `$$` opener — the original's `trimEnd`
    *  would cross the seam into the frozen output (B3). */
   truncatedAtSeamStart: boolean;
+  /** End of the last hard boundary in the transformed freeze candidate.
+   * A later unclosed formula may trim prose but never the code before it. */
+  lastHardEnd?: number;
   /** `degraded ≡ degradedReason !== null`; there is no separate boolean. */
   degradedReason: DegradedReason;
 }
@@ -1503,10 +1523,10 @@ export type ProcessSliceOptions = (
   { legacy: true; probe: boolean } | { legacy?: false; probe: boolean; mask: string }
 ) & {
   /** The source before `slice` — the incremental wrapper's frozen prefix.
-   *  Read only backwards, by `listContentIndent`, to tell whether an
-   *  indented `$$` opener is list item content; the stateless entry and
-   *  the evidence harnesses pass nothing (the slice IS the document). */
+   *  Retains the Markdown container context for indented code and for
+   *  deciding when a list item containing a `$$` opener ends. */
   precedingText?: string;
+  indentCache?: IndentCache;
 };
 
 // ─── Mask selection ─────────────────────────────────────────────────────────
@@ -1645,8 +1665,7 @@ function transformRun(
  *  fallback when the default arm cannot stand behind its output. A segment
  *  starts its own analysed text, so its start IS a line start for
  *  `opensMathFlow` — exactly what the old scan did by stopping at offset 0. */
-function processSliceLegacy(slice: string, probe: boolean, precedingText: string): SliceResult {
-  const segments = splitByProtectedRegions(slice);
+function processSliceLegacy(slice: string, probe: boolean, precedingText: string, segments: Segment[]): SliceResult {
   const parts: string[] = [];
   let quiescent = true;
   let truncatedAtSeamStart = false;
@@ -1838,17 +1857,26 @@ function reportRestoreViolation(): void {
   }
 }
 
-function processSliceDefault(slice: string, probe: boolean, mask: string, precedingText: string): SliceResult {
-  const segments = splitByProtectedRegions(slice);
+function processSliceDefault(
+  slice: string,
+  probe: boolean,
+  mask: string,
+  precedingText: string,
+  segments: Segment[]
+): SliceResult {
   const parts: string[] = [];
   let quiescent = true;
   let truncatedAtSeamStart = false;
   let offset = 0;
+  let outLength = 0;
+  let lastHardEnd = 0;
   let i = 0;
   while (i < segments.length) {
     const segment = segments[i];
     if (isHardBoundary(segment.kind)) {
       parts.push(segment.text);
+      outLength += segment.text.length;
+      lastHardEnd = outLength;
       offset += segment.text.length;
       i += 1;
       continue;
@@ -1868,7 +1896,7 @@ function processSliceDefault(slice: string, probe: boolean, mask: string, preced
     const emitted = emitRun(buildRunTree(runSegments), mask);
     if (emitted === null) {
       reportRestoreViolation();
-      return { ...processSliceLegacy(slice, probe, precedingText), degradedReason: 'restore-invariant' };
+      return { ...processSliceLegacy(slice, probe, precedingText, segments), degradedReason: 'restore-invariant' };
     }
     const r = transformRun(emitted.text, probe, runStartsAtLineStart, seamEligible, [
       precedingText,
@@ -1877,13 +1905,14 @@ function processSliceDefault(slice: string, probe: boolean, mask: string, preced
     const restored = restore(r.out, emitted.atoms, mask);
     if (restored === null) {
       reportRestoreViolation();
-      return { ...processSliceLegacy(slice, probe, precedingText), degradedReason: 'restore-invariant' };
+      return { ...processSliceLegacy(slice, probe, precedingText, segments), degradedReason: 'restore-invariant' };
     }
     if (r.tailSensitive) quiescent = false;
     if (r.truncatedAtSeamStart) truncatedAtSeamStart = true;
     parts.push(restored);
+    outLength += restored.length;
   }
-  return { out: parts.join(''), quiescent, truncatedAtSeamStart, degradedReason: null };
+  return { out: parts.join(''), quiescent, truncatedAtSeamStart, lastHardEnd, degradedReason: null };
 }
 
 /**
@@ -1904,8 +1933,9 @@ function processSliceDefault(slice: string, probe: boolean, mask: string, preced
  */
 export function processSlice(slice: string, options: ProcessSliceOptions): SliceResult {
   const precedingText = options.precedingText ?? '';
-  if (options.legacy === true) return processSliceLegacy(slice, options.probe, precedingText);
-  return processSliceDefault(slice, options.probe, options.mask, precedingText);
+  const segments = splitByProtectedRegions(slice, precedingText, options.indentCache);
+  if (options.legacy === true) return processSliceLegacy(slice, options.probe, precedingText, segments);
+  return processSliceDefault(slice, options.probe, options.mask, precedingText, segments);
 }
 
 /** A raw line holding only spaces / tabs / CR — a CommonMark blank line. */
@@ -1923,8 +1953,8 @@ function isBlankRawLine(text: string, from: number, to: number): boolean {
  * the last blank line); the transformed-output quiescence check happens on
  * the candidate slice afterwards.
  */
-function findRawSafeCut(active: string): number {
-  const segments = splitByProtectedRegions(active);
+function findRawSafeCut(active: string, precedingText: string, cache: IndentCache): number {
+  const segments = splitByProtectedRegions(active, precedingText, cache);
   let offset = 0;
   let lastCut = -1;
   let backtickHazard = false;
@@ -2031,6 +2061,7 @@ export function createIncrementalLatexPreprocessor(options?: {
   let prevOutput = '';
   let frozenSrcEnd = 0;
   let frozenOut = '';
+  let frozenHardEnd = 0;
   let triggered = false;
   // Failure backoff (2026-08-19 review P2-3): a candidate that is not
   // quiescent stays that way for as long as it is the candidate (its bytes
@@ -2049,6 +2080,7 @@ export function createIncrementalLatexPreprocessor(options?: {
   // byte-equal. Reset with the rest of the lineage state, nowhere else.
   let lineageDegraded = false;
   const presence = new PuaPresence();
+  const indentCache: IndentCache = {};
 
   /** Every non-replay return commits the frame: a return that skipped this
    *  would leave the cache on the previous frame, so the next identical
@@ -2064,6 +2096,7 @@ export function createIncrementalLatexPreprocessor(options?: {
     lineageDegraded = true;
     frozenSrcEnd = 0;
     frozenOut = '';
+    frozenHardEnd = 0;
     onDegrade?.(reason);
     return commit(source, legacyWhole(source));
   };
@@ -2076,9 +2109,11 @@ export function createIncrementalLatexPreprocessor(options?: {
     if (!isAppend) {
       frozenSrcEnd = 0;
       frozenOut = '';
+      frozenHardEnd = 0;
       triggered = false;
       nextAttemptLen = 0;
       lineageDegraded = false;
+      delete indentCache.parsed;
       presence.reset();
       presence.add(source, 0);
     } else {
@@ -2115,17 +2150,19 @@ export function createIncrementalLatexPreprocessor(options?: {
       let advanced = false;
       let frozenBytes = 0;
       const freeze = (cut: number, slice: SliceResult) => {
+        if (slice.lastHardEnd) frozenHardEnd = frozenOut.length + slice.lastHardEnd;
         frozenOut += slice.out;
         frozenSrcEnd += cut;
         active = source.slice(frozenSrcEnd);
         advanced = true;
         frozenBytes = cut;
       };
-      const cut = findRawSafeCut(active);
+      const cut = findRawSafeCut(active, source.slice(0, frozenSrcEnd), indentCache);
       if (cut > 0) {
         const candidate = processSlice(active.slice(0, cut), {
           probe: true,
           mask,
+          indentCache,
           precedingText: source.slice(0, frozenSrcEnd),
         });
         if (candidate.degradedReason !== null) {
@@ -2149,14 +2186,21 @@ export function createIncrementalLatexPreprocessor(options?: {
     // first run's B3 flag, so the per-run probes are skipped (they were
     // ~40% on top of the stateless cost for a document whose freeze never
     // succeeds; the backoff had already removed the other 2×).
-    const tail = processSlice(active, { probe: false, mask, precedingText: source.slice(0, frozenSrcEnd) });
+    const tail = processSlice(active, {
+      probe: false,
+      mask,
+      indentCache,
+      precedingText: source.slice(0, frozenSrcEnd),
+    });
     if (tail.degradedReason !== null) return degrade(source, tail.degradedReason);
     // B3 seam correction: the original's run-level `trimEnd` reaches back
     // across our cut when the truncated `$$` block's run starts with
     // nothing but whitespace. Applied at COMPOSE time only — the frozen
     // output itself stays untrimmed, because the block will close in a
     // later append and the untrimmed bytes become correct again.
-    const head = tail.truncatedAtSeamStart ? frozenOut.replace(/\s+$/, '') : frozenOut;
+    const head = tail.truncatedAtSeamStart
+      ? frozenOut.slice(0, Math.max(frozenHardEnd, frozenOut.trimEnd().length))
+      : frozenOut;
     return commit(source, head + tail.out);
   };
 }

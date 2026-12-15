@@ -56,9 +56,9 @@ import { testEnv } from '../components/incrementalParse/spliceArbiterHarness';
 import { soakBeat } from '../components/incrementalParse/soakHeartbeat';
 import { CATALOG, drive, newMeters, seamDocArb, soupDocArb, type Meters } from './latexEntryFuzz';
 
-/** The default is what CI and `pnpm preflight` run; the soak overrides it. A
- *  sample here is string transforms only — no parse, no plugins — so it is
- *  far cheaper than a `spliceFuzz` sample and the CI default can be larger. */
+/** The default is what CI and `pnpm preflight` run; the soak overrides it.
+ *  Indented code candidates can require a Markdown parse, but no sample
+ *  runs the renderer’s transforms. */
 const RUNS = Number(testEnv('FUZZ_RUNS') ?? 400);
 const SEED = Number(testEnv('FUZZ_SEED') ?? 20260903);
 const TIMEOUT_MS = Math.max(300_000, RUNS * 200);

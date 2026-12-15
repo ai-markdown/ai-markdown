@@ -48,15 +48,15 @@ describe('preprocessLaTeX', () => {
 
   test('handles complex mixed content', () => {
     const content = `
-      LaTeX inline $x^2$ and block $$y^2$$
-      Chemical $\\ce{H2O}$
-      Brackets \\[z^2\\]
-    `;
+LaTeX inline $x^2$ and block $$y^2$$
+Chemical $\\ce{H2O}$
+Brackets \\[z^2\\]
+`;
     const expected = `
-      LaTeX inline $$x^2$$ and block $$y^2$$
-      Chemical $$\\\\ce{H2O}$$
-      Brackets $$z^2$$
-    `;
+LaTeX inline $$x^2$$ and block $$y^2$$
+Chemical $$\\\\ce{H2O}$$
+Brackets $$z^2$$
+`;
     expect(preprocessLaTeX(content)).toBe(expected);
   });
 
@@ -1774,12 +1774,44 @@ describe('splitByProtectedRegions', () => {
     expect(preprocessLaTeX('```\n$100\n   ```\n$x$')).toBe('```\n$100\n   ```\n$$x$$');
   });
 
-  test('KNOWN LIMITATION: indented code blocks are not protected (no container model)', () => {
-    // Documented in the module header — a list continuation paragraph and
-    // an indented code block are indistinguishable without a container
-    // model, and protecting 4-space lines would silence math in nested
-    // lists. Pinned so a future change is a conscious one.
-    expect(preprocessLaTeX('para\n\n    $x$ and $100\n\nafter')).toBe('para\n\n    $$x$$ and \\$100\n\nafter');
+  test.each([
+    '    export PATH="$HOME/bin:$PATH"',
+    ' \t$\\ce{CO2}$\n     $x$\n\n',
+    '1.     $x$',
+    '- a\n  - b\n\n    -     $x$',
+    '\tconst cost = "$5 and $8"',
+    '  \techo "$var$"',
+    'para\n\n    $x$ and $100\n\nafter',
+    '    echo "$x$"\n\n    echo "\\(y\\)"',
+    'intro\r\n\r\n    $x$\r\n\r\noutro',
+    '>     $x$',
+    '- item\n\n      $x$',
+    '-     $x$',
+  ])('preserves indented code verbatim in both paths: %j', (source) => {
+    const incremental = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+    expect(preprocessLaTeX(source)).toBe(source);
+    for (let end = 1; end <= source.length; end++) {
+      const prefix = source.slice(0, end);
+      expect(incremental(prefix)).toBe(preprocessLaTeX(prefix));
+    }
+    expect(incremental(source)).toBe(source);
+  });
+
+  test.each([
+    ['    $x$\n\n$y$', '    $x$\n\n$$y$$'],
+    ['paragraph\n    $x$', 'paragraph\n    $$x$$'],
+    ['- item\n\n    $x$', '- item\n\n    $$x$$'],
+    ['- a\n  - b\n\n    $x$', '- a\n  - b\n\n    $$x$$'],
+    ['- a\n\n      $x$\n\n    $y$', '- a\n\n      $x$\n\n    $$y$$'],
+    ['    ```\n    $x$\n\n$y$', '    ```\n    $x$\n\n$$y$$'],
+  ])('distinguishes indented code from math in prose and containers: %j', (source, expected) => {
+    const incremental = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+    for (let end = 1; end <= source.length; end++) {
+      const prefix = source.slice(0, end);
+      expect(incremental(prefix)).toBe(preprocessLaTeX(prefix));
+    }
+    expect(preprocessLaTeX(source)).toBe(expected);
+    expect(incremental(source)).toBe(expected);
   });
 });
 

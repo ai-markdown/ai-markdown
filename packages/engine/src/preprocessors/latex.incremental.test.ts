@@ -66,6 +66,36 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     replay(['hello\n', '$$\nx', '\n$$\ntail $z$\n']);
   });
 
+  test('a truncation across frozen slices stops at trailing whitespace inside code', () => {
+    const code = '    echo "$x$"  \t';
+    const prefix = 'prose $z$\n\n' + code;
+    const incremental = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+    for (const frame of [prefix + '\n', prefix + '\n\n', prefix + '\n\n$$\ny']) incremental(frame);
+    expect(incremental(prefix + '\n\n$$\ny')).toBe('prose $$z$$\n\n' + code);
+    expect(incremental(prefix + '\n\n$$\ny\n$$')).toBe('prose $$z$$\n\n' + code + '\n\n$$\ny\n$$');
+    expect(incremental('- list\n\n    $x$')).toBe('- list\n\n    $$x$$');
+  });
+
+  test('a lone $$ in a continued code block cannot pair with later prose after a freeze', () => {
+    const code = '    $x$\n\n    $$\n';
+    const tail = '$y\n    | a |\r\n';
+    for (const prefix of ['', 'prose $x$.\n\n'.repeat(60)]) {
+      replay([prefix + '    $x$\n\n', '    $$\n', tail]);
+      expect(preprocessLaTeX(prefix + code + tail)).toBe(preprocessLaTeX(prefix) + code + tail);
+    }
+  });
+
+  test('an apparent fence closer inside indented code stays literal (smoke seed 9210900)', () => {
+    // The first tick run continues the paragraph. After the blank line the
+    // second run and the line below it form one indented code block.
+    const first = 'prose $x$\n        ```\n\n';
+    const block = '  \t  ```\n  \t  $y$\n\n';
+    const doc = first + block + 'after $z$';
+    expect(preprocessLaTeX(doc)).toBe('prose $$x$$\n        ```\n\n' + block + 'after $$z$$');
+    replay([first, block.slice(0, 9), block.slice(9), 'after $z$']);
+    replaySized(doc, 1);
+  });
+
   test('B4: late trigger — a `$` arriving after bare \\text{a_b} transforms the prefix', () => {
     // While the accumulated string has no trigger, the original early-exits
     // with the identity (underscore NOT escaped). The first `$` flips the

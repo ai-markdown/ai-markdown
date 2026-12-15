@@ -48,3 +48,9 @@ test.each([true, 'conservative', false] as const)('incrementalParse=%s reaches t
   expect(new Set(modes)).toEqual(new Set([mode]));
   expect(container.textContent).toContain('Cites [1].');
 });
+
+test.each([false, true])('renders indented commands verbatim (streaming=%s)', async (streaming) => {
+  const command = 'export PATH="$HOME/bin:$PATH"';
+  await act(async () => root.render(<AIMarkdown content={'    ' + command} streaming={streaming} />));
+  expect(container.querySelector('pre code')?.textContent).toBe(command + '\n');
+});
