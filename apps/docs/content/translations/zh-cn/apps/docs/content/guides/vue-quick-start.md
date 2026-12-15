@@ -2,7 +2,7 @@
 
 使用 Vue `^3.5.0`。服务端与构建环境需要 Node `>=22.12.0`。Vue 3.5 提供了用于服务端与水合标识对齐的 `useId()` API。
 
-若应用从根入口导入插件，或仍在传入 `:typography`，请参阅 [Vue 迁移指南](framework-transition.md#vue-adapter-migration)。
+从 `3.10.0` 升级到 `3.11.0` 时，请一起更新插件导入路径和排版属性。用 `pnpm list @ai-markdown/vue` 确认当前版本，按 [Vue 迁移指南](framework-transition.md#vue-adapter-migration) 操作。
 
 <span id="installation"></span>
 

@@ -2,7 +2,7 @@
 
 **Upgrade from legacy v2.14.1 to stable 3.0.0 under `@ai-markdown`.** The GitHub repository has moved to `ai-markdown/ai-markdown`. Package names, directory ownership and shared-core distribution change together. React components, hooks, configuration names and stylesheet behavior retain their existing shape.
 
-The first beta established the new package boundaries. Beta.2 added the Vue adapter and narrowed the advanced engine/core APIs. The package migration below covers stable 3.0.0. The separate [Vue adapter migration](#vue-adapter-migration) applies when upgrading to a version with the `@ai-markdown/vue/plugins` entry. For current versions, peer ranges and installation commands, use [Getting started](getting-started.md). All published versions of the four legacy `@ai-react-markdown` packages now carry package-specific migration notices. Existing versions and Git tags remain available; their dist-tags and tarballs are unchanged. The legacy line receives no new features; critical fixes are considered as needed.
+The first beta established the new package boundaries. Beta.2 added the Vue adapter and narrowed the advanced engine/core APIs. The package migration below covers stable 3.0.0. The separate [Vue adapter migration](#vue-adapter-migration) covers breaking changes from `3.10.0` to `3.11.0`. For current versions, peer ranges and installation commands, use [Getting started](getting-started.md). All published versions of the four legacy `@ai-react-markdown` packages now carry package-specific migration notices. Existing versions and Git tags remain available; their dist-tags and tarballs are unchanged. The legacy line receives no new features; critical fixes are considered as needed.
 
 The stylesheet imports on this page use `@ai-markdown/styles`, which is published from 3.8.0. They require `@ai-markdown/react` or `@ai-markdown/vue` 3.8.0 or later. A 3.x release before 3.8.0 ships its stylesheets inside the framework package; follow the README of the version you install.
 
@@ -25,9 +25,27 @@ Vue has no legacy React import mapping. Install `@ai-markdown/vue` and `@ai-mark
 
 ## Vue adapter migration
 
-When upgrading from the Vue API with lowercase theme props, change imports, configuration and consumers together. React and Vue now share public names. Vue keeps named slots, lifecycle hooks and reactive refs.
+**Upgrading from `3.10.0` to `3.11.0` changes the Vue API.** Check the installed version with `pnpm list @ai-markdown/vue`. If you still use `3.10.0`, keep the old imports and lowercase theme props. Update the package, configuration and consuming code together. Vue keeps named slots, lifecycle hooks and reactive refs.
 
-**Plugin imports.** Import `highlight`, `definitionList`, `smartypants`, `pangu`, `removeComments` and `defaultEnginePlugins` from `@ai-markdown/vue/plugins`. The root and the subpath both export the two plugin types. If you call `preprocessLaTeX` yourself, add `@ai-markdown/engine` as a direct dependency and import the function there. The renderer already runs LaTeX normalization.
+**Plugin imports.** In `3.10.0` the Vue root exports the catalog. That version has no `/plugins` entry.
+
+```ts
+// 3.10.0
+import { defaultEnginePlugins, pangu } from '@ai-markdown/vue';
+
+const enginePlugins = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
+```
+
+In `3.11.0` import `highlight`, `definitionList`, `smartypants`, `pangu`, `removeComments` and `defaultEnginePlugins` from `@ai-markdown/vue/plugins`. Both entries export the types `AIMarkdownEnginePlugin` and `AIMarkdownEnginePluginName`.
+
+```ts
+// 3.11.0
+import { defaultEnginePlugins, pangu } from '@ai-markdown/vue/plugins';
+
+const enginePlugins = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
+```
+
+**LaTeX preprocessing.** The renderer already normalizes math. If you call `preprocessLaTeX` directly, move the import from `@ai-markdown/vue` to `@ai-markdown/engine` and add `@ai-markdown/engine@3.11.0` to your application dependencies.
 
 **Theme components.** Replace `typography` and `extraStyles` with `Typography` and `ExtraStyles` in configuration objects, `h()` and wrappers. In Vue templates, bind the object to preserve case. Other props still use ordinary Vue spelling such as `:font-size` and `:custom-components`.
 
@@ -51,7 +69,7 @@ For a one-off use, write `v-bind="{ Typography: ArticleShell, ExtraStyles: Quote
 
 When the browser parses the template directly, register `app.component('ai-markdown', AIMarkdown)` and write `<ai-markdown v-bind="theme" :content="content"></ai-markdown>`. Explicit registration keeps the `AI` acronym from being resolved as `Ai`.
 
-| Previous Vue usage                                      | Replacement                                                                                                                                                                                                       |
+| Vue `3.10.0`                                            | Vue `3.11.0`                                                                                                                                                                                                      |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SmoothStreamInput` and `DocumentSmoothStreamInput`     | `UseSmoothStreamOptions` and `UseDocumentSmoothStreamOptions`. Omit `smoothCoordination` for the default or pass a boolean.                                                                                       |
 | `MarkdownComponents`                                    | `AIMarkdownCustomComponents`, keyed by native tags. Each entry takes a Vue component, native tag, `Fragment` or `undefined`.                                                                                      |
@@ -81,7 +99,7 @@ export function Answer({ content, streaming }: { content: string; streaming: boo
 }
 ```
 
-Continue passing the complete accumulated Markdown string. `AIMarkdown`, the narrow hooks, `AIMarkdownDocuments`, component slots and flat configuration names retain their React API. The default typography stylesheet is `@ai-markdown/styles/markdown.css`. Import `createRemendPreprocessor` from the React root and sealed plugin objects from `@ai-markdown/react/plugins`. The `/plugins` entry exports the catalog and its types, not preprocessors. Vue exports its catalog and preprocessor helpers from `@ai-markdown/vue` directly.
+Continue passing the complete accumulated Markdown string. `AIMarkdown`, the narrow hooks, `AIMarkdownDocuments`, component slots and flat configuration names retain their React API. The default typography stylesheet is `@ai-markdown/styles/markdown.css`. Import `createRemendPreprocessor` from the React root and sealed plugin objects from `@ai-markdown/react/plugins`. The `/plugins` entry exports the catalog and its types, not preprocessors. The [Vue migration](#vue-adapter-migration) covers the corresponding imports for both Vue versions.
 
 React 19 is the supported initial peer range. ESM/CJS, development/production conditions, declarations and the React `use client` directive are retained. KaTeX is a required peer. Install `katex` in your application and import its stylesheet only when displaying math. Custom renderers must still apply the documented final-element URL policy.
 

@@ -21,7 +21,7 @@ This example deliberately handles a narrow LF-delimited frontmatter format. It k
 
 ## Execution order
 
-The outer React component removes every document-leading byte order mark (U+FEFF), applies the built-in LaTeX stage, then calls your preprocessors in array order. Each function receives the preceding function's output:
+Both React and Vue remove all leading byte order marks (U+FEFF), apply the built-in LaTeX stage and then call your preprocessors in array order. Each function receives the preceding function’s output.
 
 ```ts
 // With contentPreprocessors={[a, b, c]}:
@@ -42,9 +42,11 @@ Inline math is line-local. A single `$` that is still unpaired when its line end
 
 Unclosed display-math truncation is based on the source grammar, not the `streaming` prop: preprocessing does not receive that flag. It can therefore affect an incomplete static document too. Since the line-start fixes, a doubled dollar in the middle of a prose line is not treated as an opening display block merely because it is unpaired. Such a mid-line `$$` is also bounded by its paragraph, as in remark-math: if the paragraph ends (a blank line) before a closing `$$` arrives, it is literal text and does not pair with the opener of a later display block, so `It costs $$100 per month.` followed by a real `$$ … $$` block no longer truncates that block. Only a line-start `$$` runs on across blank lines, and only such a block, still open at the end of the input, is truncated.
 
-Each mounted React renderer owns one append-aware LaTeX preprocessor. It reuses a verified prefix when possible and resets on non-append input; its result must equal the stateless `preprocessLaTeX` result for the same complete input. Your functions still receive the entire normalized string on every content change. The incremental parser cannot remove the cost of those full-string passes.
+Inside a display formula, the `$$` in `\verb+$$+` is literal. A line containing `$$` in a Markdown indented code block is also code. The formula, following text and code block are preserved when a streamed message is opened again.
 
-An empty input bypasses the preprocessing call in the React adapter. A preprocessor is consequently not a reliable place to manufacture an empty-message placeholder. Render that placeholder in the application.
+Each mounted React or Vue renderer owns an incremental LaTeX preprocessor. Appending indented lines reuses Markdown block parsing state. Replacing earlier text resets the state. The result must match `preprocessLaTeX` on the same complete input. Your functions still receive the entire normalized string on every content change, so each full-string pass still has a cost.
+
+Both adapters skip preprocessing for empty input. Render an empty-message placeholder in the application.
 
 ## Built-in optional: streaming tail repair (`createRemendPreprocessor`)
 

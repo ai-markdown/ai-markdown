@@ -87,7 +87,7 @@ The footnote section is rendered **once** at the end of the document's last chun
 
 Definitions are document-wide wherever they are written. A link definition or footnote definition placed inside a footnote body (`[^a]: see [x]` followed by an indented `[x]: /url`) is claimed and contributed like a top-level one, so a sibling chunk's `[x]` resolves against it. Footnote bodies are harvested from the chunk's rendered output and keyed by the same encoded id fragment the footer's `<li id>` carries, so labels with non-ASCII characters or percent-escapes (`[^中文]`, `[^a%41]`) keep their bodies in the aggregate footer. Only the synthesized footer is harvested: a raw `<section data-footnotes>` an author writes in Markdown is content and never supplies a body.
 
-A footnote referenced only from inside another footnote's body follows standalone numbering: it is numbered after every flow reference, in the order the footer renders the bodies that mention it, and listed in the aggregate footer at that position. Such a nested occurrence is not an inline mark, so it is not counted by `getRefsForLabel` and receives no per-occurrence backref; the footer emits the single bare backref for the label.
+Footnotes cited only inside other footnotes are numbered after all references in the main text, in the order their marks appear in the aggregate footer. `getRefsForLabel` counts only marks in the main text. The footer then assigns each visible nested mark its own ID and backlink, continuing the occurrence count for that label. See the [repeated reference example](documents-and-references.md#late-definitions-and-footnotes).
 
 ---
 

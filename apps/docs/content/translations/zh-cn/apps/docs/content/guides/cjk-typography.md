@@ -1,6 +1,6 @@
 # 中日韩（CJK）排版与标点规范
 
-React 和 Vue 共用解析规则、Pangu 间距处理、排版变体与 CSS 变量。Vue 从根入口导出 `pangu`。
+React 和 Vue 共用解析规则、Pangu 间距处理、排版变体与 CSS 变量。从 `@ai-markdown/react/plugins` 或 `@ai-markdown/vue/plugins` 导入 `pangu`。使用 Vue 适配器 `3.10.0` 时，请参阅[不同版本的导入示例](framework-transition.md#vue-adapter-migration)。
 
 CJK 渲染涉及三个互相独立的关注点：识别中日韩标点符号旁边的 Markdown 分隔符；在不同文字书写系统（中西文/半角全角）交界处按需插入空格；以及使用合适的字体与行高对最终结果进行排版布局。本库提供了相应的解析器扩展与默认排版样式，而具体使用哪种语言、字形字体以及具体的文案空格排版规范，则由应用程序自主决定。
 

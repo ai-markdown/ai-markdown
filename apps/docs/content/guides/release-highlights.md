@@ -6,6 +6,30 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+## 3.11.0 — Vue API changes and streaming fixes
+
+### 3.11.0
+
+**Breaking changes for Vue applications upgrading from `3.10.0`.** Check `pnpm list @ai-markdown/vue` before changing your imports. Keep the `3.10.0` API until you upgrade. The [Vue migration guide](https://ai-markdown.github.io/docs/guides/framework-transition/#vue-adapter-migration) shows both versions.
+
+- Import plugin values from `@ai-markdown/vue/plugins`. For direct calls to `preprocessLaTeX`, add `@ai-markdown/engine` as a dependency and import it there.
+- Change `typography` and `extraStyles` to `Typography` and `ExtraStyles`. Vue ignores the old keys. In templates, use `v-bind="theme"` to preserve case.
+- Replace `MarkdownComponents` with `AIMarkdownCustomComponents` and the smooth stream input types with `UseSmoothStreamOptions` or `UseDocumentSmoothStreamOptions`. Pass an object for `metadata` and a mutable array for `contentPreprocessors`. Read `text.value` from `useCodeBlock` and `status.value` separately from `result.value` in `useCodeHighlight`.
+
+The styles, engine, core, React, Vue and React Mantine packages share version `3.11.0`. React and Vue use the same element conversion and table alignment rules. Vue keeps named slots and reactive refs. Async Vue typography components receive declared theme props on the first render, including SSR.
+
+**Rendering fixes in both adapters**
+
+- Reopening a streamed answer preserves display math, the following text and indented code, even when a LaTeX `\verb` contains `$$`. Appending indented lines reuses prior block parsing.
+- Repeated and nested footnotes have distinct reference IDs and matching backlinks across chunks.
+- Code blocks recover evicted highlighting resources without a text edit. An open image preview follows the selected image when its gallery changes order.
+
+**Independently versioned packages**
+
+- `@ai-markdown/remark-mark-highlight@1.0.7` preserves nested emphasis and repeated delimiters when serializing highlights, including links and GFM table cells.
+- `@ai-markdown/code-language-detector@1.1.3` disables storage for `new DetectionCache(0)`. Limits must be non-negative safe integers. Other values now throw `RangeError`.
+- `@ai-markdown/rehype-katex` stays at `1.0.0` and uses the application’s KaTeX.
+
 ## 3.10.0 — Render math with the application’s KaTeX
 
 ### 3.10.0

@@ -2,7 +2,7 @@
 
 **从旧版 v2.14.1 升级到 `@ai-markdown` 作用域下的 3.0.0 稳定版。** GitHub 代码仓库已迁移至 `ai-markdown/ai-markdown`。相关包名称、目录归属与共享 core 的分发机制同步调整。React 组件、Hook、配置项名称以及样式表行为均保持原有形态。
 
-第一个 Beta 版本确立了新的相关包边界。Beta.2 增加了 Vue 适配器，并收窄了进阶 engine/core API。下文的包名迁移针对 3.0.0 稳定版。另列的 [Vue 适配器迁移](#vue-adapter-migration) 适用于升级到提供 `@ai-markdown/vue/plugins` 入口的版本。有关当前版本、对等依赖范围与安装命令，请参阅[快速开始](getting-started.md)。四个旧版 `@ai-react-markdown` 相关包的所有已发布版本均已附带各包专用的迁移通知。现有的版本与 Git 标签仍可访问，其 dist-tags 与 tarball 包保持不变。旧版本线不再接收新功能；紧急修复视情况进行评估。
+第一个 Beta 版本确立了新的相关包边界。Beta.2 增加了 Vue 适配器，并收窄了进阶 engine/core API。下文的包名迁移针对 3.0.0 稳定版。另列的 [Vue 适配器迁移](#vue-adapter-migration) 说明从 `3.10.0` 升级到 `3.11.0` 时需要处理的不兼容变更。有关当前版本、对等依赖范围与安装命令，请参阅[快速开始](getting-started.md)。四个旧版 `@ai-react-markdown` 相关包的所有已发布版本均已附带各包专用的迁移通知。现有的版本与 Git 标签仍可访问，其 dist-tags 与 tarball 包保持不变。旧版本线不再接收新功能；紧急修复视情况进行评估。
 
 本页的样式表导入使用 `@ai-markdown/styles`，该包从 3.8.0 开始发布，因此要求 `@ai-markdown/react` 或 `@ai-markdown/vue` 为 3.8.0 或更高版本。3.8.0 之前的 3.x 版本把样式表放在框架包内，请按所安装版本的 README 操作。
 
@@ -29,9 +29,27 @@ Vue 没有旧版 React 的导入映射。安装 `@ai-markdown/vue`、`@ai-markdo
 
 ## Vue 适配器迁移
 
-从使用小写排版属性的 Vue 版本升级时，请同步更新导入、配置与使用方。React 和 Vue 现在共用公开名称，Vue 继续使用具名插槽、生命周期钩子与响应式 ref。
+**从 `3.10.0` 升级到 `3.11.0` 时，Vue API 有不兼容变更。** 先用 `pnpm list @ai-markdown/vue` 查看项目安装的版本。若仍在使用 `3.10.0`，请保留原有导入方式和小写排版属性。升级时一起更新包、配置和调用代码。Vue 继续使用具名插槽、生命周期钩子和响应式 ref。
 
-**插件导入**　`highlight`、`definitionList`、`smartypants`、`pangu`、`removeComments` 和 `defaultEnginePlugins` 改从 `@ai-markdown/vue/plugins` 导入。两个插件类型在根入口与子入口均可用。若要直接调用 `preprocessLaTeX`，请显式安装 `@ai-markdown/engine` 并从中导入。渲染器已自动执行 LaTeX 规范化。
+**插件导入**　`3.10.0` 从 Vue 根入口导出插件，该版本没有 `/plugins` 子路径。
+
+```ts
+// 3.10.0
+import { defaultEnginePlugins, pangu } from '@ai-markdown/vue';
+
+const enginePlugins = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
+```
+
+从 `3.11.0` 起，`highlight`、`definitionList`、`smartypants`、`pangu`、`removeComments` 和 `defaultEnginePlugins` 改从 `@ai-markdown/vue/plugins` 导入。根入口与子入口均导出 `AIMarkdownEnginePlugin` 和 `AIMarkdownEnginePluginName` 两个类型。
+
+```ts
+// 3.11.0
+import { defaultEnginePlugins, pangu } from '@ai-markdown/vue/plugins';
+
+const enginePlugins = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
+```
+
+**LaTeX 预处理**　渲染器已自动规范化公式。若应用直接调用 `preprocessLaTeX`，请将导入路径从 `@ai-markdown/vue` 改为 `@ai-markdown/engine`，并把 `@ai-markdown/engine@3.11.0` 加入应用依赖。
 
 **排版组件**　在配置对象、`h()` 和封装组件中，将 `typography`、`extraStyles` 改成 `Typography`、`ExtraStyles`。在 Vue 模板中绑定整个对象就能保留大小写，其余属性仍按 Vue 惯例使用 `:font-size` 和 `:custom-components` 等写法。
 
@@ -55,7 +73,7 @@ const components: AIMarkdownCustomComponents = { h1: 'h2' };
 
 若由浏览器直接解析 DOM 模板，请先用 `app.component('ai-markdown', AIMarkdown)` 注册，再写 `<ai-markdown v-bind="theme" :content="content"></ai-markdown>`。显式注册可避免组件名中的 `AI` 被解析为 `Ai`。
 
-| 原 Vue 用法                                               | 替换方式                                                                                                                                                                                                     |
+| Vue `3.10.0`                                              | Vue `3.11.0`                                                                                                                                                                                                 |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `SmoothStreamInput` 和 `DocumentSmoothStreamInput`        | 改用 `UseSmoothStreamOptions` 和 `UseDocumentSmoothStreamOptions`。组件的 `smoothCoordination` 传布尔值，使用默认值时省略。                                                                                  |
 | `MarkdownComponents`                                      | 改用 `AIMarkdownCustomComponents`，键为原生标签名，值可以是 Vue 组件、原生标签、`Fragment` 或 `undefined`。                                                                                                  |
@@ -87,7 +105,7 @@ export function Answer({ content, streaming }: { content: string; streaming: boo
 }
 ```
 
-继续传入完整的累积 Markdown 字符串。`AIMarkdown`、窄粒度 Hook、`AIMarkdownDocuments`、组件插槽以及平铺配置名称均保持原有的 React API 规范。默认排版样式表是 `@ai-markdown/styles/markdown.css`。从 React 根模块导入 `createRemendPreprocessor`，从 `@ai-markdown/react/plugins` 导入密封的插件对象。`/plugins` 入口导出插件清单及其类型，不导出预处理器。Vue 直接从 `@ai-markdown/vue` 导出其插件清单与预处理器辅助函数。
+继续传入完整的累积 Markdown 字符串。`AIMarkdown`、窄粒度 Hook、`AIMarkdownDocuments`、组件插槽以及平铺配置名称均保持原有的 React API 规范。默认排版样式表是 `@ai-markdown/styles/markdown.css`。从 React 根模块导入 `createRemendPreprocessor`，从 `@ai-markdown/react/plugins` 导入密封的插件对象。`/plugins` 入口导出插件清单及其类型，不导出预处理器。两个 Vue 版本的导入路径见 [Vue 适配器迁移](#vue-adapter-migration)。
 
 React 19 是当前支持的初始对等依赖范围。保留了 ESM/CJS、开发/生产条件导出、类型声明以及 React `use client` 指令。KaTeX 是必需的对等依赖。请在应用中直接安装 `katex`，仅在展示数学公式时引入它的样式表。自定义渲染器仍须执行文档中说明的最终元素 URL 策略。
 

@@ -33,7 +33,7 @@ React 和 Vue 共享解析引擎，但组件、样式和图表集成各不相同
 | `smartypants`    | 排版引号和标点，并带一遍识别 CJK 的引号处理            |
 | `pangu`          | CJK 与半角字符之间的间距                               |
 
-React 从 `@ai-markdown/react/plugins` 导入目录对象，Vue 从 `@ai-markdown/vue` 导入。例如，用 `defaultEnginePlugins.filter((plugin) => plugin !== pangu)` 可以保留其余默认插件。配置变化之前请保持这个数组稳定。
+从 `@ai-markdown/react/plugins` 或 `@ai-markdown/vue/plugins` 导入插件清单。使用 Vue 适配器 `3.10.0` 时，请参阅[不同版本的导入示例](framework-transition.md#vue-adapter-migration)。例如，用 `defaultEnginePlugins.filter((plugin) => plugin !== pangu)` 可以保留其余默认插件。配置变化之前请保持这个数组稳定。
 
 这里只接受随包提供的目录对象。`enginePlugins` 不是任意 remark/rehype 插件的扩展入口。应用层支持的配置方式见 [React 插件参考](../reference/react.md#engine-plugins)和[内容预处理器](content-preprocessors.md)。
 

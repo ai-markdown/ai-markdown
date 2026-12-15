@@ -6,6 +6,32 @@
 
 验证测试数量属于对应候选版本报告的历史数据，并非针对本次文档修订重新执行的测试。同样，零缺陷的模糊测试（fuzz）或 soak 测试轮次仅能证明其受测输入族与配置下的表现；后续条目将说明在扩展这些输入族时发现的其他缺陷。
 
+<span id="3110--vue-api-changes-and-streaming-fixes"></span>
+
+## 3.11.0 — Vue API 变更与流式渲染修复
+
+### 3.11.0
+
+**Vue 应用从 `3.10.0` 升级时有不兼容变更。** 请先用 `pnpm list @ai-markdown/vue` 检查安装版本。升级前继续使用 `3.10.0` 的 API。两版示例见 [Vue 适配器迁移](https://ai-markdown.github.io/zh-cn/docs/guides/framework-transition/#vue-adapter-migration)。
+
+- 从 `@ai-markdown/vue/plugins` 导入插件。直接调用 `preprocessLaTeX` 时，请显式安装 `@ai-markdown/engine` 并从中导入。
+- 把 `typography` 和 `extraStyles` 改为 `Typography` 和 `ExtraStyles`。Vue 会忽略旧属性。模板中建议使用 `v-bind="theme"` 保留大小写。
+- 用 `AIMarkdownCustomComponents` 替换 `MarkdownComponents`，平滑流式输入类型改用 `UseSmoothStreamOptions` 或 `UseDocumentSmoothStreamOptions`。`metadata` 传对象，`contentPreprocessors` 传可变数组。通过 `useCodeBlock` 返回的 `text.value` 读取代码，分别读取 `useCodeHighlight` 返回的 `status.value` 和 `result.value`。
+
+styles、engine、core、React、Vue 和 React Mantine 六个包统一使用 `3.11.0`。React 与 Vue 共用元素转换和表格对齐规则。Vue 保留具名插槽与响应式 ref。异步排版组件在首次渲染时就能收到已声明的主题属性，包括服务端渲染。
+
+**两个适配器的渲染修复**
+
+- 重新打开流式回答时，即使 LaTeX 的 `\verb` 内含 `$$`，也能保留块级公式、后续正文和缩进代码。逐行追加缩进内容时会复用已有的块解析结果。
+- 跨块重复引用和嵌套引用脚注时，每处引用都有独立的 ID 和对应的回链。
+- 高亮资源回收后，代码块无需修改文本即可恢复高亮。图片列表重新排序时，预览仍显示用户选中的图片。
+
+**独立版本的包**
+
+- `@ai-markdown/remark-mark-highlight@1.0.7` 在序列化高亮内容时保留嵌套强调与重复定界符，覆盖链接和 GFM 表格单元格。
+- `@ai-markdown/code-language-detector@1.1.3` 中，`new DetectionCache(0)` 禁用缓存。容量必须是非负安全整数，其他值会抛出 `RangeError`。
+- `@ai-markdown/rehype-katex` 保持 `1.0.0`，继续使用应用安装的 KaTeX。
+
 <span id="3100--render-math-with-the-applications-katex"></span>
 
 ## 3.10.0 — 使用应用安装的 KaTeX 渲染公式

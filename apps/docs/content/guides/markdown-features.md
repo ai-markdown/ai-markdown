@@ -29,7 +29,7 @@ All five shipped plugins are enabled by default. Passing an array replaces the e
 | `smartypants`    | Typographic quotes and punctuation, with a CJK-aware quote pass              |
 | `pangu`          | Spacing between CJK and half-width characters                                |
 
-React imports catalog objects from `@ai-markdown/react/plugins`; Vue imports them from `@ai-markdown/vue`. For example, select `defaultEnginePlugins.filter((plugin) => plugin !== pangu)` to keep the other default plugins. Keep that array stable until configuration changes.
+Import the plugin catalog from `@ai-markdown/react/plugins` or `@ai-markdown/vue/plugins`. If you use `@ai-markdown/vue@3.10.0`, check the [version-specific imports](framework-transition.md#vue-adapter-migration). For example, select `defaultEnginePlugins.filter((plugin) => plugin !== pangu)` to keep the other default plugins. Keep that array stable until configuration changes.
 
 Only shipped catalog objects are accepted. `enginePlugins` is not an arbitrary remark/rehype plugin extension point. See the [React plugin reference](../reference/react.md#engine-plugins) and [preprocessing guide](content-preprocessors.md) for supported application-level configuration.
 
