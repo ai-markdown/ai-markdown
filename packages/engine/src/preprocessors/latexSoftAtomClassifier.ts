@@ -102,9 +102,13 @@ export function classify(input: string): Classification {
  *  probes over that segment alone, exactly as the legacy arm analysed it. */
 function unclosedBeforeTag(input: string): boolean {
   const segments = splitByProtectedRegions(input);
+  let offset = 0;
   for (let i = 0; i + 1 < segments.length; i++) {
+    const start = offset;
+    offset += segments[i].text.length;
     if (segments[i].kind !== 'text' || segments[i + 1].kind !== 'tag') continue;
-    if (!processSlice(segments[i].text, { legacy: true, probe: true }).quiescent) return true;
+    if (!processSlice(segments[i].text, { legacy: true, probe: true, precedingText: input.slice(0, start) }).quiescent)
+      return true;
   }
   return false;
 }

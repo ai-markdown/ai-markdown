@@ -1,14 +1,14 @@
-/* global process, console, fetch, setTimeout, AbortSignal */
+/* global process, console, setTimeout */
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, unlinkSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { registryMetadata } from './registry-metadata.mjs';
 import { releaseDirectories } from './release-packages.mjs';
 
 const releaseTag = process.argv[2];
 execFileSync(process.execPath, ['scripts/check-release.mjs', releaseTag], { stdio: 'inherit' });
 const directories = releaseDirectories(releaseTag);
-const registry = 'https://registry.npmjs.org';
 
 // Provenance records the workflow ref that ran the upload, and
 // scripts/check-published-release.mjs accepts only refs/tags/<release tag>.
@@ -28,15 +28,6 @@ function assertProvenanceRef() {
   );
 }
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-async function metadata(path, install = false) {
-  const response = await fetch(`${registry}/${path}`, {
-    headers: { Accept: install ? 'application/vnd.npm.install-v1+json' : 'application/json' },
-    signal: AbortSignal.timeout(30000),
-  });
-  if (response.status === 404) return null;
-  assert(response.ok, `Registry metadata failed: ${response.status} ${path}`);
-  return response.json();
-}
 
 for (const directory of directories) {
   const pkg = JSON.parse(readFileSync(`packages/${directory}/package.json`, 'utf8'));
@@ -46,8 +37,8 @@ for (const directory of directories) {
   const tag = version.includes('-') ? version.split('-')[1].split('.')[0] : 'latest';
   // Exact-version metadata and the install packument remain usable while
   // npm's full packument may return 404 for a newly created prerelease package.
-  let published = await metadata(`${escaped}/${version}`);
-  if (!published) published = (await metadata(escaped, true))?.versions?.[version];
+  let published = await registryMetadata(`${escaped}/${version}`);
+  if (!published) published = (await registryMetadata(escaped, { install: true }))?.versions?.[version];
   if (published) {
     assert.equal(published.name, name);
     assert.equal(published.version, version);
@@ -84,17 +75,18 @@ for (const directory of directories) {
   // A fresh version can take several minutes to reach the registry's
   // installer metadata; wait up to 15 minutes before failing the release.
   let visible = false;
-  for (let attempt = 0; attempt < 180; attempt++) {
-    const packument = await metadata(escaped, true);
+  const deadline = Date.now() + 15 * 60_000;
+  while (Date.now() < deadline) {
+    const packument = await registryMetadata(escaped, { install: true, deadline });
     const manifest = packument?.versions?.[version];
     if (manifest?.name === name && manifest.version === version && manifest.dist?.tarball) {
       visible = true;
       break;
     }
-    await delay(5000);
+    await delay(Math.min(5000, Math.max(0, deadline - Date.now())));
   }
   assert(visible, `Published dependency is not visible to installers: ${name}@${version}`);
-  const tags = await metadata(`-/package/${escaped}/dist-tags`);
+  const tags = await registryMetadata(`-/package/${escaped}/dist-tags`);
   assert.equal(tags?.[tag], version, `${name}: expected ${tag}=${version}`);
   console.log(`Verified installer metadata and ${tag} tag: ${name}@${version}`);
 }
@@ -107,7 +99,7 @@ const unexpectedLatest = [];
 for (const directory of directories) {
   const { name, version } = JSON.parse(readFileSync(`packages/${directory}/package.json`, 'utf8'));
   if (!version.includes('-')) continue;
-  const tags = await metadata(`-/package/${name.replace('/', '%2f')}/dist-tags`);
+  const tags = await registryMetadata(`-/package/${name.replace('/', '%2f')}/dist-tags`);
   if (tags?.latest === version) unexpectedLatest.push(name);
 }
 assert.equal(

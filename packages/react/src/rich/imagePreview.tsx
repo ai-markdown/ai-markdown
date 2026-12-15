@@ -5,6 +5,7 @@ import {
   createImagePreviewController,
   imageTransformStyle,
   lockImagePreviewScroll,
+  observeImageOrder,
   type ImageActionIconName,
   type ImageGallery,
   type ImageIconName,
@@ -76,6 +77,7 @@ export function useImagePreview(options: {
           return () => cancelAnimationFrame(id);
         },
         anchor: thumbnailAnchor,
+        observeOrder: observeImageOrder,
       },
       setState,
       // No leaving transition to wait for when the user asked for less motion.
@@ -141,7 +143,7 @@ export function useImagePreview(options: {
     };
     img.addEventListener('wheel', onWheel, { passive: false });
     return () => img.removeEventListener('wheel', onWheel);
-  }, [controller, rendered, item?.src, current]);
+  }, [controller, rendered, item?.src]);
   // Unmounted, or hidden by an Activity: the preview goes with its image, at once and without reporting a close.
   useLayoutEffect(
     () => () => {
@@ -190,7 +192,7 @@ export function useImagePreview(options: {
             >
               <img
                 ref={image}
-                key={item.src + current}
+                key={item.src}
                 className={`${prefix}-img`}
                 src={item.src}
                 alt={item.alt}

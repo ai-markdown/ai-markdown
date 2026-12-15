@@ -59,8 +59,9 @@ export interface CodeHighlightAdapter {
   /** Optional incremental backend. Never created during rendering or SSR. */
   createSession?: BivariantCallback<[], CodeHighlightBackend> | undefined;
   supports?: BivariantCallback<[language: string], boolean> | undefined;
+  /** Current resource availability. Returning false after eviction invalidates the block on its next commit. */
   isReady?: BivariantCallback<[request: CodeHighlightRequest], boolean> | undefined;
-  /** Called only after the framework commits. May load an engine, theme or language. */
+  /** Load an engine, theme or language after commit. If isReady is provided, it must be true on completion. */
   prepare?: BivariantCallback<[request: CodeHighlightRequest], void | Promise<void>> | undefined;
   /** Synchronous after preparation. Return undefined to display plain source. */
   highlight(request: CodeHighlightRequest): CodeHighlightResult | undefined;
@@ -82,22 +83,21 @@ export interface CodeHighlightSnapshot {
   result?: CodeHighlightResult;
   error?: unknown;
 }
+type Preparation = {
+  adapter: CodeHighlightAdapter;
+  language: string;
+  colorScheme: CodeHighlightRequest['colorScheme'];
+} & ({ status: 'pending' | 'ready' } | { status: 'failed'; error: unknown });
+
 /** Per-block cache and async preparation. A late preparation never publishes an old code result. */
 export function createCodeHighlightSession(onChange: () => void) {
   let committed = false;
-  let prepared:
-    | {
-        adapter: CodeHighlightAdapter;
-        language: string;
-        colorScheme: string;
-        error?: unknown;
-        failed?: boolean;
-        ready?: boolean;
-      }
-    | undefined;
+  let preparation: Preparation | undefined;
+  // A sibling can reload a shared resource after this block rendered its loading
+  // snapshot. Remember the observation, but leave disposal and loading to commit.
+  let waitingFrame: CodeHighlightInput | undefined;
   let cached: { input: CodeHighlightInput; snapshot: CodeHighlightSnapshot } | undefined;
   let fault: { input: CodeHighlightInput; error: unknown } | undefined;
-  let epoch = 0;
   let backend:
     | {
         adapter: CodeHighlightAdapter;
@@ -146,10 +146,52 @@ export function createCodeHighlightSession(onChange: () => void) {
     cached = { input: { ...input }, snapshot };
     onChange();
   };
-  const matches = (adapter: CodeHighlightAdapter, request: CodeHighlightRequest) =>
-    prepared?.adapter === adapter &&
-    prepared.language === request.language &&
-    prepared.colorScheme === request.colorScheme;
+  const reset = () => {
+    waitingFrame = undefined;
+    preparation = undefined;
+    cached = undefined;
+    fault = undefined;
+    release();
+  };
+  // Resource lifetime is keyed independently of the code frame and backend generation.
+  // A completed load is evidence of readiness only for adapters without a live probe.
+  const readiness = (adapter: CodeHighlightAdapter, request: CodeHighlightRequest): Preparation | undefined => {
+    const current =
+      preparation?.adapter === adapter &&
+      preparation.language === request.language &&
+      preparation.colorScheme === request.colorScheme
+        ? preparation
+        : undefined;
+    if (current?.status === 'failed') return current;
+    const ready = adapter.isReady?.(request) ?? (!adapter.prepare || current?.status === 'ready');
+    if (current?.status === 'pending') return current;
+    if (!ready) return undefined;
+    return current ?? { adapter, language: request.language, colorScheme: request.colorScheme, status: 'ready' };
+  };
+  const load = async (adapter: CodeHighlightAdapter, request: CodeHighlightRequest) => {
+    // Object identity distinguishes even two loads of the same key after retry or suspension.
+    const task: Preparation = {
+      adapter,
+      language: request.language,
+      colorScheme: request.colorScheme,
+      status: 'pending',
+    };
+    preparation = task;
+    try {
+      // Allow synchronous teardown (including StrictMode) to cancel before calling user code.
+      await Promise.resolve();
+      if (preparation !== task) return;
+      await adapter.prepare!(request);
+      if (preparation !== task) return;
+      if (adapter.isReady?.(request) === false)
+        throw new Error('Code highlighter preparation completed without making the requested resources ready');
+      preparation = { ...task, status: 'ready' };
+    } catch (error) {
+      if (preparation !== task) return;
+      preparation = { ...task, status: 'failed', error };
+    }
+    onChange();
+  };
   const requestOf = (input: CodeHighlightInput): CodeHighlightRequest => ({
     code: input.code,
     language: input.adapter
@@ -172,10 +214,10 @@ export function createCodeHighlightSession(onChange: () => void) {
       try {
         request = requestOf(input);
         if (adapter.supports?.(request.language) === false) return { language: request.language, status: 'plain' };
-        if (matches(adapter, request) && prepared?.failed)
-          return { language: request.language, status: 'error', error: prepared.error };
-        if (adapter.prepare && !adapter.isReady?.(request) && !(matches(adapter, request) && prepared?.ready))
-          return { language: request.language, status: 'loading' };
+        const state = readiness(adapter, request);
+        if (!state) waitingFrame = { ...input };
+        if (state?.status === 'failed') return { language: request.language, status: 'error', error: state.error };
+        if (state?.status !== 'ready') return { language: request.language, status: 'loading' };
         if (sameInput(cached?.input, input)) return cached!.snapshot;
         if (adapter.createSession) return { language: request.language, status: 'loading' };
         const result = adapter.highlight(request);
@@ -195,10 +237,7 @@ export function createCodeHighlightSession(onChange: () => void) {
       fault = undefined;
       const adapter = input.adapter;
       if (!adapter || input.active === false) {
-        epoch++;
-        prepared = undefined;
-        cached = undefined;
-        release();
+        reset();
         return;
       }
       let request: CodeHighlightRequest;
@@ -215,68 +254,37 @@ export function createCodeHighlightSession(onChange: () => void) {
           cached = undefined;
         }
         if (adapter.supports?.(request.language) === false) {
+          reset();
           if (firstCommit && adapter.prepare) onChange();
-          epoch++;
-          prepared = undefined;
-          cached = undefined;
-          release();
           return;
         }
-        if (matches(adapter, request)) {
-          if (!prepared?.failed && (!adapter.prepare || adapter.isReady?.(request) || prepared?.ready))
-            commitHighlight(input, request);
+        const state = readiness(adapter, request);
+        if (!state) {
+          reset();
+          if (adapter.prepare) void load(adapter, request);
           return;
         }
-        const ticket = ++epoch;
-        prepared = { adapter, language: request.language, colorScheme: request.colorScheme };
-        if (!adapter.prepare || adapter.isReady?.(request)) {
-          if (firstCommit && adapter.prepare && !adapter.createSession) onChange();
-          commitHighlight(input, request);
-          return;
-        }
-        Promise.resolve()
-          .then(() => {
-            if (ticket !== epoch) return;
-            return adapter.prepare!(request);
-          })
-          .then(
-            () => {
-              if (ticket !== epoch) return;
-              prepared!.ready = true;
-              cached = undefined;
-              onChange();
-            },
-            (error: unknown) => {
-              if (ticket !== epoch) return;
-              prepared!.failed = true;
-              prepared!.error = error;
-              onChange();
-            }
-          );
+        if (state.status !== 'ready') return;
+        const reloaded = waitingFrame && sameInput(waitingFrame, input);
+        if (reloaded) reset();
+        waitingFrame = undefined;
+        // Switching to an already loaded target also supersedes any outstanding work.
+        preparation = state;
+        if ((reloaded || (firstCommit && adapter.prepare)) && !adapter.createSession) onChange();
+        commitHighlight(input, request);
       } catch (error) {
-        epoch++;
-        release();
-        prepared = undefined;
-        cached = undefined;
+        reset();
         fault = { input: { ...input }, error };
         onChange();
       }
     },
     retry() {
-      fault = undefined;
-      release();
-      epoch++;
-      prepared = undefined;
-      cached = undefined;
+      reset();
       onChange();
     },
     dispose() {
       committed = false;
-      fault = undefined;
-      release();
-      epoch++;
-      prepared = undefined;
-      cached = undefined;
+      reset();
     },
   };
 }

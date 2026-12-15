@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { URL, pathToFileURL } from 'node:url';
+import { registryMetadata } from './registry-metadata.mjs';
 import { INDEPENDENT, RELEASE_TAG_PATTERN, releaseDirectories, releaseVersion } from './release-packages.mjs';
 
 export function channel(version) {
@@ -97,11 +98,7 @@ async function provenanceSource(manifest) {
 }
 // A version's registry manifest, or null when npm does not have it.
 async function registryManifest(name, version) {
-  const url = `https://registry.npmjs.org/${name.replace('/', '%2f')}/${version}`;
-  const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
-  if (response.status === 404) return null;
-  assert(response.ok, `${url}: HTTP ${response.status}`);
-  return response.json();
+  return registryMetadata(`${name.replace('/', '%2f')}/${version}`);
 }
 async function publishedSource(name, version) {
   const manifest = await registryManifest(name, version);

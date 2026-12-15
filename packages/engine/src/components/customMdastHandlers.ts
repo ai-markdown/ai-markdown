@@ -20,9 +20,10 @@
  *
  * @module components/customMdastHandlers
  */
-import type { Handlers } from 'mdast-util-to-hast';
+import type { Handlers, State } from 'mdast-util-to-hast';
 import type { LinkReference, ImageReference, FootnoteReference, FootnoteDefinition } from 'mdast';
 import type { Element as HastElement } from 'hast';
+import { footnoteRenderKey } from './footnoteIdentifiers';
 import { normalizeId } from './normalizeId';
 import { SENTINEL_LINK_URL } from './remarkInjectPhantomDefs';
 
@@ -59,11 +60,9 @@ function provenanceProps(s: StateShape): { engineProvenance?: string } {
   return typeof provenance === 'string' ? { engineProvenance: provenance } : {};
 }
 
-// Type assertion helper for state shape (mdast-util-to-hast doesn't export it).
-interface StateShape {
+// The handlers add coordination options to the upstream conversion state.
+interface StateShape extends Pick<State, 'footnoteById' | 'footnoteOrder' | 'footnoteCounts'> {
   options: CrossChunkHandlerOptions & Record<string, unknown>;
-  footnoteOrder: string[];
-  footnoteCounts: Map<string, number>;
   definitionById: Map<string, unknown>;
   all: (node: unknown) => unknown[];
 }
@@ -89,12 +88,13 @@ export function buildCrossChunkHandlers(): Handlers &
   return {
     footnoteDefinition: (state: unknown, node: FootnoteDefinition): undefined => {
       const s = state as StateShape;
-      const id = normalizeId(node.identifier);
+      const label = normalizeId(node.identifier);
       // Phantom def → noop: do not register, do not emit. Footer will skip it
       // because footnoteOrder does not contain id (unless a real ref pushed it).
-      if (s.options.phantomFootnoteLabels.has(id)) {
+      if (s.options.phantomFootnoteLabels.has(label)) {
         return undefined;
       }
+      const id = footnoteRenderKey(s, label);
       // Direction A: orphan def protection. Register so state.footer() emits <li>.
       if (s.options.preserveOrphan && !s.footnoteOrder.includes(id)) {
         s.footnoteOrder.push(id);
@@ -171,7 +171,8 @@ export function buildCrossChunkHandlers(): Handlers &
 
     footnoteReference: ((state: unknown, node: FootnoteReference): HastElement => {
       const s = state as StateShape;
-      const id = normalizeId(node.identifier);
+      const label = normalizeId(node.identifier);
+      const id = footnoteRenderKey(s, label);
       // Bump the per-id counter for ALL refs (phantom and real). The result
       // is the chunk-local occurrence index (1, 2, 3, …) which the placeholder
       // carries so FootnoteSupNumber can disambiguate duplicate fnref-* ids
@@ -180,7 +181,7 @@ export function buildCrossChunkHandlers(): Handlers &
       // footnoteOrder, and phantoms never get pushed there.
       const localOccurrence = (s.footnoteCounts.get(id) ?? 0) + 1;
       s.footnoteCounts.set(id, localOccurrence);
-      if (s.options.phantomFootnoteLabels.has(id)) {
+      if (s.options.phantomFootnoteLabels.has(label)) {
         return {
           type: 'element',
           tagName: 'footnote-sup',

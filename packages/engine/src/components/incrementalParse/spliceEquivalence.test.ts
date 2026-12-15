@@ -1184,6 +1184,12 @@ describe('splice equivalence — footnote injection replay', () => {
 
   const fixtures: Array<[string, string, number, CatalogConfig[]]> = [
     [
+      'escaped-labels-and-occurrence-suffixes',
+      'A[^a%b] B[^a%25b] C[^a] D[^a-2].\n\n[^a%b]: Alpha\n\n[^a%25b]: Beta\n\n[^a]: Gamma\n\n[^a-2]: Delta\n\nplain settles.\n\ntail re-ref [^a] and [^a%25b].\n\nclosing paragraph here.\n',
+      10,
+      [BASELINE, ALL_ON, NO_ORPHAN],
+    ],
+    [
       'reuse-and-backrefs',
       'Alpha[^a] beta[^a].\n\nGamma[^b].\n\n[^a]: A body\n\n[^b]: B body\n\nplain settles.\n\ntail re-ref [^a] and new [^c].\n\n[^c]: C body\n\nclosing paragraph here.\n',
       11,

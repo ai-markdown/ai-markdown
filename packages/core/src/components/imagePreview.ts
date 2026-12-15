@@ -52,6 +52,9 @@ export interface ImagePreviewHost {
   /** Where the image registered under `id` sits on the page, as a viewport point: the centre of its thumbnail.
    * Undefined when it has none or it is out of view. Asked when the preview opens and again when it closes. */
   anchor?: BivariantCallback<[id: object], { x: number; y: number } | undefined> | undefined;
+  /** Observe moves of these thumbnails until cleanup. Without a watch the controller
+   * still checks order on open and navigation. */
+  observeOrder?: ((items: readonly ImageGalleryItem[], moved: () => void) => () => void) | undefined;
 }
 
 /**
@@ -137,7 +140,7 @@ const closedState: ImagePreviewState = Object.freeze({
  * numbers and draws each state it is given.
  *
  * - `open(gallery, id)` shows the image registered under `id` and follows the
- *   gallery from then on: images added or removed while the preview is open
+ *   gallery from then on: images added, removed or moved while the preview is open
  *   update the list, and the preview closes when the image shown leaves it.
  * - Pointer input is one model for mouse, pen and touch. One pointer drags.
  *   Two pointers pinch, around a centre weighted by how far each one moved. A
@@ -176,7 +179,16 @@ export function createImagePreviewController(
   let moving = false;
   let origin: { x: number; y: number } | undefined;
 
+  let activeGallery: ImageGallery | undefined;
   let unsubscribe: (() => void) | undefined;
+  let stopObserving: (() => void) | undefined;
+  const detachGallery = () => {
+    activeGallery = undefined;
+    unsubscribe?.();
+    unsubscribe = undefined;
+    stopObserving?.();
+    stopObserving = undefined;
+  };
   let cancelPublish: (() => void) | undefined;
   let cancelOpening: (() => void) | undefined;
   let closeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -302,8 +314,7 @@ export function createImagePreviewController(
     if (phase === 'closed' || phase === 'closing') return;
     cancelOpening?.();
     cancelOpening = undefined;
-    unsubscribe?.();
-    unsubscribe = undefined;
+    detachGallery();
     endGesture();
     // A drag that was waiting for its frame is not reported once the preview is leaving.
     reported = undefined;
@@ -326,9 +337,43 @@ export function createImagePreviewController(
       }
     }
   };
+  // Identity follows the thumbnail. The index is only its position in the
+  // current snapshot. Reordering must not interrupt a drag or reset zoom.
+  const reconcile = () => {
+    const next = activeGallery?.items();
+    if (!next || next === items) return false;
+    const index = next.findIndex((item) => item.id === selected);
+    if (index < 0) {
+      close();
+      return false;
+    }
+    if (next[index].src !== items[current]?.src) startImage();
+    items = next;
+    current = index;
+    return true;
+  };
+  const moved = () => {
+    if (reconcile()) emit();
+  };
+  const observe = () => {
+    stopObserving?.();
+    stopObserving = items.length > 1 ? host.observeOrder?.(items, moved) : undefined;
+  };
+  const follow = () => {
+    if (!reconcile()) return;
+    observe();
+    emit();
+  };
   const go = (delta: number) => {
+    // A keyboard event can arrive before the host reports a move. Publish
+    // just the final state, including when a move put us at a boundary.
+    const changed = reconcile();
+    if (!activeGallery) return;
     const target = current + delta;
-    if (phase === 'closed' || phase === 'closing' || target < 0 || target >= items.length || target === current) return;
+    if (target < 0 || target >= items.length || target === current) {
+      if (changed) emit();
+      return;
+    }
     const previous = current;
     const { x, y, scale, rotate, flipX, flipY } = transform;
     const transformed = x !== 0 || y !== 0 || scale !== baseScale || rotate !== 0 || flipX || flipY;
@@ -340,16 +385,6 @@ export function createImagePreviewController(
     emit();
     options.onChange?.(current, previous);
   };
-  /** The gallery changed: keep showing the same image at its new index, or close when it is gone. */
-  const follow = (gallery: ImageGallery) => {
-    const next = gallery.items();
-    const index = next.findIndex((item) => item.id === selected);
-    if (index < 0) return close();
-    if (next[index].src !== items[current]?.src) startImage();
-    items = next;
-    current = index;
-    emit();
-  };
 
   return {
     state: snapshot,
@@ -360,14 +395,16 @@ export function createImagePreviewController(
       if (index < 0) return false;
       if (closeTimer !== undefined) clearTimeout(closeTimer);
       closeTimer = undefined;
-      unsubscribe?.();
+      detachGallery();
       cancelOpening?.();
       items = list;
       current = index;
       selected = id;
       origin = anchorOf(id);
       startImage();
-      unsubscribe = gallery.subscribe(() => follow(gallery));
+      activeGallery = gallery;
+      unsubscribe = gallery.subscribe(follow);
+      observe();
       // Already open on another image: nothing to open from. Any other phase starts, or restarts, the opening.
       if (phase === 'open') {
         emit();
@@ -496,8 +533,8 @@ export function createImagePreviewController(
       closeTimer = undefined;
       cancelPublish?.();
       cancelOpening?.();
-      unsubscribe?.();
-      cancelPublish = cancelOpening = unsubscribe = undefined;
+      detachGallery();
+      cancelPublish = cancelOpening = undefined;
       endGesture();
       phase = 'closed';
       items = [];

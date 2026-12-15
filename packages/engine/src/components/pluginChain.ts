@@ -19,9 +19,10 @@
  * @module components/pluginChain
  */
 
+import { footnoteRenderKey } from './footnoteIdentifiers';
 import { GENERATING_IMAGE_STATUS } from './imageStatus';
 import { defaultHandlers, type State } from 'mdast-util-to-hast';
-import type { Image } from 'mdast';
+import type { FootnoteReference, Image } from 'mdast';
 import type { Element } from 'hast';
 import { INCOMPLETE_IMAGE_PLACEHOLDER } from 'remend';
 import { rehypeKatex } from '@ai-markdown/rehype-katex';
@@ -215,6 +216,13 @@ export function buildCoreRemarkRehypeOptions(enableDefinitionList: boolean): Rem
     clobberPrefix: '',
     handlers: {
       image: streamingImage,
+      footnoteReference(state: State, node: FootnoteReference) {
+        const identifier = footnoteRenderKey(state, node.identifier);
+        return defaultHandlers.footnoteReference(
+          state,
+          identifier === node.identifier ? node : { ...node, identifier }
+        );
+      },
       // Inject definition-list HAST handlers when the extension is active.
       ...(enableDefinitionList ? defListHastHandlers : {}),
     },

@@ -3,6 +3,7 @@ import {
   createImagePreviewController,
   imageTransformStyle,
   lockImagePreviewScroll,
+  observeImageOrder,
   type ImageActionIconName,
   type ImageGallery,
   type ImageIconName,
@@ -74,6 +75,7 @@ export function useImagePreview(options: {
         return () => cancelAnimationFrame(id);
       },
       anchor: thumbnailAnchor,
+      observeOrder: observeImageOrder,
     },
     (next) => {
       state.value = next;
@@ -187,7 +189,7 @@ export function useImagePreview(options: {
                 [
                   h('img', {
                     ref: image,
-                    key: item.src + current,
+                    key: item.src,
                     class: `${prefix}-img`,
                     src: item.src,
                     alt: item.alt,

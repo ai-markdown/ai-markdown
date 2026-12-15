@@ -125,7 +125,7 @@ Vue exposes `createMarkdownImage` from `@ai-markdown/vue/components/image`. The 
 
 Toolbar icons are configurable through the same `icons` option: `close`, `prev`, `next`, `flipX`, `flipY`, `rotateLeft`, `rotateRight`, `zoomIn`, and `zoomOut`.
 
-By default, the loaded previewable images of one document form a gallery in DOM order. A standalone Markdown instance is one document; instances that share an explicit `documentId` inside `AIMarkdownDocuments` are one document too, so the sections of a coordinated answer share a gallery. Linked images, failed images and pending images are excluded. The dialog provides Previous/Next buttons and left/right arrow keys, and closes if its selected image disappears. Escape restores focus to the image that opened the gallery. Separate documents stay isolated.
+By default, the loaded previewable images of one document form a gallery in DOM order. A standalone Markdown instance is one document; instances that share an explicit `documentId` inside `AIMarkdownDocuments` are one document too, so the sections of a coordinated answer share a gallery. Linked images, failed images and pending images are excluded. The dialog provides Previous/Next buttons and left/right arrow keys, and closes if its selected image disappears. Moving a thumbnail updates its position and the navigation buttons while preserving the selected image and zoom. Only navigating to another image calls `onChange`. Escape restores focus to the image that opened the gallery. Separate documents stay isolated.
 
 Use `group: false` for independent previews, or `group: '[data-photo-album]'` to group by the nearest ancestor that matches a selector you own; an image with no matching ancestor previews independently. The typography root plays no part in grouping, so a custom `Typography` component needs no marker. `preview: false` retains loading/error feedback without adding a preview button.
 
@@ -351,6 +351,7 @@ import {
   getImageGallery,
   imageTransformStyle,
   lockImagePreviewScroll,
+  observeImageOrder,
 } from '@ai-markdown/core/components';
 
 const controller = createImagePreviewController(
@@ -364,6 +365,7 @@ const controller = createImagePreviewController(
       viewportWidth: document.documentElement.clientWidth,
       viewportHeight: document.documentElement.clientHeight,
     }),
+    observeOrder: observeImageOrder,
     frame: (callback) => {
       const id = requestAnimationFrame(callback);
       return () => cancelAnimationFrame(id);
@@ -387,6 +389,7 @@ img.addEventListener('pointerup', (event) => controller.pointerUp(event.pointerI
 ```
 
 - `state.phase` is `closed`, `opening`, `open` or `closing`. Render while it is not `closed`; `opening` and `closing` are the states to style a transition from and to. `closeDuration` is how long `closing` lasts. An optional `anchor(id)` on the host returns the centre of an image's thumbnail as a viewport point; the controller asks for it when the preview opens and again when it closes, and publishes it as `state.origin`, for a `transform-origin` on the element that scales.
+- For thumbnail DOM nodes registered as image IDs, `observeImageOrder` watches moves while a gallery of two or more images is open. Other hosts can supply their own `observeOrder(items, moved)` and return a cleanup function. Without an observer the controller checks the order when it opens or navigates.
 - `state.items`, `state.current` and `state.item` follow the gallery while the preview is open. The preview closes when the image shown leaves the gallery.
 - `state.transform` goes through `imageTransformStyle`; `state.moving` is true during a drag or a pinch, when the image should follow without a transition; `state.status` is the load state you report with `loaded()` and `failed()`.
 - `pointerDown`, `wheel` and `key` return true when they used the event: prevent its default action then. Listen to the wheel with `{ passive: false }`.
@@ -533,6 +536,8 @@ The reproducible benchmark `node scripts/bench-pierre-highlight.mjs` compares re
 Async adapters render a loading/plain-source snapshot on the server and the first hydration render, even if another block has already preloaded the shared runtime. Highlighting starts after that block commits.
 
 A resolved `highlighter` takes precedence over the legacy `highlight` callback, including when inherited from the document behavior group.
+
+If the adapter implements `isReady`, its current result takes precedence over a previous successful load. After eviction, the next commit that observes a missing resource drops the cached result and disposes the block backend. The session starts one `prepare` for that target and uses the latest code when it finishes. If `isReady` still returns false when `prepare` resolves, preparation fails until retry or a target change. Without `prepare`, the application must make the resource available and trigger an update. The renderer does not poll for changes.
 
 Keep adapter identity stable. Replace the adapter when changing its engine or theme configuration; do not mutate cached configuration in place. Preparation is keyed by adapter, target language and color scheme, and must not depend on the code text. Share/deduplicate expensive engine initialization inside the adapter when several blocks use it. The application owns shared engine initialization and any shared engine disposal. Each code-block session owns the backend returned by `createSession()` and calls its `dispose()` on invalidation, suspension, retry or unmount. Backends must not share mutable lexer state across blocks, and `dispose()` must release their resources synchronously. Cleanup errors are contained so a faulty backend cannot interrupt replacement or framework unmount.
 

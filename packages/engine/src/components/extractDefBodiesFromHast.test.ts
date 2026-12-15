@@ -410,6 +410,18 @@ describe('extractDefBodiesFromHast', () => {
     expect(bodies.has(footnoteSafeId('中文'))).toBe(true);
   });
 
+  test('source escapes and occurrence suffixes have distinct, stable fragments', () => {
+    const labels = ['a%b', 'a%25b', 'a%2525b', 'a-2', 'a%2d2', 'a%252d2', 'a-10', '注', '%e6%b3%a8'];
+    const fragments = labels.map(footnoteSafeId);
+    expect(new Set(fragments).size).toBe(labels.length);
+    expect(fragments).not.toContain(footnoteSafeId('a') + '-2');
+    expect(fragments).not.toContain(footnoteSafeId('a') + '-10');
+    expect(footnoteSafeId('a-1')).toBe('a-1');
+    for (const [i, fragment] of fragments.entries()) {
+      expect(sourceIdFromFootnoteLiId('doc-fn-' + fragment, 'doc-')).toBe(labels[i]);
+    }
+  });
+
   test('a label containing a valid percent-escape keeps its body (`[^a%41]`)', () => {
     // normalizeUri leaves a well-formed escape alone, so `[^a%41]` is minted
     // as `fn-a%41`. Decoding that fragment gives `aA`, a key no registry def

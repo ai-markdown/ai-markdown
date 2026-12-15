@@ -1,4 +1,4 @@
-/* global process */
+/* global process, Response, console */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -14,7 +14,79 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { registryMetadata } from './registry-metadata.mjs';
 import { INDEPENDENT, RELEASE_TAG_PATTERN, releaseDirectories } from './release-packages.mjs';
+
+function mockRegistry(t, responses) {
+  const delays = [];
+  let now = Date.parse('2026-01-01T00:00:00Z');
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(console, 'warn', () => {});
+  t.mock.method(globalThis, 'setTimeout', (resolve, ms) => {
+    delays.push(ms);
+    now += ms;
+    resolve();
+  });
+  const requests = t.mock.method(globalThis, 'fetch', async () => {
+    const response = responses.shift();
+    if (response instanceof Error) throw response;
+    assert(response, 'unexpected registry request');
+    return response;
+  });
+  return { delays, requests: requests.mock };
+}
+
+test('registry reads respect Retry-After and keep installer headers across transport failures', async (t) => {
+  const { delays, requests } = mockRegistry(t, [
+    Object.assign(new Error('timeout'), { name: 'TimeoutError' }),
+    new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } }),
+    new Response(null, { status: 429, headers: { 'Retry-After': '8' } }),
+    Response.json({ versions: {} }),
+  ]);
+  assert.deepEqual(await registryMetadata('pkg', { install: true }), { versions: {} });
+  assert.deepEqual(delays, [1000, 2000, 8000]);
+  for (const {
+    arguments: [url, options],
+  } of requests.calls) {
+    assert.equal(url, 'https://registry.npmjs.org/pkg');
+    assert.equal(options.headers.Accept, 'application/vnd.npm.install-v1+json');
+  }
+});
+
+test('outages have a hard attempt limit and never look like unpublished packages', async (t) => {
+  const { delays, requests } = mockRegistry(
+    t,
+    [502, 503, 504, 502].map((status) => new Response(null, { status }))
+  );
+  await assert.rejects(registryMetadata('pkg/1.0.0'), /502 pkg\/1\.0\.0/);
+  assert.deepEqual(delays, [1000, 2000, 4000]);
+  assert.equal(requests.callCount(), 4);
+});
+
+test('retry waits fit both the per-read budget and the outer visibility deadline', async (t) => {
+  const { delays } = mockRegistry(t, [
+    new Response(null, { status: 429, headers: { 'Retry-After': '100' } }),
+    new Response(null, { status: 503, headers: { 'Retry-After': 'Thu, 01 Jan 2026 00:00:08 GMT' } }),
+  ]);
+  await assert.rejects(registryMetadata('pkg'), /429 pkg/);
+  await assert.rejects(registryMetadata('pkg', { deadline: Date.now() + 5000 }), /503 pkg/);
+  await assert.rejects(registryMetadata('pkg', { deadline: Date.now() }), /deadline exceeded/);
+  assert.deepEqual(delays, []);
+});
+
+test('only missing versions return null, permanent HTTP and invalid JSON errors fail immediately', async (t) => {
+  const { delays } = mockRegistry(t, [
+    new Response(null, { status: 404 }),
+    new Response(null, { status: 403 }),
+    new Response('invalid'),
+    Response.json(null),
+  ]);
+  assert.equal(await registryMetadata('pkg'), null);
+  await assert.rejects(registryMetadata('pkg'), /403 pkg/);
+  await assert.rejects(registryMetadata('pkg'), SyntaxError);
+  await assert.rejects(registryMetadata('pkg'), /Invalid registry metadata/);
+  assert.deepEqual(delays, []);
+});
 
 test('the math plugin can ship independently and precedes engine on new trains', () => {
   const tag = 'rehype-katex-v1.0.0';
@@ -33,7 +105,12 @@ for (const version of ['3.0.0-rc.1', '3.0.0', '3.8.0', '3.10.0']) {
       mkdirSync(join(root, 'bin'));
       mkdirSync(join(root, 'state'));
       mkdirSync(join(root, 'runner'));
-      for (const script of ['publish-packages.mjs', 'check-release.mjs', 'release-packages.mjs'])
+      for (const script of [
+        'publish-packages.mjs',
+        'check-release.mjs',
+        'release-packages.mjs',
+        'registry-metadata.mjs',
+      ])
         copyFileSync(resolve('scripts', script), join(root, 'scripts', script));
       const rootManifest = JSON.parse(readFileSync('package.json', 'utf8'));
       rootManifest.version = version;
@@ -62,7 +139,7 @@ if (tool === 'npm') {
   name = args[args.indexOf('--filter') + 1].split('/').pop();
   if (process.env.NPM_CONFIG_USERCONFIG) throw Error('bootstrap credential leaked to OIDC subprocess');
 }
-fs.writeFileSync(path.join('state', name), tool);
+fs.writeFileSync(path.join('state', name), tool, { flag: 'wx' });
 `;
       for (const name of ['pnpm', 'npm']) {
         const file = join(root, 'bin', name);
@@ -70,11 +147,25 @@ fs.writeFileSync(path.join('state', name), tool);
         chmodSync(file, 0o755);
       }
       const mock = `import fs from 'node:fs';
+const failures = new Set();
+if (process.env.SIMULATE_OUTAGE) globalThis.setTimeout = fn => queueMicrotask(fn);
 globalThis.fetch = async (url) => {
  const decoded = decodeURIComponent(url).replace('https://registry.npmjs.org/', '');
  const name = decoded.replace('-/package/', '').split('/')[1];
  const pkg = JSON.parse(fs.readFileSync('packages/' + name + '/package.json'));
  const published = fs.existsSync('state/' + name);
+ // Replay the train interruption at engine, then lag during installer and tag verification.
+ if (process.env.SIMULATE_OUTAGE && name === 'engine') {
+   const key = decoded + ':' + published;
+   if (!failures.has(key)) {
+     failures.add(key);
+     return new Response(null, { status: 502 });
+   }
+   if (published && decoded === pkg.name && !failures.has('lag')) {
+     failures.add('lag');
+     return new Response(null, { status: 404 });
+   }
+ }
  const tags = { [pkg.version.includes('-') ? pkg.version.split('-')[1].split('.')[0] : 'latest']: pkg.version };
  if (process.env.SIMULATE_LATEST === name) tags.latest = pkg.version;
  if (decoded.startsWith('-/package/')) return Response.json(tags);
@@ -96,10 +187,11 @@ globalThis.fetch = async (url) => {
         GITHUB_REF: 'refs/tags/v' + version,
       };
       delete env.NPM_CONFIG_USERCONFIG;
+      const outage = version === '3.10.0' ? { SIMULATE_OUTAGE: '1' } : {};
       execFileSync(
         process.execPath,
         ['--import', join(root, 'mock.mjs'), 'scripts/publish-packages.mjs', 'v' + version],
-        { cwd: root, env, stdio: 'pipe', timeout: 15000 }
+        { cwd: root, env: { ...env, ...outage }, stdio: 'pipe', timeout: 15000 }
       );
       assert.equal(readFileSync(join(root, 'state/vue'), 'utf8'), 'npm');
       for (const name of packages.filter((name) => name !== 'vue'))
@@ -160,7 +252,7 @@ globalThis.fetch = async (url) => {
       const recovery = execFileSync(
         process.execPath,
         ['--import', join(root, 'mock.mjs'), 'scripts/publish-packages.mjs', 'v' + version],
-        { cwd: root, env: branchEnv, stdio: 'pipe', timeout: 15000 }
+        { cwd: root, env: { ...branchEnv, ...outage }, stdio: 'pipe', timeout: 15000 }
       ).toString();
       for (const name of packages) assert.match(recovery, new RegExp(`Already published: @ai-markdown/${name}@`));
     } finally {

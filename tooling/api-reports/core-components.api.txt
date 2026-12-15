@@ -417,6 +417,7 @@ interface ImagePreviewHost {
         x: number;
         y: number;
     } | undefined> | undefined;
+    observeOrder?: ((items: readonly ImageGalleryItem[], moved: () => void) => () => void) | undefined;
 }
 interface ImagePreviewOptions {
     closeDuration?: number | (() => number) | undefined;
@@ -475,6 +476,7 @@ export declare function createImagePreviewController(host: ImagePreviewHost, pub
     key(key: string): boolean;
     dispose(): void;
 };
+export declare function observeImageOrder(items: readonly ImageGalleryItem[], moved: () => void): () => void;
 interface SvgRendererModule<Options extends object = {
     idPrefix?: string;
     limit?: number;
