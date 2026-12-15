@@ -2,6 +2,7 @@ import type { PhrasingContent, Root } from 'mdast';
 import { defaultHandlers, type Attention, type Handle, type Info, type State } from 'mdast-util-to-markdown';
 
 type Parse = (source: string) => Root;
+type Check = (nodes: PhrasingContent[], value: string) => boolean;
 type Container = State['containerPhrasing'];
 type InlineParent = Parameters<Container>[0];
 
@@ -11,6 +12,7 @@ function sameContent(expected: PhrasingContent[], actual: PhrasingContent[]): bo
     expected.every((node, index) => {
       const other = actual[index];
       if (node.type !== other.type) return false;
+      if ('identifier' in node && (!('identifier' in other) || node.identifier !== other.identifier)) return false;
       if ('value' in node && (!('value' in other) || node.value !== other.value)) return false;
       if (
         'url' in node &&
@@ -57,7 +59,14 @@ function remember(
             result.sizes[0] === size &&
             (options === '*_' || options === '_*')
           ) {
-            spellings.set(node, options[0].repeat(size));
+            // At ==*word the star can close an earlier star across the
+            // highlight. Keep the host's choices, but prefer the stricter
+            // underscore for a run nested inside another of the same kind.
+            const outer = context.stack.indexOf(result.construct);
+            const nested = outer >= 0 && context.stack.lastIndexOf('highlight') > outer;
+            const first = nested ? '_' : options[0];
+            spellings.set(node, first.repeat(size));
+            if (first !== options[0]) return { ...result, markers: ['_', '*'] };
           }
           return result;
         };
@@ -72,7 +81,7 @@ function remember(
 
 // A character reference can restore flanking when a required escape
 // turns an adjacent word boundary into punctuation (e.g. word**\=x**).
-// Only consider plain text outside an emphasis or strong run.
+// Only ever encode a character from a text node.
 function reference(char: string): string {
   // Match the code point separately: a property class immediately before
   // $ can skip astral characters on Node 26.
@@ -80,75 +89,116 @@ function reference(char: string): string {
   return '&#x' + char.codePointAt(0)!.toString(16).toUpperCase() + ';';
 }
 
-function attention(node: PhrasingContent | undefined): boolean {
-  return node?.type === 'emphasis' || node?.type === 'strong';
-}
-
-// Eight binary choices give 256 assignments. Above 256 characters
-// per assignment, spend the same character budget on fewer retries.
-// Always allow the four combinations of a simple inner/outer pair.
-const maxChoices = 8;
+// Keep the maximum number of parser calls fixed as nesting increases.
+// Spend less of it on long fragments, with enough room to vary both
+// markers of a simple inner/outer pair.
+const maxChoices = 10;
+const maxAttempts = 768;
 const shortSpan = 256;
-const characterBudget = shortSpan * 2 ** maxChoices;
+const characterBudget = 65536;
 
 // Try inner substitutions first. A long document with many independent
 // highlights should not cause exponential work.
-function spell(nodes: PhrasingContent[], spellings: Spellings, parse: Parse): string | undefined {
+function spell(nodes: PhrasingContent[], spellings: Spellings, check: Check): string | undefined {
   const parts: (string | number)[] = [];
   const markers: string[] = [];
   const literal = new Map<number, string>();
   const encoded = new Map<number, string>();
-  function compile(node: PhrasingContent, index: number, siblings: PhrasingContent[]): void {
-    if (node.type === 'mark' || node.type === 'emphasis' || node.type === 'strong') {
-      const id = node.type === 'mark' ? '==' : markers.length;
-      if (node.type !== 'mark') markers.push(spellings.get(node)!);
-      parts.push(id);
-      node.children.forEach(compile);
-      parts.push(id);
-    } else {
-      const value = spellings.get(node)!;
-      if (node.type === 'text') {
-        const plain = value.replace(/\\([*_])/g, '$1');
-        if (plain !== value) literal.set(parts.length, plain);
-        let edge = value;
-        if (attention(siblings[index - 1])) edge = edge.replace(/^./u, reference);
-        if (attention(siblings[index + 1])) edge = edge.replace(/.$/u, reference);
-        if (edge !== value) encoded.set(parts.length, edge);
+  let lastText = -1;
+  // A repeated subtree can have dozens of markers but just two or
+  // three distinct nesting paths. Beyond the independent-choice budget,
+  // try changing equivalent runs together.
+  const groups = new Map<string, number>();
+  const groupOf: number[] = [];
+  function compile(children: PhrasingContent[], path: string): void {
+    for (const node of children) {
+      if (node.type === 'mark' || node.type === 'emphasis' || node.type === 'strong') {
+        const key = path + '/' + node.type;
+        const id = node.type === 'mark' ? '==' : markers.length;
+        if (node.type !== 'mark') {
+          markers.push(spellings.get(node)!);
+          if (!groups.has(key)) groups.set(key, groups.size);
+          groupOf.push(groups.get(key)!);
+        }
+        parts.push(id);
+        compile(node.children, key);
+        parts.push(id);
+      } else {
+        const value = spellings.get(node)!;
+        if (node.type === 'text') {
+          const plain = value.replace(/\\([*_])/g, '$1');
+          if (plain !== value) literal.set(parts.length, plain);
+          // An escaped '=' after a delimiter changes its flanking.
+          // The affected text can be on the other side of several
+          // opening or closing sequences. Never cross a non-text leaf.
+          if (lastText >= 0 && lastText < parts.length - 1 && value.startsWith('\\=')) {
+            const previous = parts[lastText] as string;
+            const edge = previous.replace(/.$/u, reference);
+            if (edge !== previous) encoded.set(lastText, edge);
+          }
+          lastText = parts.length;
+        } else {
+          lastText = -1;
+        }
+        parts.push(value);
       }
-      parts.push(value);
     }
   }
-  nodes.forEach(compile);
+  compile(nodes, '');
+  const grouped = markers.length > maxChoices;
+  const choices = grouped ? groups.size : markers.length;
   // Bound both parser calls and the amount of text retried per spelling.
   const budget = Math.max(4, Math.floor(characterBudget / parts.join('').length));
-  const limit = Math.min(budget, 2 ** Math.min(markers.length, maxChoices));
-  for (const variant of [undefined, literal, encoded]) {
+  const limit = Math.min(budget, 2 ** Math.min(choices, maxChoices));
+  const variants = [undefined, literal, encoded];
+  if (literal.size && encoded.size) variants.push(new Map([...literal, ...encoded]));
+  let attempts = 0;
+  for (const variant of variants) {
     if (variant?.size === 0) continue;
     for (let mask = 0; mask < limit; mask++) {
       const chosen = markers.map((marker, index) => {
-        const bit = markers.length - 1 - index;
+        const bit = choices - 1 - (grouped ? groupOf[index] : index);
         const flip = bit < maxChoices && (mask & (1 << bit)) !== 0;
         return flip ? (marker[0] === '_' ? '*' : '_').repeat(marker.length) : marker;
       });
       const candidate = parts
         .map((part, i) => (typeof part === 'number' ? chosen[part] : (variant?.get(i) ?? part)))
         .join('');
-      if (matches(parse, nodes, candidate)) return candidate;
+      if (check(nodes, candidate)) return candidate;
+      if (++attempts >= maxAttempts) return;
     }
   }
 }
 
-function matches(parse: Parse, children: PhrasingContent[], value: string): boolean {
-  let tree: Root;
-  try {
-    tree = parse(value);
-  } catch {
-    // An extension can reject a tentative spelling. Never let a failed
-    // validation prevent serialization of an otherwise supported tree.
-    return false;
+// References need their definitions, and GFM unescapes code pipes only
+// in cells. Recreate that parser context without serializing the rest of
+// the document or replaying the original Markdown.
+function checker(children: PhrasingContent[], cell: boolean, parse: Parse): Check {
+  const definitions = new Set<string>();
+  function collect(node: PhrasingContent): void {
+    if ('identifier' in node) {
+      const prefix = node.type === 'footnoteReference' ? '^' : '';
+      definitions.add('[' + prefix + node.identifier + ']: x');
+    }
+    if ('children' in node) node.children.forEach(collect);
   }
-  const block = tree.children[0];
-  return tree.children.length === 1 && block.type === 'paragraph' && sameContent(children, block.children);
+  children.forEach(collect);
+  const suffix = definitions.size ? '\n\n' + [...definitions].join('\n\n') : '';
+  return (expected, value) => {
+    let tree: Root;
+    try {
+      tree = parse((cell ? '| ' + value + ' |\n| - |' : value) + suffix);
+    } catch {
+      // An extension can reject a tentative spelling.
+      return false;
+    }
+    const block = tree.children[0];
+    if (tree.children.length !== 1 + definitions.size) return false;
+    if (!cell) return block.type === 'paragraph' && sameContent(expected, block.children);
+    if (block.type !== 'table' || block.children.length !== 1) return false;
+    const row = block.children[0];
+    return row.children.length === 1 && sameContent(expected, row.children[0].children);
+  };
 }
 
 // CommonMark's writer does not know which punctuation micromark treats as
@@ -170,19 +220,23 @@ function serialize(parent: InlineParent, info: Info, state: State, write: Contai
         types.add(node.type);
         runs.push(node);
         return node.children.every(supported);
-      case 'text':
-      case 'inlineCode':
+      case 'linkReference':
+      case 'footnoteReference':
+      case 'imageReference':
       case 'link':
       case 'delete':
-      case 'html':
       case 'image':
       case 'break':
-        if ((state.handlers[node.type] as Handler | undefined)?.attention) return false;
-        types.add(node.type);
-        return true;
+        break;
       default:
-        return false;
+        // Text and literal extensions (including inline code and math)
+        // keep the spelling emitted by their installed handler.
+        if (!('value' in node)) return false;
     }
+    const handler = state.handlers[node.type] as Handler | undefined;
+    if (!handler || handler.attention) return false;
+    types.add(node.type);
+    return true;
   }
   const render = () => write.call(state, parent, info);
   if (!children.every(supported) || !highlighted || !runs.length) return render();
@@ -190,22 +244,27 @@ function serialize(parent: InlineParent, info: Info, state: State, write: Contai
   const ordinary = remember(types, state, spellings, render);
   // A custom attention handler can forbid one of the two markers.
   if (runs.some((node) => !spellings.has(node))) return ordinary;
-  if (matches(parse, children, ordinary)) return ordinary;
+  const cell = parent.type === 'tableCell';
+  const check = checker(children, cell, parse);
+  if (check(children, ordinary)) return ordinary;
 
   // Solve independent spans separately in long paragraphs. Keep the
   // intervening text verbatim and check the assembled result: punctuation
   // between spans can change which runs pair.
-  if (runs.length > maxChoices || ordinary.length > shortSpan) {
+  if (children.length > 1 && (runs.length > maxChoices || ordinary.length > shortSpan)) {
     let result = '';
     for (const child of children) {
+      // Avoid reparsing every reference in the paragraph for every span.
       const fragment =
-        child.type === 'mark' || attention(child) ? spell([child], spellings, parse) : spellings.get(child);
+        child.type === 'mark' || child.type === 'emphasis' || child.type === 'strong'
+          ? spell([child], spellings, checker([child], cell, parse))
+          : spellings.get(child);
       if (fragment === undefined) return ordinary;
       result += fragment;
     }
-    return matches(parse, children, result) ? result : ordinary;
+    return check(children, result) ? result : ordinary;
   }
-  return spell(children, spellings, parse) ?? ordinary;
+  return spell(children, spellings, check) ?? ordinary;
 }
 
 // Scope the hook to this invocation. The root also covers phrasing in

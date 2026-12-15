@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { defaultHandlers, toMarkdown, type Options } from 'mdast-util-to-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
 import remarkParse from 'remark-parse';
 import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
@@ -146,6 +147,72 @@ describe('mark serialization', () => {
           expect(structure(md.parse(raw))).toBe(structure(tree));
         }
       }
+    }
+  });
+
+  test.each([
+    ['link', '[entry][a]\n\n[a]: /item'],
+    ['image', '![x][a]\n\n[a]: /img'],
+    ['footnote', '[^note]\n\n[^note]: body'],
+    ['math', '$a=b$'],
+  ])('preserves mixed runs next to %s syntax', (_, neighbor) => {
+    const md = unified()
+      .use(remarkParse)
+      .use(remarkGfm)
+      .use(remarkMath)
+      .use(remarkMarkHighlight)
+      .use(remarkStringify, { emphasis: '_' });
+    roundTrip(md, '___==***a**e*==___ and ' + neighbor);
+    const [inline, definition] = neighbor.split('\n\n');
+    roundTrip(md, '_==*x* ' + inline + '==_' + (definition ? '\n\n' + definition : ''));
+  });
+
+  test('validates escaped code pipes in the context of a table cell', () => {
+    const md = unified().use(remarkParse).use(remarkGfm).use(remarkMarkHighlight).use(remarkStringify);
+    roundTrip(md, '| a |\n| - |\n| _==*x*==_ and `a\\|b` |');
+  });
+
+  test('repeated nested runs vary together without exhausting the search budget', () => {
+    const md = processor({ strong: '_' });
+    const run = Array(12).fill('**_x_**').join(' ');
+    const tree = md.parse('*==' + run + '==*');
+    const parser = md.parser!;
+    let parses = 0;
+    md.parser = (value, file) => {
+      parses++;
+      return parser(value, file);
+    };
+    const output = md.stringify(tree);
+    expect(structure(md.parse(output))).toBe(structure(tree));
+    expect(parses).toBeLessThan(16);
+    roundTrip(md, '_==' + Array(12).fill('*x*').join(' ') + '==_');
+    roundTrip(md, '_' + Array(12).fill('==*x*==').join(' ') + '_');
+  });
+
+  test('does not lose a later highlight when earlier delimiter runs were parsed as text', () => {
+    const md = unified().use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkMarkHighlight).use(remarkStringify);
+    for (const prefix of [
+      '*a==___test中___*a*==*',
+      '**a*==__a___***a*test中 a**_中 a==_i_*',
+      '__*$x$==~~s~~__atest x __*a*==__a__*__',
+      '_**__a__==*a***!test中 a**==~~s~~**_',
+    ]) {
+      const output = roundTrip(md, prefix + ' _==*x*==_');
+      expect(output).toContain('\\=');
+      expect(roundTrip(md, output)).toBe(output);
+    }
+  });
+
+  test('recovers distinct runs inside and outside the same highlight without source offsets', () => {
+    const md = processor();
+    for (const source of [
+      '___)**_*e*==a __***a**testa=b*__**a**==_***e*___',
+      '***_i_**_i_==中**_test,_**!==**a******a*****',
+    ]) {
+      const tree = JSON.parse(structure(md.parse(source)));
+      expect(structure(tree)).toContain('"type":"mark"');
+      const output = toMarkdown(tree, { extensions: [markHighlightToMarkdown] });
+      expect(structure(md.parse(output))).toBe(structure(tree));
     }
   });
 
