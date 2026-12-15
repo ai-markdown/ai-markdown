@@ -937,10 +937,9 @@ const nonType6QuotedGtArb = fc.oneof(
  * unknown element to both grammars: not a CommonMark type-6 name (so alone
  * on a line it is a type-7 block that ends at the blank line, and inline it
  * is paragraph text), and not special, raw-text or void to parse5. A guard
- * keyed on `startsWith` or on `\b` misreads them — `\b` matches before `-`,
- * so `<td-cell>` is `<td` + boundary to `TABLE_PART_TAG_RE`. Sanitize strips
- * the unknown element and hoists its children, so a divergence surfaces as
- * a structure change around the name rather than as the tag itself.
+ * using `startsWith` or `\b` would mistake `<td-cell>` for a table cell
+ * because `\b` matches before `-`. Sanitization strips the unknown element
+ * and hoists its children, so a divergence shows up in the surrounding tree.
  *
  * The self-closing forms are the poisoning side: HTML ignores the `/` on a
  * non-void element, so `<images/>` alone on a line stays OPEN and swallows

@@ -286,6 +286,28 @@ describe('StreamingLanguageDetector follows one growing text', () => {
 });
 
 describe('DetectionCache', () => {
+  it('keeps at most 500 results by default', () => {
+    const cache = new DetectionCache();
+    for (let i = 0; i < 501; i++) cache.detect(`const answer = ${i}`);
+    expect(cache.size).toBe(500);
+  });
+
+  it('detects every call without storing results when the limit is zero', () => {
+    const cache = new DetectionCache(0);
+    const code = 'package main\n\nfunc main() {}\n';
+    expect(cache.detect(code).language).toBe('go');
+    expect(cache.detect(code).language).toBe('go');
+    expect(detections).toHaveBeenCalledTimes(2);
+    expect(cache.size).toBe(0);
+  });
+
+  it.each([-1, 1.5, NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER + 1])(
+    'rejects an invalid limit of %s',
+    (limit) => {
+      expect(() => new DetectionCache(limit)).toThrow(RangeError);
+    }
+  );
+
   it('detects the same code only once', () => {
     const cache = new DetectionCache();
     const code = 'package main\n\nfunc main() {}\n';

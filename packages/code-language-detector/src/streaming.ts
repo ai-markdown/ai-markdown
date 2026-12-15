@@ -272,19 +272,22 @@ export class StreamingLanguageDetector {
 }
 
 /**
- * A result cache shared across components and renders. React re-renders and
- * virtualized lists scrolling back ask about the same code over and over; this
- * layer makes sure the same content is detected only once.
- *
- * Least-recently-used eviction; entries are keyed by a content hash, so large
- * code strings are not retained.
+ * Share recent detection results across components and renders. The cache
+ * evicts the least recently used entry first and stores content hashes to
+ * avoid retaining large code strings.
  */
 export class DetectionCache {
   #map = new Map<string, LanguageDetectionResult>();
   #limit: number;
 
-  /** @param limit Maximum number of cached results. Default `500`. */
+  /**
+   * @param limit Maximum number of cached results. Defaults to `500`. Use `0` to disable caching.
+   * @throws RangeError if the limit is not a non-negative safe integer.
+   */
   constructor(limit = 500) {
+    if (!Number.isSafeInteger(limit) || limit < 0) {
+      throw new RangeError('DetectionCache limit must be a non-negative safe integer');
+    }
     this.#limit = limit;
   }
 
@@ -293,8 +296,10 @@ export class DetectionCache {
     return this.#map.size;
   }
 
-  /** Same as `detectLanguage`, but returns the cached result object for content it has seen. */
+  /** Runs `detectLanguage` unless the result is still in the cache. */
   detect(code: string): LanguageDetectionResult {
+    if (this.#limit === 0) return detectLanguage(code);
+
     const key = hashCode(code);
     const hit = this.#map.get(key);
     if (hit) {
