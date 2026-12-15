@@ -1,3 +1,4 @@
+import { defineBehaviors } from '../../src';
 import { ThemedMarkdown } from '../_shared/themed';
 import { ComparisonPanel } from '@ai-markdown/storybook-kit/vue/layouts';
 import { h, ref } from 'vue';
@@ -6,6 +7,9 @@ import { expect, userEvent, within, waitFor } from 'storybook/test';
 
 import { REFERENCE_SCENARIO } from '@ai-markdown/storybook-kit/common/scenarios';
 import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
+
+const hideOrphans = defineBehaviors({ preserveOrphanReferences: false });
+
 const meta: Meta = {
   title: 'Customization/Orphan References',
   tags: ['autodocs'],
@@ -13,7 +17,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          'An orphan footnote definition has no reader yet. preserveOrphanReferences determines whether its footer remains visible. A standalone Vue renderer defaults to false; inside AIMarkdownDocuments the wrapper prop of the same name (default true) wins over each chunk prop, as in React. Compare both policies on identical standalone renderers, then add the missing citation. The fixture is deliberately split to model an unfinished document.',
+          'Both adapters show uncited footnotes by default. Compare the default with preserveOrphanReferences set to false, then add and remove a citation. Inside AIMarkdownDocuments, the wrapper sets the policy for every chunk.',
       },
     },
   },
@@ -40,12 +44,14 @@ export const PausedStreamComparison: StoryObj = {
             [true, false].map((preserveOrphanReferences) =>
               h(
                 ComparisonPanel,
-                { label: preserveOrphanReferences ? 'Preserve orphan definitions' : 'Hide orphan definitions' },
+                {
+                  label: preserveOrphanReferences ? 'Preserve orphan definitions (default)' : 'Hide orphan definitions',
+                },
                 {
                   default: () =>
                     h(ThemedMarkdown, {
                       content: `${REFERENCE_SCENARIO.definition}${cited.value ? '\n\n' + REFERENCE_SCENARIO.reader : ''}`,
-                      preserveOrphanReferences,
+                      ...(preserveOrphanReferences ? {} : hideOrphans),
                       'data-preserve': String(preserveOrphanReferences),
                     }),
                 }

@@ -52,16 +52,16 @@ React 是信息架构的参考基准。其目录划分了使用章节（Basics�
 | Documents/Cross-Chunk Coordination  | 迟到定义、重复脚注出现与有效反向链接                     |
 | Documents/Definition Lifecycle      | 定义更新、移除、恢复与文档隔离                           |
 
-共享的章节名称并不意味着适配器 API 完全相同。Vue 通过 props/作用域插槽接收元素上下文。两个适配器的 `preserveOrphanReferences` 默认都为 `true`，容器的设置优先于分块自身的设置。平滑轮流呈现顺序即注册顺序，而 `documentIndex` 用于决定引用顺序。排空未完成的平滑流时，会暂留其最后一个推测性字素，直到后续追加内容或生产端完成信号对其进行确认。
+两个适配器使用相同的配置项名称。Vue 通过组件 props 和作用域插槽传递元素上下文，React 则使用组件 props。两端默认保留未引用的脚注。使用 `AIMarkdownDocuments` 时，容器的 `preserveOrphanReferences` 设置对所有分块生效。平滑轮流呈现顺序即注册顺序，而 `documentIndex` 用于决定引用顺序。排空未完成的平滑流时，会暂留其最后一个推测性字素，直到后续追加内容或生产端完成信号对其进行确认。
 
-其余的 React 章节承担明确的框架或验证职责：
+下表列出了其余 React 章节在 Vue 中对应的示例和 API。
 
-| React 章节                                                 | Vue 对应边界                                                                                                                                                                                                                                                                                  |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Customization/Extending/Contexts & Hooks; Define Factories | Vue 用同名组合式函数（`useAIMarkdownTheme`、`useAIMarkdownState`、`useAIMarkdownMetadata`）读取主题、流式状态和元数据，示例在 Custom Components、Metadata 和 Theming 下；平滑组合式函数位于 Smooth Streaming 下。React 的 behaviors Hook、叠加式 Provider 与定义工厂函数不是 Vue 的导出内容。 |
-| Integrations/Mantine（包括其 QA 章节）                     | 仅限 React 的集成。不隐含提供任何 Vue UI 库相关包。                                                                                                                                                                                                                                           |
-| Performance Lab/Streaming Comparisons; Cross-Chunk Stress  | React 性能分析工具保留在 React 中。Vue 保留 Performance Lab/DOM Update 用于测量显式 DOM 提交耗时。                                                                                                                                                                                            |
-| QA（增量解析、光标、轮流呈现、状态隔离及其他回归用例）     | Vue 保留自身相关的回归用例与浏览器生命周期套件。共享的 engine 正确性由 engine 测试保证；单纯照搬 React 专用的检测工具并不能为 Vue 提供等价的覆盖。                                                                                                                                            |
+| React 章节                                                 | Vue 对应边界                                                                                                                                                                                                                                                                          |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Customization/Extending/Contexts & Hooks; Define Factories | Vue 在 Custom Components、Metadata 和 Theming 章节演示如何读取上下文，在 Orphan References 中使用 `defineBehaviors`。两端都提供 `useAIMarkdownBehaviors`、状态与行为 Provider 以及三个配置工厂，详见 [Vue 共享配置](../reference/vue.md#application-state-and-shared-configuration)。 |
+| Integrations/Mantine（包括其 QA 章节）                     | 仅限 React 的集成。不隐含提供任何 Vue UI 库相关包。                                                                                                                                                                                                                                   |
+| Performance Lab/Streaming Comparisons; Cross-Chunk Stress  | React 性能分析工具保留在 React 中。Vue 保留 Performance Lab/DOM Update 用于测量显式 DOM 提交耗时。                                                                                                                                                                                    |
+| QA（增量解析、光标、轮流呈现、状态隔离及其他回归用例）     | Vue 保留自身相关的回归用例与浏览器生命周期套件。共享的 engine 正确性由 engine 测试保证；单纯照搬 React 专用的检测工具并不能为 Vue 提供等价的覆盖。                                                                                                                                    |
 
 每个 Vue 使用章节均配有 Docs 说明。Controls 用于编辑有用的 props；按钮用于触发挂载后的生命周期转换。静态验收检查要求两个索引中均包含表中列出的共享章节标题，因此偶发的目录结构偏离会导致验证失败。
 

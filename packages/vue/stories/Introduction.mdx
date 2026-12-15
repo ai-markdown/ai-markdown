@@ -37,16 +37,19 @@ defineProps<{ content: string; streaming: boolean }>();
 </template>
 ```
 
-## Shared chapters, framework-specific APIs
+## Shared configuration and Vue integration
 
-The same chapter name describes the same task, not identical prop names. Vue
-passes element context through component props and scoped slots and reads theme,
-streaming state and metadata through composables; React reads them through context hooks
-and also has definition factories. A standalone Vue renderer hides
-unreferenced definitions by default; under `AIMarkdownDocuments` the wrapper's
-`preserveOrphanReferences` (default `true`) wins over each chunk's prop, as in React.
+Both adapters export `defineTheme`, `defineBehaviors` and `definePipeline`.
+The Theming chapter shows how to set font sizes, color schemes, design tokens
+and the `Typography` and `ExtraStyles` components.
 
-The Theming chapter covers font sizes, color schemes, design tokens and the `Typography` and `ExtraStyles` component props. Descendants can read theme, streaming state and metadata with setup composables. Mantine widgets and React render profiling are in the React catalog.
+Vue passes element context through component props and scoped slots. In setup,
+use composables to read the theme, streaming state, behaviors and metadata.
+The React catalog covers Mantine widgets and React render profiling.
+
+Both adapters preserve uncited footnotes by default. Set
+`preserveOrphanReferences` to `false` to hide them. Inside `AIMarkdownDocuments`,
+the wrapper controls this setting for every chunk.
 
 Read the [Vue API reference](https://ai-markdown.github.io/docs/vue/)
 for API details and the [catalog guide](https://ai-markdown.github.io/docs/guides/storybook/)
