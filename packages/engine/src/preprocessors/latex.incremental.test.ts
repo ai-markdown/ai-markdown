@@ -33,6 +33,37 @@ function replaySized(doc: string, size: number): void {
 }
 
 describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => {
+  test.each(['\n', '\r\n'])('a literal $$ in a formula cannot swallow prose before indented code (%j)', (nl) => {
+    for (const body of ['\\verb+$$+', '\\verb*|a $$ <b> $x$ |', '    $$', 'x % $$']) {
+      const first = ['a'.repeat(512), '', '$$', body, 'y', '$$', '', 'KEEP', '', '    $$', ''].join(nl);
+      const chunks = [first, '    print(', '1)' + nl, '    $z$' + nl, nl, 'end'];
+      for (const options of [{}, { freezeThreshold: 0, backoff: false }]) {
+        const stream = createIncrementalLatexPreprocessor(options);
+        let source = '';
+        for (const chunk of chunks) {
+          source += chunk;
+          expect(preprocessLaTeX(source)).toBe(source);
+          expect(stream(source)).toBe(source);
+        }
+      }
+      replaySized(chunks.join('').slice(512), 1);
+    }
+  });
+
+  test('a code marker cannot close a preceding flow or change a frozen paragraph', () => {
+    const prefix = 'intro $x$.\n\n'.repeat(45);
+    for (const text of ['    $$\n', '    $$ \n\n', '\t$$\r\n']) {
+      replay([prefix + '$$\nX$$\n$$\n\nKEEP\n\n', text, '    code\n', 'after']);
+      replay([prefix, text, 'x+y\n', '$$\n', 'after']);
+    }
+  });
+
+  test('an apparent fence and the following code marker have independent boundaries', () => {
+    const doc = '   $x$\r\n    ~~~\n\n    $$\ny\n$$\n';
+    replaySized(doc, 1);
+    expect(preprocessLaTeX(doc)).toBe('   $$x$$\r\n    ~~~\n\n    $$\ny\n$$\n');
+  });
+
   test('B1: latent multi-line html tag — `>` arriving later protects a $ before the cut', () => {
     // The tag's attribute spans lines; before `>` arrives the `$5` is
     // currency-escaped, after it arrives the whole tag region is protected

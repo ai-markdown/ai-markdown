@@ -85,6 +85,7 @@
     "devlop": "^1.1.0",
     "html-url-attributes": "^3.0.1",
     "mdast-util-to-hast": "^13.2.2",
+    "micromark": "^4.0.2",
     "micromark-util-html-tag-name": "^2.0.1",
     "micromark-util-normalize-identifier": "^2.0.1",
     "micromark-util-sanitize-uri": "^2.0.1",

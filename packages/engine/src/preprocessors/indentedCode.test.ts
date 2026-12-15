@@ -1,0 +1,75 @@
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import remarkParse from 'remark-parse';
+import { unified } from 'unified';
+import { visit } from 'unist-util-visit';
+import { expect, test, vi } from 'vitest';
+import { indentedCodeRanges, type IndentCache } from './indentedCode';
+import { createIncrementalLatexPreprocessor, preprocessLaTeX } from './latex';
+
+// Count input reaching the block parser. Timing thresholds depend on the
+// machine and would miss a prefix replay on a sufficiently fast runner.
+const meter = vi.hoisted(() => ({ bytes: 0 }));
+vi.mock(import('micromark'), async (original) => {
+  const api = await original();
+  return {
+    ...api,
+    preprocess() {
+      const feed = api.preprocess();
+      return (...args: Parameters<typeof feed>) => {
+        meter.bytes += args[0].length;
+        return feed(...args);
+      };
+    },
+  };
+});
+
+const reference = unified().use(remarkParse).use(remarkGfm).use(remarkMath, { singleDollarTextMath: false });
+
+test.each([
+  'intro\n    $x$\n\n    $y$\n\n    $z$',
+  '>\r\n    \\[x\\]\r\n    $y$\r\n',
+  '>     $x$\n    $y$\n\n>     $z$',
+  '>     $x$\n>\n>     $y$\n',
+  '- item\n    - child\n\n        $x$\n\n            $y$',
+  '-     - $x$\n- -     $y$\n',
+  '1.     $x$\r\n2.     $y$\r\n',
+  '- a\n  - b\n\n    $x$\n\n        $y$',
+  '> ~~~txt\n>     $x$\n> ~~~\n\n    $y$',
+  '$$\n    $$\nx\n$$\n\n    $$\n    code',
+  '| x |\n| - |\n    $y$\n',
+  '[^n]: intro\n\n        $x$\n\n    $y$',
+  'a\n\n  \t$x$\t😀\n    \uFEFF$y$\n',
+])('matches remark block positions for complete and partial appends: %j', (source) => {
+  const cache: IndentCache = {};
+  for (let end = 1; end <= source.length; end++) {
+    const prefix = source.slice(0, end);
+    const actual = indentedCodeRanges(prefix, '', cache) ?? [];
+    expect(actual).toEqual(indentedCodeRanges(prefix, '') ?? []);
+  }
+  const expected: { start: number; end: number }[] = [];
+  visit(reference.parse(source), 'code', ({ position }) => {
+    const start = position!.start.offset!;
+    if (/[ \t]/.test(source[start])) expected.push({ start, end: position!.end.offset! });
+  });
+  expect(indentedCodeRanges(source, '', cache) ?? []).toEqual(expected);
+});
+
+test.each([
+  ['~~~js\n', '    const a = 1;\n', 1200],
+  ['- intro\n', '    - price $n$\n', 400],
+  ['', '    print("$n$")\n', 400],
+] as const)('feeds each complete line to the block parser once after %j', (head, line, count) => {
+  const stream = createIncrementalLatexPreprocessor();
+  let source = 'Formula $x$\n\n' + head;
+  meter.bytes = 0;
+  stream(source);
+  for (let n = 0; n < count; n++) {
+    source += line;
+    stream(source);
+  }
+  expect(meter.bytes).toBe(source.length);
+  expect(stream(source)).toBe(preprocessLaTeX(source));
+  // An edit discards all block/container state.
+  expect(stream('text\n    $x$')).toBe('text\n    $$x$$');
+});

@@ -2,6 +2,14 @@ import { describe, expect, test } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import AIMarkdown from '.';
 
+test('renders the formula, following prose and indented code on a fresh server render', () => {
+  const content = '$$\n\\verb+$$+\n$$\n\nKEEP\n\n    $$\n    print(1)\n';
+  const html = renderToString(<AIMarkdown content={content} />);
+  expect(html).toContain('katex-display');
+  expect(html).toContain('KEEP');
+  expect(html).toContain('$$\nprint(1)');
+});
+
 describe('AIMarkdown fontSize normalization', () => {
   // Regression: the old truthiness check `fontSize ? ...` treated the literal
   // `0` as "missing" and resolved to the rem default instead of `'0px'`. The
