@@ -4,8 +4,9 @@ import remarkMath from 'remark-math';
 import { unified } from 'unified';
 
 // Loose prefilter, not a Markdown recognizer. A tab can supply up to four
-// columns. Indentation can also follow a container marker or definition.
-const possibleIndent = /(?:^|[\r\n>+*.):-])(?: {4}| {0,3}\t)[ \t]*(?=[^ \t\r\n])/;
+// columns. A blank continuation after a frozen code line also qualifies.
+// Indentation can follow a container marker or definition.
+const possibleIndent = /(?:^|[\r\n>+*.):-])(?: {4}| {0,3}\t)/;
 const syntax = unified().use(remarkGfm).use(remarkMath, { singleDollarTextMath: false });
 
 interface Range {
@@ -68,14 +69,19 @@ function createScanner() {
     flow.defineSkip(token.start);
     flow.write(doc.sliceStream({ start: delivered ?? token.start, end: to }));
     delivered = complete ? undefined : to;
-    if (!ink) return;
     // A lazy continuation can close its previous container and start
     // and finish an indented block all on this line. Look for an actual
     // codeIndented token as well as a still-open construct.
     let opens = false;
+    let continues = ink;
     for (let i = flow.events.length - 1; i >= 0; i--) {
-      const t = flow.events[i][1];
+      const [event, t] = flow.events[i];
       if (t.start.offset < start) break;
+      // A blank line with a full four-column prefix is part of the
+      // code even when no more code follows. The tokenizer has already
+      // accounted for list/quote prefixes and the current tab stop.
+      if (!continues && event === 'exit' && t.type === 'linePrefix' && flow.sliceSerialize(t, true).length >= 4)
+        continues = true;
       if (t.type === 'codeIndented') {
         opens = true;
         break;
@@ -83,7 +89,7 @@ function createScanner() {
     }
     const previous = blocks.at(-1);
     if (opens && previous?.start !== start) blocks.push({ start, end });
-    else if (previous && (opens || flow.currentConstruct?.name === 'codeIndented')) previous.end = end;
+    else if (previous && (opens || (continues && flow.currentConstruct?.name === 'codeIndented'))) previous.end = end;
   }
 
   const endings = /\r\n?|\n/g;
@@ -114,8 +120,8 @@ function createScanner() {
 }
 
 /**
- * The first nonblank character of the flow is enough to decide whether
- * the line belongs to code. A freeze probe may request a shorter prefix
+ * A partial container marker can remain undecided until a non-marker
+ * character or a line ending arrives. A freeze probe may request a shorter prefix
  * of the same source. Clip the cached ranges without rewinding the parser.
  */
 export function indentedCodeRanges(slice: string, preceding: string, cache?: IndentCache) {

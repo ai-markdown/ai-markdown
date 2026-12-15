@@ -40,6 +40,10 @@ test.each([
   '| x |\n| - |\n    $y$\n',
   '[^n]: intro\n\n        $x$\n\n    $y$',
   'a\n\n  \t$x$\t😀\n    \uFEFF$y$\n',
+  '    foo\n  \n   \n    \n$$\nx\n',
+  '>     foo\n>     \n>    \n\n$$\n',
+  '-     foo\n      \n    \n\n$$\n',
+  '    foo\r\n  \t\n$$\n',
 ])('matches remark block positions for complete and partial appends: %j', (source) => {
   const cache: IndentCache = {};
   for (let end = 1; end <= source.length; end++) {
@@ -53,6 +57,42 @@ test.each([
     if (/[ \t]/.test(source[start])) expected.push({ start, end: position!.end.offset! });
   });
   expect(indentedCodeRanges(source, '', cache) ?? []).toEqual(expected);
+});
+
+test('a pending list marker settles before a following math delimiter needs classification', () => {
+  const head = 'Math $x$.\n\n-     -';
+  const normalized = 'Math $$x$$.\n\n-     -';
+  for (const [suffix, expected] of [
+    [' $x$', ' $x$'],
+    ['\r\n\r\n$x$', '\r\n\r\n$$x$$'],
+  ]) {
+    const stream = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+    expect(stream(head)).toBe(normalized);
+    let input = head;
+    for (const char of suffix) {
+      input += char;
+      expect(stream(input)).toBe(preprocessLaTeX(input));
+    }
+    expect(stream(input)).toBe(normalized + expected);
+  }
+});
+
+test.each(['\n', '\r\n'])('truncating an open formula preserves whitespace that belongs to code (%j)', (nl) => {
+  const head = 'Math $x$.' + nl.repeat(2);
+  const normalized = 'Math $$x$$.' + nl.repeat(2);
+  for (const line of ['    ', '  \t', '\t', '     ']) {
+    const code = '    foo' + nl + line;
+    const tail = nl + '$$' + nl + 'x';
+    const stream = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+    let input = head;
+    stream(input);
+    for (const part of [...code, ...tail, nl, '$$', nl, 'after']) {
+      input += part;
+      expect(stream(input)).toBe(preprocessLaTeX(input));
+    }
+    expect(preprocessLaTeX(head + code + tail)).toBe(normalized + code);
+    expect(stream(input)).toBe(normalized + code + tail + nl + '$$' + nl + 'after');
+  }
 });
 
 test.each([

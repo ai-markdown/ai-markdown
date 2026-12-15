@@ -938,8 +938,8 @@ interface UnclosedDelimiter {
   indent: number;
 }
 
-/** Index of the next unescaped `$$` token on the SAME line at or after
- *  `from`, or -1 when the line ends first. */
+/** Index of the next unescaped `$$` token on the same line at or after
+ *  `from`, or -1 at a TeX comment or the end of the line. */
 function nextDoubleDollarOnLine(text: string, from: number): number {
   for (let j = from; j + 1 < text.length; j++) {
     const c = text[j];
@@ -999,9 +999,9 @@ function nextDoubleDollarOnLine(text: string, from: number): number {
  *   streaming block holding one `$x$` was never truncated. On the opener's
  *   OWN line the next `$$` closes, whatever follows it: `$$|a|$$ then …` is
  *   inline math that happens to start a line, and remark-math agrees (a
- *   fence's info string cannot hold a `$`). A closer is still any unpaired
- *   `$$`, not only a closing fence line — `E = mc^2 $$` closes, as it
- *   always did.
+ *   fence's info string cannot hold a `$`). A mid-line `E = mc^2 $$`
+ *   still closes the block. Ignore TeX comments and a line-start `$$`
+ *   indented four or more columns beyond its container.
  *
  * @param text  Input string to scan.
  * @param mode  `'both'` tracks `$$` and `$`; `'double-only'` tracks only `$$`.
