@@ -4,7 +4,7 @@ Thanks for your interest in contributing. This file covers the practical "how" �
 
 ## Quick orientation
 
-This is a **pnpm monorepo** with eight public packages:
+This **pnpm monorepo** has two release paths. The following packages share a version and ship together under a `vX.Y.Z` tag.
 
 - [`packages/styles`](./packages/styles) — framework-independent stylesheets (design tokens, default typography, the rich-component look) imported directly by React, Vue and Mantine applications. CSS only.
 - [`packages/engine`](./packages/engine) — the Markdown engine: incremental parsing, LaTeX preprocessing, the definition/footnote machinery, and the unified plugin pipeline. No React anywhere in its tree.
@@ -12,9 +12,12 @@ This is a **pnpm monorepo** with eight public packages:
 - [`packages/react`](./packages/react) — the React renderer built on the engine (the public entry point most users install).
 - [`packages/vue`](./packages/vue) — the Vue 3.5+ renderer built on the shared core.
 - [`packages/react-mantine`](./packages/react-mantine) — Mantine UI integration (lives on top of the React adapter).
-- [`packages/rehype-katex`](./packages/rehype-katex) — standalone rehype math plugin. Use `rehype-katex-vX.Y.Z` for an independent release.
-- [`packages/remark-mark-highlight`](./packages/remark-mark-highlight) — standalone `==highlight==` remark plugin, published on its own semver track.
-- [`packages/code-language-detector`](./packages/code-language-detector) — dependency-free heuristic language detection for unlabelled code blocks, used by react-mantine and published on its own semver track.
+
+These packages have independent versions. Each can ship on its own with a `<directory>-vX.Y.Z` tag or alongside the other packages when its version changes.
+
+- [`packages/rehype-katex`](./packages/rehype-katex) — rehype plugin that renders math with the application's KaTeX installation.
+- [`packages/remark-mark-highlight`](./packages/remark-mark-highlight) — remark plugin for `==highlight==` syntax.
+- [`packages/code-language-detector`](./packages/code-language-detector) — dependency-free language detection for unlabelled code blocks and language name mapping for highlighters.
 
 The engine/core/adapter boundary is where most orientation mistakes happen. **Anything that turns Markdown text into a hast tree belongs in the engine; anything that turns a hast tree into React belongs in the React adapter.** If a change needs `useState`, a context, or a DOM node, it is adapter-side by construction. `core` depends on `engine` at an exact version (pnpm rewrites `workspace:*` to the published version), so the two always ship in lockstep.
 
@@ -242,7 +245,7 @@ git tag vX.Y.Z
 git push origin main vX.Y.Z
 ```
 
-Stable versions of the six train packages use npm `latest` and a non-prerelease GitHub release; beta/RC versions use their corresponding npm channel and a GitHub prerelease. The highlight plugin, KaTeX plugin and code language detector each have their own stable 1.x line. For an independent tag, the registry checks before and after publication cover only the tagged package. Local tarball checks still run for the whole workspace. The full train tests each independent package in isolation and then installs the packages together.
+Stable train versions use npm `latest` and a stable GitHub release. Beta and RC versions use their corresponding npm channel and a GitHub prerelease. The highlight plugin, KaTeX plugin and code language detector each have their own stable 1.x line. For an independent tag, the registry checks before and after publication cover only the tagged package. Local tarball checks still run for the whole workspace. The full train tests each independent package in isolation and then installs the packages together.
 
 Run `pnpm preflight` before tagging to catch local gate failures. CI and release also run environment-specific jobs, including compatibility matrices; preflight does not replace those jobs or release approval. There is deliberately no local publish path: a local `npm publish` cannot attach provenance, so publishing happens only via the tag flow.
 

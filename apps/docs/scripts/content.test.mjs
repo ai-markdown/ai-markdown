@@ -2,7 +2,40 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { INDEPENDENT, TRAIN } from '../../../scripts/release-packages.mjs';
 import { pages, root, generated, syncContent } from './content.mjs';
+
+test('public package lists match the release manifest in every language', () => {
+  const expected = new Set([...TRAIN, ...INDEPENDENT]);
+  const read = (source) => readFileSync(resolve(root, source), 'utf8');
+  const check = (source, pattern) => {
+    const names = Array.from(read(source).matchAll(pattern), (match) => match[1]);
+    assert.deepEqual(new Set(names), expected, source);
+  };
+  const tableRow = /^\|\s*\[?`@ai-markdown\/([\w-]+)`/gm;
+  check('README.md', tableRow);
+  check('CONTRIBUTING.md', /^- \[`packages\/([\w-]+)`\]/gm);
+
+  const tables = [
+    'apps/docs/content/guides/getting-started.md',
+    'apps/docs/content/reference/react.md',
+    'apps/docs/content/reference/react-mantine.md',
+    'packages/engine/README.md',
+  ];
+  for (const { source, canonicalSource = source } of pages()) {
+    if (tables.includes(canonicalSource)) check(source, tableRow);
+    if (canonicalSource === 'apps/docs/content/guides/architecture.md') {
+      // The module layout uses both source trees and inline package directory names.
+      check(source, /(?:^|`)packages\/([\w-]+)(?:\/src\/\s|`)/gm);
+    }
+    if (canonicalSource === 'apps/docs/content/guides/index.md') {
+      const index = read(source);
+      for (const name of INDEPENDENT) {
+        assert.ok(index.includes(`packages/${name}/README.md)`), `${source} lacks ${name}`);
+      }
+    }
+  }
+});
 
 test('canonical sources and aliases have unambiguous routes', () => {
   const routes = new Set();

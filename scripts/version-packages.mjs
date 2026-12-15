@@ -5,8 +5,7 @@
 //
 // Usage: node scripts/version-packages.mjs <new-version>
 //
-// - Updates "version" in every release-train package; independently versioned packages (remark-mark-highlight,
-//   code-language-detector) are reported and skipped
+// - Updates "version" for packages in TRAIN and skips independently versioned packages
 // - Pins every peer on another release-train package (the Mantine integration's React adapter, the
 //   adapters' optional stylesheet package) to exactly <new-version>
 // - Rewrites React version references in README files and an allowlist of guides
