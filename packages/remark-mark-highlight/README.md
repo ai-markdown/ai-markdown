@@ -81,7 +81,13 @@ Works with `remark-rehype` out of the box (`data.hName = 'mark'`); no custom han
 ## Behavior contract
 
 - Attention-style tokenizer (same family as GFM strikethrough): exactly two `=`, standard flanking rules, nesting with emphasis/strong, escapes and code spans respected, spans may contain line endings. Interplay with other attention extensions (e.g. GFM strikethrough) follows micromark's shared attention machinery but is not part of the pinned corpus, which runs the plugin without GFM.
-- **Byte-compatible with `remark-mark-highlight@0.1.1`**: a 50-case parity corpus (mdast with positions + hast), generated against the upstream before this package replaced it, runs in CI. Behavior changes would be a semver-major of this package.
+- **Parsing and HTML compatibility with `remark-mark-highlight@0.1.1`** — a 50-case parity corpus (mdast with positions + hast), generated against the upstream before this package replaced it, runs in CI. Behavior changes require a major version of this package.
+
+## Writing Markdown
+
+The Markdown writer can change delimiters to preserve nesting. For example, `_==*x*==_` parses as emphasis → mark → emphasis. Writing `*==*x*==*` would pair the stars across the mark boundary and lose the highlight. With `mdast-util-to-markdown` 2.2.5 or later in the 2.x series, the plugin participates in the writer's attention handling. It prefers underscores for emphasis inside a mark inside emphasis, and likewise for strong. The default output for this example is `*==_x_==*`.
+
+The writer can choose another marker when adjacent punctuation or emphasis requires it. Custom handlers without attention support retain control of their own output. If your application edits Markdown, compare the parsed structure after saving. Complex adjacent delimiter runs can still be ambiguous.
 
 ## Footguns
 

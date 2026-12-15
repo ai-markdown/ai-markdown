@@ -1,9 +1,9 @@
 /**
  * `@ai-markdown/remark-mark-highlight` — remark plugin for `==mark==`
  * highlight syntax. First-party continuation of the unmaintained
- * `remark-mark-highlight`, byte-compatible with its 0.1.1 output (pinned by
- * the parity corpus) and shipping the dual ESM/CJS build the upstream
- * lacked.
+ * `remark-mark-highlight`. The parity corpus pins 0.1.1 parsing and
+ * HTML output. Markdown serialization can choose different emphasis
+ * delimiters to preserve nested highlights.
  *
  * ```ts
  * import { remarkMarkHighlight } from '@ai-markdown/remark-mark-highlight';
