@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { checkPackedIndependent } from './check-packed-independent.mjs';
+import { checkPackedEngineMath, checkPackedIndependent } from './check-packed-isolated.mjs';
 import { INDEPENDENT, RELEASE_TAG_PATTERN, TRAIN, releaseDirectories } from './release-packages.mjs';
 
 // Install actual tarballs outside the workspace. No source aliases or symlinks
@@ -102,6 +102,9 @@ if (standalone || !defaultInstall) {
   }
 }
 if (standalone) process.exit(0);
+// Only trains using the host renderer have this contract. Keep the browser
+// fixture's optional Mermaid dependency out of the isolated Node check.
+if (hostKatex && !browser) await checkPackedEngineMath(dependencies);
 Object.assign(dependencies, {
   vue: '^3.5.0',
   '@vue/server-renderer': '^3.5.0',
