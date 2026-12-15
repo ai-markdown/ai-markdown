@@ -1,13 +1,38 @@
-import { computed, onBeforeUnmount, onMounted, ref, watch, type ComputedRef } from 'vue';
-import { createCodeHighlightSession, type CodeHighlightInput } from '@ai-markdown/core/components';
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  toValue,
+  watch,
+  type ComputedRef,
+  type MaybeRefOrGetter,
+} from 'vue';
+import {
+  createCodeHighlightSession,
+  type CodeHighlightInput,
+  type CodeHighlightSnapshot,
+} from '@ai-markdown/core/components';
 
-export function useCodeHighlight(input: ComputedRef<CodeHighlightInput>) {
+/**
+ * Why: keep asynchronous preparation and backend cleanup scoped to one block.
+ * Recommended pattern: keep the adapter stable, destructure the readonly refs
+ * and call `retry()` after a failure. Read `result.value` for tokens or HTML.
+ * Footguns: highlighted HTML must come from a trusted adapter that escapes source text.
+ */
+export function useCodeHighlight(
+  source: MaybeRefOrGetter<CodeHighlightInput>
+): { [K in keyof CodeHighlightSnapshot]-?: ComputedRef<CodeHighlightSnapshot[K]> } & { retry: () => void } {
+  const input = computed(() => {
+    const { adapter, code, language, colorScheme, generation, active, streaming } = toValue(source);
+    return { adapter, code, language, colorScheme, generation, active, streaming };
+  });
   const changes = ref(0),
     mounted = ref(false);
   const session = createCodeHighlightSession(() => {
     changes.value++;
   });
-  const result = computed(() => {
+  const snapshot = computed(() => {
     void changes.value;
     return session.read(input.value);
   });
@@ -22,5 +47,11 @@ export function useCodeHighlight(input: ComputedRef<CodeHighlightInput>) {
     mounted.value = true;
   });
   onBeforeUnmount(() => session.dispose());
-  return { result, retry: session.retry };
+  return {
+    language: computed(() => snapshot.value.language),
+    status: computed(() => snapshot.value.status),
+    result: computed(() => snapshot.value.result),
+    error: computed(() => snapshot.value.error),
+    retry: session.retry,
+  };
 }

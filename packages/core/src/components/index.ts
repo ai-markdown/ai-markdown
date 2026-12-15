@@ -1,4 +1,4 @@
-export { defaultCodeBlockPolicy, resolveCodeBlockPolicy } from './codeBlockOptions';
+export { defaultCodeBlockPolicy, resolveCodeBlockPolicy, resolveDiagramOptions } from './codeBlockOptions';
 export type { CodeBlockPolicy } from './codeBlockOptions';
 export {
   CodeLanguageFormat,

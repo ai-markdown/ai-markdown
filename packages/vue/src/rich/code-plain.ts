@@ -1,8 +1,5 @@
-import { useAIMarkdownState, useAIMarkdownTheme } from '../context';
+import { useAIMarkdownBehaviors, useAIMarkdownDocument, useAIMarkdownState, useAIMarkdownTheme } from '../context';
 import { themeAttributes } from '../themeAttributes';
-import type { DefineComponent } from 'vue';
-import type { MarkdownComponentProps } from './types';
-import { useAIMarkdownDocument } from '../documents';
 import {
   computed,
   defineComponent,
@@ -12,10 +9,13 @@ import {
   ref,
   watch,
   type Component,
+  type DefineComponent,
+  type HTMLAttributes,
   type PropType,
   type VNodeChild,
 } from 'vue';
 import type { Element } from 'hast';
+import type { RichComponent } from './types';
 import {
   extractCode,
   normalizeRenderers,
@@ -30,7 +30,6 @@ import { useCodeBlock } from './useCodeBlock';
 import { useCodeHighlight } from './useCodeHighlight';
 export { useCodeBlock } from './useCodeBlock';
 export { useCodeHighlight } from './useCodeHighlight';
-export type { MarkdownComponentProps } from './types';
 export type {
   CodeRendererInput,
   CodeBlockOptions,
@@ -39,8 +38,12 @@ export type {
   CodeBlockLabels,
   LabelsOption,
 } from '@ai-markdown/core/components';
+/** Native pre attributes and the source node. Complex pre elements keep the default slot. */
+export type MarkdownCodeBlockProps = HTMLAttributes & { node?: Element | undefined };
+// A Vue runtime declaration of colorScheme: String accepts both supported schemes.
+type CodeRenderer = RichComponent<CodeRendererInput, Omit<CodeRendererInput, 'colorScheme'> & { colorScheme: string }>;
 export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
-  renderers?: Readonly<Record<string, Component | false | undefined>> | undefined;
+  renderers?: Readonly<Record<string, CodeRenderer | false | undefined>> | undefined;
   highlight?: ((code: string, language: string) => VNodeChild) | undefined;
 }
 const RendererBoundary = defineComponent({
@@ -53,17 +56,16 @@ const RendererBoundary = defineComponent({
     return () => (failed.value ? slots.fallback?.() : slots.default?.());
   },
 });
-/** Synchronous outer component: Markdown passes context as declared props,
- * element attributes as attrs, and rendered children in the default slot. */
+/**
+ * Why: customize code presentation while inheriting the enclosing codeBlock group.
+ * Recommended pattern: create once and register the component as `customComponents.pre`.
+ * Footguns: only explicit fence languages select renderers. Disabling the Mermaid engine
+ * also disables a custom renderer for that language.
+ */
 export function createMarkdownCodeBlock(
   options: MarkdownCodeBlockOptions = {}
-): DefineComponent<Pick<MarkdownComponentProps, 'node'>> {
-  const registered = normalizeRenderers(options.renderers ?? {});
-  // Disabling the engine shows the source, whatever renderer is registered for the fence.
-  // Normalized again so the map keeps its null prototype: a `constructor` fence must not find an inherited function.
-  const renderers =
-    options.mermaidEngine === false ? normalizeRenderers({ ...registered, mermaid: false as const }) : registered;
-  const config = resolveCodeBlockPolicy(options);
+): DefineComponent<MarkdownCodeBlockProps> {
+  const renderers = normalizeRenderers(options.renderers ?? {});
   return defineComponent({
     name: 'MarkdownCodeBlock',
     inheritAttrs: false,
@@ -71,13 +73,23 @@ export function createMarkdownCodeBlock(
     setup(props, { attrs, slots }) {
       const theme = useAIMarkdownTheme();
       const state = useAIMarkdownState();
+      const behaviors = useAIMarkdownBehaviors();
+      const group = computed<CodeBlockOptions | undefined>(() => behaviors.codeBlock);
+      const config = computed(() => resolveCodeBlockPolicy(options, group.value));
+      const highlighter = computed(() => options.highlighter ?? group.value?.highlighter);
       const markdownDocument = useAIMarkdownDocument();
       const parsed = computed(() => extractCode(props.node));
       const code = computed(() => parsed.value?.code ?? '');
       const language = computed(() => parsed.value?.language ?? '');
+      // An engine opt-out also disables a custom renderer for the explicit mermaid fence.
+      const renderer = computed(() =>
+        language.value === 'mermaid' && (options.mermaidEngine ?? group.value?.mermaidEngine) === false
+          ? false
+          : renderers[language.value]
+      );
       const mounted = ref(false),
         source = ref(false),
-        expanded = ref(config.defaultExpanded),
+        expanded = ref(config.value.defaultExpanded),
         feedback = ref<'' | 'copied' | 'copyFailed'>('');
       const input = computed<CodeBlockInput>(() => ({
         code: code.value,
@@ -85,14 +97,14 @@ export function createMarkdownCodeBlock(
         // Another document at the same position is another block, even when its text continues this one.
         identity: `${markdownDocument.documentId.value}:${props.node?.position?.start.offset ?? ''}:${language.value}`,
         streaming: state.streaming,
-        autoDetect: config.autoDetectUnknownLanguage,
-        formatJson: config.formatJson,
-        expandNestedJson: config.expandNestedJson,
-        highlightIntervalMs: config.highlightIntervalMs,
+        autoDetect: config.value.autoDetectUnknownLanguage,
+        formatJson: config.value.formatJson,
+        expandNestedJson: config.value.expandNestedJson,
+        highlightIntervalMs: config.value.highlightIntervalMs,
       }));
-      const block = useCodeBlock(input);
+      const { text: formatted, language: detected, generation } = useCodeBlock(input);
       watch(
-        () => block.value.generation,
+        generation,
         () => {
           source.value = false;
           feedback.value = '';
@@ -102,23 +114,21 @@ export function createMarkdownCodeBlock(
       onMounted(() => {
         mounted.value = true;
       });
-      const detected = computed(() => block.value.language);
-      const formatted = computed(() => block.value.text);
       const engineScheme = computed<'light' | 'dark'>(() => (theme.colorScheme === 'dark' ? 'dark' : 'light'));
-      const { result: highlightState } = useCodeHighlight(
-        computed(() => ({
-          adapter: options.highlighter,
-          streaming: state.streaming,
-          code: formatted.value,
-          language: detected.value,
-          colorScheme: engineScheme.value,
-          generation: block.value.generation,
-          active: !(renderers[language.value] && mounted.value && !source.value),
-        }))
-      );
+      const previewing = computed(() => !!renderer.value && mounted.value && !source.value);
+      const highlightState = useCodeHighlight(() => ({
+        adapter: highlighter.value,
+        streaming: state.streaming,
+        code: formatted.value,
+        language: detected.value,
+        colorScheme: engineScheme.value,
+        generation: generation.value,
+        active: !previewing.value,
+      }));
       const highlighted = computed(() => {
-        if (options.highlighter) {
-          const result = highlightState.value.result;
+        if (previewing.value) return formatted.value;
+        if (highlighter.value) {
+          const result = highlightState.result.value;
           if (!result) return formatted.value;
           if ('html' in result) return h('span', { innerHTML: result.html });
           return result.tokens.map((token) =>
@@ -141,7 +151,7 @@ export function createMarkdownCodeBlock(
           return (
             options.highlight?.(
               formatted.value,
-              resolveCodeHighlightLanguage(detected.value, options.languageFormat)
+              resolveCodeHighlightLanguage(detected.value, options.languageFormat ?? group.value?.languageFormat)
             ) ?? formatted.value
           );
         } catch {
@@ -158,26 +168,26 @@ export function createMarkdownCodeBlock(
         }
       };
       return () => {
+        const labels = resolveLabels(defaultCodeBlockLabels, options.labels ?? group.value?.labels);
         if (!parsed.value) return h('pre', attrs, slots.default?.());
-        const Renderer = renderers[language.value];
-        const labels = resolveLabels(defaultCodeBlockLabels, options.labels);
+        const Renderer = renderer.value;
         const original = () =>
           h('pre', attrs, [
             h(
               'code',
               {
-                'data-highlight-status': options.highlighter
-                  ? highlightState.value.status
+                'data-highlight-status': highlighter.value
+                  ? highlightState.status.value
                   : options.highlight
                     ? 'callback'
                     : 'plain',
-                'data-highlight-language': options.highlighter ? highlightState.value.language : undefined,
+                'data-highlight-language': highlighter.value ? highlightState.language.value : undefined,
                 class: language.value ? `language-${language.value}` : undefined,
               },
               highlighted.value
             ),
           ]);
-        const resetKey = `${input.value.identity}:${block.value.generation}`;
+        const resetKey = `${input.value.identity}:${generation.value}`;
         return h('section', { class: 'aimd-code', 'data-language': language.value, ...themeAttributes(theme) }, [
           h('div', { class: 'aimd-toolbar', role: 'group', 'aria-label': labels.actions }, [
             h('span', detected.value || labels.plainText),
@@ -226,7 +236,7 @@ export function createMarkdownCodeBlock(
                     { key: resetKey },
                     {
                       default: () =>
-                        h(Renderer, {
+                        h(Renderer as Component<CodeRendererInput>, {
                           code: code.value,
                           language: language.value,
                           streaming: state.streaming,
@@ -243,7 +253,7 @@ export function createMarkdownCodeBlock(
         ]);
       };
     },
-  }) as DefineComponent<Pick<MarkdownComponentProps, 'node'>>;
+  }) as DefineComponent<MarkdownCodeBlockProps>;
 }
 export const MarkdownCodeBlock = createMarkdownCodeBlock();
 

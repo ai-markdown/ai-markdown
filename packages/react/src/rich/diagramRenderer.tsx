@@ -5,6 +5,7 @@ import {
   defaultDiagramLabels,
   diagramErrorText,
   resolveLabels,
+  resolveDiagramOptions,
   type CodeBlockOptions,
   type CodeRendererInput,
   type DiagramEngineLoader,
@@ -14,20 +15,11 @@ import { useDiagram, DiagramViewport } from './diagram';
 export function createDiagramRenderer(options: MarkdownCodeBlockOptions, defaultEngine?: DiagramEngineLoader) {
   return function DiagramRenderer(props: CodeRendererInput) {
     const group = useAIMarkdownBehaviors().codeBlock as CodeBlockOptions | undefined;
-    const engine = options.mermaidEngine ?? group?.mermaidEngine ?? defaultEngine;
-    if (!engine) throw new Error('An explicit diagram engine is required');
     const root = useRef<HTMLDivElement>(null);
     const { state, retry } = useDiagram({
       ...props,
-      intervalMs: options.mermaidIntervalMs ?? group?.mermaidIntervalMs,
-      theme: options.mermaidTheme ?? group?.mermaidTheme,
-      look: options.mermaidLook ?? group?.mermaidLook,
+      ...resolveDiagramOptions(options, group, defaultEngine),
       anchor: () => root.current,
-      load: engine,
-      fallback:
-        (options.mermaidFallback ?? group?.mermaidFallback ?? true) && engine !== defaultEngine
-          ? defaultEngine
-          : undefined,
     });
     const { view, loadFailed } = state;
     const labels = resolveLabels(defaultDiagramLabels, options.diagramLabels);

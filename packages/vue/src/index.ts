@@ -1,5 +1,26 @@
 export { DefaultTypography } from './typography';
-export { useAIMarkdownTheme, useAIMarkdownState, useAIMarkdownMetadata } from './context';
+export {
+  AIMarkdownBehaviorsProvider,
+  AIMarkdownStateProvider,
+  useAIMarkdown,
+  useAIMarkdownDocument,
+  useAIMarkdownTheme,
+  useAIMarkdownState,
+  useAIMarkdownMetadata,
+  useAIMarkdownBehaviors,
+} from './context';
+export type {
+  AIMarkdownAggregate,
+  AIMarkdownDocumentInfo,
+  AIMarkdownBehaviorGroups,
+  AIMarkdownBehaviorsCore,
+  AIMarkdownExtensionGroups,
+  AIMarkdownStateGroups,
+} from './context';
+export { defineBehaviors, definePipeline, defineTheme } from './define';
+export type { AIMarkdownBehaviorProps, AIMarkdownPipelineProps, AIMarkdownThemeProps } from './define';
+export { AIMarkdownStabilityPolicy, useStableRecord, useStableValue } from './stable';
+export type { AIMarkdownStabilityTable } from './stable';
 export { AIMarkdown, AIMarkdown as default } from './AIMarkdown';
 export type {
   AIMarkdownStreamingCursorProps,
@@ -10,10 +31,14 @@ export { AIMarkdownStreamingCursor } from './cursor';
 // What a rendered element declares to let the streaming cursor in or keep it out.
 export { CURSOR_ENTRY_ATTRIBUTE } from '@ai-markdown/core/components';
 export type { CursorEntry } from '@ai-markdown/core/components';
-export { AIMarkdownDocuments, useAIMarkdownDocument } from './documents';
-export type { AIMarkdownDocumentInfo } from './documents';
+export { AIMarkdownDocuments, useDocumentRegistry } from './documents';
 export { AIMarkdownSmoothStream, useSmoothStream, useDocumentSmoothStream } from './smooth';
-export type { SmoothStreamInput, DocumentSmoothStreamInput } from './smooth';
+export type {
+  UseSmoothStreamOptions,
+  UseDocumentSmoothStreamOptions,
+  UseSmoothStreamResult,
+  AIMarkdownSmoothStreamProps,
+} from './smooth';
 export type {
   AIMarkdownProps,
   AIMarkdownMetadata,
@@ -26,18 +51,13 @@ export type {
   AIMarkdownExtraStylesProps,
   AIMarkdownExtraStylesComponent,
   AIMarkdownDocumentsProps,
-  MarkdownComponents,
+  AIMarkdownCustomComponents,
   MarkdownElementContext,
   MarkdownElementSlot,
 } from './types';
 export {
-  defaultEnginePlugins,
-  highlight,
-  definitionList,
-  removeComments,
-  smartypants,
-  pangu,
-  preprocessLaTeX,
+  createSmoothStreamController,
+  SMOOTH_STREAM_PACING_PRESETS,
   createRemendPreprocessor,
   extendSanitizeSchema,
   defaultUrlTransform,
@@ -51,4 +71,13 @@ export type {
   SanitizeSchema,
   UrlTransform,
   SmoothStreamPacing,
+  SmoothStreamPacingParams,
+  SmoothStreamOptions,
+  SmoothStreamController,
+  Registry,
+  ChunkData,
+  FootnoteDef,
+  LinkDef,
+  RefKind,
+  RefRecord,
 } from '@ai-markdown/engine';

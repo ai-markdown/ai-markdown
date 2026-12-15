@@ -1,7 +1,12 @@
 'use client';
 
 import type { OptionalInput } from '@ai-markdown/engine';
-import { diagramErrorText, resolveLabels, type DiagramEngineLoader } from '@ai-markdown/core/components';
+import {
+  diagramErrorText,
+  resolveLabels,
+  resolveDiagramOptions,
+  type DiagramEngineLoader,
+} from '@ai-markdown/core/components';
 
 import React, { memo, useRef, useState, useCallback } from 'react';
 import { CodeHighlightControl, CodeHighlightTabs } from '@mantine/code-highlight';
@@ -94,15 +99,8 @@ const MantineAIMMermaidCode = memo(
   }) => {
     const { colorScheme, fontSize } = useAIMarkdownTheme();
     const { streaming } = useAIMarkdownState();
-    const {
-      defaultExpanded,
-      mermaidIntervalMs,
-      mermaidEngine,
-      mermaidFallback,
-      mermaidTheme,
-      mermaidLook,
-      mermaidLabels: configuredLabels,
-    } = useMantineCodeBlockOptions(props.options);
+    const options = useMantineCodeBlockOptions(props.options);
+    const { defaultExpanded, mermaidLabels: configuredLabels } = options;
     const labels = resolveLabels(defaultMantineMermaidLabels, configuredLabels);
     const isDark = colorScheme === 'dark';
     const ref = useRef<HTMLDivElement>(null);
@@ -110,19 +108,13 @@ const MantineAIMMermaidCode = memo(
     const root = useRef<HTMLDivElement>(null);
     const { documentId } = useAIMarkdownDocument();
     const [showOriginalCode, setShowOriginalCode] = useState(false);
-    const load = mermaidEngine || props.defaultEngine;
-    if (!load) throw new Error('An explicit diagram engine is required');
     const { state, retry } = useDiagram({
       code: props.code,
       colorScheme: isDark ? 'dark' : 'light',
       streaming,
       active: !showOriginalCode,
       resetKey: documentId,
-      intervalMs: mermaidIntervalMs,
-      load,
-      fallback: mermaidFallback !== false && load !== props.defaultEngine ? props.defaultEngine : undefined,
-      theme: mermaidTheme,
-      look: mermaidLook,
+      ...resolveDiagramOptions(options, undefined, props.defaultEngine),
       anchor: () => root.current,
     });
     const { view, loadFailed } = state;

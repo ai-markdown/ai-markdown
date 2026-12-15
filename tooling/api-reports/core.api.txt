@@ -1,5 +1,5 @@
 // Generated from the built public declaration. Review changes before updating.
-import { AdvanceOptions, ChunkData, PipelineOptions, Registry, isFootnoteSection } from "@ai-markdown/engine";
+import { AdvanceOptions, ChunkData, PipelineOptions, RefRecord, Registry, SanitizeSchema, UrlTransform, isFootnoteSection } from "@ai-markdown/engine";
 import { Element, Nodes, Root, RootContent } from "hast";
 import { Root as Root$1 } from "mdast";
 interface BlockInfo {
@@ -114,6 +114,45 @@ type TailSignal = {
 } | null;
 export declare function deriveTailSignal(mdast: Root$1, contentLength: number): TailSignal;
 export declare function buildAggregateTree(registry: Registry, clobberPrefix: string, preserveOrphanReferences?: boolean): Element | null;
+interface FootnoteMarkInput {
+    label: string;
+    clobberPrefix: string;
+    localNumber?: number | string | undefined;
+    localOccurrence?: number | string | undefined;
+    registry?: Pick<Registry, 'globalNumber' | 'globalOccurrenceForRef'> | null | undefined;
+    sym?: symbol | null | undefined;
+    suppressLocalId?: boolean | undefined;
+}
+export declare function buildFootnoteMark(input: FootnoteMarkInput): Element | null;
+interface DocumentReferenceInput {
+    tagName: 'a' | 'img';
+    label: string;
+    identifier?: string | undefined;
+    referenceType?: RefRecord['referenceType'];
+    alt?: string | undefined;
+    localUrl?: string | undefined;
+    localTitle?: string | undefined;
+    node?: Element | undefined;
+    linkText?: (() => string) | undefined;
+}
+interface DocumentReferenceOptions {
+    clobberPrefix: string;
+    registry?: Pick<Registry, 'resolveLinkDef'> | null | undefined;
+    sanitizeSchema?: SanitizeSchema | undefined;
+    urlTransform?: UrlTransform | undefined;
+}
+type DocumentReferenceResult = {
+    kind: 'element';
+    element: Element;
+} | {
+    kind: 'text';
+    text: string;
+} | {
+    kind: 'children';
+} | {
+    kind: 'empty';
+};
+export declare function resolveDocumentReference(input: DocumentReferenceInput, options: DocumentReferenceOptions): DocumentReferenceResult;
 export declare function cloneHastForRender<T extends Nodes>(node: T): T;
 interface PipelineTrees {
     mdast: Root$1;
@@ -169,4 +208,4 @@ type ContributionPolicyInputs = Pick<PipelineFrameOptions, 'remarkPlugins' | 're
     clobberPrefix: string;
 };
 export declare function buildContributionChain(inputs: ContributionPolicyInputs): readonly unknown[];
-export { type BlockInfo, type BlockPlanner, type BuildBlocksOptions, type BuildBlocksResult, type ContributionOptions, type ContributionPolicyInputs, type ContributionRegistry, type ContributionSession, type CoordinationPolicy, type DefinitionLabels, type GateWarnVerdict, type IncrementalParseMode, type PhantomTargets, type PipelineFrameOptions, type PipelineSession, type PipelineTrees, type RenderItem, type SmoothCoordinator, type TailSignal, isFootnoteSection };
+export { type BlockInfo, type BlockPlanner, type BuildBlocksOptions, type BuildBlocksResult, type ContributionOptions, type ContributionPolicyInputs, type ContributionRegistry, type ContributionSession, type CoordinationPolicy, type DefinitionLabels, type DocumentReferenceInput, type DocumentReferenceOptions, type DocumentReferenceResult, type FootnoteMarkInput, type GateWarnVerdict, type IncrementalParseMode, type PhantomTargets, type PipelineFrameOptions, type PipelineSession, type PipelineTrees, type RenderItem, type SmoothCoordinator, type TailSignal, isFootnoteSection };

@@ -1,17 +1,14 @@
 // @vitest-environment jsdom
 /**
- * `customComponents` overrides for `a` / `img` must apply to elements that
- * cross-chunk link and image references resolve to, not only to same-chunk
- * elements. Before the fix `renderResolvedReference` called `toJsxRuntime`
- * without `components`, so a `SafeLink` wrapper covered `[x](url)` but not
- * `[x][label]` defined in another chunk.
+ * Coordinated references resolve through private handlers. The same public
+ * sup, a and img overrides apply to local and cross-chunk results.
  */
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import AIMarkdown, { AIMarkdownDocuments } from '../index';
-import type { Components } from './markdown';
+import type { Components, ExtraProps, UrlTransform } from './markdown';
 
 // `node` is stripped before spreading so the DOM element never receives a
 // hast object as an attribute.
@@ -22,6 +19,7 @@ const customComponents: Components = {
     </a>
   ),
   img: ({ node: _node, ...props }) => <img data-custom="img" {...props} />,
+  sup: ({ node, children }) => <sup data-custom={node?.tagName}>{children}</sup>,
 };
 
 let container: HTMLDivElement;
@@ -99,4 +97,100 @@ test('customComponents a/img apply on the localUrl fallback (registry not yet po
   expect(html).toContain('data-custom="img"');
   expect(html).toContain('src="https://example.com/own"');
   expect(html).toContain('alt="alt"');
+});
+
+// JavaScript callers can supply keys outside JSX.IntrinsicElements.
+function untypedOverrides() {
+  const intercepted: string[] = [];
+  function Intercept({ node }: ExtraProps) {
+    intercepted.push(node!.tagName);
+    return null;
+  }
+  const components = {
+    ...customComponents,
+    'footnote-sup': Intercept,
+    'cross-chunk-link': Intercept,
+    'cross-chunk-image': Intercept,
+  };
+  return { components, intercepted };
+}
+
+const documentRefs = references + ' Note[^n].';
+const documentDefs = '[target]: /target\n[pic]: /pic.png\n\n[^n]: First note';
+
+const proxy = (url: string) => (url.startsWith('#') ? url : '/proxy' + url);
+
+function expectResolved(scope: Element) {
+  const link = scope.querySelector('a[data-custom="a"][href="/proxy/target"]');
+  expect(link?.innerHTML).toBe('the <strong>target</strong>');
+  const image = scope.querySelector('img[data-custom="img"][src="/proxy/pic.png"]');
+  expect(image?.getAttribute('alt')).toBe('a picture');
+  const mark = scope.querySelector('sup[data-custom="sup"] > a[data-custom="a"][data-footnote-ref]');
+  expect(mark?.textContent).toBe('1');
+  expect(mark?.id).toBe('private-user-content-fnref-n');
+  expect(mark?.getAttribute('href')).toBe('#private-user-content-fn-n');
+  expect(scope.querySelector('li[id="private-user-content-fn-n"]')?.textContent).toContain('First note');
+  expect(scope.querySelector('a[data-footnote-backref]')?.getAttribute('href')).toBe('#' + mark?.id);
+}
+
+test.each([true, false])('SSR reserves private tags and transforms each final URL once (blockMemo=%s)', (blockMemo) => {
+  const { components, intercepted } = untypedOverrides();
+  const calls: string[] = [];
+  const urlTransform: UrlTransform = (url, key, node) => {
+    calls.push([node.tagName, key, url].join(' '));
+    return proxy(url);
+  };
+  const output = document.createElement('div');
+  output.innerHTML = renderToString(
+    <AIMarkdownDocuments>
+      <AIMarkdown
+        documentId="private"
+        blockMemo={blockMemo}
+        content={documentRefs + '\n\n' + documentDefs}
+        customComponents={components}
+        urlTransform={urlTransform}
+      />
+    </AIMarkdownDocuments>
+  );
+  expect(intercepted).toEqual([]);
+  expectResolved(output);
+  expect(calls.sort()).toEqual([
+    'a href #private-user-content-fn-n',
+    'a href #private-user-content-fnref-n',
+    'a href /target',
+    'img src /pic.png',
+  ]);
+});
+
+test('late and withdrawn definitions still reach internal handlers with untyped overrides', async () => {
+  const { components, intercepted } = untypedOverrides();
+  const render = (content: string) =>
+    act(async () => {
+      root.render(
+        <AIMarkdownDocuments>
+          <AIMarkdown documentId="private" content={content} />
+          <div data-reference>
+            <AIMarkdown
+              documentId="private"
+              content={documentRefs}
+              customComponents={components}
+              urlTransform={proxy}
+            />
+          </div>
+        </AIMarkdownDocuments>
+      );
+    });
+  function expectUnresolved() {
+    const scope = container.querySelector('[data-reference]')!;
+    expect(scope.querySelector('a, img, sup, [data-footnotes]')).toBeNull();
+    expect(scope.textContent).toContain('See [the target][target] and ![a picture][pic]. Note[^n].');
+  }
+  await render('');
+  expectUnresolved();
+  await render(documentDefs);
+  expect(intercepted).toEqual([]);
+  expectResolved(container.querySelector('[data-reference]')!);
+  await render('');
+  expectUnresolved();
+  expect(intercepted).toEqual([]);
 });

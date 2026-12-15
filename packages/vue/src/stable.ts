@@ -1,30 +1,7 @@
-/** Structural equality for prop values that are data, not behaviour: arrays,
- * plain objects, primitives and RegExp (the sanitize schema holds className
- * patterns). Functions and any other object kind (Set, Map, Date, class
- * instances) compare by identity only. Engine plugins are frozen module
- * singletons, so an equal plugin list short-circuits per element. */
-export function deepEqual(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
-  if (Array.isArray(a) || Array.isArray(b)) {
-    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++) if (!deepEqual(a[i], b[i])) return false;
-    return true;
-  }
-  if (a instanceof RegExp || b instanceof RegExp) {
-    return a instanceof RegExp && b instanceof RegExp && a.source === b.source && a.flags === b.flags;
-  }
-  const proto = Object.getPrototypeOf(a);
-  if (proto !== Object.getPrototypeOf(b) || (proto !== null && proto !== Object.prototype)) return false;
-  const keys = Object.keys(a);
-  if (keys.length !== Object.keys(b).length) return false;
-  const other = b as Record<string, unknown>;
-  for (const key of keys) {
-    if (!Object.prototype.hasOwnProperty.call(other, key)) return false;
-    if (!deepEqual((a as Record<string, unknown>)[key], other[key])) return false;
-  }
-  return true;
-}
+import isEqual from 'lodash-es/isEqual';
+import { computed, isProxy, toValue, unref, type ComputedRef, type MaybeRef, type MaybeRefOrGetter } from 'vue';
+
+export { isEqual as deepEqual };
 
 /** Component options can be recursive. Compare only the overrides selected for each tag. */
 export function sameEntries(a: Readonly<Record<string, unknown>> | null | undefined, b: typeof a): boolean {
@@ -35,7 +12,6 @@ export function sameEntries(a: Readonly<Record<string, unknown>> | null | undefi
 
 /** Each prop keeps its own comparison policy and warning window for one renderer. */
 export function createPropStabilizer<T>(name: string, equal?: (a: T, b: T) => boolean) {
-  let previous: T;
   let previousSource: unknown;
   let stable: T;
   let seeded = false;
@@ -43,7 +19,8 @@ export function createPropStabilizer<T>(name: string, equal?: (a: T, b: T) => bo
   let lastFlip = -Infinity;
   let lastWarning = -Infinity;
   return (next: T, source: unknown = next): T => {
-    if (seeded && previous === next && previousSource === source) return stable;
+    // Compare with the selected value. After a restore, the current input
+    // may have changed through a nested reactive field without changing identity.
     const restored = seeded && stable !== next && equal?.(stable, next);
     if (process.env.NODE_ENV !== 'production' && seeded && source !== previousSource && (!equal || restored)) {
       const now = Date.now();
@@ -60,9 +37,87 @@ export function createPropStabilizer<T>(name: string, equal?: (a: T, b: T) => bo
       }
     }
     if (!restored) stable = next;
-    previous = next;
     previousSource = source;
     seeded = true;
     return stable;
   };
+}
+
+/** Per-field reference policies for wrapper components. */
+export enum AIMarkdownStabilityPolicy {
+  /** Reuse the last equal value. Frequent restorations warn in development. */
+  DEEP_EQUAL = 'DEEP_EQUAL',
+  /** Forward the value. Frequent reference changes warn in development. */
+  WARN_ONLY = 'WARN_ONLY',
+  /** Forward opaque values without comparing or warning. */
+  PASS_THROUGH = 'PASS_THROUGH',
+}
+
+/** Every field, including an optional one, must have an explicit policy. */
+export type AIMarkdownStabilityTable<T extends object> = Required<Record<keyof T, AIMarkdownStabilityPolicy>>;
+
+// Vue 3.5.0 doesn't pass the previous result into a computed getter.
+// Keep it per invocation, outside the reactive graph, across all supported peers.
+function computedWithPrevious<T>(read: (previous: T | undefined) => T): ComputedRef<T> {
+  let previous: T | undefined;
+  return computed(() => {
+    previous = read(previous);
+    return previous;
+  });
+}
+
+/**
+ * Keep the previous reference for structurally equal values.
+ *
+ * **Why**: a computed that returns a fresh options object can wake every consumer.
+ * **Recommended pattern**: pass a ref or computed and replace its data immutably.
+ * **Footguns**: a function is itself a value. Wrap a getter in computed to derive an input.
+ */
+export function useStableValue<T>(value: MaybeRef<T>): ComputedRef<T> {
+  return computedWithPrevious<T>((previous) => {
+    const next = unref(value);
+    return previous !== undefined && isEqual(previous, next) ? previous : next;
+  });
+}
+
+/**
+ * Stabilize a wrapper's inputs with a fixed policy per field.
+ *
+ * **Why**: consumers can reuse the entire record while all its selected fields are stable.
+ * **Recommended pattern**: declare the table at module scope and pass a getter, ref or reactive record.
+ * **Footguns**: the table fixes the set of keys for the lifetime of the call. Replace nested data
+ * rather than mutating an already selected object.
+ */
+export function useStableRecord<T extends object>(
+  record: MaybeRefOrGetter<T>,
+  table: AIMarkdownStabilityTable<T>
+): ComputedRef<T> {
+  const rows = (Object.keys(table) as (keyof T)[]).map((key) => {
+    const policy = table[key];
+    const select =
+      policy === AIMarkdownStabilityPolicy.PASS_THROUGH
+        ? undefined
+        : createPropStabilizer<T[keyof T]>(
+            String(key),
+            policy === AIMarkdownStabilityPolicy.DEEP_EQUAL ? isEqual : undefined
+          );
+    return { key, select };
+  });
+  return computedWithPrevious<T>((previous) => {
+    const source = toValue(record);
+    // A reactive record can change in place. Keep a shallow snapshot of its
+    // selected fields so a mutation cannot change our previous result.
+    const next = {} as T;
+    let changed = false;
+    for (const { key, select } of rows) {
+      const value = source[key];
+      next[key] = select ? select(value) : value;
+      if (previous && previous[key] !== next[key]) changed = true;
+    }
+    if (previous) return changed ? next : previous;
+    // Plain records can keep their original identity. Accessors, like reactive
+    // properties, can otherwise change what a previously returned record reads.
+    const live = isProxy(source) || rows.some(({ key }) => Object.getOwnPropertyDescriptor(source, key)?.get);
+    return live ? next : source;
+  });
 }

@@ -2,6 +2,8 @@
 
 使用 `customComponents` 注册可复用的元素渲染器，用具名插槽覆盖单个标签。
 
+转发到原生元素时，组件用 `$attrs`，作用域插槽用 `properties`。其中 `style` 已解析为对象，表格的 `align` 转为 `style.textAlign`。需要查看转换前的属性时读取 `node.properties`。插槽收到的 `children` 始终是数组。详见 [Vue 迁移指南](framework-transition.md#vue-adapter-migration)。
+
 <span id="start-with-the-wrapper"></span>
 
 ## 从包装器开始
@@ -44,6 +46,8 @@ export default defineComponent({
 被映射的组件会接收清洗后的属性。上下文值 `node`、`streaming` 和 `metadata` 需要主动选用：渲染器只会把其中每一项传给将它声明为 prop 的组件，因此未声明的上下文值不会作为属性透传到 DOM 上。默认插槽（default slot）包含了已完成转换的 Vue 子节点；请谨慎且有目的地透传相关属性。
 
 如果映射的组件把正文渲染在光标不认作正文容器的标签里，当它位于尾部时流式光标会隐藏。请在该元素上声明 `data-aimd-cursor="allow"`；对于文本并非出自模型的元素，则声明 `"deny"`。参见[光标行为](../reference/vue.md#cursor-behavior)。
+
+原生标签映射（如 `{ h1: "h2" }`）只改变标签。映射到 Vue 的 `Fragment` 可仅保留子内容。扩展 UI 包时，先复制已有映射并保存要包装的实现，再覆盖选中的标签。显式指定 `undefined` 会使用渲染器默认实现。展开自己的覆盖项时，省略该键即可继承封装层对应的组件。行为分组和工厂选项见[共享配置](../reference/vue.md#application-state-and-shared-configuration)。
 
 <span id="override-an-element-with-a-scoped-slot"></span>
 

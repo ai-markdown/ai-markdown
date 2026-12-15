@@ -3,7 +3,7 @@ import { DEFINITION_LIST_DOC } from '@ai-markdown/storybook-kit/common/fixtures'
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { h, ref } from 'vue';
-import { defaultEnginePlugins } from '../../src';
+import { defaultEnginePlugins } from '../../src/plugins';
 const meta: Meta = {
   title: 'QA/Plugin Swap Refresh',
   tags: ['qa'],

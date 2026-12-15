@@ -1,4 +1,12 @@
-import type { Component, ConcreteComponent, VNodeProps, VNodeChild } from 'vue';
+import type {
+  CSSProperties,
+  NativeElements,
+  Fragment,
+  Component,
+  ConcreteComponent,
+  VNodeProps,
+  VNodeChild,
+} from 'vue';
 import type { Element } from 'hast';
 import type {
   AIMarkdownEnginePlugin,
@@ -8,8 +16,9 @@ import type {
 } from '@ai-markdown/engine';
 import type { IncrementalParseMode } from '@ai-markdown/core';
 
-/** Application-owned metadata; Vue accepts objects and primitive values. */
-export type AIMarkdownMetadata = unknown;
+/** Application metadata. Augment this interface to type shared fields across renderers. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export interface AIMarkdownMetadata extends Record<string, any> {}
 
 export interface MarkdownElementContext {
   /** Sanitized, render-owned HAST node. Never a shared registry body. */
@@ -17,9 +26,16 @@ export interface MarkdownElementContext {
   properties: Record<string, unknown>;
   children: VNodeChild[];
   streaming: boolean;
-  metadata: AIMarkdownMetadata;
+  metadata: AIMarkdownMetadata | undefined;
 }
-export type MarkdownComponents = Readonly<Record<string, Component>>;
+// These native tags can be rendered by h() but are absent from Vue's
+// intrinsic table in some or all supported 3.5 versions (including SVG set).
+type ElementName = keyof NativeElements | 'big' | 'center' | 'menuitem' | 'search' | 'set' | 'slot';
+export type ElementTarget = Component | typeof Fragment | ElementName;
+/** Replace an element, remap its native tag, or leave its inherited binding in place. */
+export type AIMarkdownCustomComponents = {
+  [Tag in ElementName]?: ElementTarget | undefined;
+};
 export type MarkdownElementSlot = (context: MarkdownElementContext) => VNodeChild;
 export type AIMarkdownVariant = 'default' | (string & {});
 export type AIMarkdownColorScheme = 'light' | 'dark' | (string & {});
@@ -33,19 +49,23 @@ export interface AIMarkdownStateCore {
   readonly streaming: boolean;
 }
 // Both components receive the rendered content through their default slot.
-export type AIMarkdownTypographyProps = AIMarkdownThemeInfo;
+export interface AIMarkdownTypographyProps extends AIMarkdownThemeInfo {
+  /** Includes the font-size anchor for custom typography roots. */
+  style?: CSSProperties | undefined;
+}
 export type AIMarkdownTypographyComponent =
+  | typeof Fragment
   | ConcreteComponent<AIMarkdownTypographyProps>
-  | (new (...args: never[]) => { $props: Partial<AIMarkdownTypographyProps> & VNodeProps });
+  | (new (...args: never[]) => { $props: Partial<AIMarkdownThemeInfo> & VNodeProps });
 export type AIMarkdownExtraStylesProps = Record<never, never>;
-export type AIMarkdownExtraStylesComponent = Component<AIMarkdownExtraStylesProps>;
+export type AIMarkdownExtraStylesComponent = Component<AIMarkdownExtraStylesProps> | typeof Fragment;
 
-export interface AIMarkdownProps {
+export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata> {
   fontSize?: string | number | undefined;
   variant?: AIMarkdownVariant | undefined;
   colorScheme?: AIMarkdownColorScheme | undefined;
-  typography?: AIMarkdownTypographyComponent | undefined;
-  extraStyles?: AIMarkdownExtraStylesComponent | undefined;
+  Typography?: AIMarkdownTypographyComponent | undefined;
+  ExtraStyles?: AIMarkdownExtraStylesComponent | undefined;
   /** Complete accumulated source, not a transport delta. */
   content: string;
   documentId?: string | undefined;
@@ -60,12 +80,12 @@ export interface AIMarkdownProps {
   incrementalParse?: IncrementalParseMode | undefined;
   preserveOrphanReferences?: boolean | undefined;
   enginePlugins?: readonly AIMarkdownEnginePlugin[] | undefined;
-  contentPreprocessors?: readonly AIMDContentPreprocessor[] | undefined;
+  contentPreprocessors?: AIMDContentPreprocessor[] | undefined;
   sanitizeSchema?: SanitizeSchema | undefined;
-  urlTransform?: UrlTransform | undefined;
+  urlTransform?: UrlTransform | null | undefined;
   /** A tag set to `undefined` is not overridden and keeps its default. */
-  customComponents?: Readonly<Record<string, Component | undefined>> | undefined;
-  metadata?: AIMarkdownMetadata;
+  customComponents?: AIMarkdownCustomComponents | undefined;
+  metadata?: TMetadata | undefined;
   /** Cursor shell mounted while streaming. Omit to leave the cursor off. */
   streamingCursor?: Component | undefined;
 }

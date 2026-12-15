@@ -74,7 +74,7 @@ const streaming = ref(true);
 
 ## 自定义封装层
 
-在 setup 中调用组合式函数。传入读取当前响应式值的 getter，而不是一次性的快照对象：
+在 setup 中调用组合式函数。普通对象可用于固定输入。要跟踪更新，请传入响应式对象、ref 或 getter。下面的封装组件每次都从 props 中读取最新值。
 
 ```vue
 <script setup lang="ts">

@@ -14,6 +14,7 @@ const surfaces = [
   { name: 'react-plugins', directory: 'react', entry: 'src/plugins/index.ts', declaration: 'dist/plugins/index.d.ts' },
   { name: 'react-mantine', directory: 'react-mantine', entry: 'src/index.tsx' },
   { name: 'vue', directory: 'vue', entry: 'src/index.ts' },
+  { name: 'vue-plugins', directory: 'vue', entry: 'src/plugins/index.ts', declaration: 'dist/plugins/index.d.ts' },
   {
     name: 'core-components',
     directory: 'core',
@@ -99,3 +100,5 @@ for (const { name, directory, entry, shared, declaration: declarationPath = 'dis
     assert.equal(readFileSync(file, 'utf8'), snapshot, `${name}: public declaration changed; review and run --update`);
   console.log(`${name}: public API ${update ? 'snapshot written' : 'verified'}`);
 }
+
+await import('./check-adapter-parity.mjs');

@@ -1,6 +1,6 @@
 # React TypeScript generics
 
-These metadata generics and definition factories belong to `@ai-markdown/react`. Vue exposes `AIMarkdownProps`, `MarkdownComponents` and a `MarkdownElementContext` whose metadata is `unknown`. See the [Vue guide](../reference/vue.md#api-and-distribution) and [package setup](getting-started.md).
+The examples below use React. Both adapters export `AIMarkdownProps<TMetadata>`, `AIMarkdownMetadata`, `AIMarkdownCustomComponents` and the same configuration helpers. In Vue, mapped components declare the props they consume and scoped slots receive a `MarkdownElementContext`. See [Vue migration examples](framework-transition.md#vue-adapter-migration).
 
 The React adapter has one component generic: `TMetadata`. It describes the value supplied through `metadata`, while ordinary props describe theme, lifecycle, pipeline choices, and rendering slots. There is no configuration generic in v2.
 

@@ -231,7 +231,7 @@ describe('top-level VNode keys', () => {
     properties: { label: 'n', localNumber: 1, localOccurrence: occurrence },
     children: [],
   });
-  it('keys root children by source offset, the footnote section by a fixed key, and nothing below the root', () => {
+  it('preserves block keys and gives repeated footnote marks distinct sibling keys', () => {
     // The same scheme as React's block planner: positioned elements take
     // `block-<offset>`, positioned non-elements `inline-<offset>`, a
     // position-less child its index, and the footnote section (local or
@@ -260,14 +260,10 @@ describe('top-level VNode keys', () => {
       'inline-i3',
       '__footnote_section__',
     ]);
-    // Two footnote marks in one paragraph are materialized through the same
-    // converter; keying them would give both `inline-i0`.
-    const marks = ((out[0] as VNode).children as unknown[]).flat() as VNode[];
+    const marks = (out[0] as VNode).children as VNode[];
     expect(marks).toHaveLength(2);
-    for (const mark of marks) {
-      expect(isVNode(mark)).toBe(true);
-      expect(mark.key).toBeNull();
-    }
+    expect(marks.map((mark) => mark.type)).toEqual(['sup', 'sup']);
+    expect(marks.map((mark) => mark.key)).toEqual(['footnote-sup-0', 'footnote-sup-1']);
   });
   it('keys a slot that returns several children as one fragment and leaves text unkeyed', () => {
     const tree: Root = {

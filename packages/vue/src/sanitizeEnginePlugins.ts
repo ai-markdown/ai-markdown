@@ -8,7 +8,7 @@ export function sanitizeEnginePlugins(plugins: readonly AIMarkdownEnginePlugin[]
         const name = plugin && typeof plugin === 'object' && 'name' in plugin ? ` (name: ${String(plugin.name)})` : '';
         console.warn(
           `[AIMarkdown] \`enginePlugins\` received an object that is not a sealed engine plugin${name}. ` +
-            "Only the core-exported plugins from '@ai-markdown/vue' are accepted; the entry was ignored. " +
+            "Only the core-exported plugins from '@ai-markdown/vue/plugins' are accepted; the entry was ignored. " +
             'Third-party content extension goes through `contentPreprocessors` and `customComponents`.'
         );
       }

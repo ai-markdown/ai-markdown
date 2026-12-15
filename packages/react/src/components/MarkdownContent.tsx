@@ -574,7 +574,9 @@ const BlockMemoizedRenderer = memo(
 
     const postOptions = useMemo<PostOptions>(
       () => ({
-        components: { ...crossChunkComponents, ...usedComponents },
+        // Reserve the engine's placeholder tags even for untyped component maps.
+        // Their final sup, a and img elements still use the public overrides below.
+        components: { ...usedComponents, ...crossChunkComponents },
         urlTransform,
         allowedElements,
         disallowedElements,

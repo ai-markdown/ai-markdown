@@ -5,6 +5,7 @@ import {
   h,
   isVNode,
   onServerPrefetch,
+  toRaw,
   cloneVNode,
   type Component,
   type VNode,
@@ -13,57 +14,43 @@ import {
   type Slots,
 } from 'vue';
 import type { Element, Root, RootContent } from 'hast';
-import { isGeneratingImage } from '@ai-markdown/core/components';
-import { generatingImage } from './generatingImage';
-import { find, html, svg } from 'property-information';
+import { defaultComponents, documentComponents } from './markdownComponents';
+import { toJsxRuntime, type Props } from 'hast-util-to-jsx-runtime';
 import { SKIP, visit } from 'unist-util-visit';
 import { cloneHastForRender } from '@ai-markdown/core';
 import {
   buildTransform,
-  footnoteSafeId,
   isFootnoteSection,
-  resolveCrossChunkReference,
   defaultUrlTransform,
   type Registry,
   type SanitizeSchema,
   type UrlTransform,
 } from '@ai-markdown/engine';
-import type { AIMarkdownProps, MarkdownComponents, MarkdownElementContext } from './types';
+import type { AIMarkdownMetadata, ElementTarget, MarkdownElementContext } from './types';
 import { createPropStabilizer, sameEntries } from './stable';
 
+type ResolvedComponents = Readonly<Record<string, ElementTarget>>;
 interface RenderOptions {
   registry: Registry | null;
   sym: symbol | null;
   clobberPrefix: string;
   sanitizeSchema: SanitizeSchema;
   urlTransform: UrlTransform;
-  customComponents: NonNullable<AIMarkdownProps['customComponents']>;
+  customComponents: Readonly<Record<string, ElementTarget | undefined>>;
   slots: Slots;
   streaming: boolean;
-  metadata: unknown;
+  metadata: AIMarkdownMetadata | undefined;
 }
-const positive = (value: unknown) => {
-  const n = Number(value);
-  return Number.isFinite(n) && n >= 1 ? Math.trunc(n) : null;
-};
-
 /** DOM insertion sinks and Vue reserved keys. Never produced by Markdown,
  * kept out even when an application deliberately broadens the sanitizer. */
 const SINKS = new Set(['innerHTML', 'textContent', 'outerHTML', 'ref', 'key', 'is']);
 
-/** Whether a hast property may reach `h()`. `h()` treats a `.`-prefixed key
- * as a forced DOM property and a `^`-prefixed key as a forced attribute, so
- * `.innerHTML` would bypass a test by exact name. hast never produces a key
- * with either prefix, so any such key is rejected outright; the sink test
- * then runs on the key with the prefix stripped, so the two rules stay
- * independent of each other. Listeners are matched case-insensitively. */
-function allowedProperty(key: string, attribute: string): boolean {
-  if (key.startsWith('.') || key.startsWith('^')) return false;
-  for (const name of [key, attribute]) {
-    const bare = name.replace(/^[.^]/, '');
-    if (/^on/i.test(bare) || SINKS.has(bare)) return false;
+// Vue treats '.' and '^' as forced property/attribute writes. Check both
+// source names and the names normalized by the JSX runtime.
+function filterProperties(properties: Record<string, unknown>): void {
+  for (const key of Object.keys(properties)) {
+    if (/^(?:[.^]|on)/i.test(key) || SINKS.has(key)) delete properties[key];
   }
-  return true;
 }
 
 /** Context props a mapped component receives on top of the element's own
@@ -164,9 +151,6 @@ function asyncContextRenderer(component: Component & AsyncOverride) {
   return renderer;
 }
 
-const text = (node: RootContent): string =>
-  node.type === 'text' ? node.value : 'children' in node ? node.children.map(text).join('') : '';
-
 /** Key of a top-level child, the same scheme React's block planner uses.
  * Positioned nodes key by source start offset, so an append leaves every
  * earlier block's key in place and a same-offset rewrite keeps its
@@ -183,7 +167,7 @@ function blockKey(node: RootContent, index: number): string {
   return node.type === 'element' ? `block-${offset}` : `inline-${offset}`;
 }
 
-/** Attach a key to what `convert` produced for a top-level child. Text and
+/** Attach a key to the output of a slot or built-in renderer. Text and
  * nothing cannot carry a key; a slot that returned several children is
  * wrapped in one keyed fragment. */
 function keyedChild(child: VNodeChild, key: string): VNodeChild {
@@ -211,15 +195,20 @@ function wrapBlock(child: VNodeChild): VNodeChild {
 
 // Lookups through prototypes, descriptors or unresolved async wrappers can change
 // independently of the enumerable component references.
-function snapshotComponents(source: RenderOptions['customComponents']): MarkdownComponents | null {
+function snapshotComponents(source: RenderOptions['customComponents']): ResolvedComponents | null {
   const prototype = Object.getPrototypeOf(source);
   if (prototype !== null && prototype !== Object.prototype) return null;
-  const snapshot: Record<string, Component> = Object.create(null);
+  const snapshot: Record<string, ElementTarget> = Object.create(null);
   for (const key of Reflect.ownKeys(source)) {
     if (typeof key === 'string' && key.startsWith('__v_')) continue;
     const descriptor = Object.getOwnPropertyDescriptor(source, key)!;
     if (typeof key !== 'string' || !descriptor.enumerable || !('value' in descriptor)) return null;
-    const component = source[key]; // Read through the proxy to subscribe to in-place edits.
+    // Track edits on the map, but key caches and VNodes by the component itself.
+    const component = toRaw(source[key]);
+    if (typeof component === 'string' || component === Fragment) {
+      snapshot[key] = component;
+      continue;
+    }
     if (!component || (typeof component !== 'object' && typeof component !== 'function')) continue;
     // Resolution lets the owning renderer start caching this override's blocks.
     if ('__asyncResolved' in component && !resolvedOverrides.has(component) && !component.__asyncResolved) return null;
@@ -229,7 +218,7 @@ function snapshotComponents(source: RenderOptions['customComponents']): Markdown
 }
 
 export function createTreeRenderer() {
-  const stabilize = createPropStabilizer<MarkdownComponents | null>('customComponents', sameEntries);
+  const stabilize = createPropStabilizer<ResolvedComponents | null>('customComponents', sameEntries);
   let cache = new Map<RootContent, { index: number; child: VNodeChild }>();
   let previous: readonly unknown[] = [];
 
@@ -258,9 +247,7 @@ export function createTreeRenderer() {
           ? hit
           : {
               index,
-              child: wrapBlock(
-                keyedChild(convertTree({ type: 'root', children: [node] }, options, false)[0], blockKey(node, index))
-              ),
+              child: wrapBlock(convertTree({ type: 'root', children: [node] }, options, true, index)[0]),
             };
       next.set(node, entry);
       return entry.child;
@@ -284,7 +271,7 @@ export function createTreeRenderer() {
     ) {
       cache.clear();
       previous = [];
-      children = renderTree(tree, options);
+      children = convertTree(tree, options, blockMemo);
       if (blockMemo) children = children.map(wrapBlock);
     } else {
       children = renderBlocks(tree, options);
@@ -294,40 +281,95 @@ export function createTreeRenderer() {
   };
 }
 
-/** `keyed` only for a frame root: the children of the wrapper `div` are
- * the siblings Vue pairs across frames. Placeholder subtrees materialized
- * inside a block (footnote marks) must stay unkeyed, otherwise two marks
- * in one paragraph would share a key. */
-function convertTree(tree: Root, options: RenderOptions, keyed: boolean): VNodeChild[] {
+// passNode only applies to component mappings. Register the encountered tags
+// during the URL pass so even slot-only tags receive their original element.
+// The JSX factory dispatches directly without mounting a wrapper component.
+const mappedElement = () => null;
+
+function convertTree(tree: Root, options: RenderOptions, blockMemo: boolean, startIndex = 0): VNodeChild[] {
   const root = cloneHastForRender(tree);
-  if (options.registry && options.sym) {
-    // Raw HTML can swallow the local footer. The separately rendered aggregate is a root child.
-    visit(root, 'element', (node, index, parent) => {
-      if (parent?.type === 'element' && index !== undefined && isFootnoteSection(node)) {
+  const components: Record<string, typeof mappedElement> = Object.create(null);
+  const blockKeys = blockMemo ? new Map<Element, string>() : undefined;
+  let foreignChildren: Map<Element, Element['children']> | undefined;
+  const transform = buildTransform({
+    urlTransform: options.urlTransform,
+    allowedElements: undefined,
+    disallowedElements: undefined,
+    allowElement: undefined,
+    skipHtml: true,
+    unwrapDisallowed: undefined,
+  });
+  visit(root, (node, index, parent) => {
+    if (node.type === 'element') {
+      // Raw HTML can swallow the local footer. The aggregate is rendered separately.
+      if (
+        options.registry &&
+        options.sym &&
+        parent?.type === 'element' &&
+        index !== undefined &&
+        isFootnoteSection(node)
+      ) {
         parent.children.splice(index, 1);
         return [SKIP, index];
       }
+      components[node.tagName] = mappedElement;
+      if (parent === root && index !== undefined) blockKeys?.set(node, blockKey(node, startIndex + index));
+      if (node.tagName === 'foreignObject' && node.children.length) {
+        (foreignChildren ??= new Map()).set(node, node.children);
+      }
+      filterProperties(node.properties);
+    }
+    return transform(node, index, parent);
+  });
+  // The JSX runtime enters SVG at <svg> but doesn't switch back at
+  // <foreignObject>. Start its children in HTML after the single URL pass.
+  if (foreignChildren) for (const node of foreignChildren.keys()) node.children = [];
+
+  const documentRender = {
+    ...options,
+    renderMark: (node: Element) => convertTree({ type: 'root', children: [node] }, options, false)[0],
+    renderResolved: (node: Element, children: VNodeChild[]) => {
+      // The engine already transformed the URL. Reuse the rendered link label.
+      components[node.tagName] = mappedElement;
+      return render({ type: 'root', children: [node] }, children)[0];
+    },
+  };
+
+  function render(tree: Root, label?: VNodeChild[]): VNodeChild[] {
+    function create(type: unknown, props: Props, generatedKey?: string): VNodeChild {
+      const { node: source, children: content, ...properties } = props;
+      const children = content === undefined ? [] : Array.isArray(content) ? content : [content];
+      if (type === Fragment) return children;
+      const node = source as Element;
+      // Every element is a named child of a Root or Element with passKeys enabled.
+      const key = blockKeys?.get(node) ?? generatedKey!;
+      const html = foreignChildren?.get(node);
+      if (html) node.children = html;
+      const body = html ? render({ type: 'root', children: html }) : (label ?? children);
+      if (Object.hasOwn(documentComponents, node.tagName)) {
+        return keyedChild(documentComponents[node.tagName](node, body, documentRender), key);
+      }
+      filterProperties(properties);
+      return element(node, properties, body, key);
+    }
+    return toJsxRuntime(tree, {
+      Fragment,
+      jsx: create,
+      jsxs: create,
+      components,
+      elementAttributeNameCase: 'html',
+      ignoreInvalidStyle: true,
+      passNode: true,
+      passKeys: true,
     });
   }
-  visit(
-    root,
-    buildTransform({
-      urlTransform: options.urlTransform,
-      allowedElements: undefined,
-      disallowedElements: undefined,
-      allowElement: undefined,
-      skipHtml: true,
-      unwrapDisallowed: undefined,
-    })
-  );
-  function element(node: Element, children: VNodeChild[], inSvg: boolean): VNodeChild {
-    const properties: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(node.properties)) {
-      const info = find(inSvg ? svg : html, key);
-      const name = key === 'className' ? 'class' : info.attribute;
-      if (!allowedProperty(key, name)) continue;
-      properties[name] = Array.isArray(value) ? value.join(info.commaSeparated ? ', ' : ' ') : value;
-    }
+
+  function element(
+    node: Element,
+    properties: Record<string, unknown>,
+    children: VNodeChild[],
+    key: string
+  ): VNodeChild {
     const context: MarkdownElementContext = {
       node,
       properties,
@@ -336,113 +378,28 @@ function convertTree(tree: Root, options: RenderOptions, keyed: boolean): VNodeC
       metadata: options.metadata,
     };
     const slot = options.slots[node.tagName];
-    if (slot) return slot(context);
-    const component = options.customComponents[node.tagName];
+    if (slot) return keyedChild(slot(context), key);
+    // Accessors and unresolved async components can bypass the snapshot.
+    const component = toRaw(options.customComponents[node.tagName]);
+    if (component === Fragment) return h(Fragment, { key }, children);
     // Context props go only to components that declare them. An undeclared
     // prop is an attribute to Vue and falls through to the component's root
     // element: SSR would emit `streaming="true"` and `[object Object]` for
     // `node` and `metadata`.
     if (component && (typeof component === 'object' || typeof component === 'function')) {
       if ('__asyncLoader' in component && typeof component.__asyncLoader === 'function')
-        return h(asyncContextRenderer(component as Component & AsyncOverride), { context });
-      return h(component, { ...properties, ...contextProps(component, context) }, { default: () => children });
-    }
-    // An image whose URL never finished: the generating chip while the
-    // message streams, and once it has ended a plain `img` without a source,
-    // which the browser presents like any image it could not load.
-    if (node.tagName === 'img' && isGeneratingImage(properties)) {
-      if (options.streaming) return generatingImage(String(properties.alt ?? ''));
-      const { 'data-status': _generating, ...image } = properties;
-      return h('img', image);
-    }
-    return h(node.tagName, node.tagName === 'pre' ? { tabindex: 0, ...properties } : properties, children);
-  }
-  function convert(node: RootContent, inSvg = false): VNodeChild {
-    if (node.type === 'text') return node.value;
-    if (node.type !== 'element') return null;
-    const p = node.properties;
-    const children = node.children.map((child) =>
-      convert(child, (inSvg || node.tagName === 'svg') && node.tagName !== 'foreignObject')
-    );
-    if (node.tagName === 'footnote-sup') {
-      const label = String(p.label ?? '');
-      const number = options.registry?.globalNumber(label) ?? positive(p.localNumber);
-      if (number === null) return null;
-      const local = positive(p.localOccurrence);
-      const globalNumber = options.registry?.globalNumber(label) ?? null;
-      const occurrence =
-        globalNumber !== null && options.sym && local !== null
-          ? options.registry!.globalOccurrenceForRef(options.sym, label, local)
-          : globalNumber === null
-            ? local
-            : null;
-      const suffix = occurrence !== null && occurrence > 1 ? `-${occurrence}` : '';
-      const prefix = options.clobberPrefix;
-      const safe = footnoteSafeId(label);
-      // Materialized placeholders must use the same URL policy and element
-      // overrides as ordinary HAST, including after mounted coordination.
-      return convertTree(
-        {
-          type: 'root',
-          children: [
-            {
-              type: 'element',
-              tagName: 'sup',
-              properties: {},
-              children: [
-                {
-                  type: 'element',
-                  tagName: 'a',
-                  properties: {
-                    href: `#${prefix}fn-${safe}`,
-                    id: occurrence !== null || local === null ? `${prefix}fnref-${safe}${suffix}` : undefined,
-                    dataFootnoteRef: '',
-                    ariaDescribedBy: globalNumber === null ? [`${prefix}footnote-label`] : undefined,
-                  },
-                  children: [{ type: 'text', value: String(number) }],
-                },
-              ],
-            },
-          ],
-        },
-        options,
-        false
+        return h(asyncContextRenderer(component as Component & AsyncOverride), { context, key });
+      return h(
+        component as Component,
+        { ...properties, ...contextProps(component, context), key },
+        { default: () => children }
       );
     }
-    if (node.tagName === 'cross-chunk-link' || node.tagName === 'cross-chunk-image') {
-      const image = node.tagName === 'cross-chunk-image';
-      const label = String(p.label ?? '');
-      const def =
-        options.registry?.resolveLinkDef(String(p.identifier ?? label)) ??
-        (typeof p.localUrl === 'string'
-          ? { url: p.localUrl, title: typeof p.localTitle === 'string' ? p.localTitle : undefined }
-          : null);
-      if (!def) {
-        const content = image ? String(p.alt ?? '') : node.children.map(text).join('');
-        const literal =
-          p.referenceType === 'full'
-            ? `[${content}][${label}]`
-            : p.referenceType === 'collapsed'
-              ? `[${image ? content : label}][]`
-              : `[${label}]`;
-        return (image ? '!' : '') + literal;
-      }
-      const result = resolveCrossChunkReference(
-        { tagName: image ? 'img' : 'a', url: def.url, title: def.title, alt: String(p.alt ?? ''), node },
-        options.sanitizeSchema,
-        options.urlTransform,
-        options.clobberPrefix
-      );
-      return result.element
-        ? element(result.element, image ? [] : children, inSvg)
-        : result.keepChildren
-          ? children
-          : null;
+    if (!component && Object.hasOwn(defaultComponents, node.tagName)) {
+      return keyedChild(defaultComponents[node.tagName](context), key);
     }
-    return element(node, children, inSvg || node.tagName === 'svg');
+    return h(typeof component === 'string' && component ? component : node.tagName, { ...properties, key }, children);
   }
-  return root.children.map((node, index) => {
-    const child = convert(node);
-    return keyed ? keyedChild(child, blockKey(node, index)) : child;
-  });
+
+  return render(root);
 }

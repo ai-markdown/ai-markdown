@@ -1,6 +1,6 @@
 # 自定义排版
 
-React 使用 `Typography` 和 `ExtraStyles`，Vue 使用 `:typography` 与 `:extra-styles`。两个适配器都会传入解析后的字号、排版变体和配色；Vue 外壳只接收自己声明为 prop 的那几项。
+React 和 Vue 都使用 `Typography` 和 `ExtraStyles`。两个适配器都会传入解析后的字号、排版变体和配色，Vue 外壳接收其中自己声明的 prop。
 
 `Typography` 插槽负责一个 Markdown 实例的外层呈现：根元素、字号、类名，以及外围的设计系统 Provider。当内置包装器无法表达你需要的结构时，可以替换它；如果只调整颜色、间距或标题字号，请先使用[设计 Token](design-tokens.md)，这样可以保留现有包装器和样式表。
 
@@ -79,18 +79,32 @@ Vue 使用组件自身的 DOM 节点定位分块；多根组件使用 fragment �
 ```vue
 <script setup lang="ts">
 import type { AIMarkdownTypographyProps } from '@ai-markdown/vue';
-defineProps<AIMarkdownTypographyProps>();
+const props = defineProps<AIMarkdownTypographyProps>();
 </script>
 
 <template>
-  <article :data-aimd-variant="variant" :data-aimd-color-scheme="colorScheme" :style="{ fontSize }">
+  <article
+    v-bind="{ 'data-aimd-variant': variant, 'data-aimd-color-scheme': colorScheme }"
+    :style="{ fontSize, ...props.style }"
+  >
     <slot />
   </article>
 </template>
 ```
 
 ```vue
-<AIMarkdown :content="content" :typography="ArticleShell" :extra-styles="QuoteScope" />
+<script setup lang="ts">
+import AIMarkdown, { defineTheme } from '@ai-markdown/vue';
+import ArticleShell from './ArticleShell.vue';
+import QuoteScope from './QuoteScope.vue';
+
+defineProps<{ content: string }>();
+const theme = defineTheme({ Typography: ArticleShell, ExtraStyles: QuoteScope });
+</script>
+
+<template>
+  <AIMarkdown v-bind="theme" :content="content" />
+</template>
 ```
 
 `QuoteScope` 在 article 内渲染默认插槽，也可以在 setup 中调用 `useAIMarkdownTheme()`。
@@ -265,7 +279,7 @@ const MyExtraStyles: AIMarkdownExtraStylesComponent = ({ children }) => (
 <AIMarkdown content={c} ExtraStyles={MyExtraStyles} />;
 ```
 
-在 Vue 中，传入 `:extra-styles="QuoteScope"`。`QuoteScope.vue` 可通过单个元素为插槽内容添加 CSS 作用域。
+在 Vue 中使用 `defineTheme({ ExtraStyles: QuoteScope })`。`QuoteScope.vue` 可以用一个元素包裹默认插槽，为内容提供 CSS 作用域。
 
 ```vue
 <template>

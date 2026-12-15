@@ -1,13 +1,20 @@
 import { ThemedMarkdown } from '../_shared/themed';
 import { ComparisonPanel } from '@ai-markdown/storybook-kit/vue/layouts';
 import { SMARTYPANTS_DOC, CJK_MIXED_DOC, COMMENTS_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
-import { smartypants, pangu, removeComments, type AIMarkdownEnginePlugin } from '../../src';
+import {
+  defaultEnginePlugins,
+  highlight,
+  smartypants,
+  pangu,
+  removeComments,
+  type AIMarkdownEnginePlugin,
+} from '../../src/plugins';
 import type { AIMarkdownProps } from '../../src';
 import { DEFINITION_LIST_DOC, MARK_HIGHLIGHT_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { h, ref } from 'vue';
-import AIMarkdown, { defaultEnginePlugins, highlight } from '../../src';
+import AIMarkdown from '../../src';
 import { PUBLIC_DOCS_EXPORT } from '@ai-markdown/storybook-kit/common/publicExport';
 const meta: Meta = {
   title: 'Basics/Engine Plugins',

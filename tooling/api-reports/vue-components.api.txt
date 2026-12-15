@@ -1,73 +1,93 @@
 // Generated from the built public declaration. Review changes before updating.
-import { MarkdownComponentProps } from "../types-chunk.js";
-import { CodeBlockLabels, CodeBlockOptions, CodeRendererInput, LabelsOption } from "../code-plain-chunk.js";
+import { CodeBlockLabels, CodeBlockOptions, CodeRendererInput, LabelsOption, MarkdownCodeBlockProps } from "../code-plain-chunk.js";
 import { DiagramLabels, MarkdownCodeBlock, MarkdownCodeBlockOptions, createMarkdownCodeBlock, preloadCodeAssets } from "../code-chunk.js";
-import { ImageIconName, ImageLabels, MarkdownImage, MarkdownImageIcon, MarkdownImageOptions, MarkdownImagePreviewOptions, createMarkdownImage } from "../image-chunk.js";
-import { MarkdownTable, MarkdownTableOptions, TableLabels, createMarkdownTable } from "./table.js";
+import { ImageIconName, ImageIconProps, ImageLabels, MarkdownImage, MarkdownImageIcon, MarkdownImageOptions, MarkdownImagePreviewOptions, MarkdownImageProps, createMarkdownImage } from "../image-chunk.js";
+import { MarkdownTable, MarkdownTableOptions, MarkdownTableProps, TableLabels, createMarkdownTable } from "./table.js";
 import { CodeHighlightAdapter, CodeHighlightRequest, CodeHighlightResult, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, DiagramAnchor, MermaidLook, MermaidTheme, MermaidThemeName, MermaidThemeSide, createPierreHighlightAdapter, resolveCodeHighlightLanguage } from "@ai-markdown/core/components";
-export { type CodeBlockLabels, type CodeBlockOptions, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput, type DiagramAnchor, type DiagramLabels, type ImageIconName, type ImageLabels, type LabelsOption, MarkdownCodeBlock, type MarkdownCodeBlockOptions, type MarkdownComponentProps, MarkdownImage, type MarkdownImageIcon, type MarkdownImageOptions, type MarkdownImagePreviewOptions, MarkdownTable, type MarkdownTableOptions, type MermaidLook, type MermaidTheme, type MermaidThemeName, type MermaidThemeSide, type TableLabels, createMarkdownCodeBlock, createMarkdownImage, createMarkdownTable, createPierreHighlightAdapter, preloadCodeAssets, resolveCodeHighlightLanguage };
-
-// Relative declaration: dist/types-chunk.d.ts
-import { Element } from "hast";
-export interface MarkdownComponentProps {
-    node?: Element | undefined;
-    streaming?: boolean | undefined;
-    metadata?: unknown;
-}
+export { type CodeBlockLabels, type CodeBlockOptions, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput, type DiagramAnchor, type DiagramLabels, type ImageIconName, type ImageIconProps, type ImageLabels, type LabelsOption, MarkdownCodeBlock, type MarkdownCodeBlockOptions, type MarkdownCodeBlockProps, MarkdownImage, type MarkdownImageIcon, type MarkdownImageOptions, type MarkdownImagePreviewOptions, type MarkdownImageProps, MarkdownTable, type MarkdownTableOptions, type MarkdownTableProps, type MermaidLook, type MermaidTheme, type MermaidThemeName, type MermaidThemeSide, type TableLabels, createMarkdownCodeBlock, createMarkdownImage, createMarkdownTable, createPierreHighlightAdapter, preloadCodeAssets, resolveCodeHighlightLanguage };
 
 // Relative declaration: dist/code-plain-chunk.d.ts
-import { MarkdownComponentProps } from "./types-chunk.js";
-import { Component, ComputedRef, DefineComponent, VNodeChild } from "vue";
-import { CodeBlockInput, CodeBlockInput as CodeBlockInput$1, CodeBlockLabels, CodeBlockOptions, CodeBlockOptions as CodeBlockOptions$1, CodeBlockSnapshot, CodeHighlightAdapter, CodeHighlightInput, CodeHighlightRequest, CodeHighlightResult, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, CodeRendererInput, LabelsOption as LabelsOption$1, createPierreHighlightAdapter, resolveCodeHighlightLanguage as resolveCodeHighlightLanguage$1 } from "@ai-markdown/core/components";
-export declare function useCodeBlock(input: ComputedRef<CodeBlockInput>): ComputedRef<import("@ai-markdown/core/components").CodeBlockSnapshot>;
-export declare function useCodeHighlight(input: ComputedRef<CodeHighlightInput>): {
-    result: ComputedRef<import("@ai-markdown/core/components").CodeHighlightSnapshot>;
+import { RichComponent } from "./types-chunk.js";
+import { ComputedRef, DefineComponent, HTMLAttributes, MaybeRefOrGetter, VNodeChild } from "vue";
+import { CodeBlockInput, CodeBlockInput as CodeBlockInput$1, CodeBlockLabels, CodeBlockOptions, CodeBlockOptions as CodeBlockOptions$1, CodeBlockSnapshot, CodeBlockSnapshot as CodeBlockSnapshot$1, CodeHighlightAdapter, CodeHighlightInput, CodeHighlightRequest, CodeHighlightResult, CodeHighlightSnapshot, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, CodeRendererInput, CodeRendererInput as CodeRendererInput$1, LabelsOption as LabelsOption$1, createPierreHighlightAdapter, resolveCodeHighlightLanguage as resolveCodeHighlightLanguage$1 } from "@ai-markdown/core/components";
+import { Element } from "hast";
+export declare function useCodeBlock(source: MaybeRefOrGetter<CodeBlockInput>): {
+    [K in keyof CodeBlockSnapshot]-?: ComputedRef<CodeBlockSnapshot[K]>;
+};
+export declare function useCodeHighlight(source: MaybeRefOrGetter<CodeHighlightInput>): {
+    [K in keyof CodeHighlightSnapshot]-?: ComputedRef<CodeHighlightSnapshot[K]>;
+} & {
     retry: () => void;
 };
+export type MarkdownCodeBlockProps = HTMLAttributes & {
+    node?: Element | undefined;
+};
+type CodeRenderer = RichComponent<CodeRendererInput, Omit<CodeRendererInput, 'colorScheme'> & {
+    colorScheme: string;
+}>;
 export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
-    renderers?: Readonly<Record<string, Component | false | undefined>> | undefined;
+    renderers?: Readonly<Record<string, CodeRenderer | false | undefined>> | undefined;
     highlight?: ((code: string, language: string) => VNodeChild) | undefined;
 }
-export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): DefineComponent<Pick<MarkdownComponentProps, 'node'>>;
-export declare const MarkdownCodeBlock: DefineComponent<Pick<MarkdownComponentProps, "node">>;
-export { type CodeBlockInput$1 as CodeBlockInput, type CodeBlockLabels, type CodeBlockOptions$1 as CodeBlockOptions, type CodeBlockSnapshot, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput, type LabelsOption$1 as LabelsOption, createPierreHighlightAdapter, resolveCodeHighlightLanguage$1 as resolveCodeHighlightLanguage };
+export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): DefineComponent<MarkdownCodeBlockProps>;
+export declare const MarkdownCodeBlock: DefineComponent<MarkdownCodeBlockProps>;
+export { type CodeBlockInput$1 as CodeBlockInput, type CodeBlockLabels, type CodeBlockOptions$1 as CodeBlockOptions, type CodeBlockSnapshot$1 as CodeBlockSnapshot, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput$1 as CodeRendererInput, type LabelsOption$1 as LabelsOption, createPierreHighlightAdapter, resolveCodeHighlightLanguage$1 as resolveCodeHighlightLanguage };
+
+// Relative declaration: dist/types-chunk.d.ts
+import { ConcreteComponent, VNodeProps } from "vue";
+import { OptionalInput } from "@ai-markdown/engine";
+export type RichComponent<Props extends object, DeclaredProps extends object = Props> = ConcreteComponent<Props> | (new () => {
+    $props: OptionalInput<DeclaredProps> & VNodeProps;
+});
 
 // Relative declaration: dist/code-chunk.d.ts
-import { MarkdownComponentProps } from "./types-chunk.js";
-import { MarkdownCodeBlockOptions as MarkdownCodeBlockOptions$1 } from "./code-plain-chunk.js";
+import { MarkdownCodeBlockOptions as MarkdownCodeBlockOptions$1, MarkdownCodeBlockProps } from "./code-plain-chunk.js";
 import { CodeHighlightAdapter, CodeHighlightRequest, CodeHighlightResult, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, DiagramEngineLoader, DiagramEngineLoader as DiagramEngineLoader$1, DiagramLabels, DiagramLabels as DiagramLabels$1, LabelsOption, MermaidLook, MermaidTheme, MermaidThemeName, MermaidThemeSide, createOndineLoader, createPeleLoader, createPierreHighlightAdapter, resolveCodeHighlightLanguage as resolveCodeHighlightLanguage$1 } from "@ai-markdown/core/components";
 export declare const loadMermaid: DiagramEngineLoader;
 export declare function preloadCodeAssets(load?: DiagramEngineLoader): Promise<void>;
 export interface MarkdownCodeBlockOptions extends MarkdownCodeBlockOptions$1 {
     diagramLabels?: LabelsOption<DiagramLabels> | undefined;
 }
-export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): import("vue").DefineComponent<Pick<MarkdownComponentProps, "node">>;
-export declare const MarkdownCodeBlock: import("vue").DefineComponent<Pick<MarkdownComponentProps, "node">>;
+export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): import("vue").DefineComponent<MarkdownCodeBlockProps>;
+export declare const MarkdownCodeBlock: import("vue").DefineComponent<MarkdownCodeBlockProps>;
 export { type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type DiagramEngineLoader$1 as DiagramEngineLoader, type DiagramLabels$1 as DiagramLabels, type MermaidLook, type MermaidTheme, type MermaidThemeName, type MermaidThemeSide, createOndineLoader, createPeleLoader, createPierreHighlightAdapter, resolveCodeHighlightLanguage$1 as resolveCodeHighlightLanguage };
 
 // Relative declaration: dist/image-chunk.d.ts
-import { Component, DefineComponent, VNodeChild } from "vue";
+import { RichComponent } from "./types-chunk.js";
+import { DefineComponent, ImgHTMLAttributes, VNodeChild } from "vue";
 import { OptionalInput } from "@ai-markdown/engine";
 import { ImageIconName, ImageIconName as ImageIconName$1, ImageLabels, ImageLabels as ImageLabels$1, ImagePreviewOptions, LabelsOption, LabelsOption as LabelsOption$1 } from "@ai-markdown/core/components";
+import { Element } from "hast";
 export type MarkdownImagePreviewOptions = Omit<ImagePreviewOptions, 'closeDuration'>;
-export type MarkdownImageIcon = VNodeChild | Component;
+export type MarkdownImageProps = ImgHTMLAttributes & {
+    node?: Element | undefined;
+    'data-status'?: string | undefined;
+};
+export interface ImageIconProps {
+    class?: string | undefined;
+    'aria-hidden'?: boolean | undefined;
+}
+export type MarkdownImageIcon = VNodeChild | RichComponent<ImageIconProps, Omit<ImageIconProps, 'class'>>;
 export interface MarkdownImageOptions {
     icons?: OptionalInput<Record<ImageIconName, MarkdownImageIcon>> | undefined;
     group?: string | false | undefined;
     preview?: boolean | MarkdownImagePreviewOptions | undefined;
     labels?: LabelsOption<ImageLabels> | undefined;
 }
-export declare function createMarkdownImage({ icons, group, preview: previewOption, labels: configuredLabels }?: MarkdownImageOptions): DefineComponent;
-export declare const MarkdownImage: DefineComponent;
+export declare function createMarkdownImage({ icons, group, preview: previewOption, labels: configuredLabels }?: MarkdownImageOptions): DefineComponent<MarkdownImageProps>;
+export declare const MarkdownImage: DefineComponent<MarkdownImageProps>;
 export type { ImageIconName$1 as ImageIconName, ImageLabels$1 as ImageLabels, LabelsOption$1 as LabelsOption };
 
 // Relative declaration: dist/components/table.d.ts
-import { MarkdownComponentProps } from "../types-chunk.js";
-import { DefineComponent } from "vue";
+import { DefineComponent, TableHTMLAttributes } from "vue";
 import { LabelsOption, LabelsOption as LabelsOption$1, TableLabels, TableLabels as TableLabels$1 } from "@ai-markdown/core/components";
+import { Element } from "hast";
+export type MarkdownTableProps = TableHTMLAttributes & {
+    node?: Element | undefined;
+};
 export interface MarkdownTableOptions {
     labels?: LabelsOption$1<TableLabels$1> | undefined;
 }
-export declare function createMarkdownTable(options?: MarkdownTableOptions): DefineComponent<Pick<MarkdownComponentProps, 'node'>>;
-export declare const MarkdownTable: DefineComponent<Pick<MarkdownComponentProps, "node">>;
-export type { LabelsOption, MarkdownComponentProps, TableLabels };
+export declare function createMarkdownTable(options?: MarkdownTableOptions): DefineComponent<MarkdownTableProps>;
+export declare const MarkdownTable: DefineComponent<MarkdownTableProps>;
+export type { LabelsOption, TableLabels };

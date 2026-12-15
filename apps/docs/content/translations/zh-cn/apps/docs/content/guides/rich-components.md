@@ -64,7 +64,7 @@ Vue 从 `@ai-markdown/vue/components/code` 导出同名工厂，语言渲染器�
 
 渲染器接收 `code`、`language`、文档级 `streaming`、`colorScheme`、`active` 和不透明的 `resetKey`。追加源码保留组件实例，替换源码会切换代次。自定义异步渲染器需要在停用、代次变化和卸载时取消或使旧任务失效；组件渲染异常会回退源码，但自行启动的 Promise 仍需自行处理错误。`documentId` 变化时，自带的代码块也会开始新的代次，所以同一位置上的另一篇文档不会被当成追加。两篇文档的 id 和内容都完全相同时，请用不同的 Markdown key 重建生命周期。
 
-中性组件默认配置为 `defaultExpanded: true`、`autoDetectUnknownLanguage: true`、`highlightIntervalMs: 50`、`mermaidIntervalMs: 300`、`formatJson: false`、`expandNestedJson: false`。`mermaidTheme` 和 `mermaidLook` 默认不设置，保留 Mermaid 按图表类型给出的外观，详见 [Mermaid 主题与画法](#mermaid-theme-and-look)。React 的优先级是工厂显式选项、既有 `codeBlock` 行为分组、默认值；分组传输仍按整组替换。两个框架的工厂都没有 `colorScheme` 选项：代码块从外层 `AIMarkdown` 读取配色。仅修改 CSS 不会自动改变 Mermaid 图表主题。
+中性组件默认配置为 `defaultExpanded: true`、`autoDetectUnknownLanguage: true`、`highlightIntervalMs: 50`、`mermaidIntervalMs: 300`、`formatJson: false`、`expandNestedJson: false`。`mermaidTheme` 和 `mermaidLook` 默认不设置，保留 Mermaid 按图表类型给出的外观，详见 [Mermaid 主题与画法](#mermaid-theme-and-look)。React 和 Vue 都从 `AIMarkdownBehaviorsProvider` 选取最近的 `codeBlock` 组，内层同名组整体替换外层组。再逐字段优先取工厂显式选项，其次取选中组的配置，最后使用默认值。参见 [Vue Provider 示例](../reference/vue.md#application-state-and-shared-configuration)。两个框架的工厂都没有 `colorScheme` 选项：代码块从外层 `AIMarkdown` 读取配色。仅修改 CSS 不会自动改变 Mermaid 图表主题。
 
 没有标注语言的代码块在流式输出过程中就会检测语言。`streaming` 描述的是整个文档，并不表示某个围栏已经闭合，所以代码块的文本连续 300 毫秒没有变化时，就按已完成判定并显示语言，即使文档的其余部分还在输出。文本被替换后检测重新开始。
 
@@ -328,7 +328,7 @@ session.dispose();
 - 相同的输入 `read` 给出相同的结果，并且不记录任何东西，所以被丢弃的渲染没有影响。`commit` 记录源码，让语言探测器查看它，并启动计时器；提交或计时器改变结果时，传给 `createCodeBlockSession` 的回调会执行。从不调用 `commit` 的宿主总是读到当前源码。
 - 复制时请使用原始的 `code`，不要用 `text`。
 
-React 应用可以调用 `@ai-markdown/react/components/code/plain` 导出的 `useCodeBlock(input)`，它返回同样的三个字段，并负责提交和清理。Vue 应用从 `@ai-markdown/vue/components/code/plain` 引入 `useCodeBlock`：参数是输入的 `ComputedRef`，返回快照的 `ComputedRef`，挂载后才提交，卸载时释放会话。组成会话的零件也单独导出，供只需要其中一项的宿主使用：`nextCodeFrame` 和 `createCodeFrame`（显示节流）、`createCodeLanguageTracker`（检测和静止计时）、`createJsonCompletenessScanner` 和 `prettyPrintJson`。
+React 应用从 `@ai-markdown/react/components/code/plain` 引入 `useCodeBlock(input)`。Vue 应用从 `@ai-markdown/vue/components/code/plain` 引入同名函数，传入普通对象、ref 或 getter。Vue 在挂载后提交，在卸载时释放会话。可直接解构 `const { text, language, generation } = useCodeBlock(input)`，在脚本中通过 `text.value` 等读取最新值。组成会话的零件也单独导出，供只需要其中一项的宿主使用：`nextCodeFrame` 和 `createCodeFrame`（显示节流）、`createCodeLanguageTracker`（检测和静止计时）、`createJsonCompletenessScanner` 和 `prettyPrintJson`。
 
 <span id="a-diagram-renderer"></span>
 
@@ -573,6 +573,8 @@ const highlighter = createPierreHighlightAdapter({
 
 准备尚未完成或失败时显示转义后的源码。错误会被隔离；失败的准备不会在每次渲染时重试。提交阶段的语言解析或就绪检查抛出异常时，同样会使未完成的工作失效，释放旧的后端，并发布一个错误快照。同一个失败的输入不会引发渲染循环；显式重试或新的输入可以恢复。自定义集成可以使用 `components/code/plain` 导出的 `useCodeHighlight`（React Hook / Vue 组合式函数）及其 `retry` 方法；替换适配器也会触发重试。迟到的准备结果绝不会发布更旧文本的结果。主题变化和代码块代次变化会使高亮输出失效。自定义预览可见期间，`active: false` 会挂起 headless 高亮器。
 
+Vue 可解构 `const { language, status, result, error, retry } = useCodeHighlight(input)`。前四项都是只读计算属性。通过 `result.value` 读取高亮结果，失败时调用 `retry()`。
+
 SSR 不运行准备过程，也不启动定时器：同步的或已预加载的适配器可以在服务端高亮；仍需准备的适配器先输出源码，挂载后再加载。框架提交的是完整的显示帧，增量后端从这些帧推导出编辑。后端只在提交时创建和修改（包括 React 的 layout effect），所以被丢弃的渲染不会分配 WASM 实例。SSR 期间，带可变后端的适配器输出纯源码。
 
 <span id="compatibility-and-mantine"></span>
@@ -691,7 +693,7 @@ Vue 从它的 `components/diagram` 入口导出对应的组合式函数和视口
 
 ### Mermaid 主题与画法
 
-`mermaidTheme` 和 `mermaidLook` 决定 Mermaid 图表的外观。在 React 或 Vue 中传给 `createMarkdownCodeBlock`，或者放进 React 的 `codeBlock` 行为分组；Mantine 则放进 `codeBlock` 分组或传给它的代码块工厂。Pele 和 Ondine 忽略这两个选项。
+`mermaidTheme` 和 `mermaidLook` 决定 Mermaid 图表的外观。在 React 或 Vue 中传给 `createMarkdownCodeBlock`，或者放进任一适配器的 `codeBlock` 行为分组；Mantine 则放进 `codeBlock` 分组或传给它的代码块工厂。Pele 和 Ondine 忽略这两个选项。
 
 ```tsx
 const CodeBlock = createMarkdownCodeBlock({ mermaidTheme: 'neo', mermaidLook: 'classic' });

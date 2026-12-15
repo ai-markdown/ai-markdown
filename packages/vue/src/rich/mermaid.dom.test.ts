@@ -2,10 +2,13 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue';
 import { AIMarkdown } from '../AIMarkdown';
+import { AIMarkdownBehaviorsProvider } from '../context';
+import { UnsupportedDiagramError } from '@ai-markdown/core/components';
 import { createMarkdownCodeBlock, createPeleLoader } from './code';
 
 const mermaidMock = vi.hoisted(() => ({
   renders: [] as string[],
+  initialize: vi.fn(),
   /** The rejection message for a source, or null when it parses. */
   rejects: (_code: string): string | null => null,
 }));
@@ -13,7 +16,7 @@ vi.mock('mermaid', () => {
   const siteConfig = () => ({ securityLevel: 'strict', theme: 'base', darkMode: false, suppressErrorRendering: true });
   return {
     default: {
-      initialize: () => {},
+      initialize: mermaidMock.initialize,
       parse: (code: string) => {
         const reason = mermaidMock.rejects(code);
         return reason === null ? Promise.resolve(true) : Promise.reject(new Error(reason));
@@ -37,6 +40,7 @@ afterEach(() => {
   container?.remove();
   app = container = undefined;
   mermaidMock.renders.length = 0;
+  mermaidMock.initialize.mockClear();
   mermaidMock.rejects = () => null;
 });
 
@@ -126,6 +130,40 @@ test('false disables the diagram and leaves ordinary source controls', async () 
   expect(container?.querySelector('.aimd-diagram')).toBeNull();
   expect(container?.querySelector('code')?.textContent).toContain('A-->B');
   expect(mermaidMock.renders).toEqual([]);
+});
+
+test('a group can disable fallback and a factory can restore it with the inherited appearance', async () => {
+  const mermaidEngine = async () => ({
+    kind: 'svg' as const,
+    async render() {
+      throw new UnsupportedDiagramError('flowchart');
+    },
+  });
+  const group = { mermaidEngine, mermaidFallback: false, mermaidTheme: 'neo', mermaidLook: 'handDrawn' } as const;
+  const blocks = [createMarkdownCodeBlock(), createMarkdownCodeBlock({ mermaidFallback: true })];
+  const scope = (container = document.createElement('div'));
+  app = createApp({
+    render: () =>
+      h(AIMarkdownBehaviorsProvider, { value: { codeBlock: group } }, () =>
+        blocks.map((pre) =>
+          h(AIMarkdown, {
+            colorScheme: 'dark',
+            content: fence('graph LR; A-->B;'),
+            customComponents: { pre },
+          })
+        )
+      ),
+  });
+  app.mount(scope);
+  await settle();
+  await settle();
+  const [disabled, restored] = scope.querySelectorAll('.aimd-code');
+  expect(disabled.querySelector('[role="alert"]')).not.toBeNull();
+  expect(restored.querySelector('svg')).not.toBeNull();
+  expect(mermaidMock.renders).toHaveLength(1);
+  expect(mermaidMock.initialize).toHaveBeenCalledWith(
+    expect.objectContaining({ theme: 'neo-dark', look: 'handDrawn' })
+  );
 });
 
 test('false also wins over a renderer registered for the fence', async () => {

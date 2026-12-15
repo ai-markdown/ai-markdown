@@ -14,18 +14,22 @@ core 不会重新导出 engine 的全部 API，也不处理 ReactNode、VNode、
 
 ## core 工厂函数与生命周期
 
-| 能力项                               | 输入与输出                                              | 状态所有权与生命周期释放                                                                                 |
-| :----------------------------------- | :------------------------------------------------------ | :------------------------------------------------------------------------------------------------------- |
-| `createPipelineSession`              | `PipelineFrameOptions → PipelineTrees`；同步解析        | 每个 chunk 持有一个会话；调用 reset 丢弃已保留的中间状态；丢弃宿主引用即可直接释放，无需定时器或全局注册 |
-| `createBlockPlanner`                 | 完整 MDAST/HAST、预处理源文本、幻影提示 → 块规划        | 保留单个使用方的上一帧规划状态；替换规划器会重置其内部缓存；被保留的语法树绝不可被篡改                   |
-| `derivePhantomTargets`               | 自身定义、注册表全局标签、源文本 → 缺失的目标集合       | 纯函数式准备逻辑；传入 previous 仅作为当前使用方的快照引用一致性提示                                     |
-| `deriveCoordinationPolicy`           | 协调状态、注册状态、孤立引用保留策略 → 处理器/采集策略  | 既不执行全局注册，也不发布任何状态                                                                       |
-| `buildContributionChain`             | 流水线配置与前缀 → 策略身份元组                         | 覆盖解析策略配置；仅凭源文本相等无法断定贡献数据的有效性                                                 |
-| `createContributionSession().commit` | 最终提交的树、标签、Symbol 凭据、写入能力、策略身份元组 | 仅在宿主组件提交（commit）挂载后调用；宿主负责生命周期的注册与释放                                       |
-| `buildAggregateTree`                 | 注册表、前缀、孤立引用策略 → 页脚脚注 HAST 树或 null    | 仅为排在最后且符合条件的 chunk 渲染；切勿将结果写回共享的定义主体中                                      |
-| `cloneHastForRender`                 | HAST 节点 → 结构性克隆副本                              | 克隆节点、children、properties、data 以及 originalUrls；其余嵌套的插件自定义数据保持共享                 |
-| `createSmoothCoordinator`            | 可选的 onEmpty 回调 → `SmoothCoordinator` 实例          | register 与 release 必须成对调用；清理操作延迟到微任务中执行；done 完成状态在注册生命周期内具有粘性      |
-| `deriveTailSignal`                   | MDAST 与预处理后的真实源文本长度 → 源码尾部状态事实     | 不读取物理 DOM；由具体的适配器自主决定测量与视觉呈现方式                                                 |
+| 能力项                               | 输入与输出                                                      | 状态所有权与生命周期释放                                                                                 |
+| :----------------------------------- | :-------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------- |
+| `createPipelineSession`              | `PipelineFrameOptions → PipelineTrees`；同步解析                | 每个 chunk 持有一个会话；调用 reset 丢弃已保留的中间状态；丢弃宿主引用即可直接释放，无需定时器或全局注册 |
+| `createBlockPlanner`                 | 完整 MDAST/HAST、预处理源文本、幻影提示 → 块规划                | 保留单个使用方的上一帧规划状态；替换规划器会重置其内部缓存；被保留的语法树绝不可被篡改                   |
+| `derivePhantomTargets`               | 自身定义、注册表全局标签、源文本 → 缺失的目标集合               | 纯函数式准备逻辑；传入 previous 仅作为当前使用方的快照引用一致性提示                                     |
+| `deriveCoordinationPolicy`           | 协调状态、注册状态、孤立引用保留策略 → 处理器/采集策略          | 既不执行全局注册，也不发布任何状态                                                                       |
+| `buildContributionChain`             | 流水线配置与前缀 → 策略身份元组                                 | 覆盖解析策略配置；仅凭源文本相等无法断定贡献数据的有效性                                                 |
+| `createContributionSession().commit` | 最终提交的树、标签、Symbol 凭据、写入能力、策略身份元组         | 仅在宿主组件提交（commit）挂载后调用；宿主负责生命周期的注册与释放                                       |
+| `buildAggregateTree`                 | 注册表、前缀、孤立引用策略 → 页脚脚注 HAST 树或 null            | 仅为排在最后且符合条件的 chunk 渲染；切勿将结果写回共享的定义主体中                                      |
+| `buildFootnoteMark`                  | 局部编号、可选注册表、分块标识及前缀 → `sup` 或 null            | 返回新的 HAST，按普通元素流程渲染标记。                                                                  |
+| `resolveDocumentReference`           | 链接或图片占位符、定义及使用方策略 → 元素、字面文本、子内容或空 | 复用已渲染的链接子内容。返回元素的 URL 已完成转换。                                                      |
+| `cloneHastForRender`                 | HAST 节点 → 结构性克隆副本                                      | 克隆节点、children、properties、data 以及 originalUrls；其余嵌套的插件自定义数据保持共享                 |
+| `createSmoothCoordinator`            | 可选的 onEmpty 回调 → `SmoothCoordinator` 实例                  | register 与 release 必须成对调用；清理操作延迟到微任务中执行；done 完成状态在注册生命周期内具有粘性      |
+| `deriveTailSignal`                   | MDAST 与预处理后的真实源文本长度 → 源码尾部状态事实             | 不读取物理 DOM；由具体的适配器自主决定测量与视觉呈现方式                                                 |
+
+代码组件可从 `@ai-markdown/core/components` 导入 `resolveCodeBlockPolicy` 和 `resolveDiagramOptions`。先选最近的行为组，再解析各字段。图表被禁用时，跳过图表渲染器。启用时，将工厂选项、行为组和可选的默认引擎传给 `resolveDiagramOptions`，即可得到加载器、回退引擎、间隔、主题和外观。独立入口省略默认加载器，需显式提供引擎。
 
 请将解析与准备阶段生成的结果视为**借用出来的只读数据**（Borrowed readonly values），即便底层的 HAST 类型定义中包含了可变数组。在对语法树或节点属性进行任何修改前，必须先行克隆。共享层既不对每个节点执行全量深度冻结（Deep-freeze），也不保证每次都返回全新引用的对象；适配器之间**绝不允许通过直接修改快照对象来传递状态**。
 

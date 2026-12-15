@@ -58,8 +58,8 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 | `fontSize`                 | `0.9375rem`          | CSS 长度或像素数值。空字符串和 null 使用默认值。                                                                                                                                                 |
 | `variant`                  | `default`            | 可自定义的排版变体名称                                                                                                                                                                           |
 | `colorScheme`              | `light`              | 可自定义的配色名称，样式表内置 light 与 dark                                                                                                                                                     |
-| `typography`               | `DefaultTypography`  | 接收其声明的主题 prop 与默认插槽的容器组件                                                                                                                                                       |
-| `extraStyles`              | —                    | 在排版容器内部包裹默认插槽的组件                                                                                                                                                                 |
+| `Typography`               | `DefaultTypography`  | 接收其声明的主题 prop 与默认插槽的容器组件                                                                                                                                                       |
+| `ExtraStyles`              | —                    | 在排版容器内部包裹默认插槽的组件                                                                                                                                                                 |
 | `streaming`                | `false`              | 传递给自定义组件与元素插槽，控制光标显示                                                                                                                                                         |
 | `blockMemo`                | `true`               | 复用已完成块的 VNode。设为 `false` 时每帧全量解析并转换整个分块，引用与脚注均在当前分块内解析。                                                                                                  |
 | `incrementalParse`         | `true`               | 当 `blockMemo` 为 `false` 时忽略此项。在浏览器端启用前缀冻结的增量解析，服务端渲染使用完整流水线。`'conservative'` 不使用乐观策略（见 React 的 `incrementalParse` prop）；`false` 则每帧全量解析 |
@@ -69,8 +69,10 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 | `sanitizeSchema`           | 库内置 schema        | 视为不可变对象；若需扩展请使用 `extendSanitizeSchema`                                                                                                                                            |
 | `urlTransform`             | 安全默认策略         | 清洗流程之后针对具体属性的最终 URL 策略                                                                                                                                                          |
 | `customComponents`         | `{}`                 | HTML 标签到 Vue 组件的映射表                                                                                                                                                                     |
-| `metadata`                 | `undefined`          | 传递给映射组件与具名元素插槽的应用层数据                                                                                                                                                         |
-| `streamingCursor`          | —                    | 流式渲染时挂载的组件。传入 `AIMarkdownStreamingCursor` 或绑定了自定义指示器的定位组件。                                                                                                          |
+| `metadata`                 | `undefined           |
+
+用 `const theme = defineTheme({ Typography: ArticleShell, ExtraStyles: QuoteScope })` 组合主题，再通过 `<AIMarkdown v-bind="theme" :content="text" />` 传入。若使用 DOM 模板，请显式注册 `ai-markdown`，沿用对象绑定并写出结束标签。有关组件键、导入和组合式函数的调整，见[迁移指南](../guides/framework-transition.md#vue-adapter-migration)。`         | 传递给组件与作用域插槽的`AIMarkdownMetadata`对象                                                                                                                                                         |
+|`streamingCursor`         | —                    | 流式渲染时挂载的组件。传入`AIMarkdownStreamingCursor` 或绑定了自定义指示器的定位组件。 |
 
 普通 `customComponents` 映射按标签与组件引用做浅比较。作用域插槽与自定义 `urlTransform` 可以读取响应式数据，因此每次渲染都转换整个分块。映射含有 getter 或尚未解析的异步组件，或 HAST 根节点下含有原始 HTML 节点时，也会跳过块缓存。切换 `blockMemo` 会重新挂载块内的组件。流式输出期间，开启块缓存时，定义结尾会产生隐藏标记，即使未配置光标也如此；关闭时光标使用正文末尾。
 
@@ -187,13 +189,13 @@ const finished = ref(false);
 
 每次积压的文本显示完毕时，组件发出一次 `smoothDrained` 事件（模板中写作 `@smooth-drained`）。两个平滑流式组合式函数都接受 `onDrained` 回调。
 
-编写自定义封装层时，可以在 setup 中调用 `useSmoothStream` 或 `useDocumentSmoothStream`，并传入一个返回最新字符串和布尔值的 getter 函数。在该 getter 内部读取应用响应式引用的 `.value`；参见[完整的封装层示例](../guides/vue-streaming.md#build-a-custom-wrapper-with-a-live-getter)。返回的 `content` 与 `streaming` 为只读的计算属性 ref。在渲染函数中请读取 `.value`，模板中则会自动解包。请始终传入响应式状态的 getter 函数，而不是捕获一次性的静态对象快照。
+在 setup 中调用 `useSmoothStream` 或 `useDocumentSmoothStream`。固定输入可直接传对象，动态输入可传响应式对象、ref 或[读取实时状态的 getter](../guides/vue-streaming.md#build-a-custom-wrapper-with-a-live-getter)。只在创建普通对象时读取一次 `props.content` 会保留初始值。返回的 `content` 和 `streaming` 是只读计算属性，渲染函数中使用 `.value`，模板会自动解包顶层 ref。
 
 <span id="composable-reference"></span>
 
 ## 组合式函数参考
 
-从 `@ai-markdown/vue` 导入组合式函数及其输入类型。请在组件 setup 期间调用；getter 提供的是实时配置，而不是一次性的快照。
+从 `@ai-markdown/vue` 导入组合式函数及其输入类型。
 
 | 输入字段     | 类型                 | 默认值 / 契约                                                                                              |
 | ------------ | -------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -204,7 +206,7 @@ const finished = ref(false);
 | `documentId` | `string`             | 仅文档变体使用。轮流显示需要显式 ID，并要求 `AIMarkdownDocuments` 启用 `smoothTurnTaking`（默认 `true`）。 |
 | `waiting`    | `boolean`            | 仅文档变体使用。等待输入期间保留轮次，默认 `false`。                                                       |
 
-`SmoothStreamInput` 包含前四个字段。`DocumentSmoothStreamInput` 新增 `documentId` 和 `waiting`；后者用于在输入到达前预留轮次。两个函数均接受 `input: () => Input` 类型的参数。
+`UseSmoothStreamOptions` 包含前四个字段。`UseDocumentSmoothStreamOptions` 新增 `documentId` 和 `waiting`；后者用于在输入到达前预留轮次。两个函数均接受 `MaybeRefOrGetter<Input>`。
 
 | 返回成员                          | 契约与说明                                                                                            |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -216,7 +218,9 @@ const finished = ref(false);
 
 组合式函数的输入省略 `documentId` 即可独立显示。使用组件时，设置 `:smooth-coordination="false"` 可以退出轮流显示，底层渲染器仍使用原文档 ID 协调引用。
 
-`useAIMarkdownDocument()` 供 `AIMarkdown` 渲染出的组件使用，例如 `customComponents` 里注册的组件，在它们的 setup 中调用。它返回 `{ documentId, scope }`，两者都是计算属性引用：解析后的文档 ID，以及标识这篇文档的对象。在 `AIMarkdownDocuments` 内共用同一个 `documentId` 的渲染器共享同一个 `scope`，其他渲染器各有自己的对象。在 `AIMarkdown` 之外调用会抛出错误。
+在 `AIMarkdown` 内调用 `useAIMarkdownDocument()`。返回的四个计算属性分别是解析后的 `documentId`、是否显式指定 ID 的 `documentIdExplicit`、锚点前缀 `clobberPrefix` 和文档身份对象 `scope`。同一 `AIMarkdownDocuments` 下显式 ID 相同的分块共享一个作用域，其他渲染器各自独立。
+
+把 `document.documentId` 和 `document.documentIdExplicit` 传给 `useDocumentRegistry`。它返回的计算属性在 ID 自动生成、为空或缺少外层容器时为 `null`，其余情况指向注册表。也可在容器下直接传入已知 ID。用 watch 跟踪注册表切换，用 `subscribe` 或 `subscribeLabel` 订阅表内变更，并在 watch 清理函数中退订。各分块在客户端发布贡献。
 
 <span id="slots-and-context-types"></span>
 
@@ -228,7 +232,9 @@ const finished = ref(false);
 
 `MarkdownElementContext` 包含 `node`（渲染拥有的 HAST 元素节点）、`properties`（清洗后的元素属性）、`children`（转换后的 Vue 子节点）、`streaming`（布尔值）与 `metadata`（应用层数据）。
 
-`MarkdownComponents` 为只读的标签名到 Vue 组件的映射表。`customComponents` prop 也接受值为 `undefined` 的条目，这类条目保留该标签的默认渲染。映射组件接收元素属性，以及 `node`、`streaming` 与 `metadata` 中它声明为 prop 的那些值，并在默认插槽中接收转换后的子节点。`MarkdownElementSlot` 是接收 `MarkdownElementContext` 并返回 Vue 子节点的函数类型。完整用法见[自定义渲染指南](../guides/vue-customization.md)。
+`customComponents` 还可以指定原生标签，如 `{ h1: "h2" }`，或用 Vue 的 `Fragment` 仅保留子内容。将 `Fragment` 传给 `Typography` 或 `ExtraStyles` 也会保留内容并省去对应的外层元素。当排版外壳是 `Fragment` 时，没有根元素可承接 `class`、`style` 和事件监听器，请把这些属性绑定到外部元素。
+
+`AIMarkdownCustomComponents` 将 Vue 原生元素名映射到组件、原生标签或 `Fragment`。`customComponents` prop 也接受值为 `undefined` 的条目，这类条目保留该标签的默认渲染。映射组件接收元素属性，以及 `node`、`streaming` 与 `metadata` 中它声明为 prop 的那些值，并在默认插槽中接收转换后的子节点。`MarkdownElementSlot` 是接收 `MarkdownElementContext` 并返回 Vue 子节点的函数类型。完整用法见[自定义渲染指南](../guides/vue-customization.md)。
 
 `AIMarkdownDocuments` 接受默认插槽并渲染 fragment。`AIMarkdownDocumentsProps` 的两个 prop 均默认为 `true`。将 `smoothTurnTaking` 设为 `false` 会放行排队中的 chunk，让各 chunk 独立展示。`preserveOrphanReferences` 控制容器内所有 chunk 的孤立引用策略，并优先于各 chunk 自身的同名 prop；见[单文档多 chunk 协调](#multiple-chunks-in-one-document)。它负责建立文档作用域，而不是增加布局元素。
 
@@ -236,22 +242,40 @@ const finished = ref(false);
 
 ## 应用状态与共享配置
 
-React 适配层为封装包和应用提供两条可叠加的通道：行为分组（`AIMarkdownBehaviorsProvider`）和状态分组（`AIMarkdownStateProvider`）。Vue 两者都没有，`useAIMarkdownState()` 只返回 `streaming`。React 的这两条通道是为了应对 React 的渲染模型：context 一变，所有订阅它的组件都会重新渲染，所以要按变化频率拆分 context，并保持值的稳定。Vue 不需要这套机制。
+把 `AIMarkdownStateProvider` 和 `AIMarkdownBehaviorsProvider` 放在 `AIMarkdown` 外层，前者提供应用状态，后者提供封装层配置。两者的 `value` 都是按组名组织的对象。内层同名组会整体替换外层组，移除内层组后恢复继承。`streaming`、`blockMemo`、`incrementalParse` 和 `preserveOrphanReferences` 由渲染器决定。
 
-- **给自定义组件传应用状态**：用 Vue 自带的 `provide`/`inject`。响应式值变化时，只有读取它的组件会更新。
-- **统一配置可选的富组件**：用工厂函数创建一次，在每个 `customComponents` 映射里复用。工厂选项承担的就是 React 里 `codeBlock` 行为分组的作用。
+```vue
+<script setup lang="ts">
+import { reactive } from 'vue';
+import { AIMarkdown, AIMarkdownBehaviorsProvider, AIMarkdownStateProvider, definePipeline } from '@ai-markdown/vue';
+import { createMarkdownCodeBlock, MarkdownImage, MarkdownTable } from '@ai-markdown/vue/components';
 
-```ts
-import { provide, reactive } from 'vue';
-import { createMarkdownCodeBlock } from '@ai-markdown/vue/components/code';
+defineProps<{ content: string }>();
+const state = { chat: reactive({ aborted: false }) };
+const behaviors = { codeBlock: reactive({ defaultExpanded: false, highlightIntervalMs: 100 }) };
+const pipeline = definePipeline({
+  customComponents: {
+    pre: createMarkdownCodeBlock({ highlightIntervalMs: 0 }),
+    img: MarkdownImage,
+    table: MarkdownTable,
+  },
+});
+</script>
 
-// 模块作用域：整个应用共用一个配置好的代码块。
-export const CodeBlock = createMarkdownCodeBlock({ defaultExpanded: false });
-
-// 在父组件的 setup 中：`customComponents` 里的组件可以 inject 的状态。
-const chat = reactive({ aborted: false });
-provide('chat', chat);
+<template>
+  <AIMarkdownStateProvider :value="state">
+    <AIMarkdownBehaviorsProvider :value="behaviors">
+      <AIMarkdown v-bind="pipeline" :content="content" />
+    </AIMarkdownBehaviorsProvider>
+  </AIMarkdownStateProvider>
+</template>
 ```
+
+这里的代码块继承 `defaultExpanded: false`，工厂指定的 `highlightIntervalMs: 0` 则覆盖组中的 `100`。先确定选中哪个组，再逐字段解析选项。只替换一种元素时，先展开 `pipeline.customComponents`，再指定要覆盖的标签。若要包装已有实现，先保存原组件，再替换该项。
+
+在后代组件的 setup 中调用 `useAIMarkdown()`，即可获得 `{ document, metadata, state, theme, behaviors }`。只需一个通道时，可单独调用 `useAIMarkdownState()` 或 `useAIMarkdownBehaviors()`。读取 `state.chat` 等应用分组时，按封装层提供的类型缩窄。若要跟踪基本类型的变化，请在渲染函数中读取字段，或使用 `toRef(state, 'streaming')`。在 setup 中直接解构基本类型只能得到当时的值。
+
+`defineTheme`、`defineBehaviors` 和 `definePipeline` 检查字段名并浅冻结可复用的 props 对象。`defineBehaviors` 配置渲染器的三个开关，额外的分组由 Provider 传递。`useStableValue` 接受值或 ref，返回复用等值引用的计算属性。函数本身会被当作值，需要响应式计算时请传 computed ref。`useStableRecord` 接受对象、ref 或 getter，并按固定的 `AIMarkdownStabilityPolicy` 逐字段处理。`DEEP_EQUAL` 复用等值快照，`WARN_ONLY` 在开发时提示引用频繁变化，`PASS_THROUGH` 直接传递原值。
 
 <span id="cursor-behavior"></span>
 
@@ -265,9 +289,9 @@ React 和 Vue 的流式光标都需要显式启用。在 Vue 中传入 `:streami
 
 ```ts
 import { defineComponent, h } from 'vue';
-import type { MarkdownComponents } from '@ai-markdown/vue';
+import type { AIMarkdownCustomComponents } from '@ai-markdown/vue';
 
-const components: MarkdownComponents = {
+const components: AIMarkdownCustomComponents = {
   // 按标签看，<aside> 不是正文容器；这里装的是正文。
   blockquote: defineComponent({
     setup:
@@ -284,9 +308,9 @@ const components: MarkdownComponents = {
 
 ## API 与分发产物
 
-根入口导出 `AIMarkdown`（同时为默认导出）、`AIMarkdownDocuments`、`AIMarkdownSmoothStream`、`AIMarkdownStreamingCursor`、`DefaultTypography`、`useSmoothStream`、`useDocumentSmoothStream`、`useAIMarkdownDocument`、`useAIMarkdownTheme`、`useAIMarkdownState` 与 `useAIMarkdownMetadata`，以及对应的 props、上下文和输入类型，另有 `CURSOR_ENTRY_ATTRIBUTE` 及其 `CursorEntry` 类型。同时重新导出了封闭的引擎插件目录、LaTeX 与 remend 预处理器工厂函数、schema 扩展工具与默认 URL 策略。确切的名称与签名请参阅[经过检查的公开声明](../../../../tooling/api-reports/vue.api.txt)。
+从 `@ai-markdown/vue` 导入 `AIMarkdown`（同时为默认导出）、文档与流式组件、Provider、组合式函数、配置工具和类型。从 `@ai-markdown/vue/plugins` 导入插件目录。若要单独调用 `preprocessLaTeX`，请声明 `@ai-markdown/engine` 依赖并从中导入。渲染器已执行 LaTeX 预处理。完整签名见[经过检查的公开声明](../../../../tooling/api-reports/vue.api.txt)。
 
-ESM 与 CJS 产物均提供开发版与生产版入口，并配有对应的类型声明文件。Vue、core 与 engine 保持外部依赖。无 React 对等依赖、React Context 或 `use client` 指令。公开包暴露根入口、可选的 `components` 入口（见[代码块、图表、图片与表格](../guides/rich-components.md)）与 `package.json`；生命周期辅助函数与 HAST 转换器属于内部实现细节。适配器与 React 共享 core 流水线与贡献会话。Vue 根据保留的 HAST 块对象复用 VNode。
+ESM 与 CJS 产物均提供开发版与生产版入口，并配有对应的类型声明文件。Vue、core 与 engine 保持外部依赖。无 React 对等依赖、React Context 或 `use client` 指令。公开包暴露根入口、`plugins`、可选的 `components` 入口（见[代码块、图表、图片与表格](../guides/rich-components.md)）与 `package.json`；生命周期辅助函数与 HAST 转换器属于内部实现细节。适配器与 React 共享 core 流水线与贡献会话。Vue 根据保留的 HAST 块对象复用 VNode。
 
 <span id="verification-and-scope"></span>
 

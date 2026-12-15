@@ -102,6 +102,8 @@ if (standalone || !defaultInstall) {
   }
 }
 if (standalone) process.exit(0);
+// Older published adapters have no Vue plugin subpath or configuration factories.
+const checkAdapterContract = !releaseTag || Boolean(manifestFor('vue').exports['./plugins']);
 // Only trains using the host renderer have this contract. Keep the browser
 // fixture's optional Mermaid dependency out of the isolated Node check.
 if (hostKatex && !browser) await checkPackedEngineMath(dependencies);
@@ -293,13 +295,20 @@ const INPUT_TYPES = [
     'CodeBlockOptions',
   ],
   ['@ai-markdown/react-mantine', 'MantineAIMarkdownProps', 'MantineBehaviorProps'],
-  ['@ai-markdown/vue', 'AIMarkdownProps', 'AIMarkdownDocumentsProps', 'SmoothStreamInput', 'DocumentSmoothStreamInput'],
+  [
+    '@ai-markdown/vue',
+    'AIMarkdownProps',
+    'AIMarkdownDocumentsProps',
+    ...(checkAdapterContract
+      ? ['UseSmoothStreamOptions', 'UseDocumentSmoothStreamOptions']
+      : ['SmoothStreamInput', 'DocumentSmoothStreamInput']),
+  ],
   [
     '@ai-markdown/vue/components',
     'MarkdownCodeBlockOptions',
     'MarkdownImageOptions',
     'MarkdownTableOptions',
-    'MarkdownComponentProps',
+    ...(checkAdapterContract ? [] : ['MarkdownComponentProps']),
   ],
   ['@ai-markdown/core', 'PipelineFrameOptions', 'BuildBlocksOptions'],
   [
@@ -337,7 +346,7 @@ ${INPUT_TYPES.map(([from, ...names], group) =>
 ).join('\n')}
 import type { ImagePreviewOptions } from '@ai-markdown/core/components';
 import { resolveCodeBlockPolicy, createPierreHighlightAdapter, createPeleLoader } from '@ai-markdown/core/components';
-import type { MarkdownComponents as VueComponents } from '@ai-markdown/vue';
+import type { ${checkAdapterContract ? 'AIMarkdownCustomComponents' : 'MarkdownComponents'} as VueComponents } from '@ai-markdown/vue';
 import { createMarkdownImage } from '@ai-markdown/react/components';
 import type { MantineCodeBlockOptions, ResolvedMantineCodeBlockOptions } from '@ai-markdown/react-mantine';
 import { advanceIncrementalParse, computeFreezeBoundary, resolveCrossChunkReference, createIncrementalLatexPreprocessor } from '@ai-markdown/engine';
@@ -358,9 +367,12 @@ declare const resolvedOptions: ResolvedMantineCodeBlockOptions;
 const expanded: boolean = resolvedOptions.defaultExpanded;
 const policyRecord: Record<string, unknown> = policy;
 const resolvedRecord: Record<string, unknown> = resolvedOptions;
-// A resolved component map holds components only.
-declare const vueComponents: VueComponents;
-const vueComponent: Parameters<typeof h>[0] = vueComponents.pre;
+// Entries may be absent, mapped to another tag or rendered by a component.
+${
+  checkAdapterContract
+    ? "const vueComponent: VueComponents = { pre: 'pre', img: undefined };"
+    : 'declare const vueComponents: VueComponents;\nconst vueComponent: Parameters<typeof h>[0] = vueComponents.pre;'
+}
 void [formatJson, interval, expanded, policyRecord, resolvedRecord, vueComponent];
 // Forwarding a value that may be undefined needs no conditional spread.
 declare const maybeId: string | undefined;
@@ -431,7 +443,16 @@ for (const name of stylesheets) {
 }
 for (const name of ['@ai-markdown/vue/styles.css', '@ai-markdown/react/typography/default.css', '@ai-markdown/react/components/styles.css', '@ai-markdown/vue/components/styles.css', '@ai-markdown/core/styles/image-generating.css']) assert.throws(() => require.resolve(name), name);
 `;
-writeFileSync(join(out, 'probe.mjs'), probe + (hasComponents ? componentsProbe : '') + (hasStyles ? stylesProbe : ''));
+if (checkAdapterContract) {
+  writeFileSync(join(out, 'composition.mjs'), readFileSync(join(root, 'scripts/fixtures/adapter-composition.mjs')));
+}
+writeFileSync(
+  join(out, 'probe.mjs'),
+  probe +
+    (hasComponents ? componentsProbe : '') +
+    (hasStyles ? stylesProbe : '') +
+    (checkAdapterContract ? "\nawait import('./composition.mjs');" : '')
+);
 for (const conditions of [[], ['--conditions=development']])
   execFileSync(process.execPath, [...conditions, 'probe.mjs'], { cwd: out, stdio: 'pipe', encoding: 'utf8' });
 const types = `
@@ -470,7 +491,17 @@ h(VueMarkdown, { content: '', ${vueComponentsProp}: { pre: VueCode, img: VueImag
 import { MarkdownCodeBlock as MantineCode, MarkdownImage as MantineImage, MarkdownTable as MantineTable } from '@ai-markdown/react-mantine/components';
 createElement(MantineAIMarkdown, { content: '', customComponents: { pre: MantineCode, img: MantineImage, table: MantineTable } });
 `;
+const contract = checkAdapterContract ? readFileSync(join(root, 'scripts/fixtures/adapter-consumer.ts'), 'utf8') : '';
 for (const ext of ['mts', 'cts']) {
+  if (checkAdapterContract) {
+    writeFileSync(join(out, `adapter-types.${ext}`), readFileSync(join(root, 'scripts/fixtures/adapter-types.ts')));
+    for (const framework of ['react', 'vue']) {
+      writeFileSync(
+        join(out, `adapter-${framework}.${ext}`),
+        contract.replaceAll('@ai-markdown/react', '@ai-markdown/' + framework)
+      );
+    }
+  }
   writeFileSync(
     join(out, `consumer.${ext}`),
     types +
@@ -494,6 +525,7 @@ for (const ext of ['mts', 'cts']) {
       '--target',
       'ES2022',
       `consumer.${ext}`,
+      ...(checkAdapterContract ? [`adapter-react.${ext}`, `adapter-vue.${ext}`, `adapter-types.${ext}`] : []),
     ],
     { cwd: out, stdio: 'pipe', encoding: 'utf8' }
   );
@@ -523,6 +555,7 @@ for (const ext of ['mts', 'cts'])
       '--target',
       'ES2022',
       `consumer.${ext}`,
+      ...(checkAdapterContract ? [`adapter-react.${ext}`, `adapter-vue.${ext}`, `adapter-types.${ext}`] : []),
     ],
     { cwd: out, stdio: 'pipe', encoding: 'utf8' }
   );

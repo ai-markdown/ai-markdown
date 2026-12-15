@@ -27,7 +27,13 @@
 
 ## Vue 适配器
 
-Vue 与 React 共用流水线会话和分块贡献准备逻辑。React 用块规划器为渲染缓存生成键。Vue 根据保留的 HAST 块及其位置复用 VNode，渲染所依赖的输入发生变化时会重新转换。它将 AST 语法树与注册表引用严格隔离在 Vue 深层响应式代理（Deep reactive proxy）之外，通过计算属性（Computed refs）按需选择稳定的插件与 schema 输入，且严格仅在挂载（Mounted）后才发布贡献数据。注册表发出的状态更新通知通过引用稳定的计算属性（幻影目标与占位符背后的解析事实）传递给目标 chunk，因此文档中其他 chunk 发布新定义时，仅当当前 chunk 正在等待或展示的数据确实发生变更时，才会触发该 chunk 的重新解析或重渲染。VNode 转换在应用最终 URL 策略之前会对 HAST 进行克隆；解析后的跨 chunk 链接/图片调用统一的共享解析器。SSR 与首帧水合阶段不分配注册表。Vue 3.5 的 useId 提供了稳定的自动化 ID，DOM 观察器则归属于 Vue 光标组件。参见 [Vue 参考文档](../reference/vue.md) 与 [共享 API 契约](api/core-engine-contracts.md)。
+React 和 Vue 共用流水线会话、分块贡献准备和文档渲染规则。Core 的 `buildFootnoteMark` 生成新的 `sup` 和链接。`resolveDocumentReference` 应用当前分块的 URL 策略，选择元素或回退结果。适配器直接复用这个结果，每次渲染只对每个已解析的 URL 转换一次。后续定义变化可能触发新一轮渲染。
+
+两个适配器都用 `hast-util-to-jsx-runtime` 处理属性名、样式、表格对齐和兄弟节点的键。Vue 的 JSX 工厂创建 VNode，并把子内容包装成组件的默认插槽函数。`markdownComponents.ts` 负责代码块、图片的默认行为以及内部文档占位符。元素插槽优先于映射组件，未指定覆盖时保留默认实现。
+
+React 使用块规划器生成缓存键。Vue 在渲染输入仍然有效时按保留的 HAST 对象和位置复用 VNode，并让语法树和注册表保持在深层响应式代理之外。其他分块的变更只有在影响本块依赖的定义或引用时，才会触发相应更新。渲染器在挂载后发布贡献。SSR 期间在文档容器中直接读取 `useDocumentRegistry` 可以获得空注册表。
+
+Vue 后代组件可以直接读取文档、元数据、状态、主题和行为组，无需导入文档容器。这样，单独使用富组件时就不会引入解析器。参见[共享配置](../reference/vue.md#application-state-and-shared-configuration)和 [Core API 契约](api/core-engine-contracts.md)。
 
 <span id="the-react-component-tree"></span>
 
@@ -336,6 +342,7 @@ packages/core/src/                 ← @ai-markdown/core（框架无关）
 ├── blockPlan.ts / blockPlanner.ts ← 框架中立的规划与保留规划的复用
 ├── contribution.ts                ← 提交后发布
 ├── aggregateFootnotes.ts          ← 汇总脚注区 HAST
+├── documentRendering.ts           ← 脚注标记和引用解析结果
 ├── cloneHastForRender.ts           ← 渲染专用的结构克隆
 ├── smoothCoordinator.ts           ← 文档呈现队列
 └── tailSignal.ts                  ← 源文本尾部分类
@@ -346,8 +353,11 @@ packages/vue/src/                  ← @ai-markdown/vue（Vue 3.5）
 ├── useMarkdownChunk.ts            ← 分块解析与注册表贡献
 ├── documents.ts                   ← Provider 与文档作用域
 ├── render.ts                      ← HAST 转 VNode、组件与插槽
+├── markdownComponents.ts          ← 默认元素和文档占位符
 ├── smooth.ts                      ← 平滑组件与组合式函数
-├── context.ts                     ← 主题、状态与元数据上下文及组合式函数
+├── context.ts                     ← 文档、元数据、状态、主题和行为组
+├── define.ts                      ← 配置工厂
+├── plugins/                       ← 插件目录入口
 ├── typography.ts                  ← DefaultTypography 外壳
 ├── cursor.ts                      ← DOM 光标与观察器生命周期
 ├── rich/                          ← 可选富组件（`components` 入口）

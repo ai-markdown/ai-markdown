@@ -1,8 +1,11 @@
 import {
   computed,
   defineComponent,
+  Fragment,
   h,
+  mergeProps,
   shallowRef,
+  toRaw,
   useId,
   isReactive,
   watch,
@@ -23,8 +26,8 @@ import {
 } from '@ai-markdown/engine';
 import { DefaultTypography } from './typography';
 import { themeAttributes } from './themeAttributes';
-import { provideMarkdownContext } from './context';
-import { explicitDocumentId, provideDocumentInfo, useDocumentScope } from './documents';
+import { provideDocumentInfo, provideMarkdownContext } from './context';
+import { explicitDocumentId, useDocumentScope } from './documents';
 import { useMarkdownChunk } from './useMarkdownChunk';
 import { deriveTailSignal } from '@ai-markdown/core';
 import { createTreeRenderer, declaredProps } from './render';
@@ -43,8 +46,8 @@ export const markdownProps = {
   fontSize: [Number, String] as PropType<string | number>,
   variant: String,
   colorScheme: String,
-  typography: [Object, Function] as PropType<NonNullable<AIMarkdownProps['typography']>>,
-  extraStyles: [Object, Function] as PropType<NonNullable<AIMarkdownProps['extraStyles']>>,
+  Typography: [Object, Function, Symbol] as PropType<NonNullable<AIMarkdownProps['Typography']>>,
+  ExtraStyles: [Object, Function, Symbol] as PropType<NonNullable<AIMarkdownProps['ExtraStyles']>>,
   // Boolean before String: a bare `incremental-parse` attribute casts to true.
   incrementalParse: {
     type: [Boolean, String] as PropType<NonNullable<AIMarkdownProps['incrementalParse']>>,
@@ -63,7 +66,7 @@ export const markdownProps = {
   },
   urlTransform: { type: Function as PropType<AIMarkdownProps['urlTransform']>, default: defaultUrlTransform },
   customComponents: { type: Object as PropType<AIMarkdownProps['customComponents']>, default: () => ({}) },
-  metadata: null,
+  metadata: Object as PropType<AIMarkdownProps['metadata']>,
   streamingCursor: [Object, Function] as PropType<NonNullable<AIMarkdownProps['streamingCursor']>>,
 } as const;
 
@@ -78,8 +81,9 @@ function themeProps(shell: Component, theme: AIMarkdownThemeInfo): Partial<AIMar
 
 export const AIMarkdown = defineComponent({
   name: 'AIMarkdown',
+  inheritAttrs: false,
   props: markdownProps,
-  setup(props, { slots }) {
+  setup(props, { slots, attrs }) {
     const theme = provideMarkdownContext(props);
     const renderBody = createTreeRenderer();
     const scope = useDocumentScope();
@@ -107,13 +111,13 @@ export const AIMarkdown = defineComponent({
       for (const key of [
         'contentPreprocessors',
         'urlTransform',
-        'typography',
-        'extraStyles',
+        'Typography',
+        'ExtraStyles',
         'streamingCursor',
       ] as const) {
         const stabilize = createPropStabilizer(key);
         watch(
-          () => props[key],
+          () => toRaw(props[key]),
           (value) => stabilize(value),
           { immediate: true }
         );
@@ -124,6 +128,8 @@ export const AIMarkdown = defineComponent({
     const ownScope = {};
     provideDocumentInfo({
       documentId,
+      documentIdExplicit: computed(() => explicitId.value !== undefined),
+      clobberPrefix,
       scope: computed(() => (scope && explicitId.value ? scope.acquireScope(explicitId.value) : ownScope)),
     });
     // Whether a next frame can follow this one. A server render is one
@@ -195,6 +201,7 @@ export const AIMarkdown = defineComponent({
       }),
       active
     );
+    let warnedTheme = false;
     return () => {
       const frame = chunk.prepared.value;
       // Registry facts behind this frame's placeholders; see useMarkdownChunk.
@@ -220,7 +227,7 @@ export const AIMarkdown = defineComponent({
             }
           : frame.trees.hast;
       const children = renderBody(tree, options, blockMemo.value, chunk.aggregate.value);
-      const cursor = props.streaming && props.streamingCursor;
+      const cursor = props.streaming && toRaw(props.streamingCursor);
       const tail =
         props.streaming && blockMemo.value ? deriveTailSignal(frame.trees.mdast, content.value.length) : null;
       if (tail)
@@ -233,13 +240,31 @@ export const AIMarkdown = defineComponent({
           })
         );
       if (cursor) children.push(h(cursor));
-      const Typography: Component = props.typography ?? DefaultTypography;
-      const ExtraStyles = props.extraStyles;
-      return h(
-        Typography,
-        { ...themeProps(Typography, theme), style: themeAttributes(theme).style },
-        { default: () => (ExtraStyles ? h(ExtraStyles, null, { default: () => children }) : children) }
+      const Typography = toRaw(props.Typography) ?? DefaultTypography;
+      const ExtraStyles = toRaw(props.ExtraStyles);
+      // A Fragment is a symbol. It needs array children, not component slots,
+      // and has neither a props declaration nor a root to inherit attributes.
+      const body = () =>
+        ExtraStyles && ExtraStyles !== Fragment
+          ? [h(ExtraStyles as Component, null, { default: () => children })]
+          : children;
+      if (Typography === Fragment) return h(Fragment, body());
+      const shell = mergeProps(
+        { ...themeProps(Typography as Component, theme), style: themeAttributes(theme).style },
+        attrs
       );
+      // A stale component-valued prop must never fall through to the root DOM element.
+      for (const key of ['typography', 'extraStyles', 'extra-styles', 'extrastyles']) {
+        if (!Object.hasOwn(shell, key)) continue;
+        delete shell[key];
+        if (process.env.NODE_ENV !== 'production' && !warnedTheme) {
+          warnedTheme = true;
+          console.warn(
+            '[AIMarkdown] Use Typography and ExtraStyles. In a Vue template, pass defineTheme({ Typography, ExtraStyles }) with v-bind.'
+          );
+        }
+      }
+      return h(Typography as Component, shell, { default: body });
     };
   },
 }) as DefineComponent<AIMarkdownProps>;

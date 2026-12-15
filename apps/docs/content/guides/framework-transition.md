@@ -2,7 +2,7 @@
 
 **Upgrade from legacy v2.14.1 to stable 3.0.0 under `@ai-markdown`.** The GitHub repository has moved to `ai-markdown/ai-markdown`. Package names, directory ownership and shared-core distribution change together. React components, hooks, configuration names and stylesheet behavior retain their existing shape.
 
-The first beta established the new package boundaries. Beta.2 added the Vue adapter and narrowed the advanced engine/core APIs. This guide records the changes introduced in stable 3.0.0. For current versions, peer ranges and installation commands, use [Getting started](getting-started.md). All published versions of the four legacy `@ai-react-markdown` packages now carry package-specific migration notices. Existing versions and Git tags remain available; their dist-tags and tarballs are unchanged. The legacy line receives no new features; critical fixes are considered as needed.
+The first beta established the new package boundaries. Beta.2 added the Vue adapter and narrowed the advanced engine/core APIs. The package migration below covers stable 3.0.0. The separate [Vue adapter migration](#vue-adapter-migration) applies when upgrading to a version with the `@ai-markdown/vue/plugins` entry. For current versions, peer ranges and installation commands, use [Getting started](getting-started.md). All published versions of the four legacy `@ai-react-markdown` packages now carry package-specific migration notices. Existing versions and Git tags remain available; their dist-tags and tarballs are unchanged. The legacy line receives no new features; critical fixes are considered as needed.
 
 The stylesheet imports on this page use `@ai-markdown/styles`, which is published from 3.8.0. They require `@ai-markdown/react` or `@ai-markdown/vue` 3.8.0 or later. A 3.x release before 3.8.0 ships its stylesheets inside the framework package; follow the README of the version you install.
 
@@ -22,6 +22,48 @@ The stylesheet imports on this page use `@ai-markdown/styles`, which is publishe
 **The old React core becomes `react`, not the new shared `core`.** Applications should install the framework package. Engine and shared core are normal dependencies and arrive automatically. Custom adapter authors can depend on both explicitly. No alias wrapper joins the old and new graphs; update application imports and integration dependencies together.
 
 Vue has no legacy React import mapping. Install `@ai-markdown/vue` and `@ai-markdown/styles` with Vue `^3.5.0`, import `@ai-markdown/styles/markdown.css`, and use the [Vue setup](getting-started.md#vue-35). React components and hooks cannot be migrated by substituting `/vue` in every import.
+
+## Vue adapter migration
+
+When upgrading from the Vue API with lowercase theme props, change imports, configuration and consumers together. React and Vue now share public names. Vue keeps named slots, lifecycle hooks and reactive refs.
+
+**Plugin imports.** Import `highlight`, `definitionList`, `smartypants`, `pangu`, `removeComments` and `defaultEnginePlugins` from `@ai-markdown/vue/plugins`. The root and the subpath both export the two plugin types. If you call `preprocessLaTeX` yourself, add `@ai-markdown/engine` as a direct dependency and import the function there. The renderer already runs LaTeX normalization.
+
+**Theme components.** Replace `typography` and `extraStyles` with `Typography` and `ExtraStyles` in configuration objects, `h()` and wrappers. In Vue templates, bind the object to preserve case. Other props still use ordinary Vue spelling such as `:font-size` and `:custom-components`.
+
+```vue
+<script setup lang="ts">
+import AIMarkdown, { defineTheme, type AIMarkdownCustomComponents } from '@ai-markdown/vue';
+import ArticleShell from './ArticleShell.vue';
+import QuoteScope from './QuoteScope.vue';
+
+defineProps<{ content: string }>();
+const theme = defineTheme({ Typography: ArticleShell, ExtraStyles: QuoteScope });
+const components: AIMarkdownCustomComponents = { h1: 'h2' };
+</script>
+
+<template>
+  <AIMarkdown v-bind="theme" :content="content" :font-size="16" :custom-components="components" />
+</template>
+```
+
+For a one-off use, write `v-bind="{ Typography: ArticleShell, ExtraStyles: QuoteScope }"`. The object form works in single-file and in-DOM templates, including projects using `vue/attribute-hyphenation`. Direct `:Typography` and `:ExtraStyles` bindings require exact case in a compiled template. A browser lowercases in-DOM attribute names. The old `:typography` and `:extra-styles` bindings are ignored. Use Vue’s `Fragment` to omit either wrapper. When the outer wrapper is a fragment, place classes, styles and listeners on a parent element.
+
+When the browser parses the template directly, register `app.component('ai-markdown', AIMarkdown)` and write `<ai-markdown v-bind="theme" :content="content"></ai-markdown>`. Explicit registration keeps the `AI` acronym from being resolved as `Ai`.
+
+| Previous Vue usage                                      | Replacement                                                                                                                                                                                                       |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SmoothStreamInput` and `DocumentSmoothStreamInput`     | `UseSmoothStreamOptions` and `UseDocumentSmoothStreamOptions`. Omit `smoothCoordination` for the default or pass a boolean.                                                                                       |
+| `MarkdownComponents`                                    | `AIMarkdownCustomComponents`, keyed by native tags. Each entry takes a Vue component, native tag, `Fragment` or `undefined`.                                                                                      |
+| `MarkdownComponentProps`                                | Use `MarkdownCodeBlockProps`, `MarkdownImageProps` or `MarkdownTableProps` from `@ai-markdown/vue/components`. Use `MarkdownElementContext` for a slot and the `useAIMarkdown*` composables for context in setup. |
+| `metadata: 1`                                           | Use `metadata: { value: 1 }` and read the field on the object. Use `AIMarkdownProps<MyMetadata>` for local typing or augment `AIMarkdownMetadata` in `@ai-markdown/vue` for shared fields.                        |
+| Readonly `contentPreprocessors` array                   | Copy once with `[...preprocessors]` when defining the pipeline.                                                                                                                                                   |
+| `block.value.text` from `useCodeBlock`                  | Destructure `{ text, language, generation }` and read `text.value` in script.                                                                                                                                     |
+| `highlight.result.value.status` from `useCodeHighlight` | Destructure `{ language, status, result, error, retry }`. Read `status.value` and `result.value` separately. Call `retry()` directly.                                                                             |
+
+**Element overrides.** Forward `properties` from a slot or `$attrs` from a component. Table cell alignment becomes `style.textAlign`, taking precedence over a conflicting inline style. A column with no explicit alignment keeps the host’s styling. To inspect the original alignment or style string, read `node.properties`. Override `sup`, `a` and `img` for footnotes and references. Both adapters reserve their internal placeholder names.
+
+**Component state.** With `blockMemo` enabled, positioned top-level blocks keep their source-offset keys. Inline siblings use the original tag and its occurrence within the parent. Changing from `a` to `em` now remounts even when both map to the same component. With `blockMemo` disabled, the top level also uses tag and occurrence, so changing the length of an earlier paragraph alone keeps later instances mounted.
 
 ## React installation and API continuity
 

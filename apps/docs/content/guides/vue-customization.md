@@ -2,6 +2,8 @@
 
 Use `customComponents` for reusable element renderers and named slots for local overrides.
 
+Forward `$attrs` from a component or `properties` from a scoped slot to the native element. Styles are objects and a table cell’s `align` becomes `style.textAlign`. Read `node.properties` for the original attributes. Slot `children` are always an array. See the [Vue migration guide](framework-transition.md#vue-adapter-migration).
+
 ## Start with the wrapper
 
 Import `@ai-markdown/styles/markdown.css` for the [shared tokens](design-tokens.md) and default element styles. Set `font-size`, `variant` or `color-scheme` on `AIMarkdown`.
@@ -40,6 +42,8 @@ An entry set to `undefined`, as in `{ a: enabled ? AppLink : undefined }`, is no
 Mapped components receive sanitized attributes. The context values `node`, `streaming` and `metadata` are opt-in: the renderer passes each one only to a component that declares it as a prop, so an undeclared context value never falls through to the DOM as an attribute. The default slot contains converted Vue children; forward attributes deliberately.
 
 A mapped component that renders prose inside a tag the cursor does not know as a prose container hides the streaming cursor while it is the tail. Declare `data-aimd-cursor="allow"` on that element, or `"deny"` on an element whose text is not the model's; see [cursor behavior](../reference/vue.md#cursor-behavior).
+
+A native target such as `{ h1: "h2" }` changes just the tag. Use Vue’s `Fragment` as the target to keep only the children. To extend a UI package, copy its mapping, capture any implementation you want to wrap, and override only the selected tags. An `undefined` entry preserves the renderer default. To inherit a wrapper’s custom entry, omit that key when spreading your overrides. See [shared configuration](../reference/vue.md#application-state-and-shared-configuration) for behavior groups and factory options.
 
 ## Override an element with a scoped slot
 

@@ -1,5 +1,6 @@
 import { ThemedMarkdown } from '../_shared/themed';
 import { GFM_BASICS, TABLES_DOC, TASK_LIST_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
+import { checkTableAlignment } from '@ai-markdown/storybook-kit/common/tableChecks';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, waitFor } from 'storybook/test';
 import { h } from 'vue';
@@ -39,17 +40,7 @@ export const Tables: Story = {
       },
     },
   },
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(canvasElement.querySelectorAll('th')).toHaveLength(4));
-    expect(Array.from(canvasElement.querySelectorAll('th')).map((cell) => cell.getAttribute('align'))).toEqual([
-      'left',
-      'center',
-      'right',
-      null,
-    ]);
-    expect(canvasElement.querySelectorAll('tbody tr')).toHaveLength(3);
-    expect(canvasElement.querySelector('tbody tr:last-child td')?.textContent).toBe('');
-  },
+  play: ({ canvasElement }) => checkTableAlignment(canvasElement),
 };
 export const TaskLists: Story = {
   args: { content: TASK_LIST_DOC },

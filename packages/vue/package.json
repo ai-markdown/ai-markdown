@@ -13,9 +13,22 @@
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
-    "components"
+    "components",
+    "plugins"
   ],
   "exports": {
+    "./plugins": {
+      "types": {
+        "import": "./dist/plugins/index.d.ts",
+        "require": "./dist/plugins/index.d.cts"
+      },
+      "development": {
+        "import": "./dist/plugins/index.dev.js",
+        "require": "./dist/plugins/index.dev.cjs"
+      },
+      "import": "./dist/plugins/index.js",
+      "require": "./dist/plugins/index.cjs"
+    },
     ".": {
       "types": {
         "import": "./dist/index.d.ts",
@@ -96,8 +109,8 @@
     "@ai-markdown/engine": "workspace:*",
     "@types/hast": "^3.0.5",
     "unist-util-visit": "^5.2.0",
-    "property-information": "^7.2.0",
-    "@ai-markdown/code-language-detector": "workspace:^"
+    "@ai-markdown/code-language-detector": "workspace:^",
+    "hast-util-to-jsx-runtime": "^2.3.7"
   },
   "devDependencies": {
     "vue": "^3.5.46",
@@ -109,7 +122,9 @@
     "@ai-markdown/storybook-kit": "workspace:*",
     "@storybook/vue3-vite": "10.6.9",
     "mermaid": "^12.4.1",
-    "@ai-markdown/styles": "workspace:*"
+    "@ai-markdown/styles": "workspace:*",
+    "lodash-es": "^4.18.0",
+    "@types/lodash-es": "^4.17.12"
   },
   "publishConfig": {
     "access": "public"
@@ -159,6 +174,9 @@
       ],
       "components/code/independent": [
         "./dist/components/code/independent.d.ts"
+      ],
+      "plugins": [
+        "./dist/plugins/index.d.ts"
       ]
     }
   }

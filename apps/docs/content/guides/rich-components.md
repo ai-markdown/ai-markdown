@@ -62,7 +62,7 @@ Vue exposes the same factory from `@ai-markdown/vue/components/code`; renderer v
 
 A renderer receives `code`, `language`, document-level `streaming`, `colorScheme`, `active`, and an opaque `resetKey`. Source append preserves its instance; replacement changes the generation. Stop or invalidate asynchronous work when `active` becomes false, `resetKey` changes, or the component unmounts. Rendering errors fall back to source, but arbitrary promises started by custom renderers must handle their own errors. The supplied code blocks also start a new generation when the `documentId` changes, so another document at the same position is never taken for an append. If two documents have the same id and identical input, use a different Markdown key to force a new lifecycle.
 
-Default neutral options are `defaultExpanded: true`, `autoDetectUnknownLanguage: true`, `highlightIntervalMs: 50`, `mermaidIntervalMs: 300`, `formatJson: false`, and `expandNestedJson: false`. `mermaidTheme` and `mermaidLook` are unset, which keeps Mermaid's own per-type appearance; see [Mermaid theme and look](#mermaid-theme-and-look). React factory values override the existing `codeBlock` behavior group, which overrides these defaults. Group transport still replaces whole groups. Neither factory takes a `colorScheme` option: the code block reads the color scheme from the enclosing `AIMarkdown`. Changing CSS colors alone does not change Mermaid's theme.
+Default neutral options are `defaultExpanded: true`, `autoDetectUnknownLanguage: true`, `highlightIntervalMs: 50`, `mermaidIntervalMs: 300`, `formatJson: false`, and `expandNestedJson: false`. `mermaidTheme` and `mermaidLook` are unset, which keeps Mermaid's own per-type appearance; see [Mermaid theme and look](#mermaid-theme-and-look). React and Vue select the nearest `codeBlock` group from `AIMarkdownBehaviorsProvider`. A nested group replaces its parent as a unit. Within the selected group, each explicit factory option takes precedence over the corresponding group option, followed by the default. See the [Vue provider example](../reference/vue.md#application-state-and-shared-configuration). Neither factory takes a `colorScheme` option: the code block reads the color scheme from the enclosing `AIMarkdown`. Changing CSS colors alone does not change Mermaid's theme.
 
 A block with no fence language is detected as it streams. `streaming` describes the document and does not say when one fence has closed, so a block whose text has not changed for 300 ms is judged as complete and labelled, even while the rest of the document is still arriving. A block whose text is replaced starts detection over.
 
@@ -308,7 +308,7 @@ session.dispose();
 - `read` gives an equal answer for equal input and does not record anything, so a render that is thrown away has no effect. `commit` records the source, lets the language detector look at it and starts the timers; the callback passed to `createCodeBlockSession` runs when a commit or a timer changes the answer. A host that never commits always reads the current source.
 - Copy the raw `code`, not `text`.
 
-React applications can call `useCodeBlock(input)` from `@ai-markdown/react/components/code/plain`, which returns the same three fields and does the commit and the cleanup. Vue applications import `useCodeBlock` from `@ai-markdown/vue/components/code/plain`: it takes a `ComputedRef` of the input, returns a `ComputedRef` of the snapshot, commits after mounting and disposes the session on unmount. The parts the session is made of are exported too, for a host that needs only one of them: `nextCodeFrame` and `createCodeFrame` (the display throttle), `createCodeLanguageTracker` (detection and the settle timer), and `createJsonCompletenessScanner` with `prettyPrintJson`.
+Import `useCodeBlock` from `@ai-markdown/react/components/code/plain` or `@ai-markdown/vue/components/code/plain`. The Vue composable accepts a plain object, ref or getter. It commits after mounting and disposes the session on unmount. Destructure `const { text, language, generation } = useCodeBlock(input)` and read `text.value` in script. Each field is a readonly computed ref. The parts the session is made of are exported too, for a host that needs only one of them: `nextCodeFrame` and `createCodeFrame` (the display throttle), `createCodeLanguageTracker` (detection and the settle timer), and `createJsonCompletenessScanner` with `prettyPrintJson`.
 
 ### A diagram renderer
 
@@ -543,6 +543,8 @@ Keep adapter identity stable. Replace the adapter when changing its engine or th
 
 Pending and failed preparation display escaped source. Errors are contained; failed preparation is not retried on every render. Exceptions during commit-time language resolution or readiness checks also invalidate pending work, release the old backend and publish an error snapshot. The same failed input does not trigger a render loop; explicit retry or a new input can recover. Custom integrations can use `useCodeHighlight` from `components/code/plain` (React hook / Vue composable) and its `retry` method; replacing the adapter also retries. Late preparation never publishes an older text result. Theme changes and block generations invalidate highlight output. `active: false` suspends the headless highlighter while a custom preview is visible.
 
+In Vue, destructure `const { language, status, result, error, retry } = useCodeHighlight(input)`. The first four fields are readonly computed refs. Read the highlighted output from `result.value` and call `retry()` after a failure.
+
 SSR runs no preparation or timers: synchronous/preloaded adapters can highlight on the server; adapters still requiring preparation render source and load after mounting. Frameworks submit complete display frames; an incremental backend derives edits from those frames. Backends are created and mutated only on commit, including React layout effects, so abandoned renders allocate no WASM instances. During SSR, adapters with mutable backends render plain source.
 
 ### Compatibility and Mantine
@@ -682,7 +684,7 @@ failure through the controller, preserving streaming failure policy.
 ### Mermaid theme and look
 
 `mermaidTheme` and `mermaidLook` set the appearance of Mermaid diagrams. Pass them to
-`createMarkdownCodeBlock` in React or Vue, in React's `codeBlock` behavior group, or in
+`createMarkdownCodeBlock` in React or Vue, in either adapter's `codeBlock` behavior group, or in
 Mantine's `codeBlock` group or code block factory. Pele and Ondine ignore them.
 
 ```tsx

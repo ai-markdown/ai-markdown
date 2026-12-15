@@ -241,6 +241,26 @@ export declare function createDiagramController(load: DiagramEngineLoader, publi
     retry(): void;
     dispose(): void;
 };
+export declare class UnsupportedDiagramError extends Error {
+    readonly diagramType: string;
+    constructor(diagramType: string);
+}
+export declare const resolveDiagramInterval: (value: number | undefined) => number;
+export declare function createCachedDiagramLoader(load: DiagramEngineLoader): DiagramEngineLoader;
+export declare function preloadDiagramEngine(load: DiagramEngineLoader): Promise<void>;
+interface DiagramInput {
+    code: string;
+    colorScheme: 'light' | 'dark';
+    streaming: boolean;
+    active: boolean;
+    resetKey: string;
+    intervalMs?: number | undefined;
+    load: DiagramEngineLoader;
+    fallback?: DiagramEngineLoader | undefined;
+    theme?: MermaidTheme | undefined;
+    look?: MermaidLook | undefined;
+    anchor?: (() => DiagramAnchor | null | undefined) | undefined;
+}
 type CodeBlockPolicy = {
     defaultExpanded: boolean;
     autoDetectUnknownLanguage: boolean;
@@ -260,6 +280,8 @@ interface CodeBlockOptions extends OptionalInput<CodeBlockPolicy> {
 }
 export declare const defaultCodeBlockPolicy: Readonly<CodeBlockPolicy>;
 export declare function resolveCodeBlockPolicy(overrides?: OptionalInput<CodeBlockPolicy>, inherited?: OptionalInput<CodeBlockPolicy>, defaults?: OptionalInput<CodeBlockPolicy>): CodeBlockPolicy;
+type CodeDiagramOptions = Pick<CodeBlockOptions, 'mermaidEngine' | 'mermaidFallback' | 'mermaidIntervalMs' | 'mermaidTheme' | 'mermaidLook'>;
+export declare function resolveDiagramOptions(overrides: CodeDiagramOptions, inherited?: CodeDiagramOptions, defaultEngine?: DiagramEngineLoader): Pick<DiagramInput, 'load' | 'fallback' | 'intervalMs' | 'theme' | 'look'>;
 interface CodeSource {
     code: string;
     language: string;
@@ -552,26 +574,6 @@ export declare function createPierreHighlightAdapter<Language extends string, Th
     load: () => Promise<PierreHighlightRuntime<Language, Theme>>;
     incremental?: boolean | undefined;
 }): CodeHighlightAdapter;
-export declare class UnsupportedDiagramError extends Error {
-    readonly diagramType: string;
-    constructor(diagramType: string);
-}
-export declare const resolveDiagramInterval: (value: number | undefined) => number;
-export declare function createCachedDiagramLoader(load: DiagramEngineLoader): DiagramEngineLoader;
-export declare function preloadDiagramEngine(load: DiagramEngineLoader): Promise<void>;
-interface DiagramInput {
-    code: string;
-    colorScheme: 'light' | 'dark';
-    streaming: boolean;
-    active: boolean;
-    resetKey: string;
-    intervalMs?: number | undefined;
-    load: DiagramEngineLoader;
-    fallback?: DiagramEngineLoader | undefined;
-    theme?: MermaidTheme | undefined;
-    look?: MermaidLook | undefined;
-    anchor?: (() => DiagramAnchor | null | undefined) | undefined;
-}
 export declare const CURSOR_ENTRY_ATTRIBUTE = "data-aimd-cursor";
 type CursorEntry = 'allow' | 'deny';
 interface CursorEntryElement {

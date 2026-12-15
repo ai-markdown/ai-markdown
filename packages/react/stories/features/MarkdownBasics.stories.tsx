@@ -3,6 +3,7 @@ import AIMarkdown from '../../src/index';
 import { baseReactMeta, type ReactMeta, type ReactStory } from '../_shared/meta';
 import { docsLink } from '@ai-markdown/storybook-kit/common/docsLinks';
 import { GFM_BASICS, TABLES_DOC, TASK_LIST_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
+import { checkTableAlignment } from '@ai-markdown/storybook-kit/common/tableChecks';
 import { expect, waitFor } from 'storybook/test';
 
 /**
@@ -62,6 +63,7 @@ export const Tables: ReactStory = {
   args: {
     content: TABLES_DOC,
   },
+  play: ({ canvasElement }) => checkTableAlignment(canvasElement),
 };
 
 /**

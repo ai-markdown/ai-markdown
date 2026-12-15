@@ -1,5 +1,5 @@
 // Attribute mapping of the Vue renderer: hast property names go through
-// property-information to the attribute names `h()` receives, so SSR emits
+// hast-util-to-jsx-runtime to the attribute names `h()` receives, so SSR emits
 // the same attributes React does for the same markdown. Each SSR case
 // renders the markdown through both adapters and compares the attribute
 // maps of the element under test; the client cases inspect the VNode props
@@ -15,7 +15,8 @@ import { MarkdownImage as ReactMarkdownImage } from '@ai-markdown/react/componen
 import { createRemendPreprocessor, defaultUrlTransform, sanitizeSchema } from '@ai-markdown/engine';
 import type { Root } from 'hast';
 import { renderTree } from './render';
-import { AIMarkdown, extendSanitizeSchema } from './index';
+import { AIMarkdown, extendSanitizeSchema, type MarkdownElementContext } from './index';
+import { MarkdownTable } from './rich/table';
 import { MarkdownImage as VueMarkdownImage } from './rich/image';
 
 /** The default schema plus what the raw-HTML cases below need: inline svg,
@@ -214,7 +215,7 @@ describe('SSR attribute mapping matches the React adapter', () => {
       'data-foo-bar': 'baz',
     });
   });
-  it('passes a style string through, lowercases tabIndex and keeps numeric colSpan/rowSpan', async () => {
+  it('normalizes a style declaration, lowercases tabIndex and keeps numeric colSpan/rowSpan', async () => {
     expect(await same('<input tabindex="2" style="color: red">', 'input', { sanitizeSchema: broad })).toEqual({
       disabled: '',
       style: 'color:red',
@@ -275,8 +276,6 @@ describe('client VNode props', () => {
       class: 'a b',
       'aria-label': 'pick',
       'data-foo-bar': 'baz',
-      // The string reaches `h()` untouched; `h()` itself normalizes a style
-      // string into the object form the patcher works with.
       style: { color: 'red' },
     });
     expect(
@@ -301,6 +300,26 @@ describe('client VNode props', () => {
       })
     ).toEqual({ src: 'a.png', srcset: 'a.png 1x, b.png 2x', sizes: '100vw' });
   });
+  it('maps native tags even when a Vue peer omits them from its intrinsic table', () => {
+    const tags = ['big', 'center', 'menuitem', 'search', 'set', 'slot'] as const;
+    const root: Root = {
+      type: 'root',
+      children: tags.map((tagName) => ({ type: 'element', tagName, properties: {}, children: [] })),
+    };
+    const children = renderTree(root, {
+      ...options,
+      customComponents: {
+        big: 'center',
+        center: 'menuitem',
+        menuitem: 'search',
+        search: 'set',
+        set: 'slot',
+        slot: 'big',
+      },
+    }) as VNode[];
+    expect(children.map((child) => child.type)).toEqual([...tags.slice(1), tags[0]]);
+  });
+
   it('uses the svg attribute table inside <svg> and the html one again inside foreignObject', () => {
     const svg = renderTree(
       {
@@ -317,7 +336,12 @@ describe('client VNode props', () => {
                 tagName: 'foreignObject',
                 properties: {},
                 children: [
-                  { type: 'element', tagName: 'div', properties: { className: ['x'], tabIndex: 1 }, children: [] },
+                  {
+                    type: 'element',
+                    tagName: 'div',
+                    properties: { className: ['x'], tabIndex: 1, htmlFor: ['input'], acceptCharset: ['utf-8'] },
+                    children: [],
+                  },
                 ],
               },
             ],
@@ -329,8 +353,89 @@ describe('client VNode props', () => {
     const { key: _key, ...root } = svg.props!;
     expect(root).toEqual({ viewBox: '0 0 10 10', 'stroke-width': '2', class: 'icon' });
     const [path, foreign] = svg.children as VNode[];
-    expect(path.props).toEqual({ d: 'M0 0', 'stroke-linecap': 'round' });
+    expect(path.props).toEqual({ key: 'path-0', d: 'M0 0', 'stroke-linecap': 'round' });
     const [div] = foreign.children as VNode[];
-    expect(div.props).toEqual({ class: 'x', tabindex: 1 });
+    expect(div.props).toMatchObject({ class: 'x', tabindex: 1, for: 'input', 'accept-charset': 'utf-8' });
+  });
+});
+
+describe('table cell alignment', () => {
+  const table = '| L | C | R | U |\n| :--- | :---: | ---: | --- |\n| l | c | r | u |';
+  for (const streaming of [false, true]) {
+    it.each([false, true])(
+      'matches React for headers and body, streaming ' + streaming + ', enhanced %s',
+      async (rich) => {
+        for (const html of [
+          reactSSR(table, { streaming }),
+          await vueSSR(table, { streaming, customComponents: rich ? { table: MarkdownTable } : {} }),
+        ]) {
+          const cells = html.match(/<t[dh](?: [^>]*)?>/g) ?? [];
+          expect(cells).toHaveLength(8);
+          for (let i = 0; i < cells.length; i++) {
+            const align = ['left', 'center', 'right', undefined][i % 4];
+            expect(cells[i]).not.toContain(' align=');
+            if (align) expect(cells[i]).toContain('text-align:' + align);
+            else expect(cells[i]).not.toContain('text-align');
+          }
+        }
+      }
+    );
+  }
+  it.each([
+    ['th', 'td'],
+    ['header', 'div'],
+  ])('applies cell alignment before remapping th to %s and td to %s', async (th, td) => {
+    const options = { customComponents: { th, td } };
+    for (const html of [reactSSR(table, options), await vueSSR(table, options)]) {
+      for (const tag of [th, td]) {
+        const cells = html.match(new RegExp('<' + tag + '(?: [^>]*)?>', 'g')) ?? [];
+        // A mapped div can share a tag with the outer typography.
+        const aligned = cells.filter((cell) => cell.includes('text-align:'));
+        expect(aligned.map((cell) => cell.match(/text-align:(\w+)/)?.[1])).toEqual(['left', 'center', 'right']);
+        expect(cells.join('')).not.toContain(' align=');
+      }
+    }
+  });
+
+  it('forwards normalized styles and retains original HAST for slots and components', async () => {
+    const content =
+      '<table><thead><tr><th align="right" style="color:red">H</th></tr></thead>' +
+      '<tbody><tr><td align="center" style="color:blue">C</td></tr></tbody></table>';
+    const Header = defineComponent({
+      inheritAttrs: false,
+      props: ['node'],
+      setup(props, { attrs, slots }) {
+        expect(props.node.properties.align).toBe('right');
+        expect(props.node.properties.style).toBe('color:red');
+        expect(attrs).not.toHaveProperty('align');
+        expect(attrs.style).toEqual({ color: 'red', textAlign: 'right' });
+        return () => h('th', attrs, slots.default?.());
+      },
+    });
+    const td = ({ node, properties, children }: MarkdownElementContext) => {
+      expect(node.properties.align).toBe('center');
+      expect(node.properties.style).toBe('color:blue');
+      expect(properties).not.toHaveProperty('align');
+      expect(properties.style).toEqual({ color: 'blue', textAlign: 'center' });
+      return h('td', properties, children);
+    };
+    const html = await renderToString(
+      h(AIMarkdown, { content, sanitizeSchema: broad, customComponents: { th: Header } }, { td })
+    );
+    expect(html).toMatch(/<th [^>]*text-align:right[^>]*>H<\/th>/);
+    expect(html).toMatch(/<td [^>]*text-align:center[^>]*>C<\/td>/);
+  });
+
+  it.each([
+    ['color:red;text-align:right', true],
+    ['color:red; ignored', false],
+  ])('prioritizes align after parsing allowed style %s', async (style, keepColor) => {
+    const source = '<table><tbody><tr><td align="center" style="' + style + '">cell</td></tr></tbody></table>';
+    for (const html of [reactSSR(source, { sanitizeSchema: broad }), await vueSSR(source, { sanitizeSchema: broad })]) {
+      const td = html.match(/<td [^>]+>/)?.[0] ?? '';
+      expect(td).toContain('text-align:center');
+      expect(td.includes('color:red')).toBe(keepColor);
+      expect(td).not.toContain('right');
+    }
   });
 });

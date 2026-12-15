@@ -8,7 +8,7 @@
 // `document.createRange` and on which text node.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectIndicator } from '../../../tests/cursor/indicator';
-import { createApp, defineComponent, h, KeepAlive, nextTick, ref, type App } from 'vue';
+import { createApp, defineComponent, h, KeepAlive, nextTick, reactive, ref, type App } from 'vue';
 import { AIMarkdown, AIMarkdownStreamingCursor, type AIMarkdownStreamingIndicatorProps } from './index';
 
 type Callback = (...args: unknown[]) => void;
@@ -175,7 +175,7 @@ describe('AIMarkdownStreamingCursor', () => {
     const host = document.createElement('div');
     const app = createApp(AIMarkdown, {
       content: 'Hello',
-      typography,
+      Typography: typography,
       streaming: true,
       streamingCursor: AIMarkdownStreamingCursor,
     });
@@ -208,9 +208,12 @@ describe('AIMarkdownStreamingCursor', () => {
         h('i', `${props.width}/${props.height}/${props.lastMutationAt}`),
       { props: ['width', 'height', 'lastMutationAt'] }
     );
-    const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStreamingCursor, { indicator: Bar }) });
+    const options = reactive({ indicator: Bar });
+    const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStreamingCursor, options) });
     const host = document.createElement('div');
-    const app = createApp(AIMarkdown, { content: 'hello', streaming: true, streamingCursor: BarCursor });
+    const app = createApp(AIMarkdown, { content: 'hello', streaming: true, streamingCursor: reactive(BarCursor) });
+    const warn = vi.fn();
+    app.config.warnHandler = (message) => warn(message);
     app.mount(host);
     try {
       runFrames();
@@ -227,6 +230,7 @@ describe('AIMarkdownStreamingCursor', () => {
       runFrames();
       await nextTick();
       expect(bar.textContent).toBe('12/20/200');
+      expect(warn).not.toHaveBeenCalled();
     } finally {
       app.unmount();
     }

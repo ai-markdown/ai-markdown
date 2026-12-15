@@ -33,7 +33,7 @@ const ContextLink = defineComponent({
           'data-context-owner': 'component',
           'data-node-tag': props.node.tagName,
           'data-streaming': String(props.streaming),
-          title: String(props.metadata),
+          title: props.metadata?.title,
         },
         slots.default?.()
       ),
@@ -53,7 +53,7 @@ export const ReactiveContext: Story = {
     setup() {
       const updated = ref(false);
       return () => {
-        const metadata = updated.value ? 'Updated context' : args.metadata;
+        const metadata = { title: updated.value ? 'Updated context' : args.metadata };
         const streaming = updated.value ? false : args.streaming;
         return h('section', [
           h(
@@ -97,7 +97,7 @@ export const ReactiveContext: Story = {
                             'data-context-owner': 'slot',
                             'data-node-tag': context.node.tagName,
                             'data-streaming': String(context.streaming),
-                            title: String(context.metadata),
+                            title: context.metadata?.title,
                           },
                           context.children
                         ),

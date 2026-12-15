@@ -1,6 +1,6 @@
 # React TypeScript 泛型
 
-这些元数据泛型与定义工厂函数归属于 `@ai-markdown/react`。Vue 导出了 `AIMarkdownProps`、`MarkdownComponents` 以及元数据为 `unknown` 的 `MarkdownElementContext`。详情请参阅 [Vue 指南](../reference/vue.md#api-and-distribution) 与[相关包安装配置](getting-started.md)。
+下面的示例使用 React。两端都导出 `AIMarkdownProps<TMetadata>`、`AIMarkdownMetadata`、`AIMarkdownCustomComponents` 和相同的配置函数。在 Vue 中，映射组件声明所用的 prop，作用域插槽接收 `MarkdownElementContext`。参见 [Vue 迁移示例](framework-transition.md#vue-adapter-migration)。
 
 React 适配器仅包含一个组件泛型：`TMetadata`。它描述通过 `metadata` prop 传入的数据类型，而普通 props 则描述主题、生命周期、流水线选项以及渲染插槽。在 v2 中不再存在配置相关的泛型。
 

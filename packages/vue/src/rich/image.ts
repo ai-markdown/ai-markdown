@@ -1,7 +1,9 @@
-import { useAIMarkdownState, useAIMarkdownTheme } from '../context';
+import { useAIMarkdownDocument, useAIMarkdownState, useAIMarkdownTheme } from '../context';
 import { onActiveMount } from '../activeMount';
 import { themeAttributes } from '../themeAttributes';
 import type { OptionalInput } from '@ai-markdown/engine';
+import type { Element } from 'hast';
+import type { RichComponent } from './types';
 import { generatingImage } from '../generatingImage';
 import { useImagePreview, type MarkdownImagePreviewOptions } from './imagePreview';
 export type { MarkdownImagePreviewOptions } from './imagePreview';
@@ -9,15 +11,17 @@ import {
   defineComponent,
   h,
   isVNode,
+  mergeProps,
   onMounted,
   ref,
   watch,
   nextTick,
   type Component,
   type DefineComponent,
+  type ImgHTMLAttributes,
+  type PropType,
   type VNodeChild,
 } from 'vue';
-import { useAIMarkdownDocument } from '../documents';
 import {
   getImageGallery,
   isGeneratingImage,
@@ -41,7 +45,16 @@ import { CURSOR_ENTRY_ATTRIBUTE, type CursorEntry } from '@ai-markdown/core/comp
 const IMAGE_HIDES_CURSOR = { [CURSOR_ENTRY_ATTRIBUTE]: 'deny' satisfies CursorEntry };
 
 export type { ImageIconName, ImageLabels, LabelsOption } from '@ai-markdown/core/components';
-export type MarkdownImageIcon = VNodeChild | Component;
+export type MarkdownImageProps = ImgHTMLAttributes & {
+  node?: Element | undefined;
+  'data-status'?: string | undefined;
+};
+export interface ImageIconProps {
+  class?: string | undefined;
+  'aria-hidden'?: boolean | undefined;
+}
+// Vue includes class in every component instance's $props, typed as unknown.
+export type MarkdownImageIcon = VNodeChild | RichComponent<ImageIconProps, Omit<ImageIconProps, 'class'>>;
 export interface MarkdownImageOptions {
   icons?: OptionalInput<Record<ImageIconName, MarkdownImageIcon>> | undefined;
   /** Images of one document form a gallery. A selector groups by the nearest matching ancestor instead; false disables grouping. */
@@ -58,7 +71,7 @@ function icon(name: ImageIconName, icons?: MarkdownImageOptions['icons']) {
     custom !== undefined
       ? typeof custom === 'function' ||
         (typeof custom === 'object' && custom !== null && !isVNode(custom) && !Array.isArray(custom))
-        ? h(custom as Component, { 'aria-hidden': true })
+        ? h(custom as Component<ImageIconProps>, { 'aria-hidden': true })
         : (custom as VNodeChild)
       : h(
           'svg',
@@ -83,7 +96,7 @@ export function createMarkdownImage({
   group,
   preview: previewOption = true,
   labels: configuredLabels,
-}: MarkdownImageOptions = {}): DefineComponent {
+}: MarkdownImageOptions = {}): DefineComponent<MarkdownImageProps> {
   const allowPreview = previewOption !== false;
   const previewOptions = typeof previewOption === 'object' ? previewOption : undefined;
   function feedback(state: 'loading' | 'error', labels: ImageLabels, alt: string) {
@@ -95,7 +108,8 @@ export function createMarkdownImage({
   const ResolvedImage = defineComponent({
     name: 'ResolvedMarkdownImage',
     inheritAttrs: false,
-    setup(_, { attrs }) {
+    props: { labels: { type: Object as PropType<ImageLabels>, required: true } },
+    setup(props, { attrs }) {
       const theme = useAIMarkdownTheme();
       const markdownDocument = useAIMarkdownDocument();
       const image = ref<HTMLImageElement>(),
@@ -110,7 +124,7 @@ export function createMarkdownImage({
       // The preview follows the gallery by itself; it closes when its image leaves it.
       const preview = useImagePreview({
         renderIcon: (name) => icon(name, icons),
-        labels: () => resolveLabels(defaultImageLabels, configuredLabels),
+        labels: () => props.labels,
         preview: previewOptions,
         // The trigger may be partly or wholly off screen by now; focus must not scroll the page to it.
         onClosed: () => trigger.value?.focus({ preventScroll: true }),
@@ -158,28 +172,25 @@ export function createMarkdownImage({
       watch(enabled, () => {
         void nextTick(syncCached);
       });
+      watch([() => attrs.src, () => attrs.srcset, () => attrs.srcSet], () => {
+        preview.close();
+        status.value = 'loading';
+        void nextTick(() => {
+          if (active.value) observe();
+          syncCached();
+        });
+      });
       watch(
-        () => [attrs.src, attrs.srcset, attrs.srcSet],
-        () => {
-          preview.close();
-          status.value = 'loading';
-          void nextTick(() => {
-            if (active.value) observe();
-            syncCached();
-          });
-        }
-      );
-      watch(
-        () => [
-          active.value,
-          enabled.value,
-          status.value,
-          attrs.src,
-          attrs.srcset,
-          attrs.srcSet,
-          attrs.alt,
-          loadedSource.value,
-          markdownDocument.scope.value,
+        [
+          active,
+          enabled,
+          status,
+          () => attrs.src,
+          () => attrs.srcset,
+          () => attrs.srcSet,
+          () => attrs.alt,
+          loadedSource,
+          markdownDocument.scope,
         ],
         (_, __, onCleanup) => {
           const element = image.value;
@@ -215,26 +226,24 @@ export function createMarkdownImage({
         },
         { flush: 'post' }
       );
+      const listeners = {
+        onLoad(event: Event) {
+          status.value = 'ready';
+          loadedSource.value = (event.currentTarget as HTMLImageElement).currentSrc;
+        },
+        onError() {
+          status.value = 'error';
+        },
+      };
       return () => {
-        const labels = resolveLabels(defaultImageLabels, configuredLabels);
-        const img = h('img', {
-          ...attrs,
-          ref: image,
-          style: [attrs.style, mounted.value && status.value !== 'ready' ? { opacity: 0 } : undefined],
-          onLoad: [
-            attrs.onLoad,
-            (event: Event) => {
-              status.value = 'ready';
-              loadedSource.value = (event.currentTarget as HTMLImageElement).currentSrc;
-            },
-          ],
-          onError: [
-            attrs.onError,
-            () => {
-              status.value = 'error';
-            },
-          ],
-        });
+        const { labels } = props;
+        const img = h(
+          'img',
+          mergeProps(listeners, attrs, {
+            ref: image,
+            style: mounted.value && status.value !== 'ready' ? { opacity: 0 } : undefined,
+          })
+        );
         const content = [
           img,
           mounted.value && status.value !== 'ready' && feedback(status.value, labels, String(attrs.alt ?? '')),
@@ -280,12 +289,13 @@ export function createMarkdownImage({
   return defineComponent({
     name: 'MarkdownImage',
     inheritAttrs: false,
+    props: { node: Object as PropType<Element> },
     setup(_, { attrs }) {
       const theme = useAIMarkdownTheme();
       const state = useAIMarkdownState();
       return () => {
-        if (!isGeneratingImage(attrs)) return h(ResolvedImage, attrs);
         const labels = resolveLabels(defaultImageLabels, configuredLabels);
+        if (!isGeneratingImage(attrs)) return h(ResolvedImage, { ...attrs, labels });
         const alt = String(attrs.alt ?? '');
         // An image whose URL never finished. While the message streams it is
         // still being written: a chip. Once the message has ended it is an
@@ -298,6 +308,6 @@ export function createMarkdownImage({
         );
       };
     },
-  }) as DefineComponent;
+  }) as DefineComponent<MarkdownImageProps>;
 }
 export const MarkdownImage = createMarkdownImage();

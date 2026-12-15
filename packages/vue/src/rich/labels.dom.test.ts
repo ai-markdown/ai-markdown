@@ -168,8 +168,9 @@ test('image: the thumbnail uses the supplied text', async () => {
 });
 
 test('image: the preview dialog uses the supplied text', async () => {
+  const labels = vi.fn(() => ({ open: (alt: string) => `预览图片：${alt}`, close: '关闭预览', zoomIn: '放大' }));
   const Image = createMarkdownImage({
-    labels: { open: (alt) => `预览图片：${alt}`, close: '关闭预览', zoomIn: '放大' },
+    labels,
   });
   const scope = await show(() =>
     markdown('![一只猫](https://example.test/cat.png)', { customComponents: { img: Image } })
@@ -187,4 +188,6 @@ test('image: the preview dialog uses the supplied text', async () => {
   // An entry that was not overridden keeps its default.
   expect(names).toContain('Zoom out');
   expect(dialog.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe('Image preview actions');
+  // The thumbnail and all preview buttons read one set of labels per MarkdownImage render.
+  expect(labels).toHaveBeenCalledOnce();
 });

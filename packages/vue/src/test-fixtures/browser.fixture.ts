@@ -1,8 +1,15 @@
 import '@ai-markdown/styles/markdown.css';
+import { MarkdownTable } from '../rich/table';
 import { startVueStress } from './stress.fixture';
 import { createApp, createSSRApp, defineComponent, h, KeepAlive, nextTick, reactive, Suspense } from 'vue';
 import type { MarkdownElementContext } from '../types';
-import { AIMarkdownStreamingCursor, AIMarkdown, AIMarkdownDocuments, AIMarkdownSmoothStream } from '../index';
+import {
+  AIMarkdownStreamingCursor,
+  AIMarkdown,
+  AIMarkdownDocuments,
+  AIMarkdownSmoothStream,
+  extendSanitizeSchema,
+} from '../index';
 
 startVueStress();
 const CursorTypography = defineComponent({
@@ -12,11 +19,23 @@ const CursorTypography = defineComponent({
     () =>
       h('article', slots.default?.()),
 });
-const initial = '# Hydration\n\n**bold** $x^2$\n\nlocal[^x]\n\n[^x]: body';
-const hydration = createSSRApp({ render: () => h(AIMarkdown, { content: initial }) });
+const ForwardCell = defineComponent({
+  inheritAttrs: false,
+  setup:
+    (_, { attrs, slots }) =>
+    () =>
+      h('th', attrs, slots.default?.()),
+});
+const forwardCell = ({ properties, children }: MarkdownElementContext) => h('td', properties, children);
+declare const __HYDRATION_CONTENT__: string;
+const sanitizeSchema = extendSanitizeSchema((draft) => {
+  draft.attributes!.td = [...(draft.attributes!.td ?? []), 'style'];
+});
+const hydration = createSSRApp({ render: () => h(AIMarkdown, { content: __HYDRATION_CONTENT__, sanitizeSchema }) });
 hydration.mount('#hydration');
 const state = reactive({
   doc: 'doc',
+  tableStreaming: true,
   cacheLast: false,
   reference: '[**label**][url] ![pic][url] note[^x]',
   definition: '[url]: https://example.com/one\n\n[^x]: footnote body',
@@ -119,7 +138,7 @@ const app = createApp({
           content: mode === 'rtl' ? 'مرحبا بالعالم' : 'border cursor target',
           streaming: true,
           streamingCursor: AIMarkdownStreamingCursor,
-          typography: CursorTypography,
+          Typography: CursorTypography,
           id: `cursor-border-${mode}`,
           style: {
             width: '280px',
@@ -145,6 +164,24 @@ const app = createApp({
             h(AIMarkdown, { documentId: id, content: reference, id }),
           ],
         })
+      ),
+      h(
+        'section',
+        { id: 'cell-alignment' },
+        [false, true].flatMap((rich) =>
+          [false, true].map((forward) =>
+            h(
+              AIMarkdown,
+              {
+                content: '| L | C | R | U |\n| :--- | :---: | ---: | --- |\n| l | c | r | u |',
+                streaming: state.tableStreaming,
+                Typography: forward ? CursorTypography : undefined,
+                customComponents: { table: rich ? MarkdownTable : undefined, th: forward ? ForwardCell : undefined },
+              },
+              forward ? { td: forwardCell } : {}
+            )
+          )
+        )
       ),
       h(AIMarkdown, { content: state.deep, id: 'deep' }),
       h(AIMarkdownDocuments, null, {

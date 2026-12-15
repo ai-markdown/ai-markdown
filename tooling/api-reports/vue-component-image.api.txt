@@ -1,19 +1,36 @@
 // Generated from the built public declaration. Review changes before updating.
-import { ImageIconName, ImageLabels, LabelsOption, MarkdownImage, MarkdownImageIcon, MarkdownImageOptions, MarkdownImagePreviewOptions, createMarkdownImage } from "../image-chunk.js";
-export { type ImageIconName, type ImageLabels, type LabelsOption, MarkdownImage, MarkdownImageIcon, MarkdownImageOptions, type MarkdownImagePreviewOptions, createMarkdownImage };
+import { ImageIconName, ImageIconProps, ImageLabels, LabelsOption, MarkdownImage, MarkdownImageIcon, MarkdownImageOptions, MarkdownImagePreviewOptions, MarkdownImageProps, createMarkdownImage } from "../image-chunk.js";
+export { type ImageIconName, ImageIconProps, type ImageLabels, type LabelsOption, MarkdownImage, MarkdownImageIcon, MarkdownImageOptions, type MarkdownImagePreviewOptions, MarkdownImageProps, createMarkdownImage };
 
 // Relative declaration: dist/image-chunk.d.ts
-import { Component, DefineComponent, VNodeChild } from "vue";
+import { RichComponent } from "./types-chunk.js";
+import { DefineComponent, ImgHTMLAttributes, VNodeChild } from "vue";
 import { OptionalInput } from "@ai-markdown/engine";
 import { ImageIconName, ImageIconName as ImageIconName$1, ImageLabels, ImageLabels as ImageLabels$1, ImagePreviewOptions, LabelsOption, LabelsOption as LabelsOption$1 } from "@ai-markdown/core/components";
+import { Element } from "hast";
 export type MarkdownImagePreviewOptions = Omit<ImagePreviewOptions, 'closeDuration'>;
-export type MarkdownImageIcon = VNodeChild | Component;
+export type MarkdownImageProps = ImgHTMLAttributes & {
+    node?: Element | undefined;
+    'data-status'?: string | undefined;
+};
+export interface ImageIconProps {
+    class?: string | undefined;
+    'aria-hidden'?: boolean | undefined;
+}
+export type MarkdownImageIcon = VNodeChild | RichComponent<ImageIconProps, Omit<ImageIconProps, 'class'>>;
 export interface MarkdownImageOptions {
     icons?: OptionalInput<Record<ImageIconName, MarkdownImageIcon>> | undefined;
     group?: string | false | undefined;
     preview?: boolean | MarkdownImagePreviewOptions | undefined;
     labels?: LabelsOption<ImageLabels> | undefined;
 }
-export declare function createMarkdownImage({ icons, group, preview: previewOption, labels: configuredLabels }?: MarkdownImageOptions): DefineComponent;
-export declare const MarkdownImage: DefineComponent;
+export declare function createMarkdownImage({ icons, group, preview: previewOption, labels: configuredLabels }?: MarkdownImageOptions): DefineComponent<MarkdownImageProps>;
+export declare const MarkdownImage: DefineComponent<MarkdownImageProps>;
 export type { ImageIconName$1 as ImageIconName, ImageLabels$1 as ImageLabels, LabelsOption$1 as LabelsOption };
+
+// Relative declaration: dist/types-chunk.d.ts
+import { ConcreteComponent, VNodeProps } from "vue";
+import { OptionalInput } from "@ai-markdown/engine";
+export type RichComponent<Props extends object, DeclaredProps extends object = Props> = ConcreteComponent<Props> | (new () => {
+    $props: OptionalInput<DeclaredProps> & VNodeProps;
+});

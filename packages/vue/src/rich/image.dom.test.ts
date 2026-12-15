@@ -115,7 +115,7 @@ describe('image groups', () => {
 
   test('a custom typography root needs no marker to group its images', async () => {
     const Plain = (_: unknown, { slots }: { slots: Slots }) => h('article', null, slots.default?.());
-    const { scope } = await show(() => markdown(`${one('a')}\n\n${one('b')}`, { typography: Plain }));
+    const { scope } = await show(() => markdown(`${one('a')}\n\n${one('b')}`, { Typography: Plain }));
     expect(scope.querySelector('article')).not.toBeNull();
     expect(scope.querySelector('.aimd-typography-root')).toBeNull();
     expect(kinds(scope)).toEqual(['gallery', 'gallery']);

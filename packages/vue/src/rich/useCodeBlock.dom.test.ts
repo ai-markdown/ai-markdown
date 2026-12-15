@@ -20,7 +20,7 @@ const props = ref<Props>({ ...initial });
 const seen: string[] = [];
 const Probe = defineComponent({
   setup() {
-    const block = useCodeBlock(
+    const { text } = useCodeBlock(
       computed(() => ({
         code: props.value.code,
         language: props.value.language,
@@ -32,8 +32,8 @@ const Probe = defineComponent({
       }))
     );
     return () => {
-      seen.push(block.value.text);
-      return h('output', block.value.text);
+      seen.push(text.value);
+      return h('output', text.value);
     };
   },
 });
