@@ -1,7 +1,7 @@
 /* global process, console, URL */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -28,7 +28,7 @@ function checkEntries(cwd, source) {
 }
 
 async function withConsumer(dependencies, check) {
-  const cwd = mkdtempSync(join(tmpdir(), 'aimd-independent-'));
+  const cwd = mkdtempSync(join(tmpdir(), 'aimd-isolated-'));
   try {
     writeFileSync(join(cwd, 'package.json'), JSON.stringify({ private: true, dependencies }));
     execFileSync(
@@ -87,6 +87,43 @@ export async function checkPackedIndependent(name, tarball, browser = false) {
   console.log(`Isolated consumer passed for ${name}`);
 }
 
+function assertSingleKatex(cwd, version) {
+  const { packages } = JSON.parse(readFileSync(join(cwd, 'package-lock.json'), 'utf8'));
+  assert.deepEqual(
+    Object.keys(packages).filter((path) => path.endsWith('node_modules/katex')),
+    ['node_modules/katex'],
+    'Expected only the host installation of KaTeX'
+  );
+  assert.equal(packages['node_modules/katex'].version, version);
+}
+
+export async function checkPackedEngineMath(packages) {
+  // Supply both workspace plugins from the same candidate, even before
+  // those versions exist on npm. The host must be outside KaTeX 0.16.x.
+  const dependencies = {
+    '@ai-markdown/engine': packages['@ai-markdown/engine'],
+    '@ai-markdown/remark-mark-highlight': packages['@ai-markdown/remark-mark-highlight'],
+    '@ai-markdown/rehype-katex': packages['@ai-markdown/rehype-katex'],
+    katex: '0.19.1',
+    unified: '^11.0.5',
+    'remark-parse': '^11.0.0',
+    'remark-rehype': '^11.1.2',
+    'remark-stringify': '^11.0.0',
+  };
+  await withConsumer(dependencies, (cwd) => {
+    assertSingleKatex(cwd, dependencies.katex);
+    const probe = 'engine-math-consumer.mjs';
+    copyFileSync(new URL('./fixtures/' + probe, import.meta.url), join(cwd, probe));
+    // A fresh module cache for each format and export condition.
+    for (const conditions of [[], ['--conditions=development']]) {
+      for (const mode of ['import', 'require']) {
+        execFileSync(process.execPath, [...conditions, probe, mode], { cwd, stdio: 'inherit' });
+      }
+    }
+  });
+  console.log('Packed engine uses only host KaTeX and round-trips inline and display math in ESM and CommonJS');
+}
+
 // Exercise the oldest supported release in each line and a recent host.
 async function checkPackedKatex(tarball, browser) {
   const probe = readFileSync(new URL('./fixtures/katex-consumer.mjs', import.meta.url));
@@ -99,11 +136,7 @@ async function checkPackedKatex(tarball, browser) {
       ...(browser ? { 'hast-util-to-html': '^9.0.5' } : { typescript: '^6.0.3' }),
     };
     await withConsumer(dependencies, async (cwd) => {
-      const lock = JSON.parse(readFileSync(join(cwd, 'package-lock.json'), 'utf8'));
-      assert.deepEqual(
-        Object.keys(lock.packages).filter((key) => key.endsWith('node_modules/katex')),
-        ['node_modules/katex']
-      );
+      assertSingleKatex(cwd, katex);
       if (browser) {
         const { checkKatexBrowser } = await import('./test-katex-browser.mjs');
         await checkKatexBrowser(cwd, katex);
