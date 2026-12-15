@@ -12,9 +12,12 @@ export function useCodeHighlight(input: CodeHighlightInput) {
     () => ({ adapter, code, language, colorScheme, generation, active, streaming }),
     [adapter, code, language, colorScheme, generation, active, streaming]
   );
+  // Eviction can change readiness on a render with identical code and
+  // options. Commit that transition too, keeping preparation out of render.
+  const snapshot = session.read(current);
   useCommitEffect(() => {
     session.commit(current);
-  }, [session, current, changes]);
+  }, [session, current, changes, snapshot.status]);
   useCommitEffect(() => () => session.dispose(), [session]);
-  return { ...session.read(current), retry: session.retry };
+  return { ...snapshot, retry: session.retry };
 }
