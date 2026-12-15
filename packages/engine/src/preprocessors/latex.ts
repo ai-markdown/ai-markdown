@@ -259,10 +259,7 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
   let expectDedentedCloser = false;
   const segments: Segment[] = [];
   let lastIndex = 0;
-  let multilineStart = -1;
-  let multilineFenceMarker: FenceMarker | null = null;
-  let multilineFenceLength = 0;
-  let multilineFenceIndent = 0;
+  let fence: { start: number; marker: FenceMarker; length: number; indent: number } | undefined;
 
   function pushProtected(start: number, end: number, kind: ProtectedKind) {
     if (isHardBoundary(kind)) expectDedentedCloser = false;
@@ -285,47 +282,43 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
       while (blockIndex < indented.length && indented[blockIndex].end <= i) blockIndex++;
       const block = indented[blockIndex];
       if (block && i >= block.start) {
-        if (multilineStart !== -1) pushProtected(multilineStart, i, 'code');
+        if (fence) pushProtected(fence.start, i, 'code');
         pushProtected(i, block.end, 'code');
         // A one-line indented $$ is literal code. Historically an
         // immediately following paragraph could still end with its
         // dedented closer. Keep only that forward-looking concession:
         // code can never close a formula in the preceding paragraph.
         expectDedentedCloser = i === block.start && INDENTED_DOLLARS.test(content.slice(i, block.end));
-        multilineStart = -1;
+        fence = undefined;
         i = block.end;
         blockIndex++;
         continue;
       }
     }
 
-    // Inside a fenced code block: only look for a closing fence line.
-    if (multilineStart !== -1) {
-      if (char === multilineFenceMarker) {
-        const runLen = getRepeatedMarkerLength(content, i, multilineFenceMarker);
-        // A closer may be indented at most 3 columns MORE than its opener
-        // (CommonMark, container-relative): a `    ```` line inside a
-        // column-0 fence is content, not a closer — accepting it closed the
-        // block early and exposed its body (adversarial review of the
-        // any-indent opener change).
-        const closerIndent = lineIndentBefore(content, i);
-        if (
-          runLen >= multilineFenceLength &&
-          closerIndent !== -1 &&
-          closerIndent <= multilineFenceIndent + 3 &&
-          restOfLineIsBlank(content, i + runLen)
-        ) {
-          pushProtected(multilineStart, i + runLen, 'code');
-          multilineStart = -1;
-          multilineFenceMarker = null;
-          multilineFenceLength = 0;
-          i += runLen;
-          continue;
-        }
-        i += runLen;
+    if (fence) {
+      if (char !== fence.marker) {
+        // Only the same marker can close a fence. Stop at a real
+        // indented block first if our permissive opener was prose.
+        const marker = content.indexOf(fence.marker, i + 1);
+        const boundary = indented?.[blockIndex]?.start ?? content.length;
+        i = marker === -1 ? boundary : Math.min(marker, boundary);
         continue;
       }
-      i += 1;
+      const runLen = getRepeatedMarkerLength(content, i, fence.marker);
+      // A closer may be indented at most three columns more than its
+      // opener. A deeper run is literal content inside the fence.
+      const closerIndent = lineIndentBefore(content, i);
+      if (
+        runLen >= fence.length &&
+        closerIndent !== -1 &&
+        closerIndent <= fence.indent + 3 &&
+        restOfLineIsBlank(content, i + runLen)
+      ) {
+        pushProtected(fence.start, i + runLen, 'code');
+        fence = undefined;
+      }
+      i += runLen;
       continue;
     }
 
@@ -348,10 +341,7 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
       // Fenced code block opener: ≥3 markers and at a valid line start.
       const openerIndent = lineIndentBefore(content, i);
       if (runLen >= 3 && openerIndent !== -1 && !(char === '`' && lineHasBacktick(content, i + runLen))) {
-        multilineStart = i;
-        multilineFenceMarker = char;
-        multilineFenceLength = runLen;
-        multilineFenceIndent = openerIndent;
+        fence = { start: i, marker: char, length: runLen, indent: openerIndent };
         i += runLen;
         continue;
       }
@@ -425,9 +415,7 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
     i += 1;
   }
 
-  if (multilineStart !== -1) {
-    pushProtected(multilineStart, content.length, 'code');
-  }
+  if (fence) pushProtected(fence.start, content.length, 'code');
 
   // Push remaining text
   if (lastIndex < content.length) {

@@ -64,6 +64,24 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     expect(preprocessLaTeX(doc)).toBe('   $$x$$\r\n    ~~~\n\n    $$\ny\n$$\n');
   });
 
+  test.each(['~', '`'])('a long %s fence skips literal runs and resumes math after its closer', (marker) => {
+    const fence = marker.repeat(4);
+    const lines = [
+      fence + 'txt',
+      '    $x$'.repeat(100),
+      '    ' + fence,
+      'suffix ' + fence,
+      marker.repeat(3),
+      fence + ' trailing text',
+      '    $y$',
+      '   ' + marker.repeat(5),
+    ];
+    const code = lines.join('\r\n');
+    const source = 'before $a$\r\n' + code + '\r\nafter $b$';
+    expect(preprocessLaTeX(source)).toBe('before $$a$$\r\n' + code + '\r\nafter $$b$$');
+    replaySized(source, 13);
+  });
+
   test('B1: latent multi-line html tag — `>` arriving later protects a $ before the cut', () => {
     // The tag's attribute spans lines; before `>` arrives the `$5` is
     // currency-escaped, after it arrives the whole tag region is protected
