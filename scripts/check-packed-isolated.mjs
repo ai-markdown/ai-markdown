@@ -53,11 +53,13 @@ if (paragraph.type !== 'paragraph' || paragraph.children[0].type !== 'mark') thr
 const nestedHighlight = `
 import remarkStringify from 'remark-stringify';
 const writer = unified().use(remarkParse).use(remarkMarkHighlight).use(remarkStringify);
-const output = writer.stringify(writer.parse('_==*x*==_'));
-const block = writer.parse(output).children[0];
-const outer = block.type === 'paragraph' && block.children[0];
-if (!outer || outer.type !== 'emphasis' || outer.children[0].type !== 'mark' || outer.children[0].children[0].type !== 'emphasis')
-  throw new Error('Lost nested highlight in ' + output);
+const structure = (value: unknown) => JSON.stringify(value, (key, val) => key === 'position' ? undefined : val);
+for (const source of ['_==*x*==_', '___==***a**e*==___', '___*e*==word**=testword**(==(___']) {
+  const original = structure(writer.parse(source));
+  if (!original.includes('"type":"mark"')) throw new Error('Missing highlight in ' + source);
+  const output = writer.stringify(JSON.parse(original));
+  if (structure(writer.parse(output)) !== original) throw new Error('Changed nested highlight in ' + output);
+}
 `;
 const detector = (name) => `
 import { CodeLanguage, detectLanguage } from ${JSON.stringify(name)};

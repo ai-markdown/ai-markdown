@@ -121,6 +121,80 @@ describe('mark serialization', () => {
     }
   });
 
+  test('preserves deeply mixed runs, literal markers and required escapes with every marker preference', () => {
+    for (const emphasis of ['*', '_'] as const) {
+      for (const strong of ['*', '_'] as const) {
+        const md = processor({ emphasis, strong });
+        for (const source of [
+          '___==***a**e*==___',
+          '_==_a*_a*_==_',
+          '_==*_a****_a***==_',
+          '__*==a==*a_**__',
+          '___*e*==word**=testword**(==(___',
+          '___==漢字 🐈**=testa=b**\\===_i____',
+          '___*e*==a=b*=test[](/url)*!==\\=___',
+          '_==*a*==_ [a](https://a.test/?a=b) `\\_b`',
+        ]) {
+          const tree = md.parse(source);
+          // Some parser versions read unusual runs as ordinary text.
+          if (!structure(tree).includes('"type":"mark"')) continue;
+          const output = roundTrip(md, source);
+          expect(roundTrip(md, output)).toBe(output);
+          if (source.includes('=test')) expect(output).toContain('\\=test');
+          const edited = JSON.parse(structure(tree));
+          const raw = toMarkdown(edited, { extensions: [markHighlightToMarkdown], emphasis, strong });
+          expect(structure(md.parse(raw))).toBe(structure(tree));
+        }
+      }
+    }
+  });
+
+  test('resolves many independent conflicts within one paragraph', () => {
+    const md = processor({ strong: '_' });
+    const span = '___==***a**e*==___';
+    for (const separator of [' and ', ', ', '，', ' —']) {
+      const output = roundTrip(md, Array(20).fill(span).join(separator));
+      expect(output).toBe(Array(20).fill(roundTrip(md, span)).join(separator));
+    }
+    roundTrip(md, 'prefix '.repeat(10000) + '_==*x*==_');
+  });
+
+  test('supports headings, lists, links, standalone blocks and stringify-only processors', () => {
+    const md = processor();
+    const nested = '___==***a**e*==___';
+    for (const source of ['## ' + nested, '- ' + nested, '[' + nested + '](/url)', '> ' + nested]) {
+      roundTrip(md, source);
+    }
+    const tree = md.parse(nested);
+    const raw = toMarkdown(tree.children[0], { extensions: [markHighlightToMarkdown] });
+    expect(structure(md.parse(raw))).toBe(structure(tree));
+    const onlyWriter = unified().use(remarkMarkHighlight).use(remarkStringify);
+    expect(structure(md.parse(onlyWriter.stringify(tree)))).toBe(structure(tree));
+  });
+
+  test('reuses a custom leaf spelling during retries and skips validation for ordinary prose', () => {
+    let calls = 0;
+    const inlineCode = Object.assign(
+      () => {
+        calls++;
+        return '`x=y`';
+      },
+      { peek: () => '`' }
+    );
+    const md = processor({ handlers: { inlineCode } });
+    roundTrip(md, '_==*a* `x=y`==_');
+    expect(calls).toBe(1);
+    const ordinary = md.parse('==just text== and `a`\n\n*unrelated*');
+    const parser = md.parser!;
+    let parses = 0;
+    md.parser = (value, file) => {
+      parses++;
+      return parser(value, file);
+    };
+    md.stringify(ordinary);
+    expect(parses).toBe(0);
+  });
+
   test('resolves conflicts in editor trees without carrying a marker choice into the next span', () => {
     const md = processor({ strong: '_' });
     const tree = JSON.parse(structure(md.parse('___==x==*e*___ and _==_a_*(*==_\n\n*other* **text**')));
@@ -129,7 +203,7 @@ describe('mark serialization', () => {
     expect(output.endsWith('\n\n*other* __text__\n')).toBe(true);
   });
 
-  test('an unused sibling hint cannot cross paragraphs or table cells', () => {
+  test('marker choices stay local to a paragraph or table cell', () => {
     const md = unified().use(remarkParse).use(remarkGfm).use(remarkMarkHighlight).use(remarkStringify, { strong: '_' });
     const before = '___==x==___';
     const after = '***word _i_***';
@@ -141,6 +215,16 @@ describe('mark serialization', () => {
         .at(-1)
     ).toBe(expected);
     expect(roundTrip(md, '| a | b |\n| - | - |\n| ' + before + ' | ' + after + ' |')).toContain(expected);
+  });
+
+  test('respects block handlers installed before the plugin', () => {
+    const md = unified()
+      .data('toMarkdownExtensions', [{ handlers: { paragraph: () => 'custom paragraph' } }])
+      .use(remarkMarkHighlight)
+      .use(remarkParse)
+      .use(remarkStringify);
+    expect(md.stringify(md.parse('_==*x*==_'))).toBe('custom paragraph\n');
+    roundTrip(md, '# _==*x*==_');
   });
 
   test('a custom attention handler keeps its restricted marker set', () => {

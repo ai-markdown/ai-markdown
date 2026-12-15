@@ -15,9 +15,10 @@
  * @module @ai-markdown/remark-mark-highlight
  */
 
+import type { Root } from 'mdast';
 import type { Processor } from 'unified';
 import { markHighlight } from './syntax.js';
-import { markHighlightFromMarkdown, markHighlightToMarkdown } from './mdast.js';
+import { createMarkWriter, markHighlightFromMarkdown, parseMark } from './mdast.js';
 
 /** remark plugin enabling `==mark==` highlight syntax. */
 export function remarkMarkHighlight(this: Processor): undefined {
@@ -25,7 +26,12 @@ export function remarkMarkHighlight(this: Processor): undefined {
 
   add('micromarkExtensions', markHighlight());
   add('fromMarkdownExtensions', markHighlightFromMarkdown);
-  add('toMarkdownExtensions', markHighlightToMarkdown);
+  // Container hooks are defaults. Keep explicit handlers installed by
+  // other plugins, regardless of registration order. Resolve the parser
+  // at stringify time so remark-parse can also be installed later.
+  (data.toMarkdownExtensions ??= []).unshift(
+    createMarkWriter((source) => (this.parser ? (this.parse(source) as Root) : parseMark(source)))
+  );
 
   function add(field: string, value: unknown): void {
     (data[field] ??= []).push(value);

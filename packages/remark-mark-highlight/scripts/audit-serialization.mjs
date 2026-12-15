@@ -1,8 +1,8 @@
 /* global console, process */
 
-// Diagnostic corpus, deliberately including ambiguous and malformed input.
-// Compare against a previously built ESM entry to reject new structural
-// changes or mark losses, without baking parser-version-specific totals in.
+// Deliberately includes ambiguous and malformed input. Only inputs the
+// installed parser recognizes as highlights participate in the check.
+// A previous ESM entry is optional. Any changed tree fails even without it.
 import { pathToFileURL } from 'node:url';
 import remarkParse from 'remark-parse';
 import remarkStringify from 'remark-stringify';
@@ -48,33 +48,58 @@ const marks = (json) => json.match(/"type":"mark"/g)?.length ?? 0;
 const counts = { checked: 0, changed: 0, lostMark: 0 };
 const comparison = { previousChanged: 0, previousLostMark: 0, repaired: 0, regressions: 0 };
 
+function check(source, first = 0) {
+  const tree = writers[0].current.parse(source);
+  const expected = structure(tree);
+  if (!marks(expected)) return;
+  for (let i = 0; i < writers.length; i++) {
+    const { current, previous, options } = writers[(first + i) % writers.length];
+    counts.checked++;
+    const output = current.stringify(tree);
+    const actual = structure(current.parse(output));
+    const before = previous && structure(current.parse(previous.stringify(tree)));
+    if (before && before !== expected) {
+      comparison.previousChanged++;
+      if (marks(before) < marks(expected)) comparison.previousLostMark++;
+    }
+    if (actual === expected) {
+      if (before && before !== expected) comparison.repaired++;
+      continue;
+    }
+    counts.changed++;
+    const lost = marks(actual) < marks(expected);
+    if (lost) counts.lostMark++;
+    const regression = before && (before === expected || (lost && marks(before) === marks(expected)));
+    if (regression) comparison.regressions++;
+    if (regression || counts.changed <= 3) console.log({ source, options, output, lost });
+  }
+}
+
 for (let i = 0; i < 16000; i++) {
   const source = wrap(wrap(wrap('test'), '=='));
-  const { current, previous, options } = pick(writers);
-  const tree = current.parse(source);
-  const expected = structure(tree);
-  if (!marks(expected)) continue;
-  counts.checked++;
+  // Keep the original seed sequence and extend each sample to all four
+  // writer preferences, starting with the originally selected one.
+  check(source, pick([0, 1, 2, 3]));
+}
 
-  const output = current.stringify(tree);
-  const actual = structure(current.parse(output));
-  const before = previous && structure(current.parse(previous.stringify(tree)));
-  if (before && before !== expected) {
-    comparison.previousChanged++;
-    if (marks(before) < marks(expected)) comparison.previousLostMark++;
+const runs = [...markers, '*__', '_**', '**_', '__*'];
+const edges = ['a', '!', '_a', 'a_', '(a'];
+const span = (run, value) => run + value + [...run].reverse().join('');
+for (const outer of runs) {
+  for (const inner of runs) {
+    for (const left of edges) {
+      for (const right of edges) {
+        const last = span(inner, right);
+        check(span(outer, '==' + left + '==' + last));
+        for (const first of runs) {
+          check(span(outer, '==' + span(first, left) + last + '=='));
+          check(span(outer, '==' + span(first, left + last) + '=='));
+        }
+      }
+    }
   }
-  if (actual === expected) {
-    if (before && before !== expected) comparison.repaired++;
-    continue;
-  }
-  counts.changed++;
-  const lost = marks(actual) < marks(expected);
-  if (lost) counts.lostMark++;
-  const regression = before && (before === expected || (lost && marks(before) === marks(expected)));
-  if (regression) comparison.regressions++;
-  if (regression || counts.changed <= 3) console.log({ source, options, output, lost });
 }
 
 console.log(counts);
 if (baseline) console.log(comparison);
-if (comparison.regressions) process.exitCode = 1;
+if (!counts.checked || counts.changed) process.exitCode = 1;
