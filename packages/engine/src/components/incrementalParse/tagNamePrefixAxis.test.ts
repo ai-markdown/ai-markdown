@@ -31,6 +31,9 @@ const SCHEDULES = [[1], [4, 4, 4, 1], [7, 3, 5, 2, 6, 4, 8, 1], [3, 30], [30, 3]
 const FREEZABLE: Array<[string, string]> = [
   ['td-cell on one line', '<td-cell>x</td-cell>'],
   ['caption-box on one line', '<caption-box>cap</caption-box>'],
+  ['col-md-6 block', '<col-md-6>\nx\n</col-md-6>'],
+  ['td-cell block', '<td-cell>\ninner prose\n</td-cell>'],
+  ['tr-row block', '<tr-row>\ninner prose\n</tr-row>'],
   ['header block', '<header>\nx\n</header>'],
   ['html-x block', '<html-x>\nx\n</html-x>'],
   ['body-x block', '<body-x>\nx\n</body-x>'],
@@ -65,16 +68,10 @@ const EQUIVALENCE_ONLY: Array<[string, string]> = [
   ['body-x wrapping a real body', '<body-x>\n<body>\n</body>\n</body-x>'],
   ['stray prefixed end tag', '</tr-row>\ntext after a stray prefixed end tag'],
   ['attributes with a quoted > on the tag line', '<td-cell class="c" data-x="a>b">\ninner prose\n</td-cell>'],
-  // Scanner grants the boundary, splice refuses every frame: see the todo.
-  // The one-line `<td-cell>x</td-cell>` above does engage; the multi-line
-  // block forms do not.
-  ['col-md-6 block', '<col-md-6>\nx\n</col-md-6>'],
-  ['td-cell block', '<td-cell>\ninner prose\n</td-cell>'],
-  ['tr-row block', '<tr-row>\ninner prose\n</tr-row>'],
   // The bag counts a non-void self-closing tag as open; parse5 closes it
   // with the paragraph's synthesized `</p>`. Over-block only.
   ['images self-closing inside a paragraph', 'p <images/> q'],
-  // Equivalent under sanitize only: see the skipped block below.
+  // Sanitization hides the nesting of the unknown element (see F29 below).
   ['prefix wrapping a real pre across lines', '<prefix>\n<pre>\n</prefix>\n</pre>'],
 ];
 
@@ -101,16 +98,6 @@ describe('tag-name prefix axis: every frame equals a full parse', () => {
       drive(name, `${head}${TAIL}`);
     });
   }
-
-  // Measured 2026-09-15: the scanner grants boundary 57 of 70 on the
-  // `<col-md-6>` document, but no frame ever splices under any config or
-  // schedule, and the multi-line `<td-cell>` / `<tr-row>` blocks behave the
-  // same. `TABLE_PART_TAG_RE` / `TABLE_TOKEN_RE` in spliceHtmlGuards.ts end
-  // the name with `\b`, and `-` is a word boundary, so `<col-md-6>` reads as
-  // a stray `<col>` and `hasStrayTablePart` refuses the splice. Over-block
-  // only (the fallback is correct); the scanner side (`TABLE_PART_NAMES`,
-  // exact-name set) does not share the gap. Production is not edited here.
-  test.todo('a hyphenated name sharing a table-part prefix should still splice (<col-md-6>, <td-cell>, <tr-row>)');
 
   test('a hyphenated table-part prefix is not a stray part to the scanner', () => {
     const doc = `<col-md-6>\nx\n</col-md-6>${TAIL}`;
