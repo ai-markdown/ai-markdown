@@ -18,9 +18,20 @@ const require = createRequire(import.meta.url);
 const vueRequire = createRequire(resolve('packages/vue/package.json'));
 const { createSSRApp, h, KeepAlive, Suspense } = vueRequire('vue');
 const { renderToString } = vueRequire('@vue/server-renderer');
-const { AIMarkdown, AIMarkdownDocuments } = await import('../packages/vue/dist/index.js');
+const { AIMarkdown, AIMarkdownDocuments, extendSanitizeSchema } = await import('../packages/vue/dist/index.js');
+const hydrationContent = [
+  '# Hydration',
+  '**bold** $x^2$',
+  'local[^x]',
+  '<table><tbody><tr><td align="center" style="color:red;text-align:right">A</td>' +
+    '<td align="right" style="color:red; ignored">B</td></tr></tbody></table>',
+  '[^x]: body',
+].join('\n\n');
+const sanitizeSchema = extendSanitizeSchema((draft) => {
+  draft.attributes.td = [...(draft.attributes.td ?? []), 'style'];
+});
 const markup = await renderToString(
-  createSSRApp({ render: () => h(AIMarkdown, { content: '# Hydration\n\n**bold** $x^2$\n\nlocal[^x]\n\n[^x]: body' }) })
+  createSSRApp({ render: () => h(AIMarkdown, { content: hydrationContent, sanitizeSchema }) })
 );
 const lifecycleChunk = (label) =>
   h(AIMarkdown, {
@@ -57,6 +68,7 @@ try {
     platform: 'browser',
     nodePaths: [resolve('packages/vue/node_modules')],
     define: {
+      __HYDRATION_CONTENT__: JSON.stringify(hydrationContent),
       'process.env.NODE_ENV': '"development"',
       __VUE_OPTIONS_API__: 'true',
       __VUE_PROD_DEVTOOLS__: 'false',
@@ -124,6 +136,50 @@ try {
   assert((await page.locator('#reference [data-footnote-ref]').getAttribute('href')).startsWith('/reader#'));
   assert.equal(await page.locator('#reference sup[data-custom="yes"] [data-footnote-ref][data-slot="yes"]').count(), 1);
 
+  // Conflicting and malformed styles follow the same parsing rules before and after hydration.
+  const hydrated = await page
+    .locator('#hydration td')
+    .evaluateAll((cells) => cells.map((cell) => [cell.style.textAlign, cell.style.color, cell.hasAttribute('align')]));
+  assert.deepEqual(hydrated, [
+    ['center', 'red', false],
+    ['right', '', false],
+  ]);
+  // Measure text itself: computed alignment strings vary between browsers.
+  await page.addStyleTag({
+    content:
+      '#cell-alignment :is(th,td){width:120px;padding:4px} #cell-alignment :where(article) :is(th,td){text-align:right}',
+  });
+  for (const tableStreaming of [true, false]) {
+    await page.evaluate((tableStreaming) => window.vueProbe.update({ tableStreaming }), tableStreaming);
+    for (const hostReset of [false, true]) {
+      const reset = hostReset
+        ? await page.addStyleTag({ content: '#cell-alignment :is(th,td){text-align:left}' })
+        : null;
+      const rows = await page.locator('#cell-alignment tr').evaluateAll((rows) =>
+        rows.map((row) =>
+          Array.from(row.cells, (cell) => {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            const text = range.getBoundingClientRect();
+            const box = cell.getBoundingClientRect();
+            const offset = (text.left + text.width / 2 - box.left) / box.width;
+            return offset < 0.33 ? 'L' : offset > 0.67 ? 'R' : 'C';
+          }).join('')
+        )
+      );
+      // The fourth column inherits either the theme, the custom shell, or the host reset.
+      const forwarded = hostReset ? 'LCRL' : 'LCRR';
+      const expected = ['LCRL', 'LCRL', forwarded, forwarded];
+      assert.deepEqual(rows, [...expected, ...expected], JSON.stringify({ tableStreaming, hostReset, rows }));
+      assert.equal(
+        await page
+          .locator('#cell-alignment [align], #cell-alignment :is(td,th):last-child[style*="text-align"]')
+          .count(),
+        0
+      );
+      if (reset) await reset.evaluate((style) => style.remove());
+    }
+  }
   assert(await page.locator('#hydration .katex').count());
   const serverMiddle = await page.locator('#chunk-b').elementHandle();
   await page.evaluate(() => window.vueProbe.resolveMiddle());

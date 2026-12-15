@@ -5,29 +5,50 @@ import {
   getCurrentInstance,
   onMounted,
   shallowRef,
+  toValue,
   watch,
   watchPostEffect,
   useId,
+  type ComputedRef,
   type DefineComponent,
+  type MaybeRefOrGetter,
   type PropType,
   type Ref,
 } from 'vue';
 import { createSmoothStreamController, type SmoothStreamOptions, type SmoothStreamPacing } from '@ai-markdown/engine';
 import { evaluateGateWarn, type SmoothCoordinator } from '@ai-markdown/core';
-import type { AIMarkdownProps } from './types';
+import type { AIMarkdownMetadata, AIMarkdownProps } from './types';
 import { onActiveMount } from './activeMount';
 import { explicitDocumentId, useDocumentScope } from './documents';
 import { AIMarkdown, markdownProps } from './AIMarkdown';
 
-export interface SmoothStreamInput {
+export interface UseSmoothStreamOptions {
   content: string;
   streaming?: boolean | undefined;
   pacing?: SmoothStreamPacing | undefined;
   /** Fires once when a reveal backlog drains, including after a queued turn. */
   onDrained?: (() => void) | undefined;
+  /** @internal test seam — injectable controller and document clock. */
+  now?: SmoothStreamOptions['now'] | undefined;
+  /** @internal test seam — injectable controller scheduler. */
+  schedule?: SmoothStreamOptions['schedule'] | undefined;
 }
-/** Call during setup. The initial/SSR value is complete; future appends animate. */
-export function useSmoothStream(input: () => SmoothStreamInput) {
+
+export interface UseSmoothStreamResult {
+  /** The visible prefix, starting with the full initial content. */
+  content: ComputedRef<string>;
+  /** True while the source streams or its visible prefix is catching up. */
+  streaming: ComputedRef<boolean>;
+  /** Reveal confirmed text immediately. Does nothing while waiting for a document turn. */
+  flush: () => void;
+}
+
+/**
+ * Why: pace future appends without replaying initial or server-rendered text.
+ * Recommended pattern: destructure the refs from `useSmoothStream(() => ({ content: props.content, streaming: props.streaming }))`.
+ * Footguns: copying a prop into a plain object during setup captures only the initial value.
+ */
+export function useSmoothStream(input: MaybeRefOrGetter<UseSmoothStreamOptions>): UseSmoothStreamResult {
   const active = shallowRef(false);
   onActiveMount(
     () => {
@@ -37,14 +58,20 @@ export function useSmoothStream(input: () => SmoothStreamInput) {
       active.value = false;
     }
   );
-  return useReveal(input, active);
+  return useReveal(() => toValue(input), active);
 }
 
 type Admission = 'pending' | 'released' | 'ungated';
-function useReveal(input: () => SmoothStreamInput, active: Ref<boolean>, admission: () => Admission = () => 'ungated') {
+function useReveal(
+  input: () => UseSmoothStreamOptions,
+  active: Ref<boolean>,
+  admission: () => Admission = () => 'ungated'
+): UseSmoothStreamResult {
   const content = () => input().content ?? '';
-  const visible = shallowRef(content());
-  const liveOptions: SmoothStreamOptions = { pacing: input().pacing };
+  const initial = input();
+  const visible = shallowRef(initial.content ?? '');
+  // Clock and scheduler belong to the controller's lifetime, including a delayed queue grant.
+  const liveOptions: SmoothStreamOptions = { pacing: initial.pacing, now: initial.now, schedule: initial.schedule };
   watch(
     () => input().pacing,
     (pacing) => {
@@ -54,7 +81,7 @@ function useReveal(input: () => SmoothStreamInput, active: Ref<boolean>, admissi
   let previousContent = visible.value;
   let wasDrained = true;
   let controller: ReturnType<typeof createSmoothStreamController> | undefined;
-  let wasStreaming = !!input().streaming;
+  let wasStreaming = !!initial.streaming;
   watch(
     [active, admission],
     ([active, state], [, previous], cleanup) => {
@@ -110,13 +137,15 @@ function useReveal(input: () => SmoothStreamInput, active: Ref<boolean>, admissi
   );
   return {
     content: computed(() => visible.value),
-    streaming: computed(() => admission() === 'pending' || !!input().streaming || visible.value !== content()),
-    flush: (): void | undefined => {
-      if (active.value && admission() !== 'pending') return controller?.flush();
+    streaming: computed(
+      () => admission() === 'pending' || !!input().streaming || visible.value.length < content().length
+    ),
+    flush: () => {
+      if (active.value && admission() !== 'pending') controller?.flush();
     },
   };
 }
-export interface DocumentSmoothStreamInput extends SmoothStreamInput {
+export interface UseDocumentSmoothStreamOptions extends UseSmoothStreamOptions {
   documentId?: string | undefined;
   /** Reserve this turn before input starts, including until an empty result completes. */
   waiting?: boolean | undefined;
@@ -153,10 +182,15 @@ function queueRegistration(scope: object, entry: SmoothRegistration) {
   batch.add(entry);
   return () => batch.delete(entry);
 }
-/** Empty-at-mount chunks wait for preceding registered smooth chunks to drain.
- * Existing nonempty content is never hidden during hydration or a remount.
+/**
+ * Why: empty chunks wait for earlier reveals in the same document to drain.
+ * Recommended pattern: pass the renderer's document ID and use `waiting` to reserve a turn.
+ * Footguns: `flush` cannot skip a turn. Nonempty initial content stays visible during hydration.
  */
-export function useDocumentSmoothStream(input: () => DocumentSmoothStreamInput) {
+export function useDocumentSmoothStream(
+  source: MaybeRefOrGetter<UseDocumentSmoothStreamOptions>
+): UseSmoothStreamResult {
+  const input = () => toValue(source);
   const scope = useDocumentScope();
   const instance = getCurrentInstance();
   const chunkId = useId();
@@ -219,17 +253,18 @@ export function useDocumentSmoothStream(input: () => DocumentSmoothStreamInput) 
     watchPostEffect(() => {
       if (!pending.value && !input().waiting && !smooth.streaming.value) coordinator.value?.markDone(chunkId);
     });
+    const clock = () => input().now ?? Date.now;
+    watch([coordinator, smooth.content, clock], ([current, , now]) => current?.stampProgress(chunkId, now()), {
+      immediate: true,
+    });
     if (process.env.NODE_ENV !== 'production') {
-      watch([coordinator, smooth.content], ([current]) => current?.stampProgress(chunkId, Date.now()), {
-        immediate: true,
-      });
       watch(
-        [coordinator, pending],
-        ([current, gated], _old, cleanup) => {
+        [coordinator, pending, clock],
+        ([current, gated, now], _old, cleanup) => {
           if (!current || !gated) return;
           const threshold = 10_000;
           const check = () => {
-            const verdict = evaluateGateWarn(current, chunkId, Date.now(), threshold);
+            const verdict = evaluateGateWarn(current, chunkId, now(), threshold);
             if (verdict === 'rearm') timer = setTimeout(check, threshold);
             if (verdict === 'warn')
               console.warn(
@@ -251,6 +286,19 @@ export function useDocumentSmoothStream(input: () => DocumentSmoothStreamInput) 
     flush: smooth.flush,
   };
 }
+export interface AIMarkdownSmoothStreamProps<
+  TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata,
+> extends AIMarkdownProps<TMetadata> {
+  /** Future appends use balanced pacing by default. */
+  smoothPacing?: SmoothStreamPacing | undefined;
+  /** Defaults to true for chunks in the same explicit document. */
+  smoothCoordination?: boolean | undefined;
+  /** Reserve a turn until input arrives or the producer completes an empty result. */
+  smoothWaiting?: boolean | undefined;
+  /** Fires once per completed reveal, including after a queued turn. */
+  onSmoothDrained?: (() => void) | undefined;
+}
+
 export const AIMarkdownSmoothStream = defineComponent({
   name: 'AIMarkdownSmoothStream',
   props: {
@@ -274,11 +322,4 @@ export const AIMarkdownSmoothStream = defineComponent({
       return h(AIMarkdown, { ...forwarded, content: smooth.content.value, streaming: smooth.streaming.value }, slots);
     };
   },
-}) as DefineComponent<
-  AIMarkdownProps & {
-    smoothPacing?: SmoothStreamPacing | undefined;
-    smoothCoordination?: boolean | null | undefined;
-    smoothWaiting?: boolean | undefined;
-    onSmoothDrained?: (() => void) | undefined;
-  }
->;
+}) as DefineComponent<AIMarkdownSmoothStreamProps>;

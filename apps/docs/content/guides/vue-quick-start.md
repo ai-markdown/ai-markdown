@@ -2,6 +2,8 @@
 
 Use Vue `^3.5.0`. Server/build consumers need Node `>=22.12.0`. Vue 3.5 provides the `useId()` API used for server/hydration identity.
 
+If your app imports plugins from the root or passes `:typography`, see the [Vue migration guide](framework-transition.md#vue-adapter-migration).
+
 ## Installation
 
 ```bash
@@ -27,7 +29,7 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 
 Pass the complete accumulated string as `content`. Your application owns transport framing, cancellation and retries. React and Vue share the default typography and design tokens. The cursor is opt-in in both React and Vue. In Vue, pass `:streaming-cursor="AIMarkdownStreamingCursor"` to show the default indicator while streaming. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them. KaTeX CSS is separate.
 
-Vue uses `customComponents` and named element slots for customization. Nested components can read the theme, streaming state and metadata with setup composables. Nuxt-specific packaging requires separate integration coverage.
+Vue uses `customComponents` and named element slots for customization. Call `useAIMarkdown()` in a descendant’s setup for the document, metadata, state, theme and behaviors. See [shared configuration](../reference/vue.md#application-state-and-shared-configuration) to set up providers and reuse a component map. Nuxt-specific packaging requires separate integration coverage.
 
 Vue supports `<KeepAlive>` and `<Suspense>`. A cached chunk leaves the document, giving up its footnote numbers, the shared footer and its smooth-stream turn. On activation it returns to its page position. A chunk already admitted to the stream resumes from its retained progress. A queued chunk still waits for admission. An async chunk under `<Suspense>` joins in page order when its branch resolves.
 

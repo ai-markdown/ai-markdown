@@ -12,6 +12,7 @@ import {
 } from '@ai-markdown/engine';
 import { createPipelineSession, type PipelineFrameOptions } from '@ai-markdown/core';
 import { createTreeRenderer, renderTree } from './render';
+import type { MarkdownElementContext } from './types';
 
 const options = {
   registry: null,
@@ -35,6 +36,67 @@ const html = (children: ReturnType<typeof renderTree>) =>
   renderToString(createSSRApp({ render: () => h('div', children) }));
 
 describe('default Vue render cache', () => {
+  test.each([true, false])(
+    'reserves document placeholders before slots and mappings with blockMemo %s',
+    async (blockMemo) => {
+      const intercept = vi.fn(() => [h('i', 'intercepted')]);
+      const internal = { 'footnote-sup': intercept, 'cross-chunk-link': intercept, 'cross-chunk-image': intercept };
+      const tree = root({
+        type: 'element',
+        tagName: 'p',
+        properties: {},
+        children: [
+          {
+            type: 'element',
+            tagName: 'footnote-sup',
+            properties: { label: 'n', localNumber: 1, localOccurrence: 1 },
+            children: [],
+          },
+          {
+            type: 'element',
+            tagName: 'cross-chunk-link',
+            properties: { label: 'x', localUrl: '/go' },
+            children: [{ type: 'text', value: 'go' }],
+          },
+          {
+            type: 'element',
+            tagName: 'cross-chunk-image',
+            properties: { label: 'y', localUrl: '/img', alt: 'photo' },
+            children: [],
+          },
+        ],
+      });
+      const transform = vi.fn((url: string) => '/proxy' + url);
+      const context = {
+        ...options,
+        urlTransform: transform,
+        customComponents: {
+          ...internal,
+          sup: 'strong' as const,
+          img: defineComponent({
+            setup:
+              (_, { attrs }) =>
+              () =>
+                h('img', { ...attrs, 'data-custom': 'yes' }),
+          }),
+        },
+        slots: {
+          ...internal,
+          a: ({ properties, children }: MarkdownElementContext) => [
+            h('a', { ...properties, 'data-custom': 'yes' }, children),
+          ],
+        },
+      };
+      const out = await html(createTreeRenderer()(tree, context, blockMemo));
+      expect(intercept).not.toHaveBeenCalled();
+      expect(transform.mock.calls.map(([url]) => url)).toEqual(['#cache-fn-n', '/go', '/img']);
+      expect(out).toContain('<strong>');
+      expect(out).toContain('href="/proxy/go"');
+      expect(out).toContain('src="/proxy/img"');
+      expect(out.match(/data-custom="yes"/g)).toHaveLength(3);
+    }
+  );
+
   test('keeps raw-node removal and the following positionless keys identical to uncached rendering', async () => {
     const tree: Root = { type: 'root', children: [{ type: 'raw', value: '<b>raw</b>' }, paragraph('safe')] };
     const cached = createTreeRenderer()(tree, options);
@@ -84,12 +146,12 @@ describe('default Vue render cache', () => {
         props: ['metadata'],
         setup(props) {
           const id = useId();
-          return () => h('p', { id }, String(props.metadata));
+          return () => h('p', { id }, String(props.metadata.label));
         },
       })
     );
     const render = createTreeRenderer();
-    const context = { ...options, customComponents: { p: Async }, metadata: 'resolved' };
+    const context = { ...options, customComponents: { p: Async }, metadata: { label: 'resolved' } };
     const unresolved = render(tree, context);
     const first = await html(unresolved);
     expect(first).toContain('>resolved</p>');

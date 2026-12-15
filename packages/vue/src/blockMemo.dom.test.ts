@@ -14,11 +14,10 @@ import {
   shallowReactive,
   shallowRef,
   type App,
-  type Component,
   type VNodeChild,
 } from 'vue';
 import { renderToString } from '@vue/server-renderer';
-import { AIMarkdown, AIMarkdownDocuments, type MarkdownElementContext } from './index';
+import { AIMarkdown, AIMarkdownDocuments, type MarkdownElementContext, type AIMarkdownCustomComponents } from './index';
 import * as chunkModule from './useMarkdownChunk';
 import { useDocumentScope } from './documents';
 
@@ -56,7 +55,7 @@ test('an append skips a mapped block while its own dependencies and context stay
       };
     },
   });
-  const map = shallowReactive<Record<string, Component | undefined>>({ h1: Heading });
+  const map = shallowReactive<AIMarkdownCustomComponents>({ h1: Heading });
   const blockMemo = ref(true);
   mount(() =>
     h(AIMarkdown, {
@@ -103,20 +102,20 @@ test('a mounted cold override receives context on its first resolved render', as
       props: ['node', 'metadata', 'streaming'],
       setup(props) {
         return () => {
-          firstRender(props.node?.tagName, props.metadata, props.streaming);
-          return h('output', props.metadata);
+          firstRender(props.node?.tagName, props.metadata.label, props.streaming);
+          return h('output', props.metadata.label);
         };
       },
     })
   );
-  const metadata = ref('ready');
+  const metadata = ref({ label: 'ready' });
   mount(() =>
     h(AIMarkdown, { content: 'text', streaming: true, metadata: metadata.value, customComponents: { p: Async } })
   );
   await vi.waitFor(() => expect(host.querySelector('output')).toBeTruthy());
   expect(firstRender.mock.calls[0]).toEqual(['p', 'ready', true]);
   expect(host.querySelector('output')!.textContent).toBe('ready');
-  metadata.value = 'updated';
+  metadata.value = { label: 'updated' };
   await nextTick();
   expect(host.querySelector('output')!.textContent).toBe('updated');
 });
@@ -128,7 +127,7 @@ function coldParagraph(capture: (...values: unknown[]) => void, hydrate?: Return
       defineComponent({
         props: ['node', 'metadata', 'streaming'],
         setup(props) {
-          const values = [props.node?.tagName, props.metadata, props.streaming];
+          const values = [props.node?.tagName, props.metadata.label, props.streaming];
           capture(...values);
           const id = useId();
           return () => h('output', { id }, values.join('/'));
@@ -136,7 +135,8 @@ function coldParagraph(capture: (...values: unknown[]) => void, hydrate?: Return
       }),
   });
   return {
-    render: () => h(AIMarkdown, { content: 'text', metadata: 'ready', streaming: true, customComponents: { p } }),
+    render: () =>
+      h(AIMarkdown, { content: 'text', metadata: { label: 'ready' }, streaming: true, customComponents: { p } }),
   };
 }
 
@@ -404,3 +404,42 @@ test.each([true, false])(
     expect(memo.textContent.includes('orphan body')).toBe(preserveOrphanReferences);
   }
 );
+
+test.each([true, false])('keys the same component by the original inline tag (blockMemo=%s)', async (blockMemo) => {
+  let mounts = 0;
+  const Local = defineComponent({
+    setup(_, { slots }) {
+      const instance = ++mounts;
+      return () => h('output', { 'data-instance': instance }, slots.default?.());
+    },
+  });
+  const content = ref('[same](/text)');
+  const customComponents = { a: Local, em: Local };
+  mount(() => h(AIMarkdown, { content: content.value, customComponents, blockMemo }));
+  const first = host.querySelector('output');
+  expect(first?.textContent).toBe('same');
+  content.value += ' tail';
+  await nextTick();
+  expect(host.querySelector('output')).toBe(first);
+  content.value = '*same* tail';
+  await nextTick();
+  expect(host.querySelector('output')).not.toBe(first);
+  expect(host.querySelector('output')?.dataset.instance).toBe('2');
+  expect(mounts).toBe(2);
+});
+
+test.each([true, false])('uses React’s top-level key policy across edits (blockMemo=%s)', async (blockMemo) => {
+  const content = ref('## Example\n\n    sample');
+  mount(() => h(AIMarkdown, { content: content.value, blockMemo }));
+  const first = host.querySelector('pre');
+  expect(first).toBeTruthy();
+  content.value += '\n\nmore';
+  await nextTick();
+  expect(host.querySelector('pre')).toBe(first);
+  content.value = content.value.replace('Example', 'Changed');
+  await nextTick();
+  expect(host.querySelector('pre')).toBe(first);
+  content.value = content.value.replace('Changed', 'Replacement');
+  await nextTick();
+  expect(host.querySelector('pre') === first).toBe(!blockMemo);
+});

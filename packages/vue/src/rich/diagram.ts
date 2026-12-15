@@ -6,11 +6,15 @@ import {
   defineComponent,
   h,
   ref,
-  type ComputedRef,
+  toValue,
+  type DefineComponent,
+  type HTMLAttributes,
+  type MaybeRefOrGetter,
   type PropType,
 } from 'vue';
 import {
   createDiagramController,
+  mermaidAppearanceKey,
   resolveDiagramInterval,
   type DiagramInput,
   type DiagramRequest,
@@ -31,8 +35,19 @@ const toRequest = (next: DiagramInput): DiagramRequest => ({
   anchor: next.anchor,
 });
 
-/** Vue counterpart of the React hook; setup/SSR never starts an engine. */
-export function useDiagram(input: ComputedRef<DiagramInput>) {
+/**
+ * Why: defer engine work until mount and isolate stale diagram attempts.
+ * Recommended pattern: keep the loader stable and render `state.value.view` in DiagramViewport.
+ * Footguns: replacing the loader, fallback or reset key starts a new session.
+ */
+export function useDiagram(source: MaybeRefOrGetter<DiagramInput>) {
+  const input = computed(() => {
+    const { load, fallback, resetKey, code, colorScheme, streaming, active, intervalMs, theme, look, anchor } =
+      toValue(source);
+    // Track nested reactive theme fields. Core compares this same key before starting an attempt.
+    mermaidAppearanceKey(theme, look, colorScheme === 'dark');
+    return { load, fallback, resetKey, code, colorScheme, streaming, active, intervalMs, theme, look, anchor };
+  });
   const mounted = ref(false);
   const session = shallowRef<{
     load: DiagramInput['load'];
@@ -93,6 +108,10 @@ export function useDiagram(input: ComputedRef<DiagramInput>) {
   };
 }
 
+/** The host div accepts native attributes. The diagram binding owns its contents. */
+export interface DiagramViewportProps extends Omit<HTMLAttributes, 'innerHTML'> {
+  view: DiagramView;
+}
 export const DiagramViewport = defineComponent({
   name: 'DiagramViewport',
   props: { view: { type: Object as PropType<DiagramView>, required: true } },
@@ -126,7 +145,7 @@ export const DiagramViewport = defineComponent({
     onBeforeUnmount(clear);
     return () => h('div', { ref: target });
   },
-});
+}) as DefineComponent<DiagramViewportProps>;
 export { createPeleLoader, createOndineLoader, preloadDiagramEngine } from '@ai-markdown/core/components';
 export type {
   DiagramAnchor,

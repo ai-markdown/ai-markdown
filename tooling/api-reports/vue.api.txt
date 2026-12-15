@@ -1,18 +1,23 @@
 // Generated from the built public declaration. Review changes before updating.
-import { Component, ComputedRef, ConcreteComponent, DefineComponent, PropType, VNodeChild, VNodeProps } from "vue";
-import { AIMDContentPreprocessor, AIMDContentPreprocessor as AIMDContentPreprocessor$1, AIMarkdownEnginePlugin, AIMarkdownEnginePlugin as AIMarkdownEnginePlugin$1, AIMarkdownEnginePluginName, RemendPreprocessorOptions, SanitizeSchema, SanitizeSchema as SanitizeSchema$1, SmoothStreamPacing, SmoothStreamPacing as SmoothStreamPacing$1, UrlTransform, UrlTransform as UrlTransform$1, createRemendPreprocessor, defaultEnginePlugins, defaultUrlTransform, definitionList, extendSanitizeSchema, highlight, pangu, preprocessLaTeX, removeComments, smartypants } from "@ai-markdown/engine";
+import { CSSProperties, Component, ComputedRef, ConcreteComponent, DefineComponent, Fragment, MaybeRef, MaybeRefOrGetter, NativeElements, VNodeChild, VNodeProps } from "vue";
+import { AIMDContentPreprocessor, AIMDContentPreprocessor as AIMDContentPreprocessor$1, AIMarkdownEnginePlugin, AIMarkdownEnginePlugin as AIMarkdownEnginePlugin$1, AIMarkdownEnginePluginName, ChunkData, FootnoteDef, LinkDef, RefKind, RefRecord, Registry, Registry as Registry$1, RemendPreprocessorOptions, SMOOTH_STREAM_PACING_PRESETS, SanitizeSchema, SanitizeSchema as SanitizeSchema$1, SmoothStreamController, SmoothStreamOptions, SmoothStreamOptions as SmoothStreamOptions$1, SmoothStreamPacing, SmoothStreamPacing as SmoothStreamPacing$1, SmoothStreamPacingParams, UrlTransform, UrlTransform as UrlTransform$1, createRemendPreprocessor, createSmoothStreamController, defaultUrlTransform, extendSanitizeSchema } from "@ai-markdown/engine";
 import { IncrementalParseMode, IncrementalParseMode as IncrementalParseMode$1 } from "@ai-markdown/core";
 import { CURSOR_ENTRY_ATTRIBUTE, CursorEntry } from "@ai-markdown/core/components";
 import { Element } from "hast";
-type AIMarkdownMetadata = unknown;
+interface AIMarkdownMetadata extends Record<string, any> {
+}
 interface MarkdownElementContext {
     node: Element;
     properties: Record<string, unknown>;
     children: VNodeChild[];
     streaming: boolean;
-    metadata: AIMarkdownMetadata;
+    metadata: AIMarkdownMetadata | undefined;
 }
-type MarkdownComponents = Readonly<Record<string, Component>>;
+type ElementName = keyof NativeElements | 'big' | 'center' | 'menuitem' | 'search' | 'set' | 'slot';
+type ElementTarget = Component | typeof Fragment | ElementName;
+type AIMarkdownCustomComponents = {
+    [Tag in ElementName]?: ElementTarget | undefined;
+};
 type MarkdownElementSlot = (context: MarkdownElementContext) => VNodeChild;
 type AIMarkdownVariant = 'default' | (string & {});
 type AIMarkdownColorScheme = 'light' | 'dark' | (string & {});
@@ -24,18 +29,20 @@ interface AIMarkdownThemeInfo {
 interface AIMarkdownStateCore {
     readonly streaming: boolean;
 }
-type AIMarkdownTypographyProps = AIMarkdownThemeInfo;
-type AIMarkdownTypographyComponent = ConcreteComponent<AIMarkdownTypographyProps> | (new (...args: never[]) => {
-    $props: Partial<AIMarkdownTypographyProps> & VNodeProps;
+interface AIMarkdownTypographyProps extends AIMarkdownThemeInfo {
+    style?: CSSProperties | undefined;
+}
+type AIMarkdownTypographyComponent = typeof Fragment | ConcreteComponent<AIMarkdownTypographyProps> | (new (...args: never[]) => {
+    $props: Partial<AIMarkdownThemeInfo> & VNodeProps;
 });
 type AIMarkdownExtraStylesProps = Record<never, never>;
-type AIMarkdownExtraStylesComponent = Component<AIMarkdownExtraStylesProps>;
-interface AIMarkdownProps {
+type AIMarkdownExtraStylesComponent = Component<AIMarkdownExtraStylesProps> | typeof Fragment;
+interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata> {
     fontSize?: string | number | undefined;
     variant?: AIMarkdownVariant | undefined;
     colorScheme?: AIMarkdownColorScheme | undefined;
-    typography?: AIMarkdownTypographyComponent | undefined;
-    extraStyles?: AIMarkdownExtraStylesComponent | undefined;
+    Typography?: AIMarkdownTypographyComponent | undefined;
+    ExtraStyles?: AIMarkdownExtraStylesComponent | undefined;
     content: string;
     documentId?: string | undefined;
     documentIndex?: number | undefined;
@@ -44,21 +51,79 @@ interface AIMarkdownProps {
     incrementalParse?: IncrementalParseMode$1 | undefined;
     preserveOrphanReferences?: boolean | undefined;
     enginePlugins?: readonly AIMarkdownEnginePlugin$1[] | undefined;
-    contentPreprocessors?: readonly AIMDContentPreprocessor$1[] | undefined;
+    contentPreprocessors?: AIMDContentPreprocessor$1[] | undefined;
     sanitizeSchema?: SanitizeSchema$1 | undefined;
-    urlTransform?: UrlTransform$1 | undefined;
-    customComponents?: Readonly<Record<string, Component | undefined>> | undefined;
-    metadata?: AIMarkdownMetadata;
+    urlTransform?: UrlTransform$1 | null | undefined;
+    customComponents?: AIMarkdownCustomComponents | undefined;
+    metadata?: TMetadata | undefined;
     streamingCursor?: Component | undefined;
 }
 interface AIMarkdownDocumentsProps {
     smoothTurnTaking?: boolean | undefined;
     preserveOrphanReferences?: boolean | undefined;
 }
-export declare const DefaultTypography: import("vue").DefineSetupFnComponent<AIMarkdownThemeInfo, {}, {}, AIMarkdownThemeInfo & {}, import("vue").PublicProps>;
+export declare const DefaultTypography: import("vue").DefineSetupFnComponent<AIMarkdownTypographyProps, {}, {}, AIMarkdownTypographyProps & {}, import("vue").PublicProps>;
+interface AIMarkdownDocumentInfo {
+    documentId: ComputedRef<string>;
+    documentIdExplicit: ComputedRef<boolean>;
+    clobberPrefix: ComputedRef<string>;
+    scope: ComputedRef<object>;
+}
+export declare function useAIMarkdownDocument(): AIMarkdownDocumentInfo;
+interface AIMarkdownBehaviorsCore {
+    readonly blockMemo: boolean;
+    readonly incrementalParse: IncrementalParseMode$1;
+    readonly preserveOrphanReferences: boolean;
+}
+type AIMarkdownStateGroups = {
+    [group: string]: object;
+} & {
+    streaming?: never;
+};
+type AIMarkdownBehaviorGroups = {
+    [group: string]: object;
+} & {
+    blockMemo?: never;
+    incrementalParse?: never;
+    preserveOrphanReferences?: never;
+};
+type AIMarkdownExtensionGroups = Record<string, object | undefined>;
+export declare const AIMarkdownStateProvider: import("vue").DefineSetupFnComponent<{
+    value: AIMarkdownStateGroups;
+}, {}, {}, {
+    value: AIMarkdownStateGroups;
+} & {}, import("vue").PublicProps>;
+export declare const AIMarkdownBehaviorsProvider: import("vue").DefineSetupFnComponent<{
+    value: AIMarkdownBehaviorGroups;
+}, {}, {}, {
+    value: AIMarkdownBehaviorGroups;
+} & {}, import("vue").PublicProps>;
 export declare function useAIMarkdownTheme(): AIMarkdownThemeInfo;
-export declare function useAIMarkdownState(): AIMarkdownStateCore;
-export declare function useAIMarkdownMetadata<T = AIMarkdownMetadata>(): ComputedRef<T | undefined>;
+export declare function useAIMarkdownState(): AIMarkdownStateCore & AIMarkdownExtensionGroups;
+export declare function useAIMarkdownBehaviors(): AIMarkdownBehaviorsCore & AIMarkdownExtensionGroups;
+export declare function useAIMarkdownMetadata<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata>(): ComputedRef<TMetadata | undefined>;
+interface AIMarkdownAggregate<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata> {
+    document: AIMarkdownDocumentInfo;
+    metadata: ComputedRef<TMetadata | undefined>;
+    state: AIMarkdownStateCore & AIMarkdownExtensionGroups;
+    theme: AIMarkdownThemeInfo;
+    behaviors: AIMarkdownBehaviorsCore & AIMarkdownExtensionGroups;
+}
+export declare function useAIMarkdown<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata>(): AIMarkdownAggregate<TMetadata>;
+type AIMarkdownThemeProps = Pick<AIMarkdownProps, 'fontSize' | 'variant' | 'colorScheme' | 'Typography' | 'ExtraStyles'>;
+type AIMarkdownBehaviorProps = Pick<AIMarkdownProps, 'blockMemo' | 'incrementalParse' | 'preserveOrphanReferences'>;
+type AIMarkdownPipelineProps = Pick<AIMarkdownProps, 'contentPreprocessors' | 'urlTransform' | 'sanitizeSchema' | 'customComponents' | 'enginePlugins'>;
+export declare function defineTheme(values: AIMarkdownThemeProps): Readonly<AIMarkdownThemeProps>;
+export declare function defineBehaviors(values: AIMarkdownBehaviorProps): Readonly<AIMarkdownBehaviorProps>;
+export declare function definePipeline(values: AIMarkdownPipelineProps): Readonly<AIMarkdownPipelineProps>;
+export declare enum AIMarkdownStabilityPolicy {
+    DEEP_EQUAL = "DEEP_EQUAL",
+    WARN_ONLY = "WARN_ONLY",
+    PASS_THROUGH = "PASS_THROUGH"
+}
+type AIMarkdownStabilityTable<T extends object> = Required<Record<keyof T, AIMarkdownStabilityPolicy>>;
+export declare function useStableValue<T>(value: MaybeRef<T>): ComputedRef<T>;
+export declare function useStableRecord<T extends object>(record: MaybeRefOrGetter<T>, table: AIMarkdownStabilityTable<T>): ComputedRef<T>;
 export declare const AIMarkdown: DefineComponent<AIMarkdownProps>;
 interface AIMarkdownStreamingIndicatorProps {
     height: number;
@@ -70,36 +135,32 @@ interface AIMarkdownStreamingCursorProps {
     indicator?: AIMarkdownStreamingIndicatorComponent | undefined;
 }
 export declare const AIMarkdownStreamingCursor: DefineComponent<AIMarkdownStreamingCursorProps>;
-interface AIMarkdownDocumentInfo {
-    documentId: ComputedRef<string>;
-    scope: ComputedRef<object>;
-}
-export declare function useAIMarkdownDocument(): AIMarkdownDocumentInfo;
 export declare const AIMarkdownDocuments: DefineComponent<AIMarkdownDocumentsProps>;
-interface SmoothStreamInput {
+export declare function useDocumentRegistry(documentId: MaybeRefOrGetter<string | undefined>, documentIdExplicit?: MaybeRefOrGetter<boolean | undefined>): ComputedRef<Registry$1 | null>;
+interface UseSmoothStreamOptions {
     content: string;
     streaming?: boolean | undefined;
     pacing?: SmoothStreamPacing$1 | undefined;
     onDrained?: (() => void) | undefined;
+    now?: SmoothStreamOptions$1['now'] | undefined;
+    schedule?: SmoothStreamOptions$1['schedule'] | undefined;
 }
-export declare function useSmoothStream(input: () => SmoothStreamInput): {
-    content: import("vue").ComputedRef<string>;
-    streaming: import("vue").ComputedRef<boolean>;
-    flush: () => void | undefined;
-};
-interface DocumentSmoothStreamInput extends SmoothStreamInput {
+interface UseSmoothStreamResult {
+    content: ComputedRef<string>;
+    streaming: ComputedRef<boolean>;
+    flush: () => void;
+}
+export declare function useSmoothStream(input: MaybeRefOrGetter<UseSmoothStreamOptions>): UseSmoothStreamResult;
+interface UseDocumentSmoothStreamOptions extends UseSmoothStreamOptions {
     documentId?: string | undefined;
     waiting?: boolean | undefined;
 }
-export declare function useDocumentSmoothStream(input: () => DocumentSmoothStreamInput): {
-    content: import("vue").ComputedRef<string>;
-    streaming: import("vue").ComputedRef<boolean>;
-    flush: () => void | undefined;
-};
-export declare const AIMarkdownSmoothStream: DefineComponent<AIMarkdownProps & {
+export declare function useDocumentSmoothStream(source: MaybeRefOrGetter<UseDocumentSmoothStreamOptions>): UseSmoothStreamResult;
+interface AIMarkdownSmoothStreamProps<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata> extends AIMarkdownProps<TMetadata> {
     smoothPacing?: SmoothStreamPacing$1 | undefined;
-    smoothCoordination?: boolean | null | undefined;
+    smoothCoordination?: boolean | undefined;
     smoothWaiting?: boolean | undefined;
     onSmoothDrained?: (() => void) | undefined;
-}>;
-export { type AIMDContentPreprocessor, type AIMarkdownColorScheme, type AIMarkdownDocumentInfo, type AIMarkdownDocumentsProps, type AIMarkdownEnginePlugin, type AIMarkdownEnginePluginName, type AIMarkdownExtraStylesComponent, type AIMarkdownExtraStylesProps, type AIMarkdownMetadata, type AIMarkdownProps, type AIMarkdownStateCore, type AIMarkdownStreamingCursorProps, type AIMarkdownStreamingIndicatorComponent, type AIMarkdownStreamingIndicatorProps, type AIMarkdownThemeInfo, type AIMarkdownTypographyComponent, type AIMarkdownTypographyProps, type AIMarkdownVariant, CURSOR_ENTRY_ATTRIBUTE, type CursorEntry, type DocumentSmoothStreamInput, type IncrementalParseMode, type MarkdownComponents, type MarkdownElementContext, type MarkdownElementSlot, type RemendPreprocessorOptions, type SanitizeSchema, type SmoothStreamInput, type SmoothStreamPacing, type UrlTransform, createRemendPreprocessor, AIMarkdown as default, defaultEnginePlugins, defaultUrlTransform, definitionList, extendSanitizeSchema, highlight, pangu, preprocessLaTeX, removeComments, smartypants };
+}
+export declare const AIMarkdownSmoothStream: DefineComponent<AIMarkdownSmoothStreamProps>;
+export { type AIMDContentPreprocessor, type AIMarkdownAggregate, type AIMarkdownBehaviorGroups, type AIMarkdownBehaviorProps, type AIMarkdownBehaviorsCore, type AIMarkdownColorScheme, type AIMarkdownCustomComponents, type AIMarkdownDocumentInfo, type AIMarkdownDocumentsProps, type AIMarkdownEnginePlugin, type AIMarkdownEnginePluginName, type AIMarkdownExtensionGroups, type AIMarkdownExtraStylesComponent, type AIMarkdownExtraStylesProps, type AIMarkdownMetadata, type AIMarkdownPipelineProps, type AIMarkdownProps, type AIMarkdownSmoothStreamProps, type AIMarkdownStabilityTable, type AIMarkdownStateCore, type AIMarkdownStateGroups, type AIMarkdownStreamingCursorProps, type AIMarkdownStreamingIndicatorComponent, type AIMarkdownStreamingIndicatorProps, type AIMarkdownThemeInfo, type AIMarkdownThemeProps, type AIMarkdownTypographyComponent, type AIMarkdownTypographyProps, type AIMarkdownVariant, CURSOR_ENTRY_ATTRIBUTE, type ChunkData, type CursorEntry, type FootnoteDef, type IncrementalParseMode, type LinkDef, type MarkdownElementContext, type MarkdownElementSlot, type RefKind, type RefRecord, type Registry, type RemendPreprocessorOptions, SMOOTH_STREAM_PACING_PRESETS, type SanitizeSchema, type SmoothStreamController, type SmoothStreamOptions, type SmoothStreamPacing, type SmoothStreamPacingParams, type UrlTransform, type UseDocumentSmoothStreamOptions, type UseSmoothStreamOptions, type UseSmoothStreamResult, createRemendPreprocessor, createSmoothStreamController, AIMarkdown as default, defaultUrlTransform, extendSanitizeSchema };

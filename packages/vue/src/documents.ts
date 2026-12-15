@@ -3,16 +3,24 @@ import {
   defineComponent,
   h,
   Fragment,
+  hasInjectionContext,
+  shallowReactive,
+  shallowRef,
+  onScopeDispose,
+  toValue,
   provide,
   inject,
   onUnmounted,
   type ComputedRef,
   type DefineComponent,
   type InjectionKey,
+  type MaybeRefOrGetter,
 } from 'vue';
 import { createSmoothCoordinator, type SmoothCoordinator } from '@ai-markdown/core';
-import { createRegistry, type RegistryController } from '@ai-markdown/engine';
+import { createRegistry, type Registry, type RegistryController } from '@ai-markdown/engine';
 import type { AIMarkdownDocumentsProps } from './types';
+
+export type { Registry, ChunkData, FootnoteDef, LinkDef, RefRecord, RefKind } from '@ai-markdown/engine';
 
 interface DocumentScope {
   acquire(id: string): RegistryController;
@@ -23,64 +31,50 @@ interface DocumentScope {
   /** The wrapper's orphan policy takes precedence over each chunk's prop. */
   preserveOrphanReferences: ComputedRef<boolean>;
 }
-const documentScope: InjectionKey<DocumentScope> = Symbol('ai-markdown.documents');
+const documentScope: InjectionKey<DocumentScope> = Symbol.for('ai-markdown.documents');
 
-/** One token per document id. A token has no registrations to count, so it is
- * held weakly and dropped when the last renderer using it is collected. */
-function createScopeTokens() {
+// Direct readers can request ids that never register a chunk (including
+// during SSR). Weak entries keep those reads from pinning empty documents.
+// On last-chunk eviction invalidate just this id, so a mounted reader can
+// subscribe to the replacement even when its input hasn't changed.
+function createDocumentCache<T extends object>(create: (onEmpty: () => void) => T) {
   if (typeof WeakRef !== 'function' || typeof FinalizationRegistry !== 'function') {
-    const strong = new Map<string, object>();
+    const strong = shallowReactive(new Map<string, T>());
     return {
-      get(id: string): object {
-        let token = strong.get(id);
-        if (!token) strong.set(id, (token = {}));
-        return token;
+      get(id: string): T {
+        const current = strong.get(id);
+        if (current) return current;
+        const entry = create(() => {
+          if (strong.get(id) === entry) strong.delete(id);
+        });
+        strong.set(id, entry);
+        return entry;
       },
       clear: () => strong.clear(),
     };
   }
-  const entries = new Map<string, WeakRef<object>>();
-  const collected = new FinalizationRegistry<{ id: string; ref: WeakRef<object> }>(({ id, ref }) => {
-    // Collection can arrive after a new token took this id.
+  const entries = shallowReactive(new Map<string, WeakRef<T>>());
+  const collected = new FinalizationRegistry<{ id: string; ref: WeakRef<T> }>(({ id, ref }) => {
+    // Collection can arrive after a new entry took this id.
     if (entries.get(id) === ref) entries.delete(id);
   });
   return {
-    get(id: string): object {
+    get(id: string): T {
       const existing = entries.get(id)?.deref();
       if (existing) return existing;
-      const token = {};
-      const ref = new WeakRef(token);
+      const entry = create(() => {
+        if (entries.get(id) === ref) entries.delete(id);
+        collected.unregister(ref);
+      });
+      const ref = new WeakRef(entry);
       entries.set(id, ref);
-      collected.register(token, { id, ref });
-      return token;
+      collected.register(entry, { id, ref }, ref);
+      return entry;
     },
     clear: () => entries.clear(),
   };
 }
 
-export interface AIMarkdownDocumentInfo {
-  /** Resolved document id: the `documentId` prop, or a generated one. */
-  documentId: ComputedRef<string>;
-  /**
-   * Identity of this document, for state that belongs to the document rather
-   * than to one renderer (a `WeakMap` key, for example). Renderers that share
-   * a `documentId` inside `<AIMarkdownDocuments>` share one object; any other
-   * renderer has its own.
-   */
-  scope: ComputedRef<object>;
-}
-// A registered symbol: the development build of the base entry is a separate
-// bundle, and the component entries must still find what it provides.
-const documentInfo: InjectionKey<AIMarkdownDocumentInfo> = Symbol.for('ai-markdown.document');
-export function provideDocumentInfo(info: AIMarkdownDocumentInfo): void {
-  provide(documentInfo, info);
-}
-/** The document of the enclosing `<AIMarkdown>`. Call it in the setup of a component rendered by one. */
-export function useAIMarkdownDocument(): AIMarkdownDocumentInfo {
-  const info = inject(documentInfo, undefined);
-  if (!info) throw new Error('useAIMarkdownDocument must be called inside <AIMarkdown>.');
-  return info;
-}
 /** Only a caller-supplied, nonempty string identifies a shared document. */
 export function explicitDocumentId(id: unknown): string | undefined {
   return typeof id === 'string' && id.length > 0 ? id : undefined;
@@ -105,9 +99,9 @@ export const AIMarkdownDocuments = defineComponent({
       );
       return render;
     }
-    const registries = new Map<string, RegistryController>();
+    const registries = createDocumentCache<RegistryController>(createRegistry);
     const coordinators = new Map<string, SmoothCoordinator>();
-    const scopes = createScopeTokens();
+    const scopes = createDocumentCache<object>(() => ({}));
     provide(documentScope, {
       smoothTurnTaking: computed(() => props.smoothTurnTaking ?? true),
       preserveOrphanReferences: computed(() => props.preserveOrphanReferences ?? true),
@@ -123,17 +117,7 @@ export const AIMarkdownDocuments = defineComponent({
         return coordinator;
       },
       acquireScope: scopes.get,
-      acquire(id) {
-        let registry = registries.get(id);
-        if (!registry) {
-          const created = createRegistry(() => {
-            if (registries.get(id) === created) registries.delete(id);
-          });
-          registries.set(id, created);
-          registry = created;
-        }
-        return registry;
-      },
+      acquire: registries.get,
     });
     onUnmounted(() => {
       registries.clear();
@@ -144,5 +128,31 @@ export const AIMarkdownDocuments = defineComponent({
   },
 }) as DefineComponent<AIMarkdownDocumentsProps>;
 export function useDocumentScope(): DocumentScope | undefined {
-  return inject(documentScope, undefined);
+  return hasInjectionContext() ? inject(documentScope, undefined) : undefined;
+}
+
+/**
+ * Read a registry within AIMarkdownDocuments. Missing and automatic ids return null.
+ *
+ * **Why**: an application may read document-wide definitions from outside a chunk.
+ * **Recommended pattern**: pass documentId and documentIdExplicit from useAIMarkdownDocument,
+ * or pass a known id directly. Watch the result and dispose subscriptions in the watch cleanup.
+ * **Footguns**: the computed tracks registry identity. Use Registry.subscribe or subscribeLabel
+ * to observe contributions within the current registry. SSR has no published contributions.
+ */
+export function useDocumentRegistry(
+  documentId: MaybeRefOrGetter<string | undefined>,
+  documentIdExplicit: MaybeRefOrGetter<boolean | undefined> = true
+): ComputedRef<Registry | null> {
+  const scope = useDocumentScope();
+  if (!scope) return computed(() => null);
+  const disposed = shallowRef(false);
+  onScopeDispose(() => {
+    disposed.value = true;
+  });
+  return computed(() => {
+    if (disposed.value || !(toValue(documentIdExplicit) ?? true)) return null;
+    const id = explicitDocumentId(toValue(documentId));
+    return id ? scope.acquire(id) : null;
+  });
 }

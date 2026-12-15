@@ -1,14 +1,36 @@
-import { computed, onBeforeUnmount, onMounted, ref, watch, type ComputedRef } from 'vue';
-import { createCodeBlockSession, type CodeBlockInput } from '@ai-markdown/core/components';
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  toValue,
+  watch,
+  type ComputedRef,
+  type MaybeRefOrGetter,
+} from 'vue';
+import { createCodeBlockSession, type CodeBlockInput, type CodeBlockSnapshot } from '@ai-markdown/core/components';
 
-/** Vue lifecycle binding for the same session used by React. */
-export function useCodeBlock(input: ComputedRef<CodeBlockInput>) {
+/**
+ * Why: throttle growing code without delaying rewrites or the final frame.
+ * Recommended pattern: pass a reactive input or getter and destructure the readonly
+ * `text`, `language` and `generation` refs during setup.
+ * Footguns: setup copies of primitive values stay fixed. Use the raw code for copying.
+ */
+export function useCodeBlock(source: MaybeRefOrGetter<CodeBlockInput>): {
+  [K in keyof CodeBlockSnapshot]-?: ComputedRef<CodeBlockSnapshot[K]>;
+} {
+  // Snapshot the fields together so an in-place change triggers both read and post-render commit.
+  const input = computed(() => {
+    const { code, language, identity, streaming, autoDetect, formatJson, expandNestedJson, highlightIntervalMs } =
+      toValue(source);
+    return { code, language, identity, streaming, autoDetect, formatJson, expandNestedJson, highlightIntervalMs };
+  });
   const changes = ref(0),
     mounted = ref(false);
   const session = createCodeBlockSession(() => {
     changes.value++;
   });
-  const block = computed(() => {
+  const snapshot = computed(() => {
     void changes.value;
     return session.read(input.value);
   });
@@ -23,5 +45,9 @@ export function useCodeBlock(input: ComputedRef<CodeBlockInput>) {
     mounted.value = true;
   });
   onBeforeUnmount(() => session.dispose());
-  return block;
+  return {
+    text: computed(() => snapshot.value.text),
+    language: computed(() => snapshot.value.language),
+    generation: computed(() => snapshot.value.generation),
+  };
 }

@@ -1,43 +1,50 @@
 // Generated from the built public declaration. Review changes before updating.
-import { MarkdownComponentProps } from "../types-chunk.js";
-import { CodeBlockLabels, CodeBlockOptions, CodeRendererInput, LabelsOption } from "../code-plain-chunk.js";
+import { CodeBlockLabels, CodeBlockOptions, CodeRendererInput, LabelsOption, MarkdownCodeBlockProps } from "../code-plain-chunk.js";
 import { CodeHighlightAdapter, CodeHighlightRequest, CodeHighlightResult, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, DiagramEngineLoader, DiagramLabels, MarkdownCodeBlock, MarkdownCodeBlockOptions, MermaidLook, MermaidTheme, MermaidThemeName, MermaidThemeSide, createMarkdownCodeBlock, createOndineLoader, createPeleLoader, createPierreHighlightAdapter, loadMermaid, preloadCodeAssets, resolveCodeHighlightLanguage } from "../code-chunk.js";
-export { type CodeBlockLabels, type CodeBlockOptions, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput, type DiagramEngineLoader, type DiagramLabels, type LabelsOption, MarkdownCodeBlock, MarkdownCodeBlockOptions, type MarkdownComponentProps, type MermaidLook, type MermaidTheme, type MermaidThemeName, type MermaidThemeSide, createMarkdownCodeBlock, createOndineLoader, createPeleLoader, createPierreHighlightAdapter, loadMermaid, preloadCodeAssets, resolveCodeHighlightLanguage };
-
-// Relative declaration: dist/types-chunk.d.ts
-import { Element } from "hast";
-export interface MarkdownComponentProps {
-    node?: Element | undefined;
-    streaming?: boolean | undefined;
-    metadata?: unknown;
-}
+export { type CodeBlockLabels, type CodeBlockOptions, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput, type DiagramEngineLoader, type DiagramLabels, type LabelsOption, MarkdownCodeBlock, MarkdownCodeBlockOptions, type MarkdownCodeBlockProps, type MermaidLook, type MermaidTheme, type MermaidThemeName, type MermaidThemeSide, createMarkdownCodeBlock, createOndineLoader, createPeleLoader, createPierreHighlightAdapter, loadMermaid, preloadCodeAssets, resolveCodeHighlightLanguage };
 
 // Relative declaration: dist/code-plain-chunk.d.ts
-import { MarkdownComponentProps } from "./types-chunk.js";
-import { Component, ComputedRef, DefineComponent, VNodeChild } from "vue";
-import { CodeBlockInput, CodeBlockInput as CodeBlockInput$1, CodeBlockLabels, CodeBlockOptions, CodeBlockOptions as CodeBlockOptions$1, CodeBlockSnapshot, CodeHighlightAdapter, CodeHighlightInput, CodeHighlightRequest, CodeHighlightResult, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, CodeRendererInput, LabelsOption as LabelsOption$1, createPierreHighlightAdapter, resolveCodeHighlightLanguage as resolveCodeHighlightLanguage$1 } from "@ai-markdown/core/components";
-export declare function useCodeBlock(input: ComputedRef<CodeBlockInput>): ComputedRef<import("@ai-markdown/core/components").CodeBlockSnapshot>;
-export declare function useCodeHighlight(input: ComputedRef<CodeHighlightInput>): {
-    result: ComputedRef<import("@ai-markdown/core/components").CodeHighlightSnapshot>;
+import { RichComponent } from "./types-chunk.js";
+import { ComputedRef, DefineComponent, HTMLAttributes, MaybeRefOrGetter, VNodeChild } from "vue";
+import { CodeBlockInput, CodeBlockInput as CodeBlockInput$1, CodeBlockLabels, CodeBlockOptions, CodeBlockOptions as CodeBlockOptions$1, CodeBlockSnapshot, CodeBlockSnapshot as CodeBlockSnapshot$1, CodeHighlightAdapter, CodeHighlightInput, CodeHighlightRequest, CodeHighlightResult, CodeHighlightSnapshot, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, CodeRendererInput, CodeRendererInput as CodeRendererInput$1, LabelsOption as LabelsOption$1, createPierreHighlightAdapter, resolveCodeHighlightLanguage as resolveCodeHighlightLanguage$1 } from "@ai-markdown/core/components";
+import { Element } from "hast";
+export declare function useCodeBlock(source: MaybeRefOrGetter<CodeBlockInput>): {
+    [K in keyof CodeBlockSnapshot]-?: ComputedRef<CodeBlockSnapshot[K]>;
+};
+export declare function useCodeHighlight(source: MaybeRefOrGetter<CodeHighlightInput>): {
+    [K in keyof CodeHighlightSnapshot]-?: ComputedRef<CodeHighlightSnapshot[K]>;
+} & {
     retry: () => void;
 };
+export type MarkdownCodeBlockProps = HTMLAttributes & {
+    node?: Element | undefined;
+};
+type CodeRenderer = RichComponent<CodeRendererInput, Omit<CodeRendererInput, 'colorScheme'> & {
+    colorScheme: string;
+}>;
 export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
-    renderers?: Readonly<Record<string, Component | false | undefined>> | undefined;
+    renderers?: Readonly<Record<string, CodeRenderer | false | undefined>> | undefined;
     highlight?: ((code: string, language: string) => VNodeChild) | undefined;
 }
-export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): DefineComponent<Pick<MarkdownComponentProps, 'node'>>;
-export declare const MarkdownCodeBlock: DefineComponent<Pick<MarkdownComponentProps, "node">>;
-export { type CodeBlockInput$1 as CodeBlockInput, type CodeBlockLabels, type CodeBlockOptions$1 as CodeBlockOptions, type CodeBlockSnapshot, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput, type LabelsOption$1 as LabelsOption, createPierreHighlightAdapter, resolveCodeHighlightLanguage$1 as resolveCodeHighlightLanguage };
+export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): DefineComponent<MarkdownCodeBlockProps>;
+export declare const MarkdownCodeBlock: DefineComponent<MarkdownCodeBlockProps>;
+export { type CodeBlockInput$1 as CodeBlockInput, type CodeBlockLabels, type CodeBlockOptions$1 as CodeBlockOptions, type CodeBlockSnapshot$1 as CodeBlockSnapshot, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput$1 as CodeRendererInput, type LabelsOption$1 as LabelsOption, createPierreHighlightAdapter, resolveCodeHighlightLanguage$1 as resolveCodeHighlightLanguage };
+
+// Relative declaration: dist/types-chunk.d.ts
+import { ConcreteComponent, VNodeProps } from "vue";
+import { OptionalInput } from "@ai-markdown/engine";
+export type RichComponent<Props extends object, DeclaredProps extends object = Props> = ConcreteComponent<Props> | (new () => {
+    $props: OptionalInput<DeclaredProps> & VNodeProps;
+});
 
 // Relative declaration: dist/code-chunk.d.ts
-import { MarkdownComponentProps } from "./types-chunk.js";
-import { MarkdownCodeBlockOptions as MarkdownCodeBlockOptions$1 } from "./code-plain-chunk.js";
+import { MarkdownCodeBlockOptions as MarkdownCodeBlockOptions$1, MarkdownCodeBlockProps } from "./code-plain-chunk.js";
 import { CodeHighlightAdapter, CodeHighlightRequest, CodeHighlightResult, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, DiagramEngineLoader, DiagramEngineLoader as DiagramEngineLoader$1, DiagramLabels, DiagramLabels as DiagramLabels$1, LabelsOption, MermaidLook, MermaidTheme, MermaidThemeName, MermaidThemeSide, createOndineLoader, createPeleLoader, createPierreHighlightAdapter, resolveCodeHighlightLanguage as resolveCodeHighlightLanguage$1 } from "@ai-markdown/core/components";
 export declare const loadMermaid: DiagramEngineLoader;
 export declare function preloadCodeAssets(load?: DiagramEngineLoader): Promise<void>;
 export interface MarkdownCodeBlockOptions extends MarkdownCodeBlockOptions$1 {
     diagramLabels?: LabelsOption<DiagramLabels> | undefined;
 }
-export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): import("vue").DefineComponent<Pick<MarkdownComponentProps, "node">>;
-export declare const MarkdownCodeBlock: import("vue").DefineComponent<Pick<MarkdownComponentProps, "node">>;
+export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): import("vue").DefineComponent<MarkdownCodeBlockProps>;
+export declare const MarkdownCodeBlock: import("vue").DefineComponent<MarkdownCodeBlockProps>;
 export { type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type DiagramEngineLoader$1 as DiagramEngineLoader, type DiagramLabels$1 as DiagramLabels, type MermaidLook, type MermaidTheme, type MermaidThemeName, type MermaidThemeSide, createOndineLoader, createPeleLoader, createPierreHighlightAdapter, resolveCodeHighlightLanguage$1 as resolveCodeHighlightLanguage };

@@ -906,12 +906,12 @@ importers:
       '@types/hast':
         specifier: ^3.0.5
         version: 3.0.5
+      hast-util-to-jsx-runtime:
+        specifier: ^2.3.7
+        version: 2.3.7(supports-color@8.1.1)
       katex:
         specifier: 0.18.2
         version: 0.18.2
-      property-information:
-        specifier: ^7.2.0
-        version: 7.2.0
       unist-util-visit:
         specifier: ^5.2.0
         version: 5.2.0
@@ -928,12 +928,18 @@ importers:
       '@storybook/vue3-vite':
         specifier: 10.6.9
         version: 10.6.9(storybook@10.6.9(@types/react@19.2.18)(prettier@3.10.1)(react@19.2.8))(typescript@6.0.3)(vite@8.3.8(@types/node@25.9.12)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.108.2)(sass@1.108.2)(yaml@2.9.1))(vue@3.5.46(typescript@6.0.3))
+      '@types/lodash-es':
+        specifier: ^4.17.12
+        version: 4.17.12
       '@types/node':
         specifier: ^25.9.12
         version: 25.9.12
       '@vue/server-renderer':
         specifier: ^3.5.46
         version: 3.5.46
+      lodash-es:
+        specifier: ^4.18.0
+        version: 4.18.1
       mermaid:
         specifier: ^12.4.1
         version: 12.4.1

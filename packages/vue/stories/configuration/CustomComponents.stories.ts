@@ -43,7 +43,7 @@ const ContextLink = defineComponent({
           'data-context-owner': 'component',
           'data-node-tag': props.node.tagName,
           'data-streaming': String(props.streaming),
-          title: String(props.metadata),
+          title: props.metadata?.title,
         },
         slots.default?.()
       ),
@@ -53,12 +53,12 @@ export const ScopedSlots: Story = {
     setup: () => () =>
       h(
         ThemedMarkdown,
-        { content: EMPHASIS, metadata: 'Corpus emphasis' },
+        { content: EMPHASIS, metadata: { title: 'Corpus emphasis' } },
         {
           strong: ({ children, metadata }: MarkdownElementContext) =>
             h(
               'strong',
-              { 'data-slot': 'strong', title: String(metadata), style: { color: 'light-dark(#9c36b5, #e599f7)' } },
+              { 'data-slot': 'strong', title: metadata?.title, style: { color: 'light-dark(#9c36b5, #e599f7)' } },
               children
             ),
         }

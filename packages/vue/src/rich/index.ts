@@ -1,5 +1,6 @@
 export { MarkdownCodeBlock, createMarkdownCodeBlock, preloadCodeAssets } from './code';
 export type {
+  MarkdownCodeBlockProps,
   MarkdownCodeBlockOptions,
   CodeRendererInput,
   CodeBlockOptions,
@@ -16,6 +17,8 @@ export type {
 } from '@ai-markdown/core/components';
 export { MarkdownImage, createMarkdownImage } from './image';
 export type {
+  MarkdownImageProps,
+  ImageIconProps,
   MarkdownImageOptions,
   MarkdownImageIcon,
   MarkdownImagePreviewOptions,
@@ -23,8 +26,7 @@ export type {
   ImageLabels,
 } from './image';
 export { MarkdownTable, createMarkdownTable } from './table';
-export type { MarkdownTableOptions, TableLabels } from './table';
-export type { MarkdownComponentProps } from './types';
+export type { MarkdownTableProps, MarkdownTableOptions, TableLabels } from './table';
 
 export {
   CodeLanguageFormat,

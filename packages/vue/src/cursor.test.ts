@@ -175,7 +175,7 @@ describe('AIMarkdownStreamingCursor', () => {
     const host = document.createElement('div');
     const app = createApp(AIMarkdown, {
       content: 'Hello',
-      typography,
+      Typography: typography,
       streaming: true,
       streamingCursor: AIMarkdownStreamingCursor,
     });

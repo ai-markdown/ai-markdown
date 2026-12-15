@@ -67,7 +67,7 @@ Follow the [Mantine quick start](react-mantine-quick-start.md) for installation,
 | Select engine features                        | Catalog from `@ai-markdown/react/plugins`                              | Catalog from `@ai-markdown/vue`                                                  |
 | Replace HTML element rendering                | `customComponents` map of React components                             | `customComponents` map or named element slots; slot wins                         |
 | Read metadata and stream state                | `useAIMarkdownMetadata`, `useAIMarkdownState`                          | Same composable names, plus element props and slot context                       |
-| Style the wrapper                             | `Typography`, `ExtraStyles`, `fontSize`, `variant`, `colorScheme`      | `typography`, `extraStyles`, `fontSize`, `variant`, `colorScheme`                |
+| Style the wrapper                             | `Typography`, `ExtraStyles`, `fontSize`, `variant`, `colorScheme`      | `Typography`, `ExtraStyles`, `fontSize`, `variant`, `colorScheme`                |
 | Show streaming cursor                         | Opt in with `streamingCursor={AIMarkdownStreamingCursor}`              | Opt in with `:streaming-cursor="AIMarkdownStreamingCursor"`                      |
 | Smooth a source                               | `AIMarkdownSmoothStream`, hooks accepting current option objects       | `AIMarkdownSmoothStream`, setup composables accepting live getters               |
 | Show UI while a smooth message waits its turn | Application-rendered; `smoothWaiting` only reserves the queue position | Empty renderer holds its place. Render any waiting UI in the application.        |

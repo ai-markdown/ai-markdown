@@ -16,7 +16,8 @@ import {
 } from 'vue';
 import { renderToString } from '@vue/server-renderer';
 import { AIMarkdown, AIMarkdownDocuments, type AIMarkdownTypographyComponent } from './index';
-import { useAIMarkdownDocument, useDocumentScope } from './documents';
+import { useAIMarkdownDocument } from './context';
+import { useDocumentScope } from './documents';
 
 let app: App;
 let host: HTMLElement;
@@ -42,7 +43,7 @@ function chunk(name: Name, options: { text?: string; key?: string; typography?: 
       documentId: 'doc',
       content: options.text ?? content[name],
       key: options.key ?? name,
-      typography: options.typography,
+      Typography: options.typography,
     }),
   ]);
 }

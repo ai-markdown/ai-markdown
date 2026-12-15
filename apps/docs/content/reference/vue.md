@@ -52,8 +52,8 @@ Import `@ai-markdown/styles/markdown.css` for design tokens, default typography 
 | `fontSize`                 | `0.9375rem`               | CSS length or number in pixels. Empty string and null use the default.                                                                                                                                                                                         |
 | `variant`                  | `default`                 | Open typography variant name                                                                                                                                                                                                                                   |
 | `colorScheme`              | `light`                   | Open scheme name. The stylesheet includes light and dark.                                                                                                                                                                                                      |
-| `typography`               | `DefaultTypography`       | Component receiving the resolved theme props it declares and the default slot                                                                                                                                                                                  |
-| `extraStyles`              | —                         | Component wrapping the default slot inside the typography shell                                                                                                                                                                                                |
+| `Typography`               | `DefaultTypography`       | Component receiving the resolved theme props it declares and the default slot                                                                                                                                                                                  |
+| `ExtraStyles`              | —                         | Component wrapping the default slot inside the typography shell                                                                                                                                                                                                |
 | `streaming`                | `false`                   | Passed to custom components and element slots, controls cursor visibility                                                                                                                                                                                      |
 | `blockMemo`                | `true`                    | Reuses converted blocks. Set to `false` to fully parse and convert each chunk, resolve references locally and render its own footnotes.                                                                                                                        |
 | `incrementalParse`         | `true`                    | Ignored when `blockMemo` is false. Uses verified retained-prefix parsing in the browser. Server rendering uses the full pipeline. `'conservative'` drops the optimistic strategies (see the React `incrementalParse` prop); `false` parses every frame in full |
@@ -63,7 +63,7 @@ Import `@ai-markdown/styles/markdown.css` for design tokens, default typography 
 | `sanitizeSchema`           | Library schema            | Treat as immutable; derive a fresh schema with `extendSanitizeSchema`                                                                                                                                                                                          |
 | `urlTransform`             | Safe default transform    | Final attribute-specific URL policy after sanitization                                                                                                                                                                                                         |
 | `customComponents`         | `{}`                      | Tag-to-Vue-component mapping                                                                                                                                                                                                                                   |
-| `metadata`                 | `undefined`               | Application-owned value passed to mapped components and scoped element slots                                                                                                                                                                                   |
+| `metadata`                 | `undefined`               | Application-owned `AIMarkdownMetadata` object passed to components and scoped slots                                                                                                                                                                            |
 | `streamingCursor`          | —                         | Component to mount while streaming. Pass `AIMarkdownStreamingCursor` or a shell bound to a custom indicator.                                                                                                                                                   |
 
 Vue compares ordinary `customComponents` maps by tag and component identity. A slot or custom `urlTransform` can read reactive data, so either triggers whole-root conversion on every render. Maps with accessors or unresolved async components also bypass the cache, as do frames with a raw HTML node at the root of the HAST. Switching `blockMemo` remounts components inside the blocks. While streaming with memoization, a definition at the source tail gets a hidden marker even when the cursor is omitted. With memoization disabled, a configured cursor follows the body tail.
@@ -71,6 +71,8 @@ Vue compares ordinary `customComponents` maps by tag and component identity. A s
 Development builds warn about repeatedly recreated configuration props, unsealed or duplicate `enginePlugins` entries, an unpaired UTF-16 surrogate in `documentId`, and a smooth chunk blocked behind a predecessor with no reveal progress for about ten seconds. Keep component and callback references stable, use the exported plugins once each, check the source of the ID, and clear `streaming` when the producer finishes.
 
 `DefaultTypography` renders `div.aimd-typography-root`. A custom typography component receives `fontSize`, `variant` and `colorScheme` only if it declares them as props; a functional component without a `props` option receives all three. The renderer passes the inline `--aimd-font-size-root`, `class` and `style` through to a single-root typography component. A multi-root shell or one with `inheritAttrs: false` can bind `$attrs` to its chosen element. Keep the rendered blocks and cursor together in the default slot. The cursor provides its own positioning wrapper.
+
+Use `const theme = defineTheme({ Typography: ArticleShell, ExtraStyles: QuoteScope })` and `<AIMarkdown v-bind="theme" :content="text" />`. In an in-DOM template, register `ai-markdown` explicitly and use the same object binding with a closing tag. See the [migration guide](../guides/framework-transition.md#vue-adapter-migration) for component keys, imports and composables.
 
 Call `useAIMarkdownTheme()` and `useAIMarkdownState()` in a descendant’s setup. Read `theme.fontSize`, `theme.variant`, `theme.colorScheme` and `state.streaming` from the returned read-only objects. `useAIMarkdownMetadata<T>()` returns a read-only computed ref to the current metadata prop (`undefined` when omitted). Read `metadata.value` in script. All three composables throw outside an `AIMarkdown` instance.
 
@@ -175,11 +177,11 @@ Set `smoothWaiting` to reserve this chunk’s turn before input arrives. Clear i
 
 The component emits `smoothDrained` (`@smooth-drained` in a template) once when a reveal backlog drains. Both smooth composables accept the `onDrained` callback.
 
-For your own wrapper, call `useSmoothStream` or `useDocumentSmoothStream` during setup with a getter returning current string/boolean values. Read `.value` from application refs inside that getter; see the [complete wrapper example](../guides/vue-streaming.md#build-a-custom-wrapper-with-a-live-getter). Returned `content` and `streaming` are read-only computed refs. Pass `.value` in render functions and let templates unwrap refs. Always pass a getter over live state rather than capturing a one-time object snapshot.
+Call `useSmoothStream` or `useDocumentSmoothStream` during setup. Pass a plain object for fixed inputs, or a reactive object, ref or [getter over live state](../guides/vue-streaming.md#build-a-custom-wrapper-with-a-live-getter) for updates. Reading `props.content` into a plain object once captures its initial value. The returned `content` and `streaming` are read-only computed refs. Use `.value` in render functions and let templates unwrap top-level refs.
 
 ## Composable reference
 
-Import both composables and their input types from `@ai-markdown/vue`. Call them during component setup; a getter supplies live configuration rather than a one-time snapshot.
+Import the composables and input types from `@ai-markdown/vue`.
 
 | Input field  | Type                 | Default / contract                                                                                                                                |
 | ------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -190,7 +192,7 @@ Import both composables and their input types from `@ai-markdown/vue`. Call them
 | `documentId` | `string`             | Document variant only. Turn-taking requires an explicit ID and an `AIMarkdownDocuments` wrapper with `smoothTurnTaking` enabled (default `true`). |
 | `waiting`    | `boolean`            | Document variant only. Reserve the turn while awaiting input (default `false`).                                                                   |
 
-`SmoothStreamInput` contains the first four fields. `DocumentSmoothStreamInput` adds `documentId` and `waiting`, which reserves a turn before input arrives. Both functions take `input: () => Input`.
+`UseSmoothStreamOptions` contains the first four fields. `UseDocumentSmoothStreamOptions` adds `documentId` and `waiting`, which reserves a turn before input arrives. Both functions accept `MaybeRefOrGetter<Input>`.
 
 | Returned member                   | Contract                                                                                                                                   |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -202,7 +204,9 @@ Controllers and watchers are created on mount and released on unmount. Initial/S
 
 Omit `documentId` from the composable input to pace independently. On the component, `:smooth-coordination="false"` opts out of turn-taking while retaining the underlying renderer’s document ID for references.
 
-`useAIMarkdownDocument()` is for components rendered by `AIMarkdown`, such as an entry in `customComponents`. Call it in their setup. It returns `{ documentId, scope }`, both computed refs: the resolved document ID, and an object that identifies the document. Renderers that share a `documentId` inside `AIMarkdownDocuments` share one `scope`; any other renderer has its own. It throws outside `AIMarkdown`.
+Call `useAIMarkdownDocument()` inside `AIMarkdown`. Its four computed refs expose the resolved `documentId`, whether that ID is explicit (`documentIdExplicit`), the anchor prefix (`clobberPrefix`) and the document identity (`scope`). Chunks with the same explicit ID under one `AIMarkdownDocuments` share a scope. Other renderers have their own.
+
+Pass `document.documentId` and `document.documentIdExplicit` to `useDocumentRegistry`. Its computed ref holds a registry or `null` for an automatic ID, an empty ID or a missing wrapper. You can also pass a known ID directly under the wrapper. Watch registry identity and use `subscribe` or `subscribeLabel` for changes within it. Dispose subscriptions in the watch cleanup. Chunks publish contributions on the client.
 
 ## Slots and context types
 
@@ -212,28 +216,48 @@ Omit `documentId` from the composable input to pace independently. On the compon
 
 `MarkdownElementContext` contains `node` (the render-owned HAST element), `properties` (sanitized element properties), `children` (converted Vue children), `streaming` (boolean), and `metadata` (unknown application data).
 
-`MarkdownComponents` is a read-only tag-to-Vue-component map. The `customComponents` prop also accepts entries set to `undefined`, which keep the default rendering of that tag. Mapped components receive element attributes, plus whichever of `node`, `streaming` and `metadata` they declare as props, with converted children in their default slot. `MarkdownElementSlot` is a function from `MarkdownElementContext` to a Vue child value. See [custom rendering](../guides/vue-customization.md) for complete examples.
+`customComponents` also accepts a native target such as `{ h1: "h2" }` or Vue’s `Fragment` to keep just the children. Passing `Fragment` as `Typography` or `ExtraStyles` keeps the content without adding a wrapper. A `Fragment` typography shell has no root for `class`, `style` or listeners. Bind them to an outer element instead.
+
+`AIMarkdownCustomComponents` maps native Vue element names to components, native tags or `Fragment`. The `customComponents` prop also accepts entries set to `undefined`, which keep the default rendering of that tag. Mapped components receive element attributes, plus whichever of `node`, `streaming` and `metadata` they declare as props, with converted children in their default slot. `MarkdownElementSlot` is a function from `MarkdownElementContext` to a Vue child value. See [custom rendering](../guides/vue-customization.md) for complete examples.
 
 `AIMarkdownDocuments` accepts its default slot and renders a fragment. Both props in `AIMarkdownDocumentsProps` default to `true`. Set `smoothTurnTaking` to `false` to release queued chunks and let them reveal independently. The wrapper’s `preserveOrphanReferences` controls the orphan policy for every chunk under it and wins over each chunk's own prop; see [Multiple chunks in one document](#multiple-chunks-in-one-document). It owns the document scope, rather than adding a layout element.
 
 ## Application state and shared configuration
 
-The React adapter has two additive channels for wrapper packages and applications: behavior groups (`AIMarkdownBehaviorsProvider`) and state groups (`AIMarkdownStateProvider`). Vue has neither, and `useAIMarkdownState()` returns only `streaming`. The React channels exist to work around React's rendering model, where a context change re-renders every consumer. They split contexts by change frequency and need stable values. Vue does not need that machinery.
+Use `AIMarkdownStateProvider` for live application state and `AIMarkdownBehaviorsProvider` for wrapper options. Place them around `AIMarkdown`. Each provider takes a `value` object keyed by group name. An inner group replaces the entire outer group of the same name. Omit that group to inherit it again. The renderer owns `streaming`, `blockMemo`, `incrementalParse` and `preserveOrphanReferences`.
 
-- **Application state for your components.** Use Vue's own `provide`/`inject`. A reactive value updates only the components that read it.
-- **Shared configuration of the optional rich components.** Create the component once with its factory and reuse it in every `customComponents` map. The factory options play the part of React's `codeBlock` behavior group.
+```vue
+<script setup lang="ts">
+import { reactive } from 'vue';
+import { AIMarkdown, AIMarkdownBehaviorsProvider, AIMarkdownStateProvider, definePipeline } from '@ai-markdown/vue';
+import { createMarkdownCodeBlock, MarkdownImage, MarkdownTable } from '@ai-markdown/vue/components';
 
-```ts
-import { provide, reactive } from 'vue';
-import { createMarkdownCodeBlock } from '@ai-markdown/vue/components/code';
+defineProps<{ content: string }>();
+const state = { chat: reactive({ aborted: false }) };
+const behaviors = { codeBlock: reactive({ defaultExpanded: false, highlightIntervalMs: 100 }) };
+const pipeline = definePipeline({
+  customComponents: {
+    pre: createMarkdownCodeBlock({ highlightIntervalMs: 0 }),
+    img: MarkdownImage,
+    table: MarkdownTable,
+  },
+});
+</script>
 
-// Module scope: one configured code block for the whole application.
-export const CodeBlock = createMarkdownCodeBlock({ defaultExpanded: false });
-
-// In a parent component's setup: state that components in `customComponents` can inject.
-const chat = reactive({ aborted: false });
-provide('chat', chat);
+<template>
+  <AIMarkdownStateProvider :value="state">
+    <AIMarkdownBehaviorsProvider :value="behaviors">
+      <AIMarkdown v-bind="pipeline" :content="content" />
+    </AIMarkdownBehaviorsProvider>
+  </AIMarkdownStateProvider>
+</template>
 ```
+
+Here the code block inherits `defaultExpanded: false`. Its own `highlightIntervalMs: 0` wins over the group's `100`. Each option is resolved independently after group selection. To override one UI element, spread `pipeline.customComponents` into a new map, then supply that tag. A wrapper around a prior implementation should capture that component before replacing the entry.
+
+In a descendant's setup, `useAIMarkdown()` returns `{ document, metadata, state, theme, behaviors }`. Use `useAIMarkdownState()` or `useAIMarkdownBehaviors()` for just one channel. Narrow application groups such as `state.chat` to the type your wrapper supplies. Read fields in a render function or use `toRef(state, 'streaming')` to track a primitive. Destructuring a primitive in setup takes a snapshot.
+
+`defineTheme`, `defineBehaviors` and `definePipeline` check keys and shallow-freeze reusable prop objects. `defineBehaviors` configures the renderer's three switches. The provider carries additional groups. `useStableValue` takes a value or ref and returns a computed ref that reuses equal values. A function is a value here. For a reactive calculation, pass a computed ref. `useStableRecord` accepts an object, ref or getter plus a fixed `AIMarkdownStabilityPolicy` per key. Choose `DEEP_EQUAL` for equal snapshots, `WARN_ONLY` to diagnose changing references in development or `PASS_THROUGH` to forward a value unchanged.
 
 ## Cursor behavior
 
@@ -245,9 +269,9 @@ A component in `customComponents` can overrule the tag-based decision for the el
 
 ```ts
 import { defineComponent, h } from 'vue';
-import type { MarkdownComponents } from '@ai-markdown/vue';
+import type { AIMarkdownCustomComponents } from '@ai-markdown/vue';
 
-const components: MarkdownComponents = {
+const components: AIMarkdownCustomComponents = {
   // An <aside> is not a prose container by tag; this one holds prose.
   blockquote: defineComponent({
     setup:
@@ -262,9 +286,9 @@ The shell accepts an `indicator` component of type `AIMarkdownStreamingIndicator
 
 ## API and distribution
 
-The root exports `AIMarkdown` (also default), `AIMarkdownDocuments`, `AIMarkdownSmoothStream`, `AIMarkdownStreamingCursor`, `DefaultTypography`, `useSmoothStream`, `useDocumentSmoothStream`, `useAIMarkdownDocument`, `useAIMarkdownTheme`, `useAIMarkdownState` and `useAIMarkdownMetadata`, plus their prop/context/input types, and `CURSOR_ENTRY_ATTRIBUTE` with its `CursorEntry` type. It re-exports the sealed plugin catalog, LaTeX/remend preprocessor factories, schema extension and default URL policy. See the [checked public declaration](../../../../tooling/api-reports/vue.api.txt) for exact names and signatures.
+Import `AIMarkdown` (also the default), the document and streaming components, providers, composables, configuration helpers and types from `@ai-markdown/vue`. Import the plugin catalog from `@ai-markdown/vue/plugins`. For direct calls to `preprocessLaTeX`, declare `@ai-markdown/engine` as a dependency and import from there. The renderer already runs LaTeX normalization. See the [checked public declaration](../../../../tooling/api-reports/vue.api.txt) for signatures.
 
-ESM and CJS each have development and production entries, with matching declaration files. Vue, core and engine remain external. There is no React peer, React context or `use client` directive. The public package exposes its root, the optional `components` entries (see [code blocks, diagrams, images and tables](../guides/rich-components.md)) and `package.json`; lifecycle helpers and the HAST converter are implementation details. Vue shares the core pipeline and contribution sessions with React and caches VNodes by retained HAST block identity.
+ESM and CJS each have development and production entries, with matching declaration files. Vue, core and engine remain external. There is no React peer, React context or `use client` directive. The public package exposes its root, `plugins`, the optional `components` entries (see [code blocks, diagrams, images and tables](../guides/rich-components.md)) and `package.json`; lifecycle helpers and the HAST converter are implementation details. Vue shares the core pipeline and contribution sessions with React and caches VNodes by retained HAST block identity.
 
 ## Verification and scope
 

@@ -1,29 +1,37 @@
 // Generated from the built public declaration. Review changes before updating.
-import { MarkdownComponentProps } from "../../types-chunk.js";
-import { CodeBlockInput, CodeBlockLabels, CodeBlockOptions, CodeBlockSnapshot, CodeHighlightAdapter, CodeHighlightRequest, CodeHighlightResult, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, CodeRendererInput, LabelsOption, MarkdownCodeBlock, MarkdownCodeBlockOptions, createMarkdownCodeBlock, createPierreHighlightAdapter, resolveCodeHighlightLanguage, useCodeBlock, useCodeHighlight } from "../../code-plain-chunk.js";
-export { type CodeBlockInput, type CodeBlockLabels, type CodeBlockOptions, type CodeBlockSnapshot, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput, type LabelsOption, MarkdownCodeBlock, MarkdownCodeBlockOptions, type MarkdownComponentProps, createMarkdownCodeBlock, createPierreHighlightAdapter, resolveCodeHighlightLanguage, useCodeBlock, useCodeHighlight };
-
-// Relative declaration: dist/types-chunk.d.ts
-import { Element } from "hast";
-export interface MarkdownComponentProps {
-    node?: Element | undefined;
-    streaming?: boolean | undefined;
-    metadata?: unknown;
-}
+import { CodeBlockInput, CodeBlockLabels, CodeBlockOptions, CodeBlockSnapshot, CodeHighlightAdapter, CodeHighlightRequest, CodeHighlightResult, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, CodeRendererInput, LabelsOption, MarkdownCodeBlock, MarkdownCodeBlockOptions, MarkdownCodeBlockProps, createMarkdownCodeBlock, createPierreHighlightAdapter, resolveCodeHighlightLanguage, useCodeBlock, useCodeHighlight } from "../../code-plain-chunk.js";
+export { type CodeBlockInput, type CodeBlockLabels, type CodeBlockOptions, type CodeBlockSnapshot, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput, type LabelsOption, MarkdownCodeBlock, MarkdownCodeBlockOptions, MarkdownCodeBlockProps, createMarkdownCodeBlock, createPierreHighlightAdapter, resolveCodeHighlightLanguage, useCodeBlock, useCodeHighlight };
 
 // Relative declaration: dist/code-plain-chunk.d.ts
-import { MarkdownComponentProps } from "./types-chunk.js";
-import { Component, ComputedRef, DefineComponent, VNodeChild } from "vue";
-import { CodeBlockInput, CodeBlockInput as CodeBlockInput$1, CodeBlockLabels, CodeBlockOptions, CodeBlockOptions as CodeBlockOptions$1, CodeBlockSnapshot, CodeHighlightAdapter, CodeHighlightInput, CodeHighlightRequest, CodeHighlightResult, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, CodeRendererInput, LabelsOption as LabelsOption$1, createPierreHighlightAdapter, resolveCodeHighlightLanguage as resolveCodeHighlightLanguage$1 } from "@ai-markdown/core/components";
-export declare function useCodeBlock(input: ComputedRef<CodeBlockInput>): ComputedRef<import("@ai-markdown/core/components").CodeBlockSnapshot>;
-export declare function useCodeHighlight(input: ComputedRef<CodeHighlightInput>): {
-    result: ComputedRef<import("@ai-markdown/core/components").CodeHighlightSnapshot>;
+import { RichComponent } from "./types-chunk.js";
+import { ComputedRef, DefineComponent, HTMLAttributes, MaybeRefOrGetter, VNodeChild } from "vue";
+import { CodeBlockInput, CodeBlockInput as CodeBlockInput$1, CodeBlockLabels, CodeBlockOptions, CodeBlockOptions as CodeBlockOptions$1, CodeBlockSnapshot, CodeBlockSnapshot as CodeBlockSnapshot$1, CodeHighlightAdapter, CodeHighlightInput, CodeHighlightRequest, CodeHighlightResult, CodeHighlightSnapshot, CodeHighlightToken, CodeLanguageFormat, CodeLanguageResolver, CodeRendererInput, CodeRendererInput as CodeRendererInput$1, LabelsOption as LabelsOption$1, createPierreHighlightAdapter, resolveCodeHighlightLanguage as resolveCodeHighlightLanguage$1 } from "@ai-markdown/core/components";
+import { Element } from "hast";
+export declare function useCodeBlock(source: MaybeRefOrGetter<CodeBlockInput>): {
+    [K in keyof CodeBlockSnapshot]-?: ComputedRef<CodeBlockSnapshot[K]>;
+};
+export declare function useCodeHighlight(source: MaybeRefOrGetter<CodeHighlightInput>): {
+    [K in keyof CodeHighlightSnapshot]-?: ComputedRef<CodeHighlightSnapshot[K]>;
+} & {
     retry: () => void;
 };
+export type MarkdownCodeBlockProps = HTMLAttributes & {
+    node?: Element | undefined;
+};
+type CodeRenderer = RichComponent<CodeRendererInput, Omit<CodeRendererInput, 'colorScheme'> & {
+    colorScheme: string;
+}>;
 export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
-    renderers?: Readonly<Record<string, Component | false | undefined>> | undefined;
+    renderers?: Readonly<Record<string, CodeRenderer | false | undefined>> | undefined;
     highlight?: ((code: string, language: string) => VNodeChild) | undefined;
 }
-export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): DefineComponent<Pick<MarkdownComponentProps, 'node'>>;
-export declare const MarkdownCodeBlock: DefineComponent<Pick<MarkdownComponentProps, "node">>;
-export { type CodeBlockInput$1 as CodeBlockInput, type CodeBlockLabels, type CodeBlockOptions$1 as CodeBlockOptions, type CodeBlockSnapshot, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput, type LabelsOption$1 as LabelsOption, createPierreHighlightAdapter, resolveCodeHighlightLanguage$1 as resolveCodeHighlightLanguage };
+export declare function createMarkdownCodeBlock(options?: MarkdownCodeBlockOptions): DefineComponent<MarkdownCodeBlockProps>;
+export declare const MarkdownCodeBlock: DefineComponent<MarkdownCodeBlockProps>;
+export { type CodeBlockInput$1 as CodeBlockInput, type CodeBlockLabels, type CodeBlockOptions$1 as CodeBlockOptions, type CodeBlockSnapshot$1 as CodeBlockSnapshot, type CodeHighlightAdapter, type CodeHighlightRequest, type CodeHighlightResult, type CodeHighlightToken, CodeLanguageFormat, type CodeLanguageResolver, type CodeRendererInput$1 as CodeRendererInput, type LabelsOption$1 as LabelsOption, createPierreHighlightAdapter, resolveCodeHighlightLanguage$1 as resolveCodeHighlightLanguage };
+
+// Relative declaration: dist/types-chunk.d.ts
+import { ConcreteComponent, VNodeProps } from "vue";
+import { OptionalInput } from "@ai-markdown/engine";
+export type RichComponent<Props extends object, DeclaredProps extends object = Props> = ConcreteComponent<Props> | (new () => {
+    $props: OptionalInput<DeclaredProps> & VNodeProps;
+});

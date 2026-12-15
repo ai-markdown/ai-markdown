@@ -1,21 +1,12 @@
 // Generated from the built public declaration. Review changes before updating.
-import { ComputedRef, PropType } from "vue";
+import { DefineComponent, HTMLAttributes, MaybeRefOrGetter } from "vue";
 import { DiagramAnchor, DiagramEngineLoader, DiagramInput, DiagramInput as DiagramInput$1, DiagramState, DiagramState as DiagramState$1, DiagramView, DiagramView as DiagramView$1, MermaidLook, MermaidTheme, MermaidThemeName, MermaidThemeSide, createOndineLoader, createPeleLoader, preloadDiagramEngine } from "@ai-markdown/core/components";
-export declare function useDiagram(input: ComputedRef<DiagramInput$1>): {
-    state: ComputedRef<DiagramState$1>;
+export declare function useDiagram(source: MaybeRefOrGetter<DiagramInput$1>): {
+    state: import("vue").ComputedRef<DiagramState$1>;
     retry: () => void;
 };
-export declare const DiagramViewport: import("vue").DefineComponent<import("vue").ExtractPropTypes<{
-    view: {
-        type: PropType<DiagramView$1>;
-        required: true;
-    };
-}>, () => import("vue").VNode<import("vue").RendererNode, import("vue").RendererElement, {
-    [key: string]: any;
-}>, {}, {}, {}, import("vue").ComponentOptionsMixin, import("vue").ComponentOptionsMixin, {}, string, import("vue").PublicProps, Readonly<import("vue").ExtractPropTypes<{
-    view: {
-        type: PropType<DiagramView$1>;
-        required: true;
-    };
-}>> & Readonly<{}>, {}, {}, {}, {}, string, import("vue").ComponentProvideOptions, true, {}, any>;
+export interface DiagramViewportProps extends Omit<HTMLAttributes, 'innerHTML'> {
+    view: DiagramView$1;
+}
+export declare const DiagramViewport: DefineComponent<DiagramViewportProps>;
 export { type DiagramAnchor, type DiagramEngineLoader, type DiagramInput, type DiagramState, type DiagramView, type MermaidLook, type MermaidTheme, type MermaidThemeName, type MermaidThemeSide, createOndineLoader, createPeleLoader, preloadDiagramEngine };

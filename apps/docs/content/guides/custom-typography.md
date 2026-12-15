@@ -1,6 +1,6 @@
 # Custom typography
 
-Pass `Typography` and `ExtraStyles` in React, or `:typography` and `:extra-styles` in Vue. Both adapters supply the resolved font size, variant and color scheme; a Vue shell receives the ones it declares as props.
+React and Vue accept `Typography` and `ExtraStyles`. Both supply the resolved font size, variant and color scheme. A Vue shell receives the props it declares.
 
 The `Typography` slot owns the outer presentation of a Markdown instance: its root element, font size, classes, and any surrounding design-system providers. Replace it when the built-in wrapper cannot express the structure you need. For changes limited to colors, spacing, or heading sizes, start with [design tokens](design-tokens.md); those keep the existing wrapper and stylesheet.
 
@@ -77,18 +77,32 @@ In Vue, define a single-root component such as `ArticleShell.vue`. Declare the t
 ```vue
 <script setup lang="ts">
 import type { AIMarkdownTypographyProps } from '@ai-markdown/vue';
-defineProps<AIMarkdownTypographyProps>();
+const props = defineProps<AIMarkdownTypographyProps>();
 </script>
 
 <template>
-  <article :data-aimd-variant="variant" :data-aimd-color-scheme="colorScheme" :style="{ fontSize }">
+  <article
+    v-bind="{ 'data-aimd-variant': variant, 'data-aimd-color-scheme': colorScheme }"
+    :style="{ fontSize, ...props.style }"
+  >
     <slot />
   </article>
 </template>
 ```
 
 ```vue
-<AIMarkdown :content="content" :typography="ArticleShell" :extra-styles="QuoteScope" />
+<script setup lang="ts">
+import AIMarkdown, { defineTheme } from '@ai-markdown/vue';
+import ArticleShell from './ArticleShell.vue';
+import QuoteScope from './QuoteScope.vue';
+
+defineProps<{ content: string }>();
+const theme = defineTheme({ Typography: ArticleShell, ExtraStyles: QuoteScope });
+</script>
+
+<template>
+  <AIMarkdown v-bind="theme" :content="content" />
+</template>
 ```
 
 `QuoteScope` renders its default slot inside the article and can read `useAIMarkdownTheme()` in setup.
@@ -249,7 +263,7 @@ const MyExtraStyles: AIMarkdownExtraStylesComponent = ({ children }) => (
 <AIMarkdown content={c} ExtraStyles={MyExtraStyles} />;
 ```
 
-In Vue, pass `:extra-styles="QuoteScope"`. A `QuoteScope.vue` component can add a CSS scope around the rendered slot.
+Use `defineTheme({ ExtraStyles: QuoteScope })` in Vue. The `QuoteScope.vue` component can wrap the default slot in a single element to scope its CSS.
 
 ```vue
 <template>

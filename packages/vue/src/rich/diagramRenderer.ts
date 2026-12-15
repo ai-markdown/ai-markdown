@@ -1,16 +1,16 @@
-import { computed, defineComponent, h, ref, type PropType } from 'vue';
+import { defineComponent, h, ref, type PropType } from 'vue';
+import { useAIMarkdownBehaviors } from '../context';
 import {
   defaultDiagramLabels,
   diagramErrorText,
   resolveLabels,
+  resolveDiagramOptions,
   type CodeRendererInput,
   type DiagramEngineLoader,
 } from '@ai-markdown/core/components';
 import type { MarkdownCodeBlockOptions } from './codeFactory';
 import { useDiagram, DiagramViewport } from './diagram';
 export function createDiagramRenderer(options: MarkdownCodeBlockOptions, defaultEngine?: DiagramEngineLoader) {
-  const load = options.mermaidEngine || defaultEngine;
-  if (!load) throw new Error('An explicit diagram engine is required');
   return defineComponent({
     name: 'MermaidRenderer',
     props: {
@@ -22,19 +22,14 @@ export function createDiagramRenderer(options: MarkdownCodeBlockOptions, default
       colorScheme: { type: String as PropType<CodeRendererInput['colorScheme']>, required: true },
     },
     setup(props) {
+      const behaviors = useAIMarkdownBehaviors();
       const root = ref<HTMLElement | null>(null);
       const anchor = () => root.value;
-      const { state, retry } = useDiagram(
-        computed(() => ({
-          ...props,
-          intervalMs: options.mermaidIntervalMs,
-          theme: options.mermaidTheme,
-          look: options.mermaidLook,
-          anchor,
-          load,
-          fallback: (options.mermaidFallback ?? true) && load !== defaultEngine ? defaultEngine : undefined,
-        }))
-      );
+      const { state, retry } = useDiagram(() => ({
+        ...props,
+        ...resolveDiagramOptions(options, behaviors.codeBlock, defaultEngine),
+        anchor,
+      }));
       return () => {
         const { view, loadFailed } = state.value;
         const waiting = view.kind === 'source' && !loadFailed;

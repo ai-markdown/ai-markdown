@@ -18,9 +18,9 @@ const shared: UserConfig = {
   deps: {
     // Keep the engine external: its registry state must have a single owner.
     neverBundle: ['vue', '@ai-markdown/engine', '@ai-markdown/core', 'mermaid'],
-    // Nothing may be inlined: an import of an undeclared or dev-only package
-    // fails the build instead of being bundled.
-    onlyBundle: [],
+    // Inline the same equality implementation as React, including in CJS.
+    alwaysBundle: ['lodash-es'],
+    onlyBundle: ['lodash-es'],
   },
   // Dual CJS output is deliberate; every other warning fails the build,
   // import cycles included.
@@ -54,6 +54,7 @@ export default defineConfig([
     ...shared,
     entry: {
       index: 'src/index.ts',
+      'plugins/index': 'src/plugins/index.ts',
       'components/diagram': 'src/rich/diagram.ts',
       'components/code/independent': 'src/rich/code-independent.ts',
       'components/index': 'src/rich/index.ts',
@@ -67,7 +68,7 @@ export default defineConfig([
   },
   {
     ...shared,
-    entry: { 'index.dev': 'src/index.ts' },
+    entry: { 'index.dev': 'src/index.ts', 'plugins/index.dev': 'src/plugins/index.ts' },
     dts: false,
     env: { NODE_ENV: 'development' },
   },

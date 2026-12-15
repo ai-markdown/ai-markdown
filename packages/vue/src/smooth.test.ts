@@ -1,11 +1,35 @@
 // @vitest-environment jsdom
 //
 // Step the controller clock and animation frames together to observe the revealed prefix and drain events.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp, defineComponent, h, KeepAlive, nextTick, reactive, Suspense, type App } from 'vue';
-import type { SmoothStreamPacing } from '@ai-markdown/engine';
-import { AIMarkdownSmoothStream, useDocumentSmoothStream, useSmoothStream } from './smooth';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { renderToString } from '@vue/server-renderer';
+import {
+  computed,
+  createApp,
+  createSSRApp,
+  defineComponent,
+  h,
+  KeepAlive,
+  nextTick,
+  reactive,
+  shallowRef,
+  Suspense,
+  type App,
+  type ComputedRef,
+  type MaybeRefOrGetter,
+} from 'vue';
+import { createSmoothStreamController, type SmoothStreamOptions, type SmoothStreamPacing } from '@ai-markdown/engine';
+import {
+  AIMarkdownSmoothStream,
+  useDocumentSmoothStream,
+  useSmoothStream,
+  type AIMarkdownSmoothStreamProps,
+  type UseDocumentSmoothStreamOptions,
+  type UseSmoothStreamOptions,
+  type UseSmoothStreamResult,
+} from './smooth';
 import { AIMarkdown } from './AIMarkdown';
+import { useAIMarkdownMetadata } from './context';
 import { AIMarkdownDocuments } from './documents';
 
 interface State {
@@ -75,7 +99,270 @@ function check(state: State, previous: string): string {
 }
 const words = (count: number, from = 0) => Array.from({ length: count }, (_, i) => `word${from + i}`).join(' ');
 
+function manualClock() {
+  let time = 0;
+  const frames = new Set<() => void>();
+  const schedule = (tick: () => void) => {
+    frames.add(tick);
+    return () => frames.delete(tick);
+  };
+  return {
+    now: () => time,
+    schedule,
+    frames,
+    advance(ms: number) {
+      time += ms;
+      for (const tick of [...frames]) {
+        frames.delete(tick);
+        tick();
+      }
+    },
+  };
+}
+
+describe('smooth composable inputs and clocks', () => {
+  it('SSR exposes initial content and the document gate without starting clocks or calling listeners', async () => {
+    const now = vi.fn(() => 0);
+    const schedule = vi.fn(() => () => {});
+    const onDrained = vi.fn();
+    const initial: UseSmoothStreamOptions = { content: 'initial', streaming: true, now, schedule, onDrained };
+    const pending: UseDocumentSmoothStreamOptions = { ...initial, content: '', documentId: 'doc' };
+    const View = {
+      setup() {
+        const { content, streaming } = useSmoothStream(initial);
+        const queued = useDocumentSmoothStream(pending);
+        return () =>
+          h('output', [content.value, streaming.value, queued.content.value, queued.streaming.value].join('/'));
+      },
+    };
+    const html = await renderToString(createSSRApp({ render: () => h(AIMarkdownDocuments, null, () => h(View)) }));
+    expect(html).toContain('<output>initial/true//false</output>');
+    expect(now).not.toHaveBeenCalled();
+    expect(schedule).not.toHaveBeenCalled();
+    expect(onDrained).not.toHaveBeenCalled();
+  });
+
+  it('a static replacement no longer than the visible text never enters a streaming frame', async () => {
+    const input = reactive({ content: 'first' });
+    const seen: boolean[] = [];
+    app = createApp({
+      setup() {
+        const { content, streaming } = useSmoothStream(input);
+        return () => {
+          seen.push(streaming.value);
+          return h('output', content.value);
+        };
+      },
+    });
+    app.mount(host);
+    for (const text of ['other', 'new']) {
+      input.content = text;
+      await nextTick();
+      expect(host.textContent).toBe(text);
+    }
+    expect(seen).not.toContain(true);
+  });
+
+  it('accepts normal values, getters, computed refs and reactive objects without unwrapping callbacks', async () => {
+    const state = reactive({ content: 'first' });
+    const props: AIMarkdownSmoothStreamProps<{ id: string }> = {
+      content: 'text',
+      metadata: { id: 'm' },
+      smoothWaiting: undefined,
+      onSmoothDrained: undefined,
+    };
+    expectTypeOf(props).toMatchTypeOf<InstanceType<typeof AIMarkdownSmoothStream>['$props']>();
+    expectTypeOf<AIMarkdownSmoothStreamProps['smoothCoordination']>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf(useSmoothStream).parameter(0).toEqualTypeOf<MaybeRefOrGetter<UseSmoothStreamOptions>>();
+    expectTypeOf(useDocumentSmoothStream)
+      .parameter(0)
+      .toEqualTypeOf<MaybeRefOrGetter<UseDocumentSmoothStreamOptions>>();
+    expectTypeOf<ReturnType<typeof useDocumentSmoothStream>>().toEqualTypeOf<UseSmoothStreamResult>();
+    app = createApp({
+      setup() {
+        const fixed = useSmoothStream({ content: state.content });
+        const { content, streaming, flush } = useSmoothStream(state);
+        const getter = useDocumentSmoothStream(() => ({ content: state.content }));
+        const derived = useSmoothStream(computed(() => state));
+        const plain = useDocumentSmoothStream({ content: 'done', waiting: undefined });
+        expectTypeOf(content).toEqualTypeOf<ComputedRef<string>>();
+        expectTypeOf(streaming).toEqualTypeOf<ComputedRef<boolean>>();
+        expectTypeOf(flush).toEqualTypeOf<() => void>();
+        return () =>
+          h(
+            'output',
+            [fixed.content.value, content.value, getter.content.value, derived.content.value, plain.content.value].join(
+              '/'
+            )
+          );
+      },
+    });
+    app.mount(host);
+    for (const text of ['first', 'second', 'third']) {
+      state.content = text;
+      await nextTick();
+      expect(host.textContent).toBe(`first/${text}/${text}/${text}/done`);
+    }
+  });
+
+  it('matches the controller frame by frame with live pacing, the initial scheduler and the latest drain callback', async () => {
+    const clock = manualClock();
+    const unused = manualClock();
+    const first = vi.fn(),
+      latest = vi.fn();
+    const options: SmoothStreamOptions = { now: clock.now, schedule: clock.schedule, pacing: 'smooth' };
+    const reference = createSmoothStreamController(options);
+    reference.snap('start');
+    const input = shallowRef<UseSmoothStreamOptions>({
+      content: 'start',
+      streaming: true,
+      ...options,
+      onDrained: first,
+    });
+    let stream!: UseSmoothStreamResult;
+    app = createApp({
+      setup() {
+        stream = useSmoothStream(input);
+        return () => h('output', stream.content.value);
+      },
+    });
+    app.mount(host);
+    const { content, streaming, flush } = stream;
+    for (const pacing of ['smooth', 'responsive', undefined] as const) {
+      input.value = {
+        ...input.value,
+        content: input.value.content + words(50),
+        pacing,
+        now: unused.now,
+        schedule: unused.schedule,
+      };
+      options.pacing = pacing;
+      reference.update(input.value.content);
+      await nextTick();
+      expect(clock.frames.size).toBe(2);
+      clock.advance(32);
+      await nextTick();
+      expect(content.value).toBe(reference.getVisible());
+      expect(streaming.value).toBe(true);
+      expect(unused.frames.size).toBe(0);
+    }
+    input.value = { ...input.value, streaming: false, onDrained: latest };
+    reference.finish();
+    await nextTick();
+    expect(latest).not.toHaveBeenCalled();
+    clock.advance(1000);
+    expect(content.value).toBe(input.value.content);
+    expect(streaming.value).toBe(false);
+    expect(first).not.toHaveBeenCalled();
+    expect(latest).toHaveBeenCalledOnce();
+    input.value = { ...input.value, content: input.value.content + ' more', streaming: true };
+    await nextTick();
+    input.value = { ...input.value, content: 'rewrite' };
+    await nextTick();
+    expect(content.value).toBe('rewrite');
+    expect(clock.frames.size).toBe(0);
+    input.value = { ...input.value, content: 'rewrite again' };
+    await nextTick();
+    expect(clock.frames.size).toBe(1);
+    app.unmount();
+    app = undefined;
+    flush();
+    expect(clock.frames.size).toBe(0);
+    expect(latest).toHaveBeenCalledOnce();
+    reference.dispose();
+  });
+
+  it('times a waiting turn with the supplied clock and drains the latest queued text after a document switch', async () => {
+    const clock = manualClock();
+    const drained = vi.fn();
+    const options = { now: clock.now, schedule: clock.schedule, documentId: 'a', content: '' };
+    const first = reactive({ ...options, waiting: true });
+    const second = shallowRef<UseDocumentSmoothStreamOptions>({ ...options, onDrained: drained });
+    let queued!: UseSmoothStreamResult;
+    const Chunk = defineComponent({
+      props: { waiting: Boolean },
+      setup(props) {
+        const stream = useDocumentSmoothStream(props.waiting ? first : second);
+        if (!props.waiting) queued = stream;
+        return () => h('output', stream.content.value);
+      },
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      app = createApp({ render: () => h(AIMarkdownDocuments, null, () => [h(Chunk, { waiting: true }), h(Chunk)]) });
+      app.mount(host);
+      await nextTick();
+      second.value = { ...second.value, content: 'obsolete' };
+      await nextTick();
+      const { content, streaming, flush } = queued;
+      flush();
+      expect([content.value, streaming.value, clock.frames.size]).toEqual(['', false, 0]);
+      vi.advanceTimersByTime(10_000);
+      expect(warn).not.toHaveBeenCalled();
+      clock.advance(10_001);
+      vi.advanceTimersByTime(10_000);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('stuck `streaming` flag'));
+      second.value = { ...second.value, documentId: 'b', content: words(100) };
+      await nextTick();
+      await nextTick();
+      expect(streaming.value).toBe(true);
+      expect(clock.frames.size).toBe(1);
+      clock.advance(16);
+      expect(content.value.length).toBeGreaterThan(0);
+      expect(content.value.length).toBeLessThan(second.value.content.length);
+      flush();
+      expect(content.value).toBe(second.value.content);
+      expect(streaming.value).toBe(false);
+      expect(drained).toHaveBeenCalledOnce();
+      expect(clock.frames.size).toBe(0);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
 describe('AIMarkdownSmoothStream', () => {
+  it('forwards Typography, ExtraStyles and typed metadata through hydration and later updates', async () => {
+    type Metadata = { id: number };
+    expectTypeOf<{ content: string; metadata: number }>().not.toMatchTypeOf<AIMarkdownSmoothStreamProps>();
+    const metadata = shallowRef<Metadata>({ id: 1 });
+    const Typography = defineComponent({
+      setup(_, { slots }) {
+        const current = useAIMarkdownMetadata<Metadata>();
+        return () => h('article', { 'data-id': current.value?.id }, slots.default?.());
+      },
+    });
+    const ExtraStyles = defineComponent({
+      setup:
+        (_, { slots }) =>
+        () =>
+          h('section', slots.default?.()),
+    });
+    const Root = {
+      render: () => {
+        const props: AIMarkdownSmoothStreamProps<Metadata> = {
+          content: 'body',
+          metadata: metadata.value,
+          Typography,
+          ExtraStyles,
+        };
+        return h(AIMarkdownSmoothStream, props);
+      },
+    };
+    host.innerHTML = await renderToString(createSSRApp(Root));
+    const article = host.querySelector('article')!;
+    expect(article.dataset.id).toBe('1');
+    expect(article.querySelector('section > p')?.textContent).toBe('body');
+    app = createSSRApp(Root);
+    app.mount(host);
+    for (const id of [2, 3]) {
+      metadata.value = { id };
+      await nextTick();
+      expect(host.querySelector('article')).toBe(article);
+      expect(article.dataset.id).toBe(String(id));
+    }
+  });
+
   it('content changes in an object-producing getter never release a waiting successor', async () => {
     const state = reactive({
       first: { content: '', streaming: true },
@@ -729,7 +1016,8 @@ describe('document turn-taking', () => {
             id: 'second',
             documentId: 'doc',
             content: state.content,
-            smoothCoordination: state.coordination,
+            // An untyped caller can still supply null. As in React, it uses the default.
+            smoothCoordination: state.coordination as boolean,
             streamingCursor: StreamingProbe,
           }),
         ]),

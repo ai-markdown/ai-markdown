@@ -34,6 +34,7 @@ KaTeX 是必需的对等依赖。请在应用中直接安装 `katex`，仅在展
 | `blockPlanner.ts`            | 复用符合条件的保留前缀规划，同时保留整篇文档的引用上下文                                                                                          | 每个渲染的 chunk 对应一个规划器  |
 | `contribution.ts`            | 比对源码与策略指纹，提取转换后的定义正文，发布发生变更的已提交贡献                                                                                | 每个挂载的 chunk 对应一个发布器  |
 | `aggregateFootnotes.ts`      | 将文档的有序脚注与引用反向链接组装为 HAST                                                                                                         | 返回的语法树归属于调用方         |
+| `documentRendering.ts`       | 按当前文档解析脚注标记、链接及图片引用                                                                                                            | URL 已处理，直接转换返回的元素   |
 | `cloneHastForRender.ts`      | 在渲染时发生修改之前，克隆 node/children/properties/data 与原始 URL 容器                                                                          | 返回的克隆对象归属于调用方       |
 | `smoothCoordinator.ts`       | 编排 chunk 展现顺序，维持完成状态粘滞性，延迟清理并合并通知                                                                                       | 每个逻辑文档对应一个协调器       |
 | `tailSignal.ts`              | 对渲染在脚注内部或作为不可见链接定义的源码尾部进行分类识别                                                                                        | 基于 MDAST 的纯函数              |

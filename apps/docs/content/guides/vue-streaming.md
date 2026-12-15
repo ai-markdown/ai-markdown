@@ -68,7 +68,7 @@ The component emits `smoothDrained` (`@smooth-drained` in a template) once when 
 
 ## Build a custom wrapper with a live getter
 
-Call composables during setup. Pass a getter that reads the current reactive values, not a snapshot object:
+Call composables during setup. A plain object supplies fixed inputs. To follow updates, pass a reactive object, a ref or a getter. This wrapper reads the latest values from props on each run.
 
 ```vue
 <script setup lang="ts">

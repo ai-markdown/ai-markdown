@@ -38,7 +38,7 @@ export default {
     docs: {
       description: {
         component:
-          'Replace the root with typography, or add a wrapper inside it with extraStyles. Both render the default slot.',
+          'Replace the root with Typography, or add a wrapper inside it with ExtraStyles. Both render the default slot.',
       },
     },
   },
@@ -58,8 +58,8 @@ function comparison(extra: boolean): NonNullable<Story['render']> {
               default: () =>
                 h(ThemedMarkdown, {
                   ...args,
-                  typography: custom && !extra ? Serif : undefined,
-                  extraStyles: custom && extra ? Quotes : undefined,
+                  Typography: custom && !extra ? Serif : undefined,
+                  ExtraStyles: custom && extra ? Quotes : undefined,
                 }),
             }
           )

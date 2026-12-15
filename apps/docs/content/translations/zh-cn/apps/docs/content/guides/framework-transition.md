@@ -2,7 +2,7 @@
 
 **从旧版 v2.14.1 升级到 `@ai-markdown` 作用域下的 3.0.0 稳定版。** GitHub 代码仓库已迁移至 `ai-markdown/ai-markdown`。相关包名称、目录归属与共享 core 的分发机制同步调整。React 组件、Hook、配置项名称以及样式表行为均保持原有形态。
 
-第一个 Beta 版本确立了新的相关包边界。Beta.2 增加了 Vue 适配器，并收窄了进阶 engine/core API。本指南记录了在 3.0.0 稳定版中引入的变更。有关当前版本、对等依赖范围与安装命令，请参阅[快速开始](getting-started.md)。四个旧版 `@ai-react-markdown` 相关包的所有已发布版本均已附带各包专用的迁移通知。现有的版本与 Git 标签仍可访问，其 dist-tags 与 tarball 包保持不变。旧版本线不再接收新功能；紧急修复视情况进行评估。
+第一个 Beta 版本确立了新的相关包边界。Beta.2 增加了 Vue 适配器，并收窄了进阶 engine/core API。下文的包名迁移针对 3.0.0 稳定版。另列的 [Vue 适配器迁移](#vue-adapter-migration) 适用于升级到提供 `@ai-markdown/vue/plugins` 入口的版本。有关当前版本、对等依赖范围与安装命令，请参阅[快速开始](getting-started.md)。四个旧版 `@ai-react-markdown` 相关包的所有已发布版本均已附带各包专用的迁移通知。现有的版本与 Git 标签仍可访问，其 dist-tags 与 tarball 包保持不变。旧版本线不再接收新功能；紧急修复视情况进行评估。
 
 本页的样式表导入使用 `@ai-markdown/styles`，该包从 3.8.0 开始发布，因此要求 `@ai-markdown/react` 或 `@ai-markdown/vue` 为 3.8.0 或更高版本。3.8.0 之前的 3.x 版本把样式表放在框架包内，请按所安装版本的 README 操作。
 
@@ -24,6 +24,50 @@
 **旧版 React core 更名为 `react`，而非新的共享 `core`。** 应用程序应当安装对应的框架相关包。engine 与共享 core 属于常规依赖项，会自动随框架包引入。自定义适配器的开发者可以显式依赖二者。新旧依赖图谱之间不提供别名包装层；请同步更新应用程序的导入路径与集成依赖。
 
 Vue 没有旧版 React 的导入映射。安装 `@ai-markdown/vue`、`@ai-markdown/styles` 与 Vue `^3.5.0`，导入 `@ai-markdown/styles/markdown.css`，并按照 [Vue 安装指南](getting-started.md#vue-35) 进行配置。不能仅仅通过将导入中的路径简单替换为 `/vue` 来迁移 React 组件与 Hook。
+
+<span id="vue-adapter-migration"></span>
+
+## Vue 适配器迁移
+
+从使用小写排版属性的 Vue 版本升级时，请同步更新导入、配置与使用方。React 和 Vue 现在共用公开名称，Vue 继续使用具名插槽、生命周期钩子与响应式 ref。
+
+**插件导入**　`highlight`、`definitionList`、`smartypants`、`pangu`、`removeComments` 和 `defaultEnginePlugins` 改从 `@ai-markdown/vue/plugins` 导入。两个插件类型在根入口与子入口均可用。若要直接调用 `preprocessLaTeX`，请显式安装 `@ai-markdown/engine` 并从中导入。渲染器已自动执行 LaTeX 规范化。
+
+**排版组件**　在配置对象、`h()` 和封装组件中，将 `typography`、`extraStyles` 改成 `Typography`、`ExtraStyles`。在 Vue 模板中绑定整个对象就能保留大小写，其余属性仍按 Vue 惯例使用 `:font-size` 和 `:custom-components` 等写法。
+
+```vue
+<script setup lang="ts">
+import AIMarkdown, { defineTheme, type AIMarkdownCustomComponents } from '@ai-markdown/vue';
+import ArticleShell from './ArticleShell.vue';
+import QuoteScope from './QuoteScope.vue';
+
+defineProps<{ content: string }>();
+const theme = defineTheme({ Typography: ArticleShell, ExtraStyles: QuoteScope });
+const components: AIMarkdownCustomComponents = { h1: 'h2' };
+</script>
+
+<template>
+  <AIMarkdown v-bind="theme" :content="content" :font-size="16" :custom-components="components" />
+</template>
+```
+
+只使用一次时也可写 `v-bind="{ Typography: ArticleShell, ExtraStyles: QuoteScope }"`。对象绑定适用于单文件组件和 DOM 模板，也符合 `vue/attribute-hyphenation` 规则。直接写 `:Typography` 和 `:ExtraStyles` 只适用于保留精确大小写的编译模板。浏览器会把 DOM 模板的属性名转为小写。旧的 `:typography`、`:extra-styles` 绑定不再生效。两层包装都可以用 Vue 的 `Fragment` 省略。省略外层时，类名、样式和事件监听器应绑定到父元素。
+
+若由浏览器直接解析 DOM 模板，请先用 `app.component('ai-markdown', AIMarkdown)` 注册，再写 `<ai-markdown v-bind="theme" :content="content"></ai-markdown>`。显式注册可避免组件名中的 `AI` 被解析为 `Ai`。
+
+| 原 Vue 用法                                               | 替换方式                                                                                                                                                                                                     |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SmoothStreamInput` 和 `DocumentSmoothStreamInput`        | 改用 `UseSmoothStreamOptions` 和 `UseDocumentSmoothStreamOptions`。组件的 `smoothCoordination` 传布尔值，使用默认值时省略。                                                                                  |
+| `MarkdownComponents`                                      | 改用 `AIMarkdownCustomComponents`，键为原生标签名，值可以是 Vue 组件、原生标签、`Fragment` 或 `undefined`。                                                                                                  |
+| `MarkdownComponentProps`                                  | 按需从 `@ai-markdown/vue/components` 引入 `MarkdownCodeBlockProps`、`MarkdownImageProps` 或 `MarkdownTableProps`。插槽用 `MarkdownElementContext`，组件在 setup 中可用 `useAIMarkdown*` 系列函数读取上下文。 |
+| `metadata: 1`                                             | 改用 `metadata: { value: 1 }` 并同步改读对象字段。局部类型使用 `AIMarkdownProps<MyMetadata>`，共享字段可通过声明合并扩展 `@ai-markdown/vue` 中的 `AIMarkdownMetadata`。                                      |
+| 只读 `contentPreprocessors` 数组                          | 定义管线时用 `[...preprocessors]` 复制一次。                                                                                                                                                                 |
+| `useCodeBlock` 返回的 `block.value.text`                  | 解构 `{ text, language, generation }`，脚本内读取 `text.value`。                                                                                                                                             |
+| `useCodeHighlight` 返回的 `highlight.result.value.status` | 解构 `{ language, status, result, error, retry }`。分别读取 `status.value` 和 `result.value`，直接调用 `retry()`。                                                                                           |
+
+**元素覆盖**　插槽转发 `properties`，组件转发 `$attrs`。表格对齐转换为 `style.textAlign`，显式对齐优先于冲突的内联样式。未指定对齐的列保留宿主样式。原始对齐属性或样式字符串可从 `node.properties` 读取。脚注和跨块引用请覆盖最终的 `sup`、`a`、`img`，两个适配器都保留内部占位标签。
+
+**组件状态**　开启 `blockMemo` 时，有位置信息的顶层块继续按源码偏移确定键。行内兄弟节点使用原始标签名及该标签在同一父级下的序号。即使 `a` 和 `em` 映射到同一组件，标签切换时也会重新挂载。关闭 `blockMemo` 时顶层也按标签和序号确定键，只改前一段的长度会保留后续实例。
 
 <span id="react-installation-and-api-continuity"></span>
 

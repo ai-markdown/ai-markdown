@@ -1,8 +1,6 @@
 import { useAIMarkdownTheme } from '../context';
 import { themeAttributes } from '../themeAttributes';
-import type { DefineComponent } from 'vue';
-import type { MarkdownComponentProps } from './types';
-import { computed, defineComponent, h, ref, type PropType } from 'vue';
+import { computed, defineComponent, h, ref, type DefineComponent, type PropType, type TableHTMLAttributes } from 'vue';
 import type { Element } from 'hast';
 import {
   defaultTableLabels,
@@ -13,15 +11,14 @@ import {
   type TableLabels,
 } from '@ai-markdown/core/components';
 export type { TableLabels, LabelsOption } from '@ai-markdown/core/components';
-export type { MarkdownComponentProps } from './types';
+/** Native table attributes and the source node. Pass rows through the default slot. */
+export type MarkdownTableProps = TableHTMLAttributes & { node?: Element | undefined };
 export interface MarkdownTableOptions {
   /** Text of the toolbar, as overrides of the English defaults. A function is read on every render. */
   labels?: LabelsOption<TableLabels> | undefined;
 }
 /** Configure once, then register the result directly as customComponents.table. */
-export function createMarkdownTable(
-  options: MarkdownTableOptions = {}
-): DefineComponent<Pick<MarkdownComponentProps, 'node'>> {
+export function createMarkdownTable(options: MarkdownTableOptions = {}): DefineComponent<MarkdownTableProps> {
   return defineComponent({
     name: 'MarkdownTable',
     inheritAttrs: false,
@@ -75,6 +72,6 @@ export function createMarkdownTable(
         ]);
       };
     },
-  }) as DefineComponent<Pick<MarkdownComponentProps, 'node'>>;
+  }) as DefineComponent<MarkdownTableProps>;
 }
 export const MarkdownTable = createMarkdownTable();

@@ -21,7 +21,13 @@ Shared core owns computation sessions, not React lifecycle. `MarkdownContent` ke
 
 ## Vue adapter
 
-The Vue adapter shares pipeline sessions and contribution preparation with React. React uses the block planner to key its render cache. Vue reuses VNodes by retained HAST block identity and position while the render inputs remain valid. It keeps AST and registry identities outside deep reactive proxies, selects stable plugin/schema inputs through computed refs, and publishes only after mount. Registry notifications reach a chunk through identity-stable computeds (phantom targets and the resolved facts behind its placeholders), so a publish elsewhere in the document re-parses or re-renders a chunk only when something it waits on or shows has changed. VNode conversion clones HAST before final URL policy; resolved cross-chunk links/images use the shared resolver. SSR and initial hydration do not allocate registries. Vue 3.5 useId supplies stable automatic IDs, and DOM observers belong to the Vue cursor component. See the [Vue reference](../reference/vue.md) and [shared API contracts](api/core-engine-contracts.md).
+React and Vue share pipeline sessions, contribution preparation and document rendering rules. Core’s `buildFootnoteMark` creates a fresh `sup` and anchor. `resolveDocumentReference` applies the consuming chunk’s URL policy and selects an element or fallback. The adapters reuse that result so each resolved URL is transformed once per render. A later definition change can trigger another render.
+
+Both adapters use `hast-util-to-jsx-runtime` for attribute names, styles, table alignment and sibling keys. Vue’s JSX factory creates VNodes and passes a function as a component’s default slot. The `markdownComponents.ts` module handles code block and image defaults and consumes private document placeholders. An element slot takes precedence over a mapped component. A missing override keeps the default.
+
+React uses the block planner to key its render cache. Vue reuses VNodes by retained HAST identity and position while inputs remain valid. It keeps trees and registries out of deep reactive proxies. A change to another chunk triggers work only when it changes a definition or reference this chunk needs. The renderer publishes after mount. A direct `useDocumentRegistry` read during SSR can return an empty registry inside the document wrapper.
+
+In Vue, descendants can read the document, metadata, state, theme and behavior groups without importing the document wrapper. This keeps the standalone rich components independent of the parser. See [shared configuration](../reference/vue.md#application-state-and-shared-configuration) and the [core API contracts](api/core-engine-contracts.md).
 
 ## The React component tree
 
@@ -296,6 +302,7 @@ packages/core/src/                 ← @ai-markdown/core (framework-independent)
 ├── blockPlan.ts / blockPlanner.ts ← neutral plan and retained-plan reuse
 ├── contribution.ts                ← committed publication
 ├── aggregateFootnotes.ts          ← aggregate footer HAST
+├── documentRendering.ts           ← footnote marks and final reference decisions
 ├── cloneHastForRender.ts           ← render-owned structural clone
 ├── smoothCoordinator.ts           ← document reveal queue
 └── tailSignal.ts                  ← source-tail classification
@@ -306,8 +313,11 @@ packages/vue/src/                  ← @ai-markdown/vue (Vue 3.5)
 ├── useMarkdownChunk.ts            ← per-chunk parsing and registry contributions
 ├── documents.ts                   ← provider and document scopes
 ├── render.ts                      ← HAST to VNodes, components and slots
+├── markdownComponents.ts          ← default elements and document placeholders
 ├── smooth.ts                      ← smooth component and composables
-├── context.ts                     ← theme, state and metadata context and composables
+├── context.ts                     ← document, metadata, state, theme and behaviors
+├── define.ts                      ← configuration factories
+├── plugins/                       ← plugin catalog entry
 ├── typography.ts                  ← DefaultTypography shell
 ├── cursor.ts                      ← DOM cursor and observer lifecycle
 ├── rich/                          ← optional rich components (`components` entries)

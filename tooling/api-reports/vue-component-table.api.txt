@@ -1,18 +1,13 @@
 // Generated from the built public declaration. Review changes before updating.
-import { MarkdownComponentProps } from "../types-chunk.js";
-import { DefineComponent } from "vue";
+import { DefineComponent, TableHTMLAttributes } from "vue";
 import { LabelsOption, LabelsOption as LabelsOption$1, TableLabels, TableLabels as TableLabels$1 } from "@ai-markdown/core/components";
+import { Element } from "hast";
+export type MarkdownTableProps = TableHTMLAttributes & {
+    node?: Element | undefined;
+};
 export interface MarkdownTableOptions {
     labels?: LabelsOption$1<TableLabels$1> | undefined;
 }
-export declare function createMarkdownTable(options?: MarkdownTableOptions): DefineComponent<Pick<MarkdownComponentProps, 'node'>>;
-export declare const MarkdownTable: DefineComponent<Pick<MarkdownComponentProps, "node">>;
-export type { LabelsOption, MarkdownComponentProps, TableLabels };
-
-// Relative declaration: dist/types-chunk.d.ts
-import { Element } from "hast";
-export interface MarkdownComponentProps {
-    node?: Element | undefined;
-    streaming?: boolean | undefined;
-    metadata?: unknown;
-}
+export declare function createMarkdownTable(options?: MarkdownTableOptions): DefineComponent<MarkdownTableProps>;
+export declare const MarkdownTable: DefineComponent<MarkdownTableProps>;
+export type { LabelsOption, TableLabels };

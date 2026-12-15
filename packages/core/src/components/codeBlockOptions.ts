@@ -1,3 +1,5 @@
+import type { DiagramEngineLoader } from './diagram';
+import type { DiagramInput } from './diagramPolicy';
 import { resolveCodeHighlightInterval } from './codeHighlight';
 import type { OptionalInput } from '@ai-markdown/engine';
 import type { CodeBlockLabels, LabelsOption } from './labels';
@@ -56,5 +58,34 @@ export function resolveCodeBlockPolicy(
     formatJson: value('formatJson'),
     expandNestedJson: value('expandNestedJson'),
     highlightIntervalMs: resolveCodeHighlightInterval(value('highlightIntervalMs'), defaults.highlightIntervalMs ?? 50),
+  };
+}
+
+type CodeDiagramOptions = Pick<
+  CodeBlockOptions,
+  'mermaidEngine' | 'mermaidFallback' | 'mermaidIntervalMs' | 'mermaidTheme' | 'mermaidLook'
+>;
+
+/**
+ * Resolve an enabled diagram renderer's engine, fallback and presentation.
+ * Pass the factory options first and the nearest behavior group second.
+ * Check for a disabled renderer before mounting it. A disabled or missing
+ * loader here is an integration error, even if the entry has a default.
+ * Engine-independent entries omit defaultEngine to avoid implicit imports.
+ */
+export function resolveDiagramOptions(
+  overrides: CodeDiagramOptions,
+  inherited?: CodeDiagramOptions,
+  defaultEngine?: DiagramEngineLoader
+): Pick<DiagramInput, 'load' | 'fallback' | 'intervalMs' | 'theme' | 'look'> {
+  const load = overrides.mermaidEngine ?? inherited?.mermaidEngine ?? defaultEngine;
+  if (!load) throw new Error('An explicit diagram engine is required');
+  const allowFallback = overrides.mermaidFallback ?? inherited?.mermaidFallback ?? true;
+  return {
+    load,
+    fallback: allowFallback && load !== defaultEngine ? defaultEngine : undefined,
+    intervalMs: overrides.mermaidIntervalMs ?? inherited?.mermaidIntervalMs,
+    theme: overrides.mermaidTheme ?? inherited?.mermaidTheme,
+    look: overrides.mermaidLook ?? inherited?.mermaidLook,
   };
 }
