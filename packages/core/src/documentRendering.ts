@@ -54,7 +54,13 @@ export function buildFootnoteMark(input: FootnoteMarkInput): Element | null {
     includeId = occurrence !== null || local === null;
   }
 
-  return footnoteMarkElement(label, clobberPrefix, number, includeId ? (occurrence ?? 1) : null, globalNumber === null);
+  return footnoteMarkElement(
+    footnoteSafeId(label),
+    clobberPrefix,
+    number,
+    includeId ? (occurrence ?? 1) : null,
+    globalNumber === null
+  );
 }
 
 export function footnoteReferenceId(clobberPrefix: string, safeId: string, occurrence: number): string {
@@ -63,13 +69,12 @@ export function footnoteReferenceId(clobberPrefix: string, safeId: string, occur
 
 /** Build the same anchor for a flow mark or a numbered mark in a cloned footer body. */
 export function footnoteMarkElement(
-  label: string,
+  safeId: string,
   clobberPrefix: string,
   number: number,
   occurrence: number | null,
   standalone: boolean
 ): Element {
-  const safeId = footnoteSafeId(label);
   // Preserve standalone attribute order. Only the local footer has a label heading.
   const properties: Element['properties'] = {
     href: `#${clobberPrefix}fn-${safeId}`,

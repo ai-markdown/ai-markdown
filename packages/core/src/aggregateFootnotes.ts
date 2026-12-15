@@ -1,13 +1,12 @@
 /** Assemble document footnotes as HAST without framework nodes or DOM access. */
 import type { Element as HastElement, ElementContent as HastElementContent } from 'hast';
-import { footnoteSafeId, lastMeaningfulIdx, normalizeId, type Registry } from '@ai-markdown/engine';
+import { footnoteSafeId, lastMeaningfulIdx, type Registry } from '@ai-markdown/engine';
 import { cloneHastForRender } from './cloneHastForRender';
 import { footnoteMarkElement, footnoteReferenceId } from './documentRendering';
 
 interface OrderedDef {
-  /** mdast's case-folded identifier — used in HTML ids so the aggregate
-   *  footer's `<li id>` matches the inline sup's anchor href exactly. */
-  sourceIdentifier: string;
+  /** Encoded fragment shared by the definition, its marks and its backrefs. */
+  safeId: string;
   bodyHast: HastElementContent[];
   n: number;
   occurrences: number;
@@ -49,6 +48,30 @@ function buildBackref(href: string, occurrence: number, globalNumber: number): H
   };
 }
 
+/** Coordinated adapters contribute placeholders. Headless callers may
+ * contribute the standalone pipeline's already-rendered <sup><a> pair. */
+function nestedTarget(mark: HastElement, hrefPrefix: string): string | undefined {
+  if (mark.tagName === 'footnote-sup') {
+    const label = mark.properties.label;
+    return typeof label === 'string' ? footnoteSafeId(label) : undefined;
+  }
+  if (mark.tagName !== 'sup' || mark.children.length !== 1) return;
+  const link = mark.children[0];
+  if (link?.type !== 'element' || link.tagName !== 'a' || link.properties.dataFootnoteRef === undefined) return;
+  // A generated pair has one Markdown source span. An authored HTML link
+  // has its own span inside the superscript, even with data-footnote-ref.
+  if (
+    link.position &&
+    (link.position.start.offset !== mark.position?.start.offset ||
+      link.position.end.offset !== mark.position?.end.offset)
+  )
+    return;
+  const href = link.properties.href;
+  // Match the exact encoded target. Decoding would conflate literal
+  // percent escapes with labels escaped to reserve repeat suffixes.
+  return typeof href === 'string' && href.startsWith(hrefPrefix) ? href.slice(hrefPrefix.length) : undefined;
+}
+
 export function buildAggregateTree(
   registry: Registry,
   clobberPrefix: string,
@@ -67,12 +90,12 @@ export function buildAggregateTree(
       const n = registry.globalNumber(label);
       if (n === null && !preserveOrphanReferences) continue;
       const entry = {
-        sourceIdentifier: def.sourceIdentifier ?? label,
+        safeId: footnoteSafeId(def.sourceIdentifier ?? label),
         bodyHast: (def.bodyHast ?? []).map(cloneHastForRender),
         n: n ?? 0,
         occurrences: registry.getRefsForLabel(label),
       };
-      definitions.set(label, entry);
+      definitions.set(entry.safeId, entry);
       if (n === null) orphans.push(entry);
       else ordered.push(entry);
     }
@@ -88,29 +111,25 @@ export function buildAggregateTree(
   if (ordered.length === 0) return null;
 
   // The registry owns flow ordinals. Nested marks follow those ordinals
-  // in *rendered* body order. Resolve the cloned placeholders first, so a
+  // in *rendered* body order. Resolve the cloned marks first, so a
   // later body can add a backref to an earlier one (including cycles).
+  const hrefPrefix = `#${clobberPrefix}fn-`;
   function numberNested(children: HastElementContent[]) {
     for (const [i, child] of children.entries()) {
       if (child.type !== 'element') continue;
-      if (child.tagName !== 'footnote-sup') {
+      const id = nestedTarget(child, hrefPrefix);
+      const target = id === undefined ? undefined : definitions.get(id);
+      if (!target) {
         numberNested(child.children);
         continue;
       }
-      const label = child.properties.label;
-      const target = typeof label === 'string' ? definitions.get(normalizeId(label)) : undefined;
-      if (!target) continue;
       target.occurrences++;
-      children[i] = footnoteMarkElement(target.sourceIdentifier, clobberPrefix, target.n, target.occurrences, false);
+      children[i] = footnoteMarkElement(target.safeId, clobberPrefix, target.n, target.occurrences, false);
     }
   }
   for (const def of ordered) numberNested(def.bodyHast);
 
-  const liElements: HastElement[] = ordered.map(({ sourceIdentifier, bodyHast: liChildren, n, occurrences }) => {
-    // Same id encoding as mdast-util-to-hast's footer / the marks (percent-
-    // encoded non-ASCII etc.); the body harvest keys by this same fragment
-    // and the cursor anchor decodes it through `sourceIdFromFootnoteLiId`.
-    const safeId = footnoteSafeId(sourceIdentifier);
+  const liElements: HastElement[] = ordered.map(({ safeId, bodyHast: liChildren, n, occurrences }) => {
     if (occurrences > 0) {
       // Emit one backref anchor per global occurrence of this label. The
       // first href uses the bare `fnref-${id}` (matches FootnoteSupNumber's

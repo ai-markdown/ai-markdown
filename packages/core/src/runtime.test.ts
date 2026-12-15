@@ -435,6 +435,47 @@ describe('framework-neutral pipeline consumer', () => {
     expect(JSON.stringify(tree)).not.toContain('fnref-b-2');
   });
 
+  test('aggregate renumbers standalone marks across chunks and leaves authored superscripts alone', () => {
+    const registry = createRegistry();
+    const chunks = [
+      'First[^b-2].\n\n[^b-2]: canonical',
+      'Then[^a].\n\n[^a]: see [^b-2] [^b-2] ' +
+        '<sup><a data-footnote-ref id="manual" href="#fn-b%2d2">manual</a></sup>\n\n[^b-2]: duplicate',
+    ];
+    for (const [index, content] of chunks.entries()) {
+      const ownLabels = collectDefLabels(content);
+      const sym = registry.registerChunk(String(index), ownLabels.footnoteLabels, ownLabels.linkLabels);
+      createContributionSession().commit({
+        pipeline: full(content),
+        ownLabels,
+        registry,
+        targetPhantoms: options.targetPhantoms,
+        sym,
+        clobberPrefix: prefix,
+        chain: [],
+      });
+    }
+
+    const tree = buildAggregateTree(registry, prefix)!;
+    const marks: unknown[] = [];
+    const backrefs: string[] = [];
+    visit(tree, 'element', (node) => {
+      if (node.properties.dataFootnoteBackref !== undefined) backrefs.push(String(node.properties.href));
+      if (node.properties.dataFootnoteRef === undefined) return;
+      const first = node.children[0];
+      marks.push([node.properties.id, first?.type === 'text' && first.value, node.properties.ariaDescribedBy]);
+    });
+    // The first chunk owns B-2. Its flow mark comes before the two marks
+    // nested in A, regardless of the second chunk's local numbers.
+    expect(marks).toEqual([
+      [`${prefix}fnref-b%2d2-2`, '1', undefined],
+      [`${prefix}fnref-b%2d2-3`, '1', undefined],
+      [`${prefix}manual`, 'manual', undefined],
+    ]);
+    expect(backrefs).toEqual(['b%2d2', 'b%2d2-2', 'b%2d2-3', 'a'].map((id) => `#${prefix}fnref-${id}`));
+    expect(buildAggregateTree(registry, prefix)).toEqual(tree);
+  });
+
   test('an authored raw footnote section or list item is content, not a harvested body', () => {
     // The synthesized footer has no source position; an author's raw
     // `<section data-footnotes>` comes out of rehype-raw with one. A raw
