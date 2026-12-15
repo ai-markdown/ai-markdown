@@ -133,7 +133,7 @@ Vue 的 `createMarkdownImage` 从 `@ai-markdown/vue/components/image` 导出，�
 
 工具栏图标通过同一个 `icons` 选项配置：`close`、`prev`、`next`、`flipX`、`flipY`、`rotateLeft`、`rotateRight`、`zoomIn`、`zoomOut`。
 
-默认将同一文档内已加载、可预览的图片按 DOM 顺序组成画廊。单独使用的 Markdown 实例是一篇文档；在 `AIMarkdownDocuments` 内共用同一个显式 `documentId` 的实例也是一篇文档，所以协调输出的各个分段共用一个画廊。链接中的图片、加载失败的图片和尚未加载完的图片不会加入。对话框提供上一张/下一张按钮和左右方向键，选中的图片消失时关闭。Escape 关闭后焦点回到打开画廊的那张图片。不同文档互不混组。
+默认将同一文档内已加载、可预览的图片按 DOM 顺序组成画廊。单独使用的 Markdown 实例是一篇文档；在 `AIMarkdownDocuments` 内共用同一个显式 `documentId` 的实例也是一篇文档，所以协调输出的各个分段共用一个画廊。链接中的图片、加载失败的图片和尚未加载完的图片不会加入。对话框提供上一张/下一张按钮和左右方向键，选中的图片消失时关闭。移动缩略图时，序号和导航按钮会随之更新，选中的图片和缩放状态保持不变。只有切换图片时才会触发 `onChange`。Escape 关闭后焦点回到打开画廊的那张图片。不同文档互不混组。
 
 `group: false` 让每张图片独立预览；`group: '[data-photo-album]'` 可按最近的、匹配业务选择器的祖先元素分组，找不到匹配祖先的图片独立预览。排版根节点不参与分组，自定义 `Typography` 组件不需要任何标记。`preview: false` 保留加载/错误反馈，但不添加预览按钮。
 
@@ -375,6 +375,7 @@ import {
   getImageGallery,
   imageTransformStyle,
   lockImagePreviewScroll,
+  observeImageOrder,
 } from '@ai-markdown/core/components';
 
 const controller = createImagePreviewController(
@@ -388,6 +389,7 @@ const controller = createImagePreviewController(
       viewportWidth: document.documentElement.clientWidth,
       viewportHeight: document.documentElement.clientHeight,
     }),
+    observeOrder: observeImageOrder,
     frame: (callback) => {
       const id = requestAnimationFrame(callback);
       return () => cancelAnimationFrame(id);
@@ -411,6 +413,7 @@ img.addEventListener('pointerup', (event) => controller.pointerUp(event.pointerI
 ```
 
 - `state.phase` 为 `closed`、`opening`、`open` 或 `closing`。不是 `closed` 时渲染；`opening` 和 `closing` 是过渡动画的起点和终点状态。`closeDuration` 决定 `closing` 持续多久。宿主可以提供可选的 `anchor(id)`，返回某张图片缩略图的中心（视口坐标）；控制器在预览打开时和关闭时各问一次，并把结果作为 `state.origin` 发布，用作缩放元素的 `transform-origin`。
+- 用缩略图的 DOM 节点作为图片 ID 时，`observeImageOrder` 只在打开多图预览期间监听节点移动。其他宿主可以提供自己的 `observeOrder(items, moved)` 并返回清理函数。省略监听器时，控制器仍会在打开和切换图片时检查顺序。
 - 预览打开期间，`state.items`、`state.current` 和 `state.item` 跟随图片组变化。正在显示的图片离开图片组时预览关闭。
 - `state.transform` 交给 `imageTransformStyle`；拖拽或捏合期间 `state.moving` 为 true，此时图片应当不带过渡地跟随指针；`state.status` 是加载状态，由你通过 `loaded()` 和 `failed()` 报告。
 - `pointerDown`、`wheel` 和 `key` 在使用了事件时返回 true，此时应阻止事件的默认行为。监听滚轮时要传 `{ passive: false }`。

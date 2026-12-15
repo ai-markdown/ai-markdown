@@ -77,6 +77,7 @@ export type {
 } from './labels';
 export { lockImagePreviewScroll } from './scroll';
 export { createImagePreviewController } from './imagePreview';
+export { observeImageOrder } from './imageOrder';
 export type {
   ImagePreviewPhase,
   ImagePreviewState,

@@ -53,10 +53,14 @@ describe('image gallery lifecycle', () => {
     expect(getImageGallery(scope)).toBe(gallery);
     expect(getImageGallery({}).items()).toEqual([]);
     expect(gallery.size()).toBe(3);
-    // The order is cached until membership changes, so a reader sees one stable array.
+    // A move can leave all registrations and URLs untouched.
     const cached = gallery.items();
-    first.order = 4;
     expect(gallery.items()).toBe(cached);
+    first.order = 4;
+    const moved = gallery.items();
+    expect(moved.map((entry) => entry.id)).toEqual([middle, last, first]);
+    expect(cached.map((entry) => entry.id)).toEqual([first, middle, last]);
+    expect(gallery.items()).toBe(moved);
     gallery.set(item({ order: 0 }, 'leading'));
     expect(gallery.size()).toBe(4);
     expect(gallery.items().map((entry) => entry.src)).toEqual(['leading', 'photo', 'photo', 'photo']);

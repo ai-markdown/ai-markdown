@@ -42,7 +42,7 @@ export interface ImageGalleryItem {
   precedes: (other: object) => boolean;
 }
 export interface ImageGallery {
-  /** Document-ordered entries. The same array is returned until the membership changes. */
+  /** Document-ordered entries. Stable while membership, content and order are unchanged. */
   items: () => readonly ImageGalleryItem[];
   /** Number of registered entries; O(1), so listeners can test it without sorting. */
   size: () => number;
@@ -57,15 +57,20 @@ export function getImageGallery(scope: object): ImageGallery {
   if (existing) return existing;
   const entries = new Map<object, ImageGalleryItem>();
   const listeners = new Set<() => void>();
-  // Sorted on read and cached: notifications do not sort, and readers that
-  // share the array see the same reference until the next set or remove.
+  // Membership and content invalidate on write. The host can move existing
+  // entries without writing, so check adjacent pairs when order is requested.
   let sorted: readonly ImageGalleryItem[] | undefined;
   const notify = () => {
     sorted = undefined;
     listeners.forEach((listener) => listener());
   };
   const gallery: ImageGallery = {
-    items: () => (sorted ??= [...entries.values()].sort((a, b) => (a.precedes(b.id) ? -1 : b.precedes(a.id) ? 1 : 0))),
+    items() {
+      if (!sorted || sorted.some((item, i, list) => i > 0 && item.precedes(list[i - 1].id))) {
+        sorted = [...entries.values()].sort((a, b) => (a.precedes(b.id) ? -1 : b.precedes(a.id) ? 1 : 0));
+      }
+      return sorted;
+    },
     size: () => entries.size,
     subscribe(listener) {
       listeners.add(listener);

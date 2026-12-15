@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { getImageGallery, type ImageGalleryItem } from './image';
-import { createImagePreviewController, type ImagePreviewOptions, type ImagePreviewState } from './imagePreview';
+import {
+  createImagePreviewController,
+  type ImagePreviewHost,
+  type ImagePreviewOptions,
+  type ImagePreviewState,
+} from './imagePreview';
 import type { ImageGeometry } from './imageTransform';
 
 beforeEach(() => vi.useFakeTimers());
@@ -10,7 +15,12 @@ afterEach(() => vi.useRealTimers());
 const BOX: ImageGeometry = { width: 600, height: 400, left: 200, top: 200, viewportWidth: 1000, viewportHeight: 800 };
 
 /** A page: a gallery of images in insertion order, a frame queue run by hand, and the states published. */
-function page(count = 3, closeDuration?: number | (() => number), options: ImagePreviewOptions = {}) {
+function page(
+  count = 3,
+  closeDuration?: number | (() => number),
+  options: ImagePreviewOptions = {},
+  observeOrder?: ImagePreviewHost['observeOrder']
+) {
   const order: object[] = [];
   const gallery = getImageGallery({});
   const add = (name: string): ImageGalleryItem => {
@@ -32,6 +42,7 @@ function page(count = 3, closeDuration?: number | (() => number), options: Image
   const anchors = new Map<object, { x: number; y: number }>();
   const controller = createImagePreviewController(
     {
+      observeOrder,
       geometry: () => geometry,
       anchor: (id) => anchors.get(id),
       frame: (callback) => {
@@ -61,6 +72,7 @@ function page(count = 3, closeDuration?: number | (() => number), options: Image
     controller,
     gallery,
     images,
+    order,
     add,
     anchors,
     states,
@@ -198,6 +210,98 @@ describe('opening and closing', () => {
 });
 
 describe('gallery', () => {
+  test('opening and navigating read the current order even before a move notification', () => {
+    const onChange = vi.fn();
+    const { controller, order, images, state, show, states } = page(3, 0, { onChange });
+    show();
+    controller.close();
+    order.reverse();
+    show();
+    expect(state()).toMatchObject({ current: 2, canNext: false, canPrevious: true, item: images[0] });
+    const published = states.length;
+    order.reverse();
+    controller.key('ArrowRight');
+    expect(state()).toMatchObject({ current: 1, item: images[1] });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(1, 0);
+    expect(states).toHaveLength(published + 1);
+    order.unshift(order.splice(1, 1)[0]);
+    controller.action('prev');
+    expect(state()).toMatchObject({ current: 0, canPrevious: false, item: images[1] });
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  test('navigation follows new neighbours even when the selected index did not move', () => {
+    const { controller, order, images, state, show } = page();
+    show(1);
+    order.reverse();
+    controller.action('next');
+    expect(state().item).toBe(images[0]);
+  });
+
+  test('zoom, drag and frame updates never read the gallery order', () => {
+    const { controller, gallery, frame, show } = page();
+    const read = vi.spyOn(gallery, 'items');
+    show();
+    read.mockClear();
+    controller.action('zoomIn');
+    controller.pointerDown({ id: 1, x: 100, y: 100 });
+    controller.pointerMove({ id: 1, x: 120, y: 120 });
+    frame();
+    controller.pointerUp(1);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  test('a move preserves the view and only a change in order publishes a new snapshot', () => {
+    const onChange = vi.fn();
+    const onTransform = vi.fn();
+    let moved!: () => void;
+    const { controller, order, images, state, states, show } = page(3, 0, { onChange, onTransform }, (_, refresh) => {
+      moved = refresh;
+      return () => {};
+    });
+    show();
+    controller.action('zoomIn');
+    const before = state();
+    const published = states.length;
+    moved();
+    expect(states).toHaveLength(published);
+    order.reverse();
+    moved();
+    expect(states).toHaveLength(published + 1);
+    expect(state()).toMatchObject({ current: 2, canNext: false, canPrevious: true, item: images[0], status: 'ready' });
+    expect(state().transform).toBe(before.transform);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onTransform).toHaveBeenCalledTimes(1);
+  });
+
+  test('order observation belongs to the active gallery and stops on close, replacement and disposal', () => {
+    const active = new Set<readonly ImageGalleryItem[]>();
+    const { controller, gallery, images, show, add } = page(1, 0, {}, (items) => {
+      active.add(items);
+      return () => active.delete(items);
+    });
+    show();
+    expect(active.size).toBe(0);
+    const second = add('second');
+    expect(active.size).toBe(1);
+    const other = getImageGallery({});
+    other.set(second);
+    controller.open(other, second.id);
+    expect(active.size).toBe(0);
+    controller.open(gallery, second.id);
+    expect(active.size).toBe(1);
+    gallery.remove(images[0].id);
+    expect(active.size).toBe(0);
+    add('third');
+    expect(active.size).toBe(1);
+    controller.close();
+    expect(active.size).toBe(0);
+    controller.open(gallery, second.id);
+    expect(active.size).toBe(1);
+    controller.dispose();
+    expect(active.size).toBe(0);
+  });
+
   test('arrow keys and the toolbar move through the images and stop at the ends', () => {
     const { controller, show, state } = page();
     show(0);
