@@ -87,7 +87,9 @@ Works with `remark-rehype` out of the box (`data.hName = 'mark'`); no custom han
 
 The Markdown writer can change delimiters to preserve nesting. For example, `_==*x*==_` parses as emphasis → mark → emphasis. Writing `*==*x*==*` would pair the stars across the mark boundary and lose the highlight. With `mdast-util-to-markdown` 2.2.5 or later in the 2.x series, the plugin participates in the writer's attention handling. It prefers underscores for emphasis inside a mark inside emphasis, and likewise for strong. The default output for this example is `*==_x_==*`.
 
-The writer can choose another marker when adjacent punctuation or emphasis requires it. Custom handlers without attention support retain control of their own output. If your application edits Markdown, compare the parsed structure after saving. Complex adjacent delimiter runs can still be ambiguous.
+When two emphasis runs touch at the opening boundary, the writer can reserve different markers to keep them separate, as in `_==_a_*(*==_`. It also accounts for an emphasis span immediately after a closing highlight inside combined emphasis and strong. These choices use the tree structure and work without source positions. Custom handlers without attention support retain control of their own output.
+
+Deeply mixed runs can still change structure. For example, with `emphasis: '_'`, writing `___==***a**e*==___` can lose the highlight on the next parse. Applications that save edits should compare the parsed trees without source positions.
 
 ## Footguns
 
@@ -115,6 +117,8 @@ Importing the plugin's types registers `Mark` in mdast's content maps. The resul
 The pinned 50-case parity corpus compares positional mdast and hast with `remark-mark-highlight@0.1.1`. It covers this plugin's standalone behavior; interactions with additional attention extensions such as GFM are not implied by that parity claim. Test your complete plugin combination if you depend on a particular nesting rule.
 
 For repository work, run `pnpm --filter @ai-markdown/remark-mark-highlight test` and the package build. When changing syntax or serialization, include both a parsed-tree example and a round-trip example: escaping every phrasing equals sign is an existing serializer contract, even where the source is not a highlight span. This package has independent semver, so its behavior changes are not automatically governed by the React adapter's version number.
+
+After building the package, run `node packages/remark-mark-highlight/scripts/audit-serialization.mjs` from the repository root for a deterministic stress report. The script generates 16,000 inputs and checks those that parse with highlights. Counts depend on the installed parser. Pass the path to a previous build's ESM entry as the first argument to compare both writers using the same parser. Comparison mode exits with a nonzero status on new round-trip failures or new highlight losses.
 
 ## License
 

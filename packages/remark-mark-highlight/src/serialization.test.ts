@@ -95,6 +95,63 @@ describe('mark serialization', () => {
     expect(failures).toEqual([]);
   });
 
+  test('keeps adjacent or nested runs separate at both ends of a highlight', () => {
+    for (const emphasis of ['*', '_'] as const) {
+      for (const strong of ['*', '_'] as const) {
+        const md = processor({ emphasis, strong });
+        for (const source of [
+          '_==_i_*(*==_',
+          '_==_i_*[*==_',
+          '_==_中_*_a*==_',
+          '_==_𐐀_*(*==_',
+          '___==x==*𐐀*___',
+          '_==_i_*[](/u)test*==_',
+          '_==_i_*`c`test*==_',
+          '__==__i__**(**==__',
+          '_==_ab*cd*_==_',
+          '__==__ab**cd**__==__',
+          '___==x==*e*___',
+          '***==中==_i_***',
+          '___==a **z**==_i____',
+        ]) {
+          const output = roundTrip(md, source);
+          expect(roundTrip(md, output)).toBe(output);
+        }
+      }
+    }
+  });
+
+  test('resolves conflicts in editor trees without carrying a marker choice into the next span', () => {
+    const md = processor({ strong: '_' });
+    const tree = JSON.parse(structure(md.parse('___==x==*e*___ and _==_a_*(*==_\n\n*other* **text**')));
+    const output = toMarkdown(tree, { extensions: [markHighlightToMarkdown], strong: '_' });
+    expect(structure(md.parse(output))).toBe(structure(tree));
+    expect(output.endsWith('\n\n*other* __text__\n')).toBe(true);
+  });
+
+  test('an unused sibling hint cannot cross paragraphs or table cells', () => {
+    const md = unified().use(remarkParse).use(remarkGfm).use(remarkMarkHighlight).use(remarkStringify, { strong: '_' });
+    const before = '___==x==___';
+    const after = '***word _i_***';
+    const expected = md.stringify(md.parse(after)).trimEnd();
+    expect(expected).toContain('*i*');
+    expect(
+      roundTrip(md, before + '\n\n' + after)
+        .split('\n\n')
+        .at(-1)
+    ).toBe(expected);
+    expect(roundTrip(md, '| a | b |\n| - | - |\n| ' + before + ' | ' + after + ' |')).toContain(expected);
+  });
+
+  test('a custom attention handler keeps its restricted marker set', () => {
+    const emphasis = Object.assign(() => 'custom', {
+      attention: () => ({ construct: 'emphasis', markers: ['*'], sizes: [1] }),
+      peek: () => '*',
+    });
+    const md = processor({ handlers: { emphasis } });
+    expect(md.stringify(md.parse('_==_i_*(*==_'))).toBe('*==*i**(*==*\n');
+  });
+
   test('preserves GFM tables, strikethrough and code spans with nested marks', () => {
     const md = unified().use(remarkParse).use(remarkGfm).use(remarkMarkHighlight).use(remarkStringify);
     for (const source of ['| h |\n| - |\n| _==*x*==_ |', '~~_==*x*==_~~', '_==*x* `a=b`==_']) {
