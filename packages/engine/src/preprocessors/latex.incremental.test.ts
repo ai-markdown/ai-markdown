@@ -92,6 +92,48 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     expect(preprocessLaTeX(head + 'r = 100% still typing')).toBe('Intro');
   });
 
+  test.each(['\n', '\r\n', '\r'])('a genuine closer protects prose while the next display streams (%j)', (nl) => {
+    for (const body of ['a % $$', 'a\n    $$', 'r = 50% $$']) {
+      const prefix = ['$$', body, '$$', 'prose one', '', '## H'].join('\n').replaceAll('\n', nl);
+      const next = prefix + nl.repeat(2) + '$$' + nl + 'b';
+      expect(preprocessLaTeX(next)).toBe(prefix);
+      expect(preprocessLaTeX(next + nl + '$$')).toBe(next + nl + '$$');
+      replaySized(next + nl + '$$', 1);
+    }
+  });
+
+  test('a new pairing discards repairs made under the old pairing', () => {
+    const source = '$$\na % $$\n$$\nb\n$$\nprose costs x $$\n$$\nc';
+    expect(preprocessLaTeX(source)).toBe('$$\na % \n$$\n$$\nb\n$$\nprose costs x $$\n$$\nc');
+    replaySized(source, 1);
+  });
+
+  test.each(['\n', '\r\n', '\r'])('a multiline bracket display never turns its first line into metadata (%j)', (nl) => {
+    const source = '\\[x = 1' + nl + '+ 2\\]' + nl + 'after';
+    expect(preprocessLaTeX(source)).toBe(['$$', 'x = 1', '+ 2', '$$', 'after'].join(nl));
+    expect(preprocessLaTeX('\\[x=1\\]')).toBe('$$x=1$$');
+    expect(preprocessLaTeX('text ' + source)).toBe('text $$x = 1' + nl + '+ 2$$' + nl + 'after');
+    replaySized(source, 1);
+  });
+
+  test('moving a closing fence must not leave a list marker at the frozen boundary', () => {
+    for (const first of ['\\[x = 1\n+ 2\\]', '\\[\nx = 1\n+ 2\\]', '$$\nx = 1\n+ 2 $$']) {
+      for (const nl of ['\n', '\r\n']) {
+        const prefix = (first + '\n').replaceAll('\n', nl);
+        replay([prefix, '  $$' + nl, 'a', nl + '$$' + nl + 'after']);
+        const pair = prefix + ['  x', '  $$', '$$', ''].join(nl);
+        expect(preprocessLaTeX(pair + 'r=50% $$')).toBe(preprocessLaTeX(pair) + 'r=50% $$');
+        replay([pair, 'r=50% $$']);
+      }
+    }
+  });
+
+  test('successive bracket percentages do not capture their surrounding text', () => {
+    const source = '\\[\na = 50% \\]\n\nB:\n\n\\[\nb = 20% \\]\n\ntext';
+    expect(preprocessLaTeX(source)).toBe('$$\na = 50\\%\n$$\n\nB:\n\n$$\nb = 20\\%\n$$\n\ntext');
+    replaySized(source, 1);
+  });
+
   test('a run of malformed displays and a list dedent keep each paragraph outside math', () => {
     const list = '- A\n\n  $$\n  x=10% $$\n  Other\n\nAfter';
     expect(preprocessLaTeX(list)).toBe('- A\n\n  $$\n  x=10\\%\n  $$\n  Other\n\nAfter');
@@ -370,6 +412,14 @@ describe('createIncrementalLatexPreprocessor — failed-freeze backoff and blank
     expect(frozen).toBeGreaterThan(0);
   }
   const PARA = 'plain prose keeps flowing here with $x^2$ and \\(y\\) inline.\n\n';
+
+  test('a comment before a genuine closer allows later paragraphs to freeze', () => {
+    for (const gap of ['\n\n', '\nprose one\n\n']) {
+      const source = '$$\na % $$\n$$' + gap + PARA.repeat(30);
+      const { frozen } = replayCounting(source, 64);
+      expect(frozen).toBeGreaterThan(source.length / 2);
+    }
+  });
 
   test('a permanent hazard early in the document: byte-equal, and attempts stay logarithmic', () => {
     // An unclosed `\[` stays convertible for as long as the stream runs (its

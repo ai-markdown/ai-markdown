@@ -1919,6 +1919,15 @@ describe('preprocessLaTeX — currency after a number or a currency code', () =>
     expect(result.text).toMatch(/Result[\s\S]*Outside\s*End/);
   });
 
+  test.each(['\\[x = 1\n+ 2\\]', '\\[x = 1\n+ 2\n\\]'])(
+    'a multiline bracket display keeps the first line of %s',
+    (display) => {
+      const result = pipeline(display + '\n\nafter');
+      expect(result.math).toEqual(['x = 1\n+ 2']);
+      expect(result.text).toContain('after');
+    }
+  );
+
   test('GFM splits cells only after verbatim math in a nested scope is protected', () => {
     const row = pipeline('| A | B |\n| --- | --- |\n| <b>$\\verb|x|$</b> | TailCell |');
     expect(row.math).toEqual(['\\verb!x!']);

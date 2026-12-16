@@ -44,7 +44,9 @@ Unclosed display-math truncation is based on the source grammar, not the `stream
 
 When a display opens with `$$` on its own line, a closing `$$` at the end of the formula moves to its own line. If no valid closer follows, the preprocessor can also remove excess indentation from a standalone `$$` or recover a trailing `% $$`. A percent sign immediately after a digit displays literally, as in `r = 50% $$`. Recovery works at the end of a message and before the next line of text. A later valid closer takes precedence unless that would leave a separate display unpaired.
 
-Paired `\[` and `\]` on their own lines can enclose blank lines and indented math. In a table formula, `\verb|x|` keeps the literal `x` in one cell.
+For reliable streaming, put each display delimiter on its own line. In blockquotes and list items, keep the container prefix or indentation on both delimiter lines. Automatic recovery of misplaced closers does not cover blockquotes, a display that starts on a list marker line, deep list indentation, or a closing `$$` followed by prose on the same line.
+
+A multiline display starting with `\[` at the beginning of a line keeps the formula text on that line when `\]` ends the last line. Paired `\[` and `\]` on their own lines can also enclose blank lines and indented math. In a table formula, `\verb|x|` keeps the literal `x` in one cell, including inside inline HTML such as `<b>`.
 
 Inside a display formula, the `$$` in `\verb+$$+` is literal. A line containing `$$` in a Markdown indented code block is also code. The formula, following text and code block are preserved when a streamed message is opened again.
 
