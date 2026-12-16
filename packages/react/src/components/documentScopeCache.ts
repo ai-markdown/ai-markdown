@@ -39,13 +39,17 @@
  * above by flushing the release in a layout effect and records the trace (`release R1`,
  * `resolve R1`, `onEmpty R1`, `resolve R2`, `register R2`).
  *
- * The smooth-coordinator consumer also uses `useSyncExternalStore`, reading
- * the cached scope identity. Empty-release notifies subscribers after cache
- * eviction, and React's pre-subscription consistency check covers an eviction
- * between render and effects. Queue mutations that retain the scope do not
- * cause extra renders. `useDocumentSmoothStream.interleave.test.tsx` exercises
- * the same interleaving and verifies successor gating. New scope
- * types need equivalent protection against registering an evicted scope.
+ * Smooth turn-taking has two separate safeguards:
+ *   - Registration and the release watcher look up the current queue at
+ *     effect time. Activity may reconnect effects with an evicted render
+ *     snapshot. A successor released too early cannot be gated again.
+ *   - `useSyncExternalStore` observes the cached queue identity. React's
+ *     snapshot recheck after eviction lets completion, progress and warning
+ *     effects move to the replacement. A static chunk can initially report
+ *     done to the old queue and have no more frames or inputs to retry it.
+ *     Mutations within a queue leave the identity unchanged.
+ * See `useDocumentSmoothStream.interleave.test.tsx` and the Activity
+ * reconnect case in `useSmoothStream.dom.test.tsx`.
  */
 /** A cache of per-document scopes keyed by id. */
 export interface DocumentScopeCache<T extends object> {
