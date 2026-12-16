@@ -133,7 +133,8 @@ Object.assign(dependencies, {
 // The rich browser fixture uses default code blocks, whose Mermaid renderer
 // requires the optional peer. Plain consumer checks still omit it deliberately.
 if (browser) dependencies.mermaid = manifestFor('react').peerDependencies.mermaid;
-// Local checks use the exact installed host versions; registry checks need no workspace build.
+// Exercise the adapter's peer floor in Node and the installed Mantine
+// version in the browser. Registry checks use the tagged manifests.
 if (!releaseTag) {
   for (const [dir, names] of [
     ['react', ['react', 'react-dom']],
@@ -141,9 +142,10 @@ if (!releaseTag) {
     ['react-mantine', ['@mantine/core', '@mantine/hooks', '@mantine/code-highlight']],
   ])
     for (const name of names)
-      dependencies[name] = JSON.parse(
-        readFileSync(join(root, 'packages', dir, 'node_modules', name, 'package.json'), 'utf8')
-      ).version;
+      dependencies[name] =
+        dir === 'react-mantine' && !browser
+          ? '9.0.0'
+          : JSON.parse(readFileSync(join(root, 'packages', dir, 'node_modules', name, 'package.json'), 'utf8')).version;
 }
 writeFileSync(
   join(out, 'package.json'),
@@ -433,6 +435,18 @@ for (const format of ['esm', 'cjs']) {
   assert(vh.includes('graph TD;')); assert(vh.includes('Copy table')); assert(!vh.includes('<dialog'));
   const m = await load('@ai-markdown/react-mantine/components');
   const mantine = await load('@mantine/core');
+  if (${!releaseTag}) {
+    const Markdown = (await load('@ai-markdown/react-mantine')).default;
+    const source = defaults => renderToString(React.createElement(mantine.MantineProvider, {
+      theme: {components: {
+        CodeHighlight: { defaultProps: { copyLabel: 'Base' } },
+        CodeHighlightTabs: { defaultProps: defaults }
+      }}
+    }, React.createElement(Markdown, { content: markdown })));
+    assert(source({}).includes('aria-label="Base code"'));
+    assert(source({copyLabel: 'Tabs'}).includes('aria-label="Tabs code"'));
+    assert(!source({withCopyButton: false}).includes('aria-label="Base code"'));
+  }
   assert(renderToString(React.createElement(mantine.MantineProvider, {}, React.createElement(adapter.default, { content: markdown, customComponents: { pre: m.MarkdownCodeBlock, img: m.MarkdownImage, table: m.MarkdownTable } }))).includes('Copy table'));
 }
 for (const name of ${JSON.stringify(componentStylesheets)}) assert(require.resolve(name).endsWith('.css'));
