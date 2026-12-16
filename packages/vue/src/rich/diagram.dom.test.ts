@@ -180,6 +180,37 @@ test('native palette overrides win, dark defaults follow input, and cloned SVG r
   expect((svg.cloneNode(true) as SVGElement).style.getPropertyValue('--pele-fg')).toBe('#eeeeee');
 });
 
+test('caching releases diagram bindings and restores only the latest view', async () => {
+  const cleanup = vi.fn();
+  const bind = vi.fn(() => cleanup);
+  const view = shallowRef<import('./diagram').DiagramView>({
+    kind: 'diagram',
+    chartType: '',
+    svg: '<svg data-first="yes"/>',
+    bind,
+  });
+  const visible = ref(true);
+  const Diagram = { render: () => h(DiagramViewport, { view: view.value }) };
+  host = document.body.appendChild(document.createElement('div'));
+  app = createApp({ render: () => h(KeepAlive, null, () => (visible.value ? h(Diagram) : null)) });
+  app.mount(host);
+  await nextTick();
+  expect(bind).toHaveBeenCalledTimes(1);
+  visible.value = false;
+  await nextTick();
+  expect(cleanup).toHaveBeenCalledTimes(1);
+  view.value = { kind: 'diagram', chartType: '', svg: '<svg data-next="yes"/>', bind };
+  await nextTick();
+  expect(bind).toHaveBeenCalledTimes(1);
+  visible.value = true;
+  await nextTick();
+  expect(bind).toHaveBeenCalledTimes(2);
+  expect(host.querySelector('[data-next]')).not.toBeNull();
+  app.unmount();
+  app = undefined;
+  expect(cleanup).toHaveBeenCalledTimes(2);
+});
+
 test('KeepAlive: a render cut off by caching finishes on activation; a drawn diagram comes back without rendering', async () => {
   const releases: Array<() => void> = [];
   const render = vi.fn(

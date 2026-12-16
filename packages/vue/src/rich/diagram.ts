@@ -22,7 +22,7 @@ import {
   type DiagramView,
 } from '@ai-markdown/core/components';
 import { applyDiagramPalette } from './diagramPalette';
-import { onActiveMount } from '../activeMount';
+import { useViewPhase } from '../activeMount';
 
 const toRequest = (next: DiagramInput): DiagramRequest => ({
   code: next.code,
@@ -48,7 +48,6 @@ export function useDiagram(source: MaybeRefOrGetter<DiagramInput>) {
     mermaidAppearanceKey(theme, look, colorScheme === 'dark');
     return { load, fallback, resetKey, code, colorScheme, streaming, active, intervalMs, theme, look, anchor };
   });
-  const mounted = ref(false);
   const session = shallowRef<{
     load: DiagramInput['load'];
     fallback: DiagramInput['fallback'];
@@ -62,10 +61,12 @@ export function useDiagram(source: MaybeRefOrGetter<DiagramInput>) {
     session.value?.fallback === input.value.fallback &&
     session.value?.resetKey === input.value.resetKey;
   const state = computed(() => (matches() ? snapshot.value : initial));
+  // Keep the rendered view and inputs. Only attempts and timers stop while cached.
+  const phase = useViewPhase(() => session.value?.controller.dispose());
   watch(
-    [input, mounted],
-    ([next, ready]) => {
-      if (!ready) return;
+    [input, phase],
+    ([next, state]) => {
+      if (state !== 'active') return;
       if (!matches()) {
         session.value?.controller.dispose();
         snapshot.value = initial;
@@ -82,24 +83,13 @@ export function useDiagram(source: MaybeRefOrGetter<DiagramInput>) {
     },
     { flush: 'post' }
   );
-  // A KeepAlive-cached view stops without dropping its session: the diagram on
-  // screen and its inputs survive, so coming back does not render again.
-  const stop = () => {
-    mounted.value = false;
-    session.value?.controller.dispose();
-  };
-  onActiveMount(() => {
-    mounted.value = true;
-  }, stop);
-  // `onActiveMount` stops in `onUnmounted`, after this hook: dispose first, then drop the session.
   onBeforeUnmount(() => {
-    stop();
     session.value = undefined;
   });
   return {
     state,
     retry: () => {
-      if (mounted.value && matches() && session.value) {
+      if (phase.value === 'active' && matches() && session.value) {
         const next = input.value;
         session.value.controller.update(toRequest(next));
         session.value.controller.retry();
@@ -126,7 +116,9 @@ export const DiagramViewport = defineComponent({
         target.value?.replaceChildren();
       }
     };
+    const phase = useViewPhase(clear);
     const install = () => {
+      if (phase.value !== 'active') return;
       clear();
       const host = target.value,
         view = props.view;
@@ -141,8 +133,7 @@ export const DiagramViewport = defineComponent({
         else throw error;
       }
     };
-    watch(() => [props.view, target.value], install, { flush: 'post' });
-    onBeforeUnmount(clear);
+    watch([phase, () => props.view, target], install, { flush: 'post' });
     return () => h('div', { ref: target });
   },
 }) as DefineComponent<DiagramViewportProps>;

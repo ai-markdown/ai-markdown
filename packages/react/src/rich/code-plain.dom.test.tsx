@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, test } from 'vitest';
+import { highlightLifecycleTests } from '../../../../tests/rich/highlightLifecycle';
 import { highlightPreviewTests } from '../../../../tests/rich/highlightPreview';
-import { act, useEffect, type ComponentType } from 'react';
+import { act, Activity, useEffect, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 // Imported by package name, like the component itself, so both share one React context.
 import { AIMarkdown } from '@ai-markdown/react';
@@ -48,6 +49,24 @@ const wait = (ms: number) =>
   act(async () => {
     await new Promise((resolve) => setTimeout(resolve, ms));
   });
+
+highlightLifecycleTests((options) => {
+  const pre = createMarkdownCodeBlock(options);
+  container = document.body.appendChild(document.createElement('div'));
+  root = createRoot(container);
+  return {
+    container,
+    async render(visible, code) {
+      await act(async () => {
+        root!.render(
+          <Activity mode={visible ? 'visible' : 'hidden'}>
+            <AIMarkdown content={'~~~ts\n' + code + '\n~~~'} streaming customComponents={{ pre }} />
+          </Activity>
+        );
+      });
+    },
+  };
+});
 
 describe('a code block that streams in mid-line chunks', () => {
   test('keeps one custom renderer mounted', async () => {

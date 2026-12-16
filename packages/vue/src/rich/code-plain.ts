@@ -1,11 +1,11 @@
 import { useAIMarkdownBehaviors, useAIMarkdownDocument, useAIMarkdownState, useAIMarkdownTheme } from '../context';
+import { useViewPhase } from '../activeMount';
 import { themeAttributes } from '../themeAttributes';
 import {
   computed,
   defineComponent,
   h,
   onErrorCaptured,
-  onMounted,
   ref,
   watch,
   type Component,
@@ -88,7 +88,9 @@ export function createMarkdownCodeBlock(
           ? false
           : renderers[language.value]
       );
-      const mounted = ref(false),
+      const phase = useViewPhase();
+      const mounted = computed(() => phase.value !== 'initial'),
+        inactive = computed(() => phase.value === 'inactive'),
         source = ref(false),
         expanded = ref(config.value.defaultExpanded);
       const input = computed<CodeBlockInput>(() => ({
@@ -111,9 +113,6 @@ export function createMarkdownCodeBlock(
         },
         { flush: 'sync' }
       );
-      onMounted(() => {
-        mounted.value = true;
-      });
       const engineScheme = computed<'light' | 'dark'>(() => (theme.colorScheme === 'dark' ? 'dark' : 'light'));
       const previewing = computed(() => !!renderer.value && mounted.value && !source.value);
       const highlightState = useCodeHighlight(() => ({
@@ -126,7 +125,7 @@ export function createMarkdownCodeBlock(
         active: !previewing.value,
       }));
       const highlighted = computed(() => {
-        if (previewing.value) return formatted.value;
+        if (inactive.value || previewing.value) return formatted.value;
         if (highlighter.value) {
           const result = highlightState.result.value;
           if (!result) return formatted.value;
@@ -232,7 +231,7 @@ export function createMarkdownCodeBlock(
                           language: language.value,
                           streaming: state.streaming,
                           colorScheme: engineScheme.value,
-                          active: !source.value && expanded.value,
+                          active: phase.value === 'active' && !source.value && expanded.value,
                           resetKey,
                         } satisfies CodeRendererInput),
                       fallback: () => [h('p', { role: 'alert' }, labels.previewFailed), original()],
