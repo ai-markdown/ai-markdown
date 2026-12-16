@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, test } from 'vitest';
+import { highlightPreviewTests } from '../../../../tests/rich/highlightPreview';
 import { createApp, defineComponent, h, nextTick, onMounted, ref, type App, type Component } from 'vue';
 import { AIMarkdown } from '../AIMarkdown';
 import { MarkdownCodeBlock, createMarkdownCodeBlock, CodeLanguageFormat } from './code-plain';
@@ -303,6 +304,25 @@ describe('shared highlighting adapters', () => {
     expect(container?.querySelector('code span')?.textContent).toContain('<Widget />');
     expect(container?.querySelector('Widget')).toBeNull();
   });
+  highlightPreviewTests(async (prepare, markdown) => {
+    const Block = createMarkdownCodeBlock({
+      renderers: { tsx: () => h('output', 'preview') },
+      highlighter: {
+        languageFormat: CodeLanguageFormat.Shiki,
+        prepare,
+        highlight: ({ code }) => ({ tokens: [{ text: code, color: '#123456' }] }),
+      },
+    });
+    await mount(Block, false).render(markdown);
+    return {
+      container: container!,
+      async flush(action) {
+        action();
+        await wait(0);
+      },
+    };
+  });
+
   test('async preparation renders latest source', async () => {
     const { CodeLanguageFormat } = await import('@ai-markdown/core/components');
     let done!: () => void;

@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, test } from 'vitest';
+import { highlightPreviewTests } from '../../../../tests/rich/highlightPreview';
 import { act, useEffect, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 // Imported by package name, like the component itself, so both share one React context.
 import { AIMarkdown } from '@ai-markdown/react';
 import {
+  CodeLanguageFormat,
   MarkdownCodeBlock,
   createMarkdownCodeBlock,
   type CodeRendererInput,
@@ -128,6 +130,24 @@ describe('shared highlighting adapters', () => {
     expect(container?.querySelector('code span')?.textContent).toContain('<Widget />');
     expect(container?.querySelector('Widget')).toBeNull();
   });
+  highlightPreviewTests(async (prepare, markdown) => {
+    const Block = createMarkdownCodeBlock({
+      renderers: { tsx: () => <output>preview</output> },
+      highlighter: {
+        languageFormat: CodeLanguageFormat.Shiki,
+        prepare,
+        highlight: ({ code }) => ({ tokens: [{ text: code, color: '#123456' }] }),
+      },
+    });
+    await mount(Block, false).render(markdown);
+    return {
+      container: container!,
+      async flush(action) {
+        await act(async () => action());
+      },
+    };
+  });
+
   test('async preparation renders latest source', async () => {
     const { CodeLanguageFormat } = await import('@ai-markdown/core/components');
     let done!: () => void;

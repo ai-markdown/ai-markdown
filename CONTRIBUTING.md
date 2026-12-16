@@ -74,6 +74,8 @@ Storybook's peer ranges predate Vitest 5. The workspace pins the tested combinat
 
 `packages/core` is public and framework-independent. React declares it as a normal exact-version dependency; it is external in both JavaScript and declarations. Build before running its distribution tests (`pnpm exec vitest run --project unit packages/core/src/runtime.test.ts`): these execute actual ESM/CJS artifacts in Node without a framework or DOM. Its build checks source import boundaries, and the React build checks external core/engine references. See the [core README](./packages/core/README.md) and [transition guide](https://ai-markdown.github.io/docs/guides/framework-transition/) before moving lifecycle work across packages.
 
+For timing-sensitive changes, [replay the event order across adapters](./apps/docs/content/guides/core-testing.md#testing-event-order-across-adapters). Check the intermediate state and eventual recovery against an explicit expectation. Share the inputs and expected output across frameworks and let each adapter drive its own lifecycle.
+
 ### Changing the incremental-parse engine
 
 `packages/engine` carries its own falsification suites on top of the unit tests, because the splice path's contract (a spliced tree is deep-equal, positions included, to a full parse of the same content) cannot be covered by examples alone. Run these when you touch `spliceParse`, the boundary scanner, or the definition machinery:

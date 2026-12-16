@@ -11,6 +11,8 @@ import {
   h,
   KeepAlive,
   nextTick,
+  onMounted,
+  onUnmounted,
   reactive,
   shallowRef,
   Suspense,
@@ -943,6 +945,40 @@ describe('document turn-taking', () => {
     app.mount(host);
     return { state, onDrained, output: () => host.querySelector('output')!, flush: () => flush() };
   };
+
+  it('cancels a pending registration when its chunk leaves in the mounting flush', async () => {
+    const state = reactive({ first: false, second: false, content: '' });
+    const events: string[] = [];
+    const First = {
+      setup() {
+        onMounted(() => {
+          state.first = false;
+          // Queued just before the composable schedules the registration batch.
+          queueMicrotask(() => events.push('batch'));
+        });
+        onUnmounted(() => events.push('left'));
+        const stream = useDocumentSmoothStream({ documentId: 'doc', content: '', streaming: true });
+        return () => h('output', stream.content.value);
+      },
+    };
+    app = createApp({
+      render: () =>
+        h(AIMarkdownDocuments, null, () => [
+          state.first && h(First),
+          state.second && h(AIMarkdownSmoothStream, { id: 'second', documentId: 'doc', content: state.content }),
+        ]),
+    });
+    app.mount(host);
+    state.first = true;
+    await nextTick();
+    expect(events).toEqual(['left', 'batch']);
+    state.second = true;
+    await nextTick();
+    state.content = 'second';
+    await nextTick();
+    for (let i = 0; i < 32; i++) await frame();
+    expect(host.querySelector('#second')!.textContent).toBe('second');
+  });
 
   it('waiting before input reserves the turn until the predecessor finishes and drains', async () => {
     const { state, onDrained, output, flush } = mountQueue();

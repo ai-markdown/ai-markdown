@@ -41,6 +41,25 @@ Pure planner, coordinator, tail-derivation, and block-planning/fingerprint tests
 
 Reconstruction comparisons primarily detect stale state and invalidation mistakes across frames. A defect shared by both uses of a pure aggregation algorithm may escape that comparison, so numbering, backlinks, and ownership also have independent assertions with explicit expected results. This is neither exhaustive coverage of Markdown/state sequences nor a long-running memory stress test.
 
+## Testing event order across adapters
+
+A final snapshot can hide a transient error or a missing notification. For a timing regression, first show that the competing operations actually started. Control when each one finishes and check what the user can see between steps. Include a positive case so that a component that never renders cannot pass.
+
+- **Turn-taking.** `documentQueue.test.ts` drives the real React scope cache and core coordinator for one document and three chunks. Its 12 cases combine three timings for A's cleanup (before B reads, between read and commit, or after commit), two completion states for B, and two ways for B to return (before or after its own cleanup). A release, its cleanup and the coalesced notification are separate steps.
+- **Framework lifecycles.** The React hook tests let B report its own completion after the queue changes. An initially empty C must wait for a streaming B and display its text once B finishes, even when B finished at mount. Vue tests cover registration in DOM order, cancellation before the batch runs, and reactivation. These cases check progress after scheduled work drains for a bounded set of inputs. They make no claim about arbitrary scheduling or garbage collection.
+- **Async resources.** Switching from source to preview and back starts a second preparation for the same key. Core covers both completion orders and both outcomes for each task. Only the second task can publish. React and Vue replay the same button clicks and check the DOM for premature success or a lost error. A superseded diagram download must also leave the replacement's retries intact.
+
+Run the focused checks from the repository root after installation. Rebuild after changing core because the adapters import its built entries.
+
+```bash
+pnpm build
+pnpm --filter @ai-markdown/core exec vitest run src/components/codeHighlight.test.ts src/components/diagram.test.ts
+pnpm --filter @ai-markdown/react exec vitest run src/components/smoothStream/ src/rich/code-plain.dom.test.tsx
+pnpm --filter @ai-markdown/vue exec vitest run src/smooth.test.ts src/rich/code-plain.dom.test.ts
+```
+
+When adding a case, replay a known failure or temporarily weaken the relevant guard and confirm the expected assertion fails. Keep the shortest distinguishing sequence. Expand the model only for an open question that these cases cannot answer.
+
 ## Reproducing failures and extending coverage
 
 A fast-check failure reports the seed, shrink path, and minimized operation sequence. Build the artifacts first, then replay with the values from that failure. Apply the path only to its corresponding property:

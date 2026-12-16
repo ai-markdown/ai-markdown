@@ -315,6 +315,28 @@ describe('static failures', () => {
 });
 
 describe('engine download', () => {
+  test('a superseded download cannot spend the last retry of the replacement diagram', async () => {
+    vi.useFakeTimers();
+    const engine = fakeEngine();
+    const old = Promise.withResolvers<typeof engine>();
+    // Only the third retry of the current source can succeed.
+    let failures = 3;
+    const load = vi
+      .fn(() => (failures-- > 0 ? Promise.reject(new Error('offline')) : Promise.resolve(engine)))
+      .mockReturnValueOnce(old.promise);
+    const { controller, states } = mount(load);
+    controller.update(request(BASE));
+    controller.update(request(MORE));
+    expect(load).toHaveBeenCalledTimes(1);
+    old.reject(new Error('obsolete'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(states).toEqual([]);
+    await vi.runAllTimersAsync();
+    expect(states).toMatchObject([{ loadFailed: false, view: { kind: 'diagram', svg: MORE } }]);
+    controller.dispose();
+  });
+
   test('a failed download keeps the view, retries three times, then reports; retry() starts over', async () => {
     vi.useFakeTimers();
     const engine = fakeEngine();
