@@ -68,6 +68,8 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
         '\n$$\ny=2\n$$\nAfter',
         '\n\\[\ny=2\n\\]\nAfter',
         '\n\n$$\ny=2\n\nz=3\n$$\n\n## End',
+        '\n\nVisible\n\n$$\n\ny=2\n$$\n\n## End',
+        '\n\nVisible\n\n\\[\n\n    y=2\n\n\\]\n\n## End',
         '\nResult\n\n\\[\ny=2\n\\]\n\n## End',
       ]) {
         const input = head + body + tail.replaceAll('\n', nl);
@@ -90,6 +92,81 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     expect(preprocessLaTeX(head + 'r = 100% still typing')).toBe('Intro');
   });
 
+  test.each(['\n', '\r\n', '\r'])('a genuine closer protects prose while the next display streams (%j)', (nl) => {
+    for (const body of ['a % $$', 'a\n    $$', 'r = 50% $$']) {
+      const prefix = ['$$', body, '$$', 'prose one', '', '## H'].join('\n').replaceAll('\n', nl);
+      const next = prefix + nl.repeat(2) + '$$' + nl + 'b';
+      expect(preprocessLaTeX(next)).toBe(prefix);
+      expect(preprocessLaTeX(next + nl + '$$')).toBe(next + nl + '$$');
+      replaySized(next + nl + '$$', 1);
+    }
+  });
+
+  test.each(['\n', '\r\n', '\r'])(
+    'a real closer after continued math remains final across later displays (%j)',
+    (nl) => {
+      for (const body of ['b % $$\n+c', 'r = 50% $$\n+c', 'x\n    $$\ny']) {
+        for (const [open, close] of [
+          ['$$', '$$'],
+          ['\\[', '\\]'],
+        ]) {
+          const display = [open, body, close].join('\n');
+          for (const after of ['\nResult', '\n\n## Answer', '\n\nProof\n\n$$\na\n$$\n\n## Summary']) {
+            const prefix = (display + after).replaceAll('\n', nl);
+            const partial = prefix + nl.repeat(2) + '$$' + nl + 'E=mc';
+            const expected = ['$$', body, '$$'].join('\n') + after;
+            expect(preprocessLaTeX(partial)).toBe(expected.replaceAll('\n', nl));
+            replaySized(partial + nl + '$$', 1);
+          }
+        }
+      }
+      const bracket = ['\\[', 'x % $$', 'y', '\\]', 'Result', '$$', 'z'].join(nl);
+      expect(preprocessLaTeX(bracket)).toBe(['$$', 'x % $$', 'y', '$$', 'Result'].join(nl));
+    }
+  );
+
+  test('a new pairing discards repairs made under the old pairing', () => {
+    const source = '$$\na % $$\n$$\nb\n$$\nprose costs x $$\n$$\nc';
+    expect(preprocessLaTeX(source)).toBe('$$\na % \n$$\n$$\nb\n$$\nprose costs x $$\n$$\nc');
+    replaySized(source, 1);
+  });
+
+  test.each(['\n', '\r\n', '\r'])('a multiline bracket display never turns its first line into metadata (%j)', (nl) => {
+    const source = '\\[x = 1' + nl + '+ 2\\]' + nl + 'after';
+    expect(preprocessLaTeX(source)).toBe(['$$', 'x = 1', '+ 2', '$$', 'after'].join(nl));
+    expect(preprocessLaTeX('\\[x=1\\]')).toBe('$$x=1$$');
+    expect(preprocessLaTeX('text ' + source)).toBe('text $$x = 1' + nl + '+ 2$$' + nl + 'after');
+    replaySized(source, 1);
+  });
+
+  test('moving a closing fence must not leave a list marker at the frozen boundary', () => {
+    for (const first of ['\\[x = 1\n+ 2\\]', '\\[\nx = 1\n+ 2\\]', '$$\nx = 1\n+ 2 $$']) {
+      for (const nl of ['\n', '\r\n']) {
+        const prefix = (first + '\n').replaceAll('\n', nl);
+        replay([prefix, '  $$' + nl, 'a', nl + '$$' + nl + 'after']);
+        const pair = prefix + ['  x', '  $$', '$$', ''].join(nl);
+        expect(preprocessLaTeX(pair + 'r=50% $$')).toBe(preprocessLaTeX(pair) + 'r=50% $$');
+        replay([pair, 'r=50% $$']);
+      }
+    }
+  });
+
+  test('successive bracket percentages do not capture their surrounding text', () => {
+    const source = '\\[\na = 50% \\]\n\nB:\n\n\\[\nb = 20% \\]\n\ntext';
+    expect(preprocessLaTeX(source)).toBe('$$\na = 50\\%\n$$\n\nB:\n\n$$\nb = 20\\%\n$$\n\ntext');
+    replaySized(source, 1);
+  });
+
+  test('a run of malformed displays and a list dedent keep each paragraph outside math', () => {
+    const list = '- A\n\n  $$\n  x=10% $$\n  Other\n\nAfter';
+    expect(preprocessLaTeX(list)).toBe('- A\n\n  $$\n  x=10\\%\n  $$\n  Other\n\nAfter');
+    replaySized(list, 1);
+    const bodies = ['x=1', 'y=2', 'z=3', 't=4'];
+    const source = bodies.map((body) => '$$\n' + body + '% $$\n\nResult').join('\n\n');
+    expect(preprocessLaTeX(source)).toBe(bodies.map((body) => '$$\n' + body + '\\%\n$$\n\nResult').join('\n\n'));
+    replaySized(source, 1);
+  });
+
   test('an indented marker does not hide a complete display directly below it', () => {
     const source = 'intro\n\n    $$\n$$\nx=1\n$$\n\nafter';
     expect(preprocessLaTeX(source)).toBe(source);
@@ -103,7 +180,7 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     const after = '\n\n    $code$\n\nMath $z$';
     expect(preprocessLaTeX(display + after)).toBe('$$' + body + '$$\n\n    $code$\n\nMath $$z$$');
     for (const nl of ['\n', '\r\n', '\r']) {
-      for (const expression of ['x < y', 'x<y', 'x<y + z', '0<a + b']) {
+      for (const expression of ['x < y', 'x<y', 'x<y + z', '0<a + b', 'a<b>c', '0<a x>y']) {
         const comparison = nl.repeat(2) + '    ' + expression + nl.repeat(2);
         expect(preprocessLaTeX('\\[' + comparison + '\\]')).toBe('$$' + comparison + '$$');
         replaySized('\\[' + comparison + '\\]', 1);
@@ -129,6 +206,16 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
       replaySized(input, 1);
       expect(preprocessLaTeX(input)).toContain('prose $$\\verb|x|$$');
     }
+  });
+
+  test('table context reaches verbatim math inside paired tags without changing prose', () => {
+    const cell = '<b><i>$\\verb|x|$</i></b>';
+    const prose = 'prose ' + cell;
+    const input = '| A |\n| --- |\n' + cell + '\n\n' + prose;
+    expect(preprocessLaTeX(input)).toBe(
+      '| A |\n| --- |\n<b><i>$$\\verb!x!$$</i></b>\n\nprose <b><i>$$\\verb|x|$$</i></b>'
+    );
+    replaySized(input, 1);
   });
 
   test('a table divider inside math cannot change later prose across a frozen cut', () => {
@@ -348,6 +435,14 @@ describe('createIncrementalLatexPreprocessor — failed-freeze backoff and blank
     expect(frozen).toBeGreaterThan(0);
   }
   const PARA = 'plain prose keeps flowing here with $x^2$ and \\(y\\) inline.\n\n';
+
+  test('a comment before a genuine closer allows later paragraphs to freeze', () => {
+    for (const gap of ['\n\n', '\nprose one\n\n']) {
+      const source = '$$\na % $$\n$$' + gap + PARA.repeat(30);
+      const { frozen } = replayCounting(source, 64);
+      expect(frozen).toBeGreaterThan(source.length / 2);
+    }
+  });
 
   test('a permanent hazard early in the document: byte-equal, and attempts stay logarithmic', () => {
     // An unclosed `\[` stays convertible for as long as the stream runs (its

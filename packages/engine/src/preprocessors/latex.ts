@@ -145,10 +145,18 @@ function htmlTagAt(content: string, i: number): RegExpExecArray | null {
   return match && !crossesBlankLine(content, i, HTML_TAG_REGEX.lastIndex) ? match : null;
 }
 
+function opensLiteralTag(match: RegExpExecArray): boolean {
+  return match[0][1] !== '/' && !match[0].endsWith('/>') && LITERAL_CONTENT_TAGS.has(match[1].toLowerCase());
+}
+
 function hasDisplayBoundary(content: string, start: number, end: number): boolean {
   for (let i = start; i < end; i++) {
-    if (content[i] === '`' || content.startsWith('~~~', i) || (content[i] === '<' && htmlTagAt(content, i)))
-      return true;
+    if (content[i] === '`' || content.startsWith('~~~', i)) return true;
+    if (content[i] === '<') {
+      // Single-line inline tags stay in this run, including the <b> in a<b>c.
+      const tag = htmlTagAt(content, i);
+      if (tag && (opensLiteralTag(tag) || hasLineEnding(tag[0]))) return true;
+    }
   }
   return false;
 }
@@ -427,8 +435,7 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
         // For literal-content tags (code/pre/math/...), protect the paired
         // <tag>...</tag> region so inner `$` never enters LaTeX processing.
         const tagName = tagMatch[1].toLowerCase();
-        const isOpeningPairedTag =
-          content[i + 1] !== '/' && !tagMatch[0].endsWith('/>') && LITERAL_CONTENT_TAGS.has(tagName);
+        const isOpeningPairedTag = opensLiteralTag(tagMatch);
         if (isOpeningPairedTag) {
           const closeRegex = LITERAL_CONTENT_CLOSE_REGEX[tagName];
           closeRegex.lastIndex = endIndex;
@@ -732,11 +739,15 @@ function findSquareCloser(text: string, bodyStart: number): number {
  * for the openers after the terminator.
  *
  * @param text Input string containing LaTeX expressions
+ * @param flow Preserve explicit delimiter direction for the Markdown flow scan.
  * @returns String with LaTeX bracket delimiters converted to dollar sign delimiters
  * @modified from https://github.com/lobehub/lobe-ui/blob/master/src/hooks/useMarkdown/latex.ts
  * @internal exported for tests only (module path — not on the package barrel).
  */
-export function convertLatexDelimiters(text: string): string {
+export function convertLatexDelimiters(
+  text: string,
+  flow?: { brackets: Map<number, 'open' | 'close'>; runStartsAtLineStart: boolean }
+): string {
   const n = text.length;
   let out = '';
   let last = 0;
@@ -759,7 +770,19 @@ export function convertLatexDelimiters(text: string): string {
         if (e === -1) {
           squareDead = true;
         } else {
-          out += `${text.slice(last, i)}$$${text.slice(i + 2, e)}$$`;
+          let body = text.slice(i + 2, e);
+          if (flow) {
+            flow.brackets.set(out.length + i - last, 'open');
+            // remark-math reads text on the opening fence as metadata.
+            // Only a line-start multiline display needs its own body line.
+            const nl = /\r\n?|\n/.exec(body);
+            if (nl && !restOfLineIsBlank(body, 0) && restOfLineIsBlank(text, e + 2)) {
+              const indent = flowIndent(text, i, flow.runStartsAtLineStart);
+              if (indent >= 0) body = nl[0] + ' '.repeat(indent) + body;
+            }
+          }
+          out += `${text.slice(last, i)}$$${body}$$`;
+          flow?.brackets.set(out.length - 2, 'close');
           last = e + 2;
           i = text.indexOf('\\', e + 2);
           continue;
@@ -979,24 +1002,28 @@ interface FenceRepair {
 
 interface FenceRecovery {
   repairs: FenceRepair[];
-  alternate?: { index: number; marker: number; repair: FenceRepair };
+  brackets?: ReadonlyMap<number, 'open' | 'close'> | undefined;
+  alternate?: { index: number; marker: number; repair: FenceRepair; adjacent: boolean; comment: boolean };
+  /** One alternative scan takes misplaced closers as soon as it sees them. */
+  replayFrom?: number;
 }
 
-// Only reconsider the original pairing if it left an unmatched opener.
-// The proposed second display needs its own body and a closing line,
-// even when its opener immediately follows the misplaced fence.
-function startsSeparateDisplay(text: string, marker: number): boolean {
-  const lines = /([^\r\n]*)(?:\r\n?|\n|$)/y;
-  lines.lastIndex = marker + 2;
-  lines.exec(text);
-  let hasBody = false;
-  while (lines.lastIndex < text.length) {
-    const line = lines.exec(text)![1];
-    if (/^ {0,3}\$\$[ \t]*$/.test(line)) return hasBody;
-    if (!hasBody && !line.trim()) return false;
-    hasBody = true;
+// Brackets have an explicit direction. For bare dollars, a continuing
+// formula followed by a paragraph break is stronger evidence of a real
+// closer than an unmatched display later in the stream. Keep looking for
+// separate displays when the earlier marker already ended a paragraph.
+function rememberPossibleOpener(text: string, marker: number, repair: FenceRepair, recovery: FenceRecovery): void {
+  if (recovery.alternate || recovery.replayFrom !== undefined) return;
+  const bracket = recovery.brackets?.get(marker);
+  if (bracket === 'close') return;
+  const gap = text.slice(repair.end + 2, marker);
+  const adjacent = !bracket && /^[ \t]*(?:\r\n?|\n)[ \t]*$/.test(gap);
+  const comment = text[repair.start] === '%' && !/\d/.test(text[repair.start - 1]);
+  if (!bracket && (comment || !adjacent) && !crossesBlankLine(gap, 0, gap.length)) {
+    const next = text.indexOf('$$', marker + 2);
+    if (crossesBlankLine(text, marker + 2, next === -1 ? text.length : next)) return;
   }
-  return false;
+  recovery.alternate = { index: recovery.repairs.length, marker, repair, adjacent, comment };
 }
 
 // remark-math requires a closing flow fence on its own line. Use the
@@ -1005,6 +1032,14 @@ function closingLine(text: string, open: UnclosedDelimiter): string {
   const nl = /\r\n?|\n/g;
   nl.lastIndex = open.start;
   return nl.exec(text)![0] + ' '.repeat(open.indent);
+}
+
+// Later indented openers must see the newly inserted top-level closing
+// line during this scan too. Otherwise an expression like "+ 2 $$" looks
+// like a list marker until the repair is applied and the text is rescanned.
+function recordClosingLine(text: string, pos: number, containers: Map<number, ContainerVerdicts>): void {
+  while (pos > 0 && text[pos - 1] !== '\r' && text[pos - 1] !== '\n') pos--;
+  containers.set(pos, [0, 0, 0]);
 }
 
 /** Index of the next unescaped `$$` token on the same line at or after
@@ -1097,7 +1132,7 @@ function findUnclosedDelimiter(
   // Container verdicts by opener line start, so the walks of one scan
   // share their work (see `listContentIndent`).
   const containers = new Map<number, ContainerVerdicts>();
-  let i = 0;
+  let i = recovery?.replayFrom ?? 0;
   while (i < text.length) {
     const c = text[i];
     if (c === '$' && i + 1 < text.length && text[i + 1] === '$' && !isEscapedByBackslashRun(text, i)) {
@@ -1120,7 +1155,7 @@ function findUnclosedDelimiter(
             // unmatched fence. Even a convincing second display can be
             // a real closer followed by prose and a third display.
             if (recovery && open.fallback && indent !== -1 && restOfLineIsBlank(text, i + 2)) {
-              recovery.alternate = { index: recovery.repairs.length, marker: i, repair: open.fallback };
+              rememberPossibleOpener(text, i, open.fallback, recovery);
             }
             // Preserve multiline inline pairs whose opener has content.
             if (
@@ -1132,6 +1167,7 @@ function findUnclosedDelimiter(
               let start = i;
               while (text[start - 1] === ' ' || text[start - 1] === '\t') start--;
               recovery.repairs.push({ start, end: i, replacement: closingLine(text, open) });
+              if (open.indent === 0) recordClosingLine(text, i, containers);
             }
             blocks?.push({ start: open.start, end: i + 2, by: 'closer' });
             open = null;
@@ -1172,15 +1208,59 @@ function findUnclosedDelimiter(
       if ((c === '\n' || c === '\r') && open !== null) {
         if (open.kind === 'single' || (open.kind === 'inline' && isBlankLineAt(text, i))) open = null;
         else if (open.kind === 'flow' && open.indent > 0 && dedentEnds(text, i, open.indent)) {
+          // A later marker outside the list cannot supersede this closer.
+          if (open.fallback) recovery?.repairs.push(open.fallback);
           blocks?.push({ start: open.start, end: i, by: 'dedent' });
           open = null;
         } else pastOpenerLine = true;
       }
       i += 1;
     }
+    if (recovery?.replayFrom !== undefined && open?.fallback) {
+      recovery.repairs.push(open.fallback);
+      if (open.indent === 0) recordClosingLine(text, open.fallback.end, containers);
+      blocks?.push({ start: open.start, end: open.fallback.end + 2, by: 'closer' });
+      open = null;
+    }
   }
   if (open !== null && open.kind === 'flow') blocks?.push({ start: open.start, end: text.length, by: 'open' });
   return open;
+}
+
+// Compare the ordinary pairing with one alternate reading of the suffix.
+// The same scanner recognizes blank lines and successive misplaced fences.
+// Keep a real closer unless the ordinary reading leaves an unmatched flow
+// or the second display has a misplaced closer of its own.
+function reconsiderFencePairing(
+  text: string,
+  runStartsAtLineStart: boolean,
+  preceding: readonly string[],
+  repairs: FenceRepair[],
+  alternate: NonNullable<FenceRecovery['alternate']>,
+  pending: UnclosedDelimiter | null
+): void {
+  const { index, marker, repair } = alternate;
+  const replay: FenceRecovery = { repairs: [], replayFrom: marker };
+  const suffix: FlowBlockEnd[] = [];
+  const tail = findUnclosedDelimiter(text, 'double-only', runStartsAtLineStart, preceding, suffix, replay);
+  const first = suffix[0];
+  if (first?.by !== 'closer' || tail?.kind === 'flow') return;
+  const corrected = replay.repairs[0]?.end === first.end - 2;
+  if (!corrected && (pending?.kind !== 'flow' || pending.fallback)) return;
+  const body = text.slice(marker + 2, first.end - 2);
+  if (!body.trim()) return;
+  // Do not turn prose into math merely because a new display started
+  // after a paragraph. Keep adjacent malformed formulas recoverable.
+  if (
+    alternate.adjacent &&
+    pending?.start === first.end - 2 &&
+    (alternate.comment || crossesBlankLine(body, body.trimEnd().length, body.length))
+  )
+    return;
+
+  repairs.length = index;
+  repairs.push(repair);
+  for (const edit of replay.repairs) repairs.push(edit);
 }
 
 function escapeLatexPipesInUnclosed(text: string, unclosed: UnclosedDelimiter): string {
@@ -1344,15 +1424,15 @@ type ContainerVerdicts = [number, number, number];
 function walkToContainer(
   text: string,
   lineStart: number,
-  preceding: readonly string[],
-  cache: Map<number, ContainerVerdicts>
+  preceding: readonly string[] | null,
+  cache?: Map<number, ContainerVerdicts>
 ): ContainerVerdicts {
   const verdicts: ContainerVerdicts = [-1, -1, -1];
   const settle = (from: ContainerVerdicts): void => {
     for (let t = 0; t < 3; t++) if (verdicts[t] === -1) verdicts[t] = from[t];
   };
   const settled = (): boolean => verdicts[0] !== -1 && verdicts[1] !== -1 && verdicts[2] !== -1;
-  const chunks = preceding.length === 0 ? [text] : [...preceding, text];
+  const chunks = preceding?.length ? [...preceding, text] : [text];
   const last = chunks.length - 1;
   let ci = last;
   let pos = lineStart;
@@ -1372,10 +1452,10 @@ function walkToContainer(
       pos = 0;
       continue;
     }
-    const known = ci === last ? cache.get(j + 1) : undefined;
+    const known = ci === last ? cache?.get(j + 1) : undefined;
     if (known !== undefined) {
-      // A line an earlier opener started: its walk covered everything
-      // above, and the line itself is an indented `$$` line, no verdict.
+      // The walk already covered this opener or reached a repaired
+      // top-level closing line that rules out any earlier list marker.
       settle(known);
       return verdicts;
     }
@@ -1385,8 +1465,21 @@ function walkToContainer(
     pos = chunk[j] === '\n' && j > 0 && chunk[j - 1] === '\r' ? j - 1 : j;
   }
   if (line !== '') classifyLine(line, verdicts);
-  settle([0, 0, 0]);
+  // A null prefix means the caller is comparing two cuts in isolation.
+  // Leave unknowns unresolved so the verdict holds for any earlier list.
+  if (preceding !== null) settle([0, 0, 0]);
   return verdicts;
+}
+
+// A repair can turn a list-looking final line ("+ 2 $$") into a formula
+// followed by a closing fence. The tail reads the raw frozen prefix, while
+// the full scan sees the repaired lines. Freeze only when they agree for
+// every possible indent of the next opener. Never rescan the frozen text.
+function preservesListContext(source: string, out: string): boolean {
+  if (source === out || (!source.includes('$$') && !source.includes('\\['))) return true;
+  const raw = walkToContainer(source, source.length, null);
+  const repaired = walkToContainer(out, out.length, null);
+  return raw.every((indent, index) => indent === repaired[index]);
 }
 
 /** Apply one line above the opener to the pending `verdicts`; `true` when
@@ -1782,16 +1875,18 @@ function transformRun(
   let truncatedAtSeamStart = false;
   text = escapeMhchemCommands(text);
   text = escapeCurrencyDollarSigns(text);
-  text = convertLatexDelimiters(text);
+  const flow = text.includes('\\[')
+    ? { brackets: new Map<number, 'open' | 'close'>(), runStartsAtLineStart }
+    : undefined;
+  text = convertLatexDelimiters(text, flow);
   if (probe && RESIDUAL_OPEN_BRACKET_RE.test(text)) tailSensitive = true;
   const blocks: FlowBlockEnd[] = [];
   if (text.includes('$$')) {
-    const recovery: FenceRecovery = { repairs: [] };
+    const recovery: FenceRecovery = { repairs: [], brackets: flow?.brackets };
     const pending = findUnclosedDelimiter(text, 'double-only', runStartsAtLineStart, preceding, blocks, recovery);
     if (pending?.fallback) recovery.repairs.push(pending.fallback);
-    else if (pending?.kind === 'flow' && recovery.alternate) {
-      const { index, marker, repair } = recovery.alternate;
-      if (startsSeparateDisplay(text, marker)) recovery.repairs.splice(index, 0, repair);
+    if (recovery.alternate) {
+      reconsiderFencePairing(text, runStartsAtLineStart, preceding, recovery.repairs, recovery.alternate, pending);
     }
     if (recovery.alternate || pending?.fallback) tailSensitive = true;
     if (recovery.repairs.length) {
@@ -2089,22 +2184,25 @@ interface EmittedRun {
  *  A scope's inner text is its own run: chain with probes off (its closer is
  *  present, so later appends cannot change its bytes), mid-line origin,
  *  restored, and wrapped by its tags into ONE atom of the enclosing run. */
-function emitRun(nodes: readonly RunNode[], mask: string): EmittedRun | null {
+function emitRun(nodes: readonly RunNode[], mask: string, deferred?: string[]): EmittedRun | null {
   let text = '';
   const atoms: string[] = [];
   for (const node of nodes) {
     if (node.type === 'text') {
       text += node.text;
     } else if (node.type === 'atom') {
-      atoms.push(node.text);
+      deferred?.push(node.text);
+      atoms.push(deferred ? mask : node.text);
       text += mask;
     } else {
-      const inner = emitRun(node.children, mask);
+      deferred?.push(node.open);
+      const inner = emitRun(node.children, mask, deferred);
       if (inner === null) return null;
       const transformed = transformRun(inner.text, false, false, false, []);
       const restored = restore(transformed.out, inner.atoms, mask);
       if (restored === null) return null;
-      atoms.push(node.open + restored + node.close);
+      deferred?.push(node.close);
+      atoms.push(deferred ? mask + restored + mask : node.open + restored + node.close);
       text += mask;
     }
   }
@@ -2164,7 +2262,14 @@ function processSliceDefault(
     // Only a run that starts at offset 0 can raise the seam flag (a slice
     // starting with a hard boundary never could, and still cannot).
     const seamEligible = runStart === 0;
-    const emitted = emitRun(buildRunTree(runSegments), mask);
+    // A paired HTML scope is processed in isolation. When a verbatim
+    // pipe is present, keep leaf masks in source order until the scopes
+    // are reassembled and the whole table row is visible. Tags themselves
+    // stay masked so dollars in attributes never participate in pairing.
+    const deferred: string[] | undefined = runSegments.some((s) => s.kind === 'verb' && s.text.includes('|'))
+      ? []
+      : undefined;
+    const emitted = emitRun(buildRunTree(runSegments), mask, deferred);
     if (emitted === null) {
       reportRestoreViolation();
       return { ...processSliceLegacy(slice, probe, precedingText, segments), degradedReason: 'restore-invariant' };
@@ -2173,7 +2278,8 @@ function processSliceDefault(
       precedingText,
       slice.slice(0, runStart),
     ]);
-    const restored = restore(r.out, emitted.atoms, mask, tableContext);
+    let restored = restore(r.out, emitted.atoms, mask);
+    if (deferred && restored !== null) restored = restore(restored, deferred, mask, tableContext);
     if (restored === null) {
       reportRestoreViolation();
       return { ...processSliceLegacy(slice, probe, precedingText, segments), degradedReason: 'restore-invariant' };
@@ -2445,7 +2551,8 @@ export function createIncrementalLatexPreprocessor(options?: {
       };
       const cut = findRawSafeCut(active, source.slice(0, frozenSrcEnd), indentCache);
       if (cut > 0) {
-        const candidate = processSlice(active.slice(0, cut), {
+        const prefix = active.slice(0, cut);
+        const candidate = processSlice(prefix, {
           probe: true,
           mask,
           indentCache,
@@ -2458,7 +2565,7 @@ export function createIncrementalLatexPreprocessor(options?: {
           onAttempt?.({ activeLength, frozenBytes: 0 });
           return degrade(source, candidate.degradedReason);
         }
-        if (candidate.quiescent) freeze(cut, candidate);
+        if (candidate.quiescent && preservesListContext(prefix, candidate.out)) freeze(cut, candidate);
       }
       // A shorter fallback cut (largest cut before the first non-quiescent
       // segment) was designed and rejected: quiescence is segment-granular

@@ -1909,6 +1909,31 @@ describe('preprocessLaTeX — currency after a number or a currency code', () =>
     expect(result.text).toMatch(/Result[\s\S]*Outside\s*End/);
   });
 
+  test.each([
+    ['r=50% $$', 'r=50\\%'],
+    ['y=2\n    $$', 'y=2'],
+    ['y=2 $$', 'y=2'],
+  ])('successive recoverable displays retain both bodies when the second ends with %s', (body, expected) => {
+    const result = pipeline('$$\nx=1% $$\n\nResult\n\n$$\n' + body + '\n\nOutside\n\n## End');
+    expect(result.math).toEqual(['x=1\\%', expected]);
+    expect(result.text).toMatch(/Result[\s\S]*Outside\s*End/);
+  });
+
+  test.each(['\\[x = 1\n+ 2\\]', '\\[x = 1\n+ 2\n\\]'])(
+    'a multiline bracket display keeps the first line of %s',
+    (display) => {
+      const result = pipeline(display + '\n\nafter');
+      expect(result.math).toEqual(['x = 1\n+ 2']);
+      expect(result.text).toContain('after');
+    }
+  );
+
+  test('GFM splits cells only after verbatim math in a nested scope is protected', () => {
+    const row = pipeline('| A | B |\n| --- | --- |\n| <b>$\\verb|x|$</b> | TailCell |');
+    expect(row.math).toEqual(['\\verb!x!']);
+    expect(row.text).toContain('TailCell');
+  });
+
   test('single-column GFM tables preserve the entire verbatim atom including empty text', () => {
     const header = '| A |\n| --- |\n';
     expect(pipeline(header + '$\\verb|x|$').math).toEqual(['\\verb!x!']);
