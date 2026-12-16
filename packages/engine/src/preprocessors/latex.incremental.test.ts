@@ -198,6 +198,14 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     replaySized(display + after, 1);
   });
 
+  test('a stray inline display marker cannot hide subsequent table math from pipe escaping', () => {
+    const prefix = 'The plan costs $$100 per month.\n\n| item | value |\n|---|---|\n| abs | ';
+    const tail = ' |\n\n$$\ny=1\n$$';
+    const source = prefix + '$|x|$' + tail;
+    expect(preprocessLaTeX(source)).toBe(prefix + '$$\\vert{}x\\vert{}$$' + tail);
+    replaySized(source, 1);
+  });
+
   test('single-column table cells with optional separators keep their verbatim math', () => {
     const head = '| A |\n| --- |\n';
     for (const row of ['$\\verb|x|$', '$\\verb!x|y!$', '| $\\verb||$ |', '| $\\verb|ab!cd|_2$ |']) {

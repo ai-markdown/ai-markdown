@@ -915,20 +915,24 @@ function escapeLatexPipes(text: string, runStartsAtLineStart: boolean, blocks: r
 }
 
 /** The lazy-pair pass over `text[from, to)` — the gap between two flow
- *  blocks: inline `$…$` pairs and mid-line `$$…$$` pairs. A pair never
- *  reaches into a block: the scan closes an inline `$$` at the next `$$`
- *  whatever its column, so a line-start `$$` a pair could reach is not a
- *  block opener to the scan either. */
+ *  blocks: inline `$…$` pairs and mid-line `$$…$$` pairs. */
 function escapeLatexPairs(text: string, from: number, to: number, runStartsAtLineStart: boolean): string {
   if (from >= to) return '';
   let out = '';
   let last = from;
   LATEX_BLOCK_REGEX.lastIndex = from;
   let m: RegExpExecArray | null;
-  while ((m = LATEX_BLOCK_REGEX.exec(text)) !== null && m.index + m[0].length <= to) {
+  while ((m = LATEX_BLOCK_REGEX.exec(text)) !== null && m.index < to) {
     const match = m[0];
     const display = m[1];
     const inline = m[2];
+    if (m.index + match.length > to) {
+      // A stray opener can pair across a blank line with the next flow
+      // fence. Resume inside that match so intervening math still gets
+      // its pipes escaped, just as it does before the fence arrives.
+      LATEX_BLOCK_REGEX.lastIndex = m.index + (display === undefined ? 1 : 2);
+      continue;
+    }
     if (display !== undefined) {
       const bodyStart = m.index + 2;
       const bodyEnd = m.index + match.length - 2;
