@@ -35,15 +35,12 @@ import remarkBreaks from 'remark-breaks';
 import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
 import remarkCjkFriendlyGfmStrikethrough from 'remark-cjk-friendly-gfm-strikethrough/parseOnly';
 import remarkEmoji from 'remark-emoji';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
-import { remarkDefinitionList, defListHastHandlers } from 'remark-definition-list';
-import { remarkMark as remarkMarkHighlight } from '@ai-markdown/remark-mark-highlight';
+import { defListHastHandlers } from 'remark-definition-list';
+import { buildRemarkSyntax } from './remarkSyntax';
 import remarkSqueezeParagraphs from 'remark-squeeze-paragraphs';
 import remarkPangu from 'remark-pangu';
 import remarkStripComments from './remarkStripComments';
 import remarkCjkQuotes from './remarkCjkQuotes';
-import remarkCjkAutolinkBoundary from './remarkCjkAutolinkBoundary';
 import remarkSmartypants from './remarkSmartypants';
 
 import type { PipelineOptions as MarkdownOptions } from './markdown';
@@ -61,13 +58,9 @@ export type RemarkRehypeOptions = NonNullable<MarkdownOptions['remarkRehypeOptio
  * Per-stage chain tables: sealed plugin name → unified plugin, in CANONICAL
  * chain order. The tables (not the caller's array order) fix each plugin's
  * splice position — required for the produced-chain byte-equivalence
- * guarantee to be checkable. The heavy unified imports stay in THIS module
+ * guarantee to be checkable. The heavy unified imports stay in the renderer
  * so the `/plugins` subpath catalog remains a lightweight descriptor set.
  */
-const EXTRA_SYNTAX_CHAIN: ReadonlyArray<readonly [AIMarkdownEnginePluginName, RemarkPlugins[number]]> = [
-  ['highlight', remarkMarkHighlight as RemarkPlugins[number]],
-  ['definitionList', remarkDefinitionList as RemarkPlugins[number]],
-];
 // The `smartypants` plugin is two transformers. SmartyPants decides whether
 // a straight quote opens or closes by the token before it, and a CJK
 // character is a word to it, so in `中文"引号"中文` both quotes closed.
@@ -91,21 +84,7 @@ const DISPLAY_OPTIMIZE_CHAIN: ReadonlyArray<readonly [AIMarkdownEnginePluginName
 export function buildCoreRemarkPlugins(enginePlugins: readonly AIMarkdownEnginePlugin[]): RemarkPlugins {
   const selected = new Set<string>(enginePlugins.map((plugin) => plugin.name));
   return [
-    // --- Core plugins (always active) ---
-    remarkGfm,
-    [
-      remarkMath,
-      {
-        // Disable single-dollar inline math to avoid conflicts with currency
-        // signs and other dollar usages; the preprocessor converts $...$ to $$...$$.
-        singleDollarTextMath: false,
-      },
-    ],
-    // End bare URLs at fullwidth punctuation. First among the transformers:
-    // the text it returns to the paragraph is then treated like any other.
-    remarkCjkAutolinkBoundary,
-    // --- Selectable extra syntax plugins (canonical table order) ---
-    ...EXTRA_SYNTAX_CHAIN.filter(([name]) => selected.has(name)).map(([, plugin]) => plugin),
+    ...buildRemarkSyntax(selected),
     // --- Formatting & normalization ---
     remarkBreaks,
     remarkEmoji,

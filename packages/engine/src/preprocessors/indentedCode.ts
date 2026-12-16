@@ -1,13 +1,47 @@
 import { parse, preprocess } from 'micromark';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
 import { unified } from 'unified';
+import { buildRemarkSyntax } from '../components/remarkSyntax';
+import { defaultEnginePlugins } from '../plugins/catalog';
+import type { AIMarkdownEnginePlugin } from '../plugins/defs';
 
 // Loose prefilter, not a Markdown recognizer. A tab can supply up to four
 // columns. A blank continuation after a frozen code line also qualifies.
 // Indentation can follow a container marker or definition.
 const possibleIndent = /(?:^|[\r\n>+*.):-])(?: {4}| {0,3}\t)/;
-const syntax = unified().use(remarkGfm).use(remarkMath, { singleDollarTextMath: false });
+
+// A document/flow tokenizer is expensive to retain for each past message.
+// For simple, line-local dollar math, indent classification cannot change
+// the result unless a possible code line itself contains syntax or ends
+// in whitespace (a later truncated display can trim back to that boundary).
+// Fall back to the full grammar for cross-line constructs, container fences
+// and inline code. Only column-zero fences are unambiguous here.
+export function needsIndentScan(slice: string, start: number, cache?: IndentCache): boolean {
+  if (!possibleIndent.test(slice)) return false;
+  // A long open fence can keep the active slice growing for many frames.
+  // A completed line stays simple on append. Recheck the partial line.
+  const checked = cache?.simple?.start === start ? cache.simple.end : 0;
+  if (checked >= slice.length) return false;
+  const text = slice.slice(checked);
+  if (/[\\<|]|\$\$|\r(?!\n)/.test(text)) return true;
+  for (const { 0: line, index } of text.matchAll(/[^\r\n]+/g)) {
+    if (/[`~]/.test(line) && !/^(?:`{3,}|~{3,})[^`~]*$/.test(line)) return true;
+    if (possibleIndent.test(line) && (/[$`~]/.test(line) || (index + line.length < text.length && /\s$/.test(line))))
+      return true;
+  }
+  if (cache) cache.simple = { start, end: checked + text.lastIndexOf('\n') + 1 };
+  return false;
+}
+
+// Only definition lists change container offsets. Reuse the frozen syntax
+// across streams, but never share a document tokenizer between them.
+const plain = unified().use(buildRemarkSyntax(new Set()));
+const definitions = unified().use(buildRemarkSyntax(new Set(['definitionList'])));
+
+export function createIndentCache(
+  enginePlugins: readonly AIMarkdownEnginePlugin[] = defaultEnginePlugins
+): IndentCache {
+  return { definitions: enginePlugins.some((plugin) => plugin.name === 'definitionList') };
+}
 
 interface Range {
   start: number;
@@ -16,7 +50,9 @@ interface Range {
 
 /** A single append lineage. The caller resets it on edits and rewinds. */
 export interface IndentCache {
+  readonly definitions: boolean;
   parsed?: ReturnType<typeof createScanner>;
+  simple?: { start: number; end: number };
 }
 
 /**
@@ -25,12 +61,13 @@ export interface IndentCache {
  * once. The LaTeX freeze point is allowed inside a list or a code block,
  * so all positions and parser state stay relative to the original source.
  */
-function createScanner() {
+function createScanner(withDefinitions: boolean) {
+  const syntax = withDefinitions ? definitions : plain;
   const extensions = syntax.freeze().data('micromarkExtensions');
   const parser = parse({ extensions });
   const doc = parser.document();
   const blocks: Range[] = [];
-  let flow: typeof doc | undefined;
+  let preview: typeof doc | undefined;
   let delivered: ReturnType<typeof doc.now> | undefined;
   let position = 0;
   let columns = 0;
@@ -59,16 +96,29 @@ function createScanner() {
     if (!event || event[1].type !== 'chunkFlow' || (!complete && event[0] !== 'enter')) return;
     const token = event[1];
     const start = token.start.offset;
-    // The document tokenizer forwards only finished lines. Follow its
-    // container boundaries with a flow tokenizer of our own so incomplete
-    // lines can be classified without closing or modifying the document.
     const ink = start < end && /[^ \t]/.test(source.slice(start, end));
     if (!complete && !ink) return;
-    if (!flow || (!token.previous && !delivered)) flow = parser.flow(token.start);
-    const to = complete ? token.end : doc.now();
-    flow.defineSkip(token.start);
-    flow.write(doc.sliceStream({ start: delivered ?? token.start, end: to }));
-    delivered = complete ? undefined : to;
+    // micromark already tokenized completed lines. Read its flow without
+    // modifying it. Only an unfinished line needs a speculative tokenizer.
+    // On the first preview in a container, seed it from preceding chunks
+    // once, then feed just new bytes until the document starts a new flow.
+    if (!token.previous && !delivered) preview = undefined;
+    let flow = token._tokenizer;
+    if (!complete || preview || !flow) {
+      if (!preview) {
+        const prior = [];
+        for (let t = token.previous; t; t = t.previous) prior.push(t);
+        preview = parser.flow(prior.at(-1)?.start ?? token.start);
+        for (const chunk of prior.reverse()) {
+          preview.defineSkip(chunk.start);
+          preview.write(doc.sliceStream(chunk));
+        }
+      }
+      preview.defineSkip(token.start);
+      preview.write(doc.sliceStream({ start: delivered ?? token.start, end: complete ? token.end : doc.now() }));
+      delivered = complete ? undefined : doc.now();
+      flow = preview;
+    }
     // A lazy continuation can close its previous container and start
     // and finish an indented block all on this line. Look for an actual
     // codeIndented token as well as a still-open construct.
@@ -127,8 +177,8 @@ function createScanner() {
 export function indentedCodeRanges(slice: string, preceding: string, cache?: IndentCache) {
   if (!possibleIndent.test(slice)) return;
 
-  const scanner = cache?.parsed ?? createScanner();
-  if (cache) cache.parsed = scanner;
+  const state = cache ?? createIndentCache();
+  const scanner = (state.parsed ??= createScanner(state.definitions));
   if (scanner.position < preceding.length + slice.length) scanner.advance(preceding + slice);
 
   const ranges: Range[] = [];

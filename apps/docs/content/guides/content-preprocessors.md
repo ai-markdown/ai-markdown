@@ -42,9 +42,13 @@ Inline math is line-local. A single `$` that is still unpaired when its line end
 
 Unclosed display-math truncation is based on the source grammar, not the `streaming` prop: preprocessing does not receive that flag. It can therefore affect an incomplete static document too. Since the line-start fixes, a doubled dollar in the middle of a prose line is not treated as an opening display block merely because it is unpaired. Such a mid-line `$$` is also bounded by its paragraph, as in remark-math: if the paragraph ends (a blank line) before a closing `$$` arrives, it is literal text and does not pair with the opener of a later display block, so `It costs $$100 per month.` followed by a real `$$ … $$` block no longer truncates that block. Only a line-start `$$` runs on across blank lines, and only such a block, still open at the end of the input, is truncated.
 
+If a display has no valid closer and a new paragraph follows a blank line, the preprocessor can recover two misplaced fences. It removes excess indentation from a standalone `$$` or moves the `$$` in a trailing `% $$` to its own line. A percent sign immediately after a digit displays literally, as in `r = 50% $$`. If a valid closer arrives later, the original formula and its TeX comments take precedence.
+
+Paired `\[` and `\]` on their own lines can enclose blank lines and indented math. In a table formula, `\verb|x|` keeps the literal `x` in one cell.
+
 Inside a display formula, the `$$` in `\verb+$$+` is literal. A line containing `$$` in a Markdown indented code block is also code. The formula, following text and code block are preserved when a streamed message is opened again.
 
-Each mounted React or Vue renderer owns an incremental LaTeX preprocessor. Appending indented lines reuses Markdown block parsing state. Replacing earlier text resets the state. The result must match `preprocessLaTeX` on the same complete input. Your functions still receive the entire normalized string on every content change, so each full-string pass still has a cost.
+Each mounted React or Vue renderer owns an incremental LaTeX preprocessor. Appending indented lines reuses Markdown block parsing state. Replacing earlier text or changing `enginePlugins` resets the state. The result must match `preprocessLaTeX(text, { enginePlugins })` on the same complete input. Both paths enable definition lists by default, so an indented line inside a definition can still contain a formula. Your functions still receive the entire normalized string on every content change, so each full-string pass still has a cost.
 
 Both adapters skip preprocessing for empty input. Render an empty-message placeholder in the application.
 

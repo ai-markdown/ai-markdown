@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { gfmStrikethroughToMarkdown } from 'mdast-util-gfm-strikethrough';
 import { defaultHandlers, toMarkdown, type Options } from 'mdast-util-to-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -25,6 +26,30 @@ function roundTrip(md: ReturnType<typeof processor>, source: string) {
 }
 
 describe('mark serialization', () => {
+  test.each([
+    '**==_~~z~~*中==b==*_==**',
+    '_==*a ~~b~~*==_',
+    '~~_==*a*==_~~',
+    '~~*==*_「重点」_*==*~~',
+    '[~~*_==*_x_*==_*~~](/)',
+  ])('preserves marks and attention inside and around GFM strikethrough in %s', (source) => {
+    // 2.0.0 called the handler directly. 2.0.1 also exposes attention.
+    // Exercise both paths even if the host deduplicates the two versions.
+    const handler = gfmStrikethroughToMarkdown().handlers!.delete!;
+    for (const del of [handler, handler.bind(null)]) {
+      const md = unified()
+        .use(remarkParse)
+        .use(remarkGfm)
+        .use(remarkMarkHighlight)
+        .use(remarkStringify, { handlers: { delete: del } });
+      roundTrip(md, source);
+    }
+  });
+
+  test('preserves nested emphasis inside a highlighted link label', () => {
+    roundTrip(processor(), '[*==_*「重点」*_==*](/)');
+  });
+
   test.each([
     ['_==*x*==_', '*==_x_==*'],
     ['_==*a* = b==_', '*==_a_ \\= b==*'],
@@ -251,7 +276,9 @@ describe('mark serialization', () => {
     const md = processor({ handlers: { inlineCode } });
     roundTrip(md, '_==*a* `x=y`==_');
     expect(calls).toBe(1);
-    const ordinary = md.parse('==just text== and `a`\n\n*unrelated*');
+    const ordinary = md.parse(
+      '==just text== and `a`\n\n*unrelated*\n\nThis has **bold** and ==highlighted== in a normal paragraph. And *italic*.'
+    );
     const parser = md.parser!;
     let parses = 0;
     md.parser = (value, file) => {
@@ -260,6 +287,24 @@ describe('mark serialization', () => {
     };
     md.stringify(ordinary);
     expect(parses).toBe(0);
+  });
+
+  test('reuses validation parses only within one write of repeated nested spans', () => {
+    const md = processor();
+    const one = md.parse('_==*word*==_');
+    const many = md.parse('_==*word*==_\n\n'.repeat(32));
+    const parser = md.parser!;
+    let parses = 0;
+    md.parser = (value, file) => {
+      parses++;
+      return parser(value, file);
+    };
+    md.stringify(one);
+    const perWrite = parses;
+    expect(perWrite).toBeGreaterThan(0);
+    const output = md.stringify(many);
+    expect(parses).toBe(2 * perWrite);
+    expect(structure(md.parse(output))).toBe(structure(many));
   });
 
   test('resolves conflicts in editor trees without carrying a marker choice into the next span', () => {

@@ -4,6 +4,7 @@
 // installed parser recognizes as highlights participate in the check.
 // A previous ESM entry is optional. Any changed tree fails even without it.
 import { pathToFileURL } from 'node:url';
+import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
@@ -11,10 +12,15 @@ import { remarkMarkHighlight } from '../dist/index.js';
 
 const baseline = process.argv[2] ? (await import(pathToFileURL(process.argv[2]))).remarkMarkHighlight : undefined;
 if (process.argv[2] && typeof baseline !== 'function') throw new Error('Expected a remarkMarkHighlight export');
-const writers = [{}, { emphasis: '_' }, { strong: '_' }, { emphasis: '_', strong: '_' }].map((options) => {
-  const writer = (plugin) => unified().use(remarkParse).use(plugin).use(remarkStringify, options);
-  return { options, current: writer(remarkMarkHighlight), previous: baseline && writer(baseline) };
-});
+const preferences = [{}, { emphasis: '_' }, { strong: '_' }, { emphasis: '_', strong: '_' }];
+function createWriters(plugins) {
+  return preferences.map((options) => {
+    const writer = (plugin) => unified().use(remarkParse).use(plugins).use(plugin).use(remarkStringify, options);
+    return { options, current: writer(remarkMarkHighlight), previous: baseline && writer(baseline) };
+  });
+}
+const plain = createWriters([]);
+const gfm = createWriters([remarkGfm]);
 
 let seed = 20261215;
 function pick(values) {
@@ -48,7 +54,7 @@ const marks = (json) => json.match(/"type":"mark"/g)?.length ?? 0;
 const counts = { checked: 0, changed: 0, lostMark: 0 };
 const comparison = { previousChanged: 0, previousLostMark: 0, repaired: 0, regressions: 0 };
 
-function check(source, first = 0) {
+function check(source, first = 0, writers = plain) {
   const tree = writers[0].current.parse(source);
   const expected = structure(tree);
   if (!marks(expected)) return;
@@ -96,6 +102,28 @@ for (const outer of runs) {
           check(span(outer, '==' + span(first, left + last) + '=='));
         }
       }
+    }
+  }
+}
+
+// A label can pair attention differently from an isolated paragraph.
+// Exercise that boundary both inside and around GFM attention and cells.
+const mixed = ['*', '_', '**', '__', '*_', '_*'];
+const contexts = [
+  '#',
+  '[#](/)',
+  '[#][ref]\n\n[ref]: /',
+  '~~#~~',
+  '| # |\n| - |',
+  '| [#](/) |\n| - |',
+  '~~#~~ _==*a*==_',
+  '[~~#~~](/)',
+];
+for (const outer of mixed) {
+  for (const inner of mixed) {
+    for (const text of ['「重点」', 'a ~~b~~', '~~z~~*中==b==*', '~~z~~', '中', 'x']) {
+      const body = span(outer, '==' + span(inner, text) + '==');
+      for (const context of contexts) check(context.replace('#', body), 0, gfm);
     }
   }
 }

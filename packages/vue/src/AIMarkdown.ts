@@ -147,10 +147,10 @@ export const AIMarkdown = defineComponent({
       return stabilizePlugins(sanitizeEnginePlugins(isReactive(selected) ? [...selected] : selected));
     });
     const schema = computed(() => stabilizeSchema(props.sanitizeSchema ?? sanitizeSchema));
-    const latex = createIncrementalLatexPreprocessor();
+    const latex = computed(() => createIncrementalLatexPreprocessor({ enginePlugins: plugins.value }));
     const content = computed(() => {
       const source = props.content ?? '';
-      return source ? preprocessAIMDContent(source, props.contentPreprocessors ?? undefined, latex) : '';
+      return source ? preprocessAIMDContent(source, props.contentPreprocessors ?? undefined, latex.value) : '';
     });
     // The registry is a computed over the same `documentId` that drives
     // `clobberPrefix`, so both change in the same reactive step and no frame

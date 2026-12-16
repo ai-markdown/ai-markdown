@@ -52,6 +52,18 @@ function remember(
         record.attention = (node: PhrasingContent, context) => {
           const result = attention(node, context);
           const options = result.markers.join('');
+          // GFM can expose delete as a normal handler or as attention.
+          // In the latter case, keep its preferred delimiter fixed and
+          // search only emphasis/strong choices inside and around it.
+          const construct: string = result.construct;
+          if (
+            type === 'delete' &&
+            construct === 'strikethrough' &&
+            options === '~' &&
+            (result.sizes[0] === 2 || result.sizes[0] === 1)
+          ) {
+            spellings.set(node, '~'.repeat(result.sizes[0]));
+          }
           const size = type === 'strong' ? 2 : 1;
           if (
             result.construct === type &&
@@ -99,7 +111,12 @@ const characterBudget = 65536;
 
 // Try inner substitutions first. A long document with many independent
 // highlights should not cause exponential work.
-function spell(nodes: PhrasingContent[], spellings: Spellings, check: Check): string | undefined {
+function spell(
+  nodes: PhrasingContent[],
+  spellings: Spellings,
+  runs: ReadonlySet<PhrasingContent>,
+  check: Check
+): string | undefined {
   const parts: (string | number)[] = [];
   const markers: string[] = [];
   const literal = new Map<number, string>();
@@ -112,10 +129,10 @@ function spell(nodes: PhrasingContent[], spellings: Spellings, check: Check): st
   const groupOf: number[] = [];
   function compile(children: PhrasingContent[], path: string): void {
     for (const node of children) {
-      if (node.type === 'mark' || node.type === 'emphasis' || node.type === 'strong') {
+      if ('children' in node && (node.type === 'mark' || runs.has(node))) {
         const key = path + '/' + node.type;
-        const id = node.type === 'mark' ? '==' : markers.length;
-        if (node.type !== 'mark') {
+        const id = node.type === 'mark' ? '==' : node.type === 'delete' ? spellings.get(node)! : markers.length;
+        if (typeof id === 'number') {
           markers.push(spellings.get(node)!);
           if (!groups.has(key)) groups.set(key, groups.size);
           groupOf.push(groups.get(key)!);
@@ -170,10 +187,15 @@ function spell(nodes: PhrasingContent[], spellings: Spellings, check: Check): st
   }
 }
 
-// References need their definitions, and GFM unescapes code pipes only
-// in cells. Recreate that parser context without serializing the rest of
-// the document or replaying the original Markdown.
-function checker(children: PhrasingContent[], cell: boolean, parse: Parse): Check {
+// Link brackets and strikethrough delimiters affect which emphasis runs
+// pair. Recreate these boundaries even when a host handler serializes just
+// their children. GFM also unescapes code pipes only in table cells.
+interface PhrasingContext {
+  cell: boolean;
+  label: boolean;
+  strike: string;
+}
+function checker(children: PhrasingContent[], { cell, label, strike }: PhrasingContext, parse: Parse): Check {
   const definitions = new Set<string>();
   function collect(node: PhrasingContent): void {
     if ('identifier' in node) {
@@ -187,6 +209,8 @@ function checker(children: PhrasingContent[], cell: boolean, parse: Parse): Chec
   return (expected, value) => {
     let tree: Root;
     try {
+      if (strike) value = strike + value + strike;
+      if (label) value = '[' + value + '](/)';
       tree = parse((cell ? '| ' + value + ' |\n| - |' : value) + suffix);
     } catch {
       // An extension can reject a tentative spelling.
@@ -194,11 +218,44 @@ function checker(children: PhrasingContent[], cell: boolean, parse: Parse): Chec
     }
     const block = tree.children[0];
     if (tree.children.length !== 1 + definitions.size) return false;
-    if (!cell) return block.type === 'paragraph' && sameContent(expected, block.children);
-    if (block.type !== 'table' || block.children.length !== 1) return false;
-    const row = block.children[0];
-    return row.children.length === 1 && sameContent(expected, row.children[0].children);
+    let actual: PhrasingContent[];
+    if (cell) {
+      if (block.type !== 'table' || block.children.length !== 1 || block.children[0].children.length !== 1)
+        return false;
+      actual = block.children[0].children[0].children;
+    } else {
+      if (block.type !== 'paragraph') return false;
+      actual = block.children;
+    }
+    if (label) {
+      if (actual.length !== 1 || actual[0].type !== 'link') return false;
+      actual = actual[0].children;
+    }
+    if (strike) {
+      if (actual.length !== 1 || actual[0].type !== 'delete') return false;
+      actual = actual[0].children;
+    }
+    return sameContent(expected, actual);
   };
+}
+
+// A separator on either side and a word on the inside make each
+// delimiter exclusively opening or closing. No attention run can pair
+// across a highlight here. Keep the parser check for adjacent markers,
+// nesting, escaped punctuation, and constructs with their own context.
+function independentWords(children: PhrasingContent[]): boolean {
+  return children.every((node, index) => {
+    if (node.type === 'text') return !/[*_=\\\r\n]/.test(node.value);
+    if (node.type !== 'emphasis' && node.type !== 'strong' && node.type !== 'mark') return false;
+    const [body] = node.children;
+    if (node.children.length !== 1 || body.type !== 'text' || !/^[\p{L}\p{N}]+$/u.test(body.value)) return false;
+    const before = children[index - 1];
+    const after = children[index + 1];
+    return (
+      (!before || (before.type === 'text' && /\s$/.test(before.value))) &&
+      (!after || (after.type === 'text' && /^[\s.,;:!?]/.test(after.value)))
+    );
+  });
 }
 
 // CommonMark's writer does not know which punctuation micromark treats as
@@ -208,7 +265,7 @@ function serialize(parent: InlineParent, info: Info, state: State, write: Contai
   const children = parent.children as PhrasingContent[];
   const types = new Set<PhrasingContent['type']>();
   let highlighted = false;
-  const runs: PhrasingContent[] = [];
+  const runs = new Set<PhrasingContent>();
   function supported(node: PhrasingContent): boolean {
     switch (node.type) {
       case 'mark':
@@ -216,15 +273,18 @@ function serialize(parent: InlineParent, info: Info, state: State, write: Contai
         return node.children.every(supported);
       case 'emphasis':
       case 'strong':
-        if (!(state.handlers[node.type] as Handler).attention) return false;
+      case 'delete':
+        if (!(state.handlers[node.type] as Handler | undefined)?.attention) {
+          if (node.type === 'delete') break;
+          return false;
+        }
         types.add(node.type);
-        runs.push(node);
+        runs.add(node);
         return node.children.every(supported);
       case 'linkReference':
       case 'footnoteReference':
       case 'imageReference':
       case 'link':
-      case 'delete':
       case 'image':
       case 'break':
         break;
@@ -239,32 +299,37 @@ function serialize(parent: InlineParent, info: Info, state: State, write: Contai
     return true;
   }
   const render = () => write.call(state, parent, info);
-  if (!children.every(supported) || !highlighted || !runs.length) return render();
+  if (!children.every(supported) || !highlighted || !(types.has('emphasis') || types.has('strong'))) return render();
+  if (parent.type === 'paragraph' && independentWords(children)) return render();
   const spellings: Spellings = new Map();
   const ordinary = remember(types, state, spellings, render);
   // A custom attention handler can forbid one of the two markers.
-  if (runs.some((node) => !spellings.has(node))) return ordinary;
-  const cell = parent.type === 'tableCell';
-  const check = checker(children, cell, parse);
+  for (const node of runs) if (!spellings.has(node)) return ordinary;
+  const context = {
+    cell: parent.type === 'tableCell' || state.stack.includes('tableCell'),
+    label: state.stack.includes('label'),
+    strike: parent.type === 'delete' && (info.before === '~~' || info.before === '~') ? info.before : '',
+  };
+  const check = checker(children, context, parse);
   if (check(children, ordinary)) return ordinary;
 
   // Solve independent spans separately in long paragraphs. Keep the
   // intervening text verbatim and check the assembled result: punctuation
   // between spans can change which runs pair.
-  if (children.length > 1 && (runs.length > maxChoices || ordinary.length > shortSpan)) {
+  if (children.length > 1 && (runs.size > maxChoices || ordinary.length > shortSpan)) {
     let result = '';
     for (const child of children) {
       // Avoid reparsing every reference in the paragraph for every span.
       const fragment =
-        child.type === 'mark' || child.type === 'emphasis' || child.type === 'strong'
-          ? spell([child], spellings, checker([child], cell, parse))
+        child.type === 'mark' || runs.has(child)
+          ? spell([child], spellings, runs, checker([child], context, parse))
           : spellings.get(child);
       if (fragment === undefined) return ordinary;
       result += fragment;
     }
     return check(children, result) ? result : ordinary;
   }
-  return spell(children, spellings, check) ?? ordinary;
+  return spell(children, spellings, runs, check) ?? ordinary;
 }
 
 // Scope the hook to this invocation. The root also covers phrasing in
@@ -276,7 +341,20 @@ export function checkedHandlers(parse: Parse, mark: Handle) {
     (node, parent, state, info) => {
       if (parent || state.handlers.mark !== mark) return handle(node, parent, state, info);
       const write = state.containerPhrasing;
-      state.containerPhrasing = (container, context) => serialize(container, context, state, write, parse);
+      // Repeated cells or paragraphs can propose identical Markdown.
+      // Reuse only the parse within this write, never the verdict or a
+      // custom handler's output. Bound both count and input size.
+      const recent = new Map<string, Root>();
+      const parseOnce = (source: string) => {
+        if (source.length > shortSpan) return parse(source);
+        const cached = recent.get(source);
+        if (cached) return cached;
+        const tree = parse(source);
+        if (recent.size === 8) recent.delete(recent.keys().next().value!);
+        recent.set(source, tree);
+        return tree;
+      };
+      state.containerPhrasing = (container, context) => serialize(container, context, state, write, parseOnce);
       try {
         return handle(node, parent, state, info);
       } finally {

@@ -72,7 +72,9 @@ const handleViewSVGInNewWindow = (svgElement: SVGElement | null | undefined, isD
 // The source fallback uses Mantine's normalized display text, labels and
 // timeout. Its request ends when the source control leaves the screen.
 function SourceCopy({ code, generation }: { code: string; generation: number }) {
-  const options = useProps<Partial<CodeHighlightTabsProps>>(['CodeHighlight', 'CodeHighlightTabs'], {}, {});
+  // Mantine 9.0 and 9.1 only accept one component name per lookup.
+  const base = useProps<Partial<CodeHighlightTabsProps>>('CodeHighlight', {}, {});
+  const options = useProps<Partial<CodeHighlightTabsProps>>('CodeHighlightTabs', base, {});
   const { copyLabel = 'Copy', copiedLabel = 'Copied' } = options;
   // Mantine 9.0 has no normalizeCode export. Later releases can preserve
   // first-line indentation while still removing leading blank lines.

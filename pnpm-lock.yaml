@@ -877,6 +877,9 @@ importers:
       '@types/node':
         specifier: ^25.9.12
         version: 25.9.12
+      mdast-util-gfm-strikethrough:
+        specifier: 2.0.1
+        version: 2.0.1(supports-color@8.1.1)
       mdast-util-to-hast:
         specifier: ^13.2.2
         version: 13.2.2

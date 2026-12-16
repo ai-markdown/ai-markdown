@@ -1,7 +1,7 @@
 'use client';
 import type { OptionalInput } from '@ai-markdown/engine';
 import { useEffect } from 'react';
-import { useHighlight, useLoadLanguage } from '@mantine/code-highlight';
+import * as codeHighlight from '@mantine/code-highlight';
 import { useAIMarkdownTheme } from '@ai-markdown/react';
 import { extractCode, normalizeRenderers } from '@ai-markdown/core/components';
 import {
@@ -12,9 +12,15 @@ import {
 import type { MantineCodeBlockOptions } from '../defs';
 import MantineAIMPreCode from '../components/customized/PreCode';
 export type { MarkdownCodeBlockProps, CodeRendererInput } from '@ai-markdown/react/components/code/plain';
+// Mantine added on-demand language loading in 9.5.2. Resolve the optional
+// hook once so older ESM entry points load and hook order stays stable.
+const noop = () => {};
+const useLoadLanguage: typeof codeHighlight.useLoadLanguage =
+  Reflect.get(codeHighlight, 'useLoadLanguage') ?? (() => noop);
+
 /** Keeps the consumer provider's loading and reactive state in the source preview too. */
 function ProviderSource({ code, language }: { code: string; language: string }) {
-  const highlight = useHighlight();
+  const highlight = codeHighlight.useHighlight();
   const loadLanguage = useLoadLanguage();
   const { colorScheme } = useAIMarkdownTheme();
   useEffect(() => {

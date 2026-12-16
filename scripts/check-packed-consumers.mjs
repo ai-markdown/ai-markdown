@@ -77,6 +77,12 @@ for (const dir of packages) {
       assert(!version.startsWith('workspace:'), `${dir}: unpublished workspace specifier`);
     }
   }
+  if (!releaseTag && ['react', 'vue', 'engine'].includes(dir)) {
+    const licenses = execFileSync('tar', ['-xOf', join(out, file), 'package/dist/THIRD_PARTY_LICENSES.txt'], {
+      encoding: 'utf8',
+    });
+    assert(licenses.includes('lodash-es@'), dir + ': missing bundled lodash-es license');
+  }
   if (dir === 'engine') {
     hostKatex = Boolean(packed.dependencies['@ai-markdown/rehype-katex']);
     if (packages.includes('rehype-katex')) {
@@ -127,7 +133,8 @@ Object.assign(dependencies, {
 // The rich browser fixture uses default code blocks, whose Mermaid renderer
 // requires the optional peer. Plain consumer checks still omit it deliberately.
 if (browser) dependencies.mermaid = manifestFor('react').peerDependencies.mermaid;
-// Local checks use the exact installed host versions; registry checks need no workspace build.
+// Exercise the adapter's peer floor in Node and the installed Mantine
+// version in the browser. Registry checks use the tagged manifests.
 if (!releaseTag) {
   for (const [dir, names] of [
     ['react', ['react', 'react-dom']],
@@ -135,9 +142,10 @@ if (!releaseTag) {
     ['react-mantine', ['@mantine/core', '@mantine/hooks', '@mantine/code-highlight']],
   ])
     for (const name of names)
-      dependencies[name] = JSON.parse(
-        readFileSync(join(root, 'packages', dir, 'node_modules', name, 'package.json'), 'utf8')
-      ).version;
+      dependencies[name] =
+        dir === 'react-mantine' && !browser
+          ? '9.0.0'
+          : JSON.parse(readFileSync(join(root, 'packages', dir, 'node_modules', name, 'package.json'), 'utf8')).version;
 }
 writeFileSync(
   join(out, 'package.json'),
@@ -427,6 +435,18 @@ for (const format of ['esm', 'cjs']) {
   assert(vh.includes('graph TD;')); assert(vh.includes('Copy table')); assert(!vh.includes('<dialog'));
   const m = await load('@ai-markdown/react-mantine/components');
   const mantine = await load('@mantine/core');
+  if (${!releaseTag}) {
+    const Markdown = (await load('@ai-markdown/react-mantine')).default;
+    const source = defaults => renderToString(React.createElement(mantine.MantineProvider, {
+      theme: {components: {
+        CodeHighlight: { defaultProps: { copyLabel: 'Base' } },
+        CodeHighlightTabs: { defaultProps: defaults }
+      }}
+    }, React.createElement(Markdown, { content: markdown })));
+    assert(source({}).includes('aria-label="Base code"'));
+    assert(source({copyLabel: 'Tabs'}).includes('aria-label="Tabs code"'));
+    assert(!source({withCopyButton: false}).includes('aria-label="Base code"'));
+  }
   assert(renderToString(React.createElement(mantine.MantineProvider, {}, React.createElement(adapter.default, { content: markdown, customComponents: { pre: m.MarkdownCodeBlock, img: m.MarkdownImage, table: m.MarkdownTable } }))).includes('Copy table'));
 }
 for (const name of ${JSON.stringify(componentStylesheets)}) assert(require.resolve(name).endsWith('.css'));
@@ -572,12 +592,16 @@ console.log(`Packed ESM/CJS, development, SSR, CSS, plugin, TypeScript and Vue 3
 
 if (browser) {
   assert(hasComponents, 'Component browser verification requires component exports');
-  // The public packages through 3.10.0 did not track gallery reordering.
-  if (!releaseTag || manifestFor('react').version.localeCompare('3.10.0', undefined, { numeric: true }) > 0) {
+  // Gallery ordering and nested scroll tracking arrived in 3.11, independently
+  // of the earlier Vue component-map rename. Always test the working tree.
+  const legacyBrowser =
+    releaseTag && manifestFor('react').version.localeCompare('3.11.0', undefined, { numeric: true }) < 0;
+  if (!legacyBrowser) {
     const { checkImageGallery } = await import('./test-image-gallery.mjs');
     await checkImageGallery(out);
   }
   const browserArgs = [join(root, 'scripts/test-rich-components.mjs'), out];
+  if (legacyBrowser) browserArgs.push('--pre-3.11');
   if (vueComponentsProp === 'components') browserArgs.push('--legacy-vue-components');
   execFileSync(process.execPath, browserArgs, {
     cwd: root,

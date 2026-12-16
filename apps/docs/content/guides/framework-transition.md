@@ -124,6 +124,8 @@ Core owns pipeline sessions, phantom preparation, block planning, contribution f
 
 ## Cross-chunk references and SSR
 
+**Check footnote links when upgrading to `3.11.0`.** React and Vue reserve suffixes such as `-2` and `-3` for repeated references. When a label itself ends in `-N` (an integer of 2 or more without leading zeros), the generated ID encodes the final hyphen as `%2d`. For `[^note-2]` the definition ID now ends in `fn-note%2d2` instead of `fn-note-2`, and the reference ID ends in `fnref-note%2d2` instead of `fnref-note-2`. Update hand-written deep links, selectors and snapshots, keeping the document prefix. Markdown source and generated backlinks need no edits.
+
 Keep the existing logical `documentId`, stable chunk identity and document ordering when changing imports. `AIMarkdownDocuments` still scopes coordination. Registration and contribution publication occur in committed lifecycle work; parsing and planning must not publish. A discarded concurrent render cannot retain a permanently owned document scope.
 
 SSR does not run the registration effects and retains local footnote behavior. The host chooses one-shot parsing for server output; a later client frame must establish its own session and registration. Do not serialize a mutable registry or planner from one request into another. Stable v3 retains the React SSR behavior; Vue also supports server rendering and initial hydration before mounted coordination becomes active.
