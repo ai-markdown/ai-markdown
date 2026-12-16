@@ -298,6 +298,61 @@ describe('resource readiness across commits', () => {
     expect(session.read(frame).status).toBe('loading');
   });
 
+  describe.each(['AB', 'BA'])('same resource after preview, completion order %s', (order) => {
+    test.each([
+      ['resolve', 'resolve'],
+      ['resolve', 'reject'],
+      ['reject', 'resolve'],
+      ['reject', 'reject'],
+    ] as const)('suspended A %s, resumed B %s', async (a, b) => {
+      const A = Promise.withResolvers<void>();
+      const B = Promise.withResolvers<void>();
+      const prepare = vi.fn().mockReturnValueOnce(A.promise).mockReturnValueOnce(B.promise);
+      const highlight = vi.fn(({ code }) => ({ tokens: [{ text: code }] }));
+      const frame = input({ languageFormat: CodeLanguageFormat.Shiki, prepare, highlight });
+      const notify = vi.fn();
+      const session = createCodeHighlightSession(notify);
+      const loading = { language: 'tsx', status: 'loading' };
+      const error = new Error('B failed');
+      const settled =
+        b === 'resolve'
+          ? { language: 'tsx', status: 'ready', result: { tokens: [{ text: frame.code }] } }
+          : { language: 'tsx', status: 'error', error };
+
+      session.commit(frame);
+      await tick();
+      expect(prepare).toHaveBeenCalledTimes(1);
+      expect(session.read(frame)).toEqual(loading);
+      const preview = { ...frame, active: false };
+      session.commit(preview);
+      expect(session.read(preview)).toEqual({ language: 'tsx', status: 'plain' });
+      session.commit(frame);
+      await tick();
+      expect(prepare).toHaveBeenCalledTimes(2);
+      expect(prepare.mock.calls[1]).toEqual(prepare.mock.calls[0]);
+      expect(session.read(frame)).toEqual(loading);
+      expect(notify).not.toHaveBeenCalled();
+      expect(highlight).not.toHaveBeenCalled();
+
+      // Only B's settlement can publish a result, regardless of A's outcome.
+      let bSettled = false;
+      for (const task of order) {
+        if (task === 'A') {
+          if (a === 'resolve') A.resolve();
+          else A.reject(new Error('A failed'));
+        } else {
+          if (b === 'resolve') B.resolve();
+          else B.reject(error);
+          bSettled = true;
+        }
+        await tick();
+        expect(session.read(frame)).toEqual(bSettled ? settled : loading);
+        expect(notify).toHaveBeenCalledTimes(bSettled ? 1 : 0);
+        expect(highlight).toHaveBeenCalledTimes(bSettled && b === 'resolve' ? 1 : 0);
+      }
+    });
+  });
+
   test('a late failure from an evicted resource cannot replace a newer load for the same key', async () => {
     let ready = true;
     let rejectOld!: (error: Error) => void;
