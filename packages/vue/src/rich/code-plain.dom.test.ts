@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
+import { highlightPreviewTests } from '../../../../tests/rich/highlightPreview';
 import { createApp, defineComponent, h, nextTick, onMounted, ref, type App, type Component } from 'vue';
 import { AIMarkdown } from '../AIMarkdown';
 import { MarkdownCodeBlock, createMarkdownCodeBlock, CodeLanguageFormat } from './code-plain';
@@ -303,61 +304,24 @@ describe('shared highlighting adapters', () => {
     expect(container?.querySelector('code span')?.textContent).toContain('<Widget />');
     expect(container?.querySelector('Widget')).toBeNull();
   });
-  test.each(['before success', 'after failure'])(
-    'a suspended load resolving %s cannot publish after returning to source',
-    async (timing) => {
-      const old = Promise.withResolvers<void>();
-      const current = Promise.withResolvers<void>();
-      const prepare = vi.fn().mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise);
-      const Block = createMarkdownCodeBlock({
-        renderers: { tsx: () => h('output', 'preview') },
-        highlighter: {
-          languageFormat: CodeLanguageFormat.Shiki,
-          prepare,
-          highlight: ({ code }) => ({ tokens: [{ text: code, color: '#123456' }] }),
-        },
-      });
-      await mount(Block, false).render('```tsx\n<Widget />\n```');
-      const toggle = async () => {
-        container!.querySelector<HTMLButtonElement>('button[aria-pressed]')!.click();
+  highlightPreviewTests(async (prepare, markdown) => {
+    const Block = createMarkdownCodeBlock({
+      renderers: { tsx: () => h('output', 'preview') },
+      highlighter: {
+        languageFormat: CodeLanguageFormat.Shiki,
+        prepare,
+        highlight: ({ code }) => ({ tokens: [{ text: code, color: '#123456' }] }),
+      },
+    });
+    await mount(Block, false).render(markdown);
+    return {
+      container: container!,
+      async flush(action) {
+        action();
         await wait(0);
-      };
-      const checkSource = (status: 'loading' | 'ready' | 'error') => {
-        const code = container!.querySelector('code')!;
-        expect(code.dataset.highlightStatus).toBe(status);
-        expect(code.textContent?.trim()).toBe('<Widget />');
-        expect(code.querySelector('span')?.textContent?.trim()).toBe(status === 'ready' ? '<Widget />' : undefined);
-      };
-      expect(prepare).not.toHaveBeenCalled();
-      await toggle();
-      expect(prepare).toHaveBeenCalledTimes(1);
-      checkSource('loading');
-      await toggle();
-      expect(container!.querySelector('code')).toBeNull();
-      expect(container!.querySelector('output')?.textContent).toBe('preview');
-      await toggle();
-      expect(prepare).toHaveBeenCalledTimes(2);
-      expect(prepare.mock.calls[1]).toEqual(prepare.mock.calls[0]);
-      checkSource('loading');
-
-      if (timing === 'before success') {
-        old.resolve();
-        await wait(0);
-        checkSource('loading');
-        current.resolve();
-        await wait(0);
-        checkSource('ready');
-      } else {
-        current.reject(new Error('offline'));
-        await wait(0);
-        checkSource('error');
-        old.resolve();
-        await wait(0);
-        checkSource('error');
-      }
-      expect(prepare).toHaveBeenCalledTimes(2);
-    }
-  );
+      },
+    };
+  });
 
   test('async preparation renders latest source', async () => {
     const { CodeLanguageFormat } = await import('@ai-markdown/core/components');
