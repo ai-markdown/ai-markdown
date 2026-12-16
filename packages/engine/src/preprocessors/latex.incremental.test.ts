@@ -50,6 +50,52 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     expect(preprocessLaTeX(head + 'x % not a closer' + tail)).toBe('Intro');
   });
 
+  test.each(['\n', '\r\n', '\r'])('recovers display endings without consuming a later formula (%j)', (nl) => {
+    const head = 'Intro' + nl.repeat(2) + '$$' + nl;
+    for (const [body, normalized] of [
+      ['    x = 1' + nl + '    $$', '    x = 1' + nl + '$$'],
+      ['r = 100% $$', 'r = 100\\%' + nl + '$$'],
+      ['r = 100\\% $$', 'r = 100\\%' + nl + '$$'],
+      ['x=1$$', 'x=1' + nl + '$$'],
+    ]) {
+      for (const tail of [
+        '',
+        '\ntext',
+        '\n- item',
+        '\n| a | b |\n| - | - |',
+        '\n\nResult\n\n$$\ny=2\n$$\n\n## End',
+        '\nResult\n$$\ny=2\n$$\n## End',
+        '\n$$\ny=2\n$$\nAfter',
+        '\n\\[\ny=2\n\\]\nAfter',
+        '\n\n$$\ny=2\n\nz=3\n$$\n\n## End',
+        '\nResult\n\n\\[\ny=2\n\\]\n\n## End',
+      ]) {
+        const input = head + body + tail.replaceAll('\n', nl);
+        const expected = head + normalized + tail.replaceAll('\n', nl).replace(/\\[[\]]/g, () => '$$');
+        expect(preprocessLaTeX(input)).toBe(expected);
+        replaySized(input, 1);
+      }
+      // Only rejected markers are tentative. A mid-line closer the
+      // scanner already accepted is final once its line is complete.
+      if (body.includes('\\%') || body === 'x=1$$') continue;
+      const paired = head + body + '\n\ny\n$$\nResult\n\n$$\nz=3\n$$\n\nEnd'.replaceAll('\n', nl);
+      expect(preprocessLaTeX(paired)).toBe(paired);
+      replaySized(paired, 1);
+      for (const gap of [nl, nl + 'y' + nl, nl.repeat(2) + 'y' + nl.repeat(2)]) {
+        const late = head + body + gap + '$$' + nl.repeat(2) + 'End';
+        expect(preprocessLaTeX(late)).toBe(late);
+        replaySized(late, 1);
+      }
+    }
+    expect(preprocessLaTeX(head + 'r = 100% still typing')).toBe('Intro');
+  });
+
+  test('an indented marker does not hide a complete display directly below it', () => {
+    const source = 'intro\n\n    $$\n$$\nx=1\n$$\n\nafter';
+    expect(preprocessLaTeX(source)).toBe(source);
+    replaySized(source, 1);
+  });
+
   test('only a paired bracket display takes precedence over interior indentation', () => {
     const body = '\n\n    x = 1\n\n';
     const display = '\\[' + body + '\\]';
@@ -57,18 +103,38 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     const after = '\n\n    $code$\n\nMath $z$';
     expect(preprocessLaTeX(display + after)).toBe('$$' + body + '$$\n\n    $code$\n\nMath $$z$$');
     for (const nl of ['\n', '\r\n', '\r']) {
-      const comparison = nl.repeat(2) + '    x < y' + nl.repeat(2);
-      expect(preprocessLaTeX('\\[' + comparison + '\\]')).toBe('$$' + comparison + '$$');
+      for (const expression of ['x < y', 'x<y', 'x<y + z', '0<a + b']) {
+        const comparison = nl.repeat(2) + '    ' + expression + nl.repeat(2);
+        expect(preprocessLaTeX('\\[' + comparison + '\\]')).toBe('$$' + comparison + '$$');
+        replaySized('\\[' + comparison + '\\]', 1);
+      }
     }
     for (const literal of [
       code,
       '~~~\n' + display + '\n~~~',
       '\\[\n\n    $code$\n\n',
       '\\[\n\n    $code$\n\n~~~\n\\]\n~~~',
+      '\\[\n\n    $code$\n\n<code>\n\\]\n</code>',
     ]) {
       expect(preprocessLaTeX(literal)).toBe(literal);
     }
     replaySized(display + after, 1);
+  });
+
+  test('single-column table cells with optional separators keep their verbatim math', () => {
+    const head = '| A |\n| --- |\n';
+    for (const row of ['$\\verb|x|$', '$\\verb!x|y!$', '| $\\verb||$ |', '| $\\verb|ab!cd|_2$ |']) {
+      const input = head + 'first\n' + row + '\n\nprose $\\verb|x|$';
+      replaySized(head + '`code`\n' + row + '\n\nprose $\\verb|x|$', 1);
+      replaySized(input, 1);
+      expect(preprocessLaTeX(input)).toContain('prose $$\\verb|x|$$');
+    }
+  });
+
+  test('a table divider inside math cannot change later prose across a frozen cut', () => {
+    const input = '$$\n| A |\n| --- |\n$$\n$\\verb|x|$\n';
+    expect(preprocessLaTeX(input)).toContain('$$\\verb|x|$$');
+    replaySized(input, 1);
   });
 
   test('verbatim pipes in table math stay local to the row across appends', () => {

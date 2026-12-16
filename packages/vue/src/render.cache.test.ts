@@ -97,6 +97,34 @@ describe('default Vue render cache', () => {
     }
   );
 
+  test('repeated span styles keep their source and independent normalized props across blocks', async () => {
+    const render = createTreeRenderer();
+    const raw = 'margin-right:0.4em;--Unit:1';
+    const span = (): Element => ({ type: 'element', tagName: 'span', properties: { style: raw }, children: [] });
+    const values: Record<string, string>[] = [];
+    const customComponents = {
+      span: defineComponent({
+        props: ['node', 'style'],
+        setup(props) {
+          expect(props.node.properties.style).toBe(raw);
+          values.push(props.style);
+          return () => h('span', { style: props.style });
+        },
+      }),
+    };
+    const context = { ...options, customComponents };
+    const first = root(span());
+    await html(render(first, context));
+    values[0].marginRight = 'mutated';
+    const next = root(span(), span());
+    const output = await html(render(next, context));
+    expect(values).toHaveLength(3);
+    expect(values[1]).not.toBe(values[2]);
+    expect(values[1]).toEqual({ marginRight: '0.4em', '--Unit': '1' });
+    expect(output).toBe(await html(renderTree(next, context)));
+    expect(next.children).toEqual([span(), span()]);
+  });
+
   test('keeps raw-node removal and the following positionless keys identical to uncached rendering', async () => {
     const tree: Root = { type: 'root', children: [{ type: 'raw', value: '<b>raw</b>' }, paragraph('safe')] };
     const cached = createTreeRenderer()(tree, options);

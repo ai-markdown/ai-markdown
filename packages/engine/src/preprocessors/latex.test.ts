@@ -1898,6 +1898,27 @@ describe('preprocessLaTeX — currency after a number or a currency code', () =>
     expect(row.text).toContain(value);
   });
 
+  test.each([
+    ['r=50% $$', 'r=50\\%'],
+    ['r=50\\% $$', 'r=50\\%'],
+    ['x=1\n    $$', 'x=1'],
+    ['x=1$$', 'x=1'],
+  ])('the rendered message retains prose and the next display after %s', (formula, value) => {
+    const result = pipeline('$$\n' + formula + '\nResult\n\n$$\ny=2\n$$\n\nOutside\n\n## End');
+    expect(result.math).toEqual([value, 'y=2']);
+    expect(result.text).toMatch(/Result[\s\S]*Outside\s*End/);
+  });
+
+  test('single-column GFM tables preserve the entire verbatim atom including empty text', () => {
+    const header = '| A |\n| --- |\n';
+    expect(pipeline(header + '$\\verb|x|$').math).toEqual(['\\verb!x!']);
+    expect(pipeline(header + '| $\\verb||$ |').math).toEqual(['\\verb!!']);
+    expect(pipeline(header + '| $\\verb|ab!cd|_2$ |').math[0]).toMatch(/^\\verb(.)ab!cd\1_2$/);
+    const bar = pipeline(header + '$\\verb!x|y!_2$');
+    expect(bar.math[0]).toMatch(/^\{.*\}_2$/);
+    expect(bar.text).toContain('x|y');
+  });
+
   test('through the real pipeline the currency examples produce no math nodes', () => {
     expect(pipeline('costs 5$ and 10$')).toEqual({ math: [], text: 'costs 5$ and 10$' });
     expect(pipeline('Prices in US$ and CA$ differ')).toEqual({ math: [], text: 'Prices in US$ and CA$ differ' });

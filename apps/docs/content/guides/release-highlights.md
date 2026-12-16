@@ -22,7 +22,8 @@ The styles, engine, core, React, Vue and React Mantine packages share version `3
 
 - Reopening a streamed answer preserves display math, the following text and indented code, even when a LaTeX `\verb` contains `$$`. Appending indented lines reuses prior block parsing.
 - Repeated and nested footnotes have distinct reference IDs and matching backlinks across chunks. Update hand-written links for labels ending in a repeat suffix such as `-2`. For example, the definition ID for `[^note-2]` now ends in `fn-note%2d2`.
-- Code blocks recover evicted highlighting resources without a text edit. An open image preview follows the selected image when its gallery changes order.
+- Code blocks recover evicted highlighting resources without a text edit. If your custom adapter implements `isReady`, make sure it returns `true` for the request when `prepare` resolves. Otherwise the block reports a preparation error until you retry or change the target.
+- An open image preview follows the selected image when its gallery changes order.
 
 **Independently versioned packages**
 

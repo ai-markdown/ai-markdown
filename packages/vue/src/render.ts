@@ -14,7 +14,6 @@ import {
 import type { Element, Root, RootContent } from 'hast';
 import { defaultComponents, documentComponents } from './markdownComponents';
 import { toJsxRuntime, type Props } from 'hast-util-to-jsx-runtime';
-import { SKIP, visit } from 'unist-util-visit';
 import { cloneHastForRender } from '@ai-markdown/core';
 import {
   buildTransform,
@@ -118,7 +117,14 @@ function snapshotComponents(source: RenderOptions['customComponents']): Resolved
   return snapshot;
 }
 
+// A formula repeats the same short span styles across many blocks and
+// frames. Reuse the JSX runtime's own normalization within one renderer.
+interface BlockRenderCache {
+  spanStyles: Map<string, object>;
+}
+
 export function createTreeRenderer() {
+  const blockCache: BlockRenderCache = { spanStyles: new Map() };
   const stabilize = createPropStabilizer<ResolvedComponents | null>('customComponents', sameEntries);
   let cache = new Map<RootContent, { index: number; child: VNodeChild }>();
   let previous: readonly unknown[] = [];
@@ -148,7 +154,7 @@ export function createTreeRenderer() {
           ? hit
           : {
               index,
-              child: wrapBlock(convertTree({ type: 'root', children: [node] }, options, true, index)[0]),
+              child: wrapBlock(convertTree({ type: 'root', children: [node] }, options, true, index, blockCache)[0]),
             };
       next.set(node, entry);
       return entry.child;
@@ -187,7 +193,15 @@ export function createTreeRenderer() {
 // The JSX factory dispatches directly without mounting a wrapper component.
 const mappedElement = () => null;
 
-function convertTree(tree: Root, options: RenderOptions, blockMemo: boolean, startIndex = 0): VNodeChild[] {
+function convertTree(
+  tree: Root,
+  options: RenderOptions,
+  blockMemo: boolean,
+  startIndex = 0,
+  blockCache?: BlockRenderCache
+): VNodeChild[] {
+  const styles = blockCache?.spanStyles;
+  let originalStyles: Map<Element, string> | undefined;
   const root = cloneHastForRender(tree);
   const components: Record<string, typeof mappedElement> = Object.create(null);
   const blockKeys = blockMemo ? new Map<Element, string>() : undefined;
@@ -200,28 +214,43 @@ function convertTree(tree: Root, options: RenderOptions, blockMemo: boolean, sta
     skipHtml: true,
     unwrapDisallowed: undefined,
   });
-  visit(root, (node, index, parent) => {
-    if (node.type === 'element') {
-      // Raw HTML can swallow the local footer. The aggregate is rendered separately.
-      if (
-        options.registry &&
-        options.sym &&
-        parent?.type === 'element' &&
-        index !== undefined &&
-        isFootnoteSection(node)
-      ) {
-        parent.children.splice(index, 1);
-        return [SKIP, index];
+  // The render pass only needs the immediate parent. Walking its children
+  // directly avoids building an ancestor stack for every math span.
+  function prepare(parent: Root | Element): void {
+    for (let index = 0; index < parent.children.length;) {
+      const node = parent.children[index];
+      if (node.type === 'element') {
+        // Raw HTML can swallow the local footer. The aggregate is rendered separately.
+        if (options.registry && options.sym && parent.type === 'element' && isFootnoteSection(node)) {
+          parent.children.splice(index, 1);
+          continue;
+        }
+        components[node.tagName] = mappedElement;
+        if (parent === root) blockKeys?.set(node, blockKey(node, startIndex + index));
+        if (node.tagName === 'foreignObject' && node.children.length) {
+          (foreignChildren ??= new Map()).set(node, node.children);
+        }
+        filterProperties(node.properties);
+        if (styles && node.tagName === 'span' && typeof node.properties.style === 'string') {
+          const raw = node.properties.style;
+          const cached = styles.get(raw);
+          if (cached) {
+            (originalStyles ??= new Map()).set(node, raw);
+            Object.assign(node.properties, { style: { ...cached } });
+          }
+        }
       }
-      components[node.tagName] = mappedElement;
-      if (parent === root && index !== undefined) blockKeys?.set(node, blockKey(node, startIndex + index));
-      if (node.tagName === 'foreignObject' && node.children.length) {
-        (foreignChildren ??= new Map()).set(node, node.children);
+      // The engine returns the next index when it removes a raw child.
+      const next = transform(node, index, parent);
+      if (typeof next === 'number') {
+        index = next;
+        continue;
       }
-      filterProperties(node.properties);
+      if (node.type === 'element') prepare(node);
+      index++;
     }
-    return transform(node, index, parent);
-  });
+  }
+  prepare(root);
   // The JSX runtime enters SVG at <svg> but doesn't switch back at
   // <foreignObject>. Start its children in HTML after the single URL pass.
   if (foreignChildren) for (const node of foreignChildren.keys()) node.children = [];
@@ -242,6 +271,20 @@ function convertTree(tree: Root, options: RenderOptions, blockMemo: boolean, sta
       const children = content === undefined ? [] : Array.isArray(content) ? content : [content];
       if (type === Fragment) return children;
       const node = source as Element;
+      if (styles && node.tagName === 'span') {
+        const raw = originalStyles?.get(node);
+        // Component props expose the original HAST, including style strings.
+        if (raw !== undefined) node.properties.style = raw;
+        else if (
+          typeof node.properties.style === 'string' &&
+          node.properties.style.length <= 256 &&
+          properties.style &&
+          typeof properties.style === 'object'
+        ) {
+          if (styles.size >= 128) styles.delete(styles.keys().next().value!);
+          styles.set(node.properties.style, { ...properties.style });
+        }
+      }
       // Every element is a named child of a Root or Element with passKeys enabled.
       const key = blockKeys?.get(node) ?? generatedKey!;
       const html = foreignChildren?.get(node);
@@ -271,6 +314,8 @@ function convertTree(tree: Root, options: RenderOptions, blockMemo: boolean, sta
     children: VNodeChild[],
     key: string
   ): VNodeChild {
+    // A cached conversion already has a stable, unwrapped component
+    // snapshot and no slots. Avoid reactive lookups for native elements.
     const context: MarkdownElementContext = {
       node,
       properties,
@@ -278,10 +323,10 @@ function convertTree(tree: Root, options: RenderOptions, blockMemo: boolean, sta
       streaming: options.streaming,
       metadata: options.metadata,
     };
-    const slot = options.slots[node.tagName];
+    const slot = blockCache ? undefined : options.slots[node.tagName];
     if (slot) return keyedChild(slot(context), key);
-    // Accessors and unresolved async components can bypass the snapshot.
-    const component = toRaw(options.customComponents[node.tagName]);
+    const target = options.customComponents[node.tagName];
+    const component = blockCache ? target : toRaw(target);
     if (component === Fragment) return h(Fragment, { key }, children);
     // Context props go only to components that declare them. An undeclared
     // prop is an attribute to Vue and falls through to the component's root
@@ -299,7 +344,8 @@ function convertTree(tree: Root, options: RenderOptions, blockMemo: boolean, sta
     if (!component && Object.hasOwn(defaultComponents, node.tagName)) {
       return keyedChild(defaultComponents[node.tagName](context), key);
     }
-    return h(typeof component === 'string' && component ? component : node.tagName, { ...properties, key }, children);
+    properties.key = key;
+    return h(typeof component === 'string' && component ? component : node.tagName, properties, children);
   }
 
   return render(root);
