@@ -7,6 +7,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { preprocessLaTeX, createIncrementalLatexPreprocessor } from './latex';
+import { scheduleSnapshots } from '../components/incrementalParse/fuzzGenerators';
 import { testEnv } from '../components/incrementalParse/spliceArbiterHarness';
 
 /** Replay `chunks` as an append stream, asserting byte-equality per step.
@@ -208,6 +209,31 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
       replaySized(html, 1);
     }
   );
+
+  test('literal openers inside indented code cannot hide the next display (soak seed 2026122008)', () => {
+    const display = '\n$$ E = mc^2\n  \t  $$';
+    const tail = '\n\n    prose text with $x^2$ inline';
+    const source = '\t<pre>$p' + display + tail;
+    const incremental = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+    for (const snapshot of scheduleSnapshots(source, [9, 2, 1, 25])) {
+      expect(incremental(snapshot)).toBe(preprocessLaTeX(snapshot));
+    }
+    for (const code of ['\t<pre>$p', '    <code>', '    ~~~', '    ```', '    example\n    <svg>']) {
+      expect(preprocessLaTeX(code + display + tail)).toBe(code + '\n$$ E = mc^2\n$$' + tail);
+      replaySized(code + display + tail, 1);
+      const html = code + '\n\n<div>Body</div>\n$$\nx\n\n    y\n$$' + tail;
+      expect(preprocessLaTeX(html)).toBe(html.replace('</div>', '</div>\n'));
+      replaySized(html, 1);
+    }
+  });
+
+  test('an indented literal tag closer still ends an existing region after a blank line', () => {
+    const before = '<pre>\n\n    </pre>\n$$ E = mc^2\n';
+    const tail = '\n\n    $literal$';
+    const source = before + '    $$' + tail;
+    expect(preprocessLaTeX(source)).toBe(before + '$$' + tail);
+    replaySized(source, 1);
+  });
 
   test('dollars anywhere in preceding indented code stay out of display recovery', () => {
     for (const code of ['    print("$$")', '    code\n    $$', '\tfoo\n\tcost = "$$"']) {

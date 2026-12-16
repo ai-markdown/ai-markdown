@@ -279,7 +279,7 @@ const HTML_BEFORE_DISPLAY = new RegExp(
   'gim'
 );
 
-function separateHtmlDisplays(text: string, forIndentation: boolean): string {
+function separateHtmlDisplays(text: string, projectedMarkers?: () => string): string {
   if (!text.includes('</')) return text;
   let openers: Set<number> | undefined;
   return text.replace(HTML_BEFORE_DISPLAY, (match, element: string, _name: string, nl: string, offset: number) => {
@@ -287,24 +287,28 @@ function separateHtmlDisplays(text: string, forIndentation: boolean): string {
       const blocks: FlowBlockEnd[] = [];
       // Restoring a verbatim command or a tag must not turn dollars in
       // its payload into a fence. Keep positions relative to the HTML.
-      const markers = splitRegions(text)
-        .map(({ kind, text }) => (kind === 'text' ? text : 'x'.repeat(text.length)))
-        .join('');
+      const markers =
+        projectedMarkers?.() ??
+        splitRegions(text)
+          .map(({ kind, text }) => (kind === 'text' ? text : 'x'.repeat(text.length)))
+          .join('');
       findUnclosedDelimiter(markers, 'double-only', true, [], blocks);
       openers = new Set(blocks.map((block) => block.start));
     }
     let marker = offset + match.length;
     while (text[marker] === ' ') marker++;
     if (!openers.has(marker)) return match;
-    return forIndentation ? ' '.repeat(element.length) + nl : match + nl;
+    // A blank placeholder with four or more spaces can extend the preceding
+    // indented block. An ordinary paragraph ends it and allows math to interrupt.
+    return projectedMarkers ? 'x'.repeat(element.length) + nl : match + nl;
   });
 }
 
-// Keep literal dollars out of the preliminary fence scan. A four-column
+// Keep literal code out of the preliminary fence scan. A four-column
 // line can continue a paragraph or expression. Only mask a run starting
 // at the document start or after a blank, carrying that decision across
 // frozen cuts. The block tokenizer still sees the unmasked source.
-function maskIndentedDollars(content: string, canIndent: boolean) {
+function maskIndentedCode(content: string, canIndent: boolean) {
   let last = 0;
   let text = '';
   for (const { 0: line, 1: row, index } of content.matchAll(/([^\r\n]*)(?:\r\n?|\n|$)/g)) {
@@ -314,8 +318,11 @@ function maskIndentedDollars(content: string, canIndent: boolean) {
       continue;
     }
     canIndent = canIndent && lineIndent(row) >= 4;
-    if (canIndent && row.includes('$$')) {
-      text += content.slice(last, index) + row.replaceAll('$', 'x');
+    if (canIndent && /[$<`~\\]/.test(row)) {
+      // Literal tags and fence markers can change segmentation before
+      // the dollar scan runs. Preserve columns and source positions.
+      const body = row.search(/[^ \t]/);
+      text += content.slice(last, index + body) + 'x'.repeat(row.length - body);
       last = index + row.length;
     }
   }
@@ -329,7 +336,7 @@ function maskIndentedDollars(content: string, canIndent: boolean) {
 function indentView(content: string, preceding: string, afterBlank: boolean) {
   // A following display may still interrupt a final raw HTML line.
   let settled = !/>[ \t]*(?:\r\n?|\n)?$/.test(content);
-  const { markers, canIndent } = maskIndentedDollars(content, afterBlank);
+  const { markers, canIndent } = maskIndentedCode(content, afterBlank);
   if (!markers.includes('$$')) return { text: content, settled, canIndent };
   let text = '';
   let offset = 0;
@@ -346,23 +353,27 @@ function indentView(content: string, preceding: string, afterBlank: boolean) {
     const recovery = scanDisplayFences(run, atLineStart, before, []);
     if (offset === content.length && (recovery.pending || recovery.tailSensitive)) settled = false;
 
-    let view = '';
-    let last = 0;
-    for (const repair of recovery.repairs) {
-      let line = repair.end;
-      while (line && run[line - 1] !== '\n' && run[line - 1] !== '\r') line--;
-      const indent = repair.replacement.match(/ *$/)![0];
-      const width = repair.end - line;
-      if (width < indent.length) continue;
-      view += raw.slice(last, line) + indent + '$$' + ' '.repeat(width - indent.length);
-      last = repair.end + 2;
+    // Apply the same offsets to the tokenizer input and, only for HTML
+    // boundaries, to the already masked run. Never reclassify literal code.
+    function project(source: string) {
+      if (!recovery.repairs.length) return source;
+      let view = '';
+      let last = 0;
+      for (const repair of recovery.repairs) {
+        let line = repair.end;
+        while (line && run[line - 1] !== '\n' && run[line - 1] !== '\r') line--;
+        const indent = repair.replacement.match(/ *$/)![0];
+        const width = repair.end - line;
+        if (width < indent.length) continue;
+        view += source.slice(last, line) + indent + '$$' + ' '.repeat(width - indent.length);
+        last = repair.end + 2;
+      }
+      return view + source.slice(last);
     }
-    // As in the rendering pass, classify HTML boundaries only after
-    // repairing the preceding display, including an over-indented end.
-    text += separateHtmlDisplays(view + raw.slice(last), true);
+    text += separateHtmlDisplays(project(raw), () => project(run));
   }
   // Ignore dollars in literal atoms without moving any line boundaries.
-  for (const { kind, text: part } of splitRegions(markers)) {
+  for (const { kind, text: part } of splitRegions(content, undefined, markers)) {
     if (isHardBoundary(kind)) {
       flush();
       run = '';
@@ -424,7 +435,10 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
   return splitRegions(content, indented);
 }
 
-function splitRegions(content: string, indented?: ReturnType<typeof indentedCodeRanges>): Segment[] {
+// The preliminary pass may hide potential code from opener detection.
+// Always read the source when matching an already open fence, tag or span:
+// a closer after a blank line may itself be indented.
+function splitRegions(content: string, indented?: ReturnType<typeof indentedCodeRanges>, markers = content): Segment[] {
   let blockIndex = 0;
   let squareScannedTo = 0;
   let expectDedentedCloser = false;
@@ -435,7 +449,7 @@ function splitRegions(content: string, indented?: ReturnType<typeof indentedCode
   function pushProtected(start: number, end: number, kind: ProtectedKind) {
     if (isHardBoundary(kind)) expectDedentedCloser = false;
     if (start > lastIndex) {
-      segments.push({ kind: 'text', text: content.substring(lastIndex, start) });
+      segments.push({ kind: 'text', text: markers.substring(lastIndex, start) });
     }
     segments.push({ kind, text: content.substring(start, end) });
     lastIndex = end;
@@ -443,7 +457,7 @@ function splitRegions(content: string, indented?: ReturnType<typeof indentedCode
 
   let i = 0;
   while (i < content.length) {
-    const char = content[i];
+    const char = fence ? content[i] : markers[i];
 
     // A permissive fence opener in a paragraph may never have opened a
     // Markdown fence. A real indented block takes priority, even if its
@@ -616,7 +630,7 @@ function splitRegions(content: string, indented?: ReturnType<typeof indentedCode
 
   // Push remaining text
   if (lastIndex < content.length) {
-    segments.push({ kind: 'text', text: content.substring(lastIndex) });
+    segments.push({ kind: 'text', text: markers.substring(lastIndex) });
   }
 
   return segments;
@@ -2456,7 +2470,7 @@ function processSliceDefault(
     }
     if (r.tailSensitive) quiescent = false;
     if (r.truncatedAtSeamStart) truncatedAtSeamStart = true;
-    restored = separateHtmlDisplays(restored, false);
+    restored = separateHtmlDisplays(restored);
     parts.push(restored);
     outLength += restored.length;
   }
