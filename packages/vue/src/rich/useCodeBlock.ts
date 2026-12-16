@@ -1,13 +1,5 @@
-import {
-  computed,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  toValue,
-  watch,
-  type ComputedRef,
-  type MaybeRefOrGetter,
-} from 'vue';
+import { useViewPhase } from '../activeMount';
+import { computed, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 import { createCodeBlockSession, type CodeBlockInput, type CodeBlockSnapshot } from '@ai-markdown/core/components';
 
 /**
@@ -25,26 +17,22 @@ export function useCodeBlock(source: MaybeRefOrGetter<CodeBlockInput>): {
       toValue(source);
     return { code, language, identity, streaming, autoDetect, formatJson, expandNestedJson, highlightIntervalMs };
   });
-  const changes = ref(0),
-    mounted = ref(false);
+  const changes = ref(0);
   const session = createCodeBlockSession(() => {
     changes.value++;
   });
+  const phase = useViewPhase(session.dispose);
   const snapshot = computed(() => {
     void changes.value;
     return session.read(input.value);
   });
   watch(
-    [input, mounted],
-    ([next, onClient]) => {
-      if (onClient) session.commit(next);
+    [input, phase],
+    ([next, state]) => {
+      if (state === 'active') session.commit(next);
     },
     { flush: 'post' }
   );
-  onMounted(() => {
-    mounted.value = true;
-  });
-  onBeforeUnmount(() => session.dispose());
   return {
     text: computed(() => snapshot.value.text),
     language: computed(() => snapshot.value.language),

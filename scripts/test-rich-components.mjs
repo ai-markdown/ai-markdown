@@ -492,6 +492,34 @@ try {
     checks += 2;
     await page.unroute('**/pending.svg');
     await page.unroute('**/broken.svg');
+
+    // Releases using Vue's old components prop predate nested-scroll tracking.
+    if (vueComponentsProp === 'components') continue;
+    // Move only the paragraph's scroll position. No DOM mutation or root resize
+    // should rescue a cursor that missed its descendant's non-bubbling event.
+    const style = await page.addStyleTag({
+      content: `#${framework} p { width: 155px; overflow-x: auto; white-space: nowrap; font: 14px monospace; }`,
+    });
+    await update('A streaming line long enough to scroll sideways', true);
+    await root.locator('[data-aimd-streaming-indicator]').waitFor({ state: 'attached' });
+    const offsets = await root.evaluate(async (host) => {
+      const paragraph = host.querySelector('p');
+      const holder = host.querySelector('[data-aimd-streaming-cursor] > span');
+      const text = document.createRange();
+      text.selectNodeContents(paragraph);
+      const gap = () => holder.getBoundingClientRect().left - text.getBoundingClientRect().right;
+      const before = gap();
+      paragraph.scrollLeft = paragraph.scrollWidth;
+      await new Promise((done) => window.requestAnimationFrame(() => window.requestAnimationFrame(done)));
+      return { before, after: gap(), scroll: paragraph.scrollLeft };
+    });
+    check(
+      offsets.scroll > 0 && [offsets.before, offsets.after].every((gap) => Math.abs(gap - 4) < 1),
+      true,
+      `${framework} cursor follows a nested scroll: ${JSON.stringify(offsets)}`
+    );
+    await update('Finished');
+    await style.evaluate((node) => node.remove());
   }
   const mantineTrigger = page.locator('#mantine').getByRole('button', { name: 'Preview image: mantine' });
   await mantineTrigger.click();

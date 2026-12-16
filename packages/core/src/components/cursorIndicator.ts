@@ -1,3 +1,26 @@
+/** Convert viewport rectangles into local offsets and character dimensions.
+ * Anchor an RTL indicator to the right edge and an LTR indicator to the left.
+ * Uniform ancestor scaling is supported. Rotation and skew are not. */
+export function cursorPlacement(
+  character: { left: number; right: number; top: number; width: number; height: number },
+  wrapper: { left: number; right: number; top: number; width: number },
+  layout: { offsetWidth: number; clientWidth: number; rtl: boolean }
+) {
+  const { offsetWidth, clientWidth, rtl } = layout;
+  // Bounding rectangles include transforms. CSS translations and sizes are local.
+  const scale = offsetWidth > 0 && wrapper.width > 0 ? wrapper.width / offsetWidth : 1;
+  if (!Number.isFinite(scale) || scale <= 0) return null;
+  const height = Math.round(character.height / scale);
+  if (!Number.isFinite(height) || height <= 0) return null;
+  const gap = 4;
+  let x = (rtl ? character.left - gap - wrapper.right : character.right + gap - wrapper.left) / scale;
+  if (clientWidth > 0) {
+    const limit = clientWidth - 1;
+    x = rtl ? Math.max(-limit, Math.min(0, x)) : Math.min(limit, Math.max(0, x));
+  }
+  return { x, y: (character.top - wrapper.top) / scale, width: Math.round(character.width / scale), height };
+}
+
 /** Pixel geometry of the default indicator at the measured character height. */
 export function cursorIndicatorGeometry(height: number) {
   const dotSize = Math.max(4, Math.round(height * 0.45));

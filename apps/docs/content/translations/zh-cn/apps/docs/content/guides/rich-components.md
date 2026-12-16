@@ -334,6 +334,8 @@ session.dispose();
 
 React 应用从 `@ai-markdown/react/components/code/plain` 引入 `useCodeBlock(input)`。Vue 应用从 `@ai-markdown/vue/components/code/plain` 引入同名函数，传入普通对象、ref 或 getter。Vue 在挂载后提交，在卸载时释放会话。可直接解构 `const { text, language, generation } = useCodeBlock(input)`，在脚本中通过 `text.value` 等读取最新值。组成会话的零件也单独导出，供只需要其中一项的宿主使用：`nextCodeFrame` 和 `createCodeFrame`（显示节流）、`createCodeLanguageTracker`（检测和静止计时）、`createJsonCompletenessScanner` 和 `prettyPrintJson`。
 
+Vue 的 `KeepAlive` 停用视图或 React 的 `Activity` 隐藏视图时，代码块会停止计时、释放增量高亮会话，并忽略旧的异步准备结果。恢复后按原有节流设置处理当前输入。Vue 缓存期间还会跳过同步高亮。React 仍可能在后台渲染时调用同步高亮函数，请保持函数纯净，把资源加载放进 `prepare`。
+
 <span id="a-diagram-renderer"></span>
 
 ### 图表渲染器
@@ -343,12 +345,18 @@ React 应用从 `@ai-markdown/react/components/code/plain` 引入 `useCodeBlock(
 ```ts
 import { createDiagramController, defaultDiagramLabels, diagramErrorText } from '@ai-markdown/core/components';
 
+let unbind: void | (() => void);
+const release = () => {
+  unbind?.();
+  unbind = undefined;
+};
 const controller = createDiagramController(
   () => import('mermaid').then((module) => module.default),
   ({ view, loadFailed }) => {
+    release();
     if (view.kind === 'diagram') {
       host.innerHTML = view.svg;
-      view.bind?.(host);
+      unbind = view.bind?.(host);
     } else if (view.kind === 'error') {
       showError(diagramErrorText(view, defaultDiagramLabels)); // 纯文本
     } else {
@@ -361,7 +369,10 @@ const controller = createDiagramController(
 controller.update({ code, dark, streaming, active, interval: 300, anchor: () => wrapper });
 controller.retry(); // 来自“重试”按钮
 controller.dispose(); // 卸载时
+release();
 ```
+
+内置 `DiagramViewport` 会在替换视图、卸载、`KeepAlive` 停用或 `Activity` 隐藏时调用 `view.bind` 返回的清理函数。恢复时只绑定当前视图。图表输入未变时会复用已有 SVG。
 
 `view.svg` 是 Mermaid 在 `strict` 或 `sandbox` 安全级别下的输出，应作为 HTML 插入。错误状态带有 `reason`，不带库自己写的句子：`tooLarge` 带 `length` 和 `limit`，`parse` 和 `render` 带 Mermaid 的 `message`（可能为空）。`diagramErrorText(view, labels)` 用你的文案把它变成文字，结果应作为文本节点插入。`active: false` 表示宿主正在显示别的内容，期间不进行渲染尝试。下载重试用尽后 `loadFailed` 为 true，`retry()` 会以新的重试次数重新开始。
 

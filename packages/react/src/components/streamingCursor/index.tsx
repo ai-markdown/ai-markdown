@@ -30,7 +30,12 @@
  */
 
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
-import { cursorIndicatorGeometry, cursorIndicatorState, scheduleCursorStall } from '@ai-markdown/core/components';
+import {
+  cursorPlacement,
+  cursorIndicatorGeometry,
+  cursorIndicatorState,
+  scheduleCursorStall,
+} from '@ai-markdown/core/components';
 import { detectAnchorTextNode } from './detectAnchor';
 
 /** Props the shell injects into the indicator (the actual visual layer). */
@@ -65,9 +70,6 @@ export interface AIMarkdownStreamingCursorProps {
    */
   indicator?: AIMarkdownStreamingIndicatorComponent | undefined;
 }
-
-/** Horizontal gap (px) between the last character and the indicator. */
-const ANCHOR_GAP = 4;
 
 const WRAPPER_STYLE: CSSProperties = {
   position: 'relative',
@@ -107,22 +109,13 @@ interface AnchorMeasure {
  */
 function measureAnchor(anchor: Text): AnchorMeasure | null {
   const data = anchor.data;
-  const trimmedLength = data.replace(/\s+$/, '').length;
+  const trimmedLength = data.trimEnd().length;
   if (trimmedLength === 0) return null;
   const doc = anchor.ownerDocument;
   const win = doc?.defaultView;
   if (!doc || !win) return null;
-  // Range offsets are UTF-16 code units. An emoji tail (astral plane) would
-  // otherwise select only the low surrogate and measure a degenerate
-  // half-glyph rect — step back to the full code point. Multi-code-point
-  // grapheme clusters (ZWJ sequences, combining marks) still anchor to
-  // their last code point; acceptable, the rect stays on the glyph.
-  let start = trimmedLength - 1;
-  const lastUnit = data.charCodeAt(trimmedLength - 1);
-  if (lastUnit >= 0xdc00 && lastUnit <= 0xdfff && trimmedLength >= 2) {
-    const prevUnit = data.charCodeAt(trimmedLength - 2);
-    if (prevUnit >= 0xd800 && prevUnit <= 0xdbff) start = trimmedLength - 2;
-  }
+  // Range offsets count UTF-16 units. Keep a trailing surrogate pair together.
+  const start = trimmedLength - ((data.codePointAt(trimmedLength - 2) ?? 0) > 0xffff ? 2 : 1);
   let rects: DOMRectList;
   try {
     const range = doc.createRange();
@@ -135,7 +128,6 @@ function measureAnchor(anchor: Text): AnchorMeasure | null {
   }
   if (!rects || rects.length === 0) return null;
   const rect = rects[rects.length - 1];
-  if (rect.width === 0 && rect.height === 0) return null;
   const parent = anchor.parentElement;
   const rtl = parent ? win.getComputedStyle(parent).direction === 'rtl' : false;
   return { rect, rtl };
@@ -206,11 +198,8 @@ function DefaultStreamingIndicator({ height, lastMutationAt }: AIMarkdownStreami
 /**
  * Positioner shell. Renders a zero-height wrapper (the coordinate base and
  * the handle to the content root via `parentElement`), detects the anchor,
- * and keeps the indicator positioned through three pre-paint signal
- * sources: a MutationObserver on the content root (tokens, tail-block
- * morphs), a ResizeObserver (reflow from container width changes), and
- * `document.fonts.ready` (one re-measure after font swap). Detection
- * failure hides the indicator; the next mutation re-detects.
+ * and measures on content changes, layout shifts and nested scrolling.
+ * Only content mutations restart the stall clock on a visible indicator.
  *
  * SSR renders the (invisible) wrapper only — detection needs a real DOM, so
  * the indicator appears after the first client-side measurement.
@@ -246,44 +235,18 @@ export const AIMarkdownStreamingCursor = ({
         hide();
         return;
       }
-      const wrapperRect = wrapper.getBoundingClientRect();
-      // Ancestor `transform: scale` correction: client rects are measured in
-      // post-transform pixels, but `translate()` applies in the wrapper's
-      // LOCAL units — under a scaled ancestor (entrance animations, zoom
-      // wrappers) the raw delta would be scaled twice. `offsetWidth` is the
-      // local layout width, so the ratio recovers the effective scale.
-      // Rotation/skew ancestors remain unsupported (see proposal, 已知边界).
-      const localWidth = wrapper.offsetWidth;
-      const scale = localWidth > 0 && wrapperRect.width > 0 ? wrapperRect.width / localWidth : 1;
-      if (!Number.isFinite(scale) || scale <= 0) {
-        hide();
-        return;
-      }
       const { rect, rtl } = measured;
-      const maxX = wrapper.clientWidth;
-      let x: number;
-      if (rtl) {
-        // Right-anchor: the holder's RIGHT edge lands at (char left − gap),
-        // so the indicator grows leftward, away from the text. With
-        // `left: auto; right: 0` the untranslated right edge sits at the
-        // wrapper's right edge; the translate is the (negative) distance
-        // from there, in local units.
-        x = (rect.left - ANCHOR_GAP - wrapperRect.right) / scale;
-        if (maxX > 0) x = Math.min(0, Math.max(x, -(maxX - 1)));
-        holder.style.left = 'auto';
-        holder.style.right = '0px';
-      } else {
-        x = (rect.right + ANCHOR_GAP - wrapperRect.left) / scale;
-        if (maxX > 0) x = Math.max(0, Math.min(x, maxX - 1));
-        holder.style.left = '0px';
-        holder.style.right = 'auto';
-      }
-      const y = (rect.top - wrapperRect.top) / scale;
+      const placement = cursorPlacement(rect, wrapper.getBoundingClientRect(), {
+        offsetWidth: wrapper.offsetWidth,
+        clientWidth: wrapper.clientWidth,
+        rtl,
+      });
+      if (!placement) return hide();
+      const { x, y, width, height } = placement;
+      holder.style.left = rtl ? 'auto' : '0px';
+      holder.style.right = rtl ? '0px' : 'auto';
       holder.style.display = 'block';
       holder.style.transform = `translate(${x}px, ${y}px)`;
-      // The indicator is drawn inside the scaled subtree, so it takes local sizes.
-      const width = Math.round(rect.width / scale);
-      const height = Math.round(rect.height / scale);
       const prev = anchorStateRef.current;
       const lastMutationAt = isMutation || !prev ? performance.now() : prev.lastMutationAt;
       if (!prev || prev.width !== width || prev.height !== height || prev.lastMutationAt !== lastMutationAt) {
@@ -319,13 +282,30 @@ export const AIMarkdownStreamingCursor = ({
       resizeObserver.observe(root);
     }
 
+    // Descendant scroll events do not bubble. Multiple scrolls in one frame
+    // need one layout read, even when the content root itself never resizes.
+    const win = root.ownerDocument.defaultView;
+    let frame: number | undefined;
+    const schedule = () => {
+      if (!win || frame !== undefined) return;
+      if (!win.requestAnimationFrame) return measure(false);
+      frame = win.requestAnimationFrame(() => {
+        frame = undefined;
+        measure(false);
+      });
+    };
+    root.addEventListener('scroll', schedule, true);
+    win?.addEventListener('resize', schedule);
     let cancelled = false;
-    document.fonts?.ready.then(() => {
+    root.ownerDocument.fonts?.ready.then(() => {
       if (!cancelled) measure(false);
     });
 
     return () => {
       cancelled = true;
+      root.removeEventListener('scroll', schedule, true);
+      win?.removeEventListener('resize', schedule);
+      if (frame !== undefined) win?.cancelAnimationFrame?.(frame);
       mutationObserver.disconnect();
       resizeObserver?.disconnect();
     };

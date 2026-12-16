@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { highlightLifecycleTests } from '../../../../tests/rich/highlightLifecycle';
 import { highlightPreviewTests } from '../../../../tests/rich/highlightPreview';
-import { createApp, defineComponent, h, nextTick, onMounted, ref, type App, type Component } from 'vue';
+import { createApp, defineComponent, h, KeepAlive, nextTick, onMounted, ref, type App, type Component } from 'vue';
 import { AIMarkdown } from '../AIMarkdown';
 import { MarkdownCodeBlock, createMarkdownCodeBlock, CodeLanguageFormat } from './code-plain';
 
@@ -125,6 +126,118 @@ test('failed preparation shows the source and reports the error', async () => {
   expect(code?.getAttribute('data-highlight-status')).toBe('error');
   expect(code?.textContent).toContain('const x = 1;');
   expect(code?.querySelector('[style]')).toBeNull();
+});
+
+function cachedCode(pre: Component) {
+  const visible = ref(true);
+  const text = ref('one');
+  const Chunk = defineComponent({
+    setup: () => () =>
+      h(AIMarkdown, {
+        content: text.value ? '~~~ts\n' + text.value + '\n~~~' : 'Waiting',
+        streaming: true,
+        customComponents: { pre },
+      }),
+  });
+  container = document.body.appendChild(document.createElement('div'));
+  app = createApp({ render: () => h(KeepAlive, null, () => (visible.value ? h(Chunk) : null)) });
+  app.mount(container);
+  return { visible, text };
+}
+
+highlightLifecycleTests((options) => {
+  const { visible, text } = cachedCode(createMarkdownCodeBlock(options));
+  return {
+    container: container!,
+    async render(active, code) {
+      visible.value = active;
+      text.value = code;
+      await nextTick();
+    },
+  };
+});
+
+test('caching cancels a pending frame and hidden appends cannot schedule another', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    const { visible, text } = cachedCode(createMarkdownCodeBlock({ highlightIntervalMs: 100 }));
+    await nextTick();
+    text.value += ' more';
+    await nextTick();
+    expect(vi.getTimerCount()).toBe(1);
+    visible.value = false;
+    await nextTick();
+    expect(vi.getTimerCount()).toBe(0);
+    text.value += ' two';
+    await nextTick();
+    expect(vi.getTimerCount()).toBe(0);
+    visible.value = true;
+    await nextTick();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(container!.querySelector('code')?.textContent?.trim()).toBe('one more two');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test.each(['adapter', 'callback'])('cached blocks pause synchronous %s highlighting', async (kind) => {
+  const seen: string[] = [];
+  const record = (code: string) => {
+    seen.push(code.trim());
+    return code;
+  };
+  const pre = createMarkdownCodeBlock({
+    highlightIntervalMs: 0,
+    ...(kind === 'callback'
+      ? { highlight: record }
+      : {
+          highlighter: {
+            languageFormat: CodeLanguageFormat.Shiki,
+            highlight: ({ code }) => ({ tokens: [{ text: record(code) }] }),
+          },
+        }),
+  });
+  const { visible, text } = cachedCode(pre);
+  await nextTick();
+  expect(seen).toEqual(['one']);
+  visible.value = false;
+  await nextTick();
+  text.value = 'hidden edit';
+  await nextTick();
+  // A new block can mount inside an already cached page.
+  text.value = '';
+  await nextTick();
+  text.value = 'two';
+  await nextTick();
+  expect(seen).toEqual(['one']);
+  visible.value = true;
+  await nextTick();
+  expect(seen).toEqual(['one', 'two']);
+});
+
+test('late preparation cannot highlight or reload a deactivated block', async () => {
+  const old = Promise.withResolvers<void>();
+  const prepare = vi.fn().mockReturnValueOnce(old.promise).mockResolvedValue(undefined);
+  const highlight = vi.fn(({ code }) => ({ tokens: [{ text: code }] }));
+  const pre = createMarkdownCodeBlock({
+    highlighter: { languageFormat: CodeLanguageFormat.Shiki, prepare, highlight },
+  });
+  const { visible, text } = cachedCode(pre);
+  await wait(0);
+  expect(prepare).toHaveBeenCalledTimes(1);
+  visible.value = false;
+  await nextTick();
+  old.resolve();
+  await wait(0);
+  text.value = 'new source';
+  await nextTick();
+  expect(highlight).not.toHaveBeenCalled();
+  expect(prepare).toHaveBeenCalledTimes(1);
+  visible.value = true;
+  await wait(0);
+  expect(prepare).toHaveBeenCalledTimes(2);
+  expect(highlight).toHaveBeenCalledTimes(1);
+  expect(container!.querySelector('code span')?.textContent?.trim()).toBe('new source');
 });
 
 test('unmounting releases every incremental session it allocated', async () => {

@@ -97,6 +97,24 @@ const anchor = (children: ReturnType<typeof h>[]) => {
 };
 
 describe('AIMarkdownStreamingCursor', () => {
+  it('works without layout or animation frames and can measure again on a later resize', async () => {
+    vi.stubGlobal('requestAnimationFrame', undefined);
+    delete (Range.prototype as { getClientRects?: unknown }).getClientRects;
+    const { app, marker } = mount(() => [h('p', 'hello')]);
+    try {
+      await nextTick();
+      expect(shown(marker)).toBe(false);
+      Object.defineProperty(Range.prototype, 'getClientRects', {
+        configurable: true,
+        value: () => [new DOMRect(1, 2, 8, 20)],
+      });
+      window.dispatchEvent(new Event('resize'));
+      await nextTick();
+      expect(shown(marker)).toBe(true);
+    } finally {
+      app.unmount();
+    }
+  });
   it('renders the shared dot and ring and resets the stall clock only for content mutations', async () => {
     vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
     Object.defineProperty(Range.prototype, 'getClientRects', {

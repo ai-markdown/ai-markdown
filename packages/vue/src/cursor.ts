@@ -11,6 +11,7 @@ import {
 } from 'vue';
 import { footnoteSafeId } from '@ai-markdown/engine';
 import {
+  cursorPlacement,
   cursorIndicatorGeometry,
   cursorIndicatorState,
   cursorMayEnter,
@@ -152,8 +153,10 @@ export const AIMarkdownStreamingCursor = defineComponent({
     let root: HTMLElement | null = null;
     let attachment = 0;
     const schedule = () => {
-      if (!root || frame !== undefined) return;
-      frame = requestAnimationFrame(() => {
+      const win = root?.ownerDocument.defaultView;
+      if (!win || frame !== undefined) return;
+      if (!win.requestAnimationFrame) return measure();
+      frame = win.requestAnimationFrame(() => {
         frame = undefined;
         measure();
       });
@@ -190,29 +193,40 @@ export const AIMarkdownStreamingCursor = defineComponent({
         while (last && !isTail(last, marker)) last = last.previousSibling;
         node = last ?? undefined;
       }
-      if (!node || node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) return hide();
-      const end = node.textContent.trimEnd().length;
-      const last = Array.from(node.textContent.slice(0, end)).at(-1)!;
-      const range = document.createRange();
-      range.setStart(node, end - last.length);
-      range.setEnd(node, end);
-      const rect = Array.from(range.getClientRects()).at(-1);
-      if (!rect || !rect.height) return hide();
-      const box = marker.getBoundingClientRect();
-      const scale = marker.offsetWidth && box.width ? box.width / marker.offsetWidth : 1;
-      const rtl = getComputedStyle(node.parentElement!).direction === 'rtl';
-      const gap = 4;
-      let x = rtl ? (rect.left - gap - box.right) / scale : (rect.right + gap - box.left) / scale;
-      if (marker.clientWidth > 0) {
-        const limit = marker.clientWidth - 1;
-        x = rtl ? Math.max(-limit, Math.min(0, x)) : Math.min(limit, Math.max(0, x));
+      if (!node || node.nodeType !== Node.TEXT_NODE) return hide();
+      const doc = node.ownerDocument;
+      const win = doc?.defaultView;
+      const data = (node as Text).data;
+      const end = data.trimEnd().length;
+      if (!doc || !win || !end) return hide();
+      // Range offsets count UTF-16 units. Keep a trailing surrogate pair together.
+      const start = end - ((data.codePointAt(end - 2) ?? 0) > 0xffff ? 2 : 1);
+      let rects: DOMRectList;
+      try {
+        const range = doc.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, end);
+        rects = range.getClientRects();
+      } catch {
+        // Environments without layout can still render the text.
+        return hide();
       }
+      const rect = rects?.[rects.length - 1];
+      if (!rect) return hide();
+      const rtl = !!node.parentElement && win.getComputedStyle(node.parentElement).direction === 'rtl';
+      const placement = cursorPlacement(rect, marker.getBoundingClientRect(), {
+        offsetWidth: marker.offsetWidth,
+        clientWidth: marker.clientWidth,
+        rtl,
+      });
+      if (!placement) return hide();
+      const { x, y } = placement;
       positioned.style.left = rtl ? 'auto' : '0px';
       positioned.style.right = rtl ? '0px' : 'auto';
-      positioned.style.transform = `translate(${x}px, ${(rect.top - box.top) / scale}px)`;
+      positioned.style.transform = `translate(${x}px, ${y}px)`;
       if (!height.value) lastMutationAt.value = performance.now();
-      width.value = Math.round(rect.width / scale);
-      height.value = Math.round(rect.height / scale);
+      width.value = placement.width;
+      height.value = placement.height;
     }
     function attach() {
       if (root) return schedule();
@@ -229,10 +243,10 @@ export const AIMarkdownStreamingCursor = defineComponent({
         resize = new ResizeObserver(schedule);
         resize.observe(root);
       }
-      document.fonts?.ready.then(() => {
+      root.ownerDocument.fonts?.ready.then(() => {
         if (attachment === token) measure();
       });
-      window.addEventListener('resize', schedule);
+      root.ownerDocument.defaultView?.addEventListener('resize', schedule);
       root.addEventListener('scroll', schedule, true);
       schedule();
     }
@@ -242,9 +256,9 @@ export const AIMarkdownStreamingCursor = defineComponent({
       mutation?.disconnect();
       resize?.disconnect();
       mutation = resize = undefined;
-      if (frame !== undefined) cancelAnimationFrame(frame);
+      if (frame !== undefined) root.ownerDocument.defaultView?.cancelAnimationFrame?.(frame);
       frame = undefined;
-      window.removeEventListener('resize', schedule);
+      root.ownerDocument.defaultView?.removeEventListener('resize', schedule);
       root.removeEventListener('scroll', schedule, true);
       root = null;
       hide();

@@ -314,6 +314,8 @@ session.dispose();
 
 Import `useCodeBlock` from `@ai-markdown/react/components/code/plain` or `@ai-markdown/vue/components/code/plain`. The Vue composable accepts a plain object, ref or getter. It commits after mounting and disposes the session on unmount. Destructure `const { text, language, generation } = useCodeBlock(input)` and read `text.value` in script. Each field is a readonly computed ref. The parts the session is made of are exported too, for a host that needs only one of them: `nextCodeFrame` and `createCodeFrame` (the display throttle), `createCodeLanguageTracker` (detection and the settle timer), and `createJsonCompletenessScanner` with `prettyPrintJson`.
 
+When Vue deactivates a `KeepAlive` view or React hides an `Activity`, code blocks stop timers, release incremental highlighters and ignore late preparation results. On return they process the current input with the usual throttling. Vue also skips synchronous highlighting while cached. React can still call synchronous highlighters during background renders. Keep those functions pure and load resources in `prepare`.
+
 ### A diagram renderer
 
 `createDiagramController` is the render policy described under [React](#react): no error while streaming, one corrective pass at the end, bounded download retries, and no repeated render for unchanged input. The host passes every change of its inputs to `update` and draws the state it receives.
@@ -321,12 +323,18 @@ Import `useCodeBlock` from `@ai-markdown/react/components/code/plain` or `@ai-ma
 ```ts
 import { createDiagramController, defaultDiagramLabels, diagramErrorText } from '@ai-markdown/core/components';
 
+let unbind: void | (() => void);
+const release = () => {
+  unbind?.();
+  unbind = undefined;
+};
 const controller = createDiagramController(
   () => import('mermaid').then((module) => module.default),
   ({ view, loadFailed }) => {
+    release();
     if (view.kind === 'diagram') {
       host.innerHTML = view.svg;
-      view.bind?.(host);
+      unbind = view.bind?.(host);
     } else if (view.kind === 'error') {
       showError(diagramErrorText(view, defaultDiagramLabels)); // plain text
     } else {
@@ -339,7 +347,10 @@ const controller = createDiagramController(
 controller.update({ code, dark, streaming, active, interval: 300, anchor: () => wrapper });
 controller.retry(); // from a Retry button
 controller.dispose(); // on unmount
+release();
 ```
+
+The built-in `DiagramViewport` runs the cleanup returned by `view.bind` on replacement, unmount, `KeepAlive` deactivation or `Activity` hiding. When the view returns, it binds only the current diagram and reuses the SVG if the inputs are unchanged.
 
 `view.svg` is mermaid's output under the `strict` or `sandbox` security level and is meant to be inserted as HTML. An error view carries a `reason` and no sentence of the library's own: `tooLarge` has the `length` and the `limit`, while `parse` and `render` have mermaid's `message`, which can be empty. `diagramErrorText(view, labels)` turns it into text with your labels; insert the result as a text node. `active: false` pauses attempts while the host shows something else. `loadFailed` is true once the download retries are spent, and `retry()` starts over with a new budget.
 

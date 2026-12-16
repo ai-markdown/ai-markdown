@@ -1,14 +1,5 @@
-import {
-  computed,
-  onBeforeUnmount,
-  onBeforeUpdate,
-  onMounted,
-  ref,
-  toValue,
-  watch,
-  type ComputedRef,
-  type MaybeRefOrGetter,
-} from 'vue';
+import { useViewPhase } from '../activeMount';
+import { computed, onBeforeUpdate, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 import {
   createCodeHighlightSession,
   type CodeHighlightInput,
@@ -28,34 +19,32 @@ export function useCodeHighlight(
     const { adapter, code, language, colorScheme, generation, active, streaming } = toValue(source);
     return { adapter, code, language, colorScheme, generation, active, streaming };
   });
-  const changes = ref(0),
-    mounted = ref(false);
+  const changes = ref(0);
   const session = createCodeHighlightSession(() => {
     changes.value++;
   });
+  const phase = useViewPhase(session.dispose);
   // A shared grammar cache need not be reactive. Recheck its live probe
   // when the host renders, even if the code and options stayed the same.
   const renderVersion = ref(0);
   onBeforeUpdate(() => {
-    if (input.value.adapter?.isReady) renderVersion.value++;
+    if (phase.value === 'active' && input.value.adapter?.isReady) renderVersion.value++;
   });
-  const snapshot = computed(() => {
+  const snapshot = computed<CodeHighlightSnapshot>(() => {
+    // read() can call a synchronous adapter even without a commit.
+    if (phase.value === 'inactive') return { language: input.value.language, status: 'plain' };
     void changes.value;
     void renderVersion.value;
     return session.read(input.value);
   });
   const status = computed(() => snapshot.value.status);
   watch(
-    [input, mounted, changes, status],
-    ([next, onClient]) => {
-      if (onClient) session.commit(next);
+    [input, phase, changes, status],
+    ([next, state]) => {
+      if (state === 'active') session.commit(next);
     },
     { flush: 'post' }
   );
-  onMounted(() => {
-    mounted.value = true;
-  });
-  onBeforeUnmount(() => session.dispose());
   return {
     language: computed(() => snapshot.value.language),
     status,
