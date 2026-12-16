@@ -139,6 +139,20 @@ function crossesBlankLine(text: string, from: number, to: number): boolean {
   return false;
 }
 
+function htmlTagAt(content: string, i: number): RegExpExecArray | null {
+  HTML_TAG_REGEX.lastIndex = i;
+  const match = HTML_TAG_REGEX.exec(content);
+  return match && !crossesBlankLine(content, i, HTML_TAG_REGEX.lastIndex) ? match : null;
+}
+
+function hasDisplayBoundary(content: string, start: number, end: number): boolean {
+  for (let i = start; i < end; i++) {
+    if (content[i] === '`' || content.startsWith('~~~', i) || (content[i] === '<' && htmlTagAt(content, i)))
+      return true;
+  }
+  return false;
+}
+
 /**
  * Tags whose inner text must be treated as literal (never processed as LaTeX).
  * For these, an opening tag triggers protection of the entire paired region
@@ -330,7 +344,12 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
       if ((char === '\r' || char === '\n') && isBlankLineAt(content, i)) expectDedentedCloser = false;
       if (char === '$' && content[i + 1] === '$' && !isEscapedByBackslashRun(content, i)) {
         expectDedentedCloser = false;
-        if (flowIndent(content, i, true) !== -1 && restOfLineIsBlank(content, i + 2)) {
+        // With no intervening paragraph this is a new display opener.
+        if (
+          flowIndent(content, i, true) !== -1 &&
+          restOfLineIsBlank(content, i + 2) &&
+          content.slice(lastIndex, i).trim()
+        ) {
           pushProtected(i, i + 2, 'code');
           i += 2;
           continue;
@@ -383,7 +402,7 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
         close > indented[blockIndex].start &&
         flowIndent(content, close, true) !== -1 &&
         restOfLineIsBlank(content, close + 2) &&
-        !/`|~{3}|<\/?[a-z][\w-]*(?:\s|\/?>)/i.test(content.slice(i, close))
+        !hasDisplayBoundary(content, i, close)
       ) {
         while (indented[blockIndex]?.end <= close) blockIndex++;
       }
@@ -402,9 +421,8 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
       // Only match known HTML tags to avoid false positives with angle brackets
       // in markdown links (<Slides Demo>), math comparisons ($a < b$), etc.
       // Use sticky regex to match at position i without creating a substring.
-      HTML_TAG_REGEX.lastIndex = i;
-      const tagMatch = HTML_TAG_REGEX.exec(content);
-      if (tagMatch && !crossesBlankLine(content, i, i + tagMatch[0].length)) {
+      const tagMatch = htmlTagAt(content, i);
+      if (tagMatch) {
         let endIndex = i + tagMatch[0].length;
         // For literal-content tags (code/pre/math/...), protect the paired
         // <tag>...</tag> region so inner `$` never enters LaTeX processing.
@@ -949,17 +967,49 @@ interface UnclosedDelimiter {
    *  (`listContentIndent`): a later line indented less ends the block. 0
    *  for a top-level flow opener and for the other kinds. */
   indent: number;
-  /** A possible final fence, used only when no real closer follows. */
-  fallback?: { start: number; end: number; replacement: string };
+  /** A rejected fence that could still be the intended end of this display. */
+  fallback?: FenceRepair;
 }
 
-// A misplaced fence followed by a paragraph break and visible text is
-// stronger evidence of a finished display than a marker at a stream's
-// current end. Retain the original line-ending convention.
-const paragraphAfter = /[ \t]*(\r\n|\r(?!\n)|\n)[ \t]*[\r\n]\s*\S/y;
-function paragraphEnding(text: string, after: number): string | undefined {
-  paragraphAfter.lastIndex = after;
-  return paragraphAfter.exec(text)?.[1];
+interface FenceRepair {
+  start: number;
+  end: number;
+  replacement: string;
+}
+
+interface FenceRecovery {
+  repairs: FenceRepair[];
+  alternate?: { index: number; marker: number; repair: FenceRepair };
+}
+
+// A valid closer wins unless it clearly starts a separate display.
+// Require a line between the rejected fence and this one, then a body
+// immediately below this fence and a standalone closing line. Stop at
+// the first such marker so consecutive displays never rescan a suffix.
+function startsSeparateDisplay(text: string, from: number, marker: number): boolean {
+  const indent = lineIndentBefore(text, marker);
+  const lines = /([^\r\n]*)(?:\r\n?|\n|$)/y;
+  lines.lastIndex = from;
+  lines.exec(text);
+  if (lines.lastIndex === marker - indent) return false;
+  lines.lastIndex = marker + 2;
+  lines.exec(text);
+  let hasBody = false;
+  while (lines.lastIndex < text.length) {
+    const line = lines.exec(text)![1];
+    if (/^ {0,3}\$\$[ \t]*$/.test(line)) return hasBody;
+    if (!hasBody && !line.trim()) return false;
+    hasBody = true;
+  }
+  return false;
+}
+
+// remark-math requires a closing flow fence on its own line. Use the
+// opener's line ending even if the response ends directly after the $$.
+function closingLine(text: string, open: UnclosedDelimiter): string {
+  const nl = /\r\n?|\n/g;
+  nl.lastIndex = open.start;
+  return nl.exec(text)![0] + ' '.repeat(open.indent);
 }
 
 /** Index of the next unescaped `$$` token on the same line at or after
@@ -1043,7 +1093,8 @@ function findUnclosedDelimiter(
   mode: 'both' | 'double-only',
   runStartsAtLineStart: boolean,
   preceding: readonly string[],
-  blocks?: FlowBlockEnd[]
+  blocks?: FlowBlockEnd[],
+  recovery?: FenceRecovery
 ): UnclosedDelimiter | null {
   let open: UnclosedDelimiter | null = null;
   // Whether the scan has left the open FLOW opener's own line.
@@ -1068,10 +1119,28 @@ function findUnclosedDelimiter(
         // Four columns past the container belong to the body. A mid-line
         // closer such as "x = y $$" still works (indent is -1).
         if (partner === -1) {
-          if (lineIndentBefore(text, i) <= open.indent + 3) {
+          const indent = lineIndentBefore(text, i);
+          if (indent <= open.indent + 3) {
+            // Keep the ordinary pairing until we know it leaves an
+            // unmatched fence. Even a convincing second display can be
+            // a real closer followed by prose and a third display.
+            if (recovery && open.fallback && indent !== -1 && restOfLineIsBlank(text, i + 2)) {
+              recovery.alternate = { index: recovery.repairs.length, marker: i, repair: open.fallback };
+            }
+            // Preserve multiline inline pairs whose opener has content.
+            if (
+              recovery &&
+              indent === -1 &&
+              restOfLineIsBlank(text, open.start + 2) &&
+              restOfLineIsBlank(text, i + 2)
+            ) {
+              let start = i;
+              while (text[start - 1] === ' ' || text[start - 1] === '\t') start--;
+              recovery.repairs.push({ start, end: i, replacement: closingLine(text, open) });
+            }
             blocks?.push({ start: open.start, end: i + 2, by: 'closer' });
             open = null;
-          } else if (!open.fallback && paragraphEnding(text, i + 2)) {
+          } else if (recovery && !open.fallback && restOfLineIsBlank(text, i + 2)) {
             let start = i;
             while (start > 0 && (text[start - 1] === ' ' || text[start - 1] === '\t')) start--;
             open.fallback = { start, end: i, replacement: ' '.repeat(open.indent) };
@@ -1086,13 +1155,12 @@ function findUnclosedDelimiter(
     } else if (c === '%' && open?.kind === 'flow' && pastOpenerLine && !isEscapedByBackslashRun(text, i)) {
       // A real closer always wins over a marker in a TeX comment.
       // Only a bare "% $$" at the end of the line is a repair candidate.
-      if (!open.fallback) {
+      if (recovery && !open.fallback) {
         let marker = i + 1;
         while (text[marker] === ' ' || text[marker] === '\t') marker++;
-        const nl = text.startsWith('$$', marker) && paragraphEnding(text, marker + 2);
-        if (nl) {
+        if (text.startsWith('$$', marker) && restOfLineIsBlank(text, marker + 2)) {
           const percent = /\d/.test(text[i - 1]) ? '\\%' : text.slice(i, marker);
-          open.fallback = { start: i, end: marker, replacement: percent + nl + ' '.repeat(open.indent) };
+          open.fallback = { start: i, end: marker, replacement: percent + closingLine(text, open) };
         }
       }
       while (i < text.length && text[i] !== '\r' && text[i] !== '\n') i++;
@@ -1617,6 +1685,8 @@ export type ProcessSliceOptions = (
    *  Retains the Markdown container context for indented code and for
    *  deciding when a list item containing a `$$` opener ends. */
   precedingText?: string;
+  /** Whether the transformed frozen prefix ends inside a table. */
+  inTable?: boolean;
   indentCache?: IndentCache;
 };
 
@@ -1721,13 +1791,24 @@ function transformRun(
   if (probe && RESIDUAL_OPEN_BRACKET_RE.test(text)) tailSensitive = true;
   const blocks: FlowBlockEnd[] = [];
   if (text.includes('$$')) {
-    const pending = findUnclosedDelimiter(text, 'double-only', runStartsAtLineStart, preceding, blocks);
-    if (pending?.fallback) {
-      // Repair before escaping pipes, or the next table would still be
-      // treated as part of the math. Never freeze this tentative choice.
-      const { start, end, replacement } = pending.fallback;
-      text = text.slice(0, start) + replacement + text.slice(end);
-      tailSensitive = true;
+    const recovery: FenceRecovery = { repairs: [] };
+    const pending = findUnclosedDelimiter(text, 'double-only', runStartsAtLineStart, preceding, blocks, recovery);
+    if (pending?.fallback) recovery.repairs.push(pending.fallback);
+    else if (pending?.kind === 'flow' && recovery.alternate) {
+      const { index, marker, repair } = recovery.alternate;
+      if (startsSeparateDisplay(text, repair.end + 2, marker)) recovery.repairs.splice(index, 0, repair);
+    }
+    if (recovery.alternate || pending?.fallback) tailSensitive = true;
+    if (recovery.repairs.length) {
+      // Apply in source order before escaping pipes. Otherwise the next
+      // table could still be treated as part of the preceding formula.
+      let repaired = '';
+      let last = 0;
+      for (const { start, end, replacement } of recovery.repairs) {
+        repaired += text.slice(last, start) + replacement;
+        last = end;
+      }
+      text = repaired + text.slice(last);
       blocks.length = 0;
       findUnclosedDelimiter(text, 'double-only', runStartsAtLineStart, preceding, blocks);
     }
@@ -1917,26 +1998,61 @@ function tableVerb(atom: string): string {
   const verb = atom.startsWith('\\verb*') ? '\\verb*' : '\\verb';
   const delimiter = atom[verb.length];
   const body = atom.slice(verb.length + 1, -1);
-  // When switching from | to !, emit any existing ! as its own run.
+  if (delimiter === '|') {
+    for (const marker of ['!', '+', '/', ';', ':', '@']) {
+      if (!body.includes(marker)) return verb + marker + body + marker;
+    }
+  }
+  // Splitting must preserve a single TeX atom for a following script.
   const marker = delimiter === '|' ? '!' : delimiter;
   const split = delimiter === '|' ? '!' : '|';
-  return body
+  const runs = body
     .split(split)
     .map((part) => part && verb + marker + part + marker)
     .join(split === '!' ? '\\verb+!+' : '\\texttt{\\textbar}');
+  return '{' + runs + '}';
 }
 
-// Find masks inside paired math on lines with a separate column divider.
-// Match on the transformed run so both $...$ and \(...\) are covered.
-function tableMathMasks(out: string, mask: string): Set<number> {
+// GFM permits omitted edge pipes (and missing trailing cells). The only
+// pipes in a body row may be inside a masked verb. Track the delimiter
+// row across incremental cuts, stopping at the next blank line.
+function isTableDivider(line: string): boolean {
+  if (!line.includes('|') || !line.includes('-')) return false;
+  const cells = line
+    .trim()
+    .replace(/^\||\|$/g, '')
+    .split('|');
+  return cells.every((cell) => /^:?-+:?$/.test(cell.trim()));
+}
+
+interface TableState {
+  inTable: boolean;
+  atLineStart: boolean;
+}
+
+// Read transformed lines on both sides of an incremental cut. A divider
+// inside a formula has already had its pipes escaped. Reading raw source
+// before the cut would incorrectly turn the next paragraph into a table.
+function scanTableLines(text: string, state: TableState, visit?: (line: string, index: number) => void): void {
+  for (const row of text.matchAll(/([^\r\n]*)(\r\n?|\n|$)/g)) {
+    if (!row[0]) break;
+    const line = row[1];
+    if (state.atLineStart && !line.trim()) state.inTable = false;
+    else if (state.atLineStart && isTableDivider(line)) state.inTable = true;
+    if (visit && (state.inTable || line.includes('|'))) visit(line, row.index);
+    state.atLineStart = !!row[2];
+  }
+}
+
+function tableMathMasks(out: string, mask: string, state = { inTable: false, atLineStart: true }): Set<number> {
   const positions = new Set<number>();
-  for (const { 0: line, index } of out.matchAll(/[^\r\n]+/g)) {
-    if (!line.includes('|') || !line.includes(mask)) continue;
+  scanTableLines(out, state, (line, index) => {
+    if (!line.includes(mask)) return;
     for (const match of line.matchAll(new RegExp(LATEX_BLOCK_REGEX))) {
       for (let i = match[0].indexOf(mask); i >= 0; i = match[0].indexOf(mask, i + 1))
         positions.add(index + match.index + i);
     }
-  }
+  });
   return positions;
 }
 
@@ -1947,7 +2063,7 @@ function tableMathMasks(out: string, mask: string): Set<number> {
  * is the k-th atom and a missing tail of atoms was truncated. More masks
  * than atoms is a violation: `null`.
  */
-function restore(out: string, atoms: readonly string[], mask: string): string | null {
+function restore(out: string, atoms: readonly string[], mask: string, tableContext?: () => TableState): string | null {
   if (restoreFailureInjector !== null && restoreFailureInjector(atoms)) return null;
   let result = '';
   let k = 0;
@@ -1959,7 +2075,7 @@ function restore(out: string, atoms: readonly string[], mask: string): string | 
     if (k >= atoms.length) return null;
     let atom = atoms[k];
     if (atom.startsWith('\\verb') && atom.includes('|')) {
-      tableMasks ??= tableMathMasks(out, mask);
+      tableMasks ??= tableMathMasks(out, mask, tableContext?.());
       if (tableMasks.has(idx)) atom = tableVerb(atom);
     }
     result += out.slice(last, idx) + atom;
@@ -2013,6 +2129,7 @@ function processSliceDefault(
   probe: boolean,
   mask: string,
   precedingText: string,
+  inTable: boolean,
   segments: Segment[]
 ): SliceResult {
   const parts: string[] = [];
@@ -2021,6 +2138,14 @@ function processSliceDefault(
   let offset = 0;
   let outLength = 0;
   let lastHardEnd = 0;
+  // A code span can split a row into several runs. Read each prior run
+  // at most once, and only if a verbatim pipe needs the context.
+  const table = { inTable, atLineStart: true };
+  let scanned = 0;
+  function tableContext() {
+    while (scanned < parts.length) scanTableLines(parts[scanned++], table);
+    return { ...table };
+  }
   let i = 0;
   while (i < segments.length) {
     const segment = segments[i];
@@ -2053,7 +2178,7 @@ function processSliceDefault(
       precedingText,
       slice.slice(0, runStart),
     ]);
-    const restored = restore(r.out, emitted.atoms, mask);
+    const restored = restore(r.out, emitted.atoms, mask, tableContext);
     if (restored === null) {
       reportRestoreViolation();
       return { ...processSliceLegacy(slice, probe, precedingText, segments), degradedReason: 'restore-invariant' };
@@ -2086,7 +2211,7 @@ export function processSlice(slice: string, options: ProcessSliceOptions): Slice
   const precedingText = options.precedingText ?? '';
   const segments = splitByProtectedRegions(slice, precedingText, options.indentCache);
   if (options.legacy === true) return processSliceLegacy(slice, options.probe, precedingText, segments);
-  return processSliceDefault(slice, options.probe, options.mask, precedingText, segments);
+  return processSliceDefault(slice, options.probe, options.mask, precedingText, options.inTable ?? false, segments);
 }
 
 /** A raw line holding only spaces / tabs / CR — a CommonMark blank line. */
@@ -2218,6 +2343,7 @@ export function createIncrementalLatexPreprocessor(options?: {
   let frozenSrcEnd = 0;
   let frozenOut = '';
   let frozenHardEnd = 0;
+  const frozenTable = { inTable: false, atLineStart: true };
   let triggered = false;
   // Failure backoff (2026-08-19 review P2-3): a candidate that is not
   // quiescent stays that way for as long as it is the candidate (its bytes
@@ -2270,6 +2396,8 @@ export function createIncrementalLatexPreprocessor(options?: {
       frozenSrcEnd = 0;
       frozenOut = '';
       frozenHardEnd = 0;
+      frozenTable.inTable = false;
+      frozenTable.atLineStart = true;
       triggered = false;
       nextAttemptLen = 0;
       lineageDegraded = false;
@@ -2313,6 +2441,7 @@ export function createIncrementalLatexPreprocessor(options?: {
       let frozenBytes = 0;
       const freeze = (cut: number, slice: SliceResult) => {
         if (slice.lastHardEnd) frozenHardEnd = frozenOut.length + slice.lastHardEnd;
+        if (frozenTable.inTable || slice.out.includes('|')) scanTableLines(slice.out, frozenTable);
         frozenOut += slice.out;
         frozenSrcEnd += cut;
         active = source.slice(frozenSrcEnd);
@@ -2326,6 +2455,7 @@ export function createIncrementalLatexPreprocessor(options?: {
           mask,
           indentCache,
           precedingText: source.slice(0, frozenSrcEnd),
+          inTable: frozenTable.inTable,
         });
         if (candidate.degradedReason !== null) {
           // The attempt happened; the instrumentation contract is one
@@ -2353,6 +2483,7 @@ export function createIncrementalLatexPreprocessor(options?: {
       mask,
       indentCache,
       precedingText: source.slice(0, frozenSrcEnd),
+      inTable: frozenTable.inTable,
     });
     if (tail.degradedReason !== null) return degrade(source, tail.degradedReason);
     // B3 seam correction: the original's run-level `trimEnd` reaches back
