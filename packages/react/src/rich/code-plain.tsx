@@ -27,6 +27,7 @@ import {
 import { resolveCodeHighlightLanguage, resolveCodeBlockPolicy } from '@ai-markdown/core/components';
 import { useCodeHighlight } from './useCodeHighlight';
 export { useCodeHighlight } from './useCodeHighlight';
+import { useCopyFeedback } from './useCopyFeedback';
 import { useCodeBlock } from './useCodeBlock';
 
 // The Mantine code block is built on the same hook.
@@ -81,14 +82,13 @@ export function createMarkdownCodeBlock(options: MarkdownCodeBlockOptions = {}) 
     const mounted = useSyncExternalStore(subscribeClient, clientSnapshot, serverSnapshot);
     const [source, setSource] = useState(false);
     const [expanded, setExpanded] = useState(config.defaultExpanded);
-    const [feedback, setFeedback] = useState<'' | 'copied' | 'copyFailed'>('');
+    const { feedback, copy } = useCopyFeedback(generation);
     const labels = resolveLabels(defaultCodeBlockLabels, options.labels ?? group?.labels);
     // A rewritten block starts over: React discards this state with an abandoned render.
     const [seen, setSeen] = useState(generation);
     if (generation !== seen) {
       setSeen(generation);
       setSource(false);
-      setFeedback('');
     }
     const Renderer =
       language === 'mermaid' && (options.mermaidEngine ?? group?.mermaidEngine) === false ? false : renderers[language];
@@ -147,20 +147,7 @@ export function createMarkdownCodeBlock(options: MarkdownCodeBlockOptions = {}) 
       <section className="aimd-code" data-language={language} {...themeAttributes(theme)}>
         <div className="aimd-toolbar" role="group" aria-label={labels.actions}>
           <span>{detected || labels.plainText}</span>
-          <button
-            type="button"
-            onClick={() => {
-              const snapshot = code;
-              void (async () => {
-                try {
-                  await navigator.clipboard.writeText(snapshot);
-                  setFeedback('copied');
-                } catch {
-                  setFeedback('copyFailed');
-                }
-              })();
-            }}
-          >
+          <button type="button" onClick={() => void copy(code)}>
             {labels.copy}
           </button>
           {Renderer && (

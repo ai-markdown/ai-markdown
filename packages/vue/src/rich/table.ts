@@ -1,6 +1,7 @@
-import { useAIMarkdownTheme } from '../context';
+import { useCopyFeedback } from './useCopyFeedback';
+import { useAIMarkdownDocument, useAIMarkdownTheme } from '../context';
 import { themeAttributes } from '../themeAttributes';
-import { computed, defineComponent, h, ref, type DefineComponent, type PropType, type TableHTMLAttributes } from 'vue';
+import { computed, defineComponent, h, type DefineComponent, type PropType, type TableHTMLAttributes } from 'vue';
 import type { Element } from 'hast';
 import {
   defaultTableLabels,
@@ -25,18 +26,10 @@ export function createMarkdownTable(options: MarkdownTableOptions = {}): DefineC
     props: { node: Object as PropType<Element> },
     setup(props, { attrs, slots }) {
       const theme = useAIMarkdownTheme();
-      const projection = computed(() => projectTable(props.node)),
-        feedback = ref<'' | 'copied' | 'copyFailed'>('');
-      const copy = async () => {
-        if (!projection.value.rows) return;
-        const snapshot = serializeTable(projection.value.rows, '\t');
-        try {
-          await navigator.clipboard.writeText(snapshot);
-          feedback.value = 'copied';
-        } catch {
-          feedback.value = 'copyFailed';
-        }
-      };
+      const { documentId } = useAIMarkdownDocument();
+      const projection = computed(() => projectTable(props.node));
+      const tsv = computed(() => projection.value.rows && serializeTable(projection.value.rows, '\t'));
+      const { feedback, copy } = useCopyFeedback(documentId, tsv);
       const download = () => {
         if (!projection.value.rows) return;
         const snapshot = serializeTable(projection.value.rows);
@@ -56,7 +49,7 @@ export function createMarkdownTable(options: MarkdownTableOptions = {}): DefineC
           h('div', { class: 'aimd-toolbar', role: 'group', 'aria-label': labels.actions }, [
             h(
               'button',
-              { type: 'button', disabled: !projection.value.rows, title: refusal, onClick: copy },
+              { type: 'button', disabled: !projection.value.rows, title: refusal, onClick: () => copy() },
               labels.copy
             ),
             h(
