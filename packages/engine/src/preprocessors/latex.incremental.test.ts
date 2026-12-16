@@ -192,6 +192,8 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
       const code = '\n\n    $literal$\n\n';
       for (const [first, normalized] of [
         ['$$\na = b $$', '$$\na = b\n$$'],
+        ['$$\na = b\n    $$', '$$\na = b\n$$'],
+        ['$$\na = b\n\t$$', '$$\na = b\n$$'],
         ['$$\na = 50% \\times b $$', '$$\na = 50\\% \\times b\n$$'],
       ]) {
         for (const body of ['    c = d', 'x\n\n    y', '\t\\begin{aligned}\n\tc &= d\n\t\\end{aligned}']) {
@@ -206,6 +208,32 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
       replaySized(html, 1);
     }
   );
+
+  test('dollars anywhere in preceding indented code stay out of display recovery', () => {
+    for (const code of ['    print("$$")', '    code\n    $$', '\tfoo\n\tcost = "$$"']) {
+      const first = code + '\n$$\nx=1';
+      const rest = '\n\n$$\n    y\n$$\n\n    $literal$\n\nEnd';
+      const input = first + ' $$' + rest;
+      expect(preprocessLaTeX(input)).toBe(first + '\n$$' + rest);
+      replaySized(input, 1);
+      replaySized('Start $z$\n\n' + input, 1);
+    }
+    replaySized('    y$$\n$$\n$$\n$$\n$$\n\t$$\n|\n    $$\n$$', 1);
+  });
+
+  test('a preceding repair or literal dollar pair does not hide a display after HTML', () => {
+    const html = '\n\n<div>Body</div>\n';
+    const tail = '$$\ny\n\n    z\n$$\n\n    $literal$\n\nEnd';
+    for (const [first, normalized] of [
+      ['$$\n\\verb!$$!\n$$', '$$\n\\verb!$$!\n$$'],
+      ['$$\nx % units $$', '$$\nx % units \n$$'],
+      ['$$\nx\n    $$', '$$\nx\n$$'],
+    ]) {
+      const source = first + html + tail;
+      expect(preprocessLaTeX(source)).toBe(normalized + html + '\n' + tail);
+      replaySized(source, 1);
+    }
+  });
 
   test('literal markers and HTML next to a display cannot change the role of its fences', () => {
     const first = '    $$\n$$\nx=1';

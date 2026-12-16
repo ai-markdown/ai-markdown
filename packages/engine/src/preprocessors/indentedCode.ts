@@ -71,7 +71,7 @@ export interface IndentCache {
   readonly definitions: boolean;
   parsed?: ReturnType<typeof createScanner>;
   simple?: { start: number; end: number };
-  view?: { frozen: string; slice: string };
+  view?: { frozen: string; slice: string; canIndent: boolean };
 }
 
 /**
