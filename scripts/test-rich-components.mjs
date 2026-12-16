@@ -493,8 +493,7 @@ try {
     await page.unroute('**/pending.svg');
     await page.unroute('**/broken.svg');
 
-    // Releases using Vue's old components prop predate nested-scroll tracking.
-    if (vueComponentsProp === 'components') continue;
+    if (process.argv.includes('--pre-3.11')) continue;
     // Move only the paragraph's scroll position. No DOM mutation or root resize
     // should rescue a cursor that missed its descendant's non-bubbling event.
     const style = await page.addStyleTag({

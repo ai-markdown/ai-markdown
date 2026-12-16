@@ -572,12 +572,16 @@ console.log(`Packed ESM/CJS, development, SSR, CSS, plugin, TypeScript and Vue 3
 
 if (browser) {
   assert(hasComponents, 'Component browser verification requires component exports');
-  // The public packages through 3.10.0 did not track gallery reordering.
-  if (!releaseTag || manifestFor('react').version.localeCompare('3.10.0', undefined, { numeric: true }) > 0) {
+  // Gallery ordering and nested scroll tracking arrived in 3.11, independently
+  // of the earlier Vue component-map rename. Always test the working tree.
+  const legacyBrowser =
+    releaseTag && manifestFor('react').version.localeCompare('3.11.0', undefined, { numeric: true }) < 0;
+  if (!legacyBrowser) {
     const { checkImageGallery } = await import('./test-image-gallery.mjs');
     await checkImageGallery(out);
   }
   const browserArgs = [join(root, 'scripts/test-rich-components.mjs'), out];
+  if (legacyBrowser) browserArgs.push('--pre-3.11');
   if (vueComponentsProp === 'components') browserArgs.push('--legacy-vue-components');
   execFileSync(process.execPath, browserArgs, {
     cwd: root,
