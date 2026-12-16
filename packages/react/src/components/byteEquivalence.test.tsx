@@ -764,6 +764,8 @@ describe('cross-chunk semantic equivalence', () => {
     test('marks and links are really present (not vacuously equal by both being empty)', () => {
       const html = renderChunked([cases[0][1]], 'doc-ssr');
       expect(html).toContain('data-footnote-ref');
+      expect(html).toContain('aria-label="Footnote 1"');
+      expect(html).not.toContain('aria-describedby=');
       expect(html).toContain('href="https://example.com/g"');
       expect(html).toContain('<img src="https://example.com/g"');
     });

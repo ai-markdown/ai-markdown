@@ -124,7 +124,7 @@ export function buildAggregateTree(
         continue;
       }
       target.occurrences++;
-      children[i] = footnoteMarkElement(target.safeId, clobberPrefix, target.n, target.occurrences, false);
+      children[i] = footnoteMarkElement(target.safeId, clobberPrefix, target.n, target.occurrences);
     }
   }
   for (const def of ordered) numberNested(def.bodyHast);
