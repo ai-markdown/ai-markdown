@@ -65,6 +65,8 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
         '\n| a | b |\n| - | - |',
         '\n\nResult\n\n$$\ny=2\n$$\n\n## End',
         '\nResult\n$$\ny=2\n$$\n## End',
+        '\n$$\ny=2\n$$\nAfter',
+        '\n\\[\ny=2\n\\]\nAfter',
         '\n\n$$\ny=2\n\nz=3\n$$\n\n## End',
         '\nResult\n\n\\[\ny=2\n\\]\n\n## End',
       ]) {

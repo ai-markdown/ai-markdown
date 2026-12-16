@@ -982,16 +982,11 @@ interface FenceRecovery {
   alternate?: { index: number; marker: number; repair: FenceRepair };
 }
 
-// A valid closer wins unless it clearly starts a separate display.
-// Require a line between the rejected fence and this one, then a body
-// immediately below this fence and a standalone closing line. Stop at
-// the first such marker so consecutive displays never rescan a suffix.
-function startsSeparateDisplay(text: string, from: number, marker: number): boolean {
-  const indent = lineIndentBefore(text, marker);
+// Only reconsider the original pairing if it left an unmatched opener.
+// The proposed second display needs its own body and a closing line,
+// even when its opener immediately follows the misplaced fence.
+function startsSeparateDisplay(text: string, marker: number): boolean {
   const lines = /([^\r\n]*)(?:\r\n?|\n|$)/y;
-  lines.lastIndex = from;
-  lines.exec(text);
-  if (lines.lastIndex === marker - indent) return false;
   lines.lastIndex = marker + 2;
   lines.exec(text);
   let hasBody = false;
@@ -1796,7 +1791,7 @@ function transformRun(
     if (pending?.fallback) recovery.repairs.push(pending.fallback);
     else if (pending?.kind === 'flow' && recovery.alternate) {
       const { index, marker, repair } = recovery.alternate;
-      if (startsSeparateDisplay(text, repair.end + 2, marker)) recovery.repairs.splice(index, 0, repair);
+      if (startsSeparateDisplay(text, marker)) recovery.repairs.splice(index, 0, repair);
     }
     if (recovery.alternate || pending?.fallback) tailSensitive = true;
     if (recovery.repairs.length) {
