@@ -145,10 +145,18 @@ function htmlTagAt(content: string, i: number): RegExpExecArray | null {
   return match && !crossesBlankLine(content, i, HTML_TAG_REGEX.lastIndex) ? match : null;
 }
 
+function opensLiteralTag(match: RegExpExecArray): boolean {
+  return match[0][1] !== '/' && !match[0].endsWith('/>') && LITERAL_CONTENT_TAGS.has(match[1].toLowerCase());
+}
+
 function hasDisplayBoundary(content: string, start: number, end: number): boolean {
   for (let i = start; i < end; i++) {
-    if (content[i] === '`' || content.startsWith('~~~', i) || (content[i] === '<' && htmlTagAt(content, i)))
-      return true;
+    if (content[i] === '`' || content.startsWith('~~~', i)) return true;
+    if (content[i] === '<') {
+      // Single-line inline tags stay in this run, including the <b> in a<b>c.
+      const tag = htmlTagAt(content, i);
+      if (tag && (opensLiteralTag(tag) || hasLineEnding(tag[0]))) return true;
+    }
   }
   return false;
 }
@@ -427,8 +435,7 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
         // For literal-content tags (code/pre/math/...), protect the paired
         // <tag>...</tag> region so inner `$` never enters LaTeX processing.
         const tagName = tagMatch[1].toLowerCase();
-        const isOpeningPairedTag =
-          content[i + 1] !== '/' && !tagMatch[0].endsWith('/>') && LITERAL_CONTENT_TAGS.has(tagName);
+        const isOpeningPairedTag = opensLiteralTag(tagMatch);
         if (isOpeningPairedTag) {
           const closeRegex = LITERAL_CONTENT_CLOSE_REGEX[tagName];
           closeRegex.lastIndex = endIndex;
@@ -980,23 +987,8 @@ interface FenceRepair {
 interface FenceRecovery {
   repairs: FenceRepair[];
   alternate?: { index: number; marker: number; repair: FenceRepair };
-}
-
-// Only reconsider the original pairing if it left an unmatched opener.
-// The proposed second display needs its own body and a closing line,
-// even when its opener immediately follows the misplaced fence.
-function startsSeparateDisplay(text: string, marker: number): boolean {
-  const lines = /([^\r\n]*)(?:\r\n?|\n|$)/y;
-  lines.lastIndex = marker + 2;
-  lines.exec(text);
-  let hasBody = false;
-  while (lines.lastIndex < text.length) {
-    const line = lines.exec(text)![1];
-    if (/^ {0,3}\$\$[ \t]*$/.test(line)) return hasBody;
-    if (!hasBody && !line.trim()) return false;
-    hasBody = true;
-  }
-  return false;
+  /** One alternative scan takes misplaced closers as soon as it sees them. */
+  replayFrom?: number;
 }
 
 // remark-math requires a closing flow fence on its own line. Use the
@@ -1097,7 +1089,7 @@ function findUnclosedDelimiter(
   // Container verdicts by opener line start, so the walks of one scan
   // share their work (see `listContentIndent`).
   const containers = new Map<number, ContainerVerdicts>();
-  let i = 0;
+  let i = recovery?.replayFrom ?? 0;
   while (i < text.length) {
     const c = text[i];
     if (c === '$' && i + 1 < text.length && text[i + 1] === '$' && !isEscapedByBackslashRun(text, i)) {
@@ -1120,7 +1112,7 @@ function findUnclosedDelimiter(
             // unmatched fence. Even a convincing second display can be
             // a real closer followed by prose and a third display.
             if (recovery && open.fallback && indent !== -1 && restOfLineIsBlank(text, i + 2)) {
-              recovery.alternate = { index: recovery.repairs.length, marker: i, repair: open.fallback };
+              recovery.alternate ??= { index: recovery.repairs.length, marker: i, repair: open.fallback };
             }
             // Preserve multiline inline pairs whose opener has content.
             if (
@@ -1172,15 +1164,49 @@ function findUnclosedDelimiter(
       if ((c === '\n' || c === '\r') && open !== null) {
         if (open.kind === 'single' || (open.kind === 'inline' && isBlankLineAt(text, i))) open = null;
         else if (open.kind === 'flow' && open.indent > 0 && dedentEnds(text, i, open.indent)) {
+          // A later marker outside the list cannot supersede this closer.
+          if (open.fallback) recovery?.repairs.push(open.fallback);
           blocks?.push({ start: open.start, end: i, by: 'dedent' });
           open = null;
         } else pastOpenerLine = true;
       }
       i += 1;
     }
+    if (recovery?.replayFrom !== undefined && open?.fallback) {
+      recovery.repairs.push(open.fallback);
+      blocks?.push({ start: open.start, end: open.fallback.end + 2, by: 'closer' });
+      open = null;
+    }
   }
   if (open !== null && open.kind === 'flow') blocks?.push({ start: open.start, end: text.length, by: 'open' });
   return open;
+}
+
+// Compare the ordinary pairing with one alternate reading of the suffix.
+// The same scanner recognizes blank lines and successive misplaced fences.
+// Keep a real closer unless the ordinary reading leaves an unmatched flow
+// or the second display has a misplaced closer of its own.
+function reconsiderFencePairing(
+  text: string,
+  runStartsAtLineStart: boolean,
+  preceding: readonly string[],
+  repairs: FenceRepair[],
+  alternate: NonNullable<FenceRecovery['alternate']>,
+  pending: UnclosedDelimiter | null
+): void {
+  const { index, marker, repair } = alternate;
+  const replay: FenceRecovery = { repairs: [], replayFrom: marker };
+  const suffix: FlowBlockEnd[] = [];
+  const tail = findUnclosedDelimiter(text, 'double-only', runStartsAtLineStart, preceding, suffix, replay);
+  const first = suffix[0];
+  if (first?.by !== 'closer' || tail?.kind === 'flow') return;
+  const corrected = replay.repairs[0]?.end === first.end - 2;
+  if (!corrected && (pending?.kind !== 'flow' || pending.fallback)) return;
+  if (!text.slice(marker + 2, first.end - 2).trim()) return;
+
+  repairs.length = index;
+  repairs.push(repair);
+  for (const edit of replay.repairs) repairs.push(edit);
 }
 
 function escapeLatexPipesInUnclosed(text: string, unclosed: UnclosedDelimiter): string {
@@ -1789,9 +1815,8 @@ function transformRun(
     const recovery: FenceRecovery = { repairs: [] };
     const pending = findUnclosedDelimiter(text, 'double-only', runStartsAtLineStart, preceding, blocks, recovery);
     if (pending?.fallback) recovery.repairs.push(pending.fallback);
-    else if (pending?.kind === 'flow' && recovery.alternate) {
-      const { index, marker, repair } = recovery.alternate;
-      if (startsSeparateDisplay(text, marker)) recovery.repairs.splice(index, 0, repair);
+    if (recovery.alternate) {
+      reconsiderFencePairing(text, runStartsAtLineStart, preceding, recovery.repairs, recovery.alternate, pending);
     }
     if (recovery.alternate || pending?.fallback) tailSensitive = true;
     if (recovery.repairs.length) {
@@ -2089,22 +2114,25 @@ interface EmittedRun {
  *  A scope's inner text is its own run: chain with probes off (its closer is
  *  present, so later appends cannot change its bytes), mid-line origin,
  *  restored, and wrapped by its tags into ONE atom of the enclosing run. */
-function emitRun(nodes: readonly RunNode[], mask: string): EmittedRun | null {
+function emitRun(nodes: readonly RunNode[], mask: string, deferred?: string[]): EmittedRun | null {
   let text = '';
   const atoms: string[] = [];
   for (const node of nodes) {
     if (node.type === 'text') {
       text += node.text;
     } else if (node.type === 'atom') {
-      atoms.push(node.text);
+      deferred?.push(node.text);
+      atoms.push(deferred ? mask : node.text);
       text += mask;
     } else {
-      const inner = emitRun(node.children, mask);
+      deferred?.push(node.open);
+      const inner = emitRun(node.children, mask, deferred);
       if (inner === null) return null;
       const transformed = transformRun(inner.text, false, false, false, []);
       const restored = restore(transformed.out, inner.atoms, mask);
       if (restored === null) return null;
-      atoms.push(node.open + restored + node.close);
+      deferred?.push(node.close);
+      atoms.push(deferred ? mask + restored + mask : node.open + restored + node.close);
       text += mask;
     }
   }
@@ -2164,7 +2192,14 @@ function processSliceDefault(
     // Only a run that starts at offset 0 can raise the seam flag (a slice
     // starting with a hard boundary never could, and still cannot).
     const seamEligible = runStart === 0;
-    const emitted = emitRun(buildRunTree(runSegments), mask);
+    // A paired HTML scope is processed in isolation. When a verbatim
+    // pipe is present, keep leaf masks in source order until the scopes
+    // are reassembled and the whole table row is visible. Tags themselves
+    // stay masked so dollars in attributes never participate in pairing.
+    const deferred: string[] | undefined = runSegments.some((s) => s.kind === 'verb' && s.text.includes('|'))
+      ? []
+      : undefined;
+    const emitted = emitRun(buildRunTree(runSegments), mask, deferred);
     if (emitted === null) {
       reportRestoreViolation();
       return { ...processSliceLegacy(slice, probe, precedingText, segments), degradedReason: 'restore-invariant' };
@@ -2173,7 +2208,8 @@ function processSliceDefault(
       precedingText,
       slice.slice(0, runStart),
     ]);
-    const restored = restore(r.out, emitted.atoms, mask, tableContext);
+    let restored = restore(r.out, emitted.atoms, mask);
+    if (deferred && restored !== null) restored = restore(restored, deferred, mask, tableContext);
     if (restored === null) {
       reportRestoreViolation();
       return { ...processSliceLegacy(slice, probe, precedingText, segments), degradedReason: 'restore-invariant' };

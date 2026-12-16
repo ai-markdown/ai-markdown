@@ -68,6 +68,8 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
         '\n$$\ny=2\n$$\nAfter',
         '\n\\[\ny=2\n\\]\nAfter',
         '\n\n$$\ny=2\n\nz=3\n$$\n\n## End',
+        '\n\nVisible\n\n$$\n\ny=2\n$$\n\n## End',
+        '\n\nVisible\n\n\\[\n\n    y=2\n\n\\]\n\n## End',
         '\nResult\n\n\\[\ny=2\n\\]\n\n## End',
       ]) {
         const input = head + body + tail.replaceAll('\n', nl);
@@ -90,6 +92,16 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     expect(preprocessLaTeX(head + 'r = 100% still typing')).toBe('Intro');
   });
 
+  test('a run of malformed displays and a list dedent keep each paragraph outside math', () => {
+    const list = '- A\n\n  $$\n  x=10% $$\n  Other\n\nAfter';
+    expect(preprocessLaTeX(list)).toBe('- A\n\n  $$\n  x=10\\%\n  $$\n  Other\n\nAfter');
+    replaySized(list, 1);
+    const bodies = ['x=1', 'y=2', 'z=3', 't=4'];
+    const source = bodies.map((body) => '$$\n' + body + '% $$\n\nResult').join('\n\n');
+    expect(preprocessLaTeX(source)).toBe(bodies.map((body) => '$$\n' + body + '\\%\n$$\n\nResult').join('\n\n'));
+    replaySized(source, 1);
+  });
+
   test('an indented marker does not hide a complete display directly below it', () => {
     const source = 'intro\n\n    $$\n$$\nx=1\n$$\n\nafter';
     expect(preprocessLaTeX(source)).toBe(source);
@@ -103,7 +115,7 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     const after = '\n\n    $code$\n\nMath $z$';
     expect(preprocessLaTeX(display + after)).toBe('$$' + body + '$$\n\n    $code$\n\nMath $$z$$');
     for (const nl of ['\n', '\r\n', '\r']) {
-      for (const expression of ['x < y', 'x<y', 'x<y + z', '0<a + b']) {
+      for (const expression of ['x < y', 'x<y', 'x<y + z', '0<a + b', 'a<b>c', '0<a x>y']) {
         const comparison = nl.repeat(2) + '    ' + expression + nl.repeat(2);
         expect(preprocessLaTeX('\\[' + comparison + '\\]')).toBe('$$' + comparison + '$$');
         replaySized('\\[' + comparison + '\\]', 1);
@@ -129,6 +141,16 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
       replaySized(input, 1);
       expect(preprocessLaTeX(input)).toContain('prose $$\\verb|x|$$');
     }
+  });
+
+  test('table context reaches verbatim math inside paired tags without changing prose', () => {
+    const cell = '<b><i>$\\verb|x|$</i></b>';
+    const prose = 'prose ' + cell;
+    const input = '| A |\n| --- |\n' + cell + '\n\n' + prose;
+    expect(preprocessLaTeX(input)).toBe(
+      '| A |\n| --- |\n<b><i>$$\\verb!x!$$</i></b>\n\nprose <b><i>$$\\verb|x|$$</i></b>'
+    );
+    replaySized(input, 1);
   });
 
   test('a table divider inside math cannot change later prose across a frozen cut', () => {
