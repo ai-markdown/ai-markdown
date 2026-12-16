@@ -186,6 +186,38 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     replaySized(source, 1);
   });
 
+  test.each(['\n', '\r\n', '\r'])(
+    'indentation follows repaired displays without absorbing adjacent code (%j)',
+    (nl) => {
+      const code = '\n\n    $literal$\n\n';
+      for (const [first, normalized] of [
+        ['$$\na = b $$', '$$\na = b\n$$'],
+        ['$$\na = 50% \\times b $$', '$$\na = 50\\% \\times b\n$$'],
+      ]) {
+        for (const body of ['    c = d', 'x\n\n    y', '\t\\begin{aligned}\n\tc &= d\n\t\\end{aligned}']) {
+          const tail = '\n\nText\n\n$$\n' + body + '\n$$' + code + 'End';
+          const source = (first + tail).replaceAll('\n', nl);
+          expect(preprocessLaTeX(source)).toBe((normalized + tail).replaceAll('\n', nl));
+          replaySized(source, 1);
+        }
+      }
+      const html = '<div>X</div>\n$$\na\n\n    b\n$$\n> q\n\nEnd'.replaceAll('\n', nl);
+      expect(preprocessLaTeX(html)).toBe(html.replace('</div>', '</div>' + nl));
+      replaySized(html, 1);
+    }
+  );
+
+  test('literal markers and HTML next to a display cannot change the role of its fences', () => {
+    const first = '    $$\n$$\nx=1';
+    const next = '\n\n$$\n    y\n$$\nEnd';
+    expect(preprocessLaTeX(first + ' $$' + next)).toBe(first + '\n$$' + next);
+    replaySized(first + ' $$' + next, 1);
+    for (const source of ['$$\n<div>X</div>\n$$', '<span>X</span>\n$$\nx\n$$', '~~~\n<div>X</div>\n$$\nx\n$$\n~~~']) {
+      expect(preprocessLaTeX(source)).toBe(source);
+      replaySized(source, 1);
+    }
+  });
+
   test('only a paired bracket display takes precedence over interior indentation', () => {
     const body = '\n\n    x = 1\n\n';
     const display = '\\[' + body + '\\]';
