@@ -9,6 +9,24 @@ import type { AIMarkdownEnginePlugin } from '../plugins/defs';
 // Indentation can follow a container marker or definition.
 const possibleIndent = /(?:^|[\r\n>+*.):-])(?: {4}| {0,3}\t)/;
 
+// Later lines cannot create an earlier indented block. Leave the tail
+// unconsumed until another code candidate actually needs that context.
+// In particular, an HTML line at the stream tip can still acquire a
+// display opener on the next line and require a different block boundary.
+export function throughLastIndent(slice: string): string {
+  let end = slice.length;
+  while (end > 0) {
+    let start = end;
+    while (start && slice[start - 1] !== '\r' && slice[start - 1] !== '\n') start--;
+    if (possibleIndent.test(slice.slice(start, end))) {
+      if (slice[end] === '\r' && slice[end + 1] === '\n') return slice.slice(0, end + 2);
+      return slice.slice(0, end + 1);
+    }
+    end = start - 1;
+  }
+  return '';
+}
+
 // A document/flow tokenizer is expensive to retain for each past message.
 // For simple, line-local dollar math, indent classification cannot change
 // the result unless a possible code line itself contains syntax or ends
@@ -53,6 +71,7 @@ export interface IndentCache {
   readonly definitions: boolean;
   parsed?: ReturnType<typeof createScanner>;
   simple?: { start: number; end: number };
+  view?: { frozen: string; slice: string; canIndent: boolean };
 }
 
 /**

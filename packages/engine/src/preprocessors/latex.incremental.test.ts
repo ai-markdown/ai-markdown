@@ -39,7 +39,9 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     for (const [body, normalized] of [
       ['    x = 1' + nl + '    $$', '    x = 1' + nl + '$$'],
       ['r = 50% $$', 'r = 50\\%' + nl + '$$'],
+      ['r = 50% \\times y $$', 'r = 50\\% \\times y' + nl + '$$'],
       ['x % $$', 'x % ' + nl + '$$'],
+      ['x % energy $$', 'x % energy ' + nl + '$$'],
     ]) {
       expect(preprocessLaTeX(head + body + tail)).toBe(head + normalized + tail);
       const late = head + body + nl + nl + 'y' + nl + '$$' + tail;
@@ -55,6 +57,7 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     for (const [body, normalized] of [
       ['    x = 1' + nl + '    $$', '    x = 1' + nl + '$$'],
       ['r = 100% $$', 'r = 100\\%' + nl + '$$'],
+      ['r = 50% \\times y $$', 'r = 50\\% \\times y' + nl + '$$'],
       ['r = 100\\% $$', 'r = 100\\%' + nl + '$$'],
       ['x=1$$', 'x=1' + nl + '$$'],
     ]) {
@@ -157,6 +160,16 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     replaySized(source, 1);
   });
 
+  test('an explicit bracket closer after a percentage settles the display before the next opener', () => {
+    const tail = '\n\nMiddle\n\n$$\nz\n$$\n\nEnd';
+    const source = '\\[a = b\n+ 50% \\times c\\]' + tail;
+    expect(preprocessLaTeX(source)).toBe('$$\na = b\n+ 50\\% \\times c\n$$' + tail);
+    replaySized(source, 1);
+    for (const comment of ['% price \\$$', '% see $$x$$', '% $$ ignored']) {
+      expect(preprocessLaTeX('Intro\n\n$$\nx ' + comment)).toBe('Intro');
+    }
+  });
+
   test('a run of malformed displays and a list dedent keep each paragraph outside math', () => {
     const list = '- A\n\n  $$\n  x=10% $$\n  Other\n\nAfter';
     expect(preprocessLaTeX(list)).toBe('- A\n\n  $$\n  x=10\\%\n  $$\n  Other\n\nAfter');
@@ -171,6 +184,66 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     const source = 'intro\n\n    $$\n$$\nx=1\n$$\n\nafter';
     expect(preprocessLaTeX(source)).toBe(source);
     replaySized(source, 1);
+  });
+
+  test.each(['\n', '\r\n', '\r'])(
+    'indentation follows repaired displays without absorbing adjacent code (%j)',
+    (nl) => {
+      const code = '\n\n    $literal$\n\n';
+      for (const [first, normalized] of [
+        ['$$\na = b $$', '$$\na = b\n$$'],
+        ['$$\na = b\n    $$', '$$\na = b\n$$'],
+        ['$$\na = b\n\t$$', '$$\na = b\n$$'],
+        ['$$\na = 50% \\times b $$', '$$\na = 50\\% \\times b\n$$'],
+      ]) {
+        for (const body of ['    c = d', 'x\n\n    y', '\t\\begin{aligned}\n\tc &= d\n\t\\end{aligned}']) {
+          const tail = '\n\nText\n\n$$\n' + body + '\n$$' + code + 'End';
+          const source = (first + tail).replaceAll('\n', nl);
+          expect(preprocessLaTeX(source)).toBe((normalized + tail).replaceAll('\n', nl));
+          replaySized(source, 1);
+        }
+      }
+      const html = '<div>X</div>\n$$\na\n\n    b\n$$\n> q\n\nEnd'.replaceAll('\n', nl);
+      expect(preprocessLaTeX(html)).toBe(html.replace('</div>', '</div>' + nl));
+      replaySized(html, 1);
+    }
+  );
+
+  test('dollars anywhere in preceding indented code stay out of display recovery', () => {
+    for (const code of ['    print("$$")', '    code\n    $$', '\tfoo\n\tcost = "$$"']) {
+      const first = code + '\n$$\nx=1';
+      const rest = '\n\n$$\n    y\n$$\n\n    $literal$\n\nEnd';
+      const input = first + ' $$' + rest;
+      expect(preprocessLaTeX(input)).toBe(first + '\n$$' + rest);
+      replaySized(input, 1);
+      replaySized('Start $z$\n\n' + input, 1);
+    }
+    replaySized('    y$$\n$$\n$$\n$$\n$$\n\t$$\n|\n    $$\n$$', 1);
+  });
+
+  test('a preceding repair or literal dollar pair does not hide a display after HTML', () => {
+    const html = '\n\n<div>Body</div>\n';
+    const tail = '$$\ny\n\n    z\n$$\n\n    $literal$\n\nEnd';
+    for (const [first, normalized] of [
+      ['$$\n\\verb!$$!\n$$', '$$\n\\verb!$$!\n$$'],
+      ['$$\nx % units $$', '$$\nx % units \n$$'],
+      ['$$\nx\n    $$', '$$\nx\n$$'],
+    ]) {
+      const source = first + html + tail;
+      expect(preprocessLaTeX(source)).toBe(normalized + html + '\n' + tail);
+      replaySized(source, 1);
+    }
+  });
+
+  test('literal markers and HTML next to a display cannot change the role of its fences', () => {
+    const first = '    $$\n$$\nx=1';
+    const next = '\n\n$$\n    y\n$$\nEnd';
+    expect(preprocessLaTeX(first + ' $$' + next)).toBe(first + '\n$$' + next);
+    replaySized(first + ' $$' + next, 1);
+    for (const source of ['$$\n<div>X</div>\n$$', '<span>X</span>\n$$\nx\n$$', '~~~\n<div>X</div>\n$$\nx\n$$\n~~~']) {
+      expect(preprocessLaTeX(source)).toBe(source);
+      replaySized(source, 1);
+    }
   });
 
   test('only a paired bracket display takes precedence over interior indentation', () => {
@@ -196,6 +269,14 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
       expect(preprocessLaTeX(literal)).toBe(literal);
     }
     replaySized(display + after, 1);
+  });
+
+  test('a stray inline display marker cannot hide subsequent table math from pipe escaping', () => {
+    const prefix = 'The plan costs $$100 per month.\n\n| item | value |\n|---|---|\n| abs | ';
+    const tail = ' |\n\n$$\ny=1\n$$';
+    const source = prefix + '$|x|$' + tail;
+    expect(preprocessLaTeX(source)).toBe(prefix + '$$\\vert{}x\\vert{}$$' + tail);
+    replaySized(source, 1);
   });
 
   test('single-column table cells with optional separators keep their verbatim math', () => {

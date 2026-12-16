@@ -28,7 +28,7 @@ describe('document footnote marks', () => {
       href: '#doc-fn-%E6%B3%A8',
       id: 'doc-fnref-%E6%B3%A8-2',
       dataFootnoteRef: '',
-      ariaDescribedBy: ['doc-footnote-label'],
+      ariaLabel: 'Footnote 3',
     });
     expect(local.children).toEqual([{ type: 'text', value: '3' }]);
     // A hidden and an active chunk may coexist. Only the visible mark owns the target.
@@ -56,7 +56,12 @@ describe('document footnote marks', () => {
   test('a harvested definition has no chunk-local occurrence and keeps its aggregate return target', () => {
     const registry = { globalNumber: () => 4, globalOccurrenceForRef: vi.fn() };
     const link = anchor({ registry, sym: Symbol('footer'), clobberPrefix, label: 'Nested' });
-    expect(link.properties).toStrictEqual({ href: '#doc-fn-nested', id: 'doc-fnref-nested', dataFootnoteRef: '' });
+    expect(link.properties).toStrictEqual({
+      href: '#doc-fn-nested',
+      id: 'doc-fnref-nested',
+      dataFootnoteRef: '',
+      ariaLabel: 'Footnote 4',
+    });
     expect(link.children).toEqual([{ type: 'text', value: '4' }]);
     expect(registry.globalOccurrenceForRef).not.toHaveBeenCalled();
   });
@@ -85,6 +90,7 @@ describe('document footnote marks', () => {
       expect(pending.children).toEqual([{ type: 'text', value: '2' }]);
       expect(pending.properties.id).toBeUndefined();
       expect(pending.properties).not.toHaveProperty('ariaDescribedBy');
+      expect(pending.properties.ariaLabel).toBe('Footnote 2');
     }
     registry.contributeChunkData(second, {
       refs: [

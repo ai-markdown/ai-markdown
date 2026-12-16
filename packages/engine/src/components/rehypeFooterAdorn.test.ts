@@ -39,6 +39,32 @@ describe('rehypeFooterAdorn', () => {
     expect((sec.children[1] as HastElement).tagName).toBe('ol');
   });
 
+  test('names only synthesized links when removing the label heading', () => {
+    function reference(offset: number): HastElement {
+      return {
+        type: 'element',
+        tagName: 'a',
+        position: { start: { line: 1, column: offset + 1, offset }, end: { line: 1, column: 15, offset: 14 } },
+        properties: { dataFootnoteRef: '', ariaDescribedBy: ['user-content-footnote-label'] },
+        children: [{ type: 'text', value: '2' }],
+      };
+    }
+    const generated = reference(0);
+    const authored = reference(5);
+    const wrapper = (link: HastElement): HastElement => ({
+      type: 'element',
+      tagName: 'sup',
+      properties: {},
+      children: [link],
+      position: { start: { line: 1, column: 1, offset: 0 }, end: { line: 1, column: 15, offset: 14 } },
+    });
+    const root = tree(wrapper(generated), wrapper(authored), section(h2Label, ol));
+    const before = structuredClone(authored);
+    rehypeFooterAdorn()(root);
+    expect(generated.properties).toEqual({ dataFootnoteRef: '', ariaLabel: 'Footnote 2' });
+    expect(authored).toEqual(before);
+  });
+
   test('adds aria-label="Footnotes" to the section landmark', () => {
     const root = tree(section(h2Label, ol));
     rehypeFooterAdorn()(root);

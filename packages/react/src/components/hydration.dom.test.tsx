@@ -24,7 +24,7 @@ const CHUNK_B = 'See[^a] and [link][x].';
 const CHUNK_C = '[x]: https://example.com';
 const LITERAL_B = '<p>See[^a] and [link][x].</p>';
 const RESOLVED_B =
-  '<p>See<sup><a href="#doc-user-content-fn-a" id="doc-user-content-fnref-a" data-footnote-ref="">1</a></sup> and <a href="https://example.com">link</a>.</p>';
+  '<p>See<sup><a href="#doc-user-content-fn-a" id="doc-user-content-fnref-a" data-footnote-ref="" aria-label="Footnote 1">1</a></sup> and <a href="https://example.com">link</a>.</p>';
 
 /** Throws a promise while armed, so the Suspense boundary around chunk B
  *  stays dehydrated until the test releases it. The test arms the gate

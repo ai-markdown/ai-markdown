@@ -22,7 +22,8 @@
  * rendering produce the same structure as the aggregate, so a 1-chunk doc and
  * an N-chunk coordinated doc with identical content look the same.
  *
- * Operates only on the synthesized `<section data-footnotes>` (the shared
+ * Names generated reference links directly because their default description
+ * points to the removed heading. The footer pass only touches the synthesized `<section data-footnotes>` (the shared
  * `isFootnoteSection` predicate: tag, attribute, and NO source position — a
  * raw section the author wrote carries one and is left untouched) and is
  * idempotent.
@@ -50,8 +51,30 @@ function isHr(node: ElementContent): boolean {
 
 export default function rehypeFooterAdorn() {
   return (tree: HastRoot) => {
-    visit(tree, 'element', (n) => {
-      const el = n as HastElement;
+    visit(tree, 'element', (el, _, parent) => {
+      // mdast-util-to-hast gives the generated <sup> and <a> the same
+      // source position. Authored HTML has distinct tag offsets.
+      if (
+        el.tagName === 'a' &&
+        el.properties.dataFootnoteRef !== undefined &&
+        parent?.type === 'element' &&
+        parent.tagName === 'sup' &&
+        el.position?.start.offset !== undefined &&
+        el.position.start.offset === parent.position?.start.offset
+      ) {
+        const ids = el.properties.ariaDescribedBy;
+        const number = el.children[0];
+        if (
+          number?.type === 'text' &&
+          Array.isArray(ids) &&
+          ids.length === 1 &&
+          FOOTNOTE_LABEL_ID_RE.test(String(ids[0]))
+        ) {
+          delete el.properties.ariaDescribedBy;
+          el.properties.ariaLabel ??= `Footnote ${number.value}`;
+        }
+        return;
+      }
       if (!isFootnoteSection(el)) return;
       // Strip the auto-generated <h2 id="...footnote-label"> — the visible
       // "Footnotes" header reads awkwardly, especially in streaming AI chat

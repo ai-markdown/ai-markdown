@@ -70,6 +70,8 @@ describe('Vue SSR contracts', () => {
     expect(html).not.toContain('?once?once');
     expect(html).not.toContain('javascript:');
     expect(html).toContain('data-footnote-ref');
+    expect(html).toContain('aria-label="Footnote 1"');
+    expect(html).not.toContain('aria-describedby=');
     expect(html).toContain('data-footnotes');
   });
   it('routes sanitized elements through components and scoped slots', async () => {

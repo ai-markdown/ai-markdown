@@ -411,11 +411,12 @@ describe('crossChunkPlaceholders — URL sanitization (render-time two-gate)', (
         <FootnoteSupNumber label="a" localOccurrence={2} localNumber={3} />
       </WithProvider>
     );
-    // Standalone shape: local number, `-N` by local occurrence, same
-    // attribute set mdast-util-to-hast emits.
+    // Standalone shape: local number, occurrence suffix and an accessible
+    // name that does not reference the removed footer heading.
     expect(html).toContain('>3</a>');
     expect(html).toContain('id="doc-user-content-fnref-a-2"');
-    expect(html).toContain('aria-describedby="doc-user-content-footnote-label"');
+    expect(html).toContain('aria-label="Footnote 3"');
+    expect(html).not.toContain('aria-describedby=');
     // A phantom ref (no local number) still renders nothing.
     const phantom = renderToString(
       <WithProvider documentId="doc">

@@ -54,13 +54,7 @@ export function buildFootnoteMark(input: FootnoteMarkInput): Element | null {
     includeId = occurrence !== null || local === null;
   }
 
-  return footnoteMarkElement(
-    footnoteSafeId(label),
-    clobberPrefix,
-    number,
-    includeId ? (occurrence ?? 1) : null,
-    globalNumber === null
-  );
+  return footnoteMarkElement(footnoteSafeId(label), clobberPrefix, number, includeId ? (occurrence ?? 1) : null);
 }
 
 export function footnoteReferenceId(clobberPrefix: string, safeId: string, occurrence: number): string {
@@ -72,16 +66,16 @@ export function footnoteMarkElement(
   safeId: string,
   clobberPrefix: string,
   number: number,
-  occurrence: number | null,
-  standalone: boolean
+  occurrence: number | null
 ): Element {
-  // Preserve standalone attribute order. Only the local footer has a label heading.
+  // Match the standalone engine handler. Neither footer keeps the heading
+  // that mdast-util-to-hast normally uses as a description.
   const properties: Element['properties'] = {
     href: `#${clobberPrefix}fn-${safeId}`,
     id: occurrence !== null ? footnoteReferenceId(clobberPrefix, safeId, occurrence) : undefined,
     dataFootnoteRef: '',
+    ariaLabel: `Footnote ${number}`,
   };
-  if (standalone) properties.ariaDescribedBy = [`${clobberPrefix}footnote-label`];
   return {
     type: 'element',
     tagName: 'sup',

@@ -135,6 +135,19 @@ test.each(['\n', '\r\n'])('truncating an open formula preserves whitespace that 
   }
 });
 
+test('HTML immediately before displays does not cause a block parser replay at each opener', () => {
+  const stream = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+  let source = 'Math $x$\n\n';
+  stream(source);
+  meter.bytes = 0;
+  for (let n = 0; n < 60; n++) {
+    stream((source += '<div>X</div>\n'));
+    stream((source += '$$\nx\n\n    y\n$$\n\n'));
+  }
+  expect(meter.bytes).toBeLessThanOrEqual(source.length * 2);
+  expect(stream(source)).toBe(preprocessLaTeX(source));
+});
+
 test.each([
   ['~~~js\n', '    const a = "$n$";\n', 1200],
   ['- intro\n', '    - price $n$\n', 400],

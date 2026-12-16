@@ -22,8 +22,15 @@
  * @module preprocessors/latex
  */
 
+import { htmlBlockNames } from 'micromark-util-html-tag-name';
 import type { AIMarkdownEnginePlugin } from '../plugins/defs';
-import { createIndentCache, indentedCodeRanges, needsIndentScan, type IndentCache } from './indentedCode';
+import {
+  createIndentCache,
+  indentedCodeRanges,
+  needsIndentScan,
+  throughLastIndent,
+  type IndentCache,
+} from './indentedCode';
 
 /**
  * One lexed region of a slice. `text` segments are the analysed text; the
@@ -264,6 +271,140 @@ function findClosingBacktickRun(content: string, start: number, n: number): numb
   return -1;
 }
 
+// CommonMark consumes the line following a block of raw HTML until a
+// blank line. A complete single-line element followed by a math opener
+// needs that separation both in the block tokenizer and in remark.
+const HTML_BEFORE_DISPLAY = new RegExp(
+  '^( {0,3}<(' + htmlBlockNames.join('|') + ')\\b[^\\r\\n]*</\\2>[ \\t]*)(\\r\\n?|\\n)(?= {0,3}\\$\\$[ \\t]*$)',
+  'gim'
+);
+
+function separateHtmlDisplays(text: string, forIndentation: boolean): string {
+  if (!text.includes('</')) return text;
+  let openers: Set<number> | undefined;
+  return text.replace(HTML_BEFORE_DISPLAY, (match, element: string, _name: string, nl: string, offset: number) => {
+    if (!openers) {
+      const blocks: FlowBlockEnd[] = [];
+      // Restoring a verbatim command or a tag must not turn dollars in
+      // its payload into a fence. Keep positions relative to the HTML.
+      const markers = splitRegions(text)
+        .map(({ kind, text }) => (kind === 'text' ? text : 'x'.repeat(text.length)))
+        .join('');
+      findUnclosedDelimiter(markers, 'double-only', true, [], blocks);
+      openers = new Set(blocks.map((block) => block.start));
+    }
+    let marker = offset + match.length;
+    while (text[marker] === ' ') marker++;
+    if (!openers.has(marker)) return match;
+    return forIndentation ? ' '.repeat(element.length) + nl : match + nl;
+  });
+}
+
+// Keep literal dollars out of the preliminary fence scan. A four-column
+// line can continue a paragraph or expression. Only mask a run starting
+// at the document start or after a blank, carrying that decision across
+// frozen cuts. The block tokenizer still sees the unmasked source.
+function maskIndentedDollars(content: string, canIndent: boolean) {
+  let last = 0;
+  let text = '';
+  for (const { 0: line, 1: row, index } of content.matchAll(/([^\r\n]*)(?:\r\n?|\n|$)/g)) {
+    if (!line) break;
+    if (/^[ \t]*$/.test(row)) {
+      canIndent = true;
+      continue;
+    }
+    canIndent = canIndent && lineIndent(row) >= 4;
+    if (canIndent && row.includes('$$')) {
+      text += content.slice(last, index) + row.replaceAll('$', 'x');
+      last = index + row.length;
+    }
+  }
+  return { markers: last ? text + content.slice(last) : content, canIndent };
+}
+
+// The block tokenizer must see the same closing lines as the math scan.
+// A misplaced closer otherwise reverses the meaning of every later fence:
+// an indented equation becomes code, and actual code becomes math. Project
+// the repairs onto the original columns, without changing any source offsets.
+function indentView(content: string, preceding: string, afterBlank: boolean) {
+  // A following display may still interrupt a final raw HTML line.
+  let settled = !/>[ \t]*(?:\r\n?|\n)?$/.test(content);
+  const { markers, canIndent } = maskIndentedDollars(content, afterBlank);
+  if (!markers.includes('$$')) return { text: content, settled, canIndent };
+  let text = '';
+  let offset = 0;
+  let run = '';
+  function flush() {
+    const start = offset - run.length;
+    const raw = content.slice(start, offset);
+    if (!run.includes('$$')) {
+      text += raw;
+      return;
+    }
+    const atLineStart = !start || /[\r\n]/.test(content[start - 1]);
+    const before = [preceding, content.slice(0, start)];
+    const recovery = scanDisplayFences(run, atLineStart, before, []);
+    if (offset === content.length && (recovery.pending || recovery.tailSensitive)) settled = false;
+
+    let view = '';
+    let last = 0;
+    for (const repair of recovery.repairs) {
+      let line = repair.end;
+      while (line && run[line - 1] !== '\n' && run[line - 1] !== '\r') line--;
+      const indent = repair.replacement.match(/ *$/)![0];
+      const width = repair.end - line;
+      if (width < indent.length) continue;
+      view += raw.slice(last, line) + indent + '$$' + ' '.repeat(width - indent.length);
+      last = repair.end + 2;
+    }
+    // As in the rendering pass, classify HTML boundaries only after
+    // repairing the preceding display, including an over-indented end.
+    text += separateHtmlDisplays(view + raw.slice(last), true);
+  }
+  // Ignore dollars in literal atoms without moving any line boundaries.
+  for (const { kind, text: part } of splitRegions(markers)) {
+    if (isHardBoundary(kind)) {
+      flush();
+      run = '';
+      text += content.slice(offset, offset + part.length);
+    } else {
+      run += kind === 'text' ? part : 'x'.repeat(part.length);
+    }
+    offset += part.length;
+  }
+  flush();
+  return { text, settled, canIndent };
+}
+
+function codeOutsideDisplays(content: string, preceding: string, cache?: IndentCache) {
+  // A frozen output prefix can still end inside a raw display (e.g. an
+  // indented literal $$). Only reuse it once both scans are settled.
+  const previous = cache?.view;
+  const prefix = previous?.frozen ?? '';
+  const gap = preceding.slice(prefix.length);
+  const afterBlank = previous?.canIndent ?? true;
+  const frozen = gap ? indentView(gap, preceding.slice(0, prefix.length), afterBlank) : undefined;
+  const stable = frozen?.settled ? frozen.text : '';
+  const canIndent = frozen?.settled ? frozen.canIndent : afterBlank;
+  const rest = indentView(
+    gap.slice(stable.length) + content,
+    preceding.slice(0, prefix.length + stable.length),
+    canIndent
+  );
+  const slice = stable + rest.text;
+  const visible = slice.slice(gap.length);
+  const needed = cache && content.includes('<') ? throughLastIndent(visible) : visible;
+  if (cache) {
+    // A later genuine closer can revoke a tentative repair. A shorter
+    // freeze probe, however, need not rewind an identical projection.
+    const checked = slice.slice(0, gap.length + needed.length);
+    const longer = previous && previous.slice.startsWith(checked) ? previous.slice : checked;
+    if (previous && !longer.startsWith(previous.slice)) delete cache.parsed;
+    cache.view = { frozen: prefix + stable, slice: longer.slice(stable.length), canIndent };
+  }
+  return indentedCodeRanges(needed, prefix + slice.slice(0, gap.length), cache);
+}
+
 /**
  * Split content into alternating text and protected segments.
  * Protected segments are excluded from LaTeX processing:
@@ -278,8 +419,12 @@ function findClosingBacktickRun(content: string, start: number, n: number): numb
  */
 export function splitByProtectedRegions(content: string, precedingText = '', cache?: IndentCache): Segment[] {
   const indented = needsIndentScan(content, precedingText.length, cache)
-    ? indentedCodeRanges(content, precedingText, cache)
+    ? codeOutsideDisplays(content, precedingText, cache)
     : undefined;
+  return splitRegions(content, indented);
+}
+
+function splitRegions(content: string, indented?: ReturnType<typeof indentedCodeRanges>): Segment[] {
   let blockIndex = 0;
   let squareScannedTo = 0;
   let expectDedentedCloser = false;
@@ -915,20 +1060,24 @@ function escapeLatexPipes(text: string, runStartsAtLineStart: boolean, blocks: r
 }
 
 /** The lazy-pair pass over `text[from, to)` — the gap between two flow
- *  blocks: inline `$…$` pairs and mid-line `$$…$$` pairs. A pair never
- *  reaches into a block: the scan closes an inline `$$` at the next `$$`
- *  whatever its column, so a line-start `$$` a pair could reach is not a
- *  block opener to the scan either. */
+ *  blocks: inline `$…$` pairs and mid-line `$$…$$` pairs. */
 function escapeLatexPairs(text: string, from: number, to: number, runStartsAtLineStart: boolean): string {
   if (from >= to) return '';
   let out = '';
   let last = from;
   LATEX_BLOCK_REGEX.lastIndex = from;
   let m: RegExpExecArray | null;
-  while ((m = LATEX_BLOCK_REGEX.exec(text)) !== null && m.index + m[0].length <= to) {
+  while ((m = LATEX_BLOCK_REGEX.exec(text)) !== null && m.index < to) {
     const match = m[0];
     const display = m[1];
     const inline = m[2];
+    if (m.index + match.length > to) {
+      // A stray opener can pair across a blank line with the next flow
+      // fence. Resume inside that match so intervening math still gets
+      // its pipes escaped, just as it does before the fence arrives.
+      LATEX_BLOCK_REGEX.lastIndex = m.index + (display === undefined ? 1 : 2);
+      continue;
+    }
     if (display !== undefined) {
       const bodyStart = m.index + 2;
       const bodyEnd = m.index + match.length - 2;
@@ -1184,17 +1333,23 @@ function findUnclosedDelimiter(
         i += 2;
       }
     } else if (c === '%' && open?.kind === 'flow' && pastOpenerLine && !isEscapedByBackslashRun(text, i)) {
-      // A real closer always wins over a marker in a TeX comment.
-      // Only a bare "% $$" at the end of the line is a repair candidate.
-      if (recovery && !open.fallback) {
-        let marker = i + 1;
-        while (text[marker] === ' ' || text[marker] === '\t') marker++;
-        if (text.startsWith('$$', marker) && restOfLineIsBlank(text, marker + 2)) {
-          const percent = /\d/.test(text[i - 1]) ? '\\%' : text.slice(i, marker);
-          open.fallback = { start: i, end: marker, replacement: percent + closingLine(text, open) };
+      const comment = i;
+      while (i < text.length && text[i] !== '\r' && text[i] !== '\n') i++;
+      if (recovery) {
+        let end = i;
+        while (text[end - 1] === ' ' || text[end - 1] === '\t') end--;
+        const marker = end - 2;
+        if (marker > comment && text.startsWith('$$', marker) && !isEscapedByBackslashRun(text, marker)) {
+          // An explicit \] closes its own display. Bare dollars in a
+          // comment are tentative, and a quoted pair is just comment text.
+          const explicit = recovery.brackets?.get(marker) === 'close';
+          const body = text.slice(comment, marker);
+          if (explicit || (!open.fallback && !body.includes('$$'))) {
+            const percent = /\d/.test(text[comment - 1]) ? '\\' + body.trimEnd() : body;
+            open.fallback = { start: comment, end: marker, replacement: percent + closingLine(text, open) };
+          }
         }
       }
-      while (i < text.length && text[i] !== '\r' && text[i] !== '\n') i++;
     } else if (
       mode === 'both' &&
       c === '$' &&
@@ -1216,7 +1371,11 @@ function findUnclosedDelimiter(
       }
       i += 1;
     }
-    if (recovery?.replayFrom !== undefined && open?.fallback) {
+    if (
+      open?.fallback &&
+      recovery &&
+      (recovery.replayFrom !== undefined || recovery.brackets?.get(open.fallback.end) === 'close')
+    ) {
       recovery.repairs.push(open.fallback);
       if (open.indent === 0) recordClosingLine(text, open.fallback.end, containers);
       blocks?.push({ start: open.start, end: open.fallback.end + 2, by: 'closer' });
@@ -1225,6 +1384,22 @@ function findUnclosedDelimiter(
   }
   if (open !== null && open.kind === 'flow') blocks?.push({ start: open.start, end: text.length, by: 'open' });
   return open;
+}
+
+function scanDisplayFences(
+  text: string,
+  runStartsAtLineStart: boolean,
+  preceding: readonly string[],
+  blocks: FlowBlockEnd[],
+  brackets?: FenceRecovery['brackets']
+) {
+  const recovery: FenceRecovery = { repairs: [], brackets };
+  const pending = findUnclosedDelimiter(text, 'double-only', runStartsAtLineStart, preceding, blocks, recovery);
+  if (pending?.fallback) recovery.repairs.push(pending.fallback);
+  if (recovery.alternate) {
+    reconsiderFencePairing(text, runStartsAtLineStart, preceding, recovery.repairs, recovery.alternate, pending);
+  }
+  return { repairs: recovery.repairs, pending, tailSensitive: !!(recovery.alternate || pending?.fallback) };
 }
 
 // Compare the ordinary pairing with one alternate reading of the suffix.
@@ -1882,13 +2057,8 @@ function transformRun(
   if (probe && RESIDUAL_OPEN_BRACKET_RE.test(text)) tailSensitive = true;
   const blocks: FlowBlockEnd[] = [];
   if (text.includes('$$')) {
-    const recovery: FenceRecovery = { repairs: [], brackets: flow?.brackets };
-    const pending = findUnclosedDelimiter(text, 'double-only', runStartsAtLineStart, preceding, blocks, recovery);
-    if (pending?.fallback) recovery.repairs.push(pending.fallback);
-    if (recovery.alternate) {
-      reconsiderFencePairing(text, runStartsAtLineStart, preceding, recovery.repairs, recovery.alternate, pending);
-    }
-    if (recovery.alternate || pending?.fallback) tailSensitive = true;
+    const recovery = scanDisplayFences(text, runStartsAtLineStart, preceding, blocks, flow?.brackets);
+    if (recovery.tailSensitive) tailSensitive = true;
     if (recovery.repairs.length) {
       // Apply in source order before escaping pipes. Otherwise the next
       // table could still be treated as part of the preceding formula.
@@ -2286,6 +2456,7 @@ function processSliceDefault(
     }
     if (r.tailSensitive) quiescent = false;
     if (r.truncatedAtSeamStart) truncatedAtSeamStart = true;
+    restored = separateHtmlDisplays(restored, false);
     parts.push(restored);
     outLength += restored.length;
   }
@@ -2336,6 +2507,7 @@ function findRawSafeCut(active: string, precedingText: string, cache: IndentCach
   let lastCut = -1;
   let paragraphHazard = false;
   let latentLt = false;
+  let blockTagEnd = -1;
   for (const segment of segments) {
     if (segment.kind !== 'text') {
       // Protected regions contain no cuts; a matched tag/span/fence carries
@@ -2346,6 +2518,12 @@ function findRawSafeCut(active: string, precedingText: string, cache: IndentCach
       if (segment.kind === 'code' && INDENTED_DOLLARS.test(segment.text)) paragraphHazard = true;
       if (segment.text.includes('>')) latentLt = false;
       offset += segment.text.length;
+      if (
+        segment.kind === 'tag' &&
+        segment.text.startsWith('</') &&
+        htmlBlockNames.includes(segment.text.slice(2, -1).toLowerCase())
+      )
+        blockTagEnd = offset;
       continue;
     }
     const text = segment.text;
@@ -2389,7 +2567,9 @@ function findRawSafeCut(active: string, precedingText: string, cache: IndentCach
         }
       }
       if (nl === -1) break;
-      if (!paragraphHazard && !latentLt) lastCut = offset + nl + 1;
+      // A $$ on the next line may require a blank after this HTML element.
+      const afterTag = lineStart === 0 && offset === blockTagEnd && isBlankRawLine(text, lineStart, lineEnd);
+      if (!paragraphHazard && !latentLt && !afterTag) lastCut = offset + nl + 1;
       lineStart = nl + 1;
       atLineStart = true;
     }
@@ -2473,7 +2653,10 @@ export function createIncrementalLatexPreprocessor(options?: {
     // A first snapshot (or replacement) is often a complete historical
     // message. Keep its output, but only retain document tokenizers once
     // an actual append establishes a stream.
-    if (!prevSource) delete indentCache.parsed;
+    if (!prevSource) {
+      delete indentCache.parsed;
+      delete indentCache.view;
+    }
     prevSource = source;
     prevOutput = out;
     return out;
@@ -2505,6 +2688,7 @@ export function createIncrementalLatexPreprocessor(options?: {
       prevSource = '';
       delete indentCache.parsed;
       delete indentCache.simple;
+      delete indentCache.view;
       presence.reset();
       presence.add(source, 0);
     } else {

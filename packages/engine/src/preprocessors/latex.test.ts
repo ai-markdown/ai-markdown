@@ -1901,6 +1901,8 @@ describe('preprocessLaTeX — currency after a number or a currency code', () =>
   test.each([
     ['r=50% $$', 'r=50\\%'],
     ['r=50\\% $$', 'r=50\\%'],
+    ['r=50% \\times y $$', 'r=50\\% \\times y'],
+    ['x % energy $$', 'x % energy '],
     ['x=1\n    $$', 'x=1'],
     ['x=1$$', 'x=1'],
   ])('the rendered message retains prose and the next display after %s', (formula, value) => {
@@ -1927,6 +1929,18 @@ describe('preprocessLaTeX — currency after a number or a currency code', () =>
       expect(result.text).toContain('after');
     }
   );
+
+  test('a display following a complete HTML block keeps the next quote out of the formula', () => {
+    const result = pipeline('<div>X</div>\n$$\na\n\n    b\n$$\n> Quote\n\nEnd');
+    expect(result.math).toEqual(['a\n\n    b']);
+    expect(result.text).toMatch(/Quote\s*End/);
+  });
+
+  test('a repaired display followed by an indented formula retains the rest of the document', () => {
+    const result = pipeline('$$\na = b $$\n\n$$\n    c = d\n$$\n\n## Conclusion\n\nEnd');
+    expect(result.math).toEqual(['a = b', '    c = d']);
+    expect(result.text).toMatch(/Conclusion\s*End/);
+  });
 
   test('GFM splits cells only after verbatim math in a nested scope is protected', () => {
     const row = pipeline('| A | B |\n| --- | --- |\n| <b>$\\verb|x|$</b> | TailCell |');
