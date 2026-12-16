@@ -39,7 +39,9 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     for (const [body, normalized] of [
       ['    x = 1' + nl + '    $$', '    x = 1' + nl + '$$'],
       ['r = 50% $$', 'r = 50\\%' + nl + '$$'],
+      ['r = 50% \\times y $$', 'r = 50\\% \\times y' + nl + '$$'],
       ['x % $$', 'x % ' + nl + '$$'],
+      ['x % energy $$', 'x % energy ' + nl + '$$'],
     ]) {
       expect(preprocessLaTeX(head + body + tail)).toBe(head + normalized + tail);
       const late = head + body + nl + nl + 'y' + nl + '$$' + tail;
@@ -55,6 +57,7 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     for (const [body, normalized] of [
       ['    x = 1' + nl + '    $$', '    x = 1' + nl + '$$'],
       ['r = 100% $$', 'r = 100\\%' + nl + '$$'],
+      ['r = 50% \\times y $$', 'r = 50\\% \\times y' + nl + '$$'],
       ['r = 100\\% $$', 'r = 100\\%' + nl + '$$'],
       ['x=1$$', 'x=1' + nl + '$$'],
     ]) {
@@ -155,6 +158,16 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     const source = '\\[\na = 50% \\]\n\nB:\n\n\\[\nb = 20% \\]\n\ntext';
     expect(preprocessLaTeX(source)).toBe('$$\na = 50\\%\n$$\n\nB:\n\n$$\nb = 20\\%\n$$\n\ntext');
     replaySized(source, 1);
+  });
+
+  test('an explicit bracket closer after a percentage settles the display before the next opener', () => {
+    const tail = '\n\nMiddle\n\n$$\nz\n$$\n\nEnd';
+    const source = '\\[a = b\n+ 50% \\times c\\]' + tail;
+    expect(preprocessLaTeX(source)).toBe('$$\na = b\n+ 50\\% \\times c\n$$' + tail);
+    replaySized(source, 1);
+    for (const comment of ['% price \\$$', '% see $$x$$', '% $$ ignored']) {
+      expect(preprocessLaTeX('Intro\n\n$$\nx ' + comment)).toBe('Intro');
+    }
   });
 
   test('a run of malformed displays and a list dedent keep each paragraph outside math', () => {

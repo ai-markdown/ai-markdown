@@ -1188,17 +1188,23 @@ function findUnclosedDelimiter(
         i += 2;
       }
     } else if (c === '%' && open?.kind === 'flow' && pastOpenerLine && !isEscapedByBackslashRun(text, i)) {
-      // A real closer always wins over a marker in a TeX comment.
-      // Only a bare "% $$" at the end of the line is a repair candidate.
-      if (recovery && !open.fallback) {
-        let marker = i + 1;
-        while (text[marker] === ' ' || text[marker] === '\t') marker++;
-        if (text.startsWith('$$', marker) && restOfLineIsBlank(text, marker + 2)) {
-          const percent = /\d/.test(text[i - 1]) ? '\\%' : text.slice(i, marker);
-          open.fallback = { start: i, end: marker, replacement: percent + closingLine(text, open) };
+      const comment = i;
+      while (i < text.length && text[i] !== '\r' && text[i] !== '\n') i++;
+      if (recovery) {
+        let end = i;
+        while (text[end - 1] === ' ' || text[end - 1] === '\t') end--;
+        const marker = end - 2;
+        if (marker > comment && text.startsWith('$$', marker) && !isEscapedByBackslashRun(text, marker)) {
+          // An explicit \] closes its own display. Bare dollars in a
+          // comment are tentative, and a quoted pair is just comment text.
+          const explicit = recovery.brackets?.get(marker) === 'close';
+          const body = text.slice(comment, marker);
+          if (explicit || (!open.fallback && !body.includes('$$'))) {
+            const percent = /\d/.test(text[comment - 1]) ? '\\' + body.trimEnd() : body;
+            open.fallback = { start: comment, end: marker, replacement: percent + closingLine(text, open) };
+          }
         }
       }
-      while (i < text.length && text[i] !== '\r' && text[i] !== '\n') i++;
     } else if (
       mode === 'both' &&
       c === '$' &&
@@ -1220,7 +1226,11 @@ function findUnclosedDelimiter(
       }
       i += 1;
     }
-    if (recovery?.replayFrom !== undefined && open?.fallback) {
+    if (
+      open?.fallback &&
+      recovery &&
+      (recovery.replayFrom !== undefined || recovery.brackets?.get(open.fallback.end) === 'close')
+    ) {
       recovery.repairs.push(open.fallback);
       if (open.indent === 0) recordClosingLine(text, open.fallback.end, containers);
       blocks?.push({ start: open.start, end: open.fallback.end + 2, by: 'closer' });

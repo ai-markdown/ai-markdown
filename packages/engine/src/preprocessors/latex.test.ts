@@ -1901,6 +1901,8 @@ describe('preprocessLaTeX — currency after a number or a currency code', () =>
   test.each([
     ['r=50% $$', 'r=50\\%'],
     ['r=50\\% $$', 'r=50\\%'],
+    ['r=50% \\times y $$', 'r=50\\% \\times y'],
+    ['x % energy $$', 'x % energy '],
     ['x=1\n    $$', 'x=1'],
     ['x=1$$', 'x=1'],
   ])('the rendered message retains prose and the next display after %s', (formula, value) => {
