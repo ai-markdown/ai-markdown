@@ -57,7 +57,7 @@ export function createContributionSession(): ContributionSession {
       })) {
         if (node.kind === 'ref') {
           // `nestedIn` marks a footnote ref inside a definition body: it is
-          // numbered after the flow refs but never counted as an occurrence.
+          // numbered after the flow refs and counted during footer assembly.
           refs.push({
             label: node.label,
             kind: node.refKind,

@@ -357,3 +357,25 @@ test('keeps percent-escaped footnotes separate when the second definition change
   await settle();
   check('Updated');
 });
+
+test.each([
+  { chunks: ['A[^a] [^b]', '[^a]: A and **[^b]** [^b]\n[^b]: B'], ids: ['a', 'b', 'b-2', 'b-3'] },
+  { chunks: ['[^a]', '[^a]: A [^b] [^b]', '[^b]: B'], ids: ['a', 'b', 'b-2'] },
+  { chunks: ['[^a]', '[^a]: A [^b] [^b]', '[^b] [^b]', '[^b]: B'], ids: ['a', 'b', 'b-2', 'b-3', 'b-4'] },
+  { chunks: ['[^a]', '[^a]: A [^a]'], ids: ['a', 'a-2'] },
+  { chunks: ['[^b] [^b-2]', '[^b]: B [^b]\n[^b-2]: Separate'], ids: ['b', 'b%2d2', 'b-2'] },
+  { chunks: ['[^a]', '[^a]: A [^b]', '[^a]: duplicate [^b] [^b]\n[^b]: B'], ids: ['a', 'b'] },
+  { chunks: ['[^a]: orphan with [^b] [^b]', '[^b]: B'], ids: ['b', 'b-2'] },
+  { chunks: ['[^b] [^a]', '[^a]: A [^b]', '[^b]: B [^a]'], ids: ['b', 'a', 'a-2', 'b-2'] },
+])('nested footnote marks and backrefs agree in rendered order: $ids', async ({ chunks, ids }) => {
+  await mount(() => chunks.map((text, index) => h(AIMarkdown, { key: index, documentId: 'doc', content: text })));
+  const marks = [...host.querySelectorAll('a[data-footnote-ref]')];
+  const targets = ids.map((id) => 'doc-user-content-fnref-' + id);
+  expect(marks.map((mark) => mark.id)).toEqual(targets);
+  const backrefs = [...host.querySelectorAll('a[data-footnote-backref]')];
+  expect(backrefs.map((a) => a.getAttribute('href')).sort()).toEqual(targets.map((id) => '#' + id).sort());
+  for (const mark of marks) {
+    const target = document.getElementById(mark.getAttribute('href')!.slice(1));
+    expect(target?.querySelector('[data-footnote-backref][href="#' + mark.id + '"]')).toBeTruthy();
+  }
+});

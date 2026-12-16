@@ -35,9 +35,8 @@ export function buildRegistryIndex(registry: Pick<Registry, 'chunkOrder' | 'chun
       if (ref.kind !== 'footnote') continue;
       const label = ref.label;
       if (ref.nestedIn !== undefined) {
-        // Numbered below, once every flow reference has its number. Never
-        // counted: the aggregate footer emits one backref per counted
-        // occurrence, and a nested occurrence has no inline mark id.
+        // Numbered below, after the flow references. Only the assembled
+        // footer knows which nested marks will own return targets.
         let byParent = nestedByChunk.get(sym);
         if (!byParent) nestedByChunk.set(sym, (byParent = new Map()));
         const siblings = byParent.get(ref.nestedIn);

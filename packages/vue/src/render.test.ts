@@ -48,6 +48,12 @@ describe('Vue SSR contracts', () => {
     expect(disabled).not.toContain('<dl>');
     expect(disabled).toContain(': Definition');
   });
+  it('renders the formula, following prose and indented code on a fresh server render', async () => {
+    const html = await render('$$\n\\verb+$$+\n$$\n\nKEEP\n\n    $$\n    print(1)\n');
+    expect(html).toContain('katex-display');
+    expect(html).toContain('KEEP');
+    expect(html).toContain('$$\nprint(1)');
+  });
   it('renders actual HTML, math, GFM and defaults without browser globals', async () => {
     const html = await render('# Hello\n\n**bold** ==marked== $x^2$\n\n| a | b |\n| - | - |\n| c | d |');
     expect(html).toContain('<h1');

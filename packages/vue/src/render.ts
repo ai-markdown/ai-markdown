@@ -1,10 +1,8 @@
 import {
-  camelize,
   defineComponent,
   Fragment,
   h,
   isVNode,
-  onServerPrefetch,
   toRaw,
   cloneVNode,
   type Component,
@@ -28,6 +26,7 @@ import {
 } from '@ai-markdown/engine';
 import type { AIMarkdownMetadata, ElementTarget, MarkdownElementContext } from './types';
 import { createPropStabilizer, sameEntries } from './stable';
+import { hasPendingProps, renderDeclaredComponent } from './componentProps';
 
 type ResolvedComponents = Readonly<Record<string, ElementTarget>>;
 interface RenderOptions {
@@ -51,104 +50,6 @@ function filterProperties(properties: Record<string, unknown>): void {
   for (const key of Object.keys(properties)) {
     if (/^(?:[.^]|on)/i.test(key) || SINKS.has(key)) delete properties[key];
   }
-}
-
-/** Context props a mapped component receives on top of the element's own
- * attributes. They are passed only when the component declares them. */
-const CONTEXT_KEYS = ['node', 'streaming', 'metadata'] as const;
-type ContextKey = (typeof CONTEXT_KEYS)[number];
-
-/** `null`: the component takes every attribute as a prop (a functional
- * component with no `props` option; Vue then falls only class, style and
- * listeners through to its root). Otherwise the set of declared prop names,
- * collected across `props`, `extends` and `mixins` the way Vue normalizes
- * them. An async wrapper reports its resolved component's declaration and
- * nothing before it resolves. */
-const declaredCache = new WeakMap<object, ReadonlySet<string> | null>();
-function collectDeclared(source: unknown, into: Set<string>, seen: Set<object>): void {
-  if (!source || (typeof source !== 'object' && typeof source !== 'function') || seen.has(source)) return;
-  seen.add(source);
-  const options = source as {
-    props?: unknown;
-    extends?: unknown;
-    mixins?: unknown;
-    __asyncResolved?: unknown;
-  };
-  if (options.__asyncResolved) collectDeclared(options.__asyncResolved, into, seen);
-  const props = options.props;
-  if (Array.isArray(props)) {
-    for (const name of props) if (typeof name === 'string') into.add(camelize(name));
-  } else if (props && typeof props === 'object') {
-    for (const name of Object.keys(props)) into.add(camelize(name));
-  }
-  collectDeclared(options.extends, into, seen);
-  if (Array.isArray(options.mixins)) for (const mixin of options.mixins) collectDeclared(mixin, into, seen);
-}
-export function declaredProps(component: object): ReadonlySet<string> | null {
-  let declared = declaredCache.get(component);
-  if (declared !== undefined) return declared;
-  const options = component as { props?: unknown; __asyncResolved?: unknown };
-  const functional = typeof component === 'function' && options.props === undefined;
-  if (functional) declared = null;
-  else {
-    const set = new Set<string>();
-    collectDeclared(component, set, new Set());
-    declared = set;
-  }
-  // An unresolved async wrapper is not cached: its declaration is known
-  // only once it has loaded.
-  if (!('__asyncResolved' in options) || options.__asyncResolved) declaredCache.set(component, declared);
-  return declared;
-}
-function contextProps(
-  component: object,
-  context: MarkdownElementContext
-): Partial<Pick<MarkdownElementContext, ContextKey>> {
-  const declared = declaredProps(component);
-  const out: Partial<Pick<MarkdownElementContext, ContextKey>> = {};
-  for (const key of CONTEXT_KEYS) if (declared === null || declared.has(key)) out[key] = context[key] as never;
-  return out;
-}
-interface AsyncOverride {
-  __asyncLoader: () => Promise<Component>;
-  __asyncResolved?: Component;
-}
-// Patching on loader resolution would trigger a lazy wrapper before its hydration strategy.
-const resolvedOverrides = new WeakMap<Component, Component>();
-const asyncContextRenderers = new WeakMap<Component, Component>();
-
-// Vue exposes no public resolution signal on a defineAsyncComponent wrapper.
-// Use its shared loader and keep the original wrapper for loading and error UI.
-function asyncContextRenderer(component: Component & AsyncOverride) {
-  const existing = asyncContextRenderers.get(component);
-  if (existing) return existing;
-  const renderer = defineComponent({
-    props: { context: { type: Object as PropType<MarkdownElementContext>, required: true } },
-    setup(props) {
-      let pendingProps: Record<string, unknown> | undefined;
-      const loaded = component.__asyncLoader().then(
-        (inner) => {
-          // Suspense and hydration can mount the inner component before our next render.
-          // Fill the props forwarded by the pending wrapper before its loader continuation runs.
-          if (pendingProps) Object.assign(pendingProps, contextProps(inner, props.context));
-          pendingProps = undefined;
-          resolvedOverrides.set(component, inner);
-        },
-        () => {} // The original wrapper handles the loader error.
-      );
-      // Register for warm loads too so Vue assigns the same useId prefix on hydration.
-      onServerPrefetch(() => loaded);
-      return () => {
-        const context = props.context;
-        const inner = resolvedOverrides.get(component) ?? component.__asyncResolved;
-        const forwarded = { ...context.properties, ...(inner && contextProps(inner, context)) };
-        if (!inner) pendingProps = forwarded;
-        return h(component, forwarded, { default: () => context.children });
-      };
-    },
-  });
-  asyncContextRenderers.set(component, renderer);
-  return renderer;
 }
 
 /** Key of a top-level child, the same scheme React's block planner uses.
@@ -211,7 +112,7 @@ function snapshotComponents(source: RenderOptions['customComponents']): Resolved
     }
     if (!component || (typeof component !== 'object' && typeof component !== 'function')) continue;
     // Resolution lets the owning renderer start caching this override's blocks.
-    if ('__asyncResolved' in component && !resolvedOverrides.has(component) && !component.__asyncResolved) return null;
+    if (hasPendingProps(component)) return null;
     snapshot[key] = component;
   }
   return snapshot;
@@ -387,12 +288,12 @@ function convertTree(tree: Root, options: RenderOptions, blockMemo: boolean, sta
     // element: SSR would emit `streaming="true"` and `[object Object]` for
     // `node` and `metadata`.
     if (component && (typeof component === 'object' || typeof component === 'function')) {
-      if ('__asyncLoader' in component && typeof component.__asyncLoader === 'function')
-        return h(asyncContextRenderer(component as Component & AsyncOverride), { context, key });
-      return h(
+      return renderDeclaredComponent(
         component as Component,
-        { ...properties, ...contextProps(component, context), key },
-        { default: () => children }
+        properties,
+        { node, streaming: context.streaming, metadata: context.metadata },
+        () => children,
+        key
       );
     }
     if (!component && Object.hasOwn(defaultComponents, node.tagName)) {

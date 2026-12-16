@@ -53,8 +53,8 @@ export interface RefRecord {
    *  recorded this way. A nested reference takes part in document-wide
    *  numbering (after every flow reference, in the order the footer renders
    *  the bodies) but not in `getRefsForLabel` / `globalOccurrenceForRef`,
-   *  so the aggregate footer never emits a backref for an occurrence that
-   *  has no inline mark id. */
+   *  which count only inline marks. The footer numbers its visible nested
+   *  marks separately, starting after those inline occurrences. */
   nestedIn?: string | undefined;
 }
 

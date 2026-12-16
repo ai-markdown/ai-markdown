@@ -2,7 +2,7 @@
 
 Use Vue `^3.5.0`. Server/build consumers need Node `>=22.12.0`. Vue 3.5 provides the `useId()` API used for server/hydration identity.
 
-If your app imports plugins from the root or passes `:typography`, see the [Vue migration guide](framework-transition.md#vue-adapter-migration).
+When upgrading from `3.10.0` to `3.11.0`, update plugin imports and theme props together. Check your version with `pnpm list @ai-markdown/vue` and follow the [Vue migration guide](framework-transition.md#vue-adapter-migration).
 
 ## Installation
 

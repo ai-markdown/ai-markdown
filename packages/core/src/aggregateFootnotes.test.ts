@@ -79,7 +79,7 @@ test('aggregate output owns body nodes and properties across callers and prefixe
   }
 });
 
-test('a footnote referenced only from another footnote body is listed after the flow refs, with one backref', async () => {
+test('nested-only labels follow flow refs and link back to each rendered occurrence', async () => {
   // Chunk one: flow ref to A; A's body references C (nested). Chunk two: flow
   // ref to B whose body references D and C. Standalone numbers these
   // a=1 b=2 c=3 d=4 (footer order); the aggregate must list the same
@@ -88,7 +88,7 @@ test('a footnote referenced only from another footnote body is listed after the 
   const registry = createRegistry();
   const one = registry.registerChunk('one', new Set(['A', 'C']), new Set());
   const two = registry.registerChunk('two', new Set(['B', 'D']), new Set());
-  const def = (label: string) =>
+  const def = (label: string, ...nested: string[]) =>
     [
       label,
       {
@@ -96,7 +96,20 @@ test('a footnote referenced only from another footnote body is listed after the 
         sourceIdentifier: label.toLowerCase(),
         contentSource: `body ${label}`,
         bodyHast: [
-          { type: 'element', tagName: 'p', properties: {}, children: [{ type: 'text', value: `body ${label}` }] },
+          {
+            type: 'element',
+            tagName: 'p',
+            properties: {},
+            children: [
+              { type: 'text', value: `body ${label}` },
+              ...nested.map((target) => ({
+                type: 'element',
+                tagName: 'footnote-sup',
+                properties: { label: target },
+                children: [],
+              })),
+            ],
+          },
         ] as ElementContent[],
       },
     ] as const;
@@ -105,7 +118,7 @@ test('a footnote referenced only from another footnote body is listed after the 
       { label: 'A', kind: 'footnote' },
       { label: 'C', kind: 'footnote', nestedIn: 'A' },
     ],
-    defs: new Map([def('A'), def('C')]),
+    defs: new Map([def('A', 'c'), def('C')]),
     linkDefs: new Map(),
     ownFootnoteLabels: new Set(['A', 'C']),
     ownLinkLabels: new Set(),
@@ -116,7 +129,7 @@ test('a footnote referenced only from another footnote body is listed after the 
       { label: 'D', kind: 'footnote', nestedIn: 'B' },
       { label: 'C', kind: 'footnote', nestedIn: 'B' },
     ],
-    defs: new Map([def('B'), def('D')]),
+    defs: new Map([def('B', 'd', 'C'), def('D')]),
     linkDefs: new Map(),
     ownFootnoteLabels: new Set(['B', 'D']),
     ownLinkLabels: new Set(),
@@ -135,12 +148,17 @@ test('a footnote referenced only from another footnote body is listed after the 
     expect(items).toEqual([
       ['doc-fn-a', '1', ['#doc-fnref-a']],
       ['doc-fn-b', '2', ['#doc-fnref-b']],
-      // Nested-only labels get exactly one backref (the bare first-occurrence
-      // href, which the mark inside the harvested body carries); never a
-      // `-2` that no inline mark rendered.
-      ['doc-fn-c', '3', ['#doc-fnref-c']],
+      ['doc-fn-c', '3', ['#doc-fnref-c', '#doc-fnref-c-2']],
       ['doc-fn-d', '4', ['#doc-fnref-d']],
     ]);
+    const marks: string[] = [];
+    visit(tree, 'element', (node) => {
+      if (node.properties.dataFootnoteRef !== undefined) marks.push(String(node.properties.id));
+    });
+    expect(marks).toEqual(['doc-fnref-c', 'doc-fnref-d', 'doc-fnref-c-2']);
+    expect(registry.getRefsForLabel('C')).toBe(0);
+    expect(JSON.stringify(registry.chunkData.get(one)!.defs.get('A')!.bodyHast)).toContain('footnote-sup');
+    expect(buildAggregateTree(registry, 'doc-')).toEqual(tree);
   } finally {
     registry.releaseSymbol('one');
     registry.releaseSymbol('two');

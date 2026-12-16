@@ -14,12 +14,12 @@ afterEach(() => {
   container = undefined;
 });
 
-const mount = (pre: Component = MarkdownCodeBlock) => {
+const mount = (pre: Component = MarkdownCodeBlock, streaming = true) => {
   const scope = (container = document.createElement('div'));
   document.body.append(scope);
   const content = ref('');
   app = createApp({
-    render: () => h(AIMarkdown, { content: content.value, streaming: true, customComponents: { pre } }),
+    render: () => h(AIMarkdown, { content: content.value, streaming, customComponents: { pre } }),
   });
   app.mount(scope);
   const render = async (next: string) => {
@@ -454,4 +454,81 @@ test('reprepares an evicted grammar without remounting the code block', async ()
   expect(block?.getAttribute('data-highlight-status')).toBe('ready');
   expect(block?.textContent).toContain('first + second');
   expect(loads).toBe(2);
+});
+
+test.each([
+  { preloaded: true, reactive: false },
+  { preloaded: false, reactive: true },
+  { preloaded: false, reactive: false },
+])('reloads a static block after eviction on a fold (%o)', async ({ preloaded, reactive }) => {
+  const ready = reactive ? ref(preloaded) : { value: preloaded };
+  let prepares = 0;
+  const pre = createMarkdownCodeBlock({
+    highlighter: {
+      languageFormat: CodeLanguageFormat.Shiki,
+      isReady: () => ready.value,
+      prepare() {
+        prepares++;
+        ready.value = true;
+      },
+      highlight: ({ code }) => ({ tokens: [{ text: code, color: '#123456' }] }),
+    },
+  });
+  await mount(pre, false).render('~~~ts\nconst value = 1;\n~~~');
+  await wait(0);
+  const block = container!.querySelector('code')!;
+  const toggle = container!.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+  expect(block.dataset.highlightStatus).toBe('ready');
+  expect(prepares).toBe(preloaded ? 0 : 1);
+  ready.value = false;
+  for (let i = 0; i < 2; i++) {
+    toggle.click();
+    await wait(0);
+  }
+  expect(container!.querySelector('code')).toBe(block);
+  expect(block.dataset.highlightStatus).toBe('ready');
+  expect(block.querySelector('span')?.textContent).toContain('const value = 1;');
+  expect(prepares).toBe(preloaded ? 1 : 2);
+});
+
+test('evicted blocks can share a pending grammar and one can unmount during reload', async () => {
+  const load = Promise.withResolvers<void>();
+  let ready = true;
+  const prepared: string[] = [];
+  const highlighted: string[] = [];
+  const pre = createMarkdownCodeBlock({
+    highlighter: {
+      languageFormat: CodeLanguageFormat.Shiki,
+      isReady: () => ready,
+      prepare: ({ code }) => {
+        prepared.push(code.trim());
+        return load.promise;
+      },
+      highlight: ({ code }) => {
+        highlighted.push(code.trim());
+        return { tokens: [{ text: code }] };
+      },
+    },
+  });
+  const view = mount(pre, false);
+  const first = '~~~ts\nfirst\n~~~';
+  await view.render(first + '\n\n~~~ts\nsecond\n~~~');
+  await wait(0);
+  expect(highlighted.slice().sort()).toEqual(['first', 'second']);
+  highlighted.length = 0;
+  ready = false;
+  const toggle = () =>
+    container!.querySelectorAll<HTMLButtonElement>('button[aria-expanded]').forEach((b) => b.click());
+  for (let i = 0; i < 2; i++) {
+    toggle();
+    await wait(0);
+  }
+  expect(prepared.slice().sort()).toEqual(['first', 'second']);
+  await view.render(first);
+  expect(container!.querySelectorAll('code')).toHaveLength(1);
+  ready = true;
+  load.resolve();
+  await wait(0);
+  expect(highlighted).toEqual(['first']);
+  expect(container!.querySelector('code')?.dataset.highlightStatus).toBe('ready');
 });

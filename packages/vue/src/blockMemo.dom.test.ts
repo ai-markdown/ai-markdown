@@ -18,7 +18,13 @@ import {
   type VNodeChild,
 } from 'vue';
 import { renderToString } from '@vue/server-renderer';
-import { AIMarkdown, AIMarkdownDocuments, type MarkdownElementContext, type AIMarkdownCustomComponents } from './index';
+import {
+  AIMarkdown,
+  AIMarkdownDocuments,
+  type MarkdownElementContext,
+  type AIMarkdownCustomComponents,
+  type AIMarkdownTypographyProps,
+} from './index';
 import * as chunkModule from './useMarkdownChunk';
 import { useDocumentScope } from './documents';
 
@@ -203,6 +209,99 @@ test('a lazy async override hydrates the server element with context only after 
   await settle();
   expect(capture).toHaveBeenCalledExactlyOnceWith('p', 'ready', true);
   expect(host.querySelector('output')).toBe(server);
+});
+
+function asyncShell(capture: (...values: unknown[]) => void, hydrate?: ReturnType<typeof hydrateOnInteraction>) {
+  return defineAsyncComponent({
+    ...(hydrate && { hydrate }),
+    loader: async () =>
+      defineComponent(
+        (props: AIMarkdownTypographyProps, { slots }) => {
+          const id = useId();
+          capture(props.fontSize, props.variant, props.colorScheme, id);
+          return () =>
+            h(
+              'article',
+              { id, 'data-theme': [props.fontSize, props.variant, props.colorScheme].join('/') },
+              slots.default?.()
+            );
+        },
+        { props: ['fontSize', 'variant', 'colorScheme'] }
+      ),
+  });
+}
+
+const shellContent = { content: 'Hello', fontSize: 18, variant: 'article', colorScheme: 'dark', class: 'answer' };
+
+test.each([false, true])(
+  'async typography keeps declared theme props and ids across cold and warm SSR and hydration (lazy=%s)',
+  async (lazy) => {
+    const setup = vi.fn();
+    const Shell = asyncShell(setup);
+    const server = () => renderToString(h(AIMarkdown, { ...shellContent, Typography: Shell }));
+    const cold = await server();
+    expect(await server()).toBe(cold);
+    host.innerHTML = cold;
+    const element = host.querySelector('article')!;
+    expect(element.dataset.theme).toBe('18px/article/dark');
+    expect(element.classList.contains('answer')).toBe(true);
+    expect(element.querySelector('p')?.textContent).toBe('Hello');
+    expect(element.style.getPropertyValue('--aimd-font-size-root')).toBe('18px');
+    const expected = ['18px', 'article', 'dark', element.id];
+    expect(setup.mock.calls).toEqual([expected, expected]);
+
+    const clientSetup = vi.fn();
+    const Typography = asyncShell(clientSetup, lazy ? hydrateOnInteraction('click') : undefined);
+    const warn = vi.spyOn(console, 'warn');
+    const error = vi.spyOn(console, 'error');
+    app = createSSRApp({ render: () => h(AIMarkdown, { ...shellContent, Typography }) });
+    app.mount(host);
+    await settle();
+    if (lazy) {
+      expect(clientSetup).not.toHaveBeenCalled();
+      element.click();
+      await settle();
+    }
+    expect(clientSetup.mock.calls).toEqual([expected]);
+    expect(host.querySelector('article')).toBe(element);
+    expect([...warn.mock.calls, ...error.mock.calls].flat().join(' ')).not.toMatch(/hydration|mismatch/i);
+  }
+);
+
+test('async typography receives the latest declared props on initial mount and subsequent updates', async () => {
+  const pending = Promise.withResolvers<void>();
+  const first = vi.fn();
+  const Typography = defineAsyncComponent({
+    delay: 0,
+    loadingComponent: { render: () => h('progress') },
+    loader: async () => {
+      await pending.promise;
+      return defineComponent({
+        props: ['color-scheme'],
+        setup(props: Record<string, unknown>, { slots }) {
+          first(props.colorScheme);
+          return () => h('article', { 'data-scheme': props.colorScheme }, slots.default?.());
+        },
+      });
+    },
+  });
+  const scheme = ref('dark');
+  mount(() => h(AIMarkdown, { ...shellContent, Typography, colorScheme: scheme.value, style: { padding: '5px' } }));
+  expect(host.querySelector('progress')).toBeTruthy();
+  scheme.value = 'sepia';
+  await nextTick();
+  pending.resolve();
+  await settle();
+  const article = host.querySelector('article')!;
+  expect(first).toHaveBeenCalledExactlyOnceWith('sepia');
+  expect(article.getAttributeNames().sort()).toEqual(['class', 'data-scheme', 'style']);
+  expect(article.style.padding).toBe('5px');
+  expect(article.style.getPropertyValue('--aimd-font-size-root')).toBe('18px');
+  scheme.value = 'blue';
+  await nextTick();
+  expect(host.querySelector('article')).toBe(article);
+  expect(article.dataset.scheme).toBe('blue');
+  expect(first).toHaveBeenCalledTimes(1);
 });
 
 test('only fresh equal component maps count toward the reference warning', async () => {

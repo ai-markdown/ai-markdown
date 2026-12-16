@@ -4,6 +4,8 @@
 
 Vue 与 React 适配器同步发布，共享引擎、核心包和样式包。
 
+**先确认适配器版本。** 本页使用 `3.11.0` 引入的 Vue API。用 `pnpm list @ai-markdown/vue` 查看项目安装的版本。若仍在使用 `3.10.0`，请继续从 `@ai-markdown/vue` 导入插件，升级前先阅读 [Vue 适配器迁移](../guides/framework-transition.md#vue-adapter-migration)。
+
 <span id="requirements-and-dependencies"></span>
 
 ## 环境要求与依赖
@@ -15,13 +17,13 @@ Vue 与 React 适配器同步发布，共享引擎、核心包和样式包。
 - KaTeX 是必需的对等依赖（`^0.16.0 || ^0.17.0 || ^0.18.2 || ^0.19.0`）。请在应用中直接安装 `katex`，仅在展示数学公式时引入它的样式表。
 - Mermaid 是可选对等依赖（`^12.4.1`）。注册默认的富代码块时请安装它，该代码块会渲染 Mermaid 图表。
 
-安装稳定版本：
+以下命令安装 npm 上标为 `latest` 的版本。
 
 ```bash
 pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
 ```
 
-关于包结构与 React/Vue API 差异，请参阅[入门指南](https://ai-markdown.github.io/docs/guides/getting-started/)。Vue 包直接从根入口导出辅助工具；它不提供 `/plugins` 子路径。
+从 `@ai-markdown/vue` 导入组件和组合式函数，从 `@ai-markdown/vue/plugins` 导入插件。有关包结构与 React、Vue 的 API 差异，请参阅[入门指南](../guides/getting-started.md)。
 
 <span id="minimal-component"></span>
 
@@ -78,7 +80,7 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 
 开发环境会在以下情况给出警告：反复创建相同配置或更换组件和回调引用、传入未封装或重复的 `enginePlugins` 条目、`documentId` 含未配对的 UTF-16 代理码元，或排在前面的分块约十秒都没有显示进展。请复用配置和组件引用，每个导出的插件只传一次，检查 ID 的来源，并在生成结束时将 `streaming` 设为 `false`。
 
-默认的 `DefaultTypography` 渲染 `div.aimd-typography-root`。自定义排版组件只有把 `fontSize`、`variant`、`colorScheme` 声明为 prop，才会收到它们；没有 `props` 选项的函数式组件会收到全部三项。行内 `--aimd-font-size-root`、`class` 和 `style` 自动透传到单根排版组件。多根组件或设置 `inheritAttrs: false` 的组件可将 `$attrs` 绑定到指定元素。将渲染块和光标保留在同一个默认插槽中，光标自带定位容器。
+默认的 `DefaultTypography` 渲染 `div.aimd-typography-root`。自定义排版组件只有把 `fontSize`、`variant`、`colorScheme` 声明为 prop，才会收到它们；没有 `props` 选项的函数式组件会收到全部三项。使用 `defineAsyncComponent` 时，加载完成的组件首次渲染即可收到已声明的主题属性，服务端渲染也遵循这一规则。行内 `--aimd-font-size-root`、`class` 和 `style` 自动透传到单根排版组件。多根组件或设置 `inheritAttrs: false` 的组件可将 `$attrs` 绑定到指定元素。将渲染块和光标保留在同一个默认插槽中，光标自带定位容器。
 
 在后代组件的 setup 中调用 `useAIMarkdownTheme()` 和 `useAIMarkdownState()`，即可从返回的只读对象读取 `theme.fontSize`、`theme.variant`、`theme.colorScheme` 和 `state.streaming`。`useAIMarkdownMetadata<T>()` 返回当前 metadata prop 的只读计算属性 ref，未传入时值为 `undefined`。脚本中使用 `metadata.value`。这三个组合式函数在 `AIMarkdown` 实例外调用时都会抛出异常。
 

@@ -4,6 +4,8 @@ Vue 3 Markdown rendering built on the framework-independent `@ai-markdown/core` 
 
 Vue and React ship on the same release train and share the engine, core and styles packages.
 
+**Check your adapter version.** This reference uses the Vue API introduced in `3.11.0`. Run `pnpm list @ai-markdown/vue` to check your installation. If you have `3.10.0`, keep importing plugins from `@ai-markdown/vue` and read the [Vue migration guide](../guides/framework-transition.md#vue-adapter-migration) before upgrading.
+
 ## Requirements and dependencies
 
 - Vue **3.5 or later within Vue 3** (`^3.5.0`). The adapter uses `useId()` for application-local IDs that match between server rendering and hydration. Earlier Vue 3 minors do not provide this API.
@@ -13,13 +15,13 @@ Vue and React ship on the same release train and share the engine, core and styl
 - KaTeX is a required peer (`^0.16.0 || ^0.17.0 || ^0.18.2 || ^0.19.0`). Install `katex` in your application and import its stylesheet only when displaying math.
 - Mermaid is an optional peer (`^12.4.1`). Install it when you register the default rich code block, which renders Mermaid diagrams.
 
-Install the stable release:
+To install the version tagged `latest` on npm, run the following command.
 
 ```bash
 pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
 ```
 
-See [Getting started](https://ai-markdown.github.io/docs/guides/getting-started/) for the package map and React/Vue API differences. The Vue package exposes its helpers from the root; it has no `/plugins` entry.
+Import components and composables from `@ai-markdown/vue` and plugin values from `@ai-markdown/vue/plugins`. See [Getting started](../guides/getting-started.md) for the package map and React/Vue API differences.
 
 ## Minimal component
 
@@ -70,7 +72,7 @@ Vue compares ordinary `customComponents` maps by tag and component identity. A s
 
 Development builds warn about repeatedly recreated configuration props, unsealed or duplicate `enginePlugins` entries, an unpaired UTF-16 surrogate in `documentId`, and a smooth chunk blocked behind a predecessor with no reveal progress for about ten seconds. Keep component and callback references stable, use the exported plugins once each, check the source of the ID, and clear `streaming` when the producer finishes.
 
-`DefaultTypography` renders `div.aimd-typography-root`. A custom typography component receives `fontSize`, `variant` and `colorScheme` only if it declares them as props; a functional component without a `props` option receives all three. The renderer passes the inline `--aimd-font-size-root`, `class` and `style` through to a single-root typography component. A multi-root shell or one with `inheritAttrs: false` can bind `$attrs` to its chosen element. Keep the rendered blocks and cursor together in the default slot. The cursor provides its own positioning wrapper.
+`DefaultTypography` renders `div.aimd-typography-root`. A custom typography component receives `fontSize`, `variant` and `colorScheme` only if it declares them as props; a functional component without a `props` option receives all three. With `defineAsyncComponent`, the resolved component receives its declared theme props on the first render, including during SSR. The renderer passes the inline `--aimd-font-size-root`, `class` and `style` through to a single-root typography component. A multi-root shell or one with `inheritAttrs: false` can bind `$attrs` to its chosen element. Keep the rendered blocks and cursor together in the default slot. The cursor provides its own positioning wrapper.
 
 Use `const theme = defineTheme({ Typography: ArticleShell, ExtraStyles: QuoteScope })` and `<AIMarkdown v-bind="theme" :content="text" />`. In an in-DOM template, register `ai-markdown` explicitly and use the same object binding with a closing tag. See the [migration guide](../guides/framework-transition.md#vue-adapter-migration) for component keys, imports and composables.
 

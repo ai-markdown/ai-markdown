@@ -518,6 +518,9 @@ importers:
       mdast-util-to-hast:
         specifier: ^13.2.2
         version: 13.2.2
+      micromark:
+        specifier: ^4.0.2
+        version: 4.0.2(supports-color@8.1.1)
       micromark-util-html-tag-name:
         specifier: ^2.0.1
         version: 2.0.1
@@ -15375,7 +15378,7 @@ snapshots:
     dependencies:
       '@types/mdast': 4.0.4
       mdast-util-from-markdown: 2.0.3(supports-color@8.1.1)
-      micromark-util-types: 2.0.2
+      micromark-util-types: 2.0.3
       unified: 11.0.5
     transitivePeerDependencies:
       - supports-color

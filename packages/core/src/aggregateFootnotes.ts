@@ -2,16 +2,14 @@
 import type { Element as HastElement, ElementContent as HastElementContent } from 'hast';
 import { footnoteSafeId, lastMeaningfulIdx, type Registry } from '@ai-markdown/engine';
 import { cloneHastForRender } from './cloneHastForRender';
+import { footnoteMarkElement, footnoteReferenceId } from './documentRendering';
 
 interface OrderedDef {
-  /** Uppercase-normalized label, used to query `registry.getRefsForLabel`. */
-  normalizedLabel: string;
-  /** mdast's case-folded identifier — used in HTML ids so the aggregate
-   *  footer's `<li id>` matches the inline sup's anchor href exactly. */
-  sourceIdentifier: string;
+  /** Encoded fragment shared by the definition, its marks and its backrefs. */
+  safeId: string;
   bodyHast: HastElementContent[];
-  n: number | null;
-  withBackref: boolean;
+  n: number;
+  occurrences: number;
 }
 
 /**
@@ -50,81 +48,89 @@ function buildBackref(href: string, occurrence: number, globalNumber: number): H
   };
 }
 
+/** Coordinated adapters contribute placeholders. Headless callers may
+ * contribute the standalone pipeline's already-rendered <sup><a> pair. */
+function nestedTarget(mark: HastElement, hrefPrefix: string): string | undefined {
+  if (mark.tagName === 'footnote-sup') {
+    const label = mark.properties.label;
+    return typeof label === 'string' ? footnoteSafeId(label) : undefined;
+  }
+  if (mark.tagName !== 'sup' || mark.children.length !== 1) return;
+  const link = mark.children[0];
+  if (link?.type !== 'element' || link.tagName !== 'a' || link.properties.dataFootnoteRef === undefined) return;
+  // A generated pair has one Markdown source span. An authored HTML link
+  // has its own span inside the superscript, even with data-footnote-ref.
+  if (
+    link.position &&
+    (link.position.start.offset !== mark.position?.start.offset ||
+      link.position.end.offset !== mark.position?.end.offset)
+  )
+    return;
+  const href = link.properties.href;
+  // Match the exact encoded target. Decoding would conflate literal
+  // percent escapes with labels escaped to reserve repeat suffixes.
+  return typeof href === 'string' && href.startsWith(hrefPrefix) ? href.slice(hrefPrefix.length) : undefined;
+}
+
 export function buildAggregateTree(
   registry: Registry,
   clobberPrefix: string,
   preserveOrphanReferences = false
 ): HastElement | null {
-  // Walk chunkOrder; collect every FOOTNOTE label that is referenced
-  // somewhere — in flow text, or inside another footnote's body (a nested
-  // ref, `nestedIn` set) — and order the entries by `registry.globalNumber`,
-  // the same selector the inline `<sup>` marks read. The registry numbers
-  // nested-only footnotes after every flow reference, in the order the
-  // bodies render, which is where a standalone footer lists them; walking
-  // refs in source order alone would put such a footnote at the position of
-  // the body that mentions it. Link/image refs share the `refs` array but
-  // belong to a disjoint namespace — they must be skipped here, otherwise a
-  // link-ref to a label sharing text with a footnote-def would cause a
-  // duplicate `<li>` in the aggregate footer.
-  const seen = new Set<string>();
+  // Global numbers already encode flow order followed by reachable
+  // nested references. Only a canonical body produces visible marks.
+  const definitions = new Map<string, OrderedDef>();
   const ordered: OrderedDef[] = [];
+  const orphans: OrderedDef[] = [];
   for (const sym of registry.chunkOrder) {
     const data = registry.chunkData.get(sym);
     if (!data) continue;
-    for (const ref of data.refs) {
-      if (ref.kind !== 'footnote') continue;
-      if (seen.has(ref.label)) continue;
-      seen.add(ref.label);
-      const canonicalSym = registry.canonicalFootnoteFor(ref.label);
-      if (!canonicalSym) continue;
-      const def = registry.chunkData.get(canonicalSym)?.defs.get(ref.label);
-      if (!def) continue;
-      const n = registry.globalNumber(ref.label);
-      if (n === null) continue;
-      // Fall back to the uppercase-normalized label when sourceIdentifier is
-      // absent (older fixtures); production data always carries the field.
-      const sourceIdentifier = def.sourceIdentifier ?? ref.label;
-      ordered.push({
-        normalizedLabel: ref.label,
-        sourceIdentifier,
-        bodyHast: def.bodyHast ?? [],
-        n,
-        withBackref: true,
-      });
+    for (const [label, def] of data.defs) {
+      if (registry.canonicalFootnoteFor(label) !== sym) continue;
+      const n = registry.globalNumber(label);
+      if (n === null && !preserveOrphanReferences) continue;
+      const entry = {
+        safeId: footnoteSafeId(def.sourceIdentifier ?? label),
+        bodyHast: (def.bodyHast ?? []).map(cloneHastForRender),
+        n: n ?? 0,
+        occurrences: registry.getRefsForLabel(label),
+      };
+      definitions.set(entry.safeId, entry);
+      if (n === null) orphans.push(entry);
+      else ordered.push(entry);
     }
   }
-  ordered.sort((a, b) => (a.n ?? 0) - (b.n ?? 0));
-
-  if (preserveOrphanReferences) {
-    for (const sym of registry.chunkOrder) {
-      const data = registry.chunkData.get(sym);
-      if (!data) continue;
-      for (const [label, def] of data.defs) {
-        if (seen.has(label)) continue;
-        if (registry.canonicalFootnoteFor(label) !== sym) continue;
-        seen.add(label);
-        ordered.push({
-          normalizedLabel: label,
-          sourceIdentifier: def.sourceIdentifier ?? label,
-          bodyHast: def.bodyHast ?? [],
-          n: null,
-          withBackref: false,
-        });
-      }
-    }
+  ordered.sort((a, b) => a.n - b.n);
+  for (const orphan of orphans) {
+    // One preserved body may reference another. Its implicit list
+    // position is the displayed number if a nested mark needs it.
+    orphan.n = (ordered.at(-1)?.n ?? 0) + 1;
+    ordered.push(orphan);
   }
 
   if (ordered.length === 0) return null;
 
-  const liElements: HastElement[] = ordered.map(({ normalizedLabel, sourceIdentifier, bodyHast, n, withBackref }) => {
-    // Same id encoding as mdast-util-to-hast's footer / the marks (percent-
-    // encoded non-ASCII etc.); the body harvest keys by this same fragment
-    // and the cursor anchor decodes it through `sourceIdFromFootnoteLiId`.
-    const safeId = footnoteSafeId(sourceIdentifier);
-    // Assembly-time clone: the backref logic below pushes anchors into these
-    // children, which must never mutate the registry-held `bodyHast`.
-    const liChildren = bodyHast.map((c) => cloneHastForRender(c));
-    if (withBackref) {
+  // The registry owns flow ordinals. Nested marks follow those ordinals
+  // in *rendered* body order. Resolve the cloned marks first, so a
+  // later body can add a backref to an earlier one (including cycles).
+  const hrefPrefix = `#${clobberPrefix}fn-`;
+  function numberNested(children: HastElementContent[]) {
+    for (const [i, child] of children.entries()) {
+      if (child.type !== 'element') continue;
+      const id = nestedTarget(child, hrefPrefix);
+      const target = id === undefined ? undefined : definitions.get(id);
+      if (!target) {
+        numberNested(child.children);
+        continue;
+      }
+      target.occurrences++;
+      children[i] = footnoteMarkElement(target.safeId, clobberPrefix, target.n, target.occurrences, false);
+    }
+  }
+  for (const def of ordered) numberNested(def.bodyHast);
+
+  const liElements: HastElement[] = ordered.map(({ safeId, bodyHast: liChildren, n, occurrences }) => {
+    if (occurrences > 0) {
       // Emit one backref anchor per global occurrence of this label. The
       // first href uses the bare `fnref-${id}` (matches FootnoteSupNumber's
       // unsuffixed first ref); the Nth (N > 1) uses `fnref-${id}-${N}`
@@ -137,7 +143,6 @@ export function buildAggregateTree(
       // newline in the def's source becomes a text " " between body and
       // backref, plus an explicit space separator between consecutive
       // backrefs (see mdast-util-to-hast `lib/footer.js`).
-      const totalRefs = registry.getRefsForLabel(normalizedLabel);
       // Match mdast-util-to-hast's append rule: if the TAIL of the def
       // body (skipping wrap-emitted `\n`) is `<p>`, push backrefs into
       // it; otherwise push them at the end of the `<li>` directly. The
@@ -149,10 +154,9 @@ export function buildAggregateTree(
       const dest =
         tail && tail.type === 'element' && (tail as HastElement).tagName === 'p' ? (tail as HastElement) : null;
       const appended: HastElementContent[] = [];
-      for (let i = 1; i <= Math.max(totalRefs, 1); i++) {
+      for (let i = 1; i <= occurrences; i++) {
         appended.push({ type: 'text', value: ' ' });
-        const href = i === 1 ? `#${clobberPrefix}fnref-${safeId}` : `#${clobberPrefix}fnref-${safeId}-${i}`;
-        appended.push(buildBackref(href, i, n ?? 0));
+        appended.push(buildBackref('#' + footnoteReferenceId(clobberPrefix, safeId, i), i, n));
       }
       if (dest) {
         dest.children = [...dest.children, ...appended];
@@ -173,7 +177,7 @@ export function buildAggregateTree(
         id: `${clobberPrefix}fn-${safeId}`,
         // Stringified: @types/hast (≥3.0.5) types li's `value` as string;
         // React serializes value={3} and value="3" to identical markup.
-        ...(n !== null ? { value: String(n) } : {}),
+        ...(occurrences > 0 ? { value: String(n) } : {}),
       },
       children: liChildren,
     };

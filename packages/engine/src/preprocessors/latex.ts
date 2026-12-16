@@ -26,7 +26,7 @@ import { indentedCodeRanges, type IndentCache } from './indentedCode';
 
 /**
  * One lexed region of a slice. `text` segments are the analysed text; the
- * other four are PROTECTED — their bytes are never rewritten — and differ in
+ * others are PROTECTED — their bytes are never rewritten — and differ in
  * whether they also DELIMIT the analysed text (end a run):
  *
  * - `code` (fenced or indented block, inline span) and `literal` (`<code>…</code>` and
@@ -39,6 +39,8 @@ import { indentedCodeRanges, type IndentCache } from './indentedCode';
  *   analysed text and break every per-line rule in `processSlice`.
  * - `tag`: a single-line whitelisted tag — a SOFT atom: masked, not a
  *   boundary, so `$x <br> y$` is one formula and not two unclosed halves.
+ * - `verb`: a complete, line-local TeX verbatim command. The delimiter
+ *   and payload are literal, even when they look like math or markup.
  *
  * A discriminated union on purpose: one field, nothing to drift.
  */
@@ -47,6 +49,7 @@ export type Segment =
   | { kind: 'code'; text: string }
   | { kind: 'literal'; text: string }
   | { kind: 'multilineTag'; text: string }
+  | { kind: 'verb'; text: string }
   | { kind: 'tag'; text: string };
 
 type ProtectedKind = Exclude<Segment['kind'], 'text'>;
@@ -70,8 +73,14 @@ function getRepeatedMarkerLength(content: string, start: number, marker: FenceMa
   return end - start;
 }
 
+const INDENTED_DOLLARS = /^[ \t]+\$\$[ \t]*$/;
+
 const HTML_TAG_NAMES =
   'span|div|p|br|hr|img|a|em|strong|b|i|u|s|sub|sup|code|pre|table|tr|td|th|thead|tbody|tfoot|ul|ol|li|dl|dt|dd|h[1-6]|blockquote|details|summary|figure|figcaption|section|article|aside|nav|header|footer|main|mark|del|ins|small|abbr|cite|dfn|kbd|samp|var|ruby|rt|rp|bdo|wbr|input|button|select|textarea|label|fieldset|legend|output|iframe|video|audio|source|canvas|svg|math|time';
+
+// KaTeX accepts both \verb and \verb*. In the unstarred form a letter
+// would continue the control word instead of opening the verbatim text.
+const VERB_RE = /\\verb(?:\*([^\r\n]).*?\1|([^*a-zA-Z\r\n]).*?\2)/y;
 
 /**
  * One CommonMark attribute (spec 6.6, "open tag"): whitespace, a name, and
@@ -247,14 +256,13 @@ function findClosingBacktickRun(content: string, start: number, n: number): numb
 export function splitByProtectedRegions(content: string, precedingText = '', cache?: IndentCache): Segment[] {
   const indented = indentedCodeRanges(content, precedingText, cache);
   let blockIndex = 0;
+  let expectDedentedCloser = false;
   const segments: Segment[] = [];
   let lastIndex = 0;
-  let multilineStart = -1;
-  let multilineFenceMarker: FenceMarker | null = null;
-  let multilineFenceLength = 0;
-  let multilineFenceIndent = 0;
+  let fence: { start: number; marker: FenceMarker; length: number; indent: number } | undefined;
 
   function pushProtected(start: number, end: number, kind: ProtectedKind) {
+    if (isHardBoundary(kind)) expectDedentedCloser = false;
     if (start > lastIndex) {
       segments.push({ kind: 'text', text: content.substring(lastIndex, start) });
     }
@@ -274,42 +282,56 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
       while (blockIndex < indented.length && indented[blockIndex].end <= i) blockIndex++;
       const block = indented[blockIndex];
       if (block && i >= block.start) {
-        pushProtected(multilineStart === -1 ? i : multilineStart, block.end, 'code');
-        multilineStart = -1;
+        if (fence) pushProtected(fence.start, i, 'code');
+        pushProtected(i, block.end, 'code');
+        // A one-line indented $$ is literal code. Historically an
+        // immediately following paragraph could still end with its
+        // dedented closer. Keep only that forward-looking concession:
+        // code can never close a formula in the preceding paragraph.
+        expectDedentedCloser = i === block.start && INDENTED_DOLLARS.test(content.slice(i, block.end));
+        fence = undefined;
         i = block.end;
         blockIndex++;
         continue;
       }
     }
 
-    // Inside a fenced code block: only look for a closing fence line.
-    if (multilineStart !== -1) {
-      if (char === multilineFenceMarker) {
-        const runLen = getRepeatedMarkerLength(content, i, multilineFenceMarker);
-        // A closer may be indented at most 3 columns MORE than its opener
-        // (CommonMark, container-relative): a `    ```` line inside a
-        // column-0 fence is content, not a closer — accepting it closed the
-        // block early and exposed its body (adversarial review of the
-        // any-indent opener change).
-        const closerIndent = lineIndentBefore(content, i);
-        if (
-          runLen >= multilineFenceLength &&
-          closerIndent !== -1 &&
-          closerIndent <= multilineFenceIndent + 3 &&
-          restOfLineIsBlank(content, i + runLen)
-        ) {
-          pushProtected(multilineStart, i + runLen, 'code');
-          multilineStart = -1;
-          multilineFenceMarker = null;
-          multilineFenceLength = 0;
-          i += runLen;
-          continue;
-        }
-        i += runLen;
+    if (fence) {
+      if (char !== fence.marker) {
+        // Only the same marker can close a fence. Stop at a real
+        // indented block first if our permissive opener was prose.
+        const marker = content.indexOf(fence.marker, i + 1);
+        const boundary = indented?.[blockIndex]?.start ?? content.length;
+        i = marker === -1 ? boundary : Math.min(marker, boundary);
         continue;
       }
-      i += 1;
+      const runLen = getRepeatedMarkerLength(content, i, fence.marker);
+      // A closer may be indented at most three columns more than its
+      // opener. A deeper run is literal content inside the fence.
+      const closerIndent = lineIndentBefore(content, i);
+      if (
+        runLen >= fence.length &&
+        closerIndent !== -1 &&
+        closerIndent <= fence.indent + 3 &&
+        restOfLineIsBlank(content, i + runLen)
+      ) {
+        pushProtected(fence.start, i + runLen, 'code');
+        fence = undefined;
+      }
+      i += runLen;
       continue;
+    }
+
+    if (expectDedentedCloser) {
+      if ((char === '\r' || char === '\n') && isBlankLineAt(content, i)) expectDedentedCloser = false;
+      if (char === '$' && content[i + 1] === '$' && !isEscapedByBackslashRun(content, i)) {
+        expectDedentedCloser = false;
+        if (flowIndent(content, i, true) !== -1 && restOfLineIsBlank(content, i + 2)) {
+          pushProtected(i, i + 2, 'code');
+          i += 2;
+          continue;
+        }
+      }
     }
 
     // Outside code: check fence opener, inline code span, then HTML tag.
@@ -319,10 +341,7 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
       // Fenced code block opener: ≥3 markers and at a valid line start.
       const openerIndent = lineIndentBefore(content, i);
       if (runLen >= 3 && openerIndent !== -1 && !(char === '`' && lineHasBacktick(content, i + runLen))) {
-        multilineStart = i;
-        multilineFenceMarker = char;
-        multilineFenceLength = runLen;
-        multilineFenceIndent = openerIndent;
+        fence = { start: i, marker: char, length: runLen, indent: openerIndent };
         i += runLen;
         continue;
       }
@@ -341,6 +360,15 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
       // individual backticks on subsequent iterations.
       i += runLen;
       continue;
+    }
+
+    if (char === '\\' && content.startsWith('\\verb', i) && !isEscapedByBackslashRun(content, i)) {
+      VERB_RE.lastIndex = i;
+      if (VERB_RE.test(content)) {
+        pushProtected(i, VERB_RE.lastIndex, 'verb');
+        i = VERB_RE.lastIndex;
+        continue;
+      }
     }
 
     if (char === '<') {
@@ -387,9 +415,7 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
     i += 1;
   }
 
-  if (multilineStart !== -1) {
-    pushProtected(multilineStart, content.length, 'code');
-  }
+  if (fence) pushProtected(fence.start, content.length, 'code');
 
   // Push remaining text
   if (lastIndex < content.length) {
@@ -900,12 +926,12 @@ interface UnclosedDelimiter {
   indent: number;
 }
 
-/** Index of the next unescaped `$$` token on the SAME line at or after
- *  `from`, or -1 when the line ends first. */
+/** Index of the next unescaped `$$` token on the same line at or after
+ *  `from`, or -1 at a TeX comment or the end of the line. */
 function nextDoubleDollarOnLine(text: string, from: number): number {
   for (let j = from; j + 1 < text.length; j++) {
     const c = text[j];
-    if (c === '\n' || c === '\r') return -1;
+    if (c === '\n' || c === '\r' || (c === '%' && !isEscapedByBackslashRun(text, j))) return -1;
     if (c === '$' && text[j + 1] === '$' && !isEscapedByBackslashRun(text, j)) return j;
   }
   return -1;
@@ -961,9 +987,9 @@ function nextDoubleDollarOnLine(text: string, from: number): number {
  *   streaming block holding one `$x$` was never truncated. On the opener's
  *   OWN line the next `$$` closes, whatever follows it: `$$|a|$$ then …` is
  *   inline math that happens to start a line, and remark-math agrees (a
- *   fence's info string cannot hold a `$`). A closer is still any unpaired
- *   `$$`, not only a closing fence line — `E = mc^2 $$` closes, as it
- *   always did.
+ *   fence's info string cannot hold a `$`). A mid-line `E = mc^2 $$`
+ *   still closes the block. Ignore TeX comments and a line-start `$$`
+ *   indented four or more columns beyond its container.
  *
  * @param text  Input string to scan.
  * @param mode  `'both'` tracks `$$` and `$`; `'double-only'` tracks only `$$`.
@@ -1003,18 +1029,21 @@ function findUnclosedDelimiter(
         i += 2;
       } else if (open.kind === 'flow' && pastOpenerLine) {
         const partner = nextDoubleDollarOnLine(text, i + 2);
-        if (partner === -1) {
+        // Four columns past the container belong to the body. A mid-line
+        // closer such as "x = y $$" still works (indent is -1).
+        if (partner === -1 && lineIndentBefore(text, i) <= open.indent + 3) {
           blocks?.push({ start: open.start, end: i + 2, by: 'closer' });
           open = null;
-          i += 2;
-        } else {
-          i = partner + 2;
         }
+        i = partner === -1 ? i + 2 : partner + 2;
       } else {
         if (open.kind === 'flow') blocks?.push({ start: open.start, end: i + 2, by: 'closer' });
         open = null;
         i += 2;
       }
+    } else if (c === '%' && open?.kind === 'flow' && pastOpenerLine && !isEscapedByBackslashRun(text, i)) {
+      // A TeX comment in the body cannot close the surrounding display.
+      while (i < text.length && text[i] !== '\r' && text[i] !== '\n') i++;
     } else if (
       mode === 'both' &&
       c === '$' &&
@@ -1745,6 +1774,10 @@ function buildRunTree(segments: readonly Segment[]): RunNode[] {
     }
   };
   for (const segment of segments) {
+    if (segment.kind === 'verb') {
+      current().push({ type: 'atom', text: segment.text });
+      continue;
+    }
     if (segment.kind === 'tag') {
       const info = tagInfo(segment.text);
       if (info.closing) {
@@ -1957,13 +1990,16 @@ function findRawSafeCut(active: string, precedingText: string, cache: IndentCach
   const segments = splitByProtectedRegions(active, precedingText, cache);
   let offset = 0;
   let lastCut = -1;
-  let backtickHazard = false;
+  let paragraphHazard = false;
   let latentLt = false;
   for (const segment of segments) {
     if (segment.kind !== 'text') {
       // Protected regions contain no cuts; a matched tag/span/fence carries
       // no cross-append state. `>` inside one still discharges a latent `<`
       // (HTML_TAG_REGEX scans raw text, blind to our segmentation).
+      // A possible dedented closer needs the indented marker in the
+      // same slice until the paragraph ends.
+      if (segment.kind === 'code' && INDENTED_DOLLARS.test(segment.text)) paragraphHazard = true;
       if (segment.text.includes('>')) latentLt = false;
       offset += segment.text.length;
       continue;
@@ -1996,12 +2032,12 @@ function findRawSafeCut(active: string, precedingText: string, cache: IndentCach
       // (`crossesBlankLine` rejects the match), so no `>` arriving later
       // can complete one that opened before it.
       if (atLineStart && nl !== -1 && isBlankRawLine(text, lineStart, lineEnd)) {
-        backtickHazard = false;
+        paragraphHazard = false;
         latentLt = false;
       }
       for (let i = lineStart; i < lineEnd; i++) {
         const ch = text[i];
-        if (ch === '`') backtickHazard = true;
+        if (ch === '`') paragraphHazard = true;
         else if (ch === '>') latentLt = false;
         else if (ch === '<') {
           const next = text[i + 1];
@@ -2009,7 +2045,7 @@ function findRawSafeCut(active: string, precedingText: string, cache: IndentCach
         }
       }
       if (nl === -1) break;
-      if (!backtickHazard && !latentLt) lastCut = offset + nl + 1;
+      if (!paragraphHazard && !latentLt) lastCut = offset + nl + 1;
       lineStart = nl + 1;
       atLineStart = true;
     }
