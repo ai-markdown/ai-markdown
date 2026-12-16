@@ -171,7 +171,7 @@
     }
   },
   "scripts": {
-    "build:js": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsdown && node ../../scripts/strip-declaration-map-comments.mjs && node scripts/assert-dist-clean.mjs && node scripts/assert-prod-diagnostic-inert.mjs",
+    "build:js": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsdown && node ../../scripts/strip-declaration-map-comments.mjs && node scripts/assert-dist-clean.mjs && node scripts/assert-prod-diagnostic-inert.mjs && node ../../scripts/collect-bundled-licenses.mjs",
     "build": "pnpm run build:js",
     "test": "vitest --run",
     "typecheck": "tsc --noEmit -p tsconfig.json"

@@ -77,6 +77,12 @@ for (const dir of packages) {
       assert(!version.startsWith('workspace:'), `${dir}: unpublished workspace specifier`);
     }
   }
+  if (!releaseTag && ['react', 'vue', 'engine'].includes(dir)) {
+    const licenses = execFileSync('tar', ['-xOf', join(out, file), 'package/dist/THIRD_PARTY_LICENSES.txt'], {
+      encoding: 'utf8',
+    });
+    assert(licenses.includes('lodash-es@'), dir + ': missing bundled lodash-es license');
+  }
   if (dir === 'engine') {
     hostKatex = Boolean(packed.dependencies['@ai-markdown/rehype-katex']);
     if (packages.includes('rehype-katex')) {
