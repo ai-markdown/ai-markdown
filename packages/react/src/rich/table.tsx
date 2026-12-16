@@ -1,8 +1,9 @@
 'use client';
 import { themeAttributes } from '../themeAttributes';
-import { useMemo, useState, type ComponentProps } from 'react';
+import { useMemo, type ComponentProps } from 'react';
 import type { Element } from 'hast';
-import { useAIMarkdownTheme } from '@ai-markdown/react';
+import { useCopyFeedback } from './useCopyFeedback';
+import { useAIMarkdownDocument, useAIMarkdownTheme } from '@ai-markdown/react';
 import {
   defaultTableLabels,
   projectTable,
@@ -22,19 +23,14 @@ export function createMarkdownTable(options: MarkdownTableOptions = {}) {
   return function MarkdownTable({ node, children, ...props }: MarkdownTableProps) {
     const theme = useAIMarkdownTheme();
     const projection = useMemo(() => projectTable(node), [node]);
-    const [feedback, setFeedback] = useState<'' | 'copied' | 'copyFailed'>('');
+    const tsv = useMemo(() => {
+      let snapshot: string | undefined;
+      return () => projection.rows && (snapshot ??= serializeTable(projection.rows, '\t'));
+    }, [projection]);
+    const { documentId } = useAIMarkdownDocument();
+    const { feedback, copy } = useCopyFeedback(documentId, tsv);
     const labels = resolveLabels(defaultTableLabels, options.labels);
     const refusal = projection.reason && labels[projection.reason];
-    const copy = async () => {
-      if (!projection.rows) return;
-      const snapshot = serializeTable(projection.rows, '\t');
-      try {
-        await navigator.clipboard.writeText(snapshot);
-        setFeedback('copied');
-      } catch {
-        setFeedback('copyFailed');
-      }
-    };
     const download = () => {
       if (!projection.rows) return;
       const snapshot = serializeTable(projection.rows);

@@ -6,6 +6,8 @@
 // consumers saw empty buttons. mermaid itself is mocked: jsdom cannot lay
 // out SVG text, and the header is what is under test, not the diagram.
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { act } from 'react';
+import { copyFeedbackTests } from '../../../../../../tests/rich/copyFeedback';
 import { createHighlightJsAdapter } from '@mantine/code-highlight';
 import hljs from 'highlight.js';
 import MantineAIMarkdown from '../../../MantineAIMarkdown';
@@ -22,14 +24,19 @@ vi.mock('mermaid', () => ({
 
 const harness = createMountHarness();
 const adapter = createHighlightJsAdapter(hljs);
+const writeText = vi.fn((_text: string) => Promise.resolve());
 beforeAll(() => {
   installMantineDomStubs();
   Object.defineProperty(navigator, 'clipboard', {
     configurable: true,
-    value: { writeText: () => Promise.resolve() },
+    value: { writeText },
   });
 });
-afterEach(harness.cleanup);
+afterEach(async () => {
+  await harness.cleanup();
+  vi.useRealTimers();
+  writeText.mockReset();
+});
 
 const MERMAID_FENCE = '```mermaid\ngraph TD;\nA-->B;\n```';
 
@@ -78,3 +85,52 @@ describe('mermaid block header icons (client render)', () => {
     expect(container.querySelector('[data-mock-diagram]')).not.toBeNull();
   });
 });
+
+test('Mermaid source and preview own separate writes and confirmation timers', async () => {
+  const indented = MERMAID_FENCE.replace('graph', '  graph');
+  const container = await harness.mount(<MantineAIMarkdown content={indented} />, adapter, {
+    theme: {
+      components: {
+        CopyButton: { defaultProps: { timeout: 1500 } },
+        CodeHighlightTabs: { defaultProps: { withFirstLineIndentation: true } },
+      },
+    },
+  });
+  await flushEffects();
+  const raw = Promise.withResolvers<void>();
+  const normalized = Promise.withResolvers<void>();
+  writeText.mockReturnValueOnce(raw.promise).mockReturnValueOnce(normalized.promise);
+  await clickByLabel(container, 'Copy Mermaid code');
+  await clickByLabel(container, 'Show Mermaid code');
+  await act(async () => raw.resolve());
+  expectSvgIcon(container, 'Copy code');
+  await clickByLabel(container, 'Copy code');
+  expect(writeText.mock.calls).toEqual([['  graph TD;\nA-->B;\n'], ['  graph TD;\nA-->B;']]);
+  await clickByLabel(container, 'Render Mermaid diagram');
+  await act(async () => normalized.resolve());
+  expectSvgIcon(container, 'Copy Mermaid code');
+
+  vi.useFakeTimers();
+  await clickByLabel(container, 'Copy Mermaid code');
+  await act(async () => vi.advanceTimersByTime(1499));
+  expectSvgIcon(container, 'Mermaid code copied');
+  await act(async () => vi.advanceTimersByTime(1));
+  expectSvgIcon(container, 'Copy Mermaid code');
+  await clickByLabel(container, 'Show Mermaid code');
+  await clickByLabel(container, 'Copy code');
+  await act(async () => vi.advanceTimersByTime(1999));
+  expectSvgIcon(container, 'Copied');
+  await act(async () => vi.advanceTimersByTime(1));
+  expectSvgIcon(container, 'Copy code');
+});
+
+for (const kind of ['mantine', 'mermaid'] as const) {
+  copyFeedbackTests(kind, async () => ({
+    container: await harness.mount(null, adapter),
+    render: (content, documentId = 'first') =>
+      harness.update(<MantineAIMarkdown content={content} documentId={documentId} />),
+    async flush(action) {
+      await act(async () => action());
+    },
+  }));
+}

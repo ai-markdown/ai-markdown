@@ -18,7 +18,9 @@ const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: Markdown
 <AIMarkdown content={content} streaming={streaming} customComponents={components} />;
 ```
 
-Mermaid is a built-in **code language renderer**, selected by an explicit `mermaid` fence. It loads on the client; the server and initial hydration show source code. Copy always uses the latest raw source, including during streaming, regardless of the displayed preview or formatted code.
+Mermaid is a built-in **code language renderer**, selected by an explicit `mermaid` fence. It loads on the client; the server and initial hydration show source code. The neutral copy button always uses the latest raw source, including during streaming, regardless of the displayed preview or formatted code.
+
+React, Vue and Mantine show feedback only for the latest copy request in the current code block. Appending code preserves the feedback for the source captured at click time. Rewriting the code, changing the fence language or switching documents clears the feedback and ignores any outstanding results. In Mantine, the Mermaid preview copies raw source and the source view follows Mantine’s whitespace handling. Switching between them clears the feedback.
 
 While the document streams, a diagram source is usually an incomplete prefix, so a parse failure is not reported: until the first diagram renders, the React and Vue blocks show "Waiting for diagram…" and the Mantine block shows the source; after that, the last diagram that rendered stays up. While the source is appended, attempts are spaced by `mermaidIntervalMs`. When streaming ends, the final source is rendered once more unless the diagram on screen already came from it, and if that fails the block shows mermaid's own error message. If the engine module cannot be downloaded, the component retries three times, 1.5 seconds apart, and then shows "Diagram engine could not load." with a Retry button.
 
@@ -156,6 +158,8 @@ The optional stylesheet exposes `.aimd-image`, `.aimd-image-cover`, `.aimd-image
 ## Table export
 
 Tables retain their rendered children and custom `th`/`td` components. The wrapper adds keyboard-focusable horizontal scrolling, Copy table (TSV), and Download CSV (UTF-8 with BOM). Export takes a synchronous snapshot of the currently committed sanitized table, so an ongoing stream does not mutate an export already started.
+
+The table reports only the latest copy request. Switching documents or changing the exported TSV clears the feedback and invalidates pending results. Formatting changes that leave the TSV unchanged preserve the feedback.
 
 Exported values follow Markdown semantics: link labels, inline code text, image alt text, line breaks, and TeX math annotations once. Extra buttons or UI inserted by a custom cell renderer are excluded. Text may already reflect configured typography transformations. Formula-like text is prefixed with an apostrophe for spreadsheet import; negative numbers remain numeric. Escaping embedded quotes, delimiters and newlines is separate from that text policy.
 

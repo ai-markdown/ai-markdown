@@ -11,44 +11,41 @@ import { resolveCodeHighlightLanguage } from '@ai-markdown/core/components';
 import { useMantineCodeBlockOptions } from '../../hooks/useMantineCodeBlockOptions';
 import { InjectedCodeHighlight } from './InjectedCodeHighlight';
 import MantineAIMMermaidCode from './MermaidCode';
-import { CopyButton } from '@mantine/core';
+import { useCodeCopy } from './useCodeCopy';
 import { defaultMantineCodeBlockLabels, type MantineCodeBlockLabels, type MantineCodeBlockOptions } from '../../defs';
 import { resolveLabels, type DiagramEngineLoader } from '@ai-markdown/core/components';
 
-const RawCodeContext = createContext('');
+const RawCodeContext = createContext({ code: '', generation: 0 });
 const LabelsContext = createContext<MantineCodeBlockLabels>(defaultMantineCodeBlockLabels);
 
 /** Context updates the copy control without re-running the highlighter. */
 function RawCodeCopy() {
-  const code = useContext(RawCodeContext);
+  const { code, generation } = useContext(RawCodeContext);
+  const { copy, copied } = useCodeCopy(code, generation);
   const labels = useContext(LabelsContext);
   return (
-    <CopyButton value={code}>
-      {({ copied, copy }) => (
-        <CodeHighlightControl
-          tooltipLabel={copied ? labels.copiedTooltip : labels.copyTooltip}
-          aria-label={copied ? labels.copied : labels.copy}
-          onClick={copy}
+    <CodeHighlightControl
+      tooltipLabel={copied ? labels.copiedTooltip : labels.copyTooltip}
+      aria-label={copied ? labels.copied : labels.copy}
+      onClick={copy}
+    >
+      {copied ? (
+        '✓'
+      ) : (
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          aria-hidden="true"
         >
-          {copied ? (
-            '✓'
-          ) : (
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              aria-hidden="true"
-            >
-              <rect x="8" y="8" width="12" height="12" rx="2" />
-              <path d="M16 8V4H4v12h4" />
-            </svg>
-          )}
-        </CodeHighlightControl>
+          <rect x="8" y="8" width="12" height="12" rx="2" />
+          <path d="M16 8V4H4v12h4" />
+        </svg>
       )}
-    </CopyButton>
+    </CodeHighlightControl>
   );
 }
 
@@ -208,7 +205,7 @@ const MantineAIMPreCode = memo(
     // and JSON is pretty-printed once the displayed text is a balanced value.
     // Copy still reads props.codeText, including bytes waiting for the frame.
     const block = useCodeBlock({
-      code: isSpecialCodeBlock ? '' : props.codeText,
+      code: props.codeText,
       language: fenceLanguage,
       // The block is keyed by its position; another document there is another block.
       identity: documentId,
@@ -236,12 +233,17 @@ const MantineAIMPreCode = memo(
       switch (codeLanguage) {
         case SpecialCodeLanguage.Mermaid:
           return (
-            <MantineAIMMermaidCode code={props.codeText} options={props.options} defaultEngine={props.defaultEngine} />
+            <MantineAIMMermaidCode
+              generation={block.generation}
+              code={props.codeText}
+              options={props.options}
+              defaultEngine={props.defaultEngine}
+            />
           );
         default:
           return null;
       }
-    }, [codeLanguage, props.codeText, props.options, props.defaultEngine]);
+    }, [codeLanguage, block.generation, props.codeText, props.options, props.defaultEngine]);
 
     const ordinary = (
       <OrdinaryCodeHighlight
@@ -257,7 +259,7 @@ const MantineAIMPreCode = memo(
     return isSpecialCodeBlock ? (
       specialCodeBlockContent
     ) : (
-      <RawCodeContext.Provider value={props.codeText}>
+      <RawCodeContext.Provider value={{ code: props.codeText, generation: block.generation }}>
         <LabelsContext.Provider value={labels}>
           {highlighter ? (
             <InjectedCodeHighlight

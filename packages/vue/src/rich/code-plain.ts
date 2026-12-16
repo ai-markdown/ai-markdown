@@ -26,6 +26,7 @@ import {
   type CodeBlockOptions,
 } from '@ai-markdown/core/components';
 import { resolveCodeHighlightLanguage, resolveCodeBlockPolicy } from '@ai-markdown/core/components';
+import { useCopyFeedback } from './useCopyFeedback';
 import { useCodeBlock } from './useCodeBlock';
 import { useCodeHighlight } from './useCodeHighlight';
 export { useCodeBlock } from './useCodeBlock';
@@ -89,8 +90,7 @@ export function createMarkdownCodeBlock(
       );
       const mounted = ref(false),
         source = ref(false),
-        expanded = ref(config.value.defaultExpanded),
-        feedback = ref<'' | 'copied' | 'copyFailed'>('');
+        expanded = ref(config.value.defaultExpanded);
       const input = computed<CodeBlockInput>(() => ({
         code: code.value,
         language: language.value,
@@ -103,11 +103,11 @@ export function createMarkdownCodeBlock(
         highlightIntervalMs: config.value.highlightIntervalMs,
       }));
       const { text: formatted, language: detected, generation } = useCodeBlock(input);
+      const { feedback, copy } = useCopyFeedback(generation);
       watch(
         generation,
         () => {
           source.value = false;
-          feedback.value = '';
         },
         { flush: 'sync' }
       );
@@ -158,15 +158,6 @@ export function createMarkdownCodeBlock(
           return formatted.value;
         }
       });
-      const copy = async () => {
-        const snapshot = code.value;
-        try {
-          await navigator.clipboard.writeText(snapshot);
-          feedback.value = 'copied';
-        } catch {
-          feedback.value = 'copyFailed';
-        }
-      };
       return () => {
         const labels = resolveLabels(defaultCodeBlockLabels, options.labels ?? group.value?.labels);
         if (!parsed.value) return h('pre', attrs, slots.default?.());
@@ -191,7 +182,7 @@ export function createMarkdownCodeBlock(
         return h('section', { class: 'aimd-code', 'data-language': language.value, ...themeAttributes(theme) }, [
           h('div', { class: 'aimd-toolbar', role: 'group', 'aria-label': labels.actions }, [
             h('span', detected.value || labels.plainText),
-            h('button', { type: 'button', onClick: copy }, labels.copy),
+            h('button', { type: 'button', onClick: () => copy(code.value) }, labels.copy),
             Renderer &&
               h(
                 'button',

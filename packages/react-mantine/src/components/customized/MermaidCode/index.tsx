@@ -9,10 +9,11 @@ import {
 } from '@ai-markdown/core/components';
 
 import React, { memo, useRef, useState, useCallback } from 'react';
-import { CodeHighlightControl, CodeHighlightTabs } from '@mantine/code-highlight';
-import { ActionIcon, CopyButton, Flex, Text, Tooltip } from '@mantine/core';
+import { CodeHighlightControl, CodeHighlightTabs, type CodeHighlightTabsProps } from '@mantine/code-highlight';
+import { ActionIcon, Flex, Text, Tooltip, useProps } from '@mantine/core';
 import { useDiagram, DiagramViewport } from '@ai-markdown/react/components/diagram';
-import { CheckIcon, CodeIcon, DiagramIcon } from './icons';
+import { useCodeCopy } from '../useCodeCopy';
+import { CheckIcon, CopyIcon, CodeIcon, DiagramIcon } from './icons';
 import { useAIMarkdownState, useAIMarkdownTheme, useAIMarkdownDocument } from '@ai-markdown/react';
 import { defaultMantineMermaidLabels, type MantineCodeBlockOptions } from '../../../defs';
 import { useMantineCodeBlockOptions } from '../../../hooks/useMantineCodeBlockOptions';
@@ -68,6 +69,27 @@ const handleViewSVGInNewWindow = (svgElement: SVGElement | null | undefined, isD
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 };
 
+// The source fallback uses Mantine's normalized display text, labels and
+// timeout. Its request ends when the source control leaves the screen.
+function SourceCopy({ code, generation }: { code: string; generation: number }) {
+  const options = useProps<Partial<CodeHighlightTabsProps>>(['CodeHighlight', 'CodeHighlightTabs'], {}, {});
+  const { copyLabel = 'Copy', copiedLabel = 'Copied' } = options;
+  // Mantine 9.0 has no normalizeCode export. Later releases can preserve
+  // first-line indentation while still removing leading blank lines.
+  const text = options.withFirstLineIndentation ? code.replace(/^\s*\n/, '').trimEnd() : code.trim();
+  const { copy, copied } = useCodeCopy(text, generation, 2000);
+  if (options.withCopyButton === false) return null;
+  return (
+    <CodeHighlightControl
+      tooltipLabel={copied ? copiedLabel : copyLabel}
+      aria-label={copied ? copiedLabel : `${copyLabel} code`}
+      onClick={copy}
+    >
+      {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+    </CodeHighlightControl>
+  );
+}
+
 /**
  * Interactive mermaid diagram renderer.
  *
@@ -94,6 +116,7 @@ const handleViewSVGInNewWindow = (svgElement: SVGElement | null | undefined, isD
 const MantineAIMMermaidCode = memo(
   (props: {
     code: string;
+    generation: number;
     options?: OptionalInput<MantineCodeBlockOptions> | undefined;
     defaultEngine?: DiagramEngineLoader | undefined;
   }) => {
@@ -129,6 +152,8 @@ const MantineAIMMermaidCode = memo(
     // diagram container stays mounted while hidden, preserving its SVG binding
     // until the shared viewport replaces it or this block unmounts.
     const showSourceFallback = showOriginalCode || view.kind !== 'diagram';
+    // The diagram header stays mounted while hidden. Invalidate its raw-code request.
+    const { copy, copied } = useCodeCopy(props.code, showSourceFallback ? undefined : props.generation);
 
     return (
       <div ref={root}>
@@ -153,29 +178,21 @@ const MantineAIMMermaidCode = memo(
                 right: '90px',
               },
             }}
-            controls={
-              // The "Render Mermaid" control only makes sense as the way back
-              // from the user-toggled source view. In the error and warm-up
-              // fallbacks `showOriginalCode` is already false, so the control
-              // would be a no-op — hide it there. (No view-kind conjunct: the
-              // toggle is only reachable from the visible diagram view, and
-              // while the source view is open the effect early-returns, so
-              // showOriginalCode && view.kind === 'error' is unreachable.)
-              showOriginalCode
-                ? [
-                    <CodeHighlightControl
-                      tooltipLabel={labels.renderTooltip}
-                      aria-label={labels.render}
-                      key="gpt"
-                      onClick={() => {
-                        setShowOriginalCode(false);
-                      }}
-                    >
-                      <DiagramIcon size={16} />
-                    </CodeHighlightControl>,
-                  ]
-                : []
-            }
+            withCopyButton={false}
+            controls={[
+              // Only the user-toggled source view needs a way back to the diagram.
+              showOriginalCode && (
+                <CodeHighlightControl
+                  tooltipLabel={labels.renderTooltip}
+                  aria-label={labels.render}
+                  key="render"
+                  onClick={() => setShowOriginalCode(false)}
+                >
+                  <DiagramIcon size={16} />
+                </CodeHighlightControl>
+              ),
+              <SourceCopy key="copy" code={props.code} generation={props.generation} />,
+            ]}
             withBorder
             withExpandButton
           />
@@ -267,40 +284,17 @@ const MantineAIMMermaidCode = memo(
                   <CodeIcon />
                 </ActionIcon>
               </Tooltip>
-              <CopyButton value={props.code}>
-                {({ copied, copy }) => (
-                  <Tooltip label={copied ? labels.copiedTooltip : labels.copyTooltip} withArrow position="right">
-                    <ActionIcon
-                      variant="transparent"
-                      size={28}
-                      className="action-icon"
-                      aria-label={copied ? labels.copied : labels.copy}
-                      onClick={copy}
-                    >
-                      {copied ? (
-                        <CheckIcon />
-                      ) : (
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          viewBox="0 0 24 24"
-                          strokeWidth="2"
-                          stroke="currentColor"
-                          fill="none"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          width="18px"
-                          height="18px"
-                          aria-hidden="true"
-                        >
-                          <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
-                          <path d="M8 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z"></path>
-                          <path d="M16 8v-2a2 2 0 0 0 -2 -2h-8a2 2 0 0 0 -2 2v8a2 2 0 0 0 2 2h2"></path>
-                        </svg>
-                      )}
-                    </ActionIcon>
-                  </Tooltip>
-                )}
-              </CopyButton>
+              <Tooltip label={copied ? labels.copiedTooltip : labels.copyTooltip} withArrow position="right">
+                <ActionIcon
+                  variant="transparent"
+                  size={28}
+                  className="action-icon"
+                  aria-label={copied ? labels.copied : labels.copy}
+                  onClick={copy}
+                >
+                  {copied ? <CheckIcon /> : <CopyIcon />}
+                </ActionIcon>
+              </Tooltip>
             </Flex>
           </div>
           {/* No ARIA role on the container: `role="img"` (like the old
