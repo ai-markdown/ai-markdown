@@ -47,11 +47,32 @@ pnpm test:core-contracts
 
 重建对比主要用于检测跨帧的陈旧状态和失效处理失误。如果纯聚合算法的两种使用方式存在共同缺陷，这类对比可能无法察觉，因此编号、反向链接和所有权还配有独立断言和明确的预期结果。这既不是 Markdown/状态序列的穷尽测试，也不是长时运行的内存压力测试。
 
+<span id="testing-event-order-across-adapters"></span>
+
+## 跨框架验证事件顺序
+
+只看最终画面，可能漏掉短暂的错误提示或缺失的通知。验证时序问题时，先确认存在竞争的操作都已启动，再控制各自完成的时机，逐步检查用户能看到的结果。验证等待时也要验证放行，避免组件始终不显示内容却通过测试。
+
+- **轮流输出。** `documentQueue.test.ts` 在一个文档、三个块的范围内直接驱动 React 作用域缓存和 core 协调器。12 种组合涵盖 A 的三种清理时机（B 读取前、读取与提交之间、提交后）、B 的两种完成状态，以及 B 在自身清理前或清理后重新加入。释放、延迟清理与合并通知分步检查。
+- **框架生命周期。** React Hook 测试让 B 在队列更换后自行上报完成。初始为空的 C 必须等待仍在输出的 B，B 完成后 C 应能显示正文，也要覆盖 B 挂载时就已完成的情况。Vue 测试覆盖按 DOM 顺序注册、批次执行前取消和重新激活。这些用例只验证给定输入下，已安排的工作执行完毕后能否继续输出，未穷举任意调度顺序，也不依赖垃圾回收时机。
+- **异步资源。** 从源码切到预览再切回时，同一资源会发起第二次准备。core 枚举两种完成顺序及每个任务的成功或失败，只有第二个任务可以发布结果。React 和 Vue 回放相同的按钮操作，通过 DOM 检查是否过早显示成功或覆盖了错误。旧图表下载失败也不能占用新图表的重试次数。
+
+安装依赖后，在仓库根目录运行以下针对性检查。适配器会导入 core 的构建产物，修改 core 后需重新构建。
+
+```bash
+pnpm build
+pnpm --filter @ai-markdown/core exec vitest run src/components/codeHighlight.test.ts src/components/diagram.test.ts
+pnpm --filter @ai-markdown/react exec vitest run src/components/smoothStream/ src/rich/code-plain.dom.test.tsx
+pnpm --filter @ai-markdown/vue exec vitest run src/smooth.test.ts src/rich/code-plain.dom.test.ts
+```
+
+新增用例时，回放已知故障或临时弱化相关判断，确认预期的断言会失败。保留能区分正确与错误行为的最短步骤。只有现有用例无法回答具体的设计问题时，才扩大模型范围。
+
 <span id="reproducing-failures-and-extending-coverage"></span>
 
 ## 复现失败用例与扩展覆盖
 
-fast-check 失败时会报告种子、收缩路径（shrink path）和最小化操作序列。请先构建构建产物，然后使用失败时给出的参数进行重现。仅将收缩路径应用于对应的属性：
+fast-check 失败时会报告种子、收缩路径（shrink path）和最小化操作序列。请先运行 `pnpm build`，然后使用失败时给出的参数进行重现。仅将收缩路径应用于对应的属性：
 
 ```bash
 CORE_SEQUENCE_SEED=20260909 CORE_SEQUENCE_RUNS=24 CORE_SEQUENCE_PATH='replace-with-reported-path' \
