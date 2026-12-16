@@ -105,6 +105,7 @@ function ReactFixture() {
     <StrictMode>
       <AIMarkdown
         content={content}
+        enginePlugins={mode === 'no-plugins' ? [] : undefined}
         colorScheme={colorScheme}
         streaming={streaming}
         streamingCursor={AIMarkdownStreamingCursor}
@@ -139,6 +140,7 @@ createSSRApp({
   setup: () => () =>
     h(VueMarkdown, {
       content: vContent.value,
+      enginePlugins: vMode.value === 'no-plugins' ? [] : undefined,
       colorScheme: vScheme.value,
       streaming: vStreaming.value,
       streamingCursor: VueCursor,

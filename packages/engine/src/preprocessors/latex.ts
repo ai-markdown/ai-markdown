@@ -22,7 +22,8 @@
  * @module preprocessors/latex
  */
 
-import { indentedCodeRanges, type IndentCache } from './indentedCode';
+import type { AIMarkdownEnginePlugin } from '../plugins/defs';
+import { createIndentCache, indentedCodeRanges, type IndentCache } from './indentedCode';
 
 /**
  * One lexed region of a slice. `text` segments are the analysed text; the
@@ -1418,9 +1419,19 @@ function convertSingleToDoubleDollar(text: string): string {
  * {@link LITERAL_CONTENT_TAGS}.
  *
  * @param str - Raw markdown string.
+ * @param options - Match block syntax to the renderer's engine plugins (defaults to the built-in selection).
  * @returns The preprocessed string with normalized LaTeX delimiters.
  */
-export function preprocessLaTeX(str: string): string {
+export function preprocessLaTeX(
+  str: string,
+  options?: { enginePlugins?: readonly AIMarkdownEnginePlugin[] | undefined }
+): string;
+// Preserve the unary callback signature for existing preprocessors and Array.map.
+export function preprocessLaTeX(str: string): string;
+export function preprocessLaTeX(
+  str: string,
+  options?: { enginePlugins?: readonly AIMarkdownEnginePlugin[] | undefined }
+): string {
   // Return early if no LaTeX patterns are found.
   if (!hasLatexTrigger(str)) return str;
   // The transform chain itself lives in `processSlice` — the incremental
@@ -1435,8 +1446,11 @@ export function preprocessLaTeX(str: string): string {
   // not identity-preserving for trigger-free input (`\text{a_b}` still
   // transforms there), so mask exhaustion must never be consulted before it.
   const mask = selectMask(str);
-  return (mask === null ? processSlice(str, { legacy: true, probe: false }) : processSlice(str, { probe: false, mask }))
-    .out;
+  const indentCache = createIndentCache(options?.enginePlugins);
+  return processSlice(
+    str,
+    mask === null ? { legacy: true, probe: false, indentCache } : { probe: false, mask, indentCache }
+  ).out;
 }
 
 // ─── Incremental (append-aware) wrapper ─────────────────────────────────────
@@ -2073,6 +2087,8 @@ const DEFAULT_FREEZE_ATTEMPT_THRESHOLD = 512;
  */
 /** @soak-entry latex-preprocessor */
 export function createIncrementalLatexPreprocessor(options?: {
+  /** Match the renderer's block grammar. Create a new stream when this selection changes. */
+  enginePlugins?: readonly AIMarkdownEnginePlugin[] | undefined;
   freezeThreshold?: number | undefined;
   /** Failure backoff (default on). Tests that rely on `freezeThreshold: 0`
    *  to attempt a freeze on EVERY call turn it off, so 1-char chunkings keep
@@ -2116,7 +2132,7 @@ export function createIncrementalLatexPreprocessor(options?: {
   // byte-equal. Reset with the rest of the lineage state, nowhere else.
   let lineageDegraded = false;
   const presence = new PuaPresence();
-  const indentCache: IndentCache = {};
+  const indentCache = createIndentCache(options?.enginePlugins);
 
   /** Every non-replay return commits the frame: a return that skipped this
    *  would leave the cache on the previous frame, so the next identical
@@ -2127,7 +2143,7 @@ export function createIncrementalLatexPreprocessor(options?: {
     prevOutput = out;
     return out;
   };
-  const legacyWhole = (source: string): string => processSlice(source, { legacy: true, probe: false }).out;
+  const legacyWhole = (source: string): string => processSlice(source, { legacy: true, probe: false, indentCache }).out;
   const degrade = (source: string, reason: Exclude<DegradedReason, null>): string => {
     lineageDegraded = true;
     frozenSrcEnd = 0;

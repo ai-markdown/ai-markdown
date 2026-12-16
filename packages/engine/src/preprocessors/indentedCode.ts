@@ -1,13 +1,23 @@
 import { parse, preprocess } from 'micromark';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
 import { unified } from 'unified';
+import { buildRemarkSyntax } from '../components/remarkSyntax';
+import { defaultEnginePlugins } from '../plugins/catalog';
+import type { AIMarkdownEnginePlugin } from '../plugins/defs';
 
 // Loose prefilter, not a Markdown recognizer. A tab can supply up to four
 // columns. A blank continuation after a frozen code line also qualifies.
 // Indentation can follow a container marker or definition.
 const possibleIndent = /(?:^|[\r\n>+*.):-])(?: {4}| {0,3}\t)/;
-const syntax = unified().use(remarkGfm).use(remarkMath, { singleDollarTextMath: false });
+// Only definition lists change container offsets. Reuse the frozen syntax
+// across streams, but never share a document tokenizer between them.
+const plain = unified().use(buildRemarkSyntax(new Set()));
+const definitions = unified().use(buildRemarkSyntax(new Set(['definitionList'])));
+
+export function createIndentCache(
+  enginePlugins: readonly AIMarkdownEnginePlugin[] = defaultEnginePlugins
+): IndentCache {
+  return { definitions: enginePlugins.some((plugin) => plugin.name === 'definitionList') };
+}
 
 interface Range {
   start: number;
@@ -16,6 +26,7 @@ interface Range {
 
 /** A single append lineage. The caller resets it on edits and rewinds. */
 export interface IndentCache {
+  readonly definitions: boolean;
   parsed?: ReturnType<typeof createScanner>;
 }
 
@@ -25,7 +36,8 @@ export interface IndentCache {
  * once. The LaTeX freeze point is allowed inside a list or a code block,
  * so all positions and parser state stay relative to the original source.
  */
-function createScanner() {
+function createScanner(withDefinitions: boolean) {
+  const syntax = withDefinitions ? definitions : plain;
   const extensions = syntax.freeze().data('micromarkExtensions');
   const parser = parse({ extensions });
   const doc = parser.document();
@@ -127,8 +139,8 @@ function createScanner() {
 export function indentedCodeRanges(slice: string, preceding: string, cache?: IndentCache) {
   if (!possibleIndent.test(slice)) return;
 
-  const scanner = cache?.parsed ?? createScanner();
-  if (cache) cache.parsed = scanner;
+  const state = cache ?? createIndentCache();
+  const scanner = (state.parsed ??= createScanner(state.definitions));
   if (scanner.position < preceding.length + slice.length) scanner.advance(preceding + slice);
 
   const ranges: Range[] = [];

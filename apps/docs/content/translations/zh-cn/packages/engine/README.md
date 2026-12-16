@@ -55,7 +55,7 @@ preprocessLaTeX('Price is $100, and \\(x^2\\) is inline math.');
 // （货币符号 `$` 被转义；`\\(…\\)` 规范化为 remark-math 行内规则接受的 `$$…$$` 形式）
 ```
 
-该函数同样在 `@ai-markdown/react` 内部的每次解析前执行；增量变体（`createIncrementalLatexPreprocessor`）可在仅追加内容的各帧之间复用计算成果。
+React 和 Vue 使用 `createIncrementalLatexPreprocessor({ enginePlugins })` 在纯追加的帧之间复用计算结果。直接调用 `preprocessLaTeX(text, { enginePlugins })` 时，请传入与渲染器相同的插件列表。默认启用定义列表。传入 `enginePlugins: []` 后，定义后的缩进段落可能被解析为代码，其中的公式定界符会原样保留。更换插件列表时请重新创建增量预处理器。
 
 <span id="example-driving-the-incremental-parser"></span>
 

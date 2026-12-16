@@ -337,9 +337,13 @@ export declare const SMOOTH_STREAM_PACING_PRESETS: Readonly<Record<SmoothStreamP
 export declare const createSmoothStreamController: (options?: SmoothStreamOptions) => SmoothStreamController;
 type AIMDContentPreprocessor = (content: string) => string;
 declare function preprocessAIMDContent(content: string, extraPreprocessors?: readonly AIMDContentPreprocessor[], latexPreprocessor?: AIMDContentPreprocessor): string;
+export declare function preprocessLaTeX(str: string, options?: {
+    enginePlugins?: readonly AIMarkdownEnginePlugin[] | undefined;
+}): string;
 export declare function preprocessLaTeX(str: string): string;
 type DegradedReason = 'mask-exhausted' | 'restore-invariant' | null;
 export declare function createIncrementalLatexPreprocessor(options?: {
+    enginePlugins?: readonly AIMarkdownEnginePlugin[] | undefined;
     freezeThreshold?: number | undefined;
     backoff?: boolean | undefined;
     onAttempt?: ((info: {

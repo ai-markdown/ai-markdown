@@ -44,7 +44,7 @@ Unclosed display-math truncation is based on the source grammar, not the `stream
 
 Inside a display formula, the `$$` in `\verb+$$+` is literal. A line containing `$$` in a Markdown indented code block is also code. The formula, following text and code block are preserved when a streamed message is opened again.
 
-Each mounted React or Vue renderer owns an incremental LaTeX preprocessor. Appending indented lines reuses Markdown block parsing state. Replacing earlier text resets the state. The result must match `preprocessLaTeX` on the same complete input. Your functions still receive the entire normalized string on every content change, so each full-string pass still has a cost.
+Each mounted React or Vue renderer owns an incremental LaTeX preprocessor. Appending indented lines reuses Markdown block parsing state. Replacing earlier text or changing `enginePlugins` resets the state. The result must match `preprocessLaTeX(text, { enginePlugins })` on the same complete input. Both paths enable definition lists by default, so an indented line inside a definition can still contain a formula. Your functions still receive the entire normalized string on every content change, so each full-string pass still has a cost.
 
 Both adapters skip preprocessing for empty input. Render an empty-message placeholder in the application.
 

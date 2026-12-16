@@ -49,7 +49,7 @@ preprocessLaTeX('Price is $100, and \\(x^2\\) is inline math.');
 // (currency `$` escaped; `\\(…\\)` normalized to the `$$…$$` form remark-math's inline rule accepts)
 ```
 
-The same function runs inside `@ai-markdown/react` before every parse; the incremental variant (`createIncrementalLatexPreprocessor`) reuses work across append-only frames.
+React and Vue use `createIncrementalLatexPreprocessor({ enginePlugins })` to reuse work across append-only frames. When calling `preprocessLaTeX(text, { enginePlugins })` directly, pass the same selection as the renderer. The default includes definition lists. With `enginePlugins: []`, an indented paragraph after a definition can instead be code, so its math delimiters stay literal. Create a new incremental preprocessor when the selection changes.
 
 ## Example: driving the incremental parser
 

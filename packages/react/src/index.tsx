@@ -21,7 +21,7 @@
 
 'use client';
 
-import { Fragment, useMemo, useState, memo, type ComponentType } from 'react';
+import { Fragment, useMemo, memo, type ComponentType } from 'react';
 import type { IncrementalParseMode } from '@ai-markdown/core';
 import AIMarkdownProvider, { AIMarkdownMetadataProvider } from './context';
 import { AIMDContentPreprocessor } from '@ai-markdown/engine';
@@ -496,10 +496,12 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
   // The LaTeX stage is a per-instance append-aware wrapper: byte-identical
   // to the stateless preprocessLaTeX, but streaming appends re-process only
   // the active tail instead of the whole document (relevant at per-frame
-  // reveal rates under smooth streaming). Identity-stable across renders,
-  // so the memo deps stay clean; same-source calls replay a cached output
-  // (StrictMode-safe), non-append content resets its state.
-  const [latexPreprocessor] = useState(() => createIncrementalLatexPreprocessor());
+  // reveal rates under smooth streaming). The frozen prefix and cached
+  // output belong to the same block grammar as the parser.
+  const latexPreprocessor = useMemo(
+    () => createIncrementalLatexPreprocessor({ enginePlugins: resolvedEngine.enginePlugins }),
+    [resolvedEngine.enginePlugins]
+  );
   const usedContent = useMemo(
     () => (content ? preprocessAIMDContent(content, stable.contentPreprocessors, latexPreprocessor) : content),
     [content, stable.contentPreprocessors, latexPreprocessor]

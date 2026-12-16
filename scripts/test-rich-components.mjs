@@ -494,6 +494,17 @@ try {
     await page.unroute('**/broken.svg');
 
     if (process.argv.includes('--pre-3.11')) continue;
+    // Identical input, different block grammar. Both the cached output and
+    // the parser must track this change without a remount.
+    await update('Term\n: A\n\n    $x$', true);
+    await root.locator('dd .katex').waitFor();
+    await page.evaluate((fw) => window[fw === 'react' ? 'modeReact' : 'modeVue']('no-plugins'), framework);
+    await root.locator('pre').waitFor();
+    check((await root.locator('pre').innerText()).trim(), '$x$', 'disabled definition list preserves indented code');
+    await page.evaluate((fw) => window[fw === 'react' ? 'modeReact' : 'modeVue']('default'), framework);
+    await root.locator('dd .katex').waitFor();
+    checks += 2;
+
     // Move only the paragraph's scroll position. No DOM mutation or root resize
     // should rescue a cursor that missed its descendant's non-bubbling event.
     const style = await page.addStyleTag({
