@@ -102,6 +102,29 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     }
   });
 
+  test.each(['\n', '\r\n', '\r'])(
+    'a real closer after continued math remains final across later displays (%j)',
+    (nl) => {
+      for (const body of ['b % $$\n+c', 'r = 50% $$\n+c', 'x\n    $$\ny']) {
+        for (const [open, close] of [
+          ['$$', '$$'],
+          ['\\[', '\\]'],
+        ]) {
+          const display = [open, body, close].join('\n');
+          for (const after of ['\nResult', '\n\n## Answer', '\n\nProof\n\n$$\na\n$$\n\n## Summary']) {
+            const prefix = (display + after).replaceAll('\n', nl);
+            const partial = prefix + nl.repeat(2) + '$$' + nl + 'E=mc';
+            const expected = ['$$', body, '$$'].join('\n') + after;
+            expect(preprocessLaTeX(partial)).toBe(expected.replaceAll('\n', nl));
+            replaySized(partial + nl + '$$', 1);
+          }
+        }
+      }
+      const bracket = ['\\[', 'x % $$', 'y', '\\]', 'Result', '$$', 'z'].join(nl);
+      expect(preprocessLaTeX(bracket)).toBe(['$$', 'x % $$', 'y', '$$', 'Result'].join(nl));
+    }
+  );
+
   test('a new pairing discards repairs made under the old pairing', () => {
     const source = '$$\na % $$\n$$\nb\n$$\nprose costs x $$\n$$\nc';
     expect(preprocessLaTeX(source)).toBe('$$\na % \n$$\n$$\nb\n$$\nprose costs x $$\n$$\nc');

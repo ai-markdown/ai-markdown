@@ -739,14 +739,14 @@ function findSquareCloser(text: string, bodyStart: number): number {
  * for the openers after the terminator.
  *
  * @param text Input string containing LaTeX expressions
- * @param flow Preserve explicit display openers for the Markdown flow scan.
+ * @param flow Preserve explicit delimiter direction for the Markdown flow scan.
  * @returns String with LaTeX bracket delimiters converted to dollar sign delimiters
  * @modified from https://github.com/lobehub/lobe-ui/blob/master/src/hooks/useMarkdown/latex.ts
  * @internal exported for tests only (module path — not on the package barrel).
  */
 export function convertLatexDelimiters(
   text: string,
-  flow?: { openers: Set<number>; runStartsAtLineStart: boolean }
+  flow?: { brackets: Map<number, 'open' | 'close'>; runStartsAtLineStart: boolean }
 ): string {
   const n = text.length;
   let out = '';
@@ -772,7 +772,7 @@ export function convertLatexDelimiters(
         } else {
           let body = text.slice(i + 2, e);
           if (flow) {
-            flow.openers.add(out.length + i - last);
+            flow.brackets.set(out.length + i - last, 'open');
             // remark-math reads text on the opening fence as metadata.
             // Only a line-start multiline display needs its own body line.
             const nl = /\r\n?|\n/.exec(body);
@@ -782,6 +782,7 @@ export function convertLatexDelimiters(
             }
           }
           out += `${text.slice(last, i)}$$${body}$$`;
+          flow?.brackets.set(out.length - 2, 'close');
           last = e + 2;
           i = text.indexOf('\\', e + 2);
           continue;
@@ -1001,22 +1002,24 @@ interface FenceRepair {
 
 interface FenceRecovery {
   repairs: FenceRepair[];
-  bracketOpeners?: Set<number> | undefined;
+  brackets?: ReadonlyMap<number, 'open' | 'close'> | undefined;
   alternate?: { index: number; marker: number; repair: FenceRepair; adjacent: boolean; comment: boolean };
   /** One alternative scan takes misplaced closers as soon as it sees them. */
   replayFrom?: number;
 }
 
-// An immediate closing line can be a new opener only if it explains
-// another unmatched fence. A normal TeX comment followed by a closer
-// and a paragraph break is final: appends cannot change this decision.
-// An explicit \[ is never a closing line, even after conversion to $$.
+// Brackets have an explicit direction. For bare dollars, a continuing
+// formula followed by a paragraph break is stronger evidence of a real
+// closer than an unmatched display later in the stream. Keep looking for
+// separate displays when the earlier marker already ended a paragraph.
 function rememberPossibleOpener(text: string, marker: number, repair: FenceRepair, recovery: FenceRecovery): void {
   if (recovery.alternate || recovery.replayFrom !== undefined) return;
-  const adjacent =
-    !recovery.bracketOpeners?.has(marker) && /^[ \t]*(?:\r\n?|\n)[ \t]*$/.test(text.slice(repair.end + 2, marker));
+  const bracket = recovery.brackets?.get(marker);
+  if (bracket === 'close') return;
+  const gap = text.slice(repair.end + 2, marker);
+  const adjacent = !bracket && /^[ \t]*(?:\r\n?|\n)[ \t]*$/.test(gap);
   const comment = text[repair.start] === '%' && !/\d/.test(text[repair.start - 1]);
-  if (adjacent && comment) {
+  if (!bracket && (comment || !adjacent) && !crossesBlankLine(gap, 0, gap.length)) {
     const next = text.indexOf('$$', marker + 2);
     if (crossesBlankLine(text, marker + 2, next === -1 ? text.length : next)) return;
   }
@@ -1872,12 +1875,14 @@ function transformRun(
   let truncatedAtSeamStart = false;
   text = escapeMhchemCommands(text);
   text = escapeCurrencyDollarSigns(text);
-  const flow = text.includes('\\[') ? { openers: new Set<number>(), runStartsAtLineStart } : undefined;
+  const flow = text.includes('\\[')
+    ? { brackets: new Map<number, 'open' | 'close'>(), runStartsAtLineStart }
+    : undefined;
   text = convertLatexDelimiters(text, flow);
   if (probe && RESIDUAL_OPEN_BRACKET_RE.test(text)) tailSensitive = true;
   const blocks: FlowBlockEnd[] = [];
   if (text.includes('$$')) {
-    const recovery: FenceRecovery = { repairs: [], bracketOpeners: flow?.openers };
+    const recovery: FenceRecovery = { repairs: [], brackets: flow?.brackets };
     const pending = findUnclosedDelimiter(text, 'double-only', runStartsAtLineStart, preceding, blocks, recovery);
     if (pending?.fallback) recovery.repairs.push(pending.fallback);
     if (recovery.alternate) {
