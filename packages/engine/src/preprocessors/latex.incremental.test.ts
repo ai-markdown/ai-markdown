@@ -33,6 +33,50 @@ function replaySized(doc: string, size: number): void {
 }
 
 describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => {
+  test.each(['\n', '\r\n', '\r'])('a rejected closer before a new paragraph never hides that paragraph (%j)', (nl) => {
+    const head = ['Intro', '', '$$'].join(nl) + nl;
+    const tail = ['', '', 'ImportantResult', '', '## NextHeading', '', '| a | b |'].join(nl);
+    for (const [body, normalized] of [
+      ['    x = 1' + nl + '    $$', '    x = 1' + nl + '$$'],
+      ['r = 50% $$', 'r = 50\\%' + nl + '$$'],
+      ['x % $$', 'x % ' + nl + '$$'],
+    ]) {
+      expect(preprocessLaTeX(head + body + tail)).toBe(head + normalized + tail);
+      const late = head + body + nl + nl + 'y' + nl + '$$' + tail;
+      expect(preprocessLaTeX(late)).toBe(late);
+      replaySized(late, 1);
+      replaySized(head + body + tail, 1);
+    }
+    expect(preprocessLaTeX(head + 'x % not a closer' + tail)).toBe('Intro');
+  });
+
+  test('only a paired bracket display takes precedence over interior indentation', () => {
+    const body = '\n\n    x = 1\n\n';
+    const display = '\\[' + body + '\\]';
+    const code = '    \\[' + body + '    \\]';
+    const after = '\n\n    $code$\n\nMath $z$';
+    expect(preprocessLaTeX(display + after)).toBe('$$' + body + '$$\n\n    $code$\n\nMath $$z$$');
+    for (const nl of ['\n', '\r\n', '\r']) {
+      const comparison = nl.repeat(2) + '    x < y' + nl.repeat(2);
+      expect(preprocessLaTeX('\\[' + comparison + '\\]')).toBe('$$' + comparison + '$$');
+    }
+    for (const literal of [
+      code,
+      '~~~\n' + display + '\n~~~',
+      '\\[\n\n    $code$\n\n',
+      '\\[\n\n    $code$\n\n~~~\n\\]\n~~~',
+    ]) {
+      expect(preprocessLaTeX(literal)).toBe(literal);
+    }
+    replaySized(display + after, 1);
+  });
+
+  test('verbatim pipes in table math stay local to the row across appends', () => {
+    replaySized('| a | b |\n| - | - |\n| $\\verb|x|$ | $|y|$ |\n\nnext', 1);
+    const text = 'In prose $\\verb|x|$ and \\verb|y|.';
+    expect(preprocessLaTeX(text)).toBe('In prose $$\\verb|x|$$ and \\verb|y|.');
+  });
+
   test.each(['\n', '\r\n'])('a literal $$ in a formula cannot swallow prose before indented code (%j)', (nl) => {
     for (const body of ['\\verb+$$+', '\\verb*|a $$ <b> $x$ |', '    $$', 'x % $$']) {
       const first = ['a'.repeat(512), '', '$$', body, 'y', '$$', '', 'KEEP', '', '    $$', ''].join(nl);

@@ -88,6 +88,17 @@ test.each([
   }
 });
 
+test('a late partial line uses the preceding flow and resets at the next container', () => {
+  const cache = createIndentCache();
+  const source = '~~~js\n    $literal$\n    more\n';
+  expect(indentedCodeRanges(source, '', cache)).toEqual([]);
+  let input = source;
+  for (const part of ['    $', 'x$\r', '\n~~~\n\n- item\n\n', '      $', 'y$\n', '\n    $z$']) {
+    input += part;
+    expect(indentedCodeRanges(input, '', cache)).toEqual(indentedCodeRanges(input, ''));
+  }
+});
+
 test('a pending list marker settles before a following math delimiter needs classification', () => {
   const head = 'Math $x$.\n\n-     -';
   const normalized = 'Math $$x$$.\n\n-     -';
@@ -125,7 +136,7 @@ test.each(['\n', '\r\n'])('truncating an open formula preserves whitespace that 
 });
 
 test.each([
-  ['~~~js\n', '    const a = 1;\n', 1200],
+  ['~~~js\n', '    const a = "$n$";\n', 1200],
   ['- intro\n', '    - price $n$\n', 400],
   ['', '    print("$n$")\n', 400],
 ] as const)('feeds each complete line to the block parser once after %j', (head, line, count) => {
@@ -141,4 +152,20 @@ test.each([
   expect(stream(source)).toBe(preprocessLaTeX(source));
   // An edit discards all block/container state.
   expect(stream('text\n    $x$')).toBe('text\n    $$x$$');
+});
+
+test.each([
+  '~~~js\n    const a = 1;\n~~~\n',
+  '    a = 1;\n    b = 2;\n',
+  'Term\n: A short definition\n\n    A longer definition.\n',
+])('ordinary indentation needs no document tokenizer for line-local math: %j', (body) => {
+  const stream = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+  meter.bytes = 0;
+  const input = 'Price $100. Formula $x$.\n\n' + body.repeat(20);
+  expect(stream(input)).toBe(preprocessLaTeX(input));
+  expect(meter.bytes).toBe(0);
+  // Late syntax must still use the original document's container state.
+  const next = input + '\n    $code$\n\n$$\nx';
+  expect(stream(next)).toBe(preprocessLaTeX(next));
+  expect(meter.bytes).toBeGreaterThan(0);
 });

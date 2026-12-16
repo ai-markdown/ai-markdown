@@ -23,7 +23,7 @@
  */
 
 import type { AIMarkdownEnginePlugin } from '../plugins/defs';
-import { createIndentCache, indentedCodeRanges, type IndentCache } from './indentedCode';
+import { createIndentCache, indentedCodeRanges, needsIndentScan, type IndentCache } from './indentedCode';
 
 /**
  * One lexed region of a slice. `text` segments are the analysed text; the
@@ -165,15 +165,15 @@ const LITERAL_CONTENT_CLOSE_REGEX: Record<string, RegExp> = {
   svg: /<\/svg\s*>/gi,
 };
 
-/** True when only spaces/tabs (and an optional `\r`) follow `pos` up to the
- *  next `\n` or EOF — CommonMark's closing-fence rule. Without it
+/** True when only spaces/tabs follow `pos` up to the
+ *  next line ending or EOF — CommonMark's closing-fence rule. Without it
  *  ` ``` not-a-closer ` closed the fence and inverted the open/close phase
  *  for the rest of the document (v2.4.1 review P2). */
 function restOfLineIsBlank(content: string, pos: number): boolean {
   for (let i = pos; i < content.length; i++) {
     const c = content[i];
-    if (c === '\n') return true;
-    if (c !== ' ' && c !== '\t' && c !== '\r') return false;
+    if (c === '\n' || c === '\r') return true;
+    if (c !== ' ' && c !== '\t') return false;
   }
   return true;
 }
@@ -255,8 +255,11 @@ function findClosingBacktickRun(content: string, start: number, n: number): numb
  * - HTML tags (e.g. `<span>$</span>` where `$` should not be treated as LaTeX).
  */
 export function splitByProtectedRegions(content: string, precedingText = '', cache?: IndentCache): Segment[] {
-  const indented = indentedCodeRanges(content, precedingText, cache);
+  const indented = needsIndentScan(content, precedingText.length, cache)
+    ? indentedCodeRanges(content, precedingText, cache)
+    : undefined;
   let blockIndex = 0;
+  let squareScannedTo = 0;
   let expectDedentedCloser = false;
   const segments: Segment[] = [];
   let lastIndex = 0;
@@ -361,6 +364,29 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
       // individual backticks on subsequent iterations.
       i += runLen;
       continue;
+    }
+
+    // micromark sees raw \[ as paragraph text until our later delimiter
+    // conversion. A complete standalone display owns its indented body.
+    // Never look through another code fence, code span or literal tag.
+    if (
+      indented?.[blockIndex] &&
+      i >= squareScannedTo &&
+      char === '\\' &&
+      content[i + 1] === '[' &&
+      flowIndent(content, i, true) !== -1 &&
+      restOfLineIsBlank(content, i + 2)
+    ) {
+      const close = findSquareCloser(content, i + 2);
+      squareScannedTo = close < 0 ? content.length : close + 2;
+      if (
+        close > indented[blockIndex].start &&
+        flowIndent(content, close, true) !== -1 &&
+        restOfLineIsBlank(content, close + 2) &&
+        !/`|~{3}|<\/?[a-z][\w-]*(?:\s|\/?>)/i.test(content.slice(i, close))
+      ) {
+        while (indented[blockIndex]?.end <= close) blockIndex++;
+      }
     }
 
     if (char === '\\' && content.startsWith('\\verb', i) && !isEscapedByBackslashRun(content, i)) {
@@ -821,18 +847,16 @@ function hasBlankLineBetween(text: string, from: number, to: number): boolean {
  * @param text Input string containing LaTeX expressions
  * @param runStartsAtLineStart Virtual predecessor for `opensMathFlow` when
  *   an opener sits at offset 0 (see `transformRun`).
- * @param preceding The text before the run (see `listContentIndent`).
+ * @param blocks Display boundaries from the same scan used for recovery.
  * @returns String with pipes escaped in LaTeX expressions
  * @modified from https://github.com/lobehub/lobe-ui/blob/master/src/hooks/useMarkdown/latex.ts
  */
-function escapeLatexPipes(text: string, runStartsAtLineStart: boolean, preceding: readonly string[]): string {
+function escapeLatexPipes(text: string, runStartsAtLineStart: boolean, blocks: readonly FlowBlockEnd[]): string {
   // The flow blocks as the unclosed scan sees them, in text order (blocks
   // neither nest nor overlap, and the scan records each as it ends).
   // Every block is escaped whole, from the scan's verdict alone — never
   // from a regex pair, which would only exist once some later `$$` had
   // arrived and so could change a block frozen on an earlier frame.
-  const blocks: FlowBlockEnd[] = [];
-  if (text.includes('$$')) findUnclosedDelimiter(text, 'double-only', runStartsAtLineStart, preceding, blocks);
   let out = '';
   let pos = 0;
   for (const block of blocks) {
@@ -925,6 +949,17 @@ interface UnclosedDelimiter {
    *  (`listContentIndent`): a later line indented less ends the block. 0
    *  for a top-level flow opener and for the other kinds. */
   indent: number;
+  /** A possible final fence, used only when no real closer follows. */
+  fallback?: { start: number; end: number; replacement: string };
+}
+
+// A misplaced fence followed by a paragraph break and visible text is
+// stronger evidence of a finished display than a marker at a stream's
+// current end. Retain the original line-ending convention.
+const paragraphAfter = /[ \t]*(\r\n|\r(?!\n)|\n)[ \t]*[\r\n]\s*\S/y;
+function paragraphEnding(text: string, after: number): string | undefined {
+  paragraphAfter.lastIndex = after;
+  return paragraphAfter.exec(text)?.[1];
 }
 
 /** Index of the next unescaped `$$` token on the same line at or after
@@ -1032,9 +1067,15 @@ function findUnclosedDelimiter(
         const partner = nextDoubleDollarOnLine(text, i + 2);
         // Four columns past the container belong to the body. A mid-line
         // closer such as "x = y $$" still works (indent is -1).
-        if (partner === -1 && lineIndentBefore(text, i) <= open.indent + 3) {
-          blocks?.push({ start: open.start, end: i + 2, by: 'closer' });
-          open = null;
+        if (partner === -1) {
+          if (lineIndentBefore(text, i) <= open.indent + 3) {
+            blocks?.push({ start: open.start, end: i + 2, by: 'closer' });
+            open = null;
+          } else if (!open.fallback && paragraphEnding(text, i + 2)) {
+            let start = i;
+            while (start > 0 && (text[start - 1] === ' ' || text[start - 1] === '\t')) start--;
+            open.fallback = { start, end: i, replacement: ' '.repeat(open.indent) };
+          }
         }
         i = partner === -1 ? i + 2 : partner + 2;
       } else {
@@ -1043,7 +1084,17 @@ function findUnclosedDelimiter(
         i += 2;
       }
     } else if (c === '%' && open?.kind === 'flow' && pastOpenerLine && !isEscapedByBackslashRun(text, i)) {
-      // A TeX comment in the body cannot close the surrounding display.
+      // A real closer always wins over a marker in a TeX comment.
+      // Only a bare "% $$" at the end of the line is a repair candidate.
+      if (!open.fallback) {
+        let marker = i + 1;
+        while (text[marker] === ' ' || text[marker] === '\t') marker++;
+        const nl = text.startsWith('$$', marker) && paragraphEnding(text, marker + 2);
+        if (nl) {
+          const percent = /\d/.test(text[i - 1]) ? '\\%' : text.slice(i, marker);
+          open.fallback = { start: i, end: marker, replacement: percent + nl + ' '.repeat(open.indent) };
+        }
+      }
       while (i < text.length && text[i] !== '\r' && text[i] !== '\n') i++;
     } else if (
       mode === 'both' &&
@@ -1069,10 +1120,7 @@ function findUnclosedDelimiter(
   return open;
 }
 
-function escapeLatexPipesInUnclosed(text: string, runStartsAtLineStart: boolean, preceding: readonly string[]): string {
-  const unclosed = findUnclosedDelimiter(text, 'both', runStartsAtLineStart, preceding);
-  if (unclosed === null) return text;
-
+function escapeLatexPipesInUnclosed(text: string, unclosed: UnclosedDelimiter): string {
   // Escape pipes only in the unclosed tail
   const before = text.substring(0, unclosed.start);
   const delimLen = unclosed.kind === 'single' ? 1 : 2;
@@ -1671,9 +1719,28 @@ function transformRun(
   text = escapeCurrencyDollarSigns(text);
   text = convertLatexDelimiters(text);
   if (probe && RESIDUAL_OPEN_BRACKET_RE.test(text)) tailSensitive = true;
-  text = escapeLatexPipes(text, runStartsAtLineStart, preceding);
-  if (probe && findUnclosedDelimiter(text, 'both', runStartsAtLineStart, preceding) !== null) tailSensitive = true;
-  text = escapeLatexPipesInUnclosed(text, runStartsAtLineStart, preceding);
+  const blocks: FlowBlockEnd[] = [];
+  if (text.includes('$$')) {
+    const pending = findUnclosedDelimiter(text, 'double-only', runStartsAtLineStart, preceding, blocks);
+    if (pending?.fallback) {
+      // Repair before escaping pipes, or the next table would still be
+      // treated as part of the math. Never freeze this tentative choice.
+      const { start, end, replacement } = pending.fallback;
+      text = text.slice(0, start) + replacement + text.slice(end);
+      tailSensitive = true;
+      blocks.length = 0;
+      findUnclosedDelimiter(text, 'double-only', runStartsAtLineStart, preceding, blocks);
+    }
+  }
+  const hasPipes = text.includes('|');
+  if (hasPipes) text = escapeLatexPipes(text, runStartsAtLineStart, blocks);
+  if (probe || hasPipes) {
+    const unclosed = findUnclosedDelimiter(text, 'both', runStartsAtLineStart, preceding);
+    if (unclosed) {
+      if (probe) tailSensitive = true;
+      if (hasPipes) text = escapeLatexPipesInUnclosed(text, unclosed);
+    }
+  }
   if (probe && hasUnclosedTextCommand(text)) tailSensitive = true;
   text = escapeTextUnderscores(text);
   text = convertSingleToDoubleDollar(text);
@@ -1842,6 +1909,37 @@ export function __setRestoreFailureInjector(fn: ((atoms: readonly string[]) => b
   restoreFailureInjector = fn;
 }
 
+// GFM splits a table row before it parses inline math. A backslash in
+// \verb is literal, so escaping its pipes with \| changes the output.
+// Use equivalent verbatim runs with a pipe-free delimiter and spell a
+// literal bar in the same monospace font.
+function tableVerb(atom: string): string {
+  const verb = atom.startsWith('\\verb*') ? '\\verb*' : '\\verb';
+  const delimiter = atom[verb.length];
+  const body = atom.slice(verb.length + 1, -1);
+  // When switching from | to !, emit any existing ! as its own run.
+  const marker = delimiter === '|' ? '!' : delimiter;
+  const split = delimiter === '|' ? '!' : '|';
+  return body
+    .split(split)
+    .map((part) => part && verb + marker + part + marker)
+    .join(split === '!' ? '\\verb+!+' : '\\texttt{\\textbar}');
+}
+
+// Find masks inside paired math on lines with a separate column divider.
+// Match on the transformed run so both $...$ and \(...\) are covered.
+function tableMathMasks(out: string, mask: string): Set<number> {
+  const positions = new Set<number>();
+  for (const { 0: line, index } of out.matchAll(/[^\r\n]+/g)) {
+    if (!line.includes('|') || !line.includes(mask)) continue;
+    for (const match of line.matchAll(new RegExp(LATEX_BLOCK_REGEX))) {
+      for (let i = match[0].indexOf(mask); i >= 0; i = match[0].indexOf(mask, i + 1))
+        positions.add(index + match.index + i);
+    }
+  }
+  return positions;
+}
+
 /**
  * Put the atoms back. Masks in the output are a prefix-ordered subsequence
  * of the atoms (six transforms only insert; `truncateUnclosedLatexBlock`
@@ -1854,11 +1952,17 @@ function restore(out: string, atoms: readonly string[], mask: string): string | 
   let result = '';
   let k = 0;
   let last = 0;
+  let tableMasks: Set<number> | undefined;
   for (;;) {
     const idx = out.indexOf(mask, last);
     if (idx === -1) break;
     if (k >= atoms.length) return null;
-    result += out.slice(last, idx) + atoms[k];
+    let atom = atoms[k];
+    if (atom.startsWith('\\verb') && atom.includes('|')) {
+      tableMasks ??= tableMathMasks(out, mask);
+      if (tableMasks.has(idx)) atom = tableVerb(atom);
+    }
+    result += out.slice(last, idx) + atom;
     k += 1;
     last = idx + 1;
   }
@@ -2139,6 +2243,10 @@ export function createIncrementalLatexPreprocessor(options?: {
    *  input would be classified as an append, presence accounting would run
    *  again and an injected restore failure would fire and log twice. */
   const commit = (source: string, out: string): string => {
+    // A first snapshot (or replacement) is often a complete historical
+    // message. Keep its output, but only retain document tokenizers once
+    // an actual append establishes a stream.
+    if (!prevSource) delete indentCache.parsed;
     prevSource = source;
     prevOutput = out;
     return out;
@@ -2165,7 +2273,9 @@ export function createIncrementalLatexPreprocessor(options?: {
       triggered = false;
       nextAttemptLen = 0;
       lineageDegraded = false;
+      prevSource = '';
       delete indentCache.parsed;
+      delete indentCache.simple;
       presence.reset();
       presence.add(source, 0);
     } else {

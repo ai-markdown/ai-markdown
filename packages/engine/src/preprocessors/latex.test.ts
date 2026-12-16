@@ -1886,6 +1886,18 @@ describe('preprocessLaTeX — currency after a number or a currency code', () =>
     return { math, text: textOf(transformStage(parsed) as never) };
   }
 
+  test.each([
+    ['\\verb|x|', 'x'],
+    ['\\verb*|a b|', 'a␣b'],
+    ['\\verb!a|b!', 'a|b'],
+    ['\\verb|a!b|', 'a!b'],
+  ])('GFM preserves both math cells around %s', (verb, value) => {
+    const row = pipeline('| first | second |\n| --- | --- |\n| $' + verb + '$ | $|y|$ |');
+    expect(row.math).toHaveLength(2);
+    expect(row.math[1]).toBe('\\vert{}y\\vert{}');
+    expect(row.text).toContain(value);
+  });
+
   test('through the real pipeline the currency examples produce no math nodes', () => {
     expect(pipeline('costs 5$ and 10$')).toEqual({ math: [], text: 'costs 5$ and 10$' });
     expect(pipeline('Prices in US$ and CA$ differ')).toEqual({ math: [], text: 'Prices in US$ and CA$ differ' });
