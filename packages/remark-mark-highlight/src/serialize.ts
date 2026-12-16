@@ -239,6 +239,25 @@ function checker(children: PhrasingContent[], { cell, label, strike }: PhrasingC
   };
 }
 
+// A separator on either side and a word on the inside make each
+// delimiter exclusively opening or closing. No attention run can pair
+// across a highlight here. Keep the parser check for adjacent markers,
+// nesting, escaped punctuation, and constructs with their own context.
+function independentWords(children: PhrasingContent[]): boolean {
+  return children.every((node, index) => {
+    if (node.type === 'text') return !/[*_=\\\r\n]/.test(node.value);
+    if (node.type !== 'emphasis' && node.type !== 'strong' && node.type !== 'mark') return false;
+    const [body] = node.children;
+    if (node.children.length !== 1 || body.type !== 'text' || !/^[\p{L}\p{N}]+$/u.test(body.value)) return false;
+    const before = children[index - 1];
+    const after = children[index + 1];
+    return (
+      (!before || (before.type === 'text' && /\s$/.test(before.value))) &&
+      (!after || (after.type === 'text' && /^[\s.,;:!?]/.test(after.value)))
+    );
+  });
+}
+
 // CommonMark's writer does not know which punctuation micromark treats as
 // extra attention markers. Let the active parser decide whether a spelling
 // pairs the intended runs across a highlight.
@@ -281,6 +300,7 @@ function serialize(parent: InlineParent, info: Info, state: State, write: Contai
   }
   const render = () => write.call(state, parent, info);
   if (!children.every(supported) || !highlighted || !(types.has('emphasis') || types.has('strong'))) return render();
+  if (parent.type === 'paragraph' && independentWords(children)) return render();
   const spellings: Spellings = new Map();
   const ordinary = remember(types, state, spellings, render);
   // A custom attention handler can forbid one of the two markers.
@@ -321,7 +341,20 @@ export function checkedHandlers(parse: Parse, mark: Handle) {
     (node, parent, state, info) => {
       if (parent || state.handlers.mark !== mark) return handle(node, parent, state, info);
       const write = state.containerPhrasing;
-      state.containerPhrasing = (container, context) => serialize(container, context, state, write, parse);
+      // Repeated cells or paragraphs can propose identical Markdown.
+      // Reuse only the parse within this write, never the verdict or a
+      // custom handler's output. Bound both count and input size.
+      const recent = new Map<string, Root>();
+      const parseOnce = (source: string) => {
+        if (source.length > shortSpan) return parse(source);
+        const cached = recent.get(source);
+        if (cached) return cached;
+        const tree = parse(source);
+        if (recent.size === 8) recent.delete(recent.keys().next().value!);
+        recent.set(source, tree);
+        return tree;
+      };
+      state.containerPhrasing = (container, context) => serialize(container, context, state, write, parseOnce);
       try {
         return handle(node, parent, state, info);
       } finally {

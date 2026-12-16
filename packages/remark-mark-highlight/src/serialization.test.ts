@@ -276,7 +276,9 @@ describe('mark serialization', () => {
     const md = processor({ handlers: { inlineCode } });
     roundTrip(md, '_==*a* `x=y`==_');
     expect(calls).toBe(1);
-    const ordinary = md.parse('==just text== and `a`\n\n*unrelated*');
+    const ordinary = md.parse(
+      '==just text== and `a`\n\n*unrelated*\n\nThis has **bold** and ==highlighted== in a normal paragraph. And *italic*.'
+    );
     const parser = md.parser!;
     let parses = 0;
     md.parser = (value, file) => {
@@ -285,6 +287,24 @@ describe('mark serialization', () => {
     };
     md.stringify(ordinary);
     expect(parses).toBe(0);
+  });
+
+  test('reuses validation parses only within one write of repeated nested spans', () => {
+    const md = processor();
+    const one = md.parse('_==*word*==_');
+    const many = md.parse('_==*word*==_\n\n'.repeat(32));
+    const parser = md.parser!;
+    let parses = 0;
+    md.parser = (value, file) => {
+      parses++;
+      return parser(value, file);
+    };
+    md.stringify(one);
+    const perWrite = parses;
+    expect(perWrite).toBeGreaterThan(0);
+    const output = md.stringify(many);
+    expect(parses).toBe(2 * perWrite);
+    expect(structure(md.parse(output))).toBe(structure(many));
   });
 
   test('resolves conflicts in editor trees without carrying a marker choice into the next span', () => {
