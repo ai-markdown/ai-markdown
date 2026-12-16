@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { gfmStrikethroughToMarkdown } from 'mdast-util-gfm-strikethrough';
 import { defaultHandlers, toMarkdown, type Options } from 'mdast-util-to-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -25,6 +26,30 @@ function roundTrip(md: ReturnType<typeof processor>, source: string) {
 }
 
 describe('mark serialization', () => {
+  test.each([
+    '**==_~~z~~*中==b==*_==**',
+    '_==*a ~~b~~*==_',
+    '~~_==*a*==_~~',
+    '~~*==*_「重点」_*==*~~',
+    '[~~*_==*_x_*==_*~~](/)',
+  ])('preserves marks and attention inside and around GFM strikethrough in %s', (source) => {
+    // 2.0.0 called the handler directly. 2.0.1 also exposes attention.
+    // Exercise both paths even if the host deduplicates the two versions.
+    const handler = gfmStrikethroughToMarkdown().handlers!.delete!;
+    for (const del of [handler, handler.bind(null)]) {
+      const md = unified()
+        .use(remarkParse)
+        .use(remarkGfm)
+        .use(remarkMarkHighlight)
+        .use(remarkStringify, { handlers: { delete: del } });
+      roundTrip(md, source);
+    }
+  });
+
+  test('preserves nested emphasis inside a highlighted link label', () => {
+    roundTrip(processor(), '[*==_*「重点」*_==*](/)');
+  });
+
   test.each([
     ['_==*x*==_', '*==_x_==*'],
     ['_==*a* = b==_', '*==_a_ \\= b==*'],

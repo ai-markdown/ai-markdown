@@ -70,6 +70,7 @@
     "unified": "^11.0.5"
   },
   "devDependencies": {
+    "mdast-util-gfm-strikethrough": "2.0.1",
     "mdast-util-to-hast": "^13.2.2",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
