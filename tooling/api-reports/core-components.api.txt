@@ -585,6 +585,27 @@ interface CursorEntryElement {
 }
 export declare const CURSOR_SAFE_TAGS: ReadonlySet<string>;
 export declare function cursorMayEnter(element: CursorEntryElement, safeTags?: ReadonlySet<string>): boolean;
+export declare function cursorPlacement(character: {
+    left: number;
+    right: number;
+    top: number;
+    width: number;
+    height: number;
+}, wrapper: {
+    left: number;
+    right: number;
+    top: number;
+    width: number;
+}, layout: {
+    offsetWidth: number;
+    clientWidth: number;
+    rtl: boolean;
+}): {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+} | null;
 export declare function cursorIndicatorGeometry(height: number): {
     dotSize: number;
     sideGap: number;

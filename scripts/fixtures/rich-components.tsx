@@ -1,12 +1,12 @@
 import React, { StrictMode, useState } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { createSSRApp, defineComponent, h, ref } from 'vue';
-import AIMarkdown from '@ai-markdown/react';
+import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/react';
 import { MantineProvider } from '@mantine/core';
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
 import { MarkdownImage as MantineImage } from '@ai-markdown/react-mantine/components';
 import '@mantine/core/styles.css';
-import { AIMarkdown as VueMarkdown } from '@ai-markdown/vue';
+import { AIMarkdown as VueMarkdown, AIMarkdownStreamingCursor as VueCursor } from '@ai-markdown/vue';
 import {
   MarkdownCodeBlock,
   MarkdownImage,
@@ -107,6 +107,7 @@ function ReactFixture() {
         content={content}
         colorScheme={colorScheme}
         streaming={streaming}
+        streamingCursor={AIMarkdownStreamingCursor}
         documentId="react-rich"
         customComponents={{
           ...rComponents,
@@ -140,6 +141,7 @@ createSSRApp({
       content: vContent.value,
       colorScheme: vScheme.value,
       streaming: vStreaming.value,
+      streamingCursor: VueCursor,
       documentId: 'vue-rich',
       [VUE_COMPONENTS_PROP]: {
         ...vComponents,

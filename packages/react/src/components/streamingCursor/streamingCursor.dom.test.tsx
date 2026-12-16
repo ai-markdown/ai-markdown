@@ -69,3 +69,79 @@ test('gives the indicator local sizes under a scaled ancestor', async () => {
     vi.unstubAllGlobals();
   }
 });
+
+test('resizing without animation frames can recover from a missing layout', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('requestAnimationFrame', undefined);
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <article>
+          <p>Text</p>
+          <AIMarkdownStreamingCursor />
+        </article>
+      )
+    );
+    expect(host.querySelector('[data-aimd-streaming-indicator]')).toBeNull();
+    Object.defineProperty(Range.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => [new DOMRect(1, 2, 8, 20)],
+    });
+    await act(async () => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    expectIndicator(host, 'streaming');
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    delete (Range.prototype as { getClientRects?: unknown }).getClientRects;
+    vi.unstubAllGlobals();
+  }
+});
+
+test('nested scrolling repositions once per frame without resetting the stall deadline', async () => {
+  vi.useFakeTimers({
+    toFake: ['performance', 'setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'],
+  });
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  let left = 100;
+  const measure = vi.fn(() => [new DOMRect(left, 20, 8, 20)]);
+  Object.defineProperty(Range.prototype, 'getClientRects', { configurable: true, value: measure });
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <article>
+          <p>Scroll</p>
+          <AIMarkdownStreamingCursor />
+        </article>
+      )
+    );
+    const paragraph = host.querySelector('p')!;
+    const holder = host.querySelector<HTMLElement>('[data-aimd-streaming-cursor] > span')!;
+    expect(holder.style.transform).toBe('translate(112px, 20px)');
+    await act(async () => vi.advanceTimersByTimeAsync(4900));
+    measure.mockClear();
+    left = 40;
+    paragraph.dispatchEvent(new Event('scroll'));
+    paragraph.dispatchEvent(new Event('scroll'));
+    expect(measure).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(measure).toHaveBeenCalledTimes(1);
+    expect(holder.style.transform).toBe('translate(52px, 20px)');
+    expectIndicator(host, 'stalled');
+    paragraph.dispatchEvent(new Event('scroll'));
+    expect(vi.getTimerCount()).toBe(1);
+  } finally {
+    await act(async () => root.unmount());
+    const pending = vi.getTimerCount();
+    host.remove();
+    delete (Range.prototype as { getClientRects?: unknown }).getClientRects;
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    expect(pending).toBe(0);
+  }
+});

@@ -10,6 +10,8 @@ engine 提供了语法解析、抽象语法树（AST）转换、增量解析算�
 
 core 不会重新导出 engine 的全部 API，也不处理 ReactNode、VNode、DOM 元素或框架自身的生命周期。框架适配器负责将语法树转换为具体组件、控制订阅与卸载时机、SSR 服务端水合、插槽/Context 传递、以及光标物理尺寸测量。具体的实现与使用细节请参阅 [Vue 参考文档](../../reference/vue.md)。
 
+`@ai-markdown/core/components` 的 `cursorPlacement(character, wrapper, layout)` 只处理数值和方向。前两个参数是末字和容器相对视口的矩形，`layout` 提供 `offsetWidth`、`clientWidth` 和 `rtl`。它会换算等比缩放、限制水平偏移，返回局部坐标和尺寸 `{ x, y, width, height }`。字符高度无效时返回 `null`。
+
 <span id="core-factories-and-lifecycles"></span>
 
 ## core 工厂函数与生命周期

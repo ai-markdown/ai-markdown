@@ -246,4 +246,6 @@ The shell locates the rendered content through its DOM parent. Preserve a real w
 
 To check positioning, use paragraphs that wrap, a heading-to-paragraph transition, RTL text, a final emoji, an asynchronous font load, and a streaming footnote. Also verify the deliberate hidden states: empty text, a code fence, math, and a final image, both while it is generating and once it is done. A hidden cursor in these states does not imply the request ended; the message's status UI owns that information.
 
+When a paragraph or another nested container scrolls, the cursor follows the last character with a 4px gap where the wrapper allows it. Scrolling and resizing leave the stall clock running. If text measurements are unavailable, the indicator stays hidden and the text remains readable.
+
 The built-in stall clock measures DOM activity under the content root, not transport health. Use your request state for errors, cancellation, and retries; a five-second spinner cannot distinguish those outcomes.

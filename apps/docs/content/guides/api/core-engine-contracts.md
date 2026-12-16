@@ -8,6 +8,8 @@ Engine supplies syntax, tree transformations, incremental algorithms, reference 
 
 Core does not re-export the entire engine API or accept ReactNode, VNode, DOM elements, or framework lifecycles. Adapters own tree-to-component conversion, subscription/unmount timing, SSR hydration, slots/context, and cursor measurement. See the [Vue reference](../../reference/vue.md) for implementation and usage.
 
+`cursorPlacement(character, wrapper, layout)` from `@ai-markdown/core/components` takes two viewport rectangles and the wrapper’s `offsetWidth`, `clientWidth` and `rtl` flag. It accounts for uniform scaling, clamps the horizontal offset and returns local `{ x, y, width, height }` or `null` for an unusable character height.
+
 ## Core factories and lifecycles
 
 | Capability                           | Inputs and output                                                                                    | State and release                                                                                                                   |

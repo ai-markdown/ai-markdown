@@ -1,5 +1,11 @@
 import { expect, it, vi } from 'vitest';
-import { CURSOR_STALL_MS, cursorIndicatorGeometry, cursorIndicatorState, scheduleCursorStall } from './cursorIndicator';
+import {
+  CURSOR_STALL_MS,
+  cursorPlacement,
+  cursorIndicatorGeometry,
+  cursorIndicatorState,
+  scheduleCursorStall,
+} from './cursorIndicator';
 
 it('stalls at the deadline and ignores a verdict from before the latest mutation', () => {
   const mutation = 100.5;
@@ -52,3 +58,14 @@ it.each([
     });
   }
 );
+
+it('anchors to the reading edge in local pixels and clamps to the inside of the wrapper', () => {
+  const wrapper = { left: 10, top: 100, right: 210, width: 200 };
+  const glyph = { left: 50, right: 66, top: 60, width: 16, height: 32 };
+  const layout = { offsetWidth: 100, clientWidth: 98, rtl: false };
+  expect(cursorPlacement(glyph, wrapper, layout)).toEqual({ x: 30, y: -20, width: 8, height: 16 });
+  expect(cursorPlacement(glyph, wrapper, { ...layout, rtl: true })).toEqual({ x: -82, y: -20, width: 8, height: 16 });
+  expect(cursorPlacement({ ...glyph, right: 230 }, wrapper, layout)?.x).toBe(97);
+  expect(cursorPlacement({ ...glyph, left: 0 }, wrapper, { ...layout, rtl: true })?.x).toBe(-97);
+  expect(cursorPlacement({ ...glyph, height: 0 }, wrapper, layout)).toBeNull();
+});
