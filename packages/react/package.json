@@ -196,8 +196,7 @@
     "@types/hast": "^3.0.5",
     "hast-util-to-jsx-runtime": "^2.3.7",
     "unist-util-visit": "^5.2.0",
-    "@ai-markdown/core": "workspace:*",
-    "@ai-markdown/code-language-detector": "workspace:^"
+    "@ai-markdown/core": "workspace:*"
   },
   "devDependencies": {
     "@ai-markdown/rehype-raw": "7.0.3",

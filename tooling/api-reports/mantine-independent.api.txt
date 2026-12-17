@@ -1,7 +1,6 @@
 // Generated from the built public declaration. Review changes before updating.
 import { MantineAIMarkdownMetadata, MantineMarkdownCodeBlockOptions, createMarkdownCodeBlock } from "./codeFactory-chunk.js";
 import { MantineAIMarkdownProps } from "./createMantineMarkdown-chunk.js";
-import "./components/code/independent.js";
 import { createOndineLoader, createPeleLoader, preloadDiagramEngine } from "@ai-markdown/core/components";
 export declare function createMantineAIMarkdown(options: Parameters<typeof createMarkdownCodeBlock>[0]): <TMetadata extends MantineAIMarkdownMetadata = MantineAIMarkdownMetadata>({ Typography, ExtraStyles, customComponents, colorScheme, codeBlock, ...props }: MantineAIMarkdownProps<TMetadata>) => import("react").JSX.Element;
 export { type MantineAIMarkdownProps, type MantineMarkdownCodeBlockOptions, createMarkdownCodeBlock, createOndineLoader, createPeleLoader, preloadDiagramEngine };
@@ -82,8 +81,3 @@ import { OptionalInput } from "@ai-markdown/engine";
 export interface MantineAIMarkdownProps<TMetadata extends MantineAIMarkdownMetadata = MantineAIMarkdownMetadata> extends AIMarkdownProps<TMetadata> {
     codeBlock?: OptionalInput<MantineCodeBlockOptions> | undefined;
 }
-
-// Relative declaration: dist/components/code/independent.d.ts
-import { CodeRendererInput, MantineMarkdownCodeBlockOptions, MarkdownCodeBlockProps, createMarkdownCodeBlock } from "../../codeFactory-chunk.js";
-import { DiagramEngineLoader, createOndineLoader, createPeleLoader, preloadDiagramEngine } from "@ai-markdown/core/components";
-export { type CodeRendererInput, type DiagramEngineLoader, type MantineMarkdownCodeBlockOptions, type MarkdownCodeBlockProps, createMarkdownCodeBlock, createOndineLoader, createPeleLoader, preloadDiagramEngine };

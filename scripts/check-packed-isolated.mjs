@@ -27,6 +27,48 @@ function checkEntries(cwd, source) {
   for (const ext of ['mjs', 'cjs']) execFileSync(process.execPath, ['consumer.' + ext], { cwd, stdio: 'inherit' });
 }
 
+// Compile the existing public API fixture in two real, separate installs.
+// The combined NodeNext matrix can accidentally satisfy a foreign framework import.
+export async function checkPackedAdapterTypes(packages, contract) {
+  const shared = [
+    'typescript',
+    'katex',
+    '@ai-markdown/core',
+    '@ai-markdown/engine',
+    '@ai-markdown/rehype-katex',
+    '@ai-markdown/remark-mark-highlight',
+    '@ai-markdown/code-language-detector',
+  ];
+  for (const [framework, host] of [
+    ['react', ['react', 'react-dom', '@types/react', '@types/react-dom']],
+    ['vue', ['vue', '@vue/server-renderer']],
+  ]) {
+    const adapter = '@ai-markdown/' + framework;
+    const dependencies = Object.fromEntries([...shared, adapter, ...host].map((name) => [name, packages[name]]));
+    await withConsumer(dependencies, (cwd) => {
+      writeFileSync(join(cwd, 'adapter.ts'), contract.replaceAll('@ai-markdown/react', adapter));
+      execFileSync(
+        process.execPath,
+        [
+          'node_modules/typescript/bin/tsc',
+          '--noEmit',
+          '--strict',
+          '--exactOptionalPropertyTypes',
+          '--module',
+          'Preserve',
+          '--moduleResolution',
+          'Bundler',
+          '--target',
+          'ES2022',
+          'adapter.ts',
+        ],
+        { cwd, stdio: 'inherit' }
+      );
+    });
+    console.log('Isolated Bundler types passed for ' + adapter);
+  }
+}
+
 async function withConsumer(dependencies, check) {
   const cwd = mkdtempSync(join(tmpdir(), 'aimd-isolated-'));
   try {

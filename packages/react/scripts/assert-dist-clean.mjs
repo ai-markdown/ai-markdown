@@ -9,6 +9,7 @@
  * no-bundler runtimes (browser native ESM/CDN, Deno). Source maps are
  * exempt: they embed original source text and are never executed.
  */
+import { assertClientEntries } from '../../../scripts/assert-client-entries.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import { distGraph } from '../../../scripts/dist-graph.mjs';
 
@@ -63,3 +64,6 @@ for (const entry of ['index.js', 'index.cjs', 'index.dev.js', 'index.dev.cjs']) 
     throw new Error(`${entry}: shared core was inlined or omitted`);
   }
 }
+
+// Plugins are also intended for use outside a client component.
+assertClientEntries(['./plugins']);
