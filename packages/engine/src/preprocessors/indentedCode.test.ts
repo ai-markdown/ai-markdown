@@ -150,13 +150,16 @@ test('HTML immediately before displays does not cause a block parser replay at e
 
 test.each([
   ['~~~js\n', '    const a = "$n$";\n', 1200],
+  ['> ~~~sh\n', '> echo "$HOME/$USER"\n', 400],
   ['- intro\n', '    - price $n$\n', 400],
   ['', '    print("$n$")\n', 400],
 ] as const)('feeds each complete line to the block parser once after %j', (head, line, count) => {
   const stream = createIncrementalLatexPreprocessor();
-  let source = 'Formula $x$\n\n' + head;
-  meter.bytes = 0;
+  let source = 'Formula $x$\n\n';
+  // The first static snapshot intentionally retains no tokenizer.
   stream(source);
+  meter.bytes = 0;
+  stream((source += head));
   for (let n = 0; n < count; n++) {
     source += line;
     stream(source);

@@ -27,6 +27,8 @@ import type { AIMarkdownEnginePlugin } from '../plugins/defs';
 import {
   createIndentCache,
   indentedCodeRanges,
+  containerFence,
+  destinationRanges,
   needsIndentScan,
   throughLastIndent,
   type IndentCache,
@@ -210,21 +212,16 @@ function restOfLineIsBlank(content: string, pos: number): boolean {
 /** A backtick fence's info string may not contain a backtick — such a line
  *  is a paragraph (possibly holding code spans), not an opener. */
 function lineHasBacktick(content: string, pos: number): boolean {
-  for (let i = pos; i < content.length && content[i] !== '\n'; i++) {
+  for (let i = pos; i < content.length && content[i] !== '\n' && content[i] !== '\r'; i++) {
     if (content[i] === '`') return true;
   }
   return false;
 }
 
 /**
- * The run at `pos` is the first non-blank thing on its line. Any amount of
- * leading indentation is accepted: CommonMark's 0–3 space limit is measured
- * RELATIVE to the enclosing container, and this text-level pass has no
- * container model — a fence nested two list levels deep sits at column 4+
- * (v2.4.2 review P1-3: `- a\n  - b\n    ~~~\n    price = $100\n    ~~~`
- * had its `$` rewritten). Accepting a deeper-indented fence can only
- * OVER-protect (an indented code block that happens to hold a fence line
- * is treated as one), which is the safe direction for a preprocessor.
+ * Return the physical indentation if the run is first on its line.
+ * This fallback scanner accepts deep indentation because a list can
+ * contribute several columns. Container-aware ranges take precedence.
  */
 function lineIndentBefore(content: string, pos: number): number {
   let i = pos - 1;
@@ -387,7 +384,7 @@ function indentView(content: string, preceding: string, afterBlank: boolean) {
   return { text, settled, canIndent };
 }
 
-function codeOutsideDisplays(content: string, preceding: string, cache?: IndentCache) {
+function codeOutsideDisplays(content: string, preceding: string, fences: boolean, cache?: IndentCache) {
   // A frozen output prefix can still end inside a raw display (e.g. an
   // indented literal $$). Only reuse it once both scans are settled.
   const previous = cache?.view;
@@ -404,7 +401,7 @@ function codeOutsideDisplays(content: string, preceding: string, cache?: IndentC
   );
   const slice = stable + rest.text;
   const visible = slice.slice(gap.length);
-  const needed = cache && content.includes('<') ? throughLastIndent(visible) : visible;
+  const needed = !fences && cache && content.includes('<') ? throughLastIndent(visible) : visible;
   if (cache) {
     // A later genuine closer can revoke a tentative repair. A shorter
     // freeze probe, however, need not rewind an identical projection.
@@ -413,15 +410,14 @@ function codeOutsideDisplays(content: string, preceding: string, cache?: IndentC
     if (previous && !longer.startsWith(previous.slice)) delete cache.parsed;
     cache.view = { frozen: prefix + stable, slice: longer.slice(stable.length), canIndent };
   }
-  return indentedCodeRanges(needed, prefix + slice.slice(0, gap.length), cache);
+  return indentedCodeRanges(needed, prefix + slice.slice(0, gap.length), cache, fences);
 }
 
 /**
  * Split content into alternating text and protected segments.
  * Protected segments are excluded from LaTeX processing:
- * - fenced multiline code blocks: 3+ backticks or tildes at the *start of a
- *   line* (any indentation — container-relative limits are not modelled).
- *   Mid-line runs are never fence openers.
+ * - fenced code blocks, including open fences nested in lists and quotes.
+ * - link and image destinations, definitions and autolinks.
  * - indented code blocks, identified with their Markdown container context.
  * - inline code spans: a run of N backticks closed by another run of exactly
  *   N backticks. May span newlines. Multi-backtick forms (e.g. `` `` `x` ``)
@@ -429,10 +425,14 @@ function codeOutsideDisplays(content: string, preceding: string, cache?: IndentC
  * - HTML tags (e.g. `<span>$</span>` where `$` should not be treated as LaTeX).
  */
 export function splitByProtectedRegions(content: string, precedingText = '', cache?: IndentCache): Segment[] {
-  const indented = needsIndentScan(content, precedingText.length, cache)
-    ? codeOutsideDisplays(content, precedingText, cache)
-    : undefined;
-  return splitRegions(content, indented);
+  const fences = containerFence.test(content);
+  const indented =
+    fences || needsIndentScan(content, precedingText.length, cache)
+      ? codeOutsideDisplays(content, precedingText, fences, cache)
+      : undefined;
+  const literals = destinationRanges(content, cache);
+  if (indented) literals.push(...indented);
+  return splitRegions(content, literals.length ? literals.sort((a, b) => a.start - b.start) : undefined);
 }
 
 // The preliminary pass may hide potential code from opener detection.
@@ -2529,7 +2529,10 @@ function findRawSafeCut(active: string, precedingText: string, cache: IndentCach
       // (HTML_TAG_REGEX scans raw text, blind to our segmentation).
       // A possible dedented closer needs the indented marker in the
       // same slice until the paragraph ends.
-      if (segment.kind === 'code' && INDENTED_DOLLARS.test(segment.text)) paragraphHazard = true;
+      // A partial quote/list prefix on the following line may still
+      // continue the fenced block. Wait for that line to settle.
+      if (segment.kind === 'code' && (INDENTED_DOLLARS.test(segment.text) || /^(?:`{3}|~{3})/.test(segment.text)))
+        paragraphHazard = true;
       if (segment.text.includes('>')) latentLt = false;
       offset += segment.text.length;
       if (
@@ -2573,7 +2576,7 @@ function findRawSafeCut(active: string, precedingText: string, cache: IndentCach
       }
       for (let i = lineStart; i < lineEnd; i++) {
         const ch = text[i];
-        if (ch === '`') paragraphHazard = true;
+        if (ch === '`' || ch === '[') paragraphHazard = true;
         else if (ch === '>') latentLt = false;
         else if (ch === '<') {
           const next = text[i + 1];

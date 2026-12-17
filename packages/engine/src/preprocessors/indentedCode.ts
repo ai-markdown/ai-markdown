@@ -1,4 +1,4 @@
-import { parse, preprocess } from 'micromark';
+import { parse, postprocess, preprocess } from 'micromark';
 import { unified } from 'unified';
 import { buildRemarkSyntax } from '../components/remarkSyntax';
 import { defaultEnginePlugins } from '../plugins/catalog';
@@ -66,6 +66,10 @@ interface Range {
   end: number;
 }
 
+// A fence run following indentation or a container marker needs the
+// document grammar. Column-zero fences keep the cheap line scanner.
+export const containerFence = /[ \t>+*):.-](?:`{3}|~{3})/;
+
 /** A single append lineage. The caller resets it on edits and rewinds. */
 export interface IndentCache {
   readonly definitions: boolean;
@@ -86,6 +90,10 @@ function createScanner(withDefinitions: boolean) {
   const parser = parse({ extensions });
   const doc = parser.document();
   const blocks: Range[] = [];
+  // The live flow fills in a fence token's end on the closing line or
+  // at container exit. Read that decision instead of comparing columns.
+  const fences: { start: { offset: number }; end?: { offset: number } }[] = [];
+  let partialEnd: number | undefined;
   let preview: typeof doc | undefined;
   let delivered: ReturnType<typeof doc.now> | undefined;
   let position = 0;
@@ -111,10 +119,29 @@ function createScanner(withDefinitions: boolean) {
       columns = 0;
     }
 
+    partialEnd = undefined;
     const event = doc.events.at(-1);
     if (!event || event[1].type !== 'chunkFlow' || (!complete && event[0] !== 'enter')) return;
     const token = event[1];
     const start = token.start.offset;
+    if (complete && token._tokenizer) {
+      const events = token._tokenizer.events;
+      for (let i = events.length - 1; i >= 0; i--) {
+        const [action, item] = events[i];
+        if (item.start.offset < start) break;
+        if (
+          action === 'enter' &&
+          item.type === 'codeFenced' &&
+          item.start.offset > 0 &&
+          !/[\r\n]/.test(source[item.start.offset - 1])
+        )
+          fences.push(item);
+      }
+    } else if (!complete && parser.lazy[token.start.line]) {
+      // Fences cannot accept lazy continuation. The token itself only
+      // closes once this line is delivered to the flow tokenizer.
+      partialEnd = start;
+    }
     const ink = start < end && /[^ \t]/.test(source.slice(start, end));
     if (!complete && !ink) return;
     // micromark already tokenized completed lines. Read its flow without
@@ -171,7 +198,10 @@ function createScanner(withDefinitions: boolean) {
       if (!eol || eol.index === limit) {
         // After the first nonblank flow byte settles a partial line, the
         // rest of that line can wait until its line ending arrives.
-        if (!delivered && (columns > 0 || possibleIndent.test(source.slice(position, limit))))
+        if (
+          !delivered &&
+          (columns > 0 || (fences.length && !fences.at(-1)?.end) || possibleIndent.test(source.slice(position, limit)))
+        )
           write(source, limit, limit);
         break;
       }
@@ -181,6 +211,10 @@ function createScanner(withDefinitions: boolean) {
 
   return {
     blocks,
+    fences,
+    get partialEnd() {
+      return partialEnd;
+    },
     advance,
     get position() {
       return position;
@@ -193,8 +227,8 @@ function createScanner(withDefinitions: boolean) {
  * character or a line ending arrives. A freeze probe may request a shorter prefix
  * of the same source. Clip the cached ranges without rewinding the parser.
  */
-export function indentedCodeRanges(slice: string, preceding: string, cache?: IndentCache) {
-  if (!possibleIndent.test(slice)) return;
+export function indentedCodeRanges(slice: string, preceding: string, cache?: IndentCache, includeFences = false) {
+  if (!includeFences && !possibleIndent.test(slice)) return;
 
   const state = cache ?? createIndentCache();
   const scanner = (state.parsed ??= createScanner(state.definitions));
@@ -212,5 +246,46 @@ export function indentedCodeRanges(slice: string, preceding: string, cache?: Ind
     if (block.end === scanner.position) end = slice.endsWith('\r') ? slice.length - 1 : slice.length;
     ranges.push({ start, end });
   }
+  if (includeFences) {
+    for (let i = scanner.fences.length - 1; i >= 0; i--) {
+      const fence = scanner.fences[i];
+      const start = fence.start.offset - preceding.length;
+      const end = (fence.end?.offset ?? scanner.partialEnd ?? preceding.length + slice.length) - preceding.length;
+      if (end <= 0) break;
+      if (start < slice.length) ranges.push({ start, end: Math.min(end, slice.length) });
+    }
+  }
   return ranges.reverse();
+}
+
+// A soft-wrapped link can cross a line, but not a blank paragraph.
+// Skip inline parsing unless a destination itself could contain math.
+function possibleDestination(slice: string): boolean {
+  if (!/[$\\]/.test(slice)) return false;
+  // Let the grammar handle angle destinations (spaces), container
+  // continuations and email autolinks. Consume whole URL candidates once
+  // so a long run of unmatched "](" cannot repeatedly scan to EOF.
+  if (/\][(:][ \t]*[<\r\n]/.test(slice) || (slice.includes('@') && slice.includes('<'))) return true;
+  for (const [candidate] of slice.matchAll(/(?:\][(:][ \t]*|<[a-z][\w+.-]*:|https?:\/\/|www\.)[^\s<>]*/gi)) {
+    if (/[$\\]/.test(candidate)) return true;
+  }
+  return false;
+}
+const destinations = new Set(['resourceDestination', 'definitionDestination', 'autolink', 'literalAutolink']);
+export function destinationRanges(slice: string, cache?: IndentCache): Range[] {
+  if (!possibleDestination(slice)) return [];
+  const syntax = (cache ?? createIndentCache()).definitions ? definitions : plain;
+  const extensions = syntax.freeze().data('micromarkExtensions');
+  const events = parse({ extensions })
+    .document()
+    .write(preprocess()(slice, undefined, true));
+  const ranges: Range[] = [];
+  const bom = Number(slice.startsWith('\uFEFF'));
+  for (const [action, token] of postprocess(events)) {
+    if (action !== 'enter' || !destinations.has(token.type)) continue;
+    const start = token.start.offset + bom;
+    const end = token.end.offset + bom;
+    if (/[$\\]/.test(slice.slice(start, end))) ranges.push({ start, end });
+  }
+  return ranges;
 }
