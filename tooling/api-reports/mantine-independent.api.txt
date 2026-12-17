@@ -29,8 +29,8 @@ export interface MantineCodeBlockLabels extends CodeBlockLabels {
 }
 export declare const defaultMantineCodeBlockLabels: Readonly<MantineCodeBlockLabels>;
 export interface MantineMermaidLabels extends Pick<DiagramLabels, 'renderFailed' | 'tooLarge'> {
-    loadFailed?: string;
-    retry?: string;
+    loadFailed?: string | undefined;
+    retry?: string | undefined;
     errorTitle: string;
     render: string;
     renderTooltip: string;
@@ -45,7 +45,7 @@ export interface MantineMermaidLabels extends Pick<DiagramLabels, 'renderFailed'
     expand: string;
     collapse: string;
 }
-export declare const defaultMantineMermaidLabels: Readonly<Required<MantineMermaidLabels>>;
+export declare const defaultMantineMermaidLabels: Readonly<MantineMermaidLabels & Pick<DiagramLabels, 'loadFailed' | 'retry'>>;
 export type ResolvedMantineCodeBlockOptions = {
     defaultExpanded: boolean;
     autoDetectUnknownLanguage: boolean;

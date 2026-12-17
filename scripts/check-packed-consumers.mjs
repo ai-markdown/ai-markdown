@@ -288,6 +288,7 @@ const INPUT_TYPES = [
     '@ai-markdown/react',
     'AIMarkdownProps',
     'AIMarkdownDocumentsProps',
+    ...(!releaseTag ? ['AIMarkdownAccessibilityLabels'] : []),
     'UseSmoothStreamOptions',
     'UseDocumentSmoothStreamOptions',
     'AIMarkdownStreamingCursorProps',
@@ -302,11 +303,17 @@ const INPUT_TYPES = [
     'CodeHighlightToken',
     'CodeBlockOptions',
   ],
-  ['@ai-markdown/react-mantine', 'MantineAIMarkdownProps', 'MantineBehaviorProps'],
+  [
+    '@ai-markdown/react-mantine',
+    'MantineAIMarkdownProps',
+    'MantineBehaviorProps',
+    ...(!releaseTag ? ['MantineMermaidLabels'] : []),
+  ],
   [
     '@ai-markdown/vue',
     'AIMarkdownProps',
     'AIMarkdownDocumentsProps',
+    ...(!releaseTag ? ['AIMarkdownAccessibilityLabels'] : []),
     ...(checkAdapterContract
       ? ['UseSmoothStreamOptions', 'UseDocumentSmoothStreamOptions']
       : ['SmoothStreamInput', 'DocumentSmoothStreamInput']),
@@ -371,6 +378,13 @@ void [previewOptions, mantineOptions, advanceOptions, freezeOptions, referenceIn
 const policy = resolveCodeBlockPolicy();
 const formatJson: boolean = policy.formatJson;
 const interval: number = policy.highlightIntervalMs;
+${
+  !releaseTag
+    ? `import { defaultMantineMermaidLabels } from '@ai-markdown/react-mantine';
+const statusLabels: string[] = [defaultMantineMermaidLabels.retry, defaultMantineMermaidLabels.loadFailed];
+void statusLabels;`
+    : ''
+}
 declare const resolvedOptions: ResolvedMantineCodeBlockOptions;
 const expanded: boolean = resolvedOptions.defaultExpanded;
 const policyRecord: Record<string, unknown> = policy;

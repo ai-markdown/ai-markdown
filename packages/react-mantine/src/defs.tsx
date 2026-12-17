@@ -111,8 +111,8 @@ export const defaultMantineCodeBlockLabels: Readonly<MantineCodeBlockLabels> = O
 /** Text of the Mantine Mermaid block. A tooltip and the accessible name of its button are separate entries. */
 export interface MantineMermaidLabels extends Pick<DiagramLabels, 'renderFailed' | 'tooLarge'> {
   /** Optional additions preserve existing complete label objects. */
-  loadFailed?: string;
-  retry?: string;
+  loadFailed?: string | undefined;
+  retry?: string | undefined;
   /** Tab title of the source shown with an error. */
   errorTitle: string;
   render: string;
@@ -129,25 +129,26 @@ export interface MantineMermaidLabels extends Pick<DiagramLabels, 'renderFailed'
   expand: string;
   collapse: string;
 }
-export const defaultMantineMermaidLabels: Readonly<Required<MantineMermaidLabels>> = Object.freeze({
-  loadFailed: defaultDiagramLabels.loadFailed,
-  retry: defaultDiagramLabels.retry,
-  renderFailed: defaultDiagramLabels.renderFailed,
-  tooLarge: defaultDiagramLabels.tooLarge,
-  errorTitle: 'Mermaid Render Error',
-  render: 'Render Mermaid diagram',
-  renderTooltip: 'Render Mermaid',
-  openInNewWindow: 'Open Mermaid diagram in a new window',
-  openInNewWindowTooltip: 'Open in new window',
-  showCode: 'Show Mermaid code',
-  showCodeTooltip: 'Show Mermaid Code',
-  copy: 'Copy Mermaid code',
-  copied: 'Mermaid code copied',
-  copyTooltip: 'Copy',
-  copiedTooltip: 'Copied',
-  expand: 'Expand code',
-  collapse: 'Collapse code',
-});
+export const defaultMantineMermaidLabels: Readonly<MantineMermaidLabels & Pick<DiagramLabels, 'loadFailed' | 'retry'>> =
+  Object.freeze({
+    loadFailed: defaultDiagramLabels.loadFailed,
+    retry: defaultDiagramLabels.retry,
+    renderFailed: defaultDiagramLabels.renderFailed,
+    tooLarge: defaultDiagramLabels.tooLarge,
+    errorTitle: 'Mermaid Render Error',
+    render: 'Render Mermaid diagram',
+    renderTooltip: 'Render Mermaid',
+    openInNewWindow: 'Open Mermaid diagram in a new window',
+    openInNewWindowTooltip: 'Open in new window',
+    showCode: 'Show Mermaid code',
+    showCodeTooltip: 'Show Mermaid Code',
+    copy: 'Copy Mermaid code',
+    copied: 'Mermaid code copied',
+    copyTooltip: 'Copy',
+    copiedTooltip: 'Copied',
+    expand: 'Expand code',
+    collapse: 'Collapse code',
+  });
 
 /** {@link MantineCodeBlockOptions} with every default applied; the label overrides stay as given. */
 export type ResolvedMantineCodeBlockOptions = {
