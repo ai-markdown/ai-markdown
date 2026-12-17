@@ -111,7 +111,9 @@ export function useMarkdownChunk(input: () => ChunkInput, active = shallowRef(fa
   };
   const pipeline = createPipelineSession();
   const publisher = createContributionSession();
-  const scanner = createDefLabelScanner({ math: true });
+  const selectedPlugins = computed(() => input().enginePlugins);
+  const definitionList = computed(() => selectedPlugins.value.some((plugin) => plugin.name === 'definitionList'));
+  const scanner = computed(() => createDefLabelScanner({ math: true, definitionList: definitionList.value }));
   const provenance = createProvenance();
   // The registry keys allocations by this string and uses it as the Symbol
   // description. It only has to be unique per instance within one app, and
@@ -128,16 +130,13 @@ export function useMarkdownChunk(input: () => ChunkInput, active = shallowRef(fa
   // get one shared empty result so nothing downstream churns on it. The
   // scanner stays convergent on non-append input, so a chunk that acquires a
   // registry later starts from a full scan of the content it has then.
-  const ownLabels = computed(() => (input().registry ? scanner.scan(input().content) : EMPTY_DEF_LABELS));
-  const selectedPlugins = computed(() => input().enginePlugins);
+  const ownLabels = computed(() => (input().registry ? scanner.value.scan(input().content) : EMPTY_DEF_LABELS));
   const selectedSchema = computed(() => input().sanitizeSchema);
   const prefix = computed(() => input().clobberPrefix);
   const stablePlugins = computed(() => ({
     remarkPlugins: buildCoreRemarkPlugins(selectedPlugins.value),
     rehypePlugins: buildCoreRehypePlugins(selectedSchema.value ?? sanitizeSchema, prefix.value, { provenance }),
-    remarkRehypeOptions: buildCoreRemarkRehypeOptions(
-      selectedPlugins.value.some((plugin) => plugin.name === 'definitionList')
-    ),
+    remarkRehypeOptions: buildCoreRemarkRehypeOptions(definitionList.value),
   }));
   // Depends on the registry counter so a newly published label is seen;
   // returns the previous object when the derived sets are equal, which is
@@ -171,7 +170,7 @@ export function useMarkdownChunk(input: () => ChunkInput, active = shallowRef(fa
       documentId: current.documentId,
       provenance,
       incrementalParse: current.incrementalParse,
-      defListEnabled: current.enginePlugins.some((plugin) => plugin.name === 'definitionList'),
+      defListEnabled: definitionList.value,
       // The chain comes from buildCoreRemarkPlugins, which always includes
       // remark-gfm and remark-math, so the scanner may release proven task
       // boxes from the reference taint, including boxes whose paragraph a

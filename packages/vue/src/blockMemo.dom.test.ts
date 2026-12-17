@@ -45,6 +45,34 @@ function mount(render: () => VNodeChild) {
   app.mount(host);
 }
 
+test('only visible marks and winning definitions contribute across chunks', async () => {
+  const body = '| A |\n|---|\n| ok | [^a] |\n\nB[^b] [link][x]';
+  const defs = '[^b]: first\n\n[^b]: second[^a]\n\n[^a]: alpha\n\nTerm\n: [x]: /beta';
+  const enabled = ref(true);
+  mount(() =>
+    h(AIMarkdownDocuments, { preserveOrphanReferences: false }, () => [
+      h(AIMarkdown, { documentId: 'doc', documentIndex: 0, content: body }),
+      h(AIMarkdown, {
+        documentId: 'doc',
+        documentIndex: 1,
+        content: defs,
+        enginePlugins: enabled.value ? undefined : [],
+      }),
+    ])
+  );
+  for (const value of [true, false, true]) {
+    enabled.value = value;
+    await settle();
+    expect(Array.from(host.querySelectorAll('[data-footnote-ref]'), (a) => a.textContent)).toEqual(['1']);
+    expect(host.querySelectorAll('section[data-footnotes] li')).toHaveLength(1);
+    expect(host.querySelector('section li')?.textContent).toContain('first');
+    expect(host.querySelector('a[href="/beta"]')?.textContent).toBe(value ? 'link' : undefined);
+    const back = host.querySelectorAll('[data-footnote-backref]');
+    expect(back).toHaveLength(1);
+    expect(back[0].getAttribute('href')).toBe('#' + host.querySelector('[data-footnote-ref]')?.id);
+  }
+});
+
 test('an append skips a mapped block while its own dependencies and context stay live', async () => {
   const label = ref('first');
   const metadata = ref({ name: 'one' });

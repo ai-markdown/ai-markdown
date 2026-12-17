@@ -15,6 +15,19 @@ function collect(mdast: MdastRoot, phantomFootnoteLabels?: Set<string>): Contrib
 }
 
 describe('extractContributions', () => {
+  test('only rendered table columns contribute references', () => {
+    const out = collect(parseMdast('| A |\n|---|\n| [^b] | [^a] |\n\nB[^b]\n\n[^a]: alpha\n[^b]: beta'));
+    expect(out.filter((c) => c.kind === 'ref').map((c) => c.label)).toEqual(['B', 'B']);
+  });
+
+  test('discarded duplicate bodies cannot contribute marks but retain global definitions', () => {
+    const out = collect(
+      parseMdast('B[^b]\n\n[^b]: first[^c]\n\n[^B]: second[^a]\n\n    [link]: /ok\n\n[^a]: alpha\n[^c]: gamma')
+    );
+    expect(out.filter((c) => c.kind === 'ref').map((c) => c.label)).toEqual(['B', 'C']);
+    expect(out).toContainEqual(expect.objectContaining({ kind: 'linkDef', label: 'LINK', url: '/ok' }));
+  });
+
   test('yields flow-level refs and defs in source order', () => {
     const mdast = parseMdast(`See [^a].\n\n[^a]: body.\n`);
     const out = collect(mdast);

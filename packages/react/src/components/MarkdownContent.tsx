@@ -65,7 +65,7 @@ import { useProvenanceCredential } from './provenance';
 import { deriveTailSignal } from './streamingCursor/tailSignal';
 import type { AIMarkdownCustomComponents, AIMarkdownTypographyComponent } from '../defs';
 import type { AIMarkdownEnginePlugin } from '@ai-markdown/engine';
-import { collectDefLabels, createDefLabelScanner, type DefLabelScanner } from '@ai-markdown/engine';
+import { collectDefLabels, createDefLabelScanner } from '@ai-markdown/engine';
 import { useDocumentRegistry, usePreserveOrphanReferences } from './AIMarkdownDocuments';
 import type { RegistryController } from '@ai-markdown/engine';
 import type { SanitizeSchema } from '@ai-markdown/engine';
@@ -301,12 +301,12 @@ const BlockMemoizedRenderer = memo(
     // parse at every step, with non-append input resetting all cached
     // state — so StrictMode double-invokes and aborted renders can't
     // poison it.
-    const defScannerRef = useRef<DefLabelScanner | null>(null);
-    const ownLabels = useMemo(() => {
-      if (!registry) return EMPTY_DEF_LABELS;
-      const scanner = (defScannerRef.current ??= createDefLabelScanner({ math: true }));
-      return scanner.scan(content ?? '');
-    }, [content, registry]);
+    const coordinated = !!registry;
+    const defScanner = useMemo(
+      () => (coordinated ? createDefLabelScanner({ math: true, definitionList: defListEnabled }) : null),
+      [coordinated, defListEnabled]
+    );
+    const ownLabels = useMemo(() => defScanner?.scan(content ?? '') ?? EMPTY_DEF_LABELS, [content, defScanner]);
 
     // Keep registration passive: a child's layout effect runs before its ancestor's host ref attaches.
     useEffect(() => {
@@ -366,7 +366,7 @@ const BlockMemoizedRenderer = memo(
     const [planBlocks] = useState(createBlockPlanner);
     // Incremental-parse state (previous frame's content + post-transform
     // trees + verified freeze boundary). Render-phase ref mutation, same
-    // pattern as `defScannerRef`/`cacheRef`. Cleared by the G3 flush below
+    // pattern as `cacheRef`. Cleared by the G3 flush below
     // (belt-and-suspenders — the engine's own depsKey gate, which covers
     // MORE inputs than G3's 12 fields, is the primary invalidation).
     const [pipelineSession] = useState(createPipelineSession);
