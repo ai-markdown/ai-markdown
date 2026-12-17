@@ -161,16 +161,22 @@ test('table: the toolbar and the reason an export is refused use the supplied te
 
 test('image: the thumbnail and the preview dialog use the supplied text', async () => {
   const Image = createMarkdownImage({
-    labels: { loading: '图片加载中…', open: (alt) => `预览图片：${alt}`, close: '关闭预览', zoomIn: '放大' },
+    labels: {
+      loading: '图片加载中…',
+      loadFailed: '图片无法加载。',
+      open: (alt) => `预览图片：${alt}`,
+      close: '关闭预览',
+      zoomIn: '放大',
+    },
   });
   const { scope } = await show(
     <AIMarkdown content={'![一只猫](https://example.test/cat.png)'} customComponents={{ img: Image }} />
   );
   expect(scope.querySelector('.aimd-image-feedback')?.textContent).toBe('图片加载中…');
-  // While disabled, the visible feedback supplies the accessible name.
-  expect(scope.querySelector('button.aimd-image-trigger')?.hasAttribute('aria-label')).toBe(false);
+  // The disabled trigger has the same accessible name as its sibling feedback.
+  expect(scope.querySelector('button.aimd-image-trigger')?.getAttribute('aria-label')).toBe('图片加载中…');
   await act(async () => scope.querySelector('img')!.dispatchEvent(new Event('error')));
-  expect(scope.querySelector('button.aimd-image-trigger')?.hasAttribute('aria-label')).toBe(false);
+  expect(scope.querySelector('button.aimd-image-trigger')?.getAttribute('aria-label')).toBe('图片无法加载。 一只猫');
   await act(async () => scope.querySelector('img')!.dispatchEvent(new Event('load')));
   const trigger = scope.querySelector('button.aimd-image-trigger') as HTMLButtonElement;
   expect(trigger.getAttribute('aria-label')).toBe('预览图片：一只猫');

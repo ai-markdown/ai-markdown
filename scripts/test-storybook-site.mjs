@@ -267,7 +267,7 @@ try {
     assert.equal(await page.locator('#storybook-root .aimd-image-trigger').count(), 1);
     // A mounted image component can still hide a broken deployment URL.
     await page.waitForFunction(() => {
-      const image = document.querySelector('#storybook-root .aimd-image-trigger img');
+      const image = document.querySelector('#storybook-root .aimd-image:has(.aimd-image-trigger) img');
       return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
     });
   }

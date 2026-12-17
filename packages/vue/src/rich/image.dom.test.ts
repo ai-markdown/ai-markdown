@@ -205,6 +205,24 @@ describe('preview dialog', () => {
   });
   const dialog = () => document.querySelector('dialog.aimd-image-preview') as HTMLDialogElement | null;
   const shown = () => dialog()?.querySelector('img.aimd-image-preview-img') as HTMLImageElement;
+  test('preview activation preserves the original img and its load listener', async () => {
+    const images: HTMLImageElement[] = [];
+    const original = document.createElement.bind(document);
+    const spy = vi.spyOn(document, 'createElement').mockImplementation((tag, options) => {
+      const element = original(tag, options);
+      if (element instanceof HTMLImageElement) images.push(element);
+      return element;
+    });
+    try {
+      const { scope } = await show(() => markdown(one('one')));
+      expect(scope.querySelector('.aimd-image-trigger:enabled')).not.toBeNull();
+      expect(images).toHaveLength(1);
+      expect(scope.querySelector('img')).toBe(images[0]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   const counter = () => dialog()?.querySelector('.aimd-image-preview-progress')?.textContent ?? null;
   const frames = () =>
     new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))).then(() => nextTick());

@@ -131,6 +131,7 @@ try {
   await page.addStyleTag({
     content: 'html { overflow-y: scroll; } body::after { content: ""; display: block; height: 3000px; }',
   });
+  const thumbnailFor = (button) => button.locator('..').locator('img');
   for (const framework of ['react', 'vue']) {
     console.log(`Checking ${framework} rich components`);
     const root = page.locator(`#${framework}`);
@@ -139,7 +140,7 @@ try {
     check(await root.locator('a .aimd-image-trigger').count(), 0, 'linked images stay links');
     const trigger = root.getByRole('button', { name: 'Preview image: plain' });
     await trigger.focus();
-    const thumbnail = await trigger.locator('img').evaluate((img) => {
+    const thumbnail = await thumbnailFor(trigger).evaluate((img) => {
       const box = img.getBoundingClientRect();
       return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
     });
@@ -286,7 +287,7 @@ try {
     checks++;
     await update('Inline ![plain](/image.svg) image.');
     await trigger.waitFor();
-    await trigger.click();
+    await thumbnailFor(trigger).click();
     await page.locator('.aimd-image-preview[aria-modal="true"]').waitFor();
     await update('Inline ![changed](/image.svg?v=2) image.');
     await page.waitForFunction(() => !document.querySelector('.aimd-image-preview[aria-modal="true"]'));
@@ -334,7 +335,7 @@ try {
       true,
       'loading images cannot open preview'
     );
-    await root.getByRole('button', { name: 'Preview image: first', exact: true }).click();
+    await thumbnailFor(root.getByRole('button', { name: 'Preview image: first', exact: true })).click();
     await page.locator('.aimd-image-preview[aria-modal="true"]').waitFor();
     check(
       await page.locator('.aimd-image-preview-progress').first().textContent(),
@@ -456,7 +457,7 @@ try {
     // Reopening and removing an open owner must not retain transforms, portals,
     // scroll locks, listeners, or stale gallery entries during streaming updates.
     const single = root.getByRole('button', { name: 'Preview image: first', exact: true });
-    await single.click();
+    await thumbnailFor(single).click();
     await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
     await page.waitForFunction(() =>
       document.querySelector('.aimd-image-preview-img')?.style.transform.includes('scale3d(1.5, 1.5, 1)')
@@ -468,7 +469,7 @@ try {
       'none',
       'pointer dismissal does not leave a keyboard focus indicator'
     );
-    await single.click();
+    await thumbnailFor(single).click();
     await page.waitForFunction(
       () =>
         document.querySelector('.aimd-image-preview-img')?.style.transform ===
@@ -480,7 +481,7 @@ try {
     await page.mouse.move(200, 200);
     await page.mouse.up();
     await update('![replacement](/image.svg)');
-    await root.getByRole('button', { name: 'Preview image: replacement', exact: true }).click();
+    await thumbnailFor(root.getByRole('button', { name: 'Preview image: replacement', exact: true })).click();
     await page.locator('.aimd-image-preview-img').waitFor({ state: 'visible' });
     check(
       await page.getByRole('button', { name: 'Next image', exact: true }).count(),
@@ -532,7 +533,7 @@ try {
     await style.evaluate((node) => node.remove());
   }
   const mantineTrigger = page.locator('#mantine').getByRole('button', { name: 'Preview image: mantine' });
-  await mantineTrigger.click();
+  await thumbnailFor(mantineTrigger).click();
   await page.getByRole('dialog', { name: 'mantine', exact: true }).waitFor();
   check(await page.locator('dialog[open]').count(), 1, 'Mantine uses the same native dialog');
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click();

@@ -198,10 +198,18 @@ export function createMarkdownImage({
         if (galleryRef.current === gallery) galleryRef.current = undefined;
       };
     }, [enabled, status, props.src, props.srcSet, props.alt, loadedSource, documentScope]);
+    const openPreview = () => {
+      if (enabled && status === 'ready' && galleryRef.current && image.current)
+        preview.open(galleryRef.current, image.current);
+    };
     const img = (
       <img
         {...props}
         ref={attachImage}
+        onClick={(event) => {
+          props.onClick?.(event);
+          if (!event.isPropagationStopped() && !event.defaultPrevented) openPreview();
+        }}
         style={{ ...props.style, ...(mounted && status !== 'ready' ? { opacity: 0 } : {}) }}
         onLoad={(event) => {
           setStatus('ready');
@@ -214,17 +222,6 @@ export function createMarkdownImage({
         }}
       />
     );
-    const contents = (
-      <>
-        {img}
-        {mounted && status !== 'ready' && feedback(status, labels, props.alt)}
-        {enabled && status === 'ready' && (
-          <span className="aimd-image-cover">
-            <ImageIcon name={multi ? 'gallery' : 'preview'} icons={icons} />
-          </span>
-        )}
-      </>
-    );
     return (
       <>
         <span
@@ -233,21 +230,26 @@ export function createMarkdownImage({
           data-status={mounted ? status : undefined}
           {...IMAGE_HIDES_CURSOR}
         >
-          {enabled ? (
+          {/* Keep the hydrated image in the same slot when preview eligibility changes. */}
+          {img}
+          {mounted && status !== 'ready' && feedback(status, labels, props.alt)}
+          {enabled && (
             <button
               className="aimd-image-trigger"
               type="button"
               ref={trigger}
               disabled={status !== 'ready'}
-              aria-label={mounted && status !== 'ready' ? undefined : labels.open(props.alt ?? '')}
-              onClick={() => {
-                if (galleryRef.current && image.current) preview.open(galleryRef.current, image.current);
-              }}
+              aria-label={
+                status === 'ready' ? labels.open(props.alt ?? '') : imageStatusText(status, labels, props.alt)
+              }
+              onClick={openPreview}
             >
-              {contents}
+              {status === 'ready' && (
+                <span className="aimd-image-cover">
+                  <ImageIcon name={multi ? 'gallery' : 'preview'} icons={icons} />
+                </span>
+              )}
             </button>
-          ) : (
-            contents
           )}
         </span>
         {preview.element}

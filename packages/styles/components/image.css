@@ -32,7 +32,16 @@
   margin: 0;
   max-width: 100%;
 }
+/* Keep the image as the pointer target for native context menus and host
+   listeners. Its sibling button provides keyboard and assistive activation. */
+.aimd-image:has(> .aimd-image-trigger:enabled) > img {
+  cursor: zoom-in;
+}
 .aimd-image-trigger {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  height: 100%;
   display: block;
   width: 100%;
   padding: 0;
@@ -57,8 +66,7 @@
   padding: var(--aimd-spacing-md);
   font-size: var(--aimd-font-size-sm);
 }
-.aimd-image > .aimd-image-feedback,
-.aimd-image-trigger > .aimd-image-feedback {
+.aimd-image > .aimd-image-feedback {
   position: absolute;
   inset: 0;
   flex-direction: column;
@@ -87,7 +95,7 @@
   pointer-events: none;
   transition: opacity 0.25s;
 }
-.aimd-image-trigger:hover .aimd-image-cover,
+.aimd-image:hover .aimd-image-cover,
 .aimd-image-trigger:focus-visible .aimd-image-cover {
   opacity: 1;
 }
