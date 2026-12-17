@@ -44,6 +44,54 @@ function full(content: string) {
 }
 
 describe('framework-neutral pipeline consumer', () => {
+  test.each([true, 'conservative', false] as const)(
+    'virtual definitions cannot become user content (%s)',
+    (incrementalParse) => {
+      const session = createPipelineSession();
+      const targetPhantoms = { missingLinks: new Set(['X']), missingFootnotes: new Set(['N']) };
+      const codeText = (tree: ReturnType<typeof full>['hast']) => {
+        const values: string[] = [];
+        visit(tree, 'element', (node) => {
+          if (node.tagName === 'code') {
+            for (const child of node.children) if (child.type === 'text') values.push(child.value);
+          }
+        });
+        return values;
+      };
+      const frame = (content: string) => session.parse({ ...options, incrementalParse, content, targetPhantoms });
+      for (const marker of ['~~~', '````']) {
+        for (const nl of ['\n', '\r\n', '\r']) {
+          const start = ['See [x]', '', ' ' + marker + 'sh', ' echo hello'].join(nl);
+          for (const content of [
+            start,
+            start + nl,
+            start + nl + ' ' + marker,
+            start + ' again',
+            start + nl + ' ' + marker + nl + 'After',
+          ]) {
+            const { mdast, hast } = frame(content);
+            const code = mdast.children.find((n) => n.type === 'code');
+            const reference = full(content);
+            const original = reference.mdast.children.find((n) => n.type === 'code');
+            expect(original).toBeDefined();
+            expect(code?.value, content).toBe(original?.value);
+            expect(codeText(hast), content).toEqual(codeText(reference.hast));
+            expect(mdast.children[0]).toMatchObject({
+              type: 'paragraph',
+              children: [{ type: 'text' }, { type: 'linkReference', identifier: 'x' }],
+            });
+          }
+        }
+      }
+      // This opener belonged to a list that already ended. A speculative
+      // closer would itself start a new top-level code block.
+      const ended = 'See [x]\n\n- item\n\n  ~~~sh\n  hi\n\ndone';
+      expect(frame(ended).mdast.children.filter((n) => n.type === 'code')).toHaveLength(0);
+      const raw = 'See [x]\n\n<pre>unfinished';
+      expect(frame(raw)).toEqual(full(raw));
+    }
+  );
+
   test('incremental frames match an independent full engine parse, including rewrites', () => {
     const session = createPipelineSession();
     const plan = createBlockPlanner();
