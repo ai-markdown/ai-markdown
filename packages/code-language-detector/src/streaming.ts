@@ -8,14 +8,14 @@ export interface StreamingLanguageDetectorOptions {
    * Once the result reaches this confidence it is locked: appended content is
    * not re-detected (`finalize` still re-detects). Default `0.9`.
    */
-  lockConfidence?: number;
+  lockConfidence?: number | undefined;
   /** Look at the text again only after it has grown by at least this fraction since the last checkpoint. Default `0.5`. */
-  growthRatio?: number;
+  growthRatio?: number | undefined;
   /**
    * Look at the text again only after it has grown by at least this many characters since the last checkpoint,
    * so single tokens never trigger work. Default `80`.
    */
-  minGrowthChars?: number;
+  minGrowthChars?: number | undefined;
   /**
    * A switch to a language in a different family must beat the current
    * confidence by this much, and `finalize` is no exception. When two verdicts
@@ -23,7 +23,7 @@ export interface StreamingLanguageDetectorOptions {
    * evidence contradicts itself, and keeping the current verdict is steadier
    * than switching back and forth. Default `0.1`.
    */
-  familySwitchMargin?: number;
+  familySwitchMargin?: number | undefined;
 }
 
 /** How many trailing characters of the last checked input a tail check compares; see the class comment. */
@@ -36,7 +36,8 @@ const TAIL_CHECK_CHARS = 64;
 const TAIL_CHECK_MIN_GROWTH = 256;
 const TAIL_CHECK_GROWTH_DIVISOR = 32;
 
-const DEFAULTS: Required<StreamingLanguageDetectorOptions> = {
+type ResolvedOptions = Record<keyof StreamingLanguageDetectorOptions, number>;
+const DEFAULTS: ResolvedOptions = {
   lockConfidence: 0.9,
   growthRatio: 0.5,
   minGrowthChars: 80,
@@ -106,7 +107,7 @@ export function hashCode(text: string): string {
  *     geometrically, so their total cost over a stream stays linear.
  */
 export class StreamingLanguageDetector {
-  #options: Required<StreamingLanguageDetectorOptions>;
+  #options: ResolvedOptions;
   #result: LanguageDetectionResult = UNKNOWN;
   /** The text this detector follows: the input of the last checkpoint or `finalize` */
   #text = '';
@@ -116,7 +117,12 @@ export class StreamingLanguageDetector {
   #finalized = false;
 
   constructor(options: StreamingLanguageDetectorOptions = {}) {
-    this.#options = { ...DEFAULTS, ...options };
+    this.#options = {
+      lockConfidence: options.lockConfidence ?? DEFAULTS.lockConfidence,
+      growthRatio: options.growthRatio ?? DEFAULTS.growthRatio,
+      minGrowthChars: options.minGrowthChars ?? DEFAULTS.minGrowthChars,
+      familySwitchMargin: options.familySwitchMargin ?? DEFAULTS.familySwitchMargin,
+    };
   }
 
   /** The current result, without triggering detection */

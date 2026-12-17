@@ -338,3 +338,40 @@ describe('DetectionCache', () => {
     expect(hashCode('ab')).not.toBe(hashCode('abc'));
   });
 });
+
+it('uses the same thresholds for omitted and explicitly undefined options through finalize', () => {
+  const js =
+    'import { a } from "./a";\nexport const fn = async (x) => { const y = await x(); return [1, 2].map((n) => n + y); };\n';
+  const full =
+    js +
+    '\ndef solve(items):\n    for item in items:\n        if item is not None:\n            print(f"{item}")\n    return [x for x in items]\n'.repeat(
+      5
+    );
+  const natural = new StreamingLanguageDetector();
+  const explicit = new StreamingLanguageDetector({
+    growthRatio: undefined,
+    lockConfidence: undefined,
+    minGrowthChars: undefined,
+    familySwitchMargin: undefined,
+  });
+  for (const text of [js, js + ' ', full]) {
+    expect(explicit.update(text)).toEqual(natural.update(text));
+  }
+  expect(explicit.finalize(full)).toEqual(natural.finalize(full));
+  expect(explicit.current.language).toBe('python');
+});
+
+it('keeps Markdown fences opaque across line endings', () => {
+  const lines = [
+    '# Quickstart',
+    '',
+    'Run this sample:',
+    '',
+    '```python',
+    'import os',
+    'def hello():',
+    '    print("Hello")',
+    '```',
+  ];
+  for (const nl of ['\n', '\r\n', '\r']) expect(detector.detectLanguage(lines.join(nl)).language).toBe('markdown');
+});
