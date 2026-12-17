@@ -65,6 +65,7 @@ export const markdownProps = {
     type: Object as PropType<AIMarkdownProps['sanitizeSchema']>,
     default: (): NonNullable<AIMarkdownProps['sanitizeSchema']> => sanitizeSchema,
   },
+  accessibilityLabels: Object as PropType<AIMarkdownProps['accessibilityLabels']>,
   urlTransform: { type: Function as PropType<AIMarkdownProps['urlTransform']>, default: defaultUrlTransform },
   customComponents: { type: Object as PropType<AIMarkdownProps['customComponents']>, default: () => ({}) },
   metadata: Object as PropType<AIMarkdownProps['metadata']>,
@@ -146,6 +147,14 @@ export const AIMarkdown = defineComponent({
       // Snapshot reactive arrays so in-place edits reach the identity-keyed parser.
       return stabilizePlugins(sanitizeEnginePlugins(isReactive(selected) ? [...selected] : selected));
     });
+    const stabilizeLabels = createPropStabilizer<AIMarkdownProps['accessibilityLabels']>(
+      'accessibilityLabels',
+      deepEqual
+    );
+    const labels = computed(() => {
+      const selected = props.accessibilityLabels;
+      return stabilizeLabels(isReactive(selected) ? { ...selected } : selected, selected);
+    });
     const schema = computed(() => stabilizeSchema(props.sanitizeSchema ?? sanitizeSchema));
     const latex = computed(() => createIncrementalLatexPreprocessor({ enginePlugins: plugins.value }));
     const content = computed(() => {
@@ -190,6 +199,7 @@ export const AIMarkdown = defineComponent({
             : false,
         enginePlugins: plugins.value,
         sanitizeSchema: schema.value,
+        accessibilityLabels: labels.value,
       }),
       active
     );
@@ -203,6 +213,7 @@ export const AIMarkdown = defineComponent({
         sym: frame.sym,
         clobberPrefix: frame.clobberPrefix,
         sanitizeSchema: schema.value,
+        accessibilityLabels: labels.value,
         urlTransform: props.urlTransform ?? defaultUrlTransform,
         customComponents: props.customComponents ?? emptyComponents,
         slots,
@@ -212,7 +223,7 @@ export const AIMarkdown = defineComponent({
       // SSR and the first client render intentionally have no registry yet.
       const local =
         scope && explicitId.value && blockMemo.value && !frame.sym
-          ? scopeLocalFootnotes(frame.trees.hast, frame.clobberPrefix, id)
+          ? scopeLocalFootnotes(frame.trees.hast, frame.clobberPrefix, id, labels.value)
           : null;
       const tree =
         frame.registry && frame.sym

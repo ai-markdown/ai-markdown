@@ -86,6 +86,10 @@ Stable id for the _logical markdown document_ this `<AIMarkdown>` is rendering. 
 
 Optional `number`. Sets this chunk’s position in a coordinated document. By default the registry uses connected DOM order at registration, including for remounted rows. For layouts that need an explicit order, set the index on every chunk. See [Cross-chunk coordination](../../reference/react.md#chunks-that-mount-out-of-order-virtualized-lists).
 
+### `accessibilityLabels`
+
+Optional `AIMarkdownAccessibilityLabels`. Set accessible names for the footnote section, references, backlinks and tasks without text. Omitted fields keep their English defaults. See [Documents and references](../documents-and-references.md).
+
 ### `urlTransform`
 
 Type: `UrlTransform | null`. Default: `defaultUrlTransform`.

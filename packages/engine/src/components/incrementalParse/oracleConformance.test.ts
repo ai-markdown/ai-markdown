@@ -606,7 +606,7 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
         // measured lands at 1175-1365 probed documents, and everything
         // below that was still moving.
         //
-        // 8 is an ABSOLUTE, corpus-derived constant — the only one in this
+        // 12% is an ABSOLUTE, corpus-derived constant — the only one in this
         // package. Contrast the engagement floor below: `/2` is a RELATIVE
         // bound that still means the same thing under any corpus, so it
         // never needs re-deriving. This one does, whenever the generators

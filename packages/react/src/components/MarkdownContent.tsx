@@ -40,6 +40,7 @@
  * @module components/MarkdownContent
  */
 
+import type { AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';
 import { Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ComponentProps } from 'react';
 import Markdown, { defaultUrlTransform, type Options as MarkdownOptions } from './markdown';
@@ -122,6 +123,7 @@ const warnedObjects = process.env.NODE_ENV !== 'production' ? new WeakSet<AIMark
 const warnedPrimitives = process.env.NODE_ENV !== 'production' ? new Set<AIMarkdownTypographyComponent>() : null;
 
 interface AIMarkdownContentProps {
+  accessibilityLabels?: AIMarkdownAccessibilityLabels | undefined;
   /** Preprocessed markdown string to render. */
   content: string;
   /** Optional react-markdown component overrides (e.g. custom code block renderer). */
@@ -156,7 +158,10 @@ interface AIMarkdownContentProps {
   enginePlugins: readonly AIMarkdownEnginePlugin[];
 }
 
-interface RendererProps extends Pick<AIMarkdownContentProps, 'documentIndex' | 'getAnchor' | 'typography'> {
+interface RendererProps extends Pick<
+  AIMarkdownContentProps,
+  'documentIndex' | 'getAnchor' | 'typography' | 'accessibilityLabels'
+> {
   content: string;
   usedComponents: AIMarkdownCustomComponents;
   remarkPlugins: RemarkPlugins;
@@ -202,6 +207,7 @@ const BlockMemoizedRenderer = memo(
     rehypePlugins,
     remarkRehypeOptions,
     urlTransform,
+    accessibilityLabels,
     sanitizeSchema: usedSanitizeSchema,
     incrementalParse,
     preserveOrphanReferences,
@@ -545,8 +551,8 @@ const BlockMemoizedRenderer = memo(
 
     const localFooter = registry && registryVersion === REGISTRY_SERVER_VERSION;
     const local = useMemo(
-      () => (localFooter ? scopeLocalFootnotes(pipeline.hast, clobberPrefix, reactId) : null),
-      [localFooter, pipeline.hast, clobberPrefix, reactId]
+      () => (localFooter ? scopeLocalFootnotes(pipeline.hast, clobberPrefix, reactId, accessibilityLabels) : null),
+      [localFooter, pipeline.hast, clobberPrefix, reactId, accessibilityLabels]
     );
 
     // Cut hast into per-block units indexed back to mdast for cache identity,
@@ -664,11 +670,12 @@ const BlockMemoizedRenderer = memo(
     // — no chance of drift between standalone and cross-chunk paths.
     const crossChunkUrlPolicy = useMemo<CrossChunkUrlPolicy>(
       () => ({
+        accessibilityLabels,
         urlTransform: urlTransform || defaultUrlTransform,
         sanitizeSchema: usedSanitizeSchema,
         components: usedComponents,
       }),
-      [urlTransform, usedSanitizeSchema, usedComponents]
+      [accessibilityLabels, urlTransform, usedSanitizeSchema, usedComponents]
     );
 
     // React keys come from buildBlocks:
@@ -695,6 +702,7 @@ const BlockMemoizedRenderer = memo(
               registry={registry}
               thisChunkSym={sym}
               clobberPrefix={clobberPrefix}
+              accessibilityLabels={accessibilityLabels}
               postOptions={postOptions}
               preserveOrphanReferences={effectivePreserveOrphan}
             />
@@ -814,6 +822,7 @@ const AIMarkdownContent = memo(
     typography,
     customComponents,
     urlTransform,
+    accessibilityLabels,
     sanitizeSchema: customSanitizeSchema,
     blockMemo,
     incrementalParse,
@@ -854,13 +863,13 @@ const AIMarkdownContent = memo(
     const remarkPlugins = useMemo<RemarkPlugins>(() => buildCoreRemarkPlugins(enginePlugins), [enginePlugins]);
 
     const rehypePlugins = useMemo<RehypePlugins>(
-      () => buildCoreRehypePlugins(usedSanitizeSchema, clobberPrefix, { provenance }),
-      [clobberPrefix, usedSanitizeSchema, provenance]
+      () => buildCoreRehypePlugins(usedSanitizeSchema, clobberPrefix, { provenance, accessibilityLabels }),
+      [clobberPrefix, usedSanitizeSchema, provenance, accessibilityLabels]
     );
 
     const remarkRehypeOptions = useMemo<RemarkRehypeOptions>(
-      () => buildCoreRemarkRehypeOptions(enableDefinitionList),
-      [enableDefinitionList]
+      () => buildCoreRemarkRehypeOptions(enableDefinitionList, accessibilityLabels),
+      [enableDefinitionList, accessibilityLabels]
     );
 
     const Renderer = blockMemo ? BlockMemoizedRenderer : LegacyRenderer;
@@ -868,6 +877,7 @@ const AIMarkdownContent = memo(
       <Renderer
         content={content}
         documentIndex={documentIndex}
+        accessibilityLabels={accessibilityLabels}
         getAnchor={getAnchor}
         typography={typography}
         usedComponents={usedComponents}

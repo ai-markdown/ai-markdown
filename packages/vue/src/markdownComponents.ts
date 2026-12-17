@@ -1,3 +1,4 @@
+import type { AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';
 import { h, type VNodeChild } from 'vue';
 import type { Element } from 'hast';
 import type { Registry } from '@ai-markdown/engine';
@@ -19,6 +20,7 @@ export const defaultComponents: Readonly<Record<string, (context: MarkdownElemen
 };
 
 interface DocumentRender extends DocumentReferenceOptions {
+  accessibilityLabels?: AIMarkdownAccessibilityLabels | undefined;
   sym: symbol | null;
   registry: Registry | null;
   renderMark: (node: Element) => VNodeChild;
@@ -28,6 +30,7 @@ interface DocumentRender extends DocumentReferenceOptions {
 function footnote(node: Element, _children: VNodeChild[], render: DocumentRender) {
   const { label, localNumber, localOccurrence } = node.properties;
   const mark = buildFootnoteMark({
+    accessibilityLabels: render.accessibilityLabels,
     label: String(label ?? ''),
     localNumber: Number(localNumber),
     localOccurrence: Number(localOccurrence),

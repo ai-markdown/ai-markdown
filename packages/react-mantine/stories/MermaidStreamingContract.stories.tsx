@@ -13,8 +13,8 @@
  *     surfaces the error tab even over a rendered diagram;
  *   - regenerate (streaming rising edge): the previous generation's diagram
  *     or error is cleared and the warm-up shows the incoming source;
- *   - static rule: without streaming, a broken update never clobbers a
- *     rendered diagram.
+ *   - a failed static replacement removes the old diagram and offers a
+ *     retry until valid source renders again.
  */
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -49,7 +49,8 @@ const SCRIPT: Frame[] = [
   { content: INVALID_FINAL, streaming: false }, // 4 stream ends on invalid → error tab
   { content: SEQUENCE, streaming: true }, // 5 regenerate: rising edge resets to source
   { content: SEQUENCE, streaming: false }, // 6 finish → sequence diagram
-  { content: BROKEN_PREFIX, streaming: false }, // 7 static broken update → keep the diagram
+  { content: BROKEN_PREFIX, streaming: false }, // 7 static broken update → error tab
+  { content: VALID, streaming: false }, // 8 corrected source → flowchart
 ];
 
 function MermaidContractHarness() {
@@ -86,10 +87,10 @@ export const StreamingContract: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const next = canvas.getByRole('button', { name: 'next frame' });
-    const svg = () => canvasElement.querySelector('.aimd-mantine-mermaid-code svg');
+    const svg = () => canvasElement.querySelector('.aimd-mantine-mermaid-code .aimd-diagram-viewport > svg');
     const diagramVisible = () => {
       const host = canvasElement.querySelector<HTMLElement>('.aimd-mantine-mermaid-code');
-      return !!host && host.style.display !== 'none' && !!host.querySelector('svg');
+      return !!host && host.style.display !== 'none' && !!svg();
     };
     const errorTab = () =>
       Array.from(canvasElement.querySelectorAll('*')).some((el) => el.textContent === 'Mermaid Render Error');
@@ -145,13 +146,18 @@ export const StreamingContract: Story = {
     await waitFor(() => expect(chartTag()).toBe('sequence'));
     expect(errorTab()).toBe(false);
 
-    // 7 — static (not streaming) broken update: never clobber a rendered
-    // diagram; the last good SVG stays, no error tab.
+    // 7 — a failed static update removes the sequence diagram.
     await userEvent.click(next);
     await stepIs(7);
-    await settle();
-    expect(diagramVisible()).toBe(true);
+    await waitFor(() => expect(errorTab()).toBe(true), { timeout: 15_000 });
+    expect(svg()).toBeNull();
+    expect(canvas.getByRole('button', { name: 'Retry diagram' })).toBeVisible();
+
+    // 8 — correcting the source restores the preview without a new stream.
+    await userEvent.click(next);
+    await stepIs(8);
+    await waitFor(() => expect(diagramVisible()).toBe(true), { timeout: 15_000 });
+    expect(chartTag()).toBe('flowchart-v2');
     expect(errorTab()).toBe(false);
-    expect(svg()).not.toBeNull();
   },
 };

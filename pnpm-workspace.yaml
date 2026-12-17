@@ -62,7 +62,11 @@ overrides:
   # Pin: 0.18.11 was deprecated upstream for accidental breaking changes.
   katex: 0.18.2
   source-map-js@>=1.0.0 <1.2.2: '>=1.2.2 <2'
-  vite@>=8.2.0 <8.2.4: '>=8.2.4 <9'
+  vite@>=8.2.0 <8.3.7: '>=8.3.7 <9'
+  semver@>=7.0.0 <7.8.6: '>=7.8.6 <8'
+  # SVGO and css-select still request 7.x. The fixed parser requires
+  # Node 20.19+, below the workspace's minimum supported Node version.
+  css-what@>=7.0.0 <8.1.0: '>=8.1.0 <9'
   zod@>=4.0.0 <4.6.6: '>=4.6.6 <5'
   # These tooling fixes are only available in the next major. The 11.0.10 floor
   # also covers the 11.x wildcard compile-time regression and escape() fix.

@@ -1057,7 +1057,7 @@ function reportAndAssert(band: string, tokens: readonly string[], maxK: number, 
   //  2. SIGHTED DOCUMENTS — documents where P3 compared at least one node,
   //     against those it probed. This is the `fullyBlindDocs` shape the
   //     oracle leg gates on, and its THRESHOLD DOES NOT TRANSFER: that leg
-  //     requires blindness under 8%, while this corpus is 70-95% blind by
+  //     requires blindness under 12%, while this corpus is 70-95% blind by
   //     construction (95.1% fragment / 90.6% name at the CI default, 76.9%
   //     / 71.3% at the gate) because a two-token document rarely has a
   //     positioned raw node lying wholly below its boundary. Copying 0.08

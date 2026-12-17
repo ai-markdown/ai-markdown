@@ -53,6 +53,19 @@ Markdown 中的引用标记可以出现在其定义文本到达之前。一旦�
 
 服务端渲染以及首轮客户端水合渲染仅使用当前 chunk 本地的内容与本地脚注。共享文档中的每个 chunk 此时有自己的临时脚注 ID，重复标签的引用与回链都指向当前 chunk 内的目标。注册完成后，组件会切换到文档级 ID 和汇总脚注列表。请勿把临时 ID 保存为永久链接。完全由其他 chunk 贡献的定义不会在服务端的 HTML 中预先解析。如果业务上必须在服务端输出完整解析的文档，请将全部源码传入单个渲染器中渲染。
 
+React、Mantine 与 Vue 共用 `accessibilityLabels`。Vue 模板可写成 `:accessibility-labels="labels"`。同一文档的所有分块应传入相同的配置，服务端和客户端也要保持一致。
+
+```ts
+const labels = {
+  footnotes: '脚注',
+  footnote: (n: number) => '脚注 ' + n,
+  footnoteBackref: (n: number, occurrence: number) => '返回脚注 ' + n + ' 的第 ' + occurrence + ' 处引用',
+  task: '任务',
+};
+```
+
+脚注编号和同一脚注的引用次数都从 1 开始。注册后按整份文档重新编号。`task` 只在任务项没有可用文字或图片替代文字时使用，作者指定的名称优先。未配置的字段沿用英文默认值。
+
 <span id="implement-it-in-your-framework"></span>
 
 ## 在具体框架中实现

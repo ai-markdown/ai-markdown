@@ -313,8 +313,8 @@ async function main() {
       // and this suite has already shipped one metric that reported a constant
       // for a day.
       //
-      // `?grow=up` delivers the document backwards, so every chunk prepends
-      // and everything on screen is pushed down. Drift must be large. The
+      // The control grows a spacer above the renderer, displacing the
+      // anchor while keeping its DOM node attached. Drift must be large. The
       // normal direction is asserted to stay small in the same breath, because
       // a tracker that reported huge numbers for everything would also pass
       // the first half.

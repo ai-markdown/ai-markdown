@@ -33,7 +33,7 @@
  * nothing. A note saying "whoever does X must also do Y" is not a guard; it
  * is a hope with a deadline.
  *
- * So the two are now separate:
+ * The tests distinguish three facts.
  *
  *  1. **The direct guard.** `<form>` sets `formPointerMaybeSet`, `</form>`
  *     clears it, and a candidate is refused while it is set. Cost measured
@@ -49,7 +49,7 @@
  *     the form argument, and implied-end-tag modelling can now land without
  *     bringing a form guard in with it.
  *
- *  2. **Not a guard — a schema-drift tripwire.** `form` is absent from the
+ *  3. **Not a guard — a schema-drift tripwire.** `form` is absent from the
  *     sanitize schema's `tagNames`, and the design once cited that as
  *     masking the divergence. The audit FALSIFIED it: adding `form` to the
  *     allowlist changes nothing, and the divergence-class defects appear

@@ -223,14 +223,8 @@ describe('prefix-freeze measurement', () => {
       });
     }
 
-    // `console.table` is intercepted and dropped for a PASSING test in this
-    // package, so these two tables — the entire measured output of this
-    // harness, and the source of the numbers in this directory's README —
-    // have been printing nothing. The real stream is not intercepted.
-    // (The README's run command also still points at `packages/react`, a path
-    // that moved with the engine split; `--disable-console-intercept` there
-    // was one author's local workaround for this same drop, never
-    // generalised. Both are noted rather than changed here.)
+    // Write both README tables directly so Vitest's console interception
+    // cannot hide the measurements on a passing run.
     emit(renderTable('coverage per tier', coverageRows));
     emit(renderTable('full-vs-tail pipeline cost', costRows));
   }, 120_000);

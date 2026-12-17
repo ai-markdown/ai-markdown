@@ -1,5 +1,5 @@
 // Generated from the built public declaration. Review changes before updating.
-import { AdvanceOptions, ChunkData, PipelineOptions, RefRecord, Registry, SanitizeSchema, UrlTransform, isFootnoteSection } from "@ai-markdown/engine";
+import { AIMarkdownAccessibilityLabels, AdvanceOptions, ChunkData, PipelineOptions, RefRecord, Registry, SanitizeSchema, UrlTransform, isFootnoteSection } from "@ai-markdown/engine";
 import { Element, Nodes, Root, RootContent } from "hast";
 import { Root as Root$1 } from "mdast";
 interface BlockInfo {
@@ -113,8 +113,9 @@ type TailSignal = {
     kind: 'invisible-def';
 } | null;
 export declare function deriveTailSignal(mdast: Root$1, contentLength: number): TailSignal;
-export declare function buildAggregateTree(registry: Registry, clobberPrefix: string, preserveOrphanReferences?: boolean): Element | null;
+export declare function buildAggregateTree(registry: Registry, clobberPrefix: string, preserveOrphanReferences?: boolean, labels?: AIMarkdownAccessibilityLabels): Element | null;
 interface FootnoteMarkInput {
+    accessibilityLabels?: AIMarkdownAccessibilityLabels | undefined;
     label: string;
     clobberPrefix: string;
     localNumber?: number | string | undefined;
@@ -124,7 +125,7 @@ interface FootnoteMarkInput {
     suppressLocalId?: boolean | undefined;
 }
 export declare function buildFootnoteMark(input: FootnoteMarkInput): Element | null;
-export declare function scopeLocalFootnotes(tree: Root, clobberPrefix: string, chunkId: string): {
+export declare function scopeLocalFootnotes(tree: Root, clobberPrefix: string, chunkId: string, accessibilityLabels?: AIMarkdownAccessibilityLabels): {
     tree: Root;
     prefix: string;
 };

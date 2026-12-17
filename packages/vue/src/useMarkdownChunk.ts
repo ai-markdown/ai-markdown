@@ -1,3 +1,4 @@
+import type { AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';
 import { computed, getCurrentInstance, onUnmounted, shallowRef, useId, watch, watchPostEffect } from 'vue';
 import { visit } from 'unist-util-visit';
 import {
@@ -37,6 +38,7 @@ export interface ChunkInput {
    * state are keyed by these references. `AIMarkdown` deep-equal
    * stabilizes them at the prop boundary; a direct caller must hold them. */
   enginePlugins: readonly AIMarkdownEnginePlugin[];
+  accessibilityLabels?: AIMarkdownAccessibilityLabels | undefined;
   sanitizeSchema: SanitizeSchema;
 }
 
@@ -132,11 +134,15 @@ export function useMarkdownChunk(input: () => ChunkInput, active = shallowRef(fa
   // registry later starts from a full scan of the content it has then.
   const ownLabels = computed(() => (input().registry ? scanner.value.scan(input().content) : EMPTY_DEF_LABELS));
   const selectedSchema = computed(() => input().sanitizeSchema);
+  const labels = computed(() => input().accessibilityLabels);
   const prefix = computed(() => input().clobberPrefix);
   const stablePlugins = computed(() => ({
     remarkPlugins: buildCoreRemarkPlugins(selectedPlugins.value),
-    rehypePlugins: buildCoreRehypePlugins(selectedSchema.value ?? sanitizeSchema, prefix.value, { provenance }),
-    remarkRehypeOptions: buildCoreRemarkRehypeOptions(definitionList.value),
+    rehypePlugins: buildCoreRehypePlugins(selectedSchema.value ?? sanitizeSchema, prefix.value, {
+      provenance,
+      accessibilityLabels: labels.value,
+    }),
+    remarkRehypeOptions: buildCoreRemarkRehypeOptions(definitionList.value, labels.value),
   }));
   // Depends on the registry counter so a newly published label is seen;
   // returns the previous object when the derived sets are equal, which is
@@ -255,7 +261,7 @@ export function useMarkdownChunk(input: () => ChunkInput, active = shallowRef(fa
     void version.value;
     const frame = prepared.value;
     if (!frame.registry || !frame.sym || frame.registry.chunkOrder.at(-1) !== frame.sym) return null;
-    return buildAggregateTree(frame.registry, frame.clobberPrefix, input().preserveOrphanReferences);
+    return buildAggregateTree(frame.registry, frame.clobberPrefix, input().preserveOrphanReferences, labels.value);
   });
   // Everything render.ts asks the registry while converting this frame's
   // placeholders (footnote number and occurrence, link/image destination),

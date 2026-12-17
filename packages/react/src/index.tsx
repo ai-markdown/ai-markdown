@@ -21,6 +21,7 @@
 
 'use client';
 
+import type { AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';
 import { Fragment, useMemo, memo, type ComponentType } from 'react';
 import type { IncrementalParseMode } from '@ai-markdown/core';
 import AIMarkdownProvider, { AIMarkdownMetadataProvider } from './context';
@@ -207,6 +208,9 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    * the vendored `Markdown` options type admits `null` for the same reason.
    */
   urlTransform?: UrlTransform | null | undefined;
+  /** Override generated footnote names and the fallback for tasks without text.
+   * Use stable formatters and the same labels for all chunks in a document. */
+  accessibilityLabels?: AIMarkdownAccessibilityLabels | undefined;
   /**
    * Override the `rehype-sanitize` schema applied to the rendered output.
    * The library default extends `rehype-sanitize`'s own `defaultSchema`
@@ -346,6 +350,7 @@ interface CoreStabilizedProps {
   sanitizeSchema: SanitizeSchema | undefined;
   customComponents: AIMarkdownCustomComponents | undefined;
   contentPreprocessors: AIMDContentPreprocessor[] | undefined;
+  accessibilityLabels: AIMarkdownAccessibilityLabels | undefined;
   urlTransform: UrlTransform | null | undefined;
   Typography: AIMarkdownTypographyComponent;
   ExtraStyles: AIMarkdownExtraStylesComponent | undefined;
@@ -364,6 +369,7 @@ interface CoreStabilizedProps {
 const CORE_STABILITY_TABLE: AIMarkdownStabilityTable<CoreStabilizedProps> = {
   // Elements are module singletons; per-element === short-circuits the deep compare.
   enginePlugins: AIMarkdownStabilityPolicy.DEEP_EQUAL,
+  accessibilityLabels: AIMarkdownStabilityPolicy.DEEP_EQUAL,
   sanitizeSchema: AIMarkdownStabilityPolicy.DEEP_EQUAL,
   customComponents: AIMarkdownStabilityPolicy.DEEP_EQUAL,
   // Function array — deep-comparing closures is meaningless; contract requires stable refs.
@@ -412,6 +418,7 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
   documentId,
   documentIndex,
   urlTransform,
+  accessibilityLabels,
   sanitizeSchema,
   streamingCursor,
   enginePlugins,
@@ -467,6 +474,7 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
       customComponents: customComponents ?? undefined,
       contentPreprocessors: contentPreprocessors ?? undefined,
       urlTransform,
+      accessibilityLabels,
       Typography: Typography ?? DefaultTypography,
       ExtraStyles: ExtraStyles ?? undefined,
       streamingCursor: streamingCursor ?? undefined,
@@ -525,6 +533,7 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
       <AIMarkdownContent
         content={usedContent}
         customComponents={stable.customComponents}
+        accessibilityLabels={stable.accessibilityLabels}
         urlTransform={stable.urlTransform ?? undefined}
         sanitizeSchema={stable.sanitizeSchema}
         blockMemo={resolvedEngine.blockMemo}
@@ -839,3 +848,5 @@ export type { AIMarkdownDocumentsProps } from './components/AIMarkdownDocuments'
 // (`function helper(r: Registry)`) need these. The Registry shape itself is a
 // public contract: we maintain backwards compat across minor versions.
 export type { Registry, ChunkData, FootnoteDef, LinkDef, RefRecord, RefKind } from '@ai-markdown/engine';
+
+export type { AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';

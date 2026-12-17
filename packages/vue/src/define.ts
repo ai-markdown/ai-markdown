@@ -10,7 +10,12 @@ export type AIMarkdownBehaviorProps = Pick<
 >;
 export type AIMarkdownPipelineProps = Pick<
   AIMarkdownProps,
-  'contentPreprocessors' | 'urlTransform' | 'sanitizeSchema' | 'customComponents' | 'enginePlugins'
+  | 'contentPreprocessors'
+  | 'accessibilityLabels'
+  | 'urlTransform'
+  | 'sanitizeSchema'
+  | 'customComponents'
+  | 'enginePlugins'
 >;
 
 /** Declare a reusable, shallow-frozen theme. Defaults are resolved at render time. */

@@ -1,9 +1,7 @@
 /**
- * Test-first contract for task-list taint release (design: tasklist-design.md).
- * The conservative describe must pass before the optimization exists. The
- * benefit describe is deliberately RED until explicit GFM capability,
- * container ownership and irreversible paragraph settlement are implemented.
- * No skipped/expected-failure tests: these become ordinary release gates.
+ * Task-list taint release requires explicit GFM capability, container
+ * ownership and irreversible paragraph settlement. Exercise both the
+ * conservative fallback and the earlier release when all three hold.
  */
 import { describe, expect, test } from 'vitest';
 import { unified } from 'unified';
@@ -424,7 +422,7 @@ const BENEFITS = [
   ['same-paragraph next-line content', '- [x]\n  done'],
 ] as const;
 
-describe('收益与能力开关 — 实现后才通过（当前预期失败）', () => {
+describe('收益与能力开关', () => {
   for (const { name: grammar, defList } of PROFILES) {
     for (const [endingName, ending] of ENDINGS) {
       test.each(BENEFITS)(

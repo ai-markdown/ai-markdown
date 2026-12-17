@@ -209,6 +209,14 @@ function restOfLineIsBlank(content: string, pos: number): boolean {
   return true;
 }
 
+// Only sentence punctuation may follow a display closer. Never split prose
+// or a third dollar off an inline pair. Keep the punctuation in the output.
+const DISPLAY_PUNCTUATION = /[.,;:!?。，、；：！？…]+[ \t]*(?=\r|\n|$)/y;
+function hasDisplayPunctuation(text: string, pos: number): boolean {
+  DISPLAY_PUNCTUATION.lastIndex = pos;
+  return DISPLAY_PUNCTUATION.test(text);
+}
+
 /** A backtick fence's info string may not contain a backtick — such a line
  *  is a paragraph (possibly holding code spans), not an opener. */
 function lineHasBacktick(content: string, pos: number): boolean {
@@ -357,6 +365,14 @@ function indentView(content: string, preceding: string, afterBlank: boolean) {
       let view = '';
       let last = 0;
       for (const repair of recovery.repairs) {
+        if (repair.edge === 'opening') continue;
+        if (repair.edge === 'punctuation') {
+          DISPLAY_PUNCTUATION.lastIndex = repair.end;
+          const width = DISPLAY_PUNCTUATION.exec(run)![0].length;
+          view += source.slice(last, repair.end) + ' '.repeat(width);
+          last = repair.end + width;
+          continue;
+        }
         let line = repair.end;
         while (line && run[line - 1] !== '\n' && run[line - 1] !== '\r') line--;
         const indent = repair.replacement.match(/ *$/)![0];
@@ -382,6 +398,13 @@ function indentView(content: string, preceding: string, afterBlank: boolean) {
   }
   flush();
   return { text, settled, canIndent };
+}
+
+function destinationView(source: string): string {
+  // Column-zero fences on otherwise empty lines already agree with
+  // Markdown. Only mixed lines and adjacent raw HTML need projection.
+  if (!source.includes('$$') || (!source.includes('</') && !/[^\r\n]\$\$|\$\$[^\r\n]/.test(source))) return source;
+  return indentView(source, '', true).text;
 }
 
 function codeOutsideDisplays(content: string, preceding: string, fences: boolean, cache?: IndentCache) {
@@ -430,7 +453,7 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
     fences || needsIndentScan(content, precedingText.length, cache)
       ? codeOutsideDisplays(content, precedingText, fences, cache)
       : undefined;
-  const literals = destinationRanges(content, precedingText, cache);
+  const literals = destinationRanges(content, precedingText, destinationView, cache);
   if (cache) cache.expensiveRegions = fences || literals.length > 0;
   if (indented) literals.push(...indented);
   return splitRegions(content, literals.length ? literals.sort((a, b) => a.start - b.start) : undefined);
@@ -936,7 +959,11 @@ export function convertLatexDelimiters(
             // remark-math reads text on the opening fence as metadata.
             // Only a line-start multiline display needs its own body line.
             const nl = /\r\n?|\n/.exec(body);
-            if (nl && !restOfLineIsBlank(body, 0) && restOfLineIsBlank(text, e + 2)) {
+            if (
+              nl &&
+              !restOfLineIsBlank(body, 0) &&
+              (restOfLineIsBlank(text, e + 2) || hasDisplayPunctuation(text, e + 2))
+            ) {
               const indent = flowIndent(text, i, flow.runStartsAtLineStart);
               if (indent >= 0) body = nl[0] + ' '.repeat(indent) + body;
             }
@@ -1162,6 +1189,8 @@ interface FenceRepair {
   start: number;
   end: number;
   replacement: string;
+  // An insertion beside a fence does not move the marker itself.
+  edge?: 'opening' | 'punctuation';
 }
 
 interface FenceRecovery {
@@ -1170,6 +1199,12 @@ interface FenceRecovery {
   alternate?: { index: number; marker: number; repair: FenceRepair; adjacent: boolean; comment: boolean };
   /** One alternative scan takes misplaced closers as soon as it sees them. */
   replayFrom?: number;
+}
+
+function commentRepair(text: string, start: number, end: number, open: UnclosedDelimiter): FenceRepair {
+  const body = text.slice(start, end);
+  const percent = /\d/.test(text[start - 1]) ? '\\' + body.trimEnd() : body;
+  return { start, end, replacement: percent + closingLine(text, open) };
 }
 
 // Brackets have an explicit direction. For bare dollars, a continuing
@@ -1204,6 +1239,47 @@ function closingLine(text: string, open: UnclosedDelimiter): string {
 function recordClosingLine(text: string, pos: number, containers: Map<number, ContainerVerdicts>): void {
   while (pos > 0 && text[pos - 1] !== '\r' && text[pos - 1] !== '\n') pos--;
   containers.set(pos, [0, 0, 0]);
+}
+
+function repairDisplayEdges(
+  text: string,
+  open: UnclosedDelimiter,
+  marker: number,
+  indent: number,
+  recovery: FenceRecovery,
+  containers: Map<number, ContainerVerdicts>
+): void {
+  const first = open.start + 2;
+  const end = marker + 2;
+  const punctuation = !restOfLineIsBlank(text, end);
+  if (!punctuation && indent !== -1) {
+    // Preserve the ordinary pairing unless a suffix replay shows a better one.
+    if (open.fallback) rememberPossibleOpener(text, marker, open.fallback, recovery);
+    if (text[first] !== '\\') return;
+  }
+  if (punctuation && !hasDisplayPunctuation(text, end)) return;
+
+  // Only move opener text into the formula when a matching TeX environment
+  // identifies it as body content. Preserve authored metadata and inline pairs.
+  const environment = text[first] === '\\' && /^\\begin\{([a-zA-Z]+\*?)\}/.exec(text.slice(first));
+  if (
+    environment &&
+    text
+      .slice(first, marker)
+      .trimEnd()
+      .endsWith('\\end{' + environment[1] + '}')
+  ) {
+    recovery.repairs.push({ start: first, end: first, replacement: closingLine(text, open), edge: 'opening' });
+  } else if (!restOfLineIsBlank(text, first)) return;
+
+  if (indent === -1) {
+    let start = marker;
+    while (text[start - 1] === ' ' || text[start - 1] === '\t') start--;
+    recovery.repairs.push({ start, end: marker, replacement: closingLine(text, open) });
+    if (open.indent === 0) recordClosingLine(text, marker, containers);
+  }
+  if (punctuation)
+    recovery.repairs.push({ start: end, end, replacement: closingLine(text, open), edge: 'punctuation' });
 }
 
 /** Index of the next unescaped `$$` token on the same line at or after
@@ -1315,24 +1391,7 @@ function findUnclosedDelimiter(
         if (partner === -1) {
           const indent = lineIndentBefore(text, i);
           if (indent <= open.indent + 3) {
-            // Keep the ordinary pairing until we know it leaves an
-            // unmatched fence. Even a convincing second display can be
-            // a real closer followed by prose and a third display.
-            if (recovery && open.fallback && indent !== -1 && restOfLineIsBlank(text, i + 2)) {
-              rememberPossibleOpener(text, i, open.fallback, recovery);
-            }
-            // Preserve multiline inline pairs whose opener has content.
-            if (
-              recovery &&
-              indent === -1 &&
-              restOfLineIsBlank(text, open.start + 2) &&
-              restOfLineIsBlank(text, i + 2)
-            ) {
-              let start = i;
-              while (text[start - 1] === ' ' || text[start - 1] === '\t') start--;
-              recovery.repairs.push({ start, end: i, replacement: closingLine(text, open) });
-              if (open.indent === 0) recordClosingLine(text, i, containers);
-            }
+            if (recovery) repairDisplayEdges(text, open, i, indent, recovery, containers);
             blocks?.push({ start: open.start, end: i + 2, by: 'closer' });
             open = null;
           } else if (recovery && !open.fallback && restOfLineIsBlank(text, i + 2)) {
@@ -1360,8 +1419,7 @@ function findUnclosedDelimiter(
           const explicit = recovery.brackets?.get(marker) === 'close';
           const body = text.slice(comment, marker);
           if (explicit || (!open.fallback && !body.includes('$$'))) {
-            const percent = /\d/.test(text[comment - 1]) ? '\\' + body.trimEnd() : body;
-            open.fallback = { start: comment, end: marker, replacement: percent + closingLine(text, open) };
+            open.fallback = commentRepair(text, comment, marker, open);
           }
         }
       }
@@ -1435,7 +1493,7 @@ function reconsiderFencePairing(
   const tail = findUnclosedDelimiter(text, 'double-only', runStartsAtLineStart, preceding, suffix, replay);
   const first = suffix[0];
   if (first?.by !== 'closer' || tail?.kind === 'flow') return;
-  const corrected = replay.repairs[0]?.end === first.end - 2;
+  const corrected = replay.repairs.some((edit) => edit.end === first.end - 2 && !edit.edge);
   if (!corrected && (pending?.kind !== 'flow' || pending.fallback)) return;
   const body = text.slice(marker + 2, first.end - 2);
   if (!body.trim()) return;
@@ -2610,6 +2668,52 @@ const DEFAULT_FREEZE_ATTEMPT_THRESHOLD = 512;
 // window keeps the last few complete lines out of repeated scans.
 const MARKDOWN_FREEZE_THRESHOLD = 128;
 
+// A series of simple displays ending inside a TeX comment can switch
+// between two readings on every append. A real closer restores the raw
+// text, so neither reading may be frozen. Keep both and let the normal
+// scanner decide from the suffix. The first two peers establish the
+// alternate pairing and the third witnesses its first corrected closer
+// (see reconsiderFencePairing). Beyond that the two scans repeat the same
+// states at each peer. Retain those three witnesses in the scanned suffix.
+//
+// Only compact whole, unindented lines with no Markdown or TeX escapes,
+// percentage literals, or other transforms. Leave this path on any other
+// input, including a real closer followed by prose or a protected region.
+const COMMENT_DISPLAY = /\$\$[ \t]*\r?\n[a-zA-Z0-9][a-zA-Z0-9 +*/=^()-]*%[ \t]*\$\$[ \t]*\r?\n/y;
+
+class TentativeDisplays {
+  private end = 0;
+  private repaired = '';
+  private witnesses: { start: number; repaired: string }[] = [];
+
+  reuse(source: string, enginePlugins?: readonly AIMarkdownEnginePlugin[]): string | undefined {
+    for (;;) {
+      COMMENT_DISPLAY.lastIndex = this.end;
+      const match = COMMENT_DISPLAY.exec(source);
+      if (!match) break;
+      const comment = match[0].indexOf('%');
+      if (/\d/.test(match[0][comment - 1])) return;
+      const close = match[0].lastIndexOf('$$');
+      const edit = commentRepair(match[0], comment, close, { start: 0, kind: 'flow', indent: 0 });
+      const repaired = match[0].slice(0, comment) + edit.replacement + match[0].slice(close);
+      this.witnesses.push({ start: this.end, repaired });
+      if (this.witnesses.length > 3) this.repaired += this.witnesses.shift()!.repaired;
+      this.end = COMMENT_DISPLAY.lastIndex;
+    }
+    const rest = source.slice(this.end);
+    if (
+      rest.length > DEFAULT_FREEZE_ATTEMPT_THRESHOLD ||
+      !/^(?:\$?|\$\$[ \t]*\r?(?:\n[a-zA-Z0-9 +*/=^()-]*(?:%[ \t]*\${0,2}[ \t]*\r?)?)?)$/.test(rest)
+    )
+      return;
+    const first = this.witnesses[0];
+    if (!first?.start) return;
+    const suffix = preprocessLaTeX(source.slice(first.start), { enginePlugins });
+    if (suffix.startsWith(source.slice(first.start, this.end))) return source.slice(0, first.start) + suffix;
+    if (suffix.startsWith(this.witnesses.map((part) => part.repaired).join(''))) return this.repaired + suffix;
+  }
+}
+
 /**
  * Append-aware `preprocessLaTeX`: one instance per streaming lineage (the
  * component holds it like the smooth-stream controller). Byte-identical to
@@ -2647,6 +2751,7 @@ export function createIncrementalLatexPreprocessor(options?: {
   const onAttempt = options?.onAttempt;
   const backoff = options?.backoff ?? true;
   const onDegrade = options?.onDegrade;
+  let tentative: TentativeDisplays | null | undefined;
   let prevSource = '';
   let prevOutput = '';
   let frozenSrcEnd = 0;
@@ -2706,6 +2811,7 @@ export function createIncrementalLatexPreprocessor(options?: {
     // (2) lineage classification and reset.
     const isAppend = source.length > prevSource.length && source.startsWith(prevSource);
     if (!isAppend) {
+      tentative = undefined;
       frozenSrcEnd = 0;
       frozenOut = '';
       frozenHardEnd = 0;
@@ -2806,6 +2912,12 @@ export function createIncrementalLatexPreprocessor(options?: {
       // cost (oracle review, 2026-08-19).
       nextAttemptLen = advanced || !backoff ? 0 : active.length * 2;
       onAttempt?.({ activeLength, frozenBytes });
+    }
+    if (prevSource && tentative !== null && !frozenSrcEnd && active.length > DEFAULT_FREEZE_ATTEMPT_THRESHOLD) {
+      tentative ??= new TentativeDisplays();
+      const reused = tentative.reuse(active, options?.enginePlugins);
+      if (reused !== undefined) return commit(source, reused);
+      tentative = null;
     }
     // Tail pass: transforms only — its `quiescent` is never read, only the
     // first run's B3 flag, so the per-run probes are skipped (they were

@@ -1,4 +1,5 @@
 /** Assemble document footnotes as HAST without framework nodes or DOM access. */
+import { defaultAccessibilityLabels, type AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';
 import type { Element as HastElement, ElementContent as HastElementContent } from 'hast';
 import { footnoteSafeId, lastMeaningfulIdx, type Registry } from '@ai-markdown/engine';
 import { cloneHastForRender } from './cloneHastForRender';
@@ -23,7 +24,12 @@ interface OrderedDef {
  *    href is `#fnref-${id}-${N}` to match `FootnoteSupNumber`'s
  *    suffix-disambiguated id on the inline sup side.
  */
-function buildBackref(href: string, occurrence: number, globalNumber: number): HastElement {
+function buildBackref(
+  href: string,
+  occurrence: number,
+  globalNumber: number,
+  labels?: AIMarkdownAccessibilityLabels
+): HastElement {
   const children: HastElement['children'] = [{ type: 'text', value: '↩' }];
   if (occurrence > 1) {
     children.push({
@@ -33,8 +39,7 @@ function buildBackref(href: string, occurrence: number, globalNumber: number): H
       children: [{ type: 'text', value: String(occurrence) }],
     });
   }
-  const ariaLabel =
-    occurrence === 1 ? `Back to reference ${globalNumber}` : `Back to reference ${globalNumber}-${occurrence}`;
+  const ariaLabel = (labels?.footnoteBackref ?? defaultAccessibilityLabels.footnoteBackref)(globalNumber, occurrence);
   return {
     type: 'element',
     tagName: 'a',
@@ -75,7 +80,8 @@ function nestedTarget(mark: HastElement, hrefPrefix: string): string | undefined
 export function buildAggregateTree(
   registry: Registry,
   clobberPrefix: string,
-  preserveOrphanReferences = false
+  preserveOrphanReferences = false,
+  labels?: AIMarkdownAccessibilityLabels
 ): HastElement | null {
   // Global numbers already encode flow order followed by reachable
   // nested references. Only a canonical body produces visible marks.
@@ -124,7 +130,7 @@ export function buildAggregateTree(
         continue;
       }
       target.occurrences++;
-      children[i] = footnoteMarkElement(target.safeId, clobberPrefix, target.n, target.occurrences);
+      children[i] = footnoteMarkElement(target.safeId, clobberPrefix, target.n, target.occurrences, labels);
     }
   }
   for (const def of ordered) numberNested(def.bodyHast);
@@ -156,7 +162,7 @@ export function buildAggregateTree(
       const appended: HastElementContent[] = [];
       for (let i = 1; i <= occurrences; i++) {
         appended.push({ type: 'text', value: ' ' });
-        appended.push(buildBackref('#' + footnoteReferenceId(clobberPrefix, safeId, i), i, n));
+        appended.push(buildBackref('#' + footnoteReferenceId(clobberPrefix, safeId, i), i, n, labels));
       }
       if (dest) {
         dest.children = [...dest.children, ...appended];
@@ -191,7 +197,7 @@ export function buildAggregateTree(
       dataFootnotes: true,
       // a11y: name the section landmark so screen readers still announce it
       // even though the visible "Footnotes" h2 is omitted in coordinated mode.
-      ariaLabel: 'Footnotes',
+      ariaLabel: labels?.footnotes ?? defaultAccessibilityLabels.footnotes,
     },
     children: [
       // Conventional separator above the footnote list. The default

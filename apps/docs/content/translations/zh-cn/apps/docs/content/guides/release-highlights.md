@@ -6,6 +6,13 @@
 
 验证测试数量属于对应候选版本报告的历史数据，并非针对本次文档修订重新执行的测试。同样，零缺陷的模糊测试（fuzz）或 soak 测试轮次仅能证明其受测输入族与配置下的表现；后续条目将说明在扩展这些输入族时发现的其他缺陷。
 
+<span id="unreleased"></span>
+
+## 尚未发布
+
+- **图表预览**　React、Vue 和 Mantine 在流式追加期间继续保留上次成功的图。流式结束或静态更新时，若新源码无法渲染，组件会移除旧图并显示错误。
+- **自定义图片样式**　React 和 Vue 的富图片组件将缩略图和预览按钮放在同一层级。这样，水合后即使预览开关改变，也能复用原来的图片元素。若自定义 CSS 或 DOM 查询使用了 `.aimd-image-trigger img`，请改用 `.aimd-image > img` 来匹配所有缩略图。若只需匹配带预览按钮的缩略图，请用 `.aimd-image:has(> .aimd-image-trigger) > img`。仅使用内置样式的应用无需修改。
+
 <span id="3110--vue-api-changes-and-streaming-fixes"></span>
 
 ## 3.11.0 — Vue API 变更与流式渲染修复

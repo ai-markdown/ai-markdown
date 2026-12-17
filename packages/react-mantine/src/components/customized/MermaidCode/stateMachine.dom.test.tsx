@@ -193,6 +193,22 @@ describe('same-input skip', () => {
 // mermaid before.
 
 describe('error tab', () => {
+  test('returning from source after a broken static replacement shows the error', async () => {
+    const container = await harness.mount(<MantineAIMarkdown content={fence(BASE)} />, adapter);
+    await settle();
+    expect(diagram(container)).not.toBeNull();
+    await clickByLabel(container, 'Show Mermaid code');
+    await settle();
+    mermaidMock.rejects = () => 'Incomplete edge';
+    await harness.update(<MantineAIMarkdown content={fence('graph TD;\nX-->')} />);
+    await settle();
+    expect(mermaidMock.parses).toEqual([src(BASE)]);
+    await clickByLabel(container, 'Render Mermaid diagram');
+    await settle();
+    expect(errorText(container)).toBe('Incomplete edge');
+    expect(hostHidden(container)).toBe(true);
+  });
+
   test('a static failure shows the message text and keeps the source in the tab', async () => {
     const message = 'Parse error on line 2:\ngraph TD; A-->\n--------------^\nExpecting NODE_STRING';
     mermaidMock.rejects = () => message;

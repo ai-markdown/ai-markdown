@@ -22,7 +22,11 @@ Mermaid is a built-in **code language renderer**, selected by an explicit `merma
 
 React, Vue and Mantine show feedback only for the latest copy request in the current code block. Appending code preserves the feedback for the source captured at click time. Rewriting the code, changing the fence language or switching documents clears the feedback and ignores any outstanding results. In Mantine, the Mermaid preview copies raw source and the source view follows Mantine’s whitespace handling. Switching between them clears the feedback.
 
-While the document streams, a diagram source is usually an incomplete prefix, so a parse failure is not reported: until the first diagram renders, the React and Vue blocks show "Waiting for diagram…" and the Mantine block shows the source; after that, the last diagram that rendered stays up. While the source is appended, attempts are spaced by `mermaidIntervalMs`. When streaming ends, the final source is rendered once more unless the diagram on screen already came from it, and if that fails the block shows mermaid's own error message. If the engine module cannot be downloaded, the component retries three times, 1.5 seconds apart, and then shows "Diagram engine could not load." with a Retry button.
+While `streaming` is `true`, the diagram source may be incomplete. Before the first successful render, React and Vue show "Waiting for diagram…" (customizable with `diagramLabels`) and Mantine shows the source. If an append fails to render, the last successful diagram stays visible. `mermaidIntervalMs` spaces out attempts as the source grows.
+
+When streaming ends, the component checks the final source immediately. It reuses the preview if both the source and appearance match. If the source has changed and rendering fails, an error replaces the previous diagram. The same rule applies to static updates. If only the appearance changes, a failed redraw can keep the preview of the same source.
+
+If the engine module cannot be downloaded, the component retries three times, 1.5 seconds apart, and then shows "Diagram engine could not load." with a Retry button.
 
 ## Vue
 

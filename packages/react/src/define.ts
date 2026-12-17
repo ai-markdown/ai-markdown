@@ -50,7 +50,12 @@ export type AIMarkdownBehaviorProps = Pick<
 /** Engine payloads + engine plugin selection. */
 export type AIMarkdownPipelineProps = Pick<
   AIMarkdownProps,
-  'contentPreprocessors' | 'urlTransform' | 'sanitizeSchema' | 'customComponents' | 'enginePlugins'
+  | 'contentPreprocessors'
+  | 'accessibilityLabels'
+  | 'urlTransform'
+  | 'sanitizeSchema'
+  | 'customComponents'
+  | 'enginePlugins'
 >;
 
 // Deliberately NON-generic signatures: a fresh object literal is checked
