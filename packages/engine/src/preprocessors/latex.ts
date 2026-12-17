@@ -212,9 +212,9 @@ function restOfLineIsBlank(content: string, pos: number): boolean {
 // Only sentence punctuation may follow a display closer. Never split prose
 // or a third dollar off an inline pair. Keep the punctuation in the output.
 const DISPLAY_PUNCTUATION = /[.,;:!?。，、；：！？…]+[ \t]*(?=\r|\n|$)/y;
-function endsDisplayLine(text: string, pos: number): boolean {
+function hasDisplayPunctuation(text: string, pos: number): boolean {
   DISPLAY_PUNCTUATION.lastIndex = pos;
-  return restOfLineIsBlank(text, pos) || DISPLAY_PUNCTUATION.test(text);
+  return DISPLAY_PUNCTUATION.test(text);
 }
 
 /** A backtick fence's info string may not contain a backtick — such a line
@@ -401,7 +401,10 @@ function indentView(content: string, preceding: string, afterBlank: boolean) {
 }
 
 function destinationView(source: string): string {
-  return source.includes('$$') ? indentView(source, '', true).text : source;
+  // Column-zero fences on otherwise empty lines already agree with
+  // Markdown. Only mixed lines and adjacent raw HTML need projection.
+  if (!source.includes('$$') || (!source.includes('</') && !/[^\r\n]\$\$|\$\$[^\r\n]/.test(source))) return source;
+  return indentView(source, '', true).text;
 }
 
 function codeOutsideDisplays(content: string, preceding: string, fences: boolean, cache?: IndentCache) {
@@ -956,7 +959,11 @@ export function convertLatexDelimiters(
             // remark-math reads text on the opening fence as metadata.
             // Only a line-start multiline display needs its own body line.
             const nl = /\r\n?|\n/.exec(body);
-            if (nl && !restOfLineIsBlank(body, 0) && endsDisplayLine(text, e + 2)) {
+            if (
+              nl &&
+              !restOfLineIsBlank(body, 0) &&
+              (restOfLineIsBlank(text, e + 2) || hasDisplayPunctuation(text, e + 2))
+            ) {
               const indent = flowIndent(text, i, flow.runStartsAtLineStart);
               if (indent >= 0) body = nl[0] + ' '.repeat(indent) + body;
             }
@@ -1234,6 +1241,47 @@ function recordClosingLine(text: string, pos: number, containers: Map<number, Co
   containers.set(pos, [0, 0, 0]);
 }
 
+function repairDisplayEdges(
+  text: string,
+  open: UnclosedDelimiter,
+  marker: number,
+  indent: number,
+  recovery: FenceRecovery,
+  containers: Map<number, ContainerVerdicts>
+): void {
+  const first = open.start + 2;
+  const end = marker + 2;
+  const punctuation = !restOfLineIsBlank(text, end);
+  if (!punctuation && indent !== -1) {
+    // Preserve the ordinary pairing unless a suffix replay shows a better one.
+    if (open.fallback) rememberPossibleOpener(text, marker, open.fallback, recovery);
+    if (text[first] !== '\\') return;
+  }
+  if (punctuation && !hasDisplayPunctuation(text, end)) return;
+
+  // Only move opener text into the formula when a matching TeX environment
+  // identifies it as body content. Preserve authored metadata and inline pairs.
+  const environment = text[first] === '\\' && /^\\begin\{([a-zA-Z]+\*?)\}/.exec(text.slice(first));
+  if (
+    environment &&
+    text
+      .slice(first, marker)
+      .trimEnd()
+      .endsWith('\\end{' + environment[1] + '}')
+  ) {
+    recovery.repairs.push({ start: first, end: first, replacement: closingLine(text, open), edge: 'opening' });
+  } else if (!restOfLineIsBlank(text, first)) return;
+
+  if (indent === -1) {
+    let start = marker;
+    while (text[start - 1] === ' ' || text[start - 1] === '\t') start--;
+    recovery.repairs.push({ start, end: marker, replacement: closingLine(text, open) });
+    if (open.indent === 0) recordClosingLine(text, marker, containers);
+  }
+  if (punctuation)
+    recovery.repairs.push({ start: end, end, replacement: closingLine(text, open), edge: 'punctuation' });
+}
+
 /** Index of the next unescaped `$$` token on the same line at or after
  *  `from`, or -1 at a TeX comment or the end of the line. */
 function nextDoubleDollarOnLine(text: string, from: number): number {
@@ -1343,47 +1391,7 @@ function findUnclosedDelimiter(
         if (partner === -1) {
           const indent = lineIndentBefore(text, i);
           if (indent <= open.indent + 3) {
-            // Keep the ordinary pairing until we know it leaves an
-            // unmatched fence. Even a convincing second display can be
-            // a real closer followed by prose and a third display.
-            if (recovery && open.fallback && indent !== -1 && restOfLineIsBlank(text, i + 2)) {
-              rememberPossibleOpener(text, i, open.fallback, recovery);
-            }
-            if (recovery && endsDisplayLine(text, i + 2)) {
-              // Inline multiline pairs and authored flow metadata stay intact.
-              // A matched TeX environment belongs in the body, never metadata.
-              const first = open.start + 2;
-              const environment = /^\\begin\{([a-zA-Z]+\*?)\}/.exec(text.slice(first));
-              const paired =
-                environment &&
-                text
-                  .slice(first, i)
-                  .trimEnd()
-                  .endsWith('\\end{' + environment[1] + '}');
-              if (paired || restOfLineIsBlank(text, first)) {
-                if (paired)
-                  recovery.repairs.push({
-                    start: first,
-                    end: first,
-                    replacement: closingLine(text, open),
-                    edge: 'opening',
-                  });
-                if (indent === -1) {
-                  let start = i;
-                  while (text[start - 1] === ' ' || text[start - 1] === '\t') start--;
-                  recovery.repairs.push({ start, end: i, replacement: closingLine(text, open) });
-                  if (open.indent === 0) recordClosingLine(text, i, containers);
-                }
-                if (!restOfLineIsBlank(text, i + 2)) {
-                  recovery.repairs.push({
-                    start: i + 2,
-                    end: i + 2,
-                    replacement: closingLine(text, open),
-                    edge: 'punctuation',
-                  });
-                }
-              }
-            }
+            if (recovery) repairDisplayEdges(text, open, i, indent, recovery, containers);
             blocks?.push({ start: open.start, end: i + 2, by: 'closer' });
             open = null;
           } else if (recovery && !open.fallback && restOfLineIsBlank(text, i + 2)) {
