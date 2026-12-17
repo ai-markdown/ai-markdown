@@ -6,6 +6,11 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+## Unreleased
+
+- **Diagram previews.** React, Vue and Mantine keep the last successful diagram while the source streams. When streaming ends or a static update changes the source, a failed render replaces the old preview with an error.
+- **Custom image styles.** In the React and Vue rich image components, the thumbnail and preview button are now siblings. This keeps the same image element when preview availability changes after hydration. In custom CSS and DOM queries, replace `.aimd-image-trigger img` with `.aimd-image > img` for all thumbnails. To match only thumbnails with a preview button, use `.aimd-image:has(> .aimd-image-trigger) > img`. Applications using only the built-in styles need no changes.
+
 ## 3.11.0 — Vue API changes and streaming fixes
 
 ### 3.11.0
