@@ -185,3 +185,16 @@ test.each([
   expect(stream(next)).toBe(preprocessLaTeX(next));
   expect(meter.bytes).toBeGreaterThan(0);
 });
+
+test('completed links in a single long paragraph do not keep replaying settled lines', () => {
+  const stream = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+  let source = '';
+  meter.bytes = 0;
+  for (let i = 0; i < 100; i++) {
+    source += '[item](/' + i + '?$a=1&$b=2) and $x$.\n';
+    stream(source);
+  }
+  // At most one full line for the cut and one for its quiescence probe.
+  expect(meter.bytes).toBeLessThanOrEqual(2 * source.length);
+  expect(stream(source)).toBe(preprocessLaTeX(source));
+});

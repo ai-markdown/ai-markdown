@@ -2519,6 +2519,11 @@ function findRawSafeCut(active: string, precedingText: string, cache: IndentCach
   const segments = splitByProtectedRegions(active, precedingText, cache);
   let offset = 0;
   let lastCut = -1;
+  // Only an unfinished label/resource can acquire a destination on
+  // a later line. A simple pair with both delimiters on this line is
+  // settled. Keep escapes, nesting, tags and code spans conservative.
+  // Inspect raw bytes because a protected URL splits the text segment.
+  const settledLink = /\[[^\\[\]`<>\r\n]*\]\([^\\[\]()`<>\r\n]*\)/y;
   let paragraphHazard = false;
   let latentLt = false;
   let blockTagEnd = -1;
@@ -2576,8 +2581,11 @@ function findRawSafeCut(active: string, precedingText: string, cache: IndentCach
       }
       for (let i = lineStart; i < lineEnd; i++) {
         const ch = text[i];
-        if (ch === '`' || ch === '[') paragraphHazard = true;
-        else if (ch === '>') latentLt = false;
+        if (ch === '`') paragraphHazard = true;
+        else if (ch === '[' && !paragraphHazard) {
+          settledLink.lastIndex = offset + i;
+          paragraphHazard = !settledLink.test(active);
+        } else if (ch === '>') latentLt = false;
         else if (ch === '<') {
           const next = text[i + 1];
           if (next !== undefined && (next === '/' || /[A-Za-z]/.test(next))) latentLt = true;

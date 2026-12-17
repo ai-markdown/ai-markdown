@@ -59,6 +59,8 @@ test.each([
   '[items][p]\n\n[p]: ' + query,
   '[items][p]\n\n[p]:\n  <' + query + '>',
   '[x](\n  /$a/$b\n)',
+  '[wrapped\nlabel](/$a/$b)',
+  '[done](/$a/$b) then [another](\n  /$x/$y\n)',
   '[x](/$x/a(b)/$z "title")',
 ])('math leaves link destinations intact: %j', (body) => {
   verify('Before $q$.\n\n' + body + '\n\nAfter $z$.', 'Before $$q$$.\n\n' + body + '\n\nAfter $$z$$.');
