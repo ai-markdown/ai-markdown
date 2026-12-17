@@ -1440,6 +1440,19 @@ describe('splice equivalence — cross-chunk phantom suffixes', () => {
     expect(stats.incrementalFrames).toBeGreaterThan(0);
   });
 
+  // Fuzz seed 2026123801. Each piece of the enclosing link keeps the
+  // original source range, shifted by the settled prefix exactly once.
+  test.each([
+    '[before [^B7] after](/go)',
+    '[before **left [^B7] right** after](/go)',
+    '<svg><div></div><a/></svg>\n\ntext [^B7]',
+  ])('split link positions agree with a full parse for %s', (tail) => {
+    const doc = 'lead\n\n' + tail;
+    const frames = [doc.slice(0, -1), doc].map((content) => ({ content, footnotes: ['B7'], links: [] }));
+    const options = buildCrossChunkAdvanceOptions(new Set(['B7']), new Set());
+    expect(runCrossChunk('split-link', frames, () => options).results).toEqual([false, true]);
+  });
+
   test('a frame ending inside an open fence still registers the phantom defs (core-render-01)', () => {
     // Content references chunk A's [SPEC] and [^A1], then streams a code
     // block. Without the closer the appended suffix lands INSIDE the open

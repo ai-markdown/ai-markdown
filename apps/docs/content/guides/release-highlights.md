@@ -6,10 +6,23 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
-## Unreleased
+## 3.12.0 — Accessible labels and streaming fixes
 
-- **Diagram previews.** React, Vue and Mantine keep the last successful diagram while the source streams. When streaming ends or a static update changes the source, a failed render replaces the old preview with an error.
+### 3.12.0
+
+React, Vue and Mantine now accept `accessibilityLabels` for the footnotes section, reference numbers, backlinks and tasks that lack both text and image alternatives. Omitted fields keep their English defaults. Use the same labels for all chunks, including during server rendering and hydration. See the [examples](https://ai-markdown.github.io/docs/guides/documents-and-references/).
+
+**Rendering updates**
+
+- **Footnotes.** Server-rendered chunks have distinct temporary IDs until registration connects their references to the shared footer. Use document-level IDs for permanent links. Footnote references inside linked text keep their own targets without nested anchors.
+- **Math.** Multiline displays can end with sentence punctuation or share a line with a matching TeX environment delimiter. The preprocessor protects links and code after these formulas and reuses earlier work when a stream contains repeated possible closing delimiters inside TeX comments.
+- **Streaming.** Editing a finished block no longer starts the reveal animation. Late progress from removed chunks no longer advances the active document.
+- **Diagram previews.** React, Vue and Mantine keep the last successful diagram while the source streams. When streaming ends or a static update changes the source, a failed render replaces the old preview with an error. Independent Mermaid runtimes can render concurrently. The component waits up to 30 seconds each for loading and drawing, including queue time in the drawing limit.
 - **Custom image styles.** In the React and Vue rich image components, the thumbnail and preview button are now siblings. This keeps the same image element when preview availability changes after hydration. In custom CSS and DOM queries, replace `.aimd-image-trigger img` with `.aimd-image > img` for all thumbnails. To match only thumbnails with a preview button, use `.aimd-image:has(> .aimd-image-trigger) > img`. Applications using only the built-in styles need no changes.
+
+**Packages**
+
+The six main packages share version `3.12.0`. Core now pulls in `@ai-markdown/code-language-detector@^1.1.4`. The detector handles CR, CRLF and LF consistently and preserves its streaming defaults for explicitly `undefined` options. The highlight and KaTeX plugins remain at `1.0.7` and `1.0.0` respectively.
 
 ## 3.11.0 — Vue API changes and streaming fixes
 

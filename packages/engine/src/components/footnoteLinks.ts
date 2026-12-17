@@ -14,12 +14,12 @@ export function protectFootnoteLinks(tree: Root) {
   visit(tree, 'element', (node) => {
     if (node.tagName !== 'sup') return;
     const link = node.children[0];
-    const offset = node.position?.start.offset;
+    const offset = node.position?.start?.offset;
     if (
       offset !== undefined &&
       link?.type === 'element' &&
       link.tagName === 'a' &&
-      link.position?.start.offset === offset &&
+      link.position?.start?.offset === offset &&
       link.properties.dataFootnoteRef !== undefined
     ) {
       links.set(offset, link);
@@ -33,14 +33,11 @@ export function protectFootnoteLinks(tree: Root) {
     },
     restore(tree: Root) {
       visit(tree, 'element', (node) => {
-        const offset = node.position?.start.offset;
-        if (
-          node.tagName === 'span' &&
-          offset !== undefined &&
-          links.has(offset) &&
-          node.properties.dataFootnoteRef !== undefined
-        )
-          node.tagName = 'a';
+        if (node.tagName !== 'span' || node.properties.dataFootnoteRef === undefined) return;
+        // Before sanitization the raw HTML parser can supply just an end
+        // point. Only a recorded start identifies a generated placeholder.
+        const offset = node.position?.start?.offset;
+        if (offset !== undefined && links.has(offset)) node.tagName = 'a';
       });
     },
   };
@@ -68,13 +65,21 @@ export function separateFootnoteLinks(tree: Root, marks: Set<Element>) {
       let start = 0;
       const flush = (end: number) => {
         if (start === end) return;
-        const properties = { ...link.properties };
+        const part = { ...link, properties: { ...link.properties }, children: children.slice(start, end) };
         if (!first) {
-          delete properties.id;
-          delete properties.name;
+          delete part.properties.id;
+          delete part.properties.name;
+          // The splice rebases each node's points in place. Further
+          // fragments need independent points, including partial ranges
+          // from raw HTML, or each fragment shifts the others again.
+          if (part.position) {
+            part.position = { ...part.position };
+            if (part.position.start) part.position.start = { ...part.position.start };
+            if (part.position.end) part.position.end = { ...part.position.end };
+          }
         }
         first = false;
-        parts.push({ ...link, properties, children: children.slice(start, end) });
+        parts.push(part);
       };
       for (const [i, child] of children.entries()) {
         if (child.type !== 'element' || !(paths.has(child) || marks.has(child))) continue;

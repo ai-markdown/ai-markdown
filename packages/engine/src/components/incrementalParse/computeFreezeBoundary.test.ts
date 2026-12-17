@@ -163,6 +163,30 @@ describe('computeFreezeBoundary — raw HTML blockers', () => {
     expect(computeFreezeBoundary('compare a<td b\nc>\n\n| a |\n| - |\n\nzzz', OFF)).toBe(0);
   });
 
+  test('raw HTML cannot close an element with bytes inside another tag (oracle seed 2026123110)', () => {
+    for (const line of [
+      '<b>compare a<b, closing </b\r\n<iframe>x</iframe>',
+      '<b><b</b>',
+      '<b>x</b,\n>',
+      '<b><br title="</b\n>">',
+    ]) {
+      const doc = 'lead\n\n<div></div>\n' + line + '\n\ntail\n\nzzz';
+      expect(computeFreezeBoundary(doc, OFF), line).toBe(doc.indexOf('<div>'));
+    }
+  });
+
+  test('tag-like text in Markdown and quoted HTML attributes still allows reuse', () => {
+    for (const body of [
+      'compare a<b, c>d',
+      '<https://example.org>',
+      '<div title="a<b, > b"></div>',
+      '<div>\n<br title="</b\n>">\n</div>',
+    ]) {
+      const doc = body + '\n\ntail\n\nzzz';
+      expect(computeFreezeBoundary(doc, OFF), body).toBe(doc.indexOf('zzz'));
+    }
+  });
+
   test('oracle review of 2.4.4: after a line ending inside a tag, the next line up to the first `>` is attribute garbage', () => {
     // parse5's tokenizer is still in `</div` (or `<div`, or `<br`) at the
     // line ending: the `</div>` on the next line completes THAT tag, it
