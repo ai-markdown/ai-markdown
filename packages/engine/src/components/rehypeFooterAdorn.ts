@@ -32,6 +32,7 @@
  */
 import { visit } from 'unist-util-visit';
 import type { Element as HastElement, Root as HastRoot, ElementContent } from 'hast';
+import { separateFootnoteLinks } from './footnoteLinks';
 import { isFootnoteSection } from './hastPredicates';
 
 const FOOTNOTE_LABEL_ID_RE = /(?:^|-)footnote-label$/;
@@ -39,7 +40,7 @@ const FOOTNOTE_LABEL_ID_RE = /(?:^|-)footnote-label$/;
 function isFootnoteLabelH2(node: ElementContent): boolean {
   if (node.type !== 'element') return false;
   const el = node as HastElement;
-  if (el.tagName !== 'h2') return false;
+  if (el.tagName !== 'h2' || el.position) return false;
   const id = el.properties?.id;
   return typeof id === 'string' && FOOTNOTE_LABEL_ID_RE.test(id);
 }
@@ -51,7 +52,9 @@ function isHr(node: ElementContent): boolean {
 
 export default function rehypeFooterAdorn() {
   return (tree: HastRoot) => {
+    const marks = new Set<HastElement>();
     visit(tree, 'element', (el, _, parent) => {
+      if (el.tagName === 'footnote-sup') marks.add(el);
       // mdast-util-to-hast gives the generated <sup> and <a> the same
       // source position. Authored HTML has distinct tag offsets.
       if (
@@ -62,6 +65,7 @@ export default function rehypeFooterAdorn() {
         el.position?.start.offset !== undefined &&
         el.position.start.offset === parent.position?.start.offset
       ) {
+        marks.add(parent);
         const ids = el.properties.ariaDescribedBy;
         const number = el.children[0];
         if (
@@ -81,7 +85,19 @@ export default function rehypeFooterAdorn() {
       // contexts. To keep screen-reader announcement working, set
       // `aria-label="Footnotes"` on the section landmark so assistive tech
       // still names the region.
-      const filtered = el.children.filter((c) => !isFootnoteLabelH2(c)) as ElementContent[];
+      const filtered = el.children.filter((child) => {
+        if (isFootnoteLabelH2(child)) return false;
+        // An unclosed formatting element can be reconstructed around the
+        // generated heading. Keep authored headings and unrelated content.
+        if (child.type === 'element' && child.tagName === 'a') {
+          const kept = child.children.filter((c) => !isFootnoteLabelH2(c));
+          if (kept.length !== child.children.length) {
+            if (!kept.some((c) => c.type !== 'text' || c.value.trim())) return false;
+            child.children = kept;
+          }
+        }
+        return true;
+      }) as ElementContent[];
       // Prepend <hr> as the first child, unless one is already present.
       if (!filtered.some(isHr)) {
         const hr: HastElement = {
@@ -98,5 +114,6 @@ export default function rehypeFooterAdorn() {
         el.properties.ariaLabel = 'Footnotes';
       }
     });
+    if (marks.size) separateFootnoteLinks(tree, marks);
   };
 }

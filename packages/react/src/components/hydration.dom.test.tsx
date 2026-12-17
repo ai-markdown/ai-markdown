@@ -98,9 +98,24 @@ describe('coordinated chunks under Suspense: hydration', () => {
     expect(html).not.toContain('data-footnote-ref');
   });
 
-  test('local footnotes have unique, reversible anchors until coordination takes over', async () => {
-    const content = 'One[^x] two[^x].\n\n[^x]: note';
+  test.each([
+    'One[^x] two[^x].',
+    '[One[^x] more](/url) two[^x].',
+    '<a href="/url">One[^x]</a> two[^x].',
+    '<a href="/url">One[^x] two[^x].',
+    '<a href="/url"><b>One[^x] two[^x].',
+    '[One *bold[^x]* more][ref] two[^x].',
+  ])('local footnotes have unique, reversible anchors until coordination takes over: %s', async (body) => {
+    const content = body + '\n\n[^x]: note\n\n[ref]: /url';
     const assertAnchors = (count: number) => {
+      expect(container.querySelector('a a')).toBeNull();
+      expect(container.querySelector('[id$="footnote-label"]')).toBeNull();
+      expect(container.querySelectorAll('sup > a[data-footnote-ref][aria-label]')).toHaveLength(4);
+      if (body !== 'One[^x] two[^x].') {
+        const linked = Array.from(container.querySelectorAll('p a[href="/url"]'), (node) => node.textContent).join('');
+        expect(linked).toContain('One');
+        if (body.includes('more')) expect(linked).toContain('more');
+      }
       const ids = Array.from(container.querySelectorAll('[id]'), (node) => node.id);
       expect(new Set(ids).size).toBe(ids.length);
       expect(container.querySelectorAll('section[data-footnotes] li')).toHaveLength(count);

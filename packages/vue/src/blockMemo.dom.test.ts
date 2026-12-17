@@ -45,9 +45,24 @@ function mount(render: () => VNodeChild) {
   app.mount(host);
 }
 
-test('local footnotes have unique, reversible anchors until coordination takes over', async () => {
-  const content = 'One[^x] two[^x].\n\n[^x]: note';
+test.each([
+  'One[^x] two[^x].',
+  '[One[^x] more](/url) two[^x].',
+  '<a href="/url">One[^x]</a> two[^x].',
+  '<a href="/url">One[^x] two[^x].',
+  '<a href="/url"><b>One[^x] two[^x].',
+  '[One *bold[^x]* more][ref] two[^x].',
+])('local footnotes have unique, reversible anchors until coordination takes over: %s', async (body) => {
+  const content = body + '\n\n[^x]: note\n\n[ref]: /url';
   const assertAnchors = (count: number) => {
+    expect(host.querySelector('a a')).toBeNull();
+    expect(host.querySelector('[id$="footnote-label"]')).toBeNull();
+    expect(host.querySelectorAll('sup > a[data-footnote-ref][aria-label]')).toHaveLength(4);
+    if (body !== 'One[^x] two[^x].') {
+      const linked = Array.from(host.querySelectorAll('p a[href="/url"]'), (node) => node.textContent).join('');
+      expect(linked).toContain('One');
+      if (body.includes('more')) expect(linked).toContain('more');
+    }
     const ids = Array.from(host.querySelectorAll('[id]'), (node) => node.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(host.querySelectorAll('section[data-footnotes] li')).toHaveLength(count);

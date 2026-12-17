@@ -51,6 +51,49 @@ describe('buildCoreRemarkPlugins — user array order independence', () => {
   });
 });
 
+describe('footnotes inside links in the sanitized tree', () => {
+  function render(source: string) {
+    return transformStage(
+      parseStage({
+        children: source + '\n\n[^x]: note',
+        remarkPlugins: buildCoreRemarkPlugins(defaultEnginePlugins),
+        remarkRehypeOptions: buildCoreRemarkRehypeOptions(true),
+        rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, 'doc-', { provenance: 'test' }),
+      })
+    );
+  }
+
+  test('keeps the original ID only on the first fragment, including across formatting', () => {
+    const tree = render('<a id="orig" href="/url">first<em>test[^x] more</em>after</a>');
+    const ids: unknown[] = [];
+    visit(tree, 'element', (node) => {
+      if (node.properties.href === '/url') ids.push(node.properties.id);
+    });
+    expect(ids).toEqual(['doc-orig', undefined, undefined, undefined]);
+    expect(tree.children[0]).toMatchObject({
+      tagName: 'p',
+      children: [
+        { tagName: 'a' },
+        { tagName: 'em', children: [{ tagName: 'a' }, { tagName: 'sup' }, { tagName: 'a' }] },
+        { tagName: 'a' },
+      ],
+    });
+  });
+
+  test('keeps both destinations when a footnote is the entire link label', () => {
+    expect(render('[**[^x]**](/url)').children[0]).toMatchObject({
+      tagName: 'p',
+      children: [
+        { tagName: 'a', properties: { href: '/url', ariaLabel: '/url' }, children: [] },
+        {
+          tagName: 'strong',
+          children: [{ tagName: 'sup', children: [{ tagName: 'a', properties: { href: '#doc-fn-x' } }] }],
+        },
+      ],
+    });
+  });
+});
+
 describe('streaming images in the sanitized tree', () => {
   const repair = createRemendPreprocessor();
   test.each([

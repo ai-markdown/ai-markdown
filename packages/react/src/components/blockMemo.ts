@@ -194,8 +194,11 @@ export function renderBlocksWithCache(
 
   for (const item of plan) {
     if (item.kind === 'inline') {
+      // HTML repair can wrap the local footer in a positionless formatting
+      // element. Those wrappers bypass the block cache and its strip flag.
+      const el = postOptions.registry && item.el.type === 'element' ? withoutFootnoteSection(item.el) : item.el;
       rendered.push({
-        node: item.el.type === 'text' ? item.el.value : renderHastSubtree(item.el, postOptions),
+        node: el.type === 'text' ? el.value : renderHastSubtree(el, postOptions),
         key: item.key,
       });
       continue;
