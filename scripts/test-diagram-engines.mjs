@@ -36,11 +36,12 @@ try {
       let fallbacks = 0;
       let controller;
       try {
-        const view = await new Promise((resolve) => {
+        const view = await new Promise((resolve, reject) => {
           controller = createDiagramController(
             loader,
-            ({ view }) => {
-              if (view.kind !== 'source') resolve(view);
+            ({ view, loadFailed }) => {
+              if (loadFailed) reject(new Error('Diagram engine failed to load after retries'));
+              else if (view.kind !== 'source') resolve(view);
             },
             () => {
               fallbacks++;
