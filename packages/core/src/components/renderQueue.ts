@@ -1,51 +1,73 @@
 /** One pending task per owner. A task without a scope (the public host API)
  * needs exclusive access, since we cannot know which Mermaid it will use. */
 export function createRenderQueue() {
-  type Job = {
-    scope: object | undefined;
-    run: () => Promise<void>;
-    resolve: () => void;
-    reject: (error: unknown) => void;
-  };
+  type Scope = object | undefined;
+  type Job = { scope: Scope; run: () => Promise<void>; resolve: () => void; reject: (error: unknown) => void };
   const pending = new Map<object, Job>();
-  const running = new Set<object | undefined>();
+  // A host job is a barrier. Assign each earlier owner to its runtime once,
+  // instead of rescanning every blocked diagram on each enqueue and finish.
+  const waiting = new Set<object>();
+  const running = new Map<Scope, Set<object>>();
 
-  async function execute(job: Job) {
-    running.add(job.scope);
-    try {
-      await job.run();
-      job.resolve();
-    } catch (error) {
-      job.reject(error);
-    } finally {
-      running.delete(job.scope);
-      drain();
+  async function execute(scope: Scope, owners: Set<object>) {
+    // Set iteration also visits owners appended while this runtime is busy.
+    for (const owner of owners) {
+      owners.delete(owner);
+      const job = pending.get(owner)!;
+      pending.delete(owner);
+      try {
+        await job.run();
+        job.resolve();
+      } catch (error) {
+        job.reject(error);
+      }
     }
+    running.delete(scope);
+    drain();
   }
 
   function drain() {
     if (running.has(undefined)) return;
-    for (const [owner, job] of pending) {
-      // Do not overtake a waiting host, even with a different runtime.
-      if (!job.scope && running.size) return;
-      if (running.has(job.scope)) continue;
-      pending.delete(owner);
-      void execute(job);
-      if (!job.scope) return;
+    for (const owner of waiting) {
+      const { scope } = pending.get(owner)!;
+      if (!scope && running.size) return;
+      waiting.delete(owner);
+      const owners = running.get(scope);
+      if (owners) owners.add(owner);
+      else {
+        const queue = new Set([owner]);
+        running.set(scope, queue);
+        void execute(scope, queue);
+      }
+      if (!scope) return;
     }
+  }
+
+  function cancel(owner: object) {
+    const job = pending.get(owner);
+    if (!job) return;
+    pending.delete(owner);
+    waiting.delete(owner);
+    running.get(job.scope)?.delete(owner);
+    job.resolve();
+    if (!job.scope) drain();
   }
 
   return {
     enqueue(owner: object, run: () => Promise<void>, scope?: object): Promise<void> {
-      pending.get(owner)?.resolve();
+      const previous = pending.get(owner);
+      // A replacement on the same runtime keeps its place, including its
+      // position relative to a waiting host. A new runtime must queue afresh.
+      if (previous && previous.scope === scope) previous.resolve();
+      else {
+        cancel(owner);
+        waiting.add(owner);
+      }
       const promise = new Promise<void>((resolve, reject) => pending.set(owner, { scope, run, resolve, reject }));
       drain();
       return promise;
     },
-    cancel(owner: object) {
-      pending.get(owner)?.resolve();
-      if (pending.delete(owner)) drain();
-    },
+    cancel,
   };
 }
 
