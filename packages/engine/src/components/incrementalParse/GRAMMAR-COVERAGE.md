@@ -1210,17 +1210,10 @@ that blocker can un-safe them silently.
 
 Ordered by how much they would change the picture.
 
-1. **The seal-release predicate is an enumeration, and enumerations of
-   this kind keep failing.** Blocker 6's release side may only let a line
-   pin the seam if that line emits a top-level hast node, and today it
-   decides that by listing the classes that do not: definition lines and
-   now their continuations (F15), footnote-definition lines, comment-only
-   lines, whole-line closing tags (M6). That list has been wrong three
-   times. The closing design is a DERIVED release — ask whether the line
-   actually contributed a positioned root node — which needs a parse the
-   scanner does not have, so it is a core-upgrade candidate under the
-   owner's "new state describes the domain, not the last failure" rule
-   rather than a fourth entry in the list.
+1. **Seal release (resolved).** `shouldReleaseSeal` in
+   `freezeLineTransition.ts` now derives release from the line and its
+   continuation context. `sealReleaseContainment.test.ts` checks that the
+   derived predicate releases only where the old enumeration allowed it.
 2. **The adoption agency algorithm.** Currently unreachable because
    unbalanced formatting elements block on tag balance — that is an
    accident of another blocker, not a decision, and it is untested as such.

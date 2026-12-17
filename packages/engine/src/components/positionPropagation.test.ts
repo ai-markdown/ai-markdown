@@ -9,8 +9,7 @@
  * strips position, the detection breaks silently.
  *
  * PERMANENT contract pin (not a temporary verification): every plugin in the
- * default chain must preserve top-level `position` — a plugin added to the
- * chain must be added to `runProductionPipeline` below too. Do not delete.
+ * default chain must preserve top-level `position`. Do not delete.
  */
 
 import { describe, expect, test } from 'vitest';
@@ -18,20 +17,15 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
-import remarkBreaks from 'remark-breaks';
-import remarkEmoji from 'remark-emoji';
-import remarkSqueezeParagraphs from 'remark-squeeze-paragraphs';
-import remarkCjkFriendly from 'remark-cjk-friendly/parseOnly';
-import remarkCjkFriendlyGfmStrikethrough from 'remark-cjk-friendly-gfm-strikethrough/parseOnly';
 import remarkRehype from 'remark-rehype';
 import rehypeRaw from '@ai-markdown/rehype-raw';
 import rehypeSanitize from 'rehype-sanitize';
 import { rehypeKatex } from '@ai-markdown/rehype-katex';
 import rehypeUnwrapImages from 'rehype-unwrap-images';
 import rehypeRebaseHashLinks from './rehypeRebaseHashLinks';
-import remarkCjkAutolinkBoundary from './remarkCjkAutolinkBoundary';
-import rehypeFooterAdorn from './rehypeFooterAdorn';
-import { rehypeVerifyEngineTags } from './rehypeVerifyEngineTags';
+import { parseStage, transformStage } from './markdown';
+import { buildCoreRehypePlugins, buildCoreRemarkPlugins, buildCoreRemarkRehypeOptions } from './pluginChain';
+import { defaultEnginePlugins } from '../plugins/catalog';
 import { sanitizeSchema } from './sanitizeSchema';
 import type { Root, Element } from 'hast';
 
@@ -54,43 +48,16 @@ function runFullPipeline(content: string): Root {
   return processor.runSync(file, content) as Root;
 }
 
-/** Runs the EXACT default-on plugin stack from `MarkdownContent.tsx`. The
- *  block-memo cache (`blockMemo.ts:buildBlocks`) keys per-block entries by
- *  `position.start.offset` on top-level hast children — every plugin in the
- *  default stack must therefore preserve top-level positions or the cache
- *  silently produces incorrect output. This test pins the contract so that
- *  any future plugin addition to the always-on stack must be deliberately
- *  checked against this invariant (and added here). */
+// Reuse the shipped builders so a new plugin participates in this contract automatically.
 function runProductionPipeline(content: string): Root {
-  const processor = unified()
-    .use(remarkParse)
-    // --- Core remark plugins (always on; mirror MarkdownContent.tsx) ---
-    .use(remarkGfm)
-    .use(remarkMath, { singleDollarTextMath: false })
-    .use(remarkCjkAutolinkBoundary)
-    .use(remarkBreaks)
-    .use(remarkEmoji)
-    .use(remarkSqueezeParagraphs)
-    .use(remarkCjkFriendly)
-    .use(remarkCjkFriendlyGfmStrikethrough)
-    .use(remarkRehype, {
-      allowDangerousHtml: true,
-      clobberPrefix: '',
+  return transformStage(
+    parseStage({
+      children: content,
+      remarkPlugins: buildCoreRemarkPlugins(defaultEnginePlugins),
+      remarkRehypeOptions: buildCoreRemarkRehypeOptions(false),
+      rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, '', { provenance: 'position-propagation' }),
     })
-    // --- Rehype stack (always on; mirror MarkdownContent.tsx) ---
-    .use(rehypeRaw, { passThrough: [] })
-    // Provenance verifier sits between raw and sanitize in the shipped
-    // chain (`buildCoreRehypePlugins` with a credential). It only unwraps
-    // placeholder elements, so it must never touch top-level positions.
-    .use(rehypeVerifyEngineTags, { provenance: 'position-propagation' })
-    .use(rehypeSanitize, sanitizeSchema)
-    .use(rehypeFooterAdorn)
-    .use(rehypeRebaseHashLinks)
-    .use(rehypeUnwrapImages)
-    .use(rehypeKatex);
-
-  const file = processor.parse(content);
-  return processor.runSync(file, content) as Root;
+  );
 }
 
 describe('hast position metadata preservation through rehype pipeline', () => {
@@ -177,6 +144,16 @@ describe('production-pipeline position preservation (default-on plugin stack)', 
   // metadata, the cache silently produces stale output. The cases below
   // exercise every plugin in the always-on stack against representative
   // content; adding a new always-on plugin must include a matching case here.
+
+  test('task list labeling preserves the list position', () => {
+    const source = '- [x] Ship';
+    const list = runProductionPipeline(source).children[0];
+    expect(list).toMatchObject({
+      tagName: 'ul',
+      position: { start: { offset: 0 }, end: { offset: source.length } },
+    });
+    expect(JSON.stringify(list)).toContain('"ariaLabel":"Ship"');
+  });
 
   test('remarkBreaks soft-break content keeps top-level positions', () => {
     // remarkBreaks turns soft line breaks into <br>. The transformation

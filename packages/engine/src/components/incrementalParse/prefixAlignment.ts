@@ -212,6 +212,23 @@ export function alignPrefixCut(
     sepBuffer = [];
     literalCredit = 0; // merged separators consumed by this gap
     pairIdx = nextIdx;
+    // A raw HTML wrapper can span several mdast children but produce
+    // just one element. Those slots are already inside this element,
+    // not stripped siblings or candidates for a positionless math node.
+    const end = node.position?.end.offset;
+    if (start !== undefined && end !== undefined) {
+      while (pairIdx + 1 < visibles.length) {
+        const span = visibles[pairIdx + 1].position;
+        if (
+          span?.start.offset === undefined ||
+          span.start.offset < start ||
+          span.end.offset === undefined ||
+          span.end.offset > end
+        )
+          break;
+        pairIdx++;
+      }
+    }
     sawContent = true;
   }
 
