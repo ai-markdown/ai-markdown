@@ -431,6 +431,7 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
       ? codeOutsideDisplays(content, precedingText, fences, cache)
       : undefined;
   const literals = destinationRanges(content, cache);
+  if (cache) cache.expensiveRegions = fences || literals.length > 0;
   if (indented) literals.push(...indented);
   return splitRegions(content, literals.length ? literals.sort((a, b) => a.start - b.start) : undefined);
 }
@@ -2493,9 +2494,9 @@ function processSliceDefault(
  *
  * @internal
  */
-export function processSlice(slice: string, options: ProcessSliceOptions): SliceResult {
+export function processSlice(slice: string, options: ProcessSliceOptions, scanned?: Segment[]): SliceResult {
   const precedingText = options.precedingText ?? '';
-  const segments = splitByProtectedRegions(slice, precedingText, options.indentCache);
+  const segments = scanned ?? splitByProtectedRegions(slice, precedingText, options.indentCache);
   if (options.legacy === true) return processSliceLegacy(slice, options.probe, precedingText, segments);
   return processSliceDefault(slice, options.probe, options.mask, precedingText, options.inTable ?? false, segments);
 }
@@ -2515,8 +2516,7 @@ function isBlankRawLine(text: string, from: number, to: number): boolean {
  * the last blank line); the transformed-output quiescence check happens on
  * the candidate slice afterwards.
  */
-function findRawSafeCut(active: string, precedingText: string, cache: IndentCache): number {
-  const segments = splitByProtectedRegions(active, precedingText, cache);
+function findRawSafeCut(active: string, segments: readonly Segment[]): number {
   let offset = 0;
   let lastCut = -1;
   // Only an unfinished label/resource can acquire a destination on
@@ -2606,6 +2606,9 @@ function findRawSafeCut(active: string, precedingText: string, cache: IndentCach
 /** Only attempt a freeze once the unfrozen region exceeds this many chars —
  *  below it the extra pipeline pass costs more than it saves. */
 const DEFAULT_FREEZE_ATTEMPT_THRESHOLD = 512;
+// Destinations and container fences need Markdown tokenizers. A shorter
+// window keeps the last few complete lines out of repeated scans.
+const MARKDOWN_FREEZE_THRESHOLD = 128;
 
 /**
  * Append-aware `preprocessLaTeX`: one instance per streaming lineage (the
@@ -2640,7 +2643,7 @@ export function createIncrementalLatexPreprocessor(options?: {
    *  processing, with the reason. @internal */
   onDegrade?: ((reason: Exclude<DegradedReason, null>) => void) | undefined;
 }): (content: string) => string {
-  const freezeThreshold = options?.freezeThreshold ?? DEFAULT_FREEZE_ATTEMPT_THRESHOLD;
+  const freezeThreshold = options?.freezeThreshold;
   const onAttempt = options?.onAttempt;
   const backoff = options?.backoff ?? true;
   const onDegrade = options?.onDegrade;
@@ -2712,6 +2715,7 @@ export function createIncrementalLatexPreprocessor(options?: {
       lineageDegraded = false;
       prevSource = '';
       delete indentCache.parsed;
+      delete indentCache.expensiveRegions;
       delete indentCache.simple;
       delete indentCache.view;
       presence.reset();
@@ -2745,7 +2749,11 @@ export function createIncrementalLatexPreprocessor(options?: {
     if (mask === null) return degrade(source, 'mask-exhausted');
     // (6) candidate and tail, both with the one mask selected for this call.
     let active = source.slice(frozenSrcEnd);
-    if (active.length > freezeThreshold && active.length >= nextAttemptLen) {
+    // Keep the caller's threshold and failed-attempt backoff authoritative.
+    const threshold =
+      freezeThreshold ?? (indentCache.expensiveRegions ? MARKDOWN_FREEZE_THRESHOLD : DEFAULT_FREEZE_ATTEMPT_THRESHOLD);
+    let scanned: Segment[] | undefined;
+    if (active.length > threshold && active.length >= nextAttemptLen) {
       const activeLength = active.length;
       let advanced = false;
       let frozenBytes = 0;
@@ -2755,19 +2763,28 @@ export function createIncrementalLatexPreprocessor(options?: {
         frozenOut += slice.out;
         frozenSrcEnd += cut;
         active = source.slice(frozenSrcEnd);
+        scanned = undefined;
         advanced = true;
         frozenBytes = cut;
       };
-      const cut = findRawSafeCut(active, source.slice(0, frozenSrcEnd), indentCache);
+      const preceding = source.slice(0, frozenSrcEnd);
+      scanned = splitByProtectedRegions(active, preceding, indentCache);
+      const cut = findRawSafeCut(active, scanned);
       if (cut > 0) {
         const prefix = active.slice(0, cut);
-        const candidate = processSlice(prefix, {
-          probe: true,
-          mask,
-          indentCache,
-          precedingText: source.slice(0, frozenSrcEnd),
-          inTable: frozenTable.inTable,
-        });
+        // Only reuse the split for exactly the same input. A shorter
+        // prefix can give the Markdown grammar different destinations.
+        const candidate = processSlice(
+          prefix,
+          {
+            probe: true,
+            mask,
+            indentCache,
+            precedingText: preceding,
+            inTable: frozenTable.inTable,
+          },
+          cut === active.length ? scanned : undefined
+        );
         if (candidate.degradedReason !== null) {
           // The attempt happened; the instrumentation contract is one
           // callback per attempt whatever its outcome.
@@ -2789,13 +2806,17 @@ export function createIncrementalLatexPreprocessor(options?: {
     // first run's B3 flag, so the per-run probes are skipped (they were
     // ~40% on top of the stateless cost for a document whose freeze never
     // succeeds; the backoff had already removed the other 2×).
-    const tail = processSlice(active, {
-      probe: false,
-      mask,
-      indentCache,
-      precedingText: source.slice(0, frozenSrcEnd),
-      inTable: frozenTable.inTable,
-    });
+    const tail = processSlice(
+      active,
+      {
+        probe: false,
+        mask,
+        indentCache,
+        precedingText: source.slice(0, frozenSrcEnd),
+        inTable: frozenTable.inTable,
+      },
+      scanned
+    );
     if (tail.degradedReason !== null) return degrade(source, tail.degradedReason);
     // B3 seam correction: the original's run-level `trimEnd` reaches back
     // across our cut when the truncated `$$` block's run starts with

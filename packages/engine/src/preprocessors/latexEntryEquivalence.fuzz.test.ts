@@ -71,10 +71,10 @@ const FC_PARAMS = { numRuns: RUNS, seed: SEED } as const;
  *
  * A floor here catches a cell going STRUCTURALLY dead — an option renamed, a
  * threshold no generated document reaches — and is deliberately not a target
- * to track drift against. The thinnest cell is `defaults`, which needs 512
- * active bytes before it attempts anything and so only fires on padded
- * documents: measured 2026-09-03 over 60 seeds x 400 runs, mean 45.5 and min
- * 31 in the soup family, against this floor of 8. Full table in
+ * to track drift against. The thinnest cell is `defaults`, which used a uniform
+ * 512-character threshold when the floors were established. Measured
+ * 2026-09-03 over 60 seeds x 400 runs, mean 45.5 and min 31 in the soup
+ * family, against this floor of 8. Full table in
  * `latexEntryFloor.evidence.ts`.
  */
 const frozeFloor = (): number => Math.max(1, Math.floor(RUNS / 50));

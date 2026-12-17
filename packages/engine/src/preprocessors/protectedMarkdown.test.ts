@@ -68,3 +68,30 @@ test.each([
 test('protects the target independently of a formula inside the label', () => {
   verify('[price $p$](' + query + ')', '[price $$p$$](' + query + ')');
 });
+
+test('expensive regions can settle early without changing an explicit freeze policy', () => {
+  const rows = ['[products](' + query + ') and $x$.\n\n', '- one\n  ~~~sh\n  echo "$x"\n  ~~~\n\nProse $x$.\n\n'];
+  for (const row of rows) {
+    const attempts: number[] = [];
+    const early = createIncrementalLatexPreprocessor({ onAttempt: ({ frozenBytes }) => attempts.push(frozenBytes) });
+    const pinned = createIncrementalLatexPreprocessor({
+      freezeThreshold: 512,
+      onAttempt: () => {
+        throw new Error('overrode the caller threshold');
+      },
+    });
+    const source = row.repeat(5);
+    expect(source.length).toBeLessThan(512);
+    for (let end = 12; end < source.length + 12; end += 12) {
+      const frame = source.slice(0, end);
+      const expected = preprocessLaTeX(frame);
+      expect(early(frame)).toBe(expected);
+      expect(pinned(frame)).toBe(expected);
+    }
+    expect(attempts.some((bytes) => bytes > 0)).toBe(true);
+    attempts.length = 0;
+    const replaced = 'Plain $x$.\n\n'.repeat(20);
+    expect(early(replaced)).toBe(preprocessLaTeX(replaced));
+    expect(attempts).toEqual([]);
+  }
+});

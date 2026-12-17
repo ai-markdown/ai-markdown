@@ -74,6 +74,8 @@ export const containerFence = /[ \t>+*):.-](?:`{3}|~{3})/;
 export interface IndentCache {
   readonly definitions: boolean;
   parsed?: ReturnType<typeof createScanner>;
+  /** Scheduling hint only. A completed cut must pass the same grammar checks. */
+  expensiveRegions?: boolean;
   simple?: { start: number; end: number };
   view?: { frozen: string; slice: string; canIndent: boolean };
 }
