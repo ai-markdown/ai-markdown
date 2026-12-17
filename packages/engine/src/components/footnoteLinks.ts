@@ -14,12 +14,12 @@ export function protectFootnoteLinks(tree: Root) {
   visit(tree, 'element', (node) => {
     if (node.tagName !== 'sup') return;
     const link = node.children[0];
-    const offset = node.position?.start.offset;
+    const offset = node.position?.start?.offset;
     if (
       offset !== undefined &&
       link?.type === 'element' &&
       link.tagName === 'a' &&
-      link.position?.start.offset === offset &&
+      link.position?.start?.offset === offset &&
       link.properties.dataFootnoteRef !== undefined
     ) {
       links.set(offset, link);
@@ -33,14 +33,11 @@ export function protectFootnoteLinks(tree: Root) {
     },
     restore(tree: Root) {
       visit(tree, 'element', (node) => {
-        const offset = node.position?.start.offset;
-        if (
-          node.tagName === 'span' &&
-          offset !== undefined &&
-          links.has(offset) &&
-          node.properties.dataFootnoteRef !== undefined
-        )
-          node.tagName = 'a';
+        if (node.tagName !== 'span' || node.properties.dataFootnoteRef === undefined) return;
+        // Before sanitization the raw HTML parser can supply just an end
+        // point. Only a recorded start identifies a generated placeholder.
+        const offset = node.position?.start?.offset;
+        if (offset !== undefined && links.has(offset)) node.tagName = 'a';
       });
     },
   };

@@ -51,17 +51,27 @@ describe('buildCoreRemarkPlugins — user array order independence', () => {
   });
 });
 
-describe('footnotes inside links in the sanitized tree', () => {
-  function render(source: string) {
+describe('footnote links in the sanitized tree', () => {
+  function render(source: string, body = 'note') {
     return transformStage(
       parseStage({
-        children: source + '\n\n[^x]: note',
+        children: source + '\n\n[^x]: ' + body,
         remarkPlugins: buildCoreRemarkPlugins(defaultEnginePlugins),
         remarkRehypeOptions: buildCoreRemarkRehypeOptions(true),
         rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, 'doc-', { provenance: 'test' }),
       })
     );
   }
+
+  test('keeps the reference and backlink when a footnote body closes a raw HTML block', () => {
+    // parse5 can give the generated section and list an end point without a start.
+    const tree = render('[^x]\n\n<div>', 'note</div>');
+    const targets: unknown[] = [];
+    visit(tree, 'element', (node) => {
+      if (node.tagName === 'a') targets.push(node.properties.href);
+    });
+    expect(targets).toEqual(['#doc-fn-x', '#doc-fnref-x']);
+  });
 
   test('keeps the original ID only on the first fragment, including across formatting', () => {
     const tree = render('<a id="orig" href="/url">first<em>test[^x] more</em>after</a>');
