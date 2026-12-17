@@ -1,3 +1,4 @@
+import { expectLinearGrowth } from '../expectLinearGrowth';
 import { describe, test, expect } from 'vitest';
 import fc from 'fast-check';
 import {
@@ -269,20 +270,18 @@ describe('createDefLabelScanner', () => {
     // closes. The regex probe rescanned from every line start to the end
     // of the region — 1.4 s at 20k lines, 5.7 s at 40k. The single pass
     // stops at the first candidate: no later one can close either.
-    const source = '[a\n'.repeat(40000);
-    const t = performance.now();
-    expect(hasDefLineStart(source)).toBe(false);
-    const scanned = createDefLabelScanner().scan(source);
-    const elapsed = performance.now() - t;
-    expect(elapsed, `40000 lines: ${elapsed.toFixed(1)} ms`).toBeLessThan(300);
-    expect(scanned.footnoteLabels.size).toBe(0);
-    expect(scanned.linkLabels.size).toBe(0);
-    // Labels closed without a colon resume after each `]`; linear as well.
-    const closed = '- [a] b\n'.repeat(40000);
-    const t2 = performance.now();
+    const scan = (source: string) => {
+      const found = hasDefLineStart(source);
+      const scanned = createDefLabelScanner().scan(source);
+      return [found, scanned.footnoteLabels.size, scanned.linkLabels.size];
+    };
+    const open = '[a\n'.repeat(10000);
+    expect(scan(open)).toEqual([false, 0, 0]);
+    expectLinearGrowth('unclosed labels', open, open.repeat(4), scan);
+    // Labels closed without a colon resume after each closing bracket.
+    const closed = '- [a] b\n'.repeat(10000);
     expect(hasDefLineStart(closed)).toBe(false);
-    const elapsed2 = performance.now() - t2;
-    expect(elapsed2, `40000 closed lines: ${elapsed2.toFixed(1)} ms`).toBeLessThan(300);
+    expectLinearGrowth('closed labels', closed, closed.repeat(4), hasDefLineStart);
     // The answer still agrees with the parser (checked at a size the full
     // parse affords).
     const small = '[a\n'.repeat(2000);

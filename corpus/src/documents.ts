@@ -3,10 +3,8 @@
  *
  * The per-domain files hold CASES: a fragment plus what it probes. That shape
  * is right for a test, which wants one construct at a time, and wrong for a
- * benchmark, which wants a document. This file is the join, and it lives in
- * `src` rather than in a script because the benchmark apps import it: a
- * document assembled ad hoc in a runner would drift from the one the tests
- * check.
+ * benchmark, which wants a document. This module assembles the documents that the
+ * emit and validation scripts keep in sync with the individual cases.
  *
  * WRAPPING IS PART OF THE JOIN, NOT AN AFTERTHOUGHT. The generated math layer
  * is bare TeX — `\alpha \quad \beta`, with no delimiters — because that is

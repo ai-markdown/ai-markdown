@@ -3,7 +3,7 @@
  * The corpus gate. Every claim this package makes about coverage is checked
  * here against the tool that would actually render it.
  *
- * Three checks, and each exists because the alternative is a corpus that
+ * Four checks, and each exists because the alternative is a corpus that
  * looks comprehensive and is not:
  *
  *  1. MERMAID PARSES. Every case goes through the installed `mermaid.parse`.

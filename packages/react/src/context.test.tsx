@@ -163,13 +163,8 @@ describe('AIMarkdownProvider ill-formed documentId (issue #32)', () => {
   });
 
   test('an omitted documentId renders warning-free (smoke)', () => {
-    // NOTE (review 2026-08-13): this only asserts the trivially-true
-    // outcome — useId() output cannot contain surrogates, so zero warnings
-    // here does NOT prove the documentIdExplicit gate exists (deleting the
-    // gate keeps this green). The gate and the warnedFor per-id dedup are
-    // an accepted coverage gap: pinning them needs a client-side rerender
-    // (react-dom/client + jsdom), and the repo's test environment is
-    // deliberately node-only. Kept as a smoke test for the fallback path.
+    // Server smoke only. The generated ID cannot contain lone surrogates,
+    // so this case alone cannot exercise the explicit-ID warning gate.
     renderWithProvider(<DocumentIdProbe />);
     expect(surrogateWarnings()).toHaveLength(0);
   });
