@@ -126,6 +126,14 @@ const blocks = planBlocks(trees.mdast, trees.hast, content);
 
 保留前缀规划器仅复用经过身份证明的符合条件的节点。它在原生 HTML 与定义周围保留全量规划，并在规划跟在带有引用的保留块之后的尾部内容时，保留整篇文档的引用上下文。这并不意味着每次追加内容的开销都严格等于追加的字符数量：顶层遍历与引用上下文处理仍然可能会随文档规模发生变化。
 
+<span id="footnotes-before-document-registration"></span>
+
+## 文档注册前的脚注
+
+多个分块共享文档前缀、仍分别渲染本地脚注区时，可调用 `scopeLocalFootnotes(tree, clobberPrefix, chunkId, accessibilityLabels?)`。服务端渲染和首次水合都属于这种情况。每个分块应使用独立且在水合前后保持一致的 ID，同一文档的分块传入相同的可选无障碍文案。
+
+用返回的 `prefix` 渲染返回的 `tree`。该函数会一起调整生成的脚注 ID、引用链接与返回链接。如果没有本地脚注目标，则返回原树和原前缀。保留原树用于注册。文档接管公共脚注区后，公共脚注区使用文档前缀。
+
 <span id="build-and-validation"></span>
 
 ## 构建与验证

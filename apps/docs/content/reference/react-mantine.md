@@ -134,6 +134,8 @@ function StreamingChat({ content, isStreaming }: { content: string; isStreaming:
 
 `MantineAIMarkdownProps<TMetadata>` extends `AIMarkdownProps<TMetadata>` -- every React adapter prop (`enginePlugins`, `blockMemo`, `incrementalParse`, `preserveOrphanReferences`, `streamingCursor`, …) is supported, plus the Mantine-specific `codeBlock` prop. The table below lists the props with a Mantine-specific default override or addition (props not listed here inherit React adapter defaults unchanged — see the [React props reference](../guides/api/react-props.md)).
 
+To localize footnotes and unnamed tasks, pass [`accessibilityLabels`](../guides/documents-and-references.md#accessible-names).
+
 | Prop               | Type                                     | Default                          | Description                                                                                                                                                                                       |
 | ------------------ | ---------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `colorScheme`      | `AIMarkdownColorScheme`                  | Auto-detected                    | Color scheme. When omitted, follows the `MantineProvider`: its `light`/`dark`, or under `auto` the system preference (light on the server).                                                       |

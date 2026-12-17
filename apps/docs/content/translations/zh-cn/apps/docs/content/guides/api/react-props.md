@@ -90,7 +90,7 @@ React 组件映射表，用于替换特定 HTML 元素的渲染实现。组件�
 
 ### `accessibilityLabels`
 
-可选的 `AIMarkdownAccessibilityLabels`。为脚注区、编号、返回链接和没有文字的任务框指定无障碍名称。未设置的字段沿用英文默认值。参见[文档与引用](../documents-and-references.md)。
+可选的 `AIMarkdownAccessibilityLabels`。为脚注区、编号、返回链接和没有文字的任务框指定无障碍名称。未设置的字段沿用英文默认值。参见[文档与引用](../documents-and-references.md#accessible-names)。
 
 ### `urlTransform`
 

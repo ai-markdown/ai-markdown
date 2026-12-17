@@ -33,7 +33,7 @@ Replacing `content` is supported. When a new message also needs a fresh coordina
 ## Choose the framework recipe
 
 - **React:** [end-to-end chat](streaming-chat-example.md), [smooth rendering](smooth-streaming.md), [cursor](streaming-cursor.md).
-- **Vue:** [streaming and composables](vue-streaming.md).
+- **Vue** — [chat over SSE](vue-streaming.md#stream-a-chat-response-over-sse), [smooth rendering](vue-streaming.md#smooth-the-visible-output), [cursor](streaming-cursor.md).
 - **Mantine:** [smooth streaming](../reference/react-mantine.md#smooth-streaming) and [code display cadence](../reference/react-mantine.md#streaming-code-source-display-and-asynchronous-work).
 
 Use a cursor component or slot instead of appending a cursor character to the Markdown source. This keeps the indicator out of parsing, copying and saved content.

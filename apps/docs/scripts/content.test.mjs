@@ -2,30 +2,53 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import ts from 'typescript';
 import { INDEPENDENT, TRAIN } from '../../../scripts/release-packages.mjs';
 import { pages, root, generated, syncContent } from './content.mjs';
 
-test('the translated Vue props table covers the same props with descriptions', () => {
-  const english = 'apps/docs/content/reference/vue.md';
-  const props = (source) => {
-    const table = readFileSync(resolve(root, source), 'utf8').match(/^\|\s*prop\s*\|.*(?:\n\|.*)+/im);
-    assert.ok(table, source);
-    return new Set(
-      table[0]
-        .split('\n')
-        .slice(2)
-        .map((row) => {
-          const cells = row.match(/^\|\s*`(\w+)`\s*\|[^|]+\|\s*\S.*\|$/);
-          assert.ok(cells, source + ' ' + row);
-          return cells[1];
-        })
-    );
-  };
-  const expected = props(english);
-  for (const { source, canonicalSource } of pages()) {
-    if (canonicalSource === english && source !== english) assert.deepEqual(props(source), expected, source);
-  }
-});
+// The public API check validates these snapshots against the packages.
+// Reading them here keeps docs CI independent of renderer builds.
+function declaredProps(adapter) {
+  const file = resolve(root, 'tooling/api-reports', adapter + '.api.txt');
+  const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+  const props = source.statements.find(
+    (node) => ts.isInterfaceDeclaration(node) && node.name.text === 'AIMarkdownProps'
+  );
+  assert.ok(props?.members.length, file);
+  return props.members.map((member) => member.name.getText(source)).sort();
+}
+
+function vueProps(markdown, source) {
+  const table = markdown.match(/^\|\s*prop\s*\|.*(?:\n\|.*)+/im);
+  assert.ok(table, source);
+  return table[0]
+    .split('\n')
+    .slice(2)
+    .map((row) => {
+      const cells = row.match(/^\|\s*`(\w+)`\s*\|[^|]+\|\s*\S.*\|$/);
+      assert.ok(cells, source + ' ' + row);
+      return cells[1];
+    });
+}
+
+for (const [adapter, reference] of [
+  ['react', 'apps/docs/content/guides/api/react-props.md'],
+  ['vue', 'apps/docs/content/reference/vue.md'],
+]) {
+  test(adapter + ' props match the public declarations in every language', () => {
+    const expected = declaredProps(adapter);
+    const entries = pages().filter((page) => (page.canonicalSource ?? page.source) === reference);
+    assert.ok(entries.length, reference);
+    for (const { source } of entries) {
+      const markdown = readFileSync(resolve(root, source), 'utf8');
+      const names =
+        adapter === 'vue'
+          ? vueProps(markdown, source)
+          : Array.from(markdown.matchAll(/^### `(\w+)`$/gm), (match) => match[1]);
+      assert.deepEqual(names.sort(), expected, source);
+    }
+  });
+}
 
 test('public package lists match the release manifest in every language', () => {
   const expected = new Set([...TRAIN, ...INDEPENDENT]);
@@ -101,13 +124,17 @@ test('every published English document has a Chinese source and canonical route'
   }
 });
 
-test('translated quick starts retain the verified framework examples', () => {
-  for (const name of ['react-quick-start', 'vue-quick-start', 'react-mantine-quick-start']) {
+test('translations retain the verified quick starts and Vue chat example', () => {
+  for (const name of ['react-quick-start', 'vue-quick-start', 'react-mantine-quick-start', 'vue-streaming']) {
     const source = `apps/docs/content/guides/${name}.md`;
-    const original = readFileSync(resolve(root, source), 'utf8');
-    const translated = readFileSync(resolve(root, 'apps/docs/content/translations/zh-cn', source), 'utf8');
-    const example = /^```(?:tsx|vue)\n[\s\S]*?^```/m;
-    assert.ok(original.match(example), source);
-    assert.equal(translated.match(example)?.[0], original.match(example)[0], source);
+    const example = (file) => {
+      const markdown = readFileSync(resolve(root, file), 'utf8');
+      const snippets = markdown.match(/^```(?:tsx|vue)\n[\s\S]*?^```/gm);
+      const result =
+        name === 'vue-streaming' ? snippets?.find((snippet) => snippet.includes('readSseData')) : snippets?.[0];
+      assert.ok(result, file);
+      return result;
+    };
+    assert.equal(example('apps/docs/content/translations/zh-cn/' + source), example(source), source);
   }
 });

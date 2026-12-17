@@ -88,7 +88,7 @@ Optional `number`. Sets this chunk’s position in a coordinated document. By de
 
 ### `accessibilityLabels`
 
-Optional `AIMarkdownAccessibilityLabels`. Set accessible names for the footnote section, references, backlinks and tasks without text. Omitted fields keep their English defaults. See [Documents and references](../documents-and-references.md).
+Optional `AIMarkdownAccessibilityLabels`. Set accessible names for the footnote section, references, backlinks and tasks without text. Omitted fields keep their English defaults. See [Documents and references](../documents-and-references.md#accessible-names).
 
 ### `urlTransform`
 

@@ -27,17 +27,14 @@ Mantine 集成包安装了一个默认的 `<pre>` 渲染器（`MantineAIMPreCode
 代码高亮要求在组件树外层包裹 `CodeHighlightAdapterProvider`。这是 Mantine 的官方要求——该适配器将高亮器（下例中的 `highlight.js`，或通过 `createShikiAdapter` 接入的 Shiki）桥接到 Mantine 的代码高亮组件中。
 
 ```tsx
+import type { ReactNode } from 'react';
 import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
 import hljs from 'highlight.js';
 
 const highlightJsAdapter = createHighlightJsAdapter(hljs);
 
-function App() {
-  return (
-    <CodeHighlightAdapterProvider adapter={highlightJsAdapter}>
-      {/* 可在此下方任意位置渲染 MantineAIMarkdown 组件 */}
-    </CodeHighlightAdapterProvider>
-  );
+function CodeProvider({ children }: { children: ReactNode }) {
+  return <CodeHighlightAdapterProvider adapter={highlightJsAdapter}>{children}</CodeHighlightAdapterProvider>;
 }
 ```
 

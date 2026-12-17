@@ -17,32 +17,32 @@ Once the first render works, [Configure rendering](configuration.md) explains wh
 
 ## Streaming
 
-| Task                                                         | Guide                                                         | Applies to  |
-| ------------------------------------------------------------ | ------------------------------------------------------------- | ----------- |
-| Understand accumulated input, completion and cancellation    | [Streaming input](streaming-input.md)                         | All         |
-| Build a chat view that renders tokens as they arrive         | [React streaming chat](streaming-chat-example.md)             | React       |
-| Smooth out bursty token delivery                             | [React smooth streaming](smooth-streaming.md)                 | React       |
-| Show a cursor at the streaming edge                          | [Streaming cursor](streaming-cursor.md)                       | React / Vue |
-| Stream into a Vue component                                  | [Vue streaming](vue-streaming.md)                             | Vue         |
-| Split a logical document into sections that share references | [Documents and references](documents-and-references.md)       | All         |
-| Coordinate footnotes and links across React chunks           | [React documents and references](cross-chunk-coordination.md) | React       |
-| Coordinate footnotes and links across Vue chunks             | [Vue documents and references](vue-documents.md)              | Vue         |
+| Task                                                         | Guide                                                                                        | Applies to  |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------- | ----------- |
+| Understand accumulated input, completion and cancellation    | [Streaming input](streaming-input.md)                                                        | All         |
+| Build a streaming chat with SSE                              | [React](streaming-chat-example.md) · [Vue](vue-streaming.md#stream-a-chat-response-over-sse) | React / Vue |
+| Smooth out bursty token delivery                             | [React](smooth-streaming.md) · [Vue](vue-streaming.md#smooth-the-visible-output)             | React / Vue |
+| Show a cursor at the streaming edge                          | [Streaming cursor](streaming-cursor.md)                                                      | React / Vue |
+| Stream into a Vue component                                  | [Vue streaming](vue-streaming.md)                                                            | Vue         |
+| Split a logical document into sections that share references | [Documents and references](documents-and-references.md)                                      | All         |
+| Coordinate footnotes and links across React chunks           | [React documents and references](cross-chunk-coordination.md)                                | React       |
+| Coordinate footnotes and links across Vue chunks             | [Vue documents and references](vue-documents.md)                                             | Vue         |
 
 ## Content and styling
 
-| Task                                               | Guide                                                    | Applies to          |
-| -------------------------------------------------- | -------------------------------------------------------- | ------------------- |
-| Add code, Mermaid, image preview and table export  | [Rich Markdown components](rich-components.md)           | React, Vue, Mantine |
-| Choose which layer to configure                    | [Configure rendering](configuration.md)                  | All                 |
-| Check which Markdown syntax renders                | [Markdown features](markdown-features.md)                | All                 |
-| Render CJK and mixed-language text                 | [CJK typography](cjk-typography.md)                      | All                 |
-| Transform the source before parsing                | [Content preprocessors](content-preprocessors.md)        | All                 |
-| Configure URL and HTML policies                    | [URL sanitization](url-sanitization.md)                  | All                 |
-| Replace rendered elements with your own components | [React custom components](custom-components.md)          | React               |
-| Swap the typography container                      | [Custom typography](custom-typography.md)                | React / Vue         |
-| Theme spacing, colors and fonts with CSS variables | [CSS tokens](design-tokens.md)                           | React / Vue         |
-| Customize rendering and styles in Vue              | [Vue custom rendering and styling](vue-customization.md) | Vue                 |
-| Try your own Markdown in the browser               | [Examples and playgrounds](../examples.md)               | All                 |
+| Task                                               | Guide                                                                                       | Applies to          |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------- |
+| Add code, Mermaid, image preview and table export  | [Rich Markdown components](rich-components.md)                                              | React, Vue, Mantine |
+| Choose which layer to configure                    | [Configure rendering](configuration.md)                                                     | All                 |
+| Check which Markdown syntax renders                | [Markdown features](markdown-features.md)                                                   | All                 |
+| Render CJK and mixed-language text                 | [CJK typography](cjk-typography.md)                                                         | All                 |
+| Transform the source before parsing                | [Content preprocessors](content-preprocessors.md)                                           | All                 |
+| Configure URL and HTML policies                    | [URL sanitization](url-sanitization.md)                                                     | All                 |
+| Replace rendered elements                          | [React components](custom-components.md) · [Vue components and slots](vue-customization.md) | React / Vue         |
+| Swap the typography container                      | [Custom typography](custom-typography.md)                                                   | React / Vue         |
+| Theme spacing, colors and fonts with CSS variables | [CSS tokens](design-tokens.md)                                                              | React / Vue         |
+| Customize rendering and styles in Vue              | [Vue custom rendering and styling](vue-customization.md)                                    | Vue                 |
+| Try your own Markdown in the browser               | [Examples and playgrounds](../examples.md)                                                  | All                 |
 
 ## Integrations and performance
 
@@ -56,15 +56,14 @@ Once the first render works, [Configure rendering](configuration.md) explains wh
 
 ## API reference
 
-| Need                                   | Page                                                |
-| -------------------------------------- | --------------------------------------------------- |
-| Every React prop with defaults         | [React props reference](api/react-props.md)         |
-| Hooks and providers                    | [React hooks and providers](api/react-hooks.md)     |
-| Metadata passed to custom components   | [React metadata context](metadata-context.md)       |
-| Generic component and prop types       | [React TypeScript generics](typescript-generics.md) |
-| Vue props, slots and exports           | [Vue API](../reference/vue.md)                      |
-| Mantine props and configuration        | [Mantine API](../reference/react-mantine.md)        |
-| What stays stable under minor versions | [API conventions and stability](api-conventions.md) |
+| Need                                   | Page                                                                                                                                    |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Component props and defaults           | [React](api/react-props.md) · [Vue](../reference/vue.md#component-props) · [Mantine](../reference/react-mantine.md#props-api-reference) |
+| Read state and metadata                | [React hooks](api/react-hooks.md) · [Vue composables](../reference/vue.md#composable-reference)                                         |
+| Configure accessible names             | [Footnotes and tasks](documents-and-references.md#accessible-names)                                                                     |
+| Work with component types              | [React generics](typescript-generics.md) · [Vue slot and context types](../reference/vue.md#slots-and-context-types)                    |
+| Pass data to custom renderers          | [React metadata](metadata-context.md) · [Vue components and slots](../reference/vue.md#custom-vue-components-and-slots)                 |
+| What stays stable under minor versions | [API conventions and stability](api-conventions.md)                                                                                     |
 
 ## Troubleshooting and upgrades
 

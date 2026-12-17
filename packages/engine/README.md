@@ -88,6 +88,12 @@ for (const frame of ['# Hello', '# Hello\n\nworld', '# Hello\n\nworld and more']
 
 `AdvanceOptions` is documented in `incrementalParse/advanceIncrementalParse.ts`; the React renderer's `MarkdownContent` is the reference consumer.
 
+## Accessible names
+
+Use `AIMarkdownAccessibilityLabels` to override the names of generated controls. The read-only `defaultAccessibilityLabels` export contains the English defaults. For example, `defaultAccessibilityLabels.footnoteBackref(2, 3)` returns `Back to reference 2-3` for the third occurrence of footnote 2. Both arguments start at one.
+
+React, Vue and Mantine applications can pass [`accessibilityLabels`](https://ai-markdown.github.io/docs/guides/documents-and-references/#accessible-names) directly. Omitted fields keep their defaults. The `task` fallback applies only when neither text nor an image alternative names the task.
+
 ## Verification
 
 The incremental engine ships with a five-layer equivalence stack (fixture pins, fuzz arbiter, direction battery, exhaustive census, arbiter-sensitivity meta-suite) plus a six-leg release-gate soak (`scripts/soak/soak.sh`, with a complete release profile and fresh seed base); the full record lives in `src/experiments/prefixFreeze/README.md`. Every reachable divergence found so far is pinned as a deterministic test.

@@ -1,16 +1,14 @@
 # Introduction
 
-AI Markdown renders Markdown in React and Vue, including AI responses that arrive a little at a time. It supports GFM, math and mixed-language text, with controls for streaming, custom components and shared references.
-
-Start by rendering one message. Add smooth output, custom styling or document coordination when your application needs them.
+Render one answer as it arrives. Start with your framework, then add smooth streaming, math, diagrams or shared footnotes.
 
 ## Choose your framework
 
-| Your application     | Start here                                                 | Included setup                                 |
-| -------------------- | ---------------------------------------------------------- | ---------------------------------------------- |
-| React 19             | [React quick start](guides/react-quick-start.md)           | Installation, CSS and a working component      |
-| Vue 3.5              | [Vue quick start](guides/vue-quick-start.md)               | Installation, CSS and a working Vue component  |
-| React with Mantine 9 | [Mantine quick start](guides/react-mantine-quick-start.md) | Theme providers, highlighted code and diagrams |
+<nav class="framework-paths not-content" aria-label="Framework quick starts">
+  <a href="guides/react-quick-start.md"><strong>React 19</strong><span>Render your first message with JSX</span></a>
+  <a href="guides/vue-quick-start.md"><strong>Vue 3.5</strong><span>Build a single-file component</span></a>
+  <a href="guides/react-mantine-quick-start.md"><strong>Mantine 9</strong><span>Set up React providers and code highlighting</span></a>
+</nav>
 
 Not sure which package to install? Start with [installation and framework selection](guides/getting-started.md). Want to try it first? [Open the interactive examples](examples:).
 
@@ -19,8 +17,8 @@ Not sure which package to install? Start with [installation and framework select
 For a chat response, append incoming text to one string and pass the complete current string to one renderer. The application handles the network connection; AI Markdown handles the rendered content.
 
 1. **Receive text:** understand [input, completion and cancellation](guides/streaming-input.md).
-2. **Render a response:** follow the [React chat recipe](guides/streaming-chat-example.md) or [Vue streaming guide](guides/vue-streaming.md).
-3. **Control the pace:** add [React smooth streaming](guides/smooth-streaming.md) or the [Vue smooth component](guides/vue-streaming.md).
+2. **Render a response:** follow the [React chat recipe](guides/streaming-chat-example.md) or [Vue chat recipe](guides/vue-streaming.md#stream-a-chat-response-over-sse).
+3. **Control the pace:** add [React smooth streaming](guides/smooth-streaming.md) or the [Vue smooth component](guides/vue-streaming.md#smooth-the-visible-output).
 
 [Document coordination](guides/documents-and-references.md) is for one logical document deliberately displayed in multiple sections. A normal chat message does not need it; network packets are not separate Markdown components.
 

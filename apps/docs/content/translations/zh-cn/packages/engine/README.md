@@ -96,6 +96,14 @@ for (const frame of ['# Hello', '# Hello\n\nworld', '# Hello\n\nworld and more']
 
 `AdvanceOptions` 详细记录在 `incrementalParse/advanceIncrementalParse.ts` 中；React 渲染器的 `MarkdownContent` 是参考使用实现。
 
+<span id="accessible-names"></span>
+
+## 无障碍名称
+
+用 `AIMarkdownAccessibilityLabels` 定制生成控件的名称。只读导出 `defaultAccessibilityLabels` 提供英文默认值。例如，`defaultAccessibilityLabels.footnoteBackref(2, 3)` 返回 `Back to reference 2-3`，指向脚注 2 的第 3 次引用。两个序号都从 1 开始。
+
+React、Vue 和 Mantine 应用可直接传入 [`accessibilityLabels`](../../apps/docs/content/guides/documents-and-references.md#accessible-names)。省略的字段沿用默认值。只有在文字和图片替代文本都无法提供任务名称时，才会使用 `task`。
+
 <span id="verification"></span>
 
 ## 验证

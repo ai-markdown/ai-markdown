@@ -42,13 +42,35 @@ CJK 渲染涉及三个互相独立的关注点：识别中日韩标点符号旁�
 
 ### 关闭盘古空格
 
+在两个组件中传入相同的 `text="今天我用React19重构了项目"`，渲染结果会保留原文的间距。
+
+**React**
+
 ```tsx
+import AIMarkdown from '@ai-markdown/react';
 import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
 
-// 模块作用域——引用稳定。过滤掉 pangu → 关闭空格插入。
-const PLUGINS = defaultEnginePlugins.filter((p) => p !== pangu);
+const withoutPangu = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
 
-<AIMarkdown content="今天我用React19重构了项目" enginePlugins={PLUGINS} />;
+export function Answer({ text }: { text: string }) {
+  return <AIMarkdown content={text} enginePlugins={withoutPangu} />;
+}
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+import { defaultEnginePlugins, pangu } from '@ai-markdown/vue/plugins';
+
+defineProps<{ text: string }>();
+const withoutPangu = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
+</script>
+
+<template>
+  <AIMarkdown :content="text" :engine-plugins="withoutPangu" />
+</template>
 ```
 
 > 请注意，显式传入的 `enginePlugins` 数组会**整体替换**默认的插件列表（不会进行自动合并）。上述使用 `filter` 的写法是仅禁用某一个插件同时保留其余默认插件的推荐模式。
@@ -259,19 +281,7 @@ Pangu 会向最终生成的渲染文本节点中插入真实字符。如果测�
 
 ### `enginePlugins` 采用整组替换机制
 
-当你传入 `enginePlugins={[...]}` 时，你传入的数组会**完整覆盖替换**默认插件列表，而不是进行追加合并。如果你只想禁用 pangu，请保留其余插件：
-
-```tsx
-import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
-
-// ⚠️ 关闭所有 engine 插件（注释移除、SmartyPants、
-// 高亮和定义列表也都会失去）。
-enginePlugins={[]}
-
-// ✅ 保留除 pangu 以外的全部插件（模块作用域——引用稳定）。
-const PLUGINS = defaultEnginePlugins.filter((p) => p !== pangu);
-enginePlugins={PLUGINS}
-```
+传入空数组会关闭全部可选引擎插件，标记高亮、定义列表等功能也会随之关闭。如果只需调整中西文间距，参考上面的 [React 和 Vue 示例](#turning-pangu-off)，在默认列表中过滤掉 `pangu`。
 
 <span id="hair-space-vs-ascii-space-confusion"></span>
 

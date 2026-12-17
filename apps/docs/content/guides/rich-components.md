@@ -77,6 +77,7 @@ Syntax highlighting is optional. The `highlight(code, language)` factory option 
 ```tsx
 import hljs from 'highlight.js/lib/common';
 import 'highlight.js/styles/github.css';
+import { createMarkdownCodeBlock } from '@ai-markdown/react/components/code';
 
 const HighlightedCode = createMarkdownCodeBlock({
   highlight(code, language) {

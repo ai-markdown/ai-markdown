@@ -23,17 +23,14 @@ Ordinary code blocks render with `withBorder` and `withExpandButton`. They start
 Code highlighting requires a `CodeHighlightAdapterProvider` wrapping the component tree. This is a Mantine requirement -- the adapter bridges a highlighter (`highlight.js` below, or Shiki through `createShikiAdapter`) into Mantine's code highlight components.
 
 ```tsx
+import type { ReactNode } from 'react';
 import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
 import hljs from 'highlight.js';
 
 const highlightJsAdapter = createHighlightJsAdapter(hljs);
 
-function App() {
-  return (
-    <CodeHighlightAdapterProvider adapter={highlightJsAdapter}>
-      {/* MantineAIMarkdown components can be rendered anywhere below */}
-    </CodeHighlightAdapterProvider>
-  );
+function CodeProvider({ children }: { children: ReactNode }) {
+  return <CodeHighlightAdapterProvider adapter={highlightJsAdapter}>{children}</CodeHighlightAdapterProvider>;
 }
 ```
 

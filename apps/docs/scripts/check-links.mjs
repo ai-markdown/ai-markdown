@@ -5,6 +5,7 @@ import { env, stdout } from 'node:process';
 import { URL } from 'node:url';
 import { fromHtml } from 'hast-util-from-html';
 import { visit } from 'unist-util-visit';
+import { INDEPENDENT, TRAIN } from '../../../scripts/release-packages.mjs';
 import { root, pages } from './content.mjs';
 import { normalizeBase } from './links.mjs';
 import { locales } from '../src/i18n/config.mjs';
@@ -57,6 +58,17 @@ visit(notFound.tree, 'element', (node) => {
 assert(noindex, 'The static 404 page must not be indexed');
 for (const [locale, config] of Object.entries(locales)) {
   const prefix = locale === 'root' ? '' : `${locale}/`;
+  // A representative API table exercises the complete Markdown → HTML pipeline.
+  const vue = documents.get(resolve(dist, prefix + 'docs/vue/index.html'));
+  const headers = [];
+  const labels = [];
+  visit(vue.tree, 'element', ({ tagName, properties, children }) => {
+    if (tagName === 'th' && properties.role === 'columnheader') headers.push(children[0].value);
+    if (tagName === 'td' && properties.dataLabel) labels.push(properties.dataLabel);
+  });
+  assert.ok(headers.length >= 3, 'Missing responsive prop table in ' + prefix + 'docs/vue');
+  assert.deepEqual(labels.slice(0, 2), headers.slice(1, 3), 'Use the localized column names on phones');
+
   for (const [pageRoute, sidebar] of [
     ['', false],
     ['docs', true],
@@ -126,6 +138,23 @@ for (const [file, { links }] of documents) {
     }
     if (url.hash && documents.has(target) && !documents.get(target).ids.has(decodeURIComponent(url.hash.slice(1))))
       failures.push(`${pathname}: missing anchor ${href}`);
+  }
+}
+// Public links in GitHub and npm READMEs bypass the site's link rewriter.
+// Check their actual destination against the same build, including /preview/.
+for (const source of [
+  'README.md',
+  'CONTRIBUTING.md',
+  ...[...TRAIN, ...INDEPENDENT].map((name) => 'packages/' + name + '/README.md'),
+]) {
+  const markdown = await readFile(resolve(root, source), 'utf8');
+  for (const [, href] of markdown.matchAll(/\]\(https:\/\/ai-markdown\.github\.io\/([^)\s]*)\)/g)) {
+    const url = new URL(href, 'https://ai-markdown.github.io/');
+    const target = resolve(dist, url.pathname.slice(1), 'index.html');
+    const document = documents.get(target);
+    if (!document) failures.push(source + ': missing site page ' + href);
+    else if (url.hash && !document.ids.has(decodeURIComponent(url.hash.slice(1))))
+      failures.push(source + ': missing site anchor ' + href);
   }
 }
 // Search is part of the static deliverable, not just a development affordance.

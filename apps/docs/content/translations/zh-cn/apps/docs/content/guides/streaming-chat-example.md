@@ -1,6 +1,6 @@
 # React 流式聊天示例
 
-本篇端到端集成指南使用 React 与 Next.js 风格的路由处理程序。底层的传输协议与解析原则同样适用于 Vue；在 Vue 中只需将累积的完整文本传入 Vue 组件，无需使用 React 的状态和 Hook。详见 [Vue 指南](../reference/vue.md#minimal-component)与[包安装配置](getting-started.md)。
+本例用 React 客户端接收 Next.js 路由返回的流式回答。使用 Vue 时，请参阅 [Vue 流式聊天示例](vue-streaming.md#stream-a-chat-response-over-sse)。两端共用下文的事件解析函数、SSE 读取器和服务端路由。依赖版本见[包安装配置](getting-started.md)。
 
 流式聊天集成需要确立三项契约：服务端如何封装响应、客户端如何累积文本并处理结束状态、以及 Markdown 渲染器接收什么数据。本示例明确了这三项契约：渲染器接收完整累积的字符串；传输层负责处理文本增量、取消请求、错误捕获与完成信号。
 

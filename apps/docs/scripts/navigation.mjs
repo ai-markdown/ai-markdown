@@ -27,7 +27,7 @@ export const sidebar = [
       page('docs/guides/streaming-chat-example', 'React chat recipe', 'React 流式聊天'),
       page('docs/guides/smooth-streaming', 'React smooth streaming', 'React 平滑输出'),
       page('docs/guides/streaming-cursor', 'Streaming cursor', '流式光标'),
-      page('docs/guides/vue-streaming', 'Vue streaming', 'Vue 流式输出'),
+      page('docs/guides/vue-streaming', 'Vue chat & smooth streaming', 'Vue 聊天与平滑输出'),
       page('docs/guides/documents-and-references', 'Shared documents & references', '文档与共享引用'),
       page('docs/guides/cross-chunk-coordination', 'React document coordination', 'React 文档协调'),
       page('docs/guides/vue-documents', 'Vue document coordination', 'Vue 文档协调'),
@@ -44,8 +44,8 @@ export const sidebar = [
       page('docs/guides/content-preprocessors', 'Content preprocessing', '内容预处理'),
       page('docs/guides/rich-components', 'Code, diagrams, images & tables', '代码块、图表、图片与表格'),
       page('docs/guides/custom-components', 'React custom components', 'React 自定义组件'),
-      page('docs/guides/custom-typography', 'React typography', 'React 排版'),
-      page('docs/guides/design-tokens', 'React CSS variables', 'React CSS 变量'),
+      page('docs/guides/custom-typography', 'Custom typography', '自定义排版'),
+      page('docs/guides/design-tokens', 'CSS variables', 'CSS 变量'),
       page('docs/guides/vue-customization', 'Vue components & styles', 'Vue 组件与样式'),
       page('docs/guides/url-sanitization', 'Links & HTML safety', '链接与 HTML 安全'),
     ],
@@ -72,7 +72,7 @@ export const sidebar = [
       page('docs/guides/api/react-hooks', 'React hooks & providers', 'React Hooks 与 Provider'),
       page('docs/guides/metadata-context', 'React metadata', 'React 元数据'),
       page('docs/guides/typescript-generics', 'React TypeScript types', 'React TypeScript 类型'),
-      page('docs/vue', 'Vue API', 'Vue API'),
+      page('docs/vue', 'Vue props, slots & composables', 'Vue 属性、插槽与组合式函数'),
       page('docs/react/mantine', 'Mantine API', 'Mantine API'),
       page('docs/guides/api-conventions', 'API stability & conventions', 'API 稳定性与约定'),
     ],
@@ -126,26 +126,65 @@ const links = new Map(sidebar.flatMap((group) => group.items).map((item) => [ite
 
 // Keep each framework tutorial on its own reading path instead of advancing
 // from the React quick start directly into the Vue quick start.
-const paths = {
-  docs: [false, 'docs/guides/getting-started'],
-  'docs/guides/getting-started': ['docs', 'docs/guides'],
-  'docs/guides/react-quick-start': ['docs/guides/getting-started', 'docs/guides/streaming-chat-example'],
-  'docs/guides/streaming-chat-example': ['docs/guides/react-quick-start', 'docs/guides/smooth-streaming'],
-  'docs/guides/smooth-streaming': ['docs/guides/streaming-chat-example', 'docs/guides/streaming-cursor'],
-  'docs/guides/streaming-cursor': ['docs/guides/smooth-streaming', 'docs/guides/custom-components'],
-  'docs/guides/vue-quick-start': ['docs/guides/getting-started', 'docs/guides/vue-streaming'],
-  'docs/guides/vue-streaming': ['docs/guides/vue-quick-start', 'docs/guides/vue-customization'],
-  'docs/guides/vue-customization': ['docs/guides/vue-streaming', 'docs/guides/vue-ssr'],
-  'docs/guides/vue-ssr': ['docs/guides/vue-customization', 'docs/vue'],
-  'docs/guides/react-mantine-quick-start': ['docs/guides/getting-started', 'docs/guides/mantine-code-blocks'],
-  'docs/guides/mantine-code-blocks': ['docs/guides/react-mantine-quick-start', 'docs/react/mantine'],
-  'docs/guides/custom-components': ['docs/guides/streaming-cursor', 'docs/guides/custom-typography'],
-  'docs/guides/custom-typography': ['docs/guides/custom-components', 'docs/guides/design-tokens'],
-};
+const paths = new Map();
+
+function readingPath(before, topics, after) {
+  topics.forEach((topic, i) => {
+    paths.set(topic, [topics[i - 1] ?? before, topics[i + 1] ?? after]);
+  });
+}
+
+const start = 'docs/guides/getting-started';
+const conventions = 'docs/guides/api-conventions';
+readingPath(false, ['docs', start], 'docs/guides');
+readingPath(
+  start,
+  [
+    'docs/guides/react-quick-start',
+    'docs/guides/streaming-chat-example',
+    'docs/guides/smooth-streaming',
+    'docs/guides/custom-components',
+    'docs/guides/react-ssr',
+    'docs/react',
+    'docs/guides/api/react-props',
+    'docs/guides/api/react-hooks',
+    'docs/guides/metadata-context',
+    'docs/guides/typescript-generics',
+  ],
+  conventions
+);
+readingPath(
+  start,
+  [
+    'docs/guides/vue-quick-start',
+    'docs/guides/vue-streaming',
+    'docs/guides/vue-customization',
+    'docs/guides/vue-ssr',
+    'docs/vue',
+  ],
+  conventions
+);
+readingPath(
+  start,
+  ['docs/guides/react-mantine-quick-start', 'docs/guides/mantine-code-blocks', 'docs/react/mantine'],
+  conventions
+);
+readingPath(
+  'docs/guides',
+  ['docs/guides/streaming-input', 'docs/guides/streaming-cursor', 'docs/guides/documents-and-references'],
+  'docs/guides/configuration'
+);
+readingPath('docs/guides/vue-streaming', ['docs/guides/vue-documents'], 'docs/vue');
+readingPath('docs/guides/streaming-chat-example', ['docs/guides/cross-chunk-coordination'], 'docs/react');
+readingPath(
+  'docs/guides/configuration',
+  ['docs/guides/custom-typography', 'docs/guides/design-tokens', 'docs/guides/rendering-and-performance'],
+  'docs/guides/troubleshooting'
+);
 
 export function readingNavigation(slug, locale, base = '/') {
   const canonical = locale ? slug.replace(`${locale}/`, '') : slug;
-  const path = paths[canonical];
+  const path = paths.get(canonical);
   if (!path) return {};
   const link = (target) => {
     if (target === false) return false;

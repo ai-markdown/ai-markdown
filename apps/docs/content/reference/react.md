@@ -119,6 +119,8 @@ function StreamingChat({ content, isStreaming }: { content: string; isStreaming:
 
 See the [React props reference](../guides/api/react-props.md) for types, defaults and behavior of all flat props. Wrapper authors should use it as the prop-name registry before adding configuration.
 
+To localize footnotes and unnamed tasks, pass [`accessibilityLabels`](../guides/documents-and-references.md#accessible-names).
+
 ## Engine Plugins
 
 Optional pipeline features are selected through the `enginePlugins` prop, which accepts **sealed plugin objects** exported from the `@ai-markdown/react/plugins` subpath. All five are enabled by default.

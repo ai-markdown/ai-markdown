@@ -23,34 +23,34 @@
 
 ## 流式渲染
 
-| 任务                                | 指南                                                | 适用范围    |
-| ----------------------------------- | --------------------------------------------------- | ----------- |
-| 理解累积输入、完成与取消机制        | [流式输入](streaming-input.md)                      | 全部        |
-| 构建随 Token 到达即时渲染的对话视图 | [React 流式聊天](streaming-chat-example.md)         | React       |
-| 平滑处理突发到达的 Token            | [React 平滑流式输出](smooth-streaming.md)           | React       |
-| 在流式边缘显示光标                  | [流式光标](streaming-cursor.md)                     | React / Vue |
-| 在 Vue 组件中流式渲染               | [Vue 流式渲染](vue-streaming.md)                    | Vue         |
-| 将逻辑文档拆分为共享引用的多个章节  | [文档与引用](documents-and-references.md)           | 全部        |
-| 在 React chunk 之间协调脚注与链接   | [React 文档与引用协调](cross-chunk-coordination.md) | React       |
-| 在 Vue chunk 之间协调脚注与链接     | [Vue 文档与引用](vue-documents.md)                  | Vue         |
+| 任务                               | 指南                                                                                         | 适用范围    |
+| ---------------------------------- | -------------------------------------------------------------------------------------------- | ----------- |
+| 理解累积输入、完成与取消机制       | [流式输入](streaming-input.md)                                                               | 全部        |
+| 通过 SSE 接收流式聊天回答          | [React](streaming-chat-example.md) · [Vue](vue-streaming.md#stream-a-chat-response-over-sse) | React / Vue |
+| 平滑显示成批到达的文本             | [React](smooth-streaming.md) · [Vue](vue-streaming.md#smooth-the-visible-output)             | React / Vue |
+| 在流式边缘显示光标                 | [流式光标](streaming-cursor.md)                                                              | React / Vue |
+| 在 Vue 组件中流式渲染              | [Vue 流式渲染](vue-streaming.md)                                                             | Vue         |
+| 将逻辑文档拆分为共享引用的多个章节 | [文档与引用](documents-and-references.md)                                                    | 全部        |
+| 在 React chunk 之间协调脚注与链接  | [React 文档与引用协调](cross-chunk-coordination.md)                                          | React       |
+| 在 Vue chunk 之间协调脚注与链接    | [Vue 文档与引用](vue-documents.md)                                                           | Vue         |
 
 <span id="content-and-styling"></span>
 
 ## 内容与样式
 
-| 任务                                    | 指南                                             | 适用范围            |
-| --------------------------------------- | ------------------------------------------------ | ------------------- |
-| 添加代码块、Mermaid、图片预览与表格导出 | [增强 Markdown 组件](rich-components.md)         | React、Vue、Mantine |
-| 选择需要调整的配置层                    | [配置渲染](configuration.md)                     | 全部                |
-| 确认支持渲染的 Markdown 语法            | [Markdown 语法支持](markdown-features.md)        | 全部                |
-| 渲染中日韩与混合语言文本                | [CJK 排版](cjk-typography.md)                    | 全部                |
-| 在解析前转换源文本                      | [内容预处理器](content-preprocessors.md)         | 全部                |
-| 配置 URL 与 HTML 安全策略               | [URL 清洗与安全策略](url-sanitization.md)        | 全部                |
-| 用自己的组件替换渲染出的元素            | [React 自定义组件](custom-components.md)         | React               |
-| 替换排版容器                            | [自定义排版](custom-typography.md)               | React / Vue         |
-| 通过 CSS 变量调整间距、颜色与字体       | [CSS 设计 Token](design-tokens.md)               | React / Vue         |
-| 在 Vue 中自定义渲染与样式               | [Vue 自定义渲染与样式定制](vue-customization.md) | Vue                 |
-| 在浏览器中试用自己的 Markdown           | [交互示例与 Playground](../examples.md)          | 全部                |
+| 任务                                    | 指南                                                                        | 适用范围            |
+| --------------------------------------- | --------------------------------------------------------------------------- | ------------------- |
+| 添加代码块、Mermaid、图片预览与表格导出 | [增强 Markdown 组件](rich-components.md)                                    | React、Vue、Mantine |
+| 选择需要调整的配置层                    | [配置渲染](configuration.md)                                                | 全部                |
+| 确认支持渲染的 Markdown 语法            | [Markdown 语法支持](markdown-features.md)                                   | 全部                |
+| 渲染中日韩与混合语言文本                | [CJK 排版](cjk-typography.md)                                               | 全部                |
+| 在解析前转换源文本                      | [内容预处理器](content-preprocessors.md)                                    | 全部                |
+| 配置 URL 与 HTML 安全策略               | [URL 清洗与安全策略](url-sanitization.md)                                   | 全部                |
+| 替换渲染元素                            | [React 组件](custom-components.md) · [Vue 组件与插槽](vue-customization.md) | React / Vue         |
+| 替换排版容器                            | [自定义排版](custom-typography.md)                                          | React / Vue         |
+| 通过 CSS 变量调整间距、颜色与字体       | [CSS 设计 Token](design-tokens.md)                                          | React / Vue         |
+| 在 Vue 中自定义渲染与样式               | [Vue 自定义渲染与样式定制](vue-customization.md)                            | Vue                 |
+| 在浏览器中试用自己的 Markdown           | [交互示例与 Playground](../examples.md)                                     | 全部                |
 
 <span id="integrations-and-performance"></span>
 
@@ -68,15 +68,14 @@
 
 ## API 参考
 
-| 需求                         | 页面                                            |
-| ---------------------------- | ----------------------------------------------- |
-| 全部 React props 及其默认值  | [React props 参考](api/react-props.md)          |
-| Hook 与 Provider             | [React Hooks 与 Provider](api/react-hooks.md)   |
-| 传递给自定义组件的元数据     | [React 元数据上下文](metadata-context.md)       |
-| 泛型组件与 prop 类型         | [React TypeScript 泛型](typescript-generics.md) |
-| Vue props、插槽与导出        | [Vue API](../reference/vue.md)                  |
-| Mantine props 与配置         | [Mantine API](../reference/react-mantine.md)    |
-| 次版本更新下哪些内容保持稳定 | [API 规范与稳定性](api-conventions.md)          |
+| 需求                         | 页面                                                                                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 组件属性与默认值             | [React](api/react-props.md) · [Vue](../reference/vue.md#component-props) · [Mantine](../reference/react-mantine.md#props-api-reference) |
+| 读取状态与元数据             | [React Hooks](api/react-hooks.md) · [Vue 组合式函数](../reference/vue.md#composable-reference)                                          |
+| 设置无障碍名称               | [脚注与任务](documents-and-references.md#accessible-names)                                                                              |
+| 查询组件类型                 | [React 泛型](typescript-generics.md) · [Vue 插槽与上下文类型](../reference/vue.md#slots-and-context-types)                              |
+| 向自定义组件传递数据         | [React 元数据](metadata-context.md) · [Vue 组件与插槽](../reference/vue.md#custom-vue-components-and-slots)                             |
+| 次版本更新下哪些内容保持稳定 | [API 规范与稳定性](api-conventions.md)                                                                                                  |
 
 <span id="troubleshooting-and-upgrades"></span>
 

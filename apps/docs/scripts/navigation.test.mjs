@@ -34,6 +34,17 @@ test('framework tutorials advance within their reading path in both deployments 
         assert.equal(navigation.next.link, `${base}${prefix}docs/guides/${next}/`);
         if (locale) assert.match(navigation.next.label, /[\u3400-\u9fff]/);
       }
+      for (const [from, to] of [
+        ['guides/streaming-chat-example', 'guides/smooth-streaming'],
+        ['guides/vue-streaming', 'guides/vue-customization'],
+        ['guides/vue-ssr', 'vue'],
+        ['guides/mantine-code-blocks', 'react/mantine'],
+        ['guides/custom-typography', 'guides/design-tokens'],
+      ]) {
+        const docs = prefix + 'docs/';
+        assert.equal(readingNavigation(docs + from, locale, base).next.link, base + docs + to + '/');
+        assert.equal(readingNavigation(docs + to, locale, base).prev.link, base + docs + from + '/');
+      }
       assert.equal(readingNavigation(`${prefix}docs`, locale, base).prev, false);
       assert.deepEqual(readingNavigation(`${prefix}docs/engine`, locale, base), {});
     }
