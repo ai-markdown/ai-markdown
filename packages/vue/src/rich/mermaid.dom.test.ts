@@ -85,6 +85,16 @@ test('a streamed diagram waits quietly, keeps the last diagram, and reports only
   expect(view.alert()).toBe('Parse error on line 2');
 });
 
+test('a broken static append replaces the preview with a retryable error', async () => {
+  const view = await mount(fence('graph TD;\nA-->B;'), false);
+  expect(view.diagram()).toBe('1');
+  mermaidMock.rejects = () => 'Incomplete edge';
+  await view.render(fence('graph TD;\nA-->B;\nB-->'), false);
+  expect(view.diagram()).toBeUndefined();
+  expect(view.alert()).toBe('Incomplete edge');
+  expect(view.retry()).not.toBeNull();
+});
+
 test('a static failure offers a retry, and the same source is not rendered twice', async () => {
   mermaidMock.rejects = () => 'Parse error on line 1';
   const view = await mount(fence('graph TD;\nA-->B;'), false);

@@ -310,7 +310,7 @@ describe('streaming', () => {
     controller.update(request(MORE));
     await tick();
     expect(view()).toEqual({ kind: 'error', reason: 'parse', message: 'Parse error on line 3' });
-    // The obligation is spent: a later failure follows the static rule and changes nothing.
+    // The same error after a theme change is published only once.
     const published = states.length;
     controller.update(request(MORE, { dark: true }));
     await tick();
@@ -333,14 +333,81 @@ describe('static failures', () => {
     controller.dispose();
   });
 
-  test('a failure keeps the diagram that is up', async () => {
-    const engine = fakeEngine((code) => (code === PREFIX ? 'Parse error on line 2' : null));
+  test.each([PREFIX, MORE])('a failed static update to %j replaces the earlier diagram', async (code) => {
+    const engine = fakeEngine((input) => (input === code ? 'invalid source' : null));
     const { controller, view } = mount(engine);
     controller.update(request(BASE));
     await tick();
-    controller.update(request(PREFIX));
+    expect(view()).toMatchObject({ kind: 'diagram', svg: BASE });
+    controller.update(request(code));
+    await tick();
+    expect(view()).toEqual({ kind: 'error', reason: 'parse', message: 'invalid source' });
+    controller.update(request(BASE));
+    await tick();
+    expect(rendered(engine)).toEqual([BASE, BASE]);
+    expect(view()).toMatchObject({ kind: 'diagram', svg: BASE });
+    controller.dispose();
+  });
+
+  test('a failed redraw keeps the preview only while the source matches', async () => {
+    const engine = fakeEngine();
+    const { controller, view } = mount(engine);
+    controller.update(request(BASE));
+    await tick();
+    engine.render.mockRejectedValue(new Error('draw failed'));
+    controller.update(request(BASE, { dark: true }));
     await tick();
     expect(view()).toMatchObject({ kind: 'diagram', svg: BASE });
+    controller.update(request(MORE, { dark: true }));
+    await tick();
+    expect(view()).toEqual({ kind: 'error', reason: 'render', message: 'draw failed' });
+    controller.dispose();
+  });
+
+  test('a failed binding restores the matching preview and its original appearance key', async () => {
+    const engine = fakeEngine();
+    const { controller, view } = mount(engine);
+    controller.update(request(BASE));
+    await tick();
+    controller.update(request(BASE, { dark: true }));
+    await tick();
+    const dark = view();
+    if (dark?.kind !== 'diagram') throw new Error('expected a dark diagram');
+    dark.onBindError?.(new Error('bind failed'));
+    expect(view()).toMatchObject({ kind: 'diagram', svg: BASE });
+    controller.update(request(BASE));
+    await tick();
+    expect(rendered(engine)).toEqual([BASE, BASE]);
+    controller.dispose();
+  });
+
+  test.each([false, true])(
+    'a binding failure respects the current streaming state (started streaming: %s)',
+    async (streaming) => {
+      const { controller, view } = mount(fakeEngine());
+      controller.update(request(BASE, { streaming, interval: 0 }));
+      await tick();
+      controller.update(request(MORE, { streaming, interval: 0 }));
+      await tick();
+      const final = view();
+      if (final?.kind !== 'diagram') throw new Error('expected a new diagram');
+      // The host can bind after the final frame has been reused at the end of a stream.
+      controller.update(request(MORE));
+      final.onBindError?.(new Error('bind failed'));
+      expect(view()).toEqual({ kind: 'error', reason: 'render', message: 'bind failed' });
+      controller.dispose();
+    }
+  );
+
+  test('a static append over the size limit removes the earlier diagram before parsing', async () => {
+    const engine = fakeEngine(() => null, BASE.length);
+    const { controller, view } = mount(engine);
+    controller.update(request(BASE));
+    await tick();
+    controller.update(request(MORE));
+    await tick();
+    expect(view()).toEqual({ kind: 'error', reason: 'tooLarge', length: MORE.length, limit: BASE.length });
+    expect(engine.parse).toHaveBeenCalledTimes(1);
     controller.dispose();
   });
 
@@ -418,6 +485,26 @@ describe('engine download', () => {
     expect(states).toEqual([]);
     await vi.runAllTimersAsync();
     expect(states).toMatchObject([{ loadFailed: false, view: { kind: 'diagram', svg: MORE } }]);
+    controller.dispose();
+  });
+
+  test('exhausted retries remove a mismatched final preview and keep the download error separate', async () => {
+    vi.useFakeTimers();
+    const engine = fakeEngine();
+    const load = vi.fn().mockResolvedValueOnce(engine).mockRejectedValue(new Error('offline'));
+    const { controller, states, view } = mount(load);
+    controller.update(request(BASE, { streaming: true, interval: 0 }));
+    await vi.advanceTimersByTimeAsync(0);
+    controller.update(request(MORE));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(view()).toMatchObject({ kind: 'diagram', svg: BASE });
+    await vi.runAllTimersAsync();
+    expect(load).toHaveBeenCalledTimes(5);
+    expect(states.at(-1)).toEqual({ view: { kind: 'source' }, loadFailed: true });
+    load.mockResolvedValueOnce(engine);
+    controller.retry();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states.at(-1)).toMatchObject({ view: { kind: 'diagram', svg: MORE }, loadFailed: false });
     controller.dispose();
   });
 
@@ -678,10 +765,10 @@ describe('measurement stage', () => {
     controller.update(request(FINAL, { anchor }));
     await tick();
     expect(view()).toMatchObject({ kind: 'diagram', svg: FINAL });
-    // The corrective obligation was spent by the retry: a later failure keeps the diagram.
+    // The recovered diagram is subject to the same static source checks.
     controller.update(request(MORE, { anchor }));
     await tick();
-    expect(view()).toMatchObject({ kind: 'diagram', svg: FINAL });
+    expect(view()).toMatchObject({ kind: 'error', reason: 'parse' });
     controller.dispose();
   });
 
@@ -700,7 +787,7 @@ describe('measurement stage', () => {
       .mockRejectedValueOnce(new Error('draw failed'));
     controller.update(request(MORE, { anchor }));
     await tick();
-    // The lost attempt did not spend the corrective obligation: the retry's failure is shown.
+    // The retry decides whether the final source can be shown.
     expect(view()).toEqual({ kind: 'error', reason: 'render', message: 'draw failed' });
     controller.dispose();
   });

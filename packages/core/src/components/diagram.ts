@@ -58,10 +58,9 @@ export type DiagramEngineLoader = () => Promise<DiagramEngine | SvgDiagramEngine
 /**
  * What the host shows. One value instead of separate flags whose combinations
  * had to be kept coherent by hand:
- * - `source`: nothing has rendered in this generation (warm-up, server render).
+ * - `source`: no preview is available (warm-up, server render, failed download).
  * - `diagram`: the last successful render.
- * - `error`: only a failed corrective pass after a stream, or a static failure
- *   with no diagram up, enters this state.
+ * - `error`: the finished source failed and has no matching preview.
  */
 export type DiagramView =
   | { kind: 'source' }
@@ -155,18 +154,15 @@ const diagramId = () => `mermaid-${Date.now()}-${Math.random().toString(36).slic
  *   code display: appends inside an interval replace one pending frame without
  *   moving its deadline. A rewrite, a non-streaming update and the end of the
  *   stream pass through at once.
- * - When streaming ends, one corrective pass runs on the final source. Its
- *   failure is published even over a diagram, because that diagram no longer
- *   matches the source. Only that one pass may do so.
+ * - When streaming ends, the final source follows the static rule immediately.
  * - When streaming starts, a new generation begins on the same instance (a
  *   regenerated answer keeps its block position). Everything from the previous
  *   generation is dropped and the view returns to `source`.
  *
  * ## While `streaming` stays false
  *
- * A failure is published only while no diagram is up. Once one is, a later
- * failure (a theme change, an incomplete source from a host that does not pass
- * `streaming`) keeps it.
+ * A failed update replaces any preview of different source with an error.
+ * A failed appearance change can keep a preview of the same source.
  *
  * ## Always
  *
@@ -177,8 +173,8 @@ const diagramId = () => `mermaid-${Date.now()}-${Math.random().toString(36).slic
  *   (see `openDiagramStage`). If the stage left the page or was hidden while
  *   mermaid measured, the result is dropped and the attempt runs once more.
  * - A source above the engine's `maxTextSize` is an error, not a render.
- * - A failed engine download is not a diagram error. It keeps the view, keeps a
- *   pending corrective pass, and is retried a bounded number of times.
+ * - Download retries keep the view. Once spent, a load failure is reported
+ *   separately and any mismatched static preview is removed.
  * - A loader or SVG renderer holds only its own diagram. Mermaid work
  *   shares a lock with wrappers of the same runtime and with host jobs.
  *   Each load and each draw (including queue time) has a 30 second deadline.
@@ -204,8 +200,6 @@ export function createDiagramController(
   let view: DiagramView = { kind: 'source' };
   let loadFailed = false;
   let previousStreaming = false;
-  /** Armed when streaming ends; consumed by the next attempt that completes. */
-  let needsCorrective = false;
   /** Inputs of the diagram on screen. */
   let lastSuccess: { code: string; dark: boolean; appearance: string } | undefined;
   /** Set when a measurement was lost and the attempt ran again; cleared by new inputs in `run` or a success. */
@@ -224,13 +218,19 @@ export function createDiagramController(
     a.reason === 'tooLarge'
       ? b.reason === 'tooLarge' && a.length === b.length && a.limit === b.limit
       : b.reason === a.reason && a.message === b.message;
-  const emit = () => publish({ view, loadFailed });
-  /** Drops a view that repeats the one on screen. A diagram is always new: the host has to draw it. */
-  const show = (next: DiagramView) => {
-    if (next.kind === 'source' && view.kind === 'source') return;
-    if (next.kind === 'error' && view.kind === 'error' && sameError(next, view)) return;
+  // Binding can fail after streaming has ended. Check the current request even
+  // when the diagram was originally published as a streaming preview.
+  const canKeepPreview = (source: string | undefined) =>
+    request?.streaming || (source !== undefined && source === request?.code);
+  const show = (next: DiagramView, failedToLoad = false) => {
+    if (loadFailed === failedToLoad) {
+      if (next === view || (next.kind === 'source' && view.kind === 'source')) return;
+      if (next.kind === 'error' && view.kind === 'error' && sameError(next, view)) return;
+    }
+    if (next.kind !== 'diagram') lastSuccess = undefined;
+    loadFailed = failedToLoad;
     view = next;
-    emit();
+    publish({ view, loadFailed });
   };
   const cancel = () => {
     epoch++;
@@ -244,7 +244,6 @@ export function createDiagramController(
     code: string,
     dark: boolean,
     appearance: { key: string; theme: MermaidTheme | undefined; look: MermaidLook | undefined },
-    streaming: boolean,
     generation: number
   ) => {
     const stale = () => generation !== epoch;
@@ -289,9 +288,8 @@ export function createDiagramController(
           nonce++;
           run();
         }, LOAD_RETRY_MS);
-      } else if (!loadFailed) {
-        loadFailed = true;
-        emit();
+      } else {
+        show(view.kind === 'diagram' && canKeepPreview(lastSuccess?.code) ? view : { kind: 'source' }, true);
       }
     };
     let engine: DiagramEngine | SvgDiagramEngine;
@@ -381,18 +379,16 @@ export function createDiagramController(
       loadFailures = 0;
       stageRetried = false;
       // Keep only one rollback SVG, never a chain of closures retaining the entire stream.
+      const previousSuccess = lastSuccess;
       const previousView: DiagramView = view.kind === 'diagram' ? { ...view } : view;
       if (previousView.kind === 'diagram') {
         previousView.onBindError = (error) => {
           if (disposed || view !== previousView) return;
-          lastSuccess = undefined;
-          show({ kind: 'error', reason: 'render', message: engineMessage(error) });
+          if (request?.streaming) show({ kind: 'source' });
+          else show({ kind: 'error', reason: 'render', message: engineMessage(error) });
         };
       }
-      const corrective = needsCorrective;
-      needsCorrective = false;
       lastSuccess = { code, dark, appearance: appearance.key };
-      loadFailed = false;
       const nextView: Extract<DiagramView, { kind: 'diagram' }> = {
         kind: 'diagram',
         svg,
@@ -401,26 +397,21 @@ export function createDiagramController(
         ...(engine.kind === 'svg' ? { palette: engine.palette, dark } : {}),
         onBindError(error) {
           if (disposed || view !== nextView) return;
-          lastSuccess = undefined;
-          if (streaming || (!corrective && previousView.kind === 'diagram')) show(previousView);
-          else show({ kind: 'error', reason: 'render', message: engineMessage(error) });
+          if (canKeepPreview(previousSuccess?.code)) {
+            lastSuccess = previousSuccess;
+            show(previousView);
+          } else show({ kind: 'error', reason: 'render', message: engineMessage(error) });
         },
       };
       show(nextView);
     } catch (error) {
       if (stale()) return;
       if (stageLost) return retryLostStage();
-      // Expected while the source is still arriving. The corrective pass reports real errors.
-      if (streaming) return;
-      const failure: DiagramError =
-        error instanceof DiagramFailure ? error.view : { kind: 'error', reason, message: engineMessage(error) };
-      if (needsCorrective) {
-        needsCorrective = false;
-        show(failure);
+      if (canKeepPreview(lastSuccess?.code)) {
+        show(view);
         return;
       }
-      if (view.kind === 'diagram') return;
-      show(failure);
+      show(error instanceof DiagramFailure ? error.view : { kind: 'error', reason, message: engineMessage(error) });
     }
   };
 
@@ -440,52 +431,29 @@ export function createDiagramController(
     )
       return;
     // New input, not a forced rerun: a lost measurement may be retried once more.
-    if (!ran || ran.nonce === nonce) stageRetried = false;
+    const forced = ran && ran.nonce !== nonce;
+    if (!forced) stageRetried = false;
     ran = { code, dark, appearance, active, streaming, nonce };
     cancel();
     // Edges come before any early return: the first chunk of a new stream can arrive with an empty source.
     if (streaming && !previousStreaming) {
-      needsCorrective = false;
-      lastSuccess = undefined;
       loadFailures = 0;
-      if (view.kind !== 'source' || loadFailed) {
-        loadFailed = false;
-        view = { kind: 'source' };
-        emit();
-      }
-    } else if (!streaming && previousStreaming) {
-      needsCorrective = true;
+      show({ kind: 'source' });
     }
     previousStreaming = streaming;
     if (!code) {
-      // An empty final source has no diagram. Clear both the SVG and the
-      // successful-input cache so restoring the source renders it again.
-      lastSuccess = undefined;
-      needsCorrective = false;
-      if (view.kind !== 'source' || loadFailed) {
-        view = { kind: 'source' };
-        loadFailed = false;
-        emit();
-      }
+      show({ kind: 'source' });
       return;
     }
     if (!active) return;
-    // The diagram on screen came from exactly these inputs. That render is also the
-    // verdict a pending corrective pass was waiting for. After a corrective failure
-    // the error is on screen and `lastSuccess` still names the earlier diagram, so
-    // the view has to be a diagram too.
-    if (
-      view.kind === 'diagram' &&
-      lastSuccess?.code === code &&
-      lastSuccess.dark === dark &&
-      lastSuccess.appearance === appearance
-    ) {
-      needsCorrective = false;
+    // A matching preview also settles the final frame of a stream.
+    if (!forced && lastSuccess?.code === code && lastSuccess.dark === dark && lastSuccess.appearance === appearance) {
+      show(view);
       return;
     }
     const generation = epoch;
     const inputs = { key: appearance, theme, look };
-    void attempts.enqueue(owner, () => attempt(code, dark, inputs, streaming, generation));
+    void attempts.enqueue(owner, () => attempt(code, dark, inputs, generation));
   }
 
   return {
@@ -513,11 +481,7 @@ export function createDiagramController(
     retry() {
       if (disposed) return;
       loadFailures = 0;
-      if (loadFailed) {
-        loadFailed = false;
-        emit();
-      }
-      lastSuccess = undefined;
+      show(view);
       nonce++;
       run();
     },
