@@ -46,3 +46,29 @@ test('a failed task does not poison later diagrams', async () => {
   await next;
   expect(ran).toBe(true);
 });
+
+test('host work is exclusive and cannot be overtaken by another runtime', async () => {
+  const queue = createRenderQueue();
+  const gate = Promise.withResolvers<void>();
+  const host = Promise.withResolvers<void>();
+  const events: string[] = [];
+  const first = queue.enqueue({}, () => gate.promise, {});
+  const exclusive = queue.enqueue({}, async () => {
+    events.push('host');
+    await host.promise;
+  });
+  const other = queue.enqueue(
+    {},
+    async () => {
+      events.push('other');
+    },
+    {}
+  );
+  expect(events).toEqual([]);
+  gate.resolve();
+  await first;
+  expect(events).toEqual(['host']);
+  host.resolve();
+  await Promise.all([exclusive, other]);
+  expect(events).toEqual(['host', 'other']);
+});

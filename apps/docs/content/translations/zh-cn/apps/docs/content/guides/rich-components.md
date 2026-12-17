@@ -476,7 +476,8 @@ await mermaidRenderQueue.enqueue(owner, async () => {
 mermaidRenderQueue.cancel(owner);
 ```
 
-- 队列一次只运行一个任务，每个 owner 最多保留一个等待中的任务。同一个 owner 再次入队会替换等待中的任务，被替换的那次调用不执行任务，直接完成。
+- 通过 `mermaidRenderQueue` 提交的宿主任务独占队列。每个 owner 最多保留一个等待任务，再次入队会替换它，原调用直接完成。组件按 Mermaid 实例串行执行。包装同一实例的适配器应保留同一个 `mermaidAPI` 对象，缺少该对象时应保留同一个 `initialize` 函数。
+- 组件每次加载和绘制各最多等待 30 秒，绘制时间包含排队和解析。超时后组件会清理测量节点并丢弃迟到的结果。正在执行的 Mermaid 调用仍要等到真正结束后才能安全重用该实例。加载器和无状态 SVG 渲染器不会占用 Mermaid 队列。
 - `ensureMermaidInitialized(mermaid, { dark, theme, look })` 每次调用都会先清掉上一张图留下的 directive，再写入 Mermaid 配置，所以请在队列中、紧挨着 `mermaid.render` 之前调用。它保留应用传给 `mermaid.initialize` 的配置项，外观相关的除外（`theme`、`look`、`darkMode`、`themeVariables`，以及各图表分节下的 `theme` 或 `look`）；把 `loose`、`antiscript` 或未设置的 `securityLevel` 提升为 `strict`，不改动 `sandbox`。主题和画法取自它的 `theme` 和 `look` 选项，取值与 `mermaidTheme`、`mermaidLook` 相同；省略时按 [Mermaid 主题与画法](#mermaid-theme-and-look) 中的规则处理。
 - `openDiagramStage(anchor)` 在 `anchor` 内打开一个隐藏、高度为零的图层，供 Mermaid 量算尺寸。把它的 `element` 作为 `mermaid.render` 的第三个参数传入：不传容器时，Mermaid 会在 `document.body` 末尾追加一个块来量算，可能让页面溢出、内容左右移动。锚点缺失、已脱离文档、被隐藏、宽度为零，或位于 shadow root 或另一个文档中时，图层改为开在全局文档的 body 顶部；没有 DOM 时函数返回 `undefined`。`close()` 移除图层。锚点内的图层如果在渲染期间离开了页面或被隐藏，`close()` 返回 true，此时量出的尺寸都是零，应当重新渲染一次。开在 body 上的图层本身就是兜底，永远不会返回 true。
 - `mermaidAppearanceKey(theme, look, dark)` 返回一个字符串，只在实际写入的外观或明暗变化时才变化，因此选项每次渲染都重新创建时，可以单独用它作为 memo 的键。`resolveMermaidAppearance` 返回外观本身。

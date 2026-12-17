@@ -65,7 +65,8 @@ test('loader/reset identity starts with source and isolates an old pending rende
         release = resolve;
       }),
   });
-  const fast = async () => ({ kind: 'svg' as const, render: async () => ({ svg: '<svg data-engine="new"/>' }) });
+  const next = Promise.withResolvers<{ svg: string }>();
+  const fast = async () => ({ kind: 'svg' as const, render: () => next.promise });
   await mount(input(slow));
   await act(async () =>
     root!.render(
@@ -75,6 +76,8 @@ test('loader/reset identity starts with source and isolates an old pending rende
     )
   );
   expect(host.querySelector('output')?.textContent).toBe('source');
+  await act(async () => next.resolve({ svg: '<svg data-engine="new"/>' }));
+  expect(host.querySelector('svg')?.getAttribute('data-engine')).toBe('new');
   await act(async () => release({ svg: '<svg data-engine="old"/>' }));
   await settle();
   expect(host.querySelector('svg')?.getAttribute('data-engine')).toBe('new');
