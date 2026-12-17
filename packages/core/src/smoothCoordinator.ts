@@ -50,11 +50,11 @@ export interface SmoothCoordinator {
    *  removes the chunk from the order (waking successors) and, when the
    *  coordinator empties, fires the container's `onEmpty`. */
   release(chunkId: string): void;
-  /** Sticky, idempotent: the first call per chunk bumps the version; the
+  /** Ignore unregistered IDs. The first report per chunk bumps the version. The
    *  transition is never retracted while the chunk stays mounted (a
    *  predecessor that un-finishes must not re-gate successors). */
   markDone(chunkId: string): void;
-  /** Heartbeat stamp — no version bump, no fanout. */
+  /** Stamp a registered chunk without a version bump or fanout. */
   stampProgress(chunkId: string, at: number): void;
   /** True when every registered chunk BEFORE `chunkId` in the order has
    *  reported done. Unregistered predecessors don't exist here, so they
@@ -128,12 +128,16 @@ export function createSmoothCoordinator(onEmpty?: () => void): SmoothCoordinator
     },
 
     markDone(chunkId: string): void {
+      // Completion and heartbeat reports can arrive after reclamation. Only
+      // registration may create a slot, including for a reused chunk ID.
+      if (!this._refcounts.has(chunkId)) return;
       if (done.has(chunkId)) return; // idempotent — repeat reports don't bump version
       done.add(chunkId);
       this._notify();
     },
 
     stampProgress(chunkId: string, at: number): void {
+      if (!this._refcounts.has(chunkId)) return;
       lastProgressAt.set(chunkId, at);
     },
 

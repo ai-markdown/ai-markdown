@@ -152,3 +152,19 @@ describe('createSmoothCoordinator', () => {
     expect(c.order).toEqual([]);
   });
 });
+
+test('late reports cannot retain a reclaimed chunk or release a future namesake', async () => {
+  const c = createSmoothCoordinator();
+  c.register('gone');
+  c.release('gone');
+  await microtasks();
+  const version = c.version;
+  c.markDone('gone');
+  c.stampProgress('gone', 7);
+  expect(c.done.has('gone')).toBe(false);
+  expect(c.lastProgressAt.has('gone')).toBe(false);
+  expect(c.version).toBe(version);
+  c.register('gone');
+  c.register('next');
+  expect(c.isReleased('next')).toBe(false);
+});
