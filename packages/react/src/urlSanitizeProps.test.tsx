@@ -4,11 +4,9 @@
  * (e.g. to render arbitrary application-private link schemes) without
  * forking the library.
  *
- * The two props must be used TOGETHER to actually render a private scheme
- * as a clickable href: `urlTransform` is the FIRST gate (rewrites disallowed
- * URLs to `''`), and `rehype-sanitize`'s protocol allowlist is the SECOND
- * gate (drops the entire `href` / `src` attribute for non-allowlisted
- * protocols). Defense in depth, by design.
+ * The rehype sanitizer drops attributes with disallowed protocols.
+ * The renderer subsequently applies urlTransform to surviving URLs.
+ * Both must allow an application-private scheme for it to reach the link.
  *
  * Tests below use a generic `myapp:` scheme as the stand-in for any custom
  * non-default protocol — no real protocol/service name is referenced.
@@ -41,9 +39,18 @@ describe('AIMarkdown — `urlTransform` prop (composition with defaultUrlTransfo
   const URL_TRANSFORM = (url: string, key: string, node: Parameters<typeof defaultUrlTransform>[2]) =>
     ALLOWED.test(url) ? url : defaultUrlTransform(url, key, node);
 
-  test('lets a custom transform pass a private scheme through gate 1', () => {
-    // Without a matching `sanitizeSchema`, gate 2 still drops the `href`.
-    const html = renderToStaticMarkup(<AIMarkdown content="[click](myapp://thing/X)" urlTransform={URL_TRANSFORM} />);
+  test('removes a disallowed scheme before calling a custom transform', () => {
+    const seen: string[] = [];
+    const html = renderToStaticMarkup(
+      <AIMarkdown
+        content="[click](myapp://thing/X) [ok](/visible)"
+        urlTransform={(url, key, node) => {
+          seen.push(url);
+          return URL_TRANSFORM(url, key, node);
+        }}
+      />
+    );
+    expect(seen).toEqual(['/visible']);
     expect(html).not.toContain('myapp://');
   });
 
@@ -59,8 +66,7 @@ describe('AIMarkdown — `sanitizeSchema` prop (mutate-and-return form via exten
   });
 
   test('accepts a custom schema that extends the protocol allowlist', () => {
-    // Without a matching urlTransform, gate 1 strips the URL to '' before
-    // sanitize even sees it. So the custom schema alone is also not enough.
+    // The schema allows this scheme, then the default URL transform clears it.
     const html = renderToStaticMarkup(<AIMarkdown content="[click](myapp://thing/X)" sanitizeSchema={SCHEMA} />);
     expect(html).not.toContain('myapp://');
   });
@@ -93,8 +99,7 @@ describe('AIMarkdown — both gates open via the recommended patterns (the real 
   });
 
   test('still strips javascript: even with both gates relaxed for myapp', () => {
-    // `URL_TRANSFORM` falls through to `defaultUrlTransform` for non-myapp
-    // URLs, so javascript: gets nuked at gate 1.
+    // Extending the schema for myapp leaves unrelated schemes unchanged.
     const html = renderToStaticMarkup(
       <AIMarkdown content="[xss](javascript:alert(1))" urlTransform={URL_TRANSFORM} sanitizeSchema={SCHEMA} />
     );

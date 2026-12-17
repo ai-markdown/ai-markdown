@@ -43,7 +43,7 @@ for (const file of readdirSync('src', { recursive: true }).map(String)) {
   };
   check(source);
 }
-for (const file of readdirSync('dist')
+for (const file of readdirSync('dist', { recursive: true })
   .map(String)
   .filter((f) => /\.(js|cjs)$/.test(f))) {
   if (readFileSync(`dist/${file}`, 'utf8').includes('process.env')) {
