@@ -240,3 +240,16 @@ test('immutable plans serialize each block only when its exact shape is requeste
   expect(plan.blocks[0].foreignCtx).toBe(expected);
   expect(reads).toBe(1);
 });
+
+test('assigning a deferred shape overrides only that plan record', () => {
+  const source = 'Text.';
+  const { mdast, hast } = advanceIncrementalParse(null, source, buildAdvanceOptions(CATALOG[0]));
+  const planner = createBlockPlanner();
+  const block = planner(mdast, hast, source).blocks[0];
+  block.foreignCtx = 'override';
+  expect({ ...block }.foreignCtx).toBe('override');
+  // A new phantom context forces a fresh record for the same element.
+  const fresh = planner(mdast, hast, source, { phantomFootnoteLabels: new Set() }).blocks[0];
+  expect(fresh.foreignCtx).toBe(buildBlocks(mdast, hast, source).blocks[0].foreignCtx);
+  expect(block.foreignCtx).toBe('override');
+});

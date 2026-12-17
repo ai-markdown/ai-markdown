@@ -85,6 +85,7 @@ export interface SmoothCoordinatorInternal extends SmoothCoordinator {
  */
 export function createSmoothCoordinator(onEmpty?: () => void): SmoothCoordinatorInternal {
   const order: string[] = [];
+  const refcounts = new Map<string, number>();
   const done = new Set<string>();
   const lastProgressAt = new Map<string, number>();
 
@@ -93,13 +94,13 @@ export function createSmoothCoordinator(onEmpty?: () => void): SmoothCoordinator
     done,
     lastProgressAt,
     version: 0,
-    _refcounts: new Map(),
+    _refcounts: refcounts,
     _subscribers: new Set(),
     _notifyScheduled: false,
 
     register(chunkId: string): void {
-      const count = this._refcounts.get(chunkId) ?? 0;
-      this._refcounts.set(chunkId, count + 1);
+      const count = refcounts.get(chunkId) ?? 0;
+      refcounts.set(chunkId, count + 1);
       if (count === 0 && !order.includes(chunkId)) {
         order.push(chunkId);
         this._notify();
@@ -107,16 +108,16 @@ export function createSmoothCoordinator(onEmpty?: () => void): SmoothCoordinator
     },
 
     release(chunkId: string): void {
-      const count = this._refcounts.get(chunkId);
+      const count = refcounts.get(chunkId);
       if (count === undefined) return;
       if (count > 1) {
-        this._refcounts.set(chunkId, count - 1);
+        refcounts.set(chunkId, count - 1);
         return;
       }
-      this._refcounts.set(chunkId, 0);
+      refcounts.set(chunkId, 0);
       queueMicrotask(() => {
-        if (this._refcounts.get(chunkId) !== 0) return; // Strict Mode revived it
-        this._refcounts.delete(chunkId);
+        if (refcounts.get(chunkId) !== 0) return; // Strict Mode revived it
+        refcounts.delete(chunkId);
         const idx = order.indexOf(chunkId);
         if (idx !== -1) order.splice(idx, 1);
         done.delete(chunkId);
@@ -130,14 +131,14 @@ export function createSmoothCoordinator(onEmpty?: () => void): SmoothCoordinator
     markDone(chunkId: string): void {
       // Completion and heartbeat reports can arrive after reclamation. Only
       // registration may create a slot, including for a reused chunk ID.
-      if (!this._refcounts.has(chunkId)) return;
+      if (!refcounts.has(chunkId)) return;
       if (done.has(chunkId)) return; // idempotent — repeat reports don't bump version
       done.add(chunkId);
       this._notify();
     },
 
     stampProgress(chunkId: string, at: number): void {
-      if (!this._refcounts.has(chunkId)) return;
+      if (!refcounts.has(chunkId)) return;
       lastProgressAt.set(chunkId, at);
     },
 

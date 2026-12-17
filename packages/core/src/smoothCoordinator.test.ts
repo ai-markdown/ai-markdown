@@ -155,12 +155,15 @@ describe('createSmoothCoordinator', () => {
 
 test('late reports cannot retain a reclaimed chunk or release a future namesake', async () => {
   const c = createSmoothCoordinator();
+  const { stampProgress } = c;
   c.register('gone');
+  stampProgress('gone', 3);
+  expect(c.lastProgressAt.get('gone')).toBe(3);
   c.release('gone');
   await microtasks();
   const version = c.version;
   c.markDone('gone');
-  c.stampProgress('gone', 7);
+  stampProgress('gone', 7);
   expect(c.done.has('gone')).toBe(false);
   expect(c.lastProgressAt.has('gone')).toBe(false);
   expect(c.version).toBe(version);

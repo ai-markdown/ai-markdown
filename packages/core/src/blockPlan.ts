@@ -170,8 +170,9 @@ export interface BlockInfo {
    *  footnotes in preorder, and the footer renders after the body — with or
    *  without orphan-definition protection. */
   footnotePrefix?: string;
-  /** The block's whole output, positions and `data` aside (urls before a
-   *  renderer's url transform): what parse5 and mdast make of a block
+  /** The block's whole output, including positions and excluding node
+   *  `data`, with URLs as they were before the renderer's URL transform.
+   *  The incremental planner calculates it on first read. The result
    *  depends on more than its source — earlier raw html, formatting
    *  elements copied across blocks, alt text flattened from bracketed
    *  labels. Part of the cache identity in every mode. Set on every
@@ -944,6 +945,12 @@ function verifyShapes() {
   return (globalThis as { __AIM_VERIFY_BLOCK_SHAPES__?: boolean }).__AIM_VERIFY_BLOCK_SHAPES__;
 }
 
+// BlockInfo exposes a writable field. An explicit assignment replaces
+// just that record's accessor, leaving the element's shared memo intact.
+function setBlockShape(this: BlockInfo, value: string) {
+  Object.defineProperty(this, 'foreignCtx', { configurable: true, enumerable: true, writable: true, value });
+}
+
 // Keep only this element and the weak memo in the getter, never the plan
 // or source of the frame that created it. Consumers still see the exact
 // same enumerable string when they need to compare different trees.
@@ -958,6 +965,7 @@ function deferBlockShape(info: BlockInfo, el: HastElement, shapes: ShapeMemo) {
     configurable: true,
     enumerable: true,
     get: () => blockShape(el, shapes),
+    set: setBlockShape,
   });
 }
 
