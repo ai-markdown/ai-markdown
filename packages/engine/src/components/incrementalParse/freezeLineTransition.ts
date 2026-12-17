@@ -1,6 +1,7 @@
 /** Apply one confirmed line to the two grammar states. Transition order is intentional. */
 import {
   TAG_OR_COMMENT_RE,
+  RAW_TAG_OR_COMMENT_RE,
   TYPE1_START_RE,
   isType7Line,
   TYPE6_START_RE,
@@ -1408,10 +1409,16 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
   // check below must not count it a second time.
   let tagHandledAsTruncated = false;
   if (!skipTagScan) {
-    TAG_OR_COMMENT_RE.lastIndex = 0;
-    let m: RegExpExecArray | null;
+    let cursor = 0;
     let lastCommentOpenerIdx = -1;
-    while ((m = TAG_OR_COMMENT_RE.exec(tagText)) !== null) {
+    while (cursor < tagText.length) {
+      // A comment or raw-text element can change the tokenizer on this
+      // very line. Use HTML tag-name rules only in the data state.
+      const tokens = cp.mdBlock.kind === 'html' && cp.p5Tok.kind === 'data' ? RAW_TAG_OR_COMMENT_RE : TAG_OR_COMMENT_RE;
+      tokens.lastIndex = cursor;
+      const m = tokens.exec(tagText);
+      if (!m) break;
+      cursor = tokens.lastIndex;
       // Raw-text element content: comment tokens are text too; tags go
       // through applyTag, which admits only the element's own end tag.
       if (inRawTextTok(cp.p5Tok) && (m[0] === '<!--' || m[0] === '-->' || m[0] === '--!>')) {
@@ -1508,6 +1515,12 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
         continue;
       }
       if (commentEitherOpen(cp.mdBlock, cp.p5Tok)) continue;
+      // E.g. in "a<b, closing </b>" the apparent end tag is part of a
+      // start tag named "b,". The splice guards only model Markdown names.
+      if (tokens === RAW_TAG_OR_COMMENT_RE && /[^A-Za-z0-9-]/.test(m[2])) {
+        poisonRawDivergence();
+        continue;
+      }
       const closing = m[1] === '/';
       const tag = m[2].toLowerCase();
       if (strayTablePart(tag)) cp.phasePoisonedAt = Math.min(cp.phasePoisonedAt, ln.start + m.index);
@@ -1542,7 +1555,7 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
         }
         if (gt + 1 !== m.index + m[0].length) {
           attrs = tagText.slice(attrStart, gt);
-          TAG_OR_COMMENT_RE.lastIndex = gt + 1;
+          cursor = gt + 1;
         }
       }
       // Paragraph context (micromark html-text / a non-real run): a CLOSING
@@ -1562,7 +1575,7 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
         // Rewinding past the NAME re-scans the swallowed bytes; the
         // documented `p <div> x </div a="b"> y` case is unaffected, its
         // attribute area holds no tag.
-        TAG_OR_COMMENT_RE.lastIndex = m.index + 2 + m[2].length;
+        cursor = m.index + 2 + m[2].length;
         continue;
       }
       const selfClosing = /\/\s*$/.test(attrs);

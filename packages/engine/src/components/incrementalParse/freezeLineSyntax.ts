@@ -631,6 +631,12 @@ export const MATH_RUN_RE = /^ {0,3}(\$\$+)/;
  *  excludes autolinks like `<https://…>`), plus comment delimiters. */
 export const TAG_OR_COMMENT_RE = /<(\/?)([A-Za-z][A-Za-z0-9-]*)(?=[\s/>])([^>]*)>|<!--|-->|--!>/g;
 
+/** In an HTML block parse5 takes the FIRST tag start, even for names
+ *  outside Markdown's grammar. Only ASCII whitespace, slash and ">" end
+ *  the name. Include unfinished tags so scanTagAttrs can carry their
+ *  state across lines instead of restarting at a later "<" in a value. */
+export const RAW_TAG_OR_COMMENT_RE = /<(\/?)([A-Za-z][^\t\n\f\r />]*)([^>]*)(?:>|$)|<!--|-->|--!>/g;
+
 // Empty comments whose closer OVERLAPS the opener (`<!-->`, `<!--->`):
 // CommonMark 0.31 (html flow AND text) and parse5 all close them on the
 // spot. A `<!--` match followed by `>`/`->` must not open a comment — the
