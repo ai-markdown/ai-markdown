@@ -122,16 +122,8 @@ REFERENCES=${REFERENCES:-optimistic}
 # Set to 1 for every-frame comparison, which is what the legs do when the
 # variable is unset (CI and preflight). Exported so both legs see one value.
 export FALLBACK_ORACLE_SAMPLE=${FALLBACK_ORACLE_SAMPLE:-20}
-# Seconds between per-shard progress heartbeats. Every leg's hot loop calls
-# `soakBeat().tick()`; unset means the mechanism is inert, which is why CI
-# and preflight are unaffected. Read the beats with
-# `scripts/soak/soak-watch.sh <run-id>` — a separate READ-ONLY script, so the
-# progress machinery cannot break the gate.
-#
-# Before this existed, a shard log was three lines of banner for four hours
-# whether it was at 5%, at 95%, or wedged. The percentage is convenient; the
-# timestamp is the point, because "slow" and "dead" were indistinguishable.
-export SOAK_HEARTBEAT=${SOAK_HEARTBEAT:-30}
+# The task environment fixes shard heartbeats at 30 seconds
+# (soak-contract.mjs). Read them with soak-watch.sh <run-id>.
 # Comma-separated leg subset; default is all six. `LEGS=census` on the
 # larger box and `LEGS=fuzz,dir,scanner,oracle,latex` on the other is the
 # standard split.
@@ -177,7 +169,6 @@ require_uint CENSUS_NAME_K "$CENSUS_NAME_K" 1
 require_uint CENSUS_NAME_STRIDE "$CENSUS_NAME_STRIDE" 1
 require_uint FALLBACK_ORACLE_SAMPLE "$FALLBACK_ORACLE_SAMPLE" 1
 case "$REFERENCES" in l4|optimistic) ;; *) die "REFERENCES must be l4 or optimistic, got '$REFERENCES'" ;; esac
-require_uint SOAK_HEARTBEAT "$SOAK_HEARTBEAT" 0
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT/packages/engine"

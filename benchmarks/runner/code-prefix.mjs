@@ -5,7 +5,7 @@ import { performance } from 'node:perf_hooks';
 const require = createRequire(import.meta.url);
 const { build } = require('esbuild');
 const { outputFiles } = await build({
-  entryPoints: ['packages/react-mantine/src/components/customized/jsonCompleteness.ts'],
+  entryPoints: ['packages/core/src/components/jsonCompleteness.ts'],
   bundle: true,
   write: false,
   format: 'esm',
