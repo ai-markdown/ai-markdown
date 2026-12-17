@@ -162,6 +162,13 @@ describe('AIMarkdown — SSR determinism with semantically equal inputs', () => 
 describe('coordinated footnote rendering policy', () => {
   const content = 'Body[^a]\n\n[^a]: Note';
 
+  function expectLocalFootnotes(standalone: string, coordinated: string) {
+    const prefix = coordinated.match(/id="(policy-user-content-chunk-[^"]+-)fn-a"/)?.[1];
+    expect(prefix).toBeDefined();
+    expect(coordinated).toBe(standalone.replaceAll('policy-user-content-fn', prefix + 'fn'));
+    return prefix;
+  }
+
   test('the same URL transform handles standalone and coordinated footnote marks', () => {
     const calls: string[] = [];
     const transform = (url: string, key: string, node: Parameters<typeof defaultUrlTransform>[2]) => {
@@ -172,8 +179,8 @@ describe('coordinated footnote rendering policy', () => {
     const standalone = renderToStaticMarkup(child);
     calls.length = 0;
     const coordinated = renderToStaticMarkup(<AIMarkdownDocuments>{child}</AIMarkdownDocuments>);
-    expect(coordinated).toBe(standalone);
-    expect(calls).toContain('a:href:#policy-user-content-fn-a');
+    const prefix = expectLocalFootnotes(standalone, coordinated);
+    expect(calls.sort()).toEqual([`a:href:#${prefix}fn-a`, `a:href:#${prefix}fnref-a`]);
     expect(coordinated).not.toContain('href="#');
   });
 
@@ -195,7 +202,7 @@ describe('coordinated footnote rendering policy', () => {
     const child = <AIMarkdown documentId="policy" content={content} customComponents={customComponents} />;
     const standalone = renderToStaticMarkup(child);
     const coordinated = renderToStaticMarkup(<AIMarkdownDocuments>{child}</AIMarkdownDocuments>);
-    expect(coordinated).toBe(standalone);
+    expectLocalFootnotes(standalone, coordinated);
     expect(coordinated).toContain('<span data-rendered-tag="sup"><span data-rendered-tag="a">1</span></span>');
     expect(coordinated).not.toContain('<a ');
   });

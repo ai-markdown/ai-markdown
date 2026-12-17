@@ -1,10 +1,11 @@
 import { createRegistry, sanitizeSchema, type LinkDef } from '@ai-markdown/engine';
-import type { Element } from 'hast';
+import type { Element, Root } from 'hast';
 import { visit } from 'unist-util-visit';
 import { describe, expect, test, vi } from 'vitest';
 import {
   buildAggregateTree,
   buildFootnoteMark,
+  scopeLocalFootnotes,
   resolveDocumentReference,
   type DocumentReferenceInput,
   type FootnoteMarkInput,
@@ -19,6 +20,29 @@ function anchor(input: FootnoteMarkInput) {
   if (link?.type !== 'element' || link.tagName !== 'a') throw new Error('Expected a footnote anchor');
   return link;
 }
+
+test('a footer inside unclosed HTML scopes only its own items and leaves the contribution tree intact', () => {
+  const authored: Element = { type: 'element', tagName: 'li', properties: { id: 'doc-fn-a' }, children: [] };
+  const item: Element = { ...authored };
+  const list: Element = { type: 'element', tagName: 'ol', properties: {}, children: [item] };
+  const footer: Element = {
+    type: 'element',
+    tagName: 'section',
+    properties: { dataFootnotes: '' },
+    children: [list],
+  };
+  const container: Element = { type: 'element', tagName: 'div', properties: {}, children: [footer] };
+  const tree: Root = { type: 'root', children: [authored, container] };
+  const local = scopeLocalFootnotes(tree, 'doc-', 'one');
+  expect(local.tree.children[0]).toBe(authored);
+  const ids: string[] = [];
+  visit(local.tree, 'element', (node) => {
+    if (typeof node.properties.id === 'string') ids.push(node.properties.id);
+  });
+  expect(ids).toEqual(['doc-fn-a', 'doc-chunk-one-fn-a']);
+  expect(item.properties.id).toBe('doc-fn-a');
+  expect(tree.children[1]).toBe(container);
+});
 
 describe('document footnote marks', () => {
   test('local numbering follows the standalone footer until a global number is readable', () => {

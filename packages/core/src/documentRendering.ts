@@ -1,5 +1,6 @@
 import {
   defaultUrlTransform,
+  isFootnoteSection,
   footnoteSafeId,
   resolveCrossChunkReference,
   sanitizeSchema as defaultSanitizeSchema,
@@ -8,7 +9,8 @@ import {
   type SanitizeSchema,
   type UrlTransform,
 } from '@ai-markdown/engine';
-import type { Element, ElementContent } from 'hast';
+import type { Element, ElementContent, Root } from 'hast';
+import { EXIT, visit } from 'unist-util-visit';
 import { cloneHastForRender } from './cloneHastForRender';
 
 export interface FootnoteMarkInput {
@@ -81,6 +83,75 @@ export function footnoteMarkElement(
     tagName: 'sup',
     properties: {},
     children: [{ type: 'element', tagName: 'a', properties, children: [{ type: 'text', value: String(number) }] }],
+  };
+}
+
+/**
+ * Before registration, siblings have independent footers but share the
+ * document prefix. Use the framework's hydration-stable chunk ID for the
+ * whole local anchor graph. Keep authored IDs and the contribution tree
+ * untouched. After registration the aggregate uses the document prefix.
+ */
+export function scopeLocalFootnotes(tree: Root, clobberPrefix: string, chunkId: string) {
+  // A raw HTML container left open can enclose the generated section.
+  // Identify the actual list items, never an authored list with a similar ID.
+  const targets = new Map<string, Element>();
+  visit(tree, 'element', (footer) => {
+    if (!isFootnoteSection(footer)) return;
+    for (const list of footer.children) {
+      if (list.type !== 'element' || list.tagName !== 'ol') continue;
+      for (const item of list.children) {
+        if (item.type !== 'element' || item.tagName !== 'li') continue;
+        const id = item.properties.id;
+        if (typeof id === 'string' && id.startsWith(`${clobberPrefix}fn-`) && !targets.has(id)) targets.set(id, item);
+      }
+    }
+    return EXIT;
+  });
+  if (!targets.size) return { tree, prefix: clobberPrefix };
+  const prefix = `${clobberPrefix}chunk-${encodeURIComponent(chunkId)}-`;
+  const project = (node: Element): Element => {
+    // Coordinated handlers emit placeholders; standalone ones already
+    // emitted the link. Both can be present before adapter registration.
+    if (node.tagName === 'footnote-sup' && typeof node.properties.label === 'string') {
+      const { label, localNumber, localOccurrence } = node.properties;
+      return (
+        buildFootnoteMark({
+          label,
+          localNumber: Number(localNumber),
+          localOccurrence: Number(localOccurrence),
+          clobberPrefix: prefix,
+        }) ?? node
+      );
+    }
+    let properties = node.properties;
+    const { id, href, dataFootnoteBackref } = properties;
+    if (
+      typeof id === 'string' &&
+      (targets.get(id) === node ||
+        (node.tagName === 'a' && properties.dataFootnoteRef !== undefined && id.startsWith(`${clobberPrefix}fnref-`)))
+    )
+      properties = { ...properties, id: prefix + id.slice(clobberPrefix.length) };
+    if (
+      typeof href === 'string' &&
+      href.startsWith('#') &&
+      (targets.has(href.slice(1)) || (dataFootnoteBackref !== undefined && href.startsWith(`#${clobberPrefix}fnref-`)))
+    )
+      properties = { ...properties, href: '#' + prefix + href.slice(1 + clobberPrefix.length) };
+    let children = node.children;
+    for (const [index, child] of node.children.entries()) {
+      if (child.type !== 'element') continue;
+      const next = project(child);
+      if (child !== next) {
+        if (children === node.children) children = node.children.slice();
+        children[index] = next;
+      }
+    }
+    return children === node.children && properties === node.properties ? node : { ...node, properties, children };
+  };
+  return {
+    tree: { ...tree, children: tree.children.map((node) => (node.type === 'element' ? project(node) : node)) },
+    prefix,
   };
 }
 

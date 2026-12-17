@@ -45,6 +45,40 @@ function mount(render: () => VNodeChild) {
   app.mount(host);
 }
 
+test('local footnotes have unique, reversible anchors until coordination takes over', async () => {
+  const content = 'One[^x] two[^x].\n\n[^x]: note';
+  const assertAnchors = (count: number) => {
+    const ids = Array.from(host.querySelectorAll('[id]'), (node) => node.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(host.querySelectorAll('section[data-footnotes] li')).toHaveLength(count);
+    expect(host.querySelectorAll('[data-footnote-ref]')).toHaveLength(4);
+    expect(host.querySelectorAll('[data-footnote-backref]')).toHaveLength(4);
+    for (const link of host.querySelectorAll('a[href^="#"]')) {
+      const target = link.getAttribute('href')!.slice(1);
+      expect(ids).toContain(target);
+      if (count === 2) {
+        const chunk = link.closest('.aimd-typography-root')!;
+        expect(Array.from(chunk.querySelectorAll('[id]'), (node) => node.id)).toContain(target);
+      }
+    }
+  };
+  const View = {
+    render: () => h(AIMarkdownDocuments, null, () => [0, 1].map(() => h(AIMarkdown, { documentId: 'doc', content }))),
+  };
+  host.innerHTML = await renderToString(createSSRApp(View));
+  assertAnchors(2);
+  const first = host.querySelector('p');
+  app = createSSRApp(View);
+  const warn = vi.fn();
+  app.config.warnHandler = warn;
+  app.mount(host);
+  await settle();
+  expect(warn).not.toHaveBeenCalled();
+  expect(host.querySelector('p')).toBe(first);
+  assertAnchors(1);
+  expect(host.querySelector('section li')?.id).toBe('doc-user-content-fn-x');
+});
+
 test('only visible marks and winning definitions contribute across chunks', async () => {
   const body = '| A |\n|---|\n| ok | [^a] |\n\nB[^b] [link][x]';
   const defs = '[^b]: first\n\n[^b]: second[^a]\n\n[^a]: alpha\n\nTerm\n: [x]: /beta';

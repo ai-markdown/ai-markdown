@@ -98,6 +98,44 @@ describe('coordinated chunks under Suspense: hydration', () => {
     expect(html).not.toContain('data-footnote-ref');
   });
 
+  test('local footnotes have unique, reversible anchors until coordination takes over', async () => {
+    const content = 'One[^x] two[^x].\n\n[^x]: note';
+    const assertAnchors = (count: number) => {
+      const ids = Array.from(container.querySelectorAll('[id]'), (node) => node.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(container.querySelectorAll('section[data-footnotes] li')).toHaveLength(count);
+      expect(container.querySelectorAll('[data-footnote-ref]')).toHaveLength(4);
+      expect(container.querySelectorAll('[data-footnote-backref]')).toHaveLength(4);
+      for (const link of container.querySelectorAll('a[href^="#"]')) {
+        const target = link.getAttribute('href')!.slice(1);
+        expect(ids).toContain(target);
+        if (count === 2) {
+          const chunk = link.closest('.aimd-typography-root')!;
+          expect(Array.from(chunk.querySelectorAll('[id]'), (node) => node.id)).toContain(target);
+        }
+      }
+    };
+    const tree = (
+      <AIMarkdownDocuments>
+        <AIMarkdown documentId="doc" content={content} />
+        <AIMarkdown documentId="doc" content={content} />
+      </AIMarkdownDocuments>
+    );
+    container.innerHTML = renderToString(tree);
+    assertAnchors(2);
+    const first = container.querySelector('p');
+    const errors: unknown[] = [];
+    await act(async () => {
+      roots.push(hydrateRoot(container, tree, { onRecoverableError: (e) => errors.push(e) }));
+    });
+    await settle();
+    expect(errors).toEqual([]);
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(container.querySelector('p')).toBe(first);
+    assertAnchors(1);
+    expect(container.querySelector('section li')?.id).toBe('doc-user-content-fn-x');
+  });
+
   test('a boundary that hydrates after its siblings have contributed hydrates clean, then resolves', async () => {
     const gate = createGate();
     container.innerHTML = renderToString(<Document gate={gate} />);

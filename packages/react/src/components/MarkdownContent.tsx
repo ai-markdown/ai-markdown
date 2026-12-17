@@ -53,6 +53,7 @@ import { createCache, renderBlocksWithCache, type Cache, type PostOptions } from
 import { buildCoreRehypePlugins, buildCoreRemarkPlugins, buildCoreRemarkRehypeOptions } from '@ai-markdown/engine';
 import {
   createPipelineSession,
+  scopeLocalFootnotes,
   derivePhantomTargets,
   deriveCoordinationPolicy,
   buildContributionChain,
@@ -542,12 +543,18 @@ const BlockMemoizedRenderer = memo(
       ]
     );
 
+    const localFooter = registry && registryVersion === REGISTRY_SERVER_VERSION;
+    const local = useMemo(
+      () => (localFooter ? scopeLocalFootnotes(pipeline.hast, clobberPrefix, reactId) : null),
+      [localFooter, pipeline.hast, clobberPrefix, reactId]
+    );
+
     // Cut hast into per-block units indexed back to mdast for cache identity,
     // and compute the document-wide ctx digest for cross-block invalidation.
     const built = useMemo(
       () =>
         measureHere('build', () =>
-          planBlocks(pipeline.mdast, pipeline.hast, content ?? '', {
+          planBlocks(pipeline.mdast, local?.tree ?? pipeline.hast, content ?? '', {
             // The block cache's footnote rank models `state.footnoteOrder`,
             // which phantom labels never enter (2026-08-20 B2). Identity is
             // stable across renders whose phantom sets match, so this does
@@ -555,7 +562,7 @@ const BlockMemoizedRenderer = memo(
             phantomFootnoteLabels: targetPhantoms.missingFootnotes,
           })
         ),
-      [pipeline, content, measureHere, targetPhantoms, planBlocks]
+      [pipeline, local, content, measureHere, targetPhantoms, planBlocks]
     );
 
     // Streaming-cursor tail signal: classify whether the source tail sits
@@ -707,7 +714,9 @@ const BlockMemoizedRenderer = memo(
             <span
               data-aimd-tail-kind={tailSignal.kind}
               data-aimd-tail-label={tailSignal.kind === 'footnote-def' ? tailSignal.identifier : undefined}
-              data-aimd-clobber-prefix={tailSignal.kind === 'footnote-def' ? clobberPrefix : undefined}
+              data-aimd-clobber-prefix={
+                tailSignal.kind === 'footnote-def' ? (local?.prefix ?? clobberPrefix) : undefined
+              }
               style={{ display: 'none' }}
             />
           ) : null}

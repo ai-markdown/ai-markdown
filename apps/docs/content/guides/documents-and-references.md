@@ -45,7 +45,7 @@ First[^a] and second[^b].
 
 The footer lists `a` and `b` once each. All three citations of `b` show the same footnote number. The three backlinks on `b` return to the main text first, then to each citation in `a` in order.
 
-Server rendering and the first hydration render use local content and local footnotes. Definitions contributed only by other chunks are not pre-resolved in server HTML. If a complete server-rendered document is required, pass all of its source to a single renderer.
+Server rendering and the first hydration render use local content and local footnotes. Each coordinated chunk uses temporary footnote IDs so that references and backlinks stay within that chunk even when labels repeat. Registration switches the links to document-wide IDs and a shared footer. Avoid storing the temporary IDs as permalinks. Definitions contributed only by other chunks are not pre-resolved in server HTML. If a complete server-rendered document is required, pass all of its source to a single renderer.
 
 ## Implement it in your framework
 
