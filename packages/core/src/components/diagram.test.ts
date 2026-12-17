@@ -1,3 +1,4 @@
+import { setImmediate as tick } from 'node:timers/promises';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   createDiagramController,
@@ -18,9 +19,6 @@ const request = (code: string, rest: Partial<DiagramRequest> = {}): DiagramReque
   interval: 300,
   ...rest,
 });
-const tick = async () => {
-  for (let i = 0; i < 16; i++) await Promise.resolve();
-};
 /** An engine that renders the source as its own SVG and rejects the sources `broken` names. */
 const fakeEngine = (broken: (code: string) => string | null = () => null, maxTextSize?: number) => {
   const config = () => ({
@@ -61,6 +59,92 @@ const PREFIX = 'graph TD;\nA--\n';
 const MORE = 'graph TD;\nA-->B;\nB-->C;\n';
 
 describe('attempts', () => {
+  test.each(['load', 'parse', 'render', 'svg'])('a stalled %s does not block an independent engine', async (phase) => {
+    const gate = Promise.withResolvers<void>();
+    const blocked = fakeEngine();
+    if (phase === 'parse')
+      blocked.parse.mockImplementationOnce(async () => {
+        await gate.promise;
+        return true;
+      });
+    if (phase === 'render')
+      blocked.render.mockImplementationOnce(async () => {
+        await gate.promise;
+        return { svg: 'late' };
+      });
+    const stuck = createDiagramController(
+      async () => {
+        if (phase === 'load') await gate.promise;
+        if (phase === 'svg')
+          return {
+            kind: 'svg',
+            render: async () => {
+              await gate.promise;
+              return { svg: 'late' };
+            },
+          };
+        return blocked;
+      },
+      () => {}
+    );
+    const healthy = mount(fakeEngine());
+    try {
+      stuck.update(request(BASE));
+      await tick();
+      healthy.controller.update(request(MORE));
+      await tick();
+      expect(healthy.view()).toMatchObject({ kind: 'diagram', svg: MORE });
+    } finally {
+      stuck.dispose();
+      healthy.controller.dispose();
+      gate.resolve();
+      await tick();
+    }
+  });
+
+  test('a late parse cannot start drawing after its timeout, and a shared runtime stays serialized', async () => {
+    vi.useFakeTimers();
+    const gate = Promise.withResolvers<boolean>();
+    const engine = fakeEngine();
+    engine.parse.mockReturnValueOnce(gate.promise);
+    const first = mount(engine);
+    // Two wrappers around the same Mermaid share its mutable configuration.
+    const second = mount({ ...engine, initialize: vi.fn() });
+    first.controller.update(request(BASE));
+    await tick();
+    second.controller.update(request(MORE));
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(first.view()).toMatchObject({ kind: 'error', reason: 'parse', message: /timed out/ });
+    expect(second.view()).toMatchObject({ kind: 'error', reason: 'render', message: /timed out/ });
+    expect(engine.parse).toHaveBeenCalledTimes(1);
+    second.controller.retry();
+    await tick();
+    expect(engine.parse).toHaveBeenCalledTimes(1);
+    gate.resolve(true);
+    await tick();
+    expect(rendered(engine)).toEqual([MORE]);
+    expect(second.view()).toMatchObject({ kind: 'diagram', svg: MORE });
+    expect(first.states).toHaveLength(1);
+    first.controller.dispose();
+    second.controller.dispose();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test('a stalled loader uses bounded retries and ignores a late download', async () => {
+    vi.useFakeTimers();
+    const gate = Promise.withResolvers<DiagramEngine>();
+    const load = vi.fn(() => gate.promise);
+    const { controller, states } = mount(load);
+    controller.update(request(BASE));
+    await vi.runAllTimersAsync();
+    expect(load).toHaveBeenCalledTimes(4);
+    expect(states).toMatchObject([{ loadFailed: true }]);
+    gate.resolve(fakeEngine());
+    await tick();
+    expect(states).toHaveLength(1);
+    controller.dispose();
+  });
+
   test('a static source renders at once and publishes the diagram with its chart type', async () => {
     const engine = fakeEngine();
     const { controller, view } = mount(engine);
@@ -640,6 +724,29 @@ describe('measurement stage', () => {
     expect(layers.at(-1)!.cssText).toContain('position:absolute');
     first.controller.dispose();
     second.controller.dispose();
+  });
+
+  test.each(['timeout', 'dispose'])('a stalled draw removes its measurement stage on %s', async (cause) => {
+    vi.useFakeTimers();
+    const { layers, anchor } = installDocument();
+    const engine = fakeEngine();
+    const gate = Promise.withResolvers<{ svg: string }>();
+    engine.render.mockReturnValueOnce(gate.promise);
+    const { controller, states, view } = mount(engine);
+    controller.update(request(BASE, { anchor }));
+    await tick();
+    expect(layers[0].isConnected).toBe(true);
+    if (cause === 'dispose') controller.dispose();
+    else {
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(view()).toMatchObject({ kind: 'error', reason: 'render', message: /timed out/ });
+    }
+    expect(layers[0].isConnected).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    gate.resolve({ svg: 'late' });
+    await tick();
+    expect(states).toHaveLength(cause === 'dispose' ? 0 : 1);
+    controller.dispose();
   });
 
   test('a layer lost after dispose starts nothing', async () => {

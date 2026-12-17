@@ -41,10 +41,27 @@ export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
   highlight?: ((code: string, language: string) => ReactNode) | undefined;
 }
 export type MarkdownCodeBlockProps = ComponentProps<'pre'> & { node?: Element | undefined };
-class RendererBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
+interface RendererBoundaryProps {
+  children: ReactNode;
+  fallback: ReactNode;
+  code: string;
+  streaming: boolean;
+}
+class RendererBoundary extends Component<RendererBoundaryProps, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+  componentDidUpdate(previous: RendererBoundaryProps, previousState: { failed: boolean }) {
+    // Retry only an already failed preview. A renderer that just threw
+    // must settle on the fallback, and a healthy append keeps its instance.
+    if (
+      previousState.failed &&
+      this.state.failed &&
+      (previous.code !== this.props.code || previous.streaming !== this.props.streaming)
+    ) {
+      this.setState({ failed: false });
+    }
   }
   render() {
     return this.state.failed ? this.props.fallback : this.props.children;
@@ -170,6 +187,8 @@ export function createMarkdownCodeBlock(options: MarkdownCodeBlockOptions = {}) 
             <div hidden={source}>
               <RendererBoundary
                 key={resetKey}
+                code={code}
+                streaming={streaming}
                 fallback={
                   <>
                     <p role="alert">{labels.previewFailed}</p>

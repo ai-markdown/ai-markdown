@@ -249,15 +249,16 @@ for (const seed of seeds) {
               order.splice(order.indexOf(id), 1);
               done.delete(id);
             }
-          } else if (op.kind === 2 && count) {
+          } else if (op.kind === 2) {
             c.markDone(id);
-            done.add(id);
+            if (count) done.add(id);
           } else if (op.kind === 4 && count) {
             c.release(id);
             c.register(id);
-          } else if (op.kind === 5 && count) {
+          } else if (op.kind === 5) {
             const version = c.version;
             c.stampProgress(id, 100);
+            expect(c.lastProgressAt.has(id)).toBe(count > 0);
             expect(c.version).toBe(version);
           }
           await settle();

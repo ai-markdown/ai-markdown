@@ -169,9 +169,6 @@ export function createMarkdownImage({
         mounted.value = true;
         syncCached();
       });
-      watch(enabled, () => {
-        void nextTick(syncCached);
-      });
       watch([() => attrs.src, () => attrs.srcset, () => attrs.srcSet], () => {
         preview.close();
         status.value = 'loading';
@@ -226,6 +223,10 @@ export function createMarkdownImage({
         },
         { flush: 'post' }
       );
+      const openPreview = () => {
+        if (enabled.value && status.value === 'ready' && currentGallery && image.value)
+          preview.open(currentGallery, image.value);
+      };
       const listeners = {
         onLoad(event: Event) {
           status.value = 'ready';
@@ -237,20 +238,17 @@ export function createMarkdownImage({
       };
       return () => {
         const { labels } = props;
+        const alt = String(attrs.alt ?? '');
         const img = h(
           'img',
           mergeProps(listeners, attrs, {
             ref: image,
+            onClick(event: MouseEvent) {
+              if (!event.cancelBubble && !event.defaultPrevented) openPreview();
+            },
             style: mounted.value && status.value !== 'ready' ? { opacity: 0 } : undefined,
           })
         );
-        const content = [
-          img,
-          mounted.value && status.value !== 'ready' && feedback(status.value, labels, String(attrs.alt ?? '')),
-          enabled.value &&
-            status.value === 'ready' &&
-            h('span', { class: 'aimd-image-cover' }, [icon(multi.value ? 'gallery' : 'preview', icons)]),
-        ];
         return [
           h(
             'span',
@@ -260,25 +258,27 @@ export function createMarkdownImage({
               'data-status': mounted.value ? status.value : undefined,
               ...IMAGE_HIDES_CURSOR,
             },
-            enabled.value
-              ? [
-                  h(
-                    'button',
-                    {
-                      ref: trigger,
-                      type: 'button',
-                      disabled: status.value !== 'ready',
-                      class: 'aimd-image-trigger',
-                      'aria-label':
-                        mounted.value && status.value !== 'ready' ? undefined : labels.open(String(attrs.alt ?? '')),
-                      onClick: () => {
-                        if (currentGallery && image.value) preview.open(currentGallery, image.value);
-                      },
-                    },
-                    content
-                  ),
-                ]
-              : content
+            [
+              // The hydrated image stays mounted while the trigger appears or disappears.
+              img,
+              mounted.value && status.value !== 'ready' && feedback(status.value, labels, alt),
+              enabled.value &&
+                h(
+                  'button',
+                  {
+                    ref: trigger,
+                    type: 'button',
+                    disabled: status.value !== 'ready',
+                    class: 'aimd-image-trigger',
+                    'aria-label':
+                      status.value === 'ready' ? labels.open(alt) : imageStatusText(status.value, labels, alt),
+                    onClick: openPreview,
+                  },
+                  status.value === 'ready'
+                    ? [h('span', { class: 'aimd-image-cover' }, [icon(multi.value ? 'gallery' : 'preview', icons)])]
+                    : []
+                ),
+            ]
           ),
           preview.render(),
         ];

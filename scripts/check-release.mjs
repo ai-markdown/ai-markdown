@@ -44,9 +44,6 @@ if (isTrain) {
   // Independent packages are depended on by caret range, so a train release
   // does not pin them to the version current at the time.
   assert.equal(read('packages/engine/package.json').dependencies['@ai-markdown/remark-mark-highlight'], 'workspace:^');
-  assert.equal(
-    read('packages/react-mantine/package.json').dependencies['@ai-markdown/code-language-detector'],
-    'workspace:^'
-  );
+  assert.equal(read('packages/core/package.json').dependencies['@ai-markdown/code-language-detector'], 'workspace:^');
 }
 console.log(`Verified ${tag}; npm tag: ${version.includes('-') ? version.split('-')[1].split('.')[0] : 'latest'}`);

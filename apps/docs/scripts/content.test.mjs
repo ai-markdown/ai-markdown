@@ -5,6 +5,28 @@ import { resolve } from 'node:path';
 import { INDEPENDENT, TRAIN } from '../../../scripts/release-packages.mjs';
 import { pages, root, generated, syncContent } from './content.mjs';
 
+test('the translated Vue props table covers the same props with descriptions', () => {
+  const english = 'apps/docs/content/reference/vue.md';
+  const props = (source) => {
+    const table = readFileSync(resolve(root, source), 'utf8').match(/^\|\s*prop\s*\|.*(?:\n\|.*)+/im);
+    assert.ok(table, source);
+    return new Set(
+      table[0]
+        .split('\n')
+        .slice(2)
+        .map((row) => {
+          const cells = row.match(/^\|\s*`(\w+)`\s*\|[^|]+\|\s*\S.*\|$/);
+          assert.ok(cells, source + ' ' + row);
+          return cells[1];
+        })
+    );
+  };
+  const expected = props(english);
+  for (const { source, canonicalSource } of pages()) {
+    if (canonicalSource === english && source !== english) assert.deepEqual(props(source), expected, source);
+  }
+});
+
 test('public package lists match the release manifest in every language', () => {
   const expected = new Set([...TRAIN, ...INDEPENDENT]);
   const read = (source) => readFileSync(resolve(root, source), 'utf8');

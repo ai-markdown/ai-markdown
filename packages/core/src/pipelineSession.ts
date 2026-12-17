@@ -132,6 +132,19 @@ function plainTextTrees(content: string): PipelineTrees {
   };
 }
 
+// A closer is a prediction. The parser decides whether the suffix actually
+// landed in its own definition nodes. Check the appended tail only, never
+// the text of a code block (the sentinel itself is valid user content).
+function hasDefinitionTail(root: MdastRoot, start: number, count: number): boolean {
+  const first = root.children.length - count;
+  if (first < 0 || root.children[first].position?.start.offset !== start) return false;
+  for (let i = first; i < root.children.length; i++) {
+    const type = root.children[i].type;
+    if (type !== 'definition' && type !== 'footnoteDefinition') return false;
+  }
+  return true;
+}
+
 export function createPipelineSession(): PipelineSession {
   let state: IncrementalParseState | null = null;
   // Scans only what each frame appended (phantomSuffixCloser rescans the
@@ -169,7 +182,7 @@ export function createPipelineSession(): PipelineSession {
       // untrusted). Only chunks with a non-empty suffix pay the line scan.
       const phantomDefs = buildPhantomSuffix(targetPhantoms);
       const phantomSuffix = phantomDefs === '' ? '' : suffixCloser(content ?? '') + phantomDefs;
-      const augmented = (content ?? '') + phantomSuffix;
+      const source = content ?? '';
       const baseHandlers = remarkRehypeOptions?.handlers ?? {};
       const mergedRemarkRehypeOptions = (
         handlers
@@ -213,11 +226,11 @@ export function createPipelineSession(): PipelineSession {
       // Dev-only stage telemetry (`ai-markdown:stage:*` performance
       // measures; no-op in production) wraps only the stage calls — the
       // surrounding option assembly is trivial.
-      const fullPipeline = (): PipelineTrees => {
+      const fullPipeline = (suffix: string): PipelineTrees => {
         try {
           const parsed = measureHere('parse', () =>
             parseStage({
-              children: augmented,
+              children: source + suffix,
               remarkPlugins,
               rehypePlugins,
               remarkRehypeOptions: mergedRemarkRehypeOptions,
@@ -242,11 +255,38 @@ export function createPipelineSession(): PipelineSession {
         }
       };
 
+      const validated = (trees: PipelineTrees): PipelineTrees => {
+        if (!phantomDefs) return trees;
+        const count = targetPhantoms.missingLinks.size + targetPhantoms.missingFootnotes.size;
+        // buildPhantomSuffix starts with two line feeds.
+        const firstDef = source.length + phantomSuffix.length - phantomDefs.length + 2;
+        if (hasDefinitionTail(trees.mdast, firstDef, count)) return trees;
+
+        // A list may have ended before the apparent opener. Only close an
+        // actual root fence that consumed the suffix, using its own marker.
+        // Discard the invalid lineage before attempting any recovery.
+        state = null;
+        const last = trees.mdast.children.at(-1);
+        const start = last?.position?.start.offset;
+        if (last?.type === 'code' && start !== undefined && (last.position?.end.offset ?? 0) > firstDef) {
+          const marker = /^(?:`{3,}|~{3,})/.exec(source.slice(start))?.[0];
+          if (marker) {
+            const closer = (source.endsWith('\n') ? '' : '\n') + marker;
+            const repaired = fullPipeline(closer + phantomDefs);
+            if (hasDefinitionTail(repaired.mdast, source.length + closer.length + 2, count)) return repaired;
+          }
+        }
+        // Other open constructs (for example <pre>) can also swallow the
+        // suffix. Leave the reference literal until the next usable frame.
+        return fullPipeline('');
+      };
+
       if (!incrementalParse) {
         state = null;
-        return fullPipeline();
+        return validated(fullPipeline(phantomSuffix));
       }
 
+      let trees: PipelineTrees;
       try {
         const result = advanceIncrementalParse(state, content ?? '', {
           remarkPlugins,
@@ -287,7 +327,7 @@ export function createPipelineSession(): PipelineSession {
           measure: measureHere,
         });
         state = result.nextState;
-        return { mdast: result.mdast, hast: result.hast };
+        trees = { mdast: result.mdast, hast: result.hast };
       } catch (error) {
         // The engine mutates prev's scan checkpoint IN PLACE before the tail
         // parse/splice — a throw mid-frame (an engine bug, or a plugin
@@ -300,8 +340,9 @@ export function createPipelineSession(): PipelineSession {
         if (process.env.NODE_ENV !== 'production') {
           console.error('[ai-markdown] incremental parse failed — full parse fallback for this frame:', error);
         }
-        return fullPipeline();
+        trees = fullPipeline(phantomSuffix);
       }
+      return validated(trees);
     },
   };
 }

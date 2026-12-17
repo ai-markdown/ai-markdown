@@ -20,7 +20,8 @@ historical measurements, not expected results for the current version or a diffe
   parses the remaining tail when the source and configuration permit it. An
   append alone does not guarantee reuse. React requires `blockMemo` for this path.
 
-Same-page comparison stories check the two rendered outputs as frames arrive,
+The block memoization comparison measures work without asserting DOM equality.
+Incremental parsing comparisons check the two rendered outputs as frames arrive,
 normalizing generated document prefixes. A clean run establishes agreement for
 that run's inputs and configuration. It does not prove equivalence for every
 possible document. Cross-chunk comparisons keep block memoization enabled on both

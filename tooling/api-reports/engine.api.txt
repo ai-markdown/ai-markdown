@@ -127,6 +127,7 @@ interface AdvanceResult {
 export declare function advanceIncrementalParse(prev: IncrementalParseState | null, content: string, options: AdvanceOptions): AdvanceResult;
 interface DefLabelGrammarOptions {
     math?: boolean | undefined;
+    definitionList?: boolean | undefined;
 }
 interface DefLabels {
     footnoteLabels: Set<string>;

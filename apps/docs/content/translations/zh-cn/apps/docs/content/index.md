@@ -43,7 +43,7 @@ AI Markdown 用于在 React 和 Vue 中渲染 Markdown，也支持逐步返回�
 | 控制链接与原始 HTML | [URL 与 HTML 策略](guides/url-sanitization.md)                                                                                                |
 | 使用服务端渲染      | [React SSR](guides/react-ssr.md)或 [Vue SSR](guides/vue-ssr.md)                                                                               |
 
-基础适配器把代码围栏渲染为代码文本。代码语法高亮与 Mermaid 图表需要 Mantine 集成或自定义组件。
+基础适配器把代码围栏渲染为代码文本。如需代码语法高亮与 Mermaid 图表，可使用 [React 或 Vue 富代码组件](guides/rich-components.md)、Mantine 集成或自定义组件。
 
 <span id="build-an-adapter"></span>
 <span id="go-deeper"></span>

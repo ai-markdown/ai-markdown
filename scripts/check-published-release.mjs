@@ -215,6 +215,10 @@ async function audit(tag, reportDirectory) {
               manifest.peerDependencies['@ai-markdown/react'],
               expected.peerDependencies['@ai-markdown/react']
             );
+          }
+          // Respect the dependency graph at the verified tag, including
+          // versions that imported the detector in the adapters.
+          if (expected.dependencies?.['@ai-markdown/code-language-detector'] === 'workspace:^') {
             const detector = JSON.parse(git(['show', `${target}:packages/code-language-detector/package.json`]));
             assert.equal(manifest.dependencies['@ai-markdown/code-language-detector'], `^${detector.version}`);
           }

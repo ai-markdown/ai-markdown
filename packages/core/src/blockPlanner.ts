@@ -28,7 +28,7 @@ const UNPAIRED_TYPES = new Set(['html', 'definition', 'footnoteDefinition']);
  * top-level node's taint nodes from a memo kept across frames (TaintMemo),
  * so only nodes new this frame are walked, and per-block HAST planning is
  * tail-only. Block shapes (`BlockInfo.foreignCtx`) are memoized per
- * element: a tree handed to a planner must not change in place afterwards,
+ * element on first read: a tree handed to a planner must not change in place afterwards,
  * apart from a renderer's url transform (which leaves the original urls in
  * `data.originalUrls`). Use a new planner, or `buildBlocks`, for a
  * caller-owned tree that does. */
@@ -142,7 +142,8 @@ export function createBlockPlanner(): BlockPlanner {
         source,
         reusedContext ? { ...options, contextMdast: options.contextMdast ?? mdast } : options,
         taints,
-        shapes
+        shapes,
+        'lazy'
       );
       const prefix = previous.result.plan.slice(0, h);
       const prefixBlocks = prefix.filter(
@@ -159,7 +160,7 @@ export function createBlockPlanner(): BlockPlanner {
         blocks: [...prefixBlocks.map((item) => item.info), ...tail.blocks],
         blockHasts: [...prefixBlocks.map((item) => item.el), ...tail.blockHasts],
       };
-    } else result = buildBlocksWithMemo(mdast, hast, source, options, taints, shapes);
+    } else result = buildBlocksWithMemo(mdast, hast, source, options, taints, shapes, 'lazy');
     previous = { mdast, hast, source, result, phantoms: options.phantomFootnoteLabels };
     return result;
   };

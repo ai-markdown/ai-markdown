@@ -20,7 +20,7 @@ export type { SmoothCoordinator, GateWarnVerdict } from './smoothCoordinator';
 export { deriveTailSignal } from './tailSignal';
 export type { TailSignal } from './tailSignal';
 export { buildAggregateTree } from './aggregateFootnotes';
-export { buildFootnoteMark, resolveDocumentReference } from './documentRendering';
+export { buildFootnoteMark, resolveDocumentReference, scopeLocalFootnotes } from './documentRendering';
 export type {
   FootnoteMarkInput,
   DocumentReferenceInput,

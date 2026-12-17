@@ -51,10 +51,10 @@ interface LanguageDetectionResult {
 }
 export declare function detectLanguage(code: string): LanguageDetectionResult;
 interface StreamingLanguageDetectorOptions {
-    lockConfidence?: number;
-    growthRatio?: number;
-    minGrowthChars?: number;
-    familySwitchMargin?: number;
+    lockConfidence?: number | undefined;
+    growthRatio?: number | undefined;
+    minGrowthChars?: number | undefined;
+    familySwitchMargin?: number | undefined;
 }
 export declare class StreamingLanguageDetector {
     #private;

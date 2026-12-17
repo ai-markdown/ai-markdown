@@ -75,7 +75,7 @@ function CoordinatedSide({
     padding: 12,
     maxHeight: 380,
     overflow: 'auto',
-    ...thinScrollbar,
+    ...thinScrollbar(theme),
   };
   return (
     <div ref={domRef} style={box}>

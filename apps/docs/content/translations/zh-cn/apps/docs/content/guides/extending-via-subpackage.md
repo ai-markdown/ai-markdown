@@ -294,10 +294,11 @@ const BEHAVIORS = defineYourBehaviors({ blockMemo: true, codeBlock: { showCopyBu
 import type { AIMarkdownTypographyComponent } from '@ai-markdown/react';
 import { Box, useTheme } from 'your-design-system';
 
-const YourTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => {
+const YourTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style, ref }) => {
   const theme = useTheme();
   return (
     <Box
+      ref={ref}
       data-aimd-variant={variant}
       data-aimd-color-scheme={colorScheme}
       style={{
@@ -451,10 +452,14 @@ export type { YourBehaviorProps } from './define';
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "your-design-system": "^1.0.0",
+    "mermaid": "^12.4.1",
+  },
+  "peerDependenciesMeta": {
+    "mermaid": { "optional": true },
   },
   "dependencies": {
     // `@ai-markdown/engine`，版本范围与上面的 `@ai-markdown/react` 相同，用于其 `OptionalInput` 类型。
-    // 集成所需的直接依赖（例如 mermaid 库、语法高亮器）
+    // 每个入口都需要的直接依赖
   },
 }
 ```
@@ -527,7 +532,7 @@ function ChatMessage({ content, aborted, toolCallInProgress }: ChatMessageProps)
 | 使用 `useStableRecord` 校验终结使用的对象 props；在合并前对外部组件使用 `useStableValue` | 每次渲染都重新分配合并后的新对象，会直接彻底清空块级缓存                                     |
 | 若未显式传入配色方案，自动从宿主设计系统中感知浅色/深色模式                              | 无需显式传递 prop，即可与外层宿主 UI 的明暗主题对齐                                          |
 | 在 `ExtraStyles` 内部引入将设计系统间距/字号转换为 em 相对单位的 CSS                     | 确保 Markdown 内部元素能够严格跟随 `fontSize` 按比例缩放，不受外层设计系统绝对尺寸变量的干扰 |
-| 将 `mermaid`（或任何重型第三方库）声明为**直接依赖**而非对等依赖                         | 开发者既然主动启用了你的集成包特性，就不应再被强迫手动去安装繁琐的深层底层依赖               |
+| 提供不需要 Mermaid 的独立入口时，将 `mermaid` 声明为可选的对等依赖                       | 使用默认图表渲染器的应用需安装兼容版本的 Mermaid                                             |
 | 在最外层对封装层组件使用 `memo` 包裹                                                     | 标准的 React 性能优化工程基线                                                                |
 
 ---

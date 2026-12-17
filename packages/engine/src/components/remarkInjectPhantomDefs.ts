@@ -80,8 +80,9 @@ export function phantomDefinitionsOf(suffix: string): string {
  * that later de-indented content already ended (micromark closed the fence
  * with the item; an emitted closer would OPEN a new fence around the
  * sentinel lines — v2.4.0 review R1) or be closed by a ≥4-space closer the
- * `^ {0,3}` scan does not recognize. Those shapes keep the plain append
- * (swallowed at worst — the pre-2.4.0 behaviour), never a wrong closer.
+ * `^ {0,3}` scan does not recognize. The core pipeline checks the parsed
+ * definition tail before exposing a frame and can close a confirmed root
+ * fence or retry without the suffix when this prediction is insufficient.
  *
  * Only fences and flow math are closed. Raw-HTML constructs (`<!--`, `<?`,
  * `<![CDATA[`, `<!X`, `<script>`) that stay open to EOF also swallow the

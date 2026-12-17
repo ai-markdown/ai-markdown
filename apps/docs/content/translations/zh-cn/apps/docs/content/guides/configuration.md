@@ -23,7 +23,7 @@
 
 GFM、数学处理、Emoji、源文本换行、中日韩（CJK）分隔符解析和受控的原始 HTML 处理属于基础解析流程。五个内置的可选插件默认全部启用。传入 `enginePlugins` 会替换这组可选插件；空数组不会关闭基础流程或安全清洗。
 
-`highlight` 插件表示 `==marked text==`，不负责代码语法高亮。代码高亮和 Mermaid 需要 [Mantine](mantine-code-blocks.md) 或自定义渲染器。完整区别见 [Markdown 功能](markdown-features.md)。
+`highlight` 插件表示 `==marked text==`，不负责代码语法高亮。如需代码高亮和 Mermaid，可使用 [React 或 Vue 富代码组件](rich-components.md)、[Mantine](mantine-code-blocks.md) 或自定义渲染器。完整区别见 [Markdown 功能](markdown-features.md)。
 
 <span id="keep-configuration-stable"></span>
 

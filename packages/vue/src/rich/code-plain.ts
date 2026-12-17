@@ -48,8 +48,14 @@ export interface MarkdownCodeBlockOptions extends CodeBlockOptions {
   highlight?: ((code: string, language: string) => VNodeChild) | undefined;
 }
 const RendererBoundary = defineComponent({
-  setup(_, { slots }) {
+  props: { code: { type: String, required: true }, streaming: Boolean },
+  setup(props, { slots }) {
     const failed = ref(false);
+    // A failed branch no longer reads the default slot. Subscribe to
+    // its inputs here so the next append or completion can retry it.
+    watch([() => props.code, () => props.streaming], () => {
+      failed.value = false;
+    });
     onErrorCaptured(() => {
       failed.value = true;
       return false;
@@ -223,7 +229,7 @@ export function createMarkdownCodeBlock(
                 h('div', { hidden: source.value }, [
                   h(
                     RendererBoundary,
-                    { key: resetKey },
+                    { key: resetKey, code: code.value, streaming: state.streaming },
                     {
                       default: () =>
                         h(Renderer as Component<CodeRendererInput>, {

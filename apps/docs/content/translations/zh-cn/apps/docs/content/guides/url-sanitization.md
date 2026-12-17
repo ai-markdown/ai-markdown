@@ -340,7 +340,14 @@ const SCHEMA = extendSanitizeSchema((s) => ({ ...s, ...overrides }));
 ```ts
 // 为这次调用合成一个最小的 hast Element——urlTransform 的签名
 // 要求传入 node，而多数策略只读取 `node.tagName` / `node.properties`。
-const syntheticNode = { type: 'element', tagName: 'img', properties: {}, children: [] } as const;
+import type { UrlTransform } from '@ai-markdown/react';
+
+const syntheticNode: Parameters<UrlTransform>[2] = {
+  type: 'element',
+  tagName: 'img',
+  properties: {},
+  children: [],
+};
 
 const def = registry?.resolveLinkDef(label);
 if (def) {

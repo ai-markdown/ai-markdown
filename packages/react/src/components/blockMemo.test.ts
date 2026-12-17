@@ -1000,3 +1000,31 @@ describe('renderBlocksWithCache — standalone link/image-only blocks key by the
     expect(html(cached.rendered)).toBe(html(fresh.rendered));
   });
 });
+
+test('mounts and retained blocks skip shape reads, but reparsed blocks still compare exactly', () => {
+  const content = 'A [link](/first).';
+  const cache = { current: createCache() };
+  const prepare = (href: string) => {
+    const { mdast, hast } = runPipeline(content);
+    const paragraph = hast.children[0] as HastElement;
+    const link = paragraph.children.find((node) => node.type === 'element') as HastElement;
+    link.properties.href = href;
+    return buildBlocks(mdast, hast, content);
+  };
+  const first = prepare('/first');
+  const read = (built: typeof first) => renderBlocksWithCache(cache, built.plan, built.globalCtx, {})[0].node;
+  const shape = first.blocks[0].foreignCtx;
+  let reads = 0;
+  Object.defineProperty(first.blocks[0], 'foreignCtx', {
+    get() {
+      reads++;
+      return shape;
+    },
+  });
+  const original = read(first);
+  expect(read(first)).toBe(original);
+  expect(reads).toBe(0);
+  expect(read(prepare('/first'))).toBe(original);
+  expect(reads).toBe(1);
+  expect(renderToStaticMarkup(read(prepare('/changed')))).toContain('href="/changed"');
+});

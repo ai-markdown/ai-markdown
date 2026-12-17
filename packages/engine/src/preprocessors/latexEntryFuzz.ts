@@ -22,8 +22,7 @@ import { scheduleSnapshots } from '../components/incrementalParse/fuzzGenerators
 export interface EntryConfig {
   label: string;
   /** `undefined` = do not pass the option, i.e. the production default
-   *  (512). Passing `512` explicitly would pin a literal this file owns
-   *  rather than the constant the renderer actually gets. */
+   *  including the earlier probe for costly Markdown regions. */
   freezeThreshold?: number;
   backoff?: boolean;
 }
@@ -37,9 +36,9 @@ export interface EntryConfig {
  *                            the cell the `1e0af4e` counterexample needs.
  *   threshold-0/backoff-on   attempts are skipped after a failure, so cuts
  *                            land at different offsets than above.
- *   defaults                 what the renderer ships. Only documents past
- *                            512 active bytes reach its frozen path, which
- *                            is why both families carry a padding axis.
+ *   defaults                 production scheduling. Both families use
+ *                            padding to reach the ordinary 512-character
+ *                            threshold as well as shorter active windows.
  *
  * Backoff can only freeze LESS, so backoff-off subsumes backoff-on for
  * REACHABILITY; it does not subsume it for the cut OFFSETS, which is the
@@ -153,8 +152,8 @@ const rewindArb = fc.oneof(
 );
 
 /** Padding is off for most samples — short documents are where the cut rules
- *  are densest — but present often enough that the `defaults` cell, which
- *  needs 512 active bytes before it attempts anything, is not vacuous. */
+ *  are densest — but present often enough that `defaults` exercises
+ *  freezing even on plain text. */
 const padArb = fc.oneof(
   { weight: 3, arbitrary: fc.constant(0) },
   { weight: 2, arbitrary: fc.integer({ min: 10, max: 40 }) }

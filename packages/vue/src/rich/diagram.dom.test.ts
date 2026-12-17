@@ -56,13 +56,17 @@ test('SSR is inert; loader identity resets synchronously and stale results canno
   app = createApp(View);
   app.mount(host);
   await tick();
+  const next = Promise.withResolvers<{ svg: string }>();
   value.value = {
     ...value.value,
     resetKey: 'two',
-    load: async () => ({ kind: 'svg', render: async () => ({ svg: '<svg data-new="yes"/>' }) }),
+    load: async () => ({ kind: 'svg', render: () => next.promise }),
   };
   await tick();
   expect(host.querySelector('output')?.textContent).toBe('source');
+  next.resolve({ svg: '<svg data-new="yes"/>' });
+  await tick();
+  expect(host.querySelector('[data-new]')).not.toBeNull();
   release({ svg: '<svg data-old="yes"/>' });
   await tick();
   expect(host.querySelector('[data-old]')).toBeNull();

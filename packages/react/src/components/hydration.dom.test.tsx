@@ -98,6 +98,59 @@ describe('coordinated chunks under Suspense: hydration', () => {
     expect(html).not.toContain('data-footnote-ref');
   });
 
+  test.each([
+    'One[^x] two[^x].',
+    '[One[^x] more](/url) two[^x].',
+    '<a href="/url">One[^x]</a> two[^x].',
+    '<a href="/url">One[^x] two[^x].',
+    '<a href="/url"><b>One[^x] two[^x].',
+    '[One *bold[^x]* more][ref] two[^x].',
+  ])('local footnotes have unique, reversible anchors until coordination takes over: %s', async (body) => {
+    const content = body + '\n\n[^x]: note\n\n[ref]: /url';
+    const assertAnchors = (count: number) => {
+      expect(container.querySelector('a a')).toBeNull();
+      expect(container.querySelector('[id$="footnote-label"]')).toBeNull();
+      expect(container.querySelectorAll('sup > a[data-footnote-ref][aria-label]')).toHaveLength(4);
+      if (body !== 'One[^x] two[^x].') {
+        const linked = Array.from(container.querySelectorAll('p a[href="/url"]'), (node) => node.textContent).join('');
+        expect(linked).toContain('One');
+        if (body.includes('more')) expect(linked).toContain('more');
+      }
+      const ids = Array.from(container.querySelectorAll('[id]'), (node) => node.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(container.querySelectorAll('section[data-footnotes] li')).toHaveLength(count);
+      expect(container.querySelectorAll('[data-footnote-ref]')).toHaveLength(4);
+      expect(container.querySelectorAll('[data-footnote-backref]')).toHaveLength(4);
+      for (const link of container.querySelectorAll('a[href^="#"]')) {
+        const target = link.getAttribute('href')!.slice(1);
+        expect(ids).toContain(target);
+        if (count === 2) {
+          const chunk = link.closest('.aimd-typography-root')!;
+          expect(Array.from(chunk.querySelectorAll('[id]'), (node) => node.id)).toContain(target);
+        }
+      }
+    };
+    const tree = (
+      <AIMarkdownDocuments>
+        <AIMarkdown documentId="doc" content={content} />
+        <AIMarkdown documentId="doc" content={content} />
+      </AIMarkdownDocuments>
+    );
+    container.innerHTML = renderToString(tree);
+    assertAnchors(2);
+    const first = container.querySelector('p');
+    const errors: unknown[] = [];
+    await act(async () => {
+      roots.push(hydrateRoot(container, tree, { onRecoverableError: (e) => errors.push(e) }));
+    });
+    await settle();
+    expect(errors).toEqual([]);
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(container.querySelector('p')).toBe(first);
+    assertAnchors(1);
+    expect(container.querySelector('section li')?.id).toBe('doc-user-content-fn-x');
+  });
+
   test('a boundary that hydrates after its siblings have contributed hydrates clean, then resolves', async () => {
     const gate = createGate();
     container.innerHTML = renderToString(<Document gate={gate} />);

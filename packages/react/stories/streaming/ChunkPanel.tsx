@@ -4,15 +4,23 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import type { ChunkSample } from './useRenderProfiler';
 import { getStreamingTheme, type ColorScheme } from '@ai-markdown/storybook-kit/react/theme';
 
-export const ChunkPanel = ({ chunks, colorScheme }: { chunks: ChunkSample[]; colorScheme: ColorScheme }) => {
+export const ChunkPanel = ({
+  chunks,
+  chunkCount,
+  totalChars,
+  colorScheme,
+}: {
+  chunks: ChunkSample[];
+  chunkCount: number;
+  totalChars: number;
+  colorScheme: ColorScheme;
+}) => {
   const tailRef = useRef<HTMLDivElement>(null);
   const theme = getStreamingTheme(colorScheme);
 
   useEffect(() => {
     tailRef.current?.scrollIntoView({ block: 'end' });
-  }, [chunks.length]);
-
-  const total = chunks.reduce((sum, c) => sum + c.size, 0);
+  }, [chunkCount]);
 
   const wrapStyle: CSSProperties = {
     background: theme.chunkBg,
@@ -36,7 +44,8 @@ export const ChunkPanel = ({ chunks, colorScheme }: { chunks: ChunkSample[]; col
   return (
     <div style={wrapStyle}>
       <div style={{ color: theme.chunkMuted, marginBottom: 6 }}>
-        chunks: {chunks.length} · total chars: {total}
+        chunks: {chunkCount} · total chars: {totalChars}
+        {chunkCount > chunks.length && ` · showing last ${chunks.length}`}
       </div>
       {chunks.map((c) => (
         <div key={c.index} style={rowStyle}>

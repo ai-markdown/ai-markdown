@@ -1,5 +1,5 @@
 import { createCodeFrame, nextCodeFrame, type CodeFrame } from './codeFrame';
-import { mermaidRenderQueue } from './renderQueue';
+import { createRenderQueue, enqueueMermaid, mermaidRenderQueue } from './renderQueue';
 import {
   ensureMermaidInitialized,
   getMermaidMaxTextSize,
@@ -124,6 +124,8 @@ const ERROR_MESSAGE_MAX_CHARS = 500;
 /** Bounded automatic retries of a failed engine download, per generation. */
 const LOAD_RETRIES = 3;
 const LOAD_RETRY_MS = 1500;
+/** Bound each asynchronous step, including time waiting for a shared runtime. */
+const STEP_TIMEOUT_MS = 30_000;
 
 /** The engine's own failure text, or empty. Hosts render it as a text node, never as HTML. */
 function engineMessage(error: unknown): string {
@@ -177,6 +179,10 @@ const diagramId = () => `mermaid-${Date.now()}-${Math.random().toString(36).slic
  * - A source above the engine's `maxTextSize` is an error, not a render.
  * - A failed engine download is not a diagram error. It keeps the view, keeps a
  *   pending corrective pass, and is retried a bounded number of times.
+ * - A loader or SVG renderer holds only its own diagram. Mermaid work
+ *   shares a lock with wrappers of the same runtime and with host jobs.
+ *   Each load and each draw (including queue time) has a 30 second deadline.
+ *   A timed-out Mermaid call retains the lock until its real reset.
  * - An attempt that has been superseded publishes nothing.
  */
 export function createDiagramController(
@@ -185,6 +191,9 @@ export function createDiagramController(
   fallback?: DiagramEngineLoader
 ) {
   const owner = {};
+  // Coalesce this block's frames even while its loader or stateless renderer is busy.
+  const attempts = createRenderQueue();
+  let stopWaiting: (() => void) | undefined;
   let request: DiagramRequest | undefined;
   /** The latest source and its lineage, and the throttled frame attempts read. */
   let current: CodeFrame | undefined;
@@ -225,6 +234,7 @@ export function createDiagramController(
   };
   const cancel = () => {
     epoch++;
+    attempts.cancel(owner);
     mermaidRenderQueue.cancel(owner);
     if (retryTimer !== undefined) clearTimeout(retryTimer);
     retryTimer = undefined;
@@ -238,6 +248,30 @@ export function createDiagramController(
     generation: number
   ) => {
     const stale = () => generation !== epoch;
+    let expired = false;
+    let stage: ReturnType<typeof openDiagramStage>;
+    // Only stop waiting. A third-party promise cannot be interrupted, and
+    // releasing a running Mermaid job here could mix themes and directives.
+    const wait = <T>(operation: Promise<T>) =>
+      new Promise<T>((resolve, reject) => {
+        const stop = () => {
+          clearTimeout(timer);
+          stopWaiting = undefined;
+          expired = true;
+          mermaidRenderQueue.cancel(owner);
+          stage?.close();
+          stage = undefined;
+          reject(new Error('Diagram operation timed out'));
+        };
+        const timer = setTimeout(stop, STEP_TIMEOUT_MS);
+        stopWaiting = stop;
+        Promise.resolve(operation)
+          .then(resolve, reject)
+          .finally(() => {
+            clearTimeout(timer);
+            if (stopWaiting === stop) stopWaiting = undefined;
+          });
+      });
     /** The stage of the last mermaid render left the page or was hidden: its sizes are zeros. */
     let stageLost = false;
     const retryLostStage = () => {
@@ -262,7 +296,7 @@ export function createDiagramController(
     };
     let engine: DiagramEngine | SvgDiagramEngine;
     try {
-      engine = await load();
+      engine = await wait(load());
     } catch {
       loadFailedAttempt();
       return;
@@ -278,38 +312,52 @@ export function createDiagramController(
           if (code.length > maxTextSize)
             throw new DiagramFailure({ kind: 'error', reason: 'tooLarge', length: code.length, limit: maxTextSize });
           if (stale()) return undefined;
-          return target.render(diagramId(), code, dark);
+          return wait(target.render(diagramId(), code, dark));
         }
-        const write = () => ensureMermaidInitialized(target, { dark, theme: appearance.theme, look: appearance.look });
-        // The directives this diagram's frontmatter leaves in mermaid are cleared before the
-        // queue moves on, so the next task (ours or the host's) writes and parses without them.
-        const reset = target.mermaidAPI?.reset;
-        try {
-          // `parse` already derives theme variables: written before it too, so the previous
-          // diagram's colors cannot fail this one, and before the size check, which reads the
-          // limit this write puts in effect. Only with `reset`: without it, a leftover invalid
-          // directive would fail this write on every diagram, and `parse` clears it at its start.
-          if (reset) write();
-          const maxTextSize = getMermaidMaxTextSize(target);
-          if (code.length > maxTextSize)
-            throw new DiagramFailure({ kind: 'error', reason: 'tooLarge', length: code.length, limit: maxTextSize });
-          reason = 'parse';
-          if (!(await target.parse(code))) throw new DiagramFailure({ kind: 'error', reason: 'parse', message: '' });
-          reason = 'render';
-          if (stale()) return undefined;
-          // Written right before `render`: mermaid reads its config synchronously when
-          // its own queue is idle, so nothing can be written in between.
-          write();
-          // The one retry after a lost measurement goes to the body, which is never lost.
-          const stage = openDiagramStage(stageRetried ? null : request?.anchor?.());
+        let result: Awaited<ReturnType<DiagramEngine['render']>> | undefined;
+        const runtime = target.mermaidAPI ?? target.initialize;
+        const draw = async () => {
+          if (stale() || expired) return;
+          const write = () =>
+            ensureMermaidInitialized(target, { dark, theme: appearance.theme, look: appearance.look });
+          // The directives this diagram's frontmatter leaves in mermaid are cleared before the
+          // queue moves on, so the next task (ours or the host's) writes and parses without them.
+          const reset = target.mermaidAPI?.reset;
           try {
-            return await target.render(diagramId(), code, stage?.element);
+            // `parse` already derives theme variables: written before it too, so the previous
+            // diagram's colors cannot fail this one, and before the size check, which reads the
+            // limit this write puts in effect. Only with `reset`: without it, a leftover invalid
+            // directive would fail this write on every diagram, and `parse` clears it at its start.
+            if (reset) write();
+            const maxTextSize = getMermaidMaxTextSize(target);
+            if (code.length > maxTextSize)
+              throw new DiagramFailure({
+                kind: 'error',
+                reason: 'tooLarge',
+                length: code.length,
+                limit: maxTextSize,
+              });
+            reason = 'parse';
+            if (!(await target.parse(code))) throw new DiagramFailure({ kind: 'error', reason: 'parse', message: '' });
+            reason = 'render';
+            if (stale() || expired) return;
+            // Written right before `render`: mermaid reads its config synchronously when
+            // its own queue is idle, so nothing can be written in between.
+            write();
+            // The one retry after a lost measurement goes to the body, which is never lost.
+            stage = openDiagramStage(stageRetried ? null : request?.anchor?.());
+            try {
+              result = await target.render(diagramId(), code, stage?.element);
+            } finally {
+              if (stage?.close()) stageLost = true;
+              stage = undefined;
+            }
           } finally {
-            if (stage?.close()) stageLost = true;
+            reset?.call(target.mermaidAPI);
           }
-        } finally {
-          reset?.call(target.mermaidAPI);
-        }
+        };
+        await wait(enqueueMermaid(owner, draw, runtime));
+        return result;
       };
       let result;
       try {
@@ -318,7 +366,7 @@ export function createDiagramController(
         // Only adapters can classify a known, unavailable diagram type. No error-message guessing.
         if (!(error instanceof UnsupportedDiagramError) || !fallback || stale()) throw error;
         try {
-          engine = await fallback();
+          engine = await wait(fallback());
         } catch {
           loadFailedAttempt();
           return;
@@ -437,7 +485,7 @@ export function createDiagramController(
     }
     const generation = epoch;
     const inputs = { key: appearance, theme, look };
-    void mermaidRenderQueue.enqueue(owner, () => attempt(code, dark, inputs, streaming, generation));
+    void attempts.enqueue(owner, () => attempt(code, dark, inputs, streaming, generation));
   }
 
   return {
@@ -477,6 +525,7 @@ export function createDiagramController(
     dispose() {
       disposed = true;
       cancel();
+      stopWaiting?.();
       frames?.dispose();
       ran = undefined;
     },

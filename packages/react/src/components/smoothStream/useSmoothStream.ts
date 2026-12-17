@@ -180,9 +180,11 @@ export const useSmoothStream = ({
     if (connected.current) controller.flush();
   }, [controller]);
 
-  return {
-    content: visible,
-    streaming: streaming || visible.length < source.length,
-    flush,
-  };
+  // A longer static edit is also ahead of the effect that snaps it. Only
+  // an existing reveal can carry streaming across the producer's falling
+  // edge. Keep the latch in render state so abandoned renders cannot arm it.
+  const [revealing, setRevealing] = useState(streaming);
+  const active = streaming || (revealing && visible.length < source.length);
+  if (active !== revealing) setRevealing(active);
+  return { content: visible, streaming: active, flush };
 };

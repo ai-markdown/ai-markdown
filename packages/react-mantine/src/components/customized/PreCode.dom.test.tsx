@@ -284,3 +284,23 @@ test('injected highlighter reuses React block sessions without loading the consu
   await harness.cleanup();
   expect(disposed).toHaveBeenCalledTimes(2);
 });
+
+test.each(['light', 'dark', 'sepia'])('provider source receives a supported scheme for %s', async (scheme) => {
+  const seen: string[] = [];
+  const adapter: CodeHighlightAdapter = {
+    getHighlighter:
+      () =>
+      ({ code, colorScheme }) => {
+        if (colorScheme) seen.push(colorScheme);
+        return { isHighlighted: false, highlightedCode: code };
+      },
+  };
+  const container = await harness.mount(
+    <MantineAIMarkdown colorScheme={scheme} content={'~~~demo\nx\n~~~'} customComponents={{ pre: WithDemo }} />,
+    adapter
+  );
+  await flushEffects();
+  await act(async () => container.querySelectorAll<HTMLButtonElement>('.aimd-toolbar button')[1].click());
+  await flushEffects();
+  expect(seen.at(-1)).toBe(scheme === 'dark' ? 'dark' : 'light');
+});

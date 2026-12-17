@@ -477,3 +477,31 @@ test('evicted blocks can share a pending grammar and one can unmount during relo
   expect(highlighted).toEqual(['first']);
   expect(container!.querySelector('code')?.dataset.highlightStatus).toBe('ready');
 });
+
+test('failed preview retries on changed source and completion, keeping a successful instance', async () => {
+  let mounts = 0;
+  function Chart({ code, streaming }: CodeRendererInput) {
+    useEffect(() => {
+      mounts++;
+    }, []);
+    if (streaming && code.trim() === 'wait') throw new Error('waiting');
+    return <output>{code.trim() === 'wait' ? 'done' : JSON.parse(code).join(',')}</output>;
+  }
+  const pre = createMarkdownCodeBlock({ renderers: { chart: Chart } });
+  const scope = (container = document.body.appendChild(document.createElement('div')));
+  root = createRoot(scope, { onCaughtError: () => {} });
+  const frame = (code: string, streaming = true) =>
+    act(async () => {
+      root!.render(<AIMarkdown content={'~~~chart\n' + code} streaming={streaming} customComponents={{ pre }} />);
+    });
+  await frame('[1,');
+  expect(scope.querySelector('[role="alert"]')).not.toBeNull();
+  await frame('[1,2]');
+  expect(scope.querySelector('output')?.textContent).toBe('1,2');
+  await frame('[1,2] ');
+  expect(mounts).toBe(1);
+  await frame('wait');
+  expect(scope.querySelector('[role="alert"]')).not.toBeNull();
+  await frame('wait', false);
+  expect(scope.querySelector('output')?.textContent).toBe('done');
+});

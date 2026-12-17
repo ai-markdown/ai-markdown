@@ -118,6 +118,12 @@ for (const cell of cells) {
     // for those, timing metrics fall back to it and the readout says so,
     // because banding a 15 s stream with a settle jitter is how a 0.03%
     // change gets called a regression.
+    // Earlier reports measured the scroll/anchor values without recording
+    // their variation. A missing measurement is not a zero-width band.
+    if ((k.startsWith('anchor') || k.startsWith('scroll')) && (b.spreads?.[k] == null || a.spreads?.[k] == null)) {
+      lines.push(`  ? ${k.padEnd(17)} ${bv} → ${av}  spread unavailable`);
+      continue;
+    }
     const ownSpread = Math.max(b.spreads?.[k] ?? 0, a.spreads?.[k] ?? 0);
     const legacy = b.spreads === undefined || a.spreads === undefined;
     const noise = legacy && k.endsWith('Ms') ? Math.max(b.settleSpreadMs ?? 0, a.settleSpreadMs ?? 0) : ownSpread;

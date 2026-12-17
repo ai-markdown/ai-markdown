@@ -716,3 +716,27 @@ describe('math flow grammar (review F1)', () => {
     expect(seen).toEqual(['[a]: /u\n']);
   });
 });
+
+test.each([true, false])(
+  'definition-list syntax follows the selected renderer for every prefix (%s)',
+  (definitionListEnabled) => {
+    const grammar = { math: true, definitionList: definitionListEnabled };
+    const plugins = definitionListEnabled
+      ? defaultEnginePlugins
+      : defaultEnginePlugins.filter((p) => p !== definitionList);
+    const scanner = createDefLabelScanner(grammar);
+    for (const source of [
+      'Term\n: [b]: /beta',
+      'Term\n: [^a]: alpha',
+      'First.\n\nTerm\n: [b]: /beta\n\nTail\n\nmore',
+      '> Term\n> : [b]: /beta',
+    ]) {
+      for (let i = 1; i <= source.length; i++) {
+        const part = source.slice(0, i);
+        const expected = asPlain(productionLabels(part, plugins));
+        expect(asPlain(collectDefLabels(part, grammar)), part).toEqual(expected);
+        expect(asPlain(scanner.scan(part)), part).toEqual(expected);
+      }
+    }
+  }
+);

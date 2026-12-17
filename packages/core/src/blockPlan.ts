@@ -170,8 +170,9 @@ export interface BlockInfo {
    *  footnotes in preorder, and the footer renders after the body — with or
    *  without orphan-definition protection. */
   footnotePrefix?: string;
-  /** The block's whole output, positions and `data` aside (urls before a
-   *  renderer's url transform): what parse5 and mdast make of a block
+  /** The block's whole output, including positions and excluding node
+   *  `data`, with URLs as they were before the renderer's URL transform.
+   *  The incremental planner calculates it on first read. The result
    *  depends on more than its source — earlier raw html, formatting
    *  elements copied across blocks, alt text flattened from bracketed
    *  labels. Part of the cache identity in every mode. Set on every
@@ -401,7 +402,8 @@ export function buildBlocksWithMemo(
   source: string,
   options: BuildBlocksOptions,
   memo: TaintMemo,
-  shapes: ShapeMemo
+  shapes: ShapeMemo,
+  shapeMode: 'snapshot' | 'lazy' = 'snapshot'
 ): BuildBlocksResult {
   const phantomFootnotes = options.phantomFootnoteLabels ?? EMPTY_LABELS;
   const mdastByOffset = new Map<number, MdastContent>();
@@ -655,9 +657,6 @@ export function buildBlocksWithMemo(
     // markdown-native node yet must be digested like any raw-HTML container.
     const mdastEnd = mdastNode.position?.end?.offset ?? Infinity;
     const isRawHtmlBlock = mdastNode.type === 'html' || viaRangeFallback || holdsLaterContent(el, mdastEnd);
-    // The block's whole output joins its identity: what parse5 makes of a
-    // block depends on more than its source (see blockShape).
-    const foreignCtx = blockShape(el, shapes);
     let hasReference = false;
     const swallowed = isRawHtmlBlock ? scanSwallowedSubtree(el) : null;
     const footnoteRefLabels: string[] = [];
@@ -787,7 +786,6 @@ export function buildBlocksWithMemo(
       ...(hastDigest !== undefined ? { hastDigest } : {}),
       ...(swallowedSource !== undefined ? { swallowedSource } : {}),
       ...(swallowed?.hasFootnoteSection ? { containsFootnoteSection: true } : {}),
-      ...(foreignCtx !== undefined ? { foreignCtx } : {}),
       ...(hasReference
         ? {
             taintLabels: {
@@ -801,6 +799,10 @@ export function buildBlocksWithMemo(
           }
         : {}),
     };
+    // Mutable caller-owned trees need a snapshot now. Only the incremental
+    // planner owns immutable trees, and verification still takes a baseline.
+    if (shapeMode === 'lazy' && !verifyShapes()) deferBlockShape(info, el, shapes);
+    else info.foreignCtx = blockShape(el, shapes);
     blocks.push(info);
     blockHasts.push(el);
     // render key is keyed off the HAST element's source offset (not the mdast
@@ -939,6 +941,34 @@ export function hastShape(node: HastNodes): string {
   });
 }
 
+function verifyShapes() {
+  return (globalThis as { __AIM_VERIFY_BLOCK_SHAPES__?: boolean }).__AIM_VERIFY_BLOCK_SHAPES__;
+}
+
+// BlockInfo exposes a writable field. An explicit assignment replaces
+// just that record's accessor, leaving the element's shared memo intact.
+function setBlockShape(this: BlockInfo, value: string) {
+  Object.defineProperty(this, 'foreignCtx', { configurable: true, enumerable: true, writable: true, value });
+}
+
+// Keep only this element and the weak memo in the getter, never the plan
+// or source of the frame that created it. Consumers still see the exact
+// same enumerable string when they need to compare different trees.
+function deferBlockShape(info: BlockInfo, el: HastElement, shapes: ShapeMemo) {
+  // Replanning a carried HTML region may already have a memoized shape.
+  const known = shapes.get(el);
+  if (known !== undefined) {
+    info.foreignCtx = known;
+    return;
+  }
+  Object.defineProperty(info, 'foreignCtx', {
+    configurable: true,
+    enumerable: true,
+    get: () => blockShape(el, shapes),
+    set: setBlockShape,
+  });
+}
+
 /**
  * {@link BlockInfo.foreignCtx}: the block's {@link hastShape}.
  *
@@ -965,8 +995,7 @@ export function hastShape(node: HastNodes): string {
  */
 function blockShape(el: HastElement, shapes: ShapeMemo): string {
   const known = shapes.get(el);
-  if (known !== undefined && !(globalThis as { __AIM_VERIFY_BLOCK_SHAPES__?: boolean }).__AIM_VERIFY_BLOCK_SHAPES__)
-    return known;
+  if (known !== undefined && !verifyShapes()) return known;
   const shape = hastShape(el);
   if (known !== undefined && known !== shape)
     throw new Error(`block-memo: a carried hast block changed in place:\n${known}\n${shape}`);

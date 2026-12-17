@@ -618,9 +618,6 @@ importers:
 
   packages/react:
     dependencies:
-      '@ai-markdown/code-language-detector':
-        specifier: workspace:^
-        version: link:../code-language-detector
       '@ai-markdown/core':
         specifier: workspace:*
         version: link:../core
@@ -739,9 +736,6 @@ importers:
 
   packages/react-mantine:
     dependencies:
-      '@ai-markdown/code-language-detector':
-        specifier: workspace:^
-        version: link:../code-language-detector
       '@ai-markdown/core':
         specifier: workspace:*
         version: link:../core
@@ -752,6 +746,9 @@ importers:
         specifier: 0.18.2
         version: 0.18.2
     devDependencies:
+      '@ai-markdown/code-language-detector':
+        specifier: workspace:^
+        version: link:../code-language-detector
       '@ai-markdown/react':
         specifier: workspace:*
         version: link:../react
@@ -900,9 +897,6 @@ importers:
 
   packages/vue:
     dependencies:
-      '@ai-markdown/code-language-detector':
-        specifier: workspace:^
-        version: link:../code-language-detector
       '@ai-markdown/core':
         specifier: workspace:*
         version: link:../core

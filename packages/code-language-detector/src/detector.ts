@@ -96,7 +96,8 @@ function tryJson(code: string): LanguageDetectionResult | null {
  * their first and last 10,000 characters.
  */
 export function detectLanguage(code: string): LanguageDetectionResult {
-  const trimmed = code.trim();
+  // Fence masking and line-oriented evidence must see the same lines.
+  const trimmed = (code.includes('\r') ? code.replace(/\r\n?/g, '\n') : code).trim();
   if (trimmed.length === 0) return UNKNOWN;
 
   // JSON must be parsed from the untruncated text: normalize joins the head and

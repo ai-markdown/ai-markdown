@@ -2,7 +2,8 @@
 /* global console, process, URL */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-const root = resolve(new URL('../../', import.meta.url).pathname);
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('../../', import.meta.url));
 const map = JSON.parse(readFileSync(resolve(root, 'scripts/soak/coverage-map.json'), 'utf8'));
 const valid = new Set(['fuzz', 'dir', 'scanner', 'census', 'oracle', 'latex']);
 const covered = new Set();

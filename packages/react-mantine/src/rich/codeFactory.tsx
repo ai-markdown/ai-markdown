@@ -26,7 +26,7 @@ function ProviderSource({ code, language }: { code: string; language: string }) 
   useEffect(() => {
     loadLanguage(language);
   }, [loadLanguage, language]);
-  const result = highlight({ code, language, colorScheme });
+  const result = highlight({ code, language, colorScheme: colorScheme === 'dark' ? 'dark' : 'light' });
   return result.isHighlighted ? (
     <span {...result.codeElementProps} dangerouslySetInnerHTML={{ __html: result.highlightedCode }} />
   ) : (

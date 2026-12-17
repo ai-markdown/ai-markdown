@@ -235,7 +235,7 @@ export const IncrementalParseComparison = ({
     padding: 12,
     maxHeight: 380,
     overflow: 'auto',
-    ...thinScrollbar,
+    ...thinScrollbar(theme),
   };
 
   const equalityDone = !running && equality.frames > 0;

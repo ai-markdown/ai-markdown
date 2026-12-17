@@ -53,6 +53,7 @@ import { createCache, renderBlocksWithCache, type Cache, type PostOptions } from
 import { buildCoreRehypePlugins, buildCoreRemarkPlugins, buildCoreRemarkRehypeOptions } from '@ai-markdown/engine';
 import {
   createPipelineSession,
+  scopeLocalFootnotes,
   derivePhantomTargets,
   deriveCoordinationPolicy,
   buildContributionChain,
@@ -65,7 +66,7 @@ import { useProvenanceCredential } from './provenance';
 import { deriveTailSignal } from './streamingCursor/tailSignal';
 import type { AIMarkdownCustomComponents, AIMarkdownTypographyComponent } from '../defs';
 import type { AIMarkdownEnginePlugin } from '@ai-markdown/engine';
-import { collectDefLabels, createDefLabelScanner, type DefLabelScanner } from '@ai-markdown/engine';
+import { collectDefLabels, createDefLabelScanner } from '@ai-markdown/engine';
 import { useDocumentRegistry, usePreserveOrphanReferences } from './AIMarkdownDocuments';
 import type { RegistryController } from '@ai-markdown/engine';
 import type { SanitizeSchema } from '@ai-markdown/engine';
@@ -301,12 +302,12 @@ const BlockMemoizedRenderer = memo(
     // parse at every step, with non-append input resetting all cached
     // state — so StrictMode double-invokes and aborted renders can't
     // poison it.
-    const defScannerRef = useRef<DefLabelScanner | null>(null);
-    const ownLabels = useMemo(() => {
-      if (!registry) return EMPTY_DEF_LABELS;
-      const scanner = (defScannerRef.current ??= createDefLabelScanner({ math: true }));
-      return scanner.scan(content ?? '');
-    }, [content, registry]);
+    const coordinated = !!registry;
+    const defScanner = useMemo(
+      () => (coordinated ? createDefLabelScanner({ math: true, definitionList: defListEnabled }) : null),
+      [coordinated, defListEnabled]
+    );
+    const ownLabels = useMemo(() => defScanner?.scan(content ?? '') ?? EMPTY_DEF_LABELS, [content, defScanner]);
 
     // Keep registration passive: a child's layout effect runs before its ancestor's host ref attaches.
     useEffect(() => {
@@ -366,7 +367,7 @@ const BlockMemoizedRenderer = memo(
     const [planBlocks] = useState(createBlockPlanner);
     // Incremental-parse state (previous frame's content + post-transform
     // trees + verified freeze boundary). Render-phase ref mutation, same
-    // pattern as `defScannerRef`/`cacheRef`. Cleared by the G3 flush below
+    // pattern as `cacheRef`. Cleared by the G3 flush below
     // (belt-and-suspenders — the engine's own depsKey gate, which covers
     // MORE inputs than G3's 12 fields, is the primary invalidation).
     const [pipelineSession] = useState(createPipelineSession);
@@ -542,12 +543,18 @@ const BlockMemoizedRenderer = memo(
       ]
     );
 
+    const localFooter = registry && registryVersion === REGISTRY_SERVER_VERSION;
+    const local = useMemo(
+      () => (localFooter ? scopeLocalFootnotes(pipeline.hast, clobberPrefix, reactId) : null),
+      [localFooter, pipeline.hast, clobberPrefix, reactId]
+    );
+
     // Cut hast into per-block units indexed back to mdast for cache identity,
     // and compute the document-wide ctx digest for cross-block invalidation.
     const built = useMemo(
       () =>
         measureHere('build', () =>
-          planBlocks(pipeline.mdast, pipeline.hast, content ?? '', {
+          planBlocks(pipeline.mdast, local?.tree ?? pipeline.hast, content ?? '', {
             // The block cache's footnote rank models `state.footnoteOrder`,
             // which phantom labels never enter (2026-08-20 B2). Identity is
             // stable across renders whose phantom sets match, so this does
@@ -555,7 +562,7 @@ const BlockMemoizedRenderer = memo(
             phantomFootnoteLabels: targetPhantoms.missingFootnotes,
           })
         ),
-      [pipeline, content, measureHere, targetPhantoms, planBlocks]
+      [pipeline, local, content, measureHere, targetPhantoms, planBlocks]
     );
 
     // Streaming-cursor tail signal: classify whether the source tail sits
@@ -707,7 +714,9 @@ const BlockMemoizedRenderer = memo(
             <span
               data-aimd-tail-kind={tailSignal.kind}
               data-aimd-tail-label={tailSignal.kind === 'footnote-def' ? tailSignal.identifier : undefined}
-              data-aimd-clobber-prefix={tailSignal.kind === 'footnote-def' ? clobberPrefix : undefined}
+              data-aimd-clobber-prefix={
+                tailSignal.kind === 'footnote-def' ? (local?.prefix ?? clobberPrefix) : undefined
+              }
               style={{ display: 'none' }}
             />
           ) : null}

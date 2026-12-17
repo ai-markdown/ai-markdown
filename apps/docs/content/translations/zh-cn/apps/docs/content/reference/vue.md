@@ -71,10 +71,10 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 | `sanitizeSchema`           | 库内置 schema        | 视为不可变对象；若需扩展请使用 `extendSanitizeSchema`                                                                                                                                            |
 | `urlTransform`             | 安全默认策略         | 清洗流程之后针对具体属性的最终 URL 策略                                                                                                                                                          |
 | `customComponents`         | `{}`                 | HTML 标签到 Vue 组件的映射表                                                                                                                                                                     |
-| `metadata`                 | `undefined           |
+| `metadata`                 | `undefined`          | 应用提供的 `AIMarkdownMetadata` 对象，传给自定义组件和作用域插槽。                                                                                                                               |
+| `streamingCursor`          | —                    | 流式渲染时挂载的组件。可传入 `AIMarkdownStreamingCursor` 或已绑定定位容器的自定义指示器。                                                                                                        |
 
-用 `const theme = defineTheme({ Typography: ArticleShell, ExtraStyles: QuoteScope })` 组合主题，再通过 `<AIMarkdown v-bind="theme" :content="text" />` 传入。若使用 DOM 模板，请显式注册 `ai-markdown`，沿用对象绑定并写出结束标签。有关组件键、导入和组合式函数的调整，见[迁移指南](../guides/framework-transition.md#vue-adapter-migration)。`         | 传递给组件与作用域插槽的`AIMarkdownMetadata`对象                                                                                                                                                         |
-|`streamingCursor`         | —                    | 流式渲染时挂载的组件。传入`AIMarkdownStreamingCursor` 或绑定了自定义指示器的定位组件。 |
+用 `const theme = defineTheme({ Typography: ArticleShell, ExtraStyles: QuoteScope })` 组合主题，再通过 `<AIMarkdown v-bind="theme" :content="text" />` 传入。若使用 DOM 模板，请显式注册 `ai-markdown`，沿用对象绑定并写出结束标签。有关组件键、导入和组合式函数的调整，见[迁移指南](../guides/framework-transition.md#vue-adapter-migration)。`         | 传递给组件与作用域插槽的`AIMarkdownMetadata`对象 |
 
 普通 `customComponents` 映射按标签与组件引用做浅比较。作用域插槽与自定义 `urlTransform` 可以读取响应式数据，因此每次渲染都转换整个分块。映射含有 getter 或尚未解析的异步组件，或 HAST 根节点下含有原始 HTML 节点时，也会跳过块缓存。切换 `blockMemo` 会重新挂载块内的组件。流式输出期间，开启块缓存时，定义结尾会产生隐藏标记，即使未配置光标也如此；关闭时光标使用正文末尾。
 

@@ -1497,8 +1497,9 @@ describe('preprocessLaTeX streaming (incremental prefix)', () => {
 
   test.each(STREAMING_MESSAGES)('final streamed result equals one-shot result — %#', (message) => {
     const oneShot = preprocessLaTeX(message);
-    // Simulate last chunk landing — final prefix is the full message.
-    const streamedFinal = preprocessLaTeX(message);
+    const stream = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+    for (let end = 1; end < message.length; end++) stream(message.slice(0, end));
+    const streamedFinal = stream(message);
     expect(streamedFinal).toBe(oneShot);
   });
 

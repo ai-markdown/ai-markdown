@@ -109,7 +109,6 @@
     "@ai-markdown/engine": "workspace:*",
     "@types/hast": "^3.0.5",
     "unist-util-visit": "^5.2.0",
-    "@ai-markdown/code-language-detector": "workspace:^",
     "hast-util-to-jsx-runtime": "^2.3.7"
   },
   "devDependencies": {

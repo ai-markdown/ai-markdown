@@ -133,7 +133,12 @@ export const StreamingPlayground = ({
           {streamingMarkup}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <ProfilerPanel snapshot={snapshot} colorScheme={colorScheme} />
-            <ChunkPanel chunks={snapshot.chunks} colorScheme={colorScheme} />
+            <ChunkPanel
+              chunks={snapshot.chunks}
+              chunkCount={snapshot.chunkCount}
+              totalChars={snapshot.totalChars}
+              colorScheme={colorScheme}
+            />
           </div>
         </div>
       ) : (

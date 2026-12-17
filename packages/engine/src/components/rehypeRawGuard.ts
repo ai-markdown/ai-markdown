@@ -40,6 +40,7 @@
 import rehypeRaw from '@ai-markdown/rehype-raw';
 import type { Options as RehypeRawOptions } from '@ai-markdown/rehype-raw';
 import type { Nodes, Root } from 'hast';
+import { protectFootnoteLinks } from './footnoteLinks';
 import type { VFile } from 'vfile';
 
 /**
@@ -102,26 +103,33 @@ export function maxElementDepth(tree: Nodes): number {
 export interface RehypeRawGuardOptions extends RehypeRawOptions {
   /** Nesting bound; defaults to `RAW_HTML_MAX_DEPTH`. Measurement only. */
   maxDepth?: number;
+  /** Keep generated marks intact until the core chain separates their links. */
+  preserveFootnoteLinks?: boolean;
 }
 
 /** `rehypeRaw` followed by the iterative depth check; a frame past the bound
  *  or the step's own stack overflow surfaces as `EngineRawHtmlDepthError`,
  *  every other exception propagates unchanged. */
 export default function rehypeRawGuard(options?: RehypeRawGuardOptions | null): (tree: Root, file: VFile) => Root {
-  const { maxDepth = RAW_HTML_MAX_DEPTH, ...rawOptions } = options ?? {};
+  const { maxDepth = RAW_HTML_MAX_DEPTH, preserveFootnoteLinks, ...rawOptions } = options ?? {};
   const transform = rehypeRaw(rawOptions);
   return function guarded(tree, file) {
     let result: Root;
+    let protectedLinks: ReturnType<typeof protectFootnoteLinks>;
     try {
+      if (preserveFootnoteLinks) protectedLinks = protectFootnoteLinks(tree);
       result = transform(tree, file);
     } catch (error) {
       if (isStackExhaustion(error))
         throw new EngineRawHtmlDepthError('Raw HTML nesting exhausted the call stack while reparsing the tree', error);
       throw error;
+    } finally {
+      protectedLinks?.reset();
     }
     const depth = maxElementDepth(result);
     if (depth > maxDepth)
       throw new EngineRawHtmlDepthError(`Element nesting depth ${depth} exceeds the engine bound of ${maxDepth}`);
+    protectedLinks?.restore(result);
     return result;
   };
 }

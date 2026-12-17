@@ -21,7 +21,7 @@
 # 2026-09-02. `age` answers it: a live shard beats every 30 s or so, a wedged
 # one stops and its age climbs without bound.
 #
-# Shards only beat when `SOAK_HEARTBEAT` is set, which `soak.sh` exports.
+# Shards only beat when `SOAK_HEARTBEAT` is set, which the task environment sets.
 # Against a log from an older run, or from `vitest` invoked by hand, every
 # row reads "no beats" — that is missing instrumentation, not a hang.
 #
@@ -100,6 +100,7 @@ render() {
 
     # Last heartbeat and last vitest verdict, one pass.
     line=$(awk '
+      { gsub(/\033\[[0-9;]*m/, "") }
       /^\[hb\]/ { hb = $0 }
       / Tests +[0-9]+ (failed|passed)/ { if (match($0, /Tests +[0-9]+ (failed|passed)/)) verdict = substr($0, RSTART, RLENGTH) }
       END { print hb "\x01" verdict }

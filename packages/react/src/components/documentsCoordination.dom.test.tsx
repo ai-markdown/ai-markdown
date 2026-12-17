@@ -65,6 +65,26 @@ const render = (element: ReactNode) => act(async () => root.render(element));
 const unbalancedReleaseWarnings = () =>
   consoleWarn.mock.calls.map((call: unknown[]) => String(call[0])).filter((w: string) => /unbalanced release/.test(w));
 
+test('only visible marks and winning definitions contribute across chunks', async () => {
+  const body = '| A |\n|---|\n| ok | [^a] |\n\nB[^b] [link][x]';
+  const defs = '[^b]: first\n\n[^b]: second[^a]\n\n[^a]: alpha\n\nTerm\n: [x]: /beta';
+  for (const enabled of [true, false, true]) {
+    await render(
+      <AIMarkdownDocuments preserveOrphanReferences={false}>
+        <AIMarkdown documentId="doc" documentIndex={0} content={body} />
+        <AIMarkdown documentId="doc" documentIndex={1} content={defs} enginePlugins={enabled ? undefined : []} />
+      </AIMarkdownDocuments>
+    );
+    expect(marks(container)).toEqual(['1']);
+    expect(footerItems(container)).toHaveLength(1);
+    expect(container.querySelector('section li')?.textContent).toContain('first');
+    expect(container.querySelector('a[href="/beta"]')?.textContent).toBe(enabled ? 'link' : undefined);
+    const back = container.querySelectorAll('[data-footnote-backref]');
+    expect(back).toHaveLength(1);
+    expect(back[0].getAttribute('href')).toBe('#' + container.querySelector('[data-footnote-ref]')?.id);
+  }
+});
+
 describe('three chunks under StrictMode', () => {
   const A = 'Alpha[^a].\n\n[^a]: Note A';
   const B = 'Beta[^b].\n\n[^b]: Note B';

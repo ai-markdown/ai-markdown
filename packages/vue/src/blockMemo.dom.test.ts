@@ -45,6 +45,83 @@ function mount(render: () => VNodeChild) {
   app.mount(host);
 }
 
+test.each([
+  'One[^x] two[^x].',
+  '[One[^x] more](/url) two[^x].',
+  '<a href="/url">One[^x]</a> two[^x].',
+  '<a href="/url">One[^x] two[^x].',
+  '<a href="/url"><b>One[^x] two[^x].',
+  '[One *bold[^x]* more][ref] two[^x].',
+])('local footnotes have unique, reversible anchors until coordination takes over: %s', async (body) => {
+  const content = body + '\n\n[^x]: note\n\n[ref]: /url';
+  const assertAnchors = (count: number) => {
+    expect(host.querySelector('a a')).toBeNull();
+    expect(host.querySelector('[id$="footnote-label"]')).toBeNull();
+    expect(host.querySelectorAll('sup > a[data-footnote-ref][aria-label]')).toHaveLength(4);
+    if (body !== 'One[^x] two[^x].') {
+      const linked = Array.from(host.querySelectorAll('p a[href="/url"]'), (node) => node.textContent).join('');
+      expect(linked).toContain('One');
+      if (body.includes('more')) expect(linked).toContain('more');
+    }
+    const ids = Array.from(host.querySelectorAll('[id]'), (node) => node.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(host.querySelectorAll('section[data-footnotes] li')).toHaveLength(count);
+    expect(host.querySelectorAll('[data-footnote-ref]')).toHaveLength(4);
+    expect(host.querySelectorAll('[data-footnote-backref]')).toHaveLength(4);
+    for (const link of host.querySelectorAll('a[href^="#"]')) {
+      const target = link.getAttribute('href')!.slice(1);
+      expect(ids).toContain(target);
+      if (count === 2) {
+        const chunk = link.closest('.aimd-typography-root')!;
+        expect(Array.from(chunk.querySelectorAll('[id]'), (node) => node.id)).toContain(target);
+      }
+    }
+  };
+  const View = {
+    render: () => h(AIMarkdownDocuments, null, () => [0, 1].map(() => h(AIMarkdown, { documentId: 'doc', content }))),
+  };
+  host.innerHTML = await renderToString(createSSRApp(View));
+  assertAnchors(2);
+  const first = host.querySelector('p');
+  app = createSSRApp(View);
+  const warn = vi.fn();
+  app.config.warnHandler = warn;
+  app.mount(host);
+  await settle();
+  expect(warn).not.toHaveBeenCalled();
+  expect(host.querySelector('p')).toBe(first);
+  assertAnchors(1);
+  expect(host.querySelector('section li')?.id).toBe('doc-user-content-fn-x');
+});
+
+test('only visible marks and winning definitions contribute across chunks', async () => {
+  const body = '| A |\n|---|\n| ok | [^a] |\n\nB[^b] [link][x]';
+  const defs = '[^b]: first\n\n[^b]: second[^a]\n\n[^a]: alpha\n\nTerm\n: [x]: /beta';
+  const enabled = ref(true);
+  mount(() =>
+    h(AIMarkdownDocuments, { preserveOrphanReferences: false }, () => [
+      h(AIMarkdown, { documentId: 'doc', documentIndex: 0, content: body }),
+      h(AIMarkdown, {
+        documentId: 'doc',
+        documentIndex: 1,
+        content: defs,
+        enginePlugins: enabled.value ? undefined : [],
+      }),
+    ])
+  );
+  for (const value of [true, false, true]) {
+    enabled.value = value;
+    await settle();
+    expect(Array.from(host.querySelectorAll('[data-footnote-ref]'), (a) => a.textContent)).toEqual(['1']);
+    expect(host.querySelectorAll('section[data-footnotes] li')).toHaveLength(1);
+    expect(host.querySelector('section li')?.textContent).toContain('first');
+    expect(host.querySelector('a[href="/beta"]')?.textContent).toBe(value ? 'link' : undefined);
+    const back = host.querySelectorAll('[data-footnote-backref]');
+    expect(back).toHaveLength(1);
+    expect(back[0].getAttribute('href')).toBe('#' + host.querySelector('[data-footnote-ref]')?.id);
+  }
+});
+
 test('an append skips a mapped block while its own dependencies and context stay live', async () => {
   const label = ref('first');
   const metadata = ref({ name: 'one' });

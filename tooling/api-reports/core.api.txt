@@ -124,6 +124,10 @@ interface FootnoteMarkInput {
     suppressLocalId?: boolean | undefined;
 }
 export declare function buildFootnoteMark(input: FootnoteMarkInput): Element | null;
+export declare function scopeLocalFootnotes(tree: Root, clobberPrefix: string, chunkId: string): {
+    tree: Root;
+    prefix: string;
+};
 interface DocumentReferenceInput {
     tagName: 'a' | 'img';
     label: string;

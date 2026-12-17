@@ -15,6 +15,7 @@ const steps = [
   ['build'],
   ['typecheck'],
   ['check:public-api'],
+  ['check:diagram-boundaries'],
   ['test:command-control'],
   ['test:benchmark-control'],
   ['test:soak-control'],

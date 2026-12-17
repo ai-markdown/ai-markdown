@@ -4,10 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing train or independent package tag to verify (does not publish)
+        description: Train or package tag currently on its npm channel (does not publish)
         required: true
         type: string
-        default: v3.0.0
 
 permissions:
   contents: read

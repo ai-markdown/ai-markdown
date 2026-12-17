@@ -27,6 +27,8 @@ import type { AIMarkdownEnginePlugin } from '../plugins/defs';
 import {
   createIndentCache,
   indentedCodeRanges,
+  containerFence,
+  destinationRanges,
   needsIndentScan,
   throughLastIndent,
   type IndentCache,
@@ -210,21 +212,16 @@ function restOfLineIsBlank(content: string, pos: number): boolean {
 /** A backtick fence's info string may not contain a backtick — such a line
  *  is a paragraph (possibly holding code spans), not an opener. */
 function lineHasBacktick(content: string, pos: number): boolean {
-  for (let i = pos; i < content.length && content[i] !== '\n'; i++) {
+  for (let i = pos; i < content.length && content[i] !== '\n' && content[i] !== '\r'; i++) {
     if (content[i] === '`') return true;
   }
   return false;
 }
 
 /**
- * The run at `pos` is the first non-blank thing on its line. Any amount of
- * leading indentation is accepted: CommonMark's 0–3 space limit is measured
- * RELATIVE to the enclosing container, and this text-level pass has no
- * container model — a fence nested two list levels deep sits at column 4+
- * (v2.4.2 review P1-3: `- a\n  - b\n    ~~~\n    price = $100\n    ~~~`
- * had its `$` rewritten). Accepting a deeper-indented fence can only
- * OVER-protect (an indented code block that happens to hold a fence line
- * is treated as one), which is the safe direction for a preprocessor.
+ * Return the physical indentation if the run is first on its line.
+ * This fallback scanner accepts deep indentation because a list can
+ * contribute several columns. Container-aware ranges take precedence.
  */
 function lineIndentBefore(content: string, pos: number): number {
   let i = pos - 1;
@@ -387,7 +384,7 @@ function indentView(content: string, preceding: string, afterBlank: boolean) {
   return { text, settled, canIndent };
 }
 
-function codeOutsideDisplays(content: string, preceding: string, cache?: IndentCache) {
+function codeOutsideDisplays(content: string, preceding: string, fences: boolean, cache?: IndentCache) {
   // A frozen output prefix can still end inside a raw display (e.g. an
   // indented literal $$). Only reuse it once both scans are settled.
   const previous = cache?.view;
@@ -404,7 +401,7 @@ function codeOutsideDisplays(content: string, preceding: string, cache?: IndentC
   );
   const slice = stable + rest.text;
   const visible = slice.slice(gap.length);
-  const needed = cache && content.includes('<') ? throughLastIndent(visible) : visible;
+  const needed = !fences && cache && content.includes('<') ? throughLastIndent(visible) : visible;
   if (cache) {
     // A later genuine closer can revoke a tentative repair. A shorter
     // freeze probe, however, need not rewind an identical projection.
@@ -413,15 +410,14 @@ function codeOutsideDisplays(content: string, preceding: string, cache?: IndentC
     if (previous && !longer.startsWith(previous.slice)) delete cache.parsed;
     cache.view = { frozen: prefix + stable, slice: longer.slice(stable.length), canIndent };
   }
-  return indentedCodeRanges(needed, prefix + slice.slice(0, gap.length), cache);
+  return indentedCodeRanges(needed, prefix + slice.slice(0, gap.length), cache, fences);
 }
 
 /**
  * Split content into alternating text and protected segments.
  * Protected segments are excluded from LaTeX processing:
- * - fenced multiline code blocks: 3+ backticks or tildes at the *start of a
- *   line* (any indentation — container-relative limits are not modelled).
- *   Mid-line runs are never fence openers.
+ * - fenced code blocks, including open fences nested in lists and quotes.
+ * - link and image destinations, definitions and autolinks.
  * - indented code blocks, identified with their Markdown container context.
  * - inline code spans: a run of N backticks closed by another run of exactly
  *   N backticks. May span newlines. Multi-backtick forms (e.g. `` `` `x` ``)
@@ -429,10 +425,15 @@ function codeOutsideDisplays(content: string, preceding: string, cache?: IndentC
  * - HTML tags (e.g. `<span>$</span>` where `$` should not be treated as LaTeX).
  */
 export function splitByProtectedRegions(content: string, precedingText = '', cache?: IndentCache): Segment[] {
-  const indented = needsIndentScan(content, precedingText.length, cache)
-    ? codeOutsideDisplays(content, precedingText, cache)
-    : undefined;
-  return splitRegions(content, indented);
+  const fences = containerFence.test(content);
+  const indented =
+    fences || needsIndentScan(content, precedingText.length, cache)
+      ? codeOutsideDisplays(content, precedingText, fences, cache)
+      : undefined;
+  const literals = destinationRanges(content, precedingText, cache);
+  if (cache) cache.expensiveRegions = fences || literals.length > 0;
+  if (indented) literals.push(...indented);
+  return splitRegions(content, literals.length ? literals.sort((a, b) => a.start - b.start) : undefined);
 }
 
 // The preliminary pass may hide potential code from opener detection.
@@ -2493,9 +2494,9 @@ function processSliceDefault(
  *
  * @internal
  */
-export function processSlice(slice: string, options: ProcessSliceOptions): SliceResult {
+export function processSlice(slice: string, options: ProcessSliceOptions, scanned?: Segment[]): SliceResult {
   const precedingText = options.precedingText ?? '';
-  const segments = splitByProtectedRegions(slice, precedingText, options.indentCache);
+  const segments = scanned ?? splitByProtectedRegions(slice, precedingText, options.indentCache);
   if (options.legacy === true) return processSliceLegacy(slice, options.probe, precedingText, segments);
   return processSliceDefault(slice, options.probe, options.mask, precedingText, options.inTable ?? false, segments);
 }
@@ -2515,10 +2516,14 @@ function isBlankRawLine(text: string, from: number, to: number): boolean {
  * the last blank line); the transformed-output quiescence check happens on
  * the candidate slice afterwards.
  */
-function findRawSafeCut(active: string, precedingText: string, cache: IndentCache): number {
-  const segments = splitByProtectedRegions(active, precedingText, cache);
+function findRawSafeCut(active: string, segments: readonly Segment[]): number {
   let offset = 0;
   let lastCut = -1;
+  // Only an unfinished label/resource can acquire a destination on
+  // a later line. A simple pair with both delimiters on this line is
+  // settled. Keep escapes, nesting, tags and code spans conservative.
+  // Inspect raw bytes because a protected URL splits the text segment.
+  const settledLink = /\[[^\\[\]`<>\r\n]*\]\([^\\[\]()`<>\r\n]*\)/y;
   let paragraphHazard = false;
   let latentLt = false;
   let blockTagEnd = -1;
@@ -2529,7 +2534,10 @@ function findRawSafeCut(active: string, precedingText: string, cache: IndentCach
       // (HTML_TAG_REGEX scans raw text, blind to our segmentation).
       // A possible dedented closer needs the indented marker in the
       // same slice until the paragraph ends.
-      if (segment.kind === 'code' && INDENTED_DOLLARS.test(segment.text)) paragraphHazard = true;
+      // A partial quote/list prefix on the following line may still
+      // continue the fenced block. Wait for that line to settle.
+      if (segment.kind === 'code' && (INDENTED_DOLLARS.test(segment.text) || /^(?:`{3}|~{3})/.test(segment.text)))
+        paragraphHazard = true;
       if (segment.text.includes('>')) latentLt = false;
       offset += segment.text.length;
       if (
@@ -2574,7 +2582,10 @@ function findRawSafeCut(active: string, precedingText: string, cache: IndentCach
       for (let i = lineStart; i < lineEnd; i++) {
         const ch = text[i];
         if (ch === '`') paragraphHazard = true;
-        else if (ch === '>') latentLt = false;
+        else if (ch === '[' && !paragraphHazard) {
+          settledLink.lastIndex = offset + i;
+          paragraphHazard = !settledLink.test(active);
+        } else if (ch === '>') latentLt = false;
         else if (ch === '<') {
           const next = text[i + 1];
           if (next !== undefined && (next === '/' || /[A-Za-z]/.test(next))) latentLt = true;
@@ -2595,6 +2606,9 @@ function findRawSafeCut(active: string, precedingText: string, cache: IndentCach
 /** Only attempt a freeze once the unfrozen region exceeds this many chars —
  *  below it the extra pipeline pass costs more than it saves. */
 const DEFAULT_FREEZE_ATTEMPT_THRESHOLD = 512;
+// Destinations and container fences need Markdown tokenizers. A shorter
+// window keeps the last few complete lines out of repeated scans.
+const MARKDOWN_FREEZE_THRESHOLD = 128;
 
 /**
  * Append-aware `preprocessLaTeX`: one instance per streaming lineage (the
@@ -2629,7 +2643,7 @@ export function createIncrementalLatexPreprocessor(options?: {
    *  processing, with the reason. @internal */
   onDegrade?: ((reason: Exclude<DegradedReason, null>) => void) | undefined;
 }): (content: string) => string {
-  const freezeThreshold = options?.freezeThreshold ?? DEFAULT_FREEZE_ATTEMPT_THRESHOLD;
+  const freezeThreshold = options?.freezeThreshold;
   const onAttempt = options?.onAttempt;
   const backoff = options?.backoff ?? true;
   const onDegrade = options?.onDegrade;
@@ -2669,6 +2683,7 @@ export function createIncrementalLatexPreprocessor(options?: {
     // an actual append establishes a stream.
     if (!prevSource) {
       delete indentCache.parsed;
+      delete indentCache.destinationCheckpoint;
       delete indentCache.view;
     }
     prevSource = source;
@@ -2701,6 +2716,10 @@ export function createIncrementalLatexPreprocessor(options?: {
       lineageDegraded = false;
       prevSource = '';
       delete indentCache.parsed;
+      delete indentCache.destinationCheckpoint;
+      delete indentCache.paragraphEnd;
+      delete indentCache.probedParagraphEnd;
+      delete indentCache.expensiveRegions;
       delete indentCache.simple;
       delete indentCache.view;
       presence.reset();
@@ -2734,7 +2753,11 @@ export function createIncrementalLatexPreprocessor(options?: {
     if (mask === null) return degrade(source, 'mask-exhausted');
     // (6) candidate and tail, both with the one mask selected for this call.
     let active = source.slice(frozenSrcEnd);
-    if (active.length > freezeThreshold && active.length >= nextAttemptLen) {
+    // Keep the caller's threshold and failed-attempt backoff authoritative.
+    const threshold =
+      freezeThreshold ?? (indentCache.expensiveRegions ? MARKDOWN_FREEZE_THRESHOLD : DEFAULT_FREEZE_ATTEMPT_THRESHOLD);
+    let scanned: Segment[] | undefined;
+    if (active.length > threshold && active.length >= nextAttemptLen) {
       const activeLength = active.length;
       let advanced = false;
       let frozenBytes = 0;
@@ -2743,20 +2766,30 @@ export function createIncrementalLatexPreprocessor(options?: {
         if (frozenTable.inTable || slice.out.includes('|')) scanTableLines(slice.out, frozenTable);
         frozenOut += slice.out;
         frozenSrcEnd += cut;
+        if (indentCache.probedParagraphEnd === frozenSrcEnd) indentCache.paragraphEnd = frozenSrcEnd;
         active = source.slice(frozenSrcEnd);
+        scanned = undefined;
         advanced = true;
         frozenBytes = cut;
       };
-      const cut = findRawSafeCut(active, source.slice(0, frozenSrcEnd), indentCache);
+      const preceding = source.slice(0, frozenSrcEnd);
+      scanned = splitByProtectedRegions(active, preceding, indentCache);
+      const cut = findRawSafeCut(active, scanned);
       if (cut > 0) {
         const prefix = active.slice(0, cut);
-        const candidate = processSlice(prefix, {
-          probe: true,
-          mask,
-          indentCache,
-          precedingText: source.slice(0, frozenSrcEnd),
-          inTable: frozenTable.inTable,
-        });
+        // Only reuse the split for exactly the same input. A shorter
+        // prefix can give the Markdown grammar different destinations.
+        const candidate = processSlice(
+          prefix,
+          {
+            probe: true,
+            mask,
+            indentCache,
+            precedingText: preceding,
+            inTable: frozenTable.inTable,
+          },
+          cut === active.length ? scanned : undefined
+        );
         if (candidate.degradedReason !== null) {
           // The attempt happened; the instrumentation contract is one
           // callback per attempt whatever its outcome.
@@ -2778,13 +2811,17 @@ export function createIncrementalLatexPreprocessor(options?: {
     // first run's B3 flag, so the per-run probes are skipped (they were
     // ~40% on top of the stateless cost for a document whose freeze never
     // succeeds; the backoff had already removed the other 2×).
-    const tail = processSlice(active, {
-      probe: false,
-      mask,
-      indentCache,
-      precedingText: source.slice(0, frozenSrcEnd),
-      inTable: frozenTable.inTable,
-    });
+    const tail = processSlice(
+      active,
+      {
+        probe: false,
+        mask,
+        indentCache,
+        precedingText: source.slice(0, frozenSrcEnd),
+        inTable: frozenTable.inTable,
+      },
+      scanned
+    );
     if (tail.degradedReason !== null) return degrade(source, tail.degradedReason);
     // B3 seam correction: the original's run-level `trimEnd` reaches back
     // across our cut when the truncated `$$` block's run starts with

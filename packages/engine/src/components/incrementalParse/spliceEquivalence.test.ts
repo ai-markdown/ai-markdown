@@ -83,6 +83,25 @@ describe('splice equivalence — corpora × plugin catalog', () => {
 // mechanism notes.
 
 describe('splice equivalence — fuzz-found regressions', () => {
+  test.each([
+    '<div>\n\n</div>',
+    '<div>\n\n<!-- comment -->\n\n</div>',
+    '<details><summary>text</summary>\n\n</details>',
+  ])('positionless math after an HTML container: %s', (prefix) => {
+    for (const body of ['$$\na\n$$', '$$\na\n$$\n\n$$\nb\n$$', '```math\na\n```']) {
+      const text = prefix + '\n\n' + body + '\n\nmore text';
+      for (const optimisticReferences of [true, false]) {
+        let state: IncrementalParseState | null = null;
+        const options = { ...buildAdvanceOptions(CATALOG[1]), optimisticReferences };
+        for (const source of chunkSnapshots(text, 1)) {
+          const next = advanceIncrementalParse(state, source, options);
+          expect(next.hast, source).toEqual(advanceIncrementalParse(null, source, options).hast);
+          state = next.nextState;
+        }
+      }
+    }
+  });
+
   const FUZZ_CASES: Array<[string, string, number[], number]> = [
     // Root position on empty-output docs: hast-util-raw leaves the rebuilt
     // root's position undefined when its reparse consumed no tokens
@@ -901,7 +920,9 @@ describe('splice equivalence — adversarial fixtures', () => {
     // paragraph's own `</p>` then makes parse5 synthesize an empty `<p>` —
     // position-less output of the frozen paragraph, which the prefix cut
     // keeps with it (attributeHastChildren / alignPrefixCut).
-    expect([...splicing]).toEqual(['para-close-ws']);
+    // Both line-level wrappers have a real end tag. Their positioned
+    // element owns the closing mdast slot, so these cuts can splice too.
+    expect([...splicing]).toEqual(['para-close-ws', 'line-close-bare-span', 'line-close-attrs-div']);
   });
 
   test('a stray `</p>` in a paragraph: the empty `<p>` parse5 synthesizes freezes with its paragraph', () => {

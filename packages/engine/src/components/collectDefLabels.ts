@@ -1,6 +1,6 @@
 /**
  * Lightweight def-only parse: runs a minimal unified pipeline
- * (remark-parse + remark-gfm, plus remark-math on request) to extract
+ * (remark-parse + GFM, with optional math and definition lists) to extract
  * identifiers of all `footnoteDefinition` and `definition` nodes from a
  * markdown source string.
  *
@@ -17,7 +17,8 @@
  * definition to remark-math but paragraph text to a math-less grammar
  * (a link definition cannot interrupt a paragraph). The shipped adapters
  * therefore scan with `{ math: true }`, which adds remark-math with the
- * production `singleDollarTextMath: false` setting. The no-argument form
+ * production `singleDollarTextMath: false` setting. They also forward the
+ * active definition-list setting for labels in descriptions. The no-argument form
  * keeps the documented CommonMark + GFM grammar for hand-assembled chains
  * without remark-math and for existing custom `parse` hooks.
  *
@@ -27,6 +28,7 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
+import { remarkDefinitionList } from 'remark-definition-list';
 import { visit } from 'unist-util-visit';
 import type { Root as MdastRoot } from 'mdast';
 import { normalizeId } from './normalizeId';
@@ -51,6 +53,9 @@ export interface DefLabelGrammarOptions {
    * and the boundary scan.
    */
   math?: boolean | undefined;
+  /** Match the renderer's definition-list syntax, including definitions
+   *  nested directly after a description marker. Default false. */
+  definitionList?: boolean | undefined;
 }
 
 /**
@@ -63,50 +68,40 @@ export interface DefLabelGrammarOptions {
  * `referenceTaint: false` because only definition IDENTITIES matter to
  * PASS 0 — a block-level fact independent of inline reference resolution —
  * and taint would collapse the boundary to the body's first citation
- * exactly while a def footer streams. `defListEnabled: false` because this
- * pipeline has no definition-list extension. The engine's soak battery does
- * not cover this switch combination; the replay/property/fuzz suites in
- * collectDefLabels.test.ts are its safety net.
+ * exactly while a def footer streams. The same definition-list option
+ * controls both description parsing and whether the preceding term can freeze.
  */
-const scannerBoundaryProfile = (math: boolean) =>
-  ({ defListEnabled: false, mathFlow: math, referenceTaint: false }) as const;
+const scannerBoundaryProfile = (math: boolean, defListEnabled: boolean) =>
+  ({ defListEnabled, mathFlow: math, referenceTaint: false }) as const;
 
 export interface DefLabels {
   footnoteLabels: Set<string>;
   linkLabels: Set<string>;
 }
 
-// Build helpers kept as their own functions so the cached processors' types
-// are inferred as the FULL chained Processor, not the bare `unified()`
-// Processor with `undefined` extension types.
-//
-// NOTE: PASS 0 deliberately pins remark-parse + remark-gfm (+ remark-math
-// when `math` is set) and ignores the pipeline's user remarkPlugins. The
-// append-aware scanner below encodes grammar facts about exactly this
-// plugin set — "definitions never cross a blank line", "a definition's `[`
-// sits at a line's content start", "whether a line is math interior is
-// decided by the lines before it". If this processor ever grows plugins
-// whose def-like constructs violate those facts (directives, MDX,
-// multi-line containers), the scanner's fast path must be revisited: its
-// replay tests only lock today's grammar.
-function buildMathProcessor() {
-  return unified().use(remarkParse).use(remarkGfm).use(remarkMath, { singleDollarTextMath: false });
+// Only block syntax that changes where definitions can occur belongs
+// here. Keep a frozen processor per grammar, never per rendered chunk.
+function buildProcessor(math: boolean, definitionList: boolean) {
+  const parser = unified().use(remarkParse).use(remarkGfm);
+  if (math) parser.use(remarkMath, { singleDollarTextMath: false });
+  if (definitionList) parser.use(remarkDefinitionList);
+  return parser.freeze();
 }
-function buildPlainProcessor() {
-  return unified().use(remarkParse).use(remarkGfm);
-}
-let _mathProcessor: ReturnType<typeof buildMathProcessor> | null = null;
-let _plainProcessor: ReturnType<typeof buildPlainProcessor> | null = null;
-function processor(math: boolean): ReturnType<typeof buildMathProcessor> | ReturnType<typeof buildPlainProcessor> {
-  if (math) return (_mathProcessor ??= buildMathProcessor());
-  return (_plainProcessor ??= buildPlainProcessor());
+const processors = new Map<string, ReturnType<typeof buildProcessor>>();
+function processor({ math = false, definitionList = false }: DefLabelGrammarOptions = {}) {
+  const key = `${math}:${definitionList}`;
+  const cached = processors.get(key);
+  if (cached) return cached;
+  const parser = buildProcessor(math, definitionList);
+  processors.set(key, parser);
+  return parser;
 }
 
 export function collectDefLabels(source: string, options?: DefLabelGrammarOptions): DefLabels {
   if (!source) {
     return { footnoteLabels: new Set(), linkLabels: new Set() };
   }
-  const mdast = processor(options?.math ?? false).parse(source) as MdastRoot;
+  const mdast = processor(options).parse(source) as MdastRoot;
   const footnoteLabels = new Set<string>();
   const linkLabels = new Set<string>();
   visit(mdast, (node) => {
@@ -199,7 +194,7 @@ const isDefPrefixChar = (c: number): boolean =>
  *  (e.g. `[x]:` inside an open code fence) is safe: it costs a redundant
  *  full parse, never a wrong result.
  *  @internal exported for tests only (module path — not on the package barrel). */
-export function hasDefLineStart(text: string): boolean {
+export function hasDefLineStart(text: string, definitionList = false): boolean {
   const n = text.length;
   // True while every character since the last line start is a prefix
   // character, i.e. a `[` here is where a definition's label would start.
@@ -231,7 +226,7 @@ export function hasDefLineStart(text: string): boolean {
       prefixOk = false;
       continue;
     }
-    if (!isDefPrefixChar(c)) prefixOk = false;
+    if (!isDefPrefixChar(c) && !(definitionList && c === 0x3a /* : */)) prefixOk = false;
     i += 1;
   }
   return false;
@@ -250,8 +245,8 @@ export interface DefLabelScannerOptions extends DefLabelGrammarOptions {
    * the fast path actually fires (from the outside, a skipped parse is
    * indistinguishable from a parse whose sets came out equal). Defaults to
    * `collectDefLabels` under this scanner's grammar; a replacement must
-   * parse the grammar `math` names, because the boundary profile is derived
-   * from `math`, not from the function. Production callers never pass it.
+   * parse the selected grammar, because the boundary profile is derived
+   * from these options, not from the function. Production callers never pass it.
    */
   parse?: ((source: string) => DefLabels) | undefined;
 }
@@ -297,9 +292,10 @@ export function createDefLabelScanner(
 ): DefLabelScanner {
   const resolved: DefLabelScannerOptions = typeof options === 'function' ? { parse: options } : (options ?? {});
   const math = resolved.math ?? false;
-  const grammar: DefLabelGrammarOptions = { math };
+  const definitionList = resolved.definitionList ?? false;
+  const grammar: DefLabelGrammarOptions = { math, definitionList };
   const parse = resolved.parse ?? ((source: string) => collectDefLabels(source, grammar));
-  const boundaryProfile = scannerBoundaryProfile(math);
+  const boundaryProfile = scannerBoundaryProfile(math, definitionList);
   let prevSource: string | null = null;
   let prevLabels: DefLabels | null = null;
   const scanBlankLines = createBlankLineScanner();
@@ -362,7 +358,7 @@ export function createDefLabelScanner(
           // Joined so a def line straddling the append boundary keeps its
           // line-start context.
           const region = source.slice(previousRegionStart);
-          if (!hasDefLineStart(region)) {
+          if (!hasDefLineStart(region, definitionList)) {
             prevSource = source;
             return prevLabels;
           }
@@ -381,7 +377,7 @@ export function createDefLabelScanner(
         const slice = source.slice(frozenEnd, boundary);
         // The slice can only add labels if it contains a def signature —
         // the same probe that gates the slow path.
-        if (hasDefLineStart(slice)) {
+        if (hasDefLineStart(slice, definitionList)) {
           const sliceLabels = parse(slice);
           for (const label of sliceLabels.footnoteLabels) frozenFootnotes.add(label);
           for (const label of sliceLabels.linkLabels) frozenLinks.add(label);
@@ -389,7 +385,7 @@ export function createDefLabelScanner(
         frozenEnd = boundary;
       }
       const tailSource = source.slice(frozenEnd);
-      const tail = hasDefLineStart(tailSource)
+      const tail = hasDefLineStart(tailSource, definitionList)
         ? parse(tailSource)
         : { footnoteLabels: new Set<string>(), linkLabels: new Set<string>() };
       const next: DefLabels = {

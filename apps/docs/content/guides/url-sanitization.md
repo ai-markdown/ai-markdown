@@ -304,7 +304,14 @@ Defensive pattern:
 ```ts
 // Synthesize a minimal hast Element for the call — urlTransform's signature
 // requires a node, and most policies only read `node.tagName` / `node.properties`.
-const syntheticNode = { type: 'element', tagName: 'img', properties: {}, children: [] } as const;
+import type { UrlTransform } from '@ai-markdown/react';
+
+const syntheticNode: Parameters<UrlTransform>[2] = {
+  type: 'element',
+  tagName: 'img',
+  properties: {},
+  children: [],
+};
 
 const def = registry?.resolveLinkDef(label);
 if (def) {

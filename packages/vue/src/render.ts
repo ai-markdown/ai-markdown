@@ -76,9 +76,26 @@ function keyedChild(child: VNodeChild, key: string): VNodeChild {
   return h(Fragment, { key }, child);
 }
 
+// HTML reconstruction can produce multiple siblings at one source
+// offset. Assign occurrence numbers after assembling the entire list:
+// cached conversions see just one block, and a reused VNode may occupy
+// a different occurrence on the next frame. Never mutate cached keys.
+function distinctBlockKeys(children: VNodeChild[]): VNodeChild[] {
+  const seen = new Map<string, number>();
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (!isVNode(child) || typeof child.key !== 'string') continue;
+    const key = child.key;
+    const count = seen.get(key) ?? 0;
+    seen.set(key, count + 1);
+    if (count) children[i] = cloneVNode(child, { key: `${key}~${count}` });
+  }
+  return children;
+}
+
 /** Clone before final URL conversion: render must not mutate parser or registry trees. */
 export function renderTree(tree: Root, options: RenderOptions): VNodeChild[] {
-  return convertTree(tree, options, true);
+  return distinctBlockKeys(convertTree(tree, options, true));
 }
 
 // Vue may clone a mounted VNode with a dynamic default slot. A stable child prop
@@ -184,7 +201,7 @@ export function createTreeRenderer() {
       children = renderBlocks(tree, options);
     }
     if (footer) children.push(...renderTree({ type: 'root', children: [footer] }, options).map(wrapBlock));
-    return children;
+    return blockMemo ? distinctBlockKeys(children) : children;
   };
 }
 

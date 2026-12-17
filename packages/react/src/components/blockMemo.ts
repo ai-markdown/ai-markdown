@@ -12,6 +12,7 @@ import {
   hastShape,
   computeBlockFingerprint,
   referenceCtx,
+  type BlockInfo,
   type BuildBlocksResult,
   type RenderItem,
 } from '@ai-markdown/core';
@@ -51,34 +52,19 @@ export interface BlockCacheEntry {
    *  blocks) or `globalCtx` — and '' otherwise. Sentinel collapses both
    *  code paths. */
   ctx: string;
-  /** Position triple — must all match for the cached node to be valid. */
-  startOffset: number;
-  startLine: number;
-  startColumn: number;
-  /** Mirrors {@link BlockInfo.hastDigest} — must match for raw-HTML blocks
-   *  (undefined === undefined for markdown-native blocks). */
-  hastDigest?: string | undefined;
-  /** Exact source from {@link BlockInfo.swallowedSource}; matching hashes
-   *  alone cannot establish a raw-HTML block's cache identity. */
-  swallowedSource?: string | undefined;
-  /** Mirrors {@link BlockInfo.foreignCtx}: the block's output shape,
-   *  compared in every mode. */
-  foreignCtx?: string | undefined;
+  /** Immutable plan record. Its exact HAST shape is needed only if
+   * another record might represent the same output. */
+  info: BlockInfo;
   /** The block element's tag: the same source at the same position can
    *  parse into another block type when the block before it changes
    *  (`2. [y]` after a definition is a paragraph, after `-------` a list). */
   tagName?: string | undefined;
-  /** Whether the cached node was rendered with the swallowed footnote
-   *  section STRIPPED (coordinated mode). Without it in the key the strip
-   *  decision is only correct by accident — it happens to co-vary with
-   *  `blockCtx` today through a three-link chain (section ⇒ hasReference ⇒
-   *  fingerprint path, and a non-empty clobberPrefix). Break any link and a
-   *  cached unstripped node would serve after registration: two
-   *  `<section data-footnotes>` with colliding li ids (oracle review, 2.5.0). */
+  /** Only a live document registry strips an embedded local footer.
+   *  Key this decision explicitly, independently of the context fingerprint. */
   strippedFootnoteSection?: boolean | undefined;
 }
 
-/** Cache entry for the synthesized footnote section (single slot, keyed by globalCtx). */
+/** Cache entry for the synthesized footnote section (one slot, keyed by globalCtx and section shape). */
 export interface FootnoteSectionEntry {
   ctx: string;
   node: ReactNode;
@@ -97,12 +83,9 @@ export interface FootnoteSectionEntry {
  * Blocks that disappear between frames are dropped from the cache the same
  * frame they vanish from the document.
  *
- * For typical AI chat (≤ 1000 blocks per response, individual ReactNode
- * trees in the low-KB range), per-instance memory stays comfortably below
- * ~10 MB. If you build a UI that keeps very long single-document instances
- * alive indefinitely (≥ 10k live blocks), consider mounting on a virtual
- * scroll boundary so blocks above the fold can unmount and release their
- * cached subtrees.
+ * Retained size depends on element density and custom renderers. Keeping
+ * the plan record lets exact shapes stay lazy until a reparse. Unmounting
+ * old documents releases their cached subtrees.
  */
 export interface Cache {
   /** raw → bucket of entries indexed by occurrence within the document. */
@@ -157,12 +140,12 @@ function withoutFootnoteSection(el: HastElement): HastElement {
   return prune(el);
 }
 
-/** Placeholder tags the coordinated pipeline bakes chunk-local facts into. */
 /**
  * Render the document plan with cache lookup + atomic Cache replacement.
  *
  * Cache identity for a `block` item is `(raw, occurrence index within bucket,
- * ctx, position triple, hastDigest, swallowedSource)`. For tainted blocks ctx
+ * ctx, position triple, hastDigest, swallowedSource, tag, output shape,
+ * footer visibility)`. For tainted blocks ctx
  * is the coordinated fingerprint, or in standalone mode the cited
  * definitions and preceding footnotes of a block whose only dependencies
  * are references ({@link referenceCtx}) and `globalCtx` for any other;
@@ -173,7 +156,7 @@ function withoutFootnoteSection(el: HastElement): HastElement {
  * Exact swallowedSource equality prevents a digest collision from reusing
  * stale content; it is checked only after the digest matches.
  *
- * The synthesized footnote section is a single-slot cache keyed by globalCtx.
+ * The synthesized footer has one slot keyed by globalCtx and its exact shape.
  * Atomic Cache replacement (`cacheRef.current = next`) ensures stale slots
  * cannot leak across frames: when synthetic disappears in frame T2,
  * `next.footnoteSection` is left undefined and the old node is orphaned with
@@ -211,8 +194,11 @@ export function renderBlocksWithCache(
 
   for (const item of plan) {
     if (item.kind === 'inline') {
+      // HTML repair can wrap the local footer in a positionless formatting
+      // element. Those wrappers bypass the block cache and its strip flag.
+      const el = postOptions.registry && item.el.type === 'element' ? withoutFootnoteSection(item.el) : item.el;
       rendered.push({
-        node: item.el.type === 'text' ? item.el.value : renderHastSubtree(item.el, postOptions),
+        node: el.type === 'text' ? el.value : renderHastSubtree(el, postOptions),
         key: item.key,
       });
       continue;
@@ -224,19 +210,17 @@ export function renderBlocksWithCache(
       // document's last chunk. Skip the local synthetic to avoid duplicate
       // footers across chunks.
       //
-      // The registry guard preserves SSR semantics: during
-      // `renderToStaticMarkup` useEffect doesn't fire, so the chunk hasn't
-      // registered yet and the renderer withholds the registry. Falling
-      // back to the local footer keeps each chunk's defs visible in the static
+      // The renderer withholds the registry for the server snapshot,
+      // including the first hydration render. Falling back to the local
+      // footnote section keeps each chunk's defs visible in the static
       // output — and the placeholders fall back to the same standalone facts
       // (local footnote number, own link def) in exactly this state, so the
-      // static output of a wrapped chunk is byte-identical to its standalone
-      // render (pinned in `byteEquivalence.test.tsx`), which is what users
-      // doing SSR-without-hydration expect.
+      // static output matches standalone except for the temporary per-chunk
+      // footnote prefix (pinned in `byteEquivalence.test.tsx`).
       if (postOptions.registry) {
         continue;
       }
-      // Standalone mode (or SSR pre-registration): cache the local section by
+      // Standalone mode (or the server snapshot): cache the local section by
       // globalCtx and its whole shape, positions included (the nodes a custom
       // component receives carry them) — parse5 can reconstruct a formatting
       // element left open in the body into it (`A <a href="/a">x` puts copies
@@ -265,18 +249,17 @@ export function renderBlocksWithCache(
     }
     const occ = bucket.length;
 
-    // Same coordinated-mode test as the top-level synthetic skip above
-    // (live client registry): under SSR the chunk has not
-    // registered yet and the local footer is the right output.
+    // Embedded and top-level footers use the same registry guard.
     const stripSection = Boolean(block.containsFootnoteSection && postOptions.registry);
 
+    let blockCtx = '';
     if (block.hasReference) {
       const useFingerprint =
         postOptions.registry &&
         block.taintLabels &&
         postOptions.thisChunkSymbol &&
         postOptions.clobberPrefix !== undefined;
-      const blockCtx = useFingerprint
+      blockCtx = useFingerprint
         ? computeBlockFingerprint(
             block.taintLabels!,
             postOptions.registry!,
@@ -284,80 +267,30 @@ export function renderBlocksWithCache(
             postOptions.clobberPrefix!
           )
         : ((linkDefinitions && referenceCtx(block, linkDefinitions)) ?? globalCtx);
-
-      const entry = prev.blocks.get(block.raw)?.[occ];
-      const valid =
-        entry !== undefined &&
-        entry.ctx === blockCtx &&
-        entry.startOffset === block.startOffset &&
-        entry.startLine === block.startLine &&
-        entry.startColumn === block.startColumn &&
-        entry.hastDigest === block.hastDigest &&
-        entry.swallowedSource === block.swallowedSource &&
-        entry.foreignCtx === block.foreignCtx &&
-        entry.tagName === item.el.tagName &&
-        Boolean(entry.strippedFootnoteSection) === stripSection;
-
-      let node: ReactNode;
-      if (valid) {
-        node = entry.node; // cache hit: skip everything
-      } else {
-        // The aggregate footer (AggregateFootnotesIfLast) reconstructs the
-        // footnote section from registry state, and the synthetic plan item
-        // for a TOP-LEVEL `<section data-footnotes>` is skipped earlier in
-        // this loop. A raw-HTML container that swallowed the section is the
-        // one case where it is not top level — strip it here, or the
-        // document renders the local footer inside the container AND the
-        // aggregate one (colliding li ids; r2 P2-9). Standalone renders keep
-        // it where the full parse puts it.
-        node = renderHastSubtree(stripSection ? withoutFootnoteSection(item.el) : item.el, postOptions);
-      }
-
-      bucket.push({
-        node,
-        ctx: blockCtx,
-        startOffset: block.startOffset,
-        startLine: block.startLine,
-        startColumn: block.startColumn,
-        hastDigest: block.hastDigest,
-        swallowedSource: block.swallowedSource,
-        foreignCtx: block.foreignCtx,
-        tagName: item.el.tagName,
-        strippedFootnoteSection: stripSection,
-      });
-      rendered.push({ node, key: item.key });
-      continue;
     }
 
-    // Non-TAINT block: existing cache-by-(raw, occurrence, '', position) path
-    {
-      const entry = prev.blocks.get(block.raw)?.[occ];
-      const valid =
-        entry !== undefined &&
-        entry.ctx === '' &&
-        entry.startOffset === block.startOffset &&
-        entry.startLine === block.startLine &&
-        entry.startColumn === block.startColumn &&
-        entry.hastDigest === block.hastDigest &&
-        entry.swallowedSource === block.swallowedSource &&
-        entry.foreignCtx === block.foreignCtx &&
-        entry.tagName === item.el.tagName &&
-        Boolean(entry.strippedFootnoteSection) === stripSection;
-      const node = valid ? entry.node : renderHastSubtree(item.el, postOptions);
-      bucket.push({
-        node,
-        ctx: '',
-        startOffset: block.startOffset,
-        startLine: block.startLine,
-        startColumn: block.startColumn,
-        hastDigest: block.hastDigest,
-        swallowedSource: block.swallowedSource,
-        foreignCtx: block.foreignCtx,
-        tagName: item.el.tagName,
-        strippedFootnoteSection: stripSection,
-      });
-      rendered.push({ node, key: item.key });
-    }
+    const entry = prev.blocks.get(block.raw)?.[occ];
+    // A retained plan record already proves shape and position equality.
+    // Reparsed records still need an exact comparison, even for plain prose.
+    const valid =
+      entry !== undefined &&
+      entry.ctx === blockCtx &&
+      entry.tagName === item.el.tagName &&
+      Boolean(entry.strippedFootnoteSection) === stripSection &&
+      (entry.info === block ||
+        (entry.info.startOffset === block.startOffset &&
+          entry.info.startLine === block.startLine &&
+          entry.info.startColumn === block.startColumn &&
+          entry.info.hastDigest === block.hastDigest &&
+          entry.info.swallowedSource === block.swallowedSource &&
+          entry.info.foreignCtx === block.foreignCtx));
+    // In coordinated mode only the aggregate may render the footer, even
+    // when an unclosed HTML container swallowed the local one.
+    const node = valid
+      ? entry.node
+      : renderHastSubtree(stripSection ? withoutFootnoteSection(item.el) : item.el, postOptions);
+    bucket.push({ node, ctx: blockCtx, info: block, tagName: item.el.tagName, strippedFootnoteSection: stripSection });
+    rendered.push({ node, key: item.key });
   }
 
   cacheRef.current = next;

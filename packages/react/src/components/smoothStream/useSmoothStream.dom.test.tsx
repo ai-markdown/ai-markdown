@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, Activity, useEffect } from 'react';
+import { act, Activity, useEffect, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AIMarkdownDocuments, AIMarkdownSmoothStream } from '../../index';
@@ -86,6 +86,23 @@ test('replacing a hidden draining stream snaps without reporting a completed dra
   act(() => {
     vi.runAllTimers();
   });
+  expect(onDrained).not.toHaveBeenCalled();
+});
+
+test('longer static edits never commit a streaming frame', async () => {
+  const commits: boolean[] = [];
+  function Probe({ text }: { text: string }) {
+    const frame = useSmoothStream({ content: text, streaming: false, onDrained });
+    useLayoutEffect(() => {
+      commits.push(frame.streaming);
+    });
+    return <span>{frame.content}</span>;
+  }
+  for (const text of ['old', 'old longer', 'completely different', 'short']) {
+    await act(async () => root.render(<Probe text={text} />));
+    expect(container.textContent).toBe(text);
+  }
+  expect(commits).not.toContain(true);
   expect(onDrained).not.toHaveBeenCalled();
 });
 

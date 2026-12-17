@@ -52,11 +52,7 @@ The exported `DefaultTypography` renders its theme props and attaches the typogr
 
 The independent site owns the detailed API and guides. This README provides the package's minimal installation and usage path.
 
-## License
-
-MIT
-
-### Optional diagram engines
+## Optional diagram engines
 
 Mermaid remains the default; Pele and Ondine are optional adapters. Set `mermaidEngine`
 to a loader or `false` to disable diagrams. Normal entries default to Mermaid fallback
@@ -67,5 +63,9 @@ Use `components/code/independent` to supply an engine without importing Mermaid.
 `mermaidTheme` and `mermaidLook` set the theme and look of Mermaid diagrams.
 React/Vue expose `useDiagram` and `DiagramViewport` at `components/diagram`.
 Mantine's `independent` entry exports `createMantineAIMarkdown` for the same dependency isolation.
-See the [complete guide](../../apps/docs/content/guides/rich-components.md#mermaid-pele-and-ondine)
+See the [complete guide](https://github.com/ai-markdown/ai-markdown/blob/main/apps/docs/content/guides/rich-components.md#mermaid-pele-and-ondine)
 for setup, themes, lifetime contracts and support boundaries.
+
+## License
+
+MIT

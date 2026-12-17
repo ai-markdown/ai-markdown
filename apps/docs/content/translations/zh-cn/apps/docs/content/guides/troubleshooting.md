@@ -20,7 +20,7 @@ React 与 Vue 使用 `@ai-markdown/styles/markdown.css`。Mantine 需要在 Mant
 
 ## 引用仍是字面文本或脚注缺失
 
-先试着用一个渲染器传入完整的逻辑文档。如果布局确实需要多个分段，请检查相应框架的 `AIMarkdownDocuments`、共享的显式文档 ID、稳定的组件 key 和预期的排序。React 还要求保持 `blockMemo` 开启。注册表无法把拆在不同组件里的围栏或其他语法结构拼接起来。
+先试着用一个渲染器传入完整的逻辑文档。如果布局确实需要多个分段，请检查相应框架的 `AIMarkdownDocuments`、共享的显式文档 ID、稳定的组件 key 和预期的排序。React 和 Vue 都需要保持 `blockMemo` 开启。注册表无法把拆在不同组件里的围栏或其他语法结构拼接起来。
 
 服务端输出使用本地引用；跨分段的定义要等贡献挂载之后才解析。未被引用的定义还受所配置的孤立定义策略影响。见[文档与引用](documents-and-references.md)。
 

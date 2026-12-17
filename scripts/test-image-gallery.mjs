@@ -54,7 +54,7 @@ async function checkGallery(page, album, key) {
   const previous = dialog.getByRole('button', { name: 'Previous image' });
   const next = dialog.getByRole('button', { name: 'Next image' });
   const trigger = album.getByRole('button', { name: 'Preview image: A' });
-  const images = album.locator('.aimd-image[data-status=ready] button img');
+  const images = album.locator('.aimd-image[data-status=ready]:has(button) img');
   await images.nth(2).waitFor();
   const thumbnails = await images.elementHandles();
   const move = async (ids) => {
@@ -64,12 +64,12 @@ async function checkGallery(page, album, key) {
     for (const thumb of thumbnails)
       assert(await thumb.evaluate((node) => node.isConnected), key + ' retained thumbnail');
   };
-  await trigger.click();
+  await trigger.locator('..').locator('img').click();
   await progress.filter({ hasText: '1 / 3' }).waitFor();
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
   await move(['C', 'B', 'A']);
-  await trigger.click();
+  await trigger.locator('..').locator('img').click();
   await progress.filter({ hasText: '3 / 3' }).waitFor();
   assert((await previous.isEnabled()) && (await next.isDisabled()), key + ' after reopening');
   await dialog.getByRole('button', { name: 'Zoom in' }).click();

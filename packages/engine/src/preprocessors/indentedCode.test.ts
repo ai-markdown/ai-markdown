@@ -150,13 +150,16 @@ test('HTML immediately before displays does not cause a block parser replay at e
 
 test.each([
   ['~~~js\n', '    const a = "$n$";\n', 1200],
+  ['> ~~~sh\n', '> echo "$HOME/$USER"\n', 400],
   ['- intro\n', '    - price $n$\n', 400],
   ['', '    print("$n$")\n', 400],
 ] as const)('feeds each complete line to the block parser once after %j', (head, line, count) => {
   const stream = createIncrementalLatexPreprocessor();
-  let source = 'Formula $x$\n\n' + head;
-  meter.bytes = 0;
+  let source = 'Formula $x$\n\n';
+  // The first static snapshot intentionally retains no tokenizer.
   stream(source);
+  meter.bytes = 0;
+  stream((source += head));
   for (let n = 0; n < count; n++) {
     source += line;
     stream(source);
@@ -181,4 +184,17 @@ test.each([
   const next = input + '\n    $code$\n\n$$\nx';
   expect(stream(next)).toBe(preprocessLaTeX(next));
   expect(meter.bytes).toBeGreaterThan(0);
+});
+
+test('completed links in a single long paragraph do not keep replaying settled lines', () => {
+  const stream = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+  let source = '';
+  meter.bytes = 0;
+  for (let i = 0; i < 100; i++) {
+    source += '[item](/' + i + '?$a=1&$b=2) and $x$.\n';
+    stream(source);
+  }
+  // At most one full line for the cut and one for its quiescence probe.
+  expect(meter.bytes).toBeLessThanOrEqual(2 * source.length);
+  expect(stream(source)).toBe(preprocessLaTeX(source));
 });

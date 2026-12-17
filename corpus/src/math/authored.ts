@@ -159,8 +159,7 @@ $$
   },
   {
     id: 'seam-indented-code-limitation',
-    probes:
-      'a KNOWN LIMITATION pinned deliberately: indented code blocks are NOT protected, so a `$` inside one is rewritten',
+    probes: 'the four-space code block preserves literal currency and TeX delimiters',
     src: `A four-space block below.
 
     const price = "$100";

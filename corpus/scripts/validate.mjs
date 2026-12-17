@@ -232,6 +232,7 @@ const checkAll = (name, list, displayMode) => {
 };
 
 let mathFragments = 0;
+mathFragments += checkAll('LITERAL_CHARS', math.LITERAL_CHARS, false);
 mathFragments += checkAll('MATH_SYMBOLS', math.MATH_SYMBOLS, false);
 mathFragments += checkAll('TEXT_SYMBOLS', math.TEXT_SYMBOLS, false);
 mathFragments += checkAll('MATH_FUNCTIONS', math.MATH_FUNCTIONS, false);

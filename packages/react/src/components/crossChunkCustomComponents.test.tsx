@@ -120,16 +120,16 @@ const documentDefs = '[target]: /target\n[pic]: /pic.png\n\n[^n]: First note';
 
 const proxy = (url: string) => (url.startsWith('#') ? url : '/proxy' + url);
 
-function expectResolved(scope: Element) {
+function expectResolved(scope: Element, prefix = 'private-user-content-') {
   const link = scope.querySelector('a[data-custom="a"][href="/proxy/target"]');
   expect(link?.innerHTML).toBe('the <strong>target</strong>');
   const image = scope.querySelector('img[data-custom="img"][src="/proxy/pic.png"]');
   expect(image?.getAttribute('alt')).toBe('a picture');
   const mark = scope.querySelector('sup[data-custom="sup"] > a[data-custom="a"][data-footnote-ref]');
   expect(mark?.textContent).toBe('1');
-  expect(mark?.id).toBe('private-user-content-fnref-n');
-  expect(mark?.getAttribute('href')).toBe('#private-user-content-fn-n');
-  expect(scope.querySelector('li[id="private-user-content-fn-n"]')?.textContent).toContain('First note');
+  expect(mark?.id).toBe(prefix + 'fnref-n');
+  expect(mark?.getAttribute('href')).toBe('#' + prefix + 'fn-n');
+  expect(scope.querySelector(`li[id="${prefix}fn-n"]`)?.textContent).toContain('First note');
   expect(scope.querySelector('a[data-footnote-backref]')?.getAttribute('href')).toBe('#' + mark?.id);
 }
 
@@ -153,10 +153,14 @@ test.each([true, false])('SSR reserves private tags and transforms each final UR
     </AIMarkdownDocuments>
   );
   expect(intercepted).toEqual([]);
-  expectResolved(output);
+  const prefix = blockMemo
+    ? output.querySelector('li')?.id.match(/^(private-user-content-chunk-.+-)fn-n$/)?.[1]
+    : 'private-user-content-';
+  expect(prefix).toBeDefined();
+  expectResolved(output, prefix);
   expect(calls.sort()).toEqual([
-    'a href #private-user-content-fn-n',
-    'a href #private-user-content-fnref-n',
+    `a href #${prefix}fn-n`,
+    `a href #${prefix}fnref-n`,
     'a href /target',
     'img src /pic.png',
   ]);

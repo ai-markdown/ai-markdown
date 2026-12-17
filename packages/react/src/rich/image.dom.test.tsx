@@ -62,6 +62,25 @@ const loadAll = async (scope: HTMLElement) => {
 
 const counter = () => document.body.textContent?.match(/\d+ \/ \d+/)?.[0] ?? null;
 
+test('preview activation preserves the original img and its load listener', async () => {
+  const images: HTMLImageElement[] = [];
+  const original = document.createElement.bind(document);
+  const spy = vi.spyOn(document, 'createElement').mockImplementation((tag, options) => {
+    const element = original(tag, options);
+    if (element instanceof HTMLImageElement) images.push(element);
+    return element;
+  });
+  try {
+    const { container: scope } = await mount('![one](/one.png)');
+    await loadAll(scope);
+    expect(scope.querySelector('.aimd-image-trigger:enabled')).not.toBeNull();
+    expect(images).toHaveLength(1);
+    expect(scope.querySelector('img')).toBe(images[0]);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
 test('renders the configured generating label and icon before loading the completed image', async () => {
   const img = createMarkdownImage({
     labels: { generating: '生成中…' },

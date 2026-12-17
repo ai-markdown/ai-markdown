@@ -144,7 +144,7 @@ describe('smooth composable inputs and clocks', () => {
     expect(onDrained).not.toHaveBeenCalled();
   });
 
-  it('a static replacement no longer than the visible text never enters a streaming frame', async () => {
+  it('static edits in either direction never enter a streaming frame', async () => {
     const input = reactive({ content: 'first' });
     const seen: boolean[] = [];
     app = createApp({
@@ -157,7 +157,7 @@ describe('smooth composable inputs and clocks', () => {
       },
     });
     app.mount(host);
-    for (const text of ['other', 'new']) {
+    for (const text of ['other', 'new', 'new longer', 'completely different']) {
       input.content = text;
       await nextTick();
       expect(host.textContent).toBe(text);

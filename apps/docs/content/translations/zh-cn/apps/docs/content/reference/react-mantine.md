@@ -166,6 +166,8 @@ function StreamingChat({ content, isStreaming }: { content: string; isStreaming:
 
 `codeBlock` prop 传递部分行为分组。未传或传入 null 时不贡献 `codeBlock` 键，因此外层的 `AIMarkdownBehaviorsProvider` 可以提供该组。传入对象时会原子级替换外层组：`{ defaultExpanded: false }` 不会继承外层组的其他字段。窄订阅 Hook 会为省略的字段填充包默认值。
 
+使用 `createMantineAIMarkdown(options)` 时，工厂中明确设置的选项优先于行为组中的同名字段。若希望逐实例配置某个选项，请在工厂中省略该选项。静态图表更新失败时，Mantine 会保留上次成功的预览。切换到源码即可查看当前输入。
+
 ### `codeBlock` (`OptionalInput<MantineCodeBlockOptions>`)
 
 | 字段                        | 类型                                   | 默认值                              | 行为说明                                                                                                                                                                                                                                                                                                                                                                                |

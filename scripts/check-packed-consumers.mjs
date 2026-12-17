@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { checkPackedEngineMath, checkPackedIndependent } from './check-packed-isolated.mjs';
+import { checkPackedAdapterTypes, checkPackedEngineMath, checkPackedIndependent } from './check-packed-isolated.mjs';
 import { INDEPENDENT, RELEASE_TAG_PATTERN, TRAIN, releaseDirectories } from './release-packages.mjs';
 
 // Install actual tarballs outside the workspace. No source aliases or symlinks
@@ -209,7 +209,7 @@ const CjsReact = require('react');
 assert(require('react-dom/server').renderToString(CjsReact.createElement(require('@mantine/core').MantineProvider, {}, CjsReact.createElement(require('@ai-markdown/react-mantine').default, { content: '**Mantine CJS packed**' }))).includes('<strong>Mantine CJS packed</strong>'));
 // Auto-detection resolves the packed detector dependency during server rendering. A detector package tag verifies
 // against the train already on npm, which may predate react-mantine's use of the detector.
-if (require('@ai-markdown/react-mantine/package.json').dependencies?.['@ai-markdown/code-language-detector']) assert(renderToString(React.createElement(MantineProvider, {}, React.createElement(MantineMarkdown, { content: '\`\`\`\\nfn main() {\\n    let mut total = 0;\\n    println!("{}", total);\\n}\\n\`\`\`', codeBlock: { autoDetectUnknownLanguage: true } }))).includes('>rust<'));
+if (['core','react-mantine'].some(name => require('@ai-markdown/' + name + '/package.json').dependencies?.['@ai-markdown/code-language-detector'])) assert(renderToString(React.createElement(MantineProvider, {}, React.createElement(MantineMarkdown, { content: '\`\`\`\\nfn main() {\\n    let mut total = 0;\\n    println!("{}", total);\\n}\\n\`\`\`', codeBlock: { autoDetectUnknownLanguage: true } }))).includes('>rust<'));
 assert.equal(typeof core.createPipelineSession, 'function');
 assert.equal(typeof engine.createRegistry, 'function');
 if (${hostKatex}) {
@@ -512,6 +512,7 @@ import { MarkdownCodeBlock as MantineCode, MarkdownImage as MantineImage, Markdo
 createElement(MantineAIMarkdown, { content: '', customComponents: { pre: MantineCode, img: MantineImage, table: MantineTable } });
 `;
 const contract = checkAdapterContract ? readFileSync(join(root, 'scripts/fixtures/adapter-consumer.ts'), 'utf8') : '';
+if (!releaseTag && !browser) await checkPackedAdapterTypes(dependencies, contract);
 for (const ext of ['mts', 'cts']) {
   if (checkAdapterContract) {
     writeFileSync(join(out, `adapter-types.${ext}`), readFileSync(join(root, 'scripts/fixtures/adapter-types.ts')));

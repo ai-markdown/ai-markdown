@@ -21,7 +21,8 @@
  *   equality. This is the strong contract.
  *
  * - **Wrapped SSR path**: compares a single wrapped chunk against standalone
- *   output while the registry is empty. Cross-chunk resolution requires
+ *   output while the registry is empty, allowing only the chunk-scoped
+ *   prefix on local footnotes. Cross-chunk resolution requires
  *   mounting effects and is tested in crossChunkSemantics.test.tsx.
  */
 
@@ -714,11 +715,11 @@ describe('cross-chunk semantic equivalence', () => {
   // Server render under the wrapper: the registry exists but is EMPTY
   // (registerChunk/contribute run in effects), so every placeholder must
   // fall back to the chunk's own standalone facts — local footnote number,
-  // local link/image def — and the output must be BYTE-identical to the
-  // standalone render (2026-08 project review, core-render-02: marks and
+  // local link/image def. Except for the temporary footnote prefix, every
+  // byte must match (2026-08 project review, core-render-02: marks and
   // reference links vanished from coordinated SSR while the local footer
   // still rendered with backrefs to nothing).
-  describe('a wrapped chunk renders byte-identically to standalone on the server (empty registry)', () => {
+  describe('wrapped SSR matches standalone except for the local footnote prefix', () => {
     const cases: Array<[string, string]> = [
       [
         'footnote referenced twice + link ref + image ref',
@@ -758,7 +759,12 @@ describe('cross-chunk semantic equivalence', () => {
     ];
     for (const [label, doc] of cases) {
       test(label, () => {
-        expect(renderChunked([doc], 'doc-ssr')).toBe(renderSingle(doc, 'doc-ssr'));
+        const standalone = renderSingle(doc, 'doc-ssr');
+        const wrapped = renderChunked([doc], 'doc-ssr');
+        const prefix = wrapped.match(/id="(doc-ssr-user-content-chunk-[^"]+-)fn-/)?.[1];
+        if (standalone.includes('id="doc-ssr-user-content-fn-')) expect(prefix).toBeDefined();
+        const expected = prefix ? standalone.replaceAll('doc-ssr-user-content-fn', prefix + 'fn') : standalone;
+        expect(wrapped).toBe(expected);
       });
     }
     test('marks and links are really present (not vacuously equal by both being empty)', () => {

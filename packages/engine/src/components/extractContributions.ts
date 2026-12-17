@@ -53,6 +53,7 @@ export function* extractContributions(
 ): Generator<Contribution> {
   const phantomFn = options.phantomFootnoteLabels;
   const out: Contribution[] = [];
+  const seenBodies = new Set<string>();
   // Definitions are document-wide wherever they sit. CommonMark resolves a
   // `[x]` anywhere against a `[x]: url` written inside a footnote body, and
   // mdast-util-to-hast collects footnote definitions at every depth, so a
@@ -63,8 +64,11 @@ export function* extractContributions(
   // descends into footnote definition bodies; `inBody` is the normalized
   // label of the innermost definition whose body holds the current node,
   // or null at flow level.
-  const walk = (n: MdastNode, inBody: string | null): void => {
+  // false means a discarded duplicate body. Its own references are
+  // invisible, but definitions inside it still have document scope.
+  const walk = (n: MdastNode, inBody: string | null | false): void => {
     if (n.type === 'footnoteReference') {
+      if (inBody === false) return;
       // A footnote ref inside a def body is emitted with `nestedIn` set, and
       // is NOT a flow ref. It takes part in numbering — standalone numbers a
       // footnote that only a body references, after the flow refs — but it
@@ -109,7 +113,9 @@ export function* extractContributions(
       // bodyHast is NOT computed here — see extractDefBodiesFromHast for
       // why we source it from the post-pipeline hast instead.
       out.push({ kind: 'fnDef', label, sourceIdentifier: n.identifier, content });
-      for (const child of n.children) walk(child, label);
+      const owner = seenBodies.has(label) ? false : label;
+      seenBodies.add(label);
+      for (const child of n.children) walk(child, owner);
       return;
     } else if (n.type === 'definition') {
       const d = n as { identifier: string; url: string; title?: string };
@@ -122,7 +128,10 @@ export function* extractContributions(
       });
       return;
     }
-    if ('children' in n) for (const child of n.children) walk(child, inBody);
+    if (n.type === 'table' && n.align) {
+      // GFM ignores cells beyond the header width, including their marks.
+      for (const row of n.children) for (const cell of row.children.slice(0, n.align.length)) walk(cell, inBody);
+    } else if ('children' in n) for (const child of n.children) walk(child, inBody);
   };
   walk(mdast, null);
   for (const c of out) yield c;

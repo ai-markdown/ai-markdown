@@ -702,7 +702,7 @@ Write `$100` for a literal price, or `` `$x$` `` to show the markup itself.
 
 ### seam-indented-code-limitation
 
-A KNOWN LIMITATION pinned deliberately: indented code blocks are NOT protected, so a `$` inside one is rewritten.
+The four-space code block preserves literal currency and TeX delimiters.
 
 A four-space block below.
 

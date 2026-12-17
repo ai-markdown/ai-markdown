@@ -29,7 +29,7 @@ import { themeAttributes } from './themeAttributes';
 import { provideDocumentInfo, provideMarkdownContext } from './context';
 import { explicitDocumentId, useDocumentScope } from './documents';
 import { useMarkdownChunk } from './useMarkdownChunk';
-import { deriveTailSignal } from '@ai-markdown/core';
+import { deriveTailSignal, scopeLocalFootnotes } from '@ai-markdown/core';
 import { createTreeRenderer } from './render';
 import { renderDeclaredComponent } from './componentProps';
 import { createPropStabilizer, deepEqual } from './stable';
@@ -209,6 +209,11 @@ export const AIMarkdown = defineComponent({
         streaming: props.streaming ?? false,
         metadata: props.metadata,
       };
+      // SSR and the first client render intentionally have no registry yet.
+      const local =
+        scope && explicitId.value && blockMemo.value && !frame.sym
+          ? scopeLocalFootnotes(frame.trees.hast, frame.clobberPrefix, id)
+          : null;
       const tree =
         frame.registry && frame.sym
           ? {
@@ -217,7 +222,7 @@ export const AIMarkdown = defineComponent({
                 (node) => !(node.type === 'element' && isFootnoteSection(node))
               ),
             }
-          : frame.trees.hast;
+          : (local?.tree ?? frame.trees.hast);
       const children = renderBody(tree, options, blockMemo.value, chunk.aggregate.value);
       const cursor = props.streaming && toRaw(props.streamingCursor);
       const tail =
@@ -227,7 +232,8 @@ export const AIMarkdown = defineComponent({
           h('span', {
             'data-aimd-tail-kind': tail.kind,
             'data-aimd-tail-label': tail.kind === 'footnote-def' ? tail.identifier : undefined,
-            'data-aimd-clobber-prefix': tail.kind === 'footnote-def' ? frame.clobberPrefix : undefined,
+            'data-aimd-clobber-prefix':
+              tail.kind === 'footnote-def' ? (local?.prefix ?? frame.clobberPrefix) : undefined,
             style: { display: 'none' },
           })
         );

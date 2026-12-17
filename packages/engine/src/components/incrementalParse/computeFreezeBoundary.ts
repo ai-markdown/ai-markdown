@@ -195,6 +195,10 @@ export function computeFreezeBoundary(
 
   // ── advance the checkpoint over newly-CONFIRMED lines ──
   let start = cp.confirmedOffset;
+  // Advance one cursor. Searching separately for both delimiters rescans
+  // the entire remaining suffix on every line in pure LF or CR input.
+  const endings = /\r\n?|\n/g;
+  endings.lastIndex = start;
   let tailLine: LineRec | null = null;
   while (start < text.length) {
     // Line endings are what micromark counts: `\n`, `\r\n` and a LONE `\r`
@@ -204,19 +208,9 @@ export function computeFreezeBoundary(
     // (the `\n` of a CRLF), so `end + 1` is the next line start as before;
     // `lineText` excludes the ending. A lone `\r` as the very last byte is
     // NOT confirmed: the `\n` that may follow belongs to the same ending.
-    let end = text.length;
-    let textEnd = text.length;
-    {
-      const nl = text.indexOf('\n', start);
-      const cr = text.indexOf('\r', start);
-      if (cr !== -1 && (nl === -1 || cr < nl)) {
-        textEnd = cr;
-        end = text.charCodeAt(cr + 1) === 10 ? cr + 1 : cr;
-      } else if (nl !== -1) {
-        textEnd = nl;
-        end = nl;
-      }
-    }
+    const ending = endings.exec(text);
+    const textEnd = ending?.index ?? text.length;
+    const end = ending ? endings.lastIndex - 1 : text.length;
     const confirmed = end < text.length && !(end === text.length - 1 && text.charCodeAt(end) === 13);
     const lineText = text.slice(start, textEnd);
     const ln: LineRec = {
