@@ -303,11 +303,19 @@ function destinationContext(preceding: string, slice: string, cache: IndentCache
   return preceding.slice(scan.boundary);
 }
 
-export function destinationRanges(slice: string, preceding: string, cache?: IndentCache): Range[] {
+export function destinationRanges(
+  slice: string,
+  preceding: string,
+  projectDisplays: (text: string) => string,
+  cache?: IndentCache
+): Range[] {
   if (!possibleDestination(slice)) return [];
   const state = cache ?? createIndentCache();
   const context = destinationContext(preceding, slice, state);
-  const source = context + slice;
+  // Match the block boundaries used for indented code. An unprojected
+  // closer can otherwise keep the tokenizer inside a display and hide
+  // every link after it. The projection preserves UTF-16 offsets.
+  const source = projectDisplays(context + slice);
   const syntax = state.definitions ? definitions : plain;
   const extensions = syntax.freeze().data('micromarkExtensions');
   const events = parse({ extensions })

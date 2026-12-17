@@ -1,3 +1,4 @@
+import { expectLinearGrowth } from '../expectLinearGrowth';
 import { describe, expect, test } from 'vitest';
 import fc from 'fast-check';
 import type { Root as MdastRoot } from 'mdast';
@@ -478,8 +479,10 @@ y$ which spans lines`;
 1 & 0 & a \\\\
 0 & 1 & b
 \\end{array}$$`;
-    // Already double-dollar, pipes in column spec preserved
-    expect(preprocessLaTeX(content)).toBe(content);
+    // Keep the column spec in the body, out of remark-math's metadata.
+    const normalized = '$$\n' + content.slice(2, -2) + '\n$$';
+    expect(preprocessLaTeX(content)).toBe(normalized);
+    expect(mathShape(normalized)).toEqual([`math ${JSON.stringify(content.slice(2, -2))}`]);
   });
 
   // --- Underscore escaping in \\text{} ---
@@ -1869,7 +1872,7 @@ describe('preprocessLaTeX — currency after a number or a currency code', () =>
   /** What the production chain makes of `markdown` after preprocessing:
    *  every `inlineMath` / `math` value in the parse-stage mdast, and the
    *  text of the transformed hast. */
-  function pipeline(markdown: string): { math: string[]; text: string } {
+  function pipeline(markdown: string) {
     const parsed = parseStage({
       children: preprocessLaTeX(markdown),
       remarkPlugins: buildCoreRemarkPlugins(defaultEnginePlugins),
@@ -1884,7 +1887,12 @@ describe('preprocessLaTeX — currency after a number or a currency code', () =>
       if (node.type === 'text') return node.value ?? '';
       return (node.children ?? []).map((child) => textOf(child as never)).join('');
     };
-    return { math, text: textOf(transformStage(parsed) as never) };
+    const tree = transformStage(parsed);
+    const urls: string[] = [];
+    visit(tree, 'element', (node) => {
+      if (node.tagName === 'a' && typeof node.properties.href === 'string') urls.push(node.properties.href);
+    });
+    return { math, text: textOf(tree as never), urls };
   }
 
   test.each([
@@ -1931,6 +1939,20 @@ describe('preprocessLaTeX — currency after a number or a currency code', () =>
     }
   );
 
+  test.each([
+    ['$$\na\n$$.', 'a', '.'],
+    ['$$\na $$。', 'a', '。'],
+    ['\\[\na\n\\],', 'a', ','],
+    ['\\[x\n+ y\\]！', 'x\n+ y', '！'],
+    ['$$\\begin{aligned}\na&=b\n\\end{aligned}$$', '\\begin{aligned}\na&=b\n\\end{aligned}', ''],
+  ])('keeps the paragraph outside the display after %s', (source, expected, punctuation) => {
+    const result = pipeline(source + '\n\nAfter\n\n[link](/$a/$b)\n\n    echo $HOME\n\n$$\nb\n$$');
+    expect(result.math).toEqual([expected, 'b']);
+    expect(result.text.replaceAll('\n', '')).toContain(punctuation + 'After');
+    expect(result.text).toContain('echo $HOME');
+    expect(result.urls).toEqual(['/$a/$b']);
+  });
+
   test('a display following a complete HTML block keeps the next quote out of the formula', () => {
     const result = pipeline('<div>X</div>\n$$\na\n\n    b\n$$\n> Quote\n\nEnd');
     expect(result.math).toEqual(['a\n\n    b']);
@@ -1960,10 +1982,14 @@ describe('preprocessLaTeX — currency after a number or a currency code', () =>
   });
 
   test('through the real pipeline the currency examples produce no math nodes', () => {
-    expect(pipeline('costs 5$ and 10$')).toEqual({ math: [], text: 'costs 5$ and 10$' });
-    expect(pipeline('Prices in US$ and CA$ differ')).toEqual({ math: [], text: 'Prices in US$ and CA$ differ' });
-    expect(pipeline('A$ 5 and A$ 10')).toEqual({ math: [], text: 'A$ 5 and A$ 10' });
-    expect(pipeline('Pay 5 $ now and 10 $ later')).toEqual({ math: [], text: 'Pay 5 $ now and 10 $ later' });
+    expect(pipeline('costs 5$ and 10$')).toEqual({ math: [], urls: [], text: 'costs 5$ and 10$' });
+    expect(pipeline('Prices in US$ and CA$ differ')).toEqual({
+      math: [],
+      urls: [],
+      text: 'Prices in US$ and CA$ differ',
+    });
+    expect(pipeline('A$ 5 and A$ 10')).toEqual({ math: [], urls: [], text: 'A$ 5 and A$ 10' });
+    expect(pipeline('Pay 5 $ now and 10 $ later')).toEqual({ math: [], urls: [], text: 'Pay 5 $ now and 10 $ later' });
     // …and math around them still does.
     expect(pipeline('$x = 5$ costs 5$ and $A$').math).toEqual(['x = 5', 'A']);
     expect(pipeline('$$E = mc^2$$ and US$ 3').math).toEqual(['E = mc^2']);
@@ -2009,21 +2035,14 @@ describe('convertLatexDelimiters', () => {
     // Every unclosed `\(` rescanned to the end of its line and every
     // unclosed `\[` to the end of the text: 20k bare `\(` took 158 ms, 20k
     // bare `\[` 310 ms, and 40k took 4x that (626 ms and 1346 ms).
-    const time = (doc: string): number => {
-      const t = performance.now();
-      preprocessLaTeX(doc);
-      return performance.now() - t;
-    };
-    time('\\('.repeat(1000));
-    const cases: [string, string][] = [
-      ['40k bare \\(', '\\('.repeat(40000)],
-      ['40k bare \\[', '\\['.repeat(40000)],
-      ['40k \\( lines closed at the end', `${'\\(\n'.repeat(40000)}\\)`],
-      ['20k \\[ with escaped closers', '\\[ a \\\\] \\['.repeat(20000)],
+    const cases: [string, string, string][] = [
+      ['bare \\(', '\\('.repeat(10000), ''],
+      ['bare \\[', '\\['.repeat(10000), ''],
+      ['\\( lines closed at the end', '\\(\n'.repeat(10000), '\\)'],
+      ['\\[ with escaped closers', '\\[ a \\\\] \\['.repeat(5000), ''],
     ];
-    for (const [label, doc] of cases) {
-      const elapsed = time(doc);
-      expect(elapsed, `${label}: ${elapsed.toFixed(1)} ms`).toBeLessThan(150);
+    for (const [label, body, suffix] of cases) {
+      expectLinearGrowth(label, body + suffix, body.repeat(4) + suffix, preprocessLaTeX);
     }
     expect(preprocessLaTeX('\\('.repeat(3))).toBe('\\(\\(\\(');
     expect(preprocessLaTeX('\\['.repeat(3))).toBe('\\[\\[\\[');

@@ -5,6 +5,7 @@
  * design review (B1–B5); the property suite replays seeded random streams
  * with 1-char chunking that splits every straddle-able token.
  */
+import { expectLinearGrowth } from '../expectLinearGrowth';
 import { describe, expect, test } from 'vitest';
 import { preprocessLaTeX, createIncrementalLatexPreprocessor } from './latex';
 import { scheduleSnapshots } from '../components/incrementalParse/fuzzGenerators';
@@ -128,6 +129,42 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
       expect(preprocessLaTeX(bracket)).toBe(['$$', 'x % $$', 'y', '$$', 'Result'].join(nl));
     }
   );
+
+  test.each(['\n', '\r\n', '\r'])('recovers display punctuation only at line end (%j)', (nl) => {
+    for (const raw of ['$$\na\n$$.', '\\[x\n+y\\]，', '$$\\begin{aligned}\nx &= y\n\\end{aligned}$$!']) {
+      const source = (raw + '\nAfter\n\n[link](/$a/$b)\n\n$$\ny\n$$').replaceAll('\n', nl);
+      replaySized(source, 1);
+    }
+    for (const literal of ['text $$a\nb$$.', '$$a\nb$$', '$$\nx\n$$. prose', '```tex\n$$\nx\n$$.\n```']) {
+      const source = literal.replaceAll('\n', nl);
+      expect(preprocessLaTeX(source)).toBe(source);
+    }
+  });
+
+  test('appending tentative comment closers avoids a full rescan per frame', () => {
+    const small = '$$\nx % $$\n'.repeat(600);
+    expectLinearGrowth('tentative displays', small, small.repeat(4), (doc) => {
+      const stream = createIncrementalLatexPreprocessor();
+      for (let end = 60; end <= doc.length; end += 60) stream(doc.slice(0, end));
+    });
+  });
+
+  test.each([1, 37, 60, 64])('tentative displays can change pairing on every append at stride %i', (step) => {
+    const unit = '$$\nx % $$\n';
+    const source = unit.repeat(90);
+    const stream = createIncrementalLatexPreprocessor();
+    for (let i = step; i < source.length + step; i += step) {
+      const frame = source.slice(0, i);
+      expect(stream(frame)).toBe(preprocessLaTeX(frame));
+    }
+    expect(stream(source)).toBe('$$\nx % \n$$\n'.repeat(90));
+    expect(stream(source + '$$\nAfter')).toBe(source + '$$\nAfter');
+    expect(stream(unit.repeat(2))).toBe(unit.repeat(2));
+    const mixed = '$$\r\na + b % $$\r\n$$\nx % $$\n'.repeat(32);
+    expect(stream(mixed)).toBe(preprocessLaTeX(mixed));
+    const tail = mixed + '$$\nSave 20% $$\nAfter\n\n[link](/$a/$b)';
+    expect(stream(tail)).toBe(preprocessLaTeX(tail));
+  });
 
   test('a new pairing discards repairs made under the old pairing', () => {
     const source = '$$\na % $$\n$$\nb\n$$\nprose costs x $$\n$$\nc';
