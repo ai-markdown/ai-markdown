@@ -216,3 +216,27 @@ test('a retained node is not walked again: its reference nodes come from the mem
   }
   expect(result).toEqual(buildBlocks(next.mdast, next.hast, text));
 });
+
+test('immutable plans serialize each block only when its exact shape is requested', () => {
+  const source = 'A [link](/old).';
+  const { mdast, hast } = advanceIncrementalParse(null, source, buildAdvanceOptions(CATALOG[0]));
+  const paragraph = hast.children[0];
+  if (paragraph.type !== 'element') throw new Error('Expected a paragraph');
+  const expected = buildBlocks(mdast, hast, source).blocks[0].foreignCtx;
+  let reads = 0;
+  Object.defineProperty(paragraph, 'toJSON', {
+    value() {
+      reads++;
+      return this;
+    },
+  });
+  const plan = createBlockPlanner()(mdast, hast, source);
+  expect(reads).toBe(0);
+  const link = paragraph.children.find((node) => node.type === 'element' && node.tagName === 'a');
+  if (link?.type !== 'element') throw new Error('Expected a link');
+  link.data = { originalUrls: { href: '/old' } } as typeof link.data;
+  link.properties.href = '/rewritten';
+  expect(plan.blocks[0].foreignCtx).toBe(expected);
+  expect(plan.blocks[0].foreignCtx).toBe(expected);
+  expect(reads).toBe(1);
+});
