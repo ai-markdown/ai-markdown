@@ -665,3 +665,42 @@ test('evicted blocks can share a pending grammar and one can unmount during relo
   expect(highlighted).toEqual(['first']);
   expect(container!.querySelector('code')?.dataset.highlightStatus).toBe('ready');
 });
+
+test('failed preview retries on changed source and completion, keeping a successful instance', async () => {
+  let mounts = 0;
+  const chart = defineComponent({
+    props: { code: { type: String, required: true }, streaming: Boolean },
+    setup(props) {
+      onMounted(() => {
+        mounts++;
+      });
+      return () => {
+        if (props.streaming && props.code.trim() === 'wait') throw new Error('waiting');
+        return h('output', props.code.trim() === 'wait' ? 'done' : JSON.parse(props.code).join(','));
+      };
+    },
+  });
+  const pre = createMarkdownCodeBlock({ renderers: { chart } });
+  const scope = (container = document.body.appendChild(document.createElement('div')));
+  const code = ref('[1,'),
+    streaming = ref(true);
+  app = createApp({
+    render: () =>
+      h(AIMarkdown, { content: '~~~chart\n' + code.value, streaming: streaming.value, customComponents: { pre } }),
+  });
+  app.mount(scope);
+  await nextTick();
+  expect(scope.querySelector('[role="alert"]')).not.toBeNull();
+  code.value = '[1,2]';
+  await nextTick();
+  expect(scope.querySelector('output')?.textContent).toBe('1,2');
+  code.value += ' ';
+  await nextTick();
+  expect(mounts).toBe(1);
+  code.value = 'wait';
+  await nextTick();
+  expect(scope.querySelector('[role="alert"]')).not.toBeNull();
+  streaming.value = false;
+  await nextTick();
+  expect(scope.querySelector('output')?.textContent).toBe('done');
+});

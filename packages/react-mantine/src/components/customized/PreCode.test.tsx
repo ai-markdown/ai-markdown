@@ -9,6 +9,7 @@ import {
 } from '@mantine/code-highlight';
 import hljs from 'highlight.js';
 import MantineAIMarkdown from '../../MantineAIMarkdown';
+import { createMantineAIMarkdown } from '../../independent';
 import { MantineLanguageFormat } from '../../defs';
 
 const adapter = createHighlightJsAdapter(hljs);
@@ -72,6 +73,14 @@ describe('language auto-detection (server render)', () => {
     const off = render(<MantineAIMarkdown content={fence(PYTHON)} codeBlock={AUTODETECT_OFF} />);
     expect(off).not.toMatch(/>python</);
     expect(off).not.toContain('hljs-keyword');
+  });
+
+  test('an explicit factory field wins, and omitted fields follow the instance', () => {
+    const Configured = createMantineAIMarkdown({ mermaidEngine: false, ...AUTODETECT_OFF });
+    const Inherited = createMantineAIMarkdown({ mermaidEngine: false });
+    expect(render(<Configured content={fence(PYTHON)} codeBlock={AUTODETECT} />)).not.toMatch(/>python</);
+    expect(render(<Inherited content={fence(PYTHON)} codeBlock={AUTODETECT_OFF} />)).not.toMatch(/>python</);
+    expect(render(<Inherited content={fence(PYTHON)} codeBlock={AUTODETECT} />)).toMatch(/>python</);
   });
 
   test('when the detector abstains the block stays "unknown"', () => {

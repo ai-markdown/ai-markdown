@@ -311,3 +311,20 @@ describe('default Vue render cache', () => {
     expect(moved.key).toBe('inline-i0');
   });
 });
+
+test('reconstructed siblings sharing a source offset get stable distinct keys with or without the cache', () => {
+  const point = { line: 1, column: 8, offset: 7 };
+  const positioned = (text: string) => ({ ...paragraph(text), position: { start: point, end: point } });
+  const a = positioned('one'),
+    b = positioned('two'),
+    c = positioned('three');
+  const render = createTreeRenderer();
+  for (const children of [
+    render(root(a, b, c), options),
+    renderTree(root(a, b, c), options),
+    render(root(c, b, a), options),
+  ]) {
+    expect((children as VNode[]).map((n) => n.key)).toEqual(['block-7', 'block-7~1', 'block-7~2']);
+  }
+  expect((render(root(b), options)[0] as VNode).key).toBe('block-7');
+});
