@@ -137,9 +137,12 @@ function useReveal(
   );
   return {
     content: computed(() => visible.value),
-    streaming: computed(
-      () => admission() === 'pending' || !!input().streaming || visible.value.length < content().length
-    ),
+    streaming: computed(() => {
+      // Before the post-flush snap a static edit can be longer than the
+      // visible text. Only a live round or its drain can bridge that gap.
+      if (admission() === 'pending' || input().streaming) return true;
+      return visible.value.length < content().length && (wasStreaming || !wasDrained);
+    }),
     flush: () => {
       if (active.value && admission() !== 'pending') controller?.flush();
     },
