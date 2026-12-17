@@ -426,10 +426,14 @@ Match the shape of `@ai-markdown/react-mantine`'s barrel for consistency. Re-exp
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "your-design-system": "^1.0.0",
+    "mermaid": "^12.4.1",
+  },
+  "peerDependenciesMeta": {
+    "mermaid": { "optional": true },
   },
   "dependencies": {
     // `@ai-markdown/engine`, in the same range as `@ai-markdown/react` above, for its `OptionalInput` type.
-    // Direct deps your integration needs (e.g. a mermaid library, a syntax highlighter)
+    // Direct dependencies needed by every entry point
   },
 }
 ```
@@ -491,13 +495,13 @@ Known cost: within one context, group invalidation is not isolated — one group
 
 ## Tips from the Mantine integration
 
-| Practice                                                                                                | Why                                                                                           |
-| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `useStableRecord` with a table for the object props you terminate; `useStableValue` before merging      | A new merged object every render flushes the block-memo cache                                 |
-| Auto-detect color scheme from your design system if not overridden                                      | Match the surrounding UI without explicit prop                                                |
-| Ship a CSS file that overrides design-system spacing/font tokens to em-based units inside `ExtraStyles` | Markdown should scale with `fontSize` regardless of the design system's absolute tokens       |
-| Keep `mermaid` (or whichever heavy lib) as a **direct** dep, not peer                                   | Consumers shouldn't have to install it separately for a feature they enabled via your package |
-| Memo the wrapper at the top level                                                                       | Standard React perf hygiene                                                                   |
+| Practice                                                                                                | Why                                                                                     |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `useStableRecord` with a table for the object props you terminate; `useStableValue` before merging      | A new merged object every render flushes the block-memo cache                           |
+| Auto-detect color scheme from your design system if not overridden                                      | Match the surrounding UI without explicit prop                                          |
+| Ship a CSS file that overrides design-system spacing/font tokens to em-based units inside `ExtraStyles` | Markdown should scale with `fontSize` regardless of the design system's absolute tokens |
+| Declare `mermaid` as an optional peer when you offer a Mermaid-free entry                               | Hosts using the default diagram renderer install a compatible Mermaid version           |
+| Memo the wrapper at the top level                                                                       | Standard React perf hygiene                                                             |
 
 ---
 
