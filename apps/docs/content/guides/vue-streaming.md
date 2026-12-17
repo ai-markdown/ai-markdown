@@ -37,6 +37,85 @@ function finish() {
 
 `streaming` shows the cursor and reaches components through `useAIMarkdownState()` and the `streaming` prop. The library does not set `aria-busy`; mark your own message container. It does not enable incremental parsing; `incrementalParse` already defaults to `true` on the client. Import KaTeX's stylesheet as described in setup when rendering math.
 
+## Stream a chat response over SSE
+
+Start with the [Vue quick start](vue-quick-start.md). Save the shared [event parser](streaming-chat-example.md#transport-contract-json-inside-sse) as `chat-protocol.ts` and the [SSE reader](streaming-chat-example.md#a-reader-that-survives-network-boundaries) as `read-sse.ts` beside `ChatMessage.vue`. These two files only use TypeScript and browser APIs. The [example route](streaming-chat-example.md#streaming-api-route) accepts a JSON prompt and sends `delta` events followed by `done` or `error`.
+
+Pass a new `id` for each answer, even if you repeat a prompt. This component waits for mount before sending a request. Changing either prop cancels the previous request. The Stop button keeps the text already received.
+
+```vue
+<script setup lang="ts">
+import { onMounted, ref, watch } from 'vue';
+import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
+import 'katex/dist/katex.min.css';
+import { parseChatEvent } from './chat-protocol';
+import { readSseData } from './read-sse';
+
+const props = defineProps<{ id: string; prompt: string }>();
+const content = ref('');
+const pending = ref(false);
+const error = ref('');
+let current: AbortController | undefined;
+
+function stop() {
+  current?.abort();
+  pending.value = false;
+}
+
+onMounted(() => {
+  watch(
+    [() => props.id, () => props.prompt],
+    async ([, prompt], _, onCleanup) => {
+      const controller = new AbortController();
+      current = controller;
+      const { signal } = controller;
+      onCleanup(() => controller.abort());
+      content.value = '';
+      error.value = '';
+      pending.value = true;
+
+      try {
+        const response = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+          body: JSON.stringify({ prompt }),
+          signal,
+        });
+        if (!response.ok || !response.body) throw new Error('Chat request failed (' + response.status + ')');
+        for await (const data of readSseData(response.body)) {
+          if (signal.aborted) return;
+          const event = parseChatEvent(data);
+          if (event.type === 'done') return;
+          if (event.type === 'error') throw new Error(event.message);
+          content.value += event.text;
+        }
+        throw new Error('Stream ended before the done event');
+      } catch (cause) {
+        if (!signal.aborted) error.value = cause instanceof Error ? cause.message : 'Chat request failed';
+      } finally {
+        if (current === controller) {
+          current = undefined;
+          pending.value = false;
+        }
+      }
+    },
+    { immediate: true }
+  );
+});
+</script>
+
+<template>
+  <article :aria-busy="pending">
+    <AIMarkdown :content="content" :streaming="pending" :streaming-cursor="AIMarkdownStreamingCursor" />
+  </article>
+  <button v-if="pending" type="button" @click="stop">Stop</button>
+  <p v-if="error" role="alert">{{ error }}</p>
+</template>
+```
+
+The watcher also aborts on unmount. Checking the signal prevents late text from reaching a new answer. The identity check in `finally` keeps a previous request from clearing the new answer’s loading state. A connection that closes without `done` reports an error.
+
 ## Smooth the visible output
 
 Replace `AIMarkdown` with `AIMarkdownSmoothStream` to pace future appends:

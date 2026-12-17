@@ -39,6 +39,87 @@ function finish() {
 
 `streaming` 控制光标显示，并通过 `useAIMarkdownState()` 和 `streaming` prop 传给组件。库不会设置 `aria-busy`，请在自己的消息容器上标注。它不是增量解析开关；客户端的 `incrementalParse` 默认已为 `true`。渲染数学时，还需按接入指南导入 KaTeX 样式。
 
+<span id="stream-a-chat-response-over-sse"></span>
+
+## 用 SSE 接收流式聊天回答
+
+先完成 [Vue 快速开始](vue-quick-start.md)。把共享的[事件解析函数](streaming-chat-example.md#transport-contract-json-inside-sse)保存为 `chat-protocol.ts`，把 [SSE 读取函数](streaming-chat-example.md#a-reader-that-survives-network-boundaries)保存为 `read-sse.ts`，与 `ChatMessage.vue` 放在同一目录。这两个文件只用到 TypeScript 和浏览器 API。[示例接口](streaming-chat-example.md#streaming-api-route)接收 JSON 格式的提问，逐次发送 `delta` 事件，以 `done` 或 `error` 结束。
+
+即使重复提问，每次回答也要传入新的 `id`。组件挂载后才发起请求。`id` 或 `prompt` 变化时，组件会取消上一次请求。点击停止按钮会保留已收到的内容。
+
+```vue
+<script setup lang="ts">
+import { onMounted, ref, watch } from 'vue';
+import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
+import 'katex/dist/katex.min.css';
+import { parseChatEvent } from './chat-protocol';
+import { readSseData } from './read-sse';
+
+const props = defineProps<{ id: string; prompt: string }>();
+const content = ref('');
+const pending = ref(false);
+const error = ref('');
+let current: AbortController | undefined;
+
+function stop() {
+  current?.abort();
+  pending.value = false;
+}
+
+onMounted(() => {
+  watch(
+    [() => props.id, () => props.prompt],
+    async ([, prompt], _, onCleanup) => {
+      const controller = new AbortController();
+      current = controller;
+      const { signal } = controller;
+      onCleanup(() => controller.abort());
+      content.value = '';
+      error.value = '';
+      pending.value = true;
+
+      try {
+        const response = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+          body: JSON.stringify({ prompt }),
+          signal,
+        });
+        if (!response.ok || !response.body) throw new Error('Chat request failed (' + response.status + ')');
+        for await (const data of readSseData(response.body)) {
+          if (signal.aborted) return;
+          const event = parseChatEvent(data);
+          if (event.type === 'done') return;
+          if (event.type === 'error') throw new Error(event.message);
+          content.value += event.text;
+        }
+        throw new Error('Stream ended before the done event');
+      } catch (cause) {
+        if (!signal.aborted) error.value = cause instanceof Error ? cause.message : 'Chat request failed';
+      } finally {
+        if (current === controller) {
+          current = undefined;
+          pending.value = false;
+        }
+      }
+    },
+    { immediate: true }
+  );
+});
+</script>
+
+<template>
+  <article :aria-busy="pending">
+    <AIMarkdown :content="content" :streaming="pending" :streaming-cursor="AIMarkdownStreamingCursor" />
+  </article>
+  <button v-if="pending" type="button" @click="stop">Stop</button>
+  <p v-if="error" role="alert">{{ error }}</p>
+</template>
+```
+
+组件卸载时，侦听器也会取消请求。检查 `signal` 可以阻止旧请求的文本进入新回答。`finally` 中的身份检查可以防止旧请求提前结束新回答的加载状态。若连接在收到 `done` 之前断开，组件会提示错误。
+
 <span id="smooth-the-visible-output"></span>
 
 ## 启用平滑呈现

@@ -1,6 +1,6 @@
 # React streaming chat
 
-This end-to-end recipe uses React and a Next.js-style route. The transport rules also apply to Vue; feed accumulated text to the Vue component instead of using React state or hooks. See the [Vue guide](../reference/vue.md#minimal-component) and [package setup](getting-started.md).
+This recipe pairs a React client with a Next.js route. For Vue, follow the [Vue chat example](vue-streaming.md#stream-a-chat-response-over-sse). It uses the same event parser, SSE reader and route shown here. See [package setup](getting-started.md) for dependencies.
 
 A streaming chat integration needs three contracts: how the server frames a response, how the client accumulates and terminates it, and what the Markdown renderer receives. This example makes those contracts explicit. The renderer receives the full accumulated string; the transport owns deltas, cancellation, errors, and completion.
 

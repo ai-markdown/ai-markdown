@@ -118,3 +118,10 @@ Wait for that run to succeed. Compare `/source-commit.txt` on the organization r
 `apps/docs/scripts/navigation.mjs` owns the bilingual sidebar labels and the previous/next links for framework tutorials. Organize application guides by reader task: getting started, streaming, content and styling, integrations and performance, then API reference. Keep integration-author and contributor material in their own groups. Add each canonical topic exactly once; translated routes use the same structure.
 
 `apps/docs/scripts/content.mjs` generates localized reading-path links with the deployment base. Keep framework quick starts pointed at their own streaming or integration guide, rather than the next framework in sidebar order. `navigation.test.mjs` checks topic coverage and framework paths in English and Chinese at both root and project URLs.
+
+## When a public option changes
+
+1. Update the React prop entry and Vue prop table in both languages for shared options. Document framework-specific defaults or usage where they differ. The docs tests compare the prop names with each adapter’s `AIMarkdownProps` in `tooling/api-reports`.
+2. Put the complete example in the relevant guide. Run it against the workspace packages, then link to it from the reference. Keep installation instructions in the package README and the framework overview in the root README.
+3. Check the rendered guide at phone width. For tables where each row describes one option or task, `scripts/reference-tables.mjs` uses the translated headings as mobile labels. Keep comparison tables side by side.
+4. Run `pnpm build:docs` and `pnpm test:docs` from the repository root. The link check also verifies public site URLs in the root and package READMEs against the built pages.

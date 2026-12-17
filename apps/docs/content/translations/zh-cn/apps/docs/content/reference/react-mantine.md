@@ -152,6 +152,8 @@ function StreamingChat({ content, isStreaming }: { content: string; isStreaming:
 
 `MantineAIMarkdownProps<TMetadata>` 继承自 `AIMarkdownProps<TMetadata>`——完整支持 React 适配器的所有 props（`enginePlugins`、`blockMemo`、`incrementalParse`、`preserveOrphanReferences`、`streamingCursor` 等），并扩展了 Mantine 专有的 `codeBlock` prop。下表列出了具有 Mantine 默认值覆盖或新增的 props（未列出的 props 完全继承 React 适配器默认值——详见 [React props 参考](../guides/api/react-props.md)）。
 
+通过 [`accessibilityLabels`](../guides/documents-and-references.md#accessible-names) 可为脚注和没有名称的任务设置本地化文案。
+
 | prop               | 类型                                     | 默认值                           | 说明                                                                                                                                               |
 | ------------------ | ---------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `colorScheme`      | `AIMarkdownColorScheme`                  | 自动检测                         | 配色方案。未传入时跟随 `MantineProvider`：其 `light`/`dark`，或在 `auto` 下取系统偏好（服务端为浅色）。                                            |

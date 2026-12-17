@@ -79,6 +79,7 @@ Vue 从 `@ai-markdown/vue/components/code` 导出同名工厂，语言渲染器�
 ```tsx
 import hljs from 'highlight.js/lib/common';
 import 'highlight.js/styles/github.css';
+import { createMarkdownCodeBlock } from '@ai-markdown/react/components/code';
 
 const HighlightedCode = createMarkdownCodeBlock({
   highlight(code, language) {

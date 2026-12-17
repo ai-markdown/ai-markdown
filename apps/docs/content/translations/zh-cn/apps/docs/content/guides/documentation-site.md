@@ -134,3 +134,10 @@ gh run list --repo ai-markdown/ai-markdown.github.io --workflow publish.yml --li
 `apps/docs/scripts/navigation.mjs` 统一管理中英文侧边栏名称，以及框架教程的上一页、下一页链接。应用指南按读者任务组织：开始使用、流式体验、内容与样式、集成与性能、API 参考。集成开发者与贡献者资料分别分组。每个主题只列一次，翻译页面沿用相同结构。
 
 `apps/docs/scripts/content.mjs` 根据语言和部署前缀生成阅读路径。框架快速开始的下一页应指向对应的流式或集成教程，不要直接跳到另一个框架。`navigation.test.mjs` 检查目录覆盖，以及根域名和仓库子路径下的中英文阅读顺序。
+
+## 公开选项变更时如何更新文档
+
+1. 共享选项要同步更新中英文的 React 属性条目和 Vue 属性表。两端默认值或用法有差异时，在各自的参考页说明。文档测试会对照 `tooling/api-reports` 中两端的 `AIMarkdownProps` 检查属性名。
+2. 完整示例放在对应指南中，用工作区的包运行后，从参考页链接过去。包 README 保留安装说明，根 README 负责介绍各框架入口。
+3. 用手机宽度查看实际页面。每行介绍一个选项或任务的表格可以通过 `scripts/reference-tables.mjs` 将翻译后的表头用作移动端标签。需要横向对比的表格保留并排布局。
+4. 在仓库根目录运行 `pnpm build:docs` 和 `pnpm test:docs`。链接检查还会用构建产物核对根 README 和各包 README 中的官网链接。

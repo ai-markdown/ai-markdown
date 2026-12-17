@@ -116,6 +116,12 @@ A renderer must also compare occurrence within equal-source buckets, dependency 
 
 The retained-prefix planner reuses only identity-proven eligible nodes. It retains full planning around raw HTML and definitions, and whole-document reference context when planning a tail that follows reference-bearing retained blocks. This is not a promise that every append costs only the number of appended characters: top-level traversal and reference-context work can still scale with the document.
 
+## Footnotes before document registration
+
+Call `scopeLocalFootnotes(tree, clobberPrefix, chunkId, accessibilityLabels?)` when sibling chunks share a document prefix but still render their local footers, including server rendering and initial hydration. Use a unique, hydration-stable ID for each chunk. Pass the same optional labels to all chunks.
+
+Render the returned `tree` with its returned `prefix`. The helper scopes generated footnote IDs, links and backlinks together. If no local targets exist it returns the original tree and prefix. Keep the original tree for registration. Once the document owns the shared footer, use the document prefix for that footer.
+
 ## Build and validation
 
 ```bash

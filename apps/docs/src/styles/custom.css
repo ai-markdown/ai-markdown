@@ -75,3 +75,77 @@
     background: var(--sl-color-gray-2);
   }
 }
+
+/* On phones, read a package or prop together with all of its fields. */
+@media (max-width: 38rem) {
+  .sl-markdown-content table[data-records] {
+    display: block;
+    inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+  .sl-markdown-content table[data-records] thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sl-markdown-content table[data-records] :is(tbody, tr, td) {
+    display: block;
+    margin: 0;
+    border: 0;
+    padding: 0;
+  }
+  .sl-markdown-content table[data-records] tbody tr {
+    padding-block: 0.875rem;
+    border-block-end: 1px solid var(--sl-color-hairline-light);
+  }
+  .sl-markdown-content table[data-records] td:first-child {
+    color: var(--sl-color-white);
+    font-weight: 600;
+  }
+  .sl-markdown-content table[data-records] td[data-label] {
+    margin-block-start: 0.375rem;
+  }
+  .sl-markdown-content table[data-records] td[data-label]::before {
+    content: attr(data-label) '  ' / '';
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+    margin-inline-end: 0.5rem;
+  }
+}
+
+.framework-paths {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+
+.framework-paths a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: 0.625rem;
+  color: var(--sl-color-white);
+  text-decoration: none;
+}
+
+.framework-paths a::after {
+  content: '→' / '';
+  color: var(--sl-color-text-accent);
+  grid-area: 1 / 2;
+}
+
+.framework-paths a:is(:hover, :focus-visible) {
+  border-color: var(--sl-color-text-accent);
+  background: color-mix(in srgb, var(--sl-color-accent) 6%, transparent);
+}
+
+.framework-paths span {
+  grid-column: 1 / -1;
+  color: var(--sl-color-gray-2);
+  font-size: var(--sl-text-sm);
+}

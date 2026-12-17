@@ -137,6 +137,8 @@ function StreamingChat({ content, isStreaming }: { content: string; isStreaming:
 
 所有平铺 props 的类型定义、默认值与行为说明，请参阅 [React props 参考](../guides/api/react-props.md)。封装层作者在扩展新增 props 前，应以该参考文档作为 prop 名称注册登记表。
 
+通过 [`accessibilityLabels`](../guides/documents-and-references.md#accessible-names) 可为脚注和没有名称的任务设置本地化文案。
+
 <span id="engine-plugins"></span>
 
 ## 引擎插件

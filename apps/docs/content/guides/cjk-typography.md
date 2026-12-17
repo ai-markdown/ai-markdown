@@ -36,13 +36,35 @@ CJK characters are full-width; Latin letters and digits are half-width. Without 
 
 ### Turning pangu off
 
+Pass `text="今天我用React19重构了项目"` to either component to preserve the original spacing.
+
+**React**
+
 ```tsx
+import AIMarkdown from '@ai-markdown/react';
 import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
 
-// Module scope — stable reference. pangu filtered out → spacing disabled.
-const PLUGINS = defaultEnginePlugins.filter((p) => p !== pangu);
+const withoutPangu = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
 
-<AIMarkdown content="今天我用React19重构了项目" enginePlugins={PLUGINS} />;
+export function Answer({ text }: { text: string }) {
+  return <AIMarkdown content={text} enginePlugins={withoutPangu} />;
+}
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+import { defaultEnginePlugins, pangu } from '@ai-markdown/vue/plugins';
+
+defineProps<{ text: string }>();
+const withoutPangu = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
+</script>
+
+<template>
+  <AIMarkdown :content="text" :engine-plugins="withoutPangu" />
+</template>
 ```
 
 > Note that a passed `enginePlugins` array **replaces** the default selection wholesale (it isn't merged). The `filter` idiom above is the recommended way to turn off exactly one plugin while keeping the rest.
@@ -229,19 +251,7 @@ The same applies to SmartyPants — and more than quotes: with SmartyPants (`ret
 
 ### `enginePlugins` replaces the array
 
-When you pass `enginePlugins={[...]}`, your array **replaces** the default selection wholesale; it isn't merged. To disable just pangu, keep the rest:
-
-```tsx
-import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
-
-// ⚠️ Disables ALL engine plugins (loses comment removal + SmartyPants +
-// highlight + definition lists too).
-enginePlugins={[]}
-
-// ✅ Keep everything except pangu (module scope — stable reference).
-const PLUGINS = defaultEnginePlugins.filter((p) => p !== pangu);
-enginePlugins={PLUGINS}
-```
+Passing an empty array also turns off optional plugins for features such as highlighting marks and definition lists. To change mixed-script spacing alone, filter `pangu` out of the default list as in the [React and Vue examples](#turning-pangu-off).
 
 ### Hair-space vs ASCII space confusion
 

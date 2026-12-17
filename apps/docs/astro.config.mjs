@@ -5,6 +5,7 @@ import starlight from '@astrojs/starlight';
 import { env } from 'node:process';
 import { locales } from './src/i18n/config.mjs';
 import { contentIntegration } from './scripts/content.mjs';
+import { referenceTables } from './scripts/reference-tables.mjs';
 import { sidebar } from './scripts/navigation.mjs';
 import { normalizeBase, repositoryLinks } from './scripts/links.mjs';
 
@@ -34,6 +35,8 @@ export default defineConfig({
     }),
   ],
   markdown: {
-    processor: unified({ rehypePlugins: [rehypeRaw, [repositoryLinks, { base, storybook: env.DOCS_STORYBOOK_URL }]] }),
+    processor: unified({
+      rehypePlugins: [rehypeRaw, referenceTables, [repositoryLinks, { base, storybook: env.DOCS_STORYBOOK_URL }]],
+    }),
   },
 });

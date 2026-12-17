@@ -74,6 +74,7 @@ Keep application actions outside the `<pre>` element and extract text from the d
 
 ```tsx
 import { useRef } from 'react';
+import { useAIMarkdownMetadata } from '@ai-markdown/react';
 
 interface ChatActions {
   onCopyCode: (code: string) => void;
@@ -278,6 +279,7 @@ For frequently changing values, passing a stable store handle through metadata c
 
 ```tsx
 import { useSyncExternalStore } from 'react';
+import { useAIMarkdownMetadata } from '@ai-markdown/react';
 
 interface ProgressStore {
   subscribe: (notify: () => void) => () => void;

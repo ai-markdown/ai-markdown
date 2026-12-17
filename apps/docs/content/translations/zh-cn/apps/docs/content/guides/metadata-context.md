@@ -80,6 +80,7 @@ parent render → new `metadata` object
 
 ```tsx
 import { useRef } from 'react';
+import { useAIMarkdownMetadata } from '@ai-markdown/react';
 
 interface ChatActions {
   onCopyCode: (code: string) => void;
@@ -306,6 +307,7 @@ const metadata = useMemo(() => ({ onCopy, messageId }), [onCopy, messageId]);
 
 ```tsx
 import { useSyncExternalStore } from 'react';
+import { useAIMarkdownMetadata } from '@ai-markdown/react';
 
 interface ProgressStore {
   subscribe: (notify: () => void) => () => void;
