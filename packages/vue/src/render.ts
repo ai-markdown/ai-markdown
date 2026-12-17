@@ -1,3 +1,4 @@
+import type { AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';
 import {
   defineComponent,
   Fragment,
@@ -32,6 +33,7 @@ interface RenderOptions {
   registry: Registry | null;
   sym: symbol | null;
   clobberPrefix: string;
+  accessibilityLabels?: AIMarkdownAccessibilityLabels | undefined;
   sanitizeSchema: SanitizeSchema;
   urlTransform: UrlTransform;
   customComponents: Readonly<Record<string, ElementTarget | undefined>>;
@@ -153,6 +155,7 @@ export function createTreeRenderer() {
       options.registry,
       options.registry?.version,
       options.sym,
+      options.accessibilityLabels,
       options.clobberPrefix,
       options.sanitizeSchema,
       options.streaming,

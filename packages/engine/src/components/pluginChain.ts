@@ -8,17 +8,17 @@
  * hand-synchronized copies, and a missed copy would silently leave the
  * arbiter testing a non-production pipeline.
  *
- * Two deliberate NON-consumers, kept as independent mirrors on purpose:
+ * Two tests retain independent reference chains.
  * - `byteEquivalence.test.tsx`'s `legacyPlugins()` — it is the REFERENCE
  *   implementation the new pipeline is compared against; importing this
  *   module would make that comparison circular.
- * - `positionPropagation.test.ts` — it pins the position-retention
- *   contract of the exact stack and must fail loudly when the stack
- *   changes, not silently follow it.
+ * - `positionPropagation.test.ts` compares a fixed stack and the
+ *   production builders for top-level position retention.
  *
  * @module components/pluginChain
  */
 
+import type { AIMarkdownAccessibilityLabels } from './accessibilityLabels';
 import { footnoteRenderKey } from './footnoteIdentifiers';
 import { GENERATING_IMAGE_STATUS } from './imageStatus';
 import { defaultHandlers, type State } from 'mdast-util-to-hast';
@@ -108,6 +108,7 @@ export interface CoreRehypePluginsOptions {
    * renderer always passes a credential.
    */
   provenance: string;
+  accessibilityLabels?: AIMarkdownAccessibilityLabels | undefined;
 }
 
 /** The rehype chain. `clobberPrefix` namespaces ids per instance; pass ''
@@ -145,8 +146,8 @@ export function buildCoreRehypePlugins(
     // sr-only `<h2>Footnotes</h2>` label and prepend `<hr>`. Keeps standalone
     // single-doc rendering visually consistent with the cross-chunk aggregate
     // footer (which builds the same shape from scratch).
-    rehypeFooterAdorn,
-    rehypeTaskListLabels,
+    options?.accessibilityLabels ? [rehypeFooterAdorn, options.accessibilityLabels] : rehypeFooterAdorn,
+    options?.accessibilityLabels ? [rehypeTaskListLabels, options.accessibilityLabels] : rehypeTaskListLabels,
     // Re-prefix intra-document hash hrefs so they match the ids that
     // rehype-sanitize just clobbered. Must use the SAME prefix as the schema
     // above.
@@ -184,9 +185,15 @@ function streamingImage(state: State, node: Image): Element {
 
 /** Base remark-rehype options (before the standalone/coordinated handler
  *  merge that `MarkdownContent`'s pipeline memo layers on top). */
-export function buildCoreRemarkRehypeOptions(enableDefinitionList: boolean): RemarkRehypeOptions {
+export function buildCoreRemarkRehypeOptions(
+  enableDefinitionList: boolean,
+  labels?: AIMarkdownAccessibilityLabels
+): RemarkRehypeOptions {
+  const backref = labels?.footnoteBackref;
   return {
     allowDangerousHtml: true,
+    // mdast-util-to-hast indexes definitions from zero and calls from one.
+    ...(backref ? { footnoteBackLabel: (index: number, occurrence: number) => backref(index + 1, occurrence) } : {}),
     // Suppress mdast-util-to-hast's `user-content-` prefix on footnote
     // ids/hrefs; rehype-sanitize will apply the same prefix downstream
     // and `rehypeRebaseHashLinks` mirrors it onto matching hash hrefs.

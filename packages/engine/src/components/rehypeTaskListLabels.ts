@@ -1,8 +1,9 @@
+import { defaultAccessibilityLabels, type AIMarkdownAccessibilityLabels } from './accessibilityLabels';
 import type { Element, ElementContent, Root } from 'hast';
 import { visit } from 'unist-util-visit';
 
 /** Name task status controls from their own item, excluding nested lists. */
-export default function rehypeTaskListLabels() {
+export default function rehypeTaskListLabels(labels?: AIMarkdownAccessibilityLabels) {
   return (tree: Root) => {
     visit(tree, 'element', (item: Element) => {
       if (
@@ -20,7 +21,8 @@ export default function rehypeTaskListLabels() {
             return text(node.children);
           })
           .join('');
-      const label = text(item.children).replace(/\s+/g, ' ').trim() || 'Task';
+      const label =
+        text(item.children).replace(/\s+/g, ' ').trim() || (labels?.task ?? defaultAccessibilityLabels.task);
       const children = item.children.flatMap((node) =>
         node.type === 'element' && node.tagName === 'p' ? node.children : [node]
       );

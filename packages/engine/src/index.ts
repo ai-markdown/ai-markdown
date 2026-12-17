@@ -123,3 +123,5 @@ export { default as preprocessAIMDContent } from './preprocessors';
 export { preprocessLaTeX, createIncrementalLatexPreprocessor } from './preprocessors/latex';
 export { createRemendPreprocessor } from './preprocessors/remend';
 export type { RemendPreprocessorOptions } from './preprocessors/remend';
+
+export { defaultAccessibilityLabels, type AIMarkdownAccessibilityLabels } from './components/accessibilityLabels';

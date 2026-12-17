@@ -1,3 +1,4 @@
+import { defaultAccessibilityLabels, type AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';
 import {
   defaultUrlTransform,
   isFootnoteSection,
@@ -14,6 +15,7 @@ import { EXIT, visit } from 'unist-util-visit';
 import { cloneHastForRender } from './cloneHastForRender';
 
 export interface FootnoteMarkInput {
+  accessibilityLabels?: AIMarkdownAccessibilityLabels | undefined;
   /** Source identifier used for both the registry lookup and the footer fragment. */
   label: string;
   clobberPrefix: string;
@@ -56,7 +58,13 @@ export function buildFootnoteMark(input: FootnoteMarkInput): Element | null {
     includeId = occurrence !== null || local === null;
   }
 
-  return footnoteMarkElement(footnoteSafeId(label), clobberPrefix, number, includeId ? (occurrence ?? 1) : null);
+  return footnoteMarkElement(
+    footnoteSafeId(label),
+    clobberPrefix,
+    number,
+    includeId ? (occurrence ?? 1) : null,
+    input.accessibilityLabels
+  );
 }
 
 export function footnoteReferenceId(clobberPrefix: string, safeId: string, occurrence: number): string {
@@ -68,7 +76,8 @@ export function footnoteMarkElement(
   safeId: string,
   clobberPrefix: string,
   number: number,
-  occurrence: number | null
+  occurrence: number | null,
+  labels?: AIMarkdownAccessibilityLabels
 ): Element {
   // Match the standalone engine handler. Neither footer keeps the heading
   // that mdast-util-to-hast normally uses as a description.
@@ -76,7 +85,7 @@ export function footnoteMarkElement(
     href: `#${clobberPrefix}fn-${safeId}`,
     id: occurrence !== null ? footnoteReferenceId(clobberPrefix, safeId, occurrence) : undefined,
     dataFootnoteRef: '',
-    ariaLabel: `Footnote ${number}`,
+    ariaLabel: (labels?.footnote ?? defaultAccessibilityLabels.footnote)(number),
   };
   return {
     type: 'element',
@@ -92,7 +101,12 @@ export function footnoteMarkElement(
  * whole local anchor graph. Keep authored IDs and the contribution tree
  * untouched. After registration the aggregate uses the document prefix.
  */
-export function scopeLocalFootnotes(tree: Root, clobberPrefix: string, chunkId: string) {
+export function scopeLocalFootnotes(
+  tree: Root,
+  clobberPrefix: string,
+  chunkId: string,
+  accessibilityLabels?: AIMarkdownAccessibilityLabels
+) {
   // A raw HTML container left open can enclose the generated section.
   // Identify the actual list items, never an authored list with a similar ID.
   const targets = new Map<string, Element>();
@@ -117,6 +131,7 @@ export function scopeLocalFootnotes(tree: Root, clobberPrefix: string, chunkId: 
       const { label, localNumber, localOccurrence } = node.properties;
       return (
         buildFootnoteMark({
+          accessibilityLabels,
           label,
           localNumber: Number(localNumber),
           localOccurrence: Number(localOccurrence),

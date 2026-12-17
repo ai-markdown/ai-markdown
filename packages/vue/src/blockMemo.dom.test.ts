@@ -45,6 +45,52 @@ function mount(render: () => VNodeChild) {
   app.mount(host);
 }
 
+test('localized names survive hydration and aggregation and follow locale changes', async () => {
+  const content = '正文[^x] 重复[^x]\n\n- [ ] ![](pic.png)\n- [x] 中文\n\n[^x]: 说明';
+  const labels = {
+    footnotes: '脚注区',
+    footnote: (n: number) => '脚注' + n,
+    footnoteBackref: (n: number, i: number) => '返回' + n + '-' + i,
+    task: '任务',
+  };
+  const names = (selector: string) =>
+    Array.from(host.querySelectorAll(selector), (el) => el.getAttribute('aria-label'));
+  const localized = ref(true);
+  const View = {
+    render: () =>
+      h(AIMarkdownDocuments, null, () =>
+        [0, 1].map((key) =>
+          h(AIMarkdown, {
+            key,
+            documentId: 'doc',
+            content,
+            accessibilityLabels: localized.value ? labels : undefined,
+          })
+        )
+      ),
+  };
+  host.innerHTML = await renderToString(createSSRApp(View));
+  expect(names('section[data-footnotes]')).toEqual(['脚注区', '脚注区']);
+  expect(names('[data-footnote-ref]')).toEqual(Array(4).fill('脚注1'));
+  expect(names('[data-footnote-backref]')).toEqual(['返回1-1', '返回1-2', '返回1-1', '返回1-2']);
+  expect(names('input')).toEqual(['任务', '中文', '任务', '中文']);
+  app = createSSRApp(View);
+  const warn = vi.fn();
+  app.config.warnHandler = warn;
+  app.mount(host);
+  await settle();
+  expect(warn).not.toHaveBeenCalled();
+  expect(names('section[data-footnotes]')).toEqual(['脚注区']);
+  expect(names('[data-footnote-ref]')).toEqual(Array(4).fill('脚注1'));
+  expect(names('[data-footnote-backref]')).toEqual(['返回1-1', '返回1-2', '返回1-3', '返回1-4']);
+  localized.value = false;
+  await settle();
+  expect(names('section[data-footnotes]')).toEqual(['Footnotes']);
+  expect(names('[data-footnote-ref]')).toEqual(Array(4).fill('Footnote 1'));
+  expect(names('[data-footnote-backref]').at(-1)).toBe('Back to reference 1-4');
+  expect(names('input')).toEqual(['Task', '中文', 'Task', '中文']);
+});
+
 test.each([
   'One[^x] two[^x].',
   '[One[^x] more](/url) two[^x].',

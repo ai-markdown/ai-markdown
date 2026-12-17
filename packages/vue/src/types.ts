@@ -1,3 +1,4 @@
+import type { AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';
 import type {
   CSSProperties,
   NativeElements,
@@ -83,6 +84,9 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
   contentPreprocessors?: AIMDContentPreprocessor[] | undefined;
   sanitizeSchema?: SanitizeSchema | undefined;
   urlTransform?: UrlTransform | null | undefined;
+  /** Override generated footnote names and the fallback for tasks without text.
+   * Use stable formatters and the same labels for all chunks in a document. */
+  accessibilityLabels?: AIMarkdownAccessibilityLabels | undefined;
   /** A tag set to `undefined` is not overridden and keeps its default. */
   customComponents?: AIMarkdownCustomComponents | undefined;
   metadata?: TMetadata | undefined;

@@ -47,6 +47,19 @@ The footer lists `a` and `b` once each. All three citations of `b` show the same
 
 Server rendering and the first hydration render use local content and local footnotes. Each coordinated chunk uses temporary footnote IDs so that references and backlinks stay within that chunk even when labels repeat. Registration switches the links to document-wide IDs and a shared footer. Avoid storing the temporary IDs as permalinks. Definitions contributed only by other chunks are not pre-resolved in server HTML. If a complete server-rendered document is required, pass all of its source to a single renderer.
 
+React, Mantine and Vue share the `accessibilityLabels` prop. In Vue templates use `:accessibility-labels="labels"`. Pass the same labels to every chunk on both the server and client.
+
+```ts
+const labels = {
+  footnotes: '脚注',
+  footnote: (n: number) => '脚注 ' + n,
+  footnoteBackref: (n: number, occurrence: number) => '返回脚注 ' + n + ' 的第 ' + occurrence + ' 处引用',
+  task: '任务',
+};
+```
+
+Both the footnote number and the occurrence of a reference start at 1. After registration they use document order. `task` applies only when an item has no usable text or image alternative. Author-provided names take precedence. Omitted fields keep the English defaults.
+
 ## Implement it in your framework
 
 - [React document coordination](cross-chunk-coordination.md) covers the provider, registry hooks, ordering and cleanup.

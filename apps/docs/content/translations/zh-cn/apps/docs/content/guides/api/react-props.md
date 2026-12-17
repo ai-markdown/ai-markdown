@@ -88,6 +88,10 @@ React 组件映射表，用于替换特定 HTML 元素的渲染实现。组件�
 
 可选的 `number`，用于显式指定分块在协调文档中的位置。默认按注册时已连接的 DOM 节点顺序排列，重新挂载的行也是如此。如果布局需要显式排序，请为每个分块设置索引。详见[跨分块协调](../../reference/react.md#chunks-that-mount-out-of-order-virtualized-lists)。
 
+### `accessibilityLabels`
+
+可选的 `AIMarkdownAccessibilityLabels`。为脚注区、编号、返回链接和没有文字的任务框指定无障碍名称。未设置的字段沿用英文默认值。参见[文档与引用](../documents-and-references.md)。
+
 ### `urlTransform`
 
 类型：`UrlTransform | null`。默认值：`defaultUrlTransform`。

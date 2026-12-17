@@ -16,11 +16,13 @@
  *
  * @module components/crossChunkUrlContext
  */
+import type { AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';
 import { createContext } from 'react';
 import type { Components, UrlTransform } from './markdown';
 import type { SanitizeSchema } from '@ai-markdown/engine';
 
 export interface CrossChunkUrlPolicy {
+  accessibilityLabels?: AIMarkdownAccessibilityLabels | undefined;
   /** Resolved urlTransform — caller's prop or {@link defaultUrlTransform}. */
   urlTransform: UrlTransform;
   /** Resolved sanitize schema — caller's prop or the library default. */

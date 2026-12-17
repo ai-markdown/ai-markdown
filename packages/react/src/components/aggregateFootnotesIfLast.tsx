@@ -24,6 +24,7 @@
  *
  * @module components/aggregateFootnotesIfLast
  */
+import type { AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';
 import { memo, useMemo, type FC } from 'react';
 import { renderHastSubtree } from './markdown';
 import type { Registry } from '@ai-markdown/engine';
@@ -31,6 +32,7 @@ import { buildAggregateTree } from '@ai-markdown/core';
 import type { PostOptions } from './blockMemo';
 
 interface AggregateFootnotesIfLastProps {
+  accessibilityLabels?: AIMarkdownAccessibilityLabels | undefined;
   registry: Registry;
   thisChunkSym: symbol;
   clobberPrefix: string;
@@ -43,6 +45,7 @@ const AggregateFootnotesIfLastImpl: FC<AggregateFootnotesIfLastProps> = ({
   thisChunkSym,
   clobberPrefix,
   postOptions,
+  accessibilityLabels,
   preserveOrphanReferences = false,
 }) => {
   // Memoize the hast tree by registry.version + clobberPrefix +
@@ -62,10 +65,10 @@ const AggregateFootnotesIfLastImpl: FC<AggregateFootnotesIfLastProps> = ({
     () => {
       const order = registry.chunkOrder;
       if (order.length === 0 || order[order.length - 1] !== thisChunkSym) return null;
-      return buildAggregateTree(registry, clobberPrefix, preserveOrphanReferences);
+      return buildAggregateTree(registry, clobberPrefix, preserveOrphanReferences, accessibilityLabels);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [registry, registry.version, clobberPrefix, preserveOrphanReferences, thisChunkSym]
+    [registry, registry.version, clobberPrefix, preserveOrphanReferences, thisChunkSym, accessibilityLabels]
   );
   if (!tree) return null;
   // Our `tree` is memoised by registry.version, so a non-version-bumping

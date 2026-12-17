@@ -98,6 +98,46 @@ describe('coordinated chunks under Suspense: hydration', () => {
     expect(html).not.toContain('data-footnote-ref');
   });
 
+  test('localized names survive hydration and aggregation and follow locale changes', async () => {
+    const content = '正文[^x] 重复[^x]\n\n- [ ] ![](pic.png)\n- [x] 中文\n\n[^x]: 说明';
+    const labels = {
+      footnotes: '脚注区',
+      footnote: (n: number) => '脚注' + n,
+      footnoteBackref: (n: number, i: number) => '返回' + n + '-' + i,
+      task: '任务',
+    };
+    const names = (selector: string) =>
+      Array.from(container.querySelectorAll(selector), (el) => el.getAttribute('aria-label'));
+    const tree = (custom: boolean) => (
+      <AIMarkdownDocuments>
+        {[0, 1].map((key) => (
+          <AIMarkdown key={key} documentId="doc" content={content} accessibilityLabels={custom ? labels : undefined} />
+        ))}
+      </AIMarkdownDocuments>
+    );
+    container.innerHTML = renderToString(tree(true));
+    expect(names('section[data-footnotes]')).toEqual(['脚注区', '脚注区']);
+    expect(names('[data-footnote-ref]')).toEqual(Array(4).fill('脚注1'));
+    expect(names('[data-footnote-backref]')).toEqual(['返回1-1', '返回1-2', '返回1-1', '返回1-2']);
+    expect(names('input')).toEqual(['任务', '中文', '任务', '中文']);
+    let root!: Root;
+    await act(async () => {
+      root = hydrateRoot(container, tree(true));
+      roots.push(root);
+    });
+    await settle();
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(names('section[data-footnotes]')).toEqual(['脚注区']);
+    expect(names('[data-footnote-ref]')).toEqual(Array(4).fill('脚注1'));
+    expect(names('[data-footnote-backref]')).toEqual(['返回1-1', '返回1-2', '返回1-3', '返回1-4']);
+    await act(async () => root.render(tree(false)));
+    await settle();
+    expect(names('section[data-footnotes]')).toEqual(['Footnotes']);
+    expect(names('[data-footnote-ref]')).toEqual(Array(4).fill('Footnote 1'));
+    expect(names('[data-footnote-backref]').at(-1)).toBe('Back to reference 1-4');
+    expect(names('input')).toEqual(['Task', '中文', 'Task', '中文']);
+  });
+
   test.each([
     'One[^x] two[^x].',
     '[One[^x] more](/url) two[^x].',

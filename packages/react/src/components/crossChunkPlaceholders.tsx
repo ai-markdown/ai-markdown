@@ -110,6 +110,7 @@ export function FootnoteSupNumber({ label, localOccurrence, localNumber }: Footn
   );
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerLabelSnapshot);
   const mark = buildFootnoteMark({
+    accessibilityLabels: policy?.accessibilityLabels,
     label,
     localOccurrence,
     localNumber,

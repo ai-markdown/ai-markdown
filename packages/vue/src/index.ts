@@ -81,3 +81,5 @@ export type {
   RefKind,
   RefRecord,
 } from '@ai-markdown/engine';
+
+export type { AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';

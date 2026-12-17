@@ -30,6 +30,7 @@
  *
  * @module components/rehypeFooterAdorn
  */
+import { defaultAccessibilityLabels, type AIMarkdownAccessibilityLabels } from './accessibilityLabels';
 import { visit } from 'unist-util-visit';
 import type { Element as HastElement, Root as HastRoot, ElementContent } from 'hast';
 import { separateFootnoteLinks } from './footnoteLinks';
@@ -50,7 +51,7 @@ function isHr(node: ElementContent): boolean {
   return (node as HastElement).tagName === 'hr';
 }
 
-export default function rehypeFooterAdorn() {
+export default function rehypeFooterAdorn(labels?: AIMarkdownAccessibilityLabels) {
   return (tree: HastRoot) => {
     const marks = new Set<HastElement>();
     visit(tree, 'element', (el, _, parent) => {
@@ -75,7 +76,7 @@ export default function rehypeFooterAdorn() {
           FOOTNOTE_LABEL_ID_RE.test(String(ids[0]))
         ) {
           delete el.properties.ariaDescribedBy;
-          el.properties.ariaLabel ??= `Footnote ${number.value}`;
+          el.properties.ariaLabel ??= (labels?.footnote ?? defaultAccessibilityLabels.footnote)(Number(number.value));
         }
         return;
       }
@@ -111,7 +112,7 @@ export default function rehypeFooterAdorn() {
       el.children = filtered;
       if (!el.properties) el.properties = {};
       if (!('ariaLabel' in el.properties)) {
-        el.properties.ariaLabel = 'Footnotes';
+        el.properties.ariaLabel = labels?.footnotes ?? defaultAccessibilityLabels.footnotes;
       }
     });
     if (marks.size) separateFootnoteLinks(tree, marks);
