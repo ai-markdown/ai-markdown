@@ -196,7 +196,7 @@ export const ProfilerPanel = ({
           {
             title: 'Stream',
             fields: [
-              { label: 'chunks emitted', value: String(snapshot.chunks.length) },
+              { label: 'chunks emitted', value: String(snapshot.chunkCount) },
               { label: 'total chars', value: String(snapshot.totalChars) },
             ],
           },

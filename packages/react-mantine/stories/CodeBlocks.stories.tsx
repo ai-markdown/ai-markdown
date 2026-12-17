@@ -185,12 +185,8 @@ export const LanguageTabs: MantineStory = {
  * object with its own indentation. Tool-call transcripts are full of that
  * shape, and it is the case where raw JSON is least readable.
  *
- * Two honest caveats. The pretty-printer only runs when the fence is labelled
- * `json`; an unlabelled blob of JSON stays exactly as written, even with
- * auto-detection on. And what is displayed is no longer byte-identical to the
- * source — the copy button hands over the reformatted text, which is what a
- * reader almost always wants but is worth knowing if you are copying a payload
- * whose whitespace matters.
+ * Formatting applies to labelled JSON and to unlabelled code detected as
+ * JSON. Copy preserves the original source, including its whitespace.
  */
 export const JsonPrettyPrint: MantineStory = {
   args: {

@@ -82,20 +82,24 @@ const BadgedLink = ({ node: _node, children, ...props }: ComponentPropsWithoutRe
  * correct for whatever the fence held, including content still arriving.
  *
  * `navigator.clipboard` is missing in insecure contexts and in some test
- * environments, so the write is guarded — the button still renders and still
- * gives feedback, it just has nothing to write to.
+ * environments. Report success only after the browser accepts the write.
  */
 const CopyPre = ({ node: _node, children, ...props }: ComponentPropsWithoutRef<'pre'> & { node?: unknown }) => {
-  const [copied, setCopied] = useState(false);
+  const [label, setLabel] = useState('Copy');
   return (
     <div style={{ position: 'relative' }}>
       <button
-        onClick={(event) => {
-          const pre = event.currentTarget.nextElementSibling;
-          const text = pre?.textContent ?? '';
-          void navigator.clipboard?.writeText(text);
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 1200);
+        type="button"
+        disabled={label === 'Copying…'}
+        onClick={async (event) => {
+          const text = event.currentTarget.nextElementSibling?.textContent ?? '';
+          setLabel('Copying…');
+          try {
+            await navigator.clipboard.writeText(text);
+            setLabel('Copied');
+          } catch {
+            setLabel('Copy failed');
+          }
         }}
         style={{
           background: 'transparent',
@@ -112,7 +116,7 @@ const CopyPre = ({ node: _node, children, ...props }: ComponentPropsWithoutRef<'
           zIndex: 1,
         }}
       >
-        {copied ? 'Copied' : 'Copy'}
+        {label}
       </button>
       <pre {...props}>{children}</pre>
     </div>

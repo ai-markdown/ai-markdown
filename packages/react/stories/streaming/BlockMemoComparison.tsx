@@ -394,7 +394,7 @@ export const BlockMemoComparison = ({
           disabled={busy}
           onClick={() => setRegistryEnabled(!registryEnabled)}
           style={controls.baseButton}
-          title="Wraps both sides in AIMarkdownDocuments (coordinated mode): the per-token PASS 0 def-label scan runs on each side — the cross-chunk coordination overhead the standalone mode skips."
+          title="Both sides use AIMarkdownDocuments. Only the side with blockMemo enabled participates in cross-chunk coordination and scans definition labels."
         >
           registry: {registryEnabled ? 'ON (coordinated)' : 'OFF (standalone)'}
         </button>

@@ -22,7 +22,7 @@ const meta: ReactMeta = {
     docs: {
       description: {
         component: [
-          'Math is always on. `$$…$$` produces a centered display block and `$…$`',
+          'Math is always on. Place each `$$` delimiter on its own line for a display block. `$…$`',
           'produces an inline formula; both are typeset by KaTeX, which emits MathML',
           'for assistive technology alongside the visual markup.',
           '',

@@ -134,6 +134,7 @@ export interface RenderProfilerSnapshot {
    * (parse / transform / build / render).
    */
   stages: Record<string, StageStats>;
+  chunkCount: number;
   chunks: ChunkSample[];
   totalChars: number;
   lastResetAt: number;
@@ -246,6 +247,7 @@ export const emptySnapshot = (): RenderProfilerSnapshot => ({
   longTasks: emptyLongTasks(),
   elementRenders: emptyElementRenders(),
   stages: {},
+  chunkCount: 0,
   chunks: [],
   totalChars: 0,
   lastResetAt: 0,
@@ -291,6 +293,7 @@ interface Accum {
   // Pipeline stage measures (observeStages only)
   stages: Record<string, StageStats>;
   // Stream chunks
+  chunkCount: number;
   chunks: ChunkSample[];
   totalChars: number;
   // Bookkeeping
@@ -326,6 +329,7 @@ const emptyAccum = (now: number): Accum => ({
   elementRenderTotal: 0,
   elementRenderByTag: {},
   stages: {},
+  chunkCount: 0,
   chunks: [],
   totalChars: 0,
   lastResetAt: now,
@@ -441,7 +445,7 @@ export function useRenderProfiler<T extends HTMLElement = HTMLElement>(
       // since previous chunk", so report 0 rather than time-since-mount.
       const isFirst = acc.chunks.length === 0;
       acc.chunks.push({
-        index: acc.chunks.length,
+        index: acc.chunkCount++,
         size: chunk.length,
         delay: isFirst ? 0 : Math.round(now - lastChunkAtRef.current),
         timestamp: now,
@@ -525,6 +529,7 @@ export function useRenderProfiler<T extends HTMLElement = HTMLElement>(
         byTag: { ...acc.elementRenderByTag },
       },
       stages: Object.fromEntries(Object.entries(acc.stages).map(([k, v]) => [k, { ...v }])),
+      chunkCount: acc.chunkCount,
       chunks: acc.chunks.slice(),
       totalChars: acc.totalChars,
       lastResetAt: acc.lastResetAt,
