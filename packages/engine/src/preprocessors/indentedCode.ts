@@ -1,5 +1,6 @@
 import { parse, postprocess, preprocess } from 'micromark';
 import { unified } from 'unified';
+import { computeFreezeBoundary, type FreezeScanCheckpoint } from '../components/incrementalParse/computeFreezeBoundary';
 import { buildRemarkSyntax } from '../components/remarkSyntax';
 import { defaultEnginePlugins } from '../plugins/catalog';
 import type { AIMarkdownEnginePlugin } from '../plugins/defs';
@@ -74,6 +75,10 @@ export const containerFence = /[ \t>+*):.-](?:`{3}|~{3})/;
 export interface IndentCache {
   readonly definitions: boolean;
   parsed?: ReturnType<typeof createScanner>;
+  destinationCheckpoint?: FreezeScanCheckpoint;
+  /** A speculative parse must not evict the last committed restart point. */
+  paragraphEnd?: number;
+  probedParagraphEnd?: number;
   /** Scheduling hint only. A completed cut must pass the same grammar checks. */
   expensiveRegions?: boolean;
   simple?: { start: number; end: number };
@@ -274,19 +279,57 @@ function possibleDestination(slice: string): boolean {
   return false;
 }
 const destinations = new Set(['resourceDestination', 'definitionDestination', 'autolink', 'literalAutolink']);
-export function destinationRanges(slice: string, cache?: IndentCache): Range[] {
+// The LaTeX transform may freeze at a soft wrap, including the line
+// before an indented continuation. Restart Markdown only where its own
+// block grammar permits a fresh document. We need destination tokens,
+// independent of whether reference labels have definitions elsewhere.
+function destinationContext(preceding: string, slice: string, cache: IndentCache): string {
+  if (!preceding) return '';
+  // A settled inline continuation of a known root paragraph needs
+  // only the open-paragraph state. Keep a neutral line so four spaces
+  // cannot start indented code and a definition cannot interrupt it.
+  // A potential table delimiter, setext underline or description needs
+  // the original lines, as do all containers and non-paragraph flows.
+  if (cache.paragraphEnd === preceding.length && !/^[ \t]*(?:[:=-]|\|[ \t|]*[:-])/.test(slice)) return 'x\n';
+  // The tentative next line can settle a definition-list term after a
+  // blank line. Never commit any of its bytes to the checkpoint.
+  const eol = slice.search(/[\r\n]/);
+  const scan = computeFreezeBoundary(
+    preceding + (eol < 0 ? slice : slice.slice(0, eol)),
+    { defListEnabled: cache.definitions, mathFlow: true, referenceTaint: false },
+    cache.destinationCheckpoint
+  );
+  cache.destinationCheckpoint = scan.checkpoint;
+  return preceding.slice(scan.boundary);
+}
+
+export function destinationRanges(slice: string, preceding: string, cache?: IndentCache): Range[] {
   if (!possibleDestination(slice)) return [];
-  const syntax = (cache ?? createIndentCache()).definitions ? definitions : plain;
+  const state = cache ?? createIndentCache();
+  const context = destinationContext(preceding, slice, state);
+  const source = context + slice;
+  const syntax = state.definitions ? definitions : plain;
   const extensions = syntax.freeze().data('micromarkExtensions');
   const events = parse({ extensions })
     .document()
-    .write(preprocess()(slice, undefined, true));
+    .write(preprocess()(source, undefined, true));
   const ranges: Range[] = [];
-  const bom = Number(slice.startsWith('\uFEFF'));
-  for (const [action, token] of postprocess(events)) {
+  const shift = Number(source.startsWith('\uFEFF')) - context.length;
+  const tokens = postprocess(events);
+  // Only a root paragraph immediately followed by a final line ending
+  // certifies a restart. A list or quote has additional closing events.
+  if (
+    slice.endsWith('\n') &&
+    tokens.at(-1)?.[1].type === 'lineEnding' &&
+    tokens.at(-3)?.[1].type === 'content' &&
+    tokens.at(-4)?.[1].type === 'paragraph'
+  )
+    state.probedParagraphEnd = preceding.length + slice.length;
+  for (const [action, token] of tokens) {
     if (action !== 'enter' || !destinations.has(token.type)) continue;
-    const start = token.start.offset + bom;
-    const end = token.end.offset + bom;
+    const end = token.end.offset + shift;
+    if (end <= 0) continue;
+    const start = Math.max(0, token.start.offset + shift);
     if (/[$\\]/.test(slice.slice(start, end))) ranges.push({ start, end });
   }
   return ranges;

@@ -430,7 +430,7 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
     fences || needsIndentScan(content, precedingText.length, cache)
       ? codeOutsideDisplays(content, precedingText, fences, cache)
       : undefined;
-  const literals = destinationRanges(content, cache);
+  const literals = destinationRanges(content, precedingText, cache);
   if (cache) cache.expensiveRegions = fences || literals.length > 0;
   if (indented) literals.push(...indented);
   return splitRegions(content, literals.length ? literals.sort((a, b) => a.start - b.start) : undefined);
@@ -2683,6 +2683,7 @@ export function createIncrementalLatexPreprocessor(options?: {
     // an actual append establishes a stream.
     if (!prevSource) {
       delete indentCache.parsed;
+      delete indentCache.destinationCheckpoint;
       delete indentCache.view;
     }
     prevSource = source;
@@ -2715,6 +2716,9 @@ export function createIncrementalLatexPreprocessor(options?: {
       lineageDegraded = false;
       prevSource = '';
       delete indentCache.parsed;
+      delete indentCache.destinationCheckpoint;
+      delete indentCache.paragraphEnd;
+      delete indentCache.probedParagraphEnd;
       delete indentCache.expensiveRegions;
       delete indentCache.simple;
       delete indentCache.view;
@@ -2762,6 +2766,7 @@ export function createIncrementalLatexPreprocessor(options?: {
         if (frozenTable.inTable || slice.out.includes('|')) scanTableLines(slice.out, frozenTable);
         frozenOut += slice.out;
         frozenSrcEnd += cut;
+        if (indentCache.probedParagraphEnd === frozenSrcEnd) indentCache.paragraphEnd = frozenSrcEnd;
         active = source.slice(frozenSrcEnd);
         scanned = undefined;
         advanced = true;

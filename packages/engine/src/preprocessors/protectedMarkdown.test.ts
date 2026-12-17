@@ -95,3 +95,34 @@ test('expensive regions can settle early without changing an explicit freeze pol
     expect(attempts).toEqual([]);
   }
 });
+
+test.each([
+  ['Results', '    [API](/Products?$select=Name&$top=5)'],
+  ['- Results', '    ![image](/img/$width/$height.png)'],
+  ['> Results', '    [API](/$a/$b)'],
+  ['Results', '    [wrapped](\n    /$a/$b\n    )'],
+  ['Results', '[x]: /$a/$b'],
+  ['Results\n', '    [code](/$a/$b)'],
+])('destination grammar survives a frozen line after %j before %j', (line, continuation) => {
+  const first = '[previous](/items?$top=10&$skip=2)\n\n';
+  const prefix = first + 'Price $x$ and details. '.repeat(5) + '\n\n' + line + '\n';
+  const attempts: number[] = [];
+  const append = createIncrementalLatexPreprocessor({ onAttempt: ({ frozenBytes }) => attempts.push(frozenBytes) });
+  append(first);
+  append(prefix);
+  expect(attempts.some((size) => size > 0)).toBe(true);
+  for (const suffix of [continuation, continuation + '\n', continuation + '\n\nEnd $x$.']) {
+    const source = prefix + suffix;
+    const result = append(source);
+    expect(result).toBe(preprocessLaTeX(source));
+    expect(literals(result)).toEqual(literals(source));
+  }
+  // A replacement of the same length can change container ownership.
+  const edit = prefix.slice(0, -2) + '\n\n' + continuation + '\n\nEnd $x$.';
+  expect(append(edit)).toBe(preprocessLaTeX(edit));
+});
+
+test('a long first snapshot can freeze immediately before an indented link', () => {
+  const source = 'head $x$.\n\n'.repeat(48) + 'See results below\n    [API](/Products?$select=Name&$top=5)';
+  expect(literals(createIncrementalLatexPreprocessor()(source))).toEqual(['/Products?$select=Name&$top=5']);
+});
