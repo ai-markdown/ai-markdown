@@ -155,7 +155,7 @@ The middle row is the one that used to go wrong. "Delete every scratch file befo
 
 Two traps worth knowing before you write the readout:
 
-- **`console.log` in a passing test is discarded.** Vitest 4 drops `console.*` from passing tests unless a reporter is named explicitly, and no soak leg names one. Use `process.stdout.write` in anything whose purpose is to print.
+- **Write measurements to standard output.** Use `process.stdout.write` for results that must be visible regardless of the Vitest reporter or console settings.
 - **An assertion message is a gate, not a gauge.** The numbers in a failure message appear only once the threshold is already crossed, and stay mute on every passing run — which is precisely when you would want to watch a ratio drift toward its limit. If you want early warning, print it on the passing path too.
 
 ## Branching & PRs

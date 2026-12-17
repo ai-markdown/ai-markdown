@@ -146,6 +146,8 @@ function StreamingChat({ content, isStreaming }: { content: string; isStreaming:
 
 The `codeBlock` prop transports a partial behavior group. An absent or null group contributes no `codeBlock` key, so an outer `AIMarkdownBehaviorsProvider` can supply it. A present group replaces an outer group atomically: `{ defaultExpanded: false }` does not inherit the outer group's other fields. The narrow hook fills omitted fields from package defaults.
 
+For `createMantineAIMarkdown(options)`, each explicit factory option wins over the corresponding field in the selected group. Leave an option unset at the factory to configure it per instance. After an invalid static diagram update, Mantine keeps the last successful preview. Switch to source to inspect the current input.
+
 ### `codeBlock` (`OptionalInput<MantineCodeBlockOptions>`)
 
 | Field                       | Type                                   | Default                             | Behavior                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |

@@ -58,10 +58,10 @@ export default defineComponent({
     return () =>
       h(
         AIMarkdown,
-        { content: '**Hello**', metadata: 'Answer preview' },
+        { content: '**Hello**', metadata: { title: 'Answer preview' } },
         {
           strong: ({ children, metadata }: MarkdownElementContext) =>
-            h('strong', { title: String(metadata ?? '') }, children),
+            h('strong', { title: String(metadata?.title ?? '') }, children),
         }
       );
   },

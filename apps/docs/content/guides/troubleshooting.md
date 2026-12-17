@@ -14,7 +14,7 @@ For cancellation, abort the transport as well as clearing producer state. Cleari
 
 ## A reference stays literal or a footnote is missing
 
-First try one renderer with the complete logical document. If the layout requires multiple sections, check the matching framework's `AIMarkdownDocuments`, a shared explicit document ID, stable component keys and intended ordering. React additionally requires `blockMemo` to stay enabled. The registry cannot join a fence or other syntax construct split between components.
+First try one renderer with the complete logical document. If the layout requires multiple sections, check the matching framework's `AIMarkdownDocuments`, a shared explicit document ID, stable component keys and intended ordering. Keep `blockMemo` enabled in both React and Vue. The registry cannot join a fence or other syntax construct split between components.
 
 Server output uses local references; mounted contributions resolve cross-section definitions later. Unreferenced definitions also follow the configured orphan policy. See [Documents and references](documents-and-references.md).
 

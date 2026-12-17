@@ -19,7 +19,7 @@ Start with a working [React](react-quick-start.md), [Vue](vue-quick-start.md) or
 
 GFM, math processing, emoji, source line breaks, CJK-aware delimiter parsing and guarded raw HTML belong to the base pipeline. The five shipped optional plugins are enabled by default. Passing `enginePlugins` replaces that optional set; an empty array does not disable the base pipeline or sanitization.
 
-The `highlight` plugin means `==marked text==`, not code syntax highlighting. Code highlighting and Mermaid require [Mantine](mantine-code-blocks.md) or your own renderer. See the [syntax overview](markdown-features.md) for the full distinction.
+The `highlight` plugin means `==marked text==`, not code syntax highlighting. For syntax highlighting and Mermaid, use the [React or Vue code block](rich-components.md), [Mantine](mantine-code-blocks.md) or your own renderer. See the [syntax overview](markdown-features.md) for the full distinction.
 
 ## Keep configuration stable
 

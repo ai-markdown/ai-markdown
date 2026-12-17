@@ -803,7 +803,7 @@ The Mantine package wraps `<AIMarkdown>` with:
 - `Typography = MantineAIMarkdownTypography` (Mantine `<Typography>`)
 - `ExtraStyles = MantineAIMDefaultExtraStyles` (CSS scoping for em-based Mantine tokens)
 - `customComponents.pre = MantineAIMPreCode` (CodeHighlight + Mermaid + JSON pretty-print)
-- `colorScheme = useComputedColorScheme('light')` when not overridden
+- The color scheme follows the Mantine provider unless explicitly overridden. In auto mode it follows the system preference.
 
 ## Development
 

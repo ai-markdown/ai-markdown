@@ -37,7 +37,7 @@ For a chat response, append incoming text to one string and pass the complete cu
 | Control links and raw HTML    | [URL and HTML policies](guides/url-sanitization.md)                                                                                                              |
 | Use server rendering          | [React SSR](guides/react-ssr.md) or [Vue SSR](guides/vue-ssr.md)                                                                                                 |
 
-The base adapters render code fences as code text. Syntax highlighting and Mermaid rendering require the Mantine integration or custom components.
+The base adapters render code fences as code text. For syntax highlighting and Mermaid diagrams, use the [React or Vue code block](guides/rich-components.md), Mantine or your own components.
 
 <span id="build-an-adapter"></span>
 <span id="go-deeper"></span>

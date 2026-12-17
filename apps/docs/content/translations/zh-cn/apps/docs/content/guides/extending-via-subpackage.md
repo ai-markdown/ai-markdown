@@ -294,10 +294,11 @@ const BEHAVIORS = defineYourBehaviors({ blockMemo: true, codeBlock: { showCopyBu
 import type { AIMarkdownTypographyComponent } from '@ai-markdown/react';
 import { Box, useTheme } from 'your-design-system';
 
-const YourTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style }) => {
+const YourTypography: AIMarkdownTypographyComponent = ({ children, fontSize, variant, colorScheme, style, ref }) => {
   const theme = useTheme();
   return (
     <Box
+      ref={ref}
       data-aimd-variant={variant}
       data-aimd-color-scheme={colorScheme}
       style={{
