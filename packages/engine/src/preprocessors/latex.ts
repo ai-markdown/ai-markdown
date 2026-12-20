@@ -347,8 +347,9 @@ function maskIndentedCode(content: string, canIndent: boolean) {
 function indentView(content: string, preceding: string, afterBlank: boolean) {
   // A following display may still interrupt a final raw HTML line.
   let settled = !/>[ \t]*(?:\r\n?|\n)?$/.test(content);
+  let tailSensitive = false;
   const { markers, canIndent } = maskIndentedCode(content, afterBlank);
-  if (!markers.includes('$$')) return { text: content, settled, canIndent };
+  if (!markers.includes('$$')) return { text: content, settled, canIndent, tailSensitive };
   let text = '';
   let offset = 0;
   let run = '';
@@ -362,7 +363,10 @@ function indentView(content: string, preceding: string, afterBlank: boolean) {
     const atLineStart = !start || /[\r\n]/.test(content[start - 1]);
     const before = [preceding, content.slice(0, start)];
     const recovery = scanDisplayFences(run, atLineStart, before, []);
-    if (offset === content.length && (recovery.pending || recovery.tailSensitive)) settled = false;
+    if (offset === content.length) {
+      tailSensitive = recovery.tailSensitive;
+      if (recovery.pending || tailSensitive) settled = false;
+    }
 
     // Apply the same offsets to the tokenizer input and, only for HTML
     // boundaries, to the already masked run. Never reclassify literal code.
@@ -403,7 +407,7 @@ function indentView(content: string, preceding: string, afterBlank: boolean) {
     offset += part.length;
   }
   flush();
-  return { text, settled, canIndent };
+  return { text, settled, canIndent, tailSensitive };
 }
 
 function destinationView(source: string): string {
@@ -439,7 +443,8 @@ function codeOutsideDisplays(content: string, preceding: string, fences: boolean
     if (previous && !longer.startsWith(previous.slice)) delete cache.parsed;
     cache.view = { frozen: prefix + stable, slice: longer.slice(stable.length), canIndent };
   }
-  return indentedCodeRanges(needed, prefix + slice.slice(0, gap.length), cache, fences);
+  const ranges = indentedCodeRanges(needed, prefix + slice.slice(0, gap.length), cache, fences);
+  return { ranges, tailSensitive: rest.tailSensitive };
 }
 
 /**
@@ -460,8 +465,11 @@ export function splitByProtectedRegions(content: string, precedingText = '', cac
       ? codeOutsideDisplays(content, precedingText, fences, cache)
       : undefined;
   const literals = destinationRanges(content, precedingText, destinationView, cache);
-  if (cache) cache.expensiveRegions = fences || literals.length > 0;
-  if (indented) literals.push(...indented);
+  if (cache) {
+    cache.expensiveRegions = fences || literals.length > 0;
+    cache.tentativeIndent = indented?.tailSensitive ?? false;
+  }
+  if (indented?.ranges) literals.push(...indented.ranges);
   return splitRegions(content, literals.length ? literals.sort((a, b) => a.start - b.start) : undefined);
 }
 
@@ -3494,6 +3502,7 @@ export function createIncrementalLatexPreprocessor(options?: {
       delete indentCache.paragraphEnd;
       delete indentCache.probedParagraphEnd;
       delete indentCache.expensiveRegions;
+      delete indentCache.tentativeIndent;
       delete indentCache.simple;
       delete indentCache.view;
       presence.reset();
@@ -3570,7 +3579,11 @@ export function createIncrementalLatexPreprocessor(options?: {
           onAttempt?.({ activeLength, frozenBytes: 0 });
           return degrade(source, candidate.degradedReason);
         }
-        if (candidate.quiescent && preservesListContext(prefix, candidate.out)) freeze(cut, candidate);
+        // The indent scan sees dollars inside paired HTML scopes that the
+        // transform masks. A tentative closer can still move a code boundary
+        // in this prefix even when the transformed run has no open delimiter.
+        if (candidate.quiescent && !indentCache.tentativeIndent && preservesListContext(prefix, candidate.out))
+          freeze(cut, candidate);
       }
       // A shorter fallback cut (largest cut before the first non-quiescent
       // segment) was designed and rejected: quiescence is segment-granular

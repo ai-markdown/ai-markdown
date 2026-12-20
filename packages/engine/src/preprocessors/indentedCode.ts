@@ -81,6 +81,8 @@ export interface IndentCache {
   probedParagraphEnd?: number;
   /** Scheduling hint only. A completed cut must pass the same grammar checks. */
   expensiveRegions?: boolean;
+  /** The last protected-region scan used a reversible display pairing. */
+  tentativeIndent?: boolean;
   simple?: { start: number; end: number };
   view?: { frozen: string; slice: string; canIndent: boolean };
 }

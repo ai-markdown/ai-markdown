@@ -7,6 +7,7 @@
  */
 import { expectLinearGrowth } from '../expectLinearGrowth';
 import { describe, expect, test } from 'vitest';
+import { preprocessAIMDFrame } from './index';
 import { preprocessLaTeX, createIncrementalLatexPreprocessor } from './latex';
 import { scheduleSnapshots } from '../components/incrementalParse/fuzzGenerators';
 import { testEnv } from '../components/incrementalParse/spliceArbiterHarness';
@@ -257,6 +258,72 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
       replaySized(html, 1);
     }
   );
+
+  test.each(['\n', '\r\n'])('a tentative display repair can still expose indented code (seed 1331400402, %j)', (nl) => {
+    const line = 'settled prose with $x^2$ and \\(y\\) inline, nothing open.' + nl;
+    const seam = ['\t $$', '<b>$$x</b>', '$$', '     $$', ' \t<b>x</b>', '$$', ''].join(nl);
+    const row = '| a | b |' + nl;
+    const end = '$$' + nl;
+    const escaped = '\\vert{} a \\vert{} b \\vert{}' + nl;
+    const doc = line + seam + row + end;
+    expect(preprocessLaTeX(doc)).toBe(preprocessLaTeX(line) + seam + escaped + end);
+
+    function stream(options: { freezeThreshold?: number; backoff?: boolean } = {}) {
+      let frozen = 0;
+      const incremental = createIncrementalLatexPreprocessor({
+        ...options,
+        onAttempt: ({ frozenBytes }) => (frozen += frozenBytes),
+      });
+      return (source: string, streaming = true) => {
+        const frame = preprocessAIMDFrame(source, { streaming, latexPreprocessor: incremental });
+        expect(frame).toEqual(preprocessAIMDFrame(source, { streaming }));
+        return frozen;
+      };
+    }
+
+    for (const sizes of [[25, 3, 2, 3], [1]]) {
+      const check = stream({ freezeThreshold: 0, backoff: false });
+      for (const snapshot of scheduleSnapshots(doc, sizes)) check(snapshot);
+      check(line + seam + row);
+      check(doc);
+      check(doc + 'more' + nl + end);
+    }
+
+    // Freeze a settled prefix, then exceed the production threshold again.
+    // Probe both a complete final line and a shorter cut before a partial row.
+    const head = line.repeat(10);
+    const prefix = head + head + seam;
+    const table = ['', '| h | i |', '|---|---|', '| 1 | 2 |', ''].join(nl);
+    const more = prefix + row + end + nl + 'Next paragraph with $z$.' + nl + table;
+    expect(preprocessLaTeX(more)).toBe(
+      preprocessLaTeX(head + head) + seam + escaped + end + nl + 'Next paragraph with $$z$$.' + nl + table
+    );
+    for (const extra of ['', '|']) {
+      const check = stream();
+      expect(check(head)).toBe(head.length);
+      check(prefix + extra);
+      check(prefix + row + end);
+      check(more);
+      check(more, false);
+    }
+
+    // A pair inside the HTML scope leaves the indentation stable.
+    const paired = head + seam.replace('$$x', () => '$$x$$');
+    const stable = stream();
+    expect(stable(paired)).toBe(paired.length);
+    stable(paired + row + end);
+  });
+
+  test('a later closer can turn an already transformed formula back into literal code', () => {
+    for (const marker of ['    $$', '\t$$', 'x % $$']) {
+      const before = ['prose', '    $$', '<b>$$x</b>', '$$', marker, '    $w$', '$$', ''].join('\n');
+      const tail = '| a | b |\n$$\n';
+      expect(preprocessLaTeX(before)).toContain('    $$w$$');
+      expect(preprocessLaTeX(before + tail)).toContain('    $w$');
+      replay([before, tail]);
+      replaySized(before + tail, 1);
+    }
+  });
 
   test('literal openers inside indented code cannot hide the next display (soak seed 2026122008)', () => {
     const display = '\n$$ E = mc^2\n  \t  $$';
