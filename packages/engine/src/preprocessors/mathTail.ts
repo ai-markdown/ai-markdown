@@ -8,6 +8,7 @@ import {
   latexWindow,
   listContentIndent,
   dedentEnds,
+  displayOpenerIsFormula,
   preprocessLaTeX,
   splitByProtectedRegions,
   replaceUnescapedPipes,
@@ -1726,6 +1727,14 @@ export function mathTail(raw: string, window: Window, text: string): MathPreview
   const kind = fence ? 'fence' : block ? 'display' : 'inline';
   let tex = source.slice(token.length, half ? -1 : undefined);
   if (block) tex = stripContinuation(tex, continuation ?? '', fence);
+  if (block && token === '$$') {
+    // Text on the opener's own line is remark-math metadata unless it reads
+    // as part of the formula, which the formal input then moves into the
+    // body. Never typeset metadata as a formula.
+    const nl = /\r\n?|\n/.exec(tex);
+    const first = nl ? tex.slice(0, nl.index) : '';
+    if (nl && first.trim() && !displayOpenerIsFormula(first)) tex = tex.slice(nl.index + nl[0].length);
+  }
   if (!fence) {
     // With incomplete inline delimiters, HTML and references are still
     // governed by Markdown. Do not put stripped contents back into TeX.

@@ -897,6 +897,51 @@ function spanKind(span: string, priced = false): SpanKind {
   if (numericCall) return 'prose';
   return algebra ? 'algebra' : word ? 'word' : undefined;
 }
+
+// An identifier with a multi-letter prefix, never a-b, x-1 or x_i-1.
+const DISPLAY_LABEL = /^[A-Za-z]{2,}\d*(?:[-:][A-Za-z0-9]+)+$/;
+const DISPLAY_ATTRIBUTE =
+  /(?:#[\p{L}\p{N}_.:-]+|\.[\p{L}_][\p{L}\p{N}_-]*|([A-Za-z_][\w:.-]*)\s*=\s*(?:"[^"]*"|'[^']*'|([\w:.-]+%?)))(?:\s+|$)/uy;
+
+function attributeWord(value: string): boolean {
+  return /^[a-z]{3,}$/.test(value) || DISPLAY_LABEL.test(value);
+}
+
+function displayMetadata(line: string): boolean {
+  const text = line.trim();
+  // A standalone label needs a number or a word, so ab-c stays algebra.
+  if (DISPLAY_LABEL.test(text) && /\d|[A-Za-z]{3}/.test(text)) return true;
+  if (/^\\label\{[^{}]+\}$/.test(text)) return true;
+  const attrs = text.startsWith('{') && text.endsWith('}') ? text.slice(1, -1).trim() : text;
+  // Read complete tokens from left to right. Only a token starting with
+  // a dot can mark a class, never the decimal point in {x=1.5}.
+  let marked = false;
+  for (let at = 0; at < attrs.length;) {
+    DISPLAY_ATTRIBUTE.lastIndex = at;
+    const token = DISPLAY_ATTRIBUTE.exec(attrs);
+    if (!token) return false;
+    const [, key, bare] = token;
+    // An id, class or quoted assignment is explicit. For bare assignments
+    // require a word-like key (width=50%) or a short key with a named
+    // value (id=eq-1), so a=b, xy=1 and x_i=2 remain equations.
+    if (!bare) marked = true;
+    else if (!SPAN_TEX.test(bare)) marked ||= attributeWord(key) || (/^[a-z]{2}$/.test(key) && attributeWord(bare));
+    at = DISPLAY_ATTRIBUTE.lastIndex;
+  }
+  return marked;
+}
+
+/** Whether the text after a line-start `$$` on its own line is part of the
+ *  formula rather than remark-math metadata: it reads as TeX (`\frac{a}{b}`,
+ *  `E = mc^2`, `\begin{aligned}`) or as algebra (`a + b`). Words, attribute
+ *  blocks and labels stay metadata (`$$ label`, `$$ {#eq:1}`, `$$ eq-1`).
+ *  @internal Shared with the preview tail and the parser, so all read the
+ *  line alike. */
+export function displayOpenerIsFormula(line: string): boolean {
+  if (displayMetadata(line)) return false;
+  const kind = spanKind(line);
+  return kind === 'tex' || kind === 'algebra';
+}
 /** A following explicit formula has its own TeX. As in the preview, even
  *  an unclosed opener starts it. For `\[`, rule out images and check
  *  for a link only once, bounded by the same dollar or line ending.
@@ -1774,23 +1819,21 @@ function repairDisplayEdges(
   const first = open.start + 2;
   const end = marker + 2;
   const punctuation = !restOfLineIsBlank(text, end);
+  // remark-math reads text on the opening fence as metadata. Move it onto
+  // its own body line when it reads as part of the formula, so the closed
+  // display keeps what the streaming preview already showed. Preserve
+  // authored metadata and inline pairs.
+  const line = /[^\r\n]*/y;
+  line.lastIndex = first;
+  const formula = displayOpenerIsFormula(line.exec(text)![0]);
   if (!punctuation && indent !== -1) {
     // Preserve the ordinary pairing unless a suffix replay shows a better one.
     if (open.fallback) rememberPossibleOpener(text, marker, open.fallback, recovery);
-    if (text[first] !== '\\') return;
+    if (!formula) return;
   }
   if (punctuation && !hasDisplayPunctuation(text, end)) return;
 
-  // Only move opener text into the formula when a matching TeX environment
-  // identifies it as body content. Preserve authored metadata and inline pairs.
-  const environment = text[first] === '\\' && /^\\begin\{([a-zA-Z]+\*?)\}/.exec(text.slice(first));
-  if (
-    environment &&
-    text
-      .slice(first, marker)
-      .trimEnd()
-      .endsWith('\\end{' + environment[1] + '}')
-  ) {
+  if (formula) {
     recovery.repairs.push({ start: first, end: first, replacement: closingLine(text, open), edge: 'opening' });
   } else if (!restOfLineIsBlank(text, first)) return;
 

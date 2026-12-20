@@ -22,6 +22,55 @@ test('disabled math bypasses only the built-in stage', () => {
   expect(preprocessAIMDFrame(text)).toEqual({ text: 'before' });
 });
 
+describe('a display opener line', () => {
+  test.each([
+    ['$$ {#eq:1}', '\n', ''],
+    ['> $$ class="numbered"', '\n> ', ''],
+    ['- $$ equation-1', '\r\n  ', ''],
+    ['> - $${x=1.5}', '\r\n>   ', '{x=1.5}'],
+    ['$$x_i-1', '\n', 'x_i-1'],
+  ])('uses the same formula after the first newline and at closure for %j', (opener, next, first) => {
+    const latexPreprocessor = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+    const start = 'Before\n\n' + opener + next;
+    const open = start + 'x^2';
+    const source = open + next + '$$';
+    const expected = render('$$\n' + (first ? first + '\n' : '') + 'x^2\n$$');
+    for (let i = 1; i <= source.length; i++) {
+      const prefix = source.slice(0, i);
+      const current = preprocessAIMDFrame(prefix, { streaming: true, latexPreprocessor });
+      expect(current, prefix).toEqual(frame(prefix));
+      if (i === start.length) expect(current.tail?.tex.trim()).toBe(first);
+      if (i === open.length || i === source.length - 1) expect(probe(current.tail).text).toBe(expected.text);
+      if (i === source.length) {
+        expect(current.text).toBe(preprocessLaTeX(source));
+        expect(render(current.text).text).toBe(expected.text);
+      }
+    }
+  });
+
+  // The preview shows what the closed display keeps: formula text on the
+  // opener line, never metadata.
+  test.each([
+    ['$$\\frac{a}{b}\n\\cdot c', '\n$$'],
+    ['$$ E = mc^2\n\\quad c', '\n$$'],
+    ['$$\\sum_{i=1}^n i\n= \\frac{n(n+1)}{2}', '\n$$'],
+    ['$$\\frac{a}{b}\r\n\\cdot c', '\r\n$$'],
+    ['- item\n  $$\\frac{a}{b}\n  \\cdot c', '\n  $$'],
+    ['$$ label\nx^2', '\n$$'],
+    ['$$ tex\n\\frac{a}{b}', '\n$$'],
+  ])('previews %j as it renders after closing', (open, close) => {
+    const closed = render(frame(open + close).text);
+    expect(closed.count).toBe(1);
+    expect(progress(open).text).toBe(closed.text);
+    for (let i = open.search(/[\r\n]/) + 1; i <= open.length; i++) {
+      const preview = progress(open.slice(0, i)).text;
+      let j = 0;
+      for (const c of closed.text) if (c === preview[j]) j++;
+      expect(j, open.slice(0, i)).toBe(preview.length);
+    }
+  });
+});
+
 describe('strict, local trial', () => {
   test.each(['$', '\\(', '$$', '\\[', '$$\n', '\\[\n', '\x60\x60\x60math\n'])(
     'visible fraction progress for %s',

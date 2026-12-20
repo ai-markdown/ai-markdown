@@ -273,6 +273,7 @@ export declare function buildPhantomSuffix(phantoms: PhantomLabels): string;
 export declare function phantomSuffixCloser(content: string, mathFlow?: boolean): string;
 export declare function phantomSuffixCloser(content: string): string;
 export declare function createPhantomSuffixCloser(mathFlow?: boolean): (content: string) => string;
+export declare function createPhantomSuffixCloser(): (content: string) => string;
 interface CrossChunkHandlerOptions {
     phantomFootnoteLabels: Set<string>;
     phantomLinkLabels: Set<string>;

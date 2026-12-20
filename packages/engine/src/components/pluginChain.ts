@@ -40,6 +40,7 @@ import remarkCjkFriendlyGfmStrikethrough from 'remark-cjk-friendly-gfm-strikethr
 import remarkEmoji from 'remark-emoji';
 import { defListHastHandlers } from 'remark-definition-list';
 import { buildRemarkSyntax } from './remarkSyntax';
+import { remarkMathOpenerLine } from './remarkMathOpenerLine';
 import remarkSqueezeParagraphs from 'remark-squeeze-paragraphs';
 import remarkPangu from 'remark-pangu';
 import remarkStripComments from './remarkStripComments';
@@ -94,6 +95,9 @@ export function buildCoreRemarkPlugins(
   const selected = new Set<string>(enginePlugins.map((plugin) => plugin.name));
   return [
     ...buildRemarkSyntax(selected, math),
+    // Formula text on a display's opening line stays in the formula, in
+    // every container (see remarkMathOpenerLine). Runs after remark-math.
+    ...(math === false ? [] : [remarkMathOpenerLine]),
     // --- Formatting & normalization ---
     remarkBreaks,
     remarkEmoji,

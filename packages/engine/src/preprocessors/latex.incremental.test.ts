@@ -180,6 +180,17 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     replaySized(source, 1);
   });
 
+  test.each(['\n', '\r\n'])('formula text on a display opener line moves the same on every append (%j)', (nl) => {
+    for (const lines of [
+      ['$$\\frac{a}{b}', '\\cdot c', '$$', '', 'after $x$'],
+      ['- item', '  $$ E = mc^2', '  \\quad c', '  $$', '- next'],
+      ['$$ label', 'x', '$$', '', '$$\\sum_i i', '= n', '$$'],
+    ]) {
+      replaySized(lines.join(nl), 1);
+      replaySized(lines.join(nl), 7);
+    }
+  });
+
   test('moving a closing fence must not leave a list marker at the frozen boundary', () => {
     for (const first of ['\\[x = 1\n+ 2\\]', '\\[\nx = 1\n+ 2\\]', '$$\nx = 1\n+ 2 $$']) {
       for (const nl of ['\n', '\r\n']) {

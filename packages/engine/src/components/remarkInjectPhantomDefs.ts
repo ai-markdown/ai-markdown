@@ -153,8 +153,11 @@ function closerScan(mathFlow?: boolean) {
  * definitions, and are copied: the confirmed line may add to them, and at
  * ~650 definitions the whole call costs 0.09 ms (80 KB, measured 2026-11).
  */
-export function createPhantomSuffixCloser(mathFlow?: boolean): (content: string) => string {
-  const scan = closerScan(mathFlow);
+export function createPhantomSuffixCloser(mathFlow?: boolean): (content: string) => string;
+export function createPhantomSuffixCloser(): (content: string) => string;
+export function createPhantomSuffixCloser(...args: [mathFlow?: boolean]): (content: string) => string {
+  // map and Array.from pass an index after the value, even when the value is a boolean.
+  const scan = closerScan(args.length === 1 ? args[0] : undefined);
   let scanned = '';
   let checkpoint: FreezeScanCheckpoint | null = null;
   return (content) => {

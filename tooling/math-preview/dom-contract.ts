@@ -7,10 +7,21 @@ export interface Input {
   math?: boolean;
   incrementalParse?: boolean;
   contentPreprocessors?: ((content: string) => string)[];
+  documentId?: string | undefined;
+  preserveOrphanReferences?: boolean;
+  accessibilityLabels?: { footnote?: (number: number) => string };
+}
+
+export interface RenderOptions {
+  /** Two chunks with the same input inside one documents wrapper, each in
+   * its own `[data-chunk]` element. The wrapper receives the orphan policy. */
+  documents?: boolean;
+  /** Inspect the server HTML before hydration. */
+  server?: (host: HTMLElement) => void;
 }
 
 export interface Adapter {
-  render(input: Input, hydrate?: boolean, sibling?: boolean): Promise<void>;
+  render(input: Input, hydrate?: boolean, sibling?: boolean, options?: RenderOptions): Promise<void>;
   tick(): Promise<void>;
   unmount(): Promise<void>;
 }
@@ -1556,6 +1567,129 @@ export function mathPreviewContract(create: (host: HTMLElement) => Adapter) {
       await render('');
       for (let i = 1; i < source.length; i += 3) await render(source.slice(0, i));
       expect(await settled(source, { incrementalParse: true })).toEqual(expected);
+    });
+
+    // Price protection re-pairs the dollars after the first changed one.
+    // Every reference shown there must be the formal one (custom label,
+    // chunk-scoped ID, return link); a reference only the protection exposes
+    // has no target yet and stays text.
+    // Only the block renderers give sibling chunks local anchor scopes.
+    describe.each(
+      [
+        [false, false],
+        [false, true],
+        [true, false],
+        [true, true],
+      ].filter(([documents]) => blockMemo || !documents)
+    )('footnotes around a price correction (documents=%s, hydrate=%s)', (documents, hydrate) => {
+      const copies = documents ? 2 : 1;
+      const paired = (root: HTMLElement, refs: number, chunked: boolean) => {
+        const marks = Array.from(root.querySelectorAll('a[data-footnote-ref]'));
+        expect(marks, root.innerHTML).toHaveLength(refs);
+        for (const mark of marks) expect(mark.getAttribute('aria-label')).toBe('Local-1');
+        expect(root.querySelectorAll('[data-footnote-backref]')).toHaveLength(refs);
+        if (!refs) expect(root.querySelector('[data-footnotes], .footnotes')).toBeNull();
+        const ids = Array.from(root.querySelectorAll('[id]'), (node) => node.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        for (const link of root.querySelectorAll('a[href^="#"]')) {
+          const target = root.querySelector(`[id="${CSS.escape(link.getAttribute('href')!.slice(1))}"]`);
+          expect(target, link.outerHTML).not.toBeNull();
+          if (chunked) expect(target!.closest('[data-chunk]')).toBe(link.closest('[data-chunk]'));
+        }
+      };
+      const frame = async (content: string, refs: number, preview: string[], literal: boolean, first = false) => {
+        const footnote = vi.fn((n: number) => `Local-${n}`);
+        const options = {
+          documents,
+          server: (html: HTMLElement) => {
+            paired(html, refs, documents);
+            expect(html.querySelector('.katex, .katex-error')).toBeNull();
+          },
+        };
+        const value = input(content, {
+          documentId: documents ? 'bill' : undefined,
+          preserveOrphanReferences: false,
+          accessibilityLabels: { footnote },
+        });
+        await app.render(value, first && hydrate, false, options);
+        paired(host, refs, false);
+        expect(host.textContent.includes('[^n]')).toBe(literal);
+        await app.tick();
+        paired(host, refs, false);
+        expect(host.textContent.includes('[^n]')).toBe(literal);
+        expect(visible()).toEqual(Array.from({ length: copies }, () => preview).flat());
+        expect(host.querySelector('.katex-error')).toBeNull();
+      };
+
+      test('keeps the formal reference after the first changed dollar', async () => {
+        await frame('[^n]: Shipping\n\nPrice $5 + $.95 [^n]', copies, [], false, true);
+        expect(host.textContent).toContain('$5 + $.95');
+      });
+
+      test('shows a reference the formal pairing hides only once it has a target', async () => {
+        const open = '[^n]: Policy\n\nPrice $5 [^n] and $x_i';
+        await frame(open, 0, ['xi'], true, true);
+        expect(host.textContent).toContain('$5');
+        await frame(open + '$', copies, ['xi'], false);
+        await frame(open, 0, ['xi'], true);
+        // An earlier occurrence stays linked while the hidden one is text.
+        const cited = open.replace('Price', 'See [^n]. Price');
+        await frame(cited, copies, ['xi'], true);
+        await frame(cited + '$', 2 * copies, ['xi'], false);
+        await frame(cited, copies, ['xi'], true);
+      });
+    });
+
+    test.each([
+      ['clip', (value: string) => value.split('\n')[0], /Title\s*$/],
+      ['rewrite', (value: string) => value.replace('Draft', 'Public'), /Public/],
+    ] as const)('discards a queued preview after a %s on unchanged input', async (_, transform, result) => {
+      const open = 'Title\n\n$x_i+\\text{Draft}';
+      const appended = open + '+y';
+      const identity = vi.fn((value: string) => value);
+      const options = { contentPreprocessors: [identity] };
+      expect(await settled(open, options)).toEqual(['xi+Draft']);
+      await render(appended, options);
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+
+      const edit = vi.fn(transform);
+      const edited = { contentPreprocessors: [edit] };
+      for (const raw of [appended, appended + '$', open]) {
+        await render(raw, edited);
+        for (const tick of [false, true]) {
+          if (tick) await app.tick();
+          expect(host.textContent, raw).not.toContain('Draft');
+          expect(host.textContent, raw).toMatch(result);
+        }
+      }
+      expect(identity.mock.calls).toEqual([[open], [appended]]);
+      expect(edit.mock.calls).toEqual([[appended], ['Title\n\n$$x_i+\\text{Draft}+y$$'], [open]]);
+    });
+
+    test('distinguishes a truncated display tail from text removed in the current frame', async () => {
+      const identity = vi.fn((value: string) => value);
+      expect(await settled('$$\nx_i', { contentPreprocessors: [identity] })).toEqual(['xi']);
+      expect(identity).toHaveBeenCalledExactlyOnceWith('');
+
+      const firstLine = vi.fn((value: string) => value.split('\n')[0]);
+      const options = { contentPreprocessors: [firstLine] };
+      const frame = async (raw: string, formal: string) => {
+        firstLine.mockClear();
+        await render(raw, options);
+        for (const tick of [false, true]) {
+          if (tick) await app.tick();
+          expect(host.textContent).toContain('Title');
+          // On rewind the callback sees only the prefix, so the tail may be previewed.
+          if (formal.includes('Draft')) expect(host.textContent).not.toContain('Draft');
+        }
+        expect(firstLine).toHaveBeenCalledExactlyOnceWith(formal);
+      };
+      const open = 'Title\n\n$$\n\\text{Draft}';
+      const closed = open + '\n$$';
+      await frame(open, 'Title');
+      await frame(closed, closed);
+      await frame(open, 'Title');
+      await frame(closed + '\n\n$$\n\\text{Other}', closed);
     });
 
     test('does not replay user preprocessing, restore removed content or replace earlier math', async () => {

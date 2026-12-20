@@ -339,11 +339,87 @@ function restorePrefix(original: Element, guarded: Element, boundary: number): E
   return { ...guarded, children };
 }
 
-function guardedTree(original: Root, guarded: Root, source: string, repaired: string): Root {
+// The forms of one footnote reference the formal chain emits: the
+// coordinated placeholder or the standalone link. Same chain, same prefix,
+// so the same key in the formal and the guarded tree.
+function referenceKey(node: Element): string | undefined {
+  if (node.tagName === 'footnote-sup') {
+    const { label } = node.properties;
+    return typeof label === 'string' ? '^' + label : undefined;
+  }
+  const [link] = node.children;
+  if (
+    node.tagName === 'sup' &&
+    node.children.length === 1 &&
+    link.type === 'element' &&
+    link.tagName === 'a' &&
+    link.properties.dataFootnoteRef !== undefined &&
+    typeof link.properties.href === 'string'
+  )
+    return '#' + link.properties.href;
+}
+
+function collectReferences(node: Element, found: Map<string, Element[]>) {
+  for (const child of node.children) {
+    if (child.type !== 'element' || isFootnoteSection(child)) continue;
+    const key = referenceKey(child);
+    if (key === undefined) collectReferences(child, found);
+    else found.set(key, [...(found.get(key) ?? []), child]);
+  }
+}
+
+// A reference belongs to the formal render: its number, ID, labels and
+// return link pair with the formal footer, a local chunk scope or the
+// document registry. The guarded block may only show the formal references,
+// in order per footnote. One it newly exposes (the formal pairing hid it in
+// a formula) has no target and stays source text. If the guarded pairing
+// would hide a formal reference instead, its return link would dangle: keep
+// the formal block.
+function reconcileReferences(formal: Element, block: Element, mdast: MdRoot, source: string): Element | null {
+  const pool = new Map<string, Element[]>();
+  collectReferences(formal, pool);
+  const used = new Map<string, number>();
+  let failed = false;
+  const literal = (node: Element) => {
+    const { label } = node.properties;
+    if (typeof label === 'string') return `[^${label}]`;
+    const start = node.position?.start.offset;
+    const ref = start === undefined ? undefined : atOffset(mdast, start);
+    const at = ref?.type === 'footnoteReference' ? ref.position : undefined;
+    const end = at && at.start.offset === start ? at.end.offset : undefined;
+    if (end !== undefined) return source.slice(start, end);
+    failed = true;
+    return '';
+  };
+  const visit = (node: Element): Element => {
+    let children = node.children;
+    for (const [index, child] of node.children.entries()) {
+      if (child.type !== 'element' || isFootnoteSection(child)) continue;
+      const key = referenceKey(child);
+      let next: ElementContent;
+      if (key === undefined) next = visit(child);
+      else {
+        const count = used.get(key) ?? 0;
+        used.set(key, count + 1);
+        next = pool.get(key)?.[count] ?? { type: 'text', value: literal(child) };
+      }
+      if (next !== child) {
+        if (children === node.children) children = node.children.slice();
+        children[index] = next;
+      }
+    }
+    return children === node.children ? node : { ...node, children };
+  };
+  const result = visit(block);
+  for (const [key, list] of pool) if ((used.get(key) ?? 0) < list.length) return null;
+  return failed ? null : result;
+}
+
+function guardedTree(original: Root, guarded: PipelineTrees, source: string, repaired: string): Root {
   const index = bodyEnd(original) - 1;
-  if (index < 0 || index !== bodyEnd(guarded) - 1) return original;
+  if (index < 0 || index !== bodyEnd(guarded.hast) - 1) return original;
   const a = original.children[index];
-  const b = guarded.children[index];
+  const b = guarded.hast.children[index];
   if (
     a.type !== 'element' ||
     b.type !== 'element' ||
@@ -355,8 +431,10 @@ function guardedTree(original: Root, guarded: Root, source: string, repaired: st
   // the complete document is needed to find the changed part.
   let boundary = Math.max(source.lastIndexOf('\n'), source.lastIndexOf('\r')) + 1;
   while (boundary < source.length && source[boundary] === repaired[boundary]) ++boundary;
+  const block = reconcileReferences(a, restorePrefix(a, b, boundary), guarded.mdast, repaired);
+  if (!block) return original;
   const children = original.children.slice();
-  children[index] = restorePrefix(a, b, boundary);
+  children[index] = block;
   return { ...original, children };
 }
 
@@ -419,7 +497,7 @@ export function createMathPreviewSession(
               content: tail.guarded,
               trees: {
                 ...trees,
-                hast: guardedTree(formal.hast, trees.hast, options.content, tail.guarded),
+                hast: guardedTree(formal.hast, trees, options.content, tail.guarded),
               },
             };
           }

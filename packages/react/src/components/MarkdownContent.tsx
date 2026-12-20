@@ -551,20 +551,31 @@ const BlockMemoizedRenderer = memo(
 
     const pipeline = useMemo(() => pipelineSession.parse(frame), [pipelineSession, frame]);
     const localFooter = registry && registryVersion === REGISTRY_SERVER_VERSION;
+    // The math preview reconciles references against the formal tree in the
+    // parser's own ID space. Scope the local anchor graph of the tree that is
+    // actually shown, once, as Vue does.
+    const display = useMathPreview(frame, pipeline, mathTail, usedSanitizeSchema, clobberPrefix);
     const local = useMemo(
-      () => (localFooter ? scopeLocalFootnotes(pipeline.hast, clobberPrefix, reactId, accessibilityLabels) : null),
-      [localFooter, pipeline.hast, clobberPrefix, reactId, accessibilityLabels]
+      () => (localFooter ? scopeLocalFootnotes(display, clobberPrefix, reactId, accessibilityLabels) : null),
+      [localFooter, display, clobberPrefix, reactId, accessibilityLabels]
     );
-
-    const scoped = useMemo(() => (local ? { ...pipeline, hast: local.tree } : pipeline), [pipeline, local]);
-    const display = useMathPreview(frame, scoped, mathTail, usedSanitizeSchema, clobberPrefix);
+    const shown = local?.tree ?? display;
+    // The planner reads the formal blocks. Where the display kept a formal
+    // block, plan its scoped form so the block cache and the footer slot keep
+    // their identity. A block the preview replaced is never drawn from here.
+    const scoped = useMemo(() => {
+      if (!local) return pipeline.hast;
+      if (display === pipeline.hast) return local.tree;
+      const kept = new Map(display.children.map((node, i) => [node, local.tree.children[i]]));
+      return { ...pipeline.hast, children: pipeline.hast.children.map((node) => kept.get(node) ?? node) };
+    }, [pipeline.hast, display, local]);
 
     // Cut hast into per-block units indexed back to mdast for cache identity,
     // and compute the document-wide ctx digest for cross-block invalidation.
     const built = useMemo(
       () =>
         measureHere('build', () =>
-          planBlocks(pipeline.mdast, local?.tree ?? pipeline.hast, content ?? '', {
+          planBlocks(pipeline.mdast, scoped, content ?? '', {
             // The block cache's footnote rank models `state.footnoteOrder`,
             // which phantom labels never enter (2026-08-20 B2). Identity is
             // stable across renders whose phantom sets match, so this does
@@ -572,7 +583,7 @@ const BlockMemoizedRenderer = memo(
             phantomFootnoteLabels: targetPhantoms.missingFootnotes,
           })
         ),
-      [pipeline, local, content, measureHere, targetPhantoms, planBlocks]
+      [pipeline, scoped, content, measureHere, targetPhantoms, planBlocks]
     );
 
     // Streaming-cursor tail signal: classify whether the source tail sits
@@ -665,7 +676,7 @@ const BlockMemoizedRenderer = memo(
     const rendered = measureHere('render', () =>
       renderBlocksWithCache(
         cacheRef,
-        displayPlan(built.plan, scoped.hast, display),
+        displayPlan(built.plan, scoped, shown),
         built.globalCtx,
         postOptions,
         built.linkDefinitions

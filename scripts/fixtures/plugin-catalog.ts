@@ -1,4 +1,4 @@
-import { buildCoreRemarkPlugins, isEnginePlugin } from '@ai-markdown/engine';
+import { buildCoreRemarkPlugins, createPhantomSuffixCloser, isEnginePlugin } from '@ai-markdown/engine';
 import { defaultEnginePlugins, type AIMarkdownEnginePlugin } from '@ai-markdown/engine/plugins';
 import { highlight, type AIMarkdownEnginePluginName } from '@ai-markdown/react/plugins';
 import { pangu, type AIMarkdownEnginePlugin as VuePlugin } from '@ai-markdown/vue/plugins';
@@ -15,4 +15,11 @@ const chains: ReturnType<typeof buildCoreRemarkPlugins>[] = profiles.map(buildCo
 const withoutMath = buildCoreRemarkPlugins(plugins, false);
 // @ts-expect-error the math switch is a boolean
 buildCoreRemarkPlugins(plugins, 'off');
-void [names, verified, vuePlugins, unsealed, chains, withoutMath];
+// The zero-argument factory is also a callback, but direct calls only accept a boolean.
+const closers: ((content: string) => string)[] = ['intro', 'answer'].map(createPhantomSuffixCloser);
+const configured = createPhantomSuffixCloser(false);
+// @ts-expect-error a chunk name is not a math switch
+createPhantomSuffixCloser('intro');
+// @ts-expect-error extra callback arguments are not part of the public configuration
+createPhantomSuffixCloser(false, 0);
+void [names, verified, vuePlugins, unsealed, chains, withoutMath, closers, configured];

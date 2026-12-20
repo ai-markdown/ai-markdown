@@ -1162,6 +1162,58 @@ function mathShape(markdown: string): string[] {
   return lines;
 }
 
+describe('preprocessLaTeX — formula text on a display opener line', () => {
+  // remark-math reads text after a line-start `$$` as metadata. When it
+  // reads as part of the formula it moves onto its own body line, as the
+  // `\begin{env}` recovery and the bracket form already do.
+  test.each(['\n', '\r\n'])('keeps the first line of the formula (%j)', (nl) => {
+    const cases: [string[], string][] = [
+      [['$$\\frac{a}{b}', '\\cdot c', '$$'], '\\frac{a}{b}\n\\cdot c'],
+      [['$$ E = mc^2', '\\quad c', '$$'], ' E = mc^2\n\\quad c'],
+      [['$$\\sum_{i=1}^n i', '= \\frac{n(n+1)}{2}', '$$'], '\\sum_{i=1}^n i\n= \\frac{n(n+1)}{2}'],
+      [['$$a + b', '= c', '$$'], 'a + b\n= c'],
+      [['$$\\frac{a}{b}', '\\cdot c$$'], '\\frac{a}{b}\n\\cdot c'],
+      [['$$\\begin{aligned}', 'a&=b', '\\end{aligned}', '$$'], '\\begin{aligned}\na&=b\n\\end{aligned}'],
+    ];
+    for (const [lines, body] of cases) {
+      const shape = mathShape(preprocessLaTeX(lines.join(nl) + nl + nl + 'After'));
+      expect(shape, lines.join('|')).toEqual([
+        `math ${JSON.stringify(body.replaceAll('\n', nl))}`,
+        'paragraph',
+        '  text',
+      ]);
+    }
+  });
+
+  test('keeps TeX groups, equations, subscripts and differences distinct from attributes and labels', () => {
+    const groups = ['{a}{b}', '{a=b}', '{x=1.5}', '{x=0.25}', '{x=.5}', '{.5}', '{x_1=2}', '{abc=x_i}'];
+    const algebra = ['xy=1', 'PV=nRT', 'a-b', 'ab-c', 'x-1', 'a-b-c', 'x_i-y_i', 'x_i-1', 'a_{i-1}', 'x-y=z'];
+    for (const tex of [...groups, ...algebra]) {
+      expect(preprocessLaTeX('$$' + tex + '\nx^2\n$$'), tex).toBe('$$\n' + tex + '\nx^2\n$$');
+    }
+  });
+
+  test('keeps it inside a list item', () => {
+    const source = '- item\n  $$\\frac{a}{b}\n  \\cdot c\n  $$\n- next';
+    expect(preprocessLaTeX(source)).toBe('- item\n  $$\n  \\frac{a}{b}\n  \\cdot c\n  $$\n- next');
+  });
+
+  test('preserves metadata, inline pairs, separate lines and code', () => {
+    for (const source of [
+      '$$ label\nx\n$$',
+      '$$ tex\ny\n$$',
+      '$$ 公式\nx\n$$',
+      '$$x^2$$ and $$y$$',
+      '$$\nx\n$$',
+      '```\n$$\\frac{a}{b}\nc\n$$\n```',
+      '    $$\\frac{a}{b}\n    c\n    $$',
+    ]) {
+      expect(preprocessLaTeX(source), source).toBe(source);
+    }
+    expect(mathShape('$$ label\nx\n$$')).toEqual(['math "x"']);
+  });
+});
+
 describe('preprocessLaTeX — the kind-aware scanner keeps valid multiline math', () => {
   // The scan that decides "unclosed" is kind-aware (flow / inline `$$` /
   // single `$`). These pin that the shapes remark-math accepts across line

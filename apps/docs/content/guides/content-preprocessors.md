@@ -32,6 +32,8 @@ The BOM strip runs before every other stage and removes the whole run of U+FEFF 
 
 The [streaming formula preview](markdown-features.md#math-and-incomplete-input) runs separately. No preview marker or temporary TeX completion is passed to your callbacks. If a transform changes the context, for example by wrapping the source in a code fence, the renderer keeps the transformed result and skips the preview when the location is uncertain.
 
+Returning the input unchanged preserves the preview. The preview never restores text your callback received and removed in the current frame. While a display opened by `$$` on its own line remains unclosed, your callback receives only the normalized text before it (possibly an empty string). The preview may still show the unfinished formula, even after a rewind. For excerpts or to limit what readers can see, trim or filter the raw input before passing it as `content`.
+
 The built-in stage recognizes supported math delimiters and currency, protects code regions, normalizes bracket-delimited math, and escapes math pipes so they do not become GFM table separators. Inline `$x$` and `\(x\)` normalize to the inline `$$x$$` representation consumed by the configured `remark-math` instance (`singleDollarTextMath: false`). Display math uses line-oriented delimiters. Do not assume the caller slot receives the original dollar spelling.
 
 Known HTML tags are protected from math processing as well (`<span>$</span>100` keeps its dollar). A tag has to parse as one — CommonMark attribute syntax, with `>` allowed nowhere inside it — and never crosses a blank line, so `a<b` in prose does not shield the formula after it.
@@ -46,7 +48,7 @@ With math enabled, the source grammar determines whether the formal input trunca
 
 When a display opens with `$$` on its own line, a closing `$$` at the end of the formula moves to its own line. If no valid closer follows, the preprocessor can also remove excess indentation from a standalone `$$` or recover a trailing `% $$`. A percent sign immediately after a digit displays literally, as in `r = 50% $$`. Recovery works at the end of a message and before the next line of text. A later valid closer takes precedence unless that would leave a separate display unpaired.
 
-When a multiline display ends in `$$` or `\]` followed only by sentence punctuation, the punctuation stays outside the formula. A paragraph after `$$.` remains ordinary text. For matched environments such as `$$\begin{aligned}` through `\end{aligned}$$`, both commands stay in the formula body.
+When a multiline display ends in `$$` or `\]` followed only by sentence punctuation, the punctuation stays outside the formula. A paragraph after `$$.` remains ordinary text. For matched environments such as `$$\begin{aligned}` through `\end{aligned}$$`, both commands stay in the formula body. The same holds for any formula text written on the opening `$$` line, such as `$$\frac{a}{b}` or `$$ E = mc^2` followed by more lines: TeX or an algebraic expression there becomes the first line of the formula, also in block quotes and list items, while plain words stay remark-math metadata (`$$ label`). The streaming preview shows the same lines.
 
 For reliable streaming, put each display delimiter on its own line. In blockquotes and list items, keep the container prefix or indentation on both delimiter lines. Automatic recovery of misplaced closers does not cover blockquotes, a display that starts on a list marker line, deep list indentation, or a closing `$$` followed by prose on the same line.
 

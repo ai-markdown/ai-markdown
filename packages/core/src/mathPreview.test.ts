@@ -294,3 +294,55 @@ test('switching the grammar also invalidates the phantom closer checkpoint', () 
     }
   }
 });
+
+test('price repair shows only formal footnote references after the first changed dollar', () => {
+  const references = (tree: Root) => {
+    const found: Element[] = [];
+    visit(tree, 'element', (node) => {
+      if (node.tagName === 'footnote-sup' || (node.tagName === 'a' && node.properties.dataFootnoteRef !== undefined))
+        found.push(node);
+    });
+    return found;
+  };
+  const text = (tree: Root) => {
+    let value = '';
+    visit(tree, 'text', (node) => {
+      value += node.value;
+    });
+    return value;
+  };
+  for (const cross of [false, true]) {
+    for (const [raw, kept, exposed, preview] of [
+      // The reference after the changed dollars keeps its custom label.
+      ['[^n]: Shipping\n\nPrice $5 + $.95 [^n]', 1, 0, 0],
+      // The formal pairing hides the reference in a formula: no target yet.
+      ['[^n]: Policy\n\nPrice $5 [^n] and $x_i', 0, 1, 1],
+      // An earlier occurrence stays linked; only the hidden one is text.
+      ['[^n]: Policy\n\nSee [^n]. Price $5 [^n] and $x_i', 1, 1, 1],
+    ] as const) {
+      const labels = { footnote: (n: number) => `Local-${n}` };
+      const { text: content, tail } = preprocessAIMDFrame(raw, { streaming: true });
+      expect(tail?.guarded).toBeDefined();
+      const options = { ...config(cross, true, labels), content };
+      const formal = createPipelineSession().parse(options);
+      const view = createMathPreviewSession(sanitizeSchema, 'test-').project(options, formal, tail, tail);
+      const before = references(formal.hast);
+      const after = references(view);
+      expect(after, raw).toHaveLength(kept);
+      for (const [i, node] of after.entries()) expect(node).toBe(before[i]);
+      if (!cross) for (const node of after) expect(node.properties.ariaLabel).toBe('Local-1');
+      expect(text(view).split('[^n]').length - 1, raw).toBe(exposed);
+      expect(find(view, 'katex-html'), raw).toHaveLength(preview);
+      expect(text(view)).toContain('$5');
+      const ids = new Set<string>();
+      const hrefs: string[] = [];
+      visit(view, 'element', (node) => {
+        if (typeof node.properties.id === 'string') ids.add(node.properties.id);
+        if (typeof node.properties.href === 'string' && node.properties.href.startsWith('#'))
+          hrefs.push(node.properties.href.slice(1));
+      });
+      // Coordinated placeholders get their IDs from the adapter.
+      if (!cross) for (const href of hrefs) expect(ids, raw).toContain(href);
+    }
+  }
+});
