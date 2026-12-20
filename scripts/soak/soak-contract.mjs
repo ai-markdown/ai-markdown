@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 
-export const LEGS = ['fuzz', 'dir', 'scanner', 'census', 'oracle', 'latex'];
+export const LEGS = ['fuzz', 'dir', 'scanner', 'census', 'oracle', 'latex', 'math-preview'];
 export const TASK_FILES = {
   fuzz: 'components/incrementalParse/spliceFuzz.test.ts',
   dir: 'components/incrementalParse/boundaryDirection.test.ts',
@@ -9,9 +9,10 @@ export const TASK_FILES = {
   census: 'components/incrementalParse/spliceExhaustive.test.ts',
   oracle: 'components/incrementalParse/oracleConformance.test.ts',
   latex: 'preprocessors/latexEntryEquivalence.fuzz.test.ts',
+  'math-preview': 'preprocessors/mathPreview.fuzz.test.ts',
 };
 
-export const OFFSETS = { fuzz: 0, dir: 100, scanner: 200, oracle: 300, latex: 400 };
+export const OFFSETS = { fuzz: 0, dir: 100, scanner: 200, oracle: 300, latex: 400, 'math-preview': 500 };
 export const integer = (value, min = 1, max = 100) => Number.isInteger(value) && value >= min && value <= max;
 
 // Independent, reviewed inventory: never derive the expected set from the
@@ -80,7 +81,9 @@ export function taskEnvironment(m, leg, shard) {
     });
   else
     Object.assign(env, {
-      FUZZ_RUNS: String(p[{ fuzz: 'fuzz1', dir: 'fuzz2', scanner: 'fuzz3', latex: 'fuzz4' }[leg]]),
+      FUZZ_RUNS: String(
+        p[{ fuzz: 'fuzz1', dir: 'fuzz2', scanner: 'fuzz3', latex: 'fuzz4', 'math-preview': 'fuzz5' }[leg]]
+      ),
       FUZZ_SEED: String(m.seedBase + OFFSETS[leg] + shard),
     });
   return env;
@@ -141,7 +144,7 @@ export function validateManifest(m) {
     m.schemaVersion !== 2 ||
     !integer(m.shards) ||
     !integer(m.workers) ||
-    !integer(m.seedBase, 0, 2147483148) ||
+    !integer(m.seedBase, 0, 2147483048) ||
     !['release', 'smoke'].includes(m.profile) ||
     !['fresh', 'replay'].includes(m.runKind) ||
     typeof m.failFast !== 'boolean' ||
@@ -158,6 +161,7 @@ export function validateManifest(m) {
     'fuzz2',
     'fuzz3',
     'fuzz4',
+    'fuzz5',
     'oracle',
     'censusK',
     'censusStride',

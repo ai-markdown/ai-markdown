@@ -11,6 +11,28 @@ const unavailable = join(consumer, 'node_modules/.mermaid-disabled');
 const installed = existsSync(mermaid);
 if (installed) renameSync(mermaid, unavailable);
 try {
+  const engine = JSON.parse(readFileSync(join(consumer, 'node_modules/@ai-markdown/engine/package.json'), 'utf8'));
+  if (engine.exports['./plugins']) {
+    for (const name of ['engine', 'react', 'vue']) {
+      const entry = `@ai-markdown/${name}/plugins`;
+      const { metafile } = await build({
+        stdin: {
+          contents: `import { defaultEnginePlugins } from '${entry}'; console.log(defaultEnginePlugins);`,
+          resolveDir: consumer,
+        },
+        bundle: true,
+        write: false,
+        platform: 'browser',
+        metafile: true,
+      });
+      for (const file of Object.keys(metafile.inputs)) {
+        assert(
+          !/node_modules\/(?:katex\/|@ai-markdown\/(?:rehype-katex\/|engine\/dist\/index\.))/.test(file),
+          `${entry} pulled in ${file}`
+        );
+      }
+    }
+  }
   for (const framework of ['react', 'vue']) {
     const manifest = JSON.parse(
       readFileSync(join(consumer, `node_modules/@ai-markdown/${framework}/package.json`), 'utf8')

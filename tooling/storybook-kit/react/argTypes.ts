@@ -23,6 +23,10 @@ export const reactArgTypes: ReactArgTypes = {
   fontSize: { control: 'text', description: 'Base font size (e.g. `"0.9375rem"`, `"14px"`, or a number for px).' },
   colorScheme: { table: { disable: true } },
   // Behaviors-system flat props.
+  math: {
+    control: 'boolean',
+    description: 'Render math and mhchem, including incomplete formulas while streaming. Enabled by default.',
+  },
   blockMemo: {
     control: 'boolean',
     description: 'Reuse rendered blocks. Default `true`; required for cross-chunk coordination.',

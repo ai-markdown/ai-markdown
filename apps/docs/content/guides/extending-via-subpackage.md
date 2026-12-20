@@ -23,7 +23,7 @@ Use the React adapter's public props, slots, additive providers, stable-value he
 Two contracts govern the state-group channel:
 
 - **Frequency contract**: state groups must be message-lifecycle frequency (flips per stream start/end, per abort, per tool call). Frame-rate data (per-token progress etc.) goes through metadata's stable-container pattern instead.
-- **Built-in prop locks**: outer Providers can never touch built-in keys (`streaming` for state; `blockMemo` / `incrementalParse` / `preserveOrphanReferences` for behaviors). Three locks enforce this: the Provider `value` type marks built-in keys `never` (compile error), the React adapter's innermost merge unconditionally overwrites them (spread order), and dev builds warn when an outer value carries one.
+- **Built-in prop locks**: outer Providers can never touch built-in keys (`streaming` for state; `math` / `blockMemo` / `incrementalParse` / `preserveOrphanReferences` for behaviors). Three locks enforce this: the Provider `value` type marks built-in keys `never` (compile error), the React adapter's innermost merge unconditionally overwrites them (spread order), and dev builds warn when an outer value carries one.
 
 The sealed `enginePlugins` set is a deliberate boundary: the incremental engine's boundary scanner must know every construct's syntax, so open plugin injection would void its verification record. Wrappers curate; engine defines the verified pipeline and the React adapter exposes its sealed catalog. Third-party _content_ extension stays open through `contentPreprocessors` + `customComponents`.
 
@@ -422,7 +422,7 @@ Match the shape of `@ai-markdown/react-mantine`'s barrel for consistency. Re-exp
 // packages/your-integration/package.json
 {
   "peerDependencies": {
-    "@ai-markdown/react": "^3.12.0",
+    "@ai-markdown/react": "^3.13.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "your-design-system": "^1.0.0",

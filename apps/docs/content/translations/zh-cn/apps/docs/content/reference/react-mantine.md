@@ -79,7 +79,7 @@ Mantine 集成基于 React 适配器构建，React 适配器仍是对等依赖�
 {
   "react": "^19.0.0",
   "react-dom": "^19.0.0",
-  "@ai-markdown/react": "3.12.0",
+  "@ai-markdown/react": "3.13.0",
   "@mantine/core": "^9.0.0",
   "@mantine/code-highlight": "^9.0.0",
   "highlight.js": "^11.11.2",
@@ -149,6 +149,8 @@ function StreamingChat({ content, isStreaming }: { content: string; isStreaming:
 ## props API 参考
 
 ### `MantineAIMarkdownProps<TMetadata>`
+
+Mantine 继承默认开启的 `math`。通过 `defineMantineBehaviors({ math: false })` 可同时关闭[数学、化学公式和流式预览](../guides/markdown-features.md#math-and-incomplete-input)。
 
 `MantineAIMarkdownProps<TMetadata>` 继承自 `AIMarkdownProps<TMetadata>`——完整支持 React 适配器的所有 props（`enginePlugins`、`blockMemo`、`incrementalParse`、`preserveOrphanReferences`、`streamingCursor` 等），并扩展了 Mantine 专有的 `codeBlock` prop。下表列出了具有 Mantine 默认值覆盖或新增的 props（未列出的 props 完全继承 React 适配器默认值——详见 [React props 参考](../guides/api/react-props.md)）。
 

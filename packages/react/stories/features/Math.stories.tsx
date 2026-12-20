@@ -1,11 +1,12 @@
 import 'katex/dist/katex.min.css';
 import '@ai-markdown/styles/markdown.css';
+import { expect, waitFor } from 'storybook/test';
 import AIMarkdown from '../../src/index';
 import { WithScheme } from '@ai-markdown/storybook-kit/react/colorScheme';
 import { baseReactMeta, type ReactMeta, type ReactStory } from '../_shared/meta';
 import { docsLink } from '@ai-markdown/storybook-kit/common/docsLinks';
 import { StreamingReplay, ThemedReplayButton } from '@ai-markdown/storybook-kit/react/streaming';
-import { MATH_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
+import { MATH_DOC, MATH_PREVIEW_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
 import { getStreamingTheme } from '@ai-markdown/storybook-kit/react/theme';
 
 /**
@@ -18,11 +19,11 @@ const meta: ReactMeta = {
   component: AIMarkdown,
   parameters: {
     a11y: { test: 'error' },
-    controls: { include: ['content'] },
+    controls: { include: ['content', 'math'] },
     docs: {
       description: {
         component: [
-          'Math is always on. Place each `$$` delimiter on its own line for a display block. `$…$`',
+          'Math and mhchem are enabled by default. Place each `$$` delimiter on its own line for a display block. `$…$`',
           'produces an inline formula; both are typeset by KaTeX, which emits MathML',
           'for assistive technology alongside the visual markup.',
           '',
@@ -57,13 +58,10 @@ export const InlineAndBlock: ReactStory = {
 };
 
 /**
- * The same document streamed character by character. The point is what you
- * do **not** see: a `$$` block that has only been half delivered renders as
- * nothing at all rather than flashing its raw TeX source, so the reader never
- * watches `\begin{aligned}` appear as literal text and then vanish. The block
- * materializes fully typeset the moment its closing `$$` arrives.
- *
- * Press **Restart** to replay; the cadence is seeded and repeats exactly.
+ * Stream the document character by character. A fraction can show the
+ * numerator while the denominator is still arriving. The real closing
+ * delimiter restores the final presentation and MathML. Press **Restart**
+ * to repeat the same delivery pattern.
  */
 export const StreamingMath: ReactStory = {
   args: {
@@ -71,7 +69,7 @@ export const StreamingMath: ReactStory = {
   },
   parameters: {
     a11y: { test: 'error' },
-    controls: { include: ['content'] },
+    controls: { include: ['content', 'math'] },
   },
   render: (args) => (
     <WithScheme>
@@ -88,4 +86,17 @@ export const StreamingMath: ReactStory = {
       )}
     </WithScheme>
   ),
+};
+
+/** Five complete formulas and a fraction paused mid-stream. Toggle
+ * `math` to compare the same input under ordinary Markdown rules. */
+export const MathAndChemistry: ReactStory = {
+  args: { content: MATH_PREVIEW_DOC, math: true, streaming: true },
+  play: async ({ canvasElement, args }) => {
+    if (args.content !== MATH_PREVIEW_DOC) return;
+    await waitFor(() => {
+      expect(canvasElement.querySelectorAll('.katex-html')).toHaveLength(args.math ? (args.streaming ? 6 : 5) : 0);
+      expect(canvasElement.querySelectorAll('.katex-mathml')).toHaveLength(args.math ? 5 : 0);
+    });
+  },
 };

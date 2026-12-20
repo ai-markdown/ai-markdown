@@ -5,6 +5,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { renderToString } from 'react-dom/server';
+import { defineBehaviors } from './define';
 import AIMarkdown, { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '.';
 import { AIMarkdownDocuments } from './components/AIMarkdownDocuments';
 import { useAIMarkdownBehaviors, useAIMarkdownState, useAIMarkdownTheme } from './context';
@@ -26,7 +27,35 @@ function captureBehaviors(props: Partial<Parameters<typeof AIMarkdown>[0]>) {
 describe('flat props — precedence through <AIMarkdown>', () => {
   test('nothing passed → shipped defaults', () => {
     const behaviors = captureBehaviors({});
-    expect(behaviors).toEqual({ blockMemo: true, incrementalParse: true, preserveOrphanReferences: true });
+    expect(behaviors).toEqual({ math: true, blockMemo: true, incrementalParse: true, preserveOrphanReferences: true });
+  });
+
+  test.each([true, false])('math controls the entire SSR chain with blockMemo=%s', (blockMemo) => {
+    const plain = defineBehaviors({ math: false, blockMemo });
+    expect(captureBehaviors(plain).math).toBe(false);
+    expect(captureBehaviors({ math: null as never }).math).toBe(true);
+    const seen: string[] = [];
+    const content = '# Title\n\n$x_i$\n\n```math\nx^2\n```\n\n$$\nx+1';
+    const html = renderToString(
+      <AIMarkdown
+        content={'\uFEFF' + content}
+        {...plain}
+        streaming
+        contentPreprocessors={[
+          (source) => {
+            seen.push(source);
+            return source;
+          },
+        ]}
+      />
+    );
+    expect(seen).toEqual([content]);
+    expect(html).toContain('<h1>Title</h1>');
+    expect(html).toContain('$x_i$');
+    expect(html).toContain('language-math');
+    expect(html).toContain('x+1');
+    expect(html).not.toContain('katex');
+    expect(renderToString(<AIMarkdown {...plain} content="$x_i$" math enginePlugins={[]} />)).toContain('katex');
   });
 
   test('explicit flat props win', () => {

@@ -439,6 +439,7 @@ function renderNew(md: string, config: PluginConfig, blockMemo = true, increment
         blockMemo={blockMemo}
         incrementalParse={incrementalParse}
         preserveOrphanReferences={true}
+        math={true}
         enginePlugins={enginePlugins}
       />
     </AIMarkdownProvider>

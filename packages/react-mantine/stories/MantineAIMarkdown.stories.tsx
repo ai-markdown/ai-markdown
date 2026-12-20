@@ -3,7 +3,7 @@ import MantineAIMarkdown from '../src/index';
 import 'katex/dist/katex.min.css';
 import { baseMantineMeta, type MantineMeta, type MantineStory } from './_shared/meta';
 import { expect, waitFor } from 'storybook/test';
-import { CJK_EMPHASIS_REGRESSION, GFM_BASICS } from '@ai-markdown/storybook-kit/common/fixtures';
+import { CJK_EMPHASIS_REGRESSION, GFM_BASICS, MATH_PREVIEW_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
 
 /**
  * The Mantine wrapper with common rendering controls, including
@@ -51,5 +51,18 @@ export const CJKRenderErrorFix: MantineStory = {
     // other `**` must have become emphasis (the regression shows up as
     // literal `**` runs next to CJK punctuation).
     expect((canvasElement.textContent?.match(/\*\*/g) ?? []).length).toBe(1);
+  },
+};
+
+/** Five complete formulas and a fraction paused mid-stream. Toggle
+ * `math` to compare the same input under ordinary Markdown rules. */
+export const MathAndChemistry: MantineStory = {
+  args: { content: MATH_PREVIEW_DOC, math: true, streaming: true },
+  play: async ({ canvasElement, args }) => {
+    if (args.content !== MATH_PREVIEW_DOC) return;
+    await waitFor(() => {
+      expect(canvasElement.querySelectorAll('.katex-html')).toHaveLength(args.math ? (args.streaming ? 6 : 5) : 0);
+      expect(canvasElement.querySelectorAll('.katex-mathml')).toHaveLength(args.math ? 5 : 0);
+    });
   },
 };

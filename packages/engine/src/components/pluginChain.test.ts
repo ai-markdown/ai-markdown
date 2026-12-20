@@ -347,3 +347,67 @@ describe('buildCoreRehypePlugins — image unwrapping runs before KaTeX', () => 
     ]);
   });
 });
+
+describe('optional math grammar', () => {
+  test.each([true, false, undefined])('math=%s with no extra plugins', (math) => {
+    const source = '$$x_i$$\n\n```math\nx_i\n```';
+    const tree = transformStage(
+      parseStage({
+        children: source,
+        remarkPlugins: buildCoreRemarkPlugins([], math),
+        remarkRehypeOptions: buildCoreRemarkRehypeOptions(false),
+        rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, '', { provenance: 'test', math }),
+      })
+    );
+    const mathNodes: string[] = [];
+    visit(tree, 'element', (node) => {
+      const cls = node.properties.className;
+      if (Array.isArray(cls) && cls.includes('katex')) mathNodes.push(node.tagName);
+    });
+    expect(mathNodes).toHaveLength(math === false ? 0 : 2);
+    if (math === false) {
+      expect(tree.children[0]).toMatchObject({ tagName: 'p', children: [{ type: 'text', value: '$$x_i$$' }] });
+      expect(tree.children.at(-1)).toMatchObject({ tagName: 'pre', children: [{ tagName: 'code' }] });
+    }
+  });
+});
+
+describe('buildCoreRemarkPlugins — per-call math configuration', () => {
+  const inlineTypes = (chain: ReturnType<typeof buildCoreRemarkPlugins>, source: string) => {
+    const root = unified().use(remarkParse).use(chain).parse(source);
+    return (root.children[0] as { children: { type: string }[] }).children.map((node) => node.type);
+  };
+  const mathEntry = (chain: ReturnType<typeof buildCoreRemarkPlugins>) =>
+    chain.find((entry) => Array.isArray(entry) && entry[1]?.singleDollarTextMath === false) as [
+      (...args: never[]) => unknown,
+      { singleDollarTextMath: boolean },
+    ];
+
+  test('reconfiguring one chain through unified leaves later chains untouched', () => {
+    const first = buildCoreRemarkPlugins([]);
+    const [math] = mathEntry(first);
+    const custom = unified()
+      .use(remarkParse)
+      .use(first)
+      .use(math as never, { singleDollarTextMath: true });
+    expect(custom.parse('Example $x$.').children[0]).toMatchObject({
+      children: [{ type: 'text' }, { type: 'inlineMath' }, { type: 'text' }],
+    });
+
+    const later = buildCoreRemarkPlugins([]);
+    expect(mathEntry(later)[1]).toEqual({ singleDollarTextMath: false });
+    expect(mathEntry(later)).not.toBe(mathEntry(first));
+    expect(inlineTypes(later, 'Items cost $5 and $8 today.')).toEqual(['text']);
+    expect(inlineTypes(buildCoreRemarkPlugins(defaultEnginePlugins, true), 'Items cost $5 and $8 today.')).toEqual([
+      'text',
+    ]);
+  });
+
+  test('a unary map callback keeps math on for every profile; only explicit false drops it', () => {
+    const profiles: (readonly AIMarkdownEnginePlugin[])[] = [[], defaultEnginePlugins];
+    for (const chain of profiles.map(buildCoreRemarkPlugins)) {
+      expect(inlineTypes(chain, 'Formula $$x^2$$.')).toContain('inlineMath');
+    }
+    expect(inlineTypes(buildCoreRemarkPlugins([], false), 'Formula $$x^2$$.')).toEqual(['text']);
+  });
+});

@@ -25,7 +25,7 @@
 状态分组通道受两大约束规范制约：
 
 - **频次契约（Frequency contract）**：状态分组必须属于消息生命周期频次（流开始/结束、取消终止、工具调用发起/结束时触发翻转）。高频的帧级数据（如逐 Token 进度等）必须改走元数据的稳定容器订阅模式。
-- **内置 prop 锁（Built-in prop locks）**：外层的 Provider 不能篡改库内置的核心字段（state 中的 `streaming`；behaviors 中的 `blockMemo` / `incrementalParse` / `preserveOrphanReferences`）。三重物理锁强力保障该规则：Provider 的 `value` 类型将内置键标记为 `never`（触发 TS 编译报错）；React 适配器最内层的解构展开无条件覆盖外层同名键（依赖对象的展开顺序）；开发构建中若检测到外层携带内置键会抛出控制台警告。
+- **内置 prop 锁（Built-in prop locks）**：外层的 Provider 不能篡改库内置的核心字段（state 中的 `streaming`；behaviors 中的 `math` / `blockMemo` / `incrementalParse` / `preserveOrphanReferences`）。三重物理锁强力保障该规则：Provider 的 `value` 类型将内置键标记为 `never`（触发 TS 编译报错）；React 适配器最内层的解构展开无条件覆盖外层同名键（依赖对象的展开顺序）；开发构建中若检测到外层携带内置键会抛出控制台警告。
 
 封闭的 `enginePlugins` 集合是深思熟虑的架构边界：增量解析引擎的边界扫描器必须事先获知所有语法的结构特征，开放任意插件注入会直接彻底击溃其等价性验证记录。封装层负责编排挑选；底层 engine 负责定义经过严密验证的流水线，React 适配器则提供其封闭受控的插件目录。第三方在**内容层**的扩展依然通过 `contentPreprocessors` + `customComponents` 保持完全开放。
 
@@ -448,7 +448,7 @@ export type { YourBehaviorProps } from './define';
 // packages/your-integration/package.json
 {
   "peerDependencies": {
-    "@ai-markdown/react": "^3.12.0",
+    "@ai-markdown/react": "^3.13.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "your-design-system": "^1.0.0",

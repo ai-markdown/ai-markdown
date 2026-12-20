@@ -41,9 +41,9 @@ describe('preprocessLaTeX', () => {
     expect(preprocessLaTeX(content)).toBe(expected);
   });
 
-  test('escapes mhchem commands', () => {
+  test('passes mhchem commands to KaTeX without inserting a TeX line break', () => {
     const content = '$\\ce{H2O}$ and $\\pu{123 J}$';
-    const expected = '$$\\\\ce{H2O}$$ and $$\\\\pu{123 J}$$';
+    const expected = '$$\\ce{H2O}$$ and $$\\pu{123 J}$$';
     expect(preprocessLaTeX(content)).toBe(expected);
   });
 
@@ -55,7 +55,7 @@ Brackets \\[z^2\\]
 `;
     const expected = `
 LaTeX inline $$x^2$$ and block $$y^2$$
-Chemical $$\\\\ce{H2O}$$
+Chemical $$\\ce{H2O}$$
 Brackets $$z^2$$
 `;
     expect(preprocessLaTeX(content)).toBe(expected);
@@ -160,7 +160,7 @@ Valid brackets \\[z^2\\]`;
     const expected = `Valid double $$y^2$$
 Currency \\$100 and \\$200
 Single dollar math $$x^2 + y^2$$
-Chemical $$\\\\ce{H2O}$$
+Chemical $$\\ce{H2O}$$
 Valid brackets $$z^2$$`;
     expect(preprocessLaTeX(content)).toBe(expected);
   });
@@ -1993,6 +1993,354 @@ describe('preprocessLaTeX — currency after a number or a currency code', () =>
     // …and math around them still does.
     expect(pipeline('$x = 5$ costs 5$ and $A$').math).toEqual(['x = 5', 'A']);
     expect(pipeline('$$E = mc^2$$ and US$ 3').math).toEqual(['E = mc^2']);
+  });
+});
+
+describe('preprocessLaTeX — currency after a number and a no-break space', () => {
+  // French writes `10,50 $` with U+00A0 or U+202F before the sign. Neither
+  // was read by the trailing rule, so two such signs, or one and the opener
+  // of a formula, paired around the prose between them.
+  const spaces = [
+    ['U+00A0', '\u00a0'],
+    ['U+202F', '\u202f'],
+  ] as const;
+  const cases = spaces.flatMap(([name, s]) =>
+    (
+      [
+        ['Le prix est de 10,50~$ et le taux est $r=0{,}05$.', 'Le prix est de 10,50~\\$ et le taux est $$r=0{,}05$$.'],
+        ['4~$ für \\(2x\\)', '4~\\$ für $$2x$$'],
+        ['4~$ pour \\[2x\\] puis 3~$ et \\(4x\\)', '4~\\$ pour $$2x$$ puis 3~\\$ et $$4x$$'],
+        ['4~$ pour \\(2x\\) puis $a=4$.', '4~\\$ pour $$2x$$ puis $$a=4$$.'],
+        ['10,50~$ plus 2~$ de frais de port.', '10,50~\\$ plus 2~\\$ de frais de port.'],
+        ['Le prix est de 10,50~$. Le taux est $r$.', 'Le prix est de 10,50~\\$. Le taux est $$r$$.'],
+        ['10,50~$, puis $r$.', '10,50~\\$, puis $$r$$.'],
+        ['(10,50~$) et $r$', '(10,50~\\$) et $$r$$'],
+        ['10,50~$ à l’unité et $r$.', '10,50~\\$ à l’unité et $$r$$.'],
+        ['10,50~$ a\u0300 l’unité et $r$.', '10,50~\\$ a\u0300 l’unité et $$r$$.'],
+        ['10,50~$ également, soit $r$.', '10,50~\\$ également, soit $$r$$.'],
+        ['10,50~$ y la tasa es $r$.', '10,50~\\$ y la tasa es $$r$$.'],
+        ['10,50~$ et le taux est [ici](/doc) : $r$.', '10,50~\\$ et le taux est [ici](/doc) : $$r$$.'],
+        ['10,50~$ (voir [ici](/doc?a=1_b)) et $x_i$.', '10,50~\\$ (voir [ici](/doc?a=1_b)) et $$x_i$$.'],
+        ['1~000,50~$ et $r$.', '1~000,50~\\$ et $$r$$.'],
+        ['Total 10~$', 'Total 10~\\$'],
+        ['Total 10~$\net $r$', 'Total 10~\\$\net $$r$$'],
+        ['5~$ ou $8.29 \\times 4$ en tout', '5~\\$ ou $$8.29 \\times 4$$ en tout'],
+        ['5~$ et 3 \\$ de plus, soit $x_i$', '5~\\$ et 3 \\$ de plus, soit $$x_i$$'],
+        // An operator set off from what follows it starts no formula.
+        ['5~$ + 2~$ de port', '5~\\$ + 2~\\$ de port'],
+        // A space, and a word that starts with a letter outside ASCII.
+        ['10,50 $ été comme hiver et $r$.', '10,50 \\$ été comme hiver et $$r$$.'],
+        ['10,50 $ à l’unité et $r$.', '10,50 \\$ à l’unité et $$r$$.'],
+        ['价格 10 $ 以及 $r$。', '价格 10 \\$ 以及 $$r$$。'],
+      ] as const
+    ).map(([content, expected]) => [name, content.replaceAll('~', s), expected.replaceAll('~', s)] as const)
+  );
+  test.each(cases)('%s: escapes the sign in %j', (_, content, expected) => {
+    expect(preprocessLaTeX(content)).toBe(expected);
+  });
+
+  // A dollar after a number and such a space is still a delimiter wherever
+  // the text it opens may be a formula, or where it closes one.
+  const kept = spaces.flatMap(([name, s]) =>
+    (
+      [
+        ['Exercice 2~$ xy $ puis \\[2x', 'Exercice 2~$$ xy $$ puis \\[2x'],
+        ['Exercice 2~$ xy $ puis \\(2x\\)', 'Exercice 2~$$ xy $$ puis $$2x$$'],
+        ['Exercice 2~$ xy \\times z $ puis \\(2x\\)', 'Exercice 2~$$ xy \\times z $$ puis $$2x$$'],
+        ['Exercice 2~$ x_i=5 $ et $a=4$.', 'Exercice 2~$$ x_i=5 $$ et $$a=4$$.'],
+        ['La mesure 10,50~$ x_i=5 $ et $a=4$.', 'La mesure 10,50~$$ x_i=5 $$ et $$a=4$$.'],
+        ['Exercice 2~$x_i=5$ et $a=4$.', 'Exercice 2~$$x_i=5$$ et $$a=4$$.'],
+        ['On a $x = 2~$ et $a=4$.', 'On a $$x = 2~$$ et $$a=4$$.'],
+        ['Exercice 2~$ x $ et $ y $.', 'Exercice 2~$$ x $$ et $$ y $$.'],
+        ['Exercice 2~$ \\alpha $ et $b$.', 'Exercice 2~$$ \\alpha $$ et $$b$$.'],
+        ['Exercice 2~$ a + b $ et $c$.', 'Exercice 2~$$ a + b $$ et $$c$$.'],
+        ['Exercice 2~$ ab = c $ et $d$.', 'Exercice 2~$$ ab = c $$ et $$d$$.'],
+        ['Exercice 2~$\\alpha$ et 3~$$x$$', 'Exercice 2~$$\\alpha$$ et 3~$$x$$'],
+        // A Greek letter is a variable, and a point before a digit a decimal.
+        ['Exercice 2~$ α $ et $b$.', 'Exercice 2~$$ α $$ et $$b$$.'],
+        ['Exercice 2 $ α $ et $b$.', 'Exercice 2 $$ α $$ et $$b$$.'],
+        ['Facteur 2~$.5$ et $b$.', 'Facteur 2~$$.5$$ et $$b$$.'],
+        ['Facteur 2~$,5$ et $b$.', 'Facteur 2~$$,5$$ et $$b$$.'],
+        ['Exercice 2 $ é = 3 $ et $b$.', 'Exercice 2 $$ é = 3 $$ et $$b$$.'],
+        // No evidence either way: as before.
+        ['5~$ a b et $y_i$', '5~$$ a b et $$y_i$'],
+      ] as const
+    ).map(([content, expected]) => [name, content.replaceAll('~', s), expected.replaceAll('~', s)] as const)
+  );
+  test.each(kept)('%s: keeps the delimiters of %j', (_, content, expected) => {
+    expect(preprocessLaTeX(content)).toBe(expected);
+  });
+
+  test.each([
+    ['Exercice 2 $ x_i=5 $ et $a=4$.', 'Exercice 2 $$ x_i=5 $$ et $$a=4$$.'],
+    ['Soit 2 $ x + 1 $ et $a=4$.', 'Soit 2 $$ x + 1 $$ et $$a=4$$.'],
+    ['Exercice 2 $ x_i=5 ', 'Exercice 2 \\$ x_i=5 '],
+    ['5 $ a b et $y_i$', '5 \\$ a b et $$y_i$$'],
+    ['5 $ US = 8 $ CA', '5 \\$ US = 8 \\$ CA'],
+    ['5 $ US = $8 CA', '5 \\$ US = \\$8 CA'],
+  ])('requires a clear formula to override a plain-space price in %j', (content, expected) => {
+    expect(preprocessLaTeX(content)).toBe(expected);
+  });
+
+  // The space, the euro and the escaped sign read as they did.
+  test.each([
+    ['Le prix est de 10,50 $ et le taux est $r=0{,}05$.', 'Le prix est de 10,50 \\$ et le taux est $$r=0{,}05$$.'],
+    [
+      'Le prix est de 10,50\u00a0€ et le taux est $r=0{,}05$.',
+      'Le prix est de 10,50\u00a0€ et le taux est $$r=0{,}05$$.',
+    ],
+    [
+      'Le prix est de 10,50\u00a0\\$ et le taux est $r=0{,}05$.',
+      'Le prix est de 10,50\u00a0\\$ et le taux est $$r=0{,}05$$.',
+    ],
+    ['x\u00a0$ et $y$', 'x\u00a0$$ et $$y$'],
+  ])('leaves %j as it was', (content, expected) => {
+    expect(preprocessLaTeX(content)).toBe(expected);
+  });
+
+  // Written by hand: ¤ is a dollar that is currency, «tex» a formula between
+  // two dollars, ~ the space before a trailing sign. The source has a `$` for
+  // each; the expected text has `\$` for ¤ and `$$tex$$` for «tex».
+  const written = (dsl: string, s: string) => {
+    const text = dsl.replaceAll('~', s);
+    return [
+      text.replaceAll('¤', '$').replace(/«([^»]*)»/g, '$$$1$$'),
+      text.replaceAll('¤', '\\$').replace(/«([^»]*)»/g, '$$$$$1$$$$'),
+    ] as const;
+  };
+  const three = [...spaces, ['U+0020', ' ']] as const;
+  const rows = (list: readonly (readonly [string, string])[], dsls: readonly string[]) =>
+    list.flatMap(([name, s]) => dsls.map((dsl) => [name, ...written(dsl, s)] as const));
+
+  // A pair set off by spaces after a number is a formula when its second
+  // dollar closes: a space, punctuation or the end of the line follows it.
+  // One word, an operator between operands or TeX: none of it is an amount
+  // and the prose after it.
+  const tail = ' puis [vérifiez](/doc) «a=4».';
+  const loose = rows(spaces, [
+    ...[
+      'xy - z',
+      'AB / CD',
+      'xy + z',
+      'xy − z',
+      'xy × z',
+      'xy ÷ z',
+      'AB · CD',
+      'xy: z',
+      'AB = CD',
+      'sin(x)',
+      'AB',
+      'xy',
+    ].map((tex) => 'Exercice 2~« ' + tex + ' »' + tail),
+    ...[
+      'dx',
+      'AB - CD',
+      '(x + 3) / y',
+      'xy(z - 1)',
+      'P(A)',
+      'xy - 1',
+      'AB/CD',
+      'AB-CD',
+      'x y',
+      '-x',
+      'f(x) dx',
+      '2x',
+      'dx dy',
+    ].map((tex) => 'Exercice 2~« ' + tex + ' »' + tail),
+    ...[
+      'Ejercicio 2',
+      'Aufgabe 2',
+      'Exercitium 2',
+      'Exercise 2',
+      '练习 2',
+      '練習 2',
+      '演習 2',
+      '연습 2',
+      'Capitulum secu\u0304ndum 2',
+    ].map((heading) => heading + '~« xy - z »' + tail),
+    'Soit 2~« xy » et «a=4».',
+    'On note 2~« ab ».',
+    'Exercice 2~« xy - z »',
+    'Exercice 2~« xy - z ».',
+    'Exercice 2~« xy » et « ab ».',
+    'Exercice 2~« xy » et « x ».',
+    'Exercice 2~« xy » + « ab » = « c ».',
+    'Exercice 2~« AB » 3 fois.',
+    'Exercice 2~« AB » 3',
+    '- Exercice 2~« xy - z »\n- Exercice 3~« AB »\n',
+    // Each pair is read on its own: a formula, then an amount, and the reverse.
+    'Exercice 2~« xy - z » coûte 3~¤.',
+    'Le prix est de 10~¤ pour le calcul « x + y ».',
+  ]);
+  test.each(loose)('%s: a pair set off by spaces is a formula in %j', (_, content, expected) => {
+    expect(preprocessLaTeX(content)).toBe(expected);
+  });
+
+  // The same amounts with a plain space before the sign.
+  const amounts = rows(three, [
+    'Le prix est de 10,50~¤. Le taux est «r».',
+    'Prix : 10~¤, 20~¤ ou 30~¤.',
+    'Prix unitaire : 8,29~¤ ; pour «n = 4», le total est de 33,16~¤.',
+    'Le prix est de 10,50~¤ : «x_i=5».',
+    'Le prix est de 10~¤ ! Le taux est «r».',
+    'Le prix est de 10,50~¤ — soit «r».',
+    'Le forfait est de 10~¤ / mois et «r».',
+    'Le prix est de 10~¤ + 2~¤ de livraison. Le total est «C=12».',
+    'Le prix est de 10~¤ (TTC) et «r».',
+    // Marks of emphasis around the amount or after it.
+    'Le prix est de **10,50~¤**, et le taux est «r».',
+    'Le prix est de 10,50~¤, *hors taxes*, et le taux est «r».',
+    'Le prix est de 10,50~¤ **TTC** et «r».',
+    'Le prix est de 10,50~¤ *fixe* et «r».',
+    'Le prix est de 10~¤ hors **taxes**. Le taux est [ici](/doc) : «r».',
+    // An elision, a compound, a word before a number or a clause.
+    "Le prix est de 10,50~¤ l'unité et le taux est «r».",
+    'Le prix est de 10,50~¤ l’unité, c’est «r».',
+    'Les frais sont de 5~¤ d’envoi et «r».',
+    'Le prix est de 10~¤ peut-être, voir «r».',
+    'Le tarif est de 10~¤ aller-retour : «r».',
+    'Le prix est de 10~¤ hors **taxes** «r».',
+    'Le prix est de 10~¤ hors *taxes* et «r».',
+    // A word in letters outside ASCII, with no other word next to it, and
+    // a space before the punctuation of a clause.
+    'Le prix est de 7~¤ à l’unité : 5~¤ en tout.',
+    'Le prix est de 10~¤ pour ; 12~¤ en tout.',
+    'Le prix est de 10~¤ environ，12~¤ au plus.',
+    // The dollar after one word opens a formula set off by spaces: an
+    // amount, then that formula.
+    'Le prix est de 10~¤ et « x + y ».',
+    'Le prix est de 10~¤ ou « x » au choix.',
+    'Le prix est de 10~¤ soit « x_i=5 » environ.',
+    'Total : 10,50~¤ (TTC). On a « x_i=5 ».',
+    // …or touches its first letters.
+    'Le prix est de 10~¤ et «xy» au choix.',
+    // A word in brackets ends a clause.
+    'Total : 10,50~¤ (TTC), 12~¤ (HT).',
+    // Two words in a row, and nothing else to read them by.
+    'Le prix est de 10~¤ tout compris — 12~¤ net.',
+    'Le prix est de 10~¤ environ, 20~¤ au plus.',
+    'Le prix est de 10~¤ à 20~¤.',
+    'Les tarifs vont de 10~¤ à 20~¤ par mois.',
+    'Frais de port : 5~¤ en plus des 10~¤ du livre.',
+    'Le prix est de 10~¤ plus 2~¤ de livraison.',
+    'Le livre coûte 10~¤ US et le stylo 2~¤ US.',
+    'Entre 10~¤ et 20~¤, on paie «p \\le 20».',
+    // The cells of a table: the bar that ends a cell starts no formula.
+    '| Livre | 10,50~¤ | 12,07~¤ |',
+    '| Livre | 10,50~¤ | «p=12» |',
+    '| Livre | **10,50~¤** | «r» |',
+    '| Livre | 10,50~¤ | 12,07~¤ |\n| Cahier | 7~¤ | 8~¤ |',
+  ]);
+  test.each(amounts)('%s: the sign is an amount in %j', (_, content, expected) => {
+    expect(preprocessLaTeX(content)).toBe(expected);
+  });
+  test.each(three)('%s: the sign is an amount before a closing quotation mark', (_, s) => {
+    expect(preprocessLaTeX('Il dit \u00ab\u00a010,50' + s + '$\u00a0\u00bb et pose $r$.')).toBe(
+      'Il dit \u00ab\u00a010,50' + s + '\\$\u00a0\u00bb et pose $$r$$.'
+    );
+  });
+
+  // A formula that starts with a number keeps its opener when a trailing
+  // amount stands after its closer: that sign is no delimiter for the
+  // opener's count. With or without a space before the sign.
+  const leading = [
+    ...rows(three, [
+      'Pour «5 + x» articles, le prix est de 10~¤.',
+      'Le calcul est «8.29 \\times 4» et le total est de 33,16~¤.',
+      'Avec «100\\%» de remise, le prix est 0~¤.',
+      'Pour «3 \\times 5» euros ou 15~¤, c’est pareil.',
+      '| Livre | «5 + x» | 12,07~¤ |',
+      'Chaque billet coûte 8,29~¤. Pour quatre billets, on calcule «8.29 \\times 4».',
+      'Le prix est de 10~¤ pour «5 + x» articles.',
+      // The count was odd, and is: a sign that closes is a delimiter.
+      'On a «2 = 2~» et «a=4».',
+      'On a «x = 2~» et «a=4».',
+      '| Livre | «x = 2~» | «a=4» |',
+      'Si «x = 10» et «y = 5», le coût est 15~¤.',
+      // A relation before a space and the closer, then an amount.
+      'On a «2 = 2~» puis le prix est de 10~¤.',
+      'On a «2 = 2~», et le total est de 33,16~¤ ; on pose «r».',
+    ]),
+    ...rows(
+      [['no space', '']],
+      [
+        'Le calcul est «8.29 \\times 4» et le total est de 33,16~¤.',
+        'We compute «8.29 \\times 4» and the total is 33.16~¤.',
+        'Pour «5 + x» articles, le prix est de 10~¤.',
+        // No formula on its own evidence: the amounts stay amounts.
+        'Entre ¤5 et 10¤ on paie 15¤.',
+        'From ¤5 to 10¤ you pay 15¤.',
+        'Costs ¤5 or «x = 10» whatever',
+        'Was ¤5, now 3¤ or 2¤.',
+        // A sum before a space and a sign may be a price and its surcharge.
+        '¤5 + 2 ¤ de frais et 10 ¤ en tout',
+        // The dollar after the text touches an operand or another dollar:
+        // it closes nothing, and the line reads as it did.
+        'Pour ¤5 + x$$y$$ et 10¤ ou 12¤.',
+        'Paid ¤5 + x«y and 10» in all.',
+      ]
+    ),
+  ];
+  test.each(leading)('%s: the opener of a formula before a trailing amount in %j', (_, content, expected) => {
+    expect(preprocessLaTeX(content)).toBe(expected);
+  });
+
+  test('the incremental entry point agrees at every prefix', () => {
+    const doc = [...cases, ...kept].map(([, content]) => content).join('\n\n') + '\n';
+    for (const freezeThreshold of [0, undefined]) {
+      const incremental = createIncrementalLatexPreprocessor({ freezeThreshold, backoff: false });
+      for (let i = 1; i <= doc.length; i++) {
+        const prefix = doc.slice(0, i);
+        expect(incremental(prefix)).toBe(preprocessLaTeX(prefix));
+      }
+    }
+  });
+
+  // The same for the pairs, amounts and openers above, a dozen paragraphs to
+  // a document.
+  const documents: string[] = [];
+  const paragraphs = [...loose, ...amounts, ...leading].map(([, content]) => content);
+  for (let i = 0; i < paragraphs.length; i += 12) documents.push(paragraphs.slice(i, i + 12).join('\n\n') + '\n');
+  test.each(documents.map((doc, n) => [n, doc] as const))(
+    'the incremental entry point agrees at every prefix of document %i',
+    (_, doc) => {
+      for (const freezeThreshold of [0, undefined]) {
+        const incremental = createIncrementalLatexPreprocessor({ freezeThreshold, backoff: false });
+        for (let i = 1; i <= doc.length; i++) {
+          const prefix = doc.slice(0, i);
+          expect(incremental(prefix)).toBe(preprocessLaTeX(prefix));
+        }
+      }
+    }
+  );
+
+  test('many signs on one long line cost a linear scan', () => {
+    const line = ('Le prix est de 10,50\u00a0$ et ' + 'x'.repeat(40) + ' ').repeat(4000);
+    const started = performance.now();
+    const out = preprocessLaTeX(line + '$r=1$');
+    expect(out.split('\\$').length - 1).toBe(4000);
+    expect(out.endsWith('$$r=1$$')).toBe(true);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  test.each(['*', '_'])('scans one long run of %s marks in linear time', (mark) => {
+    const line = (n: number) => '10\u00a0$ hors ' + mark.repeat(n) + 'taxes.';
+    expectLinearGrowth('run of ' + mark, line(1024), line(4096), preprocessLaTeX);
+  });
+
+  test('pairs, amounts and openers on one long line cost a linear scan', () => {
+    // Each sign reads to the next one only, and an opener that starts with a
+    // number counts its line once, to the next such opener.
+    const unit = 'Exercice 2\u00a0$ xy - z $ coûte 3\u00a0$ ; pour $5 + x$ articles, 10,50\u202f$ **TTC** et 7 $. ';
+    const line = unit.repeat(3000);
+    const started = performance.now();
+    const out = preprocessLaTeX(line + '$r=1$');
+    expect(out.split('\\$').length - 1).toBe(9000);
+    expect(out.split('$$ xy - z $$').length - 1).toBe(3000);
+    expect(out.split('$$5 + x$$').length - 1).toBe(3000);
+    expect(out.endsWith('$$r=1$$')).toBe(true);
+    expect(performance.now() - started).toBeLessThan(2000);
+    expectLinearGrowth('spaced signs', unit.repeat(1000), unit.repeat(4000), preprocessLaTeX);
   });
 });
 

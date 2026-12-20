@@ -50,6 +50,7 @@ interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdownMetad
     blockMemo?: boolean | undefined;
     incrementalParse?: IncrementalParseMode$1 | undefined;
     preserveOrphanReferences?: boolean | undefined;
+    math?: boolean | undefined;
     enginePlugins?: readonly AIMarkdownEnginePlugin$1[] | undefined;
     contentPreprocessors?: AIMDContentPreprocessor$1[] | undefined;
     sanitizeSchema?: SanitizeSchema$1 | undefined;
@@ -72,6 +73,7 @@ interface AIMarkdownDocumentInfo {
 }
 export declare function useAIMarkdownDocument(): AIMarkdownDocumentInfo;
 interface AIMarkdownBehaviorsCore {
+    readonly math: boolean;
     readonly blockMemo: boolean;
     readonly incrementalParse: IncrementalParseMode$1;
     readonly preserveOrphanReferences: boolean;
@@ -84,6 +86,7 @@ type AIMarkdownStateGroups = {
 type AIMarkdownBehaviorGroups = {
     [group: string]: object;
 } & {
+    math?: never;
     blockMemo?: never;
     incrementalParse?: never;
     preserveOrphanReferences?: never;
@@ -112,7 +115,7 @@ interface AIMarkdownAggregate<TMetadata extends AIMarkdownMetadata = AIMarkdownM
 }
 export declare function useAIMarkdown<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata>(): AIMarkdownAggregate<TMetadata>;
 type AIMarkdownThemeProps = Pick<AIMarkdownProps, 'fontSize' | 'variant' | 'colorScheme' | 'Typography' | 'ExtraStyles'>;
-type AIMarkdownBehaviorProps = Pick<AIMarkdownProps, 'blockMemo' | 'incrementalParse' | 'preserveOrphanReferences'>;
+type AIMarkdownBehaviorProps = Pick<AIMarkdownProps, 'math' | 'blockMemo' | 'incrementalParse' | 'preserveOrphanReferences'>;
 type AIMarkdownPipelineProps = Pick<AIMarkdownProps, 'contentPreprocessors' | 'accessibilityLabels' | 'urlTransform' | 'sanitizeSchema' | 'customComponents' | 'enginePlugins'>;
 export declare function defineTheme(values: AIMarkdownThemeProps): Readonly<AIMarkdownThemeProps>;
 export declare function defineBehaviors(values: AIMarkdownBehaviorProps): Readonly<AIMarkdownBehaviorProps>;

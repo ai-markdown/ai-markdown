@@ -69,7 +69,7 @@ Mantine builds on the React adapter, which stays a peer. It depends directly on 
 {
   "react": "^19.0.0",
   "react-dom": "^19.0.0",
-  "@ai-markdown/react": "3.12.0",
+  "@ai-markdown/react": "3.13.0",
   "@mantine/core": "^9.0.0",
   "@mantine/code-highlight": "^9.0.0",
   "highlight.js": "^11.11.2",
@@ -131,6 +131,8 @@ function StreamingChat({ content, isStreaming }: { content: string; isStreaming:
 ## Props API Reference
 
 ### `MantineAIMarkdownProps<TMetadata>`
+
+Mantine inherits `math` (default `true`). Use `defineMantineBehaviors({ math: false })` to turn off [math, chemistry and streaming previews](../guides/markdown-features.md#math-and-incomplete-input) together.
 
 `MantineAIMarkdownProps<TMetadata>` extends `AIMarkdownProps<TMetadata>` -- every React adapter prop (`enginePlugins`, `blockMemo`, `incrementalParse`, `preserveOrphanReferences`, `streamingCursor`, …) is supported, plus the Mantine-specific `codeBlock` prop. The table below lists the props with a Mantine-specific default override or addition (props not listed here inherit React adapter defaults unchanged — see the [React props reference](../guides/api/react-props.md)).
 

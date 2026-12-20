@@ -4,7 +4,12 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { checkPackedAdapterTypes, checkPackedEngineMath, checkPackedIndependent } from './check-packed-isolated.mjs';
+import {
+  checkPackedAdapterTypes,
+  checkPackedEngineMath,
+  checkPackedIndependent,
+  checkPackedMathAdapters,
+} from './check-packed-isolated.mjs';
 import { INDEPENDENT, RELEASE_TAG_PATTERN, TRAIN, releaseDirectories } from './release-packages.mjs';
 
 // Install actual tarballs outside the workspace. No source aliases or symlinks
@@ -110,9 +115,9 @@ if (standalone || !defaultInstall) {
 if (standalone) process.exit(0);
 // Older published adapters have no Vue plugin subpath or configuration factories.
 const checkAdapterContract = !releaseTag || Boolean(manifestFor('vue').exports['./plugins']);
-// Only trains using the host renderer have this contract. Keep the browser
-// fixture's optional Mermaid dependency out of the isolated Node check.
-if (hostKatex && !browser) await checkPackedEngineMath(dependencies);
+// Older tagged trains load only the host renderer and have no catalog export.
+const chemistry = !releaseTag || Boolean(manifestFor('engine').exports['./plugins']);
+if (hostKatex && !browser) await checkPackedEngineMath(dependencies, chemistry);
 Object.assign(dependencies, {
   vue: '^3.5.0',
   '@vue/server-renderer': '^3.5.0',
@@ -168,6 +173,7 @@ for (const dir of packages) {
   }
   assert.equal(installed.version, manifestFor(dir).version, `${dir}: installed version differs from release`);
 }
+if (chemistry) await checkPackedMathAdapters(dependencies, out, browser, !releaseTag);
 // Releases up to 3.7.0 shipped stylesheets inside the adapter packages. From
 // 3.8.0 every stylesheet comes from @ai-markdown/styles, and the adapters keep
 // only what is their own.
@@ -237,7 +243,7 @@ if (${hostKatex}) {
   }
 }
 assert(!('DEFAULT_PAYLOAD' in engine));
-for (const name of ['@ai-markdown/remark-mark-highlight', '@ai-markdown/code-language-detector', '@ai-markdown/core', '@ai-markdown/engine', '@ai-markdown/react', '@ai-markdown/react/plugins', '@ai-markdown/react-mantine', '@ai-markdown/vue']) {
+for (const name of ['@ai-markdown/remark-mark-highlight', '@ai-markdown/code-language-detector', '@ai-markdown/core', '@ai-markdown/engine', '@ai-markdown/react', '@ai-markdown/react/plugins', '@ai-markdown/react-mantine', '@ai-markdown/vue', ...${JSON.stringify(chemistry ? ['@ai-markdown/engine/plugins', '@ai-markdown/vue/plugins'] : [])}]) {
   assert(require(name));
   assert(await import(name));
 }
@@ -596,7 +602,7 @@ for (const ext of ['mts', 'cts'])
   );
 for (const dir of ['engine', 'core']) {
   const dist = join(out, 'node_modules/@ai-markdown', dir, 'dist');
-  for (const file of readdirSync(dist).filter((name) => /\.d\.(ts|cts)$/.test(name))) {
+  for (const file of readdirSync(dist, { recursive: true }).filter((name) => /\.d\.(ts|cts)$/.test(name))) {
     assert(
       !/RegistryInternal|SmoothCoordinatorInternal|_refcounts|_reactIdMap/.test(readFileSync(join(dist, file), 'utf8')),
       `${dir}/${file}: private type leaked`

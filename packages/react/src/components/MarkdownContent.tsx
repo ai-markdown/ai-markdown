@@ -17,8 +17,8 @@
  *   prior blocks are unchanged skips `toJsxRuntime` + React reconcile for
  *   those blocks.
  *
- * - **Legacy path** (`LegacyRenderer`): the vendored `<Markdown>` is called
- *   directly with no cache. Every render runs the full pipeline; output is
+ * - **Legacy path** (`LegacyRenderer`): the full pipeline runs without
+ *   block caching or incremental parsing. Output is
  *   byte-identical to the block-memo path (locked in by
  *   `byteEquivalence.test.tsx`).
  *
@@ -40,10 +40,10 @@
  * @module components/MarkdownContent
  */
 
-import type { AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';
+import type { AIMarkdownAccessibilityLabels, MathPreviewTail } from '@ai-markdown/engine';
 import { Fragment, memo, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ComponentProps } from 'react';
-import Markdown, { defaultUrlTransform, type Options as MarkdownOptions } from './markdown';
+import { renderHastSubtree, defaultUrlTransform, type Options as MarkdownOptions } from './markdown';
 
 type RemarkPlugins = NonNullable<MarkdownOptions['remarkPlugins']>;
 type RehypePlugins = NonNullable<MarkdownOptions['rehypePlugins']>;
@@ -77,6 +77,7 @@ import { AggregateFootnotesIfLast } from './aggregateFootnotesIfLast';
 import { ChunkSymbolContext } from './chunkSymbolContext';
 import { isGeneratingImage, omitUndefined } from '@ai-markdown/core/components';
 import { GeneratingImage } from './GeneratingImage';
+import { displayPlan, useMathPreview } from './useMathPreview';
 import { useRegistryContribution } from './useRegistryContribution';
 
 /** Server snapshot of the registry-version store. A live registry's
@@ -149,6 +150,8 @@ interface AIMarkdownContentProps {
   // ── Resolved engine values ──
   // Passed field-by-field from `<AIMarkdown>`'s single resolution point.
   /** Renderer dispatch: block-memo path (`true`) vs legacy path (`false`). */
+  math: boolean;
+  mathTail?: MathPreviewTail | undefined;
   blockMemo: boolean;
   /** Incremental (prefix-freeze) parse mode. */
   incrementalParse: IncrementalParseMode;
@@ -160,7 +163,7 @@ interface AIMarkdownContentProps {
 
 interface RendererProps extends Pick<
   AIMarkdownContentProps,
-  'documentIndex' | 'getAnchor' | 'typography' | 'accessibilityLabels'
+  'math' | 'mathTail' | 'documentIndex' | 'getAnchor' | 'typography' | 'accessibilityLabels'
 > {
   content: string;
   usedComponents: AIMarkdownCustomComponents;
@@ -211,6 +214,8 @@ const BlockMemoizedRenderer = memo(
     sanitizeSchema: usedSanitizeSchema,
     incrementalParse,
     preserveOrphanReferences,
+    math,
+    mathTail,
     defListEnabled,
     provenance,
   }: RendererProps) => {
@@ -310,8 +315,8 @@ const BlockMemoizedRenderer = memo(
     // poison it.
     const coordinated = !!registry;
     const defScanner = useMemo(
-      () => (coordinated ? createDefLabelScanner({ math: true, definitionList: defListEnabled }) : null),
-      [coordinated, defListEnabled]
+      () => (coordinated ? createDefLabelScanner({ math, definitionList: defListEnabled }) : null),
+      [coordinated, math, defListEnabled]
     );
     const ownLabels = useMemo(() => defScanner?.scan(content ?? '') ?? EMPTY_DEF_LABELS, [content, defScanner]);
 
@@ -510,30 +515,24 @@ const BlockMemoizedRenderer = memo(
     // because the incremental-parse engine owns both stages: on a splice it
     // reuses the frozen prefix of the previous frame's post-transform trees
     // and runs parse+transform over the tail only.
-    const pipeline = useMemo(
-      () =>
-        pipelineSession.parse({
-          content: content ?? '',
-          targetPhantoms,
-          remarkPlugins,
-          rehypePlugins,
-          remarkRehypeOptions,
-          handlers,
-          preserveForBodyHarvest,
-          documentId,
-          provenance,
-          incrementalParse: typeof window !== 'undefined' ? incrementalParse : false,
-          defListEnabled,
-          // The chain comes from buildCoreRemarkPlugins, which always
-          // includes remark-gfm and remark-math, so the scanner may release
-          // proven task boxes from the reference taint, including boxes
-          // whose paragraph a `$$` opener closed.
-          gfmTaskListItems: true,
-          mathFlow: true,
-          measure: measureHere,
-        }),
+    const frame = useMemo(
+      () => ({
+        content: content ?? '',
+        targetPhantoms,
+        remarkPlugins,
+        rehypePlugins,
+        remarkRehypeOptions,
+        handlers,
+        preserveForBodyHarvest,
+        documentId,
+        provenance,
+        incrementalParse: typeof window !== 'undefined' ? incrementalParse : false,
+        defListEnabled,
+        gfmTaskListItems: true,
+        mathFlow: math,
+        measure: measureHere,
+      }),
       [
-        pipelineSession,
         content,
         targetPhantoms,
         remarkPlugins,
@@ -545,15 +544,20 @@ const BlockMemoizedRenderer = memo(
         provenance,
         incrementalParse,
         defListEnabled,
+        math,
         measureHere,
       ]
     );
 
+    const pipeline = useMemo(() => pipelineSession.parse(frame), [pipelineSession, frame]);
     const localFooter = registry && registryVersion === REGISTRY_SERVER_VERSION;
     const local = useMemo(
       () => (localFooter ? scopeLocalFootnotes(pipeline.hast, clobberPrefix, reactId, accessibilityLabels) : null),
       [localFooter, pipeline.hast, clobberPrefix, reactId, accessibilityLabels]
     );
+
+    const scoped = useMemo(() => (local ? { ...pipeline, hast: local.tree } : pipeline), [pipeline, local]);
+    const display = useMathPreview(frame, scoped, mathTail, usedSanitizeSchema, clobberPrefix);
 
     // Cut hast into per-block units indexed back to mdast for cache identity,
     // and compute the document-wide ctx digest for cross-block invalidation.
@@ -659,7 +663,13 @@ const BlockMemoizedRenderer = memo(
     // its 'render' measures therefore include the cheap all-cache-hit
     // re-renders, which is the honest shape of what block-memo saves.
     const rendered = measureHere('render', () =>
-      renderBlocksWithCache(cacheRef, built.plan, built.globalCtx, postOptions, built.linkDefinitions)
+      renderBlocksWithCache(
+        cacheRef,
+        displayPlan(built.plan, scoped.hast, display),
+        built.globalCtx,
+        postOptions,
+        built.linkDefinitions
+      )
     );
 
     // Cross-chunk URL sanitization policy — read by `CrossChunkLink` and
@@ -737,8 +747,7 @@ BlockMemoizedRenderer.displayName = 'BlockMemoizedRenderer';
 
 /**
  * Legacy render path. Mounted when the resolved `blockMemo` is `false`.
- * Calls the vendored `<Markdown>` directly — every render runs the full
- * pipeline end-to-end with no cross-frame reuse. Output is byte-identical
+ * Runs the full pipeline on each new input. Output is byte-identical
  * to the block-memo path in standalone mode (validated by
  * `byteEquivalence.test.tsx`), INCLUDING the orphan-reference policy: the
  * standalone `footnoteDefinition` handler is merged here exactly as the
@@ -754,11 +763,6 @@ BlockMemoizedRenderer.displayName = 'BlockMemoizedRenderer';
  * `blockMemo: true` (the default).
  */
 const LegacyRenderer = memo(
-  // `sanitizeSchema` is accepted (and ignored) here purely for prop-shape
-  // parity with `BlockMemoizedRenderer` — legacy mode skips cross-chunk
-  // coordination entirely, so there's no placeholder needing the schema.
-  // Rebind to an underscore-prefixed local so the project's
-  // no-unused-vars rule (which allows `_`-prefixed names) accepts it.
   ({
     content,
     usedComponents,
@@ -767,43 +771,45 @@ const LegacyRenderer = memo(
     remarkRehypeOptions,
     urlTransform,
     preserveOrphanReferences,
-    sanitizeSchema: _sanitizeSchema,
+    sanitizeSchema,
+    math,
+    mathTail,
+    defListEnabled,
     provenance,
   }: RendererProps) => {
-    const effectivePreserveOrphan = usePreserveOrphanReferences(preserveOrphanReferences);
-    const { documentId } = useAIMarkdownDocument();
-    // Same merge as the block-memo path's standalone branch: only the
-    // footnoteDefinition handler (the other three depend on a registry and
-    // would emit placeholders that render nothing here); phantom sets are
-    // empty so the handler's phantom check is always false.
-    const mergedRemarkRehypeOptions = useMemo<RemarkRehypeOptions>(() => {
-      if (!effectivePreserveOrphan) return remarkRehypeOptions;
-      const { handlers } = deriveCoordinationPolicy({
-        coordinated: false,
-        registered: false,
-        preserveOrphanReferences: true,
-      });
-      return {
-        ...remarkRehypeOptions,
-        handlers: { ...(remarkRehypeOptions?.handlers ?? {}), ...handlers },
-        phantomFootnoteLabels: new Set<string>(),
-        phantomLinkLabels: new Set<string>(),
-        preserveOrphan: true,
+    const effective = usePreserveOrphanReferences(preserveOrphanReferences);
+    const { documentId, clobberPrefix } = useAIMarkdownDocument();
+    // Full parsing without a block cache or external definitions. Keep the
+    // formal trees across the animation-frame release of the same input.
+    const frame = useMemo(
+      () => ({
+        content,
+        remarkPlugins,
+        rehypePlugins,
+        remarkRehypeOptions,
         documentId,
         provenance,
-      } as RemarkRehypeOptions;
-    }, [remarkRehypeOptions, effectivePreserveOrphan, documentId, provenance]);
-    return (
-      <Markdown
-        remarkPlugins={remarkPlugins}
-        rehypePlugins={rehypePlugins}
-        remarkRehypeOptions={mergedRemarkRehypeOptions}
-        components={usedComponents}
-        urlTransform={urlTransform}
-      >
-        {content}
-      </Markdown>
+        defListEnabled,
+        mathFlow: math,
+        incrementalParse: false,
+        targetPhantoms: { missingLinks: new Set<string>(), missingFootnotes: new Set<string>() },
+        ...deriveCoordinationPolicy({ coordinated: false, registered: false, preserveOrphanReferences: effective }),
+      }),
+      [
+        content,
+        remarkPlugins,
+        rehypePlugins,
+        remarkRehypeOptions,
+        documentId,
+        provenance,
+        defListEnabled,
+        math,
+        effective,
+      ]
     );
+    const pipeline = useMemo(() => createPipelineSession().parse(frame), [frame]);
+    const display = useMathPreview(frame, pipeline, mathTail, sanitizeSchema, clobberPrefix);
+    return renderHastSubtree(display, { components: usedComponents, urlTransform });
   }
 );
 LegacyRenderer.displayName = 'LegacyRenderer';
@@ -824,6 +830,8 @@ const AIMarkdownContent = memo(
     urlTransform,
     accessibilityLabels,
     sanitizeSchema: customSanitizeSchema,
+    math,
+    mathTail,
     blockMemo,
     incrementalParse,
     preserveOrphanReferences,
@@ -860,11 +868,14 @@ const AIMarkdownContent = memo(
     // Chain assembly lives in pluginChain.ts — the single source shared with
     // the splice-equivalence arbiter and the prefixFreeze experiment harness,
     // so verification suites can never drift from the shipped order.
-    const remarkPlugins = useMemo<RemarkPlugins>(() => buildCoreRemarkPlugins(enginePlugins), [enginePlugins]);
+    const remarkPlugins = useMemo<RemarkPlugins>(
+      () => buildCoreRemarkPlugins(enginePlugins, math),
+      [enginePlugins, math]
+    );
 
     const rehypePlugins = useMemo<RehypePlugins>(
-      () => buildCoreRehypePlugins(usedSanitizeSchema, clobberPrefix, { provenance, accessibilityLabels }),
-      [clobberPrefix, usedSanitizeSchema, provenance, accessibilityLabels]
+      () => buildCoreRehypePlugins(usedSanitizeSchema, clobberPrefix, { provenance, accessibilityLabels, math }),
+      [clobberPrefix, usedSanitizeSchema, provenance, accessibilityLabels, math]
     );
 
     const remarkRehypeOptions = useMemo<RemarkRehypeOptions>(
@@ -886,6 +897,8 @@ const AIMarkdownContent = memo(
         remarkRehypeOptions={remarkRehypeOptions}
         urlTransform={urlTransform}
         sanitizeSchema={usedSanitizeSchema}
+        math={math}
+        mathTail={mathTail}
         incrementalParse={incrementalParse}
         preserveOrphanReferences={preserveOrphanReferences}
         defListEnabled={enableDefinitionList}

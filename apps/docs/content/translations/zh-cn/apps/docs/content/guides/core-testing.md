@@ -1,6 +1,6 @@
 # core 契约与状态序列验证
 
-`@ai-markdown/core` 是一个独立的、框架中立的相关包，其测试用例与实现代码存放在一起。engine 的六阶段 soak 测试验证了解析算法，但并不能替代对 core 状态、缓存、发布机制或清理逻辑的检查。同样，该验证门禁并不证明 React/Vue DOM 行为、水合（hydration）或宿主生命周期的正确性，这些仍需要适配器层自身的测试来保障。
+`@ai-markdown/core` 是一个独立的、框架中立的相关包，其测试用例与实现代码存放在一起。engine 的七阶段 soak 测试验证了解析算法，但并不能替代对 core 状态、缓存、发布机制或清理逻辑的检查。同样，该验证门禁并不证明 React/Vue DOM 行为、水合（hydration）或宿主生命周期的正确性，这些仍需要适配器层自身的测试来保障。
 
 <span id="running-the-gate"></span>
 

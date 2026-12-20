@@ -27,7 +27,7 @@ import type { IncrementalParseMode } from '@ai-markdown/core';
 import AIMarkdownProvider, { AIMarkdownMetadataProvider } from './context';
 import { AIMDContentPreprocessor } from '@ai-markdown/engine';
 import useStableValue from './hooks/useStableValue';
-import { preprocessAIMDContent } from '@ai-markdown/engine';
+import { preprocessAIMDFrame } from '@ai-markdown/engine';
 import { createIncrementalLatexPreprocessor } from '@ai-markdown/engine';
 import AIMarkdownContent from './components/MarkdownContent';
 import {
@@ -338,6 +338,8 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    * `null` counts as absent (falls to the default). @default true
    */
   preserveOrphanReferences?: boolean | undefined;
+  /** Enable built-in math, including mhchem and progressive streaming layout. Defaults to true. */
+  math?: boolean | undefined;
 }
 
 /**
@@ -422,6 +424,7 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
   sanitizeSchema,
   streamingCursor,
   enginePlugins,
+  math,
   blockMemo,
   incrementalParse,
   preserveOrphanReferences,
@@ -492,12 +495,13 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
   const resolvedEngine = useMemo(
     () =>
       resolveEngineValues({
+        math,
         blockMemo,
         incrementalParse,
         preserveOrphanReferences,
         enginePlugins: stable.enginePlugins,
       }),
-    [blockMemo, incrementalParse, preserveOrphanReferences, stable.enginePlugins]
+    [math, blockMemo, incrementalParse, preserveOrphanReferences, stable.enginePlugins]
   );
 
   // Run the preprocessing pipeline (LaTeX normalization + user preprocessors).
@@ -507,12 +511,21 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
   // reveal rates under smooth streaming). The frozen prefix and cached
   // output belong to the same block grammar as the parser.
   const latexPreprocessor = useMemo(
-    () => createIncrementalLatexPreprocessor({ enginePlugins: resolvedEngine.enginePlugins }),
-    [resolvedEngine.enginePlugins]
+    () =>
+      resolvedEngine.math
+        ? createIncrementalLatexPreprocessor({ enginePlugins: resolvedEngine.enginePlugins })
+        : undefined,
+    [resolvedEngine.math, resolvedEngine.enginePlugins]
   );
-  const usedContent = useMemo(
-    () => (content ? preprocessAIMDContent(content, stable.contentPreprocessors, latexPreprocessor) : content),
-    [content, stable.contentPreprocessors, latexPreprocessor]
+  const frame = useMemo(
+    () =>
+      preprocessAIMDFrame(content ?? '', {
+        extraPreprocessors: stable.contentPreprocessors,
+        latexPreprocessor,
+        math: resolvedEngine.math,
+        streaming: usedStreaming,
+      }),
+    [content, stable.contentPreprocessors, latexPreprocessor, resolvedEngine.math, usedStreaming]
   );
 
   // Stabilize the inline style passed to Typography; otherwise its memo wrapper
@@ -531,11 +544,13 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
   const contentBody = (
     <>
       <AIMarkdownContent
-        content={usedContent}
+        content={frame.text}
+        mathTail={frame.tail}
         customComponents={stable.customComponents}
         accessibilityLabels={stable.accessibilityLabels}
         urlTransform={stable.urlTransform ?? undefined}
         sanitizeSchema={stable.sanitizeSchema}
+        math={resolvedEngine.math}
         blockMemo={resolvedEngine.blockMemo}
         incrementalParse={resolvedEngine.incrementalParse}
         preserveOrphanReferences={resolvedEngine.preserveOrphanReferences}
@@ -558,6 +573,7 @@ const AIMarkdownComponent = <TMetadata extends AIMarkdownMetadata = AIMarkdownMe
         variant={usedVariant}
         colorScheme={usedColorScheme}
         documentId={documentId}
+        math={resolvedEngine.math}
         blockMemo={resolvedEngine.blockMemo}
         incrementalParse={resolvedEngine.incrementalParse}
         preserveOrphanReferences={resolvedEngine.preserveOrphanReferences}

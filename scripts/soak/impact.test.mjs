@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { classify, dependencyGraph, forRelease } from './impact.mjs';
 import { TASK_FILES } from './soak-contract.mjs';
 import ts from 'typescript';
+import { parse } from 'yaml';
 const assess = (file, a, b) =>
   classify(
     [file],
@@ -45,6 +46,8 @@ test('adapter, core, documentation, version and type-only changes do not require
 test('algorithm, plugin, build and verification changes require soak', () => {
   for (const p of [
     'packages/engine/src/x.ts',
+    'corpus/src/math/authored.ts',
+    'corpus/src/math/generated.ts',
     'packages/remark-mark-highlight/src/index.ts',
     'packages/rehype-katex/src/index.ts',
     'packages/engine/tsdown.config.ts',
@@ -331,6 +334,47 @@ test('policy/control tests use CI, execution tools use smoke, sampling contracts
     assert.equal(level(assess(`scripts/soak/${file}`, 'const a=1;', 'const a=2;')), 'smoke', file);
   for (const file of ['soak.sh', 'soak-contract.mjs', 'profiles/release.json', 'unknown-new-runner.mjs'])
     assert.equal(level(assess(`scripts/soak/${file}`, 'const a=1;', 'const a=2;')), 'full', file);
+});
+
+test('only executable leg and shared task contract changes require both smoke and full soak', () => {
+  const entries = Object.values(TASK_FILES).map((file) => 'packages/engine/src/' + file);
+  for (const file of [
+    ...entries,
+    'scripts/soak/test-inventory.json',
+    'scripts/soak/soak-contract.mjs',
+    'scripts/soak/soak.sh',
+  ]) {
+    const impact = assess(file, 'const a = 1;', 'const a = 2;');
+    assert.equal(impact.required, true, file);
+    assert.equal(impact.smokeRequired, true, file);
+  }
+  for (const file of entries) assert.equal(level(assess(file, 'const a=1;', '// edit\nconst a=1;')), 'none', file);
+  for (const file of ['packages/engine/src/preprocessors/mathTail.ts', 'scripts/soak/profiles/release.json']) {
+    const impact = assess(file, 'const a=1;', 'const a=2;');
+    assert.equal(impact.required, true, file);
+    assert.equal(impact.smokeRequired, false, file);
+  }
+  for (const file of [
+    'packages/react/src/index.tsx',
+    'packages/vue/src/AIMarkdown.ts',
+    'packages/react-mantine/src/MantineAIMarkdown.tsx',
+  ])
+    assert.equal(level(assess(file, 'a', 'b')), 'none', file);
+});
+
+test('CI and release verification always check the soak coverage map on their test path', () => {
+  for (const [workflow, job] of [
+    ['ci', 'ci'],
+    ['release', 'verify'],
+  ]) {
+    const config = parse(
+      readFileSync(new URL('../../.github/workflows/' + workflow + '.yml', import.meta.url), 'utf8')
+    );
+    const steps = config.jobs[job].steps;
+    const coverage = steps.find((step) => step.run === 'pnpm check:soak-coverage');
+    assert.ok(coverage, workflow);
+    assert.equal(coverage.if, workflow === 'ci' ? "matrix.task == 'test'" : undefined);
+  }
 });
 
 test('release validation rejects custom baselines before evidence inspection', async () => {

@@ -307,3 +307,17 @@ describe('createPhantomSuffixCloser equals phantomSuffixCloser on every frame', 
     expect(nonEmpty).toBeGreaterThan(3);
   });
 });
+
+describe('phantom suffix grammar selection', () => {
+  test.each([true, false, undefined])('stateless and streamed with mathFlow=%s', (mathFlow) => {
+    const closer = createPhantomSuffixCloser(mathFlow);
+    for (const source of ['[a]\n\n$$\nx', '[a]\n\n```js\nx', '[a]\n\n$$\nx\n', '[a]\n\n$$\nx\n$$']) {
+      for (let i = 0; i <= source.length; i++) {
+        const frame = source.slice(0, i);
+        expect(closer(frame)).toBe(phantomSuffixCloser(frame, mathFlow));
+      }
+    }
+    expect(closer('[a]\n\n$$\nx')).toBe(mathFlow === false ? '' : '\n$$');
+    expect(closer('[a]\n\n```js\nx')).toBe('\n```');
+  });
+});

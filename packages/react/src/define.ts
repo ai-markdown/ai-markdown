@@ -44,7 +44,7 @@ export type AIMarkdownThemeProps = Pick<
 /** Behavior-system core switches. */
 export type AIMarkdownBehaviorProps = Pick<
   AIMarkdownProps,
-  'blockMemo' | 'incrementalParse' | 'preserveOrphanReferences'
+  'math' | 'blockMemo' | 'incrementalParse' | 'preserveOrphanReferences'
 >;
 
 /** Engine payloads + engine plugin selection. */

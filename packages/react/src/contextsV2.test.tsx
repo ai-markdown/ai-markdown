@@ -74,9 +74,9 @@ describe('narrow hooks — payloads field-by-field', () => {
     expect(Object.isFrozen(idle)).toBe(true);
   });
 
-  test('useAIMarkdownBehaviors defaults to the three shipped switches', () => {
+  test('useAIMarkdownBehaviors defaults to the shipped switches', () => {
     const behaviors = renderWithProbe(useAIMarkdownBehaviors);
-    expect(behaviors).toEqual({ blockMemo: true, incrementalParse: true, preserveOrphanReferences: true });
+    expect(behaviors).toEqual({ math: true, blockMemo: true, incrementalParse: true, preserveOrphanReferences: true });
     expect(Object.isFrozen(behaviors)).toBe(true);
   });
 

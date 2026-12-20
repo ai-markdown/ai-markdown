@@ -6,6 +6,7 @@ import { createSSRApp, h, defineComponent, isVNode, type Component, type VNode }
 import { renderToString } from '@vue/server-renderer';
 import {
   AIMarkdown,
+  defineBehaviors,
   AIMarkdownDocuments,
   AIMarkdownSmoothStream,
   AIMarkdownStreamingCursor,
@@ -38,6 +39,29 @@ describe('Vue SSR contracts', () => {
     expect(html).toMatch(new RegExp(`id="${prefix}-user-content-fn-x"`));
     expect(html).toMatch(new RegExp(`href="#${prefix}-user-content-fn-x"`));
   });
+  it.each([true, false])('math controls the entire SSR chain with blockMemo=%s', async (blockMemo) => {
+    const plain = defineBehaviors({ math: false, blockMemo });
+    const content = '# Title\n\n$x_i$\n\n```math\nx^2\n```\n\n$$\nx+1';
+    const seen: string[] = [];
+    const html = await render('\uFEFF' + content, {
+      ...plain,
+      streaming: true,
+      contentPreprocessors: [
+        (source: string) => {
+          seen.push(source);
+          return source;
+        },
+      ],
+    });
+    expect(seen).toEqual([content]);
+    expect(html).toContain('<h1>Title</h1>');
+    expect(html).toContain('$x_i$');
+    expect(html).toContain('language-math');
+    expect(html).toContain('x+1');
+    expect(html).not.toContain('katex');
+    expect(await render('$x_i$', { ...plain, math: true, enginePlugins: [] })).toContain('katex');
+  });
+
   it('renders semantic definition lists only while their plugin is enabled', async () => {
     const source = 'Term\n: Definition';
     const enabled = await render(source);

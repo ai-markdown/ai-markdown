@@ -6,14 +6,13 @@
  * which splits content into protected regions (code blocks, inline code, HTML
  * tags) and applies a sequence of transformations to the unprotected text:
  *
- * 1. Escape mhchem commands (`\ce`, `\pu`)
- * 2. Escape currency dollar signs (e.g. `$100`, `$1,000.50`)
- * 3. Convert bracket delimiters (`\[...\]`, `\(...\)`) to dollar delimiters
- * 4. Escape pipes inside closed LaTeX blocks to prevent GFM table interference
- * 5. Escape pipes inside unclosed LaTeX blocks (streaming partial content)
- * 6. Escape underscores inside `\text{...}` commands
- * 7. Convert single-dollar delimiters to double-dollar delimiters
- * 8. Truncate trailing unclosed LaTeX blocks (streaming protection)
+ * 1. Escape currency dollar signs (e.g. `$100`, `$1,000.50`)
+ * 2. Convert bracket delimiters (`\[...\]`, `\(...\)`) to dollar delimiters
+ * 3. Escape pipes inside closed LaTeX blocks to prevent GFM table interference
+ * 4. Escape pipes inside unclosed LaTeX blocks (streaming partial content)
+ * 5. Escape underscores inside `\text{...}` commands
+ * 6. Convert single-dollar delimiters to double-dollar delimiters
+ * 7. Truncate trailing unclosed LaTeX blocks (streaming protection)
  *
  * Thanks to the implementations from the following repositories:
  * - https://github.com/lobehub/lobe-ui/blob/master/src/hooks/useMarkdown/latex.ts
@@ -99,16 +98,23 @@ const VERB_RE = /\\verb(?:\*([^\r\n]).*?\1|([^*a-zA-Z\r\n]).*?\2)/y;
  * span lines of its paragraph — but never a blank line; that bound is not
  * expressible here and is checked on the match (`crossesBlankLine`).
  *
- * Quoted values exclude `>` on purpose, though CommonMark admits one. No
- * part of a match may then hold a `>`, so a tag always ends at the FIRST
+ * Only the normalizer excludes `>` in quoted values. Display protection
+ * accepts it as CommonMark does, so these tags stay hidden. No
+ * part of a normalizer match may hold a `>`, so the tag ends at the FIRST
  * `>` after its `<` — which is what lets the incremental wrapper's cut rule
  * treat a `>` as settling a latent `<` for good (`findRawSafeCut`). Admitting
  * `>` in quotes broke that: `<span title="multi\n<b>$$x</b>\nline $5">` froze
  * its first lines as text and then re-read them as one tag once the closing
  * quote arrived. The old `[^>]*` form never admitted one either.
  */
-const HTML_ATTRIBUTE =
-  String.raw`\s+[A-Za-z_:][A-Za-z0-9_.:-]*(?:\s*=\s*(?:[^\s"'=<>` + '`' + String.raw`]+|'[^'>]*'|"[^">]*"))?`;
+export function htmlAttributePattern(allowQuotedGreaterThan: boolean) {
+  const stop = allowQuotedGreaterThan ? '' : '>';
+  return (
+    String.raw`\s+[A-Za-z_:][A-Za-z0-9_.:-]*(?:\s*=\s*(?:[^\s"'=<>` +
+    '`' +
+    String.raw`]+|'[^'${stop}]*'|"[^"${stop}]*"))?`
+  );
+}
 
 /**
  * Sticky regex for matching known HTML tags at a specific position.
@@ -124,7 +130,7 @@ const HTML_ATTRIBUTE =
  * form, as before (CommonMark allows only whitespace in them; being more
  * permissive there costs nothing).
  */
-const HTML_TAG_REGEX = new RegExp(String.raw`<\/?(${HTML_TAG_NAMES})(?:${HTML_ATTRIBUTE})*\s*\/?>`, 'iy');
+const HTML_TAG_REGEX = new RegExp(String.raw`<\/?(${HTML_TAG_NAMES})(?:${htmlAttributePattern(false)})*\s*\/?>`, 'iy');
 
 /** Does `text[from, to)` contain a blank line — a line ending, optional
  *  spaces/tabs, and another line ending? A tag cannot cross one: the
@@ -660,38 +666,386 @@ function splitRegions(content: string, indented?: ReturnType<typeof indentedCode
   return segments;
 }
 
-/**
- * Escape mhchem commands in LaTeX expressions to ensure proper rendering.
- *
- * @param text Input string containing LaTeX expressions with mhchem commands
- * @returns String with escaped mhchem commands
- * @from https://github.com/lobehub/lobe-ui/blob/master/src/hooks/useMarkdown/latex.ts
- */
-function escapeMhchemCommands(text: string) {
-  return text.replaceAll('$\\ce{', '$\\\\ce{').replaceAll('$\\pu{', '$\\\\pu{');
-}
-
 /** A `$` that reads as currency from what FOLLOWS it: `$5`, `$1,000.50`,
  *  `$4.2M`. Decided by the rest of its line (see escapeCurrencyDollarSigns). */
 const CURRENCY_REGEX = /(?<![\\$])\$(?!\$)(?=\d+(?:,\d{3})*(?:\.\d+)?(?:[KMBkmb])?(?:\s|$|[^a-zA-Z\d]))/g;
 /** A `$` that reads as currency from what PRECEDES it:
  *  - right after a number: `5$`, `1,000.50$`;
  *  - right after a one-to-three-letter uppercase currency code that starts
- *    a word: `US$`, `CA$`, `A$`, `HK$`, `NZ$`, `S$` (`xUS$` is not one);
- *  - after a number and one space, before a word: `5 $ now`.
- *  The first two take the trailing rule of CURRENCY_REGEX (whitespace, end
+ *    a word: `US$`, `CA$`, `A$`, `HK$`, `NZ$`, `S$` (`xUS$` is not one).
+ *  Both take the trailing rule of CURRENCY_REGEX (whitespace, end
  *  or a non-alphanumeric next), so `US$5` and `5$6` stay CURRENCY_REGEX's
  *  and `5$x` is nobody's. Without this rule these `$` opened inline math:
  *  `costs 5$ and 10$` became `costs 5$$ and 10$$`, an inlineMath " and 10".
  *  Decided by the line BEFORE it: a `$` that closes an open inline span
  *  (`$x = 5$`, `$A$`) is a delimiter, not currency. */
-const CURRENCY_SUFFIX_REGEX =
-  /(?:(?<=\d)|(?<=(?:^|[^A-Za-z\d])[A-Z]{1,3}))\$(?!\$)(?=\s|$|[^A-Za-z\d])|(?<=\d )\$(?= [A-Za-z])/g;
+const CURRENCY_SUFFIX_REGEX = /(?:(?<=\d)|(?<=(?:^|[^A-Za-z\d])[A-Z]{1,3}))\$(?!\$)(?=\s|$|[^A-Za-z\d])/g;
+
+/** The trailing form with a space before the sign, as French writes it:
+ *  `10,50 $` with a no-break space (U+00A0 or U+202F) or a plain one.
+ *  A space before a `$` also ends many formulas and precedes many openers
+ *  (`Exercice 2 $ xy - z $ puis $a=4$`). `trailsAmount` reads the pair the
+ *  `$` would open, up to the next delimiter on its line, and what a
+ *  following `$` touches.
+ *  - Nothing a formula starts with follows the sign: the end of the line,
+ *    punctuation with or without a space before it (`$.`, `$ ;`, `$ :`,
+ *    `$ »`), a mark of emphasis (`**10 $**`, `$ **TTC**`), an operator set
+ *    off from what follows or the bar that ends a table cell (`$ + 2 $`,
+ *    `$ | 12 $ |`). A formula starts with an operand, a bracket, a command
+ *    or a sign that touches its operand (`$ x`, `$ (`, `$ -x`, `$.5`).
+ *    A closed expression can also separate a sign from its operand.
+ *  - The text reads as prose: a word no formula is written with, in
+ *    letters outside ASCII and Greek however few (`à`, `unité`, `以及`),
+ *    two words in a row (`hors taxes`), a word before a number (`plus 2`)
+ *    or before the punctuation of a clause (`environ,`, `pour ;`).
+ *    Marks of emphasis and brackets around words do not part them
+ *    (`hors **taxes**`, `(voir [ici](/doc))`).
+ *  - The text holds one word and nothing of a formula, and the next `$`
+ *    does not close (`dollarAfter`): there is none, or it opens a formula
+ *    of its own, touching an operand (`$ et $r$`) or set off from text
+ *    that reads as one (`$ et $ x + y $`). A `$` that closes has
+ *    punctuation, prose or the end of the line after it (`$ xy $ et`,
+ *    `$ AB $.`).
+ *  TeX (`\ ^ _ = { } < >`), an operator between operands (`xy - z`,
+ *  `AB / CD`) or a product of letters (`a b`) is evidence of a formula.
+ *  In the plain-space form that already reads as a price (`5 $ now`),
+ *  a closed pair needs TeX, an operator or a term set off by spaces
+ *  with evidence that the next dollar closes it.
+ *  Like the other trailing forms it is currency only when no inline span is
+ *  open before it on the line (`$x = 2 $ et` closes). */
+// A computed amount may end with a delimiter in place of a digit.
+// Stop at the next delimiter so unclosed openers cost one scan.
+const CURRENCY_SPACED_SUFFIX_REGEX =
+  /(?:\d|(?<![\\$])\$|\\\((?:[^$\\\r\n]|\\(?![()]))*\\\))[ \u00a0\u202f](?=\$(?!\$))/g;
+/** Look past a detached sign only within a span ending at a dollar. */
+function startsFormula(span: string, start: number, bounded = false): boolean | 'term' | 'expression' | 'cells' {
+  const c = span[start];
+  const next = span[start + 1] ?? '';
+  if (/[\p{L}\p{N}\\([{]/u.test(c)) return true;
+  // A decimal written without its zero.
+  if (c === '.' || c === ',') return /\d/.test(next);
+  if (/[-+|\u2212\u00b1\u2213]/.test(c)) {
+    if (/\S/.test(next) && (c !== '|' || !bounded)) return true;
+    if (!bounded || span.includes('](')) return false;
+    let body = span.slice(start + 1);
+    let cells = false;
+    if (c === '|') {
+      // Group the operands and keep their connecting operators. This
+      // reads |x| + |y| as a sum while rejecting empty or unmatched bars.
+      const parts = body.split('|');
+      if (parts.length % 2 || body.includes('\\|')) return false;
+      for (let i = 0; i < parts.length; i += 2) {
+        if (!parts[i].trim() || (i && !SPAN_OPERATOR.test(parts[i - 1]) && !SPAN_TEX.test(parts[i - 1]))) return false;
+      }
+      const tail = parts[parts.length - 1].trimStart();
+      if (/^\d/.test(tail)) return false;
+      if (!tail && parts.length === 2 && /\S/.test(next)) return true;
+      cells = /^[-+\u2212]\s*\d[\d.,\s]*$/.test(tail);
+      body = parts.join(' ');
+    } else if (!/\p{L}/u.test(body)) {
+      // A charge or discount can include a total (10 $ + 2 = 12 $).
+      // A numeric expression with a relation is stronger evidence.
+      if (!SPAN_TEX.test(body) || /^[\d.,\s]+=[\d.,\s]+$/.test(body)) return false;
+    }
+    if (body.includes('|')) return false;
+    if (/^\s*\p{L}\s*$/u.test(body) && !PROSE_LETTER.test(body.trim())) return 'term';
+    const kind = spanKind(body, true);
+    if (kind !== 'tex' && kind !== 'algebra') return false;
+    return cells ? 'cells' : 'expression';
+  }
+  return /(?![=<>~])\p{Sm}/u.test(c) && next !== '' && /\S/.test(next);
+}
+/** A complete operation starting with an absolute value. A single
+ *  term alone might just be the cell between two formulas.
+ *  @internal Shared with the preview tail. */
+export function barExpression(body: string): boolean {
+  const start = body.search(/\S/);
+  if (body[start] !== '|') return false;
+  const kind = startsFormula(body, start, true);
+  return kind === 'expression' || kind === 'cells';
+}
+const SPAN_TOKEN = /[\p{L}\p{M}]+|\d+(?:[.,]\d+)*|\S/gu;
+const SPAN_TEX = /[\\^={}<>]|[\p{L}\p{N})\]]_[\p{L}\p{N}{(\\]/u;
+const SPAN_OPERATOR = /[-+/|\u2212\u00b1\u2213\u00d7\u00f7\u00b7]|\p{Sm}/u;
+const PROSE_LETTER = /(?!\p{Script=Greek})\P{ASCII}/u;
+type SpanKind = 'tex' | 'prose' | 'algebra' | 'call' | 'word' | undefined;
+/** How the text between two `$` reads, by its strongest evidence. */
+function spanKind(span: string, priced = false): SpanKind {
+  const tex = SPAN_TEX.exec(span);
+  if (tex && !priced) return 'tex';
+  // A price may have prose before a script or command. Read up to it
+  // in the operand pass. A relation like '=' still needs both operands.
+  const script = tex && !SPAN_OPERATOR.test(tex[0]) ? tex.index : -1;
+  const first = span.search(/\S/);
+  let algebra = false;
+  let numericCall = false;
+  let word = false;
+  // The last operand, while only spaces, brackets and marks of emphasis
+  // have followed it.
+  let previous: { letters: boolean; length: number; end: number } | undefined;
+  // An operator stands after an operand and waits for the next one.
+  let operator = false;
+  let markEnd = 0;
+  let emphasis = false;
+  const blank = (at: number) => at < 0 || at >= span.length || !/\S/.test(span[at]);
+  for (const m of span.matchAll(SPAN_TOKEN)) {
+    const token = m[0];
+    const at = m.index;
+    if (script >= 0 && at >= script && !blank(script + 1)) return numericCall ? 'prose' : 'tex';
+    const end = at + token.length;
+    const letters = /[\p{L}\p{M}]/u.test(token[0]);
+    if (letters || /\d/.test(token[0])) {
+      // A letter outside ASCII and Greek, or a mark on one, writes a word
+      // however short (à, 的), never a variable.
+      if (letters && PROSE_LETTER.test(token)) return 'prose';
+      // An attached call can stand for an operand. Only inspect its
+      // own arguments (stop at either parenthesis), never the rest of
+      // the line. A word or a percentage in parentheses can be a price.
+      if (letters && span[end] === '(' && (operator || at === first)) {
+        const call = /^\(([^()]+)\)\s*(\S|$)/u.exec(span.slice(end));
+        if (call && !/[^\p{L}\d.,+*/\s\u2212-]|\p{L}{2}/u.test(call[1])) {
+          const [, args, next] = call;
+          // A number or list distinguishes sin(2x) and f(x, y) from
+          // the lone term sin(x), which waits for its right delimiter.
+          if (!operator && !next && /[\d,]/.test(args)) return 'call';
+          // A numeric call can name a charge (fee(2) + tax(5) = 20).
+          // Defer that reading until every call has supplied its own
+          // argument evidence, in either order.
+          const variable = /\p{L}/u.test(args);
+          if (operator) {
+            if (variable) numericCall = false;
+            continue;
+          }
+          if (priced && !next && variable) continue;
+          if (SPAN_OPERATOR.test(next) && (tex || /^\s*\p{L}+\(/u.test(span.slice(end + call[0].length)))) {
+            numericCall = !variable && token.length > 1;
+            continue;
+          }
+        }
+      }
+      const length = letters ? token.length : 0;
+      // When the sign already reads as currency, a word before an
+      // operator can still be prose (5 $ now + 10 $, 5 $ each = 10 $).
+      // Even a short code may quote a second price (5 $ US / 8 $).
+      if (priced && (length >= 3 || (word && !letters))) return 'prose';
+      if (length >= 2) word = true;
+      if (operator) algebra = true;
+      else if (previous) {
+        if (previous.letters && previous.length >= 2) {
+          // Two words in a row, not a product of two pairs (dx dy), or a
+          // word before a number.
+          if (!letters || (length >= 2 && Math.max(previous.length, length) >= 3)) return 'prose';
+        } else if (!priced && previous.letters && letters && length < 2) {
+          // Two letters alone can be a product outside a price.
+          algebra = true;
+        }
+      }
+      previous = { letters, length, end };
+      operator = false;
+      continue;
+    }
+    if (/[()[\]"\u00ab\u00bb\u201c\u201d\u2018~]/.test(token)) {
+      // A bracket or a quotation mark that closes a word is part of it
+      // for the punctuation after it ((TTC).).
+      if (previous?.end === at) previous.end = end;
+      continue;
+    }
+    if (token === '*' || token === '_') {
+      // Check the whitespace around each run of identical marks once.
+      // Outside emphasis each star still updates the pending operator.
+      if (at >= markEnd) {
+        markEnd = end;
+        while (span[markEnd] === token) markEnd++;
+        emphasis = blank(at - 1) !== blank(markEnd);
+      }
+      if (emphasis) {
+        if (priced) return 'prose';
+        continue;
+      }
+      if (token === '_') {
+        previous = undefined;
+        continue;
+      }
+    } else if ((token === '-' || token === '/') && previous?.letters && previous.length >= 2 && previous.end === at) {
+      // A compound word (peut-être, and/or), or a product of two pairs
+      // written without spaces: one word either way.
+      if (/^[\p{L}\p{M}]{2}/u.test(span.slice(end, end + 4))) {
+        previous = undefined;
+        continue;
+      }
+    } else if (/[,.;!?\uff0c\u3002\uff1b\uff01\uff1f\u3001]/.test(token)) {
+      // A word ends a clause; a space may stand before the mark, and
+      // follows it unless the mark is a wide one.
+      if (
+        previous?.letters &&
+        previous.length >= 2 &&
+        !/\S/.test(span.slice(previous.end, at)) &&
+        (blank(end) || token > '\u00ff')
+      )
+        return 'prose';
+      previous = undefined;
+      operator = false;
+      continue;
+    } else if (!SPAN_OPERATOR.test(token)) {
+      previous = undefined;
+      operator = false;
+      continue;
+    }
+    operator = !!previous;
+    previous = undefined;
+  }
+  if (numericCall) return 'prose';
+  return algebra ? 'algebra' : word ? 'word' : undefined;
+}
+/** A following explicit formula has its own TeX. As in the preview, even
+ *  an unclosed opener starts it. For `\[`, rule out images and check
+ *  for a link only once, bounded by the same dollar or line ending.
+ *  `closer` is the next dollar only when it can delimit a formula. */
+function dollarSpan(text: string, at: number): { end: number; closer: number; dollar: boolean; explicit?: boolean } {
+  let end = at + 1;
+  let square = -1;
+  for (; end < text.length; end++) {
+    const c = text.charCodeAt(end);
+    if (c === 36 /* $ */ || c === 10 || c === 13) break;
+    if (c !== 92 /* \ */) continue;
+    // A lone backslash after a space is not yet evidence of a command.
+    const next = text[end + 1];
+    if (!next && /\s/.test(text[end - 1])) break;
+    if (next === '(' && !isEscapedByBackslashRun(text, end)) break;
+    if (square < 0 && next === '[' && text[end - 1] !== '!' && !isEscapedByBackslashRun(text, end)) square = end;
+  }
+  if (square >= 0) {
+    const span = text.slice(square, end);
+    if (!span.includes('\\]') || findSquareCloser(span, 2) !== -1) end = square;
+  }
+  if (text[end] === '\\') return { end, closer: -1, dollar: false, explicit: end + 1 < text.length };
+  if (text.charCodeAt(end) !== 36) return { end, closer: -1, dollar: false };
+  if (text.charCodeAt(end - 1) === 92 /* \ */) return { end: end - 1, closer: -1, dollar: true };
+  return { end, closer: text.charCodeAt(end + 1) === 36 ? -1 : end, dollar: true };
+}
+const LINK_DESTINATION = /\]\([^()\s]*\)/g;
+const unlinked = (text: string) => (text.includes('](') ? text.replace(LINK_DESTINATION, ']') : text);
+/** What the text after the `$` at `at` says up to the next delimiter or line
+ *  ending. It opens a formula of its own when it touches an operand
+ *  (`$r`) or is set off from text that reads as a
+ *  formula (`$ x + y $`, `$ x $`); it closed one when punctuation, an
+ *  operator or prose follows (`$.`, `$ + `, `$ et`). `undefined` when the
+ *  line has not said yet: nothing after it, or letters and numbers that no
+ *  `$` has ended.
+ *  @internal exported for the preview tail (module path only). */
+export function dollarAfter(
+  text: string,
+  at: number,
+  context?: 'price' | 'term' | 'following'
+): 'opens' | 'closes' | undefined {
+  const priced = context === 'price';
+  const amount = priced || context === 'term';
+  const first = text[at + 1] ?? '';
+  if (/[\p{L}\p{N}\\({[]/u.test(first)) return amount && PROSE_LETTER.test(first) ? 'closes' : 'opens';
+  const { end, closer, dollar, explicit } = dollarSpan(text, at);
+  const rest = text.slice(at + 1, end);
+  const start = rest.search(/\S/);
+  if (start < 0) return closer < 0 && !explicit ? undefined : 'closes';
+  // The preview may have escaped the last dollar to compare readings.
+  const opening = startsFormula(rest, start, dollar);
+  if (!opening) return 'closes';
+  if (opening === 'expression' || opening === 'cells') return 'opens';
+  // A plain-space price needs more than another lone word: the next
+  // span may still grow into an expression (10 $ et $ xy + z $).
+  // A link destination, even while being typed, belongs to prose.
+  if (amount && rest.includes('](')) return 'closes';
+  // A display opener, including the preview's marker pair, is an
+  // independent delimiter too. A backslash-escaped dollar is not.
+  if (priced && !explicit && closer < 0) return text[end] === '$' ? 'closes' : undefined;
+  // A further short pair might be the connector after a price and a
+  // formula (10 $ et $ xy $ a $x_i$). Only a real close with punctuation
+  // settles a tie between two such readings.
+  if (context === 'following' && dollar && spacedTerm(rest)) {
+    const after = closer < 0 ? '' : (text[closer + 1] ?? '');
+    return /\S/.test(after) && !startsFormula(text, closer + 1) ? 'opens' : undefined;
+  }
+  const kind = spanKind(unlinked(rest));
+  if (priced && !explicit && (kind === 'word' || !kind)) {
+    // Only a possible price looks one delimiter further. The following
+    // span never starts another lookahead.
+    if (spanKind(rest, true) === 'prose' || dollarAfter(text, closer, 'following') === 'opens') return 'closes';
+    return undefined;
+  }
+  if (kind === 'prose' || kind === 'word') return 'closes';
+  return kind || dollar ? 'opens' : undefined;
+}
+/** One word alone between the dollars at `opener` and `closer`: the pair
+ *  `dollarAfter` settles (`10 $ pour $x$` against `Soit 2 $ xy $ et`). */
+export function wordBetween(text: string, opener: number, closer: number): boolean {
+  return spanKind(unlinked(text.slice(opener + 1, closer))) === 'word';
+}
+/** A single term with spaces at both ends. Never join prose across a
+ *  price (5 $ a b et $y_i$).
+ *  @internal Shared with the preview tail. */
+export function spacedTerm(body: string, kind = spanKind(body, true)) {
+  if ((!kind || kind === 'word') && /^ [A-Za-z]\S*\s+$/.test(body)) return kind ?? 'term';
+}
+function trailsAmount(text: string, at: number, priceCells: (at: number, span: string) => boolean): boolean {
+  const { end, closer } = dollarSpan(text, at);
+  const rest = text.slice(at + 1, end);
+  const start = rest.search(/\S/);
+  // An empty interval cannot supply a formula (10 $ $x$).
+  if (start < 0) return true;
+  // A formula does not establish a price. Keep a possible next formula
+  // even when it starts with a loose operator or contains only a term.
+  const afterFormula = !/\d/.test(text[at - 2]);
+  // A bar touching its operand can preview before the closer. A
+  // protected dollar, including the preview's held price, cannot close it.
+  if (rest[start] === '|' && text[end] === '\\' && text[end + 1] === '$') return true;
+  const opening = startsFormula(rest, start, closer >= 0);
+  if (opening === 'cells') return priceCells(at, rest);
+  if (opening === 'expression') return false;
+  if (!opening && !(afterFormula && rest[start] !== '|' && SPAN_OPERATOR.test(rest[start]))) return true;
+  // Keep the old plain-space price as a fallback. A closed formula
+  // (`2 $ x_i=5 $`) can displace it. A prefix or a link cannot.
+  const priced = !afterFormula && text[at - 1] === ' ' && /^ [A-Za-z]/.test(rest);
+  if (priced && closer < 0) return true;
+  const body = unlinked(rest);
+  if (body !== rest && (priced || (afterFormula && (closer < 0 || spanKind(rest) === 'prose')))) return true;
+  // Matching no-break spaces bind both signs to numbers. A unit code
+  // on each side of the slash distinguishes two prices from an exercise.
+  // Keep the formula reading until the second code starts.
+  if (
+    !afterFormula &&
+    closer >= 0 &&
+    rest.at(-1) === text[at - 1] &&
+    /^[ \t]+[A-Z]{2,3}[ \t]+\/[ \t]+\d+(?:[.,]\d+)?[\u00a0\u202f]$/.test(rest) &&
+    /^[ \t]+[A-Z]{1,3}(?![\p{L}\p{M}\p{N}_])/u.test(text.slice(closer + 1))
+  )
+    return true;
+  const kind = spanKind(body, priced);
+  if (kind === 'tex' || kind === 'algebra') return false;
+  // A short operand can also be a price label or a table cell.
+  // Keep the next opener in 10 $ fee(2) $x$, 10 $ [a](/doc) $x$
+  // or 10 $ | A | $x$.
+  const term = kind === 'call' || opening === 'term' || body !== rest;
+  if (!term && priced) return !spacedTerm(body, kind) || dollarAfter(text, closer, 'price') !== 'closes';
+  if (kind === 'prose') return true;
+  if (!term && kind !== 'word') return false;
+  if (closer < 0) return true;
+  if (term && !start) return false;
+  if (afterFormula) {
+    // A word touching its delimiter stays paired. Even a loose one can
+    // precede prose without a space, as in `$ xy $成立`.
+    if (!start || !/\s$/.test(rest)) return false;
+    const following = dollarSpan(text, closer);
+    if (!following.dollar) return false;
+    const next = unlinked(text.slice(closer + 1, following.end)).trim();
+    const right = spanKind(next);
+    if (right === 'prose' || (right === 'word' && /\s/.test(next))) return false;
+  }
+  return dollarAfter(text, closer, term ? 'term' : undefined) === 'opens';
+}
 
 interface CurrencyCandidate {
   index: number;
   /** CURRENCY_REGEX form (`$5`): decided by the rest of its line. Otherwise
-   *  a CURRENCY_SUFFIX_REGEX form, decided by the line before it. */
+   *  a trailing form, decided by the line before it. */
   leading: boolean;
   /** Leading form only: where its rest-of-line count stops — the next
    *  leading candidate, or the end of the text. */
@@ -751,6 +1105,42 @@ function countBareDollars(str: string, from: number, to: number, prev: string, n
   return n;
 }
 
+// Don't let a price borrow TeX from a separate formula before the next
+// dollar. Unlike a preview, releasing a pair of dollars needs a real
+// closer in that interval. The body here already starts after the dollar.
+function beforeExplicitFormula(body: string): string {
+  if (!body.includes('\\')) return body;
+  const { end, explicit } = dollarSpan(body, -1);
+  if (!explicit) return body;
+  const close = body[end + 1] === '[' ? findSquareCloser(body, end + 2) : body.indexOf('\\)', end + 2);
+  return close < 0 || isEscapedByBackslashRun(body, close) ? body : body.slice(0, end);
+}
+
+// When the count would pair a leading price with a later dollar, the
+// words after the price must read as prose even without the next number:
+// "5 [en ligne](/web) ou 7" does, "2 sin 3" does not. Leave arithmetic and
+// TeX alone. A trailing price outside any formula must still be found.
+function priceBeforeProse(line: string, body: string, trailing: boolean): boolean {
+  const text = unlinked(body);
+  if (SPAN_TEX.test(text) || SPAN_OPERATOR.test(text)) return false;
+  const words = /^\d[\d.,]*[KMBkmb]?\s+\D+/.exec(text);
+  if (!words) return false;
+  const prefix = spanKind(words[0]);
+  if (trailing) return prefix === 'prose';
+  // One word alone also suffices before an independent formula
+  // ($5 pour \(2x\) ou 7 $), never before a number ($2 sin 3$).
+  if (prefix !== 'prose' && !(prefix === 'word' && words[0] === text)) return false;
+  if (line[body.length] === '\\') return true;
+  // A unit can read as prose too ($10 个 $). Only release its closer
+  // when it starts a separate formula, never the prose between two.
+  if (!/\s$/.test(body)) return false;
+  const { closer } = dollarSpan(line, body.length);
+  if (closer < 0) return false;
+  const next = line.slice(body.length + 1, closer);
+  const kind = spanKind(next);
+  return kind === 'tex' || kind === 'algebra' || (kind !== 'prose' && /^\d*[\p{L}\p{M}]+$/u.test(next));
+}
+
 /**
  * Escape currency dollar signs (e.g. $100, $1,000.50) so they are not
  * misinterpreted as LaTeX delimiters.
@@ -760,7 +1150,7 @@ function countBareDollars(str: string, from: number, to: number, prev: string, n
  * whether there is an odd number of unescaped `$` on the same line after the
  * current match — if so, the current `$` is a LaTeX opener, not currency.
  *
- * The trailing forms (`5$`, `US$`, `5 $ now`; CURRENCY_SUFFIX_REGEX) use
+ * The trailing forms (`5$`, `US$`, `5 $ now`) use
  * the mirror check: an odd number of bare `$` on the processed line BEFORE
  * them means an inline span is open and this `$` closes it. The leading
  * form's rest-of-line count stops at the next LEADING candidate, as it
@@ -768,11 +1158,40 @@ function countBareDollars(str: string, from: number, to: number, prev: string, n
  * it, so `$8.29 \times 4$` keeps its opener unescaped and its `4$` reads
  * as the closer.
  */
-function escapeCurrencyDollarSigns(text: string): string {
+function escapeCurrencyDollarSigns(text: string, tableContext?: () => TableState): string {
   const parts: string[] = [];
   let lastIndex = 0;
   const leading = Array.from(text.matchAll(CURRENCY_REGEX), (m) => m.index);
   const trailing = Array.from(text.matchAll(CURRENCY_SUFFIX_REGEX), (m) => m.index);
+  // A pair of bars and a signed number can also be two cell boundaries.
+  // In a table try that reading first, then check the whole row with the
+  // other amounts and formulas already paired.
+  let possible: Set<number> | undefined;
+  let table: TableState | undefined;
+  let scanned = 0;
+  const priceCells = (at: number, span: string) => {
+    table ??= tableContext?.() ?? { columns: 0, atLineStart: true };
+    const before = text.slice(scanned, at);
+    scanTableLines(before, table);
+    scanned = at;
+    const start = Math.max(before.lastIndexOf('|'), before.lastIndexOf('\r'), before.lastIndexOf('\n'));
+    if (!table.columns && before[start] !== '|') return false;
+    const cell = before.slice(start + 1).trim();
+    const right = span.slice(span.lastIndexOf('|') + 1).trimStart();
+    // A tight sign or matching no-break spaces can mark labelled prices.
+    const amount = /^[-+\u2212]?[\d.,\s]+$/.test(cell) || (/\d/.test(cell) && /^(?:\$|\\\()/.test(cell));
+    if (!amount && !/\d/.test(right[1]) && !(text[at - 1] !== ' ' && text[at - 1] === span.at(-1))) return false;
+    if (table.columns) (possible ??= new Set()).add(at);
+    return true;
+  };
+  // The spaced forms are disjoint from the others by what stands around the
+  // `$`. Most texts have none: the list above is then already in order.
+  let spaced = 0;
+  for (const m of text.matchAll(CURRENCY_SPACED_SUFFIX_REGEX)) {
+    const at = m.index + m[0].length;
+    if (trailsAmount(text, at, priceCells)) spaced = trailing.push(at);
+  }
+  if (spaced) trailing.sort((a, b) => a - b);
   // Both lists in text order, merged. The two regexes are disjoint by
   // their lookarounds; should a `$` ever satisfy both, the leading form
   // decides it.
@@ -788,6 +1207,8 @@ function escapeCurrencyDollarSigns(text: string): string {
     candidates.push({ index, leading: true, restEnd: l + 1 < leading.length ? leading[l + 1] : text.length });
   }
   for (; t < trailing.length; t++) candidates.push({ index: trailing[t], leading: false, restEnd: 0 });
+  // The trailing candidates, for the leading form's second count below.
+  let trailingSet: Set<number> | undefined;
 
   // Track the processed content of the current line incrementally, as its
   // bare-`$` COUNT plus its last two characters: the parity check below used
@@ -826,6 +1247,11 @@ function escapeCurrencyDollarSigns(text: string): string {
     appendToLine(rest);
   };
 
+  // An escaped price (5$) is not a closing delimiter in either pass.
+  const followsPrice = (at: number, price: number) => price >= 0 && at === price + 2 && /\s/.test(text[at - 1]);
+  const pairs: { at: number; part: number }[] = [];
+  let inserted = 0;
+  let escaped = -1;
   for (const candidate of candidates) {
     const segment = text.substring(lastIndex, candidate.index);
     parts.push(segment);
@@ -860,7 +1286,8 @@ function escapeCurrencyDollarSigns(text: string): string {
       firstLineBeforeNextMatch = text.substring(restStart, eol);
     }
     const restDollars = countBareDollars(firstLineBeforeNextMatch, 0, firstLineBeforeNextMatch.length, '', '');
-    if (restDollars % 2 !== 0) {
+    const odd = restDollars % 2 !== 0;
+    if (odd) {
       // Parity of `processed line + firstLineBeforeNextMatch` (the current
       // `$` itself excluded), summed from the two counts with the seam
       // corrected both ways.
@@ -874,9 +1301,60 @@ function escapeCurrencyDollarSigns(text: string): string {
       if (f0 === '$' && (lineLast === '\\' || lineLast === '$') && firstLineBeforeNextMatch[1] !== '$') whole -= 1;
       if (whole % 2 !== 0) needEscape = false;
     }
+    if (candidate.leading && trailing.length > 0 && restDollars > 0 && currentLineDollars % 2 === 0) {
+      // An odd count can include a trailing price ($5 online or 7 $).
+      // Only leave the leading price literal when prose follows it and all
+      // the other dollars pair after excluding trailing prices. Start the
+      // same pairing check outside a formula for a price, inside for math.
+      // An even count: the `$` after this one pair among themselves, or this
+      // one opens a formula and a trailing amount stands after its closer
+      // (`Pour $5 + x$ articles, le prix est de 10 $.`). It is the second
+      // when the text up to the next `$` is a formula on its own evidence
+      // (TeX, arithmetic or a number), that `$` opens nothing and touches
+      // the end of it (prose can touch it on the right), or follows a space after
+      // TeX and has a space or punctuation of either width after it (`$2 = 2 $ puis`; a
+      // sum before a space may be a price and its surcharge, `$5 + 2 $ de
+      // frais`, and a sign before an operand opens, `$10 + S\&H $-2$`),
+      // and the `$` after it pair once each trailing amount that stands
+      // outside a formula is left out. A trailing `$` that closes (`$2 = 2
+      // $ et $a=4$`) is counted as before: the count was odd.
+      const line = firstLineBeforeNextMatch;
+      const closer = line.indexOf('$');
+      const body = closer > 0 && line[closer - 1] !== '\\' ? beforeExplicitFormula(line.slice(0, closer)) : '';
+      const paired = !odd && body.length === closer;
+      const kind = paired ? spanKind(body) : undefined;
+      const after = line[closer + 1] ?? '';
+      trailingSet ??= new Set(trailing);
+      const price = odd && after !== '$' && priceBeforeProse(line, body, trailingSet.has(restStart + body.length));
+      const opens = /[\p{N}\\({[$]/u.test(after) || (/\p{L}/u.test(after) && !PROSE_LETTER.test(after));
+      const formula = /\S/.test(line[closer - 1] ?? '')
+        ? !opens && (kind === 'tex' || kind === 'algebra' || (paired && /^\d+(?:[.,]\d+)?$/.test(body)))
+        : kind === 'tex' && /^[\s,.;:!?)\u3001\u3002\uff0c\uff01\uff1f\uff1b\uff1a\uff09]?$/.test(after);
+      if (price || formula) {
+        let open = formula;
+        let skipped = -1;
+        for (let k = 0; k < line.length; k++) {
+          if (line.charCodeAt(k) !== 36 /* $ */) continue;
+          const before = k > 0 ? line[k - 1] : '';
+          if (before === '\\' || before === '$' || line[k + 1] === '$') continue;
+          const at = restStart + k;
+          if (!open && trailingSet.has(at) && !followsPrice(at, skipped)) {
+            skipped = at;
+            continue;
+          }
+          open = !open;
+        }
+        if (!open) needEscape = price;
+      }
+    }
     // Trailing form: currency unless the processed line has an inline span
     // open (odd bare-`$` count before this one), which this `$` closes.
-    if (!candidate.leading) needEscape = currentLineDollars % 2 === 0;
+    if (!candidate.leading) needEscape = currentLineDollars % 2 === 0 && !followsPrice(candidate.index, escaped);
+    if (needEscape) {
+      escaped = candidate.index;
+      if (possible?.has(escaped)) pairs.push({ at: escaped + inserted, part: parts.length });
+      inserted++;
+    }
 
     const replacement = needEscape ? '\\$' : '$';
     parts.push(replacement);
@@ -887,7 +1365,51 @@ function escapeCurrencyDollarSigns(text: string): string {
     lastIndex = candidate.index + 1;
   }
   parts.push(text.substring(lastIndex));
-  return parts.join('');
+  const escapedText = parts.join('');
+  if (!tableContext || (!pairs.length && !DOLLAR_BEFORE_BAR.test(escapedText))) return escapedText;
+
+  // A price pair occupies consecutive dollar slots. Releasing both
+  // leaves every subsequent dollar's parity unchanged. Fit the whole
+  // row before committing, including the cells either side of the pair.
+  const state = tableContext();
+  let next = 0;
+  // Record both kinds of edit against the same offsets in escapedText.
+  const edits = new Map<number, string>();
+  scanTableLines(escapedText, state, (line, index) => {
+    const end = index + line.length;
+    const from = next;
+    while (next < pairs.length && pairs[next].at < end) next++;
+    if (!state.columns || (from === next && !DOLLAR_BEFORE_BAR.test(line))) return;
+    const other = state.outside?.(index === 0, end === escapedText.length);
+    const { cells, optional, standalone } = rowColumns(line);
+    let excess = cells + (other?.columns ?? 0) - state.columns;
+    // With several possible readings, protect a following link first.
+    // Otherwise keep earlier amounts stable as the row grows.
+    for (const linked of [true, false]) {
+      // A following link can settle a pair. Otherwise neither an open
+      // expression nor a later pair across code can force its release.
+      const reserve = linked && !standalone ? 0 : optional + (other?.later ?? 0);
+      for (let i = next - 1; i >= from && excess > reserve; i--) {
+        const { at, part } = pairs[i];
+        if (parts[part + 2] !== '\\$' || parts[part + 1].includes('$')) continue;
+        const close = at + 2 + parts[part + 1].length;
+        if (edits.has(at) || edits.has(close)) continue;
+        if (NEXT_CELL_LINK.test(parts[part + 3]) !== linked) continue;
+        edits.set(at, '$');
+        edits.set(close, '$');
+        excess -= parts[part + 1].split('|').length - 1;
+      }
+    }
+    // GFM drops excess cells. Keep the bars as literal text when the
+    // open expression owns them, including a preview's guarded dollar.
+    const last = line.lastIndexOf('$');
+    if ((standalone && line[last - 1] !== '\\') || (optional && excess > 0)) {
+      for (let i = last + 1; i < line.length; i++) {
+        if (line[i] === '|') edits.set(index + i, '\\|');
+      }
+    }
+  });
+  return edits.size ? escapedText.replace(/\\\$|\|/g, (token, at) => edits.get(at) ?? token) : escapedText;
 }
 
 /** The line terminators a regex `.` does not match. */
@@ -1014,7 +1536,7 @@ export function convertLatexDelimiters(
  * Helper function: replace unescaped pipes with \vert in LaTeX math fragments
  * @from https://github.com/lobehub/lobe-ui/blob/master/src/hooks/useMarkdown/latex.ts
  */
-const replaceUnescapedPipes = (formula: string): string =>
+export const replaceUnescapedPipes = (formula: string): string =>
   // Use \vert{} so the control sequence terminates before the next token.
   // Preserve `|` inside \begin{array}{...} / \begin{tabular}{...} column specifiers.
   formula.replaceAll(ARRAY_COL_SPEC_OR_PIPE_REGEX, (match, colSpec: string | undefined) =>
@@ -1651,7 +2173,7 @@ function lineIndent(line: string): number {
  * holding many `$$` lines made every opener re-read every line above it
  * (2000/4000/8000 openers in one item: 494 / 1972 / 7914 ms).
  */
-function listContentIndent(
+export function listContentIndent(
   text: string,
   lineStart: number,
   preceding: readonly string[],
@@ -1764,7 +2286,7 @@ function classifyLine(line: string, verdicts: ContainerVerdicts): boolean {
  * verdicts, and a non-blank line's indent cannot change once its first ink
  * character is in); a tab is four columns, never a dedent.
  */
-function dedentEnds(text: string, pos: number, indent: number): boolean {
+export function dedentEnds(text: string, pos: number, indent: number): boolean {
   let j = pos + 1;
   if (text[pos] === '\r' && text[j] === '\n') j += 1;
   let spaces = 0;
@@ -1805,7 +2327,7 @@ function truncateUnclosedLatexBlock(
  * @param text Input string that may contain LaTeX expressions
  * @returns String with unescaped underscores escaped within `\text{...}` commands
  */
-function escapeTextUnderscores(text: string): string {
+export function escapeTextUnderscores(text: string): string {
   let out = '';
   let i = 0;
   while (i < text.length) {
@@ -2021,8 +2543,8 @@ export type ProcessSliceOptions = (
    *  Retains the Markdown container context for indented code and for
    *  deciding when a list item containing a `$$` opener ends. */
   precedingText?: string;
-  /** Whether the transformed frozen prefix ends inside a table. */
-  inTable?: boolean;
+  /** Width of the table at the end of the transformed frozen prefix. */
+  tableColumns?: number;
   indentCache?: IndentCache;
 };
 
@@ -2116,13 +2638,13 @@ function transformRun(
   probe: boolean,
   runStartsAtLineStart: boolean,
   seamEligible: boolean,
-  preceding: readonly string[]
+  preceding: readonly string[],
+  tableContext?: () => TableState
 ): RunTransform {
   let text = input;
   let tailSensitive = false;
   let truncatedAtSeamStart = false;
-  text = escapeMhchemCommands(text);
-  text = escapeCurrencyDollarSigns(text);
+  text = escapeCurrencyDollarSigns(text, tableContext);
   const flow = text.includes('\\[')
     ? { brackets: new Map<number, 'open' | 'close'>(), runStartsAtLineStart }
     : undefined;
@@ -2346,20 +2868,85 @@ function tableVerb(atom: string): string {
   return '{' + runs + '}';
 }
 
+const DOLLAR_BEFORE_BAR = /\$[ \t]*\|/;
+const NEXT_CELL_LINK = /^[ \t]*\|[ \t]*\[/;
+
+// A prefix of | x | + | y |. A link or a separate cell after an
+// operand is already evidence of a boundary.
+function isBarPrefix(tail: string): boolean {
+  if (!/^\s*\|/.test(tail) || NEXT_CELL_LINK.test(tail) || tail.includes('](') || tail.includes('\\|')) return false;
+  const parts = tail.split('|');
+  for (let i = 2; i < parts.length; i += 2) {
+    const next = parts[i].trimStart();
+    if (!parts[i - 1].trim() || (!next && i + 1 < parts.length)) return false;
+    if (next && !SPAN_OPERATOR.test(next[0]) && !SPAN_TEX.test(next[0])) return false;
+  }
+  return true;
+}
+
+// Count only separators GFM will see. Closed formulas own their pipes,
+// a backslash can quote a literal pipe, and either edge can be omitted.
+function rowColumns(line: string, raw = false) {
+  let optional = 0;
+  const source = convertLatexDelimiters(line);
+  const last = source.lastIndexOf('$');
+  let pending = last >= 0 && source[last - 1] !== '$';
+  const row = source
+    .replace(LATEX_BLOCK_REGEX, (match, _display, inline: string | undefined, offset: number) => {
+      if (offset + match.length > last) pending = false;
+      // Outside this run prices have not yet been escaped. A pair
+      // spanning cells can only reserve them if it reads as prices.
+      if (raw && inline?.includes('|') && /\d[ \u00a0\u202f]$/.test(source.slice(Math.max(0, offset - 2), offset))) {
+        const kind = startsFormula(inline, inline.search(/\S/), true);
+        if (!kind) return match;
+        if (kind === 'cells' && !NEXT_CELL_LINK.test(source.slice(offset + match.length))) {
+          optional += inline.split('|').length - 1;
+          return match;
+        }
+      }
+      return 'x';
+    })
+    .trim();
+  // Do not reuse the closer of a price pair. An isolated dollar can
+  // also be guarded by the preview. A dollar after a value, including
+  // a computed one, can end a cell, so count its first separator.
+  let firstBar = row.length;
+  let standalone = false;
+  if (pending && isBarPrefix(source.slice(last + 1))) {
+    const prev = source.lastIndexOf('$', last - 1);
+    const escaped = source[last - 1] === '\\';
+    if (!escaped || prev < 0 || !barExpression(source.slice(prev + 1, last - 1))) {
+      const open = row.lastIndexOf('$');
+      standalone = escaped
+        ? /(?:^|\|)[ \t]*\\$/.test(row.slice(0, open))
+        : !/\d[ \u00a0\u202f]$/.test(row.slice(0, open));
+      firstBar = standalone ? open : row.indexOf('|', open + 1);
+    }
+  }
+  let cells = 1;
+  for (let i = 1; i < row.length - 1; i++) {
+    if (row[i] !== '|' || isEscapedByBackslashRun(row, i)) continue;
+    cells++;
+    if (i > firstBar) optional++;
+  }
+  return { cells, optional, standalone };
+}
+
 // GFM permits omitted edge pipes (and missing trailing cells). The only
 // pipes in a body row may be inside a masked verb. Track the delimiter
 // row across incremental cuts, stopping at the next blank line.
-function isTableDivider(line: string): boolean {
-  if (!line.includes('|') || !line.includes('-')) return false;
+function dividerColumns(line: string): number {
+  if (!line.includes('|') || !line.includes('-')) return 0;
   const cells = line
     .trim()
     .replace(/^\||\|$/g, '')
     .split('|');
-  return cells.every((cell) => /^:?-+:?$/.test(cell.trim()));
+  return cells.every((cell) => /^:?-+:?$/.test(cell.trim())) ? cells.length : 0;
 }
 
 interface TableState {
-  inTable: boolean;
+  columns: number;
+  outside?: (first: boolean, last: boolean) => { columns: number; later: number } | undefined;
   atLineStart: boolean;
 }
 
@@ -2370,14 +2957,13 @@ function scanTableLines(text: string, state: TableState, visit?: (line: string, 
   for (const row of text.matchAll(/([^\r\n]*)(\r\n?|\n|$)/g)) {
     if (!row[0]) break;
     const line = row[1];
-    if (state.atLineStart && !line.trim()) state.inTable = false;
-    else if (state.atLineStart && isTableDivider(line)) state.inTable = true;
-    if (visit && (state.inTable || line.includes('|'))) visit(line, row.index);
+    if (state.atLineStart) state.columns = line.trim() ? dividerColumns(line) || state.columns : 0;
+    if (visit && (state.columns || line.includes('|'))) visit(line, row.index);
     state.atLineStart = !!row[2];
   }
 }
 
-function tableMathMasks(out: string, mask: string, state = { inTable: false, atLineStart: true }): Set<number> {
+function tableMathMasks(out: string, mask: string, state = { columns: 0, atLineStart: true }): Set<number> {
   const positions = new Set<number>();
   scanTableLines(out, state, (line, index) => {
     if (!line.includes(mask)) return;
@@ -2465,7 +3051,7 @@ function processSliceDefault(
   probe: boolean,
   mask: string,
   precedingText: string,
-  inTable: boolean,
+  columns: number,
   segments: Segment[]
 ): SliceResult {
   const parts: string[] = [];
@@ -2475,12 +3061,40 @@ function processSliceDefault(
   let outLength = 0;
   let lastHardEnd = 0;
   // A code span can split a row into several runs. Read each prior run
-  // at most once, and only if a verbatim pipe needs the context.
-  const table = { inTable, atLineStart: true };
+  // at most once, and only if a pipe needs the context.
+  const table = { columns, atLineStart: true };
   let scanned = 0;
+  let runStart = 0;
+  // Code can split one row into many runs. For an affected edge row,
+  // subtract the raw pipes in this run from the full raw row once.
+  // Runs arrive in order, so only the last row's width needs caching.
+  let rowEnd = -1;
+  let width = { cells: 0, optional: 0 };
+  function outside(first: boolean, last: boolean) {
+    const left = first && runStart > 0;
+    const right = last && offset < slice.length;
+    if (!left && !right) return;
+    const at = left ? runStart : offset;
+    if (at > rowEnd) {
+      let start = at;
+      while (start > 0 && !/[\r\n]/.test(slice[start - 1])) start--;
+      rowEnd = at;
+      while (rowEnd < slice.length && !/[\r\n]/.test(slice[rowEnd])) rowEnd++;
+      width = rowColumns(slice.slice(start, rowEnd), true);
+    }
+    let start = runStart;
+    if (!left) {
+      start = offset;
+      while (start > runStart && !/[\r\n]/.test(slice[start - 1])) start--;
+    }
+    const here = rowColumns(slice.slice(start, Math.min(offset, rowEnd)), true);
+    // Only the later runs can still release unlinked pairs before us.
+    width.optional = Math.max(0, width.optional - here.optional);
+    return { columns: width.cells - here.cells, later: right ? width.optional : 0 };
+  }
   function tableContext() {
     while (scanned < parts.length) scanTableLines(parts[scanned++], table);
-    return { ...table };
+    return { ...table, outside };
   }
   let i = 0;
   while (i < segments.length) {
@@ -2493,7 +3107,7 @@ function processSliceDefault(
       i += 1;
       continue;
     }
-    const runStart = offset;
+    runStart = offset;
     const runSegments: Segment[] = [];
     while (i < segments.length && !isHardBoundary(segments[i].kind)) {
       runSegments.push(segments[i]);
@@ -2517,10 +3131,14 @@ function processSliceDefault(
       reportRestoreViolation();
       return { ...processSliceLegacy(slice, probe, precedingText, segments), degradedReason: 'restore-invariant' };
     }
-    const r = transformRun(emitted.text, probe, runStartsAtLineStart, seamEligible, [
-      precedingText,
-      slice.slice(0, runStart),
-    ]);
+    const r = transformRun(
+      emitted.text,
+      probe,
+      runStartsAtLineStart,
+      seamEligible,
+      [precedingText, slice.slice(0, runStart)],
+      tableContext
+    );
     let restored = restore(r.out, emitted.atoms, mask);
     if (deferred && restored !== null) restored = restore(restored, deferred, mask, tableContext);
     if (restored === null) {
@@ -2556,7 +3174,7 @@ export function processSlice(slice: string, options: ProcessSliceOptions, scanne
   const precedingText = options.precedingText ?? '';
   const segments = scanned ?? splitByProtectedRegions(slice, precedingText, options.indentCache);
   if (options.legacy === true) return processSliceLegacy(slice, options.probe, precedingText, segments);
-  return processSliceDefault(slice, options.probe, options.mask, precedingText, options.inTable ?? false, segments);
+  return processSliceDefault(slice, options.probe, options.mask, precedingText, options.tableColumns ?? 0, segments);
 }
 
 /** A raw line holding only spaces / tabs / CR — a CommonMark blank line. */
@@ -2755,9 +3373,14 @@ export function createIncrementalLatexPreprocessor(options?: {
   let prevSource = '';
   let prevOutput = '';
   let frozenSrcEnd = 0;
+  let previewStart = 0;
+  let previewPrefix = '';
+  let previewHardEnd = 0;
+  let previewColumns = 0;
+  let checked = 0;
   let frozenOut = '';
   let frozenHardEnd = 0;
-  const frozenTable = { inTable: false, atLineStart: true };
+  const frozenTable = { columns: 0, atLineStart: true };
   let triggered = false;
   // Failure backoff (2026-08-19 review P2-3): a candidate that is not
   // quiescent stays that way for as long as it is the candidate (its bytes
@@ -2805,17 +3428,19 @@ export function createIncrementalLatexPreprocessor(options?: {
     return commit(source, legacyWhole(source));
   };
 
-  return function incrementalPreprocessLaTeX(source: string): string {
+  function incrementalPreprocessLaTeX(source: string): string {
     // (1) identical replay: nothing else runs, the bitmap is already right.
     if (source === prevSource) return prevOutput;
     // (2) lineage classification and reset.
     const isAppend = source.length > prevSource.length && source.startsWith(prevSource);
     if (!isAppend) {
+      previewStart = checked = 0;
+      previewPrefix = '';
       tentative = undefined;
       frozenSrcEnd = 0;
       frozenOut = '';
       frozenHardEnd = 0;
-      frozenTable.inTable = false;
+      frozenTable.columns = 0;
       frozenTable.atLineStart = true;
       triggered = false;
       nextAttemptLen = 0;
@@ -2869,7 +3494,7 @@ export function createIncrementalLatexPreprocessor(options?: {
       let frozenBytes = 0;
       const freeze = (cut: number, slice: SliceResult) => {
         if (slice.lastHardEnd) frozenHardEnd = frozenOut.length + slice.lastHardEnd;
-        if (frozenTable.inTable || slice.out.includes('|')) scanTableLines(slice.out, frozenTable);
+        if (frozenTable.columns || slice.out.includes('|')) scanTableLines(slice.out, frozenTable);
         frozenOut += slice.out;
         frozenSrcEnd += cut;
         if (indentCache.probedParagraphEnd === frozenSrcEnd) indentCache.paragraphEnd = frozenSrcEnd;
@@ -2892,7 +3517,7 @@ export function createIncrementalLatexPreprocessor(options?: {
             mask,
             indentCache,
             precedingText: preceding,
-            inTable: frozenTable.inTable,
+            tableColumns: frozenTable.columns,
           },
           cut === active.length ? scanned : undefined
         );
@@ -2930,7 +3555,7 @@ export function createIncrementalLatexPreprocessor(options?: {
         mask,
         indentCache,
         precedingText: source.slice(0, frozenSrcEnd),
-        inTable: frozenTable.inTable,
+        tableColumns: frozenTable.columns,
       },
       scanned
     );
@@ -2944,5 +3569,41 @@ export function createIncrementalLatexPreprocessor(options?: {
       ? frozenOut.slice(0, Math.max(frozenHardEnd, frozenOut.trimEnd().length))
       : frozenOut;
     return commit(source, head + tail.out);
-  };
+  }
+
+  // A private companion entry lets streaming callers examine the active
+  // window from *this* invocation, including untrimmed seam whitespace.
+  // Keep the public unary preprocessor contract (including Array.map).
+  return Object.assign(incrementalPreprocessLaTeX, {
+    [latexWindow](
+      source: string,
+      settled: (active: string, preceding: string, plugins?: readonly AIMarkdownEnginePlugin[]) => boolean
+    ) {
+      const normalized = incrementalPreprocessLaTeX(source);
+      if (frozenSrcEnd === 0) {
+        previewStart = checked = 0;
+        previewPrefix = '';
+        previewColumns = 0;
+      } else if (checked !== frozenSrcEnd) {
+        checked = frozenSrcEnd;
+        if (settled(source.slice(previewStart, checked), source.slice(0, previewStart), options?.enginePlugins)) {
+          previewStart = checked;
+          previewPrefix = frozenOut;
+          previewHardEnd = frozenHardEnd;
+          previewColumns = frozenTable.columns;
+        }
+      }
+      return {
+        normalized,
+        start: previewStart,
+        prefix: previewPrefix,
+        hardEnd: previewHardEnd,
+        tableColumns: previewColumns,
+        enginePlugins: options?.enginePlugins,
+      };
+    },
+  });
 }
+
+/** @internal Shared only with the frame preprocessor. */
+export const latexWindow = Symbol('latexWindow');

@@ -6,15 +6,20 @@ The machine-readable source is [`scripts/soak/coverage-map.json`](../../../../sc
 
 ## Coverage by optimization
 
-| Entry                    | Stateless oracle                | Release legs     | Anti-vacuity requirement                            |
-| ------------------------ | ------------------------------- | ---------------- | --------------------------------------------------- |
-| Incremental parse        | Fresh full parse                | `fuzz`           | Incremental-frame ratio and generator-family floors |
-| Resumed freeze scan      | Fresh boundary scan             | `fuzz`, `census` | Non-zero engagement and exhaustive P3               |
-| Freeze direction         | Full parse after hazard futures | `dir`, `oracle`  | Boundary and document-probe floors                  |
-| Definition-label scanner | Full `collectDefLabels` parse   | `scanner`        | Hazard and benign streams at every snapshot         |
-| LaTeX preprocessor       | Stateless `preprocessLaTeX`     | `latex`          | Per-config freeze, rewind, and composed-seam floors |
+| Entry                    | Stateless oracle                       | Release legs            | Anti-vacuity requirement                                                   |
+| ------------------------ | -------------------------------------- | ----------------------- | -------------------------------------------------------------------------- |
+| Incremental parse        | Fresh full parse                       | `fuzz`                  | Incremental-frame ratio and generator-family floors                        |
+| Resumed freeze scan      | Fresh boundary scan                    | `fuzz`, `census`        | Non-zero engagement and exhaustive P3                                      |
+| Freeze direction         | Full parse after hazard futures        | `dir`, `oracle`         | Boundary and document-probe floors                                         |
+| Definition-label scanner | Full `collectDefLabels` parse          | `scanner`               | Hazard and benign streams at every snapshot                                |
+| LaTeX preprocessor       | Stateless `preprocessLaTeX`            | `latex`                 | Per-config freeze, rewind, and composed-seam floors                        |
+| Streaming math preview   | Visible KaTeX content and fresh frames | `math-preview`, `latex` | Visible progress survives chunk boundaries and protected text stays intact |
 
-The six leg names are runner identifiers, not interchangeable test categories. For example, the resumed scanner is exercised by both randomized splice streams and the bounded-exhaustive census; the definition scanner has its own leg because its configuration and output contract differ from the render parser.
+The seven leg names are runner identifiers, not interchangeable test categories. For example, the resumed scanner is exercised by both randomized splice streams and the bounded-exhaustive census; the definition scanner has its own leg because its configuration and output contract differ from the render parser.
+
+The `math-preview` leg runs two properties per seed. Each shard uses the base seed plus 500 and its shard number. Set `FUZZ5` to control the sample count per property. Release requires at least 4,000 and smoke runs 1,000. The six older legs alone cannot satisfy either profile. To reproduce a failure, use the same seed base, shard count and budget with `SOAK_PROFILE=smoke RUN_KIND=replay LEGS=math-preview`. The failing assertion identifies the input, sizes and first incorrect prefix. The fast-check report includes the shrink path.
+
+For a single failure, run the printed replay command from the workspace root. Use the shard's original `FUZZ_SEED` and `FUZZ_RUNS` from its runtime report. The negative property derives its fast-check seed with `FUZZ_SEED ^ 0x3344`. Supplying that derived number to the runner would apply the transformation twice. Each `math-preview-<shard>.log` reports measured checkpoints, renders, frozen prefixes and sample diversity. A repeated checkpoint may render the same glyphs.
 
 ## Adding or changing an entry
 
@@ -31,7 +36,7 @@ The incremental legs run one reference rule per campaign, chosen with `REFERENCE
 Only a complete release profile can produce a release PASS. The runner writes `.soak-logs/<run-id>/manifest.json` and `result.json`, which record the run identity and result needed by the aggregator. Full and split results are checked from the repository root with:
 
 ```sh
-pnpm --filter @ai-markdown/engine soak:aggregate -- \
+node scripts/soak/soak-aggregate.mjs \
   .soak-logs/<main-run-id> .soak-logs/<census-run-id>
 ```
 
@@ -43,23 +48,26 @@ The [prefix-freeze experiment](../../../../packages/engine/src/experiments/prefi
 
 ## When a release needs engine soak
 
-The six legs execute engine tests. They do not directly validate core state management or framework adapters. Changes confined to core, React, Vue, Mantine, documentation, or package version metadata use their corresponding CI gates and do not by themselves require another engine campaign.
+The seven legs execute engine tests. They do not directly validate core state management or framework adapters. Changes confined to core, React, Vue, Mantine, documentation, or package version metadata use their corresponding CI gates and do not by themselves require another engine campaign.
 
 Independent package tags such as `rehype-katex-v1.0.0` exclude the engine. Release CI passes `--release-tag` to skip the full engine campaign and its approval for these tags. Normal release checks and any required bounded smoke still run. The next train assesses all changes since the previous train tag, including changes shipped independently.
 
 `pnpm check:soak-impact` compares the committed candidate with the nearest preceding train tag. Use `--base <commit-or-tag> --head <commit>` for an explicit ancestor range. PR CI assesses the checked-out merge candidate cumulatively; release CI reassesses the final candidate. The report separates **full campaign reasons** from **bounded smoke reasons**:
 
-| Change                                                                                                                                                                                   | Required verification                                |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| Engine or plugin implementation, runtime exports, generators, oracles, six leg files, fuzz suites, corpus inputs, build configuration/dependencies, sampling budgets or release contract | Full local release-profile soak and release approval |
-| Vitest and its resolved execution dependencies, package manager/install mechanics, verification Node runtime, runner/report tooling, or literal cache/worker/timeout settings            | Automated six-leg smoke (`pnpm test:soak-smoke`)     |
-| Core/adapters/UI/docs, ordinary unit tests, benchmarks, standalone evidence, Stryker tooling, impact/approval policy and their control tests                                             | Corresponding normal CI gates                        |
+| Change                                                                                                                                                                          | Required verification                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Engine or plugin implementation, runtime exports, generators, oracles, other fuzz suites, corpus inputs, build configuration/dependencies, sampling budgets or release contract | Full local release-profile soak and release approval |
+| Executable changes to any of the seven leg files, `soak.sh`, `soak-contract.mjs` or `test-inventory.json`                                                                       | Both seven-leg smoke and the full release campaign   |
+| Vitest and its resolved execution dependencies, package manager/install mechanics, verification Node runtime, runner/report tooling, or literal cache/worker/timeout settings   | Automated seven-leg smoke (`pnpm test:soak-smoke`)   |
+| Core/adapters/UI/docs, ordinary unit tests, benchmarks, standalone evidence, Stryker tooling, impact/approval policy and their control tests                                    | Corresponding normal CI gates                        |
 
-A test framework upgrade alone does not invalidate the engine's broad random/exhaustive coverage. It must still prove that the actual six legs execute correctly under the new tools. Smoke uses two shards and two workers, a fixed replay seed, 1,000 samples for each fuzz leg, 100 oracle samples and K=2 census/name bands. It keeps existing assertions and anti-vacuity floors and validates test counts, effective environments and structured reports. It cannot substitute for a fresh release campaign. Both CI and release verification run smoke automatically when requested; failure blocks verification. When both kinds of change occur, smoke runs in CI and the full release gate still applies.
+A test framework upgrade alone does not invalidate the engine's broad random/exhaustive coverage. It must still prove that the actual seven legs execute correctly under the new tools. Smoke uses two shards and two workers, a fixed replay seed, 1,000 samples for each fuzz leg, 100 oracle samples and K=2 census/name bands. It keeps existing assertions and anti-vacuity floors and validates test counts, effective environments and structured reports. It cannot substitute for a fresh release campaign. Both CI and release verification run smoke automatically when requested; failure blocks verification. When both kinds of change occur, smoke runs in CI and the full release gate still applies.
 
 Dependency impact follows the historical lockfile, including transitive and linked workspace dependencies. Runtime and generator dependencies take priority even if also used by tools. Only known dev-only test tools and `@types/*` are excluded from the full graph; unknown engine dev dependencies remain significant. Stryker-only patches and unrelated overrides do not trigger soak. Patches affecting the engine/build graph still require full soak; patches affecting execution tools require smoke. Resolution policies are judged by the frozen lockfile's resolved graph. Excluding an engine workspace or failing to resolve dependency impact requires full soak. Linked generator source changes are tracked even outside `packages/engine`. `corpus/documents` remains verification input, not documentation.
 
-The six legs use `packages/engine/vitest.config.ts`. Only literal cache, worker, parallelism and timeout knobs qualify for smoke alone. Setup hooks, aliases, test selection, computed settings and unknown configuration changes still require full soak. Root/Storybook, standalone plugin unit-test, benchmark, mutation and standalone-evidence configurations use their own CI gates. Control tests enforce that engine/plugin modules do not import excluded test/benchmark/evidence entries. Comments and erased TypeScript types do not require a campaign.
+The seven legs use `packages/engine/vitest.config.ts`. Only literal cache, worker, parallelism and timeout knobs qualify for smoke alone. Setup hooks, aliases, test selection, computed settings and unknown configuration changes still require full soak. Root/Storybook, standalone plugin unit-test, benchmark, mutation and standalone-evidence configurations use their own CI gates. Control tests enforce that engine/plugin modules do not import excluded test/benchmark/evidence entries. Comments and erased TypeScript types do not require a campaign.
+
+CI and release verification run `pnpm check:soak-coverage` even if neither campaign is required. Each entry's `@soak-entry` marker must be in its named source file, and the entry must include the actual test suite for every leg it claims.
 
 Policy and control-test changes are checked by `pnpm test:soak-control`, rather than by running an algorithm campaign that does not exercise them. Runner, metadata and aggregation changes additionally require smoke. Sampling scripts, the shared soak contract, release profile and unknown soak scripts remain full-campaign inputs. Node pins are compared per engine verification job (including matrix pins); unrelated documentation jobs do not trigger smoke. Removed or renamed verification jobs require compatibility verification.
 

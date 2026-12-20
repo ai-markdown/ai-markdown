@@ -149,7 +149,7 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Verify soak toolchain (bounded six-leg smoke)
+      - name: Verify soak toolchain (bounded seven-leg smoke)
         if: steps.soak.outputs.smoke_required == 'true'
         timeout-minutes: 15
         run: pnpm test:soak-smoke
@@ -184,6 +184,9 @@ jobs:
       # Per-package unit suites, matching the CI gate.
       - name: Development command control
         run: pnpm test:command-control
+
+      - name: Check soak coverage map
+        run: pnpm check:soak-coverage
 
       - name: Soak control tests
         run: pnpm test:soak-control

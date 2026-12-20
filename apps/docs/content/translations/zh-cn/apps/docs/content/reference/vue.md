@@ -63,6 +63,7 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 | `Typography`               | `DefaultTypography`  | 接收其声明的主题 prop 与默认插槽的容器组件                                                                                                                                                       |
 | `ExtraStyles`              | —                    | 在排版容器内部包裹默认插槽的组件                                                                                                                                                                 |
 | `streaming`                | `false`              | 传递给自定义组件与元素插槽，控制光标显示                                                                                                                                                         |
+| `math`                     | `true`               | 开启数学和化学公式渲染，`streaming` 为真时支持[渐进排版](../guides/markdown-features.md#math-and-incomplete-input)。                                                                             |
 | `blockMemo`                | `true`               | 复用已完成块的 VNode。设为 `false` 时每帧全量解析并转换整个分块，引用与脚注均在当前分块内解析。                                                                                                  |
 | `incrementalParse`         | `true`               | 当 `blockMemo` 为 `false` 时忽略此项。在浏览器端启用前缀冻结的增量解析，服务端渲染使用完整流水线。`'conservative'` 不使用乐观策略（见 React 的 `incrementalParse` prop）；`false` 则每帧全量解析 |
 | `preserveOrphanReferences` | `true`（独立渲染时） | 保留未被引用的脚注定义；在 `AIMarkdownDocuments` 内，容器的策略优先于该 prop，见[下文](#multiple-chunks-in-one-document)                                                                         |
@@ -278,7 +279,7 @@ const pipeline = definePipeline({
 
 在后代组件的 setup 中调用 `useAIMarkdown()`，即可获得 `{ document, metadata, state, theme, behaviors }`。只需一个通道时，可单独调用 `useAIMarkdownState()` 或 `useAIMarkdownBehaviors()`。读取 `state.chat` 等应用分组时，按封装层提供的类型缩窄。若要跟踪基本类型的变化，请在渲染函数中读取字段，或使用 `toRef(state, 'streaming')`。在 setup 中直接解构基本类型只能得到当时的值。
 
-`defineTheme`、`defineBehaviors` 和 `definePipeline` 检查字段名并浅冻结可复用的 props 对象。`defineBehaviors` 配置渲染器的三个开关，额外的分组由 Provider 传递。`useStableValue` 接受值或 ref，返回复用等值引用的计算属性。函数本身会被当作值，需要响应式计算时请传 computed ref。`useStableRecord` 接受对象、ref 或 getter，并按固定的 `AIMarkdownStabilityPolicy` 逐字段处理。`DEEP_EQUAL` 复用等值快照，`WARN_ONLY` 在开发时提示引用频繁变化，`PASS_THROUGH` 直接传递原值。
+`defineTheme`、`defineBehaviors` 和 `definePipeline` 检查字段名并浅冻结可复用的 props 对象。`defineBehaviors` 配置渲染器的行为开关，额外的分组由 Provider 传递。`useStableValue` 接受值或 ref，返回复用等值引用的计算属性。函数本身会被当作值，需要响应式计算时请传 computed ref。`useStableRecord` 接受对象、ref 或 getter，并按固定的 `AIMarkdownStabilityPolicy` 逐字段处理。`DEEP_EQUAL` 复用等值快照，`WARN_ONLY` 在开发时提示引用频繁变化，`PASS_THROUGH` 直接传递原值。
 
 <span id="cursor-behavior"></span>
 
@@ -357,4 +358,4 @@ Vue 支持 `<KeepAlive>` 和 `<Suspense>`。分块被缓存时会暂时退出文
 
 该命令还会保持文档 Provider 挂载并运行 24 个文档生命周期与 288 次追加更新。它会验证排队 chunk 是否按顺序等待、生成完成后的排空过程、取消正在生成的 chunk 能否正确释放后续 chunk、替换与文档切换能否正确更新渲染结果，以及组件卸载时是否释放了所有文档订阅。在 Provider 保持挂载的同时触发强制垃圾回收后，针对注册表与平滑协调器的弱引用必须被成功回收。这样无需依赖存在波动的堆大小绝对阈值即可可靠发现残留的文档状态。
 
-这些是边界明确的浏览器回归测试，并非 engine 层面的全量一致性 soak 测试，也不构成无限长会话内存稳定性的证明。强制垃圾回收所有权检查仅针对 Chromium；Firefox 与 WebKit 则通过 `pnpm test:vue-browser:compat` 运行功能水合、引用、定制、平滑流式与光标测试。浏览器测试也覆盖了 `<KeepAlive>` 的失活与 `<Suspense>` 的水合。engine 另行开展的六项测试也不能替代这些 Vue 生命周期检查。
+这些是边界明确的浏览器回归测试，并非 engine 层面的全量一致性 soak 测试，也不构成无限长会话内存稳定性的证明。强制垃圾回收所有权检查仅针对 Chromium；Firefox 与 WebKit 则通过 `pnpm test:vue-browser:compat` 运行功能水合、引用、定制、平滑流式与光标测试。浏览器测试也覆盖了 `<KeepAlive>` 的失活与 `<Suspense>` 的水合。engine 另行开展的七项测试也不能替代这些 Vue 生命周期检查。

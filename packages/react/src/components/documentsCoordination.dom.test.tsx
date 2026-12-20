@@ -85,6 +85,19 @@ test('only visible marks and winning definitions contribute across chunks', asyn
   }
 });
 
+test('switching math removes and restores a definition hidden inside a math block', async () => {
+  for (const math of [true, false, true]) {
+    await render(
+      <AIMarkdownDocuments>
+        <AIMarkdown documentId="doc" content={'[go][a]\n\n$$\nx'} math={false} />
+        <AIMarkdown documentId="doc" content={'$$\n\n[a]: /hidden\n\n$$'} math={math} />
+      </AIMarkdownDocuments>
+    );
+    expect(container.querySelector('a[href="/hidden"]')?.textContent).toBe(math ? undefined : 'go');
+    expect(container.textContent?.match(/\$\$/g)).toHaveLength(math ? 1 : 3);
+  }
+});
+
 describe('three chunks under StrictMode', () => {
   const A = 'Alpha[^a].\n\n[^a]: Note A';
   const B = 'Beta[^b].\n\n[^b]: Note B';

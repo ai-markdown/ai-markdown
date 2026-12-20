@@ -26,7 +26,7 @@ import { isEnginePlugin, type AIMarkdownEnginePlugin } from '@ai-markdown/engine
 const __DEV__ = process.env.NODE_ENV !== 'production';
 
 /**
- * Shipped defaults of the three Behaviors switches — the SINGLE source of
+ * Shipped defaults of the Behaviors switches — the SINGLE source of
  * truth, shared by {@link resolveEngineValues} and the direct-provider
  * destructure defaults in `context.tsx` (in-repo stories / test harnesses
  * composing `AIMarkdownProvider` without `<AIMarkdown>` must see the same
@@ -34,6 +34,7 @@ const __DEV__ = process.env.NODE_ENV !== 'production';
  * @internal
  */
 export const SHIPPED_BEHAVIOR_DEFAULTS = Object.freeze({
+  math: true,
   blockMemo: true,
   incrementalParse: true,
   preserveOrphanReferences: true,
@@ -41,6 +42,7 @@ export const SHIPPED_BEHAVIOR_DEFAULTS = Object.freeze({
 
 /** Flat props the resolver consumes. `null` is tolerated at runtime (≡ absent). */
 export interface AIMarkdownFlatEngineProps {
+  math?: boolean | null | undefined;
   blockMemo?: boolean | null | undefined;
   incrementalParse?: IncrementalParseMode | null | undefined;
   preserveOrphanReferences?: boolean | null | undefined;
@@ -49,6 +51,7 @@ export interface AIMarkdownFlatEngineProps {
 
 /** Fully resolved values for every engine-consumed field. */
 export interface ResolvedEngineValues {
+  math: boolean;
   blockMemo: boolean;
   incrementalParse: IncrementalParseMode;
   preserveOrphanReferences: boolean;
@@ -121,7 +124,7 @@ function resolveIncrementalParse(
 }
 
 /**
- * Resolve the flat props against the shipped defaults. The three boolean
+ * Resolve the flat props against the shipped defaults. The behavior
  * defaults here ARE the shipped defaults of the Behaviors system — note
  * the v2.0.0 absence-semantics flip: an absent `incrementalParse` now
  * means the shipped default (`true`), not the v1.x custom-`defaultConfig`
@@ -129,6 +132,7 @@ function resolveIncrementalParse(
  */
 export function resolveEngineValues(flat: AIMarkdownFlatEngineProps): ResolvedEngineValues {
   return {
+    math: flat.math ?? SHIPPED_BEHAVIOR_DEFAULTS.math,
     blockMemo: flat.blockMemo ?? SHIPPED_BEHAVIOR_DEFAULTS.blockMemo,
     incrementalParse: resolveIncrementalParse(flat.incrementalParse),
     preserveOrphanReferences: flat.preserveOrphanReferences ?? SHIPPED_BEHAVIOR_DEFAULTS.preserveOrphanReferences,

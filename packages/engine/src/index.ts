@@ -125,3 +125,6 @@ export { createRemendPreprocessor } from './preprocessors/remend';
 export type { RemendPreprocessorOptions } from './preprocessors/remend';
 
 export { defaultAccessibilityLabels, type AIMarkdownAccessibilityLabels } from './components/accessibilityLabels';
+export { preprocessAIMDFrame } from './preprocessors';
+export type { MathPreviewTail } from './preprocessors/mathTail';
+export { renderMathPreview } from './components/renderMathPreview';

@@ -1,11 +1,11 @@
 // Generated from the built public declaration. Review changes before updating.
+import { a as removeComments, c as AIMarkdownEnginePluginName, i as pangu, l as isEnginePlugin, n as definitionList, o as smartypants, r as highlight, s as AIMarkdownEnginePlugin, t as defaultEnginePlugins } from "./catalog-chunk.js";
 import { Options } from "remark-rehype";
 import { PluggableList, Plugin, Processor } from "unified";
 import { VFile } from "vfile";
 import { BuildVisitor } from "unist-util-visit";
 import { Handlers } from "mdast-util-to-hast";
 import { RemendOptions } from "remend";
-import "@ai-markdown/rehype-raw";
 import { defaultSchema } from "rehype-sanitize";
 import { Element, ElementContent, Parents, Root } from "hast";
 import { Root as Root$1 } from "mdast";
@@ -235,17 +235,13 @@ export declare const defaultAccessibilityLabels: Readonly<{
 }>;
 type SanitizeSchema = typeof defaultSchema;
 export declare function extendSanitizeSchema(modifier: (draft: SanitizeSchema) => SanitizeSchema | void): SanitizeSchema;
-type AIMarkdownEnginePluginName = 'highlight' | 'definitionList' | 'smartypants' | 'pangu' | 'removeComments';
-interface AIMarkdownEnginePlugin {
-    readonly name: AIMarkdownEnginePluginName;
-    readonly '~sealed': 'ai-react-markdown/engine-plugin';
-}
-export declare function isEnginePlugin(value: unknown): value is AIMarkdownEnginePlugin;
 type RemarkPlugins = NonNullable<PipelineOptions['remarkPlugins']>;
 type RehypePlugins = NonNullable<PipelineOptions['rehypePlugins']>;
 type RemarkRehypeOptions = NonNullable<PipelineOptions['remarkRehypeOptions']>;
+export declare function buildCoreRemarkPlugins(enginePlugins: readonly AIMarkdownEnginePlugin[], math?: boolean): RemarkPlugins;
 export declare function buildCoreRemarkPlugins(enginePlugins: readonly AIMarkdownEnginePlugin[]): RemarkPlugins;
 interface CoreRehypePluginsOptions {
+    math?: boolean | undefined;
     provenance: string;
     accessibilityLabels?: AIMarkdownAccessibilityLabels | undefined;
 }
@@ -274,8 +270,9 @@ interface PhantomLabels {
     missingLinks: Set<string>;
 }
 export declare function buildPhantomSuffix(phantoms: PhantomLabels): string;
+export declare function phantomSuffixCloser(content: string, mathFlow?: boolean): string;
 export declare function phantomSuffixCloser(content: string): string;
-export declare function createPhantomSuffixCloser(): (content: string) => string;
+export declare function createPhantomSuffixCloser(mathFlow?: boolean): (content: string) => string;
 interface CrossChunkHandlerOptions {
     phantomFootnoteLabels: Set<string>;
     phantomLinkLabels: Set<string>;
@@ -297,12 +294,6 @@ export declare function resolveCrossChunkReference(input: {
     element: Element | null;
     keepChildren: boolean;
 };
-export declare const highlight: AIMarkdownEnginePlugin;
-export declare const definitionList: AIMarkdownEnginePlugin;
-export declare const removeComments: AIMarkdownEnginePlugin;
-export declare const smartypants: AIMarkdownEnginePlugin;
-export declare const pangu: AIMarkdownEnginePlugin;
-export declare const defaultEnginePlugins: readonly AIMarkdownEnginePlugin[];
 export declare function isFootnoteSection(node: Element): boolean;
 export declare function lastMeaningfulIdx(children: ElementContent[]): number;
 export declare function normalizeId(s: string): string;
@@ -350,7 +341,29 @@ interface SmoothStreamController {
 export declare const SMOOTH_STREAM_PACING_PRESETS: Readonly<Record<SmoothStreamPacing, Readonly<SmoothStreamPacingParams>>>;
 export declare const createSmoothStreamController: (options?: SmoothStreamOptions) => SmoothStreamController;
 type AIMDContentPreprocessor = (content: string) => string;
+interface MathPreviewTail {
+    kind: 'inline' | 'display' | 'fence';
+    start: number;
+    end: number;
+    source: string;
+    tex: string;
+    continuation?: string | undefined;
+    normalized: string;
+    guarded?: string | undefined;
+    marker: string;
+    projection: string;
+    at: number;
+}
 declare function preprocessAIMDContent(content: string, extraPreprocessors?: readonly AIMDContentPreprocessor[], latexPreprocessor?: AIMDContentPreprocessor): string;
+export declare function preprocessAIMDFrame(content: string, options?: {
+    math?: boolean | undefined;
+    streaming?: boolean | undefined;
+    extraPreprocessors?: readonly AIMDContentPreprocessor[] | undefined;
+    latexPreprocessor?: AIMDContentPreprocessor | undefined;
+}): {
+    text: string;
+    tail?: MathPreviewTail | undefined;
+};
 export declare function preprocessLaTeX(str: string, options?: {
     enginePlugins?: readonly AIMarkdownEnginePlugin[] | undefined;
 }): string;
@@ -368,4 +381,20 @@ export declare function createIncrementalLatexPreprocessor(options?: {
 }): (content: string) => string;
 type RemendPreprocessorOptions = Omit<RemendOptions, 'katex' | 'inlineKatex'>;
 export declare function createRemendPreprocessor(options?: RemendPreprocessorOptions): AIMDContentPreprocessor;
-export { type AIMDContentPreprocessor, type AIMarkdownAccessibilityLabels, type AIMarkdownEnginePlugin, type AIMarkdownEnginePluginName, type AdvanceOptions, type AdvanceResult, type AllowElement, type ChunkAnchor, type ChunkData, type Contribution, type CoreRehypePluginsOptions, type CrossChunkHandlerOptions, type DefLabelGrammarOptions, type DefLabelScanner, type DefLabelScannerOptions, type DefLabels, type Deprecation, type ExtractContributionsOptions, type FootnoteDef, type FreezeBoundaryOptions, type IncrementalParseState, type IncrementalStage, type LinkDef, type OptionalInput, type ParsedMarkdown, type PhantomLabels, type PipelineOptions, type PipelineStage, type RefKind, type RefRecord, type Registry, type RegistryController, type RehypePlugins, type RehypeRebaseHashLinksOptions, type RehypeVerifyEngineTagsOptions, type RemarkPlugins, type RemarkRehypeOptions, type RemendPreprocessorOptions, type SanitizeSchema, type SmoothStreamController, type SmoothStreamOptions, type SmoothStreamPacing, type SmoothStreamPacingParams, type TransformContext, type UrlAttrKey, type UrlAttrTag, type UrlTransform, preprocessAIMDContent, rehypeFooterAdorn, rehypeRebaseHashLinks };
+export declare function renderMathPreview(tex: string, displayMode: boolean): Root | null;
+export { type AIMDContentPreprocessor, type AIMarkdownAccessibilityLabels, type AIMarkdownEnginePlugin, type AIMarkdownEnginePluginName, type AdvanceOptions, type AdvanceResult, type AllowElement, type ChunkAnchor, type ChunkData, type Contribution, type CoreRehypePluginsOptions, type CrossChunkHandlerOptions, type DefLabelGrammarOptions, type DefLabelScanner, type DefLabelScannerOptions, type DefLabels, type Deprecation, type ExtractContributionsOptions, type FootnoteDef, type FreezeBoundaryOptions, type IncrementalParseState, type IncrementalStage, type LinkDef, type MathPreviewTail, type OptionalInput, type ParsedMarkdown, type PhantomLabels, type PipelineOptions, type PipelineStage, type RefKind, type RefRecord, type Registry, type RegistryController, type RehypePlugins, type RehypeRebaseHashLinksOptions, type RehypeVerifyEngineTagsOptions, type RemarkPlugins, type RemarkRehypeOptions, type RemendPreprocessorOptions, type SanitizeSchema, type SmoothStreamController, type SmoothStreamOptions, type SmoothStreamPacing, type SmoothStreamPacingParams, type TransformContext, type UrlAttrKey, type UrlAttrTag, type UrlTransform, defaultEnginePlugins, definitionList, highlight, isEnginePlugin, pangu, preprocessAIMDContent, rehypeFooterAdorn, rehypeRebaseHashLinks, removeComments, smartypants };
+
+// Relative declaration: dist/catalog-chunk.d.ts
+type AIMarkdownEnginePluginName = 'highlight' | 'definitionList' | 'smartypants' | 'pangu' | 'removeComments';
+interface AIMarkdownEnginePlugin {
+    readonly name: AIMarkdownEnginePluginName;
+    readonly '~sealed': 'ai-react-markdown/engine-plugin';
+}
+declare function isEnginePlugin(value: unknown): value is AIMarkdownEnginePlugin;
+declare const highlight: AIMarkdownEnginePlugin;
+declare const definitionList: AIMarkdownEnginePlugin;
+declare const removeComments: AIMarkdownEnginePlugin;
+declare const smartypants: AIMarkdownEnginePlugin;
+declare const pangu: AIMarkdownEnginePlugin;
+declare const defaultEnginePlugins: readonly AIMarkdownEnginePlugin[];
+export { removeComments as a, AIMarkdownEnginePluginName as c, pangu as i, isEnginePlugin as l, definitionList as n, smartypants as o, highlight as r, AIMarkdownEnginePlugin as s, defaultEnginePlugins as t };

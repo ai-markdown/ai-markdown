@@ -1118,3 +1118,19 @@ for (const wrapped of [true, false]) {
     }
   );
 }
+
+it('continues math preview during a smooth drain and ends with the real formula', async () => {
+  const state = reactive<State>({ content: '', streaming: true, pacing: 'balanced' });
+  mount(state);
+  state.content = '$' + 'x_i+'.repeat(12) + 'y$';
+  state.streaming = false;
+  await nextTick();
+  const previews = new Set<string>();
+  for (let i = 0; i < 150 && !host.querySelector('annotation'); ++i) {
+    await frame();
+    const visible = host.querySelector('.katex-html')?.textContent;
+    if (visible && !host.querySelector('annotation')) previews.add(visible);
+  }
+  expect(previews.size).toBeGreaterThan(1);
+  expect(host.querySelector('annotation')?.textContent).toBe(state.content.slice(1, -1));
+});

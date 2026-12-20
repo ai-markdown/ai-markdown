@@ -26,6 +26,9 @@ import type { FootnoteReference, Image } from 'mdast';
 import type { Element } from 'hast';
 import { INCOMPLETE_IMAGE_PLACEHOLDER } from 'remend';
 import { rehypeKatex } from '@ai-markdown/rehype-katex';
+// Register once on the same host KaTeX module used by the rendering plugin.
+// The standalone rehype plugin and the descriptor catalog stay independent.
+import 'katex/contrib/mhchem';
 import rehypeRawGuard from './rehypeRawGuard';
 import rehypeUnwrapImages from 'rehype-unwrap-images';
 import { rehypeUnwrapCrossChunkImages } from './rehypeUnwrapCrossChunkImages';
@@ -81,10 +84,16 @@ const DISPLAY_OPTIMIZE_CHAIN: ReadonlyArray<readonly [AIMarkdownEnginePluginName
 
 /** The always-on remark chain with plugin-gated extras spliced at their
  *  contractual positions. ORDER IS LOAD-BEARING — see the arbiter suite. */
-export function buildCoreRemarkPlugins(enginePlugins: readonly AIMarkdownEnginePlugin[]): RemarkPlugins {
+export function buildCoreRemarkPlugins(enginePlugins: readonly AIMarkdownEnginePlugin[], math?: boolean): RemarkPlugins;
+// Keep the original unary callback contract (e.g. profiles.map(buildCoreRemarkPlugins)).
+export function buildCoreRemarkPlugins(enginePlugins: readonly AIMarkdownEnginePlugin[]): RemarkPlugins;
+export function buildCoreRemarkPlugins(
+  enginePlugins: readonly AIMarkdownEnginePlugin[],
+  math?: boolean
+): RemarkPlugins {
   const selected = new Set<string>(enginePlugins.map((plugin) => plugin.name));
   return [
-    ...buildRemarkSyntax(selected),
+    ...buildRemarkSyntax(selected, math),
     // --- Formatting & normalization ---
     remarkBreaks,
     remarkEmoji,
@@ -97,6 +106,8 @@ export function buildCoreRemarkPlugins(enginePlugins: readonly AIMarkdownEngineP
 }
 
 export interface CoreRehypePluginsOptions {
+  /** Match the remark grammar. False also leaves explicit math code fences alone. */
+  math?: boolean | undefined;
   /**
    * Per-pipeline provenance credential. Installs `rehypeVerifyEngineTags`
    * between `rehypeRaw` and `rehypeSanitize` so that only placeholder
@@ -163,7 +174,7 @@ export function buildCoreRehypePlugins(
     // Same unwrap for `<cross-chunk-image>` placeholders (coordinated mode);
     // no-op on standalone documents.
     rehypeUnwrapCrossChunkImages,
-    rehypeKatex,
+    ...(options?.math === false ? [] : [rehypeKatex]),
   ] as RehypePlugins;
 }
 

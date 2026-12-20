@@ -11,6 +11,7 @@
  */
 
 import fc from 'fast-check';
+import { preprocessAIMDFrame } from './index';
 
 import { preprocessLaTeX, createIncrementalLatexPreprocessor } from './latex';
 import { scheduleSnapshots } from '../components/incrementalParse/fuzzGenerators';
@@ -319,6 +320,16 @@ export function drive(sample: Sample, tag: string, meters: Meters): void {
   const check = (snapshot: string, note: string): void => {
     const got = incremental(snapshot);
     const want = preprocessLaTeX(snapshot);
+    const incrementalFrame = preprocessAIMDFrame(snapshot, { streaming: true, latexPreprocessor: incremental });
+    const fullFrame = preprocessAIMDFrame(snapshot, { streaming: true });
+    if (JSON.stringify(incrementalFrame.tail) !== JSON.stringify(fullFrame.tail)) {
+      throw new EntryDivergence(
+        `${tag} [${config.label}]${note} tail divergence at len=${snapshot.length}\n` +
+          `  snapshot:    ${JSON.stringify(snapshot)}\n` +
+          `  stateless:   ${JSON.stringify(fullFrame.tail)}\n` +
+          `  incremental: ${JSON.stringify(incrementalFrame.tail)}`
+      );
+    }
     if (got !== want) {
       throw new EntryDivergence(
         `${tag} [${config.label}]${note} byte divergence at len=${snapshot.length}\n` +

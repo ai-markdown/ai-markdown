@@ -1,0 +1,488 @@
+import {
+  buildCoreRehypePlugins,
+  buildCoreRemarkRehypeOptions,
+  isFootnoteSection,
+  renderMathPreview,
+  sanitizeSchema,
+  type MathPreviewTail,
+  type SanitizeSchema,
+} from '@ai-markdown/engine';
+import type { Element, ElementContent, Root, RootContent } from 'hast';
+import type { Nodes as MdNode, Root as MdRoot } from 'mdast';
+import { createPipelineSession, type PipelineFrameOptions, type PipelineTrees } from './pipelineSession';
+
+/** Per-renderer display state. It never owns a registration, a block plan or
+ * the formal parse checkpoint. `ready` is the last tail released by the
+ * adapter's animation frame, absent on the server and during hydration. */
+export interface MathPreviewSession {
+  project(
+    options: PipelineFrameOptions,
+    formal: PipelineTrees,
+    tail: MathPreviewTail | undefined,
+    ready?: MathPreviewTail
+  ): Root;
+}
+
+function classIs(node: Element, name: string) {
+  const classes = node.properties.className;
+  return Array.isArray(classes) && classes.includes(name);
+}
+
+function atOffset(node: MdNode, at: number): MdNode | undefined {
+  if ('children' in node) {
+    for (let i = node.children.length - 1; i >= 0; --i) {
+      const child = node.children[i];
+      if ((child.position?.start.offset ?? Infinity) > at) continue;
+      if ((child.position?.end.offset ?? -1) <= at) break;
+      return atOffset(child, at);
+    }
+  }
+  return node;
+}
+
+function autoClosed(tree: MdRoot, at: number) {
+  const node = atOffset(tree, at);
+  // The optional remark-math type augmentation is private to Engine.
+  return node?.position?.start.offset === at &&
+    'value' in node &&
+    (String(node.type) === 'math' || (node.type === 'code' && node.lang === 'math'))
+    ? node
+    : undefined;
+}
+
+function validAnchor(tree: MdRoot, tail: MathPreviewTail) {
+  const node = atOffset(tree, tail.at);
+  if (node?.position?.start.offset !== tail.at || node.position.end.offset !== tail.projection.length) return false;
+  const expected = tail.kind === 'fence' ? 'code' : tail.kind === 'display' ? 'math' : 'inlineMath';
+  return (
+    String(node.type) === expected &&
+    'value' in node &&
+    (node.type !== 'code' || node.lang === 'math') &&
+    node.value === tail.marker
+  );
+}
+
+// Prove that replacing the suffix only consumes formula text. A Markdown
+// link, HTML node or independent block wholly *after* the opener matters
+// just as much as one straddling it. Ignore synthetic phantom definitions
+// following the actual source. Check the real tree before any trial.
+function crossesBoundary(
+  node: MdNode,
+  tail: MathPreviewTail,
+  end: number,
+  schema: SanitizeSchema,
+  auto?: MdNode
+): boolean {
+  if (!('children' in node)) return false;
+  const { at } = tail;
+  for (let i = node.children.length - 1; i >= 0; --i) {
+    const child = node.children[i];
+    if (child === auto) continue;
+    const start = child.position?.start.offset;
+    if (start !== undefined && start >= end) continue;
+    if ((child.position?.end.offset ?? Infinity) <= at) break;
+    switch (child.type) {
+      case 'text':
+      case 'break':
+        continue;
+      case 'html': {
+        // These bare tokens also occur in TeX comparisons in the corpus.
+        // Match Engine's narrow exception, only under an allowing schema.
+        const name = /^<(br|\/?b)>$/i.exec(child.value)?.[1].replace('/', '').toLowerCase();
+        if (!name || !schema.tagNames?.includes(name) || schema.strip?.includes(name)) return true;
+        continue;
+      }
+      case 'emphasis':
+      case 'strong':
+      case 'delete':
+        // Stars and underscores inside TeX may introduce transient markup.
+        if (start === undefined || start < at) return true;
+        break;
+      case 'tableCell':
+        // A TeX pipe may temporarily split a GFM cell. The normalized
+        // expression must own it, and each fragment is checked below.
+        if (start !== undefined && start > at && !tail.tex.includes('\\vert{}')) return true;
+        break;
+      case 'paragraph':
+      case 'blockquote':
+      case 'list':
+      case 'listItem':
+      case 'table':
+      case 'tableRow':
+      case 'heading':
+        if (start !== undefined && start > at) return true;
+        break;
+      default:
+        return true;
+    }
+    if (crossesBoundary(child, tail, end, schema, auto)) return true;
+  }
+  return false;
+}
+
+// Locate an actual math code node *after* the configured sanitizer and
+// before KaTeX discards source positions. A sanitization policy removing
+// the code element or its math class must disable this preview too.
+function anchorPath(tree: Root, tail: MathPreviewTail): number[] | null {
+  const path: number[] = [];
+  function find(parent: Root | Element): boolean {
+    for (let i = parent.children.length - 1; i >= 0; --i) {
+      const node = parent.children[i];
+      if (node.type !== 'element' || isFootnoteSection(node)) continue;
+      if ((node.position?.end.offset ?? Infinity) <= tail.at) break;
+      path.push(i);
+      if (node.position?.start.offset === tail.at && node.position.end.offset === tail.projection.length) {
+        const code = tail.kind === 'inline' ? node : node.tagName === 'pre' ? node.children[0] : undefined;
+        if (
+          code?.type === 'element' &&
+          code.tagName === 'code' &&
+          classIs(code, 'language-math') &&
+          code.children.length === 1 &&
+          code.children[0].type === 'text' &&
+          code.children[0].value.trim() === tail.marker
+        )
+          return true;
+      }
+      if (node.tagName !== 'a' && node.tagName !== 'code' && node.tagName !== 'pre' && find(node)) return true;
+      path.pop();
+    }
+    return false;
+  }
+  return find(tree) ? path : null;
+}
+
+function bodyEnd(tree: Root | Element): number {
+  const last = tree.children.at(-1);
+  let end = tree.children.length;
+  if (tree.type === 'root' && last?.type === 'element' && isFootnoteSection(last)) {
+    --end;
+    const gap = tree.children[end - 1];
+    if (gap?.type === 'text' && !gap.value.trim()) --end;
+  }
+  return end;
+}
+
+function isGap(node: RootContent | undefined) {
+  return node?.type === 'text' && !node.value.trim();
+}
+
+function isPadding(node: RootContent) {
+  return isGap(node) || (node.type === 'element' && node.tagName === 'td' && !node.children.length);
+}
+
+// A truncated display opener can hide the blank line which makes a list
+// loose. Its existing inline children then need a paragraph wrapper, in
+// every item of the list. Keep the real links, labels, task boxes and
+// already typeset math. Only take the wrapper and gaps from the template.
+function loosenItem(item: Element, template: Element): Element {
+  const [gap, paragraph, after] = template.children;
+  if (
+    item.tagName !== 'li' ||
+    template.tagName !== 'li' ||
+    item.position?.start.offset !== template.position?.start.offset ||
+    isGap(item.children[0]) ||
+    !isGap(gap) ||
+    paragraph?.type !== 'element' ||
+    paragraph.tagName !== 'p' ||
+    !isGap(after)
+  )
+    return item;
+  const count = paragraph.children.length;
+  if (!count || count > item.children.length) return item;
+  const children = item.children.slice(0, count);
+  const rest = item.children.slice(count);
+  const last = children[count - 1];
+  const expected = paragraph.children[count - 1];
+  if (isGap(rest[0])) rest.shift();
+  else if (rest.length) {
+    // rehype-raw can coalesce the newline before a nested list with its
+    // preceding text. Split only a proven formatting newline.
+    if (last.type !== 'text' || expected.type !== 'text' || last.value !== expected.value + '\n') return item;
+    children[count - 1] = expected;
+  }
+  return { ...item, children: [gap, { ...paragraph, children }, after, ...rest] };
+}
+
+// Graft only the spine down to the verified target. The template has no
+// KaTeX and no application label callbacks. Earlier blocks, links, footnote
+// numbers, task labels and completed formulas come from the real render.
+// A partial formula can have been parsed as multiple Markdown siblings
+// (underscores, pipes); the projected tree isolates them as one token.
+function graft(
+  current: Root | Element,
+  template: Root | Element,
+  path: readonly number[],
+  depth: number,
+  value: ElementContent
+): RootContent[] | null {
+  const index = path[depth];
+  const target = template.children[index];
+  if (target.type !== 'element') return null;
+  const end = bodyEnd(current);
+  const final = depth === path.length - 1;
+  // Keep the leading part of the text node containing the raw opener.
+  // Its formatted value comes from the same remark plugins as the body.
+  const before = template.children[index - 1];
+  const gap = index === end + 1 && isGap(before);
+  const cut = (final || gap) && before?.type === 'text' ? index - 1 : index;
+  if (cut > end) return null;
+  const out: RootContent[] = current.children.slice(0, cut);
+  if (cut < index && before.type === 'text') {
+    const existing = current.children[cut];
+    if (cut < end && existing.type !== 'text' && before.value.trim()) return null;
+    out.push(before);
+  }
+  if (final) {
+    out.push(value);
+  } else {
+    // At every ancestor the target must be terminal in the *real* tree
+    // too. An extra TeX pipe fragment may line up with a padding cell,
+    // but cannot stand for a second paragraph, row or list item.
+    for (let i = index + 1; i < end; ++i) {
+      const old = current.children[i];
+      const next = template.children[i];
+      if (isPadding(old)) continue;
+      if (old.type !== 'element' || old.tagName !== 'td' || next?.type !== 'element' || next.tagName !== 'td')
+        return null;
+    }
+    const old = current.children[index];
+    // A same-line $$ opener can truncate the entire paragraph, or
+    // initially produce a flow element when nested inside a quote.
+    const flow =
+      old?.type === 'element' &&
+      old.tagName === 'span' &&
+      !old.position &&
+      (classIs(old, 'katex-display') || classIs(old, 'katex-error'));
+    if ((index >= end || flow) && target.tagName === 'p' && path[depth + 1] === 0 && depth + 2 === path.length) {
+      out.push({ ...target, children: [value] });
+    } else {
+      if (
+        old?.type !== 'element' ||
+        old.tagName !== target.tagName ||
+        old.position?.start.offset !== target.position?.start.offset
+      )
+        return null;
+      const aligned = old.tagName === 'li' ? loosenItem(old, target) : old;
+      if (aligned !== old) {
+        // Only a tight-to-loose transition affects the earlier items.
+        for (let i = 0; i < cut; ++i) {
+          const item = out[i];
+          const next = template.children[i];
+          if (item.type === 'element' && next.type === 'element') out[i] = loosenItem(item, next);
+        }
+      }
+      const children = graft(aligned, target, path, depth + 1, value);
+      if (!children) return null;
+      out.push({ ...old, children: children as ElementContent[] });
+    }
+  }
+  // A list or table has structural whitespace or empty padding cells
+  // after the target. Never append placeholder-bearing attributes.
+  for (let i = index + 1; i < bodyEnd(template); ++i) {
+    const next = template.children[i];
+    if (!isPadding(next)) return null;
+    out.push(next);
+  }
+  return out.concat(current.children.slice(end));
+}
+
+// A real flow node can be accepted at EOF even when its delimiter is
+// missing. Anchor its terminal rendered element separately so a failed
+// trial (or a failed marker lookup) cannot reveal the premature output.
+function protectFlow(tree: Root, at: number, literal: string): Root {
+  const replace = (node: RootContent): RootContent | undefined => {
+    if (node.type !== 'element' || isFootnoteSection(node) || (node.position?.end.offset ?? Infinity) <= at) return;
+    if (node.tagName === 'span' && !node.position && (classIs(node, 'katex-display') || classIs(node, 'katex-error'))) {
+      return { type: 'text', value: literal };
+    }
+    let index = node.children.length - 1;
+    while (index >= 0) {
+      const child = node.children[index];
+      if (child.type === 'text' && !child.value.trim()) {
+        --index;
+        continue;
+      }
+      const next = replace(child);
+      if (!next) return;
+      const children = node.children.slice();
+      children[index] = next as ElementContent;
+      return { ...node, children };
+    }
+  };
+  const index = bodyEnd(tree) - 1;
+  if (index < 0) return tree;
+  const node = replace(tree.children[index]);
+  if (!node) return tree;
+  const children = tree.children.slice();
+  children[index] = node;
+  return { ...tree, children };
+}
+
+// Retain proven siblings before the first changed dollar, including
+// custom reference labels and already transformed URLs. Task names belong
+// to the formal item even while its text contains a partial formula.
+function restorePrefix(original: Element, guarded: Element, boundary: number): Element {
+  if (original.tagName !== guarded.tagName) return guarded;
+  if (original.tagName === 'input' && original.properties.type === 'checkbox' && guarded.properties.type === 'checkbox')
+    return original;
+  const start = original.position?.start.offset;
+  if (start === undefined || start !== guarded.position?.start.offset || start >= boundary) return guarded;
+  const end = original.position?.end.offset;
+  if (end !== undefined && end <= boundary && guarded.position?.end.offset === end) return original;
+  const children = guarded.children.slice();
+  for (let i = 0; i < children.length; ++i) {
+    const prev = original.children[i];
+    const next = children[i];
+    if ((next.position?.start.offset ?? -1) >= boundary) break;
+    if (prev?.type === 'element' && next.type === 'element') children[i] = restorePrefix(prev, next, boundary);
+  }
+  return { ...guarded, children };
+}
+
+function guardedTree(original: Root, guarded: Root, source: string, repaired: string): Root {
+  const index = bodyEnd(original) - 1;
+  if (index < 0 || index !== bodyEnd(guarded) - 1) return original;
+  const a = original.children[index];
+  const b = guarded.children[index];
+  if (
+    a.type !== 'element' ||
+    b.type !== 'element' ||
+    a.tagName !== b.tagName ||
+    a.position?.start.offset !== b.position?.start.offset
+  )
+    return original;
+  // Only single-dollar pairings on the final line can move. No scan of
+  // the complete document is needed to find the changed part.
+  let boundary = Math.max(source.lastIndexOf('\n'), source.lastIndexOf('\r')) + 1;
+  while (boundary < source.length && source[boundary] === repaired[boundary]) ++boundary;
+  const children = original.children.slice();
+  children[index] = restorePrefix(a, b, boundary);
+  return { ...original, children };
+}
+
+/** Make a projection session for the adapters' built-in chain. Pass the
+ * same schema and clobber prefix as the formal render. */
+export function createMathPreviewSession(
+  schema: SanitizeSchema = sanitizeSchema,
+  clobberPrefix = ''
+): MathPreviewSession {
+  let template: { key: unknown[]; tree: Root; path: number[] } | undefined;
+  let trial: { tex: string; display: boolean; value: Element | null } | undefined;
+  let guard: { formal: PipelineTrees; content: string; trees: PipelineTrees } | undefined;
+
+  // The template is constant during an append-only formula. A currency
+  // correction, however, can grow every frame. Give it a separate
+  // incremental checkpoint so it never typesets the frozen prefix again.
+  // Neither parser sees user callbacks, registers or contributes.
+  function shadow(options: PipelineFrameOptions, math: boolean) {
+    const parser = createPipelineSession();
+    const { provenance, defListEnabled } = options;
+    const remarkRehypeOptions = buildCoreRemarkRehypeOptions(defListEnabled);
+    const rehypePlugins = buildCoreRehypePlugins(schema, clobberPrefix, { provenance, math });
+    return {
+      provenance,
+      defListEnabled,
+      parse(frame: PipelineFrameOptions, content: string) {
+        return parser.parse({
+          ...frame,
+          content,
+          incrementalParse: math && frame.incrementalParse,
+          remarkRehypeOptions,
+          rehypePlugins,
+          measure: undefined,
+        });
+      },
+    };
+  }
+  let correcting: ReturnType<typeof shadow> | undefined;
+
+  return {
+    project(options, formal, tail, ready) {
+      if (!tail || options.mathFlow !== true) {
+        template = trial = guard = correcting = undefined;
+        return formal.hast;
+      }
+      let base = formal;
+      let fallback = formal.hast;
+      try {
+        if (tail.guarded !== undefined && tail.guarded !== options.content) {
+          if (guard?.formal !== formal || guard.content !== tail.guarded) {
+            if (
+              !correcting ||
+              correcting.provenance !== options.provenance ||
+              correcting.defListEnabled !== options.defListEnabled
+            )
+              correcting = shadow(options, true);
+            const trees = correcting.parse(options, tail.guarded);
+            guard = {
+              formal,
+              content: tail.guarded,
+              trees: {
+                ...trees,
+                hast: guardedTree(formal.hast, trees.hast, options.content, tail.guarded),
+              },
+            };
+          }
+          base = guard.trees;
+          fallback = base.hast;
+        }
+        if (!tail.marker) return fallback;
+        const auto = autoClosed(base.mdast, tail.at);
+        const source = tail.guarded ?? options.content ?? '';
+        // A container can have ended the flow *before* EOF. In that case
+        // it is a real completed element, not a candidate for protection.
+        if (auto) {
+          const rest = source.slice(auto.position?.end.offset).trim();
+          // The final, empty quote marker may be outside the math node.
+          if (rest && !(tail.continuation?.includes('>') && /^[>\s]+$/.test(rest))) return fallback;
+          fallback = protectFlow(base.hast, tail.at, auto.value || tail.source);
+        }
+        if (
+          !ready ||
+          ready.kind !== tail.kind ||
+          ready.projection !== tail.projection ||
+          !tail.source.startsWith(ready.source) ||
+          // remarkStripComments removes whole comment nodes, so the
+          // transformed mdast alone cannot witness this source boundary.
+          tail.source.includes('<!--') ||
+          source.indexOf('<!--', tail.at) !== -1 ||
+          crossesBoundary(base.mdast, tail, source.length, schema, auto)
+        )
+          return fallback;
+
+        const key = [
+          tail.projection,
+          tail.marker,
+          tail.kind,
+          tail.at,
+          options.remarkPlugins,
+          options.targetPhantoms,
+          options.handlers,
+          options.preserveForBodyHarvest,
+          options.documentId,
+          options.provenance,
+          options.defListEnabled,
+        ];
+        if (!template || !key.every((part, i) => template?.key[i] === part)) {
+          const probe = shadow(options, false).parse(options, tail.projection);
+          if (!validAnchor(probe.mdast, tail)) return fallback;
+          const path = anchorPath(probe.hast, tail);
+          if (!path) return fallback;
+          template = { key, path, tree: probe.hast };
+        }
+        const display = tail.kind !== 'inline';
+        if (trial?.tex !== ready.tex || trial.display !== display) {
+          const result = renderMathPreview(ready.tex, display)?.children[0];
+          trial = { tex: ready.tex, display, value: result?.type === 'element' ? result : null };
+        }
+        if (!trial.value) return fallback;
+        const children = graft(base.hast, template.tree, template.path, 0, trial.value);
+        return children ? { ...base.hast, children } : fallback;
+      } catch {
+        // Never expose a partial display edit. Exceptions during formal
+        // parsing and application callbacks are outside this boundary.
+        return fallback;
+      }
+    },
+  };
+}

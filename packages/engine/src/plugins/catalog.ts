@@ -11,6 +11,7 @@
  */
 
 import type { AIMarkdownEnginePlugin, AIMarkdownEnginePluginName, EnginePluginInternals } from './defs';
+export type { AIMarkdownEnginePlugin, AIMarkdownEnginePluginName } from './defs';
 
 const seal = (name: AIMarkdownEnginePluginName, stage: EnginePluginInternals['stage']): AIMarkdownEnginePlugin =>
   Object.freeze({

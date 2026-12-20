@@ -6,7 +6,7 @@ export type AIMarkdownThemeProps = Pick<
 >;
 export type AIMarkdownBehaviorProps = Pick<
   AIMarkdownProps,
-  'blockMemo' | 'incrementalParse' | 'preserveOrphanReferences'
+  'math' | 'blockMemo' | 'incrementalParse' | 'preserveOrphanReferences'
 >;
 export type AIMarkdownPipelineProps = Pick<
   AIMarkdownProps,

@@ -230,3 +230,13 @@ export const BROKEN_TAIL_FRAME: string = [
 
 export const CJK_EMPHASIS_REGRESSION: string =
   '这是一个**“会引起”**渲染错误的**“已知问题”**，当加重符号\\*\\*遇到某些中文标点时，可能就会出现**“识别不了”**的情况。就如这句话展现的一样。\n\n**このアスタリスクは強調記号として認識されず、そのまま表示されます。**この文のせいで。\n\n**该星号不会被识别，而是直接显示。**这是因为它没有被识别为强调符号。\n\n**이 별표는 강조 표시로 인식되지 않고 그대로 표시됩니다(이 괄호 때문에)**이 문장 때문에.\n\n**~~このアスタリスクは強調記号として認識されず、そのまま表示されます。~~**この文のせいで。\n\n**~~该星号不会被识别，而是直接显示。~~**这是因为它没有被识别为强调符号。\n\n**~~이 별표는 강조 표시로 인식되지 않고 그대로 표시됩니다(이 괄호 때문에)~~**이 문장 때문에.';
+
+// Paused before the closing denominator and dollar. The final fraction
+// must already have visible glyphs while the first five keep their MathML.
+export const MATH_PREVIEW_DOC = [
+  'Inline energy $E=mc^2$ and water \\(\\ce{H2O}\\).',
+  '$$\n\\sum_{i=1}^n i = \\frac{n(n+1)}{2}\n$$',
+  '\\[\n\\ce{2H2 + O2 -> 2H2O}\n\\]',
+  '```math\n\\pu{285.8 kJ//mol}\n```',
+  'Still arriving $\\frac{a+b}{c',
+].join('\n\n');

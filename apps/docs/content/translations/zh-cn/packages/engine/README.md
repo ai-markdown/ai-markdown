@@ -31,7 +31,7 @@
 | 流式控制      | `smoothStream/controller`                                                                                                                                        | `createSmoothStreamController()` —— `<AIMarkdownSmoothStream>` 底层与框架无关的打字机节奏状态机，配套提供 `SMOOTH_STREAM_PACING_PRESETS`                                                                                                                                                                                                                                                                                  |
 | 叶子工具      | `hastPredicates`、`normalizeId`、`shortenDocumentId`、`devStageTimings`                                                                                          | 小型纯函数辅助工具；共享测试语料保持仅限源码使用，不对外导出                                                                                                                                                                                                                                                                                                                                                              |
 
-如果渲染流水线包含 `remark-math`，定义标签扫描应使用 `collectDefLabels(source, { math: true })` 或 `createDefLabelScanner({ math: true })`，内置 React 和 Vue 适配器均采用这一配置。不传选项时，保留原有的不含数学解析的 CommonMark + GFM 语法。扫描与渲染使用相同的语法，才能正确区分显示公式内部的文本和真正的链接、脚注定义。
+如果渲染流水线包含 `remark-math`，定义标签扫描应使用 `collectDefLabels(source, { math: true })` 或 `createDefLabelScanner({ math: true })`，React 和 Vue 适配器默认采用这一配置。不传选项时，保留原有的不含数学解析的 CommonMark + GFM 语法。扫描与渲染使用相同的语法，才能正确区分显示公式内部的文本和真正的链接、脚注定义。
 
 <span id="install"></span>
 
@@ -40,6 +40,8 @@
 ```bash
 npm install @ai-markdown/engine katex
 ```
+
+主入口在宿主 KaTeX 实例上注册 mhchem。如只需读取同一组五个插件描述对象，可从 `@ai-markdown/engine/plugins` 导入，避免加载排版引擎。
 
 ESM 与 CJS 均提供类型声明，打包时只保留 `remark-math` 所需的数学语法代码。`@ai-markdown/rehype-katex` 通过宿主的 KaTeX 渲染公式。第三方许可证见 `dist/THIRD_PARTY_LICENSES.txt`。KaTeX 是必需的对等依赖。请在应用中直接安装 `katex`，仅在展示数学公式时引入它的样式表。
 
@@ -162,7 +164,7 @@ React、Vue 和 Mantine 应用可直接传入 [`accessibilityLabels`](../../apps
 
 成功的拼接处理既取决于源文本的连续性，也取决于流水线的兼容性。如果所选插件、schema、命名空间或转换选项发生改变，请同步更新依赖项 key。原地修改插件数组同时保留其引用同一性可能会导致手动构建的适配器在错误的假设下复用旧状态。示例中仅创建一次流水线，并在解析选项与插件选择中一致地启用定义列表处理。
 
-有两个选项用来声明边界扫描器无法从插件数组中看出的语法能力。`gfmTaskListItems: true` 表示插件链会解析 GFM 任务列表项，这样已被证实的复选框就可以脱离引用污染；插件链不含 remark-gfm 时不要传它。`mathFlow` 有三种状态。`true` 声明启用了 remark-math：`$$` 区域是原样保留的数学内容，其内部不做任何扫描。`false` 声明未启用：`$$` 所在的行是普通段落文本。省略表示未知，此时扫描器取两种语法的并集——该区域在闭合符出现之前仍会扣住所有冻结候选，同时其中各行也会作为文本扫描引用、html 与围栏。无论插件链采用哪种语法，省略都是正确的，不清楚时就应该省略；但它在 `$$` 附近冻结得更少，也绝不会在那里放行任务复选框，所以清楚实际情况时请声明真实取值。三种状态中的每一种都是保留状态的一部分，在任意两种之间切换都会像依赖项 key 变更一样丢弃保留的语法树。React 与 Vue 适配器传入 `gfmTaskListItems: true` 和 `mathFlow: true`，因为 `buildCoreRemarkPlugins` 始终包含 remark-gfm 与 remark-math。
+有两个选项用来声明边界扫描器无法从插件数组中看出的语法能力。`gfmTaskListItems: true` 表示插件链会解析 GFM 任务列表项，这样已被证实的复选框就可以脱离引用污染；插件链不含 remark-gfm 时不要传它。`mathFlow` 有三种状态。`true` 声明启用了 remark-math：`$$` 区域是原样保留的数学内容，其内部不做任何扫描。`false` 声明未启用：`$$` 所在的行是普通段落文本。省略表示未知，此时扫描器取两种语法的并集——该区域在闭合符出现之前仍会扣住所有冻结候选，同时其中各行也会作为文本扫描引用、html 与围栏。无论插件链采用哪种语法，省略都是正确的，不清楚时就应该省略；但它在 `$$` 附近冻结得更少，也绝不会在那里放行任务复选框，所以清楚实际情况时请声明真实取值。三种状态中的每一种都是保留状态的一部分，在任意两种之间切换都会像依赖项 key 变更一样丢弃保留的语法树。React 与 Vue 传入 `gfmTaskListItems: true`，并把 `mathFlow` 设为与 `buildCoreRemarkPlugins` 和定义扫描器一致的 `math` 值。
 
 `advanceIncrementalParse` 不会自动隐式应用 core 所暴露的每一项预处理便利功能。当需要 core 的 LaTeX 行为时，请先规范化原始输入；若使用有状态形式，每个流需保留独立的增量 LaTeX 预处理器。用户自定义转换在 core 中针对规范化字符串运行；单纯复现解析调用并不等同于复现 React 适配器的完整输入流水线。
 

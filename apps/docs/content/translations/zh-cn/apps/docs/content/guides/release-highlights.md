@@ -6,6 +6,20 @@
 
 验证测试数量属于对应候选版本报告的历史数据，并非针对本次文档修订重新执行的测试。同样，零缺陷的模糊测试（fuzz）或 soak 测试轮次仅能证明其受测输入族与配置下的表现；后续条目将说明在扩展这些输入族时发现的其他缺陷。
 
+<span id="3130--progressive-math-while-streaming"></span>
+
+## 3.13.0 — 流式公式渐进排版
+
+### 3.13.0
+
+React、Vue 和 Mantine 在流式期间支持行内公式、块级公式和 `math` 围栏的渐进排版。统一的 `math` 选项默认启用，同时支持 mhchem。需要普通 Markdown 语义时可设置 `defineBehaviors({ math: false })`。新增的 `@ai-markdown/engine/plugins` 入口提供同一组插件描述对象，使用该入口不会加载 KaTeX。
+
+如果此前在美元符后的化学命令前额外添加了反斜杠，请移除这层补偿。升级时检查已有同名宏，并在展示公式时引入宿主 KaTeX 的样式表。详见[公式配置、升级与未完成输入](markdown-features.md#math-and-incomplete-input)。
+
+**包版本**
+
+主线六个包统一使用 `3.13.0`。独立版本的包保持不变：`@ai-markdown/remark-mark-highlight@1.0.7`、`@ai-markdown/rehype-katex@1.0.0` 和 `@ai-markdown/code-language-detector@1.1.4`。
+
 <span id="3120--accessible-labels-and-streaming-fixes"></span>
 
 ## 3.12.0 — 无障碍文案与流式渲染修复

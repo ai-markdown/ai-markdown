@@ -45,6 +45,22 @@ function mount(render: () => VNodeChild) {
   app.mount(host);
 }
 
+test('switching math removes and restores a definition hidden inside a math block', async () => {
+  const math = ref(true);
+  mount(() =>
+    h(AIMarkdownDocuments, null, () => [
+      h(AIMarkdown, { documentId: 'doc', content: '[go][a]\n\n$$\nx', math: false }),
+      h(AIMarkdown, { documentId: 'doc', content: '$$\n\n[a]: /hidden\n\n$$', math: math.value }),
+    ])
+  );
+  for (const enabled of [true, false, true]) {
+    math.value = enabled;
+    await settle();
+    expect(host.querySelector('a[href="/hidden"]')?.textContent).toBe(enabled ? undefined : 'go');
+    expect(host.textContent?.match(/\$\$/g)).toHaveLength(enabled ? 1 : 3);
+  }
+});
+
 test('localized names survive hydration and aggregation and follow locale changes', async () => {
   const content = '正文[^x] 重复[^x]\n\n- [ ] ![](pic.png)\n- [x] 中文\n\n[^x]: 说明';
   const labels = {

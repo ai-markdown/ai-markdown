@@ -1,0 +1,18 @@
+// Generated from the built public declaration. Review changes before updating.
+import { a as removeComments, c as AIMarkdownEnginePluginName, i as pangu, n as definitionList, o as smartypants, r as highlight, s as AIMarkdownEnginePlugin, t as defaultEnginePlugins } from "../catalog-chunk.js";
+export { type AIMarkdownEnginePlugin, type AIMarkdownEnginePluginName, defaultEnginePlugins, definitionList, highlight, pangu, removeComments, smartypants };
+
+// Relative declaration: dist/catalog-chunk.d.ts
+type AIMarkdownEnginePluginName = 'highlight' | 'definitionList' | 'smartypants' | 'pangu' | 'removeComments';
+interface AIMarkdownEnginePlugin {
+    readonly name: AIMarkdownEnginePluginName;
+    readonly '~sealed': 'ai-react-markdown/engine-plugin';
+}
+declare function isEnginePlugin(value: unknown): value is AIMarkdownEnginePlugin;
+declare const highlight: AIMarkdownEnginePlugin;
+declare const definitionList: AIMarkdownEnginePlugin;
+declare const removeComments: AIMarkdownEnginePlugin;
+declare const smartypants: AIMarkdownEnginePlugin;
+declare const pangu: AIMarkdownEnginePlugin;
+declare const defaultEnginePlugins: readonly AIMarkdownEnginePlugin[];
+export { removeComments as a, AIMarkdownEnginePluginName as c, pangu as i, isEnginePlugin as l, definitionList as n, smartypants as o, highlight as r, AIMarkdownEnginePlugin as s, defaultEnginePlugins as t };

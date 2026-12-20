@@ -27,6 +27,7 @@ try {
       FUZZ2: '1000',
       FUZZ3: '1000',
       FUZZ4: '1000',
+      FUZZ5: '1000',
       ORACLE: '100',
       CENSUS_K: '2',
       CENSUS_NAME_K: '2',
