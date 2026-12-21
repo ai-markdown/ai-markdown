@@ -197,3 +197,19 @@ test.each([null, undefined])('runtime %s content joins the queue as an empty chu
   });
   expect(container.querySelector('#second')!.textContent).toBe('');
 });
+
+test('continues math preview during a smooth drain and ends with the real formula', async () => {
+  const content = '$' + 'x_i+'.repeat(12) + 'y$';
+  await act(async () => root.render(<AIMarkdownSmoothStream content="" streaming />));
+  await act(async () => root.render(<AIMarkdownSmoothStream content={content} streaming={false} />));
+  const previews = new Set<string>();
+  for (let i = 0; i < 150 && !container.querySelector('annotation'); ++i) {
+    await act(async () => {
+      vi.advanceTimersByTime(16);
+    });
+    const visible = container.querySelector('.katex-html')?.textContent;
+    if (visible && !container.querySelector('annotation')) previews.add(visible);
+  }
+  expect(previews.size).toBeGreaterThan(1);
+  expect(container.querySelector('annotation')?.textContent).toBe(content.slice(1, -1));
+});

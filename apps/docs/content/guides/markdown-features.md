@@ -41,7 +41,13 @@ Mantine adds code highlighting, JSON display formatting, copy controls and Merma
 
 ## Math and incomplete input
 
-Use `$x^2$` for inline math and display delimiters for a block. The built-in preprocessor normalizes LaTeX forms before parsing and distinguishes common currency uses. This is a syntax policy, not an unlimited guarantee for ambiguous dollar-sign prose.
+Math is enabled by default. Install the required `katex` peer in the application and load `import 'katex/dist/katex.min.css'`. Use `$x_i$` or `\(x_i\)` in prose. For displays, put `$$` or `\[` and `\]` on separate lines, or use a fenced code block labeled `math`. Formula text written right after an opening `$$` (`$$\frac{a}{b}` followed by more lines) stays part of the formula; plain words there are metadata. The same renderer understands mhchem, including `$\ce{2H2 + O2 -> 2H2O}$` and `$\pu{285.8 kJ//mol}$`.
+
+Keep passing the accumulated source to one component with `streaming` enabled. As `$\frac{a` grows to `$\frac{a+b}{c`, the numerator appears first, followed by the denominator. Preview starts after mount. Ambiguous prices and partial command names can wait for the next token. Receiving the closing delimiter restores the complete formula and its accessible MathML. Stopping the stream early restores static rendering, which can hide an unclosed display. Smooth streaming continues to preview until the visible text catches up.
+
+Use `const plain = defineBehaviors({ math: false })` with the React or Vue adapter. Spread `{...plain}` in React or use `v-bind="plain"` in Vue. Mantine accepts `defineMantineBehaviors({ math: false })`. This switches off math normalization, parsing, preview and typesetting together. Ordinary Markdown still applies to escapes and emphasis. A `math` fence becomes a regular code block. Setting `enginePlugins` to `[]` leaves the math setting unchanged.
+
+**Upgrading existing applications.** Remove any workaround that doubles the backslash before `\ce` or `\pu` after an opening dollar. Keep normal JavaScript escaping or use `String.raw`. The engine loads mhchem once per shared KaTeX module instance, so check any custom `\ce`, `\pu` or `\tripledash` definitions. Disabling math for one component leaves those registrations and the bundle size unchanged. The independent `@ai-markdown/rehype-katex` plugin keeps its own registration policy.
 
 Do not split formulas, fences or table rows into separate renderers as network data arrives. Accumulate the source and let one renderer process it. Optional content repair can change what is displayed; configure it deliberately through [content preprocessors](content-preprocessors.md).
 

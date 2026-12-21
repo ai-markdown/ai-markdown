@@ -5,6 +5,8 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+const katexHosts = ['0.16.0', '0.17.0', '0.18.2', '0.19.0', '0.19.1'];
+
 // Compile and run one consumer in both module formats. Each temporary
 // install contains only the package under test and its host dependencies.
 function checkEntries(cwd, source) {
@@ -69,13 +71,29 @@ export async function checkPackedAdapterTypes(packages, contract) {
   }
 }
 
-async function withConsumer(dependencies, check) {
+async function withConsumer(dependencies, check, manager = 'npm') {
   const cwd = mkdtempSync(join(tmpdir(), 'aimd-isolated-'));
   try {
-    writeFileSync(join(cwd, 'package.json'), JSON.stringify({ private: true, dependencies }));
+    const manifest = { private: true, dependencies };
+    if (manager === 'pnpm') {
+      // pnpm does not flatten the root tarballs into transitive dependencies.
+      // Pin those edges to the actual candidates, including unpublished versions.
+      const overrides = Object.fromEntries(
+        Object.entries(dependencies).filter(([, value]) => value.startsWith('file:'))
+      );
+      const config = { nodeLinker: 'isolated', overrides };
+      writeFileSync(join(cwd, 'pnpm-workspace.yaml'), JSON.stringify(config));
+      manifest.packageManager = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).packageManager;
+    }
+    writeFileSync(join(cwd, 'package.json'), JSON.stringify(manifest));
     execFileSync(
-      'npm',
-      ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org'],
+      manager,
+      [
+        'install',
+        '--ignore-scripts',
+        ...(manager === 'npm' ? ['--no-audit', '--no-fund'] : ['--no-frozen-lockfile']),
+        '--registry=https://registry.npmjs.org',
+      ],
       { cwd, stdio: 'inherit' }
     );
     await check(cwd);
@@ -153,9 +171,27 @@ function assertSingleKatex(cwd, version) {
   assert.equal(packages['node_modules/katex'].version, version);
 }
 
-export async function checkPackedEngineMath(packages) {
+// Each target gets its own process. Importing the engine in a shared parent
+// first could hide an adapter build that lost the mhchem registration.
+function probeMath(cwd, targets, development = false) {
+  const probe = 'engine-math-consumer.mjs';
+  for (const file of [probe, 'math-content.mjs']) {
+    copyFileSync(new URL('./fixtures/' + file, import.meta.url), join(cwd, file));
+  }
+  for (const target of targets) {
+    for (const mode of ['import', 'require']) {
+      execFileSync(process.execPath, [...(development ? ['--conditions=development'] : []), probe, mode, target], {
+        cwd,
+        stdio: 'inherit',
+        env: { ...process.env, NODE_ENV: development ? 'development' : 'production' },
+      });
+    }
+  }
+}
+
+export async function checkPackedEngineMath(packages, chemistry) {
   // Supply both workspace plugins from the same candidate, even before
-  // those versions exist on npm. The host must be outside KaTeX 0.16.x.
+  // those versions exist on npm. Legacy trains use a host beyond 0.16.x.
   const dependencies = {
     '@ai-markdown/engine': packages['@ai-markdown/engine'],
     '@ai-markdown/remark-mark-highlight': packages['@ai-markdown/remark-mark-highlight'],
@@ -166,24 +202,83 @@ export async function checkPackedEngineMath(packages) {
     'remark-rehype': '^11.1.2',
     'remark-stringify': '^11.0.0',
   };
-  await withConsumer(dependencies, (cwd) => {
-    assertSingleKatex(cwd, dependencies.katex);
-    const probe = 'engine-math-consumer.mjs';
-    copyFileSync(new URL('./fixtures/' + probe, import.meta.url), join(cwd, probe));
-    // A fresh module cache for each format and export condition.
-    for (const conditions of [[], ['--conditions=development']]) {
-      for (const mode of ['import', 'require']) {
-        execFileSync(process.execPath, [...conditions, probe, mode], { cwd, stdio: 'inherit' });
-      }
+  for (const katex of chemistry ? katexHosts : [dependencies.katex]) {
+    await withConsumer({ ...dependencies, katex }, (cwd) => {
+      assertSingleKatex(cwd, katex);
+      const target = chemistry ? 'engine' : 'legacy';
+      probeMath(cwd, [target, 'rehype-katex']);
+      probeMath(cwd, [target], true);
+    });
+    console.log('Packed engine and standalone plugin use only the expected KaTeX entries with ' + katex);
+  }
+}
+
+function checkCatalog(cwd) {
+  probeMath(cwd, ['plugins']);
+  probeMath(cwd, ['plugins'], true);
+  const file = 'plugin-catalog.ts';
+  copyFileSync(new URL('./fixtures/' + file, import.meta.url), join(cwd, file));
+  for (const [format, resolution] of [
+    ['CommonJS', 'Node10'],
+    ['NodeNext', 'NodeNext'],
+    ['Preserve', 'Bundler'],
+  ]) {
+    execFileSync(
+      process.execPath,
+      [
+        'node_modules/typescript/bin/tsc',
+        '--noEmit',
+        '--strict',
+        '--noUncheckedSideEffectImports',
+        '--target',
+        'ES2022',
+        '--module',
+        format,
+        '--moduleResolution',
+        resolution,
+        ...(resolution === 'Node10' ? ['--ignoreDeprecations', '6.0'] : []),
+        file,
+      ],
+      { cwd, stdio: 'inherit' }
+    );
+  }
+}
+
+export async function checkPackedMathAdapters(packages, out, browser, local) {
+  const targets = ['react', 'vue', 'react-mantine'];
+  if (!browser) {
+    checkCatalog(out);
+    probeMath(out, targets);
+    if (local) {
+      await withConsumer(
+        packages,
+        (cwd) => {
+          checkCatalog(cwd);
+          probeMath(cwd, targets);
+        },
+        'pnpm'
+      );
     }
-  });
-  console.log('Packed engine uses only host KaTeX and round-trips inline and display math in ESM and CommonJS');
+    return;
+  }
+  const { checkChemistryBrowser } = await import('./test-katex-browser.mjs');
+  for (const katex of katexHosts) {
+    const verify = async (cwd) => {
+      assertSingleKatex(cwd, katex);
+      probeMath(cwd, targets);
+      await checkChemistryBrowser(cwd, targets, katex);
+    };
+    // Mermaid can pull in an unrelated KaTeX and is not needed for math.
+    const dependencies = { ...packages, katex };
+    delete dependencies.mermaid;
+    await withConsumer(dependencies, verify);
+  }
 }
 
 // Exercise the oldest supported release in each line and a recent host.
 async function checkPackedKatex(tarball, browser) {
   const probe = readFileSync(new URL('./fixtures/katex-consumer.mjs', import.meta.url));
-  for (const katex of ['0.16.0', '0.17.0', '0.18.2', '0.19.0', '0.19.1']) {
+  for (const katex of katexHosts) {
     const dependencies = {
       '@ai-markdown/rehype-katex': tarball,
       katex,

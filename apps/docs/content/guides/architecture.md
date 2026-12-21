@@ -108,7 +108,7 @@ React commit
 
 ### Stage A: Content preprocessing
 
-The React adapter creates one incremental LaTeX preprocessor per mounted instance and memoizes the preprocessing result by source and caller-preprocessor identity. The built-in function protects supported code regions, normalizes math delimiters, distinguishes currency, escapes math pipes, and truncates incomplete display-math tails where the grammar permits an opener. It runs independently of the `streaming` flag.
+With `math` enabled, React and Vue keep an incremental LaTeX preprocessor per renderer. `preprocessAIMDFrame` returns the formal text and, during streaming, optional metadata about the active formula. Core uses `createMathPreviewSession` to update a display copy. It protects ambiguous currency and auto-closed fences synchronously and releases safe formula previews after mount. Only formal trees feed the block planner and shared reference registry. Disabling math skips normalization, math syntax and KaTeX, and updates the scanner grammar.
 
 Caller preprocessors receive the normalized complete string and run in order. They can alter source positions and the append relationship between consecutive parser inputs. A source append does not guarantee a parser-input append if a preprocessor rewrites earlier text or removes a synthetic closer. See [content preprocessors](content-preprocessors.md).
 

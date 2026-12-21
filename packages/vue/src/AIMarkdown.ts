@@ -16,7 +16,7 @@ import {
 import {
   hasLoneSurrogate,
   createIncrementalLatexPreprocessor,
-  preprocessAIMDContent,
+  preprocessAIMDFrame,
   defaultEnginePlugins,
   defaultUrlTransform,
   sanitizeSchema,
@@ -28,6 +28,7 @@ import { DefaultTypography } from './typography';
 import { themeAttributes } from './themeAttributes';
 import { provideDocumentInfo, provideMarkdownContext } from './context';
 import { explicitDocumentId, useDocumentScope } from './documents';
+import { useMathPreview } from './useMathPreview';
 import { useMarkdownChunk } from './useMarkdownChunk';
 import { deriveTailSignal, scopeLocalFootnotes } from '@ai-markdown/core';
 import { createTreeRenderer } from './render';
@@ -43,6 +44,7 @@ export const markdownProps = {
   documentId: String,
   documentIndex: Number,
   streaming: Boolean,
+  math: { type: Boolean, default: true },
   blockMemo: { type: Boolean, default: true },
   fontSize: [Number, String] as PropType<string | number>,
   variant: String,
@@ -156,11 +158,19 @@ export const AIMarkdown = defineComponent({
       return stabilizeLabels(isReactive(selected) ? { ...selected } : selected, selected);
     });
     const schema = computed(() => stabilizeSchema(props.sanitizeSchema ?? sanitizeSchema));
-    const latex = computed(() => createIncrementalLatexPreprocessor({ enginePlugins: plugins.value }));
-    const content = computed(() => {
-      const source = props.content ?? '';
-      return source ? preprocessAIMDContent(source, props.contentPreprocessors ?? undefined, latex.value) : '';
-    });
+    const math = computed(() => props.math ?? true);
+    const latex = computed(() =>
+      math.value ? createIncrementalLatexPreprocessor({ enginePlugins: plugins.value }) : undefined
+    );
+    const sourceFrame = computed(() =>
+      preprocessAIMDFrame(props.content ?? '', {
+        math: math.value,
+        streaming: props.streaming,
+        extraPreprocessors: props.contentPreprocessors ?? undefined,
+        latexPreprocessor: latex.value,
+      })
+    );
+    const content = computed(() => sourceFrame.value.text);
     // The registry is a computed over the same `documentId` that drives
     // `clobberPrefix`, so both change in the same reactive step and no frame
     // pairs the old registry with the new prefix. A post-mount watcher did
@@ -182,6 +192,7 @@ export const AIMarkdown = defineComponent({
     const chunk = useMarkdownChunk(
       () => ({
         content: content.value,
+        math: math.value,
         documentId: documentId.value,
         documentIndex: props.documentIndex,
         clobberPrefix: clobberPrefix.value,
@@ -203,6 +214,7 @@ export const AIMarkdown = defineComponent({
       }),
       active
     );
+    const display = useMathPreview(chunk.prepared, sourceFrame, schema, active);
     let warnedTheme = false;
     return () => {
       const frame = chunk.prepared.value;
@@ -223,17 +235,15 @@ export const AIMarkdown = defineComponent({
       // SSR and the first client render intentionally have no registry yet.
       const local =
         scope && explicitId.value && blockMemo.value && !frame.sym
-          ? scopeLocalFootnotes(frame.trees.hast, frame.clobberPrefix, id, labels.value)
+          ? scopeLocalFootnotes(display.value, frame.clobberPrefix, id, labels.value)
           : null;
       const tree =
         frame.registry && frame.sym
           ? {
-              ...frame.trees.hast,
-              children: frame.trees.hast.children.filter(
-                (node) => !(node.type === 'element' && isFootnoteSection(node))
-              ),
+              ...display.value,
+              children: display.value.children.filter((node) => !(node.type === 'element' && isFootnoteSection(node))),
             }
-          : (local?.tree ?? frame.trees.hast);
+          : (local?.tree ?? display.value);
       const children = renderBody(tree, options, blockMemo.value, chunk.aggregate.value);
       const cursor = props.streaming && toRaw(props.streamingCursor);
       const tail =

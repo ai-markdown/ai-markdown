@@ -74,7 +74,7 @@ export const useChatMeta = () => useAIMarkdownMetadata<ChatMeta>();
 
 Every custom component imports `useChatMeta()`; the assertion lives in one file.
 
-For **behavior groups** — the v2 successor of the extended config — the same pattern is the _only_ channel, and it's baked into the API shape. `useAIMarkdownBehaviors()` is non-generic: it returns the three core switches plus an opaque extension record, and the single type assertion happens inside the wrapper's narrow hook. `@ai-markdown/react-mantine` follows this pattern for its `codeBlock` group:
+For **behavior groups** — the v2 successor of the extended config — the same pattern is the _only_ channel, and it's baked into the API shape. `useAIMarkdownBehaviors()` is non-generic: it returns the core switches plus an opaque extension record, and the single type assertion happens inside the wrapper's narrow hook. `@ai-markdown/react-mantine` follows this pattern for its `codeBlock` group:
 
 ```ts
 // Simplified from the package hook; use `useMantineCodeBlockOptions` in application code.

@@ -13,7 +13,7 @@ validateManifest(m);
 
 // Surface short-leg and oracle failures before the long fuzz/census campaign.
 // Execution priority does not change the manifest, logical shards or seeds.
-const EXECUTION_ORDER = ['dir', 'scanner', 'oracle', 'latex', 'fuzz', 'census'];
+const EXECUTION_ORDER = ['dir', 'scanner', 'oracle', 'latex', 'math-preview', 'fuzz', 'census'];
 const orderedLegs = [...m.legs].sort((a, b) => EXECUTION_ORDER.indexOf(a) - EXECUTION_ORDER.indexOf(b));
 
 const active = new Set();
@@ -62,7 +62,7 @@ async function task(leg, shard) {
   const environment = taskEnvironment(m, leg, shard);
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
-    if (/^(EXHAUSTIVE_|FUZZ_|ORACLE_|INCREMENTAL_|SOAK_|FALLBACK_ORACLE_SAMPLE$|NODE_OPTIONS$)/.test(key))
+    if (/^(EXHAUSTIVE_|FUZZ_|ORACLE_|INCREMENTAL_|MATH_PREVIEW_|SOAK_|FALLBACK_ORACLE_SAMPLE$|NODE_OPTIONS$)/.test(key))
       delete env[key];
   }
   Object.assign(env, environment, {

@@ -50,8 +50,8 @@ export const Default: ReactStory = {
  * code block (Customization/Rich Components) or the Mantine branch draws it.
  *
  * Watch how incomplete constructs settle. An open code fence can already
- * render code text; the LaTeX preprocessor handles incomplete display-math
- * tails separately. The `streaming` flag does not select those parse rules.
+ * render code text. With `math` enabled, incomplete formulas show the
+ * longest confirmed prefix as the stream advances.
  *
  * Hit **Restart** to replay. `content` is a control, so you can stream any
  * markdown you paste in.

@@ -78,7 +78,7 @@ export const useChatMeta = () => useAIMarkdownMetadata<ChatMeta>();
 
 每个自定义组件均引入 `useChatMeta()`；类型断言仅存在于单一文件中。
 
-对于**行为分组（behavior groups）**——即 v2 中替代扩展配置的机制——这一模式是唯一的通道，并且已内置在 API 设计之中。`useAIMarkdownBehaviors()` 是非泛型的：它返回三个核心行为开关加上一个不透明的扩展记录，唯独一次类型断言发生在封装层的窄粒度 Hook 内部。`@ai-markdown/react-mantine` 的 `codeBlock` 分组就采用这一模式：
+对于**行为分组（behavior groups）**——即 v2 中替代扩展配置的机制——这一模式是唯一的通道，并且已内置在 API 设计之中。`useAIMarkdownBehaviors()` 是非泛型的：它返回核心行为开关加上一个不透明的扩展记录，唯独一次类型断言发生在封装层的窄粒度 Hook 内部。`@ai-markdown/react-mantine` 的 `codeBlock` 分组就采用这一模式：
 
 ```ts
 // 由包内 Hook 简化而来；应用代码中请直接使用 `useMantineCodeBlockOptions`。

@@ -20,5 +20,5 @@ export {
   pangu,
   removeComments,
   defaultEnginePlugins,
-} from '@ai-markdown/engine';
-export type { AIMarkdownEnginePlugin, AIMarkdownEnginePluginName } from '@ai-markdown/engine';
+} from '@ai-markdown/engine/plugins';
+export type { AIMarkdownEnginePlugin, AIMarkdownEnginePluginName } from '@ai-markdown/engine/plugins';

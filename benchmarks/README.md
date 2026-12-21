@@ -8,6 +8,8 @@ Before quoting a result, identify the scenario's delivery schedule, document siz
 
 ## Running
 
+The [streaming formula check](runner/math-preview.md) covers progressive typesetting, server hydration, frame timing and retained heap for React, Vue and Mantine.
+
 Build workspace packages and install the workspace dependencies before running the harness; the apps consume built package exports.
 
 ```bash

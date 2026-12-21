@@ -106,6 +106,10 @@
     ["oracle sweep — fuzz corpus (env-scaled)", "hazard × {oracle}"],
     ["pinned corpus integrity", "the fuzz slice is deterministic for this fast-check build"]
   ],
+  "math-preview": [
+    ["math preview (runs={runs} seed={seed})", "visible checkpoints and stable streaming prefixes"],
+    ["math preview (runs={runs} seed={seed})", "protected text and code at every prefix"]
+  ],
   "latex": [
     [
       "latex entry-point equivalence fuzz (runs={runs} seed={seed})",

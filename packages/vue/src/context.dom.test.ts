@@ -103,7 +103,12 @@ test('aggregate preserves the narrow contexts and nested refs through SSR, hydra
   const ownScope = current.document.scope.value;
   expect(current.document.documentId.value).toBe(generated);
   expect(current.metadata.value).toBe(metadata.value);
-  expect(current.behaviors).toEqual({ blockMemo: true, incrementalParse: true, preserveOrphanReferences: true });
+  expect(current.behaviors).toEqual({
+    math: true,
+    blockMemo: true,
+    incrementalParse: true,
+    preserveOrphanReferences: true,
+  });
   id.value = 'a/b c';
   metadata.value = { id: 'second' };
   streaming.value = true;
@@ -189,6 +194,7 @@ test('state and behavior groups replace whole groups, follow additions and remov
     'codeBlock',
     'diagram',
     'incrementalParse',
+    'math',
     'preserveOrphanReferences',
   ]);
   expect('tool' in first.state).toBe(false);
@@ -220,6 +226,7 @@ test('the renderer resolves core keys last and provider warnings are rate limite
             content: 'probe',
             customComponents,
             streaming: enabled.value,
+            math: enabled.value,
             blockMemo: enabled.value,
             incrementalParse: enabled.value ? 'conservative' : false,
             preserveOrphanReferences: !enabled.value,
@@ -234,6 +241,7 @@ test('the renderer resolves core keys last and provider warnings are rate limite
     expect(JSON.parse(host.textContent!)).toEqual([
       value,
       {
+        math: value,
         blockMemo: value,
         incrementalParse: value ? 'conservative' : false,
         preserveOrphanReferences: !value,

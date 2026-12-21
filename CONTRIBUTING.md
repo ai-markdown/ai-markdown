@@ -84,9 +84,9 @@ For timing-sensitive changes, [replay the event order across adapters](./apps/do
 # Fast feedback: the splice fuzz suite on its own
 pnpm --filter @ai-markdown/engine fuzz:splice
 
-# Release gate: the six-leg soak (fuzz + direction battery + def-label scanner
+# Release gate: the seven-leg soak (fuzz + direction battery + def-label scanner
 # + bounded-exhaustive census + P1 conformance under ORACLE_RAW=1 + LaTeX
-# preprocessor entry-point equivalence). The seed base
+# preprocessor entry-point equivalence + streaming math preview). The seed base
 # is REQUIRED and must be fresh — an old seed re-walks a space that already
 # passed. The script re-execs itself under `caffeinate`; note that caffeinate
 # does not survive a lid close.
@@ -105,7 +105,7 @@ logical shards, while `WORKERS` defaults to detected cores minus two. Use
 reducing coverage. Release runs require at least 14 logical shards. `FAIL_FAST=1`
 is the default; use `FAIL_FAST=0` to collect failures across all legs.
 
-Execution proceeds through direction, scanner, oracle, LaTeX, fuzz, then census,
+Execution proceeds through direction, scanner, oracle, LaTeX, math-preview, fuzz, then census,
 so shorter checks and oracle failures surface before the long campaign. Leg
 selection, logical shards, seeds and budgets are unchanged by this ordering.
 
@@ -131,15 +131,17 @@ For small scheduling experiments, use `SOAK_PROFILE=smoke RUN_KIND=replay`, fixe
 `SHARDS` and seed, and vary only `WORKERS`. `CENSUS_K=2 CENSUS_NAME_K=2` reduces the
 smoke census; release always requires K=4 and name K>=3, all six configurations,
 raw-frozen checks and state-directed search. Arbitrary `EXHAUSTIVE_*`, `FUZZ_*`
-and `ORACLE_*` variables from the invoking shell do not override task settings.
+`ORACLE_*` and `MATH_PREVIEW_*` variables from the invoking shell do not override task settings.
 The seed ledger rejects overlapping streams, not just equal seed bases. Old
 ledger entries without shard counts conservatively reserve 100 seeds per leg.
 A reservation lock left by an abruptly killed metadata process fails closed;
 confirm that no metadata writer is active before removing that stale lock.
 
-A green soak is an **engine-impacting release** gate, not a per-PR one; CI does not execute the full campaign. `pnpm check:soak-impact` separates full engine campaigns from bounded toolchain smoke. Vitest/cache/runner upgrades run `pnpm test:soak-smoke` automatically in CI and release verification; engine, generator, oracle and sampling changes still require full soak. Validate local evidence with `pnpm check:release-soak --evidence <run-dir>...`; release CI waits for `soak-approval` when required. See [soak coverage](https://ai-markdown.github.io/docs/guides/soak-coverage/) for trigger rules, evidence reuse, and reviewer responsibilities. If your PR changes engine behavior, say in the description whether you ran it and what the result was.
+Run `pnpm check:soak-impact` on the committed candidate. Engine, generator, oracle and sampling changes require a full local release campaign. CI and release verification run `pnpm check:soak-coverage` on every test path. They also run `pnpm test:soak-smoke` for toolchain changes and for edits to a leg's executable test file, `soak.sh`, `soak-contract.mjs` or `test-inventory.json`. These latter changes still require the full campaign. Validate local evidence with `pnpm check:release-soak --evidence <run-dir>...`. Release CI waits for `soak-approval` when required. See [soak coverage](https://ai-markdown.github.io/docs/guides/soak-coverage/) for trigger rules and evidence reuse. Report the checks you ran in your PR.
 
-Soak reports must match the independent suite/test identities in `scripts/soak/test-inventory.json`, including manifest-scaled names. When intentionally adding or renaming a soak case, review that inventory alongside the test. Never regenerate the expected set from the report being validated: that would accept accidental filtering or missing collection. Validate the change with `pnpm test:soak-control` and the bounded six-leg smoke.
+To replay a `math-preview` failure, run the command printed in the error from the workspace root. It uses the shard's original `FUZZ_SEED` and `FUZZ_RUNS`. The negative property derives its own internal seed, so passing the fast-check seed back to the runner would select a different case. The shard log includes actual rendering, freeze and input counts.
+
+Soak reports must match the independent suite/test identities in `scripts/soak/test-inventory.json`, including manifest-scaled names. When intentionally adding or renaming a soak case, review that inventory alongside the test. Never regenerate the expected set from the report being validated: that would accept accidental filtering or missing collection. Validate the change with `pnpm check:soak-coverage`, `pnpm test:soak-control` and `pnpm test:soak-smoke`.
 
 #### Where a number goes
 

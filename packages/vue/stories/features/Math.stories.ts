@@ -1,6 +1,6 @@
 import { ThemedMarkdown } from '../_shared/themed';
 import { sampleReplay } from '../_shared/sampleReplay';
-import { MATH_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
+import { MATH_DOC, MATH_PREVIEW_DOC } from '@ai-markdown/storybook-kit/common/fixtures';
 import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, waitFor, userEvent, within } from 'storybook/test';
 import { h } from 'vue';
@@ -11,7 +11,7 @@ const meta: Meta = {
   tags: ['autodocs'],
   component: AIMarkdown,
   render: (args) => ({ setup: () => () => h(ThemedMarkdown, { ...args, content: args.content ?? '' }) }),
-  argTypes: { content: { control: 'text' } },
+  argTypes: { content: { control: 'text' }, math: { control: 'boolean' }, streaming: { control: 'boolean' } },
   parameters: {
     docs: {
       description: {
@@ -31,7 +31,11 @@ export const Math: Story = {
 };
 
 export const StreamingMath: Story = {
-  argTypes: { content: { table: { disable: true } } },
+  argTypes: {
+    content: { table: { disable: true } },
+    math: { table: { disable: true } },
+    streaming: { table: { disable: true } },
+  },
   parameters: {
     docs: {
       description: {
@@ -54,5 +58,18 @@ export const StreamingMath: Story = {
     expect(Array.from(canvasElement.querySelectorAll('.katex annotation')).at(-1)?.textContent?.trim()).toBe(
       MATH_DOC.split('$$').at(-2)?.trim()
     );
+  },
+};
+
+/** Five complete formulas and a fraction paused mid-stream. Toggle
+ * `math` to compare the same input under ordinary Markdown rules. */
+export const MathAndChemistry: Story = {
+  args: { content: MATH_PREVIEW_DOC, math: true, streaming: true },
+  play: async ({ canvasElement, args }) => {
+    if (args.content !== MATH_PREVIEW_DOC) return;
+    await waitFor(() => {
+      expect(canvasElement.querySelectorAll('.katex-html')).toHaveLength(args.math ? (args.streaming ? 6 : 5) : 0);
+      expect(canvasElement.querySelectorAll('.katex-mathml')).toHaveLength(args.math ? 5 : 0);
+    });
   },
 };

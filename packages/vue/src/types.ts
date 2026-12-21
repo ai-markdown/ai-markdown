@@ -80,6 +80,8 @@ export interface AIMarkdownProps<TMetadata extends AIMarkdownMetadata = AIMarkdo
    *  every frame parsed in full. The output is the same in every mode. */
   incrementalParse?: IncrementalParseMode | undefined;
   preserveOrphanReferences?: boolean | undefined;
+  /** Enable built-in math, including mhchem and progressive streaming layout. Defaults to true. */
+  math?: boolean | undefined;
   enginePlugins?: readonly AIMarkdownEnginePlugin[] | undefined;
   contentPreprocessors?: AIMDContentPreprocessor[] | undefined;
   sanitizeSchema?: SanitizeSchema | undefined;

@@ -110,6 +110,10 @@ React 组件映射表，用于替换特定 HTML 元素的渲染实现。组件�
 
 封闭的引擎功能插件选择项——仅接受从 `@ai-markdown/react/plugins` 导出的 React 插件对象。省略该 prop 将默认启用内置的全部 5 个插件；传入自定义插件数组将整体替换该集合。详见[引擎插件](../../reference/react.md#engine-plugins)。
 
+### `math`
+
+布尔值，默认为 `true`。使用 `defineBehaviors({ math: false })` 关闭当前组件的[公式渲染和流式预览](../markdown-features.md#math-and-incomplete-input)。
+
 ### `blockMemo`
 
 类型：`boolean`。默认值：`true`。

@@ -48,8 +48,9 @@ export function useAIMarkdownDocument(): AIMarkdownDocumentInfo {
   return info;
 }
 
-/** The renderer's three resolved behavior switches, before any per-document override. */
+/** The renderer's resolved behavior switches, before any per-document override. */
 export interface AIMarkdownBehaviorsCore {
+  readonly math: boolean;
   readonly blockMemo: boolean;
   readonly incrementalParse: IncrementalParseMode;
   readonly preserveOrphanReferences: boolean;
@@ -60,6 +61,7 @@ export type AIMarkdownStateGroups = { [group: string]: object } & { streaming?: 
 
 /** Wrapper behavior groups. Engine switches belong to AIMarkdown. */
 export type AIMarkdownBehaviorGroups = { [group: string]: object } & {
+  math?: never;
   blockMemo?: never;
   incrementalParse?: never;
   preserveOrphanReferences?: never;
@@ -136,7 +138,7 @@ export const AIMarkdownStateProvider = createGroupProvider<AIMarkdownStateGroups
 export const AIMarkdownBehaviorsProvider = createGroupProvider<AIMarkdownBehaviorGroups>(
   'AIMarkdownBehaviorsProvider',
   behaviorsKey,
-  ['blockMemo', 'incrementalParse', 'preserveOrphanReferences']
+  ['math', 'blockMemo', 'incrementalParse', 'preserveOrphanReferences']
 );
 
 export function provideMarkdownContext(props: Readonly<AIMarkdownProps>) {
@@ -161,6 +163,9 @@ export function provideMarkdownContext(props: Readonly<AIMarkdownProps>) {
     },
   } satisfies AIMarkdownStateCore);
   provideLayer(behaviorsKey, {
+    get math() {
+      return props.math ?? true;
+    },
     get blockMemo() {
       return props.blockMemo ?? true;
     },

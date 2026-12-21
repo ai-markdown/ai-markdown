@@ -68,8 +68,9 @@ export interface AIMarkdownStateCore {
   streaming: boolean;
 }
 
-/** Core (locked) keys of the behaviors context — the three engine switches. */
+/** Core (locked) keys of the behaviors context — the engine switches. */
 export interface AIMarkdownBehaviorsCore {
+  math: boolean;
   /** Output-invariant engine strategy: block-level memoization. */
   blockMemo: boolean;
   /** Output-invariant engine strategy: incremental (prefix-freeze) parsing —
@@ -97,6 +98,7 @@ export type AIMarkdownStateGroups = { [group: string]: object } & { streaming?: 
  * Core keys are type-forbidden (`never`).
  */
 export type AIMarkdownBehaviorGroups = { [group: string]: object } & {
+  math?: never;
   blockMemo?: never;
   incrementalParse?: never;
   preserveOrphanReferences?: never;
@@ -204,7 +206,7 @@ const stateCell = createAdditiveContext<AIMarkdownStateCore, AIMarkdownStateGrou
   'AIMarkdownStateProvider'
 );
 const behaviorsCell = createAdditiveContext<AIMarkdownBehaviorsCore, AIMarkdownBehaviorGroups>(
-  ['blockMemo', 'incrementalParse', 'preserveOrphanReferences'],
+  ['math', 'blockMemo', 'incrementalParse', 'preserveOrphanReferences'],
   'AIMarkdownBehaviorsProvider'
 );
 
@@ -227,7 +229,7 @@ export const AIMarkdownStateProvider = stateCell.Provider;
 /**
  * Additive (stackable) Provider for behavior extension groups (wrapper
  * component parameters, e.g. mantine's `codeBlock`). Stack it *outside*
- * `<AIMarkdown>`. The three core switches are core-locked; group defaults
+ * `<AIMarkdown>`. The core switches are core-locked; group defaults
  * are applied inside the wrapper's narrow hook, never at read sites.
  */
 export const AIMarkdownBehaviorsProvider = behaviorsCell.Provider;
@@ -291,7 +293,7 @@ export function useAIMarkdownState(): AIMarkdownStateCore & AIMarkdownExtensionG
 }
 
 /**
- * Behaviors-system narrow hook: the three core engine switches plus an
+ * Behaviors-system narrow hook: the core engine switches plus an
  * opaque extension record. Non-generic by design — the caller-asserted
  * `TConfig` generic is retired; wrapper narrow hooks (e.g.
  * `useMantineCodeBlockOptions()`) perform the single type assertion and
@@ -393,6 +395,7 @@ export interface AIMarkdownProviderProps extends PropsWithChildren {
    */
   documentId?: string | undefined;
   /** Resolved behaviors switch; defaults to the shipped default for direct-provider consumers. */
+  math?: boolean | undefined;
   blockMemo?: boolean | undefined;
   /** Resolved behaviors switch; defaults to the shipped default for direct-provider consumers. */
   incrementalParse?: IncrementalParseMode | undefined;
@@ -433,6 +436,7 @@ const AIMarkdownProvider = ({
   variant,
   colorScheme,
   documentId,
+  math,
   blockMemo = SHIPPED_BEHAVIOR_DEFAULTS.blockMemo,
   incrementalParse = SHIPPED_BEHAVIOR_DEFAULTS.incrementalParse,
   preserveOrphanReferences = SHIPPED_BEHAVIOR_DEFAULTS.preserveOrphanReferences,
@@ -522,8 +526,14 @@ const AIMarkdownProvider = ({
   );
   const stateCore = useMemo<AIMarkdownStateCore>(() => Object.freeze({ streaming }), [streaming]);
   const behaviorsCore = useMemo<AIMarkdownBehaviorsCore>(
-    () => Object.freeze({ blockMemo, incrementalParse, preserveOrphanReferences }),
-    [blockMemo, incrementalParse, preserveOrphanReferences]
+    () =>
+      Object.freeze({
+        math: math ?? SHIPPED_BEHAVIOR_DEFAULTS.math,
+        blockMemo,
+        incrementalParse,
+        preserveOrphanReferences,
+      }),
+    [math, blockMemo, incrementalParse, preserveOrphanReferences]
   );
 
   return (

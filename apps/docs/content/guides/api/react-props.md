@@ -108,6 +108,10 @@ Type: `readonly AIMarkdownEnginePlugin[]`. Default: `defaultEnginePlugins`.
 
 Sealed engine-plugin selection — accepts React-exported plugin objects from `@ai-markdown/react/plugins` only. Absent → all five shipped plugins; passing an array replaces the set wholesale. See [Engine Plugins](../../reference/react.md#engine-plugins).
 
+### `math`
+
+This boolean defaults to `true`. Use `defineBehaviors({ math: false })` to disable [formula rendering and streaming preview](../markdown-features.md#math-and-incomplete-input) for a renderer.
+
 ### `blockMemo`
 
 Type: `boolean`. Default: `true`.

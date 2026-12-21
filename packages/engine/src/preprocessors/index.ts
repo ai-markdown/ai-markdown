@@ -34,6 +34,7 @@
 
 import { AIMDContentPreprocessor } from './defs';
 import { preprocessLaTeX } from './latex';
+import { mathTail, readWindow, type MathPreviewTail } from './mathTail';
 
 /** Sequentially apply an array of preprocessor functions via left-fold. */
 function applyPreprocessors(value: string, ...fns: Array<AIMDContentPreprocessor>): string {
@@ -68,4 +69,27 @@ export default function preprocessAIMDContent(
   latexPreprocessor: AIMDContentPreprocessor = preprocessLaTeX
 ) {
   return applyPreprocessors(stripLeadingBom(content), latexPreprocessor, ...extraPreprocessors);
+}
+
+/** @soak-entry math-preview
+ * Produce the formal input once, with optional display-only metadata.
+ * No user processor ever sees a projection or runs again for a preview. */
+export function preprocessAIMDFrame(
+  content: string,
+  options: {
+    math?: boolean | undefined;
+    streaming?: boolean | undefined;
+    extraPreprocessors?: readonly AIMDContentPreprocessor[] | undefined;
+    latexPreprocessor?: AIMDContentPreprocessor | undefined;
+  } = {}
+): { text: string; tail?: MathPreviewTail | undefined } {
+  if (!content) return { text: '' };
+  const raw = stripLeadingBom(content);
+  const extras = options.extraPreprocessors ?? defaultExtraPreprocessors;
+  if (options.math === false) return { text: applyPreprocessors(raw, ...extras) };
+  const stage = options.latexPreprocessor ?? preprocessLaTeX;
+  const window = options.streaming ? readWindow(stage, raw) : undefined;
+  if (!window) return { text: applyPreprocessors(raw, stage, ...extras) };
+  const text = applyPreprocessors(window.normalized, ...extras);
+  return { text, tail: mathTail(raw, window, text) };
 }

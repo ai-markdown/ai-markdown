@@ -108,14 +108,17 @@ export function phantomDefinitionsOf(suffix: string): string {
  * {@link createPhantomSuffixCloser}, which returns the same bytes and scans
  * only what each frame appended.
  */
-export function phantomSuffixCloser(content: string): string {
+export function phantomSuffixCloser(content: string, mathFlow?: boolean): string;
+// Keep the original unary callback contract (e.g. frames.map(phantomSuffixCloser)).
+export function phantomSuffixCloser(content: string): string;
+export function phantomSuffixCloser(content: string, mathFlow?: boolean): string {
   if (content.charCodeAt(0) === 0xfeff) content = content.slice(1);
   if (content === '') return '';
   const endsWithNewline = content.endsWith('\n');
   // Confirm the trailing partial line: the suffix's own leading newline
   // will, so the state that matters is the one AFTER that line.
   const confirmed = endsWithNewline ? content : content + '\n';
-  const { checkpoint } = computeFreezeBoundary(confirmed, { defListEnabled: false, referenceTaint: false });
+  const { checkpoint } = computeFreezeBoundary(confirmed, closerScan(mathFlow));
   // Phase trust and the column-0-only indent rule are the scanner's calls;
   // `pendingFenceCloser` owns them (the checkpoint shape is opaque here).
   const closer = pendingFenceCloser(checkpoint);
@@ -123,7 +126,15 @@ export function phantomSuffixCloser(content: string): string {
   return endsWithNewline ? closer : `\n${closer}`;
 }
 
-const CLOSER_SCAN = { defListEnabled: false, referenceTaint: false } as const;
+// Omitted means unknown grammar, distinct from a known math-less chain.
+// Bind the profile to the lifetime of a checkpoint, never to an individual append.
+function closerScan(mathFlow?: boolean) {
+  return {
+    defListEnabled: false,
+    referenceTaint: false,
+    mathFlow: typeof mathFlow === 'boolean' ? mathFlow : undefined,
+  };
+}
 
 /**
  * A stateful {@link phantomSuffixCloser} for one stream of frames: same
@@ -142,7 +153,11 @@ const CLOSER_SCAN = { defListEnabled: false, referenceTaint: false } as const;
  * definitions, and are copied: the confirmed line may add to them, and at
  * ~650 definitions the whole call costs 0.09 ms (80 KB, measured 2026-11).
  */
-export function createPhantomSuffixCloser(): (content: string) => string {
+export function createPhantomSuffixCloser(mathFlow?: boolean): (content: string) => string;
+export function createPhantomSuffixCloser(): (content: string) => string;
+export function createPhantomSuffixCloser(...args: [mathFlow?: boolean]): (content: string) => string {
+  // map and Array.from pass an index after the value, even when the value is a boolean.
+  const scan = closerScan(args.length === 1 ? args[0] : undefined);
   let scanned = '';
   let checkpoint: FreezeScanCheckpoint | null = null;
   return (content) => {
@@ -153,13 +168,13 @@ export function createPhantomSuffixCloser(): (content: string) => string {
     // throws leaves a fresh scan next frame, not a half-advanced resume.
     checkpoint = null;
     scanned = '';
-    checkpoint = computeFreezeBoundary(content, CLOSER_SCAN, resume).checkpoint;
+    checkpoint = computeFreezeBoundary(content, scan, resume).checkpoint;
     scanned = content;
     if (content.endsWith('\n')) return pendingFenceCloser(checkpoint);
     const { candidates: _omitted, ...rest } = checkpoint as FreezeScanCheckpointInternal;
     // lodash `cloneDeep`, not `structuredClone`: see extendSanitizeSchema.
     const copy = { ...cloneDeep(rest), candidates: [] } as FreezeScanCheckpointInternal;
-    const closer = pendingFenceCloser(computeFreezeBoundary(content + '\n', CLOSER_SCAN, copy).checkpoint);
+    const closer = pendingFenceCloser(computeFreezeBoundary(content + '\n', scan, copy).checkpoint);
     return closer === '' ? '' : `\n${closer}`;
   };
 }

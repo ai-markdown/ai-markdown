@@ -307,3 +307,38 @@ describe('createPhantomSuffixCloser equals phantomSuffixCloser on every frame', 
     expect(nonEmpty).toBeGreaterThan(3);
   });
 });
+
+describe('phantom suffix grammar selection', () => {
+  test('factory callbacks create independent default streams even for boolean elements', () => {
+    const flags = [false, true];
+    const defaults = [
+      createPhantomSuffixCloser(),
+      ...flags.map(createPhantomSuffixCloser),
+      ...Array.from(flags, createPhantomSuffixCloser),
+    ];
+    expect(new Set(defaults).size).toBe(defaults.length);
+    const withoutMath = createPhantomSuffixCloser(false);
+    const withMath = createPhantomSuffixCloser(true);
+    const open = '$$\nx';
+    expect(withoutMath(open)).toBe('');
+    expect(withMath(open)).toBe('\n$$');
+    for (const close of defaults) expect(close(open)).toBe('\n$$');
+
+    // Only a declared math grammar ignores the first fence inside the math block.
+    const fenced = open + '\n~~~\n$$\n~~~';
+    expect(withMath(fenced)).toBe('\n~~~');
+    for (const close of defaults) expect(close(fenced)).toBe('');
+  });
+
+  test.each([true, false, undefined])('stateless and streamed with mathFlow=%s', (mathFlow) => {
+    const closer = createPhantomSuffixCloser(mathFlow);
+    for (const source of ['[a]\n\n$$\nx', '[a]\n\n```js\nx', '[a]\n\n$$\nx\n', '[a]\n\n$$\nx\n$$']) {
+      for (let i = 0; i <= source.length; i++) {
+        const frame = source.slice(0, i);
+        expect(closer(frame)).toBe(phantomSuffixCloser(frame, mathFlow));
+      }
+    }
+    expect(closer('[a]\n\n$$\nx')).toBe(mathFlow === false ? '' : '\n$$');
+    expect(closer('[a]\n\n```js\nx')).toBe('\n```');
+  });
+});

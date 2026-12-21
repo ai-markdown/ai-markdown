@@ -8,6 +8,7 @@ const sources = {
   '@ai-markdown/react-mantine/independent': 'packages/react-mantine/src/independent.tsx',
   '@ai-markdown/react-mantine/components/code/independent': 'packages/react-mantine/src/rich/code-independent.tsx',
   '@ai-markdown/engine': 'packages/engine/src/index.ts',
+  '@ai-markdown/engine/plugins': 'packages/engine/src/plugins/catalog.ts',
   '@ai-markdown/core': 'packages/core/src/index.ts',
   '@ai-markdown/core/components': 'packages/core/src/components/index.ts',
   '@ai-markdown/react-mantine/components': 'packages/react-mantine/src/components.tsx',

@@ -1,5 +1,6 @@
-/* global console, document, getComputedStyle */
+/* global console, document, getComputedStyle, window */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'esbuild';
 import { chromium, firefox, webkit } from 'playwright';
@@ -67,4 +68,124 @@ export async function checkKatexBrowser(cwd, version) {
     }
   }
   console.log(`KaTeX ${version} stylesheet, fonts and formula layout passed in Chromium, Firefox and WebKit`);
+}
+
+// Build each production entry in isolation. Bundling every adapter into one
+// page could accidentally register mhchem for an entry that dropped it.
+async function chemistryBundle(cwd, target) {
+  const mount =
+    target === 'vue'
+      ? `
+      import { createSSRApp, h, onMounted } from 'vue';
+      const app = createSSRApp({ setup() {
+        onMounted(() => { window.mounted = true; });
+        return () => h(Markdown, props);
+      }});
+      app.config.errorHandler = report;
+      app.mount('#root');`
+      : `
+      import { createElement as h, useEffect } from 'react';
+      import { hydrateRoot } from 'react-dom/client';
+      ${target === 'react-mantine' ? "import { MantineProvider } from '@mantine/core';" : ''}
+      function App() {
+        useEffect(() => { window.mounted = true; }, []);
+        const body = h(Markdown, props);
+        return ${target === 'react-mantine' ? 'h(MantineProvider, null, body)' : 'body'};
+      }
+      hydrateRoot(document.getElementById('root'), h(App), { onRecoverableError: report, onUncaughtError: report });`;
+  const { outputFiles, metafile } = await build({
+    stdin: {
+      resolveDir: cwd,
+      contents: `
+        import Markdown from '@ai-markdown/${target}';
+        import { content } from './math-content.mjs';
+        const props = { content, enginePlugins: [] };
+        const report = error => console.error(String(error));
+        ${mount}`,
+    },
+    bundle: true,
+    platform: 'browser',
+    external: ['mermaid'],
+    minify: true,
+    write: false,
+    metafile: true,
+    define: { 'process.env.NODE_ENV': '"production"' },
+  });
+  const modules = Object.entries(Object.values(metafile.outputs)[0].inputs)
+    .filter(([name, info]) => name.includes('node_modules/katex/') && info.bytesInOutput > 0)
+    .map(([name]) => name.split('node_modules/katex/').at(-1));
+  assert.deepEqual(modules.sort(), ['dist/contrib/mhchem.mjs', 'dist/katex.mjs'], target + ' browser module graph');
+  return { code: outputFiles[0].text, html: readFileSync(join(cwd, target + '.html'), 'utf8') };
+}
+
+export async function checkChemistryBrowser(cwd, targets, version) {
+  const css = await build({
+    absWorkingDir: cwd,
+    entryPoints: ['katex/dist/katex.min.css'],
+    bundle: true,
+    write: false,
+    loader: { '.woff2': 'dataurl', '.woff': 'dataurl', '.ttf': 'dataurl' },
+  });
+  const clients = await Promise.all(targets.map((name) => chemistryBundle(cwd, name)));
+  for (const type of [chromium, firefox, webkit]) {
+    const browser = await type.launch();
+    try {
+      for (const [index, { code, html }] of clients.entries()) {
+        const page = await browser.newPage();
+        const errors = [];
+        page.on('pageerror', (error) => errors.push(String(error)));
+        page.on('console', (message) => {
+          if (['error', 'warning'].includes(message.type())) errors.push(message.text());
+        });
+        await page.setContent(`<!doctype html><div id="root">${html}</div>`);
+        await page.addStyleTag({ content: css.outputFiles[0].text });
+        await page.evaluate(() => {
+          window.original = [...document.querySelectorAll('.katex')];
+        });
+        await page.addScriptTag({ content: code });
+        await page.waitForFunction(() => window.mounted);
+        const result = await page.evaluate(async () => {
+          const font = await document.fonts.load('16px KaTeX_Main', '2');
+          const nodes = (selector) => [...document.querySelectorAll(selector)];
+          const formulas = nodes('.katex-html');
+          return {
+            font: font.some((face) => face.status === 'loaded'),
+            hydrated: window.original.length === 8 && window.original.every((node) => node.isConnected),
+            formulas: formulas.length,
+            visible: formulas.every(
+              (node) => node.offsetWidth > 1 && node.offsetHeight > 1 && getComputedStyle(node).visibility === 'visible'
+            ),
+            subscript: nodes('msub').length,
+            charge: nodes('msup').some((node) => node.textContent.includes('3+')),
+            arrow: nodes('mo').some((node) => node.textContent === '→'),
+            units: nodes('mfrac').filter((node) => node.textContent === 'kJmol').length,
+            code: document.querySelector('code')?.textContent,
+            errors: nodes('.katex-error').length,
+          };
+        });
+        const label = targets[index] + ' on ' + type.name() + ' with KaTeX ' + version;
+        assert.deepEqual(errors, [], label);
+        assert.deepEqual(
+          result,
+          {
+            font: true,
+            hydrated: true,
+            formulas: 8,
+            visible: true,
+            subscript: 6,
+            charge: true,
+            arrow: true,
+            units: 2,
+            code: '$\\ce{H2O}$',
+            errors: 0,
+          },
+          label
+        );
+        await page.close();
+      }
+    } finally {
+      await browser.close();
+    }
+  }
+  console.log(`KaTeX ${version} chemistry passed SSR and production hydration in Chromium, Firefox and WebKit`);
 }

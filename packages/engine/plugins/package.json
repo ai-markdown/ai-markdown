@@ -1,0 +1,8 @@
+{
+  "name": "@ai-markdown/engine/plugins",
+  "private": true,
+  "main": "../dist/plugins/index.cjs",
+  "module": "../dist/plugins/index.js",
+  "types": "../dist/plugins/index.d.ts",
+  "sideEffects": false
+}

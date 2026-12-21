@@ -1,5 +1,5 @@
 // Generated from the built public declaration. Review changes before updating.
-import { AIMarkdownAccessibilityLabels, AdvanceOptions, ChunkData, PipelineOptions, RefRecord, Registry, SanitizeSchema, UrlTransform, isFootnoteSection } from "@ai-markdown/engine";
+import { AIMarkdownAccessibilityLabels, AdvanceOptions, ChunkData, MathPreviewTail, PipelineOptions, RefRecord, Registry, SanitizeSchema, UrlTransform, isFootnoteSection } from "@ai-markdown/engine";
 import { Element, Nodes, Root, RootContent } from "hast";
 import { Root as Root$1 } from "mdast";
 interface BlockInfo {
@@ -213,4 +213,8 @@ type ContributionPolicyInputs = Pick<PipelineFrameOptions, 'remarkPlugins' | 're
     clobberPrefix: string;
 };
 export declare function buildContributionChain(inputs: ContributionPolicyInputs): readonly unknown[];
-export { type BlockInfo, type BlockPlanner, type BuildBlocksOptions, type BuildBlocksResult, type ContributionOptions, type ContributionPolicyInputs, type ContributionRegistry, type ContributionSession, type CoordinationPolicy, type DefinitionLabels, type DocumentReferenceInput, type DocumentReferenceOptions, type DocumentReferenceResult, type FootnoteMarkInput, type GateWarnVerdict, type IncrementalParseMode, type PhantomTargets, type PipelineFrameOptions, type PipelineSession, type PipelineTrees, type RenderItem, type SmoothCoordinator, type TailSignal, isFootnoteSection };
+interface MathPreviewSession {
+    project(options: PipelineFrameOptions, formal: PipelineTrees, tail: MathPreviewTail | undefined, ready?: MathPreviewTail): Root;
+}
+export declare function createMathPreviewSession(schema?: SanitizeSchema, clobberPrefix?: string): MathPreviewSession;
+export { type BlockInfo, type BlockPlanner, type BuildBlocksOptions, type BuildBlocksResult, type ContributionOptions, type ContributionPolicyInputs, type ContributionRegistry, type ContributionSession, type CoordinationPolicy, type DefinitionLabels, type DocumentReferenceInput, type DocumentReferenceOptions, type DocumentReferenceResult, type FootnoteMarkInput, type GateWarnVerdict, type IncrementalParseMode, type MathPreviewSession, type PhantomTargets, type PipelineFrameOptions, type PipelineSession, type PipelineTrees, type RenderItem, type SmoothCoordinator, type TailSignal, isFootnoteSection };

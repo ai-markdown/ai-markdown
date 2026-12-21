@@ -37,3 +37,5 @@ export type {
   CoordinationPolicy,
   ContributionPolicyInputs,
 } from './coordinationPreparation';
+export { createMathPreviewSession } from './mathPreview';
+export type { MathPreviewSession } from './mathPreview';

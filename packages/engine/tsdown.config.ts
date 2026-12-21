@@ -56,14 +56,14 @@ const builds: UserConfig[] = [
   // Production build.
   {
     ...shared,
-    entry: { index: 'src/index.ts' },
+    entry: { index: 'src/index.ts', 'plugins/index': 'src/plugins/catalog.ts' },
     dts: true,
     env: { NODE_ENV: 'production' },
   },
   // Development build: gates fold to true — dev invariants always on.
   {
     ...shared,
-    entry: { 'index.dev': 'src/index.ts' },
+    entry: { 'index.dev': 'src/index.ts', 'plugins/index.dev': 'src/plugins/catalog.ts' },
     dts: false,
     env: { NODE_ENV: 'development' },
   },

@@ -8,6 +8,13 @@ mkdirSync('tooling/api-reports', { recursive: true });
 const surfaces = [
   { name: 'rehype-katex', directory: 'rehype-katex', entry: 'src/index.ts', shared: true },
   { name: 'engine', directory: 'engine', entry: 'src/index.ts', shared: true },
+  {
+    name: 'engine-plugins',
+    directory: 'engine',
+    entry: 'src/plugins/catalog.ts',
+    declaration: 'dist/plugins/index.d.ts',
+    shared: true,
+  },
   { name: 'core', directory: 'core', entry: 'src/index.ts', shared: true },
   { name: 'code-language-detector', directory: 'code-language-detector', entry: 'src/index.ts', shared: true },
   { name: 'react', directory: 'react', entry: 'src/index.tsx' },

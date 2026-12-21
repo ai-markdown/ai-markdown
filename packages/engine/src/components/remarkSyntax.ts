@@ -13,18 +13,16 @@ const EXTRA_SYNTAX_CHAIN: ReadonlyArray<readonly [AIMarkdownEnginePluginName, Pl
   ['definitionList', remarkDefinitionList as PluggableList[number]],
 ];
 
-export function buildRemarkSyntax(selected: ReadonlySet<string>): PluggableList {
+/** Only an explicit `false` leaves math out: `undefined` and an array
+ *  index passed by `map` keep it. */
+export function buildRemarkSyntax(selected: ReadonlySet<string>, math?: boolean): PluggableList {
   return [
-    // --- Core plugins (always active) ---
     remarkGfm,
-    [
-      remarkMath,
-      {
-        // Disable single-dollar inline math to avoid conflicts with currency
-        // signs and other dollar usages; the preprocessor converts $...$ to $$...$$.
-        singleDollarTextMath: false,
-      },
-    ],
+    // Currency is disambiguated by the preprocessor, which expands $...$ to
+    // $$...$$. A fresh tuple and options object per call: unified merges a
+    // re-`.use()` of the same plugin into the registered options object, so
+    // a shared one would carry one processor's reconfiguration into others.
+    ...(math === false ? [] : [[remarkMath, { singleDollarTextMath: false }] as PluggableList[number]]),
     // End bare URLs at fullwidth punctuation. First among the transformers:
     // the text it returns to the paragraph is then treated like any other.
     remarkCjkAutolinkBoundary,

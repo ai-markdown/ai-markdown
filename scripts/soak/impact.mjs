@@ -59,6 +59,13 @@ const SMOKE_FILES = new Set([
   'scripts/soak/task-setup.mjs',
   'scripts/soak/profiles/smoke.json',
 ]);
+// The bounded smoke also validates real collection and parameter wiring
+// for these contracts. The full release campaign remains mandatory.
+const TASK_CONTRACT_FILES = new Set([
+  'scripts/soak/soak.sh',
+  'scripts/soak/soak-contract.mjs',
+  'scripts/soak/test-inventory.json',
+]);
 const DEPENDENCY_FIELDS = [
   'dependencies',
   'devDependencies',
@@ -69,7 +76,7 @@ const DEPENDENCY_FIELDS = [
 const withoutTypesPackages = (map) =>
   map && Object.fromEntries(Object.entries(map).filter(([name]) => !isTypesPackage(name)));
 /** A changed unit test is gated by CI, not by the soak: the campaign runs only
- * the six leg files. Fuzz suites stay significant, since they share the legs'
+ * the seven leg files. Fuzz suites stay significant, since they share the legs'
  * generators and a leg can move to one. */
 const SOAK_LEG_FILES = new Set(Object.values(TASK_FILES).map((file) => `packages/engine/src/${file}`));
 const isNonLegUnitTest = (file) =>
@@ -419,14 +426,16 @@ export function classify(paths, before, after) {
       )
         continue;
       if (/\.[cm]?[jt]sx?$/.test(file) && a && b && executable(a) === executable(b)) continue;
+      if (SOAK_LEG_FILES.has(file)) smokeReasons.push(`${file}: soak test entry changed`);
       if (file === 'packages/engine/vitest.config.ts' && a && b && configBehavior(a) === configBehavior(b))
         smokeReasons.push(`${file}: test execution settings changed`);
       else reasons.push(`${file}: engine/plugin implementation or verification changed`);
-    } else if (/^corpus\/documents\//.test(file)) {
+    } else if (/^corpus\/(?:documents|src\/math)\//.test(file)) {
       reasons.push(`${file}: engine differential verification input changed`);
     } else if (file.startsWith('scripts/soak/')) {
       if (file.endsWith('.md') || file.endsWith('.test.mjs') || CONTROL_FILES.has(file)) continue;
       if (/\.[cm]?js$/.test(file) && a && b && executable(a) === executable(b)) continue;
+      if (TASK_CONTRACT_FILES.has(file)) smokeReasons.push(`${file}: soak task collection or parameters changed`);
       (SMOKE_FILES.has(file) ? smokeReasons : reasons).push(
         `${file}: soak ${SMOKE_FILES.has(file) ? 'execution/evidence tooling' : 'sampling or verification contract'} changed`
       );

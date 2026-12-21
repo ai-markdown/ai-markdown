@@ -21,7 +21,7 @@ This example deliberately handles a narrow LF-delimited frontmatter format. It k
 
 ## Execution order
 
-Both React and Vue remove all leading byte order marks (U+FEFF), apply the built-in LaTeX stage and then call your preprocessors in array order. Each function receives the preceding function’s output.
+React and Vue remove leading byte order marks (U+FEFF), run LaTeX normalization when `math` is enabled (the default), then call your preprocessors in array order. With `math: false` your first callback receives the source after BOM removal.
 
 ```ts
 // With contentPreprocessors={[a, b, c]}:
@@ -29,6 +29,10 @@ const result = c(b(a(latexNormalizedContent)));
 ```
 
 The BOM strip runs before every other stage and removes the whole run of U+FEFF characters at the start of the content, however many there are. The Markdown parser ignores one leading BOM but reports node positions as if it were not there, while the incremental parser, the block planner and the definition scanner pair those positions with the source string; stripping the characters first keeps both coordinate systems identical. Removing the whole run is a deliberate preprocessing contract rather than raw-parser equivalence: a raw parse of `\uFEFF\uFEFF# Heading` keeps the second BOM as text and yields a paragraph, whereas the pipeline treats a run of leading BOMs as an encoding artifact and renders the heading, and the result no longer depends on how many BOMs a re-encoded file or a re-prefixed stream frame carried. A U+FEFF anywhere else is ordinary text and passes through unchanged. Your preprocessors never see the leading BOMs.
+
+The [streaming formula preview](markdown-features.md#math-and-incomplete-input) runs separately. No preview marker or temporary TeX completion is passed to your callbacks. If a transform changes the context, for example by wrapping the source in a code fence, the renderer keeps the transformed result and skips the preview when the location is uncertain.
+
+Returning the input unchanged preserves the preview. The preview never restores text your callback received and removed in the current frame. While a display opened by `$$` on its own line remains unclosed, your callback receives only the normalized text before it (possibly an empty string). The preview may still show the unfinished formula, even after a rewind. For excerpts or to limit what readers can see, trim or filter the raw input before passing it as `content`.
 
 The built-in stage recognizes supported math delimiters and currency, protects code regions, normalizes bracket-delimited math, and escapes math pipes so they do not become GFM table separators. Inline `$x$` and `\(x\)` normalize to the inline `$$x$$` representation consumed by the configured `remark-math` instance (`singleDollarTextMath: false`). Display math uses line-oriented delimiters. Do not assume the caller slot receives the original dollar spelling.
 
@@ -40,11 +44,11 @@ The stage is inert until the document contains a math delimiter: a `$`, `\[` or 
 
 Inline math is line-local. A single `$` that is still unpaired when its line ends (`quoted in US$ per unit`) is literal text: it does not open a formula, and pipes on later lines — a table three paragraphs down — are left alone. Only an unpaired `$` on the last line of the input, the streaming tail, has the pipes after it escaped until the line completes.
 
-Unclosed display-math truncation is based on the source grammar, not the `streaming` prop: preprocessing does not receive that flag. It can therefore affect an incomplete static document too. Since the line-start fixes, a doubled dollar in the middle of a prose line is not treated as an opening display block merely because it is unpaired. Such a mid-line `$$` is also bounded by its paragraph, as in remark-math: if the paragraph ends (a blank line) before a closing `$$` arrives, it is literal text and does not pair with the opener of a later display block, so `It costs $$100 per month.` followed by a real `$$ … $$` block no longer truncates that block. Only a line-start `$$` runs on across blank lines, and only such a block, still open at the end of the input, is truncated.
+With math enabled, the source grammar determines whether the formal input truncates an unclosed display. The `streaming` prop enables a separate display preview. It can therefore affect an incomplete static document too. Since the line-start fixes, a doubled dollar in the middle of a prose line is not treated as an opening display block merely because it is unpaired. Such a mid-line `$$` is also bounded by its paragraph, as in remark-math: if the paragraph ends (a blank line) before a closing `$$` arrives, it is literal text and does not pair with the opener of a later display block, so `It costs $$100 per month.` followed by a real `$$ … $$` block no longer truncates that block. Only a line-start `$$` runs on across blank lines, and only such a block, still open at the end of the input, is truncated.
 
 When a display opens with `$$` on its own line, a closing `$$` at the end of the formula moves to its own line. If no valid closer follows, the preprocessor can also remove excess indentation from a standalone `$$` or recover a trailing `% $$`. A percent sign immediately after a digit displays literally, as in `r = 50% $$`. Recovery works at the end of a message and before the next line of text. A later valid closer takes precedence unless that would leave a separate display unpaired.
 
-When a multiline display ends in `$$` or `\]` followed only by sentence punctuation, the punctuation stays outside the formula. A paragraph after `$$.` remains ordinary text. For matched environments such as `$$\begin{aligned}` through `\end{aligned}$$`, both commands stay in the formula body.
+When a multiline display ends in `$$` or `\]` followed only by sentence punctuation, the punctuation stays outside the formula. A paragraph after `$$.` remains ordinary text. For matched environments such as `$$\begin{aligned}` through `\end{aligned}$$`, both commands stay in the formula body. The same holds for any formula text written on the opening `$$` line, such as `$$\frac{a}{b}` or `$$ E = mc^2` followed by more lines: TeX or an algebraic expression there becomes the first line of the formula, also in block quotes and list items, while plain words stay remark-math metadata (`$$ label`). The streaming preview shows the same lines.
 
 For reliable streaming, put each display delimiter on its own line. In blockquotes and list items, keep the container prefix or indentation on both delimiter lines. Automatic recovery of misplaced closers does not cover blockquotes, a display that starts on a list marker line, deep list indentation, or a closing `$$` followed by prose on the same line.
 
@@ -76,7 +80,7 @@ What it repairs: bold/italic/bold-italic, inline code, strikethrough, links, ima
 Two defaults differ from stock `remend`, one overridable and one not:
 
 - `linkMode: 'text-only'` (overridable; `undefined` keeps it) — remend's own default substitutes a `streamdown:incomplete-link` placeholder URL for half-streamed links, but this library's URL sanitizer strips unknown protocols, which would leave a dead `<a>` for the duration of the stream. Text-only renders the link text plainly until the real URL arrives. Pass `{ linkMode: 'protocol' }` if you handle the placeholder scheme yourself: allow the `streamdown` protocol in `urlTransform` and `sanitizeSchema`, and render it in a custom `a` component.
-- `katex`/`inlineKatex`: forced **off** (not overridable, removed from the option type) — the built-in LaTeX preprocessor runs first and already owns `$`/`$$` handling, including truncating unclosed `$$` tails. Two writers on the same delimiters would fight.
+- `katex`/`inlineKatex`: forced **off** (not overridable, removed from the option type) — when enabled, the built-in LaTeX preprocessor runs first and already owns `$`/`$$` handling, including truncating unclosed `$$` tails. Two writers on the same delimiters would fight.
 
 ### Streaming images
 

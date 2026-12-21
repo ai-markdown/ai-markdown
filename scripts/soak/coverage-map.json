@@ -2,6 +2,19 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "id": "math-preview",
+      "source": "packages/engine/src/preprocessors/index.ts",
+      "oracle": "raw Markdown to visible KaTeX checkpoints, independent TeX examples and fresh static parsing",
+      "tests": [
+        "packages/engine/src/preprocessors/mathPreview.fuzz.test.ts",
+        "packages/engine/src/preprocessors/mathPreview.test.ts",
+        "packages/engine/src/preprocessors/mathCorpus.test.ts",
+        "packages/engine/src/preprocessors/latexEntryEquivalence.fuzz.test.ts"
+      ],
+      "legs": ["math-preview", "latex"],
+      "antiVacuity": "visible changes before closure per delimiter and structure, per-prefix negative controls and exact candidate equivalence"
+    },
+    {
       "id": "incremental-parse",
       "source": "packages/engine/src/components/incrementalParse/advanceIncrementalParse.ts",
       "oracle": "fresh full parse",

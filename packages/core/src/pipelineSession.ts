@@ -76,8 +76,8 @@ export interface PipelineFrameOptions {
    *  `$$` region is verbatim math), `false` declares its absence (`$$`
    *  lines are paragraph text), and omitted leaves it unknown — the
    *  scanner then takes the union of both grammars, which is correct for
-   *  either chain and freezes less around `$$`. The adapters pass `true`
-   *  because `buildCoreRemarkPlugins` always includes remark-math; a
+   *  either chain and freezes less around `$$`. The adapters pass the
+   *  resolved math switch used for `buildCoreRemarkPlugins`. A
    *  caller with its own chain should declare the real value and may
    *  leave it out when unsure. */
   mathFlow?: boolean | undefined;
@@ -149,11 +149,12 @@ export function createPipelineSession(): PipelineSession {
   let state: IncrementalParseState | null = null;
   // Scans only what each frame appended (phantomSuffixCloser rescans the
   // whole chunk); one per session, like the chunk's frames.
-  let suffixCloser = createPhantomSuffixCloser();
+  let suffixCloser: ReturnType<typeof createPhantomSuffixCloser> | undefined;
+  let closerMath: boolean | undefined;
   return {
     reset(): void {
       state = null;
-      suffixCloser = createPhantomSuffixCloser();
+      suffixCloser = undefined;
     },
     parse({
       content,
@@ -181,7 +182,14 @@ export function createPipelineSession(): PipelineSession {
       // phantomSuffixCloser; '' when nothing is open or the phase is
       // untrusted). Only chunks with a non-empty suffix pay the line scan.
       const phantomDefs = buildPhantomSuffix(targetPhantoms);
-      const phantomSuffix = phantomDefs === '' ? '' : suffixCloser(content ?? '') + phantomDefs;
+      let phantomSuffix = '';
+      if (phantomDefs) {
+        if (!suffixCloser || closerMath !== mathFlow) {
+          closerMath = mathFlow;
+          suffixCloser = createPhantomSuffixCloser(mathFlow);
+        }
+        phantomSuffix = suffixCloser(content ?? '') + phantomDefs;
+      }
       const source = content ?? '';
       const baseHandlers = remarkRehypeOptions?.handlers ?? {};
       const mergedRemarkRehypeOptions = (

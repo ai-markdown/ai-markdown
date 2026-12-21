@@ -21,12 +21,14 @@ import {
   type PhantomTargets,
   type CoordinationPolicy,
   type IncrementalParseMode,
+  type PipelineFrameOptions,
 } from '@ai-markdown/core';
 import { onActiveMount } from './activeMount';
 
 export interface ChunkInput {
   /** Already preprocessed, accumulated source. */
   content: string;
+  math?: boolean | undefined;
   documentId: string;
   registry: RegistryController | null;
   /** Effective orphan policy, including the enclosing documents wrapper's override. */
@@ -115,7 +117,8 @@ export function useMarkdownChunk(input: () => ChunkInput, active = shallowRef(fa
   const publisher = createContributionSession();
   const selectedPlugins = computed(() => input().enginePlugins);
   const definitionList = computed(() => selectedPlugins.value.some((plugin) => plugin.name === 'definitionList'));
-  const scanner = computed(() => createDefLabelScanner({ math: true, definitionList: definitionList.value }));
+  const math = computed(() => input().math ?? true);
+  const scanner = computed(() => createDefLabelScanner({ math: math.value, definitionList: definitionList.value }));
   const provenance = createProvenance();
   // The registry keys allocations by this string and uses it as the Symbol
   // description. It only has to be unique per instance within one app, and
@@ -137,9 +140,10 @@ export function useMarkdownChunk(input: () => ChunkInput, active = shallowRef(fa
   const labels = computed(() => input().accessibilityLabels);
   const prefix = computed(() => input().clobberPrefix);
   const stablePlugins = computed(() => ({
-    remarkPlugins: buildCoreRemarkPlugins(selectedPlugins.value),
+    remarkPlugins: buildCoreRemarkPlugins(selectedPlugins.value, math.value),
     rehypePlugins: buildCoreRehypePlugins(selectedSchema.value ?? sanitizeSchema, prefix.value, {
       provenance,
+      math: math.value,
       accessibilityLabels: labels.value,
     }),
     remarkRehypeOptions: buildCoreRemarkRehypeOptions(definitionList.value, labels.value),
@@ -168,7 +172,7 @@ export function useMarkdownChunk(input: () => ChunkInput, active = shallowRef(fa
       },
       policy
     );
-    const frameOptions = {
+    const frameOptions: PipelineFrameOptions = {
       ...stablePlugins.value,
       ...policy,
       content: current.content,
@@ -177,15 +181,12 @@ export function useMarkdownChunk(input: () => ChunkInput, active = shallowRef(fa
       provenance,
       incrementalParse: current.incrementalParse,
       defListEnabled: definitionList.value,
-      // The chain comes from buildCoreRemarkPlugins, which always includes
-      // remark-gfm and remark-math, so the scanner may release proven task
-      // boxes from the reference taint, including boxes whose paragraph a
-      // `$$` opener closed.
       gfmTaskListItems: true,
-      mathFlow: true,
+      mathFlow: math.value,
     };
     const trees = pipeline.parse(frameOptions);
     return {
+      frameOptions,
       trees,
       targets,
       sym,

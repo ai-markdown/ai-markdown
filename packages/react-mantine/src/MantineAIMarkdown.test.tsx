@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { MantineProvider, type MantineProviderProps } from '@mantine/core';
 import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
 import hljs from 'highlight.js';
+import { defineMantineBehaviors } from './define';
 import MantineAIMarkdown from './MantineAIMarkdown';
 import { useAIMarkdownTheme } from '@ai-markdown/react';
 
@@ -32,6 +33,15 @@ describe('MantineAIMarkdown smoke', () => {
     expect(renderMarkdown(<MantineAIMarkdown content={content} customComponents={{ pre: undefined }} />)).toBe(
       baseline
     );
+  });
+
+  test('inherits the unified math behavior', () => {
+    const plain = defineMantineBehaviors({ math: false });
+    const content = '$x_i$\n\n$$\nx+1';
+    const html = renderMarkdown(<MantineAIMarkdown content={content} {...plain} />);
+    expect(html).not.toContain('katex-html');
+    expect(stripTags(html)).toContain('x+1');
+    expect(renderMarkdown(<MantineAIMarkdown content={content} />)).toContain('katex-html');
   });
 
   test('renders basic markdown inside MantineProvider', () => {

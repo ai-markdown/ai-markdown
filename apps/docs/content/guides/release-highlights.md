@@ -6,6 +6,18 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+## 3.13.0 — Progressive math while streaming
+
+### 3.13.0
+
+React, Vue and Mantine can progressively typeset inline and display formulas, including `math` fences, while a message streams. The shared `math` behavior defaults to `true` and includes mhchem. Use `defineBehaviors({ math: false })` for ordinary Markdown. The new `@ai-markdown/engine/plugins` entry exposes the same descriptors without loading KaTeX.
+
+If you previously doubled backslashes for chemistry commands after a dollar, remove that workaround. Check existing macros and load the host KaTeX stylesheet when rendering formulas. See [math, migration and incomplete input](markdown-features.md#math-and-incomplete-input).
+
+**Packages**
+
+The six main packages share version `3.13.0`. The independently versioned packages are unchanged: `@ai-markdown/remark-mark-highlight@1.0.7`, `@ai-markdown/rehype-katex@1.0.0` and `@ai-markdown/code-language-detector@1.1.4`.
+
 ## 3.12.0 — Accessible labels and streaming fixes
 
 ### 3.12.0

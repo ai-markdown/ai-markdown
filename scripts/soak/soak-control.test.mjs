@@ -22,6 +22,7 @@ const parameters = {
   fuzz2: 30000,
   fuzz3: 8000,
   fuzz4: 40000,
+  fuzz5: 4000,
   oracle: 4000,
   censusK: 4,
   censusStride: 1,
@@ -85,6 +86,57 @@ function fixture(dir, overrides = {}) {
   return { m, r };
 }
 const aggregate = (dir) => spawnSync('node', [script('soak-aggregate'), dir], { encoding: 'utf8' });
+
+test('coverage entries own their marked source and name each executed suite', (t) => {
+  const dir = temp(t);
+  const tools = resolve(dir, 'scripts/soak');
+  mkdirSync(tools, { recursive: true });
+  for (const file of ['assert-coverage-map.mjs', 'soak-contract.mjs', 'test-inventory.json'])
+    copyFileSync(resolve(root, 'scripts/soak', file), resolve(tools, file));
+  const map = JSON.parse(readFileSync(resolve(root, 'scripts/soak/coverage-map.json')));
+  for (const entry of map.entries) {
+    for (const name of [entry.source, ...entry.tests]) {
+      mkdirSync(resolve(dir, name, '..'), { recursive: true });
+      copyFileSync(resolve(root, name), resolve(dir, name));
+    }
+  }
+  const check = () => {
+    put(resolve(tools, 'coverage-map.json'), map);
+    return spawnSync(process.execPath, [resolve(tools, 'assert-coverage-map.mjs')], { encoding: 'utf8' });
+  };
+  assert.equal(check().status, 0);
+  const entry = map.entries.find((e) => e.id === 'math-preview');
+  const source = entry.source;
+  entry.source = entry.tests[0];
+  assert.match(check().stderr, /math-preview.*marker/);
+  entry.source = source;
+  entry.tests = entry.tests.filter((file) => !file.endsWith(TASK_FILES['math-preview']));
+  assert.match(check().stderr, /math-preview.*suite/);
+});
+
+test('a previous six-leg campaign is never complete seven-leg evidence', (t) => {
+  const dir = temp(t);
+  const { m, r } = fixture(dir);
+  m.legs = m.legs.filter((leg) => leg !== 'math-preview');
+  m.mode = r.mode = 'subset';
+  delete r.legs['math-preview'];
+  put(`${dir}/manifest.json`, m);
+  put(`${dir}/result.json`, r);
+  const result = aggregate(dir);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /missing required leg: math-preview/);
+});
+
+test('math-preview has an independent seed band and a release floor', (t) => {
+  const dir = temp(t);
+  const { m } = fixture(dir, { fuzz5: 3999 });
+  const environment = taskEnvironment(m, 'math-preview', 13);
+  assert.equal(environment.FUZZ_SEED, '1513');
+  assert.equal(environment.FUZZ_RUNS, '3999');
+  const result = aggregate(dir);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /fuzz5/);
+});
 
 test('accepts complete structured evidence', (t) => {
   const dir = temp(t);
@@ -270,7 +322,7 @@ for (const scenario of [
   {
     name: 'full run prioritizes short checks and oracle',
     legs: LEGS,
-    order: ['dir', 'scanner', 'oracle', 'latex', 'fuzz', 'census'],
+    order: ['dir', 'scanner', 'oracle', 'latex', 'math-preview', 'fuzz', 'census'],
   },
   {
     name: 'subset preserves selection with execution priority',
@@ -309,11 +361,12 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { expectedTests } from '../../scripts/soak/soak-contract.mjs';
 import { dirname, resolve } from 'node:path';
 const task = JSON.parse(process.env.SOAK_TASK);
+if (Object.keys(process.env).some((key) => key.startsWith('MATH_PREVIEW_'))) throw new Error('inherited preview environment');
 appendFileSync(resolve(dirname(task.output), 'started.jsonl'), JSON.stringify(task) + '\\n');
 writeFileSync(task.output, JSON.stringify({ ...task, environment: task.environment }));
 const failed = task.id === process.env.CONTROL_FAILED_TASK;
 const manifest = JSON.parse(readFileSync(resolve(dirname(task.output), 'manifest.json')));
-const [leg, shard] = task.id.split('-');
+const [,leg,shard] = /^(.+)-([0-9]+)$/.exec(task.id);
 const names = expectedTests(manifest, leg, Number(shard));
 const report = {
   success: !failed, numTotalTests: names.length, numPassedTests: failed ? 0 : names.length,
@@ -348,7 +401,7 @@ process.exitCode = failed ? 1 : 0;
       cwd: root,
       encoding: 'utf8',
       timeout: 10000,
-      env: { ...process.env, CONTROL_FAILED_TASK: scenario.failure ? 'dir-0' : '' },
+      env: { ...process.env, MATH_PREVIEW_EVIDENCE: '1', CONTROL_FAILED_TASK: scenario.failure ? 'dir-0' : '' },
     });
     assert.ifError(outcome.error);
     assert.equal(outcome.status, scenario.failure ? 1 : 0, outcome.stderr);
@@ -365,7 +418,7 @@ process.exitCode = failed ? 1 : 0;
       expectedIds
     );
     for (const task of started) {
-      const [leg, shard] = task.id.split('-');
+      const [, leg, shard] = /^(.+)-([0-9]+)$/.exec(task.id);
       assert.deepEqual(task.environment, taskEnvironment(m, leg, Number(shard)));
     }
     if (!scenario.failure && m.mode === 'full') {
@@ -518,6 +571,7 @@ process.exit(Number(process.env.SMOKE_TEST_EXIT));
           FUZZ2: '1',
           FUZZ3: '1',
           FUZZ4: '1',
+          FUZZ5: '1',
           ORACLE: '1',
           CENSUS_K: '4',
           CENSUS_NAME_K: '4',
@@ -542,6 +596,7 @@ process.exit(Number(process.env.SMOKE_TEST_EXIT));
         FUZZ2: '1000',
         FUZZ3: '1000',
         FUZZ4: '1000',
+        FUZZ5: '1000',
         ORACLE: '100',
         CENSUS_K: '2',
         CENSUS_NAME_K: '2',

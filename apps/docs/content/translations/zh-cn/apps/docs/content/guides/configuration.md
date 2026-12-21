@@ -10,6 +10,7 @@
 | ---------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | 展示持续返回的文本     | 更新累积的 `content`，用生成端状态驱动 `streaming`                | [流式输入](streaming-input.md)                                                                                       |
 | 平滑展示突发到达的文本 | 使用对应框架的平滑组件、Hook 或组合式函数                         | [React](smooth-streaming.md) · [Vue](vue-streaming.md)                                                               |
+| 渲染数学和化学公式     | `math`（默认开启）                                                | [渐进排版](markdown-features.md#math-and-incomplete-input)                                                           |
 | 选择可选的语法转换     | `enginePlugins`                                                   | [Markdown 功能](markdown-features.md#selectable-engine-plugins)                                                      |
 | 解析前整理源文本       | `contentPreprocessors`                                            | [内容预处理](content-preprocessors.md)                                                                               |
 | 替换链接、代码块等元素 | React 的 `customComponents`；Vue 的 `customComponents` 或具名插槽 | [React](custom-components.md) · [Vue](vue-customization.md)                                                          |

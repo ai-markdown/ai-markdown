@@ -1,6 +1,6 @@
 {
   "name": "@ai-markdown/engine",
-  "version": "3.12.0",
+  "version": "3.13.0",
   "description": "Framework-independent Markdown parsing, incremental transforms, preprocessing and document registries for ai-markdown.",
   "publishConfig": {
     "access": "public"
@@ -41,12 +41,18 @@
     "sanitize",
     "typescript"
   ],
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/index.js",
+    "./dist/index.cjs",
+    "./dist/index.dev.js",
+    "./dist/index.dev.cjs"
+  ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "plugins"
   ],
   "exports": {
     ".": {
@@ -61,10 +67,29 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
+    "./plugins": {
+      "types": {
+        "import": "./dist/plugins/index.d.ts",
+        "require": "./dist/plugins/index.d.cts"
+      },
+      "development": {
+        "import": "./dist/plugins/index.dev.js",
+        "require": "./dist/plugins/index.dev.cjs"
+      },
+      "import": "./dist/plugins/index.js",
+      "require": "./dist/plugins/index.cjs"
+    },
     "./package.json": "./package.json"
   },
+  "typesVersions": {
+    "*": {
+      "plugins": [
+        "./dist/plugins/index.d.ts"
+      ]
+    }
+  },
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsdown && node ../../scripts/strip-declaration-map-comments.mjs && node scripts/assert-dist-clean.mjs && node ../../scripts/collect-bundled-licenses.mjs",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsdown && node scripts/finalize-declarations.mjs && node scripts/assert-dist-clean.mjs && node ../../scripts/collect-bundled-licenses.mjs",
     "test": "vitest --run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "fuzz:splice": "vitest --run src/components/incrementalParse/spliceFuzz.test.ts",

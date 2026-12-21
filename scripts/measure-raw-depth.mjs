@@ -140,6 +140,7 @@ window.probe = (kind, n) => probes[kind](n);
       resolve('packages/react/node_modules'),
     ],
     alias: {
+      '@ai-markdown/engine/plugins': resolve('packages/engine/src/plugins/catalog.ts'),
       '@ai-markdown/engine': resolve('packages/engine/src/index.ts'),
       '@ai-markdown/vue': resolve('packages/vue/dist/index.js'),
       '@ai-markdown/react': resolve('packages/react/dist/index.js'),

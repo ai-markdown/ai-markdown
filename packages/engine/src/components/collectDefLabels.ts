@@ -16,7 +16,7 @@
  * def-shaped lines, and a definition directly under its closing fence is a
  * definition to remark-math but paragraph text to a math-less grammar
  * (a link definition cannot interrupt a paragraph). The shipped adapters
- * therefore scan with `{ math: true }`, which adds remark-math with the
+ * therefore scan with the current math setting, which when true adds the
  * production `singleDollarTextMath: false` setting. They also forward the
  * active definition-list setting for labels in descriptions. The no-argument form
  * keeps the documented CommonMark + GFM grammar for hand-assembled chains
@@ -46,7 +46,7 @@ export interface DefLabelGrammarOptions {
    * Parse `$$` flow math (remark-math with `singleDollarTextMath: false`,
    * exactly as the production chain does). Pass `true` whenever the chain
    * that renders the same source includes remark-math — the shipped React
-   * and Vue adapters always do — so PASS 0 reads a definition directly under
+   * and Vue adapters do by default — so PASS 0 reads a definition directly under
    * a closing `$$` fence as a definition and a def-shaped line inside a
    * math block as math. Default `false`: the pinned CommonMark + GFM grammar
    * of the no-argument form, where `$$` is paragraph text to both the parse

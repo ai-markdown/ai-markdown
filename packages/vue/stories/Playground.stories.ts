@@ -13,6 +13,7 @@ const meta: Meta<PlaygroundArgs> = {
   args: { content: SHOWCASE, streaming: false, incrementalParse: true, showCursor: true },
   argTypes: {
     content: { control: 'text', description: 'Complete accumulated Markdown. Sample: corpus/documents excerpts.' },
+    math: { control: 'boolean' },
     streaming: { control: 'boolean' },
     incrementalParse: { control: 'select', options: [true, 'conservative', false] },
     showCursor: { control: 'boolean', description: 'Pass AIMarkdownStreamingCursor while streaming.' },
