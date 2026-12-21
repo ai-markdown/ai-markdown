@@ -62,6 +62,19 @@ function validAnchor(tree: MdRoot, tail: MathPreviewTail) {
   );
 }
 
+// On a raw HTML depth error pipelineSession's plainTextTrees shares one
+// text node between both trees. A regular paragraph has distinct nodes.
+function isDepthFallback({ mdast, hast }: PipelineTrees) {
+  const paragraph = mdast.children[0];
+  const block = hast.children[0];
+  return (
+    paragraph?.type === 'paragraph' &&
+    block?.type === 'element' &&
+    paragraph.children[0]?.type === 'text' &&
+    paragraph.children[0] === block.children[0]
+  );
+}
+
 // Prove that replacing the suffix only consumes formula text. A Markdown
 // link, HTML node or independent block wholly *after* the opener matters
 // just as much as one straddling it. Ignore synthetic phantom definitions
@@ -439,12 +452,14 @@ function guardedTree(original: Root, guarded: PipelineTrees, source: string, rep
 }
 
 /** Make a projection session for the adapters' built-in chain. Pass the
- * same schema and clobber prefix as the formal render. */
+ * same schema and clobber prefix as the formal render. As in the formal
+ * parser, replace dependencies when they change. Template reuse assumes
+ * a deterministic chain with stable inputs. */
 export function createMathPreviewSession(
   schema: SanitizeSchema = sanitizeSchema,
   clobberPrefix = ''
 ): MathPreviewSession {
-  let template: { key: unknown[]; tree: Root; path: number[] } | undefined;
+  let template: { key: unknown[]; anchor: { tree: Root; path: number[] } | null } | undefined;
   let trial: { tex: string; display: boolean; value: Element | null } | undefined;
   let guard: { formal: PipelineTrees; content: string; trees: PipelineTrees } | undefined;
 
@@ -543,18 +558,21 @@ export function createMathPreviewSession(
         ];
         if (!template || !key.every((part, i) => template?.key[i] === part)) {
           const probe = shadow(options, false).parse(options, tail.projection);
-          if (!validAnchor(probe.mdast, tail)) return fallback;
-          const path = anchorPath(probe.hast, tail);
-          if (!path) return fallback;
-          template = { key, path, tree: probe.hast };
+          const path = validAnchor(probe.mdast, tail) ? anchorPath(probe.hast, tail) : null;
+          // Custom rules can be stateful (e.g. a global RegExp's lastIndex).
+          if (!path && (schema !== sanitizeSchema || isDepthFallback(probe))) return fallback;
+          // Cache only the anchor decision. Protection and the fallback
+          // tree belong to this frame even when the template is unchanged.
+          template = { key, anchor: path ? { path, tree: probe.hast } : null };
         }
+        if (!template.anchor) return fallback;
         const display = tail.kind !== 'inline';
         if (trial?.tex !== ready.tex || trial.display !== display) {
           const result = renderMathPreview(ready.tex, display)?.children[0];
           trial = { tex: ready.tex, display, value: result?.type === 'element' ? result : null };
         }
         if (!trial.value) return fallback;
-        const children = graft(base.hast, template.tree, template.path, 0, trial.value);
+        const children = graft(base.hast, template.anchor.tree, template.anchor.path, 0, trial.value);
         return children ? { ...base.hast, children } : fallback;
       } catch {
         // Never expose a partial display edit. Exceptions during formal

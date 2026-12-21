@@ -6,6 +6,16 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+## 3.13.1 — Faster streaming math previews in long messages
+
+### 3.13.1
+
+React, Vue and Mantine can show the first preview of a display formula sooner after a long passage. If starting the formula trims blank lines at the end of the preceding text, the incremental parser can reuse earlier paragraphs and reparse only the affected text.
+
+If surrounding HTML prevents a preview, the default renderer avoids repeating the same lookup as more formula text arrives. The renderer still checks what text to show on every frame. Custom sanitization rules keep their existing retry behavior.
+
+All six main packages ship together at `3.13.1`. No configuration changes are needed.
+
 ## 3.13.0 — Progressive math while streaming
 
 ### 3.13.0

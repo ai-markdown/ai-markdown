@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import type { Element, Root } from 'hast';
 import { visit } from 'unist-util-visit';
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import {
   buildCoreRemarkPlugins,
   buildCoreRehypePlugins,
@@ -9,10 +9,13 @@ import {
   buildCrossChunkHandlers,
   createIncrementalLatexPreprocessor,
   defaultEnginePlugins,
+  EngineRawHtmlDepthError,
+  extendSanitizeSchema,
   preprocessAIMDFrame,
   sanitizeSchema,
 } from '@ai-markdown/engine';
 import { createMathPreviewSession, createPipelineSession, type PipelineFrameOptions } from './index';
+import * as pipeline from './pipelineSession';
 
 function config(cross = false, plugins = true, labels = {}) {
   const opts: PipelineFrameOptions = {
@@ -123,6 +126,128 @@ test('display is a read-only projection across containers, frozen prefixes and r
     { seed: 121847, numRuns: 128 }
   );
 }, 15000);
+
+test('opening a display after blank lines keeps the settled prefix and rebuilds the formal tail', () => {
+  const prefix = 'Keep $z_i$.\n\n' + 'A **stable** [link](/doc).\n\n'.repeat(24);
+  for (const tex of ['\\begin{aligned}\nx_i &= 1\\end{aligned}', '\\ce{NaCl}']) {
+    const base = config();
+    const session = createPipelineSession();
+    const display = createMathPreviewSession(sanitizeSchema, 'test-');
+    const latexPreprocessor = createIncrementalLatexPreprocessor({ enginePlugins: defaultEnginePlugins });
+    const frame = (raw: string, streaming = true) => {
+      const { text, tail } = preprocessAIMDFrame(raw, { streaming, latexPreprocessor });
+      const options = { ...base, content: text };
+      const formal = session.parse(options);
+      const full = createPipelineSession().parse({ ...options, incrementalParse: false });
+      expect(formal).toEqual(full);
+      const view = display.project(options, formal, tail, tail);
+      const fresh = createMathPreviewSession(sanitizeSchema, 'test-');
+      expect(view).toEqual(fresh.project(options, full, tail, tail));
+      return { formal, view, text };
+    };
+    const before = frame(prefix);
+    const open = prefix + '$$\n' + tex;
+    const first = frame(open);
+    expect(before.text).toBe(first.text + '\n\n');
+    expect(first.formal.hast.children[0]).toBe(before.formal.hast.children[0]);
+    expect(first.formal.mdast.children.at(-1)).not.toBe(before.formal.mdast.children.at(-1));
+    expect(find(first.view, 'katex-html')).toHaveLength(2);
+    const grown = frame(open + '+1');
+    expect(grown.formal.hast).toBe(first.formal.hast);
+    expect(grown.view).not.toEqual(first.view);
+    expect(find(frame(open + '+1', false).view, 'katex-html')).toHaveLength(1);
+    expect(find(frame(open).view, 'katex-html')).toHaveLength(2);
+    const closed = open + '\n$$';
+    expect(frame(closed).view).toEqual(frame(closed, false).view);
+    session.reset();
+    expect(frame(prefix).formal.hast.children[0]).not.toBe(before.formal.hast.children[0]);
+    expect(find(frame('reset', false).view, 'katex-html')).toHaveLength(0);
+  }
+});
+
+test.each(['<a href="/foo">$x_i', '<details>\n$$\nx_i'])('reuses only the failed anchor for %s', (start) => {
+  const base = config();
+  const parser = createPipelineSession();
+  const display = createMathPreviewSession(sanitizeSchema, 'test-');
+  const probes = vi.spyOn(pipeline, 'createPipelineSession');
+  onTestFinished(() => probes.mockRestore());
+  const frame = (raw: string) => {
+    const { text, tail } = preprocessAIMDFrame(raw, { streaming: true });
+    if (!tail?.marker) throw new Error(raw);
+    const options = { ...base, content: text };
+    return { options, formal: parser.parse(options), tail };
+  };
+  let previous;
+  for (let i = 0; i < 8; i++) {
+    const { options, formal, tail } = frame('before\n\n'.repeat(16) + start + '+1'.repeat(i));
+    expect(display.project(options, formal, tail, previous)).toBe(formal.hast);
+    expect(display.project(options, formal, tail, tail)).toBe(formal.hast);
+    previous = tail;
+  }
+  expect(probes).toHaveBeenCalledTimes(1);
+  const { options, formal, tail } = frame('after $x_i');
+  expect(find(display.project(options, formal, tail, tail), 'katex')).toHaveLength(1);
+});
+
+test('a template miss expires on a dependency change or session reset', () => {
+  const { text, tail } = preprocessAIMDFrame('before $x_i', { streaming: true });
+  const options = { ...config(), content: text };
+  const formal = createPipelineSession().parse(options);
+  const display = createMathPreviewSession(sanitizeSchema, 'test-');
+  const noMath = { ...options, remarkPlugins: buildCoreRemarkPlugins([], false) };
+  const probes = vi.spyOn(pipeline, 'createPipelineSession');
+  onTestFinished(() => probes.mockRestore());
+  expect(display.project(noMath, formal, tail, tail)).toBe(formal.hast);
+  expect(display.project(noMath, formal, tail, tail)).toBe(formal.hast);
+  expect(probes).toHaveBeenCalledTimes(1);
+  expect(find(display.project(options, formal, tail, tail), 'katex')).toHaveLength(1);
+  expect(display.project(noMath, formal, tail, tail)).toBe(formal.hast);
+  display.project(noMath, formal, undefined);
+  expect(display.project(noMath, formal, tail, tail)).toBe(formal.hast);
+  expect(probes).toHaveBeenCalledTimes(4);
+});
+
+test('custom sanitizer rules can accept a previously missing anchor on the next frame', () => {
+  const schema = extendSanitizeSchema((draft) => {
+    draft.attributes = {
+      ...draft.attributes,
+      code: [['className', 'math-inline', 'math-display', /^language-math$/g]],
+    };
+  });
+  const base = { ...config(), rehypePlugins: buildCoreRehypePlugins(schema, 'test-', { provenance: 'test' }) };
+  const parser = createPipelineSession();
+  const display = createMathPreviewSession(schema, 'test-');
+  const preview = (raw: string) => {
+    const { text, tail } = preprocessAIMDFrame(raw, { streaming: true });
+    const options = { ...base, content: text };
+    return display.project(options, parser.parse(options), tail, tail);
+  };
+  // A completed formula advances the custom rule's lastIndex. The first
+  // probe misses and resets it, so the same template can now match.
+  preview('Keep $x$');
+  expect(find(preview('a\n\n$$\nx_i'), 'katex')).toHaveLength(0);
+  expect(find(preview('a\n\n$$\nx_i+1'), 'katex')).toHaveLength(1);
+});
+
+test.each([new Error('transient'), new EngineRawHtmlDepthError('depth')])(
+  'a template parse retries after %s',
+  (error) => {
+    const { text, tail } = preprocessAIMDFrame('before $x_i', { streaming: true });
+    const options = { ...config(), content: text };
+    const formal = createPipelineSession().parse(options);
+    const display = createMathPreviewSession(sanitizeSchema, 'test-');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => log.mockRestore());
+    const plugin = vi
+      .fn(() => {})
+      .mockImplementationOnce(() => {
+        throw error;
+      });
+    options.remarkPlugins = [...(options.remarkPlugins ?? []), plugin];
+    expect(display.project(options, formal, tail, tail)).toBe(formal.hast);
+    expect(find(display.project(options, formal, tail, tail), 'katex')).toHaveLength(1);
+  }
+);
 
 test('failed location or rendering retains confirmed protection on the first frame', () => {
   for (const raw of ['> $$\n>', '> $$\n> \\frac{a', '- $$\n  \\frac{a', '```math\n\\in', '满$100减$x_i$ 后 $a+b']) {

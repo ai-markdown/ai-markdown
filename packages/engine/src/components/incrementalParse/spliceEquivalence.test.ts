@@ -577,6 +577,32 @@ describe('splice equivalence — adversarial fixtures', () => {
     assertStreamEquivalence('h5-seam-comment', chunkSnapshots(payload, 6), ALL_ON);
   });
 
+  // P3 census. U+3000 releases the seal, then remarkSqueezeParagraphs removes
+  // that paragraph. Only the final append can splice and merge the PI residue
+  // with the separator.
+  test('P3 seam: PI residue before U+3000', () => {
+    const first = '<?p <b>';
+    const prefix = first + ' ?>\n\u3000\n\n';
+    assertStreamEquivalence('PI residue', [first, prefix, prefix + 'probe tail text\n'], BASELINE, {
+      minIncrementalFrames: 1,
+      fallbackOracleSample: 1,
+    });
+  });
+
+  test('P3 seam: whitespace between </br> tags does not prevent later splicing', () => {
+    const first = '</br>\n';
+    const prefix = first + '</br>\n\n';
+    const probe = prefix + 'probe tail text\n';
+    const next = probe + '\nNext paragraph.\n';
+    const frames = [first, prefix, probe, next];
+    const checks = { minIncrementalFrames: 0, fallbackOracleSample: 1 };
+    // The positioned newline can force a full parse. Allow earlier splices,
+    // but require the last append itself to splice once the seam has settled.
+    const before = assertStreamEquivalence('br prefix', frames, BASELINE, checks);
+    const after = assertStreamEquivalence('br recovery', [...frames, next + '\nAnd **more**.'], BASELINE, checks);
+    expect(after.incrementalFrames).toBeGreaterThan(before.incrementalFrames);
+  });
+
   test('H8 case-fold labels: ref [ß] resolved by def [SS]', () => {
     const payload = 'weight [ß] here.\n\n[SS]: https://example.com\n\ntail paragraph.\n';
     assertStreamEquivalence('h8-case-fold', chunkSnapshots(payload, 6), BASELINE);
