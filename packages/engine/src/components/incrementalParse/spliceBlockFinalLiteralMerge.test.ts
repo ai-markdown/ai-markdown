@@ -9,10 +9,9 @@
  * Provenance: the 2.3.0 review's mutation pass showed this half had NO
  * fast-battery guard — flipping the classifier to `litEnd <= litOwnerEnd`
  * (the first-fix regression, which failed every 300k soak batch while 412
- * local tests stayed green) survived every pinned test. Hand-built docs
- * cannot reach the path (blocker 6's seam-pending rejection intercepts
- * them), so these docs were HARVESTED from the mutant itself: a fuzz hunt
- * against the flipped classifier, fast-check shrunk. Verified both ways:
+ * local tests stayed green) survived every pinned test. Blocker 6 rejected
+ * the hand-built examples available then, so these docs came from a fuzz
+ * hunt against the flipped classifier, shrunk by fast-check. Verified both ways:
  * green on the shipped classifier, red on the flipped one.
  *
  * TWO HARVESTS. The original 12-shard × 25k hunt (seeds 20270102 / 20270104
@@ -30,7 +29,7 @@
  * Re-verified both ways: green on shipped, red on flipped (the literal
  * ` ?> after the pi` keeps its position and loses the merged `\n`).
  *
- * THIRD CORRIDOR, and the last one: the derived seal release (design rev3)
+ * THIRD CORRIDOR: the derived seal release (design rev3)
  * closed the hole the 2026-08-27 harvest had used. Its corridor was the
  * enumeration releasing a whole-line `<script>…</script>` — an html-flow
  * line — which is the same claim F23 recorded as a defect, on the same
@@ -39,30 +38,10 @@
  * THROUGH the defect the seal fix removes; with the fix its boundary is 0
  * and its floor joins the other two at zero.
  *
- * The pattern is not bad luck, and it is why no fourth harvest was run
- * after the third: a block-final literal AT a first freeze is a root-level
- * trailing text node the next append can extend — blocker 6's hazard,
- * stated exactly. A sound seal therefore refuses every first freeze this
- * branch could classify, so the branch is reachable only through a
- * blocker-6 hole, and each hole closed has cost this guard its witness
- * (F16, then this one). Re-harvest attempted anyway against the fixed
- * scanner, same method, 3 shards × 2000 samples × 2 schedules (seeds
- * 20296001-003): the flipped classifier SURVIVED all three. Recorded, not
- * papered over: the `litEnd === litOwnerEnd` classification now has no
- * deterministic killer, and what still guards the branch is the
- * POSITION-LESS path (later frames, where the merge already happened),
- * which the four docs below do exercise. Do not read their green as
- * coverage of the equal case.
- *
- * This is NOT a TODO for a fourth harvest. Harvesting is the wrong
- * instrument now, and a run that came back with a doc would mean the seal
- * had a hole again, not that the guard was healthy. Restoring real coverage
- * of the equal case needs a different one — reaching the classifier
- * directly rather than through a scanner boundary, so that what it asserts
- * does not depend on blocker 6 being wrong.
- *
- * DONE 2026-08-29, in the second describe below. The `< → <=` mutant that
- * survived all three harvests is killed by it, verified both ways.
+ * A repeat against the fixed scanner (3 shards × 2000 samples × 2 schedules,
+ * seeds 20296001-003) missed the equal case. The four documents here still
+ * exercise the position-less path. The direct classifier tests below caught
+ * the `< → <=` change on 2026-08-29, independently of the scanner.
  */
 import { describe, expect, test } from 'vitest';
 import { CATALOG } from './testPluginCatalog';
@@ -121,7 +100,7 @@ describe('splice seam: block-final literal keeps the merge path', () => {
 });
 
 /**
- * THE EQUAL CASE, guarded at the classifier instead of through a document.
+ * THE EQUAL CASE, guarded directly at the classifier.
  *
  * `alignPrefixCut` splits a trailing positioned literal three ways on its
  * end offset against its owner html node's end:
@@ -133,21 +112,14 @@ describe('splice seam: block-final literal keeps the merge path', () => {
  *   litEnd === litOwnerEnd  → BLOCK-FINAL, the merge path, together with the
  *                             position-less literals
  *
- * The suite above reaches this branch only through a first freeze, and the
- * header records why it no longer can: a sound seal refuses every first
- * freeze that could carry a positioned block-final literal, so each seal fix
- * has taken a witness with it and the equal case has none left.
+ * The P3 seam test in spliceEquivalence.test.ts reaches the equal case
+ * through a real first freeze. A U+3000 paragraph releases the seal and is
+ * then squeezed out, leaving the positioned PI residue last in the block.
  *
  * WHAT THIS TEST CLAIMS, stated because the distinction is the whole reason
  * it exists: the classifier's CONTRACT — that the boundary between
  * block-final and interior sits at `<`, not at `<=`. Flip the comparison and
  * the equal row moves to `interiorFinalLiteral: true` and this reds.
- *
- * WHAT IT DOES NOT CLAIM: that the equal state is reachable. It is not,
- * today, and that is a fact about blocker 6 rather than about this branch.
- * A test that tried to claim both is what the four documents above used to
- * be, and their green now depends on the position-less path alone — do not
- * read them as coverage of the equal case.
  *
  * The inputs are built rather than parsed, which is the point: parsing one
  * would put a scanner boundary back in the loop and re-inherit the

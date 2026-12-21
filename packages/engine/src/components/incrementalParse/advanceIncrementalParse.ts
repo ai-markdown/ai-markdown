@@ -15,8 +15,8 @@
  *    than the component's G3 12-dep flush (e.g. `preserveOrphanReferences`
  *    flips reach the handlers without touching any G3 field).
  *  - G1 append — `content.startsWith(prev.content)`; equal content returns
- *    the previous trees unchanged. Non-append rewrites (including Stage-A
- *    preprocessor rewrites near the stream end) land here. A document
+ *    the previous trees unchanged. The only reverse case is loss of
+ *    trailing line whitespace (see below), with a fresh scan. A document
  *    that starts with U+FEFF is never an append: micromark drops a leading
  *    byte order mark before tokenizing, so every position in the parsed
  *    trees is the string index minus one, while the scan, the prefix cut,
@@ -313,6 +313,22 @@ function depsKeyEqual(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length === b.length && a.every((value, i) => value === b[i]);
 }
 
+// Stage A can retract trailing blank lines when a flow opener arrives.
+// Require the exact reverse append, including the entire retained text.
+// Without phantom suffixes the shorter input's freeze guarantee then
+// covers the longer input too, subject to the same reference checks.
+function isFlowWhitespaceRewind(prev: IncrementalParseState, content: string, phantomSuffix: string): boolean {
+  return (
+    prev.mathFlow === true &&
+    !prev.phantomSuffix &&
+    !phantomSuffix &&
+    content.length < prev.content.length &&
+    /\S$/.test(content) &&
+    prev.content.startsWith(content) &&
+    /^[ \t]*[\r\n][ \t\r\n]*$/.test(prev.content.slice(content.length))
+  );
+}
+
 /** Appended to the deps key in optimistic-reference mode, so a state built
  *  under one mode is a G0 miss under the other. Never present under L4. An
  *  object, compared by identity: no caller's deps key can hold it (a string
@@ -370,7 +386,8 @@ export function advanceIncrementalParse(
   }
   // A leading BOM shifts parser offsets off the string indices the splice
   // coordinates use (module docs, G1) — such a frame is never an append.
-  const appendOnly = sameDeps && content.charCodeAt(0) !== 0xfeff && content.startsWith(prev!.content);
+  const compatible = sameDeps && content.charCodeAt(0) !== 0xfeff;
+  const appendOnly = compatible && content.startsWith(prev!.content);
 
   // Every remaining frame scans ONCE (fence-aware). Full-path frames
   // consume the scan on the NEXT frame via `prev.stableBoundary`.
@@ -445,8 +462,9 @@ export function advanceIncrementalParse(
     return finish(mdast, hast, false, 0, null, signatureOfTree(mdast));
   };
 
-  // G0 + G1 (scan already ran — its result seeds nextState either way)
-  if (!appendOnly) return fullPath();
+  // G0 + G1. A rewind starts a fresh scan and drops all resume caches.
+  // Reparse the tail below to rebuild positions at the new EOF.
+  if (!compatible || (!appendOnly && !isFlowWhitespaceRewind(prev!, content, phantomSuffix))) return fullPath();
   // G3
   const boundary = Math.min(freshBoundary, prev!.stableBoundary);
   if (boundary <= 0) return fullPath();
@@ -455,7 +473,7 @@ export function advanceIncrementalParse(
   // `cache.boundary`; a later boundary only appends work). Anything else
   // runs the passes in full — same output, more work.
   // The state stores the public brand; only this module reads the fields.
-  const cache = prev!.spliceCache as SplicePrefixCacheInternal | null;
+  const cache = (appendOnly ? prev!.spliceCache : null) as SplicePrefixCacheInternal | null;
   const resume =
     cache !== null && cache.roots.mdast === prev!.mdast && cache.roots.hast === prev!.hast && cache.boundary <= boundary
       ? cache
@@ -548,6 +566,8 @@ export function advanceIncrementalParse(
   if (sameDefinitions(signature.table, prevSignature!.table)) {
     return finish(spliced.mdast, spliced.hast, true, boundary, spliced.cache, signature);
   }
+  // Only appends are eligible for reference repair.
+  if (!appendOnly) return fullPath();
   // Only url/title values changed: re-render the frozen blocks that cite
   // them instead of the whole document (referenceRepair.ts).
   const repaired = measure('transform', () =>

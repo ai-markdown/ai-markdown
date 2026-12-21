@@ -9,10 +9,17 @@ import { describe, expect, test, vi } from 'vitest';
 import isEqual from 'lodash-es/isEqual';
 
 import { buildPhantomSuffix } from '../remarkInjectPhantomDefs';
+import type { ParsedMarkdown } from '../markdown';
 import { advanceIncrementalParse, type IncrementalParseState } from './advanceIncrementalParse';
 import { scheduleSnapshots } from './fuzzGenerators';
-import { assertStreamEquivalence, runFull } from './spliceArbiterHarness';
-import { buildAdvanceOptions, buildCrossChunkAdvanceOptions, CATALOG, L4_REFERENCES } from './testPluginCatalog';
+import { assertStreamEquivalence, runFull, runFullWith } from './spliceArbiterHarness';
+import {
+  ADAPTER_GRAMMAR,
+  buildAdvanceOptions,
+  buildCrossChunkAdvanceOptions,
+  CATALOG,
+  L4_REFERENCES,
+} from './testPluginCatalog';
 import type { SplicePrefixCacheInternal } from './spliceParse';
 
 /** Tests read the cache's fields through the intra-package shape. */
@@ -146,6 +153,94 @@ describe('advanceIncrementalParse — gates', () => {
     const r = advanceIncrementalParse(prev, `${code}para two.\n`, BASE());
     expect(r.usedIncremental).toBe(true);
     expect(r.boundary).toBeGreaterThan(0);
+  });
+});
+
+describe('flow math — the formal source can lose trailing whitespace before an open block', () => {
+  const options = { ...buildAdvanceOptions(CATALOG[1]), ...ADAPTER_GRAMMAR };
+
+  test('re-scan the shorter source, parse only its active tail, then resume appends from that scan', () => {
+    const prefix = 'A **stable** [link](/doc).\n\n'.repeat(64);
+    const text = prefix + 'Last paragraph.';
+    const initial = advanceIncrementalParse(null, prefix, options);
+    const prev = advanceIncrementalParse(initial.nextState, text + '  \r\n\t\r\n', options).nextState;
+    expect(prev.spliceCache).not.toBeNull();
+    const parsed: string[] = [];
+    const result = advanceIncrementalParse(prev, text, {
+      ...options,
+      measure(stage, fn) {
+        const value = fn();
+        if (stage === 'parse') parsed.push(String((value as ParsedMarkdown).file));
+        return value;
+      },
+    });
+    expect(parsed).toEqual(['Last paragraph.']);
+    expect(result.usedIncremental).toBe(true);
+    expect(result.boundary).toBe(prefix.length);
+    expect(result.mdast.children[0]).toBe(prev.mdast.children[0]);
+    expect(result.nextState.scanCheckpoint).not.toBe(prev.scanCheckpoint);
+    expect(result.nextState.content).toBe(text);
+    expect({ mdast: result.mdast, hast: result.hast }).toEqual(runFullWith(text, options));
+    const closed = text + '\n\n$$\nx_i\n$$\n\nDone.';
+    const next = advanceIncrementalParse(result.nextState, closed, options);
+    expect(next.usedIncremental).toBe(true);
+    expect({ mdast: next.mdast, hast: next.hast }).toEqual(runFullWith(closed, options));
+  });
+
+  test('recompute positions and references through whitespace loss and restoration', () => {
+    const seed = 'Stable.\n\nKept.\n\n';
+    for (const optimisticReferences of [false, true]) {
+      const opts = { ...options, optimisticReferences };
+      for (const tail of [
+        'a hard break  \nnext',
+        '~~~js\ntext',
+        '> a quote\n>\n> - list',
+        '- [x] checked\n\n  continuation',
+        'term\n\n: definition',
+        '[id]: /url "title"',
+        '[^n]: footnote',
+        '<div>\n\ncontent',
+        '<?p <b> ?>\n\u3000\n\nlast',
+        '</br>\n</br>\n\nlast',
+      ]) {
+        const text = seed + '[ref][id] and [^n].\n\nplain.\n\n' + tail;
+        const initial = advanceIncrementalParse(null, seed, opts);
+        const prev = advanceIncrementalParse(initial.nextState, text + '\n \t\n', opts);
+        expect({ mdast: prev.mdast, hast: prev.hast }).toEqual(runFullWith(prev.nextState.content, opts));
+        const shorter = advanceIncrementalParse(prev.nextState, text, opts);
+        expect({ mdast: shorter.mdast, hast: shorter.hast }).toEqual(runFullWith(text, opts));
+        const more = text + '\n\n[id]: /other\n\n[^n]: note\n\nend';
+        const next = advanceIncrementalParse(shorter.nextState, more, opts);
+        expect({ mdast: next.mdast, hast: next.hast }).toEqual(runFullWith(more, opts));
+      }
+    }
+  });
+
+  test('fall back for edits, changed grammar or dependencies, phantom suffixes and unproved boundaries', () => {
+    const text = DOC + 'last';
+    const old = text + '\n\n';
+    const suffix = '\n\n[ref]: /url';
+    const cases = [
+      [old, text + '!', options, options],
+      [old, DOC + 'lost', options, options],
+      [text + 'x\n', text, options, options],
+      [text + '\u00a0\n', text, options, options],
+      [text + '  ', text, options, options],
+      [old, text, options, { ...options, depsKey: ['changed'] }],
+      [old, text, options, { ...options, mathFlow: false }],
+      [old, text, BASE(), BASE()],
+      [old, text, { ...options, phantomSuffix: suffix }, options],
+      [old, text, options, { ...options, phantomSuffix: suffix }],
+      ['\ufeff' + old, '\ufeff' + text, options, options],
+      ['only\n\n', 'only', options, options],
+    ] as const;
+    for (const [from, to, before, after] of cases) {
+      const prev = advanceIncrementalParse(null, from, before).nextState;
+      const result = advanceIncrementalParse(prev, to, after);
+      expect(result.usedIncremental).toBe(false);
+      expect(result.nextState.spliceCache).toBeNull();
+      expect({ mdast: result.mdast, hast: result.hast }).toEqual(runFullWith(to + (after.phantomSuffix ?? ''), after));
+    }
   });
 });
 
