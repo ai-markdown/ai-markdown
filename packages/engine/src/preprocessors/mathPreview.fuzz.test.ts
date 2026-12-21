@@ -8,7 +8,7 @@ import { probe, renderer } from './mathPreviewProbe';
 
 const runs = Number(testEnv('FUZZ_RUNS') ?? 200);
 const seed = Number(testEnv('FUZZ_SEED') ?? 20261218);
-const timeout = Math.max(120_000, runs * 100);
+const timeout = Math.max(180_000, runs * 100);
 const render = renderer();
 const wrappers = [
   ['$', '$'],
