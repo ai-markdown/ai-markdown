@@ -13,6 +13,8 @@ const steps = [
   ['lint'],
   ['format:check'],
   ['build'],
+  // Corpus validation imports the built engine. Catch stale documents before the longer tests.
+  ['check:corpus'],
   ['typecheck'],
   ['check:public-api'],
   ['check:diagram-boundaries'],

@@ -54,6 +54,7 @@ test(
     assert.equal(result.status, 0, result.stderr);
     assert.equal(calls.filter(({ args }) => args[1] === 'build').length, 1);
     const build = calls.findIndex(({ args }) => args[1] === 'build');
+    assert.equal(calls[build + 1].args[1], 'check:corpus');
     const site = calls.findIndex(({ args }) => args[1] === 'build:storybook');
     assert(build < site);
     assert(calls[site].args.includes('--skip-build'));
@@ -68,10 +69,15 @@ test(
   'preflight stops immediately and preserves a failing command status',
   { skip: process.platform === 'win32' },
   () => {
-    const { result, calls } = runWithPnpm('scripts/preflight.mjs', [], { COMMAND_TEST_FAIL: 'lint' });
-    assert.equal(result.status, 7);
-    assert.equal(calls.at(-1).args[1], 'lint');
-    assert(!calls.some(({ args }) => args[1] === 'build'));
+    for (const [failure, blocked] of [
+      ['lint', 'build'],
+      ['check:corpus', 'test:unit'],
+    ]) {
+      const { result, calls } = runWithPnpm('scripts/preflight.mjs', [], { COMMAND_TEST_FAIL: failure });
+      assert.equal(result.status, 7);
+      assert.equal(calls.at(-1).args[1], failure);
+      assert(!calls.some(({ args }) => args[1] === blocked));
+    }
   }
 );
 

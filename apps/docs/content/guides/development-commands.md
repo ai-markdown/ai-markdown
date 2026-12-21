@@ -57,7 +57,9 @@ For a public documentation export, use `STORYBOOK_DOCS_EXPORT=1 pnpm build:story
 pnpm preflight
 ```
 
-Preflight stops at the first failed step. It checks configuration, lint and formatting; on a release candidate, checks the committed independent package versions against npm; builds public packages once; checks all types and public API snapshots; runs control and unit tests; validates packed distributions and external consumers; runs browser stories; exports and verifies the static site; verifies development mode; and runs the React lifetime and Vue browser regressions.
+Preflight stops at the first failed step. It checks configuration and, on a release candidate, compares committed independent package versions with npm. After lint and formatting checks, it builds public packages once and immediately runs `check:corpus` against the built engine. This catches stale corpus documents before the longer tests.
+
+Preflight then checks types and public API snapshots, runs control and unit tests, and validates packed distributions and external consumers. It runs browser stories, exports and verifies the static site, checks development mode and runs the React lifetime and Vue browser regressions.
 
 The build, workspace typecheck and unit steps cover the same core checks as the standalone core gate without rebuilding and rerunning core. CI retains a separate core-only job to verify that this package can be validated independently. Release validation uses the shared unit and typecheck commands too.
 
