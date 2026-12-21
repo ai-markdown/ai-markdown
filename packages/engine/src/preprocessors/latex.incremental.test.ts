@@ -314,6 +314,48 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     stable(paired + row + end);
   });
 
+  test.each(['\n', '\r\n'])('an inline span changes the protected split across a cut (seed 1331600405, %j)', (nl) => {
+    const line = 'settled prose with $x^2$ and \\(y\\) inline, nothing open.';
+    const doc = [line, '$$', '\t$$', ' \t`', '$$ E = mc^2', '`', '', ''].join(nl);
+    for (const sizes of [[2, 2, 1, 2], [1]]) {
+      const latexPreprocessor = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+      for (const snapshot of scheduleSnapshots(doc, sizes)) {
+        expect(preprocessAIMDFrame(snapshot, { streaming: true, latexPreprocessor })).toEqual(
+          preprocessAIMDFrame(snapshot, { streaming: true })
+        );
+      }
+    }
+  });
+
+  test.each([
+    ['`', '`'],
+    ['<span class="', '">'],
+  ])('a protected %s span crossing a cut cannot hide the following paragraph', (open, close) => {
+    // Reach the default threshold on the first snapshot. The span's last
+    // line changes the indentation of its first line before the cut.
+    const code = '\t' + open + 'a'.repeat(490);
+    const source = ['$$', '\t$$', code, '$$ E = mc^2', close].join('\n');
+    const expected = preprocessAIMDFrame(source, { streaming: true });
+    expect(expected.tail?.source).toBe('$$ E = mc^2\n' + close);
+    const latexPreprocessor = createIncrementalLatexPreprocessor();
+    expect(preprocessAIMDFrame(source, { streaming: true, latexPreprocessor })).toEqual(expected);
+    const closed = source + '\n$$\n\nEND_UNIQUE';
+    expect(preprocessLaTeX(closed)).toMatch(/END_UNIQUE$/);
+    for (const streaming of [true, false]) {
+      expect(preprocessAIMDFrame(closed, { streaming, latexPreprocessor })).toEqual(
+        preprocessAIMDFrame(closed, { streaming })
+      );
+    }
+
+    // With an ordinary closer and a complete second display, the same
+    // indented line stays protected and the prefix can still freeze.
+    const stable = ['$$', '$$', code, '$$ E = mc^2', close, '$$', '', 'safe $a$', ''].join('\n');
+    let frozen = 0;
+    const check = createIncrementalLatexPreprocessor({ onAttempt: ({ frozenBytes }) => (frozen += frozenBytes) });
+    expect(check(stable + 'last')).toBe(preprocessLaTeX(stable + 'last'));
+    expect(frozen).toBe(stable.length);
+  });
+
   test('a later closer can turn an already transformed formula back into literal code', () => {
     for (const marker of ['    $$', '\t$$', 'x % $$']) {
       const before = ['prose', '    $$', '<b>$$x</b>', '$$', marker, '    $w$', '$$', ''].join('\n');

@@ -2490,8 +2490,8 @@ export function preprocessLaTeX(
 // Safe-cut rules (oracle-amended design, 2026-08-05 review):
 // - a cut sits at a LINE START (preceding char strictly `\n`; lone-`\r`
 //   documents never cut and gracefully degrade to full reprocessing),
-// - inside a TEXT segment of the active region's own split (never inside a
-//   fence / inline span / protected tag region),
+// - inside a TEXT segment with the same protected regions before it in
+//   both the active region and the candidate prefix,
 // - with no dangling backtick run between the last blank line and it (an
 //   unmatched run can pair with a run arriving later and re-segment the
 //   past — but a code span cannot cross a blank line, so a blank settles
@@ -3330,6 +3330,20 @@ function findRawSafeCut(active: string, segments: readonly Segment[]): number {
   return lastCut;
 }
 
+// A code span or HTML tag closed beyond the cut can hide a display delimiter
+// in the indentation scan and turn an earlier line into code. In that case the
+// shorter slice would freeze a different reading of the same bytes.
+// Compare boundaries only. The cut can shorten the last text segment.
+function sameProtectedPrefix(active: readonly Segment[], prefix: readonly Segment[]): boolean {
+  if (active === prefix) return true;
+  return prefix.every(({ kind, text }, i) => {
+    const part = active[i];
+    if (kind !== part?.kind) return false;
+    if (i === prefix.length - 1) return kind === 'text' && text.length <= part.text.length;
+    return text.length === part.text.length;
+  });
+}
+
 /** Only attempt a freeze once the unfrozen region exceeds this many chars —
  *  below it the extra pipeline pass costs more than it saves. */
 const DEFAULT_FREEZE_ATTEMPT_THRESHOLD = 512;
@@ -3562,6 +3576,8 @@ export function createIncrementalLatexPreprocessor(options?: {
         const prefix = active.slice(0, cut);
         // Only reuse the split for exactly the same input. A shorter
         // prefix can give the Markdown grammar different destinations.
+        const prefixSegments =
+          cut === active.length ? scanned : splitByProtectedRegions(prefix, preceding, indentCache);
         const candidate = processSlice(
           prefix,
           {
@@ -3571,7 +3587,7 @@ export function createIncrementalLatexPreprocessor(options?: {
             precedingText: preceding,
             tableColumns: frozenTable.columns,
           },
-          cut === active.length ? scanned : undefined
+          prefixSegments
         );
         if (candidate.degradedReason !== null) {
           // The attempt happened; the instrumentation contract is one
@@ -3582,7 +3598,12 @@ export function createIncrementalLatexPreprocessor(options?: {
         // The indent scan sees dollars inside paired HTML scopes that the
         // transform masks. A tentative closer can still move a code boundary
         // in this prefix even when the transformed run has no open delimiter.
-        if (candidate.quiescent && !indentCache.tentativeIndent && preservesListContext(prefix, candidate.out))
+        if (
+          candidate.quiescent &&
+          !indentCache.tentativeIndent &&
+          sameProtectedPrefix(scanned, prefixSegments) &&
+          preservesListContext(prefix, candidate.out)
+        )
           freeze(cut, candidate);
       }
       // A shorter fallback cut (largest cut before the first non-quiescent
