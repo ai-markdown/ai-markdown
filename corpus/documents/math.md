@@ -717,7 +717,7 @@ Inline HTML: <span data-cost="$100">$</span> and then prose.
 
 ### seam-mhchem
 
-Mhchem commands survive the markdown pass — but NOTHING in this repo loads katex/contrib/mhchem, so the render half is the consumer's job and these show as errors in the benchmark apps.
+The built-in math pipeline preserves mhchem commands and renders chemical subscripts and compound units.
 
 Water is $\ce{H2O}$ and the enthalpy is $\pu{285.8 kJ//mol}$.
 
