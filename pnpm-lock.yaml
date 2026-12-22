@@ -6358,8 +6358,8 @@ packages:
       micromark-util-types:
         optional: true
 
-  micromark-extension-definition-list@2.0.1:
-    resolution: {integrity: sha512-lQSkVTWNR0f9qzUbM4p0chJSecIRYvZBjnI+cWqN0k2zDSvzpduGJifWJj4SpCWF4TlpNV9amCF8Y1VEXdJubQ==}
+  micromark-extension-definition-list@2.0.2:
+    resolution: {integrity: sha512-475nroY7fOVNMVs36i8R9K8Nuy4ZJABYupKpQS3MR/83ijbG8PMltxLeCPkPyUrJqgUrXpQ86vm0K02qYMfB6g==}
 
   micromark-extension-directive@4.0.0:
     resolution: {integrity: sha512-/C2nqVmXXmiseSSuCdItCMho7ybwwop6RrrRPk0KbOHW21JKoCldC+8rFOaundDoRBUWBnJJcxeA/Kvi34WQXg==}
@@ -13693,7 +13693,7 @@ snapshots:
       mdast-util-from-markdown: 2.0.3(supports-color@8.1.1)
       mdast-util-to-hast: 13.2.2
       mdast-util-to-markdown: 2.2.5
-      micromark-extension-definition-list: 2.0.1
+      micromark-extension-definition-list: 2.0.2
       unist-builder: 4.0.0
     transitivePeerDependencies:
       - supports-color
@@ -14083,7 +14083,7 @@ snapshots:
     optionalDependencies:
       micromark-util-types: 2.0.3
 
-  micromark-extension-definition-list@2.0.1:
+  micromark-extension-definition-list@2.0.2:
     dependencies:
       micromark-core-commonmark: 2.0.3
       micromark-factory-space: 2.0.1
@@ -15204,7 +15204,7 @@ snapshots:
     dependencies:
       hast-util-definition-list: 2.1.0(supports-color@8.1.1)
       mdast-util-definition-list: 2.0.0(supports-color@8.1.1)
-      micromark-extension-definition-list: 2.0.1
+      micromark-extension-definition-list: 2.0.2
     transitivePeerDependencies:
       - supports-color
 

@@ -54,7 +54,7 @@ function runProductionPipeline(content: string): Root {
     parseStage({
       children: content,
       remarkPlugins: buildCoreRemarkPlugins(defaultEnginePlugins),
-      remarkRehypeOptions: buildCoreRemarkRehypeOptions(false),
+      remarkRehypeOptions: buildCoreRemarkRehypeOptions(true),
       rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, '', { provenance: 'position-propagation' }),
     })
   );
@@ -144,6 +144,15 @@ describe('production-pipeline position preservation (default-on plugin stack)', 
   // metadata, the cache silently produces stale output. The cases below
   // exercise every plugin in the always-on stack against representative
   // content; adding a new always-on plugin must include a matching case here.
+
+  test('a merged definition list spans the last description after multiple merges', () => {
+    const source = 'First\n: Alpha.\n\nSecond\n: Beta.\n\nThird\n: Gamma.\n';
+    const list = runProductionPipeline(source).children[0];
+    expect(list).toMatchObject({
+      tagName: 'dl',
+      position: { start: { offset: 0 }, end: { offset: source.length } },
+    });
+  });
 
   test('task list labeling preserves the list position', () => {
     const source = '- [x] Ship';
