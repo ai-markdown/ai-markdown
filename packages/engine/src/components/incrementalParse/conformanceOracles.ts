@@ -81,7 +81,7 @@
 
 import isEqual from 'lodash-es/isEqual';
 import type { Root as MdastRoot } from 'mdast';
-import rehypeRaw from '@ai-markdown/rehype-raw';
+import rehypeRaw from 'rehype-raw';
 
 import { parseStage, transformStage } from '../markdown';
 import { runFull } from './spliceArbiterHarness';

@@ -102,8 +102,7 @@ updates:
           - 'remend'
           - 'html-url-attributes'
           - 'property-information'
-          - '@ai-markdown/rehype-raw'
-          - '@ai-markdown/hast-util-*'
+          - 'parse5'
         update-types: [minor, patch]
       dev-deps:
         dependency-type: development
@@ -122,8 +121,7 @@ updates:
           - 'remend'
           - 'html-url-attributes'
           - 'property-information'
-          - '@ai-markdown/rehype-raw'
-          - '@ai-markdown/hast-util-*'
+          - 'parse5'
       runtime-deps:
         dependency-type: production
         update-types: [minor, patch]
@@ -141,8 +139,7 @@ updates:
           - 'remend'
           - 'html-url-attributes'
           - 'property-information'
-          - '@ai-markdown/rehype-raw'
-          - '@ai-markdown/hast-util-*'
+          - 'parse5'
 
   # GitHub Actions used in workflows — major-block only; no lint-plugin lock needed.
   - package-ecosystem: github-actions

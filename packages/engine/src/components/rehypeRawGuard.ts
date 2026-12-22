@@ -37,8 +37,8 @@
  *
  * @module components/rehypeRawGuard
  */
-import rehypeRaw from '@ai-markdown/rehype-raw';
-import type { Options as RehypeRawOptions } from '@ai-markdown/rehype-raw';
+import rehypeRaw from 'rehype-raw';
+import type { Options as RehypeRawOptions } from 'rehype-raw';
 import type { Nodes, Root } from 'hast';
 import { protectFootnoteLinks } from './footnoteLinks';
 import type { VFile } from 'vfile';

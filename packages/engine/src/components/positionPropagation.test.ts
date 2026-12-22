@@ -18,7 +18,7 @@ import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import remarkRehype from 'remark-rehype';
-import rehypeRaw from '@ai-markdown/rehype-raw';
+import rehypeRaw from 'rehype-raw';
 import rehypeSanitize from 'rehype-sanitize';
 import { rehypeKatex } from '@ai-markdown/rehype-katex';
 import rehypeUnwrapImages from 'rehype-unwrap-images';

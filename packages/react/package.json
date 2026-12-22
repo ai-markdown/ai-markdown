@@ -199,7 +199,7 @@
     "@ai-markdown/core": "workspace:*"
   },
   "devDependencies": {
-    "@ai-markdown/rehype-raw": "7.0.3",
+    "rehype-raw": "^7.0.0",
     "@ai-markdown/remark-mark-highlight": "workspace:^",
     "@types/lodash-es": "^4.17.12",
     "@types/mdast": "^4.0.4",

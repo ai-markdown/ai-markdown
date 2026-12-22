@@ -58,7 +58,7 @@
     "remark-rehype": "^11.1.2",
     "remark-squeeze-paragraphs": "^6.0.0",
     "remark-remove-comments": "^1.1.1",
-    "@ai-markdown/rehype-raw": "7.0.3",
+    "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
     "vfile": "^6.0.3",
     "fast-check": "^4.11.0"
