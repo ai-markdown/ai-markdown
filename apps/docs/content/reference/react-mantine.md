@@ -69,7 +69,7 @@ Mantine builds on the React adapter, which stays a peer. It depends directly on 
 {
   "react": "^19.0.0",
   "react-dom": "^19.0.0",
-  "@ai-markdown/react": "3.13.2",
+  "@ai-markdown/react": "3.13.3",
   "@mantine/core": "^9.0.0",
   "@mantine/code-highlight": "^9.0.0",
   "highlight.js": "^11.11.2",
