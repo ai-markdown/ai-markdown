@@ -102,8 +102,8 @@ overrides:
   # instances are not caught by it.
   # Include follow-up recursion and quadratic-expansion fixes.
   brace-expansion@>=3.0.0 <5.0.12: '>=5.0.12 <6'
-  # attw's terminal highlighter requests parse5 5.x. Use the fixed 6.x
-  # already used by its htmlparser2 adapter until the highlighter updates.
+  # Dependabot stopped at the 5.x constraint in attw's terminal highlighter.
+  # Share its htmlparser2 adapter's 6.x here. Runtime parse5 resolves separately.
   cli-highlight@2.1.11>parse5: ^6.0.1
   # Transitive security fixes within their existing major versions.
   undici@>=8.0.0 <8.12.2: '>=8.12.2 <9'
