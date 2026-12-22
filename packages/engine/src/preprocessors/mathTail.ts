@@ -719,16 +719,21 @@ function analyze(active: string, preceding: string, plugins: Window['enginePlugi
   }
   const lineStart = active.length - line.length;
   const hidden = hiddenArguments(line, prose - lineStart);
-  // The signs in the argument being typed, when a formula is open around it.
-  const typed = nestingArguments(line, true).at(-1);
-  const signs = typed && !typed.closed && hidden.at(-1) ? [...line.matchAll(/\\[^]|\$/g)] : [];
+  const signs = nestingArguments(line, true).flatMap(({ start, end }, i) =>
+    hidden[i]
+      ? [...line.slice(start, end).matchAll(/\\[^]|\$/g)]
+          .filter((m) => /^(?:\$|\\[()])$/.test(m[0]))
+          .map((m) => start + m.index)
+      : []
+  );
   return {
     ...result,
     pending,
     line: blankArguments(line, hidden),
     nested: {
       hidden,
-      signs: signs.filter((m) => m[0] === '$' && m.index > typed!.start).map((m) => lineStart + m.index),
+      /** The signs in those arguments. */
+      signs: signs.map((at) => lineStart + at),
     },
     blocked,
   };

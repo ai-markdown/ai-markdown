@@ -149,6 +149,7 @@ for (const [open, close, groups] of [
           warn(message, ...args);
       });
       try {
+        expect(groups.length).toBeGreaterThan(100);
         for (const tex of groups) {
           const render = stream();
           const { first, closed } = checkpoint(tex);

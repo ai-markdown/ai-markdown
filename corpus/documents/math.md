@@ -192,7 +192,8 @@ $$
 
 ## Generated: literal characters
 
-Every character KaTeX accepts as input, in math and in text.
+The characters KaTeX accepts as input, in math and in text, with one for each
+script that it only passes through.
 
 $$
 {*} \quad {+} \quad {-} \quad {?} \quad {!} \quad {=} \quad {:} \quad {>} \quad {<} \quad {,} \quad {;} \quad {[} \quad {]} \quad {(} \quad {)} \quad {|} \quad {/} \quad {@} \quad {.} \quad {"} \quad {\text{ }} \quad {\text{[}} \quad {\text{]}} \quad {\text{<}}

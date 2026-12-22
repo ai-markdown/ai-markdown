@@ -64,7 +64,7 @@ export type Segment =
 type ProtectedKind = Exclude<Segment['kind'], 'text'>;
 
 /** Hard boundaries end the analysed text; soft atoms do not. */
-function isHardBoundary(kind: Segment['kind']): boolean {
+export function isHardBoundary(kind: Segment['kind']): boolean {
   return kind === 'code' || kind === 'literal' || kind === 'multilineTag';
 }
 
@@ -99,6 +99,10 @@ const NESTING_COMMAND_RE = new RegExp(NESTING_COMMAND, 'y');
 const AMOUNT = String.raw`\$\d+(?:,\d{3})*(?:\.\d+)?[KMBkmb]?(?![a-zA-Z\d])`;
 const AMOUNT_RE = new RegExp(AMOUNT, 'y');
 
+/** Letters of a script without word spaces are prose (`数量为$n$`). */
+const OPERAND_END =
+  /(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])[\p{L}\p{N})\]}!']$|[\\^_].$/u;
+
 /**
  * After an amount, whether the next sign, between `before` and `after`, opens
  * something of its own: a second price (`$5元和$10元`), or a formula, which has
@@ -107,7 +111,7 @@ const AMOUNT_RE = new RegExp(AMOUNT, 'y');
  */
 function opensAnother(before: string, after: string): boolean {
   if (/^\d/.test(after)) return true;
-  return /^(?:[\w\\([{|+-]|\p{Script=Greek})/u.test(after) && !/[\p{L}\p{N})\]}!']$|[\\^_].$/u.test(before);
+  return /^(?:[\w\\([{|+-]|\p{Script=Greek})/u.test(after) && !OPERAND_END.test(before);
 }
 
 /** The argument of a text or chemistry command. */
@@ -1756,10 +1760,14 @@ function textRanges(formula: string) {
   return { ranges, closed: stack.length === 1 };
 }
 
+/** What sets a script on the token before it: `^2`, `_i`, a prime, `²`. */
+const SCRIPT_RE = /\s*['^_²³¹\u2070-\u209F]/y;
+
 /**
  * Replace unescaped pipes in a formula, which would part table cells.
  * `\vert` exists in math only and `\textbar` in text only. The `{}` ends the
- * control sequence before the next token. The `|` of a column specifier
+ * control sequence before the next token, except before a script, which it
+ * would take from the bar (`\right|^2`). The `|` of a column specifier
  * (`\begin{array}{c|c}`) and of `\verb` stays.
  * @from https://github.com/lobehub/lobe-ui/blob/master/src/hooks/useMarkdown/latex.ts
  */
@@ -1770,7 +1778,10 @@ export const replaceUnescapedPipes = (formula: string): string => {
   return formula.replaceAll(ARRAY_COL_SPEC_OR_PIPE_REGEX, (match, colSpec: string | undefined, at: number) => {
     if (colSpec !== undefined) return match;
     while (next < ranges.length && ranges[next].end <= at) next++;
-    if (next === ranges.length || at < ranges[next].start) return '\\vert{}';
+    if (next === ranges.length || at < ranges[next].start) {
+      SCRIPT_RE.lastIndex = at + 1;
+      return SCRIPT_RE.test(formula) ? '\\vert' : '\\vert{}';
+    }
     return ranges[next].verbatim ? match : '\\textbar{}';
   });
 };
@@ -3015,16 +3026,22 @@ function formulaRanges(text: string, blocks: readonly FlowBlockEnd[], runStartsA
 }
 
 /** Where the first `\(` of the last line or `\[` of the last paragraph stands
- *  that is still open. Closed ones are dollars by now. */
+ *  that is still open. Closed ones are dollars by now. One followed by a bracket
+ *  that closes nothing after it is an escaped bracket of Markdown
+ *  (`\[draft] and`). Either kind closes the other, as in `[0, 1)`. */
 function openBracket(text: string) {
   const line = Math.max(text.lastIndexOf('\n'), text.lastIndexOf('\r')) + 1;
   let paragraph = 0;
   for (const { index } of text.matchAll(/\r\n?|\n/g)) if (isBlankLineAt(text, index)) paragraph = index;
-  for (const { 0: token, index } of text.slice(paragraph).matchAll(/!\\\[|\\[^]/g)) {
+  let first = text.length;
+  // Below zero while what follows closes more than it opens.
+  let depth = 0;
+  for (const { 0: token, index } of [...text.slice(paragraph).matchAll(/!\\\[|\\[^]|[()[\]]/g)].reverse()) {
     const at = paragraph + index;
-    if (token === '\\[' || (token === '\\(' && at >= line)) return at;
+    if (token.length === 1) depth = Math.min(0, depth + (token === '(' || token === '[' ? 1 : -1));
+    else if (!depth && (token === '\\[' || (token === '\\(' && at >= line))) first = at;
   }
-  return text.length;
+  return first;
 }
 
 /** `\text` is math's own. The commands that set a font stand in prose too. */

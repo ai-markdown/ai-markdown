@@ -398,6 +398,25 @@ test.each([
   expect(glyphs.replace(/[\s\u200b]/g, '')).toBe(shown.replace(/\s/g, ''));
 });
 
+// The sign of a price before the formula must not free the math in its text.
+test.each([
+  'Pay $5 for $\\text{if $x_i$}$',
+  'Pay $5 for $\\text{if \\(x_i\\)}$',
+  '费用 $5，其中 $\\text{若 $x_i$ 为正}$',
+])('keeps the formula while its text argument closes: %s', (source) => {
+  const parser = createPipelineSession();
+  const display = createMathPreviewSession(sanitizeSchema, 'test-');
+  for (let i = source.indexOf('{') + 2; i <= source.length; i++) {
+    const raw = source.slice(0, i);
+    const { text, tail } = preprocessAIMDFrame(raw, { streaming: true });
+    const options = { ...config(true), content: text };
+    const view = display.project(options, parser.parse(options), tail, tail);
+    let glyphs = '';
+    for (const html of find(view, 'katex-html')) visit(html, 'text', ({ value }) => void (glyphs += value));
+    expect(glyphs.startsWith(source[source.indexOf('{') + 1]), raw).toBe(true);
+  }
+});
+
 // Only the definitions of the document tell [i][j] from a reference link.
 test.each([
   ['[ref]: /z\n\nx $x_i [ext][ref]', false],

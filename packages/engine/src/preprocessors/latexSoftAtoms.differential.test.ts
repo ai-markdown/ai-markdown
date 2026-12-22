@@ -19,7 +19,7 @@ import { describe, expect, test } from 'vitest';
 import fc from 'fast-check';
 import { softAtomFixtures } from './latexSoftAtomFixtures';
 import { seamDocArb, soupDocArb } from './latexEntryFuzz';
-import { tally, type ChangeClass } from './latexSoftAtomClassifier';
+import { classify, tally, type ChangeClass } from './latexSoftAtomClassifier';
 
 // The package ships no node types (browser-shippable code must not grow env
 // deps — see `boundaryDiff.test.ts`), so this node-only file loads fs through
@@ -82,6 +82,13 @@ describe('soft atoms — differential gate against the legacy arm', () => {
     expect(fixtures.length).toBeGreaterThan(30);
     expect(corpus.length).toBe(CORPUS_FILES.length);
     expect(fuzz.length).toBe(SEEDS * RUNS * 2);
+  });
+
+  test.each([
+    ['`\\text{$x$}` $x \\verb!y! z$', 'unclassified'],
+    ['$x<b>y</b>$ \\text{a `b` $z$}', 'pair-across-tag'],
+  ])('math in code, or in an argument code cuts, is not nested: %s', (input, cls) => {
+    expect(classify(input).cls).toBe(cls);
   });
 
   test('fixtures: every change is an approved class and nothing narrowed moves', () => {
