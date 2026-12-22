@@ -6,6 +6,22 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+## 3.13.3 — Math inside text and chemistry
+
+### 3.13.3
+
+A formula can now hold math inside a text or chemistry argument, as in `$\text{if $x > 0$}$` and `$\ce{A ->[$k$] B}$`. Earlier versions paired the inner dollar signs with the outer ones and broke the formula. These formulas render in finished messages and in the preview while a message streams.
+
+**Other fixes**
+
+- A superscript or subscript after a vertical bar, as in `$\left|x\right|^2$`, now attaches to the bar and is set at its height.
+- Server-rendered formulas containing `‼` show their content again.
+- With `createRemendPreprocessor`, an unfinished image keeps its loading placeholder when its address contains a pair of parentheses, instead of briefly showing its source.
+
+**Packages**
+
+The six main packages share version `3.13.3`. `@ai-markdown/rehype-katex` moves to `1.0.1` and `@ai-markdown/remark-mark-highlight` to `1.0.8`. `@ai-markdown/code-language-detector` stays at `1.1.4`. No configuration changes are needed.
+
 ## 3.13.2 — Streaming math and source positions
 
 ### 3.13.2

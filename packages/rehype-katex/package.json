@@ -1,6 +1,6 @@
 {
   "name": "@ai-markdown/rehype-katex",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Rehype plugin for inline and display math using the host application's KaTeX. Includes ESM, CommonJS and TypeScript declarations.",
   "publishConfig": {
     "access": "public"

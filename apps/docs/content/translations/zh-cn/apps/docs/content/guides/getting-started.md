@@ -20,7 +20,7 @@
 
 ## 确认版本
 
-本指南针对 `3.13.2` 版本系列。安装时省略版本号会使用 npm 的 `latest` 标签，它可能落后于文档。用 `pnpm view @ai-markdown/vue dist-tags.latest` 查询当前发布的稳定版，用 `pnpm list @ai-markdown/vue` 查看项目安装的版本。需要可复现的构建时，请固定版本并保留锁文件。
+本指南针对 `3.13.3` 版本系列。安装时省略版本号会使用 npm 的 `latest` 标签，它可能落后于文档。用 `pnpm view @ai-markdown/vue dist-tags.latest` 查询当前发布的稳定版，用 `pnpm list @ai-markdown/vue` 查看项目安装的版本。需要可复现的构建时，请固定版本并保留锁文件。
 
 **Vue 用户从 `3.10.0` 升级前**请先阅读 [Vue 适配器迁移](framework-transition.md#vue-adapter-migration)。`3.10.0` 从 `@ai-markdown/vue` 导入插件，排版属性为 `typography` 和 `extraStyles`。下文示例使用 `3.11.0` 的 API。
 

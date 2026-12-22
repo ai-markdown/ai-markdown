@@ -18,7 +18,7 @@ Once the first render works, continue to [React streaming chat](streaming-chat-e
 
 ## Check your version
 
-This guide targets the `3.13.2` package train. An unversioned install follows npm’s `latest` tag, which can lag behind the documentation. Check the published version with `pnpm view @ai-markdown/vue dist-tags.latest` and the installed version with `pnpm list @ai-markdown/vue`. Pin exact versions and keep your lockfile for reproducible builds.
+This guide targets the `3.13.3` package train. An unversioned install follows npm’s `latest` tag, which can lag behind the documentation. Check the published version with `pnpm view @ai-markdown/vue dist-tags.latest` and the installed version with `pnpm list @ai-markdown/vue`. Pin exact versions and keep your lockfile for reproducible builds.
 
 **Vue users upgrading from `3.10.0`** should read the [Vue migration guide](framework-transition.md#vue-adapter-migration) before updating. That version imports plugins from `@ai-markdown/vue` and uses `typography` and `extraStyles`. The examples below use the `3.11.0` API.
 
