@@ -179,7 +179,15 @@ else process.stdout.write(`[corpus] mermaid: ${detected.size}/${detected.size} r
     .map((m) => m[1]);
   const flowcharts = MERMAID_CASES.filter((c) => c.type === 'flowchart').map((c) => c.src);
   const used = new Set(
-    flowcharts.flatMap((src) => [...src.replace(/^\s*%%.*$/gm, '').matchAll(/\bshape: ([\w-]+)/g)].map((m) => m[1]))
+    flowcharts.flatMap((src) =>
+      // The property of a node, not the words of a label.
+      [
+        ...src
+          .replace(/^\s*%%.*$/gm, '')
+          .replace(/"[^"]*"/g, '""')
+          .matchAll(/@\{[^}]*\bshape: ([\w-]+)/g),
+      ].map((m) => m[1])
+    )
   );
   if (shapes.length === 0) fail('mermaid: no shape definitions found — the bundle no longer has the form read here');
   reportCoverage('mermaid: named node shapes', {
@@ -336,16 +344,21 @@ const markdownCoverage = await import('./markdown-coverage.mjs');
 const ERROR_COLOR = 'color:#cc0000';
 const renderCase = (markdown) =>
   quietly(() => {
-    const seen = { katex: 0, failed: 0, text: '', errors: [] };
+    // `glyphs` is the text a reader sees, without the source KaTeX keeps in its MathML.
+    const seen = { katex: 0, failed: 0, text: '', glyphs: '', errors: [] };
     const textOf = (n) => (n.type === 'text' ? n.value : (n.children ?? []).map(textOf).join(''));
-    (function scan(n) {
-      if (n.type === 'text') seen.text += n.value;
+    (function scan(n, hidden = false) {
       const { className, style } = n.properties ?? {};
+      hidden ||= Array.isArray(className) && className.includes('katex-mathml');
+      if (n.type === 'text') {
+        seen.text += n.value;
+        if (!hidden) seen.glyphs += n.value;
+      }
       const before = seen.errors.length;
       const formula = Array.isArray(className) && className.includes('katex');
       const rejected = Array.isArray(className) && className.includes('katex-error');
       if (String(style).replace(/\s/g, '').includes(ERROR_COLOR)) seen.errors.push(textOf(n));
-      (n.children ?? []).forEach(scan);
+      for (const child of n.children ?? []) scan(child, hidden);
       if (formula || rejected) seen.katex += 1;
       if (rejected || (formula && seen.errors.length > before)) seen.failed += 1;
     })(markdownCoverage.render(markdown));
@@ -559,7 +572,8 @@ for (const c of collected.COLLECTED_MATH_CASES) {
         ok = false;
         break;
       }
-      ok = r.katex >= 1 && r.katex === renderCase(c.equivalentTo).katex;
+      const normal = renderCase(c.equivalentTo);
+      ok = r.katex >= 1 && r.katex === normal.katex && r.glyphs === normal.glyphs;
       break;
     }
     case 'ambig':

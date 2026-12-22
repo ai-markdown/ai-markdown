@@ -130,7 +130,7 @@ ${section('Generated: every math-mode symbol', runOf(MATH_SYMBOLS))}
 ${section('Generated: every text-mode symbol', runOf(TEXT_SYMBOLS))}
 ${section(
   'Generated: literal characters',
-  `Every character KaTeX accepts as input, in math and in text.\n\n${runOf(LITERAL_CHARS)}`
+  `The characters KaTeX accepts as input, in math and in text, with one for each\nscript that it only passes through.\n\n${runOf(LITERAL_CHARS)}`
 )}
 ${section('Generated: every function', runOf(MATH_FUNCTIONS))}
 ${section('Generated: every macro', runOf(MATH_MACROS))}
