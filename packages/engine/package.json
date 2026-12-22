@@ -109,7 +109,7 @@
     "devlop": "^1.1.0",
     "html-url-attributes": "^3.0.1",
     "mdast-util-to-hast": "^13.2.2",
-    "micromark": "^4.0.2",
+    "micromark": "^4.0.3",
     "micromark-util-html-tag-name": "^2.0.1",
     "micromark-util-normalize-identifier": "^2.0.1",
     "micromark-util-sanitize-uri": "^2.0.1",
@@ -117,8 +117,8 @@
     "rehype-sanitize": "^6.0.0",
     "rehype-unwrap-images": "^1.0.0",
     "remark-breaks": "^4.0.0",
-    "remark-cjk-friendly": "^2.3.3",
-    "remark-cjk-friendly-gfm-strikethrough": "^2.3.2",
+    "remark-cjk-friendly": "^2.3.5",
+    "remark-cjk-friendly-gfm-strikethrough": "^2.3.4",
     "remark-definition-list": "^2.0.1",
     "remark-emoji": "^5.0.2",
     "remark-gfm": "^4.0.1",
@@ -126,7 +126,7 @@
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
     "remark-squeeze-paragraphs": "^6.0.0",
-    "remend": "1.5.1",
+    "remend": "1.5.2",
     "retext": "^9.0.0",
     "retext-smartypants": "^6.2.0",
     "unified": "^11.0.5",
@@ -144,6 +144,6 @@
     "lodash-es": "^4.18.0",
     "rehype-raw": "^7.0.0",
     "remark-math": "^6.0.0",
-    "remark-smartypants": "^3.0.3"
+    "remark-smartypants": "^3.1.0"
   }
 }
