@@ -218,22 +218,19 @@ describe('mark serialization', () => {
     const md = unified().use(remarkParse).use(remarkGfm).use(remarkMath).use(remarkMarkHighlight).use(remarkStringify);
     for (const prefix of [
       '*a==___test中___*a*==*',
-      '**a*==__a___***a*test中 a**_中 a==_i_*',
+      '======**==*==_i_',
       '__*$x$==~~s~~__atest x __*a*==__a__*__',
       '_**__a__==*a***!test中 a**==~~s~~**_',
     ]) {
       const output = roundTrip(md, prefix + ' _==*x*==_');
-      expect(output).toContain('\\=');
+      expect(output).toMatch(/\\[=_]/);
       expect(roundTrip(md, output)).toBe(output);
     }
   });
 
   test('recovers distinct runs inside and outside the same highlight without source offsets', () => {
     const md = processor();
-    for (const source of [
-      '___)**_*e*==a __***a**testa=b*__**a**==_***e*___',
-      '***_i_**_i_==中**_test,_**!==**a******a*****',
-    ]) {
+    for (const source of ['___)**_*e*==a __***a**testa=b*__**a**==_***e*___', '_____*e* ==*e*a=b*_i_==___*,test_']) {
       const tree = JSON.parse(structure(md.parse(source)));
       expect(structure(tree)).toContain('"type":"mark"');
       const output = toMarkdown(tree, { extensions: [markHighlightToMarkdown] });

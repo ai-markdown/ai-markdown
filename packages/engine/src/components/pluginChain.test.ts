@@ -109,6 +109,7 @@ describe('streaming images in the sanitized tree', () => {
   test.each([
     ['![a', { alt: 'a', dataStatus: GENERATING_IMAGE_STATUS }],
     ['![a](', { alt: 'a', dataStatus: GENERATING_IMAGE_STATUS }],
+    ['![a](x(y)', { alt: 'a', dataStatus: GENERATING_IMAGE_STATUS }],
     ['![a](x(y))', { alt: 'a', src: 'x(y)' }],
     ['![a][r]\n\n[r]: /p', { alt: 'a', src: '/p' }],
     ['![a][r]\n\n[r]: /p.png', { alt: 'a', src: '/p.png' }],
@@ -129,7 +130,7 @@ describe('streaming images in the sanitized tree', () => {
     expect(image?.type === 'element' && image.properties).toEqual(properties);
   });
 
-  test.each(['![a]', '![a](x(y)'])('%s remains literal text on this frame', (content) => {
+  test.each(['![a]'])('%s remains literal text on this frame', (content) => {
     const tree = transformStage(
       parseStage({
         children: repair(content),
