@@ -9,7 +9,7 @@
  * regression that happened to produce approved-looking bytes for an input
  * without the class's shape is still caught.
  */
-import { nestingArguments, processSlice, selectMask, splitByProtectedRegions } from './latex';
+import { isHardBoundary, nestingArguments, processSlice, selectMask, splitByProtectedRegions } from './latex';
 
 export type ChangeClass =
   | 'unchanged'
@@ -61,10 +61,16 @@ export function classify(input: string): Classification {
   const legacy = processSlice(input, { legacy: true, probe: false }).out;
   const mask = selectMask(input);
   const soft = mask === null ? legacy : processSlice(input, { probe: false, mask }).out;
-  const kinds = new Set(splitByProtectedRegions(input).map((s) => s.kind));
+  const segments = splitByProtectedRegions(input);
+  const kinds = new Set(segments.map((s) => s.kind));
   const hasTag = kinds.has('tag');
   const hasHard = kinds.has('code') || kinds.has('literal') || kinds.has('multilineTag');
-  const nested = nestingArguments(input, true).some(({ spans }) => spans?.length);
+  // Code ends a run, and an argument with it.
+  const runs = segments
+    .map(({ kind, text }) => (isHardBoundary(kind) ? '\0' : text))
+    .join('')
+    .split('\0');
+  const nested = runs.some((run, i) => nestingArguments(run, i === runs.length - 1).some(({ spans }) => spans?.length));
   const narrowed = !hasTag && !hasHard && !nested;
   if (legacy === soft) return { input, legacy, soft, cls: 'unchanged', narrowed };
 
