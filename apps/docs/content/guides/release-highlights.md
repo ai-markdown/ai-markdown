@@ -6,6 +6,18 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+## 3.13.2 — Streaming math and source positions
+
+### 3.13.2
+
+An indented line that looks like a code fence or a literal HTML tag could leave a later inline formula as plain text while a message streamed. The formula now renders consistently across chunk boundaries.
+
+In CommonJS builds, the source range of a merged definition list now extends through its last item. This keeps source selections and annotations aligned with the full list.
+
+The engine now uses `parse5` 8.1.1 and the upstream `rehype-raw` and `hast-util-raw` packages. It keeps the compatibility fix for template-like tag names. Plugins that inspect the syntax tree may see changes to whitespace nodes around tables and empty text nodes in code blocks.
+
+All six main packages ship together at `3.13.2`. No configuration changes are needed.
+
 ## 3.13.1 — Faster streaming math previews in long messages
 
 ### 3.13.1
