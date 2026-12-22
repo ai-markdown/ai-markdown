@@ -11,6 +11,8 @@ import {
   sanitizeSchema,
 } from '@ai-markdown/engine';
 import {
+  CHEMISTRY_CASES,
+  CHEMISTRY_SYNTAX,
   COLLECTED_MATH_CASES,
   DISPLAY_ONLY,
   LITERAL_CHARS,
@@ -62,9 +64,9 @@ function staticTree(raw: string) {
   }).hast;
 }
 
-function checkClosure(raw: string, render: ReturnType<typeof stream>) {
+function checkClosure(raw: string, render: ReturnType<typeof stream>, streaming = true) {
   const expected = staticTree(raw);
-  expect(JSON.stringify(render(raw)), raw).toBe(JSON.stringify(expected));
+  expect(render(raw, streaming), raw).toEqual(expected);
   return read(expected, raw);
 }
 
@@ -118,6 +120,13 @@ function checkpoint(tex: string) {
   }
   if (tex === '\\tag{x}') return { first: '\\tag{', closed: '\\tag{}' };
   const parts = tex.split(' \\quad ');
+  if (parts.length === 1) {
+    // A run of characters: x + A + B, x = αβ, \text{αβ}.
+    const separator = tex.startsWith('x + ') ? ' + ' : '';
+    const units = separator ? tex.split(separator) : [...tex];
+    const first = units.slice(0, Math.ceil(units.length / 2)).join(separator);
+    return { first, closed: first + (tex.startsWith('\\text{') ? '}' : '') };
+  }
   const first = parts.slice(0, Math.ceil(parts.length / 3)).join(' \\quad ');
   return { first, closed: first };
 }
@@ -140,8 +149,6 @@ for (const [open, close, groups] of [
           warn(message, ...args);
       });
       try {
-        let spacing = 0;
-        expect(groups).toHaveLength(groups === inline ? 132 : 143);
         for (const tex of groups) {
           const render = stream();
           const { first, closed } = checkpoint(tex);
@@ -151,18 +158,12 @@ for (const [open, close, groups] of [
           const expected = checkClosure(body + close, render);
           expect(expected.html, body).toHaveLength(1);
           expect(early.annotations + latest.annotations, body).toBe(0);
-          if (!expected.glyphs) {
-            spacing++;
-            expect(early.glyphs + latest.glyphs, body).toBe('');
-            continue;
-          }
+          const reference = read(staticTree(open + closed + close), first);
           expect(early.glyphs, first).not.toBe('');
           expect(early.glyphs, first).not.toBe(latest.glyphs);
-          const reference = read(staticTree(open + closed + close), first);
           expect(JSON.stringify(early.html), first).toBe(JSON.stringify(reference.html));
           expect(JSON.stringify(latest.html), body).toBe(JSON.stringify(expected.html));
         }
-        expect(spacing).toBe(1);
       } finally {
         spy.mockRestore();
       }
@@ -216,6 +217,36 @@ test.each([
   expect(previous).toBe(expected);
   expect(checkClosure(source, render).glyphs).toBe(expected);
 });
+
+// A shape that turns out to be a link or code takes its preview back.
+const RETRACTED = new Set(['seam-bracket-vs-link', 'seam-inline-code-protected', 'chem-literal']);
+
+test.each([...MATH_SEAM_CASES, ...MATH_AUTHORED, ...CHEMISTRY_CASES, ...CHEMISTRY_SYNTAX])(
+  '$id keeps every formula it has shown, prefix by prefix',
+  { timeout: 60000 },
+  ({ id, src, formulas }) => {
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const render = stream();
+      let shown = 0;
+      let retracted = false;
+      for (let i = 1; i < src.length; i++) {
+        const raw = src.slice(0, i);
+        const { html, glyphs } = read(render(raw), raw);
+        const now = glyphs ? html.length : 0;
+        if (now < shown) {
+          retracted = true;
+          if (!RETRACTED.has(id)) throw new Error('A formula disappeared at ' + JSON.stringify(raw.slice(-80)));
+        }
+        shown = now;
+      }
+      expect(retracted).toBe(RETRACTED.has(id));
+      expect(checkClosure(src, render, false).html).toHaveLength(formulas);
+    } finally {
+      spy.mockRestore();
+    }
+  }
+);
 
 const cases = [...MATH_SEAM_CASES, ...MATH_AUTHORED, ...COLLECTED_MATH_CASES];
 test.each(['seam-html-protected', 'collected-c5', 'collected-c6'])('%s stays plain on every frame', (id) => {

@@ -5,14 +5,14 @@
  * WHY THIS IS A MARKDOWN GROUP AND NOT ITS OWN DOCUMENT. It was one, briefly,
  * on the reasoning that it "spans domains". It does not: a mermaid diagram is
  * a fenced code block, a display formula is a leaf block, and both are things
- * markdown contains. The domain split is about DEPTH — 1139 identifiers, 31
- * diagram types, 29 languages — and depth is what the other documents are
+ * markdown contains. The domain split is about DEPTH — every KaTeX
+ * identifier, diagram type and language — and depth is what the other documents are
  * for. Combination is a property of the markdown document.
  *
  * WHY IT EXISTS AT ALL. The other four layers are each deep in one domain and
- * shallow across domains: `math.md` has 1139 identifiers and no table,
- * `code.md` has 29 languages and no footnote, `mermaid.md` has 31 diagram
- * types and no list. A node-type census over all of them reports full
+ * shallow across domains: `math.md` has every identifier and few tables,
+ * `code.md` every language and no footnote, `mermaid.md` every diagram type
+ * and no list. A node-type census over all of them reports full
  * coverage, and that census is exactly what cannot see the gap — the missing
  * thing is not a node type, it is a PAIR of them, and the denominator for
  * pairs is a product rather than a list.
@@ -192,6 +192,21 @@ boundary is monotone only within one lineage[^lineage].
 > \`\`\`
 >
 > — the reviewer, who was right`,
+  },
+  {
+    id: 'mixed-fence-info',
+    probes: 'text after the opening marker: metadata on a code fence, and a formula that starts on the line of its $$',
+    src: `\`\`\`ts title="scan.ts" {1,3} showLineNumbers
+const boundary = scan(text);
+\`\`\`
+
+> $$\\frac{a}{b}
+> + c
+> $$
+
+- $$\\sum_{i=1}^{n} i
+  = \\frac{n(n+1)}{2}
+  $$`,
   },
   {
     id: 'mixed-cjk-answer',

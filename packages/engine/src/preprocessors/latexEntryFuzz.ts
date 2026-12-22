@@ -104,6 +104,18 @@ export const BODIES = [
   '\\]',
   '\\(y\\)',
   '\\ce{H2O}',
+  // Math nested in a text or chemistry argument, closed and still open, in a
+  // formula and in prose, and a display whose lines hold it.
+  '$\\ce{Fe_{$x$}O}$ and $\\text{if $n$ is even}$',
+  '$\\text{between $5 and $10}$',
+  'a & \\text{if $x_i > 0$}',
+  'b & \\text{if \\(x\\) is}',
+  '\\textbf{Let $x$ be}',
+  'It costs $5; use $\\text{if $x>0$}$.',
+  '$\\fbox{if $x$ costs $5 or $50\\%$}$',
+  '$20. Note \\textbf{Let $n$ be}',
+  'due $5\\',
+  '$\\ce{A ->[$k$',
   '$\\ce{CO2}$',
   '\\text{a_b}',
   '\\text{open',

@@ -398,6 +398,9 @@ importers:
 
   corpus:
     devDependencies:
+      '@ai-markdown/code-language-detector':
+        specifier: workspace:*
+        version: link:../packages/code-language-detector
       '@ai-markdown/engine':
         specifier: workspace:*
         version: link:../packages/engine
@@ -413,9 +416,12 @@ importers:
       mermaid:
         specifier: ^12.4.1
         version: 12.4.1
-      rehype-sanitize:
-        specifier: ^6.0.0
-        version: 6.0.0
+      micromark:
+        specifier: ^4.0.2
+        version: 4.0.2(supports-color@8.1.1)
+      micromark-util-symbol:
+        specifier: ^2.0.1
+        version: 2.0.1
       remark-math:
         specifier: ^6.0.0
         version: 6.0.0(supports-color@8.1.1)

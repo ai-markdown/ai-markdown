@@ -2448,3 +2448,116 @@ describe('convertLatexDelimiters', () => {
     expect(preprocessLaTeX('\\['.repeat(3))).toBe('\\[\\[\\[');
   });
 });
+
+describe('math nested in a text or chemistry argument', () => {
+  const r = String.raw;
+
+  test.each([
+    ['inline', r`$\ce{Fe_{$x$}O}$`, r`$$\ce{Fe_{$x$}O}$$`],
+    ['inline text', r`so $y=1 \text{ if $x_i > 0$}$ holds`, r`so $$y=1 \text{ if $x_i > 0$}$$ holds`],
+    ['bracket delimiters', r`\(\text{if \(x\) is}\)`, r`$$\text{if \(x\) is}$$`],
+    ['a display on one line', r`$$\text{if $x$}$$`, r`$$\text{if $x$}$$`],
+    ['a table cell', r`| $\text{when $|n|$ is even}$ |`, r`| $$\text{when $\vert{}n\vert{}$ is even}$$ |`],
+    ['a pipe in text', r`$\text{P(A|B)} = |x|$`, r`$$\text{P(A\textbar{}B)} = \vert{}x\vert{}$$`],
+    ['a pipe on both sides', r`$\text{a|b $|n|$ c|d}$`, r`$$\text{a\textbar{}b $\vert{}n\vert{}$ c\textbar{}d}$$`],
+    ['prices', r`$f = \text{between $5 and $10}$ now`, r`$$f = \text{between \$5 and \$10}$$ now`],
+    ['prose', r`\textbf{Let $x$ be}`, r`\textbf{Let $$x$$ be}`],
+    ['a box', r`$y = \fbox{if $x_1$ ok}$`, r`$$y = \fbox{if $x_1$ ok}$$`],
+    ['a colored box', r`$\fcolorbox{black}{red}{if $x$}$`, r`$$\fcolorbox{black}{red}{if $x$}$$`],
+    ['a price, then math', r`$\text{costs $5 or $x$}$`, r`$$\text{costs \$5 or $x$}$$`],
+    ['math, then a price', r`$\text{if $x$ costs $5}$`, r`$$\text{if $x$ costs \$5}$$`],
+    ['prices around it', r`It costs $5; use $\text{if $x$ pay $5}$.`, r`It costs \$5; use $$\text{if $x$ pay \$5}$$.`],
+    ['a percentage', r`$p = \text{with probability $50\%$}$`, r`$$p = \text{with probability $50\%$}$$`],
+    ['a one-sided limit', r`$\text{loss $5 \to 0^+$}$`, r`$$\text{loss $5 \to 0^+$}$$`],
+    ['a formula after a price', r`It costs $5; use $\text{if $x>0$}$.`, r`It costs \$5; use $$\text{if $x>0$}$$.`],
+    ['a formula after two', r`Pay $5 or $6 for $y \text{ if $x$}$`, r`Pay \$5 or \$6 for $$y \text{ if $x$}$$`],
+    ['a price cell', r`| $5 | $\text{if $x$}$ |`, r`| \$5 | $$\text{if $x$}$$ |`],
+    ['a formula that opens on an amount', r`$5 x \text{ if $x$}$`, r`$$5 x \text{ if $x$}$$`],
+    ['prose after a price', r`Price: $20. Note \textbf{Let $x$ be}`, r`Price: \$20. Note \textbf{Let $$x$$ be}`],
+    ['prose after a rate', r`It costs $5 a day, \textbf{where $x$ is}`, r`It costs \$5 a day, \textbf{where $$x$$ is}`],
+    ['prose after a range', r`From $5-$10, \textbf{so $x$ is}`, r`From \$5-\$10, \textbf{so $$x$$ is}`],
+    ['prose after a surcharge', r`Fee: $5 + tax, \emph{so $x$ is}`, r`Fee: \$5 + tax, \emph{so $$x$$ is}`],
+    ['an absolute value', r`$\text{if $2|x|$}$`, r`$$\text{if $2\vert{}x\vert{}$}$$`],
+    ['a price, then brackets', r`$\text{cost $5 and \(x_i\)}$`, r`$$\text{cost \$5 and \(x_i\)}$$`],
+    ['a sum before a space', r`$\text{if $2 + 3 $}$`, r`$$\text{if $2 + 3 $}$$`],
+    ['prices in Chinese', r`$\text{定价$5元和$10元}$`, r`$$\text{定价\$5元和\$10元}$$`],
+    ['text in nested math', r`$\text{if $x + \text{when $y_i$}$}$`, r`$$\text{if $x + \text{when $y_i$}$}$$`],
+    ['prose after a price, at the end', r`Now $20 \textbf{when $x$ is}.`, r`Now \$20 \textbf{when $$x$$ is}.`],
+    ['prose after a trailing sign', r`Save 5$ and \textbf{Let $z$ be}`, r`Save 5\$ and \textbf{Let $$z$$ be}`],
+    ['compact cells', '|a|b|\n|-|-|\n' + r`|$5|$\text{if $x$}$|`, '|a|b|\n|-|-|\n' + r`|\$5|$$\text{if $x$}$$|`],
+    ['prose after a literal bracket', 'a \\[ b\n\n' + r`\textbf{Let $x$ be}`, 'a \\[ b\n\n' + r`\textbf{Let $$x$$ be}`],
+    ['prose after a quote', '> $$\n> x\n\n' + r`\textbf{Let $x$ be}`, '> $$\n> x\n\n' + r`\textbf{Let $$x$$ be}`],
+    ['prose after a list', '- $$\n  x\n\n' + r`\textbf{Let $x$ be}`, '- $$\n  x\n\n' + r`\textbf{Let $$x$$ be}`],
+    ['a display opened mid-line', 'So: $$\n' + r`\text{if $x_i$}` + '\n$$', 'So: $$\n' + r`\text{if $x_i$}` + '\n$$'],
+    ['a sign that ends a cell', '|a|b|\n|-|-|\n' + r`|5 $|\textbf{$y$}|`, '|a|b|\n|-|-|\n' + r`|5 \$|\textbf{$$y$$}|`],
+    ['prose after an escaped price', r`Pay \$5 \texttt{for $x$}.`, r`Pay \$5 \texttt{for $$x$$}.`],
+    ['a price two levels down', r`$\text{if $x + \text{at $5}$}$`, r`$$\text{if $x + \text{at \$5}$}$$`],
+    ['brackets in text in chemistry', r`$\ce{A ->[\text{if \(x_i\)}] B}$`, r`$$\ce{A ->[\text{if \(x_i\)}] B}$$`],
+    ['text on two lines', '$$\n\\text{case\nif $x_i$}\n$$', '$$\n\\text{case\nif $x_i$}\n$$'],
+    ['a brace left open above', '\\text{a\n' + r`$\text{if $x$}$`, '\\text{a\n' + r`$$\text{if $x$}$$`],
+    ['verbatim text', r`$\text{\verb!a_b|c! d_e|f}$`, r`$$\text{\verb!a_b|c! d\_e\textbar{}f}$$`],
+    ['a percentage before it', r`At 95% of $\text{if $x_i$}$`, r`At 95% of $$\text{if $x_i$}$$`],
+    [
+      'a price beside a formula, then a cell',
+      '|a|b|\n|-|-|\n' + r`| $5 \(\times n\) | \emph{for $x_i$} |`,
+      '|a|b|\n|-|-|\n' + r`| \$5 $$\times n$$ | \emph{for $$x_i$$} |`,
+    ],
+    ['a comment', '$$\n% \\text{unused\n|x|\n$$', '$$\n% \\text{unused\n\\vert{}x\\vert{}\n$$'],
+    ['prose after a CJK price', r`价格$20，设 \textbf{Let $x$ be}`, r`价格\$20，设 \textbf{Let $$x$$ be}`],
+    ['a price before a hard break', '$5\\\n' + r`$\text{if $x$}$`, '\\$5\\\n' + r`$$\text{if $x$}$$`],
+    ['prose after a display', '$$\nx\n$$\n\n' + r`\textbf{Let $x$ be}`, '$$\nx\n$$\n\n' + r`\textbf{Let $$x$$ be}`],
+    [
+      'prose after a comment',
+      '$$\nx % $$\n$$\n\n' + r`\textbf{Let $x$ be}`,
+      '$$\nx % $$\n$$\n\n' + r`\textbf{Let $$x$$ be}`,
+    ],
+  ])('%s', (_, source, expected) => {
+    expect(preprocessLaTeX(source)).toBe(expected);
+  });
+
+  test.each([
+    ['', ''],
+    ['> ', '> '],
+    ['- ', '  '],
+    ['Term\n: ', '  '],
+    ['[^n]: ', '    '],
+  ])('displays spanning lines, after %j', (lead, rest) => {
+    const source = `${lead}$$\n${rest}a & \\text{if $x_i > 0$} \\\\\n${rest}b & \\ce{2$\\ce{A}$ B}\n${rest}$$`;
+    expect(preprocessLaTeX(source)).toBe(source);
+  });
+
+  test.each([
+    ['> $$\n\n    code\n\n' + r`\text{if $x_i$}`],
+    ['> $$\n> a\n\nIn ' + r`$$\text{if $x$ then}$$`],
+    ['$10 a$ ' + r`\text{if $x$} b` + '\n$$\nx'],
+  ])('incremental and full input agree on every prefix of %j', (source) => {
+    const incremental = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+    for (let i = 1; i <= source.length; i++)
+      expect(incremental(source.slice(0, i))).toBe(preprocessLaTeX(source.slice(0, i)));
+  });
+
+  test('survives arguments nested without end', () => {
+    const source = '$' + r`\text{if $`.repeat(8000) + 'x' + '$}'.repeat(8000) + '$';
+    expect(() => preprocessLaTeX(source)).not.toThrow();
+  });
+
+  test.each([
+    r`\text{x} `,
+    r`\text{x `,
+    '\\text{x\n',
+    r`\$5 \quad `,
+    r`\[1], \emph{$x$} `,
+    r`\colorbox{red `,
+    r`\textbf{$5 x} `,
+  ])('takes linear time over %j', (unit) => {
+    const line = (size: number) => '$x$ ' + unit.repeat(size);
+    expectLinearGrowth(unit, line(2000), line(8000), preprocessLaTeX);
+  });
+
+  test('a frozen prefix does not lose the display around it', () => {
+    const source = '$$\n' + 'x\n\n'.repeat(20) + r`\text{if $x$}` + '\n$$\n\nafter $y$\n';
+    const incremental = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+    for (let i = 1; i <= source.length; i++)
+      expect(incremental(source.slice(0, i))).toBe(preprocessLaTeX(source.slice(0, i)));
+  });
+});

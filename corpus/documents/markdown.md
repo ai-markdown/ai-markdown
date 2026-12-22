@@ -1,7 +1,7 @@
 # Markdown corpus
 
-The engine enables fourteen remark and rehype plugins and the previous corpus
-exercised none of them. 45 cases, roughly half of them
+The engine installs two dozen remark and rehype plugins, and the gate takes each
+out in turn to show that some case here depends on it. 70 cases, roughly half of them
 negative: a rewriter is only as good as what it declines to touch, so a colon
 in a URL, a `--` in code and a `~~` in a file path are all here to stay
 unchanged.
@@ -222,6 +222,15 @@ Awkward URLs: [parens](https://example.test/a_(b)_c),
 [spaces](<https://example.test/a b c>),
 [query](https://example.test/s?q=a%20b&n=1#frag).
 
+### link-autolinks
+
+Addresses between angle brackets, a bare www address, and a destination held in angle brackets.
+
+<https://example.test/a?b=c>, <mailto:corpus@example.test>, <corpus@example.test> and
+www.example.test/docs, against <not a link> and a [bracketed destination][spaced].
+
+[spaced]: <https://example.test/a path with spaces>
+
 ### image-unwrapped
 
 An image alone in a paragraph — rehype-unwrap-images removes the wrapper.
@@ -420,9 +429,11 @@ After.
 
 ### block-squeeze
 
-The empty paragraphs remark-squeeze-paragraphs removes.
+A paragraph of nothing but an encoded space, which remark-squeeze-paragraphs removes, and other empty blocks.
 
 First paragraph.
+
+&#32;
 
 <!-- a comment between paragraphs -->
 
@@ -436,6 +447,8 @@ Third paragraph.
 ## Raw HTML
 
 The rehype-raw path, including what rehype-sanitize is expected to strip.
+> Pulled into documents of their own because each opens a construct it never closes: `html-plaintext`.
+
 
 ### html-inline
 
@@ -445,6 +458,15 @@ Text with <strong>bold</strong>, <em>italic</em>, <code>code</code>,
 <kbd>Ctrl</kbd>+<kbd>C</kbd>, <sub>sub</sub> and <sup>sup</sup>, plus a
 <span style="color: rebeccapurple">styled span</span> and an
 <abbr title="Total Blocking Time">TBT</abbr>.
+
+### html-inline-text
+
+The rest of the text-level tags, including the obsolete ones models still write.
+
+<b>Bold</b>, <i>italic</i>, <s>wrong</s>, <strike>struck</strike>, <tt>teletype</tt>,
+<del cite="https://example.test/why">removed</del><ins cite="https://example.test/why">added</ins>,
+<mark>marked</mark>, <q cite="https://example.test/quote">quoted</q>, <samp>output</samp>,
+<var>n</var> and <ruby>漢<rp>(</rp><rt>kan</rt><rp>)</rp>字<rp>(</rp><rt>ji</rt><rp>)</rp></ruby>.
 
 ### html-block
 
@@ -466,6 +488,28 @@ Every claim the corpus makes, against the tool that would render it:
   <figcaption>An image inside a figure element.</figcaption>
 </figure>
 
+### html-block-tags
+
+Headings, lists, quotes and rules written as tags instead of Markdown.
+
+<section>
+<h1>One</h1><h2>Two</h2><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6>
+<p>A paragraph<br>on two lines.</p>
+<blockquote cite="https://example.test/source">A quote.</blockquote>
+<hr>
+<ul><li>bullet</li></ul>
+<ol start="3" reversed><li value="5">numbered</li></ol>
+<dl><dt>Term</dt><dd>Its definition.</dd></dl>
+<pre>kept   as
+  typed</pre>
+</section>
+
+<div align="center">
+
+**Markdown** inside a centred block.
+
+</div>
+
 ### html-table
 
 An HTML table, which takes a different path from a GFM one.
@@ -481,6 +525,97 @@ An HTML table, which takes a different path from a GFM one.
   </tbody>
 </table>
 
+### html-table-spans
+
+Merged cells and presentational attributes, which GFM tables cannot express.
+
+<table border="1" cellpadding="4" cellspacing="0" frame="box" rules="all" summary="Quarterly totals" width="100%">
+  <thead>
+    <tr valign="top"><th id="q" scope="col" abbr="Qtr" axis="time">Quarter</th><th id="t" colspan="2" scope="colgroup">Total</th></tr>
+  </thead>
+  <tbody>
+    <tr><td headers="q" rowspan="2" char="." charoff="2" nowrap>Q1</td><td headers="t">10</td><td>12</td></tr>
+    <tr><td>14</td><td>16</td></tr>
+  </tbody>
+  <tfoot>
+    <tr><td>Sum</td><td colspan="2">52</td></tr>
+  </tfoot>
+</table>
+
+### html-media
+
+Images with their sizing attributes, and a picture whose sources the browser chooses between.
+
+<img src="https://loremflickr.com/400/300" alt="A photograph" title="Hover text" width="400" height="300" border="0" hspace="4" longdesc="https://example.test/description">
+
+<picture>
+  <source srcset="https://loremflickr.com/400/300?wide" media="(min-width: 60rem)">
+  <img src="https://loremflickr.com/400/300" alt="Falls back to this">
+</picture>
+
+### html-links
+
+Every URL protocol the schema admits, relative URLs, and the ones it refuses.
+
+<a href="https://example.test">https</a>, <a href="http://example.test">http</a>,
+<a href="mailto:corpus@example.test">mailto</a>, <a href="irc://irc.example.test/corpus">irc</a>,
+<a href="ircs://irc.example.test/corpus">ircs</a>, <a href="xmpp:corpus@example.test">xmpp</a>,
+<a href="/docs" hreflang="en" rev="help">relative</a> and <a href="#html-links">a fragment</a>.
+
+<blockquote cite="http://example.test/a">Cited over http.</blockquote>
+<img src="http://example.test/a.png" alt="over http" longdesc="http://example.test/a.txt">
+
+Refused: <a href="tel:+100">tel</a>, <a href="ftp://example.test">ftp</a>,
+<a href="data:text/html,hi">data</a> and <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="a data image">.
+
+### html-task-input
+
+The one form control the schema admits, forced into an inert checkbox.
+
+<ul class="contains-task-list">
+  <li class="task-list-item"><input type="checkbox" checked disabled> done</li>
+  <li class="task-list-item"><input type="text" value="becomes a checkbox"> not a text field</li>
+</ul>
+
+<ol class="contains-task-list other-class"><li>an ordered one</li></ol>
+
+### html-accessibility
+
+ARIA references, whose ids are rewritten together with the ids they point to.
+
+<h2 id="results" class="sr-only">Results</h2>
+<p id="note">Measured on one machine.</p>
+
+<table aria-labelledby="results" aria-describedby="note" aria-label="Results"><tr><td>1</td></tr></table>
+<ul aria-labelledby="results" aria-describedby="note" aria-label="List"><li>1</li></ul>
+<ol aria-labelledby="results" aria-describedby="note" aria-label="Steps"><li>1</li></ol>
+<dl aria-labelledby="results" aria-describedby="note" aria-label="Terms"><dt>1</dt><dd>one</dd></dl>
+<a href="#note" aria-labelledby="results" aria-describedby="note" aria-label="To the note">note</a>
+<img src="https://loremflickr.com/400/300" alt="" aria-labelledby="results" aria-describedby="note" aria-label="Chart">
+<details open><summary aria-labelledby="results" aria-describedby="note" aria-label="More">More</summary>Shown.</details>
+
+### html-renderer-attributes
+
+Attributes the renderer writes itself, copied from its own output into a document.
+
+<sup><a href="#fn-9" id="fnref-9" data-footnote-ref aria-describedby="footnote-label">9</a></sup>
+
+<section data-footnotes class="footnotes"><ol><li id="fn-9">
+<a href="#fnref-9" data-footnote-backref class="data-footnote-backref">back</a></li></ol></section>
+
+<code class="language-ts">const x = 1;</code>, <code class="math-inline">x^2</code>,
+<code class="math-display">y^2</code> and <img src="https://loremflickr.com/400/300" alt="pending" data-status="generating">.
+
+### html-global-attributes
+
+Every attribute the schema admits on any tag, most of them inert outside the element they belong to.
+
+<div id="g1" title="t" lang="en" dir="ltr" accesskey="k" tabindex="0" itemprop="name" itemscope itemtype="https://schema.example/Thing">text</div>
+<div accept="image/*" accept-charset="utf-8" action="/a" enctype="text/plain" method="get" for="g1" label="l" maxlength="9">form attributes</div>
+<div checked multiple readonly selected name="g2" prompt="p" value="v" size="3" rows="2" cols="4" datetime="2026-01-01">field attributes</div>
+<div charset="utf-8" clear="both" color="red" compact noshade span="2" height="10" vspace="2">presentation attributes</div>
+<div coords="0,0,1,1" shape="rect" usemap="#m" ismap nohref>image-map attributes</div>
+
 ### html-comments
 
 HTML comments, which remark-remove-comments strips.
@@ -491,6 +626,18 @@ Visible text.
      spanning
      several lines -->
 More visible text. <!-- a trailing inline comment -->
+
+### html-declarations
+
+The HTML blocks that are not tags: a processing instruction, a declaration and CDATA.
+
+<?php echo 'not run'; ?>
+
+<!DOCTYPE html>
+
+<![CDATA[ x < y ]]>
+
+Text after them.
 
 ### html-sanitize-hazards
 
@@ -506,10 +653,44 @@ What rehype-sanitize must strip — present so the corpus states the expected ou
 
 <style>body { display: none; }</style>
 
+### html-raw-text
+
+Elements whose content is not markup, stripped with that content.
+
+<title>must not become the page title</title>
+
+<textarea><b>not bold</b></textarea>
+
+<xmp><b>not bold</b></xmp>
+
+<noembed>hidden</noembed>
+
+<noframes>hidden</noframes>
+
+Text after them.
+
+### html-engine-tags
+
+The placeholder elements the engine uses internally, forged in a document — only their text may survive.
+
+A forged <footnote-sup label="a">note</footnote-sup>, <cross-chunk-link label="b">link</cross-chunk-link>
+and <cross-chunk-image label="c" alt="d"></cross-chunk-image>.
+
+With every attribute: <footnote-sup label="a" localoccurrence="2" localnumber="7" documentid="other">note</footnote-sup>,
+<cross-chunk-link identifier="b" label="b" referencetype="full" documentid="other" localurl="javascript:void(0)" localtitle="forged">link</cross-chunk-link>
+and <cross-chunk-image identifier="c" label="c" alt="d" referencetype="full" documentid="other" localurl="javascript:void(0)" localtitle="forged"></cross-chunk-image>.
+
+### html-unknown-tags
+
+Custom elements and tags outside the allowlist: unwrapped, with their text kept.
+
+<my-widget size="3">Text in a custom element</my-widget>, a <button>button</button>,
+<font color="red">a font tag</font>, <center>centred</center> and <u>underlined</u>.
+
 
 ## CJK
 
-Three of the fourteen plugins exist for this, and the old corpus was pure ASCII.
+Emphasis, strikethrough, quotes, spacing and bare URLs all behave differently beside CJK text, and a plugin exists for each.
 
 ### cjk-emphasis-boundary
 
@@ -521,6 +702,8 @@ Emphasis touching CJK with no surrounding space — what remark-cjk-friendly fix
 
 带标点的边界：「**引号内加粗**」、（**括号内**）、**句末加粗**。
 
+标点在标记里面：**「重点」**是这个词，*（补充）*接着正文，**注意：**后面没有空格。
+
 ### cjk-strikethrough-boundary
 
 The same boundary problem for ~~, which needs its own plugin.
@@ -528,6 +711,23 @@ The same boundary problem for ~~, which needs its own plugin.
 原来的结论是~~超线性~~，实际是~~渲染成本~~更新次数。
 
 混排：the ~~old~~ 新的语料，以及~~中文删除线~~后面紧跟文字。
+
+标点在标记里面：~~「旧名称」~~已经改掉。
+
+### cjk-quotes
+
+Straight quotes beside CJK text, which open and close by pairing because no space tells which is which.
+
+他说"没问题"就走了，文档里写着'单引号'和"外层'内层'外层"。
+
+混排："English 引号"与 it's、the '90s 并存；代码 `"不变"` 不动。
+
+### cjk-autolinks
+
+A bare URL ends at the first fullwidth mark instead of taking the sentence with it.
+
+见 https://example.test/docs，然后看https://example.test/a、https://example.test/b。
+联系 corpus@example.test（工作日），或访问 www.example.test；不要点「https://example.test/c」。
 
 ### cjk-pangu-spacing
 
@@ -743,6 +943,22 @@ A fence and a diagram inside a blockquote, where every inner line carries a mark
 >
 > — the reviewer, who was right
 
+### mixed-fence-info
+
+Text after the opening marker: metadata on a code fence, and a formula that starts on the line of its $$.
+
+```ts title="scan.ts" {1,3} showLineNumbers
+const boundary = scan(text);
+```
+
+> $$\frac{a}{b}
+> + c
+> $$
+
+- $$\sum_{i=1}^{n} i
+  = \frac{n(n+1)}{2}
+  $$
+
 ### mixed-cjk-answer
 
 The realistic CJK answer: Chinese prose carrying code, math and a diagram.
@@ -780,4 +996,230 @@ flowchart LR
 ```
 
 兜底不是失败，它是用贵的方式得到的正确答案。
+
+
+## Nesting
+
+The rest of that product: every construct directly inside every container that can hold it.
+
+### nest-inline-in-blocks
+
+Every inline construct in a paragraph, a heading, a table cell and a definition term.
+
+A paragraph with text, a note[^nest], `code`, *emphasis*, **strong**, ~~deleted~~, ==marked==, $x^2$, <kbd>K</kbd>, ![image](https://loremflickr.com/80/60), ![reference image][nest-image], [link](https://example.test/nest), [reference link][nest-link] and\
+a hard break.
+
+A heading with text, a note[^nest], `code`, *emphasis*, **strong**, ~~deleted~~, ==marked==, $x^2$, <kbd>K</kbd>, ![image](https://loremflickr.com/80/60), ![reference image][nest-image], [link](https://example.test/nest), [reference link][nest-link] and\
+a hard break
+---
+
+| A cell with text, a note[^nest], `code`, *emphasis*, **strong**, ~~deleted~~, ==marked==, $x^2$, <kbd>K</kbd>, ![image](https://loremflickr.com/80/60), ![reference image][nest-image], [link](https://example.test/nest), [reference link][nest-link] and nothing more |
+| --- |
+| and a row |
+
+A term with text, a note[^nest], `code`, *emphasis*, **strong**, ~~deleted~~, ==marked==, $x^2$, <kbd>K</kbd>, ![image](https://loremflickr.com/80/60), ![reference image][nest-image], [link](https://example.test/nest), [reference link][nest-link] and\
+a hard break
+: and its description
+
+[nest-link]: https://example.test/nest-reference
+[nest-image]: https://loremflickr.com/80/60?nest
+
+[^nest]: The note every container below refers to.
+
+### nest-inline-in-emphasis
+
+Every inline construct between the marks of emphasis, strong, strikethrough and highlight.
+
+*Emphasis around text, a note[^nest], `code`, _emphasis_, **strong**, ~~deleted~~, ==marked==, $x^2$, <kbd>K</kbd>, ![image](https://loremflickr.com/80/60), ![reference image][nest-image], [link](https://example.test/nest), [reference link][nest-link] and\
+a hard break.*
+
+**Strong around text, a note[^nest], `code`, *emphasis*, __strong__, ~~deleted~~, ==marked==, $x^2$, <kbd>K</kbd>, ![image](https://loremflickr.com/80/60), ![reference image][nest-image], [link](https://example.test/nest), [reference link][nest-link] and\
+a hard break.**
+
+~~Deleted around text, a note[^nest], `code`, *emphasis*, **strong**, ~~deleted~~, ==marked==, $x^2$, <kbd>K</kbd>, ![image](https://loremflickr.com/80/60), ![reference image][nest-image], [link](https://example.test/nest), [reference link][nest-link] and\
+a hard break.~~
+
+==Marked around text, a note[^nest], `code`, *emphasis*, **strong**, ~~deleted~~, ==marked==, $x^2$, <kbd>K</kbd>, ![image](https://loremflickr.com/80/60), ![reference image][nest-image], [link](https://example.test/nest), [reference link][nest-link] and\
+a hard break.==
+
+### nest-inline-in-links
+
+Every inline construct in the text of a link, where another link cannot stand.
+
+[A link around text, a note[^nest], `code`, *emphasis*, **strong**, ~~deleted~~, ==marked==, $x^2$, <kbd>K</kbd>, ![image](https://loremflickr.com/80/60), ![reference image][nest-image] and\
+a hard break](https://example.test/around)
+
+[A reference link around text, a note[^nest], `code`, *emphasis*, **strong**, ~~deleted~~, ==marked==, $x^2$, <kbd>K</kbd>, ![image](https://loremflickr.com/80/60), ![reference image][nest-image] and\
+a hard break][nest-link]
+
+### nest-blocks-in-quote
+
+Every block construct in a block quote, behind a marker on each line.
+
+> A paragraph.
+>
+> ### A heading
+>
+> ---
+>
+> > A quote.
+>
+> - a list
+> - of two
+>
+> 1. and an ordered one
+>
+> ```js
+> const x = 1;
+> ```
+>
+>     indented code
+>
+> $$
+> x^2
+> $$
+>
+> | a | b |
+> | - | - |
+> | 1 | 2 |
+>
+> <div>HTML</div>
+>
+> Term
+> : Its description.
+>
+> See [the definition][nest-in-quote] and the note[^nest-in-quote].
+>
+> [nest-in-quote]: https://example.test/nest-in-quote
+>
+> [^nest-in-quote]: A note defined here.
+
+### nest-blocks-in-list-item
+
+Every block construct in a list item, held there by indentation alone.
+
+- A paragraph.
+
+  ### A heading
+
+  ---
+
+  > A quote.
+
+  - a list
+  - of two
+
+  1. and an ordered one
+
+  ```js
+  const x = 1;
+  ```
+
+      indented code
+
+  $$
+  x^2
+  $$
+
+  | a | b |
+  | - | - |
+  | 1 | 2 |
+
+  <div>HTML</div>
+
+  Term
+  : Its description.
+
+  See [the definition][nest-in-item] and the note[^nest-in-item].
+
+  [nest-in-item]: https://example.test/nest-in-item
+
+  [^nest-in-item]: A note defined here.
+
+### nest-blocks-in-footnote
+
+Every block construct in a footnote definition, which is laid out at the end of the document.
+
+A note that holds a document[^nest-blocks].
+
+[^nest-blocks]: A paragraph.
+
+    ### A heading
+
+    ---
+
+    > A quote.
+
+    - a list
+    - of two
+
+    1. and an ordered one
+
+    ```js
+    const x = 1;
+    ```
+
+        indented code
+
+    $$
+    x^2
+    $$
+
+    | a | b |
+    | - | - |
+    | 1 | 2 |
+
+    <div>HTML</div>
+
+    Term
+    : Its description.
+
+    See [the definition][nest-in-note] and the note[^nest-in-note].
+
+    [nest-in-note]: https://example.test/nest-in-note
+
+    [^nest-in-note]: A note defined here.
+
+### nest-blocks-in-definition
+
+Every block construct in the description of a definition list.
+
+Term
+: A paragraph.
+
+  ### A heading
+
+  ---
+
+  > A quote.
+
+  - a list
+  - of two
+
+  1. and an ordered one
+
+  ```js
+  const x = 1;
+  ```
+
+      indented code
+
+  $$
+  x^2
+  $$
+
+  | a | b |
+  | - | - |
+  | 1 | 2 |
+
+  <div>HTML</div>
+
+  Term
+  : Its description.
+
+  See [the definition][nest-in-description] and the note[^nest-in-description].
+
+  [nest-in-description]: https://example.test/nest-in-description
+
+  [^nest-in-description]: A note defined here.
 

@@ -8,6 +8,8 @@ export {
   MATH_ENVIRONMENTS,
   DISPLAY_ONLY,
   GENERATED_IDENTIFIER_COUNT,
+  GENERATED_CHARACTER_COUNT,
 } from './generated.ts';
-export { MATH_SEAM_CASES, MATH_AUTHORED, type MathCase } from './authored.ts';
+export { MATH_SEAM_CASES, MATH_AUTHORED, MATH_UNSUPPORTED, type MathCase } from './authored.ts';
+export { CHEMISTRY_CASES, CHEMISTRY_SYNTAX, CHEMISTRY_UNREACHABLE, CHEMISTRY_UNSUPPORTED } from './chemistry.ts';
 export { COLLECTED_MATH_CASES, COLLECTED_KNOWN_GAPS, type CollectedMathCase } from './collected.ts';

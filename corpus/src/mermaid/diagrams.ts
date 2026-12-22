@@ -52,7 +52,7 @@ const MERMAID_BASE: readonly MermaidCase[] = [
   {
     id: 'flowchart-shapes',
     type: 'flowchart',
-    probes: 'every node shape — each is a different SVG path generator',
+    probes: 'every bracket spelling of a node shape',
     src: `flowchart LR
   a[rectangle] --> b(rounded)
   b --> c([stadium])
@@ -67,6 +67,93 @@ const MERMAID_BASE: readonly MermaidCase[] = [
   k --> l[/trapezoid\\]
   l --> m[\\trapezoid alt/]
   m --> n(((double circle)))`,
+  },
+  {
+    id: 'flowchart-named-shapes',
+    type: 'flowchart',
+    probes: 'every shape mermaid documents by name — each is a different SVG path generator',
+    src: `flowchart LR
+  s0@{ shape: rect, label: "Process" }
+  s1@{ shape: rounded, label: "Event" }
+  s2@{ shape: stadium, label: "Terminal Point" }
+  s3@{ shape: fr-rect, label: "Subprocess" }
+  s4@{ shape: cyl, label: "Database" }
+  s5@{ shape: datastore, label: "Data Store" }
+  s6@{ shape: folder, label: "Folder" }
+  s7@{ shape: bucket, label: "Bucket" }
+  s8@{ shape: console, label: "Console" }
+  s0 --> s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7 --> s8
+  s9@{ shape: browser, label: "Browser" }
+  s10@{ shape: person, label: "Person" }
+  s11@{ shape: circle, label: "Start" }
+  s12@{ shape: bang, label: "Bang" }
+  s13@{ shape: cloud, label: "Cloud" }
+  s14@{ shape: diam, label: "Decision" }
+  s15@{ shape: hex, label: "Prepare Conditional" }
+  s16@{ shape: lean-r, label: "Data Input/Output" }
+  s17@{ shape: lean-l, label: "Data Input/Output" }
+  s9 --> s10 --> s11 --> s12 --> s13 --> s14 --> s15 --> s16 --> s17
+  s18@{ shape: trap-b, label: "Priority Action" }
+  s19@{ shape: trap-t, label: "Manual Operation" }
+  s20@{ shape: dbl-circ, label: "Stop" }
+  s21@{ shape: text, label: "Text Block" }
+  s22@{ shape: notch-rect, label: "Card" }
+  s23@{ shape: lin-rect, label: "Lined/Shaded Process" }
+  s24@{ shape: sm-circ, label: "Start" }
+  s25@{ shape: fr-circ, label: "Stop" }
+  s26@{ shape: fork, label: "Fork/Join" }
+  s18 --> s19 --> s20 --> s21 --> s22 --> s23 --> s24 --> s25 --> s26
+  s27@{ shape: hourglass, label: "Collate" }
+  s28@{ shape: brace, label: "Comment" }
+  s29@{ shape: brace-r, label: "Comment Right" }
+  s30@{ shape: braces, label: "Comment with braces on both sides" }
+  s31@{ shape: bolt, label: "Com Link" }
+  s32@{ shape: doc, label: "Document" }
+  s33@{ shape: delay, label: "Delay" }
+  s34@{ shape: h-cyl, label: "Direct Access Storage" }
+  s35@{ shape: lin-cyl, label: "Disk Storage" }
+  s27 --> s28 --> s29 --> s30 --> s31 --> s32 --> s33 --> s34 --> s35
+  s36@{ shape: curv-trap, label: "Display" }
+  s37@{ shape: div-rect, label: "Divided Process" }
+  s38@{ shape: tri, label: "Extract" }
+  s39@{ shape: win-pane, label: "Internal Storage" }
+  s40@{ shape: f-circ, label: "Junction" }
+  s41@{ shape: notch-pent, label: "Loop Limit" }
+  s42@{ shape: flip-tri, label: "Manual File" }
+  s43@{ shape: sl-rect, label: "Manual Input" }
+  s44@{ shape: docs, label: "Multi-Document" }
+  s36 --> s37 --> s38 --> s39 --> s40 --> s41 --> s42 --> s43 --> s44
+  s45@{ shape: st-rect, label: "Multi-Process" }
+  s46@{ shape: bow-rect, label: "Stored Data" }
+  s47@{ shape: cross-circ, label: "Summary" }
+  s48@{ shape: tag-doc, label: "Tagged Document" }
+  s49@{ shape: tag-rect, label: "Tagged Process" }
+  s50@{ shape: flag, label: "Paper Tape" }
+  s51@{ shape: odd, label: "Odd" }
+  s52@{ shape: lin-doc, label: "Lined Document" }
+  s45 --> s46 --> s47 --> s48 --> s49 --> s50 --> s51 --> s52`,
+  },
+  {
+    id: 'flowchart-icon-image',
+    type: 'flowchart',
+    probes: 'nodes drawn from an icon in each form and from an image',
+    src: `flowchart LR
+  a@{ icon: "fa:window", form: "square", label: "Square", pos: "t", h: 60 }
+  b@{ icon: "fa:window", form: "circle", label: "Circle", pos: "b" }
+  c@{ icon: "fa:window", form: "rounded", label: "Rounded" }
+  d@{ icon: "fa:window", label: "Plain" }
+  e@{ img: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjAiIGhlaWdodD0iOTAiPjxyZWN0IHdpZHRoPSIxMjAiIGhlaWdodD0iOTAiIGZpbGw9IiM0ZjQ2ZTUiLz48L3N2Zz4=", label: "Picture", pos: "b", w: 120, h: 90, constraint: "on" }
+  a --> b --> c --> d --> e`,
+  },
+  {
+    id: 'flowchart-elk',
+    type: 'flowchart-elk',
+    probes: 'the older keyword that asks for the ELK layout, drawn with the default one where ELK is not registered',
+    src: `flowchart-elk TD
+  scan[Scan the tail] --> safe{Safe cut?}
+  safe -->|yes| freeze[Freeze the prefix]
+  safe -->|no| wait[Wait for more]
+  freeze --> scan`,
   },
   {
     id: 'flowchart-links',

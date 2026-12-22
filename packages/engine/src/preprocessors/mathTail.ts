@@ -10,6 +10,9 @@ import {
   dedentEnds,
   displayOpenerIsFormula,
   preprocessLaTeX,
+  mayOpenFormula,
+  PROSE_COMMAND_RE,
+  nestingArguments,
   splitByProtectedRegions,
   replaceUnescapedPipes,
   selectMask,
@@ -529,7 +532,7 @@ function scan(body: string, active: string, preceding: string) {
     known = at;
     return active.slice(lineStart, at);
   };
-  const hits = [...body.matchAll(/\\[\s\S]|\$+|\r\n?|\n/g)];
+  const hits = [...body.matchAll(/\\[^\r\n]|\$+|\r\n?|\n/g)];
   for (const hit of hits) {
     const token = hit[0];
     const at = hit.index + offset;
@@ -638,6 +641,7 @@ function analyze(active: string, preceding: string, plugins: Window['enginePlugi
       inner: [],
       closed: [],
       line: undefined,
+      nested: undefined,
       blocked: () => true,
     };
   }
@@ -649,7 +653,30 @@ function analyze(active: string, preceding: string, plugins: Window['enginePlugi
     .map((p) => (p.kind === 'text' ? p.text : p.text.replace(/[^>]/g, ' ')))
     .join('');
   if (!body) return;
-  const result = scan(body, active, preceding);
+  // Math in a text argument never pairs with the dollars around it. But the
+  // argument may stand in prose and hold the formula being typed itself: when
+  // nothing is open around it, or only what reads as a price. Arguments from
+  // `prose` on keep their signs.
+  const offset = active.length - body.length;
+  const args = nestingArguments(body, true);
+  let prose = Infinity;
+  let result = scan(blankArguments(body), active, preceding);
+  const { open } = result;
+  if (!open) {
+    if (args.length && !args.at(-1)!.closed) prose = offset + args.at(-1)!.start;
+  } else if (open.token === '$' && args.some(({ start }) => offset + start > open.at)) {
+    // What stands between a price and a command of prose reads like what
+    // stands between a price and the next dollar ($5; see \textbf{).
+    const command = args.find(({ start }) => offset + start > open.at)!.start;
+    PROSE_COMMAND_RE.lastIndex = command;
+    const price =
+      PROSE_COMMAND_RE.test(body) &&
+      priceBeforeDollar(body.slice(open.at + 1 - offset, command), lineBefore(active, open.at)) === 'release';
+    const bare = scan(blankArguments(body, hiddenArguments(body, open.at - offset)), active, preceding);
+    const stands = bare.open?.at === open.at || bare.closed.some(([at]) => at === open.at);
+    if (price || !stands || !mayOpenFormula(active, open.at)) prose = open.at;
+  }
+  if (prose < Infinity) result = scan(blankArguments(body, hiddenArguments(body, prose - offset)), active, preceding);
   // Matched spans and protected HTML literals were segmented above.
   // A remaining backtick run can still acquire a closer on the next
   // line. Attribute text and comments must never become visible TeX. A
@@ -657,7 +684,6 @@ function analyze(active: string, preceding: string, plugins: Window['enginePlugi
   // backslash (\text{\x60\x60}, {\\\x60{x}}), opens no code span. The last
   // line's formulas are the chosen reading's when there is one; those of
   // the lines before it, and of explicit delimiters, are the scan's.
-  const offset = active.length - body.length;
   const lastLine = Math.max(active.lastIndexOf('\n'), active.lastIndexOf('\r')) + 1;
   const blocked = (at: number, chosen?: readonly (readonly [number, number])[]) => {
     const closed = chosen
@@ -691,7 +717,38 @@ function analyze(active: string, preceding: string, plugins: Window['enginePlugi
     }
     at = end;
   }
-  return { ...result, pending, line: at === active.length ? line : undefined, blocked };
+  const lineStart = active.length - line.length;
+  const hidden = hiddenArguments(line, prose - lineStart);
+  // The signs in the argument being typed, when a formula is open around it.
+  const typed = nestingArguments(line, true).at(-1);
+  const signs = typed && !typed.closed && hidden.at(-1) ? [...line.matchAll(/\\[^]|\$/g)] : [];
+  return {
+    ...result,
+    pending,
+    line: blankArguments(line, hidden),
+    nested: {
+      hidden,
+      signs: signs.filter((m) => m[0] === '$' && m.index > typed!.start).map((m) => lineStart + m.index),
+    },
+    blocked,
+  };
+}
+
+/** For each text or chemistry argument, whether it stands before `prose` and
+ *  the math signs in it pair up among themselves. */
+const hiddenArguments = (text: string, prose = Infinity) =>
+  nestingArguments(text, true).map(({ start, spans }) => start < prose && spans !== undefined);
+
+/** `text` without the math signs of the `hidden` arguments. */
+function blankArguments(text: string, hidden: readonly boolean[] = hiddenArguments(text)) {
+  let out = '';
+  let from = 0;
+  nestingArguments(text, true).forEach(({ start, end }, i) => {
+    if (!hidden[i]) return;
+    out += text.slice(from, start) + text.slice(start, end).replace(/\\[$()]|\$/g, (sign) => ' '.repeat(sign.length));
+    from = end;
+  });
+  return out + text.slice(from);
 }
 
 // Return a coordinate-preserving transform for a small, verifiable set
@@ -850,12 +907,18 @@ function lineDollars(line: string, active: string) {
   return { start, dollars, tail };
 }
 
-function roles(out: string, dollars: readonly Dollar[], tail?: Tail): Reading['roles'] | undefined {
-  // Code spans pass the formal pass unchanged; their dollars are not
-  // delimiters and were blanked in the source line too.
-  const line = out
-    .slice(Math.max(out.lastIndexOf('\n'), out.lastIndexOf('\r')) + 1)
-    .replace(/(\x60+)[^\x60]*?\1/g, ' ');
+function roles(
+  out: string,
+  dollars: readonly Dollar[],
+  hidden: readonly boolean[],
+  tail?: Tail
+): Reading['roles'] | undefined {
+  // Code spans and text arguments keep their dollars to themselves. Those
+  // were blanked in the source line too.
+  const line = blankArguments(
+    out.slice(Math.max(out.lastIndexOf('\n'), out.lastIndexOf('\r')) + 1).replace(/(\x60+)[^\x60]*?\1/g, ' '),
+    hidden
+  );
   const tokens = [...line.matchAll(/\\[\\$]|\$\$|\$/g)].map((m) => m[0]).filter((t) => t !== '\\\\');
   const result: Reading['roles'] = [];
   let open = -1;
@@ -1238,6 +1301,7 @@ function tableColumns(raw: string, at: number, floor: number, inherited: boolean
 function settle(
   active: string,
   masked: string | undefined,
+  nested: { hidden: readonly boolean[]; signs: readonly number[] } | undefined,
   text: string,
   inner: readonly number[],
   normalize: (s: string) => string,
@@ -1276,8 +1340,19 @@ function settle(
     near || (far ??= (near === 0 && tableColumns(raw, floor + start, floor, true, true, quotes)) || 0);
   const table = outer || near !== undefined;
   const read = (escapes: number[]): Reading | undefined => {
-    const out = escapes.length ? normalize(protect(active, escapes)) : text;
-    const r = roles(out, dollars, opened);
+    // An opener held as literal leaves the signs in the text it holds without
+    // a formula around them. They are literal with it.
+    const held =
+      nested?.signs.filter((at) => at > (dollars.at(-1)?.at ?? at) && escapes.includes(dollars.at(-1)!.at)) ?? [];
+    const out = escapes.length
+      ? normalize(
+          protect(
+            active,
+            [...escapes, ...held].sort((x, y) => x - y)
+          )
+        )
+      : text;
+    const r = roles(out, dollars, nested?.hidden ?? [], opened);
     return r && { escapes, out, roles: r };
   };
   // The bars of the row that a reading leaves between its formulas.
@@ -1689,7 +1764,16 @@ export function mathTail(raw: string, window: Window, text: string): MathPreview
   // before it keeps its role while the tail is typed and while half of its
   // closer has arrived.
   if (!open || open.token === '$' || inline) {
-    const settled = settle(active, scan.line, text, scan.inner, normalize, raw, !!start && !!window.tableColumns);
+    const settled = settle(
+      active,
+      scan.line,
+      scan.nested,
+      text,
+      scan.inner,
+      normalize,
+      raw,
+      !!start && !!window.tableColumns
+    );
     const tail = settled?.tail;
     if (settled && (inline ? tail?.at === open!.at : true)) {
       prices = settled.reading.escapes;
@@ -1738,6 +1822,8 @@ export function mathTail(raw: string, window: Window, text: string): MathPreview
   if (!fence) {
     // With incomplete inline delimiters, HTML and references are still
     // governed by Markdown. Do not put stripped contents back into TeX.
+    // Adjacent brackets (A[i][j], [H+][OH-]) look like a reference, and only
+    // the definitions of the document tell: Core checks the parsed nodes.
     // Preserve the corpus's literal, attribute-free TeX spellings of
     // line breaks and bold markers. No scripted or hidden content.
     const syntax = tex.replaceAll(/<br>|<\/?b>/gi, '');
@@ -1746,24 +1832,19 @@ export function mathTail(raw: string, window: Window, text: string): MathPreview
     const closing = /<\/([A-Za-z][\w:-]*)?$/.exec(tex);
     const typing = !!closing && !(/^b?$/i.test(closing[1] ?? '') && /<b>/i.test(tex));
     if (typing || markdownTag.test(syntax) || /<[!?]|(?:https?|ftp):\/\/|\bwww\.|\[\^/.test(syntax)) return guardOnly();
-    // Two labels on one chemical arrow look like a reference link.
-    // Exempt just that junction. Core still checks actual Markdown nodes.
-    if (syntax.includes('][')) {
-      const references = /\\ce\s*\{/.test(syntax) ? syntax.replaceAll(/[<>=-]{2}\[[^[\]]*\]\[/g, '') : syntax;
-      if (references.includes('][')) return guardOnly();
-    }
     // Nor does an amount multiply the emphasis that follows it ($4.99 *only*).
     if (token === '$' && (!hasEvidence(tex, line) || emphasized(outsideGroups(tex), false))) return guardOnly();
-    tex = tex.replace(/(?<!\\)\$(?=\d)/g, '\\$');
+    const args = nestingArguments(tex, true);
+    const prices = new Set(args.flatMap((argument) => argument.prices));
+    const nested = args.flatMap(({ spans }) => spans ?? []);
+    let span = 0;
+    tex = tex.replace(/(?<!\\)\$(?=\d)/g, (dollar, at: number) => {
+      while (span < nested.length && nested[span][1] <= at) span++;
+      return !prices.has(at) && span < nested.length && nested[span][0] <= at ? dollar : '\\$';
+    });
     if (!block && (/\]\(|\*\*|__|(?<![\\{\x60])\x60/.test(tex) || /(?:!\[[^\]\n]*|\]\([^)\n]*)$/.test(line)))
       return guardOnly();
-    if (tex.includes('|')) {
-      tex = tex.includes('\\verb')
-        ? splitByProtectedRegions(tex)
-            .map((part) => (part.kind === 'text' ? replaceUnescapedPipes(part.text) : part.text))
-            .join('')
-        : replaceUnescapedPipes(tex);
-    }
+    tex = replaceUnescapedPipes(tex);
   }
   const marker = uniqueMarker(safe);
   const delimiter = fence ?? '$$';

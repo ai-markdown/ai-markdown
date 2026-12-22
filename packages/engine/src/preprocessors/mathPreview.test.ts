@@ -275,10 +275,8 @@ describe('container boundaries and protected content', () => {
     '$$\nx<y and z>0',
     '$$\nx_i <script>hidden</script>',
     '$$\nx_i <!--hidden-->',
-    '[ref]: /z\n\nx $\\ce{A ->[a][b] B} [ext][ref]',
     'x $x_i <script>hidden</script>',
     'x $x_i https://abc.com',
-    '[ref]: /z\n\nx $x_i [ext][ref]',
     '[^n]: Foot\n\nx $x_i [^n]',
   ])('does not preview across %s', (raw) => {
     expect(frame(raw).tail).toBeUndefined();

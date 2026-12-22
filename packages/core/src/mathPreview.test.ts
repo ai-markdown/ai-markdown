@@ -13,6 +13,7 @@ import {
   EngineRawHtmlDepthError,
   extendSanitizeSchema,
   preprocessAIMDFrame,
+  renderMathPreview,
   sanitizeSchema,
 } from '@ai-markdown/engine';
 import { createMathPreviewSession, createPipelineSession, type PipelineFrameOptions } from './index';
@@ -369,6 +370,47 @@ test.each([
   const stale = { ...tail, source: tail.source + suffix, end: tail.end + suffix.length };
   expect(display.project(options, formal, stale)).toBe(formal.hast);
   expect(display.project(options, formal, stale, tail)).toBe(formal.hast);
+});
+
+// A text command in prose holds a formula of its own, one in a formula does not.
+test.each([
+  ['Save 5$ and \\textbf{Let $z_1', 'z_1'],
+  ['\\emph{so $x^2', 'x^2'],
+  ['Tickets cost $5 each. \\textbf{If $x_i', 'x_i'],
+  ['\\textbf{if $x$} `code` $y = \\text{if $z_i$}', 'y = \\text{if $z_i$}'],
+  ['$y = 1 \\text{ if $x_1', 'y = 1 \\text{ if $x_1'],
+  ['$0 \\text{ when $n$}', '0 \\text{ when $n$}'],
+  ['Now $20 \\textbf{when $x_1', undefined],
+  ['Pay $5; see \\textbf{let \\(x_i', 'x_i'],
+  ['Tickets $5; see \\textbf{let $x_i$}.', undefined],
+])('previews the formula being typed: %s', (raw, tex) => {
+  expect(preprocessAIMDFrame(raw, { streaming: true }).tail?.tex).toBe(tex);
+});
+
+test.each([
+  ['x+\\verb!$x!', 'x+$x'],
+  ['\\text{if $\\text{yes\\textbar{}no}$}', 'if yes|no'],
+  ['\\text{if $\\text{with $y_i$}$}', 'if with yi'],
+  ['\\text{see \\verb!a_b! and $x_i$}', 'see a_b and xi'],
+])('completes %s', (tex, shown) => {
+  let glyphs = '';
+  visit(renderMathPreview(tex, false)!, 'text', ({ value }) => void (glyphs += value));
+  expect(glyphs.replace(/[\s\u200b]/g, '')).toBe(shown.replace(/\s/g, ''));
+});
+
+// Only the definitions of the document tell [i][j] from a reference link.
+test.each([
+  ['[ref]: /z\n\nx $x_i [ext][ref]', false],
+  ['[ref]: /z\n\nx $\\ce{A ->[a][b] B} [ext][ref]', false],
+  ['[ref]: /z\n\nx $A[i][j] = 1', true],
+  ['[j]: /z\n\nx $A[i][j] = 1', false],
+])('previews adjacent brackets unless they resolve to a link: %s', (raw, previewed) => {
+  const { text, tail } = preprocessAIMDFrame(raw, { streaming: true });
+  expect(tail).toBeDefined();
+  const options = { ...config(true), content: text };
+  const formal = createPipelineSession().parse(options);
+  const view = createMathPreviewSession(sanitizeSchema, 'test-').project(options, formal, tail, tail);
+  expect(find(view, 'katex-html')).toHaveLength(previewed ? 1 : 0);
 });
 
 test.each([

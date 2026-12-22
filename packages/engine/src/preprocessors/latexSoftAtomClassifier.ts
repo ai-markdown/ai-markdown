@@ -9,7 +9,7 @@
  * regression that happened to produce approved-looking bytes for an input
  * without the class's shape is still caught.
  */
-import { splitByProtectedRegions, processSlice, selectMask } from './latex';
+import { nestingArguments, processSlice, selectMask, splitByProtectedRegions } from './latex';
 
 export type ChangeClass =
   | 'unchanged'
@@ -20,6 +20,7 @@ export type ChangeClass =
   | 'parity-across-tag'
   | 'bracket-across-tag'
   | 'mhchem-split'
+  | 'nested-math'
   | 'unclosed-tail-across-tag'
   | 'unclassified';
 
@@ -32,6 +33,7 @@ export const CHANGE_CLASSES: readonly ChangeClass[] = [
   'parity-across-tag',
   'bracket-across-tag',
   'mhchem-split',
+  'nested-math',
   'unclosed-tail-across-tag',
   'unclassified',
 ];
@@ -50,7 +52,7 @@ export interface Classification {
   legacy: string;
   soft: string;
   cls: ChangeClass;
-  /** Whether the input has neither a soft tag nor a hard boundary — the
+  /** Whether the input has neither a soft atom nor a hard boundary — the
    *  narrowed invariance class, in which nothing may change. */
   narrowed: boolean;
 }
@@ -62,11 +64,15 @@ export function classify(input: string): Classification {
   const kinds = new Set(splitByProtectedRegions(input).map((s) => s.kind));
   const hasTag = kinds.has('tag');
   const hasHard = kinds.has('code') || kinds.has('literal') || kinds.has('multilineTag');
-  const narrowed = !hasTag && !hasHard;
+  const nested = nestingArguments(input, true).some(({ spans }) => spans?.length);
+  const narrowed = !hasTag && !hasHard && !nested;
   if (legacy === soft) return { input, legacy, soft, cls: 'unchanged', narrowed };
 
   let cls: ChangeClass = 'unclassified';
-  if (!hasTag) {
+  if (nested) {
+    // The legacy arm splits the formula at its nested math.
+    cls = 'nested-math';
+  } else if (!hasTag) {
     // No soft atom in play: the only approved no-tag change is the run
     // line origin after a hard boundary (a mid-line `$$` after code).
     if (hasHard && /`[^`]*`[ \t]*\$\$|<\/(?:code|pre|kbd|samp|math|svg)>[ \t]*\$\$/i.test(input)) {
