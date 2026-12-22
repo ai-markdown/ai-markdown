@@ -21,6 +21,7 @@ overrides:
   fast-uri@>=3.0.0 <3.1.9: '>=3.1.9 <4'
   browserslist@<4.28.7: '>=4.28.7 <5'
   brace-expansion@>=3.0.0 <5.0.12: '>=5.0.12 <6'
+  cli-highlight@2.1.11>parse5: ^6.0.1
   undici@>=8.0.0 <8.12.2: '>=8.12.2 <9'
   devalue@>=5.0.0 <5.9.3: '>=5.9.3 <6'
   sharp@<0.35.5: '>=0.35.5 <0.36'
@@ -6720,9 +6721,6 @@ packages:
   parse5-htmlparser2-tree-adapter@6.0.1:
     resolution: {integrity: sha512-qPuWvbLgvDGilKc5BoicRovlT4MtYT6JfJyBOMDsKoiT+GiuP5qyrPCnR9HcPECIJJmZh5jRndyNThnhhb/vlA==}
 
-  parse5@5.1.1:
-    resolution: {integrity: sha512-ugq4DFI0Ptb+WWjAdOK16+u/nHfiIrcE+sh8kZMaM0WllQKLI9rOUq6c2b7cwPkXdzfQESqvoqK6ug7U/Yyzug==}
-
   parse5@6.0.1:
     resolution: {integrity: sha512-Ofn/CTFzRGTTxwpNEs9PP93gXShHcTq255nzRYSKe8AkVpZY7e1fpmTfOyoIvjP5HG7Z2ZM7VS9PPhQGW2pOpw==}
 
@@ -12201,7 +12199,7 @@ snapshots:
       chalk: 4.1.2
       highlight.js: 10.7.3
       mz: 2.7.0
-      parse5: 5.1.1
+      parse5: 6.0.1
       parse5-htmlparser2-tree-adapter: 6.0.1
       yargs: 16.2.2
 
@@ -14756,8 +14754,6 @@ snapshots:
   parse5-htmlparser2-tree-adapter@6.0.1:
     dependencies:
       parse5: 6.0.1
-
-  parse5@5.1.1: {}
 
   parse5@6.0.1: {}
 
