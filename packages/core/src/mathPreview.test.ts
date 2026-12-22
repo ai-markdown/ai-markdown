@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import type { Element, Root } from 'hast';
 import { visit } from 'unist-util-visit';
+import type { VFile } from 'vfile';
 import { expect, onTestFinished, test, vi } from 'vitest';
 import {
   buildCoreRemarkPlugins,
@@ -46,6 +47,14 @@ function find(tree: Root, cls: string) {
     if (Array.isArray(classes) && classes.includes(cls)) nodes.push(node);
   });
   return nodes;
+}
+
+function textContent(tree: Root | Element) {
+  let value = '';
+  visit(tree, 'text', (node) => {
+    value += node.value;
+  });
+  return value;
 }
 
 // Compare against an independently closed input. Only the final formula's
@@ -187,6 +196,48 @@ test.each(['<a href="/foo">$x_i', '<details>\n$$\nx_i'])('reuses only the failed
   expect(probes).toHaveBeenCalledTimes(1);
   const { options, formal, tail } = frame('after $x_i');
   expect(find(display.project(options, formal, tail, tail), 'katex')).toHaveLength(1);
+});
+
+test.each([
+  { start: '<a href="/foo">\n\n```math\nx_i', literal: 'x_i', close: '\n```\n\n</a>', settled: 0 },
+  { start: '价格 $100 + $x_i$ = <a href="/foo">$a+b', literal: '$a+b', close: '$</a>', settled: 1 },
+])('a cached anchor miss keeps the protected fallback current for $start', ({ start, literal, close, settled }) => {
+  const base = config();
+  const parser = createPipelineSession();
+  const display = createMathPreviewSession(sanitizeSchema, 'test-');
+  // Count marker parses separately from the changing price correction.
+  const inputs: string[] = [];
+  const record = () => (_tree: unknown, file: VFile) => {
+    inputs.push(String(file));
+  };
+  const remarkPlugins = [...(base.remarkPlugins ?? []), record];
+  const frame = (raw: string) => {
+    const { text, tail } = preprocessAIMDFrame(raw, { streaming: true });
+    const options = { ...base, content: text, remarkPlugins };
+    const formal = parser.parse(options);
+    const view = display.project(options, formal, tail, tail);
+    const fresh = createMathPreviewSession(sanitizeSchema, 'test-');
+    expect(view).toEqual(fresh.project({ ...base, content: text }, formal, tail, tail));
+    expect(find(view, 'katex-error')).toHaveLength(0);
+    return { view, tail };
+  };
+  let suffix = '';
+  for (const chunk of ['', '+', '1', '+', '2']) {
+    suffix += chunk;
+    const { view, tail } = frame(start + suffix);
+    if (!tail?.marker) throw new Error(start + suffix);
+    expect(inputs.filter((input) => input.includes(tail.marker))).toEqual([tail.projection]);
+    expect(textContent(view)).toContain(literal + suffix);
+    expect(find(view, 'katex-html')).toHaveLength(settled);
+    if (settled) {
+      expect(tail.guarded).toBeDefined();
+      expect(textContent(view)).toContain('$100');
+      expect(textContent(find(view, 'katex-mathml')[0])).toContain('x_i');
+    }
+  }
+  const closed = start + suffix + close;
+  expect(find(frame(closed).view, 'katex-html')).toHaveLength(settled + 1);
+  expect(find(frame(closed + '\n\nNext $z_i').view, 'katex-html')).toHaveLength(settled + 2);
 });
 
 test('a template miss expires on a dependency change or session reset', () => {
@@ -429,13 +480,6 @@ test('price repair shows only formal footnote references after the first changed
     });
     return found;
   };
-  const text = (tree: Root) => {
-    let value = '';
-    visit(tree, 'text', (node) => {
-      value += node.value;
-    });
-    return value;
-  };
   for (const cross of [false, true]) {
     for (const [raw, kept, exposed, preview] of [
       // The reference after the changed dollars keeps its custom label.
@@ -456,9 +500,9 @@ test('price repair shows only formal footnote references after the first changed
       expect(after, raw).toHaveLength(kept);
       for (const [i, node] of after.entries()) expect(node).toBe(before[i]);
       if (!cross) for (const node of after) expect(node.properties.ariaLabel).toBe('Local-1');
-      expect(text(view).split('[^n]').length - 1, raw).toBe(exposed);
+      expect(textContent(view).split('[^n]').length - 1, raw).toBe(exposed);
       expect(find(view, 'katex-html'), raw).toHaveLength(preview);
-      expect(text(view)).toContain('$5');
+      expect(textContent(view)).toContain('$5');
       const ids = new Set<string>();
       const hrefs: string[] = [];
       visit(view, 'element', (node) => {
