@@ -35,6 +35,7 @@ const CORPUS_DIR = new URL('../../../../corpus/documents/', import.meta.url);
 const CORPUS_FILES = [
   'code-unclosed-fence.md',
   'code.md',
+  'markdown-html-plaintext.md',
   'markdown.md',
   'math-seam-unclosed-tail.md',
   'math.md',
@@ -101,7 +102,7 @@ describe('soft atoms — differential gate against the legacy arm', () => {
     reached('unclosed-tail-across-tag');
   });
 
-  test('corpus documents: every change is an approved class and nothing narrowed moves', () => {
+  test('corpus documents: every change is an approved class and nothing narrowed moves', { timeout: 30_000 }, () => {
     const t = tally(corpus);
     expect(t.total).toBe(corpus.length);
     expect(t.unclassified, describeUnclassified(t.unclassified)).toHaveLength(0);

@@ -1,3 +1,4 @@
+import katex from 'katex';
 import { describe, expect, test } from 'vitest';
 import {
   GENERATED_IDENTIFIER_COUNT,
@@ -10,13 +11,14 @@ import {
   DISPLAY_ONLY,
   MATH_AUTHORED,
   MATH_SEAM_CASES,
+  CHEMISTRY_CASES,
+  CHEMISTRY_SYNTAX,
   COLLECTED_MATH_CASES,
 } from '../../../../corpus/src/math/index';
 import { preprocessAIMDFrame } from './index';
 import { createIncrementalLatexPreprocessor } from './latex';
 import { probe, renderer } from './mathPreviewProbe';
 
-// The generated corpus includes pure spacing and invisible commands.
 // Compare visible output to the actual closed result; an empty annotation
 // or a shell counts as neither progress nor a glyph.
 const inline = [
@@ -28,7 +30,8 @@ const inline = [
   ...MATH_ENVIRONMENTS,
 ];
 const all = [...inline, ...DISPLAY_ONLY];
-const individual = all.flatMap((t) => t.split(' \\quad '));
+// The characters stand in runs. The gate of the corpus counts them.
+const individual = all.filter((t) => !LITERAL_CHARS.includes(t)).flatMap((t) => t.split(' \\quad '));
 const render = renderer();
 const frame = (raw: string) => preprocessAIMDFrame(raw, { streaming: true });
 
@@ -37,35 +40,49 @@ function checkFragment(tex: string, open: string, close: string) {
   const expected = render(preprocessAIMDFrame(raw + close).text);
   expect(expected.count, raw).toBe(1);
   expect(expected.displays, raw).toBe(Number(open.endsWith('\n')));
+  expect(expected.text, raw).not.toBe('');
   const tail = frame(raw).tail;
   const actual = probe(tail);
   expect(actual.text, raw).toBe(expected.text);
-  if (expected.text) {
-    expect(actual.count, raw).toBe(1);
-    expect(actual.displays, raw).toBe(expected.displays);
-    expect(tail?.start, raw).toBe(0);
-    expect(tail?.end, raw).toBe(raw.length);
-  }
+  expect(actual.count, raw).toBe(1);
+  expect(actual.displays, raw).toBe(expected.displays);
+  expect(tail?.start, raw).toBe(0);
+  expect(tail?.end, raw).toBe(raw.length);
   expect(frame(raw + close).tail, raw).toBeUndefined();
-  return Number(!!expected.text);
 }
 
 describe('generated math corpus', () => {
+  test('math nested in the text argument of every command that has one', () => {
+    const html = (tex: string) => {
+      try {
+        return katex.renderToString(tex, { displayMode: true, output: 'html', strict: false });
+      } catch {
+        return '';
+      }
+    };
+    const commands = new Set(['\\ce', ...(all.join(' ').match(/\\[a-zA-Z]+/g) ?? [])]);
+    const found: string[] = [];
+    for (const command of commands)
+      // The arguments before the text: none, colors, a length.
+      for (const lead of ['', '{red}', '{red}{red}', '{1em}']) {
+        const tex = `${command}${lead}{a $x_1$ b}`;
+        if (!/mathnormal">x/.test(html(tex))) continue;
+        found.push(command);
+        checkFragment(tex, '$$\n', '\n$$');
+        if (command !== '\\tag') checkFragment(tex, '$', '$');
+      }
+    expect(found).toEqual(expect.arrayContaining(['\\text', '\\fbox', '\\fcolorbox', '\\raisebox', '\\tag', '\\ce']));
+  });
   test('all applicable groups before and after closure', { timeout: 60000 }, () => {
-    expect(inline).toHaveLength(132);
-    expect(all).toHaveLength(143);
-    let visible = 0;
     for (const tex of inline) {
-      visible += checkFragment(tex, '$', '$');
-      visible += checkFragment(tex, '\\(', '\\)');
+      checkFragment(tex, '$', '$');
+      checkFragment(tex, '\\(', '\\)');
     }
     for (const tex of all) {
-      visible += checkFragment(tex, '$$\n', '\n$$');
-      visible += checkFragment(tex, '\\[\n', '\n\\]');
-      visible += checkFragment(tex, '\x60\x60\x60math\n', '\n\x60\x60\x60');
+      checkFragment(tex, '$$\n', '\n$$');
+      checkFragment(tex, '\\[\n', '\n\\]');
+      checkFragment(tex, '\x60\x60\x60math\n', '\n\x60\x60\x60');
     }
-    // One spacing-only group in five wrappers.
-    expect(visible).toBe(688);
   });
   test.each(['$', '\\(', '$$\n', '\\[\n', '\x60\x60\x60math\n'])(
     'committed glyphs survive every open prefix of generated groups after %s',
@@ -76,6 +93,8 @@ describe('generated math corpus', () => {
       for (const tex of groups) {
         let visible = false;
         for (let i = 1; i <= tex.length; i++) {
+          // No decoder hands over half a character.
+          if (/[\ud800-\udbff]/.test(tex[i - 1])) continue;
           const raw = open + tex.slice(0, i);
           const current = probe(frame(raw).tail);
           // Labels, individual glyphs and grouping may change as commands
@@ -85,39 +104,35 @@ describe('generated math corpus', () => {
         }
         if (visible) started++;
       }
-      expect(started).toBe(groups.length - 1);
+      expect(started).toBe(groups.length);
     }
   );
 
   test('all identifiers are also exercised individually', { timeout: 60000 }, () => {
     expect(individual).toHaveLength(GENERATED_IDENTIFIER_COUNT);
-    expect(GENERATED_IDENTIFIER_COUNT).toBe(1139);
-    let visible = 0;
+    individual.push(...LITERAL_CHARS);
     for (const tex of individual) {
-      visible += checkFragment(tex, '$$\n', '\n$$');
+      checkFragment(tex, '$$\n', '\n$$');
       // A single literal enclosed in braces could still be a shell
       // interpolation. Supply mathematical context before it.
-      if (!DISPLAY_ONLY.includes(tex)) visible += checkFragment('x+' + tex, '$', '$');
+      if (!DISPLAY_ONLY.includes(tex)) checkFragment('x+' + tex, '$', '$');
     }
-    expect(visible).toBeGreaterThan(2100);
   });
 });
 
-test('all authored and preprocessor seam cases have an explicit outcome', () => {
-  const expected = [0, 1, 0, 0, 2, 0, 0, 2, 1, 2, 2, 0, 0, 0, 0, 0, 0, 2, 7, 1, 1, 1, 1, 1, 1, 1, 1, 1, 10];
-  const cases = [...MATH_SEAM_CASES, ...MATH_AUTHORED];
-  expect(cases.length).toBe(expected.length);
-  for (const [i, { src, id }] of cases.entries()) {
-    const result = render(frame(src).text);
-    expect(result.count, id).toBe(expected[i]);
-    if (expected[i]) expect(result.text, id).not.toBe('');
+test.each([...MATH_SEAM_CASES, ...MATH_AUTHORED, ...CHEMISTRY_CASES, ...CHEMISTRY_SYNTAX])(
+  '$id typesets its $formulas formulas',
+  ({ src, id, formulas }) => {
+    const result = render(preprocessAIMDFrame(src).text);
+    expect(result.count).toBe(formulas);
+    if (formulas) expect(result.text).not.toBe('');
     if (id === 'seam-mhchem') {
       expect(result.classes).toContain('msupsub');
       expect(result.classes).toContain('mfrac');
       expect(result.text).toContain('mol');
     }
   }
-});
+);
 
 test('all six collected categories including every prefix of text and raw negatives', { timeout: 30000 }, () => {
   const multiple: Record<string, number> = {

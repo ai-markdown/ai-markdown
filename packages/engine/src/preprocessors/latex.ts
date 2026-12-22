@@ -89,7 +89,147 @@ const HTML_TAG_NAMES =
 
 // KaTeX accepts both \verb and \verb*. In the unstarred form a letter
 // would continue the control word instead of opening the verbatim text.
-const VERB_RE = /\\verb(?:\*([^\r\n]).*?\1|([^*a-zA-Z\r\n]).*?\2)/y;
+export const VERB_RE = /\\verb(?:\*([^\r\n]).*?\1|([^*a-zA-Z\r\n]).*?\2)/y;
+
+/** Commands whose last argument KaTeX reads in text mode or as chemistry,
+ *  where a `$…$` is math nested in the formula. So is `\(…\)` in text. Group 1
+ *  marks chemistry, which has no `\(` and holds no prices. */
+const NESTING_COMMAND = String.raw`\\(?:(ce|pu)|text(?:rm|sf|tt|normal|bf|md|it|up)?|emph|[hf]box|[lrc]lap|angl|underbar|tag\*?|(?:(?:color|raise)box|fcolorbox[ \t]*\{[^{}\r\n$]*\})[ \t]*\{[^{}\r\n$]*\})[ \t]*\{`;
+const NESTING_COMMAND_RE = new RegExp(NESTING_COMMAND, 'y');
+const AMOUNT = String.raw`\$\d+(?:,\d{3})*(?:\.\d+)?[KMBkmb]?(?![a-zA-Z\d])`;
+const AMOUNT_RE = new RegExp(AMOUNT, 'y');
+
+/**
+ * After an amount, whether the next sign, between `before` and `after`, opens
+ * something of its own: a second price (`$5元和$10元`), or a formula, which has
+ * no operand before its sign and something to start with after it (`$5 and $x$`,
+ * but `$2 + 3 $` and `$50\%$`).
+ */
+function opensAnother(before: string, after: string): boolean {
+  if (/^\d/.test(after)) return true;
+  return /^(?:[\w\\([{|+-]|\p{Script=Greek})/u.test(after) && !/[\p{L}\p{N})\]}!']$|[\\^_].$/u.test(before);
+}
+
+/** The argument of a text or chemistry command. */
+interface NestingArgument {
+  start: number;
+  /** Past its closing brace, or where its line or the text ends. */
+  end: number;
+  closed: boolean;
+  /** How far its closing brace was looked for. */
+  reach: number;
+  /** The outermost `$…$` and `\(…\)` in it, and the signs of the prices beside
+   *  them. `undefined` when the signs do not pair up inside, which leaves them
+   *  to the ordinary rules. */
+  spans: (readonly [start: number, end: number])[] | undefined;
+  /** The signs of prices (`\text{costs $5 and $10}`), at any depth. */
+  prices: number[];
+}
+
+/** Arguments nested deeper than this are read as plain groups. */
+const NESTING_DEPTH_CAP = 32;
+
+/** The argument of the nesting command at `at`, or `undefined` when there is
+ *  none. One that ends with the text is still being typed when `typing`, and
+ *  so may its last span be. */
+function nestingArgumentAt(
+  text: string,
+  at: number,
+  typing: boolean,
+  oneLine: boolean,
+  level = 0
+): NestingArgument | undefined {
+  NESTING_COMMAND_RE.lastIndex = at;
+  const command = level < NESTING_DEPTH_CAP && NESTING_COMMAND_RE.exec(text);
+  if (!command) return;
+  const spans: (readonly [number, number])[] = [];
+  const prices: number[] = [];
+  let paired = true;
+  let open = -1;
+  let closer = '';
+  let price = false;
+  const settlePrice = () => {
+    if (!price) return;
+    spans.push([open, open + 1]);
+    prices.push(open);
+    open = -1;
+    price = false;
+  };
+  const start = (at: number, by: string) => {
+    settlePrice();
+    open = at;
+    closer = by;
+    AMOUNT_RE.lastIndex = at;
+    price = by === '$' && !command[1] && AMOUNT_RE.test(text);
+  };
+  const finish = (end: number) => {
+    spans.push([open, end]);
+    open = -1;
+    price = false;
+  };
+  let depth = 1;
+  let i = NESTING_COMMAND_RE.lastIndex;
+  for (; i < text.length && depth; i++) {
+    const c = text[i];
+    if ((c === '\n' || c === '\r') && (oneLine || isBlankLineAt(text, i))) break;
+    if (c === '\\') {
+      const next = text[i + 1];
+      if (next === '\n' || next === '\r') continue;
+      const inner = nestingArgumentAt(text, i, typing, oneLine, level + 1);
+      if (inner) {
+        paired &&= !!inner.spans;
+        if (inner.spans?.length) settlePrice();
+        if (open < 0) for (const span of inner.spans ?? []) spans.push(span);
+        for (const sign of inner.prices) prices.push(sign);
+        i = inner.end - 1;
+        continue;
+      }
+      if (next === '(' && (open < 0 || price) && !command[1]) start(i, ')');
+      else if (next === ')' && open >= 0 && closer === ')') finish(i + 2);
+      i++;
+    } else if (c === '{') depth++;
+    else if (c === '}') depth--;
+    else if (c === '`') paired = false;
+    else if (c === '$') {
+      if (text[i + 1] === '$') {
+        paired = false;
+        i++;
+      } else if (open < 0 || (price && opensAnother(text.slice(open, i), text.slice(i + 1, i + 2)))) start(i, '$');
+      else if (closer === '$') finish(i + 1);
+    }
+  }
+  const end = Math.min(i, text.length);
+  if (depth && !(typing && end === text.length)) paired = false;
+  // Until a second sign arrives, a plain amount is a price.
+  settlePrice();
+  if (open >= 0) {
+    if (!depth) paired = false;
+    spans.push([open, end]);
+  }
+  return { start: at, end, closed: !depth, reach: end, spans: paired ? spans : undefined, prices };
+}
+
+/** The outermost arguments of the nesting commands in `text`. */
+export function nestingArguments(text: string, typing: boolean): NestingArgument[] {
+  const found: NestingArgument[] = [];
+  const token = /\\[^]/g;
+  // An argument can span the lines of its paragraph. Once one does not close
+  // there, it and those after it in the paragraph are read line by line.
+  let reach = 0;
+  for (let m; (m = token.exec(text));) {
+    let argument = nestingArgumentAt(text, m.index, typing, m.index < reach);
+    if (!argument) continue;
+    if (!argument.closed && m.index >= reach) {
+      reach = argument.end;
+      argument = { ...nestingArgumentAt(text, m.index, typing, true)!, reach };
+    }
+    found.push(argument);
+    token.lastIndex = argument.end;
+  }
+  return found;
+}
+
+const FORMULA_CLOSER: Readonly<Record<string, string>> = { $: '$', '\\(': '\\)' };
 
 /**
  * One CommonMark attribute (spec 6.6, "open tag"): whitespace, a name, and
@@ -1590,16 +1730,51 @@ export function convertLatexDelimiters(
   return out + text.slice(last);
 }
 
+/** Ranges of `formula` that KaTeX reads as text, the arguments of the text
+ *  commands less the math nested in them, and the ones it shows verbatim.
+ *  `closed` says that every group and nested formula ends. */
+function textRanges(formula: string) {
+  const ranges: { start: number; end: number; verbatim?: true }[] = [];
+  const token = new RegExp(String.raw`${VERB_RE.source}|${NESTING_COMMAND}|\\[^]|%[^\r\n]*|[{}$]`, 'g');
+  /** What closes each open group, and whether it holds text. */
+  const stack = [{ close: '', text: false }];
+  let from = 0;
+  for (let m; (m = token.exec(formula));) {
+    const [found, starred, plain, chemistry] = m;
+    const { close, text } = stack.at(-1)!;
+    const verbatim = starred ?? plain;
+    if (found === close) stack.pop();
+    else if (!verbatim && found.length > 2 && found[0] === '\\') stack.push({ close: '}', text: !chemistry });
+    else if (found === '{') stack.push({ close: '}', text });
+    else if (text && FORMULA_CLOSER[found]) stack.push({ close: FORMULA_CLOSER[found], text: false });
+    const now = !verbatim && stack.at(-1)!.text;
+    if (text && !now) ranges.push({ start: from, end: m.index });
+    if (verbatim) ranges.push({ start: m.index, end: token.lastIndex, verbatim: true });
+    if (verbatim || (!text && now)) from = token.lastIndex;
+  }
+  if (stack.at(-1)!.text) ranges.push({ start: from, end: formula.length });
+  return { ranges, closed: stack.length === 1 };
+}
+
 /**
- * Helper function: replace unescaped pipes with \vert in LaTeX math fragments
+ * Replace unescaped pipes in a formula, which would part table cells.
+ * `\vert` exists in math only and `\textbar` in text only. The `{}` ends the
+ * control sequence before the next token. The `|` of a column specifier
+ * (`\begin{array}{c|c}`) and of `\verb` stays.
  * @from https://github.com/lobehub/lobe-ui/blob/master/src/hooks/useMarkdown/latex.ts
  */
-export const replaceUnescapedPipes = (formula: string): string =>
-  // Use \vert{} so the control sequence terminates before the next token.
-  // Preserve `|` inside \begin{array}{...} / \begin{tabular}{...} column specifiers.
-  formula.replaceAll(ARRAY_COL_SPEC_OR_PIPE_REGEX, (match, colSpec: string | undefined) =>
-    colSpec !== undefined ? match : '\\vert{}'
-  );
+export const replaceUnescapedPipes = (formula: string): string => {
+  if (!formula.includes('|')) return formula;
+  const { ranges } = textRanges(formula);
+  let next = 0;
+  return formula.replaceAll(ARRAY_COL_SPEC_OR_PIPE_REGEX, (match, colSpec: string | undefined, at: number) => {
+    if (colSpec !== undefined) return match;
+    while (next < ranges.length && ranges[next].end <= at) next++;
+    if (next === ranges.length || at < ranges[next].start) return '\\vert{}';
+    return ranges[next].verbatim ? match : '\\textbar{}';
+  });
+};
+
 /**
  * Is the line ending at `pos` (`\n`, `\r`, or the `\r` of a CRLF) followed by
  * a blank line — optional spaces/tabs and then another line ending? The end
@@ -1683,39 +1858,42 @@ function escapeLatexPipes(text: string, runStartsAtLineStart: boolean, blocks: r
 
 /** The lazy-pair pass over `text[from, to)` — the gap between two flow
  *  blocks: inline `$…$` pairs and mid-line `$$…$$` pairs. */
-function escapeLatexPairs(text: string, from: number, to: number, runStartsAtLineStart: boolean): string {
-  if (from >= to) return '';
-  let out = '';
-  let last = from;
+function* latexPairs(text: string, from: number, to: number, runStartsAtLineStart: boolean) {
+  if (from >= to) return;
   LATEX_BLOCK_REGEX.lastIndex = from;
   let m: RegExpExecArray | null;
   while ((m = LATEX_BLOCK_REGEX.exec(text)) !== null && m.index < to) {
-    const match = m[0];
-    const display = m[1];
-    const inline = m[2];
-    if (m.index + match.length > to) {
+    const width = m[1] === undefined ? 1 : 2;
+    const end = m.index + m[0].length;
+    if (end > to) {
       // A stray opener can pair across a blank line with the next flow
       // fence. Resume inside that match so intervening math still gets
       // its pipes escaped, just as it does before the fence arrives.
-      LATEX_BLOCK_REGEX.lastIndex = m.index + (display === undefined ? 1 : 2);
+      LATEX_BLOCK_REGEX.lastIndex = m.index + width;
       continue;
     }
-    if (display !== undefined) {
-      const bodyStart = m.index + 2;
-      const bodyEnd = m.index + match.length - 2;
-      if (flowIndent(text, m.index, runStartsAtLineStart) === -1 && hasBlankLineBetween(text, bodyStart, bodyEnd)) {
-        // Mid-line opener across a blank line: literal here, and the
-        // closer may be the real opener of the next pair.
-        LATEX_BLOCK_REGEX.lastIndex = bodyStart;
-        continue;
-      }
-      out += text.slice(last, m.index) + `$$${replaceUnescapedPipes(display)}$$`;
-    } else if (inline !== undefined) {
-      out += text.slice(last, m.index) + `$${replaceUnescapedPipes(inline)}$`;
-    } else {
-      out += text.slice(last, m.index) + match;
+    if (
+      width === 2 &&
+      flowIndent(text, m.index, runStartsAtLineStart) === -1 &&
+      hasBlankLineBetween(text, m.index + 2, end - 2)
+    ) {
+      // Mid-line opener across a blank line: literal here, and the
+      // closer may be the real opener of the next pair.
+      LATEX_BLOCK_REGEX.lastIndex = m.index + 2;
+      continue;
     }
-    last = m.index + match.length;
+    yield { start: m.index, end, width };
+    LATEX_BLOCK_REGEX.lastIndex = end;
+  }
+}
+
+function escapeLatexPairs(text: string, from: number, to: number, runStartsAtLineStart: boolean): string {
+  let out = '';
+  let last = from;
+  for (const { start, end, width } of latexPairs(text, from, to, runStartsAtLineStart)) {
+    const body = replaceUnescapedPipes(text.slice(start + width, end - width));
+    out += text.slice(last, start + width) + body + text.slice(end - width, end);
+    last = end;
   }
   return out + text.slice(last, to);
 }
@@ -2369,6 +2547,21 @@ function truncateUnclosedLatexBlock(
   return text.substring(0, unclosed.start).trimEnd();
 }
 
+/** A closed `\text{…}` with the underscores of its text escaped. Where a math
+ *  sign in it has no partner, all of it is text. */
+function escapeUnderscores(command: string): string {
+  if (!command.includes('_')) return command;
+  const { ranges, closed } = textRanges(command);
+  let out = '';
+  let from = 0;
+  for (const { start, end, verbatim } of closed ? ranges : [{ start: 0, end: command.length, verbatim: false }]) {
+    if (verbatim) continue;
+    out += command.slice(from, start) + command.slice(start, end).replaceAll(/(?<!\\)_/g, '\\_');
+    from = end;
+  }
+  return out + command.slice(from);
+}
+
 /**
  * Escape unescaped underscores within `\text{...}` commands in LaTeX expressions.
  * For example, `\text{node_domain}` becomes `\text{node\_domain}`, but
@@ -2378,7 +2571,9 @@ function truncateUnclosedLatexBlock(
  * are matched via a depth counter that respects `\{` / `\}` escapes and
  * the escape for `\\` itself, so the entire body (depth ≥ 0) is scanned
  * before we escape its underscores.  An unclosed `\text{` body (missing
- * closing brace, e.g. during streaming) is left untouched.
+ * closing brace, e.g. during streaming) is left untouched. Math nested in the
+ * body (`\text{if $x_i$}`, `\text{if \(x_i\)}`) keeps its subscripts, and
+ * `\verb` its text.
  *
  * @param text Input string that may contain LaTeX expressions
  * @returns String with unescaped underscores escaped within `\text{...}` commands
@@ -2419,9 +2614,7 @@ export function escapeTextUnderscores(text: string): string {
       return out;
     }
 
-    const body = text.substring(bodyStart, j);
-    const escapedBody = body.replaceAll(/(?<!\\)_/g, '\\_');
-    out += `\\text{${escapedBody}}`;
+    out += escapeUnderscores(text.substring(start, j + 1));
     i = j + 1; // past closing `}`
   }
   return out;
@@ -2678,7 +2871,17 @@ interface RunTransform {
   /** A tail-sensitive transform engaged (today's `quiescent === false`). */
   tailSensitive: boolean;
   truncatedAtSeamStart: boolean;
+  /** An open display was cut off the end. */
+  truncated: boolean;
 }
+
+type TransformContext = [
+  probe: boolean,
+  runStartsAtLineStart: boolean,
+  seamEligible: boolean,
+  preceding: readonly string[],
+  tableContext?: () => TableState,
+];
 
 /**
  * The eight steps, applied to one analysed text. `probe` adds the
@@ -2691,11 +2894,7 @@ interface RunTransform {
  */
 function transformRun(
   input: string,
-  probe: boolean,
-  runStartsAtLineStart: boolean,
-  seamEligible: boolean,
-  preceding: readonly string[],
-  tableContext?: () => TableState
+  ...[probe, runStartsAtLineStart, seamEligible, preceding, tableContext]: TransformContext
 ): RunTransform {
   let text = input;
   let tailSensitive = false;
@@ -2756,8 +2955,181 @@ function transformRun(
       }
     }
   }
-  text = truncateUnclosedLatexBlock(text, runStartsAtLineStart, preceding, unclosedDouble);
-  return { out: text, tailSensitive, truncatedAtSeamStart };
+  const out = truncateUnclosedLatexBlock(text, runStartsAtLineStart, preceding, unclosedDouble);
+  return { out, tailSensitive, truncatedAtSeamStart, truncated: out !== text };
+}
+
+// ─── Math nested in text arguments ──────────────────────────────────────────
+
+/** `run` with the spans of `args` masked too, as atoms of their own. `owners`
+ *  names the argument of each atom, or -1. */
+function maskNested(run: EmittedRun, args: readonly NestingArgument[], mask: string) {
+  const atoms: string[] = [];
+  const owners: number[] = [];
+  let text = '';
+  let from = 0;
+  let k = 0;
+  const copy = (to: number) => {
+    const part = run.text.slice(from, to);
+    for (let i = part.indexOf(mask); i !== -1; i = part.indexOf(mask, i + 1)) {
+      atoms.push(run.atoms[k++]);
+      owners.push(-1);
+    }
+    text += part;
+    from = to;
+  };
+  args.forEach(({ spans, prices }, owner) => {
+    let p = 0;
+    for (const [start, end] of spans ?? []) {
+      copy(start);
+      // The math still sits in the same table row and may hold text of its own.
+      let span = '';
+      let last = start;
+      for (; p < prices.length && prices[p] < end; p++) {
+        span += run.text.slice(last, prices[p]) + '\\';
+        last = prices[p];
+      }
+      const atom = escapeTextUnderscores(replaceUnescapedPipes(span + run.text.slice(last, end)));
+      atoms.push(atom.replaceAll(mask, () => run.atoms[k++]));
+      owners.push(owner);
+      text += mask;
+      from = end;
+    }
+  });
+  copy(run.text.length);
+  return { text, atoms, owners };
+}
+
+/** The formulas of a transformed run, in order. */
+function formulaRanges(text: string, blocks: readonly FlowBlockEnd[], runStartsAtLineStart: boolean) {
+  const ranges: (readonly [start: number, end: number])[] = [];
+  let from = 0;
+  for (const block of [...blocks, undefined]) {
+    for (const { start, end } of latexPairs(text, from, block?.start ?? text.length, runStartsAtLineStart))
+      ranges.push([start, end]);
+    if (!block) break;
+    ranges.push([block.start, block.end]);
+    from = block.end;
+  }
+  return ranges;
+}
+
+/** Where the first `\(` of the last line or `\[` of the last paragraph stands
+ *  that is still open. Closed ones are dollars by now. */
+function openBracket(text: string) {
+  const line = Math.max(text.lastIndexOf('\n'), text.lastIndexOf('\r')) + 1;
+  let paragraph = 0;
+  for (const { index } of text.matchAll(/\r\n?|\n/g)) if (isBlankLineAt(text, index)) paragraph = index;
+  for (const { 0: token, index } of text.slice(paragraph).matchAll(/!\\\[|\\[^]/g)) {
+    const at = paragraph + index;
+    if (token === '\\[' || (token === '\\(' && at >= line)) return at;
+  }
+  return text.length;
+}
+
+/** `\text` is math's own. The commands that set a font stand in prose too. */
+const PROSE_COMMAND = String.raw`\\(?:text(?:rm|sf|tt|normal|bf|md|it|up)|emph)`;
+export const PROSE_COMMAND_RE = new RegExp(PROSE_COMMAND, 'y');
+const PROSE_PRICE_RE = new RegExp(String.raw`${AMOUNT}[ \t]*${PROSE_COMMAND}`, 'y');
+const FORMULA_AMOUNT_RE = new RegExp(String.raw`${AMOUNT}[ \t]*(?!${PROSE_COMMAND})\\[a-zA-Z]`, 'y');
+
+/** Whether a single `$` with no closer yet, at `at`, may open a formula. The
+ *  sign that follows an amount and ends its cell (`5 $|`) does not. */
+export function mayOpenFormula(text: string, at: number): boolean {
+  PROSE_PRICE_RE.lastIndex = at;
+  return (
+    /\S/.test(text[at + 1] ?? '') &&
+    !(/^(?:\||\\vert\{\})/.test(text.slice(at + 1, at + 8)) && /\d[ \t]?$/.test(text.slice(Math.max(0, at - 2), at))) &&
+    !PROSE_PRICE_RE.test(text)
+  );
+}
+
+/** Where the formula being typed at the end of `text` starts, if one is. */
+function openFormula(text: string, open: UnclosedDelimiter | null, last: readonly [number, number] | undefined) {
+  if (open?.kind === 'single' && mayOpenFormula(text, open.start) && !hasLineEnding(text.slice(open.start)))
+    return open.start;
+  if (open?.kind === 'inline' && !hasBlankLineBetween(text, open.start, text.length)) return open.start;
+  if (last) {
+    // Until its closer arrives, an opener pairs with a price before it
+    // (`$5; use $\text{if`).
+    const [start, end] = last;
+    AMOUNT_RE.lastIndex = start + 1;
+    if (
+      AMOUNT_RE.test(text) &&
+      /^[^\r\n]+$/.test(text.slice(end)) &&
+      opensAnother(text.slice(start, end - 2), text.slice(end, end + 1))
+    )
+      return end - 2;
+  }
+  return openBracket(text);
+}
+
+/** Where a formula that opens on an amount (`$0 \text{ when`) starts in the last
+ *  line of the input. Until its closer arrives, the chain reads a price. */
+function openAmount(input: string) {
+  for (let at = input.length - 1; at >= 0 && input[at] !== '\n' && input[at] !== '\r'; at--) {
+    if (input[at] !== '$' || isEscapedByBackslashRun(input, at)) continue;
+    FORMULA_AMOUNT_RE.lastIndex = at;
+    return FORMULA_AMOUNT_RE.test(input) ? at : input.length;
+  }
+  return input.length;
+}
+
+/**
+ * {@link transformRun} for a run whose formulas may hold text with formulas of
+ * its own (`$\text{if $x$}$`, `$\ce{$n$ H2O}$`). Those dollars must not pair
+ * with the outer ones, but the same command in prose (`\textbf{Let $x$ be}`)
+ * holds an ordinary formula. Only the chain can tell which is which, so it
+ * runs with all of them masked, and once more without the masks that ended up
+ * outside a formula. `typing` says that the run ends where the input does.
+ */
+function transformNesting(
+  run: EmittedRun,
+  mask: string,
+  typing: boolean,
+  ...[probe, atLineStart, seamEligible, preceding, tableContext]: TransformContext
+): RunTransform & { atoms: readonly string[] } {
+  const found = nestingArguments(run.text, typing);
+  // What arrives next can still belong to an argument that is open.
+  const open = found.some(({ closed, reach }) => !closed && reach === run.text.length);
+  const chain = (text: string) => {
+    const result = transformRun(text, probe, atLineStart, seamEligible, preceding, tableContext);
+    return { ...result, tailSensitive: result.tailSensitive || open };
+  };
+  const args = found.filter(({ spans }) => spans?.length);
+  if (!args.length) return { ...chain(run.text), atoms: run.atoms };
+  const all = maskNested(run, args, mask);
+  const first = chain(all.text);
+  // Masks keep their order. One missing from the output was cut off with
+  // the display it stands in.
+  const released = new Set<number>();
+  const blocks: FlowBlockEnd[] = [];
+  const unclosed = findUnclosedDelimiter(first.out, 'both', atLineStart, preceding, blocks);
+  const ranges = formulaRanges(first.out, blocks, atLineStart);
+  let pending = first.out.length;
+  let amount = all.text.length;
+  if (typing && !first.truncated) {
+    pending = openFormula(first.out, unclosed, ranges.at(-1));
+    amount = openAmount(all.text);
+  }
+  let source = all.text.indexOf(mask);
+  let r = 0;
+  let k = 0;
+  for (
+    let at = first.out.indexOf(mask);
+    at !== -1 && at < pending && source < amount;
+    at = first.out.indexOf(mask, at + 1)
+  ) {
+    while (r < ranges.length && ranges[r][1] <= at) r++;
+    if (r === ranges.length || at < ranges[r][0]) released.add(all.owners[k]);
+    k++;
+    source = all.text.indexOf(mask, source + 1);
+  }
+  const kept = args.filter((_, owner) => !released.has(owner));
+  if (kept.length === args.length) return { ...first, atoms: all.atoms };
+  const rest = maskNested(run, kept, mask);
+  const second = chain(rest.text);
+  return { ...second, tailSensitive: first.tailSensitive || second.tailSensitive, atoms: rest.atoms };
 }
 
 // ─── Legacy arm: every protected segment a hard boundary ────────────────────
@@ -3083,8 +3455,8 @@ function emitRun(nodes: readonly RunNode[], mask: string, deferred?: string[]): 
       deferred?.push(node.open);
       const inner = emitRun(node.children, mask, deferred);
       if (inner === null) return null;
-      const transformed = transformRun(inner.text, false, false, false, []);
-      const restored = restore(transformed.out, inner.atoms, mask);
+      const transformed = transformNesting(inner, mask, false, false, false, false, []);
+      const restored = restore(transformed.out, transformed.atoms, mask);
       if (restored === null) return null;
       deferred?.push(node.close);
       atoms.push(deferred ? mask + restored + mask : node.open + restored + node.close);
@@ -3126,7 +3498,14 @@ function processSliceDefault(
   // Runs arrive in order, so only the last row's width needs caching.
   let rowEnd = -1;
   let width = { cells: 0, optional: 0 };
+  // The chain may read a run twice, and every reading must see the same row.
+  let rows = new Map<string, ReturnType<typeof readOutside>>();
   function outside(first: boolean, last: boolean) {
+    const key = `${first} ${last}`;
+    if (!rows.has(key)) rows.set(key, readOutside(first, last));
+    return rows.get(key);
+  }
+  function readOutside(first: boolean, last: boolean) {
     const left = first && runStart > 0;
     const right = last && offset < slice.length;
     if (!left && !right) return;
@@ -3164,6 +3543,7 @@ function processSliceDefault(
       continue;
     }
     runStart = offset;
+    rows = new Map();
     const runSegments: Segment[] = [];
     while (i < segments.length && !isHardBoundary(segments[i].kind)) {
       runSegments.push(segments[i]);
@@ -3187,15 +3567,17 @@ function processSliceDefault(
       reportRestoreViolation();
       return { ...processSliceLegacy(slice, probe, precedingText, segments), degradedReason: 'restore-invariant' };
     }
-    const r = transformRun(
-      emitted.text,
+    const r = transformNesting(
+      emitted,
+      mask,
+      offset === slice.length,
       probe,
       runStartsAtLineStart,
       seamEligible,
       [precedingText, slice.slice(0, runStart)],
       tableContext
     );
-    let restored = restore(r.out, emitted.atoms, mask);
+    let restored = restore(r.out, r.atoms, mask);
     if (deferred && restored !== null) restored = restore(restored, deferred, mask, tableContext);
     if (restored === null) {
       reportRestoreViolation();

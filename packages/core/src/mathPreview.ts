@@ -114,7 +114,7 @@ function crossesBoundary(
       case 'tableCell':
         // A TeX pipe may temporarily split a GFM cell. The normalized
         // expression must own it, and each fragment is checked below.
-        if (start !== undefined && start > at && !tail.tex.includes('\\vert{}')) return true;
+        if (start !== undefined && start > at && !/\\(?:vert|textbar)\{\}/.test(tail.tex)) return true;
         break;
       case 'paragraph':
       case 'blockquote':
