@@ -20,7 +20,7 @@
  * EVERY `lang` IS CHECKED against the installed highlight.js. A fence tagged
  * with a language the highlighter does not know renders as plain text, and a
  * corpus that claims to cover Solidity while silently getting plaintext is
- * measuring nothing — see `CODE_UNKNOWN_LANGS`, where that case is covered on
+ * measuring nothing — see `CODE_UNKNOWN`, where that case is covered on
  * purpose instead of by accident.
  */
 
@@ -485,7 +485,7 @@ SELECT d.id,
 </html>`,
   },
   {
-    id: 'lang-css',
+    id: 'lang-scss',
     lang: 'scss',
     probes: 'nesting, at-rules and custom properties',
     src: `@use 'sass:color';
@@ -505,6 +505,245 @@ $accent: #4f46e5;
 
   code { color: color.adjust($accent, $lightness: -10%); }
 }`,
+  },
+  {
+    id: 'lang-javascript',
+    lang: 'javascript',
+    probes: 'regex literals, tagged templates and private fields',
+    src: String.raw`const FENCE = /^ {0,3}(${'`'}{3,}|~{3,})[ \t]*(\S*)/gm;
+
+export class Scanner {
+  #offset = 0;
+  static async *lines(stream) {
+    for await (const chunk of stream) yield* chunk.split(/\r?\n/);
+  }
+  next(text) {
+    FENCE.lastIndex = this.#offset;
+    return FENCE.exec(text)?.[2] ?? null;
+  }
+}`,
+  },
+  {
+    id: 'lang-jsx',
+    lang: 'jsx',
+    probes: 'markup inside plain JavaScript, with expressions, fragments and spread props',
+    src: String.raw`export default function List({ items, onPick, ...rest }) {
+  if (!items?.length) return <p>Nothing here yet.</p>;
+  return (
+    <>
+      <ul {...rest}>
+        {items.map(({ id, label }) => (
+          <li key={id} onClick={() => onPick(id)}>{label.trim()}</li>
+        ))}
+      </ul>
+    </>
+  );
+}`,
+  },
+  {
+    id: 'lang-css',
+    lang: 'css',
+    probes: 'plain CSS: selectors, custom properties, functions and at-rules without nesting',
+    src: String.raw`:root {
+  --gap: clamp(0.5rem, 2vw, 1.25rem);
+}
+
+.answer > p + p::first-line {
+  margin-block-start: var(--gap);
+  color: #1f2937;
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 40rem) {
+  .answer:not([data-idle]) { transition: opacity 120ms ease-out; }
+}`,
+  },
+  {
+    id: 'lang-less',
+    lang: 'less',
+    probes: 'mixins, guards and variables that start with the at-rule character',
+    src: String.raw`@accent: #4f46e5;
+
+.button(@color; @pad: 0.5rem) when (iscolor(@color)) {
+  padding: @pad (@pad * 2);
+  background: darken(@color, 10%);
+  &:hover { background: lighten(@color, 5%); }
+}
+
+.primary { .button(@accent); }`,
+  },
+  {
+    id: 'lang-vue',
+    lang: 'vue',
+    probes: 'a single-file component — three grammars in one fence',
+    src: String.raw`<script setup lang="ts">
+import { computed, ref } from 'vue';
+
+const props = defineProps<{ items: string[] }>();
+const query = ref('');
+const shown = computed(() => props.items.filter((x) => x.includes(query.value)));
+</script>
+
+<template>
+  <input v-model="query" :placeholder="${'`'}Search ${'$'}{items.length} items${'`'}" />
+  <li v-for="item in shown" :key="item" @click="$emit('pick', item)">{{ item }}</li>
+</template>
+
+<style scoped>
+li { cursor: pointer; }
+</style>`,
+  },
+  {
+    id: 'lang-svelte',
+    lang: 'svelte',
+    probes: 'a component with block tags that are neither HTML nor JavaScript',
+    src: String.raw`<script>
+  let { items = [] } = $props();
+  let open = $state(false);
+</script>
+
+<button onclick={() => (open = !open)}>{open ? 'Hide' : 'Show'}</button>
+
+{#if open}
+  {#each items as item (item.id)}
+    <p class="row">{item.label}</p>
+  {/each}
+{/if}
+
+<style>
+  .row { margin: 0; }
+</style>`,
+  },
+  {
+    id: 'lang-objective-c',
+    lang: 'objective-c',
+    probes: 'message sends, literals with an at sign and a language name that contains a hyphen',
+    src: String.raw`#import <Foundation/Foundation.h>
+
+@interface Chunk : NSObject
+@property (nonatomic, copy) NSString *text;
+- (instancetype)initWithText:(NSString *)text;
+@end
+
+@implementation Chunk
+- (instancetype)initWithText:(NSString *)text {
+  if ((self = [super init])) { _text = [text copy]; }
+  return self;
+}
+@end
+
+NSDictionary *info = @{ @"count": @3, @"ok": @YES };
+NSLog(@"%@", info[@"count"]);`,
+  },
+  {
+    id: 'lang-groovy',
+    lang: 'groovy',
+    probes: 'a build script: closures, string interpolation and calls without parentheses',
+    src: String.raw`plugins {
+  id 'java'
+}
+
+def version = '1.4.0'
+
+dependencies {
+  implementation "org.example:core:${'$'}version"
+  testImplementation 'org.spockframework:spock-core:2.3-groovy-4.0'
+}
+
+tasks.register('sizes') {
+  doLast {
+    fileTree('build/libs').each { file -> println "${'$'}{file.name}: ${'$'}{file.length()} bytes" }
+  }
+}`,
+  },
+  {
+    id: 'lang-dart',
+    lang: 'dart',
+    probes: 'null safety, cascades and widgets nested as constructor calls',
+    src: String.raw`class Counter extends StatefulWidget {
+  const Counter({super.key, this.initial = 0});
+  final int initial;
+
+  @override
+  State<Counter> createState() => _CounterState();
+}
+
+class _CounterState extends State<Counter> {
+  late int _value = widget.initial;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+        onPressed: () => setState(() => _value++),
+        child: Text('Tapped ${'$'}_value times'),
+      );
+}`,
+  },
+  {
+    id: 'lang-vb',
+    lang: 'vb',
+    probes: 'keywords in place of braces, case-insensitive, comments after an apostrophe',
+    src: String.raw`Imports System.Collections.Generic
+
+Public Class Scanner
+    Private ReadOnly _lines As New List(Of String)
+
+    ' Returns the number of lines kept.
+    Public Function Add(ByVal text As String) As Integer
+        For Each line In text.Split(vbLf)
+            If Not String.IsNullOrWhiteSpace(line) Then _lines.Add(line)
+        Next
+        Return _lines.Count
+    End Function
+End Class`,
+  },
+  {
+    id: 'lang-matlab',
+    lang: 'matlab',
+    probes: 'matrices, element-wise operators and an apostrophe that is a transpose or a string',
+    src: String.raw`function [slope, r2] = fitline(x, y)
+  % Least squares through the origin-shifted data.
+  A = [x(:), ones(numel(x), 1)];
+  coef = A \ y(:);
+  slope = coef(1);
+  residual = y(:) - A * coef;
+  r2 = 1 - (residual' * residual) / sum((y(:) - mean(y)).^2);
+  fprintf('slope %.3f, R^2 %.3f\n', slope, r2);
+end`,
+  },
+  {
+    id: 'lang-asm',
+    lang: 'asm',
+    probes: 'labels, registers, directives and comments after a semicolon',
+    src: String.raw`section .data
+    msg db "Hello", 10
+    len equ $ - msg
+
+section .text
+    global _start
+
+_start:
+    mov rax, 1          ; write
+    mov rdi, 1
+    lea rsi, [rel msg]
+    mov rdx, len
+    syscall
+    mov eax, 60         ; exit
+    xor edi, edi
+    syscall`,
+  },
+  {
+    id: 'lang-applescript',
+    lang: 'applescript',
+    probes: 'prose-like statements with keywords of several words',
+    src: String.raw`tell application "Finder"
+  set theFiles to every file of desktop whose name extension is "md"
+  repeat with theFile in theFiles
+    set theName to name of theFile
+    if theName starts with "draft" then
+      move theFile to folder "Drafts" of home
+    end if
+  end repeat
+end tell
+display dialog "Moved " & (count of theFiles) & " files" buttons {"OK"}`,
   },
   {
     id: 'lang-diff',
@@ -755,13 +994,41 @@ print(f"边界 → {推进('甲\\n乙\\n丙', 4)}")`,
  *
  * A fence tagged with an unknown language renders as plain text, and that is
  * a real path with real behaviour: no `<span>` tokens, a different DOM shape,
- * a different cost. It is worth measuring, and it is worth doing deliberately
- * rather than discovering that a language you thought was covered has been
- * silently falling through. Verified unregistered at the time of writing;
- * the gate re-checks, so promoting one to `CODE_LANGUAGES` is a decision
- * someone makes, not something that happens.
+ * a different cost. It is worth measuring deliberately rather than
+ * discovering that a language you thought was covered has been silently
+ * falling through. The gate re-checks that they are still unknown, so
+ * promoting one to `CODE_LANGUAGES` is a decision someone makes, not
+ * something that happens.
  */
-export const CODE_UNKNOWN_LANGS: readonly string[] = ['solidity', 'zig', 'asm'];
+export const CODE_UNKNOWN: readonly CodeCase[] = [
+  {
+    id: 'unknown-solidity',
+    lang: 'solidity',
+    probes: 'a common language with no grammar in highlight.js',
+    src: String.raw`// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+contract Vault {
+    mapping(address => uint256) public balances;
+
+    function deposit() external payable {
+        balances[msg.sender] += msg.value;
+    }
+}`,
+  },
+  {
+    id: 'unknown-zig',
+    lang: 'zig',
+    probes: 'a language the detector names and highlight.js cannot highlight',
+    src: String.raw`const std = @import("std");
+
+pub fn main() !void {
+    var total: usize = 0;
+    for ([_]u8{ 1, 2, 3 }) |n| total += n;
+    std.debug.print("{d}\n", .{total});
+}`,
+  },
+];
 
 /**
  * Inline code, which the old corpus contained none of.

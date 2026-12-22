@@ -1,42 +1,24 @@
 /**
- * The markdown surface itself — the layer the old corpus had none of.
+ * The Markdown surface itself: GFM, inline and block constructs, links, and
+ * CJK text. Raw HTML, combinations and nesting have files of their own.
  *
- * The engine enables fourteen remark/rehype plugins, and the previous corpus
- * exercised zero of them. It was five generated shapes drawn from a nineteen-
- * word English vocabulary: no tables, no footnotes, no definition lists, no
- * raw HTML, no emoji, no CJK. Three of those plugins exist SPECIFICALLY for
- * CJK behaviour, and the corpus was pure ASCII, so the work this library does
- * that its competitors do not was the work least covered.
- *
- * The plugin list this file is written against, read from the engine rather
- * than from memory:
- *
- *   remark-gfm                            tables, strikethrough, task lists,
- *                                         autolinks, footnotes
- *   remark-math                           covered in ../math
- *   remark-breaks                         a single newline is a hard break
- *   remark-cjk-friendly                   emphasis at CJK boundaries
- *   remark-cjk-friendly-gfm-strikethrough the same for ~~
- *   remark-pangu                          spacing between CJK and Latin
- *   remark-definition-list                definition lists
- *   remark-emoji                          :shortcode:
- *   retext-smartypants                    quotes, dashes, ellipses
- *   remark-remove-comments                HTML comments
- *   remark-squeeze-paragraphs             empty paragraphs
- *   rehype-raw (forked)                   raw HTML
- *   rehype-unwrap-images                  an image alone in a paragraph
- *   remark-mark-highlight                 ==mark==
+ * COVERAGE IS DERIVED. `scripts/markdown-coverage.mjs` reads the parser's
+ * tokens and the plugins the engine installs, and the gate requires a case
+ * here for each token and one that changes when a plugin is taken out. So no
+ * list of either is kept in this comment.
  *
  * WHY NEGATIVE CASES ARE HALF THE FILE. Every one of these plugins rewrites
- * text, and a rewriter is only as good as what it declines to touch. The math
- * layer found this the hard way — six of its eighteen seam fixtures exist to
- * pin things that must NOT change. The same applies here: `:` inside a URL is
+ * text, and a rewriter is only as good as what it declines to touch: the math
+ * layer has seam fixtures that pin what must NOT change for the same reason.
+ * Here `:` inside a URL is
  * not an emoji shortcode, `--` inside code is not an em dash, `~~` in a file
  * path is not strikethrough, and an apostrophe in a variable name is not a
  * curly quote.
  */
 
+import { MARKDOWN_HTML } from './html.ts';
 import { MARKDOWN_MIXED } from './mixed.ts';
+import { MARKDOWN_NESTING } from './nesting.ts';
 
 export interface MarkdownCase {
   readonly id: string;
@@ -257,6 +239,14 @@ Awkward URLs: [parens](https://example.test/a_(b)_c),
 [query](https://example.test/s?q=a%20b&n=1#frag).`,
   },
   {
+    id: 'link-autolinks',
+    probes: 'addresses between angle brackets, a bare www address, and a destination held in angle brackets',
+    src: `<https://example.test/a?b=c>, <mailto:corpus@example.test>, <corpus@example.test> and
+www.example.test/docs, against <not a link> and a [bracketed destination][spaced].
+
+[spaced]: <https://example.test/a path with spaces>`,
+  },
+  {
     id: 'image-unwrapped',
     probes: 'an image alone in a paragraph — rehype-unwrap-images removes the wrapper',
     src: `![A random photograph](${img(320, 240)})`,
@@ -434,8 +424,11 @@ After.`,
   },
   {
     id: 'block-squeeze',
-    probes: 'the empty paragraphs remark-squeeze-paragraphs removes',
+    probes:
+      'a paragraph of nothing but an encoded space, which remark-squeeze-paragraphs removes, and other empty blocks',
     src: `First paragraph.
+
+&#32;
 
 <!-- a comment between paragraphs -->
 
@@ -444,76 +437,6 @@ Second paragraph.
 <div></div>
 
 Third paragraph.`,
-  },
-];
-
-// ── raw HTML ──────────────────────────────────────────────────────────────
-
-export const MARKDOWN_HTML: readonly MarkdownCase[] = [
-  {
-    id: 'html-inline',
-    probes: 'inline HTML mixed into prose — the rehype-raw path',
-    src: `Text with <strong>bold</strong>, <em>italic</em>, <code>code</code>,
-<kbd>Ctrl</kbd>+<kbd>C</kbd>, <sub>sub</sub> and <sup>sup</sup>, plus a
-<span style="color: rebeccapurple">styled span</span> and an
-<abbr title="Total Blocking Time">TBT</abbr>.`,
-  },
-  {
-    id: 'html-block',
-    probes: 'block-level HTML containing markdown, which rehype-raw has to reconcile',
-    src: `<details>
-<summary>What the gate checks</summary>
-
-Every claim the corpus makes, against the tool that would render it:
-
-- mermaid parses
-- math renders
-- documents do not swallow their tails
-
-</details>
-
-<figure>
-  <img src="${img(400, 300)}" alt="A photograph">
-  <figcaption>An image inside a figure element.</figcaption>
-</figure>`,
-  },
-  {
-    id: 'html-table',
-    probes: 'an HTML table, which takes a different path from a GFM one',
-    src: `<table>
-  <thead>
-    <tr><th>Family</th><th>Updates</th><th align="right">1.15 MB</th></tr>
-  </thead>
-  <tbody>
-    <tr><td>cold</td><td>1</td><td align="right">5009 ms</td></tr>
-    <tr><td>steps</td><td>100</td><td align="right">2285 ms</td></tr>
-    <tr><td>scale</td><td>50283</td><td align="right">did not finish</td></tr>
-  </tbody>
-</table>`,
-  },
-  {
-    id: 'html-comments',
-    probes: 'HTML comments, which remark-remove-comments strips',
-    src: `<!-- a leading comment -->
-Visible text.
-<!-- a comment
-     spanning
-     several lines -->
-More visible text. <!-- a trailing inline comment -->`,
-  },
-  {
-    id: 'html-sanitize-hazards',
-    probes:
-      'what rehype-sanitize must strip — present so the corpus states the expected outcome rather than avoiding the subject',
-    src: `<script>window.__corpus = 'must not run';</script>
-
-<img src="x" onerror="window.__corpus = 'must not run'">
-
-<a href="javascript:void(0)">a javascript: href</a>
-
-<iframe src="https://example.test"></iframe>
-
-<style>body { display: none; }</style>`,
   },
 ];
 
@@ -537,14 +460,31 @@ export const MARKDOWN_CJK: readonly MarkdownCase[] = [
 
 英文中的 **bold** 需要空格，中文里的**加粗**不需要。
 
-带标点的边界：「**引号内加粗**」、（**括号内**）、**句末加粗**。`,
+带标点的边界：「**引号内加粗**」、（**括号内**）、**句末加粗**。
+
+标点在标记里面：**「重点」**是这个词，*（补充）*接着正文，**注意：**后面没有空格。`,
   },
   {
     id: 'cjk-strikethrough-boundary',
     probes: 'the same boundary problem for ~~, which needs its own plugin',
     src: `原来的结论是~~超线性~~，实际是~~渲染成本~~更新次数。
 
-混排：the ~~old~~ 新的语料，以及~~中文删除线~~后面紧跟文字。`,
+混排：the ~~old~~ 新的语料，以及~~中文删除线~~后面紧跟文字。
+
+标点在标记里面：~~「旧名称」~~已经改掉。`,
+  },
+  {
+    id: 'cjk-quotes',
+    probes: 'straight quotes beside CJK text, which open and close by pairing because no space tells which is which',
+    src: `他说"没问题"就走了，文档里写着'单引号'和"外层'内层'外层"。
+
+混排："English 引号"与 it's、the '90s 并存；代码 \`"不变"\` 不动。`,
+  },
+  {
+    id: 'cjk-autolinks',
+    probes: 'a bare URL ends at the first fullwidth mark instead of taking the sentence with it',
+    src: `见 https://example.test/docs，然后看https://example.test/a、https://example.test/b。
+联系 corpus@example.test（工作日），或访问 www.example.test；不要点「https://example.test/c」。`,
   },
   {
     id: 'cjk-pangu-spacing',
@@ -604,7 +544,7 @@ Emoji as text: 🎉 👩‍💻 🇯🇵 — including a ZWJ sequence and a flag
 
 // ── the whole surface, in one list ────────────────────────────────────────
 
-export { MARKDOWN_MIXED };
+export { MARKDOWN_HTML, MARKDOWN_MIXED, MARKDOWN_NESTING };
 
 export const MARKDOWN_CASES: readonly MarkdownCase[] = [
   ...MARKDOWN_GFM,
@@ -614,4 +554,5 @@ export const MARKDOWN_CASES: readonly MarkdownCase[] = [
   ...MARKDOWN_HTML,
   ...MARKDOWN_CJK,
   ...MARKDOWN_MIXED,
+  ...MARKDOWN_NESTING,
 ];

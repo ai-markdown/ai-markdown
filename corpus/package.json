@@ -11,12 +11,14 @@
     "emit": "node --experimental-strip-types --no-warnings scripts/emit.mjs"
   },
   "devDependencies": {
+    "@ai-markdown/code-language-detector": "workspace:*",
     "@ai-markdown/engine": "workspace:*",
     "highlight.js": "^11.12.0",
     "jsdom": "^30.1.3",
     "katex": "0.18.2",
     "mermaid": "^12.4.1",
-    "rehype-sanitize": "^6.0.0",
+    "micromark": "^4.0.2",
+    "micromark-util-symbol": "^2.0.1",
     "remark-math": "^6.0.0",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",

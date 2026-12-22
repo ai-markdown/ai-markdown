@@ -506,7 +506,7 @@ THREE grammars in one file — the highlighter switches into CSS and JS sub-mode
 </html>
 ```
 
-### lang-css
+### lang-scss
 
 Nesting, at-rules and custom properties.
 
@@ -528,6 +528,271 @@ $accent: #4f46e5;
 
   code { color: color.adjust($accent, $lightness: -10%); }
 }
+```
+
+### lang-javascript
+
+Regex literals, tagged templates and private fields.
+
+```javascript
+const FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*(\S*)/gm;
+
+export class Scanner {
+  #offset = 0;
+  static async *lines(stream) {
+    for await (const chunk of stream) yield* chunk.split(/\r?\n/);
+  }
+  next(text) {
+    FENCE.lastIndex = this.#offset;
+    return FENCE.exec(text)?.[2] ?? null;
+  }
+}
+```
+
+### lang-jsx
+
+Markup inside plain JavaScript, with expressions, fragments and spread props.
+
+```jsx
+export default function List({ items, onPick, ...rest }) {
+  if (!items?.length) return <p>Nothing here yet.</p>;
+  return (
+    <>
+      <ul {...rest}>
+        {items.map(({ id, label }) => (
+          <li key={id} onClick={() => onPick(id)}>{label.trim()}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+```
+
+### lang-css
+
+Plain CSS: selectors, custom properties, functions and at-rules without nesting.
+
+```css
+:root {
+  --gap: clamp(0.5rem, 2vw, 1.25rem);
+}
+
+.answer > p + p::first-line {
+  margin-block-start: var(--gap);
+  color: #1f2937;
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 40rem) {
+  .answer:not([data-idle]) { transition: opacity 120ms ease-out; }
+}
+```
+
+### lang-less
+
+Mixins, guards and variables that start with the at-rule character.
+
+```less
+@accent: #4f46e5;
+
+.button(@color; @pad: 0.5rem) when (iscolor(@color)) {
+  padding: @pad (@pad * 2);
+  background: darken(@color, 10%);
+  &:hover { background: lighten(@color, 5%); }
+}
+
+.primary { .button(@accent); }
+```
+
+### lang-vue
+
+A single-file component — three grammars in one fence.
+
+```vue
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+
+const props = defineProps<{ items: string[] }>();
+const query = ref('');
+const shown = computed(() => props.items.filter((x) => x.includes(query.value)));
+</script>
+
+<template>
+  <input v-model="query" :placeholder="`Search ${items.length} items`" />
+  <li v-for="item in shown" :key="item" @click="$emit('pick', item)">{{ item }}</li>
+</template>
+
+<style scoped>
+li { cursor: pointer; }
+</style>
+```
+
+### lang-svelte
+
+A component with block tags that are neither HTML nor JavaScript.
+
+```svelte
+<script>
+  let { items = [] } = $props();
+  let open = $state(false);
+</script>
+
+<button onclick={() => (open = !open)}>{open ? 'Hide' : 'Show'}</button>
+
+{#if open}
+  {#each items as item (item.id)}
+    <p class="row">{item.label}</p>
+  {/each}
+{/if}
+
+<style>
+  .row { margin: 0; }
+</style>
+```
+
+### lang-objective-c
+
+Message sends, literals with an at sign and a language name that contains a hyphen.
+
+```objective-c
+#import <Foundation/Foundation.h>
+
+@interface Chunk : NSObject
+@property (nonatomic, copy) NSString *text;
+- (instancetype)initWithText:(NSString *)text;
+@end
+
+@implementation Chunk
+- (instancetype)initWithText:(NSString *)text {
+  if ((self = [super init])) { _text = [text copy]; }
+  return self;
+}
+@end
+
+NSDictionary *info = @{ @"count": @3, @"ok": @YES };
+NSLog(@"%@", info[@"count"]);
+```
+
+### lang-groovy
+
+A build script: closures, string interpolation and calls without parentheses.
+
+```groovy
+plugins {
+  id 'java'
+}
+
+def version = '1.4.0'
+
+dependencies {
+  implementation "org.example:core:$version"
+  testImplementation 'org.spockframework:spock-core:2.3-groovy-4.0'
+}
+
+tasks.register('sizes') {
+  doLast {
+    fileTree('build/libs').each { file -> println "${file.name}: ${file.length()} bytes" }
+  }
+}
+```
+
+### lang-dart
+
+Null safety, cascades and widgets nested as constructor calls.
+
+```dart
+class Counter extends StatefulWidget {
+  const Counter({super.key, this.initial = 0});
+  final int initial;
+
+  @override
+  State<Counter> createState() => _CounterState();
+}
+
+class _CounterState extends State<Counter> {
+  late int _value = widget.initial;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+        onPressed: () => setState(() => _value++),
+        child: Text('Tapped $_value times'),
+      );
+}
+```
+
+### lang-vb
+
+Keywords in place of braces, case-insensitive, comments after an apostrophe.
+
+```vb
+Imports System.Collections.Generic
+
+Public Class Scanner
+    Private ReadOnly _lines As New List(Of String)
+
+    ' Returns the number of lines kept.
+    Public Function Add(ByVal text As String) As Integer
+        For Each line In text.Split(vbLf)
+            If Not String.IsNullOrWhiteSpace(line) Then _lines.Add(line)
+        Next
+        Return _lines.Count
+    End Function
+End Class
+```
+
+### lang-matlab
+
+Matrices, element-wise operators and an apostrophe that is a transpose or a string.
+
+```matlab
+function [slope, r2] = fitline(x, y)
+  % Least squares through the origin-shifted data.
+  A = [x(:), ones(numel(x), 1)];
+  coef = A \ y(:);
+  slope = coef(1);
+  residual = y(:) - A * coef;
+  r2 = 1 - (residual' * residual) / sum((y(:) - mean(y)).^2);
+  fprintf('slope %.3f, R^2 %.3f\n', slope, r2);
+end
+```
+
+### lang-asm
+
+Labels, registers, directives and comments after a semicolon.
+
+```asm
+section .data
+    msg db "Hello", 10
+    len equ $ - msg
+
+section .text
+    global _start
+
+_start:
+    mov rax, 1          ; write
+    mov rdi, 1
+    lea rsi, [rel msg]
+    mov rdx, len
+    syscall
+    mov eax, 60         ; exit
+    xor edi, edi
+    syscall
+```
+
+### lang-applescript
+
+Prose-like statements with keywords of several words.
+
+```applescript
+tell application "Finder"
+  set theFiles to every file of desktop whose name extension is "md"
+  repeat with theFile in theFiles
+    set theName to name of theFile
+    if theName starts with "draft" then
+      move theFile to folder "Drafts" of home
+    end if
+  end repeat
+end tell
+display dialog "Moved " & (count of theFiles) & " files" buttons {"OK"}
 ```
 
 ### lang-diff
@@ -725,6 +990,40 @@ reference_taint = true
 [soak]
 legs = fuzz,dir,scanner,census,oracle
 census_stride = 1
+```
+
+
+## Languages the highlighter does not know
+
+### unknown-solidity
+
+A common language with no grammar in highlight.js.
+
+```solidity
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+contract Vault {
+    mapping(address => uint256) public balances;
+
+    function deposit() external payable {
+        balances[msg.sender] += msg.value;
+    }
+}
+```
+
+### unknown-zig
+
+A language the detector names and highlight.js cannot highlight.
+
+```zig
+const std = @import("std");
+
+pub fn main() !void {
+    var total: usize = 0;
+    for ([_]u8{ 1, 2, 3 }) |n| total += n;
+    std.debug.print("{d}\n", .{total});
+}
 ```
 
 

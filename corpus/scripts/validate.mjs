@@ -3,8 +3,13 @@
  * The corpus gate. Every claim this package makes about coverage is checked
  * here against the tool that would actually render it.
  *
- * Four checks, and each exists because the alternative is a corpus that
- * looks comprehensive and is not:
+ * The corpus aims at full coverage, and every denominator is read from the
+ * code that defines it — a parser's token list, a schema, a registry, a state
+ * machine — never written here by hand. What cannot be covered is listed by
+ * name with its reason, and such a list fails too once it is wrong.
+ *
+ * Each check exists because the alternative is a corpus that looks
+ * comprehensive and is not:
  *
  *  1. MERMAID PARSES. Every case goes through the installed `mermaid.parse`.
  *     Several registered types are beta and their grammar moves
@@ -15,6 +20,10 @@
  *     `throwOnError`. The generator already filtered on this, so a failure
  *     here means the checked-in file and the installed KaTeX have diverged —
  *     which is exactly what a dependency bump does.
+ *
+ *     The chemistry grammar, the Markdown surface, the sanitizer and the
+ *     languages of the detector are measured the same way; see
+ *     `mhchem-coverage.mjs` and `markdown-coverage.mjs`.
  *
  *  3. THE GENERATED FILE IS IN SYNC. Re-derives the math corpus and compares
  *     byte-for-byte with what is checked in. A stale generated file is the
@@ -28,8 +37,9 @@
  *     is the gate that stops them drifting from the cases they were emitted
  *     from.
  *
- * WHO CONSUMES THIS PACKAGE: nobody, programmatically, and that is a finding
- * rather than an omission. The five candidates were checked on 2026-09-03 and
+ * WHO CONSUMES THIS PACKAGE: the engine's and core's math tests import the
+ * cases. The other corpora do not, and that is a finding rather than an
+ * omission. The five candidates were checked on 2026-09-03 and
  * each has a constraint that points the other way — `pinnedCorpus` is
  * deliberately frozen so boundary numbers stay comparable across revisions;
  * `engine/src/fixtures/scenarios.ts` is part of the engine's PUBLIC api and
@@ -46,7 +56,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -58,6 +68,24 @@ let failed = 0;
 const fail = (msg) => {
   failed += 1;
   process.stdout.write(`[corpus] FAIL ${msg}\n`);
+};
+
+/** One line per derived denominator. `stale` holds exceptions that no longer apply. */
+function reportCoverage(what, { total, missing, stale = [] }) {
+  if (missing.length) fail(`${what}: ${missing.length} of ${total} uncovered: ${missing.join(', ')}`);
+  if (stale.length) fail(`${what}: listed as impossible but no longer so, or gone: ${stale.join(', ')}`);
+  if (!missing.length && !stale.length) process.stdout.write(`[corpus] ${what}: ${total}/${total}\n`);
+}
+
+/** KaTeX warns about each unusual glyph; none of the checks reads that. */
+const quietly = (run) => {
+  const { warn } = console;
+  console.warn = () => {};
+  try {
+    return run();
+  } finally {
+    console.warn = warn;
+  }
 };
 
 // ── 1. mermaid ────────────────────────────────────────────────────────────
@@ -120,12 +148,11 @@ process.stdout.write(
  */
 const registered = mermaid.getRegisteredDiagramsMetadata().map((d) => d.id);
 
-/** Registered ids a document does not write as a type of its own. Each must
+/** Registered ids that are no diagram an author would ask for. Each must
  *  still be registered, so a stale entry here fails instead of hiding. */
 const NOT_A_DOCUMENT_TYPE = {
-  error: 'the error diagram mermaid draws for a failed parse',
+  error: 'draws the error picture, for a failed parse or for the word itself',
   '---': 'matches a bare frontmatter block, which names no diagram',
-  'flowchart-elk': 'the pre-`layout: elk` keyword; flowchart covers its renderer',
 };
 for (const id of Object.keys(NOT_A_DOCUMENT_TYPE)) {
   if (!registered.includes(id)) fail(`mermaid: '${id}' is no longer registered — drop it from NOT_A_DOCUMENT_TYPE`);
@@ -135,6 +162,31 @@ const detected = new Set(detectedAs.values());
 const uncovered = registered.filter((id) => !(id in NOT_A_DOCUMENT_TYPE) && !detected.has(id));
 if (uncovered.length > 0) fail(`mermaid: ${uncovered.length} registered type(s) uncovered: ${uncovered.join(', ')}`);
 else process.stdout.write(`[corpus] mermaid: ${detected.size}/${detected.size} registered types covered\n`);
+
+/**
+ * Shapes a flowchart node can name. The list has no public accessor, so it is
+ * read from the bundled definitions; finding none fails.
+ */
+{
+  const dist = join(dirname(require.resolve('mermaid/package.json')), 'dist/chunks/mermaid.core');
+  const shapes = readdirSync(dist)
+    .filter((name) => name.endsWith('.mjs'))
+    .flatMap((name) => [
+      ...readFileSync(join(dist, name), 'utf8').matchAll(
+        /semanticName: "[^"]+",\s*name: "[^"]+",\s*shortName: "([^"]+)"/g
+      ),
+    ])
+    .map((m) => m[1]);
+  const flowcharts = MERMAID_CASES.filter((c) => c.type === 'flowchart').map((c) => c.src);
+  const used = new Set(
+    flowcharts.flatMap((src) => [...src.replace(/^\s*%%.*$/gm, '').matchAll(/\bshape: ([\w-]+)/g)].map((m) => m[1]))
+  );
+  if (shapes.length === 0) fail('mermaid: no shape definitions found — the bundle no longer has the form read here');
+  reportCoverage('mermaid: named node shapes', {
+    total: shapes.length,
+    missing: shapes.filter((shape) => !used.has(shape)),
+  });
+}
 
 /**
  * The INVERSE of the coverage check, and it exists because the coverage check
@@ -244,48 +296,99 @@ process.stdout.write(
     `${math.GENERATED_IDENTIFIER_COUNT} identifiers covered\n`
 );
 
-// ── 2b. the authored formulas render ──────────────────────────────────────
+{
+  const { excluded, internals, untrusted } = JSON.parse(readFileSync(join(ROOT, 'src/math/excluded.json'), 'utf8'));
+  // Private names stay out: `isPrivate` in the generator says which. The
+  // public ones print to the console or only report a mismatch.
+  const SILENT = ['\\]', '\\errmessage', '\\message', '\\show'];
+  const isPublic = (id) => !/^\\(?:\\.|.*@)/.test(id);
+  reportCoverage('katex: public identifiers and characters', {
+    total: math.GENERATED_IDENTIFIER_COUNT + math.GENERATED_CHARACTER_COUNT + excluded.length,
+    missing: [...excluded.map((entry) => entry.id), ...internals.filter((id) => isPublic(id) && !SILENT.includes(id))],
+    stale: SILENT.filter((id) => !internals.includes(id)),
+  });
+  // Their fragments show a name, so the corpus covers the refusal and nothing
+  // else. With trust each has to typeset, or it is a plain failure.
+  for (const id of untrusted) {
+    const fragment = math.MATH_FUNCTIONS.flatMap((line) => line.split(' \\quad ')).find((tex) => tex.includes(id));
+    const html = katex.renderToString(fragment, { trust: true, strict: false });
+    if (html.includes('#cc0000')) fail(`katex ${id}: shows an error even for a trusted document`);
+  }
+  process.stdout.write(
+    `[corpus] katex: ${untrusted.length} of them only show their name, as links and HTML need trust\n`
+  );
+}
+
+// ── 2b. the written formulas render ───────────────────────────────────────
 
 /**
- * `MATH_AUTHORED` only. The seam cases are markdown fixtures and several are
- * deliberately malformed — an unclosed `$$`, a price that must NOT be math, a
- * pipe that only becomes valid after the engine rewrites it. Feeding those to
- * KaTeX would fail for exactly the reason they exist.
+ * Every case goes through the whole pipeline, as the Markdown it is, and has
+ * to show the number of formulas it says it holds, none of them an error. A
+ * case that holds none is one the engine must leave alone.
  *
- * The authored cases carry the opposite obligation: they are here to say what
- * real formulas cost, and a formula that throws costs nothing and renders an
- * error box. Every `$$…$$` and `$…$` body in them is extracted and rendered.
+ * The unsupported ones carry the opposite obligation: each formula KaTeX
+ * cannot typeset has to leave its source on the page, in the error colour.
  */
 const authored = await import('../src/math/authored.ts');
+const chemistry = await import('../src/math/chemistry.ts');
+const markdownCoverage = await import('./markdown-coverage.mjs');
 
-const bodies = [];
-for (const c of authored.MATH_AUTHORED) {
-  for (const m of c.src.matchAll(/\$\$([\s\S]+?)\$\$/g)) bodies.push({ c, tex: m[1], display: true });
-  const withoutDisplay = c.src.replace(/\$\$[\s\S]+?\$\$/g, '');
-  for (const m of withoutDisplay.matchAll(/(?<!\$)\$([^$\n]+?)\$(?!\$)/g))
-    bodies.push({ c, tex: m[1], display: false });
-}
-let authoredBad = 0;
-for (const b of bodies) {
-  try {
-    katex.renderToString(b.tex, { throwOnError: true, displayMode: b.display });
-  } catch (e) {
-    fail(
-      `math authored ${b.c.id}: ${String(e.message ?? e)
-        .split('\n')[0]
-        .slice(0, 110)}`
-    );
-    authoredBad += 1;
+const ERROR_COLOR = 'color:#cc0000';
+const renderCase = (markdown) =>
+  quietly(() => {
+    const seen = { katex: 0, failed: 0, text: '', errors: [] };
+    const textOf = (n) => (n.type === 'text' ? n.value : (n.children ?? []).map(textOf).join(''));
+    (function scan(n) {
+      if (n.type === 'text') seen.text += n.value;
+      const { className, style } = n.properties ?? {};
+      const before = seen.errors.length;
+      const formula = Array.isArray(className) && className.includes('katex');
+      const rejected = Array.isArray(className) && className.includes('katex-error');
+      if (String(style).replace(/\s/g, '').includes(ERROR_COLOR)) seen.errors.push(textOf(n));
+      (n.children ?? []).forEach(scan);
+      if (formula || rejected) seen.katex += 1;
+      if (rejected || (formula && seen.errors.length > before)) seen.failed += 1;
+    })(markdownCoverage.render(markdown));
+    return seen;
+  });
+
+const SUPPORTED_MATH = [
+  ...authored.MATH_SEAM_CASES,
+  ...authored.MATH_AUTHORED,
+  ...chemistry.CHEMISTRY_CASES,
+  ...chemistry.CHEMISTRY_SYNTAX,
+];
+const UNSUPPORTED_MATH = [...authored.MATH_UNSUPPORTED, ...chemistry.CHEMISTRY_UNSUPPORTED];
+{
+  let formulas = 0;
+  for (const c of [...SUPPORTED_MATH, ...UNSUPPORTED_MATH]) {
+    const { katex: count, failed, errors } = renderCase(c.src);
+    formulas += count;
+    if (count !== c.formulas) fail(`math ${c.id}: ${count} formula(s) rendered, ${c.formulas} expected`);
+    if (UNSUPPORTED_MATH.includes(c)) {
+      if (!errors.length || failed < count)
+        fail(`math ${c.id}: KaTeX typesets ${count - failed} of its formulas — move them out of the unsupported cases`);
+      if (errors.some((source) => !source.trim())) fail(`math ${c.id}: an error shows no source`);
+    } else if (errors.length) fail(`math ${c.id}: does not typeset ${errors[0].slice(0, 110)}`);
   }
-}
-if (bodies.length < authored.MATH_AUTHORED.length) {
-  fail(`math authored: only ${bodies.length} formulas extracted from ${authored.MATH_AUTHORED.length} cases`);
-}
-if (authoredBad === 0) {
   process.stdout.write(
-    `[corpus] katex: ${bodies.length} authored formulas render, ` +
-      `${authored.MATH_SEAM_CASES.length} seam fixtures (not rendered — several are malformed on purpose)\n`
+    `[corpus] katex: ${formulas} formulas in ${SUPPORTED_MATH.length} written cases, ` +
+      `${UNSUPPORTED_MATH.length} more that keep their source visible\n`
   );
+}
+
+/** The grammar of `\ce` and `\pu`, which no list of identifiers shows. */
+{
+  const { createMhchemCoverage, chemistryIn } = await import('./mhchem-coverage.mjs');
+  const { all, hit, read } = createMhchemCoverage();
+  for (const c of [...SUPPORTED_MATH, ...UNSUPPORTED_MATH])
+    for (const [command, argument] of markdownCoverage.mathIn(c.src).flatMap(chemistryIn)) read(command, argument);
+  const unreachable = Object.keys(chemistry.CHEMISTRY_UNREACHABLE);
+  reportCoverage('mhchem: rules, output types, arrows, bonds and operators', {
+    total: all.size - unreachable.length,
+    missing: [...all].filter((id) => !hit.has(id) && !unreachable.includes(id)),
+    stale: unreachable.filter((id) => hit.has(id) || !all.has(id)),
+  });
 }
 
 // ── 2c. every code fence names a language the highlighter knows ───────────
@@ -300,10 +403,14 @@ if (authoredBad === 0) {
  * than a silent change in what the corpus measures.
  */
 const code = await import('../src/code/languages.ts');
+const detector = await import('@ai-markdown/code-language-detector');
 const hljs = (await import('highlight.js')).default;
 const hljsVersion = JSON.parse(
   readFileSync(join(dirname(require.resolve('highlight.js/package.json')), 'package.json'), 'utf8')
 ).version;
+
+/** The grammar a fence tag selects: `vue` is highlighted as `xml`. */
+const grammarOf = (lang) => detector.normalizeHighlightJsLanguage(lang) ?? lang;
 
 const codeIds = new Set();
 let langCases = 0;
@@ -312,19 +419,34 @@ for (const c of [...code.CODE_LANGUAGES, ...code.CODE_STRUCTURES, ...code.CODE_E
   codeIds.add(c.id);
   if (c.lang === '') continue; // a bare fence, deliberately untagged
   langCases += 1;
-  if (hljs.getLanguage(c.lang) === undefined) {
+  if (hljs.getLanguage(grammarOf(c.lang)) === undefined) {
     fail(`code ${c.id}: highlight.js ${hljsVersion} does not know '${c.lang}'`);
   }
 }
-for (const l of code.CODE_UNKNOWN_LANGS) {
-  if (hljs.getLanguage(l) !== undefined) {
-    fail(`code: '${l}' is listed as unknown but highlight.js ${hljsVersion} now registers it — promote it`);
+for (const c of code.CODE_UNKNOWN) {
+  if (codeIds.has(c.id)) fail(`code: duplicate id ${c.id}`);
+  codeIds.add(c.id);
+  if (hljs.getLanguage(grammarOf(c.lang)) !== undefined) {
+    fail(`code ${c.id}: highlight.js ${hljsVersion} now registers '${c.lang}' — move it to CODE_LANGUAGES`);
   }
 }
 process.stdout.write(
   `[corpus] highlight.js ${hljsVersion}: ${langCases} tagged fences resolve, ` +
-    `${code.CODE_UNKNOWN_LANGS.length} deliberately unknown\n`
+    `${code.CODE_UNKNOWN.length} deliberately unknown\n`
 );
+
+{
+  const languages = Object.values(detector.CodeLanguage);
+  const tagged = new Set(
+    [...code.CODE_LANGUAGES, ...code.CODE_STRUCTURES, ...code.CODE_EDGE, ...code.CODE_UNKNOWN].map((c) =>
+      detector.normalizeCodeLanguage(c.lang)
+    )
+  );
+  reportCoverage('code: languages the detector names', {
+    total: languages.length,
+    missing: languages.filter((language) => !tagged.has(language)),
+  });
+}
 
 /**
  * The tag resolving is necessary and not sufficient: a fence tagged `rust`
@@ -332,13 +454,12 @@ process.stdout.write(
  * fixture is highlighted and required to produce real tokens.
  *
  * Calibrated against the measured floor rather than guessed: the least-marked
- * fixture in the set is `data-ini` at 9 spans, which is expected — it is in
- * the corpus precisely as the simplest grammar available. 5 sits below that
- * with room, and well below anything a genuinely-wrong fixture would reach.
+ * fixtures in the set have eight or nine spans (`lang-groovy`, `data-ini`).
+ * 5 sits below that with room, and well below anything a genuinely-wrong fixture would reach.
  */
 const MIN_SPANS = 5;
 for (const c of [...code.CODE_LANGUAGES, ...code.CODE_STRUCTURES]) {
-  const spans = (hljs.highlight(c.src, { language: c.lang }).value.match(/<span/g) ?? []).length;
+  const spans = (hljs.highlight(c.src, { language: grammarOf(c.lang) }).value.match(/<span/g) ?? []).length;
   if (spans < MIN_SPANS) {
     fail(`code ${c.id}: highlights into only ${spans} spans — the body may not be ${c.lang}`);
   }
@@ -355,7 +476,7 @@ const collected = await import('../src/math/collected.ts');
 // ── 2c-bis. markdown cases parse, and ids are unique across every domain ──
 
 /**
- * Two checks the four domains only need now that there are four of them.
+ * Two checks the domains need because there are several of them.
  *
  * IDS ARE GLOBALLY UNIQUE. Each domain checked its own ids and none checked
  * across, which was fine with one list and is not with four: benchmark
@@ -379,9 +500,15 @@ const addIds = (domain, cases) => {
   }
 };
 addIds('mermaid', MERMAID_CASES);
-addIds('math', [...authored.MATH_SEAM_CASES, ...authored.MATH_AUTHORED]);
+addIds('math', [...SUPPORTED_MATH, ...UNSUPPORTED_MATH]);
 addIds('collected', collected.COLLECTED_MATH_CASES);
-addIds('code', [...code.CODE_LANGUAGES, ...code.CODE_STRUCTURES, ...code.CODE_EDGE, ...code.CODE_INLINE]);
+addIds('code', [
+  ...code.CODE_LANGUAGES,
+  ...code.CODE_STRUCTURES,
+  ...code.CODE_EDGE,
+  ...code.CODE_INLINE,
+  ...code.CODE_UNKNOWN,
+]);
 addIds('markdown', markdown.MARKDOWN_CASES);
 
 /** The parsers both remaining gates need. Declared once, before either. */
@@ -412,31 +539,6 @@ const mdParser = unified().use(remarkParse).use(remarkMath);
  * give the same answer. It is the one expectation that compares a case
  * against itself, and it is the reason the scheme was worth importing.
  */
-const engine = await import('@ai-markdown/engine');
-const remarkRehype = (await import('remark-rehype')).default;
-const { defaultSchema } = await import('rehype-sanitize');
-
-const fullProc = unified()
-  .use(remarkParse)
-  .use(engine.buildCoreRemarkPlugins([]))
-  .use(remarkRehype, engine.buildCoreRemarkRehypeOptions(false))
-  .use(engine.buildCoreRehypePlugins(defaultSchema, ''));
-
-/** Rendered KaTeX roots, which is what a reader actually sees, plus the
- *  visible text so a silent degradation to a literal `$` is legible in the
- *  failure message rather than only as a count. */
-const renderCase = (md) => {
-  const pre = engine.preprocessLaTeX(md);
-  const scan = (n, a = { katex: 0, text: '' }) => {
-    if (n.type === 'text') a.text += n.value;
-    const cls = n.properties?.className;
-    if (Array.isArray(cls) && cls.some((c) => String(c) === 'katex')) a.katex += 1;
-    (n.children ?? []).forEach((c) => scan(c, a));
-    return a;
-  };
-  return scan(fullProc.runSync(fullProc.parse(pre), pre));
-};
-
 const knownGaps = new Set(collected.COLLECTED_KNOWN_GAPS);
 let collectedBad = 0;
 for (const c of collected.COLLECTED_MATH_CASES) {
@@ -501,9 +603,9 @@ if (collectedBad === 0) {
  * that was supposed to catch it.
  *
  * A sentinel measures the hazard itself: did anything in this document
- * swallow what follows it. It uses the real parser, so it cannot drift from
- * remark-math's actual rules the way a reimplementation of them would, and it
- * covers unclosed fences and unclosed math with one check.
+ * swallow what follows it. It renders through the real pipeline, so it cannot
+ * drift from the actual rules the way a reimplementation of them would, and it
+ * covers unclosed fences, math and HTML with one check.
  */
 const documents = await import('../src/documents.ts');
 const exempt = new Set(documents.UNBALANCED_BY_DESIGN);
@@ -520,18 +622,18 @@ const SENTINEL = 'corpus-tail-sentinel';
  * The exempt documents are this gate's POSITIVE CONTROLS, and that is the only
  * reason they exist — see the header `terminalDocument` writes into them.
  *
- * Without this floor the gate has a hole with no symptom: delete both terminal
+ * Without this floor the gate has a hole with no symptom: delete the terminal
  * documents AND their entries here, and every remaining document has a
  * surviving tail, so the detector is never once asked to notice a swallow. It
  * could then return `true` unconditionally and this whole section would stay
- * green. Measured by mutating it to do exactly that — those two documents were
+ * green. Measured by mutating it to do exactly that — those documents were
  * the only failures, so removing them removes the entire signal.
  *
- * One per HAZARD KIND, not just one overall, because the gate's claim is that
- * it "covers unclosed fences and unclosed math with one check". A single
- * control would let the other kind's detection rot unnoticed. The kind is read
- * off the parse tree rather than off the file name: whichever node ends up
- * holding the sentinel text is the construct that swallowed it.
+ * One per HAZARD KIND, not just one overall: a single control would let the
+ * other kinds' detection rot unnoticed. The kind is read off the parse tree
+ * rather than off the file name: whichever node ends up holding the sentinel
+ * text is the construct that swallowed it, and a heading that parsed as one
+ * and is missing from the page was lost to HTML.
  */
 {
   const swallower = async (body) => {
@@ -539,14 +641,14 @@ const SENTINEL = 'corpus-tail-sentinel';
     let found = null;
     (function walk(n) {
       if (found !== null) return;
-      if (n.children === undefined && typeof n.value === 'string' && n.value.includes(SENTINEL)) found = n.type;
+      if (typeof n.value === 'string' && n.value.includes(SENTINEL)) found = n.type === 'text' ? 'html' : n.type;
       for (const c of n.children ?? []) walk(c);
     })(tree);
     return found;
   };
   const kinds = new Set();
   for (const name of exempt) kinds.add(await swallower(documents.DOCUMENTS[name]));
-  for (const kind of ['code', 'math']) {
+  for (const kind of ['code', 'math', 'html']) {
     if (!kinds.has(kind)) {
       fail(
         `documents: no positive control whose tail is swallowed by a '${kind}' node — ` +
@@ -556,13 +658,13 @@ const SENTINEL = 'corpus-tail-sentinel';
   }
 }
 
-const tailSurvives = async (body) => {
-  const tree = await mdParser.run(mdParser.parse(`${body}\n\n## ${SENTINEL}\n`));
-  return tree.children.some((n) => n.type === 'heading' && JSON.stringify(n).includes(SENTINEL));
-};
+const tailSurvives = (body) =>
+  quietly(() => markdownCoverage.render(`${body}\n\n## ${SENTINEL}\n`)).children.some(
+    (n) => n.tagName === 'h2' && JSON.stringify(n).includes(SENTINEL)
+  );
 
 for (const [name, body] of Object.entries(documents.DOCUMENTS)) {
-  const survives = await tailSurvives(body);
+  const survives = tailSurvives(body);
   if (exempt.has(name)) {
     if (survives) {
       fail(`documents ${name}: listed as swallowing its tail, but the tail survived — drop it from the list`);
@@ -570,7 +672,9 @@ for (const [name, body] of Object.entries(documents.DOCUMENTS)) {
     continue;
   }
   if (!survives) {
-    fail(`documents ${name}: something in it swallows everything after — an unclosed fence or a line-start $$`);
+    fail(
+      `documents ${name}: something in it swallows everything after — an unclosed fence, a line-start $$ or raw HTML`
+    );
   }
 }
 let mdEmpty = 0;
@@ -584,7 +688,7 @@ for (const c of markdown.MARKDOWN_CASES) {
 if (mdEmpty === 0) {
   process.stdout.write(
     `[corpus] markdown: ${markdown.MARKDOWN_CASES.length} cases parse, ` +
-      `${allIds.size} case ids unique across four domains\n`
+      `${allIds.size} case ids unique across the domains\n`
   );
 }
 
@@ -595,132 +699,35 @@ process.stdout.write(
 
 // ── 3. the generated file is in sync ──────────────────────────────────────
 
-const before = readFileSync(join(ROOT, 'src/math/generated.ts'), 'utf8');
+const generated = () =>
+  ['generated.ts', 'excluded.json'].map((name) => readFileSync(join(ROOT, 'src/math', name), 'utf8')).join();
+const before = generated();
 execFileSync(process.execPath, [join(HERE, 'generate-math.mjs')], { cwd: ROOT, stdio: 'ignore' });
-const after = readFileSync(join(ROOT, 'src/math/generated.ts'), 'utf8');
-if (before !== after) {
-  fail('math: src/math/generated.ts is stale — re-run generate:math and commit the result');
+if (before !== generated()) {
+  fail('math: src/math/generated.ts or excluded.json is stale — re-run generate:math and commit the result');
 } else {
-  process.stdout.write('[corpus] math: generated.ts matches a fresh derivation\n');
+  process.stdout.write('[corpus] math: generated.ts and excluded.json match a fresh derivation\n');
 }
 
-// ── 3b. node-type coverage, derived ───────────────────────────────────────
+// ── 3b. the Markdown surface, derived ─────────────────────────────────────
 
 /**
- * Every mdast node type the engine's chain can emit must appear SOMEWHERE in
- * the corpus. Derived from a list of what the plugins produce, not from a
- * count someone wrote down — the markdown layer was the only one of the four
- * without a coverage argument, and asserting "37 cases parse" is an
- * anti-vacuity floor rather than a claim about what is covered.
- *
- * Measured 2026-09-03 when this gate was written: `imageReference` was absent
- * from the whole corpus, and `code` appeared only as a fenced block with a
- * language, so indented code — a separate CommonMark construct, and the one
- * that fights with list indentation — was missing too.
- *
- * `yaml` is deliberately not in the list: the engine ships no frontmatter
- * plugin, so a corpus containing frontmatter would be testing a construct the
- * library does not parse.
+ * All of it over the documents, through the chain a reader gets. A gate that
+ * stops one layer short of that measures a different question: without the
+ * preprocessor `$x$` never becomes inline math, and without the selectable
+ * plugins no definition list or highlight exists.
  */
-const EXPECTED_NODE_TYPES = [
-  // core block
-  'root',
-  'paragraph',
-  'heading',
-  'thematicBreak',
-  'blockquote',
-  'list',
-  'listItem',
-  'html',
-  'code',
-  'definition',
-  // core inline
-  'text',
-  'emphasis',
-  'strong',
-  'inlineCode',
-  'break',
-  'link',
-  'image',
-  'linkReference',
-  'imageReference',
-  // gfm
-  'table',
-  'tableRow',
-  'tableCell',
-  'delete',
-  'footnoteDefinition',
-  'footnoteReference',
-  // remark-math
-  'math',
-  'inlineMath',
-  // remark-definition-list
-  'defList',
-  'defListTerm',
-  'defListDescription',
-  // remark-mark-highlight
-  'mark',
-];
-
-/**
- * COMBINATIONS, which the type census above cannot see. A corpus can hold
- * every node type and still never put one inside another; the denominator for
- * pairs is a product, so these are the four chosen by where a container's
- * boundary and a leaf's boundary are decided by different code — see
- * `src/mixed.ts`. Before that file existed, all four of these were empty.
- */
-const EXPECTED_PAIRS = [
-  ['tableCell', 'inlineMath'],
-  ['listItem', 'code'],
-  ['listItem', 'math'],
-  ['footnoteDefinition', 'code'],
-  ['footnoteDefinition', 'math'],
-  ['blockquote', 'code'],
-  ['blockquote', 'math'],
-];
-
 {
-  // The REAL chain, both halves of it. Two things were learned writing this,
-  // and both are the same lesson the collected-math gate already records —
-  // a gate that stops one layer short of the user measures a different
-  // question:
-  //
-  //   `defaultEnginePlugins`, not `[]`, or `defList*` and `mark` never appear
-  //   and the corpus looks like it is missing cases it has.
-  //
-  //   `preprocessLaTeX` first, or `inlineMath` never appears at all. The
-  //   engine normalises `$x$` to `$$x$$` before parsing, so raw corpus text
-  //   yields only block `math` — the node the reader actually gets is
-  //   downstream of a transform this gate has to run too.
-  const fullChain = unified().use(remarkParse).use(engine.buildCoreRemarkPlugins(engine.defaultEnginePlugins));
-  const present = new Set();
-  const pairs = new Set();
-  for (const [, body] of Object.entries(documents.DOCUMENTS)) {
-    const prepared = engine.preprocessLaTeX(body);
-    const tree = await fullChain.run(fullChain.parse(prepared));
-    (function walk(node, ancestors) {
-      present.add(node.type);
-      for (const a of ancestors) pairs.add(`${a}>${node.type}`);
-      const next = [...ancestors, node.type];
-      for (const child of node.children ?? []) walk(child, next);
-    })(tree, []);
-  }
-  const missingTypes = EXPECTED_NODE_TYPES.filter((t) => !present.has(t));
-  if (missingTypes.length > 0) {
-    fail(`node coverage: ${missingTypes.length} type(s) never appear — ${missingTypes.join(', ')}`);
-  }
-  const missingPairs = EXPECTED_PAIRS.filter(([o, i]) => !pairs.has(`${o}>${i}`));
-  if (missingPairs.length > 0) {
-    fail(
-      `node coverage: ${missingPairs.length} combination(s) never occur — ${missingPairs.map(([o, i]) => `${i} in ${o}`).join(', ')}`
-    );
-  }
-  if (missingTypes.length === 0 && missingPairs.length === 0) {
-    process.stdout.write(
-      `[corpus] node coverage: ${EXPECTED_NODE_TYPES.length}/${EXPECTED_NODE_TYPES.length} mdast types and ` +
-        `${EXPECTED_PAIRS.length}/${EXPECTED_PAIRS.length} nested combinations present\n`
-    );
-  }
+  const bodies = Object.values(documents.DOCUMENTS);
+  const { tokenCoverage, nodeCoverage, nestingCoverage, htmlCoverage, pluginCoverage } = markdownCoverage;
+  reportCoverage('markdown: tokens the parser can emit', tokenCoverage(bodies));
+  reportCoverage('markdown: nodes the renderer handles', nodeCoverage(bodies));
+  reportCoverage('markdown: constructs directly inside a container', nestingCoverage(bodies));
+  reportCoverage('html: tags, attributes and protocols of the sanitize schema', htmlCoverage(bodies));
+  reportCoverage(
+    'plugins: each changes the output of some document',
+    quietly(() => pluginCoverage(bodies))
+  );
 }
 
 // ── 4. the committed documents are in sync ────────────────────────────────

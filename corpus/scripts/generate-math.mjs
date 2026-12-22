@@ -40,6 +40,13 @@ const KATEX_SRC = join(KATEX_PKG, 'src');
 const KATEX_VERSION = JSON.parse(readFileSync(join(KATEX_PKG, 'package.json'), 'utf8')).version;
 
 const katex = require('katex');
+const typesets = (tex) => {
+  try {
+    return !!katex.renderToString(tex, { strict: 'error' });
+  } catch {
+    return false;
+  }
+};
 
 // ── read the tables ───────────────────────────────────────────────────────
 
@@ -64,7 +71,9 @@ function allSources() {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, e.name);
       if (e.isDirectory()) walk(p);
-      else if (e.name.endsWith('.ts')) out.push(readFileSync(p, 'utf8'));
+      // Without line comments: a definition commented out is not a definition
+      // (`// TODO: defineMacro("\\varcoppa", …)` was once read as one).
+      else if (e.name.endsWith('.ts')) out.push(readFileSync(p, 'utf8').replace(/^\s*\/\/.*$/gm, ''));
     }
   };
   walk(KATEX_SRC);
@@ -145,13 +154,68 @@ function readSymbols() {
     for (const m of src.matchAll(re)) {
       const [, mode, group, rawName] = m;
       const name = decodeName(rawName);
-      // A decoded name that does not begin with a backslash is a literal
-      // CHARACTER KaTeX accepts as input, not a command. That is real
-      // coverage — a document can contain the character — so it is kept, but
-      // as a character, and never dressed up as a command.
-      out.push({ name, mode, group, literal: !name.startsWith('\\') });
+      // Without a backslash it is a character: see `readCharacters`.
+      if (name.startsWith('\\')) out.push({ name, mode, group });
     }
   }
+  return out;
+}
+
+/**
+ * The tables as KaTeX builds them, taken from its module scope.
+ *
+ * Characters need this. A few are written out in the source; most are
+ * registered by a loop (𝐀 to 𝟿) or on the side by a command (`≤` with `\leq`),
+ * and a scan of the source for names sees neither. The commands are checked
+ * against the same tables below.
+ */
+const TABLES = [
+  'symbols',
+  '_functions',
+  '_macros',
+  '_environments',
+  'unicodeSymbols',
+  'unicodeAccents',
+  'uSubsAndSups',
+  'unicodeSubRegEx',
+  'scriptData',
+];
+const tables = new Function(
+  `${readFileSync(join(KATEX_PKG, 'dist/katex.mjs'), 'utf8').replace(/^export \{[^}]*\};$/m, '')}
+return { ${TABLES.join(', ')} };`
+)();
+
+/** Every character each mode accepts: its symbols, its accented letters,
+ *  the raised and lowered ones, and one for each block of a script that
+ *  passes through to the page's own font. */
+function readCharacters() {
+  const out = [];
+  const add = (mode, char, tex = char) => out.push({ mode, char, tex: mode === 'text' ? `\\text{${tex}}` : tex });
+  for (const mode of ['math', 'text']) {
+    for (const char of Object.keys(tables.symbols[mode])) if (!char.startsWith('\\')) add(mode, char);
+    for (const [char, spelled] of Object.entries(tables.unicodeSymbols)) {
+      // The double acute and the cedilla exist in text only.
+      if ([...spelled].slice(1).every((accent) => tables.unicodeAccents[accent][mode]) && !tables.symbols[mode][char])
+        add(mode, char);
+    }
+  }
+  // `≠` is a macro and `∑` a function.
+  for (const char of Object.keys({ ...tables._macros, ...tables._functions }))
+    if (char === '$') add('text', char, '$x$');
+    else if (!char.startsWith('\\')) {
+      add('math', char);
+      // The tables do not say which of them text accepts too.
+      if (typesets(`\\text{${char}}`)) add('text', char);
+    }
+  for (const char of Object.keys(tables.uSubsAndSups)) add('math', char, `x${char}`);
+  for (const { blocks } of tables.scriptData)
+    for (const [first, last] of blocks) {
+      const block = Array.from({ length: last - first + 1 }, (_, i) => String.fromCodePoint(first + i));
+      const letter = block.find((char) => /\p{L}/u.test(char));
+      // The combining marks are the one block without letters.
+      if (letter) add('text', letter);
+      else add('text', block[0], `x${block[0]}x`);
+    }
   return out;
 }
 
@@ -273,61 +337,49 @@ const EXPLICIT = {
   '\\mskip': ['\\mskip 1mu'],
   '\\hspace': ['\\hspace{1em}'],
   '\\includegraphics': ['\\includegraphics[height=1em]{x.png}'],
+  // Valid only inside a host construct.
+  '\\(': ['\\text{\\(' + ARG + '\\)}'],
+  '\\)': ['\\text{\\(' + ARG + '\\)}'],
+  '\\hline': [`\\begin{array}{c}${ARG} \\\\ \\hline ${ARG}\\end{array}`],
+  '\\hdashline': [`\\begin{array}{c}${ARG} \\\\ \\hdashline ${ARG}\\end{array}`],
+  '\\begin': [`\\begin{matrix}${ARG}\\end{matrix}`],
+  '\\end': [`\\begin{matrix}${ARG}\\end{matrix}`],
+  '\\bgroup': [`\\bgroup ${ARG} \\egroup`],
+  '\\egroup': [`\\bgroup ${ARG} \\egroup`],
+  '\\tmspace': [`${ARG} \\tmspace+{3mu}{.1667em} ${ARG}`],
+  '\\relax': [ARG + ' \\relax'],
+  // Definitions: each defines a name of its own and uses it. A model writes
+  // these at the top of a long derivation.
+  '\\def': [`\\def\\defA{${ARG}} \\defA`],
+  '\\edef': ['\\edef\\defB{\\alpha} \\defB'],
+  '\\gdef': [`\\gdef\\defC{${ARG}} \\defC`],
+  '\\xdef': [`\\xdef\\defD{${ARG}} \\defD`],
+  '\\let': ['\\let\\defE=\\alpha \\defE'],
+  '\\futurelet': [`\\futurelet\\defF\\relax ${ARG}`],
+  '\\global': [`\\global\\def\\defG{${ARG}} \\defG`],
+  '\\long': [`\\long\\def\\defH{${ARG}} \\defH`],
+  '\\expandafter': [`\\def\\defI{${ARG}} \\expandafter\\mathbf\\defI`],
+  '\\noexpand': ['\\edef\\defJ{\\noexpand\\alpha} \\defJ'],
+  '\\newcommand': [`\\newcommand{\\defK}{${ARG}} \\defK`],
+  '\\renewcommand': [`\\renewcommand{\\R}{${ARG}} \\R`],
+  '\\providecommand': [`\\providecommand{\\defL}{${ARG}} \\defL`],
 };
 
 /**
- * TeX internals that are correctly absent from a document corpus.
- *
- * These are real KaTeX identifiers and they are deliberately NOT exercised:
- * they define, expand or delimit other macros rather than typesetting
- * anything, so a "fragment" containing one is either meaningless or is really
- * a test of macro expansion — a different subject with a different corpus.
- * Listed by name so the exclusion is a decision on the record rather than a
- * shape the ladder happened to miss.
+ * KaTeX's own `// terminal (console) tools`. They typeset the empty string and
+ * write to the console, so a fragment would be an invisible no-op that prints.
+ * `\]` has a handler that only reports a mismatch. These are the public names
+ * left out, and the gate holds the list to them.
  */
-const INTERNALS = new Set([
-  // Definition and expansion control.
-  '\\def',
-  '\\edef',
-  '\\gdef',
-  '\\xdef',
-  '\\let',
-  '\\futurelet',
-  '\\global',
-  '\\long',
-  '\\expandafter',
-  '\\noexpand',
-  '\\newcommand',
-  '\\renewcommand',
-  '\\providecommand',
-  // Grouping and environment delimiters — half of a construct, never a
-  // fragment on their own.
-  '\\bgroup',
-  '\\egroup',
-  '\\begin',
-  '\\end',
-  '\\relax',
-  // KaTeX's own `// terminal (console) tools`. These typeset the empty string
-  // and write to the console instead, so including them put stray lines in
-  // this script's output and would have put invisible no-ops in the corpus.
-  '\\message',
-  '\\errmessage',
-  '\\show',
-]);
+const INTERNALS = new Set(['\\message', '\\errmessage', '\\show', '\\]']);
 
-/** TeX's private namespace. Identifiers containing `@` are internal helpers
- *  that a document cannot name — `\bra@ket`, `\@firstoftwo`, `\tmspace`'s
- *  siblings. Keyed on the RULE rather than on the four names that happened to
- *  surface as errors, so a KaTeX upgrade that adds a fifth is covered without
- *  anyone noticing it had to be. */
-const isPrivate = (name) => name.includes('@');
+/** Internal helpers. An `@` marks TeX's private namespace (`\bra@ket`,
+ *  `\@firstoftwo`); KaTeX does not enforce it, but no document is meant to
+ *  write one. A name that starts with two backslashes (`\\cdleft`) cannot be
+ *  written at all: it reads as a line break and a word. */
+const isPrivate = (name) => /^\\(?:\\.|.*@)/.test(name);
 
 function candidatesForSymbol(sym) {
-  // A literal character has no argument form and no command form — it IS the
-  // input. Wrapping it the way a command is wrapped would produce a fragment
-  // that renders and means something else, which is the whole reason these
-  // are separated from the commands.
-  if (sym.literal) return sym.mode === 'text' ? [`\\text{${sym.name}}`] : [sym.name];
   // `accent-token` is the one group whose members are incomplete on their
   // own: `\acute` is an error, `\acute{x}` is an accent. Text-mode accents
   // need the same treatment INSIDE the `\text{}`, which the first pass got
@@ -342,7 +394,8 @@ function candidatesForFunction(fn) {
   // parse error, `x \over y` is a fraction.
   if (fn.infix) return [`${ARG} ${fn.name} ${ARG}`];
   const declared = fn.name + `{${ARG}}`.repeat(fn.numArgs);
-  return [declared, ...LADDER.map((f) => f(fn.name))];
+  // An accent such as `\c` works in text only.
+  return [declared, ...LADDER.map((f) => f(fn.name)), `\\text{${declared}}`];
 }
 
 function candidatesForMacro(name) {
@@ -373,8 +426,14 @@ function renders(tex) {
   let firstError = null;
   for (const displayMode of [false, true]) {
     try {
-      katex.renderToString(tex, { throwOnError: true, displayMode });
-      return { displayMode };
+      const html = katex.renderToString(tex, { throwOnError: true, displayMode, output: 'html' });
+      // A phantom is laid out in transparent ink.
+      const text = html.replace(/<[^>]*color:transparent[^>]*>[^<]*/g, '').replace(/<[^>]*>/g, '');
+      return {
+        displayMode,
+        refused: html.includes('#cc0000'),
+        visible: /<svg|<img/.test(html) || /[^\s\u200b]/.test(text),
+      };
     } catch (e) {
       firstError ??= String(e.message ?? e)
         .replace(/\s+/g, ' ')
@@ -390,9 +449,31 @@ const symbols = readSymbols();
 const functions = readFunctions();
 const macros = readMacros();
 const environments = readEnvironments();
+const characters = readCharacters();
 
-const kept = { symbolsMath: [], symbolsText: [], symbolsLiteral: [], functions: [], macros: [], environments: [] };
+// What the source writes some other way than as a quoted name (the size
+// commands come from a list), taken from the tables instead.
+{
+  // Kind by kind: `\c` is a symbol and also a function.
+  const missingFrom = (list) => {
+    const read = new Set(list.map(({ name, mode }) => `${mode} ${name}`));
+    return (name, mode) => /^\\./.test(name) && !read.has(`${mode} ${name}`);
+  };
+  const [symbol, fn, macro] = [symbols, functions, macros].map(missingFrom);
+  for (const mode of ['math', 'text'])
+    for (const [name, { group }] of Object.entries(tables.symbols[mode]))
+      if (symbol(name, mode)) symbols.push({ name, mode, group });
+  for (const [name, { numArgs, infix }] of Object.entries(tables._functions))
+    if (fn(name)) functions.push({ name, numArgs, infix });
+  for (const name of Object.keys(tables._macros)) if (macro(name)) macros.push({ name });
+  environments.push(...Object.keys(tables._environments).filter((name) => !environments.includes(name)));
+}
+
+const kept = { symbolsMath: [], symbolsText: [], characters: [], functions: [], macros: [], environments: [] };
 const excluded = [];
+/** Commands KaTeX shows by name in the error colour unless its host trusts
+ *  the document. The engine does not. */
+const untrusted = [];
 const internals = [];
 
 const seen = new Set();
@@ -405,9 +486,17 @@ const consider = (kind, id, candidates, meta) => {
     return;
   }
   let firstError = null;
-  for (const tex of candidates) {
-    const r = renders(tex);
+  for (let tex of candidates) {
+    let r = renders(tex);
     if (r.error === undefined) {
+      // A font switch, a style or a space shows nothing by itself, and an
+      // empty box would pass for coverage. Give it something to act on.
+      if (!r.visible) {
+        const applied = `${tex} ${ARG}`;
+        const shown = renders(applied);
+        if (shown.visible) [tex, r] = [applied, shown];
+      }
+      if (r.refused) untrusted.push(id);
       kept[kind].push({ id, tex, displayOnly: r.displayMode, ...meta });
       return;
     }
@@ -417,7 +506,7 @@ const consider = (kind, id, candidates, meta) => {
 };
 
 for (const s of symbols) {
-  const bucket = s.literal ? 'symbolsLiteral' : s.mode === 'text' ? 'symbolsText' : 'symbolsMath';
+  const bucket = s.mode === 'text' ? 'symbolsText' : 'symbolsMath';
   consider(bucket, s.name, candidatesForSymbol(s), {
     group: s.group,
   });
@@ -431,6 +520,7 @@ for (const m of macros) {
 for (const e of environments) {
   consider('environments', e, candidatesForEnvironment(e), {});
 }
+for (const c of characters) consider('characters', `${c.mode} ${c.char}`, [c.tex], c);
 
 // ── emit ──────────────────────────────────────────────────────────────────
 
@@ -440,18 +530,59 @@ for (const e of environments) {
  *  coverage stays complete. */
 function pack(items, perLine) {
   const lines = [];
-  for (let i = 0; i < items.length; i += perLine) {
+  // A single fragment left over joins the line before it.
+  for (let i = 0, end; i < items.length; i = end) {
+    end = items.length - i === perLine + 1 ? items.length : i + perLine;
     // Each fragment gets its own group. Without the braces, TeX's "only one
     // infix operator per group" rule fires as soon as two of `\\over`,
     // `\\choose`, `\\atop`, `\\brace` or `\\brack` land on the same packed
     // line — which they did, and the corpus shipped a line that threw.
     lines.push(
       items
-        .slice(i, i + perLine)
+        .slice(i, end)
         .map((it) => `{${it.tex}}`)
         .join(' \\quad ')
     );
   }
+  return lines;
+}
+
+/** Characters stand in runs, as text does: over a thousand of them, each
+ *  between spaces, would be a document of its own. ASCII punctuation has
+ *  meanings in TeX and Markdown, so it stays apart, and the letters and digits
+ *  of math form a sum. Runs start on an operator, as a word, an amount or an
+ *  operator alone is not read as a formula while it is open. */
+function packCharacters(items) {
+  const runs = new Map();
+  const apart = [];
+  for (const item of items) {
+    const plain = /^[A-Za-z\d]$/.test(item.char);
+    if (!plain && /^[\p{ASCII}\p{M}\s]+$/u.test(item.char)) {
+      apart.push(item);
+      continue;
+    }
+    let kind = item.mode;
+    if (item.tex === `x${item.char}`) kind = tables.unicodeSubRegEx.test(item.char) ? 'lowered' : 'raised';
+    else if (plain && kind === 'math') kind = 'sum';
+    if (!runs.has(kind)) runs.set(kind, []);
+    runs.get(kind).push(item.char);
+  }
+  const wrap = {
+    sum: (part) => `x + ${part.join(' + ')}`,
+    math: (part) => `x = ${part.join('')}`,
+    text: (part) => `\\text{${part.join('')}}`,
+    lowered: (part) => `y = x${part.join('')}`,
+    raised: (part) => `y = x${part.join('')}`,
+  };
+  // Two backticks in one formula would be a code span.
+  const lines = [
+    ...pack(
+      apart.filter((item) => !item.char.includes('`')),
+      24
+    ),
+    ...apart.filter((item) => item.char.includes('`')).map((item) => `{x + y} \\quad {${item.tex}}`),
+  ];
+  for (const [kind, run] of runs) for (let i = 0; i < run.length; i += 32) lines.push(wrap[kind](run.slice(i, i + 32)));
   return lines;
 }
 
@@ -463,7 +594,7 @@ const displayOnly = (list) => list.filter((it) => it.displayOnly === true);
 const ALL_DISPLAY_ONLY = [
   ...displayOnly(kept.symbolsMath),
   ...displayOnly(kept.symbolsText),
-  ...displayOnly(kept.symbolsLiteral),
+  ...displayOnly(kept.characters),
   ...displayOnly(kept.functions),
   ...displayOnly(kept.macros),
   ...displayOnly(kept.environments),
@@ -471,10 +602,12 @@ const ALL_DISPLAY_ONLY = [
 
 const esc = (s) => s.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
 
+/** Distinct public names of a kind, rendered or not: the denominator. */
+const publicCount = (kind) => String(kept[kind].length + excluded.filter((e) => e.kind === kind).length).padStart(4);
+
 const total =
   kept.symbolsMath.length +
   kept.symbolsText.length +
-  kept.symbolsLiteral.length +
   kept.functions.length +
   kept.macros.length +
   kept.environments.length;
@@ -488,15 +621,16 @@ const out = `/**
  *
  * Derived from KaTeX ${KATEX_VERSION}'s own tables and then filtered by
  * rendering every candidate with \`throwOnError\`. Coverage below is what
- * survived, not what was attempted; \`excluded.json\` carries the rest with
- * the error each one raised.
+ * survived out of the distinct public names; \`excluded.json\` lists what
+ * is left out: private names, and four commands that show nothing. The gate
+ * accepts nothing else there.
  *
- *   math symbols   ${String(kept.symbolsMath.length).padStart(4)} of ${String(symbols.filter((s) => s.mode === 'math' && !s.literal).length).padStart(4)}
- *   text symbols   ${String(kept.symbolsText.length).padStart(4)} of ${String(symbols.filter((s) => s.mode === 'text' && !s.literal).length).padStart(4)}
- *   literal chars  ${String(kept.symbolsLiteral.length).padStart(4)} of ${String(symbols.filter((s) => s.literal).length).padStart(4)}
- *   functions      ${String(kept.functions.length).padStart(4)} of ${String(new Set(functions.map((f) => f.name)).size).padStart(4)}
- *   macros         ${String(kept.macros.length).padStart(4)} of ${String(macros.length).padStart(4)}
- *   environments   ${String(kept.environments.length).padStart(4)} of ${String(environments.length).padStart(4)}
+ *   math symbols   ${String(kept.symbolsMath.length).padStart(4)} of ${publicCount('symbolsMath')}
+ *   text symbols   ${String(kept.symbolsText.length).padStart(4)} of ${publicCount('symbolsText')}
+ *   characters     ${String(kept.characters.length).padStart(4)} of ${publicCount('characters')}
+ *   functions      ${String(kept.functions.length).padStart(4)} of ${publicCount('functions')}
+ *   macros         ${String(kept.macros.length).padStart(4)} of ${publicCount('macros')}
+ *   environments   ${String(kept.environments.length).padStart(4)} of ${publicCount('environments')}
  */
 
 export const KATEX_VERSION = '${KATEX_VERSION}';
@@ -508,12 +642,9 @@ ${pack(inline(kept.symbolsMath), 12)
   .join('\n')}
 ];
 
-/** Every literal CHARACTER the symbol table accepts as input — capital
- *  Greek and the like, which have no command form. Separated from the
- *  commands because dressing one up as a command produced a fragment that
- *  rendered and meant something else. */
+/** Every CHARACTER KaTeX accepts as input, in math and in \\text{}. */
 export const LITERAL_CHARS: readonly string[] = [
-${pack(inline(kept.symbolsLiteral), 12)
+${packCharacters(inline(kept.characters))
   .map((l) => `  \`${esc(l)}\`,`)
   .join('\n')}
 ];
@@ -556,8 +687,11 @@ export const DISPLAY_ONLY: readonly string[] = [
 ${ALL_DISPLAY_ONLY.map((e) => `  \`${esc(e.tex)}\`,`).join('\n')}
 ];
 
-/** Total distinct KaTeX identifiers exercised by the four lists above. */
+/** Total distinct KaTeX identifiers exercised by the lists above. */
 export const GENERATED_IDENTIFIER_COUNT = ${total};
+
+/** Total characters in LITERAL_CHARS, math and text counted apart. */
+export const GENERATED_CHARACTER_COUNT = ${kept.characters.length};
 `;
 
 mkdirSync(join(ROOT, 'src/math'), { recursive: true });
@@ -567,8 +701,9 @@ writeFileSync(
   `${JSON.stringify(
     {
       katexVersion: KATEX_VERSION,
-      note: 'Identifiers NOT in the corpus. `internals` is a decision (see INTERNALS in scripts/generate-math.mjs); `excluded` is everything no candidate shape could render, kept with the error so a real gap is distinguishable from a bad guess.',
+      note: 'Identifiers NOT in the corpus. `internals` is a decision (see INTERNALS and isPrivate in scripts/generate-math.mjs); `excluded` is everything no candidate shape could render, kept with the error, and the gate requires it to be empty. `untrusted` are in the corpus and show their name instead of a result, because the host does not trust the document.',
       internals: internals.map((i) => i.id).sort(),
+      untrusted: untrusted.sort(),
       excluded: excluded.sort((a, b) => a.id.localeCompare(b.id)),
     },
     null,
@@ -580,12 +715,12 @@ process.stdout.write(
   `[corpus] katex ${KATEX_VERSION}\n` +
     `[corpus]   math symbols  ${kept.symbolsMath.length}\n` +
     `[corpus]   text symbols  ${kept.symbolsText.length}\n` +
-    `[corpus]   literal chars ${kept.symbolsLiteral.length}\n` +
+    `[corpus]   characters    ${kept.characters.length}\n` +
     `[corpus]   functions     ${kept.functions.length}\n` +
     `[corpus]   macros        ${kept.macros.length}\n` +
     `[corpus]   environments  ${kept.environments.length}\n` +
     `[corpus]   display-only  ${ALL_DISPLAY_ONLY.length} (of the above)\n` +
-    `[corpus]   TOTAL KEPT    ${total}\n` +
+    `[corpus]   identifiers   ${total}\n` +
     `[corpus]   internals     ${internals.length} (deliberately not exercised)\n` +
     `[corpus]   excluded      ${excluded.length} (see src/math/excluded.json)\n`
 );

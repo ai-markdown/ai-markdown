@@ -20,12 +20,14 @@ import {
   CODE_INLINE,
   CODE_LANGUAGES,
   CODE_STRUCTURES,
+  CODE_UNKNOWN,
   NESTED_FENCE_DOC,
   TILDE_FENCE_DOC,
   UNCLOSED_FENCE_DOC,
   type CodeCase,
 } from './code/languages.ts';
-import { MATH_AUTHORED, MATH_SEAM_CASES } from './math/authored.ts';
+import { MATH_AUTHORED, MATH_SEAM_CASES, MATH_UNSUPPORTED } from './math/authored.ts';
+import { CHEMISTRY_CASES, CHEMISTRY_SYNTAX, CHEMISTRY_UNSUPPORTED } from './math/chemistry.ts';
 import {
   DISPLAY_ONLY,
   LITERAL_CHARS,
@@ -48,21 +50,24 @@ import {
 } from './markdown/constructs.ts';
 import { MERMAID_CASES, MERMAID_TYPES } from './mermaid/diagrams.ts';
 import { MARKDOWN_MIXED } from './markdown/mixed.ts';
+import { MARKDOWN_NESTING } from './markdown/nesting.ts';
 
 const section = (title: string, body: string) => `## ${title}\n\n${body}\n`;
 /** `probes` is written lowercase in the case files, where it reads as a field
  *  value; in a document it is a sentence and needs to start like one. */
 const case_ = (c: { id: string; probes: string }, body: string) =>
   `### ${c.id}\n\n${c.probes[0].toUpperCase()}${c.probes.slice(1)}.\n\n${body}\n`;
+const cases = (list: readonly { id: string; probes: string; src: string }[]) =>
+  list.map((c) => case_(c, c.src)).join('\n');
 const display = (tex: string) => `$$\n${tex}\n$$`;
 const fence = (lang: string, body: string) => `\`\`\`${lang}\n${body}\n\`\`\``;
 
 /**
  * A run of generated fragments as consecutive display blocks.
  *
- * One block per packed line rather than one per identifier: 1139 separate
- * `$$` blocks would be 1139 block-level elements and would measure block
- * overhead rather than math. The packing already happened in the generator;
+ * One block per packed line rather than one per identifier: a separate
+ * `$$` block for each would be over a thousand block-level elements and would
+ * measure block overhead rather than math. The packing already happened in the generator;
  * this only adds delimiters.
  */
 const runOf = (list: readonly string[]) => list.map(display).join('\n\n');
@@ -88,10 +93,10 @@ anything after it would be swallowed. But that is only why it is SEPARATE.
 
 Why it EXISTS: it is the positive control for the tail-sentinel gate. That
 gate appends a sentinel heading to every document and requires it to survive;
-these two are the only documents required to EAT it. Without them the
+these are the only documents required to EAT it. Without them the
 detector never sees a document that swallows, so it could return "the tail
 survived" unconditionally and the whole gate would still pass — measured, by
-mutating it to do exactly that: these two files were the only failures.
+mutating it to do exactly that: these files were the only failures.
 
 So the emptiness is the point. Do not add content after the open construct to
 "make it a better test": the gate supplies what gets swallowed, and content of
@@ -115,16 +120,17 @@ const pulledOut = (cases: readonly { id: string }[]) =>
 
 export const MATH_DOCUMENT = `# Math corpus
 
-Two layers. The generated one below covers KaTeX ${KATEX_VERSION}'s vocabulary
+Three layers. The generated one below covers KaTeX ${KATEX_VERSION}'s vocabulary
 exhaustively, derived from its own tables; the authored one covers what a TeX
 corpus structurally cannot — the markdown seams the engine's preprocessor acts
-on, and formulas shaped the way a real answer shapes them.
+on, and formulas shaped the way a real answer shapes them. The chemistry one
+covers mhchem, whose \`\\ce\` and \`\\pu\` arguments are languages of their own.
 
 ${section('Generated: every math-mode symbol', runOf(MATH_SYMBOLS))}
 ${section('Generated: every text-mode symbol', runOf(TEXT_SYMBOLS))}
 ${section(
   'Generated: literal characters',
-  `Characters the symbol table accepts as input with no command form — capital Greek and the like.\n\n${runOf(LITERAL_CHARS)}`
+  `Every character KaTeX accepts as input, in math and in text.\n\n${runOf(LITERAL_CHARS)}`
 )}
 ${section('Generated: every function', runOf(MATH_FUNCTIONS))}
 ${section('Generated: every macro', runOf(MATH_MACROS))}
@@ -135,13 +141,22 @@ ${section(
 )}
 ${section(
   'Authored: preprocessor seams',
-  `Where math, markdown and streaming meet. Six of these must NOT be rewritten.\n${pulledOut(
+  `Where math, markdown and streaming meet. Several of these must NOT be rewritten.\n${pulledOut(
     terminalCases(MATH_SEAM_CASES)
   )}\n${openCases(MATH_SEAM_CASES)
     .map((c) => case_(c, c.src))
     .join('\n')}`
 )}
-${section('Authored: document-shaped formulas', MATH_AUTHORED.map((c) => case_(c, c.src)).join('\n'))}`;
+${section('Authored: document-shaped formulas', cases(MATH_AUTHORED))}
+${section(
+  'Authored: what KaTeX cannot typeset',
+  `The source of these must stay visible, and nothing around it may break.\n\n${cases([...MATH_UNSUPPORTED, ...CHEMISTRY_UNSUPPORTED])}`
+)}
+${section('Chemistry: the way an answer writes it', cases(CHEMISTRY_CASES))}
+${section(
+  'Chemistry: the rest of the grammar',
+  `Spellings mhchem accepts and people rarely type, several to a formula.\n\n${cases(CHEMISTRY_SYNTAX)}`
+)}`;
 
 // ── code ──────────────────────────────────────────────────────────────────
 
@@ -156,6 +171,7 @@ spans, and the fence itself.
 
 ${codeSection('Programming languages', CODE_LANGUAGES)}
 ${codeSection('Structured data', CODE_STRUCTURES)}
+${codeSection('Languages the highlighter does not know', CODE_UNKNOWN)}
 ${section(
   'Inline code',
   `Not small fences. These sit in flowing text where the LaTeX, CJK and pangu preprocessors all operate.\n\n${CODE_INLINE.map(
@@ -216,8 +232,8 @@ const mdSection = (title: string, note: string, cases: readonly MarkdownCase[]) 
 
 export const MARKDOWN_DOCUMENT = `# Markdown corpus
 
-The engine enables fourteen remark and rehype plugins and the previous corpus
-exercised none of them. ${MARKDOWN_CASES.length} cases, roughly half of them
+The engine installs two dozen remark and rehype plugins, and the gate takes each
+out in turn to show that some case here depends on it. ${MARKDOWN_CASES.length} cases, roughly half of them
 negative: a rewriter is only as good as what it declines to touch, so a colon
 in a URL, a \`--\` in code and a \`~~\` in a file path are all here to stay
 unchanged.
@@ -238,13 +254,27 @@ ${mdSection(
   'Headings, nested lists, definition lists, quotes and thematic breaks.',
   MARKDOWN_BLOCKS
 )}
-${mdSection('Raw HTML', 'The rehype-raw path, including what rehype-sanitize is expected to strip.', MARKDOWN_HTML)}
-${mdSection('CJK', 'Three of the fourteen plugins exist for this, and the old corpus was pure ASCII.', MARKDOWN_CJK)}
+${mdSection(
+  'Raw HTML',
+  `The rehype-raw path, including what rehype-sanitize is expected to strip.${pulledOut(terminalCases(MARKDOWN_HTML))}`,
+  MARKDOWN_HTML
+)}
+${mdSection('CJK', 'Emphasis, strikethrough, quotes, spacing and bare URLs all behave differently beside CJK text, and a plugin exists for each.', MARKDOWN_CJK)}
 ${mdSection(
   'Mixed',
   'Code, math and mermaid INSIDE these constructs. Every other document in this corpus is deep in one domain and shallow across domains, so a node-type census over all of them reads as full coverage while none of these combinations occurred — the missing thing is a pair, and pairs have a product for a denominator.',
   MARKDOWN_MIXED
+)}
+${mdSection(
+  'Nesting',
+  'The rest of that product: every construct directly inside every container that can hold it.',
+  MARKDOWN_NESTING
 )}`;
+
+const TERMINAL_DOCUMENTS: Readonly<Record<string, string>> = Object.fromEntries([
+  ...terminalCases(MATH_SEAM_CASES).map((c) => [`math-${c.id}.md`, terminalDocument(c)]),
+  ...terminalCases(MARKDOWN_HTML).map((c) => [`markdown-${c.id}.md`, terminalDocument(c)]),
+]);
 
 /** Every document, keyed by the file name the emit script writes. */
 export const DOCUMENTS: Readonly<Record<string, string>> = {
@@ -253,13 +283,10 @@ export const DOCUMENTS: Readonly<Record<string, string>> = {
   'mermaid.md': MERMAID_DOCUMENT,
   'markdown.md': MARKDOWN_DOCUMENT,
   'code-unclosed-fence.md': CODE_UNCLOSED_DOCUMENT,
-  ...Object.fromEntries(terminalCases(MATH_SEAM_CASES).map((c) => [`math-${c.id}.md`, terminalDocument(c)])),
+  ...TERMINAL_DOCUMENTS,
 };
 
 /** Documents that are SUPPOSED to end mid-construct. The balance gate skips
  *  these, and skips exactly these — a typo in a name would make the gate stop
  *  checking a document that should balance. */
-export const UNBALANCED_BY_DESIGN: readonly string[] = [
-  'code-unclosed-fence.md',
-  ...terminalCases(MATH_SEAM_CASES).map((c) => `math-${c.id}.md`),
-];
+export const UNBALANCED_BY_DESIGN: readonly string[] = ['code-unclosed-fence.md', ...Object.keys(TERMINAL_DOCUMENTS)];

@@ -51,7 +51,7 @@ const drawsEveryDiagram: Story['play'] = async ({ canvasElement }) => {
   await waitFor(
     () => {
       expect(canvasElement.querySelector('[role="alert"]')).toBeNull();
-      expect(canvasElement.querySelectorAll('.aimd-diagram-viewport svg')).toHaveLength(MERMAID_GALLERY_COUNT);
+      expect(canvasElement.querySelectorAll('.aimd-diagram-viewport:has(svg)')).toHaveLength(MERMAID_GALLERY_COUNT);
     },
     { timeout: 60000 }
   );
