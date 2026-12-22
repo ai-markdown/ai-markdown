@@ -100,7 +100,9 @@ export function rehypeKatex(options?: Readonly<Options> | null) {
       }
 
       if (typeof result === 'string') {
-        // A KaTeX fragment contains no document type.
+        // A KaTeX fragment contains no document type. Within an operator (‼),
+        // HTML reads <mspace/> as a start tag that takes in all that follows.
+        result = result.replace(/<mspace([^<>]*)\/>/g, '<mspace$1></mspace>');
         result = fromHtmlIsomorphic(result, { fragment: true }).children as ElementContent[];
       }
       // A callback may have removed the original marker during rendering.

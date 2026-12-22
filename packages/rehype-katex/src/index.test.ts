@@ -57,6 +57,16 @@ test('exports one plugin and replaces a math fence with a positionless display s
   expect(tree.children[0].position).toBeUndefined();
 });
 
+test('a space within an operator leaves the visible formula beside the MathML', () => {
+  const { tree, messages } = run(named, [marker('x‼'), marker('y')]);
+  expect(messages).toEqual([]);
+  for (const katexSpan of tree.children as Element[])
+    expect(katexSpan.children.map((child) => (child as Element).properties.className)).toEqual([
+      ['katex-mathml'],
+      ['katex-html'],
+    ]);
+});
+
 test('reports the source position and keeps rendering siblings after a parse error', () => {
   const bad = marker('x^{');
   const { tree, messages } = run(rehypeKatex, [bad, marker('y')]);
