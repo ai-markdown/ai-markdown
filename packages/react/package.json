@@ -1,6 +1,6 @@
 {
   "name": "@ai-markdown/react",
-  "version": "3.13.1",
+  "version": "3.13.2",
   "description": "React rendering, streaming components and hooks for ai-markdown.",
   "publishConfig": {
     "access": "public"
@@ -181,7 +181,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "mermaid": "^12.4.1",
-    "@ai-markdown/styles": "3.13.1"
+    "@ai-markdown/styles": "3.13.2"
   },
   "peerDependenciesMeta": {
     "mermaid": {
@@ -199,7 +199,7 @@
     "@ai-markdown/core": "workspace:*"
   },
   "devDependencies": {
-    "@ai-markdown/rehype-raw": "7.0.3",
+    "rehype-raw": "^7.0.0",
     "@ai-markdown/remark-mark-highlight": "workspace:^",
     "@types/lodash-es": "^4.17.12",
     "@types/mdast": "^4.0.4",

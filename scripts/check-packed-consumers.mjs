@@ -232,6 +232,10 @@ if (${hostKatex}) {
       const content = '$$x^2$$\\n\\n$$\\ny\\n$$';
       const R = esm ? react.default : require('@ai-markdown/react').default;
       const V = esm ? adapter.AIMarkdown : cjsVue.AIMarkdown;
+      // An external raw plugin would lose the workspace's guarded converter
+      // on a clean install. Check both builds actually reparse the HTML.
+      const raw = '<div>\\n<template.x>hi</template.x>\\n<strong>kept</strong>\\n</div>';
+      assert(renderToString(React.createElement(R, { content: raw })).includes('<strong>kept</strong>'));
       const reactHtml = renderToString(React.createElement(R, { content }));
       assert.deepEqual(calls.splice(0), [['x^2', false], ['y', true]]);
       const vueHtml = await vueServer.renderToString(Vue.createSSRApp({ render: () => Vue.h(V, { content }) }));

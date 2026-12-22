@@ -344,11 +344,16 @@ function maskIndentedCode(content: string, canIndent: boolean) {
 // A misplaced closer otherwise reverses the meaning of every later fence:
 // an indented equation becomes code, and actual code becomes math. Project
 // the repairs onto the original columns, without changing any source offsets.
-function indentView(content: string, preceding: string, afterBlank: boolean) {
+function indentView(content: string, preceding: string, afterBlank: boolean, checkpoint = false) {
   // A following display may still interrupt a final raw HTML line.
   let settled = !/>[ \t]*(?:\r\n?|\n)?$/.test(content);
   let tailSensitive = false;
   const { markers, canIndent } = maskIndentedCode(content, afterBlank);
+  // The projection has its own protected regions. A line that Markdown
+  // treats as indented code can still open a fence, span or literal tag
+  // here. Check its restart point even when the first $$ is still to come.
+  const probe = checkpoint && /[`~<]/.test(markers) ? splitRegions(content, undefined, markers) : undefined;
+  if (probe && findRawSafeCut(content, probe) !== content.length) settled = false;
   if (!markers.includes('$$')) return { text: content, settled, canIndent, tailSensitive };
   let text = '';
   let offset = 0;
@@ -396,7 +401,7 @@ function indentView(content: string, preceding: string, afterBlank: boolean) {
     text += separateHtmlDisplays(project(raw), () => project(run));
   }
   // Ignore dollars in literal atoms without moving any line boundaries.
-  for (const { kind, text: part } of splitRegions(content, undefined, markers)) {
+  for (const { kind, text: part } of probe ?? splitRegions(content, undefined, markers)) {
     if (isHardBoundary(kind)) {
       flush();
       run = '';
@@ -424,7 +429,7 @@ function codeOutsideDisplays(content: string, preceding: string, fences: boolean
   const prefix = previous?.frozen ?? '';
   const gap = preceding.slice(prefix.length);
   const afterBlank = previous?.canIndent ?? true;
-  const frozen = gap ? indentView(gap, preceding.slice(0, prefix.length), afterBlank) : undefined;
+  const frozen = gap ? indentView(gap, preceding.slice(0, prefix.length), afterBlank, true) : undefined;
   const stable = frozen?.settled ? frozen.text : '';
   const canIndent = frozen?.settled ? frozen.canIndent : afterBlank;
   const rest = indentView(

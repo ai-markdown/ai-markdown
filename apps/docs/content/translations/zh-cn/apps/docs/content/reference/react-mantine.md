@@ -79,7 +79,7 @@ Mantine 集成基于 React 适配器构建，React 适配器仍是对等依赖�
 {
   "react": "^19.0.0",
   "react-dom": "^19.0.0",
-  "@ai-markdown/react": "3.13.1",
+  "@ai-markdown/react": "3.13.2",
   "@mantine/core": "^9.0.0",
   "@mantine/code-highlight": "^9.0.0",
   "highlight.js": "^11.11.2",

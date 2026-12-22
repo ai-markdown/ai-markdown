@@ -11,12 +11,9 @@
  * ordinary foreign element whose children live in `childNodes` and whose
  * `.content` is undefined.
  *
- * Fixed in the `@ai-markdown` fork chain the engine now depends on:
- * `@ai-markdown/rehype-raw` → `@ai-markdown/hast-util-raw` →
- * `@ai-markdown/hast-util-from-parse5` (upstream + one-line guard). This
- * test pins the engine-level behaviour so a future dependency change that
- * silently swaps the chain back to upstream turns the crash into a red test
- * instead of a production incident.
+ * Upstream hast-util-from-parse5 8.0.4 handles SVG and MathML. Keep the
+ * converter override for hast-util-raw until upstream also handles the
+ * HTML selector cases below. Both engine builds bundle this conversion.
  *
  * The guard reads the parse5 node (`'content' in node`), not the namespace.
  * A namespace check alone is not enough: `hastscript` reads a tag name as a

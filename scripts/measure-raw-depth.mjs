@@ -45,7 +45,7 @@ try {
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
-import rehypeRaw from '@ai-markdown/rehype-raw';
+import rehypeRaw from 'rehype-raw';
 import { createApp, h } from 'vue';
 import { AIMarkdown as VueMarkdown } from '@ai-markdown/vue';
 import { createElement } from 'react';

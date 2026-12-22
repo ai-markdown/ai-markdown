@@ -18,7 +18,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
-import rehypeRaw from '@ai-markdown/rehype-raw';
+import rehypeRaw from 'rehype-raw';
 import type { Root } from 'hast';
 import type { Plugin } from 'unified';
 import rehypeRawGuard, { EngineRawHtmlDepthError, RAW_HTML_MAX_DEPTH, maxElementDepth } from './rehypeRawGuard';

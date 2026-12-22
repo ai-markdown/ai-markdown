@@ -88,14 +88,7 @@ export default defineConfig(
               // there. remark-pangu is CommonJS
               // and must keep its own visit dependency, rather than
               // binding to the engine's newer visit API.
-              alwaysBundle: [
-                'lodash-es',
-                'remend',
-                /^remark-(?!pangu$)/,
-                /^rehype-/,
-                /^retext(-|$)/,
-                '@ai-markdown/rehype-raw',
-              ],
+              alwaysBundle: ['lodash-es', 'remend', /^remark-(?!pangu$)/, /^rehype-/, 'parse5', /^retext(-|$)/],
               // The inlined set follows the parsing chain's own dependency
               // tree; collect-bundled-licenses.mjs reads it back from the
               // source maps and fails on a package without a license.
@@ -103,13 +96,16 @@ export default defineConfig(
               // Declarations import the chain's types in both formats;
               // without this index.d.cts would inline them and drift from
               // index.d.ts.
-              dts: { alwaysBundle: [] },
+              dts: { alwaysBundle: [], neverBundle: ['rehype-raw'] },
             }
           : {
               // Native ESM eagerly evaluates micromark-extension-math's
               // unused mathHtml re-export, loading a second KaTeX. Inline
               // only the syntax path, just as the CJS build already does.
-              alwaysBundle: ['lodash-es', 'remark-math'],
+              // Consumers do not inherit the workspace converter override.
+              // Inline the raw plugin in both formats. ESM uses the host's
+              // parse5 through the engine's direct runtime dependency.
+              alwaysBundle: ['lodash-es', 'remark-math', 'rehype-raw'],
               onlyBundle: [
                 'lodash-es',
                 'remark-math',
@@ -118,8 +114,23 @@ export default defineConfig(
                 'micromark-util-character',
                 'micromark-factory-space',
                 'micromark-extension-math',
+                'rehype-raw',
+                'hast-util-raw',
+                '@ai-markdown/hast-util-from-parse5',
+                '@ungap/structured-clone',
+                'comma-separated-tokens',
+                'hast-util-parse-selector',
+                'hast-util-to-parse5',
+                'hastscript',
+                'html-void-elements',
+                'property-information',
+                'space-separated-tokens',
+                'unist-util-position',
+                'vfile-location',
+                'web-namespaces',
+                'zwitch',
               ],
-              dts: { alwaysBundle: [] },
+              dts: { alwaysBundle: [], neverBundle: ['rehype-raw'] },
             },
     }))
   )

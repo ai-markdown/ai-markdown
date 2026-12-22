@@ -53,7 +53,7 @@ interface RequireLike {
   resolve(id: string): string;
 }
 
-/** The parse5 `hast-util-raw` runs: engine → @ai-markdown/rehype-raw →
+/** The parse5 `hast-util-raw` runs: engine → rehype-raw →
  *  hast-util-raw → parse5, each hop resolved from the previous file. The
  *  package ships no node types (see boundaryDiff.test.ts), so `node:module`
  *  comes in through a computed dynamic import against a local interface. */
@@ -62,7 +62,7 @@ async function loadParse5(): Promise<Parse5Module> {
     createRequire: (from: string) => RequireLike;
   };
   const fromHere = createRequire(import.meta.url);
-  const rehypeRaw = fromHere.resolve('@ai-markdown/rehype-raw');
+  const rehypeRaw = fromHere.resolve('rehype-raw');
   const hastUtilRaw = createRequire(rehypeRaw).resolve('hast-util-raw');
   const parse5 = createRequire(hastUtilRaw).resolve('parse5');
   return fromHere(parse5) as Parse5Module;
