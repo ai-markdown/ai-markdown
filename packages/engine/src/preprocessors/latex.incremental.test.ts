@@ -327,6 +327,34 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     }
   });
 
+  test.each(['\n', '\r\n'])(
+    'the indentation scan retains its own open regions across a cut (seed 1334200407, %j)',
+    (nl) => {
+      const line = 'settled prose with $x^2$ and \\(y\\) inline, nothing open.' + nl;
+      const tail = ['$$ E = mc^2', '  \t  $$', ' \t<b><i>$x$</i></b>', ''].join(nl);
+      for (const marker of [' \t```', '    ~~~', '\t<pre>']) {
+        // Markdown sees a single indented code line after the display.
+        // The preliminary display scan still sees an open fence or tag.
+        const seam = ['$$', '$$', marker, 'fenced $f', ''].join(nl);
+        const doc = line + seam + tail;
+        expect(preprocessLaTeX(doc)).toContain('<b><i>$$x$$</i></b>');
+        for (const sizes of [[2, 2, 1, 1], [1]]) {
+          const latexPreprocessor = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+          for (const snapshot of scheduleSnapshots(doc, sizes)) {
+            expect(preprocessAIMDFrame(snapshot, { streaming: true, latexPreprocessor })).toEqual(
+              preprocessAIMDFrame(snapshot, { streaming: true })
+            );
+          }
+        }
+
+        const head = line.repeat(10) + seam;
+        const incremental = createIncrementalLatexPreprocessor();
+        expect(incremental(head)).toBe(preprocessLaTeX(head));
+        expect(incremental(head + tail)).toBe(preprocessLaTeX(head + tail));
+      }
+    }
+  );
+
   test.each([
     ['`', '`'],
     ['<span class="', '">'],
