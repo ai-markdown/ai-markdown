@@ -1,4 +1,4 @@
 {
-  "playwrightVersion": "1.65.1",
-  "image": "mcr.microsoft.com/playwright:v1.65.1-noble@sha256:766137e2d9caad4744187e53cdc89320ba6f2eb57cff097374020944b44dd0a9"
+  "playwrightVersion": "1.66.0",
+  "image": "mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe"
 }

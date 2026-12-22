@@ -58,8 +58,8 @@
     "evidence": "vitest run --config vitest.evidence.config.ts"
   },
   "devDependencies": {
-    "@types/node": "^25.9.12",
+    "@types/node": "^25.9.13",
     "highlight.js": "^11.11.2",
-    "shiki": "^4.6.0"
+    "shiki": "^4.6.1"
   }
 }

@@ -51,7 +51,7 @@
     "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
-    "@types/node": "^25.9.12",
+    "@types/node": "^25.9.13",
     "unified": "^11.0.5",
     "remark-parse": "^11.0.0",
     "remark-gfm": "^4.0.1",
@@ -61,7 +61,7 @@
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
     "vfile": "^6.0.3",
-    "fast-check": "^4.11.0"
+    "fast-check": "^4.11.1"
   },
   "publishConfig": {
     "access": "public"

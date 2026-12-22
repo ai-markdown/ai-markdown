@@ -112,14 +112,14 @@
     "hast-util-to-jsx-runtime": "^2.3.7"
   },
   "devDependencies": {
-    "vue": "^3.5.46",
-    "@vue/server-renderer": "^3.5.46",
+    "vue": "^3.5.48",
+    "@vue/server-renderer": "^3.5.48",
     "@ai-markdown/react": "workspace:*",
     "react": "^19",
     "react-dom": "^19",
-    "@types/node": "^25.9.12",
+    "@types/node": "^25.9.13",
     "@ai-markdown/storybook-kit": "workspace:*",
-    "@storybook/vue3-vite": "10.6.9",
+    "@storybook/vue3-vite": "10.6.11",
     "mermaid": "^12.4.1",
     "@ai-markdown/styles": "workspace:*",
     "lodash-es": "^4.18.0",
