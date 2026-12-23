@@ -8,6 +8,7 @@ import {
   toRaw,
   useId,
   isReactive,
+  type VNodeChild,
   watch,
   type Component,
   type DefineComponent,
@@ -21,7 +22,6 @@ import {
   defaultUrlTransform,
   sanitizeSchema,
   shortenDocumentId,
-  isFootnoteSection,
   type RegistryController,
 } from '@ai-markdown/engine';
 import { DefaultTypography } from './typography';
@@ -31,8 +31,12 @@ import { explicitDocumentId, useDocumentScope } from './documents';
 import { useMathPreview } from './useMathPreview';
 import { useMarkdownChunk } from './useMarkdownChunk';
 import { deriveTailSignal, scopeLocalFootnotes } from '@ai-markdown/core';
-import { createTreeRenderer } from './render';
+import { MarkdownBlock } from './MarkdownBlock';
+import { renderTree, snapshotComponents, type RenderOptions, type ResolvedComponents } from './render';
+import { useLiveSlots } from './useLiveSlots';
+import { useMarkdownBlocks } from './useMarkdownBlocks';
 import { renderDeclaredComponent } from './componentProps';
+import { freshVNodes } from './freshVNodes';
 import { createPropStabilizer, deepEqual } from './stable';
 import { sanitizeEnginePlugins } from './sanitizeEnginePlugins';
 import type { AIMarkdownProps } from './types';
@@ -80,7 +84,6 @@ export const AIMarkdown = defineComponent({
   props: markdownProps,
   setup(props, { slots, attrs }) {
     const theme = provideMarkdownContext(props);
-    const renderBody = createTreeRenderer();
     const scope = useDocumentScope();
     const id = useId();
     const explicitId = computed(() => explicitDocumentId(props.documentId));
@@ -215,36 +218,69 @@ export const AIMarkdown = defineComponent({
       active
     );
     const display = useMathPreview(chunk.prepared, sourceFrame, schema, active);
+    // Both follow the parsed frame. SSR and the first client render
+    // intentionally have no registry yet.
+    const sym = computed(() => chunk.prepared.value.sym);
+    const liveRegistry = computed(() => (sym.value ? chunk.prepared.value.registry : null));
+    const local = computed(() =>
+      scope && explicitId.value && blockMemo.value && !sym.value
+        ? scopeLocalFootnotes(display.value, chunk.prepared.value.clobberPrefix, id, labels.value)
+        : null
+    );
+    const blocks = useMarkdownBlocks(
+      chunk,
+      display,
+      computed(() => local.value?.tree ?? null),
+      liveRegistry,
+      sym
+    );
+    const stabilizeComponents = createPropStabilizer<ResolvedComponents | null>('customComponents', deepEqual);
+    const components = computed(() => {
+      const source = props.customComponents ?? emptyComponents;
+      return stabilizeComponents(snapshotComponents(source), source) ?? source;
+    });
+    const prefix = computed(() => chunk.prepared.value.clobberPrefix);
+    // One object for every block. Each getter reads a single input, so a block
+    // depends only on what converting it reads.
+    const options: RenderOptions = {
+      get registry() {
+        return liveRegistry.value;
+      },
+      get sym() {
+        return sym.value;
+      },
+      get clobberPrefix() {
+        return prefix.value;
+      },
+      get sanitizeSchema() {
+        return schema.value;
+      },
+      get accessibilityLabels() {
+        return labels.value;
+      },
+      get urlTransform() {
+        return props.urlTransform ?? defaultUrlTransform;
+      },
+      get customComponents() {
+        return components.value;
+      },
+      slots: useLiveSlots(slots),
+      get streaming() {
+        return props.streaming ?? false;
+      },
+      get metadata() {
+        return props.metadata;
+      },
+      spanStyles: new Map(),
+    };
     let warnedTheme = false;
     return () => {
       const frame = chunk.prepared.value;
-      // Registry facts behind this frame's placeholders; see useMarkdownChunk.
-      void chunk.resolution.value;
-      const options = {
-        registry: frame.registry,
-        sym: frame.sym,
-        clobberPrefix: frame.clobberPrefix,
-        sanitizeSchema: schema.value,
-        accessibilityLabels: labels.value,
-        urlTransform: props.urlTransform ?? defaultUrlTransform,
-        customComponents: props.customComponents ?? emptyComponents,
-        slots,
-        streaming: props.streaming ?? false,
-        metadata: props.metadata,
-      };
-      // SSR and the first client render intentionally have no registry yet.
-      const local =
-        scope && explicitId.value && blockMemo.value && !frame.sym
-          ? scopeLocalFootnotes(display.value, frame.clobberPrefix, id, labels.value)
-          : null;
-      const tree =
-        frame.registry && frame.sym
-          ? {
-              ...display.value,
-              children: display.value.children.filter((node) => !(node.type === 'element' && isFootnoteSection(node))),
-            }
-          : (local?.tree ?? display.value);
-      const children = renderBody(tree, options, blockMemo.value, chunk.aggregate.value);
+      const children: VNodeChild[] = blockMemo.value
+        ? blocks.value.map(({ key, node }) =>
+            typeof node === 'string' ? node : h(MarkdownBlock, { key, block: node, options })
+          )
+        : renderTree(display.value, options);
       const cursor = props.streaming && toRaw(props.streamingCursor);
       const tail =
         props.streaming && blockMemo.value ? deriveTailSignal(frame.trees.mdast, content.value.length) : null;
@@ -254,7 +290,7 @@ export const AIMarkdown = defineComponent({
             'data-aimd-tail-kind': tail.kind,
             'data-aimd-tail-label': tail.kind === 'footnote-def' ? tail.identifier : undefined,
             'data-aimd-clobber-prefix':
-              tail.kind === 'footnote-def' ? (local?.prefix ?? frame.clobberPrefix) : undefined,
+              tail.kind === 'footnote-def' ? (local.value?.prefix ?? frame.clobberPrefix) : undefined,
             style: { display: 'none' },
           })
         );
@@ -265,8 +301,8 @@ export const AIMarkdown = defineComponent({
       // and has neither a props declaration nor a root to inherit attributes.
       const body = () =>
         ExtraStyles && ExtraStyles !== Fragment
-          ? [h(ExtraStyles as Component, null, { default: () => children })]
-          : children;
+          ? [h(ExtraStyles as Component, null, { default: () => freshVNodes(children) })]
+          : freshVNodes(children);
       if (Typography === Fragment) return h(Fragment, body());
       const shell = mergeProps({ style: themeAttributes(theme).style }, attrs);
       // A stale component-valued prop must never fall through to the root DOM element.

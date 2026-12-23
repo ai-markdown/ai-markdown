@@ -1,6 +1,6 @@
 import { sanitizeSchema, createRegistry, defaultUrlTransform } from '@ai-markdown/engine';
 import type { Element, Root } from 'hast';
-import { renderTree } from './render';
+import { renderBlock, renderTree } from './render';
 import { describe, it, expect, vi } from 'vitest';
 import { createSSRApp, h, defineComponent, isVNode, type Component, type VNode } from 'vue';
 import { renderToString } from '@vue/server-renderer';
@@ -241,7 +241,7 @@ it('applies URL policy and element overrides to coordinated footnote marks', asy
   expect(html).toContain('data-slot="yes"');
 });
 
-describe('top-level VNode keys', () => {
+describe('VNode keys', () => {
   const options = {
     registry: null,
     sym: null,
@@ -263,39 +263,25 @@ describe('top-level VNode keys', () => {
     properties: { label: 'n', localNumber: 1, localOccurrence: occurrence },
     children: [],
   });
-  it('preserves block keys and gives repeated footnote marks distinct sibling keys', () => {
-    // The same scheme as React's block planner: positioned elements take
-    // `block-<offset>`, positioned non-elements `inline-<offset>`, a
-    // position-less child its index, and the footnote section (local or
-    // aggregate, never both in one root) one fixed key.
+  it('keys siblings by tag and occurrence, repeated footnote marks included', () => {
     const tree: Root = {
       type: 'root',
       children: [
         { type: 'element', tagName: 'p', properties: {}, children: [sup(1), sup(2)], position: position(0, 8) },
         { type: 'text', value: '\n' },
-        {
-          type: 'element',
-          tagName: 'p',
-          properties: {},
-          children: [{ type: 'text', value: 'b' }],
-          position: position(10, 11),
-        },
+        { type: 'element', tagName: 'p', properties: {}, children: [{ type: 'text', value: 'b' }] },
         { type: 'element', tagName: 'hr', properties: {}, children: [] },
-        { type: 'element', tagName: 'section', properties: { dataFootnotes: true }, children: [] },
       ],
     };
     const out = renderTree(tree, options);
-    expect(out.map((child) => (isVNode(child) ? child.key : typeof child))).toEqual([
-      'block-0',
-      'string',
-      'block-10',
-      'inline-i3',
-      '__footnote_section__',
-    ]);
+    expect(out.map((child) => (isVNode(child) ? child.key : typeof child))).toEqual(['p-0', 'string', 'p-1', 'hr-0']);
     const marks = (out[0] as VNode).children as VNode[];
     expect(marks).toHaveLength(2);
     expect(marks.map((mark) => mark.type)).toEqual(['sup', 'sup']);
     expect(marks.map((mark) => mark.key)).toEqual(['footnote-sup-0', 'footnote-sup-1']);
+  });
+  it('draws nothing for a raw block', () => {
+    expect(renderBlock({ type: 'raw', value: '<b>raw</b>' }, options)).toBeUndefined();
   });
   it('keys a slot that returns several children as one fragment and leaves text unkeyed', () => {
     const tree: Root = {
@@ -314,7 +300,7 @@ describe('top-level VNode keys', () => {
     expect(out).toHaveLength(1);
     const fragment = out[0] as VNode;
     expect(isVNode(fragment)).toBe(true);
-    expect(fragment.key).toBe('block-0');
+    expect(fragment.key).toBe('p-0');
     expect((fragment.children as unknown[]).length).toBe(2);
   });
 });
@@ -394,11 +380,16 @@ describe('context props reach only components that declare them', () => {
       streaming: true,
       metadata: { id: 'm1' },
     };
-    // The top-level VNode also carries its offset key; that is not a prop
-    // the component sees.
+    // A component that takes `streaming` or `metadata` sits in a wrapper that
+    // reads them. The key is not a prop the component sees.
     const props = (component: Component) => {
-      const { key: _key, ...rest } = (renderTree(tree, { ...options, customComponents: { p: component } })[0] as VNode)
-        .props!;
+      let vnode = renderTree(tree, { ...options, customComponents: { p: component } })[0] as VNode;
+      if (vnode.type !== component) {
+        const wrapper = vnode.type as { setup: (props: unknown) => () => VNode };
+        vnode = wrapper.setup(vnode.props)();
+        expect(vnode.type).toBe(component);
+      }
+      const { key: _key, ...rest } = vnode.props!;
       return rest;
     };
     expect(Object.keys(props(Undeclared))).toEqual(['id']);

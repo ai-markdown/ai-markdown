@@ -6,6 +6,27 @@
 
 验证测试数量属于对应候选版本报告的历史数据，并非针对本次文档修订重新执行的测试。同样，零缺陷的模糊测试（fuzz）或 soak 测试轮次仅能证明其受测输入族与配置下的表现；后续条目将说明在扩展这些输入族时发现的其他缺陷。
 
+<span id="unreleased"></span>
+
+## 尚未发布
+
+**Vue 应用需要留意的变化**　Vue 更新已完成块的规则现在与 React 一致。使用插槽或自定义 `urlTransform` 时，追加内容不再重新转换整条消息。升级时请检查以下几点：
+
+- **Vue 版本**　最低要求提高到 Vue 3.5.13。在更早的 3.5 版本上，卸载 `AIMarkdownSmoothStream` 时可能报错。
+- **插槽与 `urlTransform`**　只要它们没有更换，已完成的块就不会再次调用。哪些模板插槽会在父组件每次渲染时更换，见 [Vue 参考](../reference/vue.md)。所读取的响应式数据变化时，用到它的块仍会更新。如果读取的是普通变量，请改用 `ref`，或在变量变化时传入新的函数。
+- **`customComponents`**　就地修改普通对象不再触发更新。请传入新对象，或使用响应式对象。如果新对象中的组件定义内容相同，现在会保留已挂载的实例。
+- **`streaming` 与 `metadata`**　变化时只重新渲染声明了这些 prop 的组件，并更新读取它们的插槽。不需要它们的函数式组件，请声明 `props`。声明了它们的组件现在外面多一层包装。如果上层组件给它加 `ref`，或用 `KeepAlive` 按名称匹配它，请去掉这两个 prop，改用 `useAIMarkdownState()` 和 `useAIMarkdownMetadata()` 读取。
+- **共享文档**　在 `AIMarkdownDocuments` 中，脚注标记以及引用式链接和图片现在各自更新。外层插槽收到的是一层包装，而不是最终的 `sup`、`a` 或 `img`。如需修改它们，请使用对应标签的插槽或组件。
+- **组件状态**　块的标签改变时（例如段落变成标题），即使两个标签映射到同一个组件，它现在也会重新挂载，与 React 一致。
+
+**首次渲染**　遍历语法树的开销降低后，React 和 Vue 显示长消息都更快。用 Chromium 测试 300 个块的消息，React 的首次渲染时间缩短约 15%，Vue 缩短约 5%～10%。
+
+**Vue 服务端渲染**　在水合后的页面中，组件收起再展开内容，或更换外层元素时，其中嵌套的组件可能会消失，现在会正常保留。分块更换 `documentId` 时，脚注区内组件的状态也不会再带到另一个文档的脚注上。
+
+**流式光标**　React 和 Vue 现在按同一套规则查找文字末尾。在 React 中，用组件把脚注区渲染成 `section` 以外的元素时，光标不再消失。在 Vue 中，如果组件使用其他窗口的 `document` 写入文字，光标也能跟随。
+
+**Core**　新增导出 `detectAnchorTextNode`、`reuseBlocks`、`createBlockCache`、`displayPlan` 和 `scopedFormalTree`，供[适配器作者](building-an-adapter.md)使用。
+
 <span id="3132--streaming-math-and-source-positions"></span>
 
 ## 3.13.2 — 流式公式与源码定位

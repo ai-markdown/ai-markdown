@@ -6,6 +6,25 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+## Unreleased
+
+**Changes for Vue applications.** Vue now follows React's rules for updating finished blocks, so an append no longer converts the whole message when you use a slot or a custom `urlTransform`. Check these when you upgrade:
+
+- **Vue version.** The minimum is now Vue 3.5.13. On earlier 3.5 releases, unmounting `AIMarkdownSmoothStream` could throw.
+- **Slots and `urlTransform`.** Finished blocks no longer call them again while they stay the same. The [Vue reference](../reference/vue.md) lists the template slots that Vue replaces on every parent render. Reactive data they read still updates the blocks that use it. If they read a plain variable, make it a `ref` or pass a new function when it changes.
+- **`customComponents`.** Editing a plain object in place is no longer noticed. Pass a new object, or use a reactive one. A new object with equal component definitions now keeps the mounted instances.
+- **`streaming` and `metadata`.** A change renders only the components that declare these props, and updates the slots that read them. Declare `props` on functional components that do not need them. A component that declares them is now rendered through a wrapper. If a parent puts a `ref` on it, or matches its name with `KeepAlive`, remove these props and read the values with `useAIMarkdownState()` and `useAIMarkdownMetadata()` instead.
+- **Shared documents.** Inside `AIMarkdownDocuments`, footnote marks and reference links and images now update by themselves. A slot around them receives a wrapper instead of the final `sup`, `a` or `img`. Use a slot or component for that tag to change it.
+- **Component state.** When a block changes its tag, such as a paragraph that becomes a heading, a component mapped to both tags now mounts again, as in React.
+
+**First render.** Long messages appear sooner in React and Vue, because walking the syntax tree now costs less. In a Chromium test with 300 blocks, the first render took about 15% less time in React and 5–10% less in Vue.
+
+**Vue after server rendering.** When a component hid and showed its content again, or changed the element around it, nested components could disappear in a hydrated page. They now stay. The state of a component inside the footnotes also no longer moves to another document's footnotes when a chunk changes its `documentId`.
+
+**Streaming cursor.** React and Vue now find the end of the text by the same rules. In React, the cursor no longer disappears when a component renders the footnotes in an element other than `section`. In Vue, it follows text that a component writes with another window's document.
+
+**Core.** `detectAnchorTextNode`, `reuseBlocks`, `createBlockCache`, `displayPlan` and `scopedFormalTree` are new exports for [adapter authors](building-an-adapter.md).
+
 ## 3.13.2 — Streaming math and source positions
 
 ### 3.13.2

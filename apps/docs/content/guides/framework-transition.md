@@ -21,7 +21,7 @@ The stylesheet imports on this page use `@ai-markdown/styles`, which is publishe
 
 **The old React core becomes `react`, not the new shared `core`.** Applications should install the framework package. Engine and shared core are normal dependencies and arrive automatically. Custom adapter authors can depend on both explicitly. No alias wrapper joins the old and new graphs; update application imports and integration dependencies together.
 
-Vue has no legacy React import mapping. Install `@ai-markdown/vue` and `@ai-markdown/styles` with Vue `^3.5.0`, import `@ai-markdown/styles/markdown.css`, and use the [Vue setup](getting-started.md#vue-35). React components and hooks cannot be migrated by substituting `/vue` in every import.
+Vue has no legacy React import mapping. Install `@ai-markdown/vue` and `@ai-markdown/styles` with Vue `^3.5.13`, import `@ai-markdown/styles/markdown.css`, and use the [Vue setup](getting-started.md#vue-35). React components and hooks cannot be migrated by substituting `/vue` in every import.
 
 ## Vue adapter migration
 
@@ -142,7 +142,7 @@ The repository transfer and first publication of all five train packages are com
 
 Shared-core tests load production/development ESM and CJS in fresh Node processes, reject framework resolution and execute parsing/planning without browser globals. Session tests compare incremental output with a full engine pipeline and cover reset, fallback and explicit contribution timing. React tests cover node identity, SSR, Strict Mode, coordination and browser interaction. Published artifacts must additionally resolve outside the workspace, including declarations, plugin entries and CSS paths.
 
-The [Vue adapter](../reference/vue.md) now consumes the same preparation contracts and supplies VNode conversion, scoped references, SSR hydration, component/slot extension and streaming UI. It requires Vue `^3.5.0`; its first stable release was 3.0.0. The former prototype is archived. See the [API contracts](api/core-engine-contracts.md) for stable contracts and the advanced API changes since beta.1.
+The [Vue adapter](../reference/vue.md) now consumes the same preparation contracts and supplies VNode conversion, scoped references, SSR hydration, component/slot extension and streaming UI. It requires Vue `^3.5.13`; its first stable release was 3.0.0. The former prototype is archived. See the [API contracts](api/core-engine-contracts.md) for stable contracts and the advanced API changes since beta.1.
 
 Vue is part of the published stable release train. Functional integration checks cover Chromium, Firefox and WebKit; forced-GC lifecycle checks remain Chromium-specific. Nuxt-specific packaging requires separate verification.
 

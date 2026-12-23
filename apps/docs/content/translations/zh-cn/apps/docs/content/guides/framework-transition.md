@@ -23,7 +23,7 @@
 
 **旧版 React core 更名为 `react`，而非新的共享 `core`。** 应用程序应当安装对应的框架相关包。engine 与共享 core 属于常规依赖项，会自动随框架包引入。自定义适配器的开发者可以显式依赖二者。新旧依赖图谱之间不提供别名包装层；请同步更新应用程序的导入路径与集成依赖。
 
-Vue 没有旧版 React 的导入映射。安装 `@ai-markdown/vue`、`@ai-markdown/styles` 与 Vue `^3.5.0`，导入 `@ai-markdown/styles/markdown.css`，并按照 [Vue 安装指南](getting-started.md#vue-35) 进行配置。不能仅仅通过将导入中的路径简单替换为 `/vue` 来迁移 React 组件与 Hook。
+Vue 没有旧版 React 的导入映射。安装 `@ai-markdown/vue`、`@ai-markdown/styles` 与 Vue `^3.5.13`，导入 `@ai-markdown/styles/markdown.css`，并按照 [Vue 安装指南](getting-started.md#vue-35) 进行配置。不能仅仅通过将导入中的路径简单替换为 `/vue` 来迁移 React 组件与 Hook。
 
 <span id="vue-adapter-migration"></span>
 
@@ -158,7 +158,7 @@ engine、core、react 与 react-mantine 在 `3.0.0-beta.1` 启用了统一版本
 
 共享 core 测试会在全新的 Node 进程中加载生产与开发环境的 ESM 及 CJS，禁止框架模块解析，并在无浏览器全局对象的环境中执行解析与规划。会话测试将增量输出与 engine 完整流水线进行对比，并覆盖重置、回退以及显式贡献时机。React 测试覆盖节点身份比对、SSR、严格模式（Strict Mode）、跨 chunk 协调与浏览器交互。发布的构建产物还必须在工作区之外正常解析，包括类型声明、插件入口与 CSS 路径。
 
-[Vue 适配器](../reference/vue.md)现在同样采用相同的准备契约，并提供 VNode 转换、作用域引用、SSR 水合、组件/插槽扩展以及流式 UI。它要求 Vue `^3.5.0`；首个稳定版本为 3.0.0。原有的原型已被归档。稳定契约以及自 beta.1 以来的进阶 API 变更详见 [API 契约](api/core-engine-contracts.md)。
+[Vue 适配器](../reference/vue.md)现在同样采用相同的准备契约，并提供 VNode 转换、作用域引用、SSR 水合、组件/插槽扩展以及流式 UI。它要求 Vue `^3.5.13`；首个稳定版本为 3.0.0。原有的原型已被归档。稳定契约以及自 beta.1 以来的进阶 API 变更详见 [API 契约](api/core-engine-contracts.md)。
 
 Vue 已纳入发布的稳定统一版本发布之中。功能集成检查覆盖 Chromium、Firefox 与 WebKit；强制垃圾回收生命周期检查仍专属于 Chromium。Nuxt 专用打包仍需单独验证。
 

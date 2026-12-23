@@ -8,7 +8,7 @@ Vue and React ship on the same release train and share the engine, core and styl
 
 ## Requirements and dependencies
 
-- Vue **3.5 or later within Vue 3** (`^3.5.0`). The adapter uses `useId()` for application-local IDs that match between server rendering and hydration. Earlier Vue 3 minors do not provide this API.
+- Vue **3.5.13 or later within Vue 3** (`^3.5.13`). The adapter uses `useId()` for application-local IDs that match between server rendering and hydration. Earlier Vue 3 minors do not provide this API.
 - Node `>=22.12.0` for server/build consumers; verification records identify the actual tested Node version.
 - Modern browsers with `ResizeObserver`, `MutationObserver`, `requestAnimationFrame` and Web Crypto `getRandomValues`. A secure context is not required: the adapter does not use `crypto.randomUUID`, so plain `http://` origins render. Without Web Crypto at all the cross-chunk placeholder credential degrades to a unique but non-secret value and development builds log one `console.error` per mounted chunk. The browser acceptance suite runs Chromium, Firefox and WebKit; this is not a claim that every browser/version has been exercised.
 - `@ai-markdown/core` and `@ai-markdown/engine` are ordinary dependencies at the exact release-train version. Applications do not need to install them separately. Vue remains a peer and is external to both ESM and CJS output.
@@ -18,7 +18,7 @@ Vue and React ship on the same release train and share the engine, core and styl
 To install the version tagged `latest` on npm, run the following command.
 
 ```bash
-pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 ```
 
 Import components and composables from `@ai-markdown/vue` and plugin values from `@ai-markdown/vue/plugins`. See [Getting started](../guides/getting-started.md) for the package map and React/Vue API differences.
@@ -70,7 +70,7 @@ Import `@ai-markdown/styles/markdown.css` for design tokens, default typography 
 | `metadata`                 | `undefined`               | Application-owned `AIMarkdownMetadata` object passed to components and scoped slots                                                                                                                                                                            |
 | `streamingCursor`          | —                         | Component to mount while streaming. Pass `AIMarkdownStreamingCursor` or a shell bound to a custom indicator.                                                                                                                                                   |
 
-Vue compares ordinary `customComponents` maps by tag and component identity. A slot or custom `urlTransform` can read reactive data, so either triggers whole-root conversion on every render. Maps with accessors or unresolved async components also bypass the cache, as do frames with a raw HTML node at the root of the HAST. Switching `blockMemo` remounts components inside the blocks. While streaming with memoization, a definition at the source tail gets a hidden marker even when the cursor is omitted. With memoization disabled, a configured cursor follows the body tail.
+Vue compares ordinary `customComponents` maps by content, as React does: an equal map in a new object keeps finished blocks and component instances. To change a mapping, pass a new object or use a reactive one: editing a plain object in place is not noticed. Finished blocks do not call slots or `urlTransform` again while these stay the same. Vue passes a new slot on every parent render when a template slot has a `v-if` or a dynamic name, or reads a `v-for` variable. The same applies to every template slot of a renderer inside a component that calls its own slot from a render function or JSX instead of `<slot />`, and to an inline function in `h()`. The blocks that use such a slot then render again. Each block tracks the reactive data they read while it converts, so a change updates the blocks that use it. A plain variable is not tracked: use a `ref`, or pass a new function. Changes to `streaming` and `metadata` render only the components that declare them, and update the slots that read them. Switching `blockMemo` remounts components inside the blocks. While streaming with memoization, a definition at the source tail gets a hidden marker even when the cursor is omitted. With memoization disabled, a configured cursor follows the body tail.
 
 Development builds warn about repeatedly recreated configuration props, unsealed or duplicate `enginePlugins` entries, an unpaired UTF-16 surrogate in `documentId`, and a smooth chunk blocked behind a predecessor with no reveal progress for about ten seconds. Keep component and callback references stable, use the exported plugins once each, check the source of the ID, and clear `streaming` when the producer finishes.
 
@@ -82,7 +82,7 @@ Call `useAIMarkdownTheme()` and `useAIMarkdownState()` in a descendant’s setup
 
 ## Custom Vue components and slots
 
-A mapped component receives the sanitized element attributes. The context values `node`, `streaming` and `metadata` are passed only to a component that declares them as props (an array or object `props` option, including one inherited through `extends` or `mixins`); a component that declares none receives no context, so nothing falls through to its root element as a stray attribute. A functional component without a `props` option receives every value as a prop. The default slot contains converted Vue children. Forward attributes deliberately; framework event handlers belong to your component code, not Markdown attributes.
+A mapped component receives the sanitized element attributes. The context values `node`, `streaming` and `metadata` are passed only to a component that declares them as props (an array or object `props` option, including one inherited through `extends` or `mixins`); a component that declares none receives no context, so nothing falls through to its root element as a stray attribute. A functional component without a `props` option receives every value as a prop, so it also renders again when `streaming` or `metadata` changes. The default slot contains converted Vue children. Forward attributes deliberately; framework event handlers belong to your component code, not Markdown attributes.
 
 ```vue
 <script setup lang="ts">
@@ -292,7 +292,7 @@ The shell accepts an `indicator` component of type `AIMarkdownStreamingIndicator
 
 Import `AIMarkdown` (also the default), the document and streaming components, providers, composables, configuration helpers and types from `@ai-markdown/vue`. Import the plugin catalog from `@ai-markdown/vue/plugins`. For direct calls to `preprocessLaTeX`, declare `@ai-markdown/engine` as a dependency and import from there. The renderer already runs LaTeX normalization. See the [checked public declaration](../../../../tooling/api-reports/vue.api.txt) for signatures.
 
-ESM and CJS each have development and production entries, with matching declaration files. Vue, core and engine remain external. There is no React peer, React context or `use client` directive. The public package exposes its root, `plugins`, the optional `components` entries (see [code blocks, diagrams, images and tables](../guides/rich-components.md)) and `package.json`; lifecycle helpers and the HAST converter are implementation details. Vue shares the core pipeline and contribution sessions with React and caches VNodes by retained HAST block identity.
+ESM and CJS each have development and production entries, with matching declaration files. Vue, core and engine remain external. There is no React peer, React context or `use client` directive. The public package exposes its root, `plugins`, the optional `components` entries (see [code blocks, diagrams, images and tables](../guides/rich-components.md)) and `package.json`; lifecycle helpers and the HAST converter are implementation details. Vue shares the core pipeline and contribution sessions with React and uses the same core rules to decide which blocks to reuse.
 
 ## Verification and scope
 

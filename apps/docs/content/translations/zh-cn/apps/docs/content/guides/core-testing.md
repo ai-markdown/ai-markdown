@@ -33,7 +33,7 @@ pnpm test:core-contracts
 | `coordinator` / `smoothCoordinator` | `smoothCoordinator.test.ts`、状态序列测试                 | 轮流呈现、完成状态保持、引用计数、延迟释放、通知合并、心跳与最终清理            |
 | 公共分发边界                        | `runtime.test.ts`、构建检查                               | 无框架或 DOM 依赖的实际入口；无实现容器的类型声明                               |
 
-此前位于 React 的 blockMemo 测试套件中的纯规划器、协调器、尾部推导以及块规划/指纹测试，现已归入 core 中。React 保留了渲染缓存、组件输出、聚合脚注组件以及尾部 DOM 标记测试，用于验证适配器集成。ReactNode 缓存测试不应仅仅为了简化目录归属而移入 core。
+此前位于 React 的 blockMemo 测试套件中的纯规划器、协调器、尾部推导以及块规划/指纹测试，现已归入 core 中。React 保留了渲染缓存、组件输出、聚合脚注组件以及尾部 DOM 标记测试，用于验证适配器集成。ReactNode 缓存测试不应仅仅为了简化目录归属而移入 core。`tests/blocks/updateScope.ts` 让 React 和 Vue 执行相同的更新，并用同一份快照核对渲染次数、挂载次数和标记。
 
 <span id="fixed-seed-state-combinations"></span>
 

@@ -467,9 +467,6 @@ importers:
       katex:
         specifier: 0.18.2
         version: 0.18.2
-      unist-util-visit:
-        specifier: ^5.2.0
-        version: 5.2.0
     devDependencies:
       '@types/node':
         specifier: ^25.9.13
@@ -501,6 +498,9 @@ importers:
       unified:
         specifier: ^11.0.5
         version: 11.0.5
+      unist-util-visit:
+        specifier: ^5.2.0
+        version: 5.2.0
       vfile:
         specifier: ^6.0.3
         version: 6.0.3
@@ -652,9 +652,6 @@ importers:
       katex:
         specifier: 0.18.2
         version: 0.18.2
-      unist-util-visit:
-        specifier: ^5.2.0
-        version: 5.2.0
     devDependencies:
       '@ai-markdown/remark-mark-highlight':
         specifier: workspace:^
@@ -749,6 +746,9 @@ importers:
       unified:
         specifier: ^11.0.5
         version: 11.0.5
+      unist-util-visit:
+        specifier: ^5.2.0
+        version: 5.2.0
       vfile:
         specifier: ^6.0.3
         version: 6.0.3
@@ -931,9 +931,6 @@ importers:
       katex:
         specifier: 0.18.2
         version: 0.18.2
-      unist-util-visit:
-        specifier: ^5.2.0
-        version: 5.2.0
     devDependencies:
       '@ai-markdown/react':
         specifier: workspace:*

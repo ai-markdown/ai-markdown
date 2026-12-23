@@ -1,13 +1,13 @@
 # Vue quick start
 
-Use Vue `^3.5.0`. Server/build consumers need Node `>=22.12.0`. Vue 3.5 provides the `useId()` API used for server/hydration identity.
+Use Vue `^3.5.13`. Server/build consumers need Node `>=22.12.0`. Vue 3.5 provides the `useId()` API used for server/hydration identity.
 
 When upgrading from `3.10.0` to `3.11.0`, update plugin imports and theme props together. Check your version with `pnpm list @ai-markdown/vue` and follow the [Vue migration guide](framework-transition.md#vue-adapter-migration).
 
 ## Installation
 
 ```bash
-pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 ```
 
 ## Render Markdown

@@ -29,7 +29,7 @@ import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { remarkDefinitionList } from 'remark-definition-list';
-import { visit } from 'unist-util-visit';
+import { visitTree } from './visitTree';
 import type { Root as MdastRoot } from 'mdast';
 import { normalizeId } from './normalizeId';
 import { createBlankLineScanner } from './blankLineScanner';
@@ -104,7 +104,7 @@ export function collectDefLabels(source: string, options?: DefLabelGrammarOption
   const mdast = processor(options).parse(source) as MdastRoot;
   const footnoteLabels = new Set<string>();
   const linkLabels = new Set<string>();
-  visit(mdast, (node) => {
+  visitTree(mdast, (node) => {
     if (node.type === 'footnoteDefinition' && 'identifier' in node) {
       footnoteLabels.add(normalizeId(node.identifier as string));
     } else if (node.type === 'definition' && 'identifier' in node) {

@@ -1,6 +1,6 @@
 # React 流式输出与性能优化
 
-React 与 Vue 默认都开启 `blockMemo`。Vue 根据保留的 HAST 块复用 VNode。下文的 Hook 与性能分析示例适用于 React。参见 [Vue 指南](../reference/vue.md#component-props) 与 [安装配置](getting-started.md)。
+React 与 Vue 默认都开启 `blockMemo`。两者按同一套规则判断哪些块可以复用。下文的 Hook 与性能分析示例适用于 React。参见 [Vue 指南](../reference/vue.md#component-props) 与 [安装配置](getting-started.md)。
 
 流式输出的本质是在数据持续到达的过程中，高频重复渲染不断增长的 Markdown 文档。engine 提供了感知末尾追加的预处理与经过验证的增量解析机制；React 适配器则调用共享 core 的块规划器并缓存已渲染的 React 节点。`streaming` prop 主要用于描述生命周期状态；它本身并不负责开启这些性能优化。`blockMemo` 与 `incrementalParse` 在默认配置下均处于开启状态。
 

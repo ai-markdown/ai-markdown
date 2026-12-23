@@ -12,11 +12,15 @@ export {
 export type { BlockInfo, RenderItem, BuildBlocksOptions, BuildBlocksResult } from './blockPlan';
 export type { BlockPlanner } from './blockPlanner';
 export { createBlockPlanner } from './blockPlanner';
+export { createBlockCache, displayPlan, reuseBlocks, scopedFormalTree } from './blockReuse';
+export type { BlockCache, BlockDocument, RenderedBlock } from './blockReuse';
 export { createContributionSession } from './contribution';
 export type { ContributionOptions, ContributionRegistry, ContributionSession } from './contribution';
 export { createSmoothCoordinator } from './coordinator';
 export { evaluateGateWarn } from './smoothCoordinator';
 export type { SmoothCoordinator, GateWarnVerdict } from './smoothCoordinator';
+export { detectAnchorTextNode } from './cursorAnchor';
+export type { CursorAnchorNode, CursorAnchorText } from './cursorAnchor';
 export { deriveTailSignal } from './tailSignal';
 export type { TailSignal } from './tailSignal';
 export { buildAggregateTree } from './aggregateFootnotes';

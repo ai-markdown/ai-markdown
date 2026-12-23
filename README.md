@@ -47,7 +47,7 @@ export function Answer({ text, done }: { text: string; done: boolean }) {
 ### Vue
 
 ```bash
-pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 ```
 
 ```vue

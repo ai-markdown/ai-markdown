@@ -31,7 +31,7 @@ React 和 Vue 共用流水线会话、分块贡献准备和文档渲染规则。
 
 两个适配器都用 `hast-util-to-jsx-runtime` 处理属性名、样式、表格对齐和兄弟节点的键。Vue 的 JSX 工厂创建 VNode，并把子内容包装成组件的默认插槽函数。`markdownComponents.ts` 负责代码块、图片的默认行为以及内部文档占位符。元素插槽优先于映射组件，未指定覆盖时保留默认实现。
 
-React 使用块规划器生成缓存键。Vue 在渲染输入仍然有效时按保留的 HAST 对象和位置复用 VNode，并让语法树和注册表保持在深层响应式代理之外。其他分块的变更只有在影响本块依赖的定义或引用时，才会触发相应更新。渲染器在挂载后发布贡献。SSR 期间在文档容器中直接读取 `useDocumentRegistry` 可以获得空注册表。
+两个适配器都会规划块，并由 core 的 `reuseBlocks` 判断哪些块可以保留。React 缓存渲染后的节点。Vue 为每个块保留一条记录，由 `MarkdownBlock` 组件负责转换，因此每个块有自己的响应式依赖。Vue 的语法树和注册表不进入深层响应式代理。其他分块的变更只有在影响本块依赖的定义或引用时，才会触发相应更新。渲染器在挂载后发布贡献。SSR 期间在文档容器中直接读取 `useDocumentRegistry` 可以获得空注册表。
 
 Vue 后代组件可以直接读取文档、元数据、状态、主题和行为组，无需导入文档容器。这样，单独使用富组件时就不会引入解析器。参见[共享配置](../reference/vue.md#application-state-and-shared-configuration)和 [Core API 契约](api/core-engine-contracts.md)。
 
@@ -220,7 +220,7 @@ clobberPrefix = `${encodeURIComponent(shortenDocumentId(documentId))}-user-conte
 
 ## 块级缓存核心不变性规范
 
-共享的块规划与特征指纹位于 `packages/core/src/blockPlan.ts` 与 `blockPlanner.ts`；React 专用的节点缓存保留在 `packages/react/src/components/blockMemo.ts` 中。规划项采用框架中立的 `key`。核心不变性规范：
+共享的块规划与特征指纹位于 `packages/core/src/blockPlan.ts` 与 `blockPlanner.ts`，复用判断位于 `blockReuse.ts`，由 `packages/react/src/components/blockMemo.ts` 和 `packages/vue/src/useMarkdownBlocks.ts` 调用。规划项采用框架中立的 `key`。核心不变性规范：
 
 1. **规划以 HAST 为核心，兼顾 MDAST 归属映射。** 只有真正能在 HTML 侧产生视觉输出的节点才会成为渲染项。源位置、范围、合成节点以及原始 HTML 的归属关系决定了输出如何映射回源码；切勿假定每个 mdast 节点必定能严格对应生成单个 HTML 元素。
 2. **两级偏移量检索（Two-tier offset lookup）。** 源码位置元数据（`startOffset`、`startLine`）会被直接纳入缓存 key 的计算，确保在不同位置出现的相同文本内容不会发生错误的缓存碰撞。
@@ -342,9 +342,11 @@ packages/core/src/                 ← @ai-markdown/core（框架无关）
 ├── blockPlan.ts / blockPlanner.ts ← 框架中立的规划与保留规划的复用
 ├── contribution.ts                ← 提交后发布
 ├── aggregateFootnotes.ts          ← 汇总脚注区 HAST
+├── blockReuse.ts                  ← 判断相邻两帧间可复用的块
 ├── documentRendering.ts           ← 脚注标记和引用解析结果
 ├── cloneHastForRender.ts           ← 渲染专用的结构克隆
 ├── smoothCoordinator.ts           ← 文档呈现队列
+├── cursorAnchor.ts                ← 流式光标的位置查找
 └── tailSignal.ts                  ← 源文本尾部分类
 
 packages/vue/src/                  ← @ai-markdown/vue（Vue 3.5）
@@ -352,6 +354,9 @@ packages/vue/src/                  ← @ai-markdown/vue（Vue 3.5）
 ├── AIMarkdown.ts                  ← props 与 Vue 生命周期
 ├── useMarkdownChunk.ts            ← 分块解析与注册表贡献
 ├── documents.ts                   ← Provider 与文档作用域
+├── useMarkdownBlocks.ts           ← 块规划与复用
+├── MarkdownBlock.ts               ← 转换单个块
+├── MarkdownReference.ts           ← 跟随注册表中的单个标签
 ├── render.ts                      ← HAST 转 VNode、组件与插槽
 ├── markdownComponents.ts          ← 默认元素和文档占位符
 ├── smooth.ts                      ← 平滑组件与组合式函数

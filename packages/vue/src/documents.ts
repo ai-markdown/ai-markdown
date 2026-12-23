@@ -1,14 +1,13 @@
 import {
   computed,
   defineComponent,
-  h,
-  Fragment,
   hasInjectionContext,
   shallowReactive,
   shallowRef,
   onScopeDispose,
   toValue,
   provide,
+  renderSlot,
   inject,
   onUnmounted,
   type ComputedRef,
@@ -91,7 +90,9 @@ export const AIMarkdownDocuments = defineComponent({
     smoothTurnTaking: { type: Boolean, default: true },
   },
   setup(props, { slots }) {
-    const render = () => h(Fragment, slots.default?.());
+    // What a template's <slot /> compiles to. Vue then keeps the slots of the
+    // renderers inside, where `h()` would replace them on every parent render.
+    const render = () => renderSlot(slots, 'default');
     if (useDocumentScope()) {
       if (process.env.NODE_ENV !== 'production') throw new Error(NESTED_WRAPPER_MESSAGE);
       console.error(

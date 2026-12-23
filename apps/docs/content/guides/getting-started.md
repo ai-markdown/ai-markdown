@@ -48,7 +48,7 @@ The legacy `@ai-react-markdown/core` was a React renderer; its replacement is `@
 
 Server/build consumers require Node `>=22.12.0`. The CJS output loads ESM dependencies through Node's `require(ESM)` support; earlier Node 22 releases can fail with `ERR_REQUIRE_ESM`. Repository contributors use the versions in [`.nvmrc`](../../../../.nvmrc) and [`package.json`](../../../../package.json).
 
-React requires React and React DOM 19. Vue requires `^3.5.0`; Mantine is a React integration using Mantine 9. The framework quick starts below include their required peers and stylesheet imports. KaTeX is a required peer. Install `katex` in your application and import its stylesheet only when displaying math.
+React requires React and React DOM 19. Vue requires `^3.5.13`; Mantine is a React integration using Mantine 9. The framework quick starts below include their required peers and stylesheet imports. KaTeX is a required peer. Install `katex` in your application and import its stylesheet only when displaying math.
 
 Browser API requirements and hydration boundaries are documented in the [React](../reference/react.md#compatibility) and [Vue](../reference/vue.md#requirements-and-dependencies) references. Shared parsing does not imply identical framework or browser behavior.
 

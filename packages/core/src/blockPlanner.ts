@@ -1,6 +1,6 @@
+import { visitTree } from '@ai-markdown/engine';
 import type { Root as MdastRoot, RootContent as MdastNode } from 'mdast';
 import type { Root as HastRoot } from 'hast';
-import { visit } from 'unist-util-visit';
 import {
   buildBlocksWithMemo,
   type BuildBlocksOptions,
@@ -49,7 +49,7 @@ export function createBlockPlanner(): BlockPlanner {
     let result = eligible.get(node);
     if (result === undefined) {
       result = true;
-      visit(node, (child) => {
+      visitTree(node, (child) => {
         if (UNPAIRED_TYPES.has(child.type)) result = false;
       });
       eligible.set(node, result);

@@ -74,7 +74,7 @@ This host defaults to full parsing, suitable for server output. A client can ret
 
 Pipeline trees belong to the session. Clone before render-time mutation, as above. The structural clone does not recursively copy arbitrary nested plugin data. Your converter must map HAST to the framework's element model, forward allowed attributes deliberately and handle SVG namespaces correctly. Custom components are trusted application code; their output is not automatically sanitized again.
 
-A block planner is optional. React uses one with its block cache; Vue keys its VNode cache by retained HAST block identity and position. If adding a cache, stable block keys alone do not establish validity: reference dependencies, positions, URL policy and component identity also matter.
+A block planner is optional. React and Vue pass its plan to `reuseBlocks`, which compares reference dependencies, positions and output shape, and returns the previous value of each unchanged block. Stable block keys alone do not establish validity. `reuseBlocks` cannot see your URL policy, plugins or component map: start with a new `createBlockCache()` when they change, or track them per block as Vue does.
 
 ## Add coordination at the host lifecycle boundary
 

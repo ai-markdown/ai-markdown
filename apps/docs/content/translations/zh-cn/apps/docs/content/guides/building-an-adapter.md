@@ -78,7 +78,7 @@ export function createMarkdownHost(documentId: string, clobberPrefix: string) {
 
 流水线产出的树归会话所有。像上面那样，在渲染阶段修改之前先克隆。结构克隆不会递归复制任意嵌套的插件数据。你的转换器必须把 HAST 映射到框架的元素模型，有意识地转发允许的属性，并正确处理 SVG 命名空间。自定义组件是受信任的应用代码，它们的输出不会自动再清洗一遍。
 
-块规划器是可选的。React 把它和块级缓存配合使用；Vue 根据保留的 HAST 块及其位置缓存 VNode。如果要加缓存，仅有稳定的块 key 并不能保证缓存有效：引用依赖、位置、URL 策略和组件身份同样有影响。
+块规划器是可选的。React 和 Vue 都把规划结果交给 `reuseBlocks`，由它比较引用依赖、位置与输出形状，未变化的块直接返回上一次的值。仅有稳定的块 key 并不能保证缓存有效。`reuseBlocks` 不了解 URL 策略、插件和组件映射：它们变化时，请换用新的 `createBlockCache()`，或像 Vue 那样由每个块自行追踪。
 
 <span id="add-coordination-at-the-host-lifecycle-boundary"></span>
 

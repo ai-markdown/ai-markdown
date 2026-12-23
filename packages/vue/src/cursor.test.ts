@@ -515,6 +515,21 @@ describe('AIMarkdownStreamingCursor', () => {
     app.unmount();
   });
 
+  it('finds text that a component wrote with the document of another window', () => {
+    const inner = document.body.appendChild(document.createElement('iframe')).contentDocument!;
+    const root = inner.body.appendChild(inner.createElement('div'));
+    const app = createApp(AIMarkdownStreamingCursor);
+    app.mount(root);
+    // Elements made in there are not instances of this window's `Element`.
+    const paragraph = inner.createElement('p');
+    paragraph.textContent = 'prose';
+    root.prepend(paragraph);
+    const range = vi.spyOn(inner, 'createRange');
+    observers.find(({ kind }) => kind === 'mutation')!.callback([{ target: root }]);
+    expect((range.mock.results.at(-1)?.value as Range | undefined)?.startContainer.textContent).toBe('prose');
+    app.unmount();
+  });
+
   it('starts at the content root without reading what the root declares', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);

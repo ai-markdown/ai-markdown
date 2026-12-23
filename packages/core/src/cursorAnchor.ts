@@ -12,7 +12,9 @@
  * Only a tiny structural surface of the DOM is touched (`nodeType`,
  * `childNodes`, `tagName`, `classList.contains`, `hasAttribute`,
  * `getAttribute`, `data`), so the walk is unit-testable in the node
- * environment with plain-object fakes — no jsdom required.
+ * environment with plain-object fakes — no jsdom required. Nodes are told
+ * apart by `nodeType`, never `instanceof`: content rendered into an iframe
+ * or another window has that window's classes.
  *
  * Definition tails: the renderer stamps a hidden tail marker while a
  * (footnote / link-reference) definition is streaming (see
@@ -22,12 +24,23 @@
  * TARGETED footer `<li>` (or hides); without one it keeps its original
  * bet: skip the footer, anchor at the body tail.
  *
- * @module components/streamingCursor/detectAnchor
+ * @module cursorAnchor
  */
 
-import { sourceIdFromFootnoteLiId } from '@ai-markdown/engine';
-import { normalizeId } from '@ai-markdown/engine';
-import { cursorMayEnter } from '@ai-markdown/core/components';
+import { normalizeId, sourceIdFromFootnoteLiId } from '@ai-markdown/engine';
+import { cursorMayEnter, type CursorEntryElement } from './components/cursorEntry';
+
+/** The part of a DOM node the walk reads. */
+export interface CursorAnchorNode {
+  readonly nodeType: number;
+  readonly childNodes: ArrayLike<CursorAnchorNode>;
+}
+export interface CursorAnchorText extends CursorAnchorNode {
+  readonly data: string;
+}
+interface CursorAnchorElement extends CursorAnchorNode, CursorEntryElement {
+  hasAttribute(name: string): boolean;
+}
 
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
@@ -39,12 +52,15 @@ const TAIL_KIND_ATTR = 'data-aimd-tail-kind';
 const TAIL_LABEL_ATTR = 'data-aimd-tail-label';
 const TAIL_CLOBBER_ATTR = 'data-aimd-clobber-prefix';
 
-function isWhitespaceOnlyText(node: Node): boolean {
-  return node.nodeType === TEXT_NODE && !/\S/.test((node as Text).data);
+function isWhitespaceOnlyText(node: CursorAnchorNode): boolean {
+  return node.nodeType === TEXT_NODE && !/\S/.test((node as CursorAnchorText).data);
 }
 
 /** Last child that is a non-whitespace text node or an element, or null. */
-function lastMeaningfulChild(parent: Node, skip?: (node: Node) => boolean): Node | null {
+function lastMeaningfulChild(
+  parent: CursorAnchorNode,
+  skip?: (node: CursorAnchorNode) => boolean
+): CursorAnchorNode | null {
   const children = parent.childNodes;
   for (let i = children.length - 1; i >= 0; i--) {
     const child = children[i];
@@ -59,30 +75,33 @@ function lastMeaningfulChild(parent: Node, skip?: (node: Node) => boolean): Node
   return null;
 }
 
-function isFootnoteSection(node: Node): boolean {
-  if (node.nodeType !== ELEMENT_NODE) return false;
-  const el = node as Element;
-  return el.tagName === 'SECTION' && el.hasAttribute('data-footnotes');
+/** The attribute decides, not the tag: an application can map `section` to
+ *  a component that renders something else. */
+function isFootnoteSection(node: CursorAnchorNode): boolean {
+  return node.nodeType === ELEMENT_NODE && (node as CursorAnchorElement).hasAttribute('data-footnotes');
 }
 
-function isTailMarker(node: Node): boolean {
-  return node.nodeType === ELEMENT_NODE && (node as Element).hasAttribute(TAIL_KIND_ATTR);
+function isTailMarker(node: CursorAnchorNode): boolean {
+  return node.nodeType === ELEMENT_NODE && (node as CursorAnchorElement).hasAttribute(TAIL_KIND_ATTR);
 }
 
-function isFootnoteBackref(node: Node): boolean {
-  return node.nodeType === ELEMENT_NODE && (node as Element).hasAttribute('data-footnote-backref');
+function isFootnoteBackref(node: CursorAnchorNode): boolean {
+  return node.nodeType === ELEMENT_NODE && (node as CursorAnchorElement).hasAttribute('data-footnote-backref');
 }
 
 /** Whitelist descent to the deepest last text, threading `skip` through
  *  EVERY level — the footer descent needs it because a definition body
  *  ending in a paragraph carries its backref `<a>↩</a>` INSIDE that
  *  trailing paragraph, not as a direct `<li>` child. */
-function descendToText(start: Node | null, skip?: (node: Node) => boolean): Text | null {
+function descendToText(
+  start: CursorAnchorNode | null,
+  skip?: (node: CursorAnchorNode) => boolean
+): CursorAnchorText | null {
   let node = start;
   while (node) {
-    if (node.nodeType === TEXT_NODE) return node as Text;
+    if (node.nodeType === TEXT_NODE) return node as CursorAnchorText;
     if (node.nodeType !== ELEMENT_NODE) return null;
-    const el = node as Element;
+    const el = node as CursorAnchorElement;
     if (!cursorMayEnter(el)) return null;
     node = lastMeaningfulChild(el, skip);
   }
@@ -91,11 +110,11 @@ function descendToText(start: Node | null, skip?: (node: Node) => boolean): Text
 
 /** The last tail-marker element among `root`'s children, or null. The
  *  renderer appends it after the content blocks, so scan from the end. */
-function findTailMarker(root: Element): Element | null {
+function findTailMarker(root: CursorAnchorNode): CursorAnchorElement | null {
   const children = root.childNodes;
   for (let i = children.length - 1; i >= 0; i--) {
     const child = children[i];
-    if (isTailMarker(child)) return child as Element;
+    if (isTailMarker(child)) return child as CursorAnchorElement;
   }
   return null;
 }
@@ -104,11 +123,15 @@ function findTailMarker(root: Element): Element | null {
  *  same two-tier id parsing the aggregate-footer harvest uses
  *  (`sourceIdFromFootnoteLiId`): exact clobber-prefix slice when the
  *  marker supplies one, `user-content-fn-` regex fallback otherwise. */
-function findFootnoteLi(root: Element, label: string, clobberPrefix: string | null): Element | null {
-  const section = ((): Element | null => {
+function findFootnoteLi(
+  root: CursorAnchorNode,
+  label: string,
+  clobberPrefix: string | null
+): CursorAnchorElement | null {
+  const section = ((): CursorAnchorElement | null => {
     const children = root.childNodes;
     for (let i = children.length - 1; i >= 0; i--) {
-      if (isFootnoteSection(children[i])) return children[i] as Element;
+      if (isFootnoteSection(children[i])) return children[i] as CursorAnchorElement;
     }
     return null;
   })();
@@ -116,13 +139,13 @@ function findFootnoteLi(root: Element, label: string, clobberPrefix: string | nu
   const target = normalizeId(label);
   // section children: sr-only heading + <ol>; defs are the <ol>'s <li>s.
   for (const child of Array.from(section.childNodes)) {
-    if (child.nodeType !== ELEMENT_NODE || (child as Element).tagName !== 'OL') continue;
+    if (child.nodeType !== ELEMENT_NODE || (child as CursorAnchorElement).tagName !== 'OL') continue;
     for (const li of Array.from(child.childNodes)) {
-      if (li.nodeType !== ELEMENT_NODE || (li as Element).tagName !== 'LI') continue;
-      const id = (li as Element).getAttribute('id');
+      if (li.nodeType !== ELEMENT_NODE || (li as CursorAnchorElement).tagName !== 'LI') continue;
+      const id = (li as CursorAnchorElement).getAttribute('id');
       if (!id) continue;
       const sourceId = sourceIdFromFootnoteLiId(id, clobberPrefix ?? undefined);
-      if (sourceId !== null && normalizeId(sourceId) === target) return li as Element;
+      if (sourceId !== null && normalizeId(sourceId) === target) return li as CursorAnchorElement;
     }
   }
   return null;
@@ -148,7 +171,10 @@ function findFootnoteLi(root: Element, label: string, clobberPrefix: string | nu
  * @param exclude - The shell's own wrapper element (a child of `root`),
  *   skipped so the cursor never anchors to itself.
  */
-export function detectAnchorTextNode(root: Element, exclude: Element | null): Text | null {
+export function detectAnchorTextNode(
+  root: CursorAnchorNode,
+  exclude: CursorAnchorNode | null
+): CursorAnchorText | null {
   const marker = findTailMarker(root);
   if (marker) {
     const kind = marker.getAttribute(TAIL_KIND_ATTR);

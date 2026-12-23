@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { detectAnchorTextNode } from './detectAnchor';
+import { detectAnchorTextNode } from './cursorAnchor';
 
 // The detector touches only a structural slice of the DOM (nodeType,
 // childNodes, tagName, classList.contains, hasAttribute, getAttribute,
@@ -48,10 +48,7 @@ function el(
 }
 
 function detect(root: FakeElement, exclude: FakeElement | null = null): FakeText | null {
-  return detectAnchorTextNode(
-    root as unknown as Element,
-    exclude as unknown as Element | null
-  ) as unknown as FakeText | null;
+  return detectAnchorTextNode(root, exclude) as FakeText | null;
 }
 
 describe('detectAnchorTextNode', () => {
@@ -154,6 +151,15 @@ describe('detectAnchorTextNode', () => {
       el('section', [el('ol', [el('li', [text('note')])])], { attrs: { 'data-footnotes': '' } }),
     ]);
     expect(detect(root)?.data).toBe('body');
+  });
+
+  test('knows the footnotes by their attribute, whatever element a component renders them in', () => {
+    const footnotes = el('div', [el('ol', [el('li', [text('note')], { attrs: { id: 'user-content-fn-a' } })])], {
+      attrs: { 'data-footnotes': '' },
+    });
+    expect(detect(el('div', [el('p', [text('body')]), footnotes]))?.data).toBe('body');
+    const streaming = marker({ 'data-aimd-tail-label': 'a' });
+    expect(detect(el('div', [el('p', [text('body')]), footnotes, streaming]))?.data).toBe('note');
   });
 
   describe('an element that declares data-aimd-cursor', () => {

@@ -21,15 +21,16 @@ import { AIMarkdownDocuments } from './documents';
 const parseCounts: number[] = [];
 /** `incrementalParse` of every parse call, in call order. */
 const parseModes: IncrementalParseMode[] = [];
-let planCount = 0;
+const planCounts: number[] = [];
 vi.mock('@ai-markdown/core', async (importOriginal) => {
   const core = await importOriginal<typeof import('@ai-markdown/core')>();
   return {
     ...core,
     createBlockPlanner: () => {
       const planner = core.createBlockPlanner();
+      const index = planCounts.push(0) - 1;
       return (...args: Parameters<typeof planner>) => {
-        planCount += 1;
+        planCounts[index] += 1;
         return planner(...args);
       };
     },
@@ -321,7 +322,7 @@ describe('registry notifications do not re-run unaffected chunk pipelines', () =
   for (const incrementalParse of [true, false]) {
     test(`incrementalParse=${incrementalParse}: one append runs only the appended chunk`, async () => {
       parseCounts.length = 0;
-      planCount = 0;
+      planCounts.length = 0;
       const chunks = shallowRef([
         'Intro with a [site][u] link and a claim[^n].',
         'Second section, plain prose.',
@@ -414,10 +415,9 @@ describe('registry notifications do not re-run unaffected chunk pipelines', () =
         expect(delta(parseCounts, parsesBeforeMove)).toEqual([0, 0, 0, 0, 1]);
         expect(delta(renders, rendersBeforeMove).slice(0, 4)).toEqual([1, 0, 0, 0]);
         expect(anchors(root).map((a) => a.props.href)).toContain('https://example.org');
-        // Vue converts the whole frame to VNodes on every render and keeps
-        // no per-block cache that a plan could key. Nothing reads a plan, so
-        // no frame may pay for one.
-        expect(planCount).toBe(0);
+        // A plan belongs to a parse. Notifications decide again which blocks
+        // to reuse, but plan nothing.
+        expect(planCounts).toEqual(parseCounts);
       } finally {
         app.unmount();
       }

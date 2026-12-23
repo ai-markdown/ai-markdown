@@ -1,35 +1,17 @@
 import type { AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';
-import {
-  defineComponent,
-  Fragment,
-  h,
-  isVNode,
-  toRaw,
-  cloneVNode,
-  type Component,
-  type VNode,
-  type VNodeChild,
-  type PropType,
-  type Slots,
-} from 'vue';
+import { Fragment, h, isVNode, toRaw, cloneVNode, type Component, type VNodeChild, type Slots } from 'vue';
 import type { Element, Root, RootContent } from 'hast';
 import { defaultComponents, documentComponents } from './markdownComponents';
 import { toJsxRuntime, type Props } from 'hast-util-to-jsx-runtime';
 import { cloneHastForRender } from '@ai-markdown/core';
-import {
-  buildTransform,
-  isFootnoteSection,
-  defaultUrlTransform,
-  type Registry,
-  type SanitizeSchema,
-  type UrlTransform,
-} from '@ai-markdown/engine';
+import { MarkdownReference } from './MarkdownReference';
+import { buildTransform, type Registry, type SanitizeSchema, type UrlTransform } from '@ai-markdown/engine';
 import type { AIMarkdownMetadata, ElementTarget, MarkdownElementContext } from './types';
-import { createPropStabilizer, sameEntries } from './stable';
-import { hasPendingProps, renderDeclaredComponent } from './componentProps';
+import { renderDeclaredComponent } from './componentProps';
+import { freshVNodes, remountable } from './freshVNodes';
 
-type ResolvedComponents = Readonly<Record<string, ElementTarget>>;
-interface RenderOptions {
+export type ResolvedComponents = Readonly<Record<string, ElementTarget>>;
+export interface RenderOptions {
   registry: Registry | null;
   sym: symbol | null;
   clobberPrefix: string;
@@ -40,6 +22,9 @@ interface RenderOptions {
   slots: Slots;
   streaming: boolean;
   metadata: AIMarkdownMetadata | undefined;
+  /** A formula repeats the same short span styles across many blocks and
+   * frames. Reuse the JSX runtime's own normalization within one renderer. */
+  spanStyles?: Map<string, object> | undefined;
 }
 /** DOM insertion sinks and Vue reserved keys. Never produced by Markdown,
  * kept out even when an application deliberately broadens the sanitizer. */
@@ -53,68 +38,26 @@ function filterProperties(properties: Record<string, unknown>): void {
   }
 }
 
-/** Key of a top-level child, the same scheme React's block planner uses.
- * Positioned nodes key by source start offset, so an append leaves every
- * earlier block's key in place and a same-offset rewrite keeps its
- * instance; a prepend shifts every offset and remounts the shifted blocks
- * rather than moving a block's component state onto its new neighbour,
- * which is what Vue's positional pairing of unkeyed siblings did. The
- * footnote section carries no position and there is at most one per root
- * (the local one or the aggregate), so it takes a fixed key; any other
- * position-less child keys by index. */
-function blockKey(node: RootContent, index: number): string {
-  if (node.type === 'element' && isFootnoteSection(node)) return '__footnote_section__';
-  const offset = node.position?.start.offset;
-  if (offset === undefined) return `inline-i${index}`;
-  return node.type === 'element' ? `block-${offset}` : `inline-${offset}`;
-}
-
 /** Attach a key to the output of a slot or built-in renderer. Text and
  * nothing cannot carry a key; a slot that returned several children is
  * wrapped in one keyed fragment. */
 function keyedChild(child: VNodeChild, key: string): VNodeChild {
   if (child === null || child === undefined || typeof child !== 'object') return child;
   if (isVNode(child)) return cloneVNode(child, { key });
-  return h(Fragment, { key }, child);
+  // A template can return one cached array from every call of a static slot.
+  return h(Fragment, { key }, freshVNodes(child));
 }
 
-// HTML reconstruction can produce multiple siblings at one source
-// offset. Assign occurrence numbers after assembling the entire list:
-// cached conversions see just one block, and a reused VNode may occupy
-// a different occurrence on the next frame. Never mutate cached keys.
-function distinctBlockKeys(children: VNodeChild[]): VNodeChild[] {
-  const seen = new Map<string, number>();
-  for (let i = 0; i < children.length; i++) {
-    const child = children[i];
-    if (!isVNode(child) || typeof child.key !== 'string') continue;
-    const key = child.key;
-    const count = seen.get(key) ?? 0;
-    seen.set(key, count + 1);
-    if (count) children[i] = cloneVNode(child, { key: `${key}~${count}` });
-  }
-  return children;
+/** Convert one planned block. Its key belongs to the planner and sits on the
+ * component around it. */
+export function renderBlock(node: RootContent, options: RenderOptions): VNodeChild {
+  return renderTree({ type: 'root', children: [node] }, options)[0];
 }
 
-/** Clone before final URL conversion: render must not mutate parser or registry trees. */
-export function renderTree(tree: Root, options: RenderOptions): VNodeChild[] {
-  return distinctBlockKeys(convertTree(tree, options, true));
-}
-
-// Vue may clone a mounted VNode with a dynamic default slot. A stable child prop
-// lets the patcher skip that subtree while its own reactive effects stay live.
-const Block = defineComponent({
-  name: 'MarkdownBlock',
-  props: { child: { type: Object as PropType<VNode>, required: true } },
-  setup: (props) => () => props.child,
-});
-
-function wrapBlock(child: VNodeChild): VNodeChild {
-  return isVNode(child) && child.key !== null ? h(Block, { key: child.key, child }) : child;
-}
-
-// Lookups through prototypes, descriptors or unresolved async wrappers can change
-// independently of the enumerable component references.
-function snapshotComponents(source: RenderOptions['customComponents']): ResolvedComponents | null {
+/** The components a map names now, so an equal map in a new object changes
+ * nothing. Lookups through prototypes or descriptors can answer differently
+ * later: `null` leaves those maps to be read directly. */
+export function snapshotComponents(source: RenderOptions['customComponents']): ResolvedComponents | null {
   const prototype = Object.getPrototypeOf(source);
   if (prototype !== null && prototype !== Object.prototype) return null;
   const snapshot: Record<string, ElementTarget> = Object.create(null);
@@ -122,90 +65,16 @@ function snapshotComponents(source: RenderOptions['customComponents']): Resolved
     if (typeof key === 'string' && key.startsWith('__v_')) continue;
     const descriptor = Object.getOwnPropertyDescriptor(source, key)!;
     if (typeof key !== 'string' || !descriptor.enumerable || !('value' in descriptor)) return null;
-    // Track edits on the map, but key caches and VNodes by the component itself.
+    // Track edits on the map, but key VNodes by the component itself.
     const component = toRaw(source[key]);
     if (typeof component === 'string' || component === Fragment) {
       snapshot[key] = component;
       continue;
     }
     if (!component || (typeof component !== 'object' && typeof component !== 'function')) continue;
-    // Resolution lets the owning renderer start caching this override's blocks.
-    if (hasPendingProps(component)) return null;
     snapshot[key] = component;
   }
   return snapshot;
-}
-
-// A formula repeats the same short span styles across many blocks and
-// frames. Reuse the JSX runtime's own normalization within one renderer.
-interface BlockRenderCache {
-  spanStyles: Map<string, object>;
-}
-
-export function createTreeRenderer() {
-  const blockCache: BlockRenderCache = { spanStyles: new Map() };
-  const stabilize = createPropStabilizer<ResolvedComponents | null>('customComponents', sameEntries);
-  let cache = new Map<RootContent, { index: number; child: VNodeChild }>();
-  let previous: readonly unknown[] = [];
-
-  function renderBlocks(tree: Root, options: RenderOptions): VNodeChild[] {
-    // Registry objects are mutable. Identity alone cannot validate resolved
-    // destinations, numbering or occurrence counts after another chunk commits.
-    const context = [
-      options.registry,
-      options.registry?.version,
-      options.sym,
-      options.accessibilityLabels,
-      options.clobberPrefix,
-      options.sanitizeSchema,
-      options.streaming,
-      options.metadata,
-      options.customComponents,
-    ];
-    if (context.length !== previous.length || context.some((value, i) => !Object.is(value, previous[i]))) {
-      cache.clear();
-    }
-    previous = context;
-    const next = new Map<RootContent, { index: number; child: VNodeChild }>();
-    const children = tree.children.map((node, index) => {
-      const hit = cache.get(node);
-      const entry =
-        hit?.index === index
-          ? hit
-          : {
-              index,
-              child: wrapBlock(convertTree({ type: 'root', children: [node] }, options, true, index, blockCache)[0]),
-            };
-      next.set(node, entry);
-      return entry.child;
-    });
-    cache = next;
-    return children;
-  }
-
-  return (tree: Root, inputs: RenderOptions, blockMemo = true, footer?: Element | null): VNodeChild[] => {
-    const source = inputs.customComponents;
-    const components = stabilize(snapshotComponents(source), source);
-    const options = { ...inputs, customComponents: components ?? source };
-    let children;
-    if (
-      !blockMemo ||
-      !components ||
-      options.urlTransform !== defaultUrlTransform ||
-      Object.keys(options.slots).length ||
-      // Removing a raw root child changes the index keys of its siblings.
-      tree.children.some((node) => node.type === 'raw')
-    ) {
-      cache.clear();
-      previous = [];
-      children = convertTree(tree, options, blockMemo);
-      if (blockMemo) children = children.map(wrapBlock);
-    } else {
-      children = renderBlocks(tree, options);
-    }
-    if (footer) children.push(...renderTree({ type: 'root', children: [footer] }, options).map(wrapBlock));
-    return blockMemo ? distinctBlockKeys(children) : children;
-  };
 }
 
 // passNode only applies to component mappings. Register the encountered tags
@@ -213,18 +82,14 @@ export function createTreeRenderer() {
 // The JSX factory dispatches directly without mounting a wrapper component.
 const mappedElement = () => null;
 
-function convertTree(
-  tree: Root,
-  options: RenderOptions,
-  blockMemo: boolean,
-  startIndex = 0,
-  blockCache?: BlockRenderCache
-): VNodeChild[] {
-  const styles = blockCache?.spanStyles;
+/** Convert a whole tree. Siblings key by tag and occurrence at every level.
+ * Clone before final URL conversion: render must not mutate parser or registry trees. */
+export function renderTree(tree: Root, options: RenderOptions): VNodeChild[] {
+  const styles = options.spanStyles;
   let originalStyles: Map<Element, string> | undefined;
   const root = cloneHastForRender(tree);
+  const customComponents = options.customComponents;
   const components: Record<string, typeof mappedElement> = Object.create(null);
-  const blockKeys = blockMemo ? new Map<Element, string>() : undefined;
   let foreignChildren: Map<Element, Element['children']> | undefined;
   const transform = buildTransform({
     urlTransform: options.urlTransform,
@@ -240,17 +105,20 @@ function convertTree(
     for (let index = 0; index < parent.children.length;) {
       const node = parent.children[index];
       if (node.type === 'element') {
-        // Raw HTML can swallow the local footer. The aggregate is rendered separately.
-        if (options.registry && options.sym && parent.type === 'element' && isFootnoteSection(node)) {
-          parent.children.splice(index, 1);
-          continue;
-        }
         components[node.tagName] = mappedElement;
-        if (parent === root) blockKeys?.set(node, blockKey(node, startIndex + index));
         if (node.tagName === 'foreignObject' && node.children.length) {
           (foreignChildren ??= new Map()).set(node, node.children);
         }
         filterProperties(node.properties);
+      }
+      // The engine returns the next index when it removes a raw child.
+      const next = transform(node, index, parent);
+      if (typeof next === 'number') {
+        index = next;
+        continue;
+      }
+      if (node.type === 'element') {
+        // After the URL pass: its callback receives the source element.
         if (styles && node.tagName === 'span' && typeof node.properties.style === 'string') {
           const raw = node.properties.style;
           const cached = styles.get(raw);
@@ -259,14 +127,8 @@ function convertTree(
             Object.assign(node.properties, { style: { ...cached } });
           }
         }
+        prepare(node);
       }
-      // The engine returns the next index when it removes a raw child.
-      const next = transform(node, index, parent);
-      if (typeof next === 'number') {
-        index = next;
-        continue;
-      }
-      if (node.type === 'element') prepare(node);
       index++;
     }
   }
@@ -275,9 +137,27 @@ function convertTree(
   // <foreignObject>. Start its children in HTML after the single URL pass.
   if (foreignChildren) for (const node of foreignChildren.keys()) node.children = [];
 
+  // Reading an option tracks it for the block, so read only what a reference uses.
   const documentRender = {
-    ...options,
-    renderMark: (node: Element) => convertTree({ type: 'root', children: [node] }, options, false)[0],
+    get registry() {
+      return options.registry;
+    },
+    get sym() {
+      return options.sym;
+    },
+    get clobberPrefix() {
+      return options.clobberPrefix;
+    },
+    get accessibilityLabels() {
+      return options.accessibilityLabels;
+    },
+    get sanitizeSchema() {
+      return options.sanitizeSchema;
+    },
+    get urlTransform() {
+      return options.urlTransform;
+    },
+    renderMark: (node: Element) => renderTree({ type: 'root', children: [node] }, options)[0],
     renderResolved: (node: Element, children: VNodeChild[]) => {
       // The engine already transformed the URL. Reuse the rendered link label.
       components[node.tagName] = mappedElement;
@@ -306,12 +186,32 @@ function convertTree(
         }
       }
       // Every element is a named child of a Root or Element with passKeys enabled.
-      const key = blockKeys?.get(node) ?? generatedKey!;
+      const key = generatedKey!;
       const html = foreignChildren?.get(node);
       if (html) node.children = html;
       const body = html ? render({ type: 'root', children: html }) : (label ?? children);
       if (Object.hasOwn(documentComponents, node.tagName)) {
-        return keyedChild(documentComponents[node.tagName](node, body, documentRender), key);
+        const draw = () => documentComponents[node.tagName](node, freshVNodes(body), documentRender);
+        if (!options.registry) return keyedChild(draw(), key);
+        const footnote = node.tagName === 'footnote-sup';
+        const { label, identifier, localOccurrence } = node.properties;
+        const target = String((!footnote && identifier) || (label ?? ''));
+        return h(MarkdownReference, {
+          key,
+          registry: options.registry,
+          kind: footnote ? 'footnote' : 'link',
+          label: target,
+          facts: () => {
+            if (footnote) {
+              const { registry, sym } = options;
+              const occurrence = sym && registry?.globalOccurrenceForRef(sym, target, Number(localOccurrence));
+              return JSON.stringify([registry?.globalNumber(target), occurrence]);
+            }
+            const definition = options.registry?.resolveLinkDef(target);
+            return JSON.stringify(definition && [definition.url, definition.title]);
+          },
+          draw,
+        });
       }
       filterProperties(properties);
       return element(node, properties, body, key);
@@ -334,19 +234,23 @@ function convertTree(
     children: VNodeChild[],
     key: string
   ): VNodeChild {
-    // A cached conversion already has a stable, unwrapped component
-    // snapshot and no slots. Avoid reactive lookups for native elements.
     const context: MarkdownElementContext = {
       node,
       properties,
       children,
-      streaming: options.streaming,
-      metadata: options.metadata,
+      get streaming() {
+        return options.streaming;
+      },
+      get metadata() {
+        return options.metadata;
+      },
     };
-    const slot = blockCache ? undefined : options.slots[node.tagName];
-    if (slot) return keyedChild(slot(context), key);
-    const target = options.customComponents[node.tagName];
-    const component = blockCache ? target : toRaw(target);
+    const slot = options.slots[node.tagName];
+    if (slot) {
+      remountable(children);
+      return keyedChild(slot(context), key);
+    }
+    const component = toRaw(customComponents[node.tagName]);
     if (component === Fragment) return h(Fragment, { key }, children);
     // Context props go only to components that declare them. An undeclared
     // prop is an attribute to Vue and falls through to the component's root
@@ -356,8 +260,16 @@ function convertTree(
       return renderDeclaredComponent(
         component as Component,
         properties,
-        { node, streaming: context.streaming, metadata: context.metadata },
-        () => children,
+        {
+          node,
+          get streaming() {
+            return options.streaming;
+          },
+          get metadata() {
+            return options.metadata;
+          },
+        },
+        () => freshVNodes(children),
         key
       );
     }
