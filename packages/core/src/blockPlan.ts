@@ -4,8 +4,7 @@
  */
 import type { Element as HastElement, Nodes as HastNodes, Root as HastRoot, RootContent as HastChild } from 'hast';
 import type { Root as MdastRoot, RootContent as MdastContent, Nodes as MdastNodes } from 'mdast';
-import { EXIT, visit } from 'unist-util-visit';
-import { isFootnoteSection, normalizeId, type Registry } from '@ai-markdown/engine';
+import { EXIT, isFootnoteSection, normalizeId, visitTree, type Registry } from '@ai-markdown/engine';
 
 /**
  * mdast types whose presence in a block makes that block dependent on
@@ -907,7 +906,7 @@ const PLACEHOLDER_TAGS = new Set(['footnote-sup', 'cross-chunk-link', 'cross-chu
  *  carry no position at all. */
 function holdsLaterContent(el: HastElement, end: number): boolean {
   let found = false;
-  visit(el, (node) => {
+  visitTree(el, (node) => {
     if ((node.position?.end?.offset ?? -1) > end || (node.type === 'element' && isFootnoteSection(node))) {
       found = true;
       return EXIT;
@@ -1033,7 +1032,7 @@ function scanSwallowedSubtree(el: HastElement): {
   const bakedDefs: [string, string, string | null][] = [];
   let hasReference = false;
   let hasFootnoteSection = false;
-  visit(el, 'element', (node: HastElement) => {
+  visitTree(el, 'element', (node: HastElement) => {
     if (isFootnoteSection(node)) {
       hasFootnoteSection = true;
       hasReference = true;

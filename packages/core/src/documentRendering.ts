@@ -1,17 +1,18 @@
 import { defaultAccessibilityLabels, type AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';
 import {
+  EXIT,
   defaultUrlTransform,
   isFootnoteSection,
   footnoteSafeId,
   resolveCrossChunkReference,
   sanitizeSchema as defaultSanitizeSchema,
+  visitTree,
   type RefRecord,
   type Registry,
   type SanitizeSchema,
   type UrlTransform,
 } from '@ai-markdown/engine';
 import type { Element, ElementContent, Root } from 'hast';
-import { EXIT, visit } from 'unist-util-visit';
 import { cloneHastForRender } from './cloneHastForRender';
 
 export interface FootnoteMarkInput {
@@ -110,7 +111,7 @@ export function scopeLocalFootnotes(
   // A raw HTML container left open can enclose the generated section.
   // Identify the actual list items, never an authored list with a similar ID.
   const targets = new Map<string, Element>();
-  visit(tree, 'element', (footer) => {
+  visitTree(tree, 'element', (footer) => {
     if (!isFootnoteSection(footer)) return;
     for (const list of footer.children) {
       if (list.type !== 'element' || list.tagName !== 'ol') continue;

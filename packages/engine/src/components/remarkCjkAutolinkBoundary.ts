@@ -27,7 +27,7 @@
 
 import type { Link, Parent, PhrasingContent, Root, Text } from 'mdast';
 import type { Point, Position } from 'unist';
-import { SKIP, visit } from 'unist-util-visit';
+import { SKIP, visitTree } from './visitTree';
 
 /** The marks that end a bare URL: CJK clause and sentence punctuation,
  *  brackets and quotes. None is valid unescaped in a URL. */
@@ -259,7 +259,7 @@ function isLiteral(link: Link, value: string): boolean {
 
 export default function remarkCjkAutolinkBoundary() {
   return (tree: Root): void => {
-    visit(tree, 'link', (link: Link, index, parent: Parent | undefined) => {
+    visitTree(tree, 'link', (link: Link, index, parent: Parent | undefined) => {
       const only = link.children.length === 1 ? link.children[0] : undefined;
       if (!parent || index === undefined || only?.type !== 'text') return SKIP;
       const value = only.value;

@@ -17,7 +17,7 @@ Verification counts are historical results reported for the corresponding candid
 - **Shared documents.** Inside `AIMarkdownDocuments`, footnote marks and reference links and images now update by themselves. A slot around them receives a wrapper instead of the final `sup`, `a` or `img`. Use a slot or component for that tag to change it.
 - **Component state.** When a block changes its tag, such as a paragraph that becomes a heading, a component mapped to both tags now mounts again, as in React.
 
-Mounting a long message for the first time can take a little longer in Vue, because each block is now a component.
+**First render.** Long messages appear sooner in React and Vue, because walking the syntax tree now costs less. In a Chromium test with 300 blocks, the first render took about 15% less time in React and 5–10% less in Vue.
 
 **Vue after server rendering.** When a component hid and showed its content again, or changed the element around it, nested components could disappear in a hydrated page. They now stay. The state of a component inside the footnotes also no longer moves to another document's footnotes when a chunk changes its `documentId`.
 

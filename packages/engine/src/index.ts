@@ -57,6 +57,7 @@ export type {
   TransformContext,
   UrlTransform,
 } from './components/markdown';
+export { EXIT, SKIP, visitTree, type TreeVisitor, type VisitResult } from './components/visitTree';
 export { GENERATING_IMAGE_STATUS } from './components/imageStatus';
 export { buildCoreRehypePlugins, buildCoreRemarkPlugins, buildCoreRemarkRehypeOptions } from './components/pluginChain';
 export type {

@@ -19,8 +19,7 @@ import { toJsxRuntime } from 'hast-util-to-jsx-runtime';
 import type { Element, Root as HastRoot, RootContent } from 'hast';
 import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { jsx, jsxs } from 'react/jsx-runtime';
-import { visit } from 'unist-util-visit';
-import { buildTransform, defaultUrlTransform, parseStage, transformStage } from '@ai-markdown/engine';
+import { buildTransform, defaultUrlTransform, parseStage, transformStage, visitTree } from '@ai-markdown/engine';
 import { cloneHastForRender } from '../cloneHastForRender';
 import type { Options } from './types';
 
@@ -73,7 +72,7 @@ export function renderHastSubtree(
   const input: HastRoot | RootContent = needsClone ? cloneHastForRender(tree) : tree;
   const root: HastRoot = input.type === 'root' ? input : { type: 'root', children: [input] };
 
-  visit(
+  visitTree(
     root,
     buildTransform({
       allowedElements: options.allowedElements,

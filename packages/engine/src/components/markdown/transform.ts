@@ -6,9 +6,9 @@
  * @module components/markdown/transform
  */
 
-import type { Element, Root } from 'hast';
+import type { Element, Nodes } from 'hast';
 import { urlAttributes } from 'html-url-attributes';
-import type { BuildVisitor } from 'unist-util-visit';
+import type { TreeVisitor } from '../visitTree';
 import type { AllowElement, UrlTransform } from './types';
 
 export interface TransformContext {
@@ -20,7 +20,7 @@ export interface TransformContext {
   urlTransform: UrlTransform;
 }
 
-export function buildTransform(ctx: TransformContext): BuildVisitor<Root> {
+export function buildTransform(ctx: TransformContext): TreeVisitor<Nodes> {
   return function transform(node, index, parent) {
     if (node.type === 'raw' && parent && typeof index === 'number') {
       if (ctx.skipHtml) {

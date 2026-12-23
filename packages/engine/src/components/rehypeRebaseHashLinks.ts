@@ -24,7 +24,7 @@
 
 import type { Root } from 'hast';
 import type { Plugin } from 'unified';
-import { visit } from 'unist-util-visit';
+import { visitTree } from './visitTree';
 
 const DEFAULT_PREFIX = 'user-content-';
 
@@ -48,7 +48,7 @@ export interface RehypeRebaseHashLinksOptions {
 const rehypeRebaseHashLinks: Plugin<[RehypeRebaseHashLinksOptions?], Root> = (options) => {
   const prefix = options?.prefix ?? DEFAULT_PREFIX;
   return (tree) => {
-    visit(tree, 'element', (node) => {
+    visitTree(tree, 'element', (node) => {
       if (node.tagName !== 'a') return;
       const href = node.properties?.href;
       if (typeof href !== 'string' || !href.startsWith('#')) return;

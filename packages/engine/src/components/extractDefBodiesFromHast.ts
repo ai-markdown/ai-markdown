@@ -22,7 +22,7 @@
  *
  * @module components/extractDefBodiesFromHast
  */
-import { SKIP, visit } from 'unist-util-visit';
+import { SKIP, visitTree } from './visitTree';
 import type { Element as HastElement, Root as HastRoot, ElementContent } from 'hast';
 import { isFootnoteSection, isWhitespaceText, lastMeaningfulIdx } from './hastPredicates';
 
@@ -249,7 +249,7 @@ function stripLocalOccurrenceFromFootnoteSups(children: ElementContent[]): Eleme
  */
 export function extractDefBodiesFromHast(hast: HastRoot, clobberPrefix?: string): Map<string, ElementContent[]> {
   const out = new Map<string, ElementContent[]>();
-  visit(hast, 'element', (sectionNode) => {
+  visitTree(hast, 'element', (sectionNode) => {
     const sec = sectionNode as HastElement;
     // The shared predicate: tag, `data-footnotes` AND no source position.
     // A raw `<section data-footnotes>` an author writes survives sanitize
