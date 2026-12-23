@@ -3,7 +3,18 @@
  * or changes the element around it. After hydration Vue takes a VNode that was
  * mounted before for server markup and leaves its content out of the page. */
 import { expect, test } from 'vitest';
-import { compile, createSSRApp, defineComponent, h, KeepAlive, nextTick, ref, Suspense, type VNodeChild } from 'vue';
+import {
+  compile,
+  createSSRApp,
+  defineAsyncComponent,
+  defineComponent,
+  h,
+  KeepAlive,
+  nextTick,
+  ref,
+  Suspense,
+  type VNodeChild,
+} from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { AIMarkdown, AIMarkdownDocuments, type AIMarkdownCustomComponents, type MarkdownElementContext } from './index';
 
@@ -165,4 +176,30 @@ test('children passed to a component keep their server markup', async () => {
   expect(now).toHaveLength(1);
   expect(now[0]).toBe(before);
   app.unmount();
+});
+
+test.each([
+  ['at once', undefined],
+  ['later', (hydrateNow: () => void) => void setTimeout(hydrateNow)],
+])('an async component in the passed children comes back, hydrated %s', async (_name, hydrateWhen) => {
+  const Async = defineAsyncComponent({
+    loader: () => Promise.resolve(em),
+    ...(hydrateWhen && { hydrate: hydrateWhen }),
+  });
+  tag.value = 'span';
+  const slots = {
+    strong: passed['in an element'],
+    em: ({ children }: MarkdownElementContext) => h(Async, null, () => children),
+  };
+  const { host, stop } = await hydrate(() => chunk({}, { content: '**a *b***' }, slots));
+  try {
+    for (const next of [null, 'span', 'cite', null, 'span']) {
+      tag.value = next;
+      await settle();
+      expect(host.querySelector('q')?.textContent).toBe(next ? 'a b' : undefined);
+      expect(host.querySelectorAll('i')).toHaveLength(next ? 1 : 0);
+    }
+  } finally {
+    stop();
+  }
 });

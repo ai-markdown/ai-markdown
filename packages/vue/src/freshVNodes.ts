@@ -1,4 +1,4 @@
-import { cloneVNode, isVNode, type ComponentInternalInstance, type VNodeChild } from 'vue';
+import { cloneVNode, h, isVNode, type ComponentInternalInstance, type VNode, type VNodeChild } from 'vue';
 
 function fresh(child: VNodeChild): VNodeChild {
   if (Array.isArray(child)) return child.map(fresh);
@@ -28,19 +28,26 @@ function forgetElement({ parent, vnode }: ComponentInternalInstance): void {
   if (!parent || parent.isMounted || !parent.vnode.el) vnode.el = null;
 }
 
+/** Draws a copy of one VNode. */
+const Copy = ({ vnode }: { vnode: VNode }) => cloneVNode(vnode);
+Copy.props = ['vnode'];
+
 /** Lets a slot pass its children on to a component that hides and shows them.
  *
  * The slot function owns these VNodes, so they can't be copied for each
  * drawing. Vue calls `ce` for every instance it creates from a VNode or its
- * copies, before it decides whether to hydrate. A lazy component hydrates
- * after it has mounted, and is left alone. */
-export function remountable(children: readonly unknown[]): void {
-  for (const child of children) {
+ * copies, before it decides whether to hydrate. An async component hands its
+ * `ce` to the component it loads, so another one carries it instead. */
+export function remountable(children: unknown[]): void {
+  children.forEach((child, index) => {
     if (Array.isArray(child)) remountable(child);
     else if (isVNode(child)) {
       if (Array.isArray(child.children)) remountable(child.children);
-      const type = child.type as { __asyncLoader?: unknown };
-      if (typeof type !== 'string' && !type.__asyncLoader) Object.assign(child, { ce: forgetElement });
+      if (typeof child.type === 'string') return;
+      const drawn = (child.type as { __asyncLoader?: unknown }).__asyncLoader
+        ? h(Copy, { key: child.key!, vnode: child })
+        : child;
+      children[index] = Object.assign(drawn, { ce: forgetElement });
     }
-  }
+  });
 }
