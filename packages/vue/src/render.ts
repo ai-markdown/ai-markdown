@@ -8,7 +8,7 @@ import { MarkdownReference } from './MarkdownReference';
 import { buildTransform, type Registry, type SanitizeSchema, type UrlTransform } from '@ai-markdown/engine';
 import type { AIMarkdownMetadata, ElementTarget, MarkdownElementContext } from './types';
 import { renderDeclaredComponent } from './componentProps';
-import { freshVNodes } from './freshVNodes';
+import { freshVNodes, remountable } from './freshVNodes';
 
 export type ResolvedComponents = Readonly<Record<string, ElementTarget>>;
 export interface RenderOptions {
@@ -246,7 +246,10 @@ export function renderTree(tree: Root, options: RenderOptions): VNodeChild[] {
       },
     };
     const slot = options.slots[node.tagName];
-    if (slot) return keyedChild(slot(context), key);
+    if (slot) {
+      remountable(children);
+      return keyedChild(slot(context), key);
+    }
     const component = toRaw(customComponents[node.tagName]);
     if (component === Fragment) return h(Fragment, { key }, children);
     // Context props go only to components that declare them. An undeclared

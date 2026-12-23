@@ -1,4 +1,4 @@
-import { cloneVNode, isVNode, type VNodeChild } from 'vue';
+import { cloneVNode, isVNode, type ComponentInternalInstance, type VNodeChild } from 'vue';
 
 function fresh(child: VNodeChild): VNodeChild {
   if (Array.isArray(child)) return child.map(fresh);
@@ -21,3 +21,26 @@ function fresh(child: VNodeChild): VNodeChild {
  * takes a component VNode with an element for server markup and leaves its
  * content out of the page. So the originals are never mounted. */
 export const freshVNodes = (children: readonly VNodeChild[]): VNodeChild[] => children.map(fresh);
+
+/** Only a component inside one that is hydrating has server markup to take.
+ * Anywhere else, its element is left over from an earlier mount. */
+function forgetElement({ parent, vnode }: ComponentInternalInstance): void {
+  if (!parent || parent.isMounted || !parent.vnode.el) vnode.el = null;
+}
+
+/** Lets a slot pass its children on to a component that hides and shows them.
+ *
+ * The slot function owns these VNodes, so they can't be copied for each
+ * drawing. Vue calls `ce` for every instance it creates from a VNode or its
+ * copies, before it decides whether to hydrate. A lazy component hydrates
+ * after it has mounted, and is left alone. */
+export function remountable(children: readonly unknown[]): void {
+  for (const child of children) {
+    if (Array.isArray(child)) remountable(child);
+    else if (isVNode(child)) {
+      if (Array.isArray(child.children)) remountable(child.children);
+      const type = child.type as { __asyncLoader?: unknown };
+      if (typeof type !== 'string' && !type.__asyncLoader) Object.assign(child, { ce: forgetElement });
+    }
+  }
+}

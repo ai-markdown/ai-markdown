@@ -3,7 +3,7 @@
  * or changes the element around it. After hydration Vue takes a VNode that was
  * mounted before for server markup and leaves its content out of the page. */
 import { expect, test } from 'vitest';
-import { createSSRApp, defineComponent, h, KeepAlive, nextTick, ref, type VNodeChild } from 'vue';
+import { compile, createSSRApp, defineComponent, h, KeepAlive, nextTick, ref, Suspense, type VNodeChild } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { AIMarkdown, AIMarkdownDocuments, type AIMarkdownCustomComponents, type MarkdownElementContext } from './index';
 
@@ -46,15 +46,15 @@ const em = defineComponent({
 });
 const content = 'See **bold *text***, ~~struck *text*~~, [**link**][k] and[^n].\n\n[^n]: note\n\n[k]: /k';
 
-async function check(render: () => VNodeChild) {
-  tag.value = 'div';
+async function check(render: () => VNodeChild, [first, second] = ['div', 'section']) {
+  tag.value = first;
   const { host, stop } = await hydrate(render);
   try {
     const text = host.textContent;
     const inner = () => ['b', 'i', 'a', 'sup'].map((name) => host.querySelectorAll(name).length);
     const before = inner();
     expect(Math.min(...before)).toBeGreaterThan(0);
-    for (const next of ['section', null, 'div', null, 'div']) {
+    for (const next of [second, null, first, null, first]) {
       tag.value = next;
       await settle();
       if (!next) continue;
@@ -131,4 +131,38 @@ test('a slot around a document reference can change its element', async () => {
   } finally {
     stop();
   }
+});
+
+const Template = defineComponent({
+  components: { Box },
+  props: ['children'],
+  render: compile('<Box><q><component :is="() => children" /></q></Box>'),
+});
+// A slot function runs once for each drawing of its block. The component it
+// passes the children to can draw them again without it.
+const passed: Record<string, (context: MarkdownElementContext) => VNodeChild> = {
+  'as they are': ({ children }) => h(Box, null, () => children),
+  'in an element': ({ children }) => h(Box, null, () => h('q', children)),
+  'in a template': ({ children }) => h(Template, { children }),
+  'in Suspense': ({ children }) => h(Box, null, () => h(Suspense, null, { default: () => h('q', children) })),
+};
+test.each(Object.entries(passed))('a slot can pass its children to a component, %s', (_name, bold) => {
+  const slots = { strong: (context: MarkdownElementContext) => h('b', [bold(context)]) };
+  return check(() => h(AIMarkdownDocuments, null, () => chunk({ em }, {}, slots)), ['span', 'cite']);
+});
+
+test('children passed to a component keep their server markup', async () => {
+  tag.value = 'span';
+  const render = () => chunk({ em }, { content: '**a *b***' }, { strong: passed['in an element'] });
+  const host = document.createElement('main');
+  host.innerHTML = await renderToString(createSSRApp({ render }));
+  const before = host.querySelector('i');
+  const app = createSSRApp({ render });
+  app.mount(host);
+  await settle();
+  expect(before?.textContent).toBe('b');
+  const now = [...host.querySelectorAll('i')];
+  expect(now).toHaveLength(1);
+  expect(now[0]).toBe(before);
+  app.unmount();
 });
