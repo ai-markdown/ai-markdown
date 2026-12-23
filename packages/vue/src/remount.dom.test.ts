@@ -3,7 +3,7 @@
  * or changes the element around it. After hydration Vue takes a VNode that was
  * mounted before for server markup and leaves its content out of the page. */
 import { expect, test } from 'vitest';
-import { createSSRApp, defineComponent, h, nextTick, ref, type VNodeChild } from 'vue';
+import { createSSRApp, defineComponent, h, KeepAlive, nextTick, ref, type VNodeChild } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { AIMarkdown, AIMarkdownDocuments, type AIMarkdownCustomComponents, type MarkdownElementContext } from './index';
 
@@ -75,6 +75,47 @@ test('a mapped component in a document can draw its content again', () =>
 
 test('a typography component can draw the message again', () =>
   check(() => chunk({ strong, em }, { Typography: Box })));
+
+test('a component can draw its content twice', async () => {
+  const open = ref(false);
+  const Twice = defineComponent({
+    setup:
+      (_props, { slots }) =>
+      () =>
+        open.value ? [h('header', slots.default?.()), h('footer', slots.default?.())] : h('p'),
+  });
+  const { host, stop } = await hydrate(() => chunk({ p: Twice, strong }, { content: '**x**' }));
+  try {
+    open.value = true;
+    await nextTick();
+    expect(['header b', 'footer b'].map((path) => host.querySelector(path)?.textContent)).toEqual(['x', 'x']);
+  } finally {
+    stop();
+  }
+});
+
+test('content can move out of KeepAlive and close', async () => {
+  const mode = ref('kept');
+  const Moves = defineComponent({
+    setup:
+      (_props, { slots }) =>
+      () =>
+        mode.value === 'kept'
+          ? h('section', [h(KeepAlive, null, () => slots.default?.()[0])])
+          : h('div', mode.value === 'plain' ? slots.default?.() : []),
+  });
+  const { host, stop } = await hydrate(() => chunk({ p: Moves, strong }, { content: '**x**' }));
+  try {
+    mode.value = 'plain';
+    await nextTick();
+    expect(host.querySelector('div b')?.textContent).toBe('x');
+    mode.value = 'closed';
+    await nextTick();
+    expect(host.querySelector('b')).toBeNull();
+  } finally {
+    stop();
+  }
+});
 
 test('a slot around a document reference can change its element', async () => {
   const wrap = ref('span');

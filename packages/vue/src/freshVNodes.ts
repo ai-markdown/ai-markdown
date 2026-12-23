@@ -3,19 +3,16 @@ import { cloneVNode, isVNode, type VNodeChild } from 'vue';
 function fresh(child: VNodeChild): VNodeChild {
   if (Array.isArray(child)) return child.map(fresh);
   if (!isVNode(child)) return child;
-  const { children } = child;
-  const next = Array.isArray(children) ? children.map((item) => fresh(item as VNodeChild)) : null;
-  if (!child.el && !next?.some((item, i) => item !== (children as unknown[])[i])) return child;
   const copy = cloneVNode(child);
-  copy.el = null;
-  if (next) copy.children = next as typeof copy.children;
+  if (Array.isArray(child.children)) copy.children = child.children.map((item) => fresh(item as VNodeChild)) as never;
   return copy;
 }
 
-/** Children drawn once, for a component that may draw them any number of times.
+/** Copies of children drawn once, for a component that may draw them any
+ * number of times, or twice at once.
  *
- * A VNode keeps the element of its first mount, and so do the copies Vue makes
- * of it. In a hydrated app Vue takes a component VNode with an element for
- * server markup: when the component around it hides and shows its slot, or
- * changes its element, the content would stay out of the page. */
+ * Mounting writes to a VNode: its element, its instance, whether KeepAlive
+ * holds it. Vue's own copies carry those over. In a hydrated app, for one, Vue
+ * takes a component VNode with an element for server markup and leaves its
+ * content out of the page. So the originals are never mounted. */
 export const freshVNodes = (children: readonly VNodeChild[]): VNodeChild[] => children.map(fresh);
