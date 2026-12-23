@@ -20,6 +20,7 @@ import {
   AIMarkdown,
   AIMarkdownDocuments,
   AIMarkdownSmoothStream,
+  AIMarkdownStateProvider,
   type AIMarkdownCustomComponents,
   type AIMarkdownMetadata,
   type MarkdownElementContext,
@@ -128,13 +129,14 @@ test('a slot can appear and disappear', async () => {
 test.each([
   ['alone', (markdown: string) => markdown],
   ['in a document', (markdown: string) => `<AIMarkdownDocuments>${markdown}</AIMarkdownDocuments>`],
+  ['in a provider', (markdown: string) => `<AIMarkdownStateProvider :value="{}">${markdown}</AIMarkdownStateProvider>`],
 ])('a template keeps its slots across parent renders, %s', async (_name, wrap) => {
   const source = ref(content);
   const label = ref('one');
   mount(() =>
     h(
       defineComponent({
-        components: { AIMarkdown, AIMarkdownDocuments },
+        components: { AIMarkdown, AIMarkdownDocuments, AIMarkdownStateProvider },
         setup: () => ({ source, label, customComponents }),
         render: compile(
           wrap(
@@ -210,15 +212,19 @@ test.each([
   expect(marks('data-label')).toEqual(['two', 'two', 'two', 'two']);
 });
 
-test('hot reload can declare a context prop on a mapped component', async () => {
+test.each([
+  ['directly', { props: ['metadata'] }],
+  ['through a mixin', { mixins: [{ props: ['metadata'] }] }],
+])('hot reload can declare a context prop %s', async (name, declaration) => {
   const hot = (globalThis as unknown as { __VUE_HMR_RUNTIME__: Record<string, (...args: unknown[]) => void> })
     .__VUE_HMR_RUNTIME__;
-  const strong = defineComponent({ __hmrId: 'declares', setup: () => () => h('b') });
-  hot.createRecord('declares', strong);
+  const id = `declares ${name}`;
+  const strong = defineComponent({ __hmrId: id, setup: () => () => h('b') });
+  hot.createRecord(id, strong);
   mount(() => h(AIMarkdown, { content: '**x**', metadata: { v: 1 }, customComponents: { strong } }));
-  hot.reload('declares', {
-    __hmrId: 'declares',
-    props: ['metadata'],
+  hot.reload(id, {
+    __hmrId: id,
+    ...declaration,
     setup: (props: { metadata?: AIMarkdownMetadata }) => () => h('b', { 'data-v': props.metadata?.v }),
   });
   await nextTick();
@@ -250,7 +256,7 @@ test('a url transform sees the source style again on an edit', async () => {
   expect(seen).toEqual(['color:red', 'color:red']);
 });
 
-test('leaving a document does not hand the footer state to other footnotes', async () => {
+test.each([undefined, 'other'])('a footer keeps its state in its own document, moving to %s', async (target) => {
   const documentId = ref<string | undefined>('d');
   const li = defineComponent({
     setup:
@@ -264,18 +270,20 @@ test('leaving a document does not hand the footer state to other footnotes', asy
     h(AIMarkdownDocuments, null, {
       default: () => [
         chunk(0, 'a[^alpha]\n\n[^alpha]: alpha', 'd'),
-        chunk(1, 'b[^beta]\n\n[^beta]: beta', documentId.value),
+        chunk(1, 'c[^gamma]\n\n[^gamma]: gamma', 'other'),
+        chunk(2, 'b[^beta]\n\n[^beta]: beta', documentId.value),
       ],
     })
   );
   await new Promise((resolve) => setTimeout(resolve));
-  const footers = () => [...host.querySelectorAll('section[data-footnotes]')];
-  footers().at(-1)!.querySelector('input')!.value = 'draft for alpha';
-  documentId.value = undefined;
+  const last = () => [...host.querySelectorAll('section[data-footnotes]')].at(-1)!;
+  expect(last().textContent).toContain('alpha');
+  last().querySelector('input')!.value = 'draft for alpha';
+  documentId.value = target;
   await new Promise((resolve) => setTimeout(resolve));
-  const local = footers().at(-1)!;
-  expect(local.textContent).toContain('beta');
-  expect(local.querySelector('input')!.value).toBe('');
+  expect(last().textContent).toContain('beta');
+  expect(last().textContent).not.toContain('alpha');
+  expect([...last().querySelectorAll('input')].map((input) => input.value).join('')).toBe('');
 });
 
 test('streaming and metadata update only the components that declare them', async () => {

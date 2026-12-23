@@ -18,6 +18,8 @@ Verification counts are historical results reported for the corresponding candid
 
 Mounting a long message for the first time can take a little longer in Vue, because each block is now a component.
 
+**Vue after server rendering.** When a component hid and showed its content again, or changed the element around it, nested components could disappear in a hydrated page. They now stay. The state of a component inside the footnotes also no longer moves to another document's footnotes when a chunk changes its `documentId`.
+
 **Streaming cursor.** React and Vue now find the end of the text by the same rules. In React, the cursor no longer disappears when a component renders the footnotes in an element other than `section`. In Vue, it follows text that a component writes with another window's document.
 
 **Core.** `detectAnchorTextNode`, `reuseBlocks`, `createBlockCache`, `displayPlan` and `scopedFormalTree` are new exports for [adapter authors](building-an-adapter.md).

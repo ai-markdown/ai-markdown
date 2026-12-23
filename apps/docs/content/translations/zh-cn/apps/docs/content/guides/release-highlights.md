@@ -20,6 +20,8 @@
 
 Vue 首次挂载长消息可能略慢，因为每个块现在都是一个组件。
 
+**Vue 服务端渲染**　在水合后的页面中，组件收起再展开内容，或更换外层元素时，其中嵌套的组件可能会消失，现在会正常保留。分块更换 `documentId` 时，脚注区内组件的状态也不会再带到另一个文档的脚注上。
+
 **流式光标**　React 和 Vue 现在按同一套规则查找文字末尾。在 React 中，用组件把脚注区渲染成 `section` 以外的元素时，光标不再消失。在 Vue 中，如果组件使用其他窗口的 `document` 写入文字，光标也能跟随。
 
 **Core**　新增导出 `detectAnchorTextNode`、`reuseBlocks`、`createBlockCache`、`displayPlan` 和 `scopedFormalTree`，供[适配器作者](building-an-adapter.md)使用。

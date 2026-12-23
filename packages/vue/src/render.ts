@@ -8,6 +8,7 @@ import { MarkdownReference } from './MarkdownReference';
 import { buildTransform, type Registry, type SanitizeSchema, type UrlTransform } from '@ai-markdown/engine';
 import type { AIMarkdownMetadata, ElementTarget, MarkdownElementContext } from './types';
 import { renderDeclaredComponent } from './componentProps';
+import { freshVNodes } from './freshVNodes';
 
 export type ResolvedComponents = Readonly<Record<string, ElementTarget>>;
 export interface RenderOptions {
@@ -189,7 +190,7 @@ export function renderTree(tree: Root, options: RenderOptions): VNodeChild[] {
       if (html) node.children = html;
       const body = html ? render({ type: 'root', children: html }) : (label ?? children);
       if (Object.hasOwn(documentComponents, node.tagName)) {
-        const draw = () => documentComponents[node.tagName](node, body, documentRender);
+        const draw = () => documentComponents[node.tagName](node, freshVNodes(body), documentRender);
         if (!options.registry) return keyedChild(draw(), key);
         const footnote = node.tagName === 'footnote-sup';
         const { label, identifier, localOccurrence } = node.properties;
@@ -264,7 +265,7 @@ export function renderTree(tree: Root, options: RenderOptions): VNodeChild[] {
             return options.metadata;
           },
         },
-        () => children,
+        () => freshVNodes(children),
         key
       );
     }

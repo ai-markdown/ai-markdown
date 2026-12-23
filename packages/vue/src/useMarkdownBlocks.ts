@@ -63,10 +63,11 @@ export function useMarkdownBlocks(
     cache = next.cache;
     return next.rendered;
   });
+  const prefix = computed(() => chunk.prepared.value.clobberPrefix);
   const footer = computed((): Item | null => {
     const node = chunk.aggregate.value;
-    // Not the local section's key: its items belong to other footnotes.
-    return node && { key: '__footnote_aggregate__', node: { node } };
+    // The local section, or another document's, holds other footnotes.
+    return node && { key: `footnotes-${prefix.value}`, node: { node } };
   });
   let last: readonly Item[] = [];
   return computed(() => {

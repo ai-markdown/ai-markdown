@@ -36,6 +36,7 @@ import { renderTree, snapshotComponents, type RenderOptions, type ResolvedCompon
 import { useLiveSlots } from './useLiveSlots';
 import { useMarkdownBlocks } from './useMarkdownBlocks';
 import { renderDeclaredComponent } from './componentProps';
+import { freshVNodes } from './freshVNodes';
 import { createPropStabilizer, deepEqual } from './stable';
 import { sanitizeEnginePlugins } from './sanitizeEnginePlugins';
 import type { AIMarkdownProps } from './types';
@@ -300,8 +301,8 @@ export const AIMarkdown = defineComponent({
       // and has neither a props declaration nor a root to inherit attributes.
       const body = () =>
         ExtraStyles && ExtraStyles !== Fragment
-          ? [h(ExtraStyles as Component, null, { default: () => children })]
-          : children;
+          ? [h(ExtraStyles as Component, null, { default: () => freshVNodes(children) })]
+          : freshVNodes(children);
       if (Typography === Fragment) return h(Fragment, body());
       const shell = mergeProps({ style: themeAttributes(theme).style }, attrs);
       // A stale component-valued prop must never fall through to the root DOM element.
