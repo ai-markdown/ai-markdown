@@ -21,7 +21,7 @@ interface Bindings {
  * collected across `props`, `extends` and `mixins` the way Vue normalizes
  * them. An async wrapper reports its resolved component's declaration and
  * nothing before it resolves. */
-const declaredCache = new WeakMap<object, ReadonlySet<string> | null>();
+const declaredCache = new WeakMap<object, { props: unknown; declared: ReadonlySet<string> | null }>();
 function collectDeclared(source: unknown, into: Set<string>, seen: Set<object>): void {
   if (!source || (typeof source !== 'object' && typeof source !== 'function') || seen.has(source)) return;
   seen.add(source);
@@ -42,9 +42,11 @@ function collectDeclared(source: unknown, into: Set<string>, seen: Set<object>):
   if (Array.isArray(options.mixins)) for (const mixin of options.mixins) collectDeclared(mixin, into, seen);
 }
 function declaredProps(component: object): ReadonlySet<string> | null {
-  let declared = declaredCache.get(component);
-  if (declared !== undefined) return declared;
   const options = component as { props?: unknown; __asyncResolved?: unknown };
+  // Hot reload edits the definition in place.
+  const cached = declaredCache.get(component);
+  if (cached && cached.props === options.props) return cached.declared;
+  let declared: ReadonlySet<string> | null;
   const functional = typeof component === 'function' && options.props === undefined;
   if (functional) declared = null;
   else {
@@ -54,7 +56,9 @@ function declaredProps(component: object): ReadonlySet<string> | null {
   }
   // An unresolved async wrapper is not cached: its declaration is known
   // only once it has loaded.
-  if (!('__asyncResolved' in options) || options.__asyncResolved) declaredCache.set(component, declared);
+  if (!('__asyncResolved' in options) || options.__asyncResolved) {
+    declaredCache.set(component, { props: options.props, declared });
+  }
   return declared;
 }
 function selectedProps(component: Component, values: Bindings['values']) {

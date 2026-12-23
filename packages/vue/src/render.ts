@@ -108,6 +108,15 @@ export function renderTree(tree: Root, options: RenderOptions): VNodeChild[] {
           (foreignChildren ??= new Map()).set(node, node.children);
         }
         filterProperties(node.properties);
+      }
+      // The engine returns the next index when it removes a raw child.
+      const next = transform(node, index, parent);
+      if (typeof next === 'number') {
+        index = next;
+        continue;
+      }
+      if (node.type === 'element') {
+        // After the URL pass: its callback receives the source element.
         if (styles && node.tagName === 'span' && typeof node.properties.style === 'string') {
           const raw = node.properties.style;
           const cached = styles.get(raw);
@@ -116,14 +125,8 @@ export function renderTree(tree: Root, options: RenderOptions): VNodeChild[] {
             Object.assign(node.properties, { style: { ...cached } });
           }
         }
+        prepare(node);
       }
-      // The engine returns the next index when it removes a raw child.
-      const next = transform(node, index, parent);
-      if (typeof next === 'number') {
-        index = next;
-        continue;
-      }
-      if (node.type === 'element') prepare(node);
       index++;
     }
   }

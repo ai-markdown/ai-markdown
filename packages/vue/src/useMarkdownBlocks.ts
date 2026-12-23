@@ -65,7 +65,8 @@ export function useMarkdownBlocks(
   });
   const footer = computed((): Item | null => {
     const node = chunk.aggregate.value;
-    return node && { key: '__footnote_section__', node: { node } };
+    // Not the local section's key: its items belong to other footnotes.
+    return node && { key: '__footnote_aggregate__', node: { node } };
   });
   let last: readonly Item[] = [];
   return computed(() => {
