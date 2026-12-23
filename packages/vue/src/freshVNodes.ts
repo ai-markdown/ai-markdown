@@ -4,7 +4,12 @@ function fresh(child: VNodeChild): VNodeChild {
   if (Array.isArray(child)) return child.map(fresh);
   if (!isVNode(child)) return child;
   const copy = cloneVNode(child);
-  if (Array.isArray(child.children)) copy.children = child.children.map((item) => fresh(item as VNodeChild)) as never;
+  if (Array.isArray(child.children)) {
+    copy.children = child.children.map((item) => fresh(item as VNodeChild)) as never;
+    // The compiler's shortcut list still names the originals, which are never
+    // mounted. Without it Vue compares the children themselves.
+    Object.assign(copy, { dynamicChildren: null });
+  }
   return copy;
 }
 

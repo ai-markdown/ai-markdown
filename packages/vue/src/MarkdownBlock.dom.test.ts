@@ -11,6 +11,7 @@ import {
   nextTick,
   reactive,
   ref,
+  renderSlot,
   shallowRef,
   Suspense,
   type App,
@@ -464,4 +465,46 @@ test('a block kept alive shows what changed while it was hidden', async () => {
   expect(host.querySelector('p')).toBe(first);
   expect(marks('data-label')).toEqual(['two', 'two', 'two', 'two']);
   expect(host.textContent).toContain('Plain 11 more');
+});
+
+interface Forwarded {
+  components?: AIMarkdownCustomComponents;
+  slots: Record<string, () => VNodeChild>;
+}
+
+const Pass = defineComponent({
+  setup:
+    (_props, { slots }) =>
+    () =>
+      h('section', slots.default?.()),
+});
+
+test.each([
+  ['drawn by the slot itself', (drawn: VNodeChild): Forwarded => ({ slots: { p: () => [drawn] } })],
+  [
+    'inside a component that draws its content',
+    (drawn: VNodeChild): Forwarded => ({ components: { p: Pass }, slots: { strong: () => [drawn] } }),
+  ],
+])('forwarded template content keeps updating, %s', async (_name, use) => {
+  const count = ref(1);
+  const Forward = defineComponent({
+    setup: (_props, { slots }) => {
+      return () => {
+        const { components, slots: own } = use(renderSlot(slots, 'default'));
+        return h(AIMarkdown, { content: '**x**', documentId: 'd', customComponents: components }, own);
+      };
+    },
+  });
+  const app = createApp({
+    components: { Forward },
+    setup: () => ({ count }),
+    render: compile('<Forward><div><i>{{ count }}</i></div></Forward>'),
+  });
+  const host = document.createElement('div');
+  app.mount(host);
+  for (count.value = 2; count.value < 4; count.value++) {
+    await nextTick();
+    expect(host.querySelector('i')?.textContent).toBe(String(count.value));
+  }
+  app.unmount();
 });
