@@ -3,13 +3,6 @@ import { computed, isProxy, toValue, unref, type ComputedRef, type MaybeRef, typ
 
 export { isEqual as deepEqual };
 
-/** Component options can be recursive. Compare only the overrides selected for each tag. */
-export function sameEntries(a: Readonly<Record<string, unknown>> | null | undefined, b: typeof a): boolean {
-  if (!a || !b || Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false;
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && a[key] === b[key]);
-}
-
 /** Each prop keeps its own comparison policy and warning window for one renderer. */
 export function createPropStabilizer<T>(name: string, equal?: (a: T, b: T) => boolean) {
   let previousSource: unknown;

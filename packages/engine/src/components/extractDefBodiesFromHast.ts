@@ -55,7 +55,7 @@ export function footnoteLiIdFragment(idProp: string, clobberPrefix?: string): st
  * Extract the SOURCE identifier from a footnote `<li>` id by decoding the
  * fragment `footnoteLiIdFragment` returns. Exported as the single source of
  * truth for li-id parsing on the DOM side: the streaming cursor's anchor
- * targeting (`detectAnchor`) uses it so a clobber-linkage change can never
+ * targeting (core's `cursorAnchor`) uses it so a clobber-linkage change can never
  * drift the two consumers apart.
  *
  * Decoding is lossy for a label that itself contains a valid percent-escape:

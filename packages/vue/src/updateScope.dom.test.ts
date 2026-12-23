@@ -4,24 +4,25 @@ import { updateScopeTests, type Chunk } from '../../../tests/blocks/updateScope'
 import { AIMarkdown, AIMarkdownDocuments, type AIMarkdownCustomComponents } from './index';
 
 const counter = { renders: 0, mounts: 0 };
-const components: AIMarkdownCustomComponents = {
-  p: defineComponent({
-    setup(_props, { slots }) {
-      onMounted(() => counter.mounts++);
-      return () => {
-        counter.renders++;
-        return h('p', slots.default?.());
-      };
-    },
-  }),
-};
+const Paragraph = defineComponent({
+  setup(_props, { slots }) {
+    onMounted(() => counter.mounts++);
+    return () => {
+      counter.renders++;
+      return h('p', slots.default?.());
+    };
+  },
+});
+const components: AIMarkdownCustomComponents = { p: Paragraph };
+const pick = (fresh?: boolean, define?: boolean) =>
+  define ? { p: { ...Paragraph } } : fresh ? { ...components } : components;
 
 updateScopeTests((documents) => {
   const container = document.body.appendChild(document.createElement('div'));
   const chunks = shallowRef<Chunk[]>([]);
   const draw = () =>
-    chunks.value.map(({ freshComponents, ...props }) =>
-      h(AIMarkdown, { customComponents: freshComponents ? { ...components } : components, ...props })
+    chunks.value.map(({ freshComponents, freshDefinitions, ...props }) =>
+      h(AIMarkdown, { customComponents: pick(freshComponents, freshDefinitions), ...props })
     );
   const app = createApp({ render: () => (documents ? h(AIMarkdownDocuments, null, { default: draw }) : draw()) });
   app.mount(container);

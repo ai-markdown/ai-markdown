@@ -19,6 +19,8 @@ export type { ContributionOptions, ContributionRegistry, ContributionSession } f
 export { createSmoothCoordinator } from './coordinator';
 export { evaluateGateWarn } from './smoothCoordinator';
 export type { SmoothCoordinator, GateWarnVerdict } from './smoothCoordinator';
+export { detectAnchorTextNode } from './cursorAnchor';
+export type { CursorAnchorNode, CursorAnchorText } from './cursorAnchor';
 export { deriveTailSignal } from './tailSignal';
 export type { TailSignal } from './tailSignal';
 export { buildAggregateTree } from './aggregateFootnotes';

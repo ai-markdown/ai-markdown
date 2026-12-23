@@ -278,6 +278,23 @@ equal components
 
 ---
 
+equal component definitions
+0 rendered, 0 mounted
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p></div>
+
+---
+
 font size
 0 rendered, 0 mounted
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>

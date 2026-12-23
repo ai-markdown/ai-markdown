@@ -7,6 +7,8 @@ export interface Chunk {
   documentId?: string;
   /** Pass the same components in a new object. */
   freshComponents?: boolean;
+  /** Define the components again with the same contents. */
+  freshDefinitions?: boolean;
   [prop: string]: unknown;
 }
 
@@ -90,6 +92,11 @@ const scenarios: Scenario[] = [
   },
   { name: 'new metadata', before: one(plain, { metadata: { a: 1 } }), after: one(plain, { metadata: { a: 2 } }) },
   { name: 'equal components', before: one(plain), after: one(plain, { freshComponents: true }) },
+  {
+    name: 'equal component definitions',
+    before: one(plain, { freshDefinitions: true }),
+    after: one(plain, { freshDefinitions: true }),
+  },
   { name: 'font size', before: one(plain), after: one(plain, { fontSize: '20px' }) },
   { name: 'color scheme', before: one(plain), after: one(plain, { colorScheme: 'dark' }) },
   {

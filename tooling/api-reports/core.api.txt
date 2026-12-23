@@ -138,6 +138,14 @@ interface SmoothCoordinator {
 type GateWarnVerdict = 'warn' | 'rearm' | 'clear';
 export declare function evaluateGateWarn(coordinator: SmoothCoordinator, chunkId: string, nowMs: number, thresholdMs: number): GateWarnVerdict;
 export declare function createSmoothCoordinator(onEmpty?: () => void): SmoothCoordinator;
+interface CursorAnchorNode {
+    readonly nodeType: number;
+    readonly childNodes: ArrayLike<CursorAnchorNode>;
+}
+interface CursorAnchorText extends CursorAnchorNode {
+    readonly data: string;
+}
+export declare function detectAnchorTextNode(root: CursorAnchorNode, exclude: CursorAnchorNode | null): CursorAnchorText | null;
 type TailSignal = {
     kind: 'footnote-def';
     identifier: string;
@@ -249,4 +257,4 @@ interface MathPreviewSession {
     project(options: PipelineFrameOptions, formal: PipelineTrees, tail: MathPreviewTail | undefined, ready?: MathPreviewTail): Root;
 }
 export declare function createMathPreviewSession(schema?: SanitizeSchema, clobberPrefix?: string): MathPreviewSession;
-export { type BlockCache, type BlockDocument, type BlockInfo, type BlockPlanner, type BuildBlocksOptions, type BuildBlocksResult, type ContributionOptions, type ContributionPolicyInputs, type ContributionRegistry, type ContributionSession, type CoordinationPolicy, type DefinitionLabels, type DocumentReferenceInput, type DocumentReferenceOptions, type DocumentReferenceResult, type FootnoteMarkInput, type GateWarnVerdict, type IncrementalParseMode, type MathPreviewSession, type PhantomTargets, type PipelineFrameOptions, type PipelineSession, type PipelineTrees, type RenderItem, type RenderedBlock, type SmoothCoordinator, type TailSignal, isFootnoteSection };
+export { type BlockCache, type BlockDocument, type BlockInfo, type BlockPlanner, type BuildBlocksOptions, type BuildBlocksResult, type ContributionOptions, type ContributionPolicyInputs, type ContributionRegistry, type ContributionSession, type CoordinationPolicy, type CursorAnchorNode, type CursorAnchorText, type DefinitionLabels, type DocumentReferenceInput, type DocumentReferenceOptions, type DocumentReferenceResult, type FootnoteMarkInput, type GateWarnVerdict, type IncrementalParseMode, type MathPreviewSession, type PhantomTargets, type PipelineFrameOptions, type PipelineSession, type PipelineTrees, type RenderItem, type RenderedBlock, type SmoothCoordinator, type TailSignal, isFootnoteSection };

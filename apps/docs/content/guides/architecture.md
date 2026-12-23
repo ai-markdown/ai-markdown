@@ -306,6 +306,7 @@ packages/core/src/                 ← @ai-markdown/core (framework-independent)
 ├── documentRendering.ts           ← footnote marks and final reference decisions
 ├── cloneHastForRender.ts           ← render-owned structural clone
 ├── smoothCoordinator.ts           ← document reveal queue
+├── cursorAnchor.ts                ← where the streaming cursor goes
 └── tailSignal.ts                  ← source-tail classification
 
 packages/vue/src/                  ← @ai-markdown/vue (Vue 3.5)

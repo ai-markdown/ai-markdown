@@ -13,12 +13,14 @@
 **Vue 应用需要留意的变化**　Vue 更新已完成块的规则现在与 React 一致。使用插槽或自定义 `urlTransform` 时，追加内容不再重新转换整条消息。升级时请检查以下几点：
 
 - **插槽与 `urlTransform`**　它们不再每帧执行。所读取的响应式数据变化时，用到它的块仍会更新。如果读取的是普通变量，请改用 `ref`，或在变量变化时传入新的函数。
-- **`customComponents`**　就地修改普通对象不再触发更新。请传入新对象，或使用响应式对象。
+- **`customComponents`**　就地修改普通对象不再触发更新。请传入新对象，或使用响应式对象。如果新对象中的组件定义内容相同，现在会保留已挂载的实例。
 - **`streaming` 与 `metadata`**　变化时只重新渲染声明了这些 prop 的组件，并更新读取它们的插槽。不需要它们的函数式组件，请声明 `props`。
 
 Vue 首次挂载长消息可能略慢，因为每个块现在都是一个组件。
 
-**Core**　新增导出 `reuseBlocks`、`createBlockCache`、`displayPlan` 和 `scopedFormalTree`，供[适配器作者](building-an-adapter.md)使用。
+**流式光标**　React 和 Vue 现在按同一套规则查找文字末尾。在 React 中，用组件把脚注区渲染成 `section` 以外的元素时，光标不再消失。在 Vue 中，如果组件使用其他窗口的 `document` 写入文字，光标也能跟随。
+
+**Core**　新增导出 `detectAnchorTextNode`、`reuseBlocks`、`createBlockCache`、`displayPlan` 和 `scopedFormalTree`，供[适配器作者](building-an-adapter.md)使用。
 
 <span id="3132--streaming-math-and-source-positions"></span>
 

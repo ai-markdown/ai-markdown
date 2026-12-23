@@ -346,6 +346,7 @@ packages/core/src/                 ← @ai-markdown/core（框架无关）
 ├── documentRendering.ts           ← 脚注标记和引用解析结果
 ├── cloneHastForRender.ts           ← 渲染专用的结构克隆
 ├── smoothCoordinator.ts           ← 文档呈现队列
+├── cursorAnchor.ts                ← 流式光标的位置查找
 └── tailSignal.ts                  ← 源文本尾部分类
 
 packages/vue/src/                  ← @ai-markdown/vue（Vue 3.5）

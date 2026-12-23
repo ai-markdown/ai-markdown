@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, useEffect, type ReactNode } from 'react';
+import { act, memo, useEffect, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { updateScopeTests, type Chunk } from '../../../../tests/blocks/updateScope';
 import AIMarkdown, { AIMarkdownDocuments, type AIMarkdownCustomComponents } from '../index';
@@ -16,12 +16,14 @@ function Paragraph({ children }: { children?: ReactNode }) {
   return <p>{children}</p>;
 }
 const components: AIMarkdownCustomComponents = { p: Paragraph };
+const pick = (fresh?: boolean, define?: boolean) =>
+  define ? { p: memo(Paragraph) } : fresh ? { ...components } : components;
 
 updateScopeTests((documents) => {
   const container = document.body.appendChild(document.createElement('div'));
   const root = createRoot(container);
-  const chunk = ({ key, freshComponents, ...props }: Chunk) => (
-    <AIMarkdown key={key} customComponents={freshComponents ? { ...components } : components} {...props} />
+  const chunk = ({ key, freshComponents, freshDefinitions, ...props }: Chunk) => (
+    <AIMarkdown key={key} customComponents={pick(freshComponents, freshDefinitions)} {...props} />
   );
   return {
     container,

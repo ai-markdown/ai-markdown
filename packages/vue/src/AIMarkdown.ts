@@ -36,7 +36,7 @@ import { renderTree, snapshotComponents, type RenderOptions, type ResolvedCompon
 import { useLiveSlots } from './useLiveSlots';
 import { useMarkdownBlocks } from './useMarkdownBlocks';
 import { renderDeclaredComponent } from './componentProps';
-import { createPropStabilizer, deepEqual, sameEntries } from './stable';
+import { createPropStabilizer, deepEqual } from './stable';
 import { sanitizeEnginePlugins } from './sanitizeEnginePlugins';
 import type { AIMarkdownProps } from './types';
 
@@ -233,7 +233,7 @@ export const AIMarkdown = defineComponent({
       liveRegistry,
       sym
     );
-    const stabilizeComponents = createPropStabilizer<ResolvedComponents | null>('customComponents', sameEntries);
+    const stabilizeComponents = createPropStabilizer<ResolvedComponents | null>('customComponents', deepEqual);
     const components = computed(() => {
       const source = props.customComponents ?? emptyComponents;
       return stabilizeComponents(snapshotComponents(source), source) ?? source;

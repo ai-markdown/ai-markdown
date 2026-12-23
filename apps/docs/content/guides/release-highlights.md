@@ -11,12 +11,14 @@ Verification counts are historical results reported for the corresponding candid
 **Changes for Vue applications.** Vue now follows React's rules for updating finished blocks, so an append no longer converts the whole message when you use a slot or a custom `urlTransform`. Check these when you upgrade:
 
 - **Slots and `urlTransform`.** They no longer run on every frame. Reactive data they read still updates the blocks that use it. If they read a plain variable, make it a `ref` or pass a new function when it changes.
-- **`customComponents`.** Editing a plain object in place is no longer noticed. Pass a new object, or use a reactive one.
+- **`customComponents`.** Editing a plain object in place is no longer noticed. Pass a new object, or use a reactive one. A new object with equal component definitions now keeps the mounted instances.
 - **`streaming` and `metadata`.** A change renders only the components that declare these props, and updates the slots that read them. Declare `props` on functional components that do not need them.
 
 Mounting a long message for the first time can take a little longer in Vue, because each block is now a component.
 
-**Core.** `reuseBlocks`, `createBlockCache`, `displayPlan` and `scopedFormalTree` are new exports for [adapter authors](building-an-adapter.md).
+**Streaming cursor.** React and Vue now find the end of the text by the same rules. In React, the cursor no longer disappears when a component renders the footnotes in an element other than `section`. In Vue, it follows text that a component writes with another window's document.
+
+**Core.** `detectAnchorTextNode`, `reuseBlocks`, `createBlockCache`, `displayPlan` and `scopedFormalTree` are new exports for [adapter authors](building-an-adapter.md).
 
 ## 3.13.2 — Streaming math and source positions
 

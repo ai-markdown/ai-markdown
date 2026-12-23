@@ -170,6 +170,27 @@ test('streaming and metadata update only the components that declare them', asyn
   expect(paragraphs).toBe(0);
 });
 
+test('an equal component definition keeps its instances, even one that refers to itself', async () => {
+  const setup = vi.fn();
+  const define = (render: () => VNodeChild) => {
+    const component = { setup, render, components: {} as Record<string, object> };
+    component.components.Self = component;
+    return component;
+  };
+  const draw = () => h('b', 'one');
+  const strong = shallowRef(define(draw));
+  mount(() => h(AIMarkdown, { content, customComponents: { strong: strong.value } }));
+  const first = host.querySelector('b');
+  strong.value = define(draw);
+  await nextTick();
+  expect(host.querySelector('b')).toBe(first);
+  expect(setup).toHaveBeenCalledTimes(4);
+  strong.value = define(() => h('b', 'two'));
+  await nextTick();
+  expect(host.querySelector('b')!.textContent).toBe('two');
+  expect(setup).toHaveBeenCalledTimes(8);
+});
+
 test('an async component gets values that change before it loads', async () => {
   let load!: (component: object) => void;
   const strong = defineAsyncComponent(() => new Promise<object>((resolve) => (load = resolve)) as never);
