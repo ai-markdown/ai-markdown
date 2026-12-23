@@ -12,6 +12,8 @@ export {
 export type { BlockInfo, RenderItem, BuildBlocksOptions, BuildBlocksResult } from './blockPlan';
 export type { BlockPlanner } from './blockPlanner';
 export { createBlockPlanner } from './blockPlanner';
+export { createBlockCache, displayPlan, reuseBlocks, scopedFormalTree } from './blockReuse';
+export type { BlockCache, BlockDocument, RenderedBlock } from './blockReuse';
 export { createContributionSession } from './contribution';
 export type { ContributionOptions, ContributionRegistry, ContributionSession } from './contribution';
 export { createSmoothCoordinator } from './coordinator';

@@ -1,12 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  createMathPreviewSession,
-  type PipelineFrameOptions,
-  type PipelineTrees,
-  type RenderItem,
-} from '@ai-markdown/core';
+import { createMathPreviewSession, type PipelineFrameOptions, type PipelineTrees } from '@ai-markdown/core';
 import type { MathPreviewTail, SanitizeSchema } from '@ai-markdown/engine';
-import type { Root } from 'hast';
 
 // Protection is computed in render. Only actual preview work waits for
 // mount and a frame. An uninterrupted append stream must not starve the
@@ -52,19 +46,4 @@ export function useMathPreview(
     () => (session ? session.project(options, formal, tail, released) : formal.hast),
     [session, options, formal, tail, released]
   );
-}
-
-// Transient blocks are uncached, including an inserted block whose formal
-// text is still truncated. Reuse the planner's actual records everywhere
-// else, including a footer shifted by the temporary block.
-export function displayPlan(plan: RenderItem[], formal: Root, display: Root): RenderItem[] {
-  if (display === formal) return plan;
-  return display.children.map((el, i): RenderItem => {
-    const item = plan[i];
-    if (item?.el === el) return item;
-    const last = plan.at(-1);
-    if (last?.kind === 'synthetic' && last.el === el) return last;
-    const key = item && item.kind !== 'synthetic' ? item.key : 'math-preview-' + i;
-    return { kind: 'inline', el, key };
-  });
 }

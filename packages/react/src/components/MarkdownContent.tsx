@@ -54,6 +54,8 @@ import { createCache, renderBlocksWithCache, type Cache, type PostOptions } from
 import { buildCoreRehypePlugins, buildCoreRemarkPlugins, buildCoreRemarkRehypeOptions } from '@ai-markdown/engine';
 import {
   createPipelineSession,
+  displayPlan,
+  scopedFormalTree,
   scopeLocalFootnotes,
   derivePhantomTargets,
   deriveCoordinationPolicy,
@@ -77,7 +79,7 @@ import { AggregateFootnotesIfLast } from './aggregateFootnotesIfLast';
 import { ChunkSymbolContext } from './chunkSymbolContext';
 import { isGeneratingImage, omitUndefined } from '@ai-markdown/core/components';
 import { GeneratingImage } from './GeneratingImage';
-import { displayPlan, useMathPreview } from './useMathPreview';
+import { useMathPreview } from './useMathPreview';
 import { useRegistryContribution } from './useRegistryContribution';
 
 /** Server snapshot of the registry-version store. A live registry's
@@ -560,15 +562,10 @@ const BlockMemoizedRenderer = memo(
       [localFooter, display, clobberPrefix, reactId, accessibilityLabels]
     );
     const shown = local?.tree ?? display;
-    // The planner reads the formal blocks. Where the display kept a formal
-    // block, plan its scoped form so the block cache and the footer slot keep
-    // their identity. A block the preview replaced is never drawn from here.
-    const scoped = useMemo(() => {
-      if (!local) return pipeline.hast;
-      if (display === pipeline.hast) return local.tree;
-      const kept = new Map(display.children.map((node, i) => [node, local.tree.children[i]]));
-      return { ...pipeline.hast, children: pipeline.hast.children.map((node) => kept.get(node) ?? node) };
-    }, [pipeline.hast, display, local]);
+    const scoped = useMemo(
+      () => scopedFormalTree(pipeline.hast, display, local?.tree ?? null),
+      [pipeline.hast, display, local]
+    );
 
     // Cut hast into per-block units indexed back to mdast for cache identity,
     // and compute the document-wide ctx digest for cross-block invalidation.
