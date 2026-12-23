@@ -270,6 +270,8 @@ export function collectRefLine(
   // collapse the boundary to the body's first citation while a def footer
   // streams (defs settle only after a trailing blank line).
   if (cp.referenceTaint) {
+    // Brackets are found in `scanText`, labels read from `rawText`: a code span
+    // is part of the label, and [`a`] has nothing else in it.
     const pushRef = (offset: number, inner: string, followAt: number): void => {
       const follow = scanText[followAt];
       // `[text](…)` is an inline link only when the resource is WELL-FORMED
@@ -285,7 +287,7 @@ export function collectRefLine(
         label = normalizeLabel(inner.slice(1));
       } else if (follow === '[') {
         const explicit = /^\[((?:[^[\]\\]|\\.)*)\]/.exec(scanText.slice(followAt));
-        label = normalizeLabel(explicit && explicit[1] ? explicit[1] : inner);
+        label = normalizeLabel(explicit?.[1] ? rawText.slice(followAt + 1, followAt + 1 + explicit[1].length) : inner);
       } else {
         // Shortcut reference candidate. Plain prose brackets ("[sic]") land
         // here too — a future definition COULD retarget them, so they count.
@@ -324,9 +326,9 @@ export function collectRefLine(
       // never lift (adversarial review). Wrong-way stripping only over-taints.
       const cont = (t: string): string => t.replace(/^ {0,3}>[ \t]?/, '');
       if (close !== -1 && (open === -1 || close < open)) {
-        pushRef(pending.offset, `${pending.text}\n${cont(scanText.slice(0, close))}`, close + 1);
+        pushRef(pending.offset, `${pending.text}\n${cont(rawText.slice(0, close))}`, close + 1);
       } else if (close === -1 && open === -1) {
-        cp.openBracket = { offset: pending.offset, text: `${pending.text}\n${cont(scanText)}` };
+        cp.openBracket = { offset: pending.offset, text: `${pending.text}\n${cont(rawText)}` };
       }
     }
     if (scanText.includes('[')) {
@@ -343,13 +345,13 @@ export function collectRefLine(
       while ((m = REF_RE.exec(scanText)) !== null) {
         const followAt = m.index + m[0].length;
         if (scanText[followAt] === ':' && m.index === defBracket) continue; // the def's own label
-        pushRef(lnStart + m.index, m[1], followAt);
+        pushRef(lnStart + m.index, rawText.slice(followAt - 1 - m[1].length, followAt - 1), followAt);
       }
       // The LAST unescaped `[` with no `]` after it stays open into the next
       // paragraph line (a def line's own label never reaches here unclosed).
       const trailingOpen = lastUnclosedBracket(scanText);
       if (trailingOpen !== -1) {
-        cp.openBracket = { offset: lnStart + trailingOpen, text: scanText.slice(trailingOpen + 1) };
+        cp.openBracket = { offset: lnStart + trailingOpen, text: rawText.slice(trailingOpen + 1) };
       }
     }
   }

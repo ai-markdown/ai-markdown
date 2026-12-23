@@ -295,6 +295,11 @@ export function createDefLabelScanner(
   const definitionList = resolved.definitionList ?? false;
   const grammar: DefLabelGrammarOptions = { math, definitionList };
   const parse = resolved.parse ?? ((source: string) => collectDefLabels(source, grammar));
+  // A slice can begin at a U+FEFF in the middle of the document, where it is
+  // ordinary text (before a fence run it keeps the fence from opening). At the start of a parse
+  // micromark takes one for a byte order mark and drops it, so hand it one
+  // to drop. The source itself never gets here with a leading U+FEFF.
+  const parseSlice = (slice: string) => parse(slice.charCodeAt(0) === 0xfeff ? '\uFEFF' + slice : slice);
   const boundaryProfile = scannerBoundaryProfile(math, definitionList);
   let prevSource: string | null = null;
   let prevLabels: DefLabels | null = null;
@@ -378,7 +383,7 @@ export function createDefLabelScanner(
         // The slice can only add labels if it contains a def signature —
         // the same probe that gates the slow path.
         if (hasDefLineStart(slice, definitionList)) {
-          const sliceLabels = parse(slice);
+          const sliceLabels = parseSlice(slice);
           for (const label of sliceLabels.footnoteLabels) frozenFootnotes.add(label);
           for (const label of sliceLabels.linkLabels) frozenLinks.add(label);
         }
@@ -386,7 +391,7 @@ export function createDefLabelScanner(
       }
       const tailSource = source.slice(frozenEnd);
       const tail = hasDefLineStart(tailSource, definitionList)
-        ? parse(tailSource)
+        ? parseSlice(tailSource)
         : { footnoteLabels: new Set<string>(), linkLabels: new Set<string>() };
       const next: DefLabels = {
         footnoteLabels: new Set([...frozenFootnotes, ...tail.footnoteLabels]),

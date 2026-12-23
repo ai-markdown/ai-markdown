@@ -75,6 +75,13 @@ describe('computeFreezeBoundary — fence and math blockers', () => {
   });
 });
 
+test('a reference label made of code waits for its definition', () => {
+  const doc = 'See [`a`] and ![b `c`][].\n\n';
+  expect(computeFreezeBoundary(doc, { defListEnabled: true })).toBe(0);
+  const defined = doc + '[`a`]: /a\n[b `c`]: /c\n\nlast\n\n';
+  expect(computeFreezeBoundary(defined, { defListEnabled: true })).toBeGreaterThan(doc.length);
+});
+
 describe('computeFreezeBoundary — raw HTML blockers', () => {
   test('an unclosed container blocks candidates until it closes', () => {
     const open = '<details>\n\npara one\n\npara two\n';
@@ -1339,8 +1346,7 @@ describe('computeFreezeBoundary — link-definition destination validity (ghost 
     expect(computeFreezeBoundary(ghost('/u\\\tx'), OFF)).toBe(0);
     expect(computeFreezeBoundary(ghost('/u(\\ )'), OFF)).toBe(0);
     // Angle form: `\\` escapes only `<`, `>`, `\\`.
-    // (registers — taint released at the def line — but `<v>` opens a tag: pre-existing over-block after it)
-    expect(computeFreezeBoundary(ghost('<u\\<v>'), OFF)).toBe(ghost('<u\\<v>').indexOf('[a]:'));
+    expect(computeFreezeBoundary(ghost('<u\\<v>'), OFF)).toBe(ghost('<u\\<v>').indexOf('zzz')); // an escaped `<` opens no tag
     expect(computeFreezeBoundary(ghost('<u\\ v>'), OFF)).toBe(ghost('<u\\ v>').indexOf('zzz')); // literal `\\`, valid, no tag shape
   });
 
@@ -1480,5 +1486,129 @@ describe('computeFreezeBoundary — scanner profile (mathFlow/referenceTaint off
     // …and plain prose still freezes normally.
     const text = 'para one\n\npara two\n\npara three';
     expect(computeFreezeBoundary(text, SCANNER)).toBe(text.indexOf('para three'));
+  });
+});
+
+describe('a line that leaves the container of an open block', () => {
+  const boundaryOf = (text: string, defListEnabled = true): number =>
+    computeFreezeBoundary(text, { defListEnabled, mathFlow: true });
+  const TAIL = '\n\nend\n\n\nlast\n\nmore\n';
+
+  // The outdented closer ends the item and opens a block of its own, which
+  // swallows the rest of the document.
+  test.each([
+    '- a\n  ```\n  x\n```',
+    '1. a\n   ```js\n   x\n```',
+    '1. a\n\n   ~~~\n   x\n~~~',
+    '- a\n  $$\n  x\n$$',
+    '- a\n  ```\nx\n  ```',
+    '- a\n  <script>\n<pre>\n</script>',
+  ])('%j grants nothing after it', (block) => {
+    for (const defList of [true, false])
+      expect(boundaryOf(`intro\n\n${block}${TAIL}`, defList)).toBeLessThanOrEqual('intro\n\n'.length);
+  });
+
+  test('the same with an undeclared math grammar', () => {
+    const doc = `intro\n\n- a\n  $$\n  x\n$$${TAIL}`;
+    expect(computeFreezeBoundary(doc, { defListEnabled: false })).toBeLessThanOrEqual('intro\n\n'.length);
+  });
+
+  test.each([
+    '- a\n  ```\n  x\n  ```',
+    '1. a\n   ```js\n   x\n   ```\n2. b\n   ```js\n   y\n   ```',
+    '- a\n\n  $$\n  x\n  $$',
+    '  ```\nx\n```',
+  ])('%j, aligned or outside a list, still freezes', (block) => {
+    const doc = `intro\n\n${block}${TAIL}`;
+    expect(boundaryOf(doc)).toBeGreaterThanOrEqual(doc.indexOf('last'));
+  });
+});
+
+describe('a closing tag in a deeply indented line', () => {
+  const boundaryOf = (text: string): number => computeFreezeBoundary(text, { defListEnabled: false, mathFlow: true });
+  const TAIL = '\n\nend\n\nlast\n\nmore\n';
+
+  test.each([
+    '<div>\n\n    </div>',
+    '<div>\n\n    <p>x</p>\n\n    </div>',
+    '<details>\n\ntext\n\n\t</details>',
+    '# h <b>\n    </b>',
+    '<div>\n\n- a\n  - b\n    ```\n    </div>\n    ```',
+    '<div>\n\n> ```\n> </div>\n> ```',
+    // Shallower than the fence, still in the item that holds it.
+    '<div>\n\n- a\n    ~~~\n  </div>\n    ~~~',
+    // The deeper fence closes the first one, inside the item.
+    '<div>\n\n- a\n  ~~~\n    ~~~\n  ~~~\n  </div>',
+    '<div>\n\n- a\n  $$\n    $$\n  $$\n  </div>',
+    '<div>\n\n- a\n    ~~~x\u2028y\n  </div>',
+    // The div opens between two items, the tag is code of the second.
+    '- ~~~\n <div>\n\n - a\n    ~~~\n   </div>',
+    // Indented code behind a container marker, and the line under it.
+    '<div>\n\n-     x\n      </div>',
+    '- a <b>\n-     x\n      </b>',
+    '<div>\n\n>     </div>',
+    '<div>\n\n1.      </div>',
+    '<div>\n\n> a\n>\n>\t\t</div>',
+    '<div>\n\n> ```\n> ```\n> <b>\n> ```\n> </b>\n> </div>\n> ```',
+    // The html block of the quote does not reach the next line.
+    '> <b>\n      </b>',
+    '- a\n\t<b>\n   <div>\n> </div>\n\t</b>',
+    // The second fence closes the first, so the tag after it is markup.
+    '- a\n    ~~~\n  ~~~\n  <b>\n  ~~~',
+    // The item closes the div, so the last tag is stray.
+    '<div>\n\n- </div>\n\n<hr>x\n</div>',
+    // No paragraph continues into the tag line.
+    '- # h <b>\n      </b>',
+    '<b>\n\n- <!-- x -->\n      </b>',
+    '<div>\n\np | q\n===\n    </div>',
+    '<div>\n\n- p\n  ===\n      </div>',
+    // A code span over two lines, a link title.
+    "<details>\n\n- Run `printf '%s'\n'</details>'` to print the tag.",
+    "<details>\n\nRun `'</details>'\nprintf` to print the tag.",
+    '<div>\n\n[x](/u "</div>") y',
+    '<details>\n\nSee [x](/u "How (and when) to use </details>").',
+    '<div>\n\n[x](u "a] </div>")',
+    '<details>\n\n![The editor\nthe </details> tag](e.png).',
+    '<details>\n\n[x](/u "The editor\nthe </details> tag").',
+    'Example: <details><summary>How do I print \\</details>?</summary>',
+    '<div>\n\nx $$a </div> b$$',
+    '<div>\n\n<i title="hi > </div>">z</i>',
+    '<h2>x</h2>\n<details><summary>y</summary>\n\nType \\</details> to close it.',
+    // Raw text of an html block, then code below it.
+    '   <b>\n</b>\n-     </b>\n    <b>\n\n    </b>',
+    // Opened as markup, closed as code.
+    '- a <b>\n\n      </b>',
+  ])('%j closes nothing', (block) => {
+    expect(boundaryOf(`intro\n\n${block}${TAIL}`)).toBeLessThanOrEqual('intro\n\n'.length);
+  });
+
+  test.each([
+    '<div>\n    <p>x</p>\n    </div>',
+    'text <b>x\n    </b> more',
+    '<div>\n\n  </div>',
+    '    <div>\n    </div>',
+    '    <div>\n\n    </div>',
+    '- a\n  - b\n\n    <details>\n\n    body\n\n    </details>',
+    '- a\n  - b\n\n    <details>\n      <summary>\n        t\n      </summary>\n    </details>',
+    '1. a\n\n   <details>\n\n   - x\n   - y\n\n   </details>\n\n2. b',
+    '<details>\n\n- x\n  - y\n\n</details>',
+    '> <div>\n>\n> x\n>\n> </div>',
+    '<sup>For details, see\n[Mercury](https://e.org/wiki/Mercury_(planet)).</sup>',
+    '- a:\n   ```sh\n  node\n   ```',
+    '<details>\n  <summary>x</summary>\n\n  - Node.js\n  - npm\n\n  </details>',
+    'Write \\<div> or `<div>`.',
+    '> ```html\n> <p>Mars is\n> the fourth planet</p>\n> ```',
+    '1. Add:\n\n    ```html\n    <nav>\n      <a href="/">Home</a>\n    </nav>\n    ```',
+    '- Run:\n\n   ```sh\n  npm test\n   ```',
+    '<sub>From the [notes](<./Release Notes.pdf>)\nwith permission.</sub>',
+    '- a\n  ````markdown\n  1. b\n     ```sh\n     c\n     ```\n  ````',
+    '<sup>Tested on Linux,\n*macOS*, and [Windows](/w "W") <b class="x">11</b>.</sup>',
+    '1. <details>\n   <summary>x</summary>\n\n   > y\n\n   </details>\n\n2. z',
+    '<details>\n\nthe user`s [x](/u) text\n\n</details>',
+    '- <kbd>a</kbd> `b` [x](/u)</b>\n- # h\n\n  <b>y</b>',
+    '1. a\n\n    <details>\n\n    ```js\n    x\n    ```\n\n    </details>\n\n2. b',
+  ])('%j still freezes', (block) => {
+    const doc = `intro\n\n${block}${TAIL}`;
+    expect(boundaryOf(doc)).toBeGreaterThanOrEqual(doc.indexOf('last'));
   });
 });

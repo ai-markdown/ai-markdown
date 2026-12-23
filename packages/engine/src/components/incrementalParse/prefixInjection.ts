@@ -125,12 +125,22 @@ export function collectPrefixInjection(
         uninjectable = true;
         return;
       }
+      const source = content.slice(lineStart, end);
+      const concrete = endsInConcreteBlock(node);
+      // An open fence inside a blockquote takes no blank lines (they have no
+      // `>`), so the definition reaches a line start only when a container
+      // right below it closed the quote. No closer the injection can plant
+      // reproduces that end.
+      if (concrete === 'quoted' && /[\r\n]$/.test(source)) {
+        uninjectable = true;
+        return;
+      }
       events.push({
         kind: 'footnoteDef',
-        source: content.slice(lineStart, end),
+        source,
         origStart: lineStart,
         origLine: start.line,
-        concreteEnd: endsInConcreteBlock(node),
+        concreteEnd: concrete !== null,
       });
       return; // body refs replay at footer time via the injected text
     }
@@ -239,13 +249,19 @@ const CONCRETE_BLOCK_TYPES = new Set(['code', 'math', 'html']);
  * shape, 2026-09-15). A trailing inline html node inside a paragraph must
  * NOT count: the paragraph would lazily continue into the closing line —
  * hence the walk descends through flow containers only.
+ *
+ * `'quoted'` when the walk passed through a blockquote, null when the body
+ * does not end in such a block.
  */
-function endsInConcreteBlock(def: UnistNode): boolean {
+function endsInConcreteBlock(def: UnistNode): 'direct' | 'quoted' | null {
   let node = def as TreeWithChildren;
+  let quoted = false;
   while (FLOW_CONTAINER_TYPES.has(node.type) && node.children !== undefined && node.children.length > 0) {
     node = node.children[node.children.length - 1] as TreeWithChildren;
+    if (node.type === 'blockquote') quoted = true;
   }
-  return CONCRETE_BLOCK_TYPES.has(node.type);
+  if (!CONCRETE_BLOCK_TYPES.has(node.type)) return null;
+  return quoted ? 'quoted' : 'direct';
 }
 
 /** Cached plans are shared with the previous state — clone the array, and

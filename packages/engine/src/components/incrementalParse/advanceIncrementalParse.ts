@@ -485,12 +485,14 @@ export function advanceIncrementalParse(
   // `mdastCount` children are the previous frame's frozen prefix, node for
   // node — this same gate proved at that frame that none of them ends past
   // its boundary, which is at most this one — so the scan covers the rest.
+  // A child ending AT the boundary is refused too: the boundary follows a
+  // blank line, which only a block still open at that point contains.
   const children = prev!.mdast.children;
   for (let i = resume ? resume.mdastCount : 0; i < children.length; i++) {
     const child = children[i];
     const start = child.position?.start?.offset;
     const end = child.position?.end?.offset;
-    if (start !== undefined && end !== undefined && start < boundary && end > boundary) {
+    if (start !== undefined && end !== undefined && start < boundary && end >= boundary) {
       return fullPath();
     }
   }

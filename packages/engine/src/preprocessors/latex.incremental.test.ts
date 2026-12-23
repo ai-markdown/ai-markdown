@@ -1194,3 +1194,74 @@ describe('an indented $$ opener bounded by its container: both entry points agre
     replaySized('- Item\n\n  $$\n  x\n\n\tAfter', 1);
   });
 });
+
+describe('text the tokenizer can still read in two ways stays out of the frozen prefix', () => {
+  test.each([
+    ['a masked $$ in a paired tag, closed by a later $$', '<b>$$x</b>\n[l](/u?$a$b) and $y$\n$$\\int$$\n'],
+    ['the same with CRLF', '<b>$$x</b>\r\n[l](/u?$a$b) and $y$\r\n$$\\int$$\r\n'],
+    ['a masked $$ in a code element', 'a <code>$$x</code>\n[l](/$a$) $y$\nafter $$\n'],
+    ['an escaped tag', '\\<b>$$x</b>\n<https://e.com/$a$> $y$\r\n<i a="$$">\n'],
+    ['a quoted attribute holding a `>`', '<span title="multi\nsee https://e.com/$a$b $y$\n</pre>\nline $5">\n'],
+    ['a single-quoted attribute', '<b title=\'it\n<i a="$$">\n`code $x$`\nsee https://e.com/$a$b $y$\nx\' > y\n'],
+    ['a tag open after its attribute', 'x <i title="> [l](/$a$)"\ndata-x=y> $y$\n'],
+    ['an empty comment before an open tag', 'x <!--> <i title="-->\n[l](/$a$) $y$\nend "> z\n'],
+    ['a tag a nonbreaking space breaks', 'x <b\u00a0title="$$">\n[l](/$a$) $y$\nafter $$\n'],
+    ['a code span in a code element', 'x <code>`$$`$$</code>\n[l](/$a$) $y$\nafter $$\n'],
+    ['a heading between dollars', '# What does $$ mean?\nIt expands $$ to x.\n[l](/$a$) $y$\nUse $$ too.\n'],
+    ['a setext heading between dollars', 'What does $$ mean?\n===\nIt expands $$ to x.\n[l](/$a$) $y$\nUse $$ too.\n'],
+    ['dollars in a link title', '[tips](/b "Using $$ in Bash")\nIt expands $$ to x.\n[l](/$a$) $y$\nUse $$ too.\n'],
+    ['a heading inside display math', 'x $$\n# a\n[l](/$a$) $y$\n$$\n'],
+    ['a backtick in an autolink', '<https://e.com/`>$$x`\n[l](/u?$a$b) and $y$\nafter $$\n'],
+    ['dollars in a table row', '| a |\n| - |\n| $$ |\nx $$ [l](/$a$) $y$\nz $$\n'],
+    ['an escaped backtick', 'a literal \\`, use `curl\n[l](/$a$) $y$\n` in the shell\n'],
+    ['a slash in an unquoted value', '<a href=/x/y title="$$">z</a>\n[l](/$a$) $y$\nafter $$\n'],
+    ['a declaration', 'x <!FOO\n[l](/$a$) $y$\nend >\n'],
+    ['a comment', 'text <!-- open\nsee https://e.com/$a$b $y$\n`code $x$`\nend -->\n'],
+    ['an instruction', 'x <?php\nsee https://e.com/$a$b $y$\n`code $x$`\n?> y\n'],
+    ['a closed pair whose lines become terms', '<b>$$x</b>\n    [l](/u?$a$b) $y$\n<i a="$$">\n: desc\n'],
+    ['a line-leading U+FEFF before a definition', '\uFEFF[l]: /u?$a$\n'],
+    ['a line-leading U+FEFF before a fence', '\uFEFF```\n    [l](/u?$a$b)\n'],
+  ])('%s', (_name, tail) => {
+    const doc = 'a $x$ b\n\n' + tail;
+    replaySized(doc, 1);
+    replay(doc.split(/(?<=\n)/));
+    // Every pair of cuts, with a frame one byte past the second one.
+    const full = Array.from({ length: doc.length + 1 }, (_, end) => preprocessLaTeX(doc.slice(0, end)));
+    for (let a = 9; a < doc.length; a++) {
+      for (let b = a + 1; b < doc.length; b++) {
+        const incremental = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff: false });
+        for (const end of [a, b, b + 1, doc.length]) {
+          const part = doc.slice(0, end);
+          const output = incremental(part);
+          if (output !== full[end]) expect(output, JSON.stringify([a, b, part])).toBe(full[end]);
+        }
+      }
+    }
+  });
+
+  test('table rows after a frozen part of the table still freeze', () => {
+    const frozen: number[] = [];
+    const incremental = createIncrementalLatexPreprocessor({
+      freezeThreshold: 0,
+      backoff: false,
+      onAttempt: ({ frozenBytes }) => frozen.push(frozenBytes),
+    });
+    const head = 'Cuisine | Price\n--- | ---\n';
+    const row = 'Pizza | $\nBistro | $$\nSteakhouse | $$$\n';
+    for (const doc of [head, head + row, head + row + row]) expect(incremental(doc)).toBe(preprocessLaTeX(doc));
+    // The first frame holds no trigger to freeze anything for.
+    expect(frozen).toEqual([head.length + row.length, row.length]);
+  });
+
+  test('a paragraph with links and closed math still freezes', () => {
+    const frozen: number[] = [];
+    const incremental = createIncrementalLatexPreprocessor({
+      freezeThreshold: 0,
+      backoff: false,
+      onAttempt: ({ frozenBytes }) => frozen.push(frozenBytes),
+    });
+    const line = 'see [l](https://e.com/a) <b>z</b> and $$y$$ $x$\n';
+    for (let n = 1; n <= 4; n++) expect(incremental(line.repeat(n))).toBe(preprocessLaTeX(line.repeat(n)));
+    expect(frozen).toEqual([line.length, line.length, line.length, line.length]);
+  });
+});

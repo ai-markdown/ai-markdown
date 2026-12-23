@@ -739,3 +739,35 @@ test.each([true, false])(
     }
   }
 );
+
+test('a U+FEFF at a restart point is text, as it is in the whole document', () => {
+  // The tokenizer drops one leading U+FEFF. Only the document's own may go:
+  // after a cut the character keeps its line from being a fence or heading.
+  for (const line of ['\uFEFF```\n[^a]: body\n```', '\uFEFF[a]: /no', '\uFEFF[^a]: no', '\uFEFF# x\n\n[a]: /yes']) {
+    for (const lead of ['', 'para\n\n', 'para\n\n\uFEFF# x\n\n\n\n']) {
+      const source = lead + line + '\n\ntail\n\n[^z]: end\n';
+      for (const step of [1, 7]) {
+        const scanner = createDefLabelScanner({ math: true, definitionList: true });
+        for (let i = step; i < source.length + step; i += step) {
+          const part = source.slice(0, i);
+          expect(asPlain(scanner.scan(part)), JSON.stringify(part)).toEqual(asPlain(productionLabels(part)));
+        }
+      }
+    }
+  }
+});
+
+test('a definition-shaped line inside a block that an outdented fence opened is no definition', () => {
+  // The last ``` leaves the item and opens a fence that runs to the end.
+  const source = 'intro\n\n- a\n  ```\n  x\n```\n\npara\n\n[x]: /u\n\n[^y]: z\n';
+  for (const definitionList of [true, false]) {
+    const scanner = createDefLabelScanner({ math: true, definitionList });
+    for (let i = 1; i <= source.length; i++) {
+      const part = source.slice(0, i);
+      expect(asPlain(scanner.scan(part)), JSON.stringify(part)).toEqual(
+        asPlain(collectDefLabels(part, { math: true, definitionList }))
+      );
+    }
+    expect(scanner.scan(source).linkLabels.size).toBe(0);
+  }
+});
