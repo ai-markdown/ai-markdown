@@ -35,7 +35,7 @@ Install the published candidate in representative React, Mantine and Vue applica
 After publication, the release workflow runs `pnpm test:published-release "$RELEASE_TAG"`
 before creating the GitHub release. It downloads npm artifacts and installs them outside
 the workspace, reusing the packed-consumer probes for ESM/CJS, development conditions,
-React/Mantine/Vue SSR, CSS, declarations, private API boundaries and Vue 3.5.0.
+React/Mantine/Vue SSR, CSS, declarations, private API boundaries and Vue 3.5.13.
 Stable train verification additionally installs all packages without version pins and
 checks that npm selects the expected release versions. RC verification uses exact
 artifacts and checks the prerelease channel without changing `latest`.

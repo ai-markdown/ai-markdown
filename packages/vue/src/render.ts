@@ -44,7 +44,8 @@ function filterProperties(properties: Record<string, unknown>): void {
 function keyedChild(child: VNodeChild, key: string): VNodeChild {
   if (child === null || child === undefined || typeof child !== 'object') return child;
   if (isVNode(child)) return cloneVNode(child, { key });
-  return h(Fragment, { key }, child);
+  // A template can return one cached array from every call of a static slot.
+  return h(Fragment, { key }, freshVNodes(child));
 }
 
 /** Convert one planned block. Its key belongs to the planner and sits on the

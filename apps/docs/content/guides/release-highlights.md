@@ -10,6 +10,7 @@ Verification counts are historical results reported for the corresponding candid
 
 **Changes for Vue applications.** Vue now follows React's rules for updating finished blocks, so an append no longer converts the whole message when you use a slot or a custom `urlTransform`. Check these when you upgrade:
 
+- **Vue version.** The minimum is now Vue 3.5.13. On earlier 3.5 releases, unmounting `AIMarkdownSmoothStream` could throw.
 - **Slots and `urlTransform`.** Finished blocks no longer call them again while they stay the same. The [Vue reference](../reference/vue.md) lists the template slots that Vue replaces on every parent render. Reactive data they read still updates the blocks that use it. If they read a plain variable, make it a `ref` or pass a new function when it changes.
 - **`customComponents`.** Editing a plain object in place is no longer noticed. Pass a new object, or use a reactive one. A new object with equal component definitions now keeps the mounted instances.
 - **`streaming` and `metadata`.** A change renders only the components that declare these props, and updates the slots that read them. Declare `props` on functional components that do not need them.

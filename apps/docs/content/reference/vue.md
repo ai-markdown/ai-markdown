@@ -8,7 +8,7 @@ Vue and React ship on the same release train and share the engine, core and styl
 
 ## Requirements and dependencies
 
-- Vue **3.5 or later within Vue 3** (`^3.5.0`). The adapter uses `useId()` for application-local IDs that match between server rendering and hydration. Earlier Vue 3 minors do not provide this API.
+- Vue **3.5.13 or later within Vue 3** (`^3.5.13`). The adapter uses `useId()` for application-local IDs that match between server rendering and hydration. Earlier Vue 3 minors do not provide this API.
 - Node `>=22.12.0` for server/build consumers; verification records identify the actual tested Node version.
 - Modern browsers with `ResizeObserver`, `MutationObserver`, `requestAnimationFrame` and Web Crypto `getRandomValues`. A secure context is not required: the adapter does not use `crypto.randomUUID`, so plain `http://` origins render. Without Web Crypto at all the cross-chunk placeholder credential degrades to a unique but non-secret value and development builds log one `console.error` per mounted chunk. The browser acceptance suite runs Chromium, Firefox and WebKit; this is not a claim that every browser/version has been exercised.
 - `@ai-markdown/core` and `@ai-markdown/engine` are ordinary dependencies at the exact release-train version. Applications do not need to install them separately. Vue remains a peer and is external to both ESM and CJS output.
@@ -18,7 +18,7 @@ Vue and React ship on the same release train and share the engine, core and styl
 To install the version tagged `latest` on npm, run the following command.
 
 ```bash
-pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 ```
 
 Import components and composables from `@ai-markdown/vue` and plugin values from `@ai-markdown/vue/plugins`. See [Getting started](../guides/getting-started.md) for the package map and React/Vue API differences.

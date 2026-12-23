@@ -1,6 +1,6 @@
 # Vue SSR and lifecycle
 
-The Vue adapter supports server rendering and hydration with Vue `^3.5.0`. Use the same initial content and application structure on the server and first client render. Vue's `useId()` supplies application-local IDs that can match across that boundary.
+The Vue adapter supports server rendering and hydration with Vue `^3.5.13`. Use the same initial content and application structure on the server and first client render. Vue's `useId()` supplies application-local IDs that can match across that boundary.
 
 ## What the server renders
 

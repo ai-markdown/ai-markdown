@@ -40,7 +40,7 @@ pnpm install
 
 ## 可复现的已发布产物验证
 
-在发布之后，发布工作流会在创建 GitHub Release 之前运行 `pnpm test:published-release "$RELEASE_TAG"`。它会下载 npm 构建产物并在工作区外部进行安装，复用打包使用端探测机制来验证 ESM/CJS、开发条件导出、React/Mantine/Vue SSR、CSS、类型声明、私有 API 边界以及 Vue 3.5.0 的正常使用。稳定版统一版本发布验证还会不带版本锁定地安装所有包，并验证 npm 是否解析并选中了预期的发布版本。RC 验证使用精确构建产物，并检查预发布渠道而不会变动 `latest` 指向。
+在发布之后，发布工作流会在创建 GitHub Release 之前运行 `pnpm test:published-release "$RELEASE_TAG"`。它会下载 npm 构建产物并在工作区外部进行安装，复用打包使用端探测机制来验证 ESM/CJS、开发条件导出、React/Mantine/Vue SSR、CSS、类型声明、私有 API 边界以及 Vue 3.5.13 的正常使用。稳定版统一版本发布验证还会不带版本锁定地安装所有包，并验证 npm 是否解析并选中了预期的发布版本。RC 验证使用精确构建产物，并检查预发布渠道而不会变动 `latest` 指向。
 
 将 `RELEASE_TAG` 设置为一个现有的 Git 标签（其预期的 npm 渠道仍指向该版本），然后运行：
 

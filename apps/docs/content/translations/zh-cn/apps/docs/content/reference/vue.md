@@ -10,7 +10,7 @@ Vue 与 React 适配器同步发布，共享引擎、核心包和样式包。
 
 ## 环境要求与依赖
 
-- Vue **3.5 或更高版本的 Vue 3**（`^3.5.0`）。适配器依赖 `useId()` 生成能够在服务端渲染与客户端水合之间保持一致的应用局部 ID。较早的 Vue 3 次版本不提供该 API。
+- Vue **3.5.13 或更高版本的 Vue 3**（`^3.5.13`）。适配器依赖 `useId()` 生成能够在服务端渲染与客户端水合之间保持一致的应用局部 ID。较早的 Vue 3 次版本不提供该 API。
 - 服务端与构建环境要求 Node `>=22.12.0`；实际测试所用的 Node 版本以验证记录为准。
 - 支持现代浏览器，需具备 `ResizeObserver`、`MutationObserver`、`requestAnimationFrame` 与 Web Crypto 的 `getRandomValues`。不强制要求安全上下文（Secure Context）：适配器不依赖 `crypto.randomUUID`，因此普通 `http://` 域名亦可正常渲染。如果环境完全缺乏 Web Crypto，跨 chunk 占位凭据将降级为普通非保密唯一值，且开发构建中每个挂载的 chunk 会输出一条 `console.error`。浏览器验收测试覆盖了 Chromium、Firefox 与 WebKit；这并不表示每个浏览器及其每个版本都经过了验证。
 - `@ai-markdown/core` 与 `@ai-markdown/engine` 是常规依赖项，精确锁定为同一统一版本号，应用无需单独安装。Vue 本身作为对等依赖，在 ESM 与 CJS 产物中均作为外部依赖处理。
@@ -20,7 +20,7 @@ Vue 与 React 适配器同步发布，共享引擎、核心包和样式包。
 以下命令安装 npm 上标为 `latest` 的版本。
 
 ```bash
-pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.0 katex
+pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 ```
 
 从 `@ai-markdown/vue` 导入组件和组合式函数，从 `@ai-markdown/vue/plugins` 导入插件。有关包结构与 React、Vue 的 API 差异，请参阅[入门指南](../guides/getting-started.md)。
