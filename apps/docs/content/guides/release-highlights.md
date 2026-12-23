@@ -6,6 +6,18 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+## Unreleased
+
+**Changes for Vue applications.** Vue now follows React's rules for updating finished blocks, so an append no longer converts the whole message when you use a slot or a custom `urlTransform`. Check these when you upgrade:
+
+- **Slots and `urlTransform`.** They no longer run on every frame. Reactive data they read still updates the blocks that use it. If they read a plain variable, make it a `ref` or pass a new function when it changes.
+- **`customComponents`.** Editing a plain object in place is no longer noticed. Pass a new object, or use a reactive one.
+- **`streaming` and `metadata`.** A change renders only the components that declare these props, and updates the slots that read them. Declare `props` on functional components that do not need them.
+
+Mounting a long message for the first time can take a little longer in Vue, because each block is now a component.
+
+**Core.** `reuseBlocks`, `createBlockCache`, `displayPlan` and `scopedFormalTree` are new exports for [adapter authors](building-an-adapter.md).
+
 ## 3.13.2 — Streaming math and source positions
 
 ### 3.13.2

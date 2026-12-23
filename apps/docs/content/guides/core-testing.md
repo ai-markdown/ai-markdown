@@ -29,7 +29,7 @@ The standalone gate runs in the dedicated `core-contracts` CI task. Root `prefli
 | `coordinator` / `smoothCoordinator` | `smoothCoordinator.test.ts`, state sequences                 | Turn-taking, sticky completion, reference counts, deferred release, notification coalescing, heartbeat and final cleanup                       |
 | Public distribution boundary        | `runtime.test.ts`, build checks                              | Actual entries without framework/DOM dependencies; declarations without implementation containers                                              |
 
-Pure planner, coordinator, tail-derivation, and block-planning/fingerprint tests formerly inside React's blockMemo suite now live in core. React retains render-cache, component-output, aggregate-footnote component, and tail DOM-marker tests to verify adapter integration. ReactNode cache tests should not move into core merely to simplify directory ownership.
+Pure planner, coordinator, tail-derivation, and block-planning/fingerprint tests formerly inside React's blockMemo suite now live in core. React retains render-cache, component-output, aggregate-footnote component, and tail DOM-marker tests to verify adapter integration. ReactNode cache tests should not move into core merely to simplify directory ownership. `tests/blocks/updateScope.ts` runs the same updates through React and Vue and compares both with one snapshot of render counts, mount counts and markup.
 
 ## Fixed-seed state combinations
 

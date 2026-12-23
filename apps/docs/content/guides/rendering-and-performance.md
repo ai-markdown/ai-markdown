@@ -10,12 +10,12 @@ Built-in preprocessing has append-aware paths, but a custom content preprocessor
 
 ## Where the frameworks differ
 
-| Stage                                | React                                                                | Vue                                                                      |
-| ------------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Parsing and contribution preparation | Shared engine/core sessions                                          | Shared engine/core sessions                                              |
-| Block planning                       | Uses the core block planner                                          | Does not run the block planner                                           |
-| Framework conversion                 | Can reuse cached React blocks with `blockMemo` (default `true`)      | Reuses VNodes for retained HAST blocks with `blockMemo` (default `true`) |
-| Presentation                         | React typography and custom components; optional Mantine integration | Vue components, slots and application CSS                                |
+| Stage                                | React                                                                | Vue                                                      |
+| ------------------------------------ | -------------------------------------------------------------------- | -------------------------------------------------------- |
+| Parsing and contribution preparation | Shared engine/core sessions                                          | Shared engine/core sessions                              |
+| Block planning                       | Uses the core block planner                                          | Does not run the block planner                           |
+| Framework conversion                 | Can reuse cached React blocks with `blockMemo` (default `true`)      | Skips unchanged blocks with `blockMemo` (default `true`) |
+| Presentation                         | React typography and custom components; optional Mantine integration | Vue components, slots and application CSS                |
 
 Both adapters ignore `incrementalParse` when `blockMemo` is false. Turning off `blockMemo` also disables cross-chunk reference and footnote coordination. Incremental parsing works independently of the `streaming` flag.
 

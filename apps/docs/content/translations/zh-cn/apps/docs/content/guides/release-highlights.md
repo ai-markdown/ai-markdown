@@ -6,6 +6,20 @@
 
 验证测试数量属于对应候选版本报告的历史数据，并非针对本次文档修订重新执行的测试。同样，零缺陷的模糊测试（fuzz）或 soak 测试轮次仅能证明其受测输入族与配置下的表现；后续条目将说明在扩展这些输入族时发现的其他缺陷。
 
+<span id="unreleased"></span>
+
+## 尚未发布
+
+**Vue 应用需要留意的变化**　Vue 更新已完成块的规则现在与 React 一致。使用插槽或自定义 `urlTransform` 时，追加内容不再重新转换整条消息。升级时请检查以下几点：
+
+- **插槽与 `urlTransform`**　它们不再每帧执行。所读取的响应式数据变化时，用到它的块仍会更新。如果读取的是普通变量，请改用 `ref`，或在变量变化时传入新的函数。
+- **`customComponents`**　就地修改普通对象不再触发更新。请传入新对象，或使用响应式对象。
+- **`streaming` 与 `metadata`**　变化时只重新渲染声明了这些 prop 的组件，并更新读取它们的插槽。不需要它们的函数式组件，请声明 `props`。
+
+Vue 首次挂载长消息可能略慢，因为每个块现在都是一个组件。
+
+**Core**　新增导出 `reuseBlocks`、`createBlockCache`、`displayPlan` 和 `scopedFormalTree`，供[适配器作者](building-an-adapter.md)使用。
+
 <span id="3132--streaming-math-and-source-positions"></span>
 
 ## 3.13.2 — 流式公式与源码定位

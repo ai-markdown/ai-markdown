@@ -1,6 +1,6 @@
 # React streaming and performance
 
-React and Vue both enable `blockMemo` by default. Vue reuses VNodes for retained HAST blocks. The hooks and profiling examples below use React. See the [Vue reference](../reference/vue.md#component-props) and [package setup](getting-started.md).
+React and Vue both enable `blockMemo` by default. Both decide which blocks to reuse by the same rules. The hooks and profiling examples below use React. See the [Vue reference](../reference/vue.md#component-props) and [package setup](getting-started.md).
 
 Streaming repeatedly renders a growing Markdown document. Engine provides append-aware preprocessing and verified incremental parsing; React uses the shared core block planner and caches rendered React nodes. The `streaming` prop describes lifecycle state; it does not enable those optimizations. `blockMemo` and `incrementalParse` are both on by default.
 

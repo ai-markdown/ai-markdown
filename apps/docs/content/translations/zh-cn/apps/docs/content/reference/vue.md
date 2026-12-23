@@ -64,7 +64,7 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 | `ExtraStyles`              | —                    | 在排版容器内部包裹默认插槽的组件                                                                                                                                                                 |
 | `streaming`                | `false`              | 传递给自定义组件与元素插槽，控制光标显示                                                                                                                                                         |
 | `math`                     | `true`               | 开启数学和化学公式渲染，`streaming` 为真时支持[渐进排版](../guides/markdown-features.md#math-and-incomplete-input)。                                                                             |
-| `blockMemo`                | `true`               | 复用已完成块的 VNode。设为 `false` 时每帧全量解析并转换整个分块，引用与脚注均在当前分块内解析。                                                                                                  |
+| `blockMemo`                | `true`               | 复用已完成的块。设为 `false` 时每帧全量解析并转换整个分块，引用与脚注均在当前分块内解析。                                                                                                        |
 | `incrementalParse`         | `true`               | 当 `blockMemo` 为 `false` 时忽略此项。在浏览器端启用前缀冻结的增量解析，服务端渲染使用完整流水线。`'conservative'` 不使用乐观策略（见 React 的 `incrementalParse` prop）；`false` 则每帧全量解析 |
 | `preserveOrphanReferences` | `true`（独立渲染时） | 保留未被引用的脚注定义；在 `AIMarkdownDocuments` 内，容器的策略优先于该 prop，见[下文](#multiple-chunks-in-one-document)                                                                         |
 | `enginePlugins`            | 全部内置 5 个插件    | 封闭目录选择；可选择启用哪些插件，规范执行顺序固定不变                                                                                                                                           |
@@ -78,7 +78,7 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 
 用 `const theme = defineTheme({ Typography: ArticleShell, ExtraStyles: QuoteScope })` 组合主题，再通过 `<AIMarkdown v-bind="theme" :content="text" />` 传入。若使用 DOM 模板，请显式注册 `ai-markdown`，沿用对象绑定并写出结束标签。有关组件键、导入和组合式函数的调整，见[迁移指南](../guides/framework-transition.md#vue-adapter-migration)。`         | 传递给组件与作用域插槽的`AIMarkdownMetadata`对象 |
 
-普通 `customComponents` 映射按标签与组件引用做浅比较。作用域插槽与自定义 `urlTransform` 可以读取响应式数据，因此每次渲染都转换整个分块。映射含有 getter 或尚未解析的异步组件，或 HAST 根节点下含有原始 HTML 节点时，也会跳过块缓存。切换 `blockMemo` 会重新挂载块内的组件。流式输出期间，开启块缓存时，定义结尾会产生隐藏标记，即使未配置光标也如此；关闭时光标使用正文末尾。
+普通 `customComponents` 映射按标签与组件引用做浅比较。要更换映射，请传入新对象或使用响应式对象；就地修改普通对象不会触发更新。已完成的块不会再次调用插槽或 `urlTransform`。每个块在转换时会追踪它们读取的响应式数据，数据变化后只更新用到它的块。普通变量无法追踪，请改用 `ref`，或传入新的函数。`streaming` 与 `metadata` 变化时，只重新渲染声明了它们的组件，并更新读取它们的插槽。切换 `blockMemo` 会重新挂载块内的组件。流式输出期间，开启块缓存时，定义结尾会产生隐藏标记，即使未配置光标也如此；关闭时光标使用正文末尾。
 
 开发环境会在以下情况给出警告：反复创建相同配置或更换组件和回调引用、传入未封装或重复的 `enginePlugins` 条目、`documentId` 含未配对的 UTF-16 代理码元，或排在前面的分块约十秒都没有显示进展。请复用配置和组件引用，每个导出的插件只传一次，检查 ID 的来源，并在生成结束时将 `streaming` 设为 `false`。
 
@@ -314,7 +314,7 @@ const components: AIMarkdownCustomComponents = {
 
 从 `@ai-markdown/vue` 导入 `AIMarkdown`（同时为默认导出）、文档与流式组件、Provider、组合式函数、配置工具和类型。从 `@ai-markdown/vue/plugins` 导入插件目录。若要单独调用 `preprocessLaTeX`，请声明 `@ai-markdown/engine` 依赖并从中导入。渲染器已执行 LaTeX 预处理。完整签名见[经过检查的公开声明](../../../../tooling/api-reports/vue.api.txt)。
 
-ESM 与 CJS 产物均提供开发版与生产版入口，并配有对应的类型声明文件。Vue、core 与 engine 保持外部依赖。无 React 对等依赖、React Context 或 `use client` 指令。公开包暴露根入口、`plugins`、可选的 `components` 入口（见[代码块、图表、图片与表格](../guides/rich-components.md)）与 `package.json`；生命周期辅助函数与 HAST 转换器属于内部实现细节。适配器与 React 共享 core 流水线与贡献会话。Vue 根据保留的 HAST 块对象复用 VNode。
+ESM 与 CJS 产物均提供开发版与生产版入口，并配有对应的类型声明文件。Vue、core 与 engine 保持外部依赖。无 React 对等依赖、React Context 或 `use client` 指令。公开包暴露根入口、`plugins`、可选的 `components` 入口（见[代码块、图表、图片与表格](../guides/rich-components.md)）与 `package.json`；生命周期辅助函数与 HAST 转换器属于内部实现细节。适配器与 React 共享 core 流水线与贡献会话。两者按 core 中的同一套规则判断哪些块可以复用。
 
 <span id="verification-and-scope"></span>
 

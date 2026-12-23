@@ -25,7 +25,7 @@ React and Vue share pipeline sessions, contribution preparation and document ren
 
 Both adapters use `hast-util-to-jsx-runtime` for attribute names, styles, table alignment and sibling keys. Vue’s JSX factory creates VNodes and passes a function as a component’s default slot. The `markdownComponents.ts` module handles code block and image defaults and consumes private document placeholders. An element slot takes precedence over a mapped component. A missing override keeps the default.
 
-React uses the block planner to key its render cache. Vue reuses VNodes by retained HAST identity and position while inputs remain valid. It keeps trees and registries out of deep reactive proxies. A change to another chunk triggers work only when it changes a definition or reference this chunk needs. The renderer publishes after mount. A direct `useDocumentRegistry` read during SSR can return an empty registry inside the document wrapper.
+Both adapters plan blocks and ask core's `reuseBlocks` which ones to keep. React caches the rendered nodes. Vue keeps a record per block, and a `MarkdownBlock` component converts it, so each block has its own reactive dependencies. Vue keeps trees and registries out of deep reactive proxies. A change to another chunk triggers work only when it changes a definition or reference this chunk needs. The renderer publishes after mount. A direct `useDocumentRegistry` read during SSR can return an empty registry inside the document wrapper.
 
 In Vue, descendants can read the document, metadata, state, theme and behavior groups without importing the document wrapper. This keeps the standalone rich components independent of the parser. See [shared configuration](../reference/vue.md#application-state-and-shared-configuration) and the [core API contracts](api/core-engine-contracts.md).
 
@@ -190,7 +190,7 @@ The `Registry` interface exposes only read methods + selectors. Mutators (`regis
 
 ## Block memoization invariants
 
-Shared planning and fingerprints live in `packages/core/src/blockPlan.ts` and `blockPlanner.ts`; React node caching stays in `packages/react/src/components/blockMemo.ts`. Plan items use framework-neutral `key` values. The invariants:
+Shared planning and fingerprints live in `packages/core/src/blockPlan.ts` and `blockPlanner.ts`, and the reuse decision in `blockReuse.ts`. `packages/react/src/components/blockMemo.ts` and `packages/vue/src/useMarkdownBlocks.ts` apply it. Plan items use framework-neutral `key` values. The invariants:
 
 1. **Planning is hast-driven with mdast attribution.** Only actual HTML-side output becomes a render item. Positions, ranges, generated nodes and raw-HTML ownership determine how that output maps to source; do not assume every mdast child produces exactly one element.
 2. **Two-tier offset lookup**. Position metadata (`startOffset`, `startLine`) goes into the cache key so identical content at different positions doesn't false-cache.
@@ -302,6 +302,7 @@ packages/core/src/                 ← @ai-markdown/core (framework-independent)
 ├── blockPlan.ts / blockPlanner.ts ← neutral plan and retained-plan reuse
 ├── contribution.ts                ← committed publication
 ├── aggregateFootnotes.ts          ← aggregate footer HAST
+├── blockReuse.ts                  ← which blocks to reuse between frames
 ├── documentRendering.ts           ← footnote marks and final reference decisions
 ├── cloneHastForRender.ts           ← render-owned structural clone
 ├── smoothCoordinator.ts           ← document reveal queue
@@ -312,6 +313,9 @@ packages/vue/src/                  ← @ai-markdown/vue (Vue 3.5)
 ├── AIMarkdown.ts                  ← props and Vue lifecycle
 ├── useMarkdownChunk.ts            ← per-chunk parsing and registry contributions
 ├── documents.ts                   ← provider and document scopes
+├── useMarkdownBlocks.ts           ← block planning and reuse
+├── MarkdownBlock.ts               ← converts one block
+├── MarkdownReference.ts           ← follows one registry label
 ├── render.ts                      ← HAST to VNodes, components and slots
 ├── markdownComponents.ts          ← default elements and document placeholders
 ├── smooth.ts                      ← smooth component and composables
