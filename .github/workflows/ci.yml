@@ -46,7 +46,7 @@ jobs:
 
   soak-impact:
     name: Assess engine soak impact
-    timeout-minutes: 15
+    timeout-minutes: 30
     outputs:
       required: ${{ steps.impact.outputs.required }}
       smoke_required: ${{ steps.impact.outputs.smoke_required }}
