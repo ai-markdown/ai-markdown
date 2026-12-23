@@ -14,6 +14,7 @@ import fc from 'fast-check';
 import { preprocessAIMDFrame } from './index';
 
 import { preprocessLaTeX, createIncrementalLatexPreprocessor } from './latex';
+import type { AIMarkdownEnginePlugin } from '../plugins/defs';
 import { scheduleSnapshots } from '../components/incrementalParse/fuzzGenerators';
 
 /* ------------------------------------------------------------------ *
@@ -136,6 +137,37 @@ export const BODIES = [
   '<b>$$x</b>',
   'mask \uE000 here',
   'crlf $x$ line\r',
+  // A description line: with the definition-list plugin the lines indented
+  // under it are its content, without it they are code.
+  ':   desc $x$',
+  ':   $$',
+  // U+FEFF past the document start is text: these open no fence and define
+  // nothing, unless a parse that begins at them drops it.
+  '\uFEFF```',
+  '\uFEFF[l]: /u?$a$',
+  '[l](/u?$a$b) and $y$',
+  // Constructs only the Markdown tokenizer leaves open across lines. Whether
+  // the destination above is a link depends on the line that closes them.
+  'text <!-- open',
+  'end -->',
+  'x <?php',
+  '?> y',
+  'x <!FOO',
+  'end >',
+  'a <code>$$x</code>',
+  'x <i title="> [l](/$a$)"',
+  'data-x=y>',
+  '# a $$ b',
+  'a $$ b\n===',
+  '[l](/b "$$")',
+  'a | b\n- | -\nc | $$',
+  '| a |\n| - |\n| $$ |',
+  'x \\`, use `b',
+  '<a href=/x/y title="$$">',
+  'x <!--> <i title="-->',
+  '<code>`$$`$$</code>',
+  "<b title='it",
+  "x' > y",
 ];
 
 /** A line that transforms and then settles: it carries a trigger, so the
@@ -158,6 +190,9 @@ const sizesArb = fc.array(
 
 const configIndexArb = fc.integer({ min: 0, max: CATALOG.length - 1 });
 
+/** One sample in four. */
+const withoutDefinitionListArb = fc.integer({ min: 0, max: 3 }).map((n) => n === 0);
+
 /** Mostly no rewind; when there is one it happens at `1/n` of the stream. */
 const rewindArb = fc.oneof(
   { weight: 4, arbitrary: fc.constant(0) },
@@ -172,10 +207,17 @@ const padArb = fc.oneof(
   { weight: 2, arbitrary: fc.integer({ min: 10, max: 40 }) }
 );
 
+/** The grammar that decides whether an indented line is code. Without the
+ *  definition-list plugin `: text` opens no container, so the lines indented
+ *  under it are read differently. */
+const NO_DEFINITION_LIST: readonly AIMarkdownEnginePlugin[] = [];
+
 export interface Sample {
   doc: string;
   sizes: number[];
   configIndex: number;
+  /** Replay the sample once more with the definition-list plugin off. */
+  alsoWithoutDefinitionList: boolean;
   /** Re-feed an earlier snapshot at `1/rewindAt` of the stream (0 = never).
    *  A discarded-render replay is a non-append and must reset the state. */
   rewindAt: number;
@@ -198,12 +240,13 @@ export const soupDocArb: fc.Arbitrary<Sample> = fc
     trailingEol: fc.boolean(),
     sizes: sizesArb,
     configIndex: configIndexArb,
+    alsoWithoutDefinitionList: withoutDefinitionListArb,
     rewindAt: rewindArb,
   })
-  .map(({ padLines, lines, crlf, trailingEol, sizes, configIndex, rewindAt }) => {
+  .map(({ padLines, lines, crlf, trailingEol, sizes, configIndex, alsoWithoutDefinitionList, rewindAt }) => {
     const eol = crlf ? '\r\n' : '\n';
     const body = lines.map(([indent, text]) => indent + text).join(eol) + (trailingEol ? eol : '');
-    return { doc: padding(padLines, eol) + body, sizes, configIndex, rewindAt };
+    return { doc: padding(padLines, eol) + body, sizes, configIndex, alsoWithoutDefinitionList, rewindAt };
   });
 
 /**
@@ -243,14 +286,28 @@ export const seamDocArb: fc.Arbitrary<Sample> = fc
     crlf: fc.boolean(),
     sizes: sizesArb,
     configIndex: configIndexArb,
+    alsoWithoutDefinitionList: withoutDefinitionListArb,
     rewindAt: rewindArb,
   })
-  .map(({ padLines, seamIndent, opener, tailLines, closes, crlf, sizes, configIndex, rewindAt }) => {
-    const eol = crlf ? '\r\n' : '\n';
-    const tail = tailLines.map(([indent, text]) => indent + text).join(eol);
-    const doc = padding(padLines, eol) + seamIndent + opener + eol + tail + eol + (closes ? '$$' + eol : '');
-    return { doc, sizes, configIndex, rewindAt };
-  });
+  .map(
+    ({
+      padLines,
+      seamIndent,
+      opener,
+      tailLines,
+      closes,
+      crlf,
+      sizes,
+      configIndex,
+      alsoWithoutDefinitionList,
+      rewindAt,
+    }) => {
+      const eol = crlf ? '\r\n' : '\n';
+      const tail = tailLines.map(([indent, text]) => indent + text).join(eol);
+      const doc = padding(padLines, eol) + seamIndent + opener + eol + tail + eol + (closes ? '$$' + eol : '');
+      return { doc, sizes, configIndex, alsoWithoutDefinitionList, rewindAt };
+    }
+  );
 
 /* ------------------------------------------------------------------ *
  * Meters
@@ -263,6 +320,8 @@ export interface Meters {
   /** Samples in which at least one freeze succeeded, by config label. A cell
    *  that never freezes asserted nothing about the frozen path. */
   frozeSamples: Record<string, number>;
+  /** The same count for the replays without the definition-list plugin. */
+  frozeWithoutDefinitionList: number;
   /**
    * Samples that reached the conjunction: a freeze HAS happened and the
    * active region begins with a `$$`, split by whether that delimiter's
@@ -282,6 +341,7 @@ export const newMeters = (): Meters => ({
   frames: 0,
   rewinds: 0,
   frozeSamples: {},
+  frozeWithoutDefinitionList: 0,
   seamSamples: { mathFlow: 0, disqualified: 0 },
 });
 
@@ -312,6 +372,16 @@ export class EntryDivergence extends Error {}
  * the sample reached. Returns nothing; `meters` is the output.
  */
 export function drive(sample: Sample, tag: string, meters: Meters): void {
+  driveGrammar(sample, tag, meters, undefined);
+  if (sample.alsoWithoutDefinitionList) driveGrammar(sample, tag, meters, NO_DEFINITION_LIST);
+}
+
+function driveGrammar(
+  sample: Sample,
+  tag: string,
+  meters: Meters,
+  enginePlugins: readonly AIMarkdownEnginePlugin[] | undefined
+): void {
   const config = CATALOG[sample.configIndex % CATALOG.length];
   // Only `onAttempt` is always passed; it is a test hook that cannot change
   // behaviour. The other two are omitted when undefined so the `defaults`
@@ -322,6 +392,7 @@ export function drive(sample: Sample, tag: string, meters: Meters): void {
       frozenSrc += frozenBytes;
     },
   };
+  if (enginePlugins !== undefined) options.enginePlugins = enginePlugins;
   if (config.freezeThreshold !== undefined) options.freezeThreshold = config.freezeThreshold;
   if (config.backoff !== undefined) options.backoff = config.backoff;
 
@@ -331,9 +402,16 @@ export function drive(sample: Sample, tag: string, meters: Meters): void {
 
   const check = (snapshot: string, note: string): void => {
     const got = incremental(snapshot);
-    const want = preprocessLaTeX(snapshot);
+    const want = preprocessLaTeX(snapshot, { enginePlugins });
     const incrementalFrame = preprocessAIMDFrame(snapshot, { streaming: true, latexPreprocessor: incremental });
-    const fullFrame = preprocessAIMDFrame(snapshot, { streaming: true });
+    // `preprocessAIMDFrame` has no plugin option of its own: the grammar
+    // travels with the stage, so its reference is a stage that never freezes.
+    const fullFrame = preprocessAIMDFrame(snapshot, {
+      streaming: true,
+      ...(enginePlugins === undefined
+        ? {}
+        : { latexPreprocessor: createIncrementalLatexPreprocessor({ enginePlugins, freezeThreshold: Infinity }) }),
+    });
     if (JSON.stringify(incrementalFrame.tail) !== JSON.stringify(fullFrame.tail)) {
       throw new EntryDivergence(
         `${tag} [${config.label}]${note} tail divergence at len=${snapshot.length}\n` +
@@ -383,6 +461,10 @@ export function drive(sample: Sample, tag: string, meters: Meters): void {
       frozenSrc = 0;
       check(snapshots[Math.floor(i / 2)], ' [rewind]');
     }
+  }
+  if (enginePlugins !== undefined) {
+    if (froze) meters.frozeWithoutDefinitionList += 1;
+    return;
   }
   if (froze) meters.frozeSamples[config.label] = (meters.frozeSamples[config.label] ?? 0) + 1;
   if (seen.mathFlow) meters.seamSamples.mathFlow++;

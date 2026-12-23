@@ -18,9 +18,12 @@
       "id": "incremental-parse",
       "source": "packages/engine/src/components/incrementalParse/advanceIncrementalParse.ts",
       "oracle": "fresh full parse",
-      "tests": ["packages/engine/src/components/incrementalParse/spliceFuzz.test.ts"],
-      "legs": ["fuzz"],
-      "antiVacuity": "incremental frame ratio and generator-family floors"
+      "tests": [
+        "packages/engine/src/components/incrementalParse/spliceFuzz.test.ts",
+        "packages/engine/src/components/incrementalParse/stateSequences.fuzz.test.ts"
+      ],
+      "legs": ["fuzz", "state"],
+      "antiVacuity": "incremental frame ratio, reference repairs, math-off splices and generator-family floors; per kind of state change, the incremental frames after it"
     },
     {
       "id": "freeze-scanner-resume",
@@ -60,9 +63,12 @@
       "id": "definition-label-scanner",
       "source": "packages/engine/src/components/collectDefLabels.ts",
       "oracle": "collectDefLabels full parse",
-      "tests": ["packages/engine/src/components/collectDefLabels.fuzz.test.ts"],
-      "legs": ["scanner"],
-      "antiVacuity": "hazard and benign corpora at every snapshot"
+      "tests": [
+        "packages/engine/src/components/collectDefLabels.fuzz.test.ts",
+        "packages/engine/src/components/incrementalParse/stateSequences.fuzz.test.ts"
+      ],
+      "legs": ["scanner", "state"],
+      "antiVacuity": "skipped and resumed scans under each of the four grammars"
     },
     {
       "id": "latex-preprocessor",
@@ -70,10 +76,19 @@
       "oracle": "preprocessLaTeX stateless entry",
       "tests": [
         "packages/engine/src/preprocessors/latexEntryEquivalence.fuzz.test.ts",
-        "packages/engine/src/preprocessors/latexSoftAtoms.differential.test.ts"
+        "packages/engine/src/preprocessors/latexSoftAtoms.differential.test.ts",
+        "packages/engine/src/components/incrementalParse/stateSequences.fuzz.test.ts"
       ],
-      "legs": ["latex"],
-      "antiVacuity": "per-config freeze, rewind, and composed seam floors"
+      "legs": ["latex", "state"],
+      "antiVacuity": "per-config freeze, rewind, and composed seam floors; replacements after a freeze"
+    },
+    {
+      "id": "phantom-suffix-closer",
+      "source": "packages/engine/src/components/remarkInjectPhantomDefs.ts",
+      "oracle": "phantomSuffixCloser stateless entry",
+      "tests": ["packages/engine/src/components/incrementalParse/stateSequences.fuzz.test.ts"],
+      "legs": ["state"],
+      "antiVacuity": "suffixes that needed a closer and labels withdrawn again"
     }
   ]
 }

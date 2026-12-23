@@ -119,5 +119,9 @@
       "latex entry-point equivalence fuzz (runs={runs} seed={seed})",
       "composed seam: freeze, whitespace seam, whole-string tail"
     ]
+  ],
+  "state": [
+    ["state sequences (runs={runs} seed={seed})", "parse sessions: every step equals a fresh parse"],
+    ["state sequences (runs={runs} seed={seed})", "latex replacements: every frame equals the stateless result"]
   ]
 }

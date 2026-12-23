@@ -84,12 +84,12 @@ For timing-sensitive changes, [replay the event order across adapters](./apps/do
 # Fast feedback: the splice fuzz suite on its own
 pnpm --filter @ai-markdown/engine fuzz:splice
 
-# Release gate: the seven-leg soak (fuzz + direction battery + def-label scanner
+# Release gate: the eight-leg soak (fuzz + direction battery + def-label scanner
 # + bounded-exhaustive census + P1 conformance under ORACLE_RAW=1 + LaTeX
-# preprocessor entry-point equivalence + streaming math preview). The seed base
-# is REQUIRED and must be fresh — an old seed re-walks a space that already
-# passed. The script re-execs itself under `caffeinate`; note that caffeinate
-# does not survive a lid close.
+# preprocessor entry-point equivalence + streaming math preview + state
+# sequences). The seed base is REQUIRED and must be fresh — an old seed
+# re-walks a space that already passed. The script re-execs itself under
+# `caffeinate`; note that caffeinate does not survive a lid close.
 ./scripts/soak/soak.sh <fresh-seed-base> [label]
 
 # While it runs: a read-only progress view over the shard logs. Each leg
@@ -105,7 +105,7 @@ logical shards, while `WORKERS` defaults to detected cores minus two. Use
 reducing coverage. Release runs require at least 14 logical shards. `FAIL_FAST=1`
 is the default; use `FAIL_FAST=0` to collect failures across all legs.
 
-Execution proceeds through direction, scanner, oracle, LaTeX, math-preview, fuzz, then census,
+Execution proceeds through direction, scanner, oracle, state, LaTeX, math-preview, fuzz, then census,
 so shorter checks and oracle failures surface before the long campaign. Leg
 selection, logical shards, seeds and budgets are unchanged by this ordering.
 
@@ -137,7 +137,7 @@ ledger entries without shard counts conservatively reserve 100 seeds per leg.
 A reservation lock left by an abruptly killed metadata process fails closed;
 confirm that no metadata writer is active before removing that stale lock.
 
-Run `pnpm check:soak-impact` on the committed candidate. Engine, generator, oracle and sampling changes require a full local release campaign. CI and release verification run `pnpm check:soak-coverage` on every test path. They also run `pnpm test:soak-smoke` for toolchain changes and for edits to a leg's executable test file, `soak.sh`, `soak-contract.mjs` or `test-inventory.json`. These latter changes still require the full campaign. Validate local evidence with `pnpm check:release-soak --evidence <run-dir>...`. Release CI waits for `soak-approval` when required. See [soak coverage](https://ai-markdown.github.io/docs/guides/soak-coverage/) for trigger rules and evidence reuse. Report the checks you ran in your PR.
+Run `pnpm check:soak-impact` on the committed candidate. Changes to sampling, or to engine source, generators and oracles that a leg loads, require a full local release campaign. CI and release verification run `pnpm check:soak-coverage` on every test path. They also run `pnpm test:soak-smoke` for toolchain changes and for edits to a leg's executable test file, `soak.sh`, `soak-contract.mjs` or `test-inventory.json`. These latter changes still require the full campaign. Validate local evidence with `pnpm check:release-soak --evidence <run-dir>...`. Release CI waits for `soak-approval` when required. See [soak coverage](https://ai-markdown.github.io/docs/guides/soak-coverage/) for trigger rules and evidence reuse. Report the checks you ran in your PR.
 
 To replay a `math-preview` failure, run the command printed in the error from the workspace root. It uses the shard's original `FUZZ_SEED` and `FUZZ_RUNS`. The negative property derives its own internal seed, so passing the fast-check seed back to the runner would select a different case. The shard log includes actual rendering, freeze and input counts.
 

@@ -23,7 +23,8 @@ const parameters = {
   fuzz3: 8000,
   fuzz4: 40000,
   fuzz5: 4000,
-  oracle: 4000,
+  fuzz6: 4000,
+  oracle: 5000,
   censusK: 4,
   censusStride: 1,
   censusNameK: 3,
@@ -114,29 +115,34 @@ test('coverage entries own their marked source and name each executed suite', (t
   assert.match(check().stderr, /math-preview.*suite/);
 });
 
-test('a previous six-leg campaign is never complete seven-leg evidence', (t) => {
-  const dir = temp(t);
-  const { m, r } = fixture(dir);
-  m.legs = m.legs.filter((leg) => leg !== 'math-preview');
-  m.mode = r.mode = 'subset';
-  delete r.legs['math-preview'];
-  put(`${dir}/manifest.json`, m);
-  put(`${dir}/result.json`, r);
-  const result = aggregate(dir);
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /missing required leg: math-preview/);
-});
+for (const missing of ['math-preview', 'state'])
+  test(`a campaign without ${missing} is never complete evidence`, (t) => {
+    const dir = temp(t);
+    const { m, r } = fixture(dir);
+    m.legs = m.legs.filter((leg) => leg !== missing);
+    m.mode = r.mode = 'subset';
+    delete r.legs[missing];
+    put(`${dir}/manifest.json`, m);
+    put(`${dir}/result.json`, r);
+    const result = aggregate(dir);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, new RegExp(`missing required leg: ${missing}`));
+  });
 
-test('math-preview has an independent seed band and a release floor', (t) => {
-  const dir = temp(t);
-  const { m } = fixture(dir, { fuzz5: 3999 });
-  const environment = taskEnvironment(m, 'math-preview', 13);
-  assert.equal(environment.FUZZ_SEED, '1513');
-  assert.equal(environment.FUZZ_RUNS, '3999');
-  const result = aggregate(dir);
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /fuzz5/);
-});
+for (const [leg, parameter, seed] of [
+  ['math-preview', 'fuzz5', '1513'],
+  ['state', 'fuzz6', '1613'],
+])
+  test(`${leg} has an independent seed band and a release floor`, (t) => {
+    const dir = temp(t);
+    const { m } = fixture(dir, { [parameter]: 3999 });
+    const environment = taskEnvironment(m, leg, 13);
+    assert.equal(environment.FUZZ_SEED, seed);
+    assert.equal(environment.FUZZ_RUNS, '3999');
+    const result = aggregate(dir);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, new RegExp(parameter));
+  });
 
 test('accepts complete structured evidence', (t) => {
   const dir = temp(t);
@@ -322,7 +328,7 @@ for (const scenario of [
   {
     name: 'full run prioritizes short checks and oracle',
     legs: LEGS,
-    order: ['dir', 'scanner', 'oracle', 'latex', 'math-preview', 'fuzz', 'census'],
+    order: ['dir', 'scanner', 'oracle', 'state', 'latex', 'math-preview', 'fuzz', 'census'],
   },
   {
     name: 'subset preserves selection with execution priority',
@@ -572,6 +578,7 @@ process.exit(Number(process.env.SMOKE_TEST_EXIT));
           FUZZ3: '1',
           FUZZ4: '1',
           FUZZ5: '1',
+          FUZZ6: '1',
           ORACLE: '1',
           CENSUS_K: '4',
           CENSUS_NAME_K: '4',
@@ -597,6 +604,7 @@ process.exit(Number(process.env.SMOKE_TEST_EXIT));
         FUZZ3: '1000',
         FUZZ4: '1000',
         FUZZ5: '1000',
+        FUZZ6: '300',
         ORACLE: '100',
         CENSUS_K: '2',
         CENSUS_NAME_K: '2',

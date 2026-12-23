@@ -5,6 +5,12 @@
  * schedule. The engine's soak battery has zero coverage of this switch
  * combination — this suite is its safety net (Phase B design review).
  *
+ * Every sample runs under all four grammars the scanner can be created
+ * with. The adapters pass both switches on by default; the no-argument form
+ * is the documented CommonMark + GFM grammar. Each switch changes the
+ * boundary profile and the definition-line probe together with the parser,
+ * so a cell nobody drives can disagree with its parser unnoticed.
+ *
  * Reuses the engine's fuzz corpora: `hazardDocArb` biases toward the
  * constructs the boundary blockers exist for (fences, raw HTML, math,
  * defs/refs, containers), which under the scanner's PINNED grammar are
@@ -16,43 +22,110 @@
 import { describe, expect, test } from 'vitest';
 import fc from 'fast-check';
 
-import { collectDefLabels, createDefLabelScanner, type DefLabels } from './collectDefLabels';
+import {
+  collectDefLabels,
+  createDefLabelScanner,
+  type DefLabelGrammarOptions,
+  type DefLabels,
+} from './collectDefLabels';
 import { testEnv } from './incrementalParse/spliceArbiterHarness';
 import { benignDocArb, hazardDocArb, scheduleSnapshots, type FuzzDoc } from './incrementalParse/fuzzGenerators';
 import { soakBeat } from './incrementalParse/soakHeartbeat';
 
 const RUNS = Number(testEnv('FUZZ_RUNS') ?? 100);
 const SEED = Number(testEnv('FUZZ_SEED') ?? 20260805);
-const TIMEOUT_MS = Math.max(120_000, RUNS * 150);
+const TIMEOUT_MS = Math.max(120_000, RUNS * 600);
 
 const FC_PARAMS = { numRuns: RUNS, seed: SEED } as const;
+
+const GRAMMARS: DefLabelGrammarOptions[] = [
+  {},
+  { math: true },
+  { definitionList: true },
+  { math: true, definitionList: true },
+];
+
+/** How the scanner answered, per grammar. Equality alone
+ *  cannot tell a cached answer from a parse of the whole document. */
+interface Paths {
+  scans: number;
+  /** Answered without any parse, per grammar. */
+  skipped: number[];
+  /** Returned a label that this scan did not parse, so it came from the
+   *  frozen set, per grammar. */
+  resumed: number[];
+}
+
+const newPaths = (): Paths => ({ scans: 0, skipped: GRAMMARS.map(() => 0), resumed: GRAMMARS.map(() => 0) });
 
 const asPlain = (l: DefLabels) => ({ fn: [...l.footnoteLabels].sort(), link: [...l.linkLabels].sort() });
 
 /** One sample: replay the doc on two schedules (forward + reversed chunk
- *  sizes), asserting scanner == full parse at every snapshot. */
-function driveSample(fuzz: FuzzDoc): void {
-  for (const sizes of [fuzz.sizes, [...fuzz.sizes].reverse()]) {
-    const scanner = createDefLabelScanner();
-    for (const snapshot of scheduleSnapshots(fuzz.doc, sizes)) {
-      expect(asPlain(scanner.scan(snapshot))).toEqual(asPlain(collectDefLabels(snapshot)));
+ *  sizes) under every grammar, asserting scanner == full parse at every
+ *  snapshot. */
+function driveSample(fuzz: FuzzDoc, paths: Paths): void {
+  GRAMMARS.forEach((grammar, cell) => {
+    for (const sizes of [fuzz.sizes, [...fuzz.sizes].reverse()]) {
+      let parses = 0;
+      let parsedLabels = new Set<string>();
+      const scanner = createDefLabelScanner({
+        ...grammar,
+        parse: (source) => {
+          const labels = collectDefLabels(source, grammar);
+          parses += 1;
+          for (const label of [...asPlain(labels).fn.map((l) => '^' + l), ...labels.linkLabels])
+            parsedLabels.add(label);
+          return labels;
+        },
+      });
+      for (const snapshot of scheduleSnapshots(fuzz.doc, sizes)) {
+        parses = 0;
+        parsedLabels = new Set();
+        const labels = asPlain(scanner.scan(snapshot));
+        paths.scans += 1;
+        if (parses === 0) paths.skipped[cell] += 1;
+        else if (labels.fn.length + labels.link.length > parsedLabels.size) paths.resumed[cell] += 1;
+        expect(labels, JSON.stringify(grammar)).toEqual(asPlain(collectDefLabels(snapshot, grammar)));
+      }
     }
-  }
+  });
+}
+
+/** Both shortcuts must have answered scans under every grammar: a scanner that
+ *  always parsed the whole source would pass the equality above. Benign
+ *  documents define too few labels to require the second one. Measured over
+ *  several seeds: 70-88% of scans skip the parse, and a hazard document takes
+ *  labels from the frozen set 0.5 to 0.9 times per grammar. */
+function assertShortcutsRan(family: string, runs: number, paths: Paths): void {
+  (process as unknown as { stdout?: { write(text: string): void } }).stdout?.write(
+    `[def-labels] ${family}: scans=${paths.scans} skipped=${paths.skipped.join('/')} resumed=${paths.resumed.join('/')}\n`
+  );
+  GRAMMARS.forEach((grammar, cell) => {
+    const under = `under ${JSON.stringify(grammar)}`;
+    const scans = paths.scans / GRAMMARS.length;
+    expect(paths.skipped[cell] / scans, `scans answered without a parse ${under}`).toBeGreaterThan(0.3);
+    if (family === 'hazard')
+      expect(paths.resumed[cell], `frozen labels used ${under}`).toBeGreaterThanOrEqual(
+        Math.max(1, Math.floor(runs / 10))
+      );
+  });
 }
 
 describe('def-label scanner — fuzz equivalence under the scanner boundary profile', () => {
   test(
     'hazard corpus: scanner equals full parse at every snapshot',
     () => {
+      const paths = newPaths();
       const beat = soakBeat('hazard', RUNS);
       fc.assert(
         fc.property(hazardDocArb, (fuzz) => {
           beat.tick();
-          driveSample(fuzz);
+          driveSample(fuzz, paths);
         }),
         FC_PARAMS
       );
       beat.finish();
+      assertShortcutsRan('hazard', RUNS, paths);
     },
     TIMEOUT_MS
   );
@@ -60,15 +133,18 @@ describe('def-label scanner — fuzz equivalence under the scanner boundary prof
   test(
     'benign corpus: scanner equals full parse at every snapshot',
     () => {
-      const beat = soakBeat('benign', Math.max(20, Math.floor(RUNS / 2)));
+      const runs = Math.max(20, Math.floor(RUNS / 2));
+      const paths = newPaths();
+      const beat = soakBeat('benign', runs);
       fc.assert(
         fc.property(benignDocArb, (fuzz) => {
           beat.tick();
-          driveSample(fuzz);
+          driveSample(fuzz, paths);
         }),
-        { ...FC_PARAMS, numRuns: Math.max(20, Math.floor(RUNS / 2)) }
+        { ...FC_PARAMS, numRuns: runs }
       );
       beat.finish();
+      assertShortcutsRan('benign', runs, paths);
     },
     TIMEOUT_MS
   );

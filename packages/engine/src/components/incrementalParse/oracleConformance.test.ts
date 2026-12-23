@@ -584,6 +584,11 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
         // 1120-1150): it sits close to the 1000 sample guard, so a sweep
         // that lands under it announces NOT APPLIED rather than gating.
         //
+        // Re-measured with the misaligned-block and inline families, over three
+        // 4000-run sweeps: benign 0.92-1.30%, hazard 5.76-7.64%. The threshold
+        // stays. Hazard documents per sweep fell to 965-1042, half of them
+        // under the guard, so the soak runs 5000.
+        //
         // THE SAMPLE GUARD IS NOT OPTIONAL, and this floor shipped without
         // it for one commit. `ORACLE_RUNS` scales the corpus, and fast-check
         // biases toward SMALL documents early in a sample — a small document
@@ -638,7 +643,8 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
         //
         // Then move the threshold WITH that evidence, rather than to
         // whatever makes the run green.
-        if (stats.documentsProbed >= 1000) {
+        // A release-sized run gates in any case: it probes some 1250.
+        if (stats.documentsProbed >= 1000 || runs >= 5000) {
           expect(
             stats.fullyBlindDocs / stats.documentsProbed,
             `the gate compared nothing at all on ${stats.fullyBlindDocs}/${stats.documentsProbed} documents — ` +
@@ -647,7 +653,7 @@ describe('oracle sweep — fuzz corpus (env-scaled)', () => {
         } else {
           emit(
             `[oracle ${name}] blindness floor NOT APPLIED: ${stats.fullyBlindDocs}/${stats.documentsProbed} ` +
-              `probed documents, needs 1000 — raise ORACLE_RUNS to ~4000 to gate on it\n`
+              `probed documents, needs 1000 — raise ORACLE_RUNS to ~5000 to gate on it\n`
           );
         }
       }
