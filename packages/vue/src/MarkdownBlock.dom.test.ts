@@ -17,6 +17,7 @@ import {
 } from 'vue';
 import {
   AIMarkdown,
+  AIMarkdownDocuments,
   AIMarkdownSmoothStream,
   type AIMarkdownCustomComponents,
   type AIMarkdownMetadata,
@@ -122,18 +123,23 @@ test('a slot can appear and disappear', async () => {
   }
 });
 
-test('a template keeps its slots across parent renders', async () => {
+test.each([
+  ['alone', (markdown: string) => markdown],
+  ['in a document', (markdown: string) => `<AIMarkdownDocuments>${markdown}</AIMarkdownDocuments>`],
+])('a template keeps its slots across parent renders, %s', async (_name, wrap) => {
   const source = ref(content);
   const label = ref('one');
   mount(() =>
     h(
       defineComponent({
-        components: { AIMarkdown },
+        components: { AIMarkdown, AIMarkdownDocuments },
         setup: () => ({ source, label, customComponents }),
         render: compile(
-          '<AIMarkdown :content="source" :custom-components="customComponents">' +
-            '<template #strong="{ children }"><b :data-label="label"><component :is="() => children" /></b></template>' +
-            '</AIMarkdown>'
+          wrap(
+            '<AIMarkdown :content="source" :custom-components="customComponents">' +
+              '<template #strong="{ children }"><b :data-label="label"><component :is="() => children" /></b></template>' +
+              '</AIMarkdown>'
+          )
         ),
       })
     )
@@ -146,6 +152,31 @@ test('a template keeps its slots across parent renders', async () => {
   await nextTick();
   expect(marks('data-label')).toEqual(['two', 'two', 'two', 'two']);
   expect(paragraphs).toBe(4);
+});
+
+test.each([
+  ['alone', (markdown: string) => markdown],
+  ['in a document', (markdown: string) => `<AIMarkdownDocuments>${markdown}</AIMarkdownDocuments>`],
+])('hot reload replaces the slots of a template, %s', async (_name, wrap) => {
+  const hot = (globalThis as unknown as { __VUE_HMR_RUNTIME__: Record<string, (...args: unknown[]) => void> })
+    .__VUE_HMR_RUNTIME__;
+  const template = (label: string) =>
+    compile(
+      wrap(`<AIMarkdown :content="content"><template #strong><b data-label="${label}" /></template></AIMarkdown>`)
+    );
+  const id = `hot ${_name}`;
+  const Page = defineComponent({
+    __hmrId: id,
+    components: { AIMarkdown, AIMarkdownDocuments },
+    setup: () => ({ content }),
+    render: template('one'),
+  });
+  hot.createRecord(id, Page);
+  mount(() => h(Page));
+  expect(marks('data-label')).toEqual(['one', 'one', 'one', 'one']);
+  hot.rerender(id, template('two'));
+  await nextTick();
+  expect(marks('data-label')).toEqual(['two', 'two', 'two', 'two']);
 });
 
 test('streaming and metadata update only the components that declare them', async () => {
@@ -215,6 +246,58 @@ test('the smooth wrapper passes slots that read its metadata', async () => {
   await nextTick();
   expect(marks('data-v')).toEqual(['2', '2', '2', '2']);
   expect(paragraphs).toBe(4);
+});
+
+test('the smooth wrapper keeps finished blocks when the caller keeps its slots', async () => {
+  const source = ref(content);
+  const strong = vi.fn(({ children }: MarkdownElementContext) => [h('b', children)]);
+  mount(() => h(AIMarkdownSmoothStream, { content: source.value, customComponents }, { strong }));
+  strong.mockClear();
+  source.value += ' more';
+  await nextTick();
+  expect(host.textContent).toContain('Plain 11 more');
+  expect(paragraphs).toBe(1);
+  expect(strong).not.toHaveBeenCalled();
+});
+
+test('a hidden footnote mark waits, then shows its new occurrence', async () => {
+  const shown = ref(true);
+  const first = ref('x');
+  let drawn = 0;
+  const sup = defineComponent({
+    setup:
+      (_props, { slots }) =>
+      () => {
+        drawn++;
+        return h('sup', slots.default?.());
+      },
+  });
+  const chunk = (documentIndex: number, content: string, customComponents = {}) =>
+    h(AIMarkdown, { documentId: 'd', documentIndex, content, customComponents });
+  const Page = defineComponent({ render: () => chunk(1, 'see[^n]\n\n[^n]: note', { sup }) });
+  const settle = async () => {
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve));
+    await nextTick();
+  };
+  mount(() =>
+    h(AIMarkdownDocuments, null, {
+      default: () => [chunk(0, first.value), h(KeepAlive, null, { default: () => (shown.value ? h(Page) : null) })],
+    })
+  );
+  await settle();
+  const mark = host.querySelector('sup')!;
+  const id = mark.querySelector('a')!.id;
+  shown.value = false;
+  await settle();
+  drawn = 0;
+  first.value = 'x[^n]\n\n[^n]: note';
+  await settle();
+  expect(drawn).toBe(0);
+  shown.value = true;
+  await settle();
+  expect(host.querySelectorAll('sup')[1]).toBe(mark);
+  expect(mark.querySelector('a')!.id).not.toBe(id);
 });
 
 test('a block kept alive shows what changed while it was hidden', async () => {

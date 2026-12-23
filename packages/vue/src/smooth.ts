@@ -5,6 +5,7 @@ import {
   getCurrentInstance,
   onMounted,
   shallowRef,
+  toRaw,
   toValue,
   watch,
   watchPostEffect,
@@ -21,6 +22,7 @@ import type { AIMarkdownMetadata, AIMarkdownProps } from './types';
 import { onActiveMount } from './activeMount';
 import { explicitDocumentId, useDocumentScope } from './documents';
 import { AIMarkdown, markdownProps } from './AIMarkdown';
+import { useLiveSlots } from './useLiveSlots';
 
 export interface UseSmoothStreamOptions {
   content: string;
@@ -320,9 +322,16 @@ export const AIMarkdownSmoothStream = defineComponent({
       waiting: props.smoothWaiting,
       onDrained: () => emit('smoothDrained'),
     }));
+    // Vue wraps hand-written slots again on every render. Pass on the ones the
+    // caller did not replace unchanged, or every finished block would redraw.
+    const live = toRaw(useLiveSlots(slots));
     return () => {
       const { smoothCoordination: _coordination, smoothPacing: _pacing, smoothWaiting: _waiting, ...forwarded } = props;
-      return h(AIMarkdown, { ...forwarded, content: smooth.content.value, streaming: smooth.streaming.value }, slots);
+      return h(
+        AIMarkdown,
+        { ...forwarded, content: smooth.content.value, streaming: smooth.streaming.value },
+        { ...live }
+      );
     };
   },
 }) as DefineComponent<AIMarkdownSmoothStreamProps>;

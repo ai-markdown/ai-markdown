@@ -274,5 +274,18 @@ test('seeded chunks of one document match a fresh mount', async () => {
 
 test('citing a footnote earlier renumbers the later mark in place', async () => {
   // Its number stays, only the occurrence moves: no block is replaced for it.
-  await check([{ content: ['x', 'see[^n]\n\n[^n]: note'] }, { content: ['x[^n]', 'see[^n]\n\n[^n]: note'] }]);
+  const frames = [{ content: ['x', 'see[^n]\n\n[^n]: note'] }, { content: ['x[^n]', 'see[^n]\n\n[^n]: note'] }];
+  await check(frames);
+  const live = mount(frames[0]);
+  try {
+    await live.markup();
+    const mark = document.querySelector('sup')!;
+    const id = mark.querySelector('a')!.id;
+    live.show(frames[1]);
+    await live.markup();
+    expect(document.querySelectorAll('sup')[1]).toBe(mark);
+    expect(mark.querySelector('a')!.id).not.toBe(id);
+  } finally {
+    live.stop();
+  }
 });

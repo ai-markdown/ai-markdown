@@ -1,5 +1,6 @@
 append to the last block
 1 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
 <p>Para 2 is <strong>bold</strong>.</p>
@@ -17,6 +18,7 @@ append to the last block
 
 append a block
 1 rendered, 1 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
 <p>Para 2 is <strong>bold</strong>.</p>
@@ -35,6 +37,7 @@ append a block
 
 edit a block in place
 1 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
 <p>Para 2 is <strong>bold</strong>.</p>
@@ -52,6 +55,7 @@ edit a block in place
 
 edit a block and move the rest
 7 rendered, 6 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
 <p>Para 2 is <strong>bold</strong>.</p>
@@ -69,6 +73,7 @@ edit a block and move the rest
 
 remove the last block
 0 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
 <p>Para 2 is <strong>bold</strong>.</p>
@@ -83,8 +88,28 @@ remove the last block
 
 ---
 
+a paragraph becomes a heading
+1 rendered, 1 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p>
+<p>Title</p></div>
+
+---
+
 define a cited link
 1 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 cites [k0].</p>
 <p>Para 1.</p>
 <p>Para 2.</p>
@@ -102,6 +127,7 @@ define a cited link
 
 define an uncited link
 0 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 cites [k0].</p>
 <p>Para 1.</p>
 <p>Para 2.</p>
@@ -119,6 +145,7 @@ define an uncited link
 
 extend a cited url
 1 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 cites [k0].</p>
 <p>Para 1.</p>
 <p>Para 2.</p>
@@ -135,7 +162,8 @@ extend a cited url
 ---
 
 add a footnote
-2 rendered, 2 mounted
+3 rendered, 3 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
 <p>Para 2 is <strong>bold</strong>.</p>
@@ -161,6 +189,7 @@ add a footnote
 
 append with a url transform
 1 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 has <a href="https://a.test/u0">a link</a>.</p>
 <p>Para 1 has <a href="https://a.test/u1">a link</a>.</p>
 <p>Para 2 has <a href="https://a.test/u2">a link</a>.</p>
@@ -178,6 +207,7 @@ append with a url transform
 
 edit with a url transform
 1 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 has <a href="https://a.test/u0">a link</a>.</p>
 <p>Para 1 has <a href="https://a.test/u1">a link</a>.</p>
 <p>Para 2 has <a href="https://a.test/u2">a link</a>.</p>
@@ -195,6 +225,7 @@ edit with a url transform
 
 replace the url transform
 12 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 has <a href="https://b.test/u0">a link</a>.</p>
 <p>Para 1 has <a href="https://b.test/u1">a link</a>.</p>
 <p>Para 2 has <a href="https://b.test/u2">a link</a>.</p>
@@ -212,6 +243,7 @@ replace the url transform
 
 end the stream
 0 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
 <p>Para 2 is <strong>bold</strong>.</p>
@@ -229,6 +261,7 @@ end the stream
 
 equal metadata
 0 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
 <p>Para 2 is <strong>bold</strong>.</p>
@@ -246,6 +279,7 @@ equal metadata
 
 new metadata
 0 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
 <p>Para 2 is <strong>bold</strong>.</p>
@@ -263,6 +297,7 @@ new metadata
 
 equal components
 0 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
 <p>Para 2 is <strong>bold</strong>.</p>
@@ -280,6 +315,7 @@ equal components
 
 equal component definitions
 0 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
 <p>Para 2 is <strong>bold</strong>.</p>
@@ -297,6 +333,7 @@ equal component definitions
 
 font size
 0 rendered, 0 mounted
+font size 20px
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
 <p>Para 2 is <strong>bold</strong>.</p>
@@ -314,6 +351,7 @@ font size
 
 color scheme
 0 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="dark" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
 <p>Para 2 is <strong>bold</strong>.</p>
@@ -331,6 +369,7 @@ color scheme
 
 accessibility labels
 12 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
 <p>Para 2 is <strong>bold</strong>.</p>
@@ -348,6 +387,7 @@ accessibility labels
 
 documents: another chunk defines an uncited link
 1 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>x</p><span data-aimd-tail-kind="invisible-def"></span></div>
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
@@ -369,7 +409,8 @@ documents: another chunk defines an uncited link
 ---
 
 documents: an earlier chunk adds a footnote
-5 rendered, 1 mounted
+8 rendered, 2 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>x<sup><a aria-label="Footnote 1" data-footnote-ref="" href="#doc-user-content-fn-q" id="doc-user-content-fnref-q">1</a></sup></p>
 <span data-aimd-clobber-prefix="doc-user-content-" data-aimd-tail-kind="footnote-def" data-aimd-tail-label="q"></span></div>
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
@@ -394,7 +435,8 @@ documents: an earlier chunk adds a footnote
 ---
 
 documents: an earlier chunk cites the same footnote
-2 rendered, 0 mounted
+6 rendered, 2 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>x<sup><a aria-label="Footnote 1" data-footnote-ref="" href="#doc-user-content-fn-m" id="doc-user-content-fnref-m">1</a></sup></p></div>
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
@@ -415,8 +457,32 @@ documents: an earlier chunk cites the same footnote
 
 ---
 
+documents: a later chunk cites the same footnote
+5 rendered, 2 mounted
+font size 0.9375rem
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
+<p>Para 1 is <strong>bold</strong>.</p>
+<p>Para 2 is <strong>bold</strong>.</p>
+<p>Para 3 is <strong>bold</strong>.</p>
+<p>Para 4 is <strong>bold</strong>.</p>
+<p>Para 5 is <strong>bold</strong>.</p>
+<p>Para 6 is <strong>bold</strong>.</p>
+<p>Para 7 is <strong>bold</strong>.</p>
+<p>Para 8 is <strong>bold</strong>.</p>
+<p>Para 9 is <strong>bold</strong>.</p>
+<p>Para 10 is <strong>bold</strong>.</p>
+<p>Para 11 is <strong>bold</strong>.</p>
+<p>see [k] and <sup><a aria-label="Footnote 1" data-footnote-ref="" href="#doc-user-content-fn-m" id="doc-user-content-fnref-m">1</a></sup></p>
+<span data-aimd-clobber-prefix="doc-user-content-" data-aimd-tail-kind="footnote-def" data-aimd-tail-label="m"></span></div>
+<div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>x<sup><a aria-label="Footnote 1" data-footnote-ref="" href="#doc-user-content-fn-m" id="doc-user-content-fnref-m-2">1</a></sup></p><section aria-label="Footnotes" class="footnotes" data-footnotes="true"><hr></hr><ol><li id="doc-user-content-fn-m" value="1">
+<p>mine <a aria-label="Back to reference 1" class="data-footnote-backref" data-footnote-backref="" href="#doc-user-content-fnref-m">↩</a> <a aria-label="Back to reference 1-2" class="data-footnote-backref" data-footnote-backref="" href="#doc-user-content-fnref-m-2">↩<sup>2</sup></a></p>
+</li></ol></section></div>
+
+---
+
 documents: another chunk defines a cited link
-3 rendered, 0 mounted
+4 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>x</p><span data-aimd-tail-kind="invisible-def"></span></div>
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
@@ -439,6 +505,7 @@ documents: another chunk defines a cited link
 
 documents: append
 1 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>x</p></div>
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>
@@ -461,6 +528,7 @@ documents: append
 
 documents: another chunk appends prose
 1 rendered, 0 mounted
+font size 0.9375rem
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>x y z</p></div>
 <div class="aimd-typography-root" data-aimd-color-scheme="light" data-aimd-variant="default"><p>Para 0 is <strong>bold</strong>.</p>
 <p>Para 1 is <strong>bold</strong>.</p>

@@ -15,9 +15,14 @@ function Paragraph({ children }: { children?: ReactNode }) {
   useEffect(() => count('mounts'), []);
   return <p>{children}</p>;
 }
-const components: AIMarkdownCustomComponents = { p: Paragraph };
+function Mark({ id, children }: { id?: string | undefined; children?: ReactNode }) {
+  count('renders');
+  useEffect(() => count('mounts'), []);
+  return <sup id={id}>{children}</sup>;
+}
+const components: AIMarkdownCustomComponents = { p: Paragraph, h2: Paragraph, sup: Mark };
 const pick = (fresh?: boolean, define?: boolean) =>
-  define ? { p: memo(Paragraph) } : fresh ? { ...components } : components;
+  define ? { ...components, p: memo(Paragraph) } : fresh ? { ...components } : components;
 
 updateScopeTests((documents) => {
   const container = document.body.appendChild(document.createElement('div'));

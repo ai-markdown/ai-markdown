@@ -4,18 +4,20 @@ import { updateScopeTests, type Chunk } from '../../../tests/blocks/updateScope'
 import { AIMarkdown, AIMarkdownDocuments, type AIMarkdownCustomComponents } from './index';
 
 const counter = { renders: 0, mounts: 0 };
-const Paragraph = defineComponent({
-  setup(_props, { slots }) {
-    onMounted(() => counter.mounts++);
-    return () => {
-      counter.renders++;
-      return h('p', slots.default?.());
-    };
-  },
-});
-const components: AIMarkdownCustomComponents = { p: Paragraph };
+const counted = (tag: string) =>
+  defineComponent({
+    setup(_props, { slots }) {
+      onMounted(() => counter.mounts++);
+      return () => {
+        counter.renders++;
+        return h(tag, slots.default?.());
+      };
+    },
+  });
+const Paragraph = counted('p');
+const components: AIMarkdownCustomComponents = { p: Paragraph, h2: Paragraph, sup: counted('sup') };
 const pick = (fresh?: boolean, define?: boolean) =>
-  define ? { p: { ...Paragraph } } : fresh ? { ...components } : components;
+  define ? { ...components, p: { ...Paragraph } } : fresh ? { ...components } : components;
 
 updateScopeTests((documents) => {
   const container = document.body.appendChild(document.createElement('div'));

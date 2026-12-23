@@ -280,9 +280,7 @@ describe('VNode keys', () => {
     expect(marks.map((mark) => mark.type)).toEqual(['sup', 'sup']);
     expect(marks.map((mark) => mark.key)).toEqual(['footnote-sup-0', 'footnote-sup-1']);
   });
-  it('gives the root of a planned block one key whatever its tag', () => {
-    const block = (tagName: string): Element => ({ type: 'element', tagName, properties: {}, children: [] });
-    expect((renderBlock(block('p'), options) as VNode).key).toBe((renderBlock(block('h1'), options) as VNode).key);
+  it('draws nothing for a raw block', () => {
     expect(renderBlock({ type: 'raw', value: '<b>raw</b>' }, options)).toBeUndefined();
   });
   it('keys a slot that returns several children as one fragment and leaves text unkeyed', () => {

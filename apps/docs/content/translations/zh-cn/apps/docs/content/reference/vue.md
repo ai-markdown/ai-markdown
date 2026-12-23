@@ -78,7 +78,7 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 
 用 `const theme = defineTheme({ Typography: ArticleShell, ExtraStyles: QuoteScope })` 组合主题，再通过 `<AIMarkdown v-bind="theme" :content="text" />` 传入。若使用 DOM 模板，请显式注册 `ai-markdown`，沿用对象绑定并写出结束标签。有关组件键、导入和组合式函数的调整，见[迁移指南](../guides/framework-transition.md#vue-adapter-migration)。`         | 传递给组件与作用域插槽的`AIMarkdownMetadata`对象 |
 
-普通 `customComponents` 映射与 React 一样按内容比较：传入内容相同的新对象时，已完成的块和组件实例都会保留。要更换映射，请传入新对象或使用响应式对象；就地修改普通对象不会触发更新。已完成的块不会再次调用插槽或 `urlTransform`。每个块在转换时会追踪它们读取的响应式数据，数据变化后只更新用到它的块。普通变量无法追踪，请改用 `ref`，或传入新的函数。`streaming` 与 `metadata` 变化时，只重新渲染声明了它们的组件，并更新读取它们的插槽。切换 `blockMemo` 会重新挂载块内的组件。流式输出期间，开启块缓存时，定义结尾会产生隐藏标记，即使未配置光标也如此；关闭时光标使用正文末尾。
+普通 `customComponents` 映射与 React 一样按内容比较：传入内容相同的新对象时，已完成的块和组件实例都会保留。要更换映射，请传入新对象或使用响应式对象；就地修改普通对象不会触发更新。只要插槽和 `urlTransform` 没有更换，已完成的块就不会再次调用它们。模板插槽如果带有 `v-if`、使用动态名称或读取 `v-for` 变量，父组件每次渲染时 Vue 都会传入新的插槽；`h()` 中的内联函数也是如此。这时，用到该插槽的块会重新渲染。每个块在转换时会追踪它们读取的响应式数据，数据变化后只更新用到它的块。普通变量无法追踪，请改用 `ref`，或传入新的函数。`streaming` 与 `metadata` 变化时，只重新渲染声明了它们的组件，并更新读取它们的插槽。切换 `blockMemo` 会重新挂载块内的组件。流式输出期间，开启块缓存时，定义结尾会产生隐藏标记，即使未配置光标也如此；关闭时光标使用正文末尾。
 
 开发环境会在以下情况给出警告：反复创建相同配置或更换组件和回调引用、传入未封装或重复的 `enginePlugins` 条目、`documentId` 含未配对的 UTF-16 代理码元，或排在前面的分块约十秒都没有显示进展。请复用配置和组件引用，每个导出的插件只传一次，检查 ID 的来源，并在生成结束时将 `streaming` 设为 `false`。
 

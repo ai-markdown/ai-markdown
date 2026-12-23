@@ -46,16 +46,10 @@ function keyedChild(child: VNodeChild, key: string): VNodeChild {
   return h(Fragment, { key }, child);
 }
 
-/** Convert a whole tree. Siblings key by tag and occurrence at every level. */
-export function renderTree(tree: Root, options: RenderOptions): VNodeChild[] {
-  return convertTree(tree, options);
-}
-
 /** Convert one planned block. Its key belongs to the planner and sits on the
- * component around it. In here the root keeps one key whatever its tag, so a
- * component mapped to both tags keeps its instance when `p` becomes `h1`. */
+ * component around it. */
 export function renderBlock(node: RootContent, options: RenderOptions): VNodeChild {
-  return convertTree({ type: 'root', children: [node] }, options, 'block')[0];
+  return renderTree({ type: 'root', children: [node] }, options)[0];
 }
 
 /** The components a map names now, so an equal map in a new object changes
@@ -86,14 +80,14 @@ export function snapshotComponents(source: RenderOptions['customComponents']): R
 // The JSX factory dispatches directly without mounting a wrapper component.
 const mappedElement = () => null;
 
-/** Clone before final URL conversion: render must not mutate parser or registry trees. */
-function convertTree(tree: Root, options: RenderOptions, blockKey?: string): VNodeChild[] {
+/** Convert a whole tree. Siblings key by tag and occurrence at every level.
+ * Clone before final URL conversion: render must not mutate parser or registry trees. */
+export function renderTree(tree: Root, options: RenderOptions): VNodeChild[] {
   const styles = options.spanStyles;
   let originalStyles: Map<Element, string> | undefined;
   const root = cloneHastForRender(tree);
   const customComponents = options.customComponents;
   const components: Record<string, typeof mappedElement> = Object.create(null);
-  const block = blockKey === undefined ? undefined : root.children[0];
   let foreignChildren: Map<Element, Element['children']> | undefined;
   const transform = buildTransform({
     urlTransform: options.urlTransform,
@@ -158,7 +152,7 @@ function convertTree(tree: Root, options: RenderOptions, blockKey?: string): VNo
     get urlTransform() {
       return options.urlTransform;
     },
-    renderMark: (node: Element) => convertTree({ type: 'root', children: [node] }, options)[0],
+    renderMark: (node: Element) => renderTree({ type: 'root', children: [node] }, options)[0],
     renderResolved: (node: Element, children: VNodeChild[]) => {
       // The engine already transformed the URL. Reuse the rendered link label.
       components[node.tagName] = mappedElement;
@@ -187,7 +181,7 @@ function convertTree(tree: Root, options: RenderOptions, blockKey?: string): VNo
         }
       }
       // Every element is a named child of a Root or Element with passKeys enabled.
-      const key = node === block ? blockKey! : generatedKey!;
+      const key = generatedKey!;
       const html = foreignChildren?.get(node);
       if (html) node.children = html;
       const body = html ? render({ type: 'root', children: html }) : (label ?? children);
@@ -195,12 +189,22 @@ function convertTree(tree: Root, options: RenderOptions, blockKey?: string): VNo
         const draw = () => documentComponents[node.tagName](node, body, documentRender);
         if (!options.registry) return keyedChild(draw(), key);
         const footnote = node.tagName === 'footnote-sup';
-        const { label, identifier } = node.properties;
+        const { label, identifier, localOccurrence } = node.properties;
+        const target = String((!footnote && identifier) || (label ?? ''));
         return h(MarkdownReference, {
           key,
           registry: options.registry,
           kind: footnote ? 'footnote' : 'link',
-          label: String((!footnote && identifier) || (label ?? '')),
+          label: target,
+          facts: () => {
+            if (footnote) {
+              const { registry, sym } = options;
+              const occurrence = sym && registry?.globalOccurrenceForRef(sym, target, Number(localOccurrence));
+              return JSON.stringify([registry?.globalNumber(target), occurrence]);
+            }
+            const definition = options.registry?.resolveLinkDef(target);
+            return JSON.stringify(definition && [definition.url, definition.title]);
+          },
           draw,
         });
       }

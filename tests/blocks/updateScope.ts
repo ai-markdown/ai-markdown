@@ -65,6 +65,12 @@ const scenarios: Scenario[] = [
     before: one(plain),
     after: one(plain.slice(0, plain.lastIndexOf('\n\n'))),
   },
+  {
+    // One component is mapped to both tags. It mounts again all the same.
+    name: 'a paragraph becomes a heading',
+    before: one(`${plain}\n\nTitle`),
+    after: one(`${plain}\n\nTitle\n---`),
+  },
   { name: 'define a cited link', before: one(cites), after: one(cites + '\n\n[k6]: /k') },
   { name: 'define an uncited link', before: one(cites), after: one(cites + '\n\n[zz]: /z') },
   { name: 'extend a cited url', before: one(cites + '\n\n[k6]: /k'), after: one(cites + '\n\n[k6]: /kk') },
@@ -123,6 +129,12 @@ const scenarios: Scenario[] = [
     after: two('x[^m]', later),
   },
   {
+    name: 'documents: a later chunk cites the same footnote',
+    documents: true,
+    before: two(later, 'x'),
+    after: two(later, 'x[^m]'),
+  },
+  {
     name: 'documents: another chunk defines a cited link',
     documents: true,
     before: two('x', later),
@@ -154,7 +166,7 @@ export function visibleMarkup(node: Node): string {
 
 /** How much each update renders again, and the result. Both adapters write the
  * same file: which blocks an update reaches is part of the shared contract.
- * `counter` counts a component mapped to `p`. */
+ * `counter` counts the components mapped to `p`, `h2` and `sup`. */
 export function updateScopeTests(mount: (documents: boolean) => View, counter: Counter) {
   test('every adapter renders the same blocks again', async () => {
     const report: string[] = [];
@@ -166,6 +178,7 @@ export function updateScopeTests(mount: (documents: boolean) => View, counter: C
         await view.render(after);
         report.push(
           `${name}\n${counter.renders} rendered, ${counter.mounts} mounted\n` +
+            `font size ${view.container.querySelector<HTMLElement>('[style*="font-size"]')?.style.fontSize}\n` +
             Array.from(view.container.childNodes, visibleMarkup).filter(Boolean).join('\n')
         );
       } finally {

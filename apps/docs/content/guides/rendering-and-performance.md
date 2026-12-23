@@ -13,7 +13,7 @@ Built-in preprocessing has append-aware paths, but a custom content preprocessor
 | Stage                                | React                                                                | Vue                                                      |
 | ------------------------------------ | -------------------------------------------------------------------- | -------------------------------------------------------- |
 | Parsing and contribution preparation | Shared engine/core sessions                                          | Shared engine/core sessions                              |
-| Block planning                       | Uses the core block planner                                          | Does not run the block planner                           |
+| Block planning                       | Uses the core block planner                                          | Uses the core block planner with `blockMemo`             |
 | Framework conversion                 | Can reuse cached React blocks with `blockMemo` (default `true`)      | Skips unchanged blocks with `blockMemo` (default `true`) |
 | Presentation                         | React typography and custom components; optional Mantine integration | Vue components, slots and application CSS                |
 
