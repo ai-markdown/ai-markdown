@@ -9,13 +9,12 @@
  * which is how the previous floor (RUNS/60, calibrated 2026-08-21) came to
  * fail 36% of fresh seeds by 2026-09-03.
  *
- * Measured 2026-09-03, 300 seeds x 300 runs, hazard pool 34 entries with
- * total weight 81:
+ * Measured over 200 seeds, 61 families:
  *
- *   thinnest family   headRoutedCapture   mean 6.6-6.9   min 1   2.3% of docs
- *   seeds failing     /60: 36%   /100: 5%   /150: 1.7%   /200: 0   /300: 0
- *   at 1000 runs      /60: 5%    /100 and below: 0
- *   at 12500 runs     headRoutedCapture mean 279, sd 18; floor at /200 is 62
+ *   thinnest family   outdentedCloser   1.7% of docs
+ *   at 300 runs       mean 5.2, min 0; the default seed is fixed
+ *   at 1000 runs      mean 16.6, min 7; the floor at /200 is 5
+ *   at 12500 runs     expected mean 207; the floor at /200 is 62
  *
  * Generation only, no parsing; the default size runs in a few seconds.
  *

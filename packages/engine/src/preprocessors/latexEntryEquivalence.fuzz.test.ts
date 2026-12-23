@@ -83,6 +83,9 @@ function assertEveryConfigFroze(m: Meters): void {
   for (const { label } of CATALOG) {
     expect(m.frozeSamples[label] ?? 0, `config cell never froze: ${label}`).toBeGreaterThanOrEqual(frozeFloor());
   }
+  expect(m.frozeWithoutDefinitionList, 'never froze without the definition-list plugin').toBeGreaterThanOrEqual(
+    frozeFloor()
+  );
 }
 
 describe(`latex entry-point equivalence fuzz (runs=${RUNS} seed=${SEED})`, () => {

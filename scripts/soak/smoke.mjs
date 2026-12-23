@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const runId = `toolchain-smoke-${Date.now()}-${process.pid}`;
 // Fixed replay budgets test execution, isolation and structured evidence, not
 // fresh random coverage. Inherited diagnostic settings cannot drop a leg or
-// accidentally turn this into a release campaign. K=2 and 1,000 samples retain
+// accidentally turn this into a release campaign. K=2 and these samples retain
 // the existing anti-vacuity floors; no test assertion is relaxed for smoke.
 try {
   execFileSync('bash', [resolve(root, 'scripts/soak/soak.sh'), '9210500', 'toolchain-smoke'], {
@@ -28,6 +28,7 @@ try {
       FUZZ3: '1000',
       FUZZ4: '1000',
       FUZZ5: '1000',
+      FUZZ6: '300',
       ORACLE: '100',
       CENSUS_K: '2',
       CENSUS_NAME_K: '2',

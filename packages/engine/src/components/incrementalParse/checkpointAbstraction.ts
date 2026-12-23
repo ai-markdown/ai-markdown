@@ -84,6 +84,11 @@ const p5TokOf = (cp: FreezeScanCheckpointInternal): string => {
   return t.kind;
 };
 
+/** Whether a closing tag may still close the innermost open element, given
+ *  how many elements a stretch of possible code protects. */
+const hiddenCodeOf = (cp: FreezeScanCheckpointInternal, depth: number | undefined): string =>
+  depth === undefined ? 'none' : depth < cp.openStack.length ? 'closable' : 'protected';
+
 /* Deliberately absent: `mathHold` and `contentOpenUnknown`, the two
  * fields of the undeclared-math union (freezeScanState.ts). The search
  * drives the declared profile (`scannerProfile`), under which both are
@@ -120,7 +125,34 @@ export const SIGNATURE_DOMAIN: readonly SignatureField[] = [
   { name: 'prevLineOpenContent', values: ['0', '1'], of: (cp) => (cp.prevLineOpenContent ? '1' : '0') },
   { name: 'tableMaybeOpen', values: ['0', '1'], of: (cp) => (cp.tableMaybeOpen ? '1' : '0') },
   { name: 'containerMaybeOpen', values: ['0', '1'], of: (cp) => (cp.containerMaybeOpen ? '1' : '0') },
+  {
+    name: 'codeRuns',
+    values: ['none', 'closable', 'protected'],
+    of: (cp) => hiddenCodeOf(cp, cp.codeRuns[cp.codeRuns.length - 1]?.depth),
+  },
+  {
+    name: 'container',
+    values: ['none', 'closable', 'protected'],
+    of: (cp) => hiddenCodeOf(cp, cp.container?.depth),
+  },
+  {
+    name: 'outerContainer',
+    values: ['none', 'closable', 'protected'],
+    of: (cp) => hiddenCodeOf(cp, cp.container?.outer?.depth),
+  },
+  {
+    name: 'containerColumn',
+    values: ['none', 'shallow', 'deep'],
+    of: (cp) => (cp.containerColumn === 0 ? 'none' : cp.containerColumn <= 4 ? 'shallow' : 'deep'),
+  },
+  {
+    name: 'hiddenVerbatim',
+    values: ['none', 'closable', 'protected'],
+    of: (cp) => hiddenCodeOf(cp, cp.hiddenVerbatim?.depth),
+  },
+  { name: 'quotedFence', values: ['0', '1'], of: (cp) => (cp.hiddenVerbatim?.quoted ? '1' : '0') },
   { name: 'paragraphUnpaired', values: ['0', '1'], of: (cp) => (cp.paragraphHasUnpairedRun ? '1' : '0') },
+  { name: 'inlineMaybeOpen', values: ['0', '1'], of: (cp) => (cp.inlineMaybeOpen ? '1' : '0') },
   { name: 'openBracket', values: ['0', '1'], of: (cp) => (cp.openBracket === null ? '0' : '1') },
   { name: 'p5SealPending', values: ['0', '1'], of: (cp) => (cp.p5SealPending ? '1' : '0') },
   { name: 'defBlockMaybeOpen', values: ['0', '1'], of: (cp) => (cp.defBlockMaybeOpen ? '1' : '0') },

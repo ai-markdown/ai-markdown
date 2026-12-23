@@ -13,7 +13,7 @@ validateManifest(m);
 
 // Surface short-leg and oracle failures before the long fuzz/census campaign.
 // Execution priority does not change the manifest, logical shards or seeds.
-const EXECUTION_ORDER = ['dir', 'scanner', 'oracle', 'latex', 'math-preview', 'fuzz', 'census'];
+const EXECUTION_ORDER = ['dir', 'scanner', 'oracle', 'state', 'latex', 'math-preview', 'fuzz', 'census'];
 const orderedLegs = [...m.legs].sort((a, b) => EXECUTION_ORDER.indexOf(a) - EXECUTION_ORDER.indexOf(b));
 
 const active = new Set();

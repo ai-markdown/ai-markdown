@@ -105,6 +105,7 @@ function frozenRegion(doc: string, boundary: number, config: (typeof CATALOG)[nu
 describe(`boundary direction battery (runs=${RUNS} seed=${SEED}, futures=${FUTURES.length})`, () => {
   test('frozen output is stable under every hazard future', { timeout: TIMEOUT_MS }, () => {
     let boundaries = 0;
+    let compared = 0;
     const beat = soakBeat('futures', RUNS);
     fc.assert(
       fc.property(fc.oneof(benignDocArb, hazardDocArb), fc.integer({ min: 1, max: 7 }), (fuzz: FuzzDoc, cutDenom) => {
@@ -122,6 +123,7 @@ describe(`boundary direction battery (runs=${RUNS} seed=${SEED}, futures=${FUTUR
         boundaries += 1;
 
         const base = frozenRegion(prefix, boundary, config);
+        if (base.count > 0) compared += 1;
         for (const future of FUTURES) {
           const extended = frozenRegion(prefix + future, boundary, config);
           if (extended.count !== base.count || !isEqual(extended.children, base.children)) {
@@ -134,8 +136,14 @@ describe(`boundary direction battery (runs=${RUNS} seed=${SEED}, futures=${FUTUR
       { numRuns: RUNS, seed: SEED }
     );
     beat.finish();
-    // The battery must have tested real boundaries, not skipped everything.
-    expect(boundaries).toBeGreaterThan(RUNS / 8);
+    (process as unknown as { stdout?: { write(text: string): void } }).stdout?.write(
+      `[direction] samples=${RUNS} boundaries=${boundaries} compared=${compared}\n`
+    );
+    // A boundary whose frozen region holds no positioned node compares
+    // nothing under any future (a region of definitions, for one), so the
+    // floor counts prefixes that had something to compare:
+    // 18-22% of the runs, measured.
+    expect(compared, 'prefixes with frozen output to compare').toBeGreaterThan(RUNS / 8);
   });
 });
 

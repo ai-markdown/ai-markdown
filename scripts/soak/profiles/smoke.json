@@ -1,6 +1,6 @@
 {
   "name": "smoke",
-  "requiredLegs": ["fuzz", "dir", "scanner", "census", "oracle", "latex", "math-preview"],
+  "requiredLegs": ["fuzz", "dir", "scanner", "census", "oracle", "latex", "math-preview", "state"],
   "parameters": {},
   "requireFresh": false,
   "requireCleanTree": false

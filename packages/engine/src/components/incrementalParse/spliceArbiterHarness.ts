@@ -40,7 +40,7 @@ import isEqual from 'lodash-es/isEqual';
 import { parseStage, transformStage } from '../markdown';
 import { buildPhantomSuffix, createPhantomSuffixCloser, phantomSuffixCloser } from '../remarkInjectPhantomDefs';
 import { advanceIncrementalParse, type AdvanceOptions, type IncrementalParseState } from './advanceIncrementalParse';
-import { ADAPTER_GRAMMAR, buildAdvanceOptions, type CatalogConfig } from './testPluginCatalog';
+import { adapterGrammar, buildAdvanceOptions, type CatalogConfig } from './testPluginCatalog';
 
 /** Test-only env access: the package's ambient `process` shim deliberately
  *  types only NODE_ENV (browser-shippable code must not grow env deps);
@@ -124,6 +124,9 @@ export function diffLocation(actual: { children: unknown[] }, expected: { childr
 export interface StreamStats {
   frames: number;
   incrementalFrames: number;
+  /** Incremental frames that also re-rendered frozen blocks whose link
+   *  definition values changed (referenceRepair.ts) — optimistic mode only. */
+  repairedFrames: number;
 }
 
 export interface StreamOptions {
@@ -160,8 +163,8 @@ export function assertStreamEquivalence(
   streamOptions?: StreamOptions
 ): StreamStats {
   // The production lineage: the adapters' grammar capability on top of the
-  // catalog's chain (see ADAPTER_GRAMMAR).
-  const options = { ...buildAdvanceOptions(config), ...ADAPTER_GRAMMAR };
+  // catalog's chain (see adapterGrammar).
+  const options = { ...buildAdvanceOptions(config), ...adapterGrammar(config) };
   return runStream(
     name,
     snapshots,
@@ -227,11 +230,28 @@ function runStream(
   const fallbackSample = streamOptions?.fallbackOracleSample ?? 1;
   let state: IncrementalParseState | null = null;
   let incrementalFrames = 0;
+  let repairedFrames = 0;
+  // A splice transforms its tail once; a second transform on the same
+  // incremental frame looks for references to repair. Finding none it returns
+  // the tree it was given, the same on every call; a repair builds a new one.
+  let transforms = 0;
+  let repaired = false;
+  const measured: AdvanceOptions = {
+    ...options,
+    measure: (stage, fn) => {
+      const value = fn();
+      if (stage === 'transform' && ++transforms === 2) repaired = value !== null && value !== fn();
+      return value;
+    },
+  };
 
   snapshots.forEach((snapshot, frame) => {
-    const result = advanceIncrementalParse(state, snapshot, options);
+    transforms = 0;
+    repaired = false;
+    const result = advanceIncrementalParse(state, snapshot, measured);
     state = result.nextState;
     if (result.usedIncremental) incrementalFrames += 1;
+    if (result.usedIncremental && repaired) repairedFrames += 1;
 
     // The engine has already run for this frame; only the comparison is
     // sampled, and only on fallback frames.
@@ -258,7 +278,7 @@ function runStream(
         `If zero engagement IS the assertion here, pass { minIncrementalFrames: 0 }.`
     );
   }
-  return { frames: snapshots.length, incrementalFrames };
+  return { frames: snapshots.length, incrementalFrames, repairedFrames };
 }
 
 /** One cross-chunk frame: chunk content plus the registry's missing labels
@@ -282,8 +302,10 @@ export function runCrossChunk(
   let state: IncrementalParseState | null = null;
   let incrementalFrames = 0;
   const results: boolean[] = [];
-  const streamCloser = createPhantomSuffixCloser();
+  let streamCloser: ReturnType<typeof createPhantomSuffixCloser> | null = null;
   frames.forEach((frame, i) => {
+    const frameOptions = optionsFor(frame);
+    streamCloser ??= createPhantomSuffixCloser(frameOptions.mathFlow);
     // Mirror production (core's pipeline memo): the phantom defs are
     // preceded by an output-neutral closer for a fence/math block left open
     // at the end of the frame, so a mid-block frame still registers them.
@@ -291,7 +313,7 @@ export function runCrossChunk(
       missingFootnotes: new Set(frame.footnotes),
       missingLinks: new Set(frame.links),
     });
-    const closer = defs === '' ? '' : phantomSuffixCloser(frame.content);
+    const closer = defs === '' ? '' : phantomSuffixCloser(frame.content, frameOptions.mathFlow);
     // Production uses the stateful closer (one per session, fed every
     // frame that has a suffix); it must return the same bytes.
     if (defs !== '') {
@@ -308,7 +330,7 @@ export function runCrossChunk(
     // `content + suffix` on both sides, so it cannot see a closer that
     // opens a block by itself (v2.4.0 review R1). Assert it here.
     if (closer !== '') {
-      const remarkPlugins = optionsFor(frame).remarkPlugins;
+      const remarkPlugins = frameOptions.remarkPlugins;
       const bare = parseStage({
         children: frame.content,
         remarkPlugins,
@@ -328,7 +350,7 @@ export function runCrossChunk(
         );
       }
     }
-    const options = { ...optionsFor(frame), phantomSuffix: suffix };
+    const options = { ...frameOptions, phantomSuffix: suffix };
     const result = advanceIncrementalParse(state, frame.content, options);
     state = result.nextState;
     if (result.usedIncremental) incrementalFrames += 1;
