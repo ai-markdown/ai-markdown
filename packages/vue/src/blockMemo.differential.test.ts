@@ -1,17 +1,20 @@
-import { expect, test } from 'vitest';
-import { createSSRApp, defineComponent, h, type PropType } from 'vue';
-import { renderToString } from '@vue/server-renderer';
+// @vitest-environment jsdom
+/** A mounted renderer updated frame by frame must show what a fresh mount of
+ * the same frame shows. Everything a block takes from outside its own source
+ * is covered here: earlier raw HTML, definitions, footnote order, positions. */
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { createApp, defineComponent, h, nextTick, shallowRef, type PropType } from 'vue';
 import type { Element } from 'hast';
-import {
-  buildCoreRemarkPlugins,
-  buildCoreRehypePlugins,
-  buildCoreRemarkRehypeOptions,
-  defaultUrlTransform,
-  sanitizeSchema,
-} from '@ai-markdown/engine';
-import { createPipelineSession, type PipelineFrameOptions } from '@ai-markdown/core';
-import { createTreeRenderer, renderTree } from './render';
+import { visibleMarkup } from '../../../tests/blocks/updateScope';
+import { AIMarkdown, AIMarkdownDocuments, type AIMarkdownProps, type MarkdownElementContext } from './index';
 
+// A math preview appears one animation frame later. Two mounts would show it at
+// different times, so keep it out: previews have their own tests.
+beforeAll(() => vi.stubGlobal('requestAnimationFrame', () => 0));
+afterAll(() => vi.unstubAllGlobals());
+
+const enginePlugins: AIMarkdownProps['enginePlugins'] = [];
+/** Components that print the source position of the node they render. */
 const positioned = Object.fromEntries(
   ['p', 'a', 'b', 'li', 'img', 'td', 'strong'].map((tag) => [
     tag,
@@ -27,47 +30,70 @@ const positioned = Object.fromEntries(
   ])
 );
 
-const options = {
-  registry: null,
-  sym: null,
-  clobberPrefix: 'f-',
-  sanitizeSchema,
-  urlTransform: defaultUrlTransform,
-  customComponents: positioned,
-  slots: {},
-  streaming: true,
-  metadata: undefined,
-};
-const base: PipelineFrameOptions = {
-  content: '',
-  targetPhantoms: { missingFootnotes: new Set(), missingLinks: new Set() },
-  remarkPlugins: buildCoreRemarkPlugins([]),
-  rehypePlugins: buildCoreRehypePlugins(sanitizeSchema, options.clobberPrefix),
-  remarkRehypeOptions: buildCoreRemarkRehypeOptions(false),
-  preserveForBodyHarvest: true,
-  documentId: 'f',
-  provenance: 'f',
-  incrementalParse: true,
-  defListEnabled: false,
-  gfmTaskListItems: true,
-  mathFlow: true,
-};
-const markup = (children: ReturnType<typeof renderTree>) =>
-  renderToString(createSSRApp({ render: () => h('main', children) }));
-async function check(frames: string[], config = base, renderOptions = options) {
-  const session = createPipelineSession();
-  const render = createTreeRenderer();
-  for (const content of frames) {
-    const frame = session.parse({ ...config, content });
-    const fresh = createPipelineSession().parse({ ...config, content, incrementalParse: false });
-    expect(await markup(render(frame.hast, renderOptions)), content).toBe(
-      await markup(renderTree(fresh.hast, renderOptions))
-    );
+interface Frame {
+  /** One renderer, or the chunks of one document. */
+  content: string | readonly string[];
+  props?: Partial<AIMarkdownProps>;
+}
+const strong = ({ children }: MarkdownElementContext) => [h('b', { 'data-slot': 'yes' }, children)];
+function mount(first: Frame, slots = {}) {
+  const frame = shallowRef(first);
+  const host = document.createElement('main');
+  const chunk = (content: string, props: object) =>
+    h(AIMarkdown, { content, enginePlugins, customComponents: positioned, ...frame.value.props, ...props }, slots);
+  const app = createApp({
+    render() {
+      const { content } = frame.value;
+      if (typeof content === 'string') return chunk(content, { documentId: 'f' });
+      return h(AIMarkdownDocuments, null, {
+        default: () => content.map((text, key) => chunk(text, { key, documentId: 'f', documentIndex: key })),
+      });
+    },
+  });
+  app.config.idPrefix = 'app';
+  app.config.warnHandler = () => {};
+  // Document chunks compare positions, so they must be in the page.
+  document.body.append(host);
+  app.mount(host);
+  return {
+    show(next: Frame) {
+      frame.value = next;
+    },
+    async markup() {
+      await nextTick();
+      if (typeof frame.value.content !== 'string') {
+        // Publications travel through a microtask and one more flush.
+        await new Promise((resolve) => setTimeout(resolve));
+        await nextTick();
+      }
+      return visibleMarkup(host);
+    },
+    stop() {
+      app.unmount();
+      host.remove();
+    },
+  };
+}
+async function check(frames: readonly Frame[], slots = {}) {
+  const live = mount(frames[0], slots);
+  try {
+    for (const frame of frames) {
+      live.show(frame);
+      const got = await live.markup();
+      const fresh = mount(frame, slots);
+      try {
+        expect(got, JSON.stringify(frame.content)).toBe(await fresh.markup());
+      } finally {
+        fresh.stop();
+      }
+    }
+  } finally {
+    live.stop();
   }
 }
 
 test.each([true, 'conservative', false] as const)(
-  'cross-block changes match a fresh parse with incrementalParse=%s',
+  'cross-block changes match a fresh mount with incrementalParse=%s',
   async (incrementalParse) => {
     const cases = [
       ['[^a]: A\n\n    [^b]: B\n\nNext[^c].\n\n[^c]: C', '[^a]: Axxxx\n\n[^b]: B\n\nNext[^c].\n\n[^c]: C'],
@@ -122,13 +148,13 @@ test.each([true, 'conservative', false] as const)(
       ],
       ['A <i><style>xx\n\nB', 'AA <i><style>x\n\nB'],
     ];
-    for (const frames of cases) await check(frames, { ...base, incrementalParse });
+    for (const frames of cases) await check(frames.map((content) => ({ content, props: { incrementalParse } })));
   }
 );
 
-test('seeded append and rewrite frames match a fresh parse and whole-root conversion', async () => {
-  const DOCS = 12;
-  let seed = 1;
+/** Documents that mix raw HTML, footnotes, references, tables and math,
+ * streamed in and then edited in place. */
+function generator(seed: number) {
   const r = () => (seed = (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x6d2b79f5) >>> 0) / 2 ** 32;
   const pick = <T>(a: readonly T[]) => a[Math.floor(r() * a.length)];
   const inline = [
@@ -173,41 +199,80 @@ test('seeded append and rewrite frames match a fresh parse and whole-root conver
       () => `# ${line()}`,
     ])();
   const defs = ['[x]: /x', '[y]: /y "Y"', '[z]: /z', '[^a]: na', '[^b]: nb [x]', '[^c]: nc'];
-  let frames = 0;
-  for (let d = 0; d < DOCS; d++) {
-    const body = Array.from({ length: 3 + Math.floor(r() * 5) }, block).join('\n\n');
+  const document = () => {
+    const body = Array.from({ length: 2 + Math.floor(r() * 5) }, block).join('\n\n');
     const ds = defs
-      .filter(() => r() < 0.7)
+      .filter(() => r() < 0.6)
       .sort(() => r() - 0.5)
       .join(r() < 0.5 ? '\n' : '\n\n');
-    const doc = `${body}\n\n${ds}\n`;
-    const points = Array.from(doc);
-    const seq: string[] = [];
-    const step = 1 + Math.floor(r() * 3);
-    for (let i = step; i <= points.length; i += step) seq.push(points.slice(0, i).join(''));
-    seq.push(doc);
-    let cur = doc;
-    const swaps: Array<[string, string]> = [
-      ['/x', '/q'],
-      ['/y', '/w'],
-      ['[^a]', '[^b]'],
-      ['[x]', '[z]'],
-      ['| g |', '| gg|'],
-      ['| h |', '| hh|'],
-      ['w', 'v'],
-      ['na', 'nq'],
-    ];
-    for (let k = 0; k < 8; k++) {
-      const [a, b] = pick(swaps);
-      const at = cur.indexOf(a, Math.floor(r() * cur.length));
-      if (at >= 0) seq.push((cur = cur.slice(0, at) + b + cur.slice(at + a.length)));
-    }
-    await check(
-      seq,
-      { ...base, preserveForBodyHarvest: r() < 0.5, incrementalParse: pick([true, 'conservative'] as const) },
-      d % 3 === 0 ? { ...options, urlTransform: (url: string) => url + '?v=1' } : options
-    );
-    frames += seq.length;
+    return `${body}\n\n${ds}\n`;
+  };
+  const swaps: Array<[string, string]> = [
+    ['/x', '/q'],
+    ['/y', '/w'],
+    ['[^a]', '[^b]'],
+    ['[^b]', '[^a]'],
+    ['[x]', '[z]'],
+    ['| g |', '| gg|'],
+    ['| h |', '| hh|'],
+    ['w', 'v'],
+    ['na', 'nq'],
+    ['w', ''],
+  ];
+  const edit = (source: string) => {
+    const [from, to] = pick(swaps);
+    const at = source.indexOf(from, Math.floor(r() * source.length));
+    return at < 0 ? source : source.slice(0, at) + to + source.slice(at + from.length);
+  };
+  const prefixes = (source: string, step: number) => {
+    const points = Array.from(source);
+    const out: string[] = [];
+    for (let i = step; i < points.length; i += step) out.push(points.slice(0, i).join(''));
+    return [...out, source];
+  };
+  const props = (): Partial<AIMarkdownProps> => ({
+    streaming: true,
+    preserveOrphanReferences: r() < 0.5,
+    incrementalParse: pick([true, 'conservative', false] as const),
+    ...(r() < 0.4 && { urlTransform: (url: string) => url + '?v=1' }),
+  });
+  return { r, document, edit, prefixes, props };
+}
+
+test('seeded append and rewrite frames match a fresh mount', async () => {
+  const { r, document, edit, prefixes, props } = generator(1);
+  let count = 0;
+  for (let d = 0; d < 12; d++) {
+    const options = props();
+    const contents = prefixes(document(), 2 + Math.floor(r() * 3));
+    for (let k = 0; k < 8; k++) contents.push(edit(contents.at(-1)!));
+    const frames: Frame[] = contents.map((content) => ({ content, props: options }));
+    frames.push({ content: contents.at(-1)!, props: { ...options, streaming: false } });
+    await check(frames, d % 3 === 0 ? { strong, a: strong } : {});
+    count += frames.length;
   }
-  expect(frames).toBeGreaterThan(DOCS * 20);
+  expect(count).toBeGreaterThan(12 * 20);
 }, 30_000);
+
+test('seeded chunks of one document match a fresh mount', async () => {
+  const { r, document, edit, prefixes, props } = generator(2);
+  for (let d = 0; d < 10; d++) {
+    const options = props();
+    const chunks = [document(), document(), document()];
+    const frames: Frame[] = prefixes(chunks[0], 9).map((content) => ({
+      content: [content, ...chunks.slice(1)],
+      props: options,
+    }));
+    for (let k = 0; k < 10; k++) {
+      const at = Math.floor(r() * chunks.length);
+      chunks[at] = edit(chunks[at]);
+      frames.push({ content: [...chunks], props: options });
+    }
+    await check(frames, d % 3 === 0 ? { strong } : {});
+  }
+}, 30_000);
+
+test('citing a footnote earlier renumbers the later mark in place', async () => {
+  // Its number stays, only the occurrence moves: no block is replaced for it.
+  await check([{ content: ['x', 'see[^n]\n\n[^n]: note'] }, { content: ['x[^n]', 'see[^n]\n\n[^n]: note'] }]);
+});

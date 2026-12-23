@@ -931,9 +931,6 @@ importers:
       katex:
         specifier: 0.18.2
         version: 0.18.2
-      unist-util-visit:
-        specifier: ^5.2.0
-        version: 5.2.0
     devDependencies:
       '@ai-markdown/react':
         specifier: workspace:*

@@ -1,6 +1,5 @@
 import type { AIMarkdownAccessibilityLabels } from '@ai-markdown/engine';
 import { computed, getCurrentInstance, onUnmounted, shallowRef, useId, watch, watchPostEffect } from 'vue';
-import { visit } from 'unist-util-visit';
 import {
   buildCoreRemarkPlugins,
   buildCoreRehypePlugins,
@@ -91,21 +90,16 @@ export function createProvenance(): string {
  * Engine trees/registries stay outside deep reactive proxies. Vue tracks only
  * source inputs, allocation and the monotonic registry notification signal.
  *
- * There is no block planner here. The plan exists to key a per-block render
- * cache, and React's block memo is the consumer. Vue caches converted blocks by retained HAST identity.
- *
- * The notification signal is fanned out through two identity-stable
- * computeds rather than read by the pipeline directly. Every publish in the
+ * The notification signal reaches the pipeline through an identity-stable
+ * computed rather than directly. Every publish in the
  * document notifies every chunk; if the pipeline computed depended on the
  * raw counter, one append would re-run parse and VNode conversion for every
  * chunk in the document. `phantomTargets` keeps its object identity while
  * the missing-label sets are unchanged, so `prepared` (the parse) only
- * re-runs for chunks whose targets actually moved; `resolution` folds the
- * registry facts the renderer reads for this chunk's placeholders into one
- * string, so the render only re-runs when a number, occurrence or
- * destination it shows has changed. This mirrors React, where the pipeline
- * memo is keyed on the ref-stable targets and placeholders subscribe per
- * label.
+ * re-runs for chunks whose targets actually moved. `useMarkdownBlocks`
+ * reads the signal for the blocks whose references resolve through the
+ * registry. This mirrors React, where the pipeline memo is keyed on the
+ * ref-stable targets.
  */
 export function useMarkdownChunk(input: () => ChunkInput, active = shallowRef(false)) {
   const instance = getCurrentInstance();
@@ -258,52 +252,14 @@ export function useMarkdownChunk(input: () => ChunkInput, active = shallowRef(fa
   onUnmounted(() => {
     allocation.value = null;
   });
+  // The footer follows the registry, not this chunk's own frame.
+  const registry = computed(() => input().registry);
+  const sym = computed(() => prepared.value.sym);
+  const preserveOrphans = computed(() => input().preserveOrphanReferences);
   const aggregate = computed(() => {
     void version.value;
-    const frame = prepared.value;
-    if (!frame.registry || !frame.sym || frame.registry.chunkOrder.at(-1) !== frame.sym) return null;
-    return buildAggregateTree(frame.registry, frame.clobberPrefix, input().preserveOrphanReferences, labels.value);
+    if (!registry.value || !sym.value || registry.value.chunkOrder.at(-1) !== sym.value) return null;
+    return buildAggregateTree(registry.value, prefix.value, preserveOrphans.value, labels.value);
   });
-  // Everything render.ts asks the registry while converting this frame's
-  // placeholders (footnote number and occurrence, link/image destination),
-  // as one string. Equal string, equal render: the renderer must read this
-  // so a definition published by another chunk still re-renders the
-  // reference here, and only here. The walk includes the local footnote
-  // section that a registered chunk does not render; that over-approximates
-  // and never misses a dependency.
-  //
-  // The snapshot is JSON over one tuple per placeholder, never values joined
-  // with a separator: `<https://example.com/a b> "c"` and
-  // `<https://example.com/a> "b c"` joined by a space are the same string,
-  // and the reference kept the stale destination. JSON keeps every field
-  // in its own slot and keeps the states the renderer treats differently
-  // apart: an unresolved label is `null`, a resolved one is `[url, title]`
-  // with a missing title as `null` and an empty title as `""`; a footnote
-  // number or occurrence is a number or `null`.
-  const resolution = computed(() => {
-    void version.value;
-    const frame = prepared.value;
-    const registry = frame.registry;
-    if (!registry) return '';
-    const parts: unknown[] = [];
-    visit(frame.trees.hast, 'element', (node) => {
-      const p = node.properties;
-      if (node.tagName === 'footnote-sup') {
-        const label = String(p.label ?? '');
-        const number = registry.globalNumber(label);
-        const local = Number(p.localOccurrence);
-        const occurrence =
-          number !== null && frame.sym && Number.isFinite(local)
-            ? registry.globalOccurrenceForRef(frame.sym, label, local)
-            : null;
-        parts.push(['footnote', label, number, occurrence]);
-      } else if (node.tagName === 'cross-chunk-link' || node.tagName === 'cross-chunk-image') {
-        const identifier = String(p.identifier ?? p.label ?? '');
-        const def = registry.resolveLinkDef(identifier);
-        parts.push(['link', identifier, def ? [def.url, def.title ?? null] : null]);
-      }
-    });
-    return JSON.stringify(parts);
-  });
-  return { prepared, aggregate, resolution, provenance };
+  return { prepared, aggregate, version, provenance };
 }

@@ -11,9 +11,11 @@ import type { MarkdownElementContext } from './types';
 // extra tabindex must not enter the HAST consumed by rich code blocks.
 export const defaultComponents: Readonly<Record<string, (context: MarkdownElementContext) => VNodeChild>> = {
   pre: ({ properties, children }) => h('pre', { tabindex: 0, ...properties }, children),
-  img: ({ properties, streaming }) => {
+  img: (context) => {
+    const { properties } = context;
     if (!isGeneratingImage(properties)) return h('img', properties);
-    if (streaming) return generatingImage(String(properties.alt ?? ''));
+    // Only an unfinished image depends on the streaming state.
+    if (context.streaming) return generatingImage(String(properties.alt ?? ''));
     const { 'data-status': _generating, ...image } = properties;
     return h('img', image);
   },
