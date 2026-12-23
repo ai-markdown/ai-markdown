@@ -80,7 +80,7 @@ jobs:
     defaults:
       run:
         shell: bash
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
@@ -149,9 +149,9 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Verify soak toolchain (bounded seven-leg smoke)
+      - name: Verify soak toolchain (bounded eight-leg smoke)
         if: steps.soak.outputs.smoke_required == 'true'
-        timeout-minutes: 15
+        timeout-minutes: 30
         run: pnpm test:soak-smoke
       - name: Upload soak smoke reports
         if: always() && steps.soak.outputs.smoke_required == 'true'

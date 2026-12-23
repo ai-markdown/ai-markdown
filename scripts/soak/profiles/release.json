@@ -1,13 +1,14 @@
 {
   "name": "release",
-  "requiredLegs": ["fuzz", "dir", "scanner", "census", "oracle", "latex", "math-preview"],
+  "requiredLegs": ["fuzz", "dir", "scanner", "census", "oracle", "latex", "math-preview", "state"],
   "parameters": {
     "fuzz1": { "minimum": 12500 },
     "fuzz2": { "minimum": 30000 },
     "fuzz3": { "minimum": 8000 },
     "fuzz4": { "minimum": 40000 },
     "fuzz5": { "minimum": 4000 },
-    "oracle": { "minimum": 4000 },
+    "fuzz6": { "minimum": 4000 },
+    "oracle": { "minimum": 5000 },
     "censusK": { "equals": 4 },
     "censusStride": { "equals": 1 },
     "censusNameK": { "minimum": 3 },

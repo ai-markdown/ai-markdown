@@ -78,6 +78,29 @@ export interface AlignResume {
   sawContent: boolean;
 }
 
+/** A raw HTML wrapper can span several mdast children but produce just one
+ *  element. The slots of the children it encloses are already inside it, so
+ *  they are neither stripped siblings nor candidates for a position-less
+ *  math node. Returns the last visible child `node`, paired with
+ *  `visibles[pairIdx]`, encloses. */
+function lastEnclosed(visibles: readonly MdastContent[], pairIdx: number, node: HastContent): number {
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  if (start === undefined || end === undefined) return pairIdx;
+  while (pairIdx + 1 < visibles.length) {
+    const span = visibles[pairIdx + 1].position;
+    if (
+      span?.start.offset === undefined ||
+      span.start.offset < start ||
+      span.end.offset === undefined ||
+      span.end.offset > end
+    )
+      break;
+    pairIdx++;
+  }
+  return pairIdx;
+}
+
 export function alignPrefixCut(
   prefixMdast: MdastContent[],
   cutRegion: HastContent[],
@@ -123,6 +146,9 @@ export function alignPrefixCut(
       // may sit between the outputs.
       if (sepBuffer.length !== 0) return null;
       out.push(node);
+      // This output can be the wrapper too: `x <details>` closed by a later
+      // block emits `<p>` first and the element that spans both second.
+      pairIdx = lastEnclosed(visibles, pairIdx, node);
       continue;
     }
     if (
@@ -211,24 +237,7 @@ export function alignPrefixCut(
     out.push(...sepBuffer, node);
     sepBuffer = [];
     literalCredit = 0; // merged separators consumed by this gap
-    pairIdx = nextIdx;
-    // A raw HTML wrapper can span several mdast children but produce
-    // just one element. Those slots are already inside this element,
-    // not stripped siblings or candidates for a positionless math node.
-    const end = node.position?.end.offset;
-    if (start !== undefined && end !== undefined) {
-      while (pairIdx + 1 < visibles.length) {
-        const span = visibles[pairIdx + 1].position;
-        if (
-          span?.start.offset === undefined ||
-          span.start.offset < start ||
-          span.end.offset === undefined ||
-          span.end.offset > end
-        )
-          break;
-        pairIdx++;
-      }
-    }
+    pairIdx = lastEnclosed(visibles, nextIdx, node);
     sawContent = true;
   }
 

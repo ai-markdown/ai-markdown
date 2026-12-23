@@ -269,7 +269,7 @@ export function indentedCodeRanges(slice: string, preceding: string, cache?: Ind
 
 // A soft-wrapped link can cross a line, but not a blank paragraph.
 // Skip inline parsing unless a destination itself could contain math.
-function possibleDestination(slice: string): boolean {
+export function possibleDestination(slice: string): boolean {
   if (!/[$\\]/.test(slice)) return false;
   // Let the grammar handle angle destinations (spaces), container
   // continuations and email autolinks. Consume whole URL candidates once
@@ -317,14 +317,19 @@ export function destinationRanges(
   // Match the block boundaries used for indented code. An unprojected
   // closer can otherwise keep the tokenizer inside a display and hide
   // every link after it. The projection preserves UTF-16 offsets.
-  const source = projectDisplays(context + slice);
+  const text = projectDisplays(context + slice);
+  // The tokenizer drops one leading U+FEFF as a byte order mark. When the
+  // context starts inside the document that character is text and decides
+  // what its line is (no fence, no definition), so give it one to drop.
+  const midDocument = preceding.length > context.length && text.startsWith('\uFEFF');
+  const source = midDocument ? '\uFEFF' + text : text;
   const syntax = state.definitions ? definitions : plain;
   const extensions = syntax.freeze().data('micromarkExtensions');
   const events = parse({ extensions })
     .document()
     .write(preprocess()(source, undefined, true));
   const ranges: Range[] = [];
-  const shift = Number(source.startsWith('\uFEFF')) - context.length;
+  const shift = Number(!midDocument && source.startsWith('\uFEFF')) - context.length;
   const tokens = postprocess(events);
   // Only a root paragraph immediately followed by a final line ending
   // certifies a restart. A list or quote has additional closing events.

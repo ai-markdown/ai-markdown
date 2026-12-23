@@ -136,6 +136,7 @@ function closerScan(mathFlow?: boolean) {
   };
 }
 
+/** @soak-entry phantom-suffix-closer */
 /**
  * A stateful {@link phantomSuffixCloser} for one stream of frames: same
  * input, same bytes, but an append frame scans only what it appended

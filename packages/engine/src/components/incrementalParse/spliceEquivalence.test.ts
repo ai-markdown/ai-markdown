@@ -87,6 +87,8 @@ describe('splice equivalence — fuzz-found regressions', () => {
     '<div>\n\n</div>',
     '<div>\n\n<!-- comment -->\n\n</div>',
     '<details><summary>text</summary>\n\n</details>',
+    // The wrapper is the SECOND output of its paragraph, after the `<p>`.
+    'text <details>\n</details>',
   ])('positionless math after an HTML container: %s', (prefix) => {
     for (const body of ['$$\na\n$$', '$$\na\n$$\n\n$$\nb\n$$', '```math\na\n```']) {
       const text = prefix + '\n\n' + body + '\n\nmore text';
@@ -1694,5 +1696,36 @@ describe('splice equivalence — constructs that vanish at PARSE5 time (release-
       expect(isExactSanitizeStrippedConstruct('<!-- a --!> b -->')).toBe(false);
       expect(isExactSanitizeStrippedConstruct('<!-- a --> b --!>')).toBe(false);
     });
+  });
+});
+
+describe('blocks cut short by a line outside their container, and code that looks like markup', () => {
+  const TAIL = '\n\nend\n\n\nlast\n\nmore\n';
+  test.each([
+    // The last fence line leaves the item and opens a block to the end.
+    '- a\n  ```\n  x\n```',
+    '1. a\n\n   ```js\n   x\n```',
+    '- a\n  ```\nx\n  ```',
+    '- a\n  $$\n  x\n$$',
+    '- a\n\n\n   <script>\n <pre>\n</script>',
+    // The closing tag is code and closes nothing.
+    '<div>\n\n    <p>x</p>\n\n    </div>',
+    '<details>\n\n- ```\n   </details>',
+    '<div>\n\n> ```\n> </div>\n> ```',
+    '<div>\n\n- a\n  - b\n    ```\n    </div>\n    ```',
+    '<div>\n\n- a\n    ~~~\n  </div>\n    ~~~',
+    '<div>\n\n>     </div>',
+    // The quote's own end tag is the one parse5 drops.
+    '<div>\n\n> </div>',
+    // The definition's end depends on the container that closed it.
+    '[^a]: note\n\n      > ```\n> q',
+    '[^a]: note\n      > ```\n1. b\n      ```',
+  ])('%j', (block) => {
+    const doc = `intro\n\n${block}${TAIL}`;
+    const lines = [...doc.matchAll(/\n/g)].map((match) => doc.slice(0, match.index + 1));
+    for (const config of CATALOG) {
+      assertStreamEquivalence(block, lines, config, { minIncrementalFrames: 0 });
+      assertStreamEquivalence(block, chunkSnapshots(doc, 7), config, { minIncrementalFrames: 0 });
+    }
   });
 });

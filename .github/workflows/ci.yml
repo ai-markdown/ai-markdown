@@ -46,7 +46,7 @@ jobs:
 
   soak-impact:
     name: Assess engine soak impact
-    timeout-minutes: 15
+    timeout-minutes: 30
     outputs:
       required: ${{ steps.impact.outputs.required }}
       smoke_required: ${{ steps.impact.outputs.smoke_required }}
@@ -72,7 +72,7 @@ jobs:
       - name: Build engine workspace dependencies
         if: steps.impact.outputs.smoke_required == 'true'
         run: pnpm --filter '@ai-markdown/engine...' build
-      - name: Verify soak toolchain (bounded seven-leg smoke)
+      - name: Verify soak toolchain (bounded eight-leg smoke)
         if: steps.impact.outputs.smoke_required == 'true'
         run: pnpm test:soak-smoke
       - name: Upload soak smoke reports
@@ -106,7 +106,7 @@ jobs:
             echo "::error::Engine soak assessment or bounded smoke failed."; exit 1
           fi
           if [ "$SOAK_SMOKE" = true ]; then
-            echo "Bounded seven-leg toolchain smoke passed. This is not full release-profile evidence." >> "$GITHUB_STEP_SUMMARY"
+            echo "Bounded eight-leg toolchain smoke passed. This is not full release-profile evidence." >> "$GITHUB_STEP_SUMMARY"
           fi
           case "$SOAK_REQUIRED" in
             true) echo "Full engine soak is REQUIRED before release. This successful reporting check is not soak evidence. Complete the local release profile and approve the release gate." >> "$GITHUB_STEP_SUMMARY" ;;

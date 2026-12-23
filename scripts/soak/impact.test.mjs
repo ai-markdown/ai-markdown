@@ -3,7 +3,7 @@ import { URL } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { classify, dependencyGraph, forRelease } from './impact.mjs';
+import { classify, dependencyGraph, forRelease, legModules } from './impact.mjs';
 import { TASK_FILES } from './soak-contract.mjs';
 import ts from 'typescript';
 import { parse } from 'yaml';
@@ -126,7 +126,7 @@ test('type declaration packages do not require soak, in the lockfile or an engin
   }
 });
 
-test('unit tests outside the soak legs are CI gates; legs and fuzz suites still require soak', () => {
+test('unit tests outside the soak legs are CI gates; legs still require soak', () => {
   for (const file of [
     'packages/engine/src/preprocessors/latex.test.ts',
     'packages/engine/src/components/rehypeRebaseHashLinks.test.tsx',
@@ -170,8 +170,114 @@ test('engine and plugin modules never import the excluded test/benchmark/evidenc
   }
 });
 
-test('runtime exports require full soak; verification Node upgrades require smoke', () => {
-  assert.equal(check('packages/engine/src/index.ts', 'export * from "./x";', 'export * from "./y";'), true);
+const ENGINE = 'packages/engine/src/';
+/** A tree in which every leg file loads the given module text. */
+const legTree = (leg, files = {}) => ({
+  ...Object.fromEntries(Object.values(TASK_FILES).map((file) => [ENGINE + file, leg])),
+  ...Object.fromEntries(Object.entries(files).map(([file, text]) => [ENGINE + file, text])),
+});
+test('an engine source change requires a full soak exactly when a leg loads the file', () => {
+  const leg = `import '../used'; import './used'; import type { T } from '../typesOnly'; await import('../lazy.js');`;
+  const files = legTree(leg, {
+    'used.ts': `export * from './nested'; export const used = 1;`,
+    'preprocessors/used.ts': 'export {};',
+    'components/used.ts': 'export {};',
+    'components/incrementalParse/used.ts': 'export {};',
+    'components/lazy.ts': 'export {};',
+    'lazy.ts': 'export {};',
+    'nested/index.ts': `import { type T } from '../typesOnly'; export const nested = 1;`,
+    'typesOnly.ts': 'export type T = 1; export const value = 1;',
+    'unused.ts': 'export const unused = 1;',
+    'other.fuzz.test.ts': `import './unused';`,
+  });
+  const edit = (name, text) => level(changed(files, { ...files, [ENGINE + name]: text }));
+  for (const name of ['used.ts', 'lazy.ts', 'nested/index.ts'])
+    assert.equal(edit(name, files[ENGINE + name] + 'export const next = 2;'), 'full', name);
+  for (const name of ['typesOnly.ts', 'unused.ts', 'other.fuzz.test.ts', 'new.ts'])
+    assert.equal(edit(name, 'export const next = 2;'), 'none', name);
+  assert.equal(edit('used.ts', `export * from './nested'; export const used = 1; // note`), 'none');
+  // A new file another resolver order would prefer to the one loaded now.
+  assert.equal(edit('used.mjs', 'export const used = 3;'), 'full');
+
+  // Forms a compiler may drop, and modules named to the test runner.
+  const text = legTree(
+    `import x = require('../a'); import { b } from '../b'; await vi.importActual('../actual');`,
+    Object.fromEntries(
+      ['a.ts', 'b.ts', 'actual.ts'].flatMap((name) => [name, `components/${name}`].map((path) => [path, '1;']))
+    )
+  );
+  for (const name of ['a.ts', 'b.ts', 'actual.ts'])
+    assert.equal(level(changed(text, { ...text, [ENGINE + name]: '2;' })), 'full', name);
+
+  // Either side of the change counts: a leg that drops or gains the file.
+  const gains = { ...files, [ENGINE + 'nested/index.ts']: `import '../unused';` };
+  const result = changed(files, { ...gains, [ENGINE + 'unused.ts']: 'export const unused = 2;' });
+  assert(result.reasons.some((reason) => reason.includes('unused.ts')));
+  const dropped = changed(gains, { ...files, [ENGINE + 'unused.ts']: 'export const unused = 2;' });
+  assert(dropped.reasons.some((reason) => reason.includes('unused.ts')));
+});
+test('an incomplete leg graph keeps every engine source file significant', () => {
+  for (const leg of [
+    `import './missing';`,
+    `await import(name);`,
+    'await import(`./${name}`);',
+    `require(name);`,
+    `import.meta.glob('./*.ts');`,
+    `readFileSync(new URL('./unused.ts', import.meta.url));`,
+    `import doc from './doc.md?raw';`,
+    `import '#generators/unused';`,
+    `import '@/unused';`,
+    `import 'undeclared-package';`,
+  ]) {
+    const files = legTree(leg, { 'unused.ts': 'export const unused = 1;' });
+    assert.equal(
+      legModules((file) => files[file] ?? ''),
+      null,
+      leg
+    );
+    assert.equal(level(changed(files, { ...files, [ENGINE + 'unused.ts']: 'export const unused = 2;' })), 'full', leg);
+  }
+  const setup = {
+    ...legTree('export {};', { 'setup.ts': 'export {};' }),
+    'packages/engine/vitest.config.ts': `export default { test: { setupFiles: ['./src/setup.ts'], include: ['src/**/*.test.ts'] } };`,
+  };
+  assert.equal(
+    legModules((file) => setup[file] ?? ''),
+    null,
+    'engine source named by the test configuration'
+  );
+  const { [ENGINE + TASK_FILES.dir]: _, ...incomplete } = legTree('export {};');
+  assert.equal(
+    legModules((file) => incomplete[file] ?? ''),
+    null,
+    'a missing leg file'
+  );
+});
+test('the leg graph of the repository resolves and separates the modules no leg loads', () => {
+  const root = new URL('../../', import.meta.url);
+  const modules = legModules((file) => {
+    try {
+      return readFileSync(new URL(file, root), 'utf8');
+    } catch {
+      return '';
+    }
+  });
+  assert.notEqual(modules, null);
+  for (const file of [
+    'components/incrementalParse/advanceIncrementalParse.ts',
+    'components/incrementalParse/freezeLineTransition.ts',
+    'components/incrementalParse/fuzzGenerators.ts',
+    'components/collectDefLabels.ts',
+    'components/remarkInjectPhantomDefs.ts',
+    'preprocessors/latex.ts',
+    'preprocessors/mathTail.ts',
+  ])
+    assert(modules.has(ENGINE + file), file);
+  for (const file of ['components/smoothStream/controller.ts', 'components/documentRegistry.ts'])
+    assert(readFileSync(new URL(ENGINE + file, root)) && !modules.has(ENGINE + file), file);
+});
+
+test('verification Node upgrades require smoke', () => {
   assert.equal(
     level(
       assess(
@@ -634,4 +740,10 @@ test('CI and release both enforce requested smoke, and policy commands cannot si
     const build = steps.findIndex((step) => /(?:engine\.\.\.'|pnpm) build/.test(step.run ?? ''));
     assert(build >= 0 && build < steps.indexOf(smoke));
   }
+});
+test('a directive in a comment is not a comment-only change', () => {
+  const file = 'packages/engine/src/' + Object.values(TASK_FILES)[0];
+  assert.equal(level(assess(file, 'run();', '// a note\nrun();')), 'none');
+  for (const comment of ['// @vitest-environment jsdom', '// @module-tag soak', '/* @__PURE__ */'])
+    assert.notEqual(level(assess(file, 'run();', comment + '\nrun();')), 'none', comment);
 });

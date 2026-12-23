@@ -76,8 +76,7 @@ const DEPENDENCY_FIELDS = [
 const withoutTypesPackages = (map) =>
   map && Object.fromEntries(Object.entries(map).filter(([name]) => !isTypesPackage(name)));
 /** A changed unit test is gated by CI, not by the soak: the campaign runs only
- * the seven leg files. Fuzz suites stay significant, since they share the legs'
- * generators and a leg can move to one. */
+ * the leg files. */
 const SOAK_LEG_FILES = new Set(Object.values(TASK_FILES).map((file) => `packages/engine/src/${file}`));
 const isNonLegUnitTest = (file) =>
   /\.(test|spec)\.[cm]?[jt]sx?$/.test(file) && !/\.fuzz\.(test|spec)\./.test(file) && !SOAK_LEG_FILES.has(file);
@@ -103,12 +102,14 @@ const manifestInputs = (text) => {
   );
 };
 function executable(text) {
-  // Compare emitted JavaScript: comments and erased types cannot affect runtime.
+  // Compare emitted JavaScript: erased types and comments cannot affect runtime,
+  // except the directives Vitest and bundlers read from them.
   // Runtime re-exports remain significant because they may load different modules.
   const source = text;
-  return ts.transpileModule(source, {
+  const { outputText } = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, removeComments: true },
-  }).outputText;
+  });
+  return [outputText, ...source.matchAll(/@(?:vitest|jest|module)-.*|[@#]__\w+__/g)].join('\n');
 }
 function typesFreeSnapshot(snap) {
   const copy = { ...snap };
@@ -120,6 +121,90 @@ function typesFreeSnapshot(snap) {
   if (copy.transitivePeerDependencies)
     copy.transitivePeerDependencies = copy.transitivePeerDependencies.filter((name) => !isTypesPackage(name));
   return copy;
+}
+const ENGINE_SOURCE = 'packages/engine/src/';
+const TASK_SETUP = 'scripts/soak/task-setup.mjs';
+const MODULE_ENDINGS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs', '.json'];
+const isCode = (file) => /\.[cm]?[jt]sx?$/.test(file);
+/** Specifiers a module may load at run time, or null when one cannot be read
+ * off the source or names a file to read as text. Counts every import that is
+ * not declared type-only. */
+function runtimeImports(file, text) {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.ESNext, true);
+  const specifiers = [];
+  let readable = true;
+  const add = (node) => {
+    if (node && ts.isStringLiteralLike(node) && !node.text.includes('?')) specifiers.push(node.text);
+    else readable = false;
+  };
+  const typeOnly = (clause) =>
+    clause?.isTypeOnly ||
+    (clause?.elements?.length > 0 && clause.elements.every((element) => element.isTypeOnly)) ||
+    (clause?.namedBindings && !clause.name && typeOnly(clause.namedBindings));
+  const visit = (node) => {
+    if (ts.isTypeNode(node)) return;
+    if (ts.isImportDeclaration(node)) {
+      if (!typeOnly(node.importClause)) add(node.moduleSpecifier);
+    } else if (ts.isExportDeclaration(node)) {
+      if (node.moduleSpecifier && !node.isTypeOnly && !typeOnly(node.exportClause)) add(node.moduleSpecifier);
+    } else if (ts.isImportEqualsDeclaration(node)) {
+      if (!node.isTypeOnly && ts.isExternalModuleReference(node.moduleReference)) add(node.moduleReference.expression);
+    } else if (ts.isCallExpression(node)) {
+      if (
+        node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        /^(?:require|vi\.(?:importActual|importMock|mock|doMock))$/.test(node.expression.getText(source))
+      )
+        add(node.arguments[0]);
+    } else if (
+      ts.isPropertyAccessExpression(node) &&
+      /^import\.meta\.(?:glob|url|dirname|filename)$/.test(node.getText(source))
+    )
+      readable = false;
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return readable ? specifiers : null;
+}
+/** Every file under the engine source that some leg may load, or null when
+ * the graph is incomplete: a leg file is missing, the test configuration
+ * names engine source of its own, or a specifier is neither a file found here
+ * nor a declared package. */
+export function legModules(read) {
+  // A path in the Vitest config can load engine code too.
+  const paths = read('packages/engine/vitest.config.ts').matchAll(/['"`]((?:\.{1,2}\/|src\/(?!\*\*))[^'"`]*)/g);
+  for (const [, file] of paths) if (path.posix.join('packages/engine', file) !== TASK_SETUP) return null;
+  const packages = new Set(
+    ['package.json', 'packages/engine/package.json'].flatMap((manifest) => {
+      const { dependencies, devDependencies, peerDependencies } = JSON.parse(read(manifest) || '{}');
+      return Object.keys({ ...dependencies, ...devDependencies, ...peerDependencies });
+    })
+  );
+  const seen = new Set();
+  const queue = [...SOAK_LEG_FILES, ...[TASK_SETUP].filter(read)];
+  while (queue.length > 0) {
+    const file = queue.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    if (!isCode(file)) continue;
+    const text = read(file);
+    const specifiers = text ? runtimeImports(file, text) : null;
+    if (specifiers === null) return null;
+    for (const specifier of specifiers) {
+      if (!specifier.startsWith('.')) {
+        if (specifier.startsWith('node:') || packages.has(/^(?:@[^/]+\/)?[^/]+/.exec(specifier)?.[0])) continue;
+        return null;
+      }
+      const base = path.posix.join(path.posix.dirname(file), specifier);
+      const stem = base.replace(/\.[cm]?jsx?$/, '');
+      // All files the specifier could name, not the one a resolver prefers.
+      const targets = [base, stem]
+        .flatMap((name) => [name, ...MODULE_ENDINGS.flatMap((end) => [name + end, `${name}/index${end}`])])
+        .filter((name) => /\.\w+$/.test(name) && read(name));
+      if (targets.length === 0) return null;
+      queue.push(...targets);
+    }
+  }
+  return seen;
 }
 export function dependencyGraph(lockText, kind = 'full') {
   const lock = parse(lockText),
@@ -346,6 +431,13 @@ export function classify(paths, before, after) {
     if (!graphs.has(read)) graphs.set(read, {});
     return (graphs.get(read)[kind] ??= JSON.parse(dependencyGraph(read('pnpm-lock.yaml'), kind)));
   };
+  // Whether a leg loads the file before or after the change. An incomplete
+  // graph answers yes for every file.
+  let legGraphs;
+  const reachesLeg = (file) => {
+    legGraphs ??= [before, after].map(legModules);
+    return legGraphs.some((modules) => modules === null || modules.has(file));
+  };
   for (const file of paths) {
     const a = before(file),
       b = after(file);
@@ -412,9 +504,10 @@ export function classify(paths, before, after) {
       if (tools(a) !== tools(b)) smokeReasons.push(`${file}: soak execution dependencies changed`);
     } else if (/^packages\/(engine|remark-mark-highlight|rehype-katex)\//.test(file)) {
       if (
-        /\.(md|txt)$|\/LICENSE$/.test(file) ||
-        isNonLegUnitTest(file) ||
-        /\.(bench|evidence)\.[cm]?[jt]sx?$/.test(file)
+        (/\.(md|txt)$|\/LICENSE$/.test(file) ||
+          isNonLegUnitTest(file) ||
+          /\.(bench|evidence)\.[cm]?[jt]sx?$/.test(file)) &&
+        !(file.startsWith(ENGINE_SOURCE) && file.endsWith('.md') && reachesLeg(file))
       )
         continue;
       if (
@@ -426,6 +519,7 @@ export function classify(paths, before, after) {
       )
         continue;
       if (/\.[cm]?[jt]sx?$/.test(file) && a && b && executable(a) === executable(b)) continue;
+      if (file.startsWith(ENGINE_SOURCE) && isCode(file) && !reachesLeg(file)) continue;
       if (SOAK_LEG_FILES.has(file)) smokeReasons.push(`${file}: soak test entry changed`);
       if (file === 'packages/engine/vitest.config.ts' && a && b && configBehavior(a) === configBehavior(b))
         smokeReasons.push(`${file}: test execution settings changed`);
@@ -467,7 +561,8 @@ export function classify(paths, before, after) {
   return decision(reasons, smokeReasons);
 }
 export function inspect(base, head = 'HEAD', cwd = process.cwd()) {
-  const git = (args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const show = (args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const git = (args) => show(args).trim();
   const target = git(['rev-parse', '--verify', `${head}^{commit}`]);
   if (!base) {
     try {
@@ -485,7 +580,7 @@ export function inspect(base, head = 'HEAD', cwd = process.cwd()) {
   const paths = git(['diff', '--name-only', '--no-renames', base, target]).split('\n').filter(Boolean);
   const read = (ref) => (file) => {
     try {
-      return git(['show', `${ref}:${file}`]);
+      return show(['show', `${ref}:${file}`]);
     } catch {
       return '';
     }

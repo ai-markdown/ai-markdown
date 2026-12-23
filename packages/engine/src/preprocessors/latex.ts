@@ -28,6 +28,7 @@ import {
   indentedCodeRanges,
   containerFence,
   destinationRanges,
+  possibleDestination,
   needsIndentScan,
   throughLastIndent,
   type IndentCache,
@@ -3734,6 +3735,123 @@ function findRawSafeCut(active: string, segments: readonly Segment[]): number {
   return lastCut;
 }
 
+// One inline construct as the Markdown tokenizer reads it, after an escape: a
+// an autolink, a link resource, a run of dollars or backticks, or raw HTML (a tag, a comment, an instruction, a
+// declaration, CDATA). The last group is raw HTML that has not ended yet.
+const SPACE = '[ \\t\\r\\n]';
+const TAG = '<[A-Za-z][A-Za-z0-9-]*';
+const ATTRIBUTE = `${SPACE}+[A-Za-z_:][\\w.:-]*`;
+// micromark ends an unquoted value at a slash.
+const VALUE = `${SPACE}*=${SPACE}*(?:"[^"]*"|'[^']*'|[^ \\t\\r\\n"'=<>\`][^ \\t\\r\\n"'=<>\`/]*)`;
+const OPEN_TAG = `${TAG}(?:${ATTRIBUTE}(?:${VALUE})?)*`;
+const TEXT_CONSTRUCT = new RegExp(
+  [
+    '\\\\[^]',
+    '<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\\s<>]*>',
+    `\\]\\([^\\s()<>]*(?:${SPACE}+(?:"[^"]*"|'[^']*'))?${SPACE}*\\)`,
+    '(\\$+|`+)',
+    `${OPEN_TAG}${SPACE}*/?>`,
+    `</[A-Za-z][A-Za-z0-9-]*${SPACE}*>`,
+    '<!--(?:-?>|[^]*?-->)',
+    '<\\?[^]*?\\?>',
+    '<![A-Za-z][^>]*>',
+    '<!\\[CDATA\\[[^]*?\\]\\]>',
+    `(${OPEN_TAG}(?:${ATTRIBUTE}${SPACE}*=${SPACE}*(?:"[^"]*|'[^']*)?|${SPACE}*)$|<!--[^]*$|<\\?[^]*$|<![A-Za-z][^>]*$|<!\\[CDATA\\[[^]*$)`,
+  ].join('|'),
+  'g'
+);
+
+// The LaTeX transform has its own idea of what a run leaves open: it masks
+// the dollars of a paired tag (`<b>$$x</b>`, `<code>$$x</code>`) and lets any
+// `>` end a tag. The
+// tokenizer that finds link destinations does neither, so text it may still
+// read in two ways must stay out of the frozen prefix:
+// - a construct its paragraph has not closed can swallow every link after it.
+//   A closer decides it, or the blank line that ends the paragraph;
+// - a construct that closed on a later line and holds a link hides that link
+//   only while the lines are one paragraph. A description line (`: text`)
+//   right after it, or after one blank line, makes each line a term.
+// Constructs before `segments` were settled when they were frozen.
+function hasUnsettledText(segments: readonly Segment[], afterTableRow: boolean): boolean {
+  const raw = segments.map(({ text }) => text).join('');
+  // Only code blocks are settled: the transform pairs backticks its own way.
+  const isBlock = (text: string, before: string | undefined): boolean =>
+    text[0] !== '`' || (/^`{3,}[^`\r\n]*[\r\n]/.test(text) && /(?:^|[\r\n])[ \t]*$/.test(before ?? ''));
+  const source = segments
+    .map(({ kind, text }, i) =>
+      kind === 'code' && isBlock(text, segments[i - 1]?.text) ? text.replace(/[^\r\n]/g, 'x') : text
+    )
+    .join('');
+  // Paragraphs a coming description line can still reach, then the last one.
+  let paragraphs: { start: number; end: number }[] = [];
+  const otherText = /[ \t]*[^ \t\r\n:]/y;
+  let start = 0;
+  const settle = (from: number, to: number): void => {
+    const end = settledLinesEnd(source.slice(from, to), from === 0 && afterTableRow);
+    if (end === 0) return;
+    paragraphs = [];
+    start = from + end;
+  };
+  for (const { 0: blank, index } of source.matchAll(/(?:\r\n|\n|\r(?!\n))[ \t]*(?:\r\n?|\n)/g)) {
+    const next = index + blank.length;
+    settle(start, index);
+    paragraphs.push({ start, end: index });
+    otherText.lastIndex = next;
+    if (otherText.test(source)) paragraphs = [];
+    start = next;
+  }
+  settle(start, source.length);
+  return (
+    paragraphs.some(({ start, end }) => hidesLink(source.slice(start, end), raw.slice(start, end), false)) ||
+    hidesLink(source.slice(start), raw.slice(start), true)
+  );
+}
+
+// Where the last heading or table row of a block without blank lines ends. Such
+// a line is a block of its own: no construct reaches into it or out of it. Text
+// above it that could be raw HTML or display math makes it no heading at all.
+function settledLinesEnd(block: string, inTable: boolean): number {
+  let end = 0;
+  let previous = { start: 0, text: '' };
+  for (const { 0: line, index } of block.matchAll(/[^\r\n]*(?:\r\n?|\n)/g)) {
+    const text = line.trim();
+    const isRow = text.includes('|');
+    const isTable = isRow && /^[|:\- ]*-[|:\- ]*$/.test(text) && cellCount(text) === cellCount(previous.text);
+    const above = isTable && !inTable ? previous.start : index;
+    if (isTable || (inTable && isRow) || /^ {0,3}(?:#{1,6}[ \t]|(?:=+|-+)[ \t]*[\r\n])/.test(line)) {
+      if (!inTable && /<|^\W*\$\$/m.test(block.slice(end, above))) return end;
+      end = index + line.length;
+      inTable = isTable || (inTable && isRow);
+    } else inTable = false;
+    previous = { start: index, text };
+  }
+  return end;
+}
+
+const cellCount = (row: string): number => row.replace(/^\||\|$/g, '').split(/(?<!\\)\|/).length;
+
+function hidesLink(paragraph: string, raw: string, unfinished: boolean): boolean {
+  TEXT_CONSTRUCT.lastIndex = 0;
+  for (let match = TEXT_CONSTRUCT.exec(paragraph); match; match = TEXT_CONSTRUCT.exec(paragraph)) {
+    if (match[2] !== undefined) return unfinished;
+    if (match[1] !== undefined) {
+      // A lone dollar is text: only runs of two or more delimit math here.
+      if (match[1] === '$') continue;
+      const mark = match[1][0] === '$' ? '\\$' : '`';
+      const closer = new RegExp(`(?<!${mark})${mark}{${match[1].length}}(?!${mark})`, 'g');
+      closer.lastIndex = TEXT_CONSTRUCT.lastIndex;
+      if (!closer.test(paragraph)) {
+        if (unfinished) return true;
+        continue;
+      }
+      TEXT_CONSTRUCT.lastIndex = closer.lastIndex;
+    }
+    const construct = raw.slice(match.index, TEXT_CONSTRUCT.lastIndex);
+    if (/[\r\n]/.test(construct) && possibleDestination(construct)) return true;
+  }
+  return false;
+}
+
 // A code span or HTML tag closed beyond the cut can hide a display delimiter
 // in the indentation scan and turn an earlier line into code. In that case the
 // shorter slice would freeze a different reading of the same bytes.
@@ -4005,6 +4123,7 @@ export function createIncrementalLatexPreprocessor(options?: {
         if (
           candidate.quiescent &&
           !indentCache.tentativeIndent &&
+          !hasUnsettledText(prefixSegments, frozenTable.columns > 0) &&
           sameProtectedPrefix(scanned, prefixSegments) &&
           preservesListContext(prefix, candidate.out)
         )
