@@ -14,7 +14,7 @@
  */
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import fc from 'fast-check';
-import type { Element as HastElement } from 'hast';
+import type { Node } from 'unist';
 import { extendSanitizeSchema } from '../../packages/engine/src/components/extendSanitizeSchema';
 import { soakBeat } from '../../packages/engine/src/components/incrementalParse/soakHeartbeat';
 import { styledMarkup } from '../blocks/visibleMarkup';
@@ -50,7 +50,7 @@ export const drawn = new Set<Element>();
 
 /** The position a component's node carries, printed so that a stale node
  *  shows even where the text around it is the same. */
-export const positionOf = (node: Pick<HastElement, 'position'> | undefined) =>
+export const positionOf = (node: Pick<Node, 'position'> | undefined) =>
   node?.position ? `${node.position.start.offset}-${node.position.end.offset}` : '-';
 
 /** Applying this twice shows, as does applying it to another step's result. */
