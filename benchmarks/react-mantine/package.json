@@ -14,15 +14,15 @@
     "@ai-markdown/react-mantine": "workspace:*",
     "@mantine/code-highlight": "^9.9.1",
     "@mantine/core": "^9.9.1",
-    "highlight.js": "^11.11.2",
-    "katex": "0.18.2",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "highlight.js": "^11.13.0",
+    "katex": "0.18.10",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@bench/kit": "workspace:*",
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.7",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.1.0",
     "typescript": "^6.0.3",
     "vite": "^8.4.4"

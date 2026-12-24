@@ -100,8 +100,8 @@
     "@storybook/addon-vitest": "10.6.11",
     "@storybook/react-vite": "10.6.11",
     "@storybook/vue3-vite": "10.6.11",
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.7",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@types/unist": "^3.0.3",
     "@vitest/browser": "5.1.2",
     "@vitest/browser-playwright": "5.1.2",
@@ -112,7 +112,7 @@
     "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-react-hooks": "^7.0.1",
     "fast-check": "^4.11.1",
-    "katex": "0.18.2",
+    "katex": "0.18.10",
     "ondine": "0.0.3",
     "pele": "1.13.0",
     "playwright": "^1.66.0",
@@ -128,7 +128,7 @@
     "typescript-eslint": "^8.58.2",
     "vitest": "5.1.2",
     "yaml": "2.9.1",
-    "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

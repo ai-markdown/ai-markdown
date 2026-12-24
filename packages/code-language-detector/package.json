@@ -59,7 +59,7 @@
   },
   "devDependencies": {
     "@types/node": "^25.9.13",
-    "highlight.js": "^11.11.2",
+    "highlight.js": "^11.13.0",
     "shiki": "^4.6.1"
   }
 }
