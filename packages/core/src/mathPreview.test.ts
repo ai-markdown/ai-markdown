@@ -81,7 +81,10 @@ test('display is a read-only projection across containers, frozen prefixes and r
       ['1. ', '   '],
       ['- one\n- two\n- ', '  '],
       ['| A | B |\n|---|---|\n| [left](/test) | ', ''],
-      ['**解释** $a$ 与 ', '']
+      ['**解释** $a$ 与 ', ''],
+      ['**解释** $a$ 与:\n', ''],
+      ['- 解释 $a$:\n  ', '  '],
+      ['> 解释 $a$ <span>x</span>:\n> ', '> ']
     ),
     opener: fc.constantFrom('$', '$$', '\\(', '\\[', '$$\n', '\\[\n', '```math\n'),
     formula: fc.constantFrom(
@@ -97,8 +100,10 @@ test('display is a read-only projection across containers, frozen prefixes and r
   fc.assert(
     fc.property(generated, ({ container: [start, indent], opener, formula: [tex, complete], cross, plugins, mode }) => {
       const block = opener.endsWith('\n');
-      fc.pre(!(block && (start.includes('|') || start.includes('解释'))));
+      fc.pre(!(block && (start.includes('|') || start.endsWith('与 '))));
       fc.pre(!(opener.startsWith('`') && tex.includes('|')));
+      // The open formula is a display there, the closed one is not.
+      fc.pre(!(opener === '$$' && start.endsWith('\n> ')));
       const configHere = config(cross, plugins);
       const prefix = cross
         ? '[ext][EXT] [^y] [^n]\n\n[^n]: note\n\n'
@@ -128,7 +133,7 @@ test('display is a read-only projection across containers, frozen prefixes and r
       const closed = preprocessAIMDFrame(source + complete + (block ? '\n' + indent : '') + close).text;
       const expected = createPipelineSession().parse({ ...options, content: closed, incrementalParse: false });
       expect(shape(view)).toBe(shape(expected.hast));
-      expect(find(view, 'katex-html').length).toBe(start.includes('解释') ? 2 : 1);
+      expect(find(view, 'katex-html').length).toBe(start.includes('$a$') ? 2 : 1);
       expect(view.children[0]).toBe(formal.hast.children[0]);
       expect(JSON.stringify(formal)).toBe(before);
       expect(display.project(options, formal, undefined)).toBe(formal.hast);
@@ -136,6 +141,54 @@ test('display is a read-only projection across containers, frozen prefixes and r
     { seed: 121847, numRuns: 128 }
   );
 }, 15000);
+
+test.each([
+  // The formula is a display while it is open and inline once it is closed.
+  ['- 说明\n    $$x_i', '说明\nx_i', 0],
+  ['说明\\\n$$x_i', '说明', 1],
+  ['说明 ![图](/i)\\\n$$x_i', '说明', 1],
+  ['- **说明**\n  \\[\n  x_i', '说明', 1],
+  ['说明\n$$x_i', '说明', 1],
+])('a formula on the line below text is shown once: %j', (content, text, formulas) => {
+  const frame = preprocessAIMDFrame(content, { streaming: true });
+  const options = { ...config(false, false), content: frame.text, incrementalParse: false };
+  const formal = createPipelineSession().parse(options);
+  const view = createMathPreviewSession(sanitizeSchema, 'test-').project(options, formal, frame.tail, frame.tail);
+  expect(find(view, 'katex-html')).toHaveLength(formulas);
+  const shown = textContent(view).trim();
+  if (formulas === 0) expect(shown).toBe(text);
+  else expect(shown.startsWith(text) && !shown.includes('\\')).toBe(true);
+});
+
+test.each([
+  ['说明 [a](/u):\n\\[\nx + y', '说明 a:'],
+  ['说明 <span>\n\\[\nx + y', '说明'],
+  ['<span>说明\n\\[\nx + y', '说明'],
+])('a display ends the paragraph above it while it is open: %j', (content, above) => {
+  const frame = preprocessAIMDFrame(content, { streaming: true });
+  const options = { ...config(false, false), content: frame.text, incrementalParse: false };
+  const formal = createPipelineSession().parse(options);
+  const view = createMathPreviewSession(sanitizeSchema, 'test-').project(options, formal, frame.tail, frame.tail);
+  expect(textContent(view.children[0] as Element).trim()).toBe(above);
+  expect(find(view, 'katex-html')).toHaveLength(1);
+});
+
+test.each(['<a href="/h">\n\n```math\nx', '- [a](/h)\n- b $x_i', '> [a](/h)\n> \\[\n> x'])(
+  'a copied element shares no properties with the page: %j',
+  (content) => {
+    const frame = preprocessAIMDFrame(content, { streaming: true });
+    const options = { ...config(false, false), content: frame.text, incrementalParse: false };
+    const formal = createPipelineSession().parse(options);
+    const preview = createMathPreviewSession(sanitizeSchema, 'test-');
+    const page = new Map<unknown, Element>();
+    visit(formal.hast, 'element', (node) => void page.set(node.properties, node));
+    for (const ready of [undefined, frame.tail]) {
+      const view = preview.project(options, formal, frame.tail, ready);
+      if (ready) expect(view).not.toBe(formal.hast);
+      visit(view, 'element', (node) => void expect(page.get(node.properties) ?? node).toBe(node));
+    }
+  }
+);
 
 test('opening a display after blank lines keeps the settled prefix and rebuilds the formal tail', () => {
   const prefix = 'Keep $z_i$.\n\n' + 'A **stable** [link](/doc).\n\n'.repeat(24);
