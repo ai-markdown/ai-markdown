@@ -1,7 +1,7 @@
 # Markdown corpus
 
 The engine installs two dozen remark and rehype plugins, and the gate takes each
-out in turn to show that some case here depends on it. 70 cases, roughly half of them
+out in turn to show that some case here depends on it. 71 cases, roughly half of them
 negative: a rewriter is only as good as what it declines to touch, so a colon
 in a URL, a `--` in code and a `~~` in a file path are all here to stay
 unchanged.
@@ -380,6 +380,20 @@ Soak
 : The six-leg fresh-seed run that gates a release.
 
   A second paragraph inside a definition.
+
+### block-definition-list-task-marker
+
+A task marker below an empty item of a definition — it belongs to the definition, so it stays text.
+
+Release checklist
+
+: -
+  [x] stays literal, because the empty item above ended first
+
+Real tasks in a definition
+
+: - [x] checked
+  - [ ] open
 
 ### block-quotes
 

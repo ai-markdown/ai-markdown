@@ -25,6 +25,7 @@ import { visit } from 'unist-util-visit';
 import { describe, expect, test } from 'vitest';
 import { benignDocArb, hazardDocArb } from './incrementalParse/fuzzGenerators';
 import remarkSmartypants from './remarkSmartypants';
+import { remarkTaskCheckInItem } from './remarkTaskCheckInItem';
 
 // The engine's tsconfig has no Node types (it must stay runtime-agnostic),
 // so the corpus is read through a computed import against a minimal local
@@ -58,7 +59,8 @@ function parse(doc: string, breaks: boolean): Root {
     .use(remarkParse)
     .use(remarkGfm)
     .use(remarkMath, { singleDollarTextMath: false })
-    .use(remarkDefinitionList);
+    .use(remarkDefinitionList)
+    .use(remarkTaskCheckInItem);
   if (breaks) processor.use(remarkBreaks);
   return processor.runSync(processor.parse(doc)) as Root;
 }
