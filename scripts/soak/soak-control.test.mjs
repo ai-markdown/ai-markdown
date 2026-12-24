@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { spawnSync, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { LEGS, TASK_FILES, seedOverlap, taskEnvironment, expectedTests } from './soak-contract.mjs';
+import { LEGS, SUITES, TASK_FILES, seedOverlap, taskEnvironment, expectedTests } from './soak-contract.mjs';
 
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const script = (name) => resolve(root, `scripts/soak/${name}.mjs`);
@@ -24,6 +24,9 @@ const parameters = {
   fuzz4: 40000,
   fuzz5: 4000,
   fuzz6: 4000,
+  fuzz7: 4000,
+  fuzz8: 1000,
+  fuzz9: 1000,
   oracle: 5000,
   censusK: 4,
   censusStride: 1,
@@ -71,7 +74,7 @@ function fixture(dir, overrides = {}) {
         numTodoTests: 0,
         testResults: [
           {
-            name: `/fixture/src/${TASK_FILES[leg]}`,
+            name: `/fixture/${TASK_FILES[leg]}`,
             status: 'passed',
             assertionResults: names.map((path) => ({
               ancestorTitles: path.slice(0, -1),
@@ -86,7 +89,8 @@ function fixture(dir, overrides = {}) {
     }
   return { m, r };
 }
-const aggregate = (dir) => spawnSync('node', [script('soak-aggregate'), dir], { encoding: 'utf8' });
+const aggregate = (dir, ...options) =>
+  spawnSync('node', [script('soak-aggregate'), ...options, dir], { encoding: 'utf8' });
 
 test('coverage entries own their marked source and name each executed suite', (t) => {
   const dir = temp(t);
@@ -129,16 +133,34 @@ for (const missing of ['math-preview', 'state'])
     assert.match(result.stderr, new RegExp(`missing required leg: ${missing}`));
   });
 
-for (const [leg, parameter, seed] of [
+test('part of a campaign is evidence only for the legs asked of it', (t) => {
+  const dir = temp(t);
+  const { m, r } = fixture(dir);
+  m.legs = ['react', 'vue'];
+  m.mode = r.mode = 'subset';
+  r.legs = { react: r.legs.react, vue: r.legs.vue };
+  put(`${dir}/manifest.json`, m);
+  put(`${dir}/result.json`, r);
+  assert.notEqual(aggregate(dir).status, 0);
+  const part = aggregate(dir, '--legs', 'react');
+  assert.equal(part.status, 0, part.stderr);
+  assert.match(part.stdout, /not a complete campaign/);
+  assert.match(aggregate(dir, '--legs', 'react,core').stderr, /missing required leg: core/);
+});
+
+for (const [leg, parameter, seed, short = 3999] of [
   ['math-preview', 'fuzz5', '1513'],
   ['state', 'fuzz6', '1613'],
+  ['core', 'fuzz7', '1713'],
+  ['react', 'fuzz8', '1813', 999],
+  ['vue', 'fuzz9', '1913', 999],
 ])
   test(`${leg} has an independent seed band and a release floor`, (t) => {
     const dir = temp(t);
-    const { m } = fixture(dir, { [parameter]: 3999 });
+    const { m } = fixture(dir, { [parameter]: short });
     const environment = taskEnvironment(m, leg, 13);
     assert.equal(environment.FUZZ_SEED, seed);
-    assert.equal(environment.FUZZ_RUNS, '3999');
+    assert.equal(environment.FUZZ_RUNS, String(short));
     const result = aggregate(dir);
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, new RegExp(parameter));
@@ -328,7 +350,7 @@ for (const scenario of [
   {
     name: 'full run prioritizes short checks and oracle',
     legs: LEGS,
-    order: ['dir', 'scanner', 'oracle', 'state', 'latex', 'math-preview', 'fuzz', 'census'],
+    order: ['dir', 'scanner', 'oracle', 'react', 'vue', 'core', 'state', 'latex', 'math-preview', 'fuzz', 'census'],
   },
   {
     name: 'subset preserves selection with execution priority',
@@ -354,7 +376,7 @@ for (const scenario of [
     const dir = temp(t);
     const fixtureRoot = `${dir}/fixture`;
     const run = `${dir}/run`;
-    for (const path of ['scripts/soak', 'packages/engine', 'node_modules/vitest'])
+    for (const path of ['scripts/soak', ...SUITES.map((suite) => `packages/${suite}`), 'node_modules/vitest'])
       mkdirSync(`${fixtureRoot}/${path}`, { recursive: true });
     mkdirSync(run);
     for (const file of ['soak-runner', 'soak-contract', 'soak-metadata'])
@@ -579,6 +601,9 @@ process.exit(Number(process.env.SMOKE_TEST_EXIT));
           FUZZ4: '1',
           FUZZ5: '1',
           FUZZ6: '1',
+          FUZZ7: '1',
+          FUZZ8: '1',
+          FUZZ9: '1',
           ORACLE: '1',
           CENSUS_K: '4',
           CENSUS_NAME_K: '4',
@@ -605,6 +630,9 @@ process.exit(Number(process.env.SMOKE_TEST_EXIT));
         FUZZ4: '1000',
         FUZZ5: '1000',
         FUZZ6: '300',
+        FUZZ7: '100',
+        FUZZ8: '40',
+        FUZZ9: '40',
         ORACLE: '100',
         CENSUS_K: '2',
         CENSUS_NAME_K: '2',

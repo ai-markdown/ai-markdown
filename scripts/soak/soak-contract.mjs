@@ -1,19 +1,48 @@
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 
-export const LEGS = ['fuzz', 'dir', 'scanner', 'census', 'oracle', 'latex', 'math-preview', 'state'];
 export const TASK_FILES = {
-  fuzz: 'components/incrementalParse/spliceFuzz.test.ts',
-  dir: 'components/incrementalParse/boundaryDirection.test.ts',
-  scanner: 'components/collectDefLabels.fuzz.test.ts',
-  census: 'components/incrementalParse/spliceExhaustive.test.ts',
-  oracle: 'components/incrementalParse/oracleConformance.test.ts',
-  latex: 'preprocessors/latexEntryEquivalence.fuzz.test.ts',
-  'math-preview': 'preprocessors/mathPreview.fuzz.test.ts',
-  state: 'components/incrementalParse/stateSequences.fuzz.test.ts',
+  fuzz: 'packages/engine/src/components/incrementalParse/spliceFuzz.test.ts',
+  dir: 'packages/engine/src/components/incrementalParse/boundaryDirection.test.ts',
+  scanner: 'packages/engine/src/components/collectDefLabels.fuzz.test.ts',
+  census: 'packages/engine/src/components/incrementalParse/spliceExhaustive.test.ts',
+  oracle: 'packages/engine/src/components/incrementalParse/oracleConformance.test.ts',
+  latex: 'packages/engine/src/preprocessors/latexEntryEquivalence.fuzz.test.ts',
+  'math-preview': 'packages/engine/src/preprocessors/mathPreview.fuzz.test.ts',
+  state: 'packages/engine/src/components/incrementalParse/stateSequences.fuzz.test.ts',
+  core: 'packages/core/src/sessions.fuzz.test.ts',
+  react: 'packages/react/src/components/renderSessions.fuzz.test.tsx',
+  vue: 'packages/vue/src/renderSessions.fuzz.test.ts',
 };
+export const LEGS = Object.keys(TASK_FILES);
+/** The legs of one package. A change is soaked by the suites that load it. */
+export const legSuite = (leg) => TASK_FILES[leg].split('/')[1];
+export const SUITES = [...new Set(LEGS.map(legSuite))];
 
-export const OFFSETS = { fuzz: 0, dir: 100, scanner: 200, oracle: 300, latex: 400, 'math-preview': 500, state: 600 };
+const OFFSETS = {
+  fuzz: 0,
+  dir: 100,
+  scanner: 200,
+  oracle: 300,
+  latex: 400,
+  'math-preview': 500,
+  state: 600,
+  core: 700,
+  react: 800,
+  vue: 900,
+};
+/** Which parameter holds the sample count of a leg that reads FUZZ_RUNS. */
+const RUNS = {
+  fuzz: 'fuzz1',
+  dir: 'fuzz2',
+  scanner: 'fuzz3',
+  latex: 'fuzz4',
+  'math-preview': 'fuzz5',
+  state: 'fuzz6',
+  core: 'fuzz7',
+  react: 'fuzz8',
+  vue: 'fuzz9',
+};
 export const integer = (value, min = 1, max = 100) => Number.isInteger(value) && value >= min && value <= max;
 
 // Independent, reviewed inventory: never derive the expected set from the
@@ -82,13 +111,7 @@ export function taskEnvironment(m, leg, shard) {
     });
   else
     Object.assign(env, {
-      FUZZ_RUNS: String(
-        p[
-          { fuzz: 'fuzz1', dir: 'fuzz2', scanner: 'fuzz3', latex: 'fuzz4', 'math-preview': 'fuzz5', state: 'fuzz6' }[
-            leg
-          ]
-        ]
-      ),
+      FUZZ_RUNS: String(p[RUNS[leg]]),
       FUZZ_SEED: String(m.seedBase + OFFSETS[leg] + shard),
     });
   return env;
@@ -122,7 +145,7 @@ export function validateTask(dir, m, leg, shard) {
   const suite = report.testResults[0];
   if (
     typeof suite.name !== 'string' ||
-    !suite.name.replaceAll('\\', '/').endsWith(`/src/${TASK_FILES[leg]}`) ||
+    !suite.name.replaceAll('\\', '/').endsWith(`/${TASK_FILES[leg]}`) ||
     !Array.isArray(suite.assertionResults) ||
     suite.assertionResults.length !== report.numTotalTests ||
     suite.assertionResults.some((a) => a.status !== 'passed' || (a.failureMessages?.length ?? 0) > 0)
@@ -149,7 +172,7 @@ export function validateManifest(m) {
     m.schemaVersion !== 2 ||
     !integer(m.shards) ||
     !integer(m.workers) ||
-    !integer(m.seedBase, 0, 2147482948) ||
+    !integer(m.seedBase, 0, 2147482648) ||
     !['release', 'smoke'].includes(m.profile) ||
     !['fresh', 'replay'].includes(m.runKind) ||
     typeof m.failFast !== 'boolean' ||
@@ -162,12 +185,7 @@ export function validateManifest(m) {
     throw new Error('invalid manifest identity or work budget');
   const p = m.parameters;
   for (const key of [
-    'fuzz1',
-    'fuzz2',
-    'fuzz3',
-    'fuzz4',
-    'fuzz5',
-    'fuzz6',
+    ...Object.values(RUNS),
     'oracle',
     'censusK',
     'censusStride',

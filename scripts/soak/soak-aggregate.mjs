@@ -9,8 +9,10 @@ import { integer, validateTask, validateManifest } from './soak-contract.mjs';
 const argv = process.argv.slice(2);
 let profileName = 'release';
 if (argv[0] === '--profile') profileName = argv.splice(0, 2)[1];
+// Part of a release: these legs of the runs must be complete, others may be absent.
+const only = argv[0] === '--legs' ? argv.splice(0, 2)[1].split(',') : null;
 if (argv.length === 0) {
-  console.error('usage: soak-aggregate.mjs [--profile release|smoke] <run-dir>...');
+  console.error('usage: soak-aggregate.mjs [--profile release|smoke] [--legs <leg,...>] <run-dir>...');
   process.exit(2);
 }
 const root = new URL('.', import.meta.url);
@@ -115,7 +117,8 @@ for (const run of runs) {
       errors.push(`${dir}: ${leg} has ${actualLogs.length} logs; expected ${lr.expectedShards}`);
   }
 }
-for (const leg of profile.requiredLegs) if (!seen.has(leg)) errors.push(`missing required leg: ${leg}`);
+const requiredLegs = only ?? profile.requiredLegs;
+for (const leg of requiredLegs) if (!seen.has(leg)) errors.push(`missing required leg: ${leg}`);
 for (const leg of seen.keys()) if (!profile.requiredLegs.includes(leg)) errors.push(`unknown leg: ${leg}`);
 
 if (errors.length) {
@@ -129,5 +132,5 @@ console.log(`Commit: ${first.repository.commit}`);
 console.log(`Seed base: ${first.seedBase}`);
 console.log(`Profile: ${profile.name}`);
 console.log(`Runs: ${runs.length}`);
-console.log(`Legs: ${seen.size}/${profile.requiredLegs.length}`);
+console.log(`Legs: ${[...seen.keys()].join(', ')}${only ? ' (not a complete campaign)' : ''}`);
 console.log(`Shards: ${shardCount}/${shardCount} passed`);

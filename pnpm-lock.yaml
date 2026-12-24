@@ -97,6 +97,9 @@ importers:
       eslint-plugin-react-hooks:
         specifier: ^7.0.1
         version: 7.0.1(eslint@10.1.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)
+      fast-check:
+        specifier: ^4.11.1
+        version: 4.11.1
       katex:
         specifier: 0.18.2
         version: 0.18.2

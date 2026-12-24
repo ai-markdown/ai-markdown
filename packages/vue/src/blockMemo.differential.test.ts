@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, shallowRef, type PropType } from 'vue';
 import type { Element } from 'hast';
-import { visibleMarkup } from '../../../tests/blocks/updateScope';
+import { visibleMarkup } from '../../../tests/blocks/visibleMarkup';
 import { AIMarkdown, AIMarkdownDocuments, type AIMarkdownProps, type MarkdownElementContext } from './index';
 
 // A math preview appears one animation frame later. Two mounts would show it at

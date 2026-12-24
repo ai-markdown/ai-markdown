@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
-import { inspect } from './impact.mjs';
+import { inspect, releaseCampaigns } from './impact.mjs';
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const args = process.argv.slice(2);
 if (args.length && (args[0] !== '--evidence' || args.length < 2 || args.slice(1).some((arg) => arg.startsWith('--')))) {
@@ -23,23 +23,28 @@ if (!result.required) {
   const at = args.indexOf('--evidence');
   const directories = at < 0 ? [] : args.slice(at + 1).map((dir) => resolve(dir));
   if (!directories.length)
-    throw new Error('Engine soak required. Run the release profile locally, then provide --evidence <run-dir>...');
-  for (const directory of directories) {
+    throw new Error(
+      `Soak required (${result.suites.join(', ')}). Run the release profile locally, then provide --evidence <run-dir>...`
+    );
+  const runs = directories.map((directory) => {
     const manifest = JSON.parse(readFileSync(resolve(directory, 'manifest.json'), 'utf8'));
-    const tested = manifest.repository?.commit;
-    if (!tested) throw new Error('Evidence has no source commit');
-    // Tool-only follow-ups are covered by the smoke below. Engine, generator
-    // and oracle changes still invalidate the full campaign evidence.
-    const followup = inspect(tested, result.head, root);
+    const commit = manifest.repository?.commit;
+    if (!commit) throw new Error('Evidence has no source commit');
+    // Tool-only follow-ups are covered by the smoke below.
+    const followup = inspect(commit, result.head, root);
     smokeRequired ||= followup.smokeRequired;
-    if (followup.required)
-      throw new Error(`Soak evidence does not cover the candidate: ${followup.reasons.join('; ')}`);
-  }
-  execFileSync(
-    process.execPath,
-    [resolve(root, 'scripts/soak/soak-aggregate.mjs'), '--profile', 'release', ...directories],
-    { cwd: root, stdio: 'inherit' }
-  );
+    return { directory, commit, legs: manifest.legs, followup };
+  });
+  for (const { directories, legs } of releaseCampaigns(result.suites, runs))
+    execFileSync(
+      process.execPath,
+      [
+        resolve(root, 'scripts/soak/soak-aggregate.mjs'),
+        ...['--profile', 'release', '--legs', legs.join(',')],
+        ...directories,
+      ],
+      { cwd: root, stdio: 'inherit' }
+    );
   console.log('Release soak: candidate covered by validated local evidence.');
 }
 if (smokeRequired)

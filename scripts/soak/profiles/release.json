@@ -1,6 +1,18 @@
 {
   "name": "release",
-  "requiredLegs": ["fuzz", "dir", "scanner", "census", "oracle", "latex", "math-preview", "state"],
+  "requiredLegs": [
+    "fuzz",
+    "dir",
+    "scanner",
+    "census",
+    "oracle",
+    "latex",
+    "math-preview",
+    "state",
+    "core",
+    "react",
+    "vue"
+  ],
   "parameters": {
     "fuzz1": { "minimum": 12500 },
     "fuzz2": { "minimum": 30000 },
@@ -8,6 +20,9 @@
     "fuzz4": { "minimum": 40000 },
     "fuzz5": { "minimum": 4000 },
     "fuzz6": { "minimum": 4000 },
+    "fuzz7": { "minimum": 4000 },
+    "fuzz8": { "minimum": 1000 },
+    "fuzz9": { "minimum": 1000 },
     "oracle": { "minimum": 5000 },
     "censusK": { "equals": 4 },
     "censusStride": { "equals": 1 },

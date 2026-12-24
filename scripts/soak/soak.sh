@@ -1,5 +1,5 @@
 #!/bin/bash
-# Release gate: eight verification legs, fixed logical work, bounded workers.
+# Release gate: eleven verification legs, fixed logical work, bounded workers.
 # Usage: scripts/soak/soak.sh <fresh-seed-base> [label]
 # SHARDS=14 fixes the default random streams and census partition; WORKERS
 # defaults to detected cores minus two and changes concurrency only.
@@ -26,7 +26,7 @@ if [ $# -lt 1 ]; then
 fi
 SEED=$1
 LABEL=${2:-soak}
-ALL_LEGS="fuzz,dir,scanner,census,oracle,latex,math-preview,state"
+ALL_LEGS="fuzz,dir,scanner,census,oracle,latex,math-preview,state,core,react,vue"
 
 die() { echo "soak: $*" >&2; exit 2; }
 require_uint() {
@@ -36,7 +36,7 @@ require_uint() {
     die "$name must be in [$min,$max], got '$value'"
 }
 case "$LABEL" in ''|*[!A-Za-z0-9._-]*|.*) die "label must match [A-Za-z0-9][A-Za-z0-9._-]*" ;; esac
-require_uint SEED "$SEED" 0 2147482948
+require_uint SEED "$SEED" 0 2147482648
 # Probe order and clamp range are explained in the header. bash 3.2 compatible.
 # Prints the core count and returns 0, or prints nothing and returns 1. The
 # fallback of 12 is applied by the caller.
@@ -101,6 +101,12 @@ FUZZ5=${FUZZ5:-4000}
 # compared with a fresh parse. Measured with 14 shards on 32 threads: about
 # 0.18 s for the pair, so 12 minutes a shard at this size.
 FUZZ6=${FUZZ6:-4000}
+# Whole sessions of the core leg, then mounted ones of the React and Vue legs.
+# Measured with 14 and 8 shards on 32 threads: 0.13 s and 0.38 s a session, so
+# 9 minutes a shard for core and 6 for each adapter at these sizes.
+FUZZ7=${FUZZ7:-4000}
+FUZZ8=${FUZZ8:-1000}
+FUZZ9=${FUZZ9:-1000}
 ORACLE=${ORACLE:-5000}
 CENSUS_STRIDE=${CENSUS_STRIDE:-1}
 CENSUS_NAME_K=${CENSUS_NAME_K:-3}
@@ -130,9 +136,8 @@ REFERENCES=${REFERENCES:-optimistic}
 export FALLBACK_ORACLE_SAMPLE=${FALLBACK_ORACLE_SAMPLE:-20}
 # The task environment fixes shard heartbeats at 30 seconds
 # (soak-contract.mjs). Read them with soak-watch.sh <run-id>.
-# Comma-separated leg subset; default is all eight. `LEGS=census` on the
-# larger box and `LEGS=fuzz,dir,scanner,oracle,latex,math-preview,state` on the
-# other is the standard split.
+# Comma-separated leg subset; default is all of them. `LEGS=census` on the
+# larger box and the other ten on the other is the standard split.
 # Legs share nothing but the tree, and the census leg is seed-free exhaustive
 # sharding, so a split run is byte-equivalent to a single-machine one.
 LEGS=${LEGS-$ALL_LEGS}
@@ -171,6 +176,9 @@ require_uint FUZZ3 "$FUZZ3" 1
 require_uint FUZZ4 "$FUZZ4" 1
 require_uint FUZZ5 "$FUZZ5" 1
 require_uint FUZZ6 "$FUZZ6" 1
+require_uint FUZZ7 "$FUZZ7" 1
+require_uint FUZZ8 "$FUZZ8" 1
+require_uint FUZZ9 "$FUZZ9" 1
 require_uint ORACLE "$ORACLE" 1
 require_uint CENSUS_STRIDE "$CENSUS_STRIDE" 1
 require_uint CENSUS_NAME_K "$CENSUS_NAME_K" 1
@@ -179,7 +187,7 @@ require_uint FALLBACK_ORACLE_SAMPLE "$FALLBACK_ORACLE_SAMPLE" 1
 case "$REFERENCES" in l4|optimistic) ;; *) die "REFERENCES must be l4 or optimistic, got '$REFERENCES'" ;; esac
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-cd "$ROOT/packages/engine"
+cd "$ROOT"
 OUT="$ROOT/.soak-logs"
 mkdir -p "$OUT"
 RUN_KIND=${RUN_KIND:-fresh}
@@ -196,6 +204,9 @@ if [ "$PROFILE" = release ]; then
   [ "$FUZZ4" -ge 40000 ] || die "release profile requires FUZZ4>=40000"
   [ "$FUZZ5" -ge 4000 ] || die "release profile requires FUZZ5>=4000"
   [ "$FUZZ6" -ge 4000 ] || die "release profile requires FUZZ6>=4000"
+  [ "$FUZZ7" -ge 4000 ] || die "release profile requires FUZZ7>=4000"
+  [ "$FUZZ8" -ge 1000 ] || die "release profile requires FUZZ8>=1000"
+  [ "$FUZZ9" -ge 1000 ] || die "release profile requires FUZZ9>=1000"
   [ "$ORACLE" -ge 5000 ] || die "release profile requires ORACLE>=5000"
   [ "$CENSUS_STRIDE" -eq 1 ] || die "release profile requires CENSUS_STRIDE=1"
   [ "$CENSUS_NAME_K" -ge 3 ] || die "release profile requires CENSUS_NAME_K>=3"
@@ -211,8 +222,8 @@ case "$RUN_ID" in ''|*[!A-Za-z0-9._-]*|.*) die "RUN_ID must match [A-Za-z0-9][A-
 RUN_DIR="$OUT/$RUN_ID"
 STATE_DIR="$ROOT/.soak-state"
 mkdir -p "$STATE_DIR"
-PARAMETERS=$(printf '{"fuzz1":%s,"fuzz2":%s,"fuzz3":%s,"fuzz4":%s,"fuzz5":%s,"fuzz6":%s,"oracle":%s,"censusK":%s,"censusStride":%s,"censusNameK":%s,"censusNameStride":%s,"censusConfigMode":"cross","fallbackOracleSample":%s,"references":"%s"}' \
-  "$FUZZ1" "$FUZZ2" "$FUZZ3" "$FUZZ4" "$FUZZ5" "$FUZZ6" "$ORACLE" "$CENSUS_K" "$CENSUS_STRIDE" "$CENSUS_NAME_K" "$CENSUS_NAME_STRIDE" "$FALLBACK_ORACLE_SAMPLE" "$REFERENCES")
+PARAMETERS=$(printf '{"fuzz1":%s,"fuzz2":%s,"fuzz3":%s,"fuzz4":%s,"fuzz5":%s,"fuzz6":%s,"fuzz7":%s,"fuzz8":%s,"fuzz9":%s,"oracle":%s,"censusK":%s,"censusStride":%s,"censusNameK":%s,"censusNameStride":%s,"censusConfigMode":"cross","fallbackOracleSample":%s,"references":"%s"}' \
+  "$FUZZ1" "$FUZZ2" "$FUZZ3" "$FUZZ4" "$FUZZ5" "$FUZZ6" "$FUZZ7" "$FUZZ8" "$FUZZ9" "$ORACLE" "$CENSUS_K" "$CENSUS_STRIDE" "$CENSUS_NAME_K" "$CENSUS_NAME_STRIDE" "$FALLBACK_ORACLE_SAMPLE" "$REFERENCES")
 RUN_DIR=$(node "$ROOT/scripts/soak/soak-metadata.mjs" create \
   --run-dir "$RUN_DIR" --run-id "$RUN_ID" --label "$LABEL" --mode "$MODE" --run-kind "$RUN_KIND" \
   --seed "$SEED" --legs "$LEGS" --shards "$SHARDS" --cores "${CORES:-$SHARDS}" --profile "$PROFILE" \

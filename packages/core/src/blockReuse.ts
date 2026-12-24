@@ -143,6 +143,8 @@ function withoutFootnoteSection(el: HastElement): HastElement {
  * `inline` items (top-level whitespace text, sanitized comments, etc.) are
  * rendered every frame without caching — they are typically a single
  * character and would not benefit from memoization.
+ *
+ * @soak-entry block-reuse
  */
 export function reuseBlocks<T>(
   prev: BlockCache<T>,

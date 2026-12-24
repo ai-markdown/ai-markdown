@@ -200,6 +200,8 @@ interface RendererProps extends Pick<
  * Block-memo render path. Mounted when the resolved `blockMemo` is `true`.
  * Encapsulates the `useRef`-backed cache, G3 sync flush, and the three-stage
  * unified pipeline (parse → transform → buildBlocks → renderBlocksWithCache).
+ *
+ * @soak-entry react-updates
  */
 const BlockMemoizedRenderer = memo(
   ({

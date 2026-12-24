@@ -16,7 +16,9 @@ import type { useMarkdownChunk } from './useMarkdownChunk';
 type Item = RenderedBlock<BlockRecord | string>;
 
 /** The chunk's top-level blocks. Core plans them and decides which ones keep
- * their record; this only binds that to Vue's inputs. */
+ * their record; this only binds that to Vue's inputs.
+ *
+ * @soak-entry vue-updates */
 export function useMarkdownBlocks(
   chunk: ReturnType<typeof useMarkdownChunk>,
   display: Readonly<Ref<Root>>,
