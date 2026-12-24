@@ -163,6 +163,11 @@ export const SIGNATURE_DOMAIN: readonly SignatureField[] = [
     of: (cp) =>
       cp.phasePoisonedAt === Number.POSITIVE_INFINITY ? 'none' : cp.phasePoisonedAt === 0 ? 'from0' : 'fromN',
   },
+  {
+    name: 'openElementsUnknown',
+    values: ['0', '1'],
+    of: (cp) => (cp.openElementsUnknownAt === Number.POSITIVE_INFINITY ? '0' : '1'),
+  },
   { name: 'pendingTag', values: ['0', '1'], of: (cp) => (cp.pendingTag === null ? '0' : '1') },
   {
     name: 'truncatedTags',

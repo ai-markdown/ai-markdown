@@ -12,7 +12,8 @@ import {
   SENTINEL_LINK_URL,
   SENTINEL_FN_CONTENT,
 } from './remarkInjectPhantomDefs';
-import type { Root as MdastRoot } from 'mdast';
+import type { Paragraph, Root as MdastRoot } from 'mdast';
+import { collectDefLabels } from './collectDefLabels';
 
 function parseAugmented(source: string, missingFootnotes: Set<string>, missingLinks: Set<string>): MdastRoot {
   const augmented = source + buildPhantomSuffix({ missingFootnotes, missingLinks });
@@ -42,6 +43,14 @@ describe('buildPhantomSuffix', () => {
         missingLinks: new Set(),
       });
     expect(out.endsWith(`[^X]: ${SENTINEL_FN_CONTENT}\n`)).toBe(true);
+  });
+
+  test('a link label that starts like a footnote stays a link label', () => {
+    const missing = collectDefLabels('[ ^b]: /b').linkLabels;
+    expect([...missing]).toEqual(['^B']);
+    const tree = parseAugmented('see [x][^b]', new Set(), missing);
+    expect((tree.children[0] as Paragraph).children.map((node) => node.type)).toEqual(['text', 'linkReference']);
+    expect(tree.children.slice(1).map((node) => node.type)).toEqual(['definition']);
   });
 
   test('multi label batch', () => {

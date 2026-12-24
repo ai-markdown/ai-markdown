@@ -106,6 +106,7 @@ function createScanner(withDefinitions: boolean) {
   let preview: typeof doc | undefined;
   let delivered: ReturnType<typeof doc.now> | undefined;
   let position = 0;
+  let lineStart = 0;
   let columns = 0;
 
   function write(source: string, end: number, next: number) {
@@ -114,14 +115,22 @@ function createScanner(withDefinitions: boolean) {
     // the last text chunk, but never send EOF to the live document.
     const text = source.slice(position, next);
     const padding = ' '.repeat(columns % 4 || (text.startsWith('\uFEFF') ? 4 : 0));
-    const chunks = preprocess()(padding + text, undefined, true);
+    let chunks = preprocess()(padding + text, undefined, true);
     chunks.pop();
     if (padding) {
       chunks[0] = String(chunks[0]).slice(padding.length);
       if (!chunks[0]) chunks.shift();
     }
+    // A token that starts where one string ends and the next begins cannot be
+    // read back: `[^`, then `a]:` in a later write. Single codes have no such
+    // seam.
+    if (!complete || position > lineStart)
+      chunks = chunks.flatMap((chunk) =>
+        typeof chunk === 'string' ? Array.from({ length: chunk.length }, (_, i) => chunk.charCodeAt(i)) : [chunk]
+      );
     doc.write(chunks);
     position = next;
+    if (complete) lineStart = next;
     if (!complete) {
       for (const c of text) columns += c === '\t' ? 4 - (columns % 4) : c.length;
     } else {

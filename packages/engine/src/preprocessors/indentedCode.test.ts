@@ -88,6 +88,24 @@ test.each([
   }
 });
 
+test.each([
+  '1. a\n    [^bcd]: $x$\n\n        $y$',
+  '-     [^bcd]: $x$\n\n      $y$',
+  '- a\n    - [bcd]: </u v> "t"\n\n        $x$',
+  '>     $x$\n>\t| a | b |\n> | - | - |\n> | `c` | ==d== |',
+  '- a\n\n\t~~~~abc\n\t$x$\n\t~~~~\n\n      $y$',
+  '-\t$$ab\n\t$x$\n\t$$\n\n\t    $y$',
+])('a line may arrive in any two or three parts: %j', (source) => {
+  const whole = indentedCodeRanges(source, '', createIndentCache(), true);
+  for (let first = 1; first < source.length; first++)
+    for (let second = first + 1; second <= source.length; second++) {
+      const cache = createIndentCache();
+      indentedCodeRanges(source.slice(0, first), '', cache, true);
+      indentedCodeRanges(source.slice(0, second), '', cache, true);
+      expect(indentedCodeRanges(source, '', cache, true), `${first}, ${second}`).toEqual(whole);
+    }
+});
+
 test('a late partial line uses the preceding flow and resets at the next container', () => {
   const cache = createIndentCache();
   const source = '~~~js\n    $literal$\n    more\n';

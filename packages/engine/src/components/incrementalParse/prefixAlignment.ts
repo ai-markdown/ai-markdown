@@ -1,6 +1,8 @@
 /** Wrap-slot ownership and seam reconstruction. Ambiguous layouts return null. */
 import type { Root as HastRoot, RootContent as HastContent } from 'hast';
-import type { Root as MdastRoot, RootContent as MdastContent } from 'mdast';
+import type { Html, Root as MdastRoot, RootContent as MdastContent } from 'mdast';
+import rehypeRaw from 'rehype-raw';
+import { VFile } from 'vfile';
 import {
   STRAY_SYNTHESIZED_END_TAG_RE,
   isSanitizeStrippedConstruct,
@@ -576,19 +578,37 @@ function isSeparatorText(node: HastContent): boolean {
   return node.type === 'text' && node.position === undefined && node.value.trim() === '';
 }
 
+const parseRaw = rehypeRaw();
+const trailingLiterals = new WeakMap<Html, string | null>();
+/** The first text an html block leaves behind its last element, or null. The
+ *  HTML parser decides: a comment, a script or a stray end tag is no text, a
+ *  `<` in front of a space is. */
+function trailingLiteral(block: Html): string | null {
+  let found = trailingLiterals.get(block);
+  if (found === undefined) {
+    const parsed = parseRaw({ type: 'root', children: [{ type: 'raw', value: block.value }] }, new VFile()) as HastRoot;
+    const last = parsed.children.findLastIndex((node) => node.type === 'element');
+    const text = parsed.children.slice(last + 1).find((node) => node.type === 'text' && node.value.trim() !== '');
+    found = text?.type === 'text' ? text.value.trim() : null;
+    trailingLiterals.set(block, found);
+  }
+  return found;
+}
+
 /** Whether a position-less literal is the trailing raw text of the `html`
- *  mdast block that produced `el` (the element's start is that block's
- *  start, and the block's source ENDS with the literal's text). Trailing raw
+ *  mdast block that produced `el`: the element starts where that block does,
+ *  and the literal is all the block has after the element. Trailing raw
  *  literals can only follow html-block output, and only that block's own
  *  text counts — a following dropped-tag block's remnant sits in the same
- *  spot but is not in this block's source. */
+ *  spot. It may even read like the end of this block's source: `div>`, left
+ *  by `</div>div>`, after a block that ends in `</div>`. */
 export function ownsTrailingLiteral(el: HastContent, literal: { value: string }, prefixMdast: MdastContent[]): boolean {
   const start = el.position?.start?.offset;
-  if (start === undefined) return false;
+  const end = el.position?.end?.offset;
+  if (start === undefined || end === undefined) return false;
   const owner = prefixMdast.find((c) => c.type === 'html' && c.position?.start?.offset === start);
   if (!owner || owner.type !== 'html') return false;
-  const text = literal.value.trim();
-  return text !== '' && owner.value.trimEnd().endsWith(text);
+  return trailingLiteral(owner) === literal.value.trim();
 }
 
 /** Position-less NON-whitespace text at the top level — the raw reparse's

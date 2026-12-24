@@ -51,6 +51,10 @@ function lastUnclosedBracket(text: string): number {
   return open;
 }
 
+/** Whether bracket text can be a footnote's label. GFM allows no space, tab or
+ *  line ending in one, but any other white space. */
+const isFootnoteLabel = (text: string): boolean => /^\^[^ \t\r\n]+$/.test(text);
+
 function normalizeLabel(label: string): string {
   const collapsed = label.replace(/[ \t\r\n]+/g, ' ').replace(/^ | $/g, '');
   return collapsed ? normalizeIdentifier(collapsed) : '';
@@ -75,6 +79,8 @@ function isPlausibleLinkDefRest(rest: string): boolean {
   if (destEnd === -1) return false; // micromark rejects the destination → paragraph
   const after = mdTrim(t.slice(destEnd));
   if (after === '') return true;
+  // `<u>"t"` is no definition: white space must separate the title.
+  if (!isMdBlank(t[destEnd])) return false;
   const opener = after[0];
   if (opener !== '"' && opener !== "'" && opener !== '(') return false;
   const closer = opener === '(' ? ')' : opener;
@@ -195,6 +201,7 @@ export interface RefTaintView {
   prevLineWasValidDef: boolean;
   lastBlankStart: number;
   phasePoisonedAt: number;
+  openElementsUnknownAt: number;
   /** Box offsets certified by the task-list tracker since the last settle. */
   taskCertified: number[];
 }
@@ -249,14 +256,14 @@ export function collectRefLine(
   // under-blocks. Footnote defs legitimately have empty bodies.
   const def =
     defShaped !== null &&
-    (defShaped[1].startsWith('^') || isPlausibleLinkDefRest(rawText.slice(defShaped.index + defShaped[0].length)))
+    (isFootnoteLabel(defShaped[1]) || isPlausibleLinkDefRest(rawText.slice(defShaped.index + defShaped[0].length)))
       ? defShaped
       : null;
   const defLineStart = isBlockStart || !cp.prevLineWasText || cp.prevLineWasValidDef;
   const validDef = def !== null && defLineStart;
   if (validDef) {
     const label = def![1];
-    if (label.startsWith('^')) {
+    if (isFootnoteLabel(label)) {
       const key = normalizeLabel(label.slice(1));
       if (key && !cp.footnoteDefs.has(key)) cp.footnoteDefs.set(key, lnEnd);
     } else {
@@ -279,10 +286,12 @@ export function collectRefLine(
       // and `[foo]` falls back to a shortcut reference a later def can
       // retarget (adversarial review). A resource that continues on the
       // next line is unverifiable here → taint (over-block).
-      if (follow === '(' && inlineResourceEnd(scanText, followAt) !== -1) return;
+      // `[^a](/u)` stays a candidate: with a footnote `a` it is the footnote's
+      // reference and then plain text.
+      if (follow === '(' && !isFootnoteLabel(inner) && inlineResourceEnd(rawText, followAt) !== -1) return;
       let label: string;
       let footnote = false;
-      if (inner.startsWith('^')) {
+      if (isFootnoteLabel(inner)) {
         footnote = true;
         label = normalizeLabel(inner.slice(1));
       } else if (follow === '[') {
@@ -355,7 +364,7 @@ export function collectRefLine(
       }
     }
   }
-  return { validDef, validLinkDef: validDef && !def![1].startsWith('^') };
+  return { validDef, validLinkDef: validDef && !isFootnoteLabel(def![1]) };
 }
 
 /** Settle references (monotone: entries only ever leave — a def counts
@@ -376,7 +385,8 @@ export function settleRefsAndEarliestUnresolved(cp: RefTaintView): number {
     // Once block ownership is uncertain, a definition-shaped line may be
     // HTML or math content. It cannot resolve an earlier reference: that
     // would release a prefix which a later real definition can still change.
-    const settled = (defEnd: number): boolean => cp.lastBlankStart >= defEnd && defEnd < cp.phasePoisonedAt;
+    const settled = (defEnd: number): boolean =>
+      cp.lastBlankStart >= defEnd && defEnd < Math.min(cp.phasePoisonedAt, cp.openElementsUnknownAt);
     cp.unresolvedRefs = cp.unresolvedRefs.filter((ref) => {
       const table = ref.footnote ? cp.footnoteDefs : cp.defs;
       const defEnd = table.get(ref.label);

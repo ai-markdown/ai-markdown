@@ -328,6 +328,24 @@ export interface FreezeScanCheckpointInternal extends FreezeScanCheckpoint {
    *  at the usual reset points. Consumed only by the type-7 residual
    *  poison — over-claiming it only widens the poison (safe). */
   tableMaybeOpen: boolean;
+  /** An html block may have opened above and lasts until the next blank line. */
+  htmlMaybeOpen: boolean;
+  /** Whether the last line leaves a paragraph open depends on the container
+   *  around it: it is indented like code, or it looks like an underline. */
+  contentUnsure: boolean;
+  /** How many cells the last content line has if it is a table's head, or -1
+   *  in a container, where it is unknown. */
+  prevLineCells: number;
+  /** A delimiter row below a content line opened a table, so the lines below
+   *  are rows. May be too often true. Reset with `tableMaybeOpen`. */
+  tableRows: boolean;
+  /** Start of the last line if an end tag on it closed an element from an
+   *  earlier line, else -1. Read when the next line makes it a table's head. */
+  outerClosedAt: number;
+  /** Depth on `openStack` of the first element opened on a line outside a
+   *  container that is indented like code, else Infinity. If the line is code,
+   *  a closing tag on another kind of line is stray. */
+  indentedTagsFrom: number;
   /** A CONTAINER may be open: a blockquote / list-item / footnote-def
    *  marker line was seen and every line since has been container-
    *  continuable. micromark's `tagName` carries a `!self.parser.lazy`
@@ -440,6 +458,12 @@ export interface FreezeScanCheckpointInternal extends FreezeScanCheckpoint {
    *  phase-corruption backstop (the old rolling hazard poison for
    *  "ambiguous tag names" retired with exact type 7). */
   phasePoisonedAt: number;
+  /** Start of the first line after which the elements parse5 has open are
+   *  unknown: an end tag there may close an element markdown generated, or
+   *  may close nothing, or the line may open an html block. Nothing freezes
+   *  past it and no definition there counts, like past `phasePoisonedAt`, but
+   *  the fence and math phase stays good enough for the phantom suffix. */
+  openElementsUnknownAt: number;
   /** Tag names of line-truncated opens (`<div` at EOL) counted into
    *  tagBalance but not yet confirmed by a later `>` — reverted at the next
    *  blank line (a tag cannot span one). See TRUNCATED_TAG_RE. */
@@ -568,6 +592,12 @@ export function freshCheckpoint(profile: CheckpointProfile): FreezeScanCheckpoin
     prevLineWasValidDef: false,
     prevLineOpenContent: false,
     tableMaybeOpen: false,
+    prevLineCells: 0,
+    htmlMaybeOpen: false,
+    contentUnsure: false,
+    tableRows: false,
+    outerClosedAt: -1,
+    indentedTagsFrom: Infinity,
     containerMaybeOpen: false,
     codeRuns: [],
     container: null,
@@ -580,6 +610,7 @@ export function freshCheckpoint(profile: CheckpointProfile): FreezeScanCheckpoin
     defBlockMaybeOpen: false,
     fnDefResumable: false,
     phasePoisonedAt: Infinity,
+    openElementsUnknownAt: Infinity,
     pendingTruncatedTags: [],
     pendingTruncatedCloses: [],
     pendingTag: null,

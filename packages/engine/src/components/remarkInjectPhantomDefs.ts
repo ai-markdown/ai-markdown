@@ -31,7 +31,8 @@ export function buildPhantomSuffix(phantoms: PhantomLabels): string {
   }
   let suffix = '\n\n';
   for (const label of phantoms.missingLinks) {
-    suffix += `[${label}]: ${SENTINEL_LINK_URL}\n`;
+    // Without the space `[^a]:` would define a footnote.
+    suffix += `[${/^\^[^ ]+$/.test(label) ? ' ' : ''}${label}]: ${SENTINEL_LINK_URL}\n`;
   }
   for (const label of phantoms.missingFootnotes) {
     suffix += `[^${label}]: ${SENTINEL_FN_CONTENT}\n`;
