@@ -89,6 +89,38 @@
       "tests": ["packages/engine/src/components/incrementalParse/stateSequences.fuzz.test.ts"],
       "legs": ["state"],
       "antiVacuity": "suffixes that needed a closer and labels withdrawn again"
+    },
+    {
+      "id": "chunk-session",
+      "source": "packages/core/src/pipelineSession.ts",
+      "oracle": "plain engine parse of each chunk and definitions resolved from the trees",
+      "tests": ["packages/core/src/sessions.fuzz.test.ts", "packages/core/src/stateSequences.test.ts"],
+      "legs": ["core"],
+      "antiVacuity": "per session: frames that kept a parsed block, cited another chunk, lost a label or were woken by a publication"
+    },
+    {
+      "id": "block-reuse",
+      "source": "packages/core/src/blockReuse.ts",
+      "oracle": "blocks planned and drawn from an empty cache",
+      "tests": ["packages/core/src/sessions.fuzz.test.ts", "packages/core/src/blockReuse.test.ts"],
+      "legs": ["core"],
+      "antiVacuity": "share of blocks reused, share drawn again unchanged, and reuse after each kind of step"
+    },
+    {
+      "id": "react-updates",
+      "source": "packages/react/src/components/MarkdownContent.tsx",
+      "oracle": "the same props mounted afresh, with a full parse and no block cache",
+      "tests": ["packages/react/src/components/renderSessions.fuzz.test.tsx"],
+      "legs": ["react"],
+      "antiVacuity": "share of blocks left alone and drawn again unchanged, per kind of text change; shared footers and links from other chunks"
+    },
+    {
+      "id": "vue-updates",
+      "source": "packages/vue/src/useMarkdownBlocks.ts",
+      "oracle": "the same props mounted afresh, with a full parse and no block cache",
+      "tests": ["packages/vue/src/renderSessions.fuzz.test.ts"],
+      "legs": ["vue"],
+      "antiVacuity": "share of blocks left alone and drawn again unchanged, per kind of text change; shared footers and links from other chunks"
     }
   ]
 }

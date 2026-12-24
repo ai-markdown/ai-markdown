@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { visibleMarkup } from './visibleMarkup';
 
 /** Props of one mounted renderer. `key` identifies it among its siblings. */
 export interface Chunk {
@@ -148,21 +149,6 @@ const scenarios: Scenario[] = [
     after: two('x y z', later),
   },
 ];
-
-/** What the reader gets, without the differences between DOM writers: comment
- * anchors, attribute order and inline style syntax. */
-export function visibleMarkup(node: Node): string {
-  if (node.nodeType === 3) return node.textContent ?? '';
-  if (node.nodeType !== 1) return '';
-  const element = node as Element;
-  const attributes = Array.from(element.attributes)
-    .filter(({ name }) => name !== 'style')
-    .map(({ name, value }) => ` ${name}=${JSON.stringify(value)}`)
-    .sort()
-    .join('');
-  const tag = element.tagName.toLowerCase();
-  return `<${tag}${attributes}>${Array.from(element.childNodes, visibleMarkup).join('')}</${tag}>`;
-}
 
 /** How much each update renders again, and the result. Both adapters write the
  * same file: which blocks an update reaches is part of the shared contract.

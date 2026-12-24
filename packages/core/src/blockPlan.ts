@@ -414,16 +414,17 @@ export function buildBlocksWithMemo(
   // place, preserving order. Binary search at lookup time replaces the
   // previous O(N) `findLast` — without it, M hast blocks × N mdast children
   // degrades to O(N×M) on pathological streams with many splits.
-  type Range = { start: number; end: number; node: MdastContent };
+  //
+  // Link definitions stay out: they render nothing, and a setext heading right
+  // below some starts, for the parser, at the first of them.
+  type Range = { start: number; node: MdastContent };
   const mdastRanges: Range[] = [];
   for (const child of mdast.children) {
+    if (child.type === 'definition') continue;
     const off = child.position?.start.offset;
-    const endOff = child.position?.end.offset;
     if (off !== undefined) {
       mdastByOffset.set(off, child);
-    }
-    if (off !== undefined && endOff !== undefined) {
-      mdastRanges.push({ start: off, end: endOff, node: child });
+      mdastRanges.push({ start: off, node: child });
     }
   }
   if (process.env.NODE_ENV !== 'production') {
@@ -453,8 +454,10 @@ export function buildBlocksWithMemo(
     if (idx < 0) return undefined;
     const r = mdastRanges[idx];
     // Top-level mdast children have non-overlapping source ranges, so the
-    // single largest-start candidate is the unique container (if any).
-    return offset < r.end ? r.node : undefined;
+    // single largest-start candidate is the unique container (if any). An
+    // offset between two blocks is the upper one's: rehype-raw counts in the
+    // html's value, which spells a tab cut by a list item's indent as spaces.
+    return r.node;
   }
 
   const ctxParts: unknown[] = [];

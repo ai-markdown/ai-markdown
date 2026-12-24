@@ -4,7 +4,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { openSync, closeSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
-import { TASK_FILES, taskEnvironment, validateTask, validateManifest } from './soak-contract.mjs';
+import { TASK_FILES, legSuite, taskEnvironment, validateTask, validateManifest } from './soak-contract.mjs';
 
 const dir = resolve(process.argv[2]);
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -13,7 +13,19 @@ validateManifest(m);
 
 // Surface short-leg and oracle failures before the long fuzz/census campaign.
 // Execution priority does not change the manifest, logical shards or seeds.
-const EXECUTION_ORDER = ['dir', 'scanner', 'oracle', 'state', 'latex', 'math-preview', 'fuzz', 'census'];
+const EXECUTION_ORDER = [
+  'dir',
+  'scanner',
+  'oracle',
+  'react',
+  'vue',
+  'core',
+  'state',
+  'latex',
+  'math-preview',
+  'fuzz',
+  'census',
+];
 const orderedLegs = [...m.legs].sort((a, b) => EXECUTION_ORDER.indexOf(a) - EXECUTION_ORDER.indexOf(b));
 
 const active = new Set();
@@ -74,19 +86,20 @@ async function task(leg, shard) {
     }),
   });
   const started = Date.now();
+  const directory = `packages/${legSuite(leg)}`;
   const fd = openSync(`${dir}/${id}.log`, 'w');
   const child = spawn(
     process.execPath,
     [
       resolve(root, 'node_modules/vitest/vitest.mjs'),
       'run',
-      `src/${TASK_FILES[leg]}`,
+      TASK_FILES[leg].slice(directory.length + 1),
       '--maxWorkers=1',
       '--reporter=default',
       '--reporter=json',
       `--outputFile.json=${dir}/${id}.vitest.json`,
     ],
-    { cwd: resolve(root, 'packages/engine'), env, detached: process.platform !== 'win32', stdio: ['ignore', fd, fd] }
+    { cwd: resolve(root, directory), env, detached: process.platform !== 'win32', stdio: ['ignore', fd, fd] }
   );
   closeSync(fd);
   active.add(child);

@@ -169,7 +169,9 @@ export function tailCarriesRetroactive(text: string, lineEndingFollows = false):
  *  consequence needs its own guard — `scopeBarrierStraddlesHost`.
  *
  *  Per the HTML spec's "has an element in scope"; the MathML text integration
- *  points and the SVG ones are barriers too. */
+ *  points and the SVG ones are barriers too. `select` is not on parse5's
+ *  list and answers the same: inside it every end tag but its own, `option`,
+ *  `optgroup` and `template` is ignored. */
 export const SCOPE_BARRIER_NAMES = new Set([
   'applet',
   'caption',
@@ -189,7 +191,17 @@ export const SCOPE_BARRIER_NAMES = new Set([
   'foreignobject',
   'desc',
   'title',
+  'select',
 ]);
+
+/** Whether an open `name` keeps the end tag of an element around it from
+ *  closing that element. A button does so for a paragraph alone ("button
+ *  scope"): parse5 answers its `</p>` with an empty paragraph. */
+export const isBarrierTo = (name: string, endTag: string): boolean =>
+  SCOPE_BARRIER_NAMES.has(name) || (name === 'button' && endTag === 'p');
+
+/** Containers markdown generates around several blocks or lines. */
+export const GENERATED_CONTAINER_NAMES = new Set(['blockquote', 'table', 'ul', 'ol', 'dl']);
 
 /** The two foreign-namespace roots markdown can reach. */
 export const FOREIGN_ROOT_NAMES = ['svg', 'math'];
@@ -721,13 +733,33 @@ export function canBecomeDdLine(text: string, confirmed: boolean): boolean {
   return text[i + 1] === ' ' || text[i + 1] === '\t';
 }
 
+/** Text in front of a backtick that opens no code: an escape, an autolink, a
+ *  quoted attribute, or the destination or title of a link. */
+const PLAIN_TICK_RE = new RegExp(
+  [
+    String.raw`(?<!\\)(?:\\\\)*\\`,
+    String.raw`<[A-Za-z][\w+.-]*:[^\s<>]*`,
+    String.raw`<[A-Za-z][A-Za-z0-9-]*\s(?:[^"'<>]|"[^"]*"|'[^']*')*(?:"[^"]*|'[^']*)`,
+    // The destination, then an open title.
+    String.raw`\]\(\s*(?:<[^<>]*(?:>\s+TITLE)?|DEST(?:\([^\s()]*)?|DEST\s+TITLE)`
+      .replaceAll('DEST', String.raw`[^\s()<]*(?:\([^\s()]*\)[^\s()]*)*`)
+      .replaceAll('TITLE', String.raw`(?:"(?:[^"\\]|\\.)*|'(?:[^'\\]|\\.)*|\((?:[^()\\]|\\.)*)`),
+  ]
+    .map((part) => `(?:${part})$`)
+    .join('|')
+);
+
 /**
  * Same-line code-span masking (module docs). Returns the masked text, or
  * null when masking is unsafe for this line (an unpaired run here or
- * earlier in the paragraph). Masked spans are replaced by spaces of equal
- * length so every offset stays valid.
+ * earlier in the paragraph, or `plain`: a backtick that opens no code).
+ * Masked spans are replaced by spaces of equal length so every offset stays
+ * valid.
  */
-export function maskIntraLineCodeSpans(text: string, carryOpen: boolean): { masked: string | null; unpaired: boolean } {
+export function maskIntraLineCodeSpans(
+  text: string,
+  carryOpen: boolean
+): { masked: string | null; unpaired: boolean; plain?: boolean } {
   BACKTICK_RUN_RE.lastIndex = 0;
   const runs: Array<{ index: number; length: number }> = [];
   let m: RegExpExecArray | null;
@@ -757,6 +789,7 @@ export function maskIntraLineCodeSpans(text: string, carryOpen: boolean): { mask
   let out = '';
   let cursor = 0;
   for (const [from, to] of spans) {
+    if (PLAIN_TICK_RE.test(text.slice(cursor, from))) return { masked: null, unpaired: false, plain: true };
     out += text.slice(cursor, from) + ' '.repeat(to - from);
     cursor = to;
   }

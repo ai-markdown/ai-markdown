@@ -21,7 +21,7 @@
  * @module preprocessors/latex
  */
 
-import { htmlBlockNames } from 'micromark-util-html-tag-name';
+import { htmlBlockNames, htmlRawNames } from 'micromark-util-html-tag-name';
 import type { AIMarkdownEnginePlugin } from '../plugins/defs';
 import {
   createIndentCache,
@@ -3818,7 +3818,7 @@ function settledLinesEnd(block: string, inTable: boolean): number {
     const isRow = text.includes('|');
     const isTable = isRow && /^[|:\- ]*-[|:\- ]*$/.test(text) && cellCount(text) === cellCount(previous.text);
     const above = isTable && !inTable ? previous.start : index;
-    if (isTable || (inTable && isRow) || /^ {0,3}(?:#{1,6}[ \t]|(?:=+|-+)[ \t]*[\r\n])/.test(line)) {
+    if (isTable || (inTable && isRow) || /^ {0,3}(?:#{1,6}[ \t\r\n]|(?:=+|-+)[ \t]*[\r\n])/.test(line)) {
       if (!inTable && /<|^\W*\$\$/m.test(block.slice(end, above))) return end;
       end = index + line.length;
       inTable = isTable || (inTable && isRow);
@@ -3829,6 +3829,13 @@ function settledLinesEnd(block: string, inTable: boolean): number {
 }
 
 const cellCount = (row: string): number => row.replace(/^\||\|$/g, '').split(/(?<!\\)\|/).length;
+
+// A line that may end the paragraph above it: a list item, a quote, a thematic
+// break, a definition of a footnote or term, or an html block.
+const MAY_INTERRUPT = new RegExp(
+  `[\\r\\n][ \\t]*(?:[-+*>_]|\\d{1,9}[.)]|\\[\\^|:(?=\\s)|<[!?]|</?(?:${[...htmlBlockNames, ...htmlRawNames].join('|')})(?![\\w-]))`,
+  'i'
+);
 
 function hidesLink(paragraph: string, raw: string, unfinished: boolean): boolean {
   TEXT_CONSTRUCT.lastIndex = 0;
@@ -3845,6 +3852,8 @@ function hidesLink(paragraph: string, raw: string, unfinished: boolean): boolean
         continue;
       }
       TEXT_CONSTRUCT.lastIndex = closer.lastIndex;
+      // Runs on both sides of such a line are no pair: the second is still open.
+      if (unfinished && MAY_INTERRUPT.test(paragraph.slice(match.index, closer.lastIndex))) return true;
     }
     const construct = raw.slice(match.index, TEXT_CONSTRUCT.lastIndex);
     if (/[\r\n]/.test(construct) && possibleDestination(construct)) return true;

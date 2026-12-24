@@ -65,7 +65,7 @@ The build, workspace typecheck and unit steps cover the same core checks as the 
 
 Preflight requires installed Chromium, free Storybook ports, an idle checkout and access to the npm registry. It does not install dependencies, change versions, publish packages, run performance benchmarks or start a long soak. It is not a substitute for the release workflow's soak decision and approval.
 
-## Engine soak
+## Soak
 
 | Command                                            | Purpose                                                                                                             |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |

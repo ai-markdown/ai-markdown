@@ -3,8 +3,8 @@ import { URL } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { classify, dependencyGraph, forRelease, legModules } from './impact.mjs';
-import { TASK_FILES } from './soak-contract.mjs';
+import { classify, dependencyGraph, forRelease, legModules, releaseCampaigns } from './impact.mjs';
+import { LEGS, SUITES, TASK_FILES, legSuite } from './soak-contract.mjs';
 import ts from 'typescript';
 import { parse } from 'yaml';
 const assess = (file, a, b) =>
@@ -21,14 +21,17 @@ const changed = (oldFiles, newFiles) =>
     (file) => oldFiles[file] ?? '',
     (file) => newFiles[file] ?? ''
   );
-test('adapter, core, documentation, version and type-only changes do not require engine soak', () => {
-  for (const p of [
-    'packages/vue/src/render.ts',
-    'packages/core/src/contribution.ts',
-    'apps/docs/content/guides/architecture.md',
-    'packages/react/src/index.ts',
+test('documentation, version and type-only changes do not require soak, and no adapter change the engine legs', () => {
+  assert.equal(check('apps/docs/content/guides/architecture.md', 'a', 'b'), false);
+  for (const [file, suites] of [
+    ['packages/core/src/contribution.ts', ['core', 'react', 'vue']],
+    ['tests/sessions/sessions.ts', ['core', 'react', 'vue']],
+    ['packages/react/src/index.ts', ['react']],
+    ['packages/vue/src/render.ts', ['vue']],
+    ['packages/react-mantine/src/index.ts', []],
+    ['packages/styles/src/index.ts', []],
   ])
-    assert.equal(check(p, 'a', 'b'), false);
+    assert.deepEqual(assess(file, 'a', 'b').suites, suites, file);
   assert.equal(check('packages/engine/package.json', '{"version":"1"}', '{"version":"2"}'), false);
   assert.equal(
     check('packages/engine/src/index.ts', 'export type { A } from "./x";', 'export type { B } from "./x";'),
@@ -62,7 +65,7 @@ const lock = (engineVersion = '1', unrelated = '1', transitive = '1') =>
   JSON.stringify({
     importers: {
       'packages/engine': { dependencies: { a: { specifier: engineVersion, version: engineVersion } } },
-      'packages/core': { devDependencies: { unused: { version: unrelated } } },
+      'apps/docs': { devDependencies: { unused: { version: unrelated } } },
     },
     snapshots: { [`a@${engineVersion}`]: { dependencies: { child: transitive } }, [`child@${transitive}`]: {} },
     packages: {
@@ -134,8 +137,7 @@ test('unit tests outside the soak legs are CI gates; legs still require soak', (
     'packages/rehype-katex/src/index.test.ts',
   ])
     assert.equal(check(file, 'const a=1;', 'const a=2;'), false, file);
-  for (const leg of Object.values(TASK_FILES))
-    assert.equal(check(`packages/engine/src/${leg}`, 'const a=1;', 'const a=2;'), true, leg);
+  for (const leg of Object.values(TASK_FILES)) assert.equal(check(leg, 'const a=1;', 'const a=2;'), true, leg);
   for (const file of [
     'packages/engine/src/components/incrementalParse/someOther.fuzz.test.ts',
     'packages/engine/src/components/incrementalParse/testPluginCatalog.ts',
@@ -154,7 +156,7 @@ test('engine and plugin modules never import the excluded test/benchmark/evidenc
           /\.[cm]?[jt]sx?$/.test(file) &&
           (!/\.(test|spec|bench|evidence)\.[cm]?[jt]sx?$/.test(file) ||
             /\.fuzz\.(test|spec)\./.test(file) ||
-            (directory === 'engine' && Object.values(TASK_FILES).includes(file.replaceAll('\\', '/'))))
+            Object.values(TASK_FILES).includes(`packages/${directory}/src/${file.replaceAll('\\', '/')}`))
       )
       .flatMap((file) =>
         ts
@@ -171,9 +173,9 @@ test('engine and plugin modules never import the excluded test/benchmark/evidenc
 });
 
 const ENGINE = 'packages/engine/src/';
-/** A tree in which every leg file loads the given module text. */
-const legTree = (leg, files = {}) => ({
-  ...Object.fromEntries(Object.values(TASK_FILES).map((file) => [ENGINE + file, leg])),
+/** A tree in which every engine leg file is the given module text. */
+const legTree = (text, files = {}) => ({
+  ...Object.fromEntries(LEGS.map((leg) => [TASK_FILES[leg], legSuite(leg) === 'engine' ? text : 'export {};'])),
   ...Object.fromEntries(Object.entries(files).map(([file, text]) => [ENGINE + file, text])),
 });
 test('an engine source change requires a full soak exactly when a leg loads the file', () => {
@@ -246,7 +248,7 @@ test('an incomplete leg graph keeps every engine source file significant', () =>
     null,
     'engine source named by the test configuration'
   );
-  const { [ENGINE + TASK_FILES.dir]: _, ...incomplete } = legTree('export {};');
+  const { [TASK_FILES.dir]: _, ...incomplete } = legTree('export {};');
   assert.equal(
     legModules((file) => incomplete[file] ?? ''),
     null,
@@ -255,14 +257,42 @@ test('an incomplete leg graph keeps every engine source file significant', () =>
 });
 test('the leg graph of the repository resolves and separates the modules no leg loads', () => {
   const root = new URL('../../', import.meta.url);
-  const modules = legModules((file) => {
+  const read = (file) => {
     try {
       return readFileSync(new URL(file, root), 'utf8');
     } catch {
       return '';
     }
-  });
-  assert.notEqual(modules, null);
+  };
+  const suites = Object.fromEntries(SUITES.map((suite) => [suite, legModules(read, suite)]));
+  for (const suite of SUITES) assert.notEqual(suites[suite], null, suite);
+  for (const [file, ...users] of [
+    [ENGINE + 'components/documentRegistry.ts', 'core', 'react', 'vue'],
+    [ENGINE + 'components/incrementalParse/advanceIncrementalParse.ts', ...SUITES],
+    ['packages/core/src/blockReuse.ts', 'core', 'react', 'vue'],
+    ['packages/core/src/components/codeHighlight.ts', 'react', 'vue'],
+    ['packages/core/src/components/mermaid.ts', 'react', 'vue'],
+    ['packages/react/src/components/MarkdownContent.tsx', 'react'],
+    ['packages/react/src/rich/code.ts'],
+    ['packages/vue/src/useMarkdownBlocks.ts', 'vue'],
+    ['packages/vue/src/rich/code.ts'],
+    ['tests/sessions/sessions.ts', 'core', 'react', 'vue'],
+    ['tests/sessions/renderSessions.ts', 'react', 'vue'],
+  ]) {
+    assert(read(file), file);
+    assert.deepEqual(
+      SUITES.filter((suite) => suites[suite].files.has(file)),
+      users,
+      file
+    );
+  }
+  for (const [suite, dependency] of [
+    ['react', 'packages/react react'],
+    ['vue', 'packages/vue vue'],
+    ['core', 'packages/engine micromark'],
+  ])
+    assert(suites[suite].dependencies.has(dependency), dependency);
+  const modules = suites.engine.files;
   for (const file of [
     'components/incrementalParse/advanceIncrementalParse.ts',
     'components/incrementalParse/freezeLineTransition.ts',
@@ -275,6 +305,76 @@ test('the leg graph of the repository resolves and separates the modules no leg 
     assert(modules.has(ENGINE + file), file);
   for (const file of ['components/smoothStream/controller.ts', 'components/documentRegistry.ts'])
     assert(readFileSync(new URL(ENGINE + file, root)) && !modules.has(ENGINE + file), file);
+});
+
+test('an adapter suite follows package entry points to everything they load', () => {
+  const files = {
+    ...legTree('export {};'),
+    'packages/core/package.json': '{}',
+    'packages/core/src/index.ts': `export { used } from './used'; export { other as unused } from './unused';`,
+    'packages/core/src/used.ts': 'export const used = 1;',
+    'packages/core/src/unused.ts': 'export const other = 1;',
+    'packages/react/package.json': '{"dependencies":{"@ai-markdown/core":"*","dom":"1"}}',
+    'packages/vue/package.json': '{"dependencies":{"@ai-markdown/core":"*"}}',
+    [TASK_FILES.react]: `import { used } from '@ai-markdown/core'; import { View } from '../view'; import 'dom';`,
+    'packages/react/src/view.tsx':
+      'import { Card, OldCard } from "./cards"; export const View = () => <><Card /><OldCard /></>;',
+    'packages/react/src/cards.tsx': 'export const Card = () => null; export const OldCard = () => null;',
+    'packages/react/src/alone.tsx': 'export const Alone = () => null;',
+    [TASK_FILES.vue]: `import * as core from '@ai-markdown/core';`,
+  };
+  const edit = (file, text = 'export const next = 2;') => changed(files, { ...files, [file]: text });
+  assert.deepEqual(edit('packages/core/src/used.ts').suites, ['react', 'vue']);
+  // The built package runs a module's side effects whatever names are used.
+  assert.deepEqual(edit('packages/core/src/unused.ts').suites, ['react', 'vue']);
+  const view = files['packages/react/src/view.tsx'];
+  assert.deepEqual(edit('packages/react/src/view.tsx', view.replace('<Card />', '<OldCard />')).suites, ['react']);
+  assert.equal(level(edit('packages/react/src/view.tsx', view + ' // note')), 'none');
+  assert.equal(level(edit('packages/react/src/alone.tsx')), 'none');
+  // A pragma changes the compiled element calls.
+  assert.deepEqual(edit('packages/react/src/view.tsx', `/** @jsxRuntime classic */ ${view}`).suites, ['react']);
+  assert.deepEqual(edit(TASK_FILES.react).suites, ['react']);
+  assert.equal(edit(TASK_FILES.react).smokeRequired, true);
+  assert.equal(level(edit('packages/core/src/used.ts', files['packages/core/src/used.ts'] + ' // note')), 'none');
+  assert.deepEqual(edit('packages/core/tsdown.config.ts').suites, ['core', 'react', 'vue']);
+  assert.deepEqual(edit('packages/react/vitest.config.ts').suites, ['react']);
+  assert.deepEqual(edit('packages/engine/vitest.config.ts').suites, ['engine']);
+
+  const lockfile = (dom) =>
+    JSON.stringify({
+      importers: {
+        'packages/engine': {},
+        'packages/react': {
+          dependencies: { dom: { version: dom } },
+          devDependencies: { storybook: { version: dom } },
+        },
+      },
+      snapshots: { [`dom@${dom}`]: {}, [`storybook@${dom}`]: {} },
+    });
+  const upgrade = (from, to) => changed({ ...files, 'pnpm-lock.yaml': from }, { ...files, 'pnpm-lock.yaml': to });
+  assert.deepEqual(upgrade(lockfile('1'), lockfile('2')).suites, ['react']);
+  const tooling = JSON.parse(lockfile('1'));
+  tooling.importers['packages/react'].devDependencies.storybook.version = '2';
+  assert.equal(level(upgrade(lockfile('1'), JSON.stringify(tooling))), 'none');
+  const manifest = (fields) => JSON.stringify({ dependencies: { '@ai-markdown/core': '*', dom: '1' }, ...fields });
+  assert.equal(
+    level(edit('packages/react/package.json', manifest({ version: '2', devDependencies: { storybook: '2' } }))),
+    'none'
+  );
+  assert.deepEqual(edit('packages/react/package.json', manifest({ sideEffects: false })).suites, ['react']);
+  const peer = (range) => manifest({ dependencies: { '@ai-markdown/core': range, dom: '1' } });
+  assert.equal(level(edit('packages/react/package.json', peer('^2'))), 'none');
+
+  const cases = 'corpus/src/math/cases.ts';
+  const shared = { ...files, [cases]: 'export const a = 1;', [TASK_FILES.vue]: `import '../../../${cases}';` };
+  assert.deepEqual(changed(shared, { ...shared, [cases]: 'export const a = 2;' }).suites, ['engine', 'vue']);
+  const other = 'corpus/src/markdown/cases.ts';
+  const markdown = { ...files, [other]: 'export const a = 1;', [TASK_FILES.vue]: `import '../../../${other}';` };
+  assert.deepEqual(changed(markdown, { ...markdown, [other]: 'export const a = 2;' }).suites, ['vue']);
+  // Text imported raw leaves the graph open, so the file counts.
+  const text = ENGINE + 'example.txt';
+  const raw = { ...files, [text]: 'a', [TASK_FILES.fuzz]: `import '../../example.txt?raw';` };
+  assert(changed(raw, { ...raw, [text]: 'b' }).suites.includes('engine'));
 });
 
 test('verification Node upgrades require smoke', () => {
@@ -330,6 +430,33 @@ test('publication fails closed for failed checks, missing impact, rejected or ca
       }
     }
   }
+});
+
+test('release evidence counts per suite', () => {
+  const same = { suites: [], reasons: [] };
+  const reactFixed = { suites: ['react'], reasons: ['react changed'] };
+  const run = (directory, commit, legs, followup = same) => ({ directory, commit, legs, followup });
+  assert.deepEqual(releaseCampaigns(SUITES, [run('all', 'a', LEGS)]), [{ directories: ['all'], legs: [...LEGS] }]);
+  // A campaign, then a fix in React and the react leg on it.
+  const campaign = run('all', 'a', LEGS, reactFixed);
+  assert.deepEqual(releaseCampaigns(SUITES, [campaign, run('react', 'b', ['react'])]), [
+    { directories: ['all'], legs: LEGS.filter((leg) => leg !== 'react') },
+    { directories: ['react'], legs: ['react'] },
+  ]);
+  assert.throws(() => releaseCampaigns(SUITES, [campaign]), /Missing legs: react\. .*react changed/);
+  // A change to the parser leaves nothing of it.
+  const parser = { suites: SUITES, reasons: ['parser changed'] };
+  assert.throws(
+    () => releaseCampaigns(['react'], [run('all', 'a', LEGS, parser)]),
+    /Missing legs: react\. .*parser changed/
+  );
+  // A release that changes one adapter needs only its leg, split runs add up.
+  assert.equal(releaseCampaigns(['vue'], [run('vue', 'a', ['vue'])]).length, 1);
+  assert.throws(() => releaseCampaigns(SUITES, [run('vue', 'a', ['vue'])]), /Missing legs: fuzz/);
+  const rest = LEGS.filter((leg) => leg !== 'vue');
+  assert.deepEqual(releaseCampaigns(SUITES, [run('one', 'a', ['vue']), run('two', 'a', rest)]), [
+    { directories: ['one', 'two'], legs: ['vue', ...rest] },
+  ]);
 });
 
 test('Git evidence ranges allow adapter follow-ups but invalidate engine changes', async () => {
@@ -443,7 +570,7 @@ test('policy/control tests use CI, execution tools use smoke, sampling contracts
 });
 
 test('only executable leg and shared task contract changes require both smoke and full soak', () => {
-  const entries = Object.values(TASK_FILES).map((file) => 'packages/engine/src/' + file);
+  const entries = Object.values(TASK_FILES);
   for (const file of [
     ...entries,
     'scripts/soak/test-inventory.json',
@@ -460,12 +587,7 @@ test('only executable leg and shared task contract changes require both smoke an
     assert.equal(impact.required, true, file);
     assert.equal(impact.smokeRequired, false, file);
   }
-  for (const file of [
-    'packages/react/src/index.tsx',
-    'packages/vue/src/AIMarkdown.ts',
-    'packages/react-mantine/src/MantineAIMarkdown.tsx',
-  ])
-    assert.equal(level(assess(file, 'a', 'b')), 'none', file);
+  assert.equal(level(assess('packages/react-mantine/src/MantineAIMarkdown.tsx', 'a', 'b')), 'none');
 });
 
 test('CI and release verification always check the soak coverage map on their test path', () => {
@@ -737,12 +859,14 @@ test('CI and release both enforce requested smoke, and policy commands cannot si
     assert.equal(smoke.if, `steps.${stepId}.outputs.smoke_required == 'true'`);
     assert(!smoke['continue-on-error']);
     assert.equal(steps.find((step) => step.uses === 'actions/upload-artifact@v7').with['include-hidden-files'], true);
-    const build = steps.findIndex((step) => /(?:engine\.\.\.'|pnpm) build/.test(step.run ?? ''));
+    const build = steps.findIndex((step) =>
+      /pnpm (?:--filter '@ai-markdown\/react\.\.\.' --filter '@ai-markdown\/vue\.\.\.' )?build$/.test(step.run ?? '')
+    );
     assert(build >= 0 && build < steps.indexOf(smoke));
   }
 });
 test('a directive in a comment is not a comment-only change', () => {
-  const file = 'packages/engine/src/' + Object.values(TASK_FILES)[0];
+  const file = Object.values(TASK_FILES)[0];
   assert.equal(level(assess(file, 'run();', '// a note\nrun();')), 'none');
   for (const comment of ['// @vitest-environment jsdom', '// @module-tag soak', '/* @__PURE__ */'])
     assert.notEqual(level(assess(file, 'run();', comment + '\nrun();')), 'none', comment);

@@ -379,6 +379,19 @@ Soak
   A second paragraph inside a definition.`,
   },
   {
+    id: 'block-definition-list-task-marker',
+    probes: 'a task marker below an empty item of a definition — it belongs to the definition, so it stays text',
+    src: `Release checklist
+
+: -
+  [x] stays literal, because the empty item above ended first
+
+Real tasks in a definition
+
+: - [x] checked
+  - [ ] open`,
+  },
+  {
     id: 'block-quotes',
     probes: 'nested quotes, lazy continuation, and a quote containing other blocks',
     src: `> A quote.

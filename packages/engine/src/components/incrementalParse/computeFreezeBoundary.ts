@@ -266,7 +266,7 @@ export function computeFreezeBoundary(
     // Fence/math phase untrusted past a suppressed open (phasePoisonedAt
     // docs) — a boundary AT the poisoned line start is still safe: the
     // whole ambiguous region lands in the tail re-parse.
-    if (c.offset > cp.phasePoisonedAt) continue;
+    if (c.offset > cp.phasePoisonedAt || c.offset > cp.openElementsUnknownAt) continue;
     if (c.offset > earliestUnresolved) continue;
     if (!defListSettled(c)) continue;
     boundary = c.offset;

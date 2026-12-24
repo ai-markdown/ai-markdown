@@ -6,7 +6,7 @@ import path from 'node:path';
 import ts from 'typescript';
 import { parse } from 'yaml';
 import { RELEASE_TAG_PATTERN, releaseDirectories } from '../release-packages.mjs';
-import { TASK_FILES } from './soak-contract.mjs';
+import { LEGS, SUITES, TASK_FILES, legSuite } from './soak-contract.mjs';
 
 const canonical = (value) =>
   JSON.stringify(value, (_key, item) =>
@@ -77,7 +77,14 @@ const withoutTypesPackages = (map) =>
   map && Object.fromEntries(Object.entries(map).filter(([name]) => !isTypesPackage(name)));
 /** A changed unit test is gated by CI, not by the soak: the campaign runs only
  * the leg files. */
-const SOAK_LEG_FILES = new Set(Object.values(TASK_FILES).map((file) => `packages/engine/src/${file}`));
+const SOAK_LEG_FILES = new Set(Object.values(TASK_FILES));
+/** Everything a suite may load. Used only where its module graph is incomplete. */
+const SUITE_ROOTS = {
+  engine: ['packages/engine/', 'packages/remark-mark-highlight/', 'packages/rehype-katex/', 'corpus/'],
+};
+SUITE_ROOTS.core = [...SUITE_ROOTS.engine, 'packages/core/', 'packages/code-language-detector/', 'tests/'];
+for (const adapter of ['react', 'vue']) SUITE_ROOTS[adapter] = [...SUITE_ROOTS.core, `packages/${adapter}/`];
+const suitesWithin = (file) => SUITES.filter((suite) => SUITE_ROOTS[suite].some((root) => file.startsWith(root)));
 const isNonLegUnitTest = (file) =>
   /\.(test|spec)\.[cm]?[jt]sx?$/.test(file) && !/\.fuzz\.(test|spec)\./.test(file) && !SOAK_LEG_FILES.has(file);
 const manifestInputs = (text) => {
@@ -101,15 +108,21 @@ const manifestInputs = (text) => {
     )
   );
 };
-function executable(text) {
+function executable(text, file) {
   // Compare emitted JavaScript: erased types and comments cannot affect runtime,
   // except the directives Vitest and bundlers read from them.
   // Runtime re-exports remain significant because they may load different modules.
   const source = text;
   const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, removeComments: true },
+    fileName: file,
+    compilerOptions: {
+      target: ts.ScriptTarget.ESNext,
+      module: ts.ModuleKind.ESNext,
+      jsx: ts.JsxEmit.Preserve,
+      removeComments: true,
+    },
   });
-  return [outputText, ...source.matchAll(/@(?:vitest|jest|module)-.*|[@#]__\w+__/g)].join('\n');
+  return [outputText, ...source.matchAll(/@(?:vitest|jest|module)-.*|@jsx.*|[@#]__\w+__/g)].join('\n');
 }
 function typesFreeSnapshot(snap) {
   const copy = { ...snap };
@@ -122,17 +135,17 @@ function typesFreeSnapshot(snap) {
     copy.transitivePeerDependencies = copy.transitivePeerDependencies.filter((name) => !isTypesPackage(name));
   return copy;
 }
-const ENGINE_SOURCE = 'packages/engine/src/';
 const TASK_SETUP = 'scripts/soak/task-setup.mjs';
 const MODULE_ENDINGS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs', '.json'];
 const isCode = (file) => /\.[cm]?[jt]sx?$/.test(file);
 /** Specifiers a module may load at run time, or null when one cannot be read
  * off the source or names a file to read as text. Counts every import that is
  * not declared type-only. */
-function runtimeImports(file, text) {
+function runtimeSpecifiers(file, text) {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.ESNext, true);
   const specifiers = [];
-  let readable = true;
+  // The compiler adds the import this pragma names.
+  let readable = !text.includes('@jsxImportSource');
   const add = (node) => {
     if (node && ts.isStringLiteralLike(node) && !node.text.includes('?')) specifiers.push(node.text);
     else readable = false;
@@ -165,52 +178,76 @@ function runtimeImports(file, text) {
   visit(source);
   return readable ? specifiers : null;
 }
-/** Every file under the engine source that some leg may load, or null when
- * the graph is incomplete: a leg file is missing, the test configuration
- * names engine source of its own, or a specifier is neither a file found here
- * nor a declared package. */
-export function legModules(read) {
-  // A path in the Vitest config can load engine code too.
-  const paths = read('packages/engine/vitest.config.ts').matchAll(/['"`]((?:\.{1,2}\/|src\/(?!\*\*))[^'"`]*)/g);
-  for (const [, file] of paths) if (path.posix.join('packages/engine', file) !== TASK_SETUP) return null;
-  const packages = new Set(
-    ['package.json', 'packages/engine/package.json'].flatMap((manifest) => {
-      const { dependencies, devDependencies, peerDependencies } = JSON.parse(read(manifest) || '{}');
-      return Object.keys({ ...dependencies, ...devDependencies, ...peerDependencies });
-    })
-  );
-  const seen = new Set();
-  const queue = [...SOAK_LEG_FILES, ...[TASK_SETUP].filter(read)];
+/** What some leg of a suite may load: `files` of this repository, and
+ * `dependencies` as importer and package name. Null when the graph is
+ * incomplete: a leg file is missing, the test configuration names source of
+ * its own, or a specifier is neither a file found here nor a declared package.
+ *
+ * Another workspace package is entered through its source, and its entry point
+ * leads to everything it exports: the built package evaluates all of it. */
+export function legModules(read, suite = 'engine') {
+  // A path in the Vitest config can load package code too.
+  const config = `packages/${suite}/vitest.config.ts`;
+  const paths = executable(read(config), config).matchAll(/['"`]((?:\.{1,2}\/|src\/(?!\*\*))[^'"`]*)/g);
+  for (const [, file] of paths) if (path.posix.join(path.posix.dirname(config), file) !== TASK_SETUP) return null;
+  const declared = new Map();
+  const declares = (importer, name) => {
+    if (!declared.has(importer)) {
+      const manifest = JSON.parse(read(path.posix.join(importer, 'package.json')) || '{}');
+      declared.set(
+        importer,
+        new Set(
+          ['dependencies', 'devDependencies', 'peerDependencies'].flatMap((field) => Object.keys(manifest[field] ?? {}))
+        )
+      );
+    }
+    return declared.get(importer).has(name);
+  };
+  /** All files a path could name, not the one a resolver prefers. */
+  const candidates = (base) =>
+    [base, base.replace(/\.[cm]?jsx?$/, '')]
+      .flatMap((name) => [name, ...MODULE_ENDINGS.flatMap((end) => [name + end, `${name}/index${end}`])])
+      .filter((name) => /\.\w+$/.test(name) && read(name));
+  /** The source of a workspace package's entry point: the one its build names,
+   * else the file of that name. */
+  const entry = (name, exported = 'index') => {
+    const build = read(`packages/${name}/tsdown.config.ts`);
+    const named = new RegExp(`[{,\\s]['"]?${exported}(?:/index)?['"]?: ['"](src/[^'"]+)['"]`).exec(build);
+    return `packages/${name}/${named?.[1] ?? `src/${exported}`}`;
+  };
+  const files = new Set();
+  const dependencies = new Set();
+  const legs = LEGS.filter((leg) => legSuite(leg) === suite).map((leg) => TASK_FILES[leg]);
+  const queue = [...legs, ...[TASK_SETUP].filter(read)];
   while (queue.length > 0) {
     const file = queue.pop();
-    if (seen.has(file)) continue;
-    seen.add(file);
+    if (files.has(file)) continue;
+    files.add(file);
     if (!isCode(file)) continue;
-    const text = read(file);
-    const specifiers = text ? runtimeImports(file, text) : null;
+    const specifiers = read(file) ? runtimeSpecifiers(file, read(file)) : null;
     if (specifiers === null) return null;
     for (const specifier of specifiers) {
-      if (!specifier.startsWith('.')) {
-        if (specifier.startsWith('node:') || packages.has(/^(?:@[^/]+\/)?[^/]+/.exec(specifier)?.[0])) continue;
-        return null;
+      const name = /^(?:@[^/]+\/)?[^/]+/.exec(specifier)?.[0];
+      const workspace = /^@ai-markdown\/([^/]+)(?:\/(.+))?$/.exec(specifier);
+      if (specifier.startsWith('.') || (workspace && read(`packages/${workspace[1]}/package.json`))) {
+        const targets = candidates(
+          workspace ? entry(workspace[1], workspace[2]) : path.posix.join(path.posix.dirname(file), specifier)
+        );
+        if (targets.length === 0) return null;
+        queue.push(...targets);
+      } else if (!specifier.startsWith('node:')) {
+        const own = /^packages\/[^/]+/.exec(file)?.[0] ?? '.';
+        const importer = [own, `packages/${suite}`, '.'].find((from) => declares(from, name));
+        if (!importer) return null;
+        if (!isTestTool(name)) dependencies.add(`${importer} ${name}`);
       }
-      const base = path.posix.join(path.posix.dirname(file), specifier);
-      const stem = base.replace(/\.[cm]?jsx?$/, '');
-      // All files the specifier could name, not the one a resolver prefers.
-      const targets = [base, stem]
-        .flatMap((name) => [name, ...MODULE_ENDINGS.flatMap((end) => [name + end, `${name}/index${end}`])])
-        .filter((name) => /\.\w+$/.test(name) && read(name));
-      if (targets.length === 0) return null;
-      queue.push(...targets);
     }
   }
-  return seen;
+  return { files, dependencies };
 }
-export function dependencyGraph(lockText, kind = 'full') {
-  const lock = parse(lockText),
-    visited = new Set(),
-    result = {};
-  if (!lock?.importers?.['packages/engine']) throw new Error('Missing engine importer');
+/** Resolved packages reached from a lockfile's importers, collected in `result`. */
+function lockWalker(lock, result) {
+  const visited = new Set();
   function snapshot(name, version, importer) {
     if (isTypesPackage(name)) return;
     if (version.startsWith('link:')) {
@@ -243,6 +280,34 @@ export function dependencyGraph(lockText, kind = 'full') {
     );
     for (const [name, data] of Object.entries(deps)) snapshot(name, data.version, importer);
   }
+  return { snapshot, workspace };
+}
+/** The resolved packages an adapter suite loads. Without a module graph, every
+ * dependency of its package counts. */
+export function suiteDependencies(lockText, suite, modules) {
+  const lock = parse(lockText),
+    result = {},
+    { snapshot, workspace } = lockWalker(lock, result);
+  if (!modules) {
+    if (lock?.importers?.[`packages/${suite}`]) workspace(`packages/${suite}`);
+    return canonical(result);
+  }
+  for (const entry of modules.dependencies) {
+    const [importer, name] = entry.split(' ');
+    const item = lock?.importers?.[importer];
+    const { version } = item?.dependencies?.[name] ?? item?.devDependencies?.[name] ?? {};
+    // A peer is provided by whoever declares it as a development dependency.
+    if (!version) throw new Error(`Unresolved dependency ${entry}`);
+    result[entry] = withoutTypesPeers(version);
+    snapshot(name, version, importer);
+  }
+  return canonical(result);
+}
+export function dependencyGraph(lockText, kind = 'full') {
+  const lock = parse(lockText),
+    result = {};
+  if (!lock?.importers?.['packages/engine']) throw new Error('Missing engine importer');
+  const { snapshot, workspace } = lockWalker(lock, result);
   if (kind === 'full') workspace('packages/engine');
   const roots = kind === 'full' ? BUILD_ROOTS : TOOL_ROOTS;
   for (const importer of ['.', 'packages/engine', 'packages/remark-mark-highlight', 'packages/rehype-katex']) {
@@ -415,29 +480,59 @@ function configBehavior(text) {
     },
   ]);
   try {
-    return executable(ts.createPrinter().printFile(transformed.transformed[0]));
+    return executable(ts.createPrinter().printFile(transformed.transformed[0]), 'vitest.config.ts');
   } finally {
     transformed.dispose();
   }
 }
-function decision(reasons, smokeReasons = []) {
-  return { required: reasons.length > 0, smokeRequired: smokeReasons.length > 0, reasons, smokeReasons };
+function decision(reasons, smokeReasons = [], suites = SUITES) {
+  return {
+    required: reasons.length > 0,
+    smokeRequired: smokeReasons.length > 0,
+    suites: reasons.length > 0 ? SUITES.filter((suite) => [...suites].includes(suite)) : [],
+    reasons,
+    smokeReasons,
+  };
 }
 export function classify(paths, before, after) {
-  const reasons = [],
-    smokeReasons = [];
+  const smokeReasons = [];
+  const suites = new Set();
+  /** Full-soak reasons. One that names no suite concerns them all. */
+  const reasons = {
+    list: [],
+    push(reason, affected = SUITES) {
+      reasons.list.push(reason);
+      for (const suite of affected) suites.add(suite);
+    },
+  };
   const graphs = new Map();
   const graph = (read, kind) => {
     if (!graphs.has(read)) graphs.set(read, {});
     return (graphs.get(read)[kind] ??= JSON.parse(dependencyGraph(read('pnpm-lock.yaml'), kind)));
   };
-  // Whether a leg loads the file before or after the change. An incomplete
-  // graph answers yes for every file.
-  let legGraphs;
-  const reachesLeg = (file) => {
-    legGraphs ??= [before, after].map(legModules);
-    return legGraphs.some((modules) => modules === null || modules.has(file));
-  };
+  // The suites with a leg that loads the file before or after the change. An
+  // incomplete graph answers yes for everything the suite could load.
+  const modulesOf = new Map(
+    [before, after].map((read) => {
+      const known = new Map();
+      return [
+        read,
+        (suite) => {
+          if (!known.has(suite)) known.set(suite, legModules(read, suite));
+          return known.get(suite);
+        },
+      ];
+    })
+  );
+  /** Read by the engine legs without an import. */
+  const corpusInput = /^corpus\/(?:documents|src\/math)\//;
+  const suitesLoading = (file) =>
+    SUITES.filter((suite) =>
+      [before, after].some((read) => {
+        const modules = modulesOf.get(read)(suite);
+        return modules ? modules.files.has(file) : suitesWithin(file).includes(suite);
+      })
+    );
   for (const file of paths) {
     const a = before(file),
       b = after(file);
@@ -446,6 +541,14 @@ export function classify(paths, before, after) {
       try {
         if (canonical(graph(before, 'full')) !== canonical(graph(after, 'full')))
           reasons.push(`${file}: engine, generator or build dependency graph changed`);
+        const adapters = SUITES.filter((suite) => {
+          if (suite === 'engine') return false;
+          const [was, now] = [before, after].map((read) =>
+            suiteDependencies(read('pnpm-lock.yaml'), suite, modulesOf.get(read)(suite))
+          );
+          return was !== now;
+        });
+        if (adapters.length > 0) reasons.push(`${file}: dependencies of the mounted sessions changed`, adapters);
         if (canonical(graph(before, 'smoke')) !== canonical(graph(after, 'smoke')))
           smokeReasons.push(`${file}: soak execution toolchain changed`);
       } catch {
@@ -503,11 +606,12 @@ export function classify(paths, before, after) {
       };
       if (tools(a) !== tools(b)) smokeReasons.push(`${file}: soak execution dependencies changed`);
     } else if (/^packages\/(engine|remark-mark-highlight|rehype-katex)\//.test(file)) {
+      const source = /^packages\/[^/]+\/src\//.test(file);
       if (
         (/\.(md|txt)$|\/LICENSE$/.test(file) ||
           isNonLegUnitTest(file) ||
           /\.(bench|evidence)\.[cm]?[jt]sx?$/.test(file)) &&
-        !(file.startsWith(ENGINE_SOURCE) && file.endsWith('.md') && reachesLeg(file))
+        !(source && /\.(md|txt)$/.test(file) && suitesLoading(file).length > 0)
       )
         continue;
       if (
@@ -518,17 +622,57 @@ export function classify(paths, before, after) {
         file === 'packages/rehype-katex/vitest.config.ts'
       )
         continue;
-      if (/\.[cm]?[jt]sx?$/.test(file) && a && b && executable(a) === executable(b)) continue;
-      if (file.startsWith(ENGINE_SOURCE) && isCode(file) && !reachesLeg(file)) continue;
+      if (/\.[cm]?[jt]sx?$/.test(file) && a && b && executable(a, file) === executable(b, file)) continue;
+      const affected = source && isCode(file) ? suitesLoading(file) : SUITES;
+      if (affected.length === 0) continue;
       if (SOAK_LEG_FILES.has(file)) smokeReasons.push(`${file}: soak test entry changed`);
       if (file === 'packages/engine/vitest.config.ts' && a && b && configBehavior(a) === configBehavior(b))
         smokeReasons.push(`${file}: test execution settings changed`);
-      else reasons.push(`${file}: engine/plugin implementation or verification changed`);
-    } else if (/^corpus\/(?:documents|src\/math)\//.test(file)) {
-      reasons.push(`${file}: engine differential verification input changed`);
+      else
+        reasons.push(
+          `${file}: engine/plugin implementation or verification changed`,
+          file === 'packages/engine/vitest.config.ts' ? ['engine'] : affected
+        );
+    } else if (/^(?:packages|tests)\//.test(file)) {
+      const [, name, rest] = /^packages\/([^/]+)\/(.+)$/.exec(file) ?? [];
+      if (isNonLegUnitTest(file) || (/\.(md|txt)$/.test(file) && suitesLoading(file).length === 0)) continue;
+      if (rest === 'vitest.config.ts' && SUITES.includes(name)) {
+        if (a && b && executable(a, file) === executable(b, file)) continue;
+        if (a && b && configBehavior(a) === configBehavior(b))
+          smokeReasons.push(`${file}: test execution settings changed`);
+        else reasons.push(`${file}: test configuration changed`, [name]);
+        continue;
+      }
+      if (rest === 'package.json') {
+        // The lockfile shows which of its development dependencies matter, and
+        // the sources of the other packages here what a new version changes.
+        const contract = (text) => {
+          const { devDependencies: _, ...manifest } = JSON.parse(text || '{}');
+          for (const field of ['dependencies', 'peerDependencies'])
+            for (const name of Object.keys(manifest[field] ?? {}))
+              if (name.startsWith('@ai-markdown/')) manifest[field][name] = '*';
+          return manifestInputs(JSON.stringify(manifest));
+        };
+        const users = suitesWithin(file);
+        if (users.length > 0 && contract(a) !== contract(b))
+          reasons.push(`${file}: runtime or build contract changed`, users);
+        continue;
+      }
+      if (isCode(file) && a && b && executable(a, file) === executable(b, file)) continue;
+      const affected = /^(?:tsdown\.config\.ts|tsconfig\.json)$/.test(rest ?? '')
+        ? suitesWithin(file)
+        : suitesLoading(file);
+      if (affected.length === 0) continue;
+      if (SOAK_LEG_FILES.has(file)) smokeReasons.push(`${file}: soak test entry changed`);
+      reasons.push(`${file}: code or verification of the mounted sessions changed`, affected);
+    } else if (file.startsWith('corpus/') && (corpusInput.test(file) || suitesLoading(file).length > 0)) {
+      reasons.push(
+        `${file}: differential verification input changed`,
+        SUITES.filter((suite) => (suite === 'engine' && corpusInput.test(file)) || suitesLoading(file).includes(suite))
+      );
     } else if (file.startsWith('scripts/soak/')) {
       if (file.endsWith('.md') || file.endsWith('.test.mjs') || CONTROL_FILES.has(file)) continue;
-      if (/\.[cm]?js$/.test(file) && a && b && executable(a) === executable(b)) continue;
+      if (/\.[cm]?js$/.test(file) && a && b && executable(a, file) === executable(b, file)) continue;
       if (TASK_CONTRACT_FILES.has(file)) smokeReasons.push(`${file}: soak task collection or parameters changed`);
       (SMOKE_FILES.has(file) ? smokeReasons : reasons).push(
         `${file}: soak ${SMOKE_FILES.has(file) ? 'execution/evidence tooling' : 'sampling or verification contract'} changed`
@@ -547,7 +691,7 @@ export function classify(paths, before, after) {
             )
           ) {
             if (/\.(md|txt)$/.test(file) || isNonLegUnitTest(file)) continue;
-            if (/\.[cm]?[jt]sx?$/.test(file) && a && b && executable(a) === executable(b)) continue;
+            if (/\.[cm]?[jt]sx?$/.test(file) && a && b && executable(a, file) === executable(b, file)) continue;
             (kind === 'full' ? reasons : smokeReasons).push(
               `${file}: linked ${kind === 'full' ? 'engine' : 'tool'} workspace input changed`
             );
@@ -558,10 +702,33 @@ export function classify(paths, before, after) {
       }
     }
   }
-  return decision(reasons, smokeReasons);
+  return decision(reasons.list, smokeReasons, suites);
+}
+/** Groups the runs offered for a release by commit and picks the legs of each
+ * that count. An adapter fixed after the campaign needs its own leg again, not
+ * the engine's: a leg counts as long as nothing its suite loads changed since. */
+export function releaseCampaigns(suites, runs) {
+  const campaigns = new Map();
+  for (const { directory, commit, legs, followup } of runs) {
+    const campaign = campaigns.get(commit) ?? { directories: [], legs: [] };
+    campaigns.set(commit, campaign);
+    campaign.directories.push(directory);
+    campaign.legs.push(...legs.filter((leg) => !followup.suites.includes(legSuite(leg))));
+  }
+  const covered = new Set([...campaigns.values()].flatMap(({ legs }) => legs));
+  const missing = LEGS.filter((leg) => suites.includes(legSuite(leg)) && !covered.has(leg));
+  if (missing.length > 0) {
+    const changes = [...new Set(runs.flatMap(({ followup }) => followup.reasons))];
+    throw new Error(
+      `Soak evidence does not cover the candidate. Missing legs: ${missing.join(', ')}.` +
+        (changes.length > 0 ? ` Changed since the evidence: ${changes.join('; ')}` : '')
+    );
+  }
+  return [...campaigns.values()].filter(({ legs }) => legs.length > 0);
 }
 export function inspect(base, head = 'HEAD', cwd = process.cwd()) {
-  const show = (args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const show = (args) =>
+    execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: Infinity, stdio: ['ignore', 'pipe', 'pipe'] });
   const git = (args) => show(args).trim();
   const target = git(['rev-parse', '--verify', `${head}^{commit}`]);
   if (!base) {
@@ -578,12 +745,16 @@ export function inspect(base, head = 'HEAD', cwd = process.cwd()) {
   base = git(['rev-parse', '--verify', `${base}^{commit}`]);
   git(['merge-base', '--is-ancestor', base, target]);
   const paths = git(['diff', '--name-only', '--no-renames', base, target]).split('\n').filter(Boolean);
-  const read = (ref) => (file) => {
-    try {
-      return show(['show', `${ref}:${file}`]);
-    } catch {
-      return '';
-    }
+  // Resolving the imports of every suite asks for the same files again and
+  // again, and for many that do not exist.
+  const read = (ref) => {
+    const files = new Set(show(['ls-tree', '-r', '-z', '--full-tree', '--name-only', ref]).split('\0'));
+    const contents = new Map();
+    return (file) => {
+      if (!files.has(file)) return '';
+      if (!contents.has(file)) contents.set(file, show(['show', `${ref}:${file}`]));
+      return contents.get(file);
+    };
   };
   return { base, head: target, ...classify(paths, read(base), read(target)) };
 }
@@ -602,8 +773,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const impact = inspect(value('--base'), value('--head'));
   const result = process.argv.includes('--release-tag') ? forRelease(impact, value('--release-tag')) : impact;
   console.log(JSON.stringify(result, null, 2));
+  const legs = LEGS.filter((leg) => result.suites.includes(legSuite(leg)));
   const decisionLabel = result.required
-    ? 'FULL soak required before publication'
+    ? `FULL soak required before publication (${result.suites.join(', ')})`
     : result.smokeRequired
       ? 'SMOKE verification required; full soak not required'
       : 'No soak required';
@@ -611,15 +783,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     ? `${result.independentPackage} only (engine excluded). ${decisionLabel}`
     : decisionLabel;
   if (process.env.GITHUB_ACTIONS === 'true')
-    console.log(`::notice title=Engine soak impact::${label}. See the job summary for the baseline and reasons.`);
+    console.log(`::notice title=Soak impact::${label}. See the job summary for the baseline and reasons.`);
   if (process.env.GITHUB_OUTPUT)
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `required=${result.required}\nsmoke_required=${result.smokeRequired}\nhead=${result.head}\n`
+      `required=${result.required}\nsuites=${result.suites.join(',')}\nsmoke_required=${result.smokeRequired}\nhead=${result.head}\n`
     );
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `## Engine soak impact\n\nDecision: **${label}**\n\nBase: \`${result.base}\`\nCandidate: \`${result.head}\`\n\n### Full campaign reasons for the engine train\n\n${result.reasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\n### Bounded smoke reasons\n\n${result.smokeReasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\nThis report is informational, not passing evidence. CI and release verification run the bounded smoke when requested. Full campaigns remain a local release gate. The range is cumulative since the preceding train tag; release CI reassesses the final candidate.\n`
+      `## Soak impact\n\nDecision: **${label}**\n\nBase: \`${result.base}\`\nCandidate: \`${result.head}\`\n\n${legs.length ? `Legs: \`${legs.join(',')}\`\n\n` : ''}### Full campaign reasons for the release train\n\n${result.reasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\n### Bounded smoke reasons\n\n${result.smokeReasons.map((r) => `- ${r}`).join('\n') || 'None.'}\n\nThis report is informational, not passing evidence. CI and release verification run the bounded smoke when requested. Full campaigns remain a local release gate. The range is cumulative since the preceding train tag; release CI reassesses the final candidate.\n`
     );
 }

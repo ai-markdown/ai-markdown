@@ -128,20 +128,28 @@ interface PhantomLabelOptions {
  * Cost: the scan checkpoint already holds the confirmed block-level
  * definitions of `content`, keyed by micromark's normalized identifier —
  * the same rule the label sets use — so this is a set intersection, no
- * extra parse. Scope: a definition on the still-unconfirmed last line
- * registers on the next frame; definitions nested in containers
- * (`> [a]: /u`) are not registered by the scanner and are not checked.
+ * extra parse. Scope: a definition registers
+ * below the next blank line (a delimiter row right below makes it a table's head); definitions nested in containers
+ * (`> [a]: /u`) are not registered by the scanner and are not checked; and
+ * one past the point where the scanner lost track of the grammar may be code
+ * (a fence line it took for a closer), so like the freeze itself this does
+ * not count it.
  */
 function reportPhantomDefinedLocally(checkpoint: FreezeScanCheckpoint, options: AdvanceOptions): void {
   const labels = options.remarkRehypeOptions as PhantomLabelOptions | null | undefined;
   if (!labels) return;
-  const { defs, footnoteDefs } = checkpoint as FreezeScanCheckpointInternal;
+  const { defs, footnoteDefs, lastBlankStart, phasePoisonedAt, openElementsUnknownAt } =
+    checkpoint as FreezeScanCheckpointInternal;
+  const defined = (lines: ReadonlyMap<string, number>, label: string) => {
+    const end = lines.get(label);
+    return end !== undefined && end <= lastBlankStart && end < Math.min(phasePoisonedAt, openElementsUnknownAt);
+  };
   const collisions: string[] = [];
   if (labels.phantomLinkLabels) {
-    for (const label of labels.phantomLinkLabels) if (defs.has(label)) collisions.push(`[${label}]`);
+    for (const label of labels.phantomLinkLabels) if (defined(defs, label)) collisions.push(`[${label}]`);
   }
   if (labels.phantomFootnoteLabels) {
-    for (const label of labels.phantomFootnoteLabels) if (footnoteDefs.has(label)) collisions.push(`[^${label}]`);
+    for (const label of labels.phantomFootnoteLabels) if (defined(footnoteDefs, label)) collisions.push(`[^${label}]`);
   }
   if (collisions.length > 0) {
     console.error(

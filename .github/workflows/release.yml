@@ -118,7 +118,7 @@ jobs:
         run: node scripts/check-release.mjs "$RELEASE_TAG"
 
       # Only a train ships the engine. Keep the bounded smoke check for all tags.
-      - name: Assess engine soak requirement
+      - name: Assess soak requirement
         id: soak
         run: pnpm check:soak-impact --release-tag "$RELEASE_TAG"
 
@@ -149,7 +149,7 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Verify soak toolchain (bounded eight-leg smoke)
+      - name: Verify soak toolchain (bounded smoke of every leg)
         if: steps.soak.outputs.smoke_required == 'true'
         timeout-minutes: 30
         run: pnpm test:soak-smoke
@@ -220,7 +220,7 @@ jobs:
           pnpm test:vue-browser:compat
 
   soak-approval:
-    name: Confirm local engine soak passed
+    name: Confirm local soak passed
     needs: verify
     if: needs.verify.outputs.soak_required == 'true'
     runs-on: ubuntu-latest

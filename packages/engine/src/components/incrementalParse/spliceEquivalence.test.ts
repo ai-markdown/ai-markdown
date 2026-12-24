@@ -401,6 +401,19 @@ describe('splice equivalence — fuzz-found regressions', () => {
     // again. Only html-block output can own a trailing literal.
     ['review-p3-stray-end-tag-remnant-dup', 'a\n\n</t>\na\n\n>', [1], 0],
     ['review-p3-stray-end-tag-remnant-dup-defaults', 'a\n\n</t>\na\n\n>', [1], 1],
+    // The remnant reads like the end of the frozen block's own `</div>`.
+    [
+      'stray-end-tag-remnant-reads-like-the-block-end-0',
+      'p\n\n<div>\nx\n</div>\n\n</div>div>\nw\n\nq\n',
+      [29, 5, 1],
+      0,
+    ],
+    [
+      'stray-end-tag-remnant-reads-like-the-block-end-1',
+      'p\n\n<div>\nx\n</div>\n\n</div>div>\nw\n\nq\n',
+      [29, 5, 1],
+      1,
+    ],
     // Join side of the same class: the tail STARTS with the dropped-tag
     // block, so its remnant must merge with the seam separator (fuzz, after
     // the `</t>\ntext` generator shape landed).
@@ -649,6 +662,22 @@ describe('splice equivalence — adversarial fixtures', () => {
     // A3's container-nested def degrades to full parses by design, so the
     // anti-vacuity floor is the corner family's aggregate.
     expect(incremental).toBeGreaterThan(0);
+  });
+
+  test('a stripped script is not the text of a dropped end tag below it', () => {
+    const start = '<div></div><script>\nabc\n</script>\n\n</div>abc';
+    for (const config of [BASELINE, ALL_ON])
+      assertStreamEquivalence('script', [start, `${start}\nw\n\nq`, `${start}\nw\n\nq\n\nr`], config, {
+        minIncrementalFrames: 0,
+      });
+  });
+
+  test('text behind a comment after an html block keeps splicing', () => {
+    for (const lead of ['<div>\nx\n</div><!-- c -->plain', '<div>\nx\n</div></b>plain', '<div>\nx\n</div>2 < 3 > 1']) {
+      const payload = `${lead}\n\n${'paragraph\n\n'.repeat(12)}`;
+      const stats = assertStreamEquivalence(lead, chunkSnapshots(payload, 11), BASELINE);
+      expect(stats.incrementalFrames).toBeGreaterThan(stats.frames / 2);
+    }
   });
 
   test('code-span masking corners: intra-line spans splice, cross-line spans over-block', () => {
@@ -979,6 +1008,27 @@ describe('splice equivalence — adversarial fixtures', () => {
       }
       expect(incremental, payload).toBeGreaterThan(0);
     }
+  });
+
+  test('a tag in indented code opens nothing that a later end tag could close', () => {
+    for (const payload of [
+      '\t<details>\n\n<div>t</div>\nbody\n</details>\n\n> quote\n\nlast para\n',
+      'w\n\n    <details>\n\n<div>t</div>\nbody\n</details>\n\n> quote\n\nlast para\n',
+    ])
+      for (const config of [BASELINE, ALL_ON])
+        assertStreamEquivalence(payload, chunkSnapshots(payload, 1), config, { minIncrementalFrames: 0 });
+  });
+
+  test('a formula that a stray `</p>` leaves at the root belongs to the block above it', () => {
+    // It has no position; read as output of the next block it was lost.
+    for (const payload of [
+      'w </p> `x`$$x_i$$\n\nw\n\nlast para\n',
+      'w </p> [l](/u)$$x_i$$\n\nw\n\nlast para\n',
+      'w </p> `c d`\n$$x_i$$\n\n# h\n\nlast para\n',
+      'w </p>\\\n$$x_i$$\n\n# h\n\nlast para\n',
+    ])
+      for (const config of [BASELINE, ALL_ON])
+        assertStreamEquivalence(payload, chunkSnapshots(payload, 1), config, { minIncrementalFrames: 0 });
   });
 
   test('2026-08-19 review r2 P1-3: parse5 bogus comments (`<!` / `</` + non-letter) eat to the next `>`', () => {

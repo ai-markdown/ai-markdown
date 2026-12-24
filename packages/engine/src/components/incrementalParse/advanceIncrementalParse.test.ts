@@ -8,6 +8,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import isEqual from 'lodash-es/isEqual';
 
+import { collectDefLabels } from '../collectDefLabels';
 import { buildPhantomSuffix } from '../remarkInjectPhantomDefs';
 import type { ParsedMarkdown } from '../markdown';
 import { advanceIncrementalParse, type IncrementalParseState } from './advanceIncrementalParse';
@@ -391,6 +392,21 @@ describe('dev assertion — a phantom label must never be defined in the chunk i
       expect(message).toContain('[ai-markdown]');
       expect(message).toContain('X');
       expect(message).toContain('NOTE');
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  test('is silent for a definition line that is code to the parser', () => {
+    // The bare fence ends the list item's block for a line scanner and opens
+    // a new one for micromark, so the chunk does lack the label.
+    const content = '- item\n  ```js\nx = 1\n```\n\nsee [^a]\n\n[^a]: text\n\nmore\n';
+    expect(collectDefLabels(content).footnoteLabels.has('A')).toBe(false);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const options = buildCrossChunkAdvanceOptions(new Set(['A']), new Set());
+      advanceIncrementalParse(null, content, { ...options, phantomSuffix: suffixFor([], ['A']) });
+      expect(errors).not.toHaveBeenCalled();
     } finally {
       errors.mockRestore();
     }

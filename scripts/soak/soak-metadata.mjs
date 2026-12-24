@@ -1,11 +1,23 @@
 #!/usr/bin/env node
 /* global console, process */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmdirSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { hostname } from 'node:os';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
+import { fileURLToPath, URL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
-import { seedOverlap } from './soak-contract.mjs';
+import { legSuite, seedOverlap } from './soak-contract.mjs';
 
 const [command, ...args] = process.argv.slice(2);
 const get = (name) => {
@@ -20,12 +32,58 @@ const json = (path, value) => {
 };
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();
 
+/** Legs run their own package from source and the packages below it from
+ *  `dist`: a build older than anything it is made from would soak code nobody
+ *  has. The lockfile counts, since a build bundles dependencies. So does a link
+ *  into another checkout, whose build would run instead. */
+function assertBuilt(legs) {
+  const packages = fileURLToPath(new URL('../../packages', import.meta.url));
+  const manifest = (name) => JSON.parse(readFileSync(resolve(packages, name, 'package.json'), 'utf8'));
+  const below = (name) =>
+    Object.keys(manifest(name).dependencies ?? {})
+      .filter((dependency) => dependency.startsWith('@ai-markdown/'))
+      .map((dependency) => {
+        const link = resolve(packages, name, 'node_modules', dependency);
+        const own = dependency.slice('@ai-markdown/'.length);
+        if (realpathSync(link) !== realpathSync(resolve(packages, own)))
+          throw new Error(`${relative(resolve(packages, '..'), link)} leads to another checkout: run pnpm install`);
+        return own;
+      });
+  const seen = new Set();
+  const queue = legs.map(legSuite).flatMap(below);
+  while (queue.length > 0) {
+    const name = queue.pop();
+    if (seen.has(name)) continue;
+    seen.add(name);
+    queue.push(...below(name));
+    const dist = resolve(packages, name, 'dist');
+    const outputs = existsSync(dist)
+      ? readdirSync(dist, { recursive: true }).filter((file) => file.endsWith('.js'))
+      : [];
+    // The oldest: legs load the development build, users the other one.
+    const built = outputs.length > 0 ? Math.min(...outputs.map((file) => statSync(resolve(dist, file)).mtimeMs)) : 0;
+    const inputs = [
+      ...readdirSync(resolve(packages, name, 'src'), { recursive: true, withFileTypes: true })
+        .filter((item) => item.isFile() && !/\.(test|spec|bench|evidence|md)\b/.test(item.name))
+        .map((item) => resolve(item.parentPath, item.name)),
+      ...['package.json', 'tsdown.config.ts', 'tsconfig.json'].map((file) => resolve(packages, name, file)),
+      ...['pnpm-lock.yaml', 'tsconfig.base.json'].map((file) => resolve(packages, '..', file)),
+    ];
+    const newer = inputs.find((file) => (statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0) > built);
+    if (newer)
+      throw new Error(
+        `packages/${name}/dist is older than ${relative(resolve(packages, '..'), newer)}: run pnpm build first`
+      );
+  }
+}
+
 if (command === 'create') {
   const runDir = resolve(get('run-dir'));
   const commit = git('rev-parse', 'HEAD');
   const dirty = git('status', '--porcelain').length > 0;
   const seedBase = Number(get('seed'));
   const legs = get('legs').split(',');
+  assertBuilt(legs);
   const runKind = get('run-kind');
   const stateDir = resolve(get('state-dir'));
   mkdirSync(stateDir, { recursive: true });

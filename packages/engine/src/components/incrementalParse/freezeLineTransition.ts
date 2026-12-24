@@ -13,6 +13,8 @@ import {
   rawTextElement,
   RAW_TEXT_ELEMENTS,
   NO_ELEMENT_NAMES,
+  GENERATED_CONTAINER_NAMES,
+  isBarrierTo,
   SCOPE_BARRIER_NAMES,
   P5_SPECIAL_NAMES,
   takesGenericEndTagRule,
@@ -345,22 +347,79 @@ const CONTAINER_CODE_RE = new RegExp(`^[ \\t]*${CONTAINER_MARKERS}(?=[^ \\t])(?<
  *  heading, a setext underline, a break, html that ends on its own line. */
 const ENDS_PARAGRAPH_RE =
   /^(?:#{1,6}(?:[ \t]|$)|=+[ \t]*$|[*_-][*_ \t-]*$|$|<[!?][^>]*>|<(?:pre|script|style|textarea)(?![\w-])[^]*<\/(?:pre|script|style|textarea)>)/i;
+const FORMULA = '(?<!\\$)\\$\\$(?!\\$)[^$<]*\\$\\$(?!\\$)';
+/** Bracket text but for images. An unpaired `$$` or backtick in it reaches past
+ *  the bracket. */
+const LABEL_PART = `${FORMULA}|\\\\.|(?!\\$\\$)[^[\\]<\`\\\\]`;
+const TITLE = `"(?:\\\\.|[^"<\\\\])*"|'(?:\\\\.|[^'<\\\\])*'|\\((?:\\\\.|[^()<\\\\])*\\)`;
+/** A destination without angle brackets, its parentheses in pairs. Only they and
+ *  the backslash can be escaped: `my\ file` has a space. */
+const BARE_CHAR = `\\\\[()\\\\]|\\\\(?![()\\\\])|[^\\s()<>\\\\]`;
+const BARE = `(?:${BARE_CHAR}|\\((?:${BARE_CHAR}|\\((?:${BARE_CHAR})*\\))*\\))+`;
+const RESOURCE = `\\([ \\t]*(?:(?:<(?:\\\\.|[^<>\\\\])*>|${BARE})(?:[ \\t]+(?:${TITLE}))?[ \\t]*)?\\)`;
+const LABEL = `(?:!\\[(?:${LABEL_PART})*\\](?:${RESOURCE}|\\[(?:${LABEL_PART})*\\])?|${LABEL_PART})*`;
+const ATTRIBUTE_NAME = '[ \\t]+[A-Za-z_:][\\w.:-]*';
+const TAG_START = `<[A-Za-z][A-Za-z0-9-]*(?:${ATTRIBUTE_NAME}(?:[ \\t]*=[ \\t]*(?:"[^"<>]*"|'[^'<>]*'|[^ \\t\\r\\n"'=<>\`]+))?)*`;
 /** Inline constructs that end on the line and hold no tag: brackets with their
- *  resource or label, tags, math. */
+ *  resource or label, tags, math, escapes. One pass finds them all: an
+ *  escaped bracket opens nothing, a backslash in a formula escapes nothing. */
 const SETTLED_INLINE_RE = new RegExp(
   [
-    '!?\\[[^[\\]<]*\\](?:\\((?:<[^<>]*>|(?:[^\\s()"\'<>]|\\([^\\s()"\'<>]*\\))*)(?:[ \\t]+"[^"<]*")?\\)|\\[[^[\\]<]*\\]|(?![([:]))',
-    '</?[A-Za-z](?:[^<>"\']|"[^"<>]*"|\'[^\'<>]*\')*>',
-    '\\$\\$[^$<]*\\$\\$',
+    `!?\\[${LABEL}\\](?:${RESOURCE}|\\[${LABEL}\\]|(?![([:]))`,
+    // A caption in brackets may be a link itself; then the rest is text.
+    `\\[(?:${LABEL_PART}|\\[(?:${LABEL_PART})*\\])*\\]\\([^\\s()$\`<>[\\]\\\\]*\\)`,
+    `${TAG_START}[ \\t]*/?>|</[A-Za-z][A-Za-z0-9-]*[ \\t]*>|<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\\s<>]*>`,
+    FORMULA,
+    '\\\\.',
   ].join('|'),
   'g'
 );
+/** The text at its length with the settled constructs blanked. Without `math`
+ *  dollars are plain characters. */
+function withoutSettled(text: string, math: boolean, onSpan?: (span: string, at: number) => void): string {
+  let settledTo = -1;
+  return (math ? text : text.replaceAll('$', 'x')).replace(SETTLED_INLINE_RE, (span, at: number) => {
+    // Behind a `]` of its own it is the label of a link from an earlier line.
+    if (span[0] === '[' && text[at - 1] === ']' && at !== settledTo) return span;
+    settledTo = at + span.length;
+    onSpan?.(span, at);
+    return ' '.repeat(span.length);
+  });
+}
 /** Whether `text` leaves a construct open in which a closing tag is no markup:
  *  a link destination or title, a definition, an image description, math, an
  *  attribute. */
-const leavesInlineOpen = (text: string): boolean =>
-  INLINE_OPENER_RE.test(text) && INLINE_OPENER_RE.test(text.replace(SETTLED_INLINE_RE, ''));
-const INLINE_OPENER_RE = /\]\(|\]:|!\[|\$\$|<[A-Za-z]/;
+const leavesInlineOpen = (text: string, math: boolean): boolean =>
+  INLINE_OPENER_RE.test(text) && INLINE_OPENER_RE.test(withoutSettled(text, math));
+/** A tag counts if it goes on below, or if a quoted value holds a tag. */
+const INLINE_OPENERS = `\\]\\(|\\]\\[|\\]:|!\\[|\\[\\^|\\$\\$|${TAG_START}(?:[ \\t]*/?$|${ATTRIBUTE_NAME}[ \\t]*=[ \\t]*(?:["']|$))`;
+const INLINE_OPENER_RE = new RegExp(INLINE_OPENERS);
+const HIDING_OPENER_RE = new RegExp(`\`|${INLINE_OPENERS}`, 'g');
+
+/** Where an inline construct that may hide a tag starts on a line, in order:
+ *  `<b>$$x</b>`, with the closing `$$` further down. */
+function hidingOffsets(text: string, math: boolean): number[] {
+  const offsets: number[] = [];
+  const rest = withoutSettled(text, math, (span, at) => {
+    // A destination may read like a tag: `[x](</b> "t")`.
+    if (!/^[<\\]/.test(span) && span.includes('<')) offsets.push(at);
+  });
+  for (const { index } of rest.matchAll(HIDING_OPENER_RE)) offsets.push(index);
+  return offsets.sort((a, b) => a - b);
+}
+
+/** How many cells a table's head has, as its tokenizer counts: a lone pipe none. */
+function cellCount(row: string): number {
+  const text = row.replace(/\\[\\|]/g, 'x').replace(/^[ \t]+|[ \t\r\n]+$/g, '');
+  return text === '|' ? 0 : text.replace(/^\|/, '').replace(/\|$/, '').split('|').length;
+}
+
+/** A table's delimiter row, in any quote. One column may go without a pipe. */
+const DELIMITER_ROW_RE = /^[ \t>]*(?=[^ \t>])(?=.*[|:])\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
+
+/** A line that leaves a block open which an html block above it would swallow. */
+const BLOCK_OPENER_RE =
+  /^[ \t>]*(?:`{3}|~{3}|\$\$|<!--(?![^]*-->)|<(?!!--)[!?](?![^]*>)|<(pre|script|style|textarea)(?![\w-])(?![^]*<\/\1>))/i;
 
 /** The run that opens a fence or `$$` block on a line of any depth, or null. */
 function deepVerbatimRun(cp: FreezeScanCheckpointInternal, lineText: string): string | null {
@@ -564,11 +623,45 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
    *  blocker-6 arm below — see the `idx === -1` branch for the rule. */
   let discardedEndTag = false;
   const depthAtLineStart = cp.openStack.length;
+  const headClosedAt = cp.outerClosedAt;
+  cp.outerClosedAt = -1;
+  const belowUnsure = cp.contentUnsure;
+  cp.contentUnsure = false;
+  // An html block takes such a line as it is, a paragraph ends there.
+  if (ln.blank) cp.htmlMaybeOpen = false;
+  else if (cp.htmlMaybeOpen && BLOCK_OPENER_RE.test(ln.text))
+    cp.phasePoisonedAt = Math.min(cp.phasePoisonedAt, ln.start);
   let protectedAtLineStart = 0;
+  /** The same for end tags that inline content or a table cell may hold
+   *  back. The blocks do not depend on these. */
+  let sealedAtLineStart = 0;
+  /** The line where micromark parses inline content, null elsewhere. */
+  const math = cp.mathFlow !== false;
+  let inlineSource: string | null = null;
+  let tagMayBeCode = false;
+  let hiding: number[] | null = null;
+  /** Where the elements opened on this line start, from the depth `openedFrom` on. */
+  const openedAt: number[] = [];
+  let openedFrom = depthAtLineStart;
+  /** Whether an inline construct that starts after the open element `idx`,
+   *  which this line opened, may hide its closing tag at `at`. */
+  const mayBeHidden = (idx: number, at: number): boolean => {
+    if (inlineSource === null || idx < openedFrom) return false;
+    if (tagMayBeCode) return true;
+    hiding ??= hidingOffsets(inlineSource, math);
+    const from = openedAt[idx - openedFrom];
+    let low = 0;
+    for (let high = hiding.length; low < high;) {
+      const middle = (low + high) >> 1;
+      if (hiding[middle] < from) low = middle + 1;
+      else high = middle;
+    }
+    return hiding[low] < at;
+  };
   /** `revert`: the blank-line undo of a phantom truncated open — the
    *  scanner's own bookkeeping, not a text-grammar close, so it may pop
    *  below an undeclared `$$` region's stack floor. */
-  const applyTag = (tag: string, closing: boolean, revert = false): void => {
+  const applyTag = (tag: string, closing: boolean, at: number, revert = false): void => {
     // Inside a raw-text element only its own end tag is markup.
     if (inRawTextTok(cp.p5Tok)) {
       // "Script data double escaped" (F6, retired poison → exact ladder):
@@ -665,12 +758,16 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
           idx = i;
           break;
         }
-        if (SCOPE_BARRIER_NAMES.has(cp.openStack[i]) || (generic && P5_SPECIAL_NAMES.has(cp.openStack[i]))) break;
+        if (isBarrierTo(cp.openStack[i], tag) || (generic && P5_SPECIAL_NAMES.has(cp.openStack[i]))) break;
       }
       // The tag may be code here. Keep the element, and trust nothing after
       // this line: a later closing tag is stray if this one was markup.
       if (idx !== -1 && !revert && idx < protectedAtLineStart) {
         cp.phasePoisonedAt = Math.min(cp.phasePoisonedAt, ln.start);
+        idx = -1;
+      }
+      if (idx !== -1 && !revert && (idx < sealedAtLineStart || mayBeHidden(idx, at))) {
+        cp.openElementsUnknownAt = Math.min(cp.openElementsUnknownAt, ln.start);
         idx = -1;
       }
       // Inside an undeclared `$$` region a closing tag matching an element
@@ -704,6 +801,12 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
         // onto elements that already exist, which is an erasure this seam
         // does not model.
         discardedEndTag = true;
+        // Unless it closes an element markdown generated around it: a
+        // `</table>` in a pipe table's last cell. The generated end tag is
+        // then the discarded one, wherever the construct ends, and the line
+        // endings around it merge with those of the blocks below.
+        if (GENERATED_CONTAINER_NAMES.has(tag) && !(cp.mdBlock.kind === 'html' && cp.mdBlock.indent === 0))
+          cp.openElementsUnknownAt = Math.min(cp.openElementsUnknownAt, ln.start);
         return;
       }
       // A closing tag inside a blockquote or list item that closes an element
@@ -732,7 +835,14 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
       // modelled directly in `formPointerMaybeSet`, so implied-end-tag
       // modelling can land here without carrying a form guard in with it.
       // `formElementLatent.test.ts` pins both halves.
+      if (idx < openedFrom) cp.outerClosedAt = ln.start;
+      if (idx >= cp.indentedTagsFrom && (ln.indent < 4 || cp.mdBlock.kind === 'html'))
+        cp.openElementsUnknownAt = Math.min(cp.openElementsUnknownAt, ln.start);
       cp.openStack.splice(idx, 1);
+      if (idx < cp.indentedTagsFrom) cp.indentedTagsFrom -= 1;
+      else if (cp.openStack.length <= cp.indentedTagsFrom) cp.indentedTagsFrom = Infinity;
+      if (idx < openedFrom) openedFrom -= 1;
+      else openedAt.splice(idx - openedFrom, 1);
       // parse5 clears the pointer on `</form>`; a form popped by SOMETHING
       // ELSE'S end tag never reaches this line with `tag === 'form'`, which
       // is exactly the implicit close that leaves the pointer set.
@@ -763,8 +873,11 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
         !(cp.mdBlock.kind === 'html' && cp.mdBlock.indent === 0) &&
         /[\]*_~]/.test(ln.text)
       )
-        cp.phasePoisonedAt = Math.min(cp.phasePoisonedAt, ln.start);
+        cp.openElementsUnknownAt = Math.min(cp.openElementsUnknownAt, ln.start);
+      if (ln.indent >= 4 && cp.container === null && cp.mdBlock.kind !== 'html')
+        cp.indentedTagsFrom = Math.min(cp.indentedTagsFrom, cp.openStack.length);
       cp.openStack.push(tag);
+      openedAt.push(at);
       cp.tagBalance.set(tag, (cp.tagBalance.get(tag) ?? 0) + 1);
       cp.openTotal += 1;
     }
@@ -854,6 +967,7 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
     cp.prevLineWasValidDef = false;
     cp.prevLineOpenContent = false;
     cp.tableMaybeOpen = false;
+    cp.tableRows = false;
     cp.containerMaybeOpen = false;
     return;
   }
@@ -894,6 +1008,7 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
       cp.prevLineWasValidDef = false;
       cp.prevLineOpenContent = false;
       cp.tableMaybeOpen = false;
+      cp.tableRows = false;
       cp.containerMaybeOpen = false;
       return;
     }
@@ -916,6 +1031,7 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
     cp.prevLineWasValidDef = false;
     cp.prevLineOpenContent = false;
     cp.tableMaybeOpen = false;
+    cp.tableRows = false;
     cp.containerMaybeOpen = false;
     return;
   }
@@ -976,6 +1092,7 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
         cp.prevLineWasValidDef = false;
         cp.prevLineOpenContent = false;
         cp.tableMaybeOpen = false;
+        cp.tableRows = false;
         cp.containerMaybeOpen = false;
         return;
       }
@@ -987,7 +1104,7 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
     // Line-truncated tag opens that never got their `>` before this blank
     // were prose: revert their phantom opens BEFORE judging balance here.
     if (cp.pendingTruncatedTags.length > 0) {
-      for (const tag of cp.pendingTruncatedTags) applyTag(tag, true, true);
+      for (const tag of cp.pendingTruncatedTags) applyTag(tag, true, 0, true);
       cp.pendingTruncatedTags = [];
     }
     // Truncated closes that never got their `>` stay UNAPPLIED (see the
@@ -1055,28 +1172,32 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
     // advances.
     if (cp.mathHold === null) {
       cp.lastBlankStart = ln.start;
-      cp.candidates.push({
-        offset: Math.min(ln.end + 1, text.length),
-        blankRun: cp.blankRun,
-        // The html member covers types 1-5 in one check: an unterminated
-        // type-1 block swallows this blank and everything after it as RAW
-        // content (its tags are invisible to the balance scan — the raw-text
-        // mask suppresses them — which is exactly why `openTotal` reads 0
-        // and the candidate looked safe), and the 2-5 interiors are the
-        // same construct to both grammars.
-        htmlBalanced:
-          cp.openTotal === 0 &&
-          cp.mdBlock.kind !== 'html' &&
-          (cp.p5Tok.kind as P5Tok['kind']) !== 'bogus' &&
-          // A form pointer parse5 may still be holding makes a LATER `<form>`
-          // in the tail vanish from the full parse while a split parse opens
-          // it — forward independence fails with every other condition clean.
-          // See the field doc.
-          !cp.formPointerMaybeSet,
-        hazard: cp.hazardVerdict,
-        seamRisk: cp.p5SealPending,
-        defListSettled: null,
-      });
+      // Both limits only ever move down: a candidate past one never counts,
+      // and every later scan would walk back over it.
+      const offset = Math.min(ln.end + 1, text.length);
+      if (offset <= cp.phasePoisonedAt && offset <= cp.openElementsUnknownAt)
+        cp.candidates.push({
+          offset,
+          blankRun: cp.blankRun,
+          // The html member covers types 1-5 in one check: an unterminated
+          // type-1 block swallows this blank and everything after it as RAW
+          // content (its tags are invisible to the balance scan — the raw-text
+          // mask suppresses them — which is exactly why `openTotal` reads 0
+          // and the candidate looked safe), and the 2-5 interiors are the
+          // same construct to both grammars.
+          htmlBalanced:
+            cp.openTotal === 0 &&
+            cp.mdBlock.kind !== 'html' &&
+            (cp.p5Tok.kind as P5Tok['kind']) !== 'bogus' &&
+            // A form pointer parse5 may still be holding makes a LATER `<form>`
+            // in the tail vanish from the full parse while a split parse opens
+            // it — forward independence fails with every other condition clean.
+            // See the field doc.
+            !cp.formPointerMaybeSet,
+          hazard: cp.hazardVerdict,
+          seamRisk: cp.p5SealPending,
+          defListSettled: null,
+        });
     }
     cp.paragraphHasUnpairedRun = false;
     cp.inlineMaybeOpen = false;
@@ -1118,11 +1239,27 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
     cp.defBlockMaybeOpen = false;
     cp.prevLineOpenContent = false;
     cp.tableMaybeOpen = false;
+    cp.tableRows = false;
     cp.containerMaybeOpen = false;
     return;
   }
 
   // --- plain text line ---
+  // A table needs as many cells in its head. Container markers hide the count.
+  const opensTable =
+    cp.prevLineOpenContent &&
+    DELIMITER_ROW_RE.test(ln.text) &&
+    (cp.prevLineCells === -1 ||
+      (ln.indent <= 3 && !/^[ \t]*>/.test(ln.text) && cp.prevLineCells === cellCount(ln.text)));
+  if (opensTable) {
+    if (headClosedAt !== -1) cp.openElementsUnknownAt = Math.min(cp.openElementsUnknownAt, headClosedAt);
+    // `[a]: /u` above a delimiter row is the table's head and defines nothing.
+    for (const [label, end] of cp.defs)
+      if (end >= ln.start - 2) {
+        cp.defs.delete(label);
+        cp.unresolvedRefs.push({ offset: ln.start - 1, label, footnote: false });
+      }
+  }
   // Blocker 3 rolling verdict (raw text; block markers sit at line start
   // where a code span cannot precede them).
   if (isBlockStart) {
@@ -1227,6 +1364,12 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
         // every other undecidable divergence.
         cp.phasePoisonedAt = Math.min(cp.phasePoisonedAt, ln.start);
       }
+      // The same without a pipe: below a one-column table, or below a line
+      // that may end a paragraph or be one in the container around it.
+      if (type7Shaped && (cp.tableRows || belowUnsure)) {
+        cp.openElementsUnknownAt = Math.min(cp.openElementsUnknownAt, ln.start);
+        cp.htmlMaybeOpen = true;
+      }
       // The SECOND undecidable interrupt class, same shape as the pipe one
       // and outside the if/else because it applies to the claim as well as
       // to the refusal. micromark's `tagName` refuses type 7 on
@@ -1286,8 +1429,8 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
   // backticked tag IS a code span parse5 never sees (the boundary rises
   // there are this stage's payoff, verified by engine probe and pinned).
   const maskingSuppressed = htmlOwnedLine || inRawTextTok(cp.p5Tok);
-  const { masked, unpaired } = maskingSuppressed
-    ? { masked: null, unpaired: false }
+  const { masked, unpaired, plain } = maskingSuppressed
+    ? { masked: null, unpaired: false, plain: false }
     : maskIntraLineCodeSpans(ln.text, cp.paragraphHasUnpairedRun);
   if (unpaired) cp.paragraphHasUnpairedRun = true;
   // An escaped `<` opens no tag. Masking keeps the length.
@@ -1297,17 +1440,21 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
       ? inlineText
       : inlineText.replace(/\\[^]/g, (pair) => (pair[1] === '<' ? '\\ ' : pair));
   if (!maskingSuppressed) {
+    inlineSource = scanText;
     const lastClose = scanText.lastIndexOf('</');
+    if (plain) cp.inlineMaybeOpen = tagMayBeCode = true;
     // Also set by an earlier line: these constructs reach over line ends. A
     // fence that may be open protects the elements around it by itself.
     if (
       cp.hiddenVerbatim === null &&
       (cp.paragraphHasUnpairedRun ||
         cp.inlineMaybeOpen ||
-        (lastClose !== -1 && leavesInlineOpen(scanText.slice(0, lastClose))))
+        (lastClose !== -1 && leavesInlineOpen(scanText.slice(0, lastClose), math)))
     )
-      protectedAtLineStart = depthAtLineStart;
-    cp.inlineMaybeOpen ||= leavesInlineOpen(scanText);
+      sealedAtLineStart = depthAtLineStart;
+    // A cell is a scope barrier: its closing tags reach nothing outside it.
+    if (cp.tableRows) sealedAtLineStart = depthAtLineStart;
+    cp.inlineMaybeOpen ||= leavesInlineOpen(scanText, math);
   }
 
   // Blocker 5 (reference taint) — moved to referenceTaint.ts as a pure
@@ -1648,7 +1795,7 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
     } else {
       // The `>` completes the pending truncated CLOSE (parse5 emits the end
       // tag there); a truncated OPEN was already counted at its line.
-      for (const tag of cp.pendingTruncatedCloses) applyTag(tag, true);
+      for (const tag of cp.pendingTruncatedCloses) applyTag(tag, true, 0);
       cp.pendingTruncatedCloses = [];
       cp.pendingTag = null;
       tagText = ' '.repeat(gt + 1) + tagText.slice(gt + 1);
@@ -1796,7 +1943,7 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
         if (gt === -1) {
           if (!VOID_TAGS.has(tag)) {
             if (closing) cp.pendingTruncatedCloses.push(tag);
-            else applyTag(tag, false);
+            else applyTag(tag, false, m.index);
           }
           scanTagAttrs('\n', 0, 1, st);
           cp.pendingTag = { attr: st.state, indent: ln.indent };
@@ -1830,7 +1977,7 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
       }
       const selfClosing = /\/\s*$/.test(attrs);
       if (VOID_TAGS.has(tag) || (selfClosing && honoursSelfClosing(tag))) continue;
-      applyTag(tag, closing);
+      applyTag(tag, closing, m.index);
     }
     // A comment opener that is NOT the line's first token and fails to
     // close by end of line is PARAGRAPH-INLINE: micromark only recognizes
@@ -1884,7 +2031,7 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
         if (closing && mr[3] !== undefined && !/^\s*$/.test(mr[3])) continue;
         const selfClosing = mr[3] !== undefined && /\/\s*$/.test(mr[3]);
         if (VOID_TAGS.has(tag) || (selfClosing && honoursSelfClosing(tag))) continue;
-        applyTag(tag, closing);
+        applyTag(tag, closing, mr.index);
       }
     }
     // A `>` anywhere on this line confirms every pending truncated open
@@ -1940,7 +2087,7 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
             // over-block), so it is treated as prose: nothing.
             if (!VOID_TAGS.has(tag) && cp.mdBlock.kind === 'html') cp.pendingTruncatedCloses.push(tag);
           } else if (!VOID_TAGS.has(tag)) {
-            applyTag(tag, closing);
+            applyTag(tag, closing, lastLt);
             // Only a PARAGRAPH-line truncation can turn out to be prose. In an
             // html-flow run the bytes are raw: parse5 keeps tokenizing the
             // dangling `<div` into whatever follows the block (fuzz
@@ -2099,7 +2246,11 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
       // and a later refused tag line went unpoisoned (2026-08-26 review
       // M3(a): a `<br/>` line after a `--` row froze 89 of 93 bytes while
       // micromark held a real html block inside the frozen region).
-      openContent = cp.tableMaybeOpen && cp.prevLineOpenContent ? true : !cp.prevLineOpenContent;
+      // Below a definition it is text too.
+      openContent =
+        (cp.tableMaybeOpen || cp.tableRows || cp.prevLineWasValidDef) && cp.prevLineOpenContent
+          ? true
+          : !cp.prevLineOpenContent;
     } else {
       // Paragraph, definition, footnote definition, list item content,
       // blockquote line — all leave content open for interrupt purposes
@@ -2107,6 +2258,18 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
       openContent = true;
     }
     cp.prevLineOpenContent = openContent;
+    cp.contentUnsure =
+      (ln.indent >= 4 && !openContent && cp.container !== null) ||
+      (cp.prevLineCells === -1 && SETEXT_LEFTOVER_RE.test(tt));
+    // Indented like code a line can go on with a paragraph, not head a table.
+    cp.prevLineCells =
+      cp.container !== null || cp.containerMaybeOpen
+        ? -1
+        : ln.indent > 3
+          ? 0
+          : ln.text.includes('|')
+            ? cellCount(ln.text)
+            : 1;
     // Table tracking (see the field doc): a pipe line arms it; any
     // content-class line carries it; every block-structure line (the
     // openContent=false classes) breaks the table and disarms it.
@@ -2117,6 +2280,7 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
     // widens the poison, so the narrowing is the precision half: it RAISES
     // boundaries, attributed per sample in the commit that landed it.
     cp.tableMaybeOpen = (!htmlOwnedLine && ln.text.includes('|')) || (cp.tableMaybeOpen && openContent);
+    cp.tableRows = opensTable || (cp.tableRows && openContent);
     // Container tracking, the same sticky shape: a container-marker line
     // arms it, any content-class line carries it (a lazy continuation and
     // an indented item line are both content), every block-structure line
@@ -2180,7 +2344,8 @@ function applyConfirmedLine(cp: FreezeScanCheckpointInternal, ln: LineRec, text:
   // because it only DEFERS: if a later line brings the `>`, the pending list
   // is cleared with the name still on `openStack`, and the check fires on that
   // line — still ahead of the blank where the paragraph's `</p>` is emitted.
-  const isBarrier = (name: string): boolean => SCOPE_BARRIER_NAMES.has(name);
+  // A paragraph is the one host a button straddles, and any host may hold one.
+  const isBarrier = (name: string): boolean => isBarrierTo(name, 'p');
   const topLevelHtmlBlock = cp.mdBlock.kind === 'html' && cp.mdBlock.indent === 0;
   const confirmedBarriers = cp.openStack.filter(isBarrier).length - cp.pendingTruncatedTags.filter(isBarrier).length;
   if (!topLevelHtmlBlock && confirmedBarriers > 0) {

@@ -145,6 +145,7 @@ function hasDefinitionTail(root: MdastRoot, start: number, count: number): boole
   return true;
 }
 
+/** @soak-entry chunk-session */
 export function createPipelineSession(): PipelineSession {
   let state: IncrementalParseState | null = null;
   // Scans only what each frame appended (phantomSuffixCloser rescans the

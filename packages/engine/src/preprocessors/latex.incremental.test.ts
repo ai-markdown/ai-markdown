@@ -1219,9 +1219,22 @@ describe('text the tokenizer can still read in two ways stays out of the frozen 
     ['a comment', 'text <!-- open\nsee https://e.com/$a$b $y$\n`code $x$`\nend -->\n'],
     ['an instruction', 'x <?php\nsee https://e.com/$a$b $y$\n`code $x$`\n?> y\n'],
     ['a closed pair whose lines become terms', '<b>$$x</b>\n    [l](/u?$a$b) $y$\n<i a="$$">\n: desc\n'],
+    ['dollars before a list item', 'e $$\n- $$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before an ordered item', 'e $$\n1. $$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before a quote', 'e $$\n> $$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before a thematic break', 'e $$\n***\n$$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before an empty description', 'e $$\n:\n$$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before a term description', 'e $$\n: desc\n$$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before a script', 'e $$\n<script></script>\n$$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before a comment', 'e $$\n<!--c-->\n$$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before an empty heading', 'e $$\n##\n$$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before a footnote definition', 'e $$\n[^n]: $$[l](/$a$) $y$\nafter $$\n'],
+    ['dollars before an html block', 'e $$\n<div>\n$$[l](/$a$) $y$\nafter $$\n'],
+    ['a backtick before a list item', 'e `$$x\n- `[l](/$a$) $y$\nafter `\n'],
     ['a line-leading U+FEFF before a definition', '\uFEFF[l]: /u?$a$\n'],
     ['a line-leading U+FEFF before a fence', '\uFEFF```\n    [l](/u?$a$b)\n'],
-  ])('%s', (_name, tail) => {
+    // Every pair of cuts takes seconds on a CI runner.
+  ])('%s', { timeout: 30_000 }, (_name, tail) => {
     const doc = 'a $x$ b\n\n' + tail;
     replaySized(doc, 1);
     replay(doc.split(/(?<=\n)/));

@@ -32,6 +32,7 @@ import { remarkDefinitionList } from 'remark-definition-list';
 import { visitTree } from './visitTree';
 import type { Root as MdastRoot } from 'mdast';
 import { normalizeId } from './normalizeId';
+import { remarkTaskCheckInItem } from './remarkTaskCheckInItem';
 import { createBlankLineScanner } from './blankLineScanner';
 import { computeFreezeBoundary, type FreezeScanCheckpoint } from './incrementalParse/computeFreezeBoundary';
 
@@ -82,7 +83,7 @@ export interface DefLabels {
 // Only block syntax that changes where definitions can occur belongs
 // here. Keep a frozen processor per grammar, never per rendered chunk.
 function buildProcessor(math: boolean, definitionList: boolean) {
-  const parser = unified().use(remarkParse).use(remarkGfm);
+  const parser = unified().use(remarkParse).use(remarkGfm).use(remarkTaskCheckInItem);
   if (math) parser.use(remarkMath, { singleDollarTextMath: false });
   if (definitionList) parser.use(remarkDefinitionList);
   return parser.freeze();

@@ -15,13 +15,9 @@
 
 import type { Nodes as HastNodes } from 'hast';
 
-/** See module docs. Safe for any hast node union member. */
-export function cloneHastForRender<T extends HastNodes>(node: T): T {
+/** One node with its own `properties` and `data`, its children shared. */
+export function copyNodeForRender<T extends HastNodes>(node: T): T {
   const copy = { ...node } as T;
-  const withChildren = copy as { children?: HastNodes[] };
-  if (Array.isArray(withChildren.children)) {
-    withChildren.children = withChildren.children.map((child) => cloneHastForRender(child));
-  }
   const withProperties = copy as { properties?: Record<string, unknown> };
   if (withProperties.properties) {
     withProperties.properties = { ...withProperties.properties };
@@ -32,6 +28,16 @@ export function cloneHastForRender<T extends HastNodes>(node: T): T {
     copy.data = { ...copy.data };
     const data = copy.data as { originalUrls?: Record<string, unknown> };
     if (data.originalUrls) data.originalUrls = { ...data.originalUrls };
+  }
+  return copy;
+}
+
+/** See module docs. Safe for any hast node union member. */
+export function cloneHastForRender<T extends HastNodes>(node: T): T {
+  const copy = copyNodeForRender(node);
+  const withChildren = copy as { children?: HastNodes[] };
+  if (Array.isArray(withChildren.children)) {
+    withChildren.children = withChildren.children.map((child) => cloneHastForRender(child));
   }
   return copy;
 }

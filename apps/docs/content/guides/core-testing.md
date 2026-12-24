@@ -1,6 +1,6 @@
 # Core contracts and state-sequence validation
 
-`@ai-markdown/core` is an independent, framework-neutral package, and its tests belong with the implementation. The engine's eight-leg soak validates parsing algorithms; it does not replace checks for core state, caches, publication, or cleanup. This gate also does not establish the correctness of React/Vue DOM behavior, hydration, or host lifecycles. Those still require adapter tests.
+`@ai-markdown/core` is an independent, framework-neutral package, and its tests belong with the implementation. The soak's engine legs validate parsing algorithms. Its `core` leg replays random sessions of several chunks against a session without any cache; the tests here pin the individual contracts for state, caches, publication, and cleanup. This gate also does not establish the correctness of React/Vue DOM behavior, hydration, or host lifecycles. Those still require adapter tests.
 
 ## Running the gate
 
