@@ -392,7 +392,7 @@ See [[Release notes]].
 两处都会改变。代码示例会显示 `[Release notes](/wiki/Release%20notes)`，而不是它原本要展示的写法。请按要修改的内容选择：
 
 - **已知格式的原文**：使用预处理器。
-- **元素的外观或行为**：使用 [React 自定义组件](custom-components.md)或 [Vue 组件映射与插槽](vue-customization.md)。它们收到的是解析后的元素，不会误改代码文本。
+- **元素的外观或行为**：使用[自定义组件](custom-components.md)。它们收到的是解析后的元素，不会误改代码文本。
 - **内置的可选语法**：使用 [`enginePlugins`](markdown-features.md#selectable-engine-plugins)。
 - **新的语法**：需要能处理语法树的管线，并配有自己的正确性测试。
 

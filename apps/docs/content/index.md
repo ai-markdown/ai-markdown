@@ -30,7 +30,7 @@ A packet can end in the middle of a word, a bold phrase or a formula. Add it to 
 To connect a real response:
 
 1. **Read the response.** [Read SSE events](guides/reading-sse.md) turns network bytes into text. If your SDK already gives you text, check whether it sends [deltas or snapshots](guides/streaming-input.md#tell-deltas-from-snapshots).
-2. **Build the chat message.** Follow the example for [React](guides/streaming-chat-example.md), [Vue](guides/vue-streaming.md#stream-a-chat-response-over-sse) or [Mantine](guides/streaming-chat-example.md#render-with-mantine).
+2. **Build the chat message.** Follow the example for [React](guides/chat.md?framework=react), [Vue](guides/chat.md?framework=vue#build-the-chat-message) or [Mantine](guides/chat.md?framework=mantine#build-the-chat-message).
 3. **Handle the ending.** Decide what happens when the answer [finishes, is cancelled or starts again](guides/streaming-input.md#finish-cancel-and-start-again).
 4. **Smooth the display, if you want to.** Text that arrives in bursts can appear at a steady pace in [React](guides/smooth-streaming.md) or [Vue](guides/smooth-streaming.md#in-vue).
 
@@ -46,7 +46,7 @@ If a tool card or other interface splits one answer into several sections, those
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Let readers copy a table or download it as CSV | [Table export](guides/rich-components.md#table-export)                                                        |
 | Highlight code or draw Mermaid diagrams        | [React and Vue components](guides/rich-components.md) or [Mantine code blocks](guides/mantine-code-blocks.md) |
-| Replace a link, heading or other element       | [React components](guides/custom-components.md) or [Vue components and slots](guides/vue-customization.md)    |
+| Replace a link, heading or other element       | [Custom components](guides/custom-components.md)                                                              |
 | Change fonts, spacing or colors                | [CSS variables](guides/design-tokens.md) or [custom typography](guides/custom-typography.md)                  |
 | Control links and raw HTML                     | [URL and HTML policies](guides/url-sanitization.md)                                                           |
 | Render on the server                           | [React SSR](guides/react-ssr.md) or [Vue SSR](guides/vue-ssr.md)                                              |

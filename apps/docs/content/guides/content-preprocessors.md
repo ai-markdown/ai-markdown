@@ -349,7 +349,7 @@ See [[Release notes]].
 It changes both lines, so the code sample displays `[Release notes](/wiki/Release%20notes)` instead of the syntax it was meant to show. Choose the layer by what you need to change:
 
 - **Source text** in a format you control: a preprocessor.
-- **Appearance or behavior of an element**: [React custom components](custom-components.md) or [Vue mapped components and slots](vue-customization.md). They receive the parsed element and never confuse it with code text.
+- **Appearance or behavior of an element**: [custom components](custom-components.md). They receive the parsed element and never confuse it with code text.
 - **Shipped optional syntax**: [`enginePlugins`](markdown-features.md#selectable-engine-plugins).
 - **New syntax**: an AST-aware pipeline with its own correctness tests.
 

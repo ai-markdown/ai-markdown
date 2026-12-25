@@ -188,7 +188,7 @@ pnpm update --latest "@ai-markdown/*"
 <span id="streaming-input-and-document-boundaries"></span>
 <span id="流式输入与文档边界"></span>
 
-**要接收流式回答？** 每次更新都传入到目前为止的完整文本，解码、取消和重试由应用负责。先看[读取 SSE 事件](reading-sse.md)，再看 [React 流式聊天](streaming-chat-example.md)或 [Vue 流式输出](vue-streaming.md)。如何判断回答结束见[流式输入](streaming-input.md)，一条回答分给多个渲染器时见[多段回答与共享引用](documents-and-references.md)。
+**要接收流式回答？** 每次更新都传入到目前为止的完整文本，解码、取消和重试由应用负责。先看[读取 SSE 事件](reading-sse.md)，再看 [React 流式聊天](chat.md?framework=react)或 [Vue 流式输出](chat.md?framework=vue)。如何判断回答结束见[流式输入](streaming-input.md)，一条回答分给多个渲染器时见[多段回答与共享引用](documents-and-references.md)。
 
 **还在比较方案？** 查看[项目做过哪些验证与实测](verification.md)。
 

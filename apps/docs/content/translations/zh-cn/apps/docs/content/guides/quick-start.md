@@ -233,15 +233,15 @@ export function Answer() {
 
 ## 接下来做什么
 
-| 想做什么                     | 看哪里                                                                                                                                         |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| 接入聊天接口，处理停止和错误 | [React 聊天](streaming-chat-example.md) · [Vue 聊天](vue-streaming.md) · [在聊天中使用 Mantine](streaming-chat-example.md#render-with-mantine) |
-| 平滑显示文字或显示光标       | [平滑输出](smooth-streaming.md) · [流式光标](streaming-cursor.md)                                                                              |
-| 高亮代码，让读者复制         | [代码块](code-blocks.md)                                                                                                                       |
-| 添加表格下载、图表或图片预览 | [图表、图片与表格](rich-components.md) · [Mantine 图表](mantine-code-blocks.md)                                                                |
-| 改变某个元素的外观或行为     | [React 组件](custom-components.md) · [Vue 组件与插槽](vue-customization.md) · [Mantine 组件](../reference/react-mantine.md#custom-components)  |
-| 跟随 Mantine 应用的配色      | [配色方案集成](../reference/react-mantine.md#color-scheme-integration)                                                                         |
-| 在服务端渲染                 | [React](react-ssr.md) · [Vue，含 `<KeepAlive>` 和 `<Suspense>`](vue-ssr.md)                                                                    |
-| 查询属性或导入路径           | [React](../reference/react.md) · [Vue](../reference/vue.md) · [Mantine](../reference/react-mantine.md)                                         |
+| 想做什么                     | 看哪里                                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 接入聊天接口，处理停止和错误 | [流式聊天](chat.md)                                                                                    |
+| 平滑显示文字或显示光标       | [平滑输出](smooth-streaming.md) · [流式光标](streaming-cursor.md)                                      |
+| 高亮代码，让读者复制         | [代码块](code-blocks.md)                                                                               |
+| 添加表格下载、图表或图片预览 | [图表、图片与表格](rich-components.md) · [Mantine 图表](mantine-code-blocks.md)                        |
+| 改变某个元素的外观或行为     | [自定义组件](custom-components.md)                                                                     |
+| 跟随 Mantine 应用的配色      | [配色方案集成](../reference/react-mantine.md#color-scheme-integration)                                 |
+| 在服务端渲染                 | [React](react-ssr.md) · [Vue，含 `<KeepAlive>` 和 `<Suspense>`](vue-ssr.md)                            |
+| 查询属性或导入路径           | [React](../reference/react.md) · [Vue](../reference/vue.md) · [Mantine](../reference/react-mantine.md) |
 
 在 React 和 Vue 中，不添加相应组件时，表格没有按钮，代码围栏显示为普通文本。

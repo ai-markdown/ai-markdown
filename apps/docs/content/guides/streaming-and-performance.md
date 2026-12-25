@@ -278,9 +278,9 @@ Cost: an `isEqual` on every render. Cheap for small objects; not cheap for arbit
 <span id="approach-a--single-aimarkdown-with-growing-content"></span>
 <span id="approach-b--chunked-with-aimarkdowndocuments"></span>
 
-Use one `<AIMarkdown>` per message and pass it the growing full text. It has one cache and needs no wrapper, and it is usually faster. The [React chat example](streaming-chat-example.md#approach-a-single-aimarkdown-with-growing-content) shows the complete component.
+Use one `<AIMarkdown>` per message and pass it the growing full text. It has one cache and needs no wrapper, and it is usually faster. The [React chat example](chat.md?framework=react#build-the-chat-message) shows the complete component.
 
-Split a message only when its sections can be parsed independently and need their own metadata, controls or virtualization. Each section then has its own block cache, and [`<AIMarkdownDocuments>`](documents-and-references.md) coordinates references between them. See the [sectioned example](streaming-chat-example.md#approach-b-chunked-rendering-with-aimarkdowndocuments).
+Split a message only when its sections can be parsed independently and need their own metadata, controls or virtualization. Each section then has its own block cache, and [`<AIMarkdownDocuments>`](documents-and-references.md) coordinates references between them. See the [sectioned example](chat.md?framework=react#show-an-answer-in-several-sections).
 
 ### Variant: streaming cursor
 

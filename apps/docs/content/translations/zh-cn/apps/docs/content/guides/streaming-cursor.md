@@ -47,7 +47,7 @@ defineProps<{ content: string; done: boolean }>();
 <span id="expecting-a-waiting-indicator-before-the-first-token"></span>
 <span id="期望在首个-token-产生前展示等待状态"></span>
 
-第一个字到达之前没有可以跟随的文字，因此光标不显示。请在 Markdown 组件旁边显示自己的等待提示，或者先用它代替组件。[React 聊天示例](streaming-chat-example.md)中有现成的写法。
+第一个字到达之前没有可以跟随的文字，因此光标不显示。请在 Markdown 组件旁边显示自己的等待提示，或者先用它代替组件。[React 聊天示例](chat.md?framework=react)中有现成的写法。
 
 <span id="the-default-indicator"></span>
 <span id="默认指示器"></span>

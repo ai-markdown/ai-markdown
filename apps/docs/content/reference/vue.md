@@ -1,6 +1,6 @@
 # Vue reference
 
-Look up an import, prop, event, slot or composable of `@ai-markdown/vue`. To get a first answer on screen, start with the [Vue quick start](../guides/quick-start.md?framework=vue); for a chat answer, continue with [Vue streaming](../guides/vue-streaming.md).
+Look up an import, prop, event, slot or composable of `@ai-markdown/vue`. To get a first answer on screen, start with the [Vue quick start](../guides/quick-start.md?framework=vue); for a chat answer, continue with [Vue streaming](../guides/chat.md?framework=vue).
 
 Every import path, prop and slot below has a `#` link that you can copy and share. It opens the same entry in English and Chinese.
 
@@ -190,13 +190,13 @@ Markdown text is not interpreted as a Vue template. The adapter rejects event at
 | Default slot of `Typography` and `ExtraStyles` <a id="slot-theme-default" href="#slot-theme-default" aria-label="Link to the default slot of theme components">#</a>          | `<slot />` in your component                    | Nothing. It outputs all blocks and the cursor                     |
 | Default slot of `AIMarkdownDocuments` and the providers <a id="slot-documents-default" href="#slot-documents-default" aria-label="Link to the default slot of wrappers">#</a> | Around the renderers                            | Nothing                                                           |
 
-An element slot takes precedence over the matching `customComponents` entry. `AIMarkdown` has no default slot: pass Markdown through `content`. See [how a slot compares with a mapped component](../guides/vue-customization.md#choose-between-a-component-and-a-slot).
+An element slot takes precedence over the matching `customComponents` entry. `AIMarkdown` has no default slot: pass Markdown through `content`. See [how a slot compares with a mapped component](../guides/custom-components.md?framework=vue#choose-between-a-component-and-a-slot).
 
 `MarkdownElementContext` contains `node` (the render-owned HAST element), `properties` (sanitized element properties), `children` (converted Vue children), `streaming` (boolean), and `metadata` (your `metadata` prop, or `undefined`).
 
 `customComponents` also accepts a native target such as `{ h1: "h2" }` or Vue’s `Fragment` to keep just the children. Passing `Fragment` as `Typography` or `ExtraStyles` keeps the content without adding a wrapper. A `Fragment` typography shell has no root for `class`, `style` or listeners. Bind them to an outer element instead.
 
-`AIMarkdownCustomComponents` maps native Vue element names to components, native tags or `Fragment`. The `customComponents` prop also accepts entries set to `undefined`, which keep the default rendering of that tag. Mapped components receive element attributes, plus whichever of `node`, `streaming` and `metadata` they declare as props, with converted children in their default slot. `MarkdownElementSlot` is a function from `MarkdownElementContext` to a Vue child value. See [custom rendering](../guides/vue-customization.md) for complete examples.
+`AIMarkdownCustomComponents` maps native Vue element names to components, native tags or `Fragment`. The `customComponents` prop also accepts entries set to `undefined`, which keep the default rendering of that tag. Mapped components receive element attributes, plus whichever of `node`, `streaming` and `metadata` they declare as props, with converted children in their default slot. `MarkdownElementSlot` is a function from `MarkdownElementContext` to a Vue child value. See [custom rendering](../guides/custom-components.md?framework=vue) for complete examples.
 
 ## Multiple chunks in one document
 

@@ -229,7 +229,7 @@ function ChatCodeBlock({ children }: { children?: React.ReactNode }) {
 }
 ```
 
-This copies the text on screen. If a highlighter or formatter changes that text, read the source from `node` instead, as in the [complete copy button](custom-components.md#custom-code-block-with-copy-button-react-no-mantine). It also handles clipboard errors.
+This copies the text on screen. If a highlighter or formatter changes that text, read the source from `node` instead, as in the [complete copy button](custom-components.md#build-your-own-code-block). It also handles clipboard errors.
 
 ### Resolve citations to UI state
 

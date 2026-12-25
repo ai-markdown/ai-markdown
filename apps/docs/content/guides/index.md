@@ -31,9 +31,9 @@ Pick the situation closest to yours. If you haven't rendered anything yet, start
 
 | Task                                      | React                                                                                                          | Vue                                                                  |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Build a chat message over SSE             | [React chat](streaming-chat-example.md) · [with Mantine](streaming-chat-example.md#render-with-mantine)        | [Vue chat](vue-streaming.md#stream-a-chat-response-over-sse)         |
+| Build a chat message over SSE             | [React chat](chat.md?framework=react) · [with Mantine](chat.md?framework=mantine#build-the-chat-message)       | [Vue chat](chat.md?framework=vue#build-the-chat-message)             |
 | Smooth out text that arrives in bursts    | [React smooth streaming](smooth-streaming.md) · [with Mantine](../reference/react-mantine.md#smooth-streaming) | [Vue smooth component](smooth-streaming.md#in-vue)                   |
-| Show a cursor at the end of the text      | [Streaming cursor](streaming-cursor.md)                                                                        | [Customize the cursor in Vue](vue-streaming.md#customize-the-cursor) |
+| Show a cursor at the end of the text      | [Streaming cursor](streaming-cursor.md)                                                                        | [Customize the cursor in Vue](streaming-cursor.md#custom-indicators) |
 | Share footnotes and links across sections | [React sections](documents-and-references.md?framework=react)                                                  | [Vue sections](documents-and-references.md?framework=vue)            |
 
 These guides apply to every framework:
@@ -47,15 +47,15 @@ These guides apply to every framework:
 
 ## I want to change how something looks
 
-| Task                                               | Guide                                                                                                                                                               |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Find out which setting controls it                 | [Configure rendering](configuration.md)                                                                                                                             |
-| Replace a link, heading or other element           | [React components](custom-components.md) · [Vue components and slots](vue-customization.md) · [Mantine components](../reference/react-mantine.md#custom-components) |
-| Change spacing, colors or fonts                    | [CSS variables](design-tokens.md)                                                                                                                                   |
-| Use your own typography wrapper                    | [Custom typography](custom-typography.md)                                                                                                                           |
-| Choose which stylesheets to import                 | [Styles](../../../../packages/styles/README.md)                                                                                                                     |
-| Give your custom components data about the message | [React metadata](metadata-context.md) · [Vue components and slots](../reference/vue.md#custom-vue-components-and-slots)                                             |
-| Translate names read by screen readers             | [Accessible names](documents-and-references.md#accessible-names)                                                                                                    |
+| Task                                               | Guide                                                                                                                   |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Find out which setting controls it                 | [Configure rendering](configuration.md)                                                                                 |
+| Replace a link, heading or other element           | [Custom components](custom-components.md)                                                                               |
+| Change spacing, colors or fonts                    | [CSS variables](design-tokens.md)                                                                                       |
+| Use your own typography wrapper                    | [Custom typography](custom-typography.md)                                                                               |
+| Choose which stylesheets to import                 | [Styles](../../../../packages/styles/README.md)                                                                         |
+| Give your custom components data about the message | [React metadata](metadata-context.md) · [Vue components and slots](../reference/vue.md#custom-vue-components-and-slots) |
+| Translate names read by screen readers             | [Accessible names](documents-and-references.md#accessible-names)                                                        |
 
 <span id="integrations-and-performance"></span>
 

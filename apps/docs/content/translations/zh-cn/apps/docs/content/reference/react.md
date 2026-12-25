@@ -165,7 +165,7 @@ function StreamingChat({ content, isStreaming }: { content: string; isStreaming:
 
 `streaming` 应跟随数据源的状态。请求成功、取消或失败后，都要把它设回 `false`。自定义组件可以通过 `useAIMarkdownState()` 读到这个标记；它还控制光标的挂载，并开启未写完公式的预览。增量解析的开关与它无关。
 
-一条回答使用一个渲染器。完整的客户端见 [React 流式聊天](../guides/streaming-chat-example.md)，传输部分见[读取 SSE 事件](../guides/reading-sse.md)。
+一条回答使用一个渲染器。完整的客户端见 [React 流式聊天](../guides/chat.md?framework=react)，传输部分见[读取 SSE 事件](../guides/reading-sse.md)。
 
 ### `<AIMarkdownSmoothStream>`
 

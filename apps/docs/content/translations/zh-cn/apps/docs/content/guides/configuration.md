@@ -6,17 +6,17 @@
 
 ## 按需求选择配置
 
-| 你想做什么             | 使用什么配置                                                                             | 对应指南                                                                                                                   |
-| ---------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| 展示持续返回的文本     | 更新累积的 `content`，用生成端状态驱动 `streaming`                                       | [流式输入](streaming-input.md)                                                                                             |
-| 平滑展示突发到达的文本 | 使用对应框架的平滑组件、Hook 或组合式函数                                                | [React](smooth-streaming.md) · [Vue](vue-streaming.md)                                                                     |
-| 渲染数学和化学公式     | `math`（默认开启）                                                                       | [渐进排版](markdown-features.md#math-and-incomplete-input)                                                                 |
-| 选择可选的语法转换     | `enginePlugins`                                                                          | [Markdown 功能](markdown-features.md#selectable-engine-plugins)                                                            |
-| 解析前整理源文本       | `contentPreprocessors`                                                                   | [内容预处理](content-preprocessors.md)                                                                                     |
-| 替换链接、代码块等元素 | React 的 `customComponents`；Vue 的 `customComponents` 或具名插槽                        | [React](custom-components.md) · [Vue](vue-customization.md)                                                                |
-| 调整字体、间距和颜色   | React 与 Vue 排版及 CSS 变量；Mantine 用主题调整字体和颜色，用 `fontSize` 调整字号和间距 | [React](custom-typography.md) · [Vue](vue-customization.md) · [Mantine](../../../../packages/styles/README.md#mantine-css) |
-| 控制允许的 HTML 与 URL | `sanitizeSchema` 和 `urlTransform`                                                       | [链接与 HTML 安全](url-sanitization.md)                                                                                    |
-| 在文档各区块间共享引用 | `AIMarkdownDocuments` 与明确的文档 id                                                    | [多段回答与共享引用](documents-and-references.md)                                                                          |
+| 你想做什么             | 使用什么配置                                                                             | 对应指南                                                                                           |
+| ---------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 展示持续返回的文本     | 更新累积的 `content`，用生成端状态驱动 `streaming`                                       | [流式输入](streaming-input.md)                                                                     |
+| 平滑展示突发到达的文本 | 使用对应框架的平滑组件、Hook 或组合式函数                                                | [React / Vue](smooth-streaming.md)                                                                 |
+| 渲染数学和化学公式     | `math`（默认开启）                                                                       | [渐进排版](markdown-features.md#math-and-incomplete-input)                                         |
+| 选择可选的语法转换     | `enginePlugins`                                                                          | [Markdown 功能](markdown-features.md#selectable-engine-plugins)                                    |
+| 解析前整理源文本       | `contentPreprocessors`                                                                   | [内容预处理](content-preprocessors.md)                                                             |
+| 替换链接、代码块等元素 | React 的 `customComponents`；Vue 的 `customComponents` 或具名插槽                        | [自定义组件](custom-components.md)                                                                 |
+| 调整字体、间距和颜色   | React 与 Vue 排版及 CSS 变量；Mantine 用主题调整字体和颜色，用 `fontSize` 调整字号和间距 | [React / Vue](custom-typography.md) · [Mantine](../../../../packages/styles/README.md#mantine-css) |
+| 控制允许的 HTML 与 URL | `sanitizeSchema` 和 `urlTransform`                                                       | [链接与 HTML 安全](url-sanitization.md)                                                            |
+| 在文档各区块间共享引用 | `AIMarkdownDocuments` 与明确的文档 id                                                    | [多段回答与共享引用](documents-and-references.md)                                                  |
 
 <span id="compare-three-requests-on-one-answer"></span>
 

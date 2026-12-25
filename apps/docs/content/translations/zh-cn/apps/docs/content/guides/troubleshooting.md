@@ -60,7 +60,7 @@ content = update;
 
 如果日志正确，页面仍然重复，请在 Network 面板中查看是否有两个聊天请求。React 严格模式会在开发环境中把 effect 执行两次，因此清理函数要取消第一个请求，并忽略它迟到的更新。
 
-**旧回答混进新回答**　第一个问题还在回答时，发送第二个问题。此时应该只有第二条回答继续变长。如果两边都在写入，请让每条回答使用自己的请求，中止上一个请求，并在每次更新前检查它的 signal。[React](streaming-chat-example.md#approach-a-single-aimarkdown-with-growing-content) 和 [Vue](vue-streaming.md#stream-a-chat-response-over-sse) 的聊天示例都是这样处理的。
+**旧回答混进新回答**　第一个问题还在回答时，发送第二个问题。此时应该只有第二条回答继续变长。如果两边都在写入，请让每条回答使用自己的请求，中止上一个请求，并在每次更新前检查它的 signal。[React](chat.md?framework=react#build-the-chat-message) 和 [Vue](chat.md?framework=vue#build-the-chat-message) 的聊天示例都是这样处理的。
 
 <span id="the-answer-ends-early"></span>
 

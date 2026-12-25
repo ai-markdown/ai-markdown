@@ -17,7 +17,7 @@ An answer usually needs one Markdown component, however many network packets it 
 | One answer with a tool card or collapsible panel between complete sections | One component per section inside `AIMarkdownDocuments`, all with the same `documentId` |
 | Server HTML that must contain every resolved reference                     | One component with the complete text                                                   |
 
-Sharing references adds work on each update. It has no benefit when all the text is in one component. The [chat guide](streaming-chat-example.md#approach-b-chunked-rendering-with-aimarkdowndocuments) shows server events for an answer in sections.
+Sharing references adds work on each update. It has no benefit when all the text is in one component. The [chat guide](chat.md?framework=react#show-an-answer-in-several-sections) shows server events for an answer in sections.
 
 ### Check that each section can stand alone
 

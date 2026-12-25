@@ -32,13 +32,13 @@ export function MarkdownAnswer({ content }: { content: string }) {
 
 客户端组件依然能够参与服务端生成初始 HTML；该指令仅标识组件边界，绝非关闭服务端渲染的指令。
 
-请将回调函数、自定义组件映射表以及预处理器函数保留在该边界的客户端一侧。[流式聊天示例](streaming-chat-example.md)展示了应用传输层与渲染器的分离，并提供了服务端路由示例。
+请将回调函数、自定义组件映射表以及预处理器函数保留在该边界的客户端一侧。[流式聊天示例](chat.md?framework=react)展示了应用传输层与渲染器的分离，并提供了服务端路由示例。
 
 <span id="load-styles-and-choose-the-first-theme"></span>
 
 ## 加载样式并确定首屏主题
 
-请在宿主框架允许的位置导入全局排版样式和 KaTeX 样式，让它们随服务端 HTML 一起加载。在 Next.js App Router 中，通常放在[根布局](streaming-chat-example.md#css-imports-go-in-layouttsx)。
+请在宿主框架允许的位置导入全局排版样式和 KaTeX 样式，让它们随服务端 HTML 一起加载。在 Next.js App Router 中，通常放在[根布局](chat.md?framework=react#use-it-in-a-nextjs-app)。
 
 服务端和客户端首次渲染时，`colorScheme`、`variant` 和 `fontSize` 要相同。如果不同，开发环境会出现属性不一致的警告，React 会保留元素上由服务端写入的值。这时客户端虽然传了 `dark`，页面仍可能是浅色。
 

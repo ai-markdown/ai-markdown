@@ -442,7 +442,7 @@ npm install @ai-markdown/styles@3.8.0
 - 富组件从上下文读取配色、变体、字号和流式状态。
 - `@ai-markdown/vue` 新增 `RemendPreprocessorOptions` 和 `AIMarkdownEnginePluginName`；`@ai-markdown/vue/components` 新增 `loadMermaid`、`CodeBlockInput` 和 `CodeBlockSnapshot`，与 React 的导出一致。
 
-参见 [Vue 自定义渲染与样式](vue-customization.md) 和 [Vue 参考](../reference/vue.md)。
+参见 [Vue 自定义渲染与样式](custom-components.md?framework=vue) 和 [Vue 参考](../reference/vue.md)。
 
 <span id="one-streaming-cursor"></span>
 

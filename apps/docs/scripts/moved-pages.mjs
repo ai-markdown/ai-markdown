@@ -14,6 +14,9 @@ export const movedPages = {
   'docs/guides/react-mantine-quick-start': { to: ['docs/guides/quick-start'], framework: 'mantine' },
   'docs/guides/cross-chunk-coordination': { to: documents, framework: 'react' },
   'docs/guides/vue-documents': { to: documents, framework: 'vue' },
+  'docs/guides/streaming-chat-example': { to: ['docs/guides/chat'], framework: 'react' },
+  'docs/guides/vue-streaming': { to: ['docs/guides/chat', 'docs/guides/smooth-streaming'], framework: 'vue' },
+  'docs/guides/vue-customization': { to: ['docs/guides/custom-components'], framework: 'vue' },
 };
 
 export function pageIds(html) {

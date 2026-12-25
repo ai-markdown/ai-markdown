@@ -29,10 +29,9 @@ test('guides advance within their reading path in both deployments and languages
     for (const locale of [undefined, 'zh-cn']) {
       const prefix = locale ? `${locale}/` : '';
       for (const [from, to] of [
-        ['guides/quick-start', 'guides/streaming-input'],
-        ['guides/streaming-chat-example', 'guides/custom-components'],
+        ['guides/quick-start', 'guides/chat'],
+        ['guides/chat', 'guides/streaming-input'],
         ['guides/smooth-streaming', 'guides/documents-and-references'],
-        ['guides/vue-streaming', 'guides/vue-customization'],
         ['guides/vue-ssr', 'vue'],
         ['guides/mantine-code-blocks', 'react/mantine'],
         ['guides/custom-typography', 'guides/design-tokens'],

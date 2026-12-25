@@ -143,7 +143,7 @@ To localize footnotes and unnamed tasks, pass [`accessibilityLabels`](../guides/
 
 Set `streaming` from the state of the source, and set it back to `false` on success, cancellation and failure. The flag reaches custom components through `useAIMarkdownState()`, mounts the cursor and enables previews of unfinished math. It does not switch incremental parsing on or off.
 
-Use one renderer per answer. For a complete client, read [React streaming chat](../guides/streaming-chat-example.md); for the transport, read [Read SSE events](../guides/reading-sse.md).
+Use one renderer per answer. For a complete client, read [React streaming chat](../guides/chat.md?framework=react); for the transport, read [Read SSE events](../guides/reading-sse.md).
 
 ### `<AIMarkdownSmoothStream>`
 

@@ -28,11 +28,11 @@ export function MarkdownAnswer({ content }: { content: string }) {
 
 A client component can still participate in server-generated initial HTML; the directive identifies the component boundary, not a request to disable SSR.
 
-Keep callbacks, custom component maps and preprocessor functions on the client side of that boundary. The [streaming chat recipe](streaming-chat-example.md) separates the application transport from the renderer and includes a server route example.
+Keep callbacks, custom component maps and preprocessor functions on the client side of that boundary. The [streaming chat recipe](chat.md?framework=react) separates the application transport from the renderer and includes a server route example.
 
 ## Load styles and choose the first theme
 
-Import global typography and KaTeX styles from the location permitted by your application framework, so that they load with the server HTML. In the Next.js App Router, this is usually the [root layout](streaming-chat-example.md#css-imports-go-in-layouttsx).
+Import global typography and KaTeX styles from the location permitted by your application framework, so that they load with the server HTML. In the Next.js App Router, this is usually the [root layout](chat.md?framework=react#use-it-in-a-nextjs-app).
 
 Pass the same `colorScheme`, `variant` and `fontSize` on the server and in the first client render. A different value causes an attribute warning in development, and React keeps the server's value on the element. The page can then stay light although the client asked for `dark`.
 

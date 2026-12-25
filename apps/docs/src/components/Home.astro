@@ -110,7 +110,7 @@ defineProps<{ text: string; streaming: boolean }>();
       <p class="eyebrow">{chinese ? "03 / 用在你的产品里" : "03 / BUILD YOUR EXPERIENCE"}</p>
       <h2 id="task-title">{chinese ? "从你要做的事开始" : "Start with what you’re building."}</h2>
       <div class="task-grid">
-        <article><span class="task-label">01</span><h3>{chinese ? "流式聊天" : "Streaming chat"}</h3><p>{chinese ? "接入持续返回的回答，再按需要添加平滑输出与光标。" : "Render incoming responses, then add smooth output and a streaming cursor."}</p><a href={`${docs}guides/streaming-chat-example/`}>React →</a><a href={`${docs}guides/vue-streaming/`}>Vue →</a></article>
+        <article><span class="task-label">01</span><h3>{chinese ? "流式聊天" : "Streaming chat"}</h3><p>{chinese ? "接入持续返回的回答，再按需要添加平滑输出与光标。" : "Render incoming responses, then add smooth output and a streaming cursor."}</p><a href={`${docs}guides/chat/?framework=react`}>React →</a><a href={`${docs}guides/chat/?framework=vue`}>Vue →</a></article>
         <article><span class="task-label">02</span><h3>{chinese ? "内容与排版" : "Rich content"}</h3><p>{chinese ? "呈现表格、数学公式与中日韩混排。代码高亮和图表可通过 Mantine 或自定义组件接入。" : "Render tables, math and mixed-language text. Add code highlighting and diagrams with Mantine or custom components."}</p><a href={`${docs}guides/markdown-features/`}>{chinese ? "查看支持的语法 →" : "Explore supported syntax →"}</a></article>
         <article><span class="task-label">03</span><h3>{chinese ? "自己的界面" : "Your own interface"}</h3><p>{chinese ? "替换链接、代码块等元素，调整样式，让 Markdown 融入现有产品。" : "Replace links, code blocks and other elements. Make Markdown feel at home in your product."}</p><a href={`${docs}guides/configuration/`}>{chinese ? "选择配置方式 →" : "Find your configuration →"}</a></article>
       </div>

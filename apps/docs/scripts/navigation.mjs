@@ -27,10 +27,9 @@ export const guides = [
     'Streaming answers',
     '流式回答',
     [
+      guide('chat', 'Streaming chat', '流式聊天'),
       guide('streaming-input', 'Input, stop & completion', '输入、停止与完成'),
       guide('reading-sse', 'Read SSE', '读取 SSE'),
-      guide('streaming-chat-example', 'React chat', 'React 聊天'),
-      guide('vue-streaming', 'Vue chat', 'Vue 聊天'),
       guide('smooth-streaming', 'Smooth output', '平滑输出'),
       guide('streaming-cursor', 'Streaming cursor', '流式光标'),
       guide('content-preprocessors', 'Unfinished content', '还没写完的内容'),
@@ -55,8 +54,7 @@ export const guides = [
     guide('metadata-context', 'React metadata', 'React 元数据'),
     guide('custom-typography', 'Themes & styles', '主题与样式'),
     guide('design-tokens', 'Design tokens', '设计变量'),
-    guide('custom-components', 'React custom components', 'React 自定义组件'),
-    guide('vue-customization', 'Vue custom components', 'Vue 自定义组件'),
+    guide('custom-components', 'Custom components', '自定义组件'),
   ]),
   group('Production', '上线', [
     guide('url-sanitization', 'Links & HTML safety', '链接与 HTML 安全'),
@@ -142,14 +140,13 @@ function readingPath(...topics) {
 }
 
 readingPath('docs', 'docs/guides/verification');
-readingPath('docs/guides/quick-start', 'docs/guides/streaming-input', 'docs/guides/reading-sse');
+readingPath('docs/guides/quick-start', 'docs/guides/chat', 'docs/guides/streaming-input', 'docs/guides/reading-sse');
 readingPath(
   'docs/guides/smooth-streaming',
   'docs/guides/documents-and-references',
   'docs/guides/api/document-registry'
 );
 readingPath(
-  'docs/guides/streaming-chat-example',
   'docs/guides/custom-components',
   'docs/guides/metadata-context',
   'docs/guides/react-ssr',
@@ -159,7 +156,7 @@ readingPath(
   'docs/guides/api/react-hooks',
   'docs/guides/typescript-generics'
 );
-readingPath('docs/guides/vue-streaming', 'docs/guides/vue-customization', 'docs/guides/vue-ssr', 'docs/vue');
+readingPath('docs/guides/vue-ssr', 'docs/vue');
 readingPath('docs/guides/mantine-code-blocks', 'docs/react/mantine');
 readingPath(
   'docs/guides/configuration',

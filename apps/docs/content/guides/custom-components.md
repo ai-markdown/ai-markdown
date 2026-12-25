@@ -1,126 +1,286 @@
-# React custom components
+# Custom components
 
-React uses `customComponents` and React children. Vue uses `customComponents` or named element slots with `MarkdownElementContext`. See the [Vue guide](../reference/vue.md#custom-vue-components-and-slots) and [package setup](getting-started.md).
+Replace the component that renders an element, such as every link or heading. The parser still handles the Markdown. Your component receives the finished element with its attributes and content.
 
-`customComponents` lets you replace the React renderer for an HTML element produced by the Markdown pipeline. The parser still owns Markdown syntax; your component receives the resulting element's attributes, React children, and an optional hast `node`.
+<span id="start-with-the-wrapper"></span>
 
-## Replace one element and check the result
+## Decide what to change
 
-This component adds a class to every second-level heading:
+| What you want to change                                | Use                                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| Font size, spacing or colors                           | [Themes and styles](custom-typography.md)                                            |
+| The element around the whole answer                    | A [`Typography` component](custom-typography.md)                                     |
+| Code blocks, images or tables with ready-made controls | [Code blocks](code-blocks.md) or the [other optional components](rich-components.md) |
+| One kind of element, such as every link                | A component in `customComponents`, on this page                                      |
+| One element in one Vue template, in a few lines        | A [Vue slot](#use-a-vue-slot-for-a-small-change)                                     |
+| Markdown syntax                                        | [Engine plugins](markdown-features.md#selectable-engine-plugins)                     |
+
+<span id="replace-one-element-and-check-the-result"></span>
+<span id="map-an-element-to-a-vue-component"></span>
+<span id="open-external-links-in-a-new-tab-keep-internal-links-in-tab"></span>
+
+## Replace one element
+
+This component opens external links in a new tab. Other links stay in the current one.
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
 import AIMarkdown, { type AIMarkdownCustomComponents } from '@ai-markdown/react';
 
-const COMPONENTS = {
-  h2: ({ node, children, className, ...props }) => (
-    <h2 {...props} className={['answer-heading', className].filter(Boolean).join(' ')}>
-      {children}
-    </h2>
-  ),
-} satisfies AIMarkdownCustomComponents;
-
-const answer = `[Jump to setup](#setup)
-
-<h2 id="setup">Setup</h2>
-
-Run \`npm install\`.`;
-
-export function Answer() {
-  return <AIMarkdown content={answer} documentId="guide" customComponents={COMPONENTS} />;
-}
-```
-
-The content of the answer renders as:
-
-```html
-<p><a href="#guide-user-content-setup">Jump to setup</a></p>
-<h2 id="guide-user-content-setup" class="answer-heading">Setup</h2>
-<p>Run <code>npm install</code>.</p>
-```
-
-Check three things. Selecting "Jump to setup" still moves to the heading, because the component forwards `id`. The heading has the new class. The link, paragraph and inline code have the same markup as without `customComponents`.
-
-Change the component to `({ children }) => <h2 className="answer-heading">{children}</h2>` and the heading looks the same, but its `id` is gone and the link has no target. For most replacements:
-
-- Take `node` out before forwarding DOM props. It is syntax-tree metadata, not an HTML attribute.
-- Forward the remaining props, and merge `className` instead of overwriting it.
-- Render `children` as they are. They can contain emphasis, code, links and formulas.
-
-## Choose the element
-
-| To change                              | Key                      | Keep in mind                                                                                                                      |
-| -------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| Links                                  | `a`                      | Footnote references and their return links are also `a`; keep `id`, `href`, `aria-label` and the `data-footnote-*` attributes     |
-| Headings                               | `h1`–`h6`                | Keep `id` so links into the answer still work                                                                                     |
-| Fenced code blocks                     | `pre`                    | The child is a `<code>` element, not a string; see the [copy button recipe](#custom-code-block-with-copy-button-react-no-mantine) |
-| Inline code                            | `code`                   | The default React renderer also uses this key inside a fenced block                                                               |
-| Images                                 | `img`                    | With tail repair, an unfinished image has no `src`; see [streaming images](content-preprocessors.md#streaming-images)             |
-| Task checkboxes                        | `input`                  | They arrive with `disabled` set                                                                                                   |
-| `==marked text==` and definition lists | `mark`, `dl`, `dt`, `dd` | Produced only while the matching [engine plugin](markdown-features.md#selectable-engine-plugins) is selected                      |
-
-Other keys include `p`, `blockquote`, `del`, lists and table elements. Generated KaTeX markup also passes through element rendering, so a broad `span` override must tolerate math output. For ready-made code, image and table controls, see [rich components](rich-components.md).
-
-A custom renderer runs after the normal HTML and URL policy. URLs you introduce yourself inside that renderer do not travel back through the pipeline. Keep application-generated destinations under your own policy; see [URL sanitization](url-sanitization.md).
-
-## Recipes
-
-### Lazy-load images
-
-```tsx
-const components: AIMarkdownCustomComponents = {
-  img: ({ node, alt, ...props }) => <img {...props} alt={alt ?? ''} loading="lazy" decoding="async" />,
-};
-```
-
-The `alt` prop can be undefined for unlabeled images — coerce to `''` for accessibility. This component also replaces the built-in **Generating…** indicator. If you use tail repair, handle the [unfinished state](content-preprocessors.md#streaming-images) too.
-
-### Open external links in a new tab, keep internal links in-tab
-
-For a site that uses relative paths for internal navigation, an HTTP(S) check is a useful small policy. It classifies absolute HTTP(S) links as external, including same-origin absolute links. If your content uses those for internal navigation, compare against an application-configured origin as well.
-
-```tsx
-const COMPONENTS = {
+const components = {
   a: ({ node, href, children, ...props }) => {
     const external = /^https?:\/\//i.test(href ?? '');
     return (
-      <a {...props} href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+      <a {...props} href={href} {...(external && { target: '_blank', rel: 'noopener noreferrer' })}>
         {children}
       </a>
     );
   },
 } satisfies AIMarkdownCustomComponents;
-```
 
-Fragment links stay in the current tab. Forwarding the remaining attributes preserves footnote IDs and accessibility metadata. Router-specific components can use the same decision, provided their props accept the attributes you forward.
+const content = '[**Read** more](https://example.com) or [go back](/chats).';
 
-### Wrap tables for horizontal scroll on mobile
-
-```tsx
-const components: AIMarkdownCustomComponents = {
-  table: ({ node, children, ...props }) => (
-    <div className="table-scroll-wrapper">
-      <table {...props}>{children}</table>
-    </div>
-  ),
-};
-```
-
-```css
-.table-scroll-wrapper {
-  overflow-x: auto;
+export function Answer() {
+  return <AIMarkdown content={content} customComponents={components} />;
 }
 ```
 
-### Render task-list checkboxes as toggleable controls
+**Vue**
 
-GFM checkboxes arrive with `disabled` set. Merely changing `checked` to `defaultChecked` leaves them disabled if the rest of the props still includes that attribute. Remove it explicitly, keep local state, and synchronize that state when the Markdown's checked value changes:
+```vue
+<!-- AnswerLink.vue -->
+<script setup lang="ts">
+import { computed } from 'vue';
+
+const props = defineProps<{ href?: string }>();
+const external = computed(() => /^https?:\/\//i.test(props.href ?? ''));
+</script>
+
+<template>
+  <a :href="href" v-bind="external ? { target: '_blank', rel: 'noopener noreferrer' } : {}"><slot /></a>
+</template>
+```
+
+```vue
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+import AnswerLink from './AnswerLink.vue';
+
+const components = { a: AnswerLink };
+const content = '[**Read** more](https://example.com) or [go back](/chats).';
+</script>
+
+<template>
+  <AIMarkdown :content="content" :custom-components="components" />
+</template>
+```
+
+**React + Mantine**
+
+Use the React example with `MantineAIMarkdown` in place of `AIMarkdown`. Your components are added to the ones Mantine supplies. See [with Mantine](#keep-mantines-code-blocks).
+
+<!-- /framework-tabs -->
+
+The answer renders as:
+
+```html
+<p>
+  <a href="https://example.com" target="_blank" rel="noopener noreferrer"><strong>Read</strong> more</a> or
+  <a href="/chats">go back</a>.
+</p>
+```
+
+Three rules keep the rest of the answer working:
+
+- **Pass on the attributes.** Links into the answer need the `id`, and footnotes need `id`, `href`, `aria-label` and `data-footnote-*`. Merge `class` or `className` instead of overwriting it.
+- **Render the content as it is.** It may hold emphasis, code, links or math. Don't turn it into a string.
+- **Leave `node` out of the DOM.** It describes the element in the syntax tree. In React, take it out before you spread the props, as above. In Vue, you receive `node`, `streaming` and `metadata` only if you declare them as props.
+
+## Choose the element
+
+| To change                              | Key                      | Keep in mind                                                                                                    |
+| -------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Links                                  | `a`                      | Footnote marks and their return links are also `a`                                                              |
+| Headings                               | `h1`–`h6`                | Keep `id`, so that links into the answer still work                                                             |
+| Fenced code blocks                     | `pre`                    | It contains a `code` element, not a string. See [your own code block](#build-your-own-code-block)               |
+| Inline code                            | `code`                   | By default, this key also applies inside a fenced block                                                         |
+| Images                                 | `img`                    | An unfinished image can arrive without `src`. See [streaming images](content-preprocessors.md#streaming-images) |
+| Task checkboxes                        | `input`                  | They arrive with `disabled` set                                                                                 |
+| `==marked text==` and definition lists | `mark`, `dl`, `dt`, `dd` | Only while the matching [plugin](markdown-features.md#selectable-engine-plugins) is on                          |
+
+Other keys include `p`, `blockquote`, `del`, lists and table elements. Math also uses `span`, so a component for every `span` must handle math too.
+
+An entry set to `undefined`, as in `{ a: enabled ? AnswerLink : undefined }`, keeps the default. In Vue, an entry can also be the name of another tag, or `Fragment` to keep only the content.
+
+<span id="override-an-element-with-a-scoped-slot"></span>
+
+## Use a Vue slot for a small change
+
+In Vue, a slot named after the tag does the same without a separate file:
+
+```vue
+<script setup lang="ts">
+import type { FunctionalComponent, VNodeChild } from 'vue';
+import AIMarkdown from '@ai-markdown/vue';
+
+const content = '[**Read** more](https://example.com)';
+const Children: FunctionalComponent<{ nodes: VNodeChild[] }> = (props) => props.nodes;
+Children.props = ['nodes'];
+</script>
+
+<template>
+  <AIMarkdown :content="content">
+    <template #a="{ properties, children }">
+      <a v-bind="properties" class="answer-link"><Children :nodes="children" /></a>
+    </template>
+  </AIMarkdown>
+</template>
+```
+
+`children` is an array of rendered nodes, so the small `Children` component outputs it. In a render function, pass `children` to `h()`.
+
+### Choose between a component and a slot
+
+|                                 | Component                       | Slot                                                                      |
+| ------------------------------- | ------------------------------- | ------------------------------------------------------------------------- |
+| Own state and composables       | Yes                             | No. Render a component inside the slot                                    |
+| `node`, `streaming`, `metadata` | When declared as props          | Always in the slot props                                                  |
+| Reuse                           | Anywhere                        | One template                                                              |
+| Finished blocks render again    | When you pass another component | When Vue passes a new slot, for example one with `v-if` or a dynamic name |
+
+If both exist for a tag, the slot wins. In long answers, prefer a component when the slot would need `v-if` or a dynamic name. See [what updates finished blocks](../reference/vue.md#finished-blocks).
+
+<span id="read-context-in-a-child-component"></span>
+
+## Read your own data
+
+Pass data from your application, such as a message ID or a callback, through the `metadata` prop. Any component inside the renderer can read it, along with the state of the answer:
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
-import { useEffect, useState } from 'react';
+import { useAIMarkdownMetadata, useAIMarkdownState } from '@ai-markdown/react';
 
-type TaskInputProps = React.ComponentPropsWithoutRef<'input'>;
+export function SaveLink() {
+  const metadata = useAIMarkdownMetadata<{ messageId?: string }>();
+  const { streaming } = useAIMarkdownState();
+  return (
+    <button type="button" disabled={streaming} data-message={metadata?.messageId}>
+      Save link
+    </button>
+  );
+}
+```
 
-function TaskInput({ checked, disabled, type, ...props }: TaskInputProps) {
+When `metadata` changes, only the components that read it update. See [React metadata](metadata-context.md).
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import { useAIMarkdownMetadata, useAIMarkdownState } from '@ai-markdown/vue';
+
+const metadata = useAIMarkdownMetadata<{ messageId?: string }>();
+const state = useAIMarkdownState();
+</script>
+
+<template>
+  <button type="button" :disabled="state.streaming" :data-message="metadata?.messageId">Save link</button>
+</template>
+```
+
+Read `state.streaming` where you need it. Destructuring it in `setup` copies the current value. See [all context composables](../reference/vue.md#context-composables).
+
+<!-- /framework-tabs -->
+
+<span id="recipes"></span>
+
+## Examples
+
+<span id="lazy-load-images"></span>
+
+### Load images when they come into view
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+const components = {
+  img: ({ node, alt = '', ...props }) => <img {...props} alt={alt} loading="lazy" decoding="async" />,
+} satisfies AIMarkdownCustomComponents;
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+withDefaults(defineProps<{ alt?: string }>(), { alt: '' });
+</script>
+
+<template>
+  <img :alt="alt" loading="lazy" decoding="async" />
+</template>
+```
+
+<!-- /framework-tabs -->
+
+An empty `alt` tells screen readers to skip an image without a description. This component also replaces the built-in "Generating…" indicator, so handle [unfinished images](content-preprocessors.md#streaming-images) if you use tail repair. For a preview and gallery, use the [image component](rich-components.md).
+
+<span id="wrap-tables-for-horizontal-scroll-on-mobile"></span>
+
+### Let wide tables scroll
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+const components = {
+  table: ({ node, children, ...props }) => (
+    <div style={{ overflowX: 'auto' }}>
+      <table {...props}>{children}</table>
+    </div>
+  ),
+} satisfies AIMarkdownCustomComponents;
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+defineOptions({ inheritAttrs: false });
+</script>
+
+<template>
+  <div style="overflow-x: auto">
+    <table v-bind="$attrs">
+      <slot />
+    </table>
+  </div>
+</template>
+```
+
+<!-- /framework-tabs -->
+
+<span id="render-task-list-checkboxes-as-toggleable-controls"></span>
+
+### Make task checkboxes work
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import { useEffect, useState, type ComponentPropsWithoutRef } from 'react';
+import type { AIMarkdownCustomComponents } from '@ai-markdown/react';
+
+function TaskInput({ checked, disabled, type, ...props }: ComponentPropsWithoutRef<'input'>) {
   const [selected, setSelected] = useState(Boolean(checked));
   useEffect(() => setSelected(Boolean(checked)), [checked]);
   if (type !== 'checkbox') return <input {...props} type={type} disabled={disabled} />;
@@ -130,264 +290,247 @@ function TaskInput({ checked, disabled, type, ...props }: TaskInputProps) {
       type="checkbox"
       checked={selected}
       onChange={(event) => setSelected(event.currentTarget.checked)}
-      aria-label={props['aria-label'] ?? 'Markdown task'}
     />
   );
 }
 
-const COMPONENTS = {
+export const taskComponents = {
   input: ({ node, ...props }) => <TaskInput {...props} />,
 } satisfies AIMarkdownCustomComponents;
 ```
 
-This changes the displayed control only; it does not edit `content`. Persist changes through an application callback carried by [metadata](metadata-context.md), with a stable task identifier and an accessible name derived from your data. A source offset can locate a task within one parsed revision, but it is not a durable ID across source edits or preprocessing.
+**Vue**
 
-### Custom code block with copy button (React, no Mantine)
+```vue
+<!-- TaskInput.vue, registered as { input: TaskInput } -->
+<script setup lang="ts">
+import { ref, watch } from 'vue';
 
-A Markdown code block is an outer `<pre>` around an inner `<code>`. A `pre` renderer usually receives a React `<code>` element as its child. `String(children)` therefore produces an object description rather than the code text, and putting those children inside another `<code>` creates nested code elements. Read the textual hast child and preserve the original React children for display:
+const props = defineProps<{ type?: string; checked?: boolean; disabled?: boolean }>();
+const selected = ref(props.checked);
+watch(
+  () => props.checked,
+  (checked) => (selected.value = checked)
+);
+</script>
+
+<template>
+  <input v-if="type === 'checkbox'" v-model="selected" type="checkbox" />
+  <input v-else :type="type" :disabled="disabled" />
+</template>
+```
+
+<!-- /framework-tabs -->
+
+This changes the checkbox on the page, not the Markdown. To save it, call your application through `metadata` and identify the task with an ID from your own data. A position in the source changes with every edit.
+
+<span id="copy-button-on-code-blocks"></span>
+<span id="custom-code-block-with-copy-button-react-no-mantine"></span>
+<span id="accessing-the-underlying-mdasthast-node"></span>
+
+### Build your own code block
+
+The ready-made [code block](code-blocks.md) has highlighting, copying and translation. Build your own only if you need different markup. Both this example and the next one read the text of an element with a small helper:
+
+```ts
+// text-of.ts
+interface TextNode {
+  type: string;
+  value?: string;
+  children?: TextNode[];
+}
+
+export function textOf(node: TextNode | undefined): string {
+  if (!node) return '';
+  return node.type === 'text' ? (node.value ?? '') : (node.children ?? []).map(textOf).join('');
+}
+```
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
-import { useRef, useState } from 'react';
-import { useAIMarkdownState, type AIMarkdownCustomComponents } from '@ai-markdown/react';
+import { useState } from 'react';
+import type { AIMarkdownCustomComponents } from '@ai-markdown/react';
+import { textOf } from './text-of';
 
-type PreRenderer = NonNullable<AIMarkdownCustomComponents['pre']>;
-
-const CopyablePre: PreRenderer = ({ node, children, ...props }) => {
-  const { streaming } = useAIMarkdownState();
-  const preRef = useRef<HTMLPreElement>(null);
-  const [feedback, setFeedback] = useState('');
-  const code = node?.children.length === 1 ? node.children[0] : undefined;
-  const source =
-    code?.type === 'element' && code.tagName === 'code' && code.children.every((child) => child.type === 'text')
-      ? code.children.map((child) => (child.type === 'text' ? child.value : '')).join('')
-      : undefined;
+const CodeBlock: NonNullable<AIMarkdownCustomComponents['pre']> = ({ node, children, ...props }) => {
+  const [message, setMessage] = useState('');
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(source ?? preRef.current?.textContent ?? '');
-      setFeedback('Copied');
+      await navigator.clipboard.writeText(textOf(node));
+      setMessage('Copied');
     } catch {
-      setFeedback('Copy failed; select and copy the code manually.');
+      setMessage('Copy failed. Select the code instead.');
     }
   }
 
   return (
     <div className="code-block">
-      <button type="button" onClick={copy} disabled={streaming}>
+      <button type="button" onClick={copy}>
         Copy code
       </button>
-      <span role="status">{feedback}</span>
-      <pre {...props} ref={preRef}>
-        {children}
-      </pre>
+      <span role="status">{message}</span>
+      <pre {...props}>{children}</pre>
     </div>
   );
 };
 
-const COMPONENTS = { pre: CopyablePre } satisfies AIMarkdownCustomComponents;
+export const codeComponents = { pre: CodeBlock } satisfies AIMarkdownCustomComponents;
 ```
 
-The toolbar sits outside `<pre>`, so whitespace rules do not format the button as source text and the fallback copy does not include toolbar labels. The extracted value retains the parser's trailing newline. Avoid `trim()` or `trimEnd()` unless removing whitespace is an explicit product choice. This copies parsed code text; if you need byte-for-byte source-file slices, preserve the original input and its preprocessing map separately.
+**Vue**
 
-`streaming` disables copying in this recipe. That is an application decision: another UI may allow copying partial code. Clipboard access can fail, so the example reports failure instead of silently claiming success.
+```vue
+<!-- CodeBlock.vue, registered as { pre: CodeBlock } -->
+<script setup lang="ts">
+import { ref } from 'vue';
+import type { MarkdownElementContext } from '@ai-markdown/vue';
+import { textOf } from './text-of';
 
-### Add anchor links to headings
+defineOptions({ inheritAttrs: false });
+const props = defineProps<{ node?: MarkdownElementContext['node'] }>();
+const message = ref('');
 
-```tsx
-const components: AIMarkdownCustomComponents = {
-  h2: ({ node, children, id, ...props }) => (
-    <h2 {...props} id={id}>
-      {id && (
-        <a href={`#${id}`} className="heading-anchor">
-          #
-        </a>
-      )}
-      {children}
-    </h2>
-  ),
-};
-```
-
-This renderer preserves an existing `id`; it does not create one. The shipped pipeline does not include a heading-slug plugin, so ordinary Markdown headings have no automatic slug. IDs admitted from source HTML are namespaced by `documentId` — see [Architecture](architecture.md#documentid-and-clobber-prefix) for how multi-document pages avoid id collisions.
-
----
-
-## Reference stability matters
-
-`customComponents` participates in the block-memo cache. The library internally stabilizes it via deep-equal (`useStableValue`), so an inline object will be tolerated — but the deep compare on every render isn't free. The recommended pattern is module scope or `useMemo`:
-
-```tsx
-// ⚠️ Re-created every render — internal deep-equal catches it, but pays a deep-compare cost.
-<AIMarkdown content={c} customComponents={{ a: MyLink }} />;
-
-// ✅ Stable identity, zero overhead.
-const COMPONENTS = { a: MyLink } satisfies AIMarkdownCustomComponents;
-<AIMarkdown content={c} customComponents={COMPONENTS} />;
-```
-
-The component functions themselves should also be stable. A `function MyLink() {…}` declaration or a `const MyLink = (props) => …` at module scope is fine. Defining the function inside the parent's render body recreates it every frame:
-
-```tsx
-// ⚠️ New MyLink reference every render.
-function Parent({ content }) {
-  const MyLink = (props) => <a {...props} target="_blank" />;
-  return <AIMarkdown content={content} customComponents={{ a: MyLink }} />;
+async function copy() {
+  try {
+    await navigator.clipboard.writeText(textOf(props.node));
+    message.value = 'Copied';
+  } catch {
+    message.value = 'Copy failed. Select the code instead.';
+  }
 }
+</script>
+
+<template>
+  <div class="code-block">
+    <button type="button" @click="copy">Copy code</button>
+    <span role="status">{{ message }}</span>
+    <pre v-bind="$attrs"><slot /></pre>
+  </div>
+</template>
 ```
 
----
+<!-- /framework-tabs -->
 
-## Interaction with Mantine defaults
+The button sits outside `pre`, so it is not formatted or copied as code. The text keeps its final line break.
 
-`@ai-markdown/react-mantine` ships its own `customComponents.pre` that powers code highlighting, Mermaid, and JSON pretty-print. Caller-provided components are **merged on top** of the Mantine defaults — your overrides take precedence. A tag set to `undefined`, as in `{ pre: enabled ? MyPre : undefined }`, is not an override: its default stays. The same holds for `<AIMarkdown>` and for Vue's `customComponents`:
+<span id="add-anchor-links-to-headings"></span>
+<span id="generating-ids-that-share-the-document-namespace"></span>
 
-```tsx
-// Mantine handles <pre>, you handle <a>:
-<MantineAIMarkdown content={c} customComponents={{ a: MyLink }} />
+### Link to headings
 
-// Mantine still handles <pre> — your <a> override doesn't affect it.
-```
+Markdown headings have no `id` by default. This component derives one from the text:
 
-If you supply `pre` yourself, you fully replace Mantine's code-block pipeline:
+<!-- framework-tabs -->
 
-```tsx
-// ⚠️ Disables Mantine's CodeHighlight, Mermaid, JSON pretty-print.
-<MantineAIMarkdown content={c} customComponents={{ pre: MyPlainPre }} />
-```
-
-That's sometimes what you want (you have your own highlighter) — just be aware of the consequence.
-
-The reverse holds too: because Mantine's `pre` renders the fenced block through its own `CodeHighlight` / Mermaid / JSON pipeline, it does **not** mount the `code` element inside — so a `customComponents.code` override only reaches **inline** code (`` `like this` ``), never fenced blocks. To customize fenced-block rendering under `@ai-markdown/react-mantine`, override `pre` (and take over highlighting), or use the `codeBlock` group prop (`defaultExpanded`, `autoDetectUnknownLanguage`) documented in the [Mantine reference](../reference/react-mantine.md#configuration).
-
----
-
-## Accessing the underlying mdast/hast node
-
-The optional `node` prop is a hast Element, not an mdast Markdown node. It describes the HTML-side element supplied to this renderer. Use this when you need information beyond the standard HTML attributes. Always optional-chain — `node` can be `undefined` for synthetic elements (e.g. nodes emitted by a custom remark plugin without position info, or library-internal placeholder elements), and `node.position` is itself optional even when `node` is present.
+**React**
 
 ```tsx
-const components: AIMarkdownCustomComponents = {
-  code: ({ node, className, children }) => {
-    const language = className?.replace('language-', '');
-    const sourceOffset = node?.position?.start?.offset;
-    // …use language and sourceOffset for analytics, syntax highlighting, etc.
-    return <code className={className}>{children}</code>;
-  },
-};
-```
+import { useAIMarkdownDocument, type AIMarkdownCustomComponents } from '@ai-markdown/react';
+import { textOf } from './text-of';
 
-`node.position` tracks the location in the preprocessed Markdown passed to the parser — useful for selective behaviors (e.g. "only show the line number for code blocks in the first 100 chars of the document").
-
-### Generating ids that share the document namespace
-
-The library namespaces every clobberable attribute (`id="…"` / `href="#…"`) with a per-document prefix so footnote anchors and hash hrefs don't collide across `<AIMarkdown>` instances. If your custom component emits its own ids — e.g. anchor links on headings — you should use the same prefix instead of inventing one. Read `clobberPrefix` from the document context:
-
-```tsx
-import { useAIMarkdownDocument } from '@ai-markdown/react';
-
-import { Children, isValidElement, type ReactNode } from 'react';
-
-function textOf(children: ReactNode): string {
-  return Children.toArray(children)
-    .map((child) => {
-      if (typeof child === 'string' || typeof child === 'number') return String(child);
-      return isValidElement<{ children?: ReactNode }>(child) ? textOf(child.props.children) : '';
-    })
-    .join('');
-}
-
-function slugify(s: string) {
-  return s
+const Heading: NonNullable<AIMarkdownCustomComponents['h2']> = ({ node, children, ...props }) => {
+  const { clobberPrefix } = useAIMarkdownDocument();
+  const slug = textOf(node)
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '');
+    .replace(/[^\p{L}\p{N}]+/gu, '-');
+  const id = props.id ?? `${clobberPrefix}heading-${slug}`;
+  return (
+    <h2 {...props} id={id}>
+      <a href={`#${id}`}>{children}</a>
+    </h2>
+  );
+};
+
+export const headingComponents = { h2: Heading } satisfies AIMarkdownCustomComponents;
+```
+
+**Vue**
+
+```vue
+<!-- Heading.vue, registered as { h2: Heading } -->
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useAIMarkdownDocument, type MarkdownElementContext } from '@ai-markdown/vue';
+import { textOf } from './text-of';
+
+const props = defineProps<{ id?: string; node?: MarkdownElementContext['node'] }>();
+const { clobberPrefix } = useAIMarkdownDocument();
+const headingId = computed(() => {
+  const slug = textOf(props.node)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-');
+  return props.id ?? `${clobberPrefix.value}heading-${slug}`;
+});
+</script>
+
+<template>
+  <h2 :id="headingId">
+    <a :href="`#${headingId}`"><slot /></a>
+  </h2>
+</template>
+```
+
+<!-- /framework-tabs -->
+
+`clobberPrefix` keeps the IDs of different answers apart. Always read it from the document context, because long IDs are shortened. Two headings with the same text still get the same ID. For permanent links, use IDs from your own data.
+
+<span id="reference-stability-matters"></span>
+<span id="reuse-styles-and-shared-configuration"></span>
+<span id="call-hooks-before-conditional-returns"></span>
+<span id="heavy-work-in-render--measure-first"></span>
+
+## Define components once
+
+Create the components and the map outside render or setup:
+
+```tsx
+// ⚠️ A new component on every render: its state is lost and blocks render again.
+function Parent({ content }: { content: string }) {
+  const Link = () => <a href="/">Home</a>;
+  return <AIMarkdown content={content} customComponents={{ a: Link }} />;
 }
 
-const components: AIMarkdownCustomComponents = {
-  h2: ({ children }) => {
-    const { clobberPrefix } = useAIMarkdownDocument();
-    const text = textOf(children);
-    const id = `${clobberPrefix}heading-${slugify(text) || 'section'}`;
-    return (
-      <h2 id={id}>
-        <a href={`#${id}`} className="heading-anchor">
-          #
-        </a>
-        {children}
-      </h2>
-    );
-  },
-};
+// ✅ Defined once, outside the component.
+const components = { a: AnswerLink };
 ```
 
-The exact byte form of `clobberPrefix` (long ids get MurmurHash3-shortened to keep HTML compact) is not part of the stability contract — always read it from `useAIMarkdownDocument()`, never recompute from `documentId`.
+A map with the same components is recognized even if it is a new object, but comparing it costs time on every update.
 
----
+Your component still renders again when its own state or a context value changes. If it does heavy work, cache the result by its input, with `useMemo` or `computed`.
 
-## Footguns
+To extend the map of a UI package, copy it and override only the tags you change. To share a map across pages, see [configuration](configuration.md).
 
-### A wrapper element can hide the streaming cursor
+<span id="interaction-with-mantine-defaults"></span>
 
-The [streaming cursor](streaming-cursor.md) follows text only into prose containers it knows by tag. A custom component that renders prose inside another tag — a `div`, `section`, `aside` or a custom element — hides the cursor while it is the tail. Put `data-aimd-cursor="allow"` on that element; put `data-aimd-cursor="deny"` on an element whose text is not the model's, such as a badge. See [cursor entry for your own elements](streaming-cursor.md#cursor-entry-for-your-own-elements-370).
+## Keep Mantine's code blocks
 
-### Call Hooks before conditional returns
+`MantineAIMarkdown` supplies its own `pre` with highlighting, diagrams and JSON formatting. Your components are added on top:
 
-React renders a custom component for each matching element. It can use Hooks like any React component — but every code path must reach the same number of Hook calls in the same order. The usual rules-of-Hooks apply:
+- A component for `a` or `h2` leaves code blocks alone.
+- A component for `pre` replaces the whole code block. You then handle highlighting, diagrams and copying.
+- A component for `code` reaches only inline code.
 
-```tsx
-// ⚠️ Calling a Hook conditionally breaks rules-of-Hooks.
-const components: AIMarkdownCustomComponents = {
-  a: ({ href }) => {
-    if (!href) return null;
-    const { colorScheme } = useAIMarkdownTheme(); // Hook after conditional return
-    return <a href={href}>{colorScheme}</a>;
-  },
-};
+To adjust the code block instead of replacing it, use the [`codeBlock` options](code-blocks.md?framework=mantine#options).
 
-// ✅ Hooks first, conditional later.
-const components: AIMarkdownCustomComponents = {
-  a: ({ href }) => {
-    const { colorScheme } = useAIMarkdownTheme();
-    if (!href) return null;
-    return <a href={href}>{colorScheme}</a>;
-  },
-};
-```
+<span id="keep-output-policy-explicit"></span>
+<span id="footguns"></span>
+<span id="a-wrapper-element-can-hide-the-streaming-cursor"></span>
+<span id="dont-mutate-nodeproperties-from-a-custom-component"></span>
 
-### Don't mutate `node.properties` from a custom component
+## Safety and the cursor
 
-`node` is shared across renders when block-memoization caches a block. Mutating it (`node.properties.className = …`) bleeds into future renders that hit the cache, causing intermittent visual bugs. Treat `node` as read-only.
+- **You are responsible for your own output.** The URL and HTML policy runs before your component. Addresses and HTML that you add yourself are not checked. Never pass source text to `dangerouslySetInnerHTML` or `v-html` without escaping it. See [URL and HTML safety](url-sanitization.md).
+- **Treat `node` as read-only.** Finished blocks are cached and share it.
+- **Tell the cursor about your containers.** If you render answer text inside a `div`, `section` or custom element, add `data-aimd-cursor="allow"` to it. Otherwise the cursor hides there. Use `"deny"` for text that is not part of the answer, such as a badge. See [cursor entry](streaming-cursor.md#cursor-entry-for-your-own-elements-370).
 
-### Heavy work in render → measure first
+<span id="heading-identity-and-component-verification"></span>
 
-Custom components render when React needs to update them, including changed block inputs, state, or context. If a component does expensive work (syntax highlighting, code formatting, large regex), memoize the work by the input(s) that actually drive it:
+## Check a replacement
 
-```tsx
-import { useMemo } from 'react';
+Try an ordinary link, a link into the answer, a footnote cited twice, a fenced block, inline code and raw `<pre>` HTML. The text should be complete, links should reach their targets, and every control should work with the keyboard.
 
-const components: AIMarkdownCustomComponents = {
-  code: ({ node, children, ...props }) => {
-    const text = node?.children.every((child) => child.type === 'text')
-      ? node.children.map((child) => (child.type === 'text' ? child.value : '')).join('')
-      : null;
-    const highlighted = useMemo(() => (text === null ? null : expensiveHighlight(text)), [text]);
-    return highlighted === null ? (
-      <code {...props}>{children}</code>
-    ) : (
-      <code {...props} dangerouslySetInnerHTML={{ __html: highlighted }} />
-    );
-  },
-};
-```
-
-`expensiveHighlight` stands for a trusted highlighter that escapes source text in its HTML output. HTML introduced by a custom component is outside the Markdown sanitizer; do not pass raw code directly to `dangerouslySetInnerHTML`. The fallback preserves non-text code children instead of flattening their markup.
-
-Block memoization reuses the React element subtree for a cache hit. A custom component can still re-render because of its own state or a context subscription; caching the element does not freeze its Hooks or descendants. Per-component `useMemo` matters mainly when the block _does_ change but the expensive sub-computation should be reused (e.g. content changed but the code language didn't).
-
-## Heading identity and component verification
-
-The slug example demonstrates namespace composition only. Two headings with the same text still produce the same ID; non-Latin text also needs a slug policy that retains Unicode or a stable ID supplied by your application. Do not increment a module-global counter during render: concurrent or abandoned renders can consume numbers without committing a heading. For durable deep links, assign IDs from persistent document data.
-
-When checking a replacement, include the constructs whose attributes it may receive: an ordinary link, a hash link, a repeated footnote reference, a fenced block, inline code, and raw `<pre>` HTML. Check that the original text survives, that controls can be operated by keyboard, and that changing metadata updates the callback without requiring a new component function.
-
-Source pointers: [`markdown/Markdown.tsx`](../../../../packages/react/src/components/markdown/Markdown.tsx) owns JSX conversion; [`crossChunkPlaceholders.tsx`](../../../../packages/react/src/components/crossChunkPlaceholders.tsx) adapts coordinated references to the same component map; [`PreCode.tsx`](../../../../packages/react-mantine/src/components/customized/PreCode.tsx) demonstrates guarded extraction of code blocks.
+Upgrading older Vue components? The [migration guide](framework-transition.md#vue-adapter-migration) lists the changed props and types.

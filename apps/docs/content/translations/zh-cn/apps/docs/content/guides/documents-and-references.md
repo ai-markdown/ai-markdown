@@ -26,7 +26,7 @@
 | 一条回答，完整的分段之间夹着工具卡片或折叠面板 | 每个分段一个组件，放进 `AIMarkdownDocuments`，使用相同的 `documentId` |
 | 服务端 HTML 必须包含全部解析好的引用           | 一个组件，传入全文                                                    |
 
-共享引用会增加每次更新的工作量。全文都在一个组件里时，用它没有好处。分段回答的服务端事件见[聊天指南](streaming-chat-example.md#approach-b-chunked-rendering-with-aimarkdowndocuments)。
+共享引用会增加每次更新的工作量。全文都在一个组件里时，用它没有好处。分段回答的服务端事件见[聊天指南](chat.md?framework=react#show-an-answer-in-several-sections)。
 
 <span id="check-that-each-section-can-stand-alone"></span>
 

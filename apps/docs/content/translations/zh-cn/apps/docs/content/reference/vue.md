@@ -1,6 +1,6 @@
 # Vue 参考
 
-在这里查找 `@ai-markdown/vue` 的导入路径、prop、事件、插槽和组合式函数。想先显示一条回答，请从 [Vue 快速开始](../guides/quick-start.md?framework=vue)入手；接入聊天回答，请继续阅读 [Vue 流式指南](../guides/vue-streaming.md)。
+在这里查找 `@ai-markdown/vue` 的导入路径、prop、事件、插槽和组合式函数。想先显示一条回答，请从 [Vue 快速开始](../guides/quick-start.md?framework=vue)入手；接入聊天回答，请继续阅读 [Vue 流式指南](../guides/chat.md?framework=vue)。
 
 下面的每个导入路径、prop 和插槽都有一个 `#` 链接，可以复制分享。同一链接在中英文页面中指向相同条目。
 
@@ -208,13 +208,13 @@ Markdown 文本不会被当作 Vue 模板进行二次解析。即使配置了宽
 | `Typography` 与 `ExtraStyles` 的默认插槽 <a id="slot-theme-default" href="#slot-theme-default" aria-label="链接到主题组件的默认插槽">#</a>           | 自己组件中的 `<slot />`                     | 无参数，输出全部块和光标                     |
 | `AIMarkdownDocuments` 与各 Provider 的默认插槽 <a id="slot-documents-default" href="#slot-documents-default" aria-label="链接到容器的默认插槽">#</a> | 包在渲染器外层                              | 无参数                                       |
 
-元素插槽的优先级高于匹配的 `customComponents` 条目。`AIMarkdown` 没有默认插槽，Markdown 要通过 `content` 传入。参见[插槽与映射组件的对照](../guides/vue-customization.md#choose-between-a-component-and-a-slot)。
+元素插槽的优先级高于匹配的 `customComponents` 条目。`AIMarkdown` 没有默认插槽，Markdown 要通过 `content` 传入。参见[插槽与映射组件的对照](../guides/custom-components.md?framework=vue#choose-between-a-component-and-a-slot)。
 
 `MarkdownElementContext` 包含 `node`（渲染拥有的 HAST 元素节点）、`properties`（清洗后的元素属性）、`children`（转换后的 Vue 子节点）、`streaming`（布尔值）与 `metadata`（传入的 `metadata` prop，省略时为 `undefined`）。
 
 `customComponents` 还可以指定原生标签，如 `{ h1: "h2" }`，或用 Vue 的 `Fragment` 仅保留子内容。将 `Fragment` 传给 `Typography` 或 `ExtraStyles` 也会保留内容并省去对应的外层元素。当排版外壳是 `Fragment` 时，没有根元素可承接 `class`、`style` 和事件监听器，请把这些属性绑定到外部元素。
 
-`AIMarkdownCustomComponents` 将 Vue 原生元素名映射到组件、原生标签或 `Fragment`。`customComponents` prop 也接受值为 `undefined` 的条目，这类条目保留该标签的默认渲染。映射组件接收元素属性，以及 `node`、`streaming` 与 `metadata` 中它声明为 prop 的那些值，并在默认插槽中接收转换后的子节点。`MarkdownElementSlot` 是接收 `MarkdownElementContext` 并返回 Vue 子节点的函数类型。完整用法见[自定义渲染指南](../guides/vue-customization.md)。
+`AIMarkdownCustomComponents` 将 Vue 原生元素名映射到组件、原生标签或 `Fragment`。`customComponents` prop 也接受值为 `undefined` 的条目，这类条目保留该标签的默认渲染。映射组件接收元素属性，以及 `node`、`streaming` 与 `metadata` 中它声明为 prop 的那些值，并在默认插槽中接收转换后的子节点。`MarkdownElementSlot` 是接收 `MarkdownElementContext` 并返回 Vue 子节点的函数类型。完整用法见[自定义渲染指南](../guides/custom-components.md?framework=vue)。
 
 <span id="multiple-chunks-in-one-document"></span>
 

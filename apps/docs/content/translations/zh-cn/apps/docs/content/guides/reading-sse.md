@@ -2,7 +2,7 @@
 
 本页将 `POST` 请求的响应转换为文本增量，再把累积的回答交给 React 或 Vue。两份 TypeScript 文件不导入框架，也不依赖 AI Markdown，两个聊天示例都使用它们。
 
-直接接入组件时，选择 [Vue 的 ChatMessage.vue](vue-streaming.md#stream-a-chat-response-over-sse) 或 [React 与 Mantine 的 ChatMessage.tsx](streaming-chat-example.md#approach-a-single-aimarkdown-with-growing-content)。两个示例都列出了要从本页复制的文件。
+直接接入组件时，选择 [Vue 的 ChatMessage.vue](chat.md?framework=vue#build-the-chat-message) 或 [React 与 Mantine 的 ChatMessage.tsx](chat.md?framework=react#build-the-chat-message)。两个示例都列出了要从本页复制的文件。
 
 如果 SDK 已经给出解码后的文本，可以跳过本页，直接到[流式输入](streaming-input.md#tell-deltas-from-snapshots)确认它发送的是增量还是快照。拿到的是 Fetch 响应的字节时，从这里开始。
 
@@ -52,7 +52,7 @@ ChatMessage.tsx      React，使用 Mantine 时也选它
 ChatMessage.vue      Vue
 ```
 
-先复制 [`chat-protocol.ts`](#chat-protocol) 和 [`read-sse.ts`](#read-sse-data)，再选择 [React](streaming-chat-example.md#approach-a-single-aimarkdown-with-growing-content) 或 [Vue](vue-streaming.md#stream-a-chat-response-over-sse) 的组件。
+先复制 [`chat-protocol.ts`](#chat-protocol) 和 [`read-sse.ts`](#read-sse-data)，再选择 [React](chat.md?framework=react#build-the-chat-message) 或 [Vue](chat.md?framework=vue#build-the-chat-message) 的组件。
 
 <span id="chat-protocol"></span>
 <span id="check-the-response-and-its-events"></span>
@@ -198,8 +198,8 @@ export async function consumeAnswer(response: Response, signal: AbortSignal, app
 
 接下来使用完整组件：
 
-- **React：** [`ChatMessage.tsx`](streaming-chat-example.md#approach-a-single-aimarkdown-with-growing-content) 在 Effect 中发起请求。使用 Mantine 时，保留请求代码，[替换渲染器](streaming-chat-example.md#render-with-mantine)即可。
-- **Vue：** [`ChatMessage.vue`](vue-streaming.md#stream-a-chat-response-over-sse) 在挂载后发起请求，并侦听 props 的变化。
+- **React：** [`ChatMessage.tsx`](chat.md?framework=react#build-the-chat-message) 在 Effect 中发起请求。使用 Mantine 时，保留请求代码，[替换渲染器](chat.md?framework=mantine#build-the-chat-message)即可。
+- **Vue：** [`ChatMessage.vue`](chat.md?framework=vue#build-the-chat-message) 在挂载后发起请求，并侦听 props 的变化。
 
 <span id="client-checks"></span>
 <span id="test-the-reader-and-your-client"></span>
@@ -343,7 +343,7 @@ curl -N http://127.0.0.1:8787/api/chat -H 'content-type: application/json' -d '{
 server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
 ```
 
-Next.js 用户可以改用[路由处理函数](streaming-chat-example.md#streaming-api-route)，它会原样返回提问内容。
+Next.js 用户可以改用[路由处理函数](chat.md?framework=react#add-a-server-route)，它会原样返回提问内容。
 
 <span id="check-the-component"></span>
 
@@ -359,8 +359,6 @@ Next.js 用户可以改用[路由处理函数](streaming-chat-example.md#streami
 | `plain`                | 没有正文，提示响应类型错误               |
 | 出现「今天」后点击停止 | 保留「今天」，不再新增文字，停止按钮消失 |
 | 出现「今天」后更换提问 | 只显示新回答                             |
-
-点击停止后，React 示例还会显示 “Response stopped.”，Vue 示例只移除按钮。
 
 <span id="find-the-failing-layer"></span>
 

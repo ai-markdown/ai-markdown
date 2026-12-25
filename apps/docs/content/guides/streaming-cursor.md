@@ -43,7 +43,7 @@ The cursor is hidden from assistive technology with `aria-hidden`. Set `aria-bus
 
 <span id="expecting-a-waiting-indicator-before-the-first-token"></span>
 
-Before the first character there is no text to follow, so the cursor stays hidden. Show your own waiting indicator beside or instead of the Markdown component until text arrives. The [React chat example](streaming-chat-example.md) includes one.
+Before the first character there is no text to follow, so the cursor stays hidden. Show your own waiting indicator beside or instead of the Markdown component until text arrives. The [React chat example](chat.md?framework=react) includes one.
 
 <span id="the-default-indicator"></span>
 

@@ -220,15 +220,15 @@ In a real chat, also set the `streaming` prop to `true` while the answer is bein
 
 ## Next steps
 
-| You want to                                    | Read                                                                                                                                                                |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Connect a chat endpoint, with stop and errors  | [React chat](streaming-chat-example.md) · [Vue chat](vue-streaming.md) · [chat with Mantine](streaming-chat-example.md#render-with-mantine)                         |
-| Smooth the text or show a cursor               | [Smooth output](smooth-streaming.md) · [streaming cursor](streaming-cursor.md)                                                                                      |
-| Highlight code and let readers copy it         | [Code blocks](code-blocks.md)                                                                                                                                       |
-| Add table download, diagrams or image previews | [Diagrams, images and tables](rich-components.md) · [Mantine diagrams](mantine-code-blocks.md)                                                                      |
-| Change how an element looks or works           | [React components](custom-components.md) · [Vue components and slots](vue-customization.md) · [Mantine components](../reference/react-mantine.md#custom-components) |
-| Follow your Mantine color scheme               | [Color scheme integration](../reference/react-mantine.md#color-scheme-integration)                                                                                  |
-| Render on the server                           | [React](react-ssr.md) · [Vue, with `<KeepAlive>` and `<Suspense>`](vue-ssr.md)                                                                                      |
-| Look up a prop or import                       | [React](../reference/react.md) · [Vue](../reference/vue.md) · [Mantine](../reference/react-mantine.md)                                                              |
+| You want to                                    | Read                                                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Connect a chat endpoint, with stop and errors  | [Streaming chat](chat.md)                                                                              |
+| Smooth the text or show a cursor               | [Smooth output](smooth-streaming.md) · [streaming cursor](streaming-cursor.md)                         |
+| Highlight code and let readers copy it         | [Code blocks](code-blocks.md)                                                                          |
+| Add table download, diagrams or image previews | [Diagrams, images and tables](rich-components.md) · [Mantine diagrams](mantine-code-blocks.md)         |
+| Change how an element looks or works           | [Custom components](custom-components.md)                                                              |
+| Follow your Mantine color scheme               | [Color scheme integration](../reference/react-mantine.md#color-scheme-integration)                     |
+| Render on the server                           | [React](react-ssr.md) · [Vue, with `<KeepAlive>` and `<Suspense>`](vue-ssr.md)                         |
+| Look up a prop or import                       | [React](../reference/react.md) · [Vue](../reference/vue.md) · [Mantine](../reference/react-mantine.md) |
 
 In React and Vue, tables have no buttons and fenced code stays plain until you add those components.

@@ -276,4 +276,4 @@ If the language can change while the page is open, pass a [function instead of a
 | The build cannot find `mermaid`         | Import from `components/code/plain`. Mantine has a [setup without diagrams](mantine-code-blocks.md#highlight-code-without-diagrams) |
 | Your `code` component ignores fences    | `pre` handles fenced code. A `code` component still applies to inline code                                                          |
 
-Related: [React custom components](custom-components.md) · [Vue custom components](vue-customization.md) · [highlighter contract](rich-components.md#preparation-and-lifecycle)
+Related: [custom components](custom-components.md) · [highlighter contract](rich-components.md#preparation-and-lifecycle)

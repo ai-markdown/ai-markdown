@@ -57,9 +57,9 @@ A standalone `AIMarkdown` preserves unreferenced footnote definitions by default
 ## Documentation
 
 - [Component and composable reference](https://ai-markdown.github.io/docs/vue/).
-- [Streaming](https://ai-markdown.github.io/docs/guides/vue-streaming/): reactive input, smooth reveal and live getters.
+- [Streaming](https://ai-markdown.github.io/docs/guides/chat/?framework=vue): reactive input, smooth reveal and live getters.
 - [Documents and references](https://ai-markdown.github.io/docs/guides/documents-and-references/): sections, ordering and isolation.
-- [Custom rendering and styling](https://ai-markdown.github.io/docs/guides/vue-customization/).
+- [Custom rendering and styling](https://ai-markdown.github.io/docs/guides/custom-components/?framework=vue).
 - [SSR and lifecycle](https://ai-markdown.github.io/docs/guides/vue-ssr/): hydration and mounted contributions.
 
 The independent site owns the detailed API and guides. This README provides the package's minimal installation and usage path.

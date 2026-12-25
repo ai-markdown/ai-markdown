@@ -39,7 +39,7 @@ export function Answer({ text, done }: { text: string; done: boolean }) {
 }
 ```
 
-[First render](https://ai-markdown.github.io/docs/guides/quick-start/?framework=react) · [Streaming chat](https://ai-markdown.github.io/docs/guides/streaming-chat-example/) · [React props](https://ai-markdown.github.io/docs/guides/api/react-props/)
+[First render](https://ai-markdown.github.io/docs/guides/quick-start/?framework=react) · [Streaming chat](https://ai-markdown.github.io/docs/guides/chat/?framework=react) · [React props](https://ai-markdown.github.io/docs/guides/api/react-props/)
 
 <a name="vue-adapter"></a>
 <a name="vue-35"></a>
@@ -64,7 +64,7 @@ defineProps<{ text: string; done: boolean }>();
 </template>
 ```
 
-[First render](https://ai-markdown.github.io/docs/guides/quick-start/?framework=vue) · [Streaming in Vue](https://ai-markdown.github.io/docs/guides/vue-streaming/) · [Vue props and composables](https://ai-markdown.github.io/docs/vue/)
+[First render](https://ai-markdown.github.io/docs/guides/quick-start/?framework=vue) · [Streaming in Vue](https://ai-markdown.github.io/docs/guides/chat/?framework=vue) · [Vue props and composables](https://ai-markdown.github.io/docs/vue/)
 
 <a name="mantine-integration"></a>
 
@@ -98,20 +98,20 @@ For React applications using Mantine 9, follow the [Mantine quick start](https:/
 
 ## Recipes
 
-| I want to…                                        | Start here                                                                                                                                                                  |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Handle incoming text, completion and cancellation | [Streaming input](https://ai-markdown.github.io/docs/guides/streaming-input/)                                                                                               |
-| Smooth bursty updates                             | [React](https://ai-markdown.github.io/docs/guides/smooth-streaming/) · [Vue](https://ai-markdown.github.io/docs/guides/vue-streaming/#smooth-the-visible-output)            |
-| Display the cursor                                | [Streaming cursor](https://ai-markdown.github.io/docs/guides/streaming-cursor/)                                                                                             |
-| Share footnotes or localize accessible names      | [Documents and references](https://ai-markdown.github.io/docs/guides/documents-and-references/)                                                                             |
-| Replace Markdown elements                         | [React components](https://ai-markdown.github.io/docs/guides/custom-components/) · [Vue components and slots](https://ai-markdown.github.io/docs/guides/vue-customization/) |
-| Render highlighted code and diagrams              | [Rich components](https://ai-markdown.github.io/docs/guides/rich-components/) · [Mantine](https://ai-markdown.github.io/docs/guides/mantine-code-blocks/)                   |
-| Read message metadata in a child                  | [React context](https://ai-markdown.github.io/docs/guides/metadata-context/) · [Vue slots](https://ai-markdown.github.io/docs/vue/#custom-vue-components-and-slots)         |
-| Enable plugins or strip frontmatter               | [Markdown features](https://ai-markdown.github.io/docs/guides/markdown-features/) · [Preprocessors](https://ai-markdown.github.io/docs/guides/content-preprocessors/)       |
-| Customize typography                              | [CSS variables](https://ai-markdown.github.io/docs/guides/design-tokens/) · [Mixed-language text](https://ai-markdown.github.io/docs/guides/cjk-typography/)                |
-| Configure URL schemes and HTML handling           | [Links and HTML safety](https://ai-markdown.github.io/docs/guides/url-sanitization/)                                                                                        |
-| Coordinate several renderers                      | [Split answers and shared references](https://ai-markdown.github.io/docs/guides/documents-and-references/)                                                                  |
-| Render on the server                              | [React SSR](https://ai-markdown.github.io/docs/guides/react-ssr/) · [Vue SSR](https://ai-markdown.github.io/docs/guides/vue-ssr/)                                           |
+| I want to…                                        | Start here                                                                                                                                                                                |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Handle incoming text, completion and cancellation | [Streaming input](https://ai-markdown.github.io/docs/guides/streaming-input/)                                                                                                             |
+| Smooth bursty updates                             | [React](https://ai-markdown.github.io/docs/guides/smooth-streaming/) · [Vue](https://ai-markdown.github.io/docs/guides/smooth-streaming/#in-vue)                                          |
+| Display the cursor                                | [Streaming cursor](https://ai-markdown.github.io/docs/guides/streaming-cursor/)                                                                                                           |
+| Share footnotes or localize accessible names      | [Documents and references](https://ai-markdown.github.io/docs/guides/documents-and-references/)                                                                                           |
+| Replace Markdown elements                         | [React components](https://ai-markdown.github.io/docs/guides/custom-components/) · [Vue components and slots](https://ai-markdown.github.io/docs/guides/custom-components/?framework=vue) |
+| Render highlighted code and diagrams              | [Rich components](https://ai-markdown.github.io/docs/guides/rich-components/) · [Mantine](https://ai-markdown.github.io/docs/guides/mantine-code-blocks/)                                 |
+| Read message metadata in a child                  | [React context](https://ai-markdown.github.io/docs/guides/metadata-context/) · [Vue slots](https://ai-markdown.github.io/docs/vue/#custom-vue-components-and-slots)                       |
+| Enable plugins or strip frontmatter               | [Markdown features](https://ai-markdown.github.io/docs/guides/markdown-features/) · [Preprocessors](https://ai-markdown.github.io/docs/guides/content-preprocessors/)                     |
+| Customize typography                              | [CSS variables](https://ai-markdown.github.io/docs/guides/design-tokens/) · [Mixed-language text](https://ai-markdown.github.io/docs/guides/cjk-typography/)                              |
+| Configure URL schemes and HTML handling           | [Links and HTML safety](https://ai-markdown.github.io/docs/guides/url-sanitization/)                                                                                                      |
+| Coordinate several renderers                      | [Split answers and shared references](https://ai-markdown.github.io/docs/guides/documents-and-references/)                                                                                |
+| Render on the server                              | [React SSR](https://ai-markdown.github.io/docs/guides/react-ssr/) · [Vue SSR](https://ai-markdown.github.io/docs/guides/vue-ssr/)                                                         |
 
 <a name="advanced-customization--extension"></a>
 <a name="aimarkdown-props"></a>

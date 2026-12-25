@@ -314,9 +314,9 @@ function MyChat({ rawMeta }: { rawMeta: ChatMeta }) {
 <span id="方案-a单实例-aimarkdown-承载递增内容"></span>
 <span id="方案-b多-chunk-配合-aimarkdowndocuments"></span>
 
-每条消息使用一个 `<AIMarkdown>`，传入不断增长的全文。这种方式只有一份缓存，不需要容器，通常也更快。完整组件见 [React 聊天示例](streaming-chat-example.md#approach-a-single-aimarkdown-with-growing-content)。
+每条消息使用一个 `<AIMarkdown>`，传入不断增长的全文。这种方式只有一份缓存，不需要容器，通常也更快。完整组件见 [React 聊天示例](chat.md?framework=react#build-the-chat-message)。
 
-只有当各段可以独立解析，并且需要各自的元数据、控件或虚拟滚动时，才拆分消息。拆分后每段有自己的块级缓存，段与段之间的引用由 [`<AIMarkdownDocuments>`](documents-and-references.md) 协调。见[分段示例](streaming-chat-example.md#approach-b-chunked-rendering-with-aimarkdowndocuments)。
+只有当各段可以独立解析，并且需要各自的元数据、控件或虚拟滚动时，才拆分消息。拆分后每段有自己的块级缓存，段与段之间的引用由 [`<AIMarkdownDocuments>`](documents-and-references.md) 协调。见[分段示例](chat.md?framework=react#show-an-answer-in-several-sections)。
 
 <span id="variant-streaming-cursor"></span>
 

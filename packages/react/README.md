@@ -45,7 +45,7 @@ The exported `DefaultTypography` renders its theme props and attaches the typogr
 ## Documentation
 
 - [Installation and API reference](https://ai-markdown.github.io/docs/react/): props, hooks, providers, public exports and compatibility details.
-- [Streaming chat](https://ai-markdown.github.io/docs/guides/streaming-chat-example/) and [smooth streaming](https://ai-markdown.github.io/docs/guides/smooth-streaming/).
+- [Streaming chat](https://ai-markdown.github.io/docs/guides/chat/?framework=react) and [smooth streaming](https://ai-markdown.github.io/docs/guides/smooth-streaming/).
 - [Documents and references](https://ai-markdown.github.io/docs/guides/documents-and-references/).
 - [Custom components](https://ai-markdown.github.io/docs/guides/custom-components/) and [CSS tokens](https://ai-markdown.github.io/docs/guides/design-tokens/).
 - [Package migration](https://ai-markdown.github.io/docs/guides/framework-transition/) from the former `@ai-react-markdown` scope.

@@ -386,7 +386,7 @@ This is a fix: 3.7.0's Vue adapter had no theme props, no theme context and no r
 - Rich components read the scheme, variant, size and streaming state from context.
 - `@ai-markdown/vue` adds `RemendPreprocessorOptions` and `AIMarkdownEnginePluginName`; `@ai-markdown/vue/components` adds `loadMermaid`, `CodeBlockInput` and `CodeBlockSnapshot`, as React exports them.
 
-See [Vue custom rendering and styling](vue-customization.md) and the [Vue reference](../reference/vue.md).
+See [Vue custom rendering and styling](custom-components.md?framework=vue) and the [Vue reference](../reference/vue.md).
 
 #### One streaming cursor
 

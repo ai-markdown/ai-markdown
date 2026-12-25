@@ -2,7 +2,7 @@
 
 Turn a `POST` response into text deltas, then hand the accumulated answer to React or Vue. The two TypeScript files on this page have no framework or AI Markdown imports, so both chat examples share them.
 
-For the UI, go to [ChatMessage.vue for Vue](vue-streaming.md#stream-a-chat-response-over-sse) or [ChatMessage.tsx for React and Mantine](streaming-chat-example.md#approach-a-single-aimarkdown-with-growing-content). Each example lists the files to copy from this page.
+For the UI, go to [ChatMessage.vue for Vue](chat.md?framework=vue#build-the-chat-message) or [ChatMessage.tsx for React and Mantine](chat.md?framework=react#build-the-chat-message). Each example lists the files to copy from this page.
 
 If your SDK already gives you decoded text, you don't need this page. Go to [Streaming input](streaming-input.md#tell-deltas-from-snapshots) to check whether it sends deltas or snapshots. Start here when you hold the bytes of a Fetch response.
 
@@ -51,7 +51,7 @@ ChatMessage.tsx      React, with or without Mantine
 ChatMessage.vue      Vue
 ```
 
-Copy [`chat-protocol.ts`](#chat-protocol) and [`read-sse.ts`](#read-sse-data), then take the component for [React](streaming-chat-example.md#approach-a-single-aimarkdown-with-growing-content) or [Vue](vue-streaming.md#stream-a-chat-response-over-sse).
+Copy [`chat-protocol.ts`](#chat-protocol) and [`read-sse.ts`](#read-sse-data), then take the component for [React](chat.md?framework=react#build-the-chat-message) or [Vue](chat.md?framework=vue#build-the-chat-message).
 
 <span id="chat-protocol"></span>
 
@@ -194,8 +194,8 @@ After `done` or Stop, a [smooth renderer](streaming-input.md#separate-producer-s
 
 Continue with the complete component:
 
-- **React:** [`ChatMessage.tsx`](streaming-chat-example.md#approach-a-single-aimarkdown-with-growing-content) runs the request in an effect. With Mantine, keep that request code and [replace the renderer](streaming-chat-example.md#render-with-mantine).
-- **Vue:** [`ChatMessage.vue`](vue-streaming.md#stream-a-chat-response-over-sse) starts after mount and watches its props.
+- **React:** [`ChatMessage.tsx`](chat.md?framework=react#build-the-chat-message) runs the request in an effect. With Mantine, keep that request code and [replace the renderer](chat.md?framework=mantine#build-the-chat-message).
+- **Vue:** [`ChatMessage.vue`](chat.md?framework=vue#build-the-chat-message) starts after mount and watches its props.
 
 <span id="client-checks"></span>
 
@@ -334,7 +334,7 @@ In a Vite app, send `/api` requests to it by adding this option to your existing
 server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
 ```
 
-Next.js users can run the [route handler](streaming-chat-example.md#streaming-api-route) instead. It echoes the prompt.
+Next.js users can run the [route handler](chat.md?framework=react#add-a-server-route) instead. It echoes the prompt.
 
 ### Check the component
 
@@ -348,8 +348,6 @@ With the mock server running, both clients should give the same result:
 | `plain`                      | No answer text, and an error about the response type        |
 | Press Stop after 今天        | 今天 stays, nothing is added and the Stop button disappears |
 | Change the prompt after 今天 | Only the new answer is shown                                |
-
-React also shows “Response stopped.” after Stop. The Vue example only removes the button.
 
 ## Find the failing layer
 

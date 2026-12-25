@@ -254,7 +254,7 @@ function ChatCodeBlock({ children }: { children?: React.ReactNode }) {
 }
 ```
 
-这里复制的是屏幕上的文字。如果高亮器或格式化工具改变了显示内容，请从 `node` 读取源码，写法见[完整的复制按钮](custom-components.md#custom-code-block-with-copy-button-react-no-mantine)，其中也处理了剪贴板错误。
+这里复制的是屏幕上的文字。如果高亮器或格式化工具改变了显示内容，请从 `node` 读取源码，写法见[完整的复制按钮](custom-components.md#build-your-own-code-block)，其中也处理了剪贴板错误。
 
 <span id="resolve-citations-to-ui-state"></span>
 

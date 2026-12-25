@@ -163,7 +163,7 @@ Browser requirements and hydration limits are in the [React](../reference/react.
 
 <span id="streaming-input-and-document-boundaries"></span>
 
-**Receiving a streamed answer?** Pass the complete text so far on every update. Your application owns decoding, cancellation and retries. Start with [reading SSE events](reading-sse.md), then [React streaming chat](streaming-chat-example.md) or [Vue streaming](vue-streaming.md). [Streaming input](streaming-input.md) explains completion, and [Split answers and shared references](documents-and-references.md) covers one answer split across several renderers.
+**Receiving a streamed answer?** Pass the complete text so far on every update. Your application owns decoding, cancellation and retries. Start with [reading SSE events](reading-sse.md), then [React streaming chat](chat.md?framework=react) or [Vue streaming](chat.md?framework=vue). [Streaming input](streaming-input.md) explains completion, and [Split answers and shared references](documents-and-references.md) covers one answer split across several renderers.
 
 **Still comparing libraries?** See [what has been verified and measured](verification.md).
 

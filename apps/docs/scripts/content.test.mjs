@@ -163,15 +163,15 @@ test('every published English document has a Chinese source and canonical route'
   }
 });
 
-test('translations keep the code of the quick start, shared answers and both chat examples', () => {
+test('translations keep the code of every page with framework tabs', () => {
   const examples = (file) =>
     readFileSync(resolve(root, file), 'utf8').match(/^```(?:bash|tsx?|vue)\n[\s\S]*?^```/gm) ?? [];
   for (const [name, selects] of [
     ['quick-start', () => true],
     ['documents-and-references', () => true],
     ['api/document-registry', () => true],
-    ['vue-streaming', (code) => code.includes('readSseData')],
-    ['streaming-chat-example', (code) => code.includes('readSseData')],
+    ['chat', () => true],
+    ['custom-components', () => true],
   ]) {
     const source = `apps/docs/content/guides/${name}.md`;
     const english = examples(source).filter(selects);

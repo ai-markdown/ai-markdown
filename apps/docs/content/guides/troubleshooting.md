@@ -56,7 +56,7 @@ content = update;
 
 If the log looks right but the page still repeats text, look for two chat requests in the Network panel. React Strict Mode runs an effect twice in development, so cleanup must cancel the first request and ignore its late updates.
 
-**An old answer enters a new one.** Send a second question while the first is still running. Only the second answer should grow. If both write to the page, give every answer its own request, abort the previous one, and check its signal before each update. The [React](streaming-chat-example.md#approach-a-single-aimarkdown-with-growing-content) and [Vue](vue-streaming.md#stream-a-chat-response-over-sse) chat examples do this.
+**An old answer enters a new one.** Send a second question while the first is still running. Only the second answer should grow. If both write to the page, give every answer its own request, abort the previous one, and check its signal before each update. The [React](chat.md?framework=react#build-the-chat-message) and [Vue](chat.md?framework=vue#build-the-chat-message) chat examples do this.
 
 ## The answer ends early
 

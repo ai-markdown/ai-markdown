@@ -289,4 +289,4 @@ const codeBlock = { labels: { copy: '复制代码', copied: '已复制', copyToo
 | 构建时找不到 `mermaid`         | 改从 `components/code/plain` 导入。Mantine 见[不带图表的设置](mantine-code-blocks.md#highlight-code-without-diagrams) |
 | 自定义的 `code` 组件对围栏无效 | 围栏代码由 `pre` 处理，`code` 组件只作用于行内代码                                                                    |
 
-相关内容：[React 自定义组件](custom-components.md) · [Vue 自定义组件](vue-customization.md) · [高亮器接口约定](rich-components.md#preparation-and-lifecycle)
+相关内容：[自定义组件](custom-components.md) · [高亮器接口约定](rich-components.md#preparation-and-lifecycle)
