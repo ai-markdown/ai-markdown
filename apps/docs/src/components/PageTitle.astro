@@ -1,0 +1,53 @@
+---
+import DefaultPageTitle from '@astrojs/starlight/components/PageTitle.astro';
+import copyPage from './copy-page.js?raw';
+const { id, locale } = Astro.locals.starlightRoute;
+const documentation = /^(?:zh-cn\/)?docs(?:\/|$)/.test(id);
+const chinese = locale === 'zh-cn';
+const markdown = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}${id}.md`;
+---
+<DefaultPageTitle />
+{documentation && (
+  <div class="page-actions" data-pagefind-ignore>
+    <button type="button" class="copy-page" hidden data-copied={chinese ? '已复制' : 'Copied'} data-failed={chinese ? '复制失败' : 'Copy failed'}>
+      {chinese ? '复制为 Markdown' : 'Copy as Markdown'}
+    </button>
+    <a class="view-markdown" href={markdown}>{chinese ? '查看 Markdown' : 'View Markdown'}</a>
+    <span class="copy-page-status" role="status"></span>
+  </div>
+  <script is:inline set:html={copyPage} />
+)}
+
+<style>
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin-block-start: 0.75rem;
+  font-size: var(--sl-text-sm);
+}
+.copy-page,
+.view-markdown {
+  padding-block: 0.35rem;
+  color: var(--sl-color-gray-2);
+  text-decoration: underline;
+  text-decoration-color: var(--sl-color-gray-5);
+  text-underline-offset: 0.25em;
+}
+.copy-page {
+  border: 0;
+  padding-inline: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.copy-page:hover,
+.view-markdown:hover {
+  color: var(--sl-color-text-accent);
+  text-decoration-color: currentColor;
+}
+.copy-page-status {
+  color: var(--sl-color-gray-2);
+}
+</style>

@@ -50,12 +50,14 @@ The [Styles reference](../../../../packages/styles/README.md) is a useful model 
 
 The build creates the rest. Do not create or edit these files:
 
-| Generated path                                                     | Contents                                        |
-| ------------------------------------------------------------------ | ----------------------------------------------- |
-| `apps/docs/src/content/docs/docs/styles.md`                        | English page with frontmatter and its edit link |
-| `apps/docs/src/content/docs/zh-cn/docs/styles.md`                  | Chinese page with the same metadata             |
-| `apps/docs/dist/docs/styles/`, `apps/docs/dist/zh-cn/docs/styles/` | Built pages                                     |
-| `apps/docs/dist/pagefind/`                                         | Search index for both languages                 |
+| Generated path                                                         | Contents                                                                    |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `apps/docs/src/content/docs/docs/styles.md`                            | English page with frontmatter and its edit link                             |
+| `apps/docs/src/content/docs/zh-cn/docs/styles.md`                      | Chinese page with the same metadata                                         |
+| `apps/docs/dist/docs/styles/`, `apps/docs/dist/zh-cn/docs/styles/`     | Built pages                                                                 |
+| `apps/docs/dist/docs/styles.md`, `apps/docs/dist/zh-cn/docs/styles.md` | The same pages as Markdown, for the copy button and for AI tools            |
+| `apps/docs/dist/llms.txt`, `apps/docs/dist/zh-cn/llms.txt`             | A list of all Markdown pages in sidebar order, each with its first sentence |
+| `apps/docs/dist/pagefind/`                                             | Search index for both languages                                             |
 
 `pnpm test:docs` fails if the Chinese source or the sidebar entry is missing, if a link or anchor leads nowhere, or if a package reference does not list all its public import paths. It cannot tell whether a translation is accurate or an example runs. Check those yourself.
 

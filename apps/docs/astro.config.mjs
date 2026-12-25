@@ -7,6 +7,7 @@ import { locales } from './src/i18n/config.mjs';
 import { contentIntegration } from './scripts/content.mjs';
 import { referenceTables } from './scripts/reference-tables.mjs';
 import { frameworkTabs } from './scripts/framework-tabs.mjs';
+import { markdownPagesIntegration } from './scripts/markdown-pages.mjs';
 import { movedPagesIntegration } from './scripts/moved-pages.mjs';
 import { sidebar } from './scripts/navigation.mjs';
 import { normalizeBase, repositoryLinks } from './scripts/links.mjs';
@@ -27,6 +28,7 @@ export default defineConfig({
   integrations: [
     contentIntegration(),
     movedPagesIntegration(base),
+    markdownPagesIntegration(env.DOCS_SITE_URL, base),
     starlight({
       title: 'AI Markdown',
       favicon: '/brand/organization-mark.png',
@@ -36,6 +38,7 @@ export default defineConfig({
         Header: './src/components/Header.astro',
         Head: './src/components/Head.astro',
         Hero: './src/components/Hero.astro',
+        PageTitle: './src/components/PageTitle.astro',
         SiteTitle: './src/components/SiteTitle.astro',
         LanguageSelect: './src/components/LanguageSelect.astro',
       },

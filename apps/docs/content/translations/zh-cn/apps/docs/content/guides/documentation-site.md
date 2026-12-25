@@ -56,12 +56,14 @@ pnpm preview:docs  # 在本地预览生产构建
 
 其余文件由构建生成，不要手动创建或修改：
 
-| 生成路径                                                           | 内容                                  |
-| ------------------------------------------------------------------ | ------------------------------------- |
-| `apps/docs/src/content/docs/docs/styles.md`                        | 英文页面，附带 frontmatter 与编辑链接 |
-| `apps/docs/src/content/docs/zh-cn/docs/styles.md`                  | 中文页面，附带同样的元数据            |
-| `apps/docs/dist/docs/styles/`、`apps/docs/dist/zh-cn/docs/styles/` | 构建后的页面                          |
-| `apps/docs/dist/pagefind/`                                         | 两种语言的搜索索引                    |
+| 生成路径                                                               | 内容                                                   |
+| ---------------------------------------------------------------------- | ------------------------------------------------------ |
+| `apps/docs/src/content/docs/docs/styles.md`                            | 英文页面，附带 frontmatter 与编辑链接                  |
+| `apps/docs/src/content/docs/zh-cn/docs/styles.md`                      | 中文页面，附带同样的元数据                             |
+| `apps/docs/dist/docs/styles/`、`apps/docs/dist/zh-cn/docs/styles/`     | 构建后的页面                                           |
+| `apps/docs/dist/docs/styles.md`、`apps/docs/dist/zh-cn/docs/styles.md` | 同一页面的 Markdown 版本，供复制按钮和 AI 工具使用     |
+| `apps/docs/dist/llms.txt`、`apps/docs/dist/zh-cn/llms.txt`             | 按侧边栏顺序列出全部 Markdown 页面，附上每页的第一句话 |
+| `apps/docs/dist/pagefind/`                                             | 两种语言的搜索索引                                     |
 
 缺少中文源文件或侧边栏条目、链接或锚点失效、包参考漏列公开导入路径时，`pnpm test:docs` 都会失败。它无法判断译文是否准确，也不会运行示例，这两项需要自己检查。
 

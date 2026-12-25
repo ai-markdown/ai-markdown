@@ -35,6 +35,14 @@ export function rewriteUrl(url, source, entries, base = '/', locale = '') {
   return `${repo}/blob/main/${target}${suffix}`;
 }
 
+// A link names the English source. In a translation it leads to the page in the same language.
+export function localizedEntries(entries, locale) {
+  if (!locale) return entries;
+  return entries
+    .map((entry) => ({ ...entry, source: entry.canonicalSource || entry.source }))
+    .sort((a, b) => Number(b.locale === locale) - Number(a.locale === locale));
+}
+
 // Transform rendered links, including raw HTML anchors and reference links;
 // fenced examples are text nodes and remain byte-for-byte untouched.
 export function repositoryLinks({ base = '/' } = {}) {
@@ -46,18 +54,14 @@ export function repositoryLinks({ base = '/' } = {}) {
       .replace(/^index$/, '');
     const page = entries.find((entry) => entry.slug === slug);
     if (!page) return;
+    const candidates = localizedEntries(entries, page.locale);
     visit(tree, 'element', (node) => {
       for (const key of ['href', 'src']) {
         if (typeof node.properties[key] === 'string') {
-          const localizedEntries = page.locale
-            ? entries
-                .map((entry) => ({ ...entry, source: entry.canonicalSource || entry.source }))
-                .sort((a, b) => Number(b.locale === page.locale) - Number(a.locale === page.locale))
-            : entries;
           node.properties[key] = rewriteUrl(
             node.properties[key],
             page.canonicalSource || page.source,
-            localizedEntries,
+            candidates,
             base,
             page.locale || ''
           );
