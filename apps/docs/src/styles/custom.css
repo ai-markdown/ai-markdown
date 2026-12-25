@@ -160,3 +160,59 @@
     padding-block: 0.625rem;
   }
 }
+
+/* The tab list exists only once the inline script has run. */
+framework-tabs {
+  display: block;
+}
+
+framework-tabs[data-ready] .framework-label {
+  display: none;
+}
+
+.framework-tablist {
+  display: flex;
+  overflow-x: auto;
+  border-block-end: 1px solid var(--sl-color-hairline);
+}
+
+.framework-tablist [role='tab'] {
+  position: relative;
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  background: none;
+  color: var(--sl-color-gray-2);
+  font: inherit;
+  font-size: var(--sl-text-sm);
+  cursor: pointer;
+}
+
+.framework-tablist [role='tab']:hover {
+  color: var(--sl-color-text);
+}
+
+.framework-tablist [role='tab']:focus-visible {
+  outline-offset: -2px;
+}
+
+.framework-tablist [aria-selected='true'] {
+  color: var(--sl-color-text-accent);
+}
+
+/* A border survives forced colors and adds no height. */
+.framework-tablist [aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2px solid currentColor;
+}
+
+framework-tabs[data-ready] > [role='tabpanel'] {
+  margin-block-start: 0;
+}
+
+framework-tabs[data-ready] > [role='tabpanel'] > .framework-label + * {
+  margin-block-start: 0.75rem;
+}
