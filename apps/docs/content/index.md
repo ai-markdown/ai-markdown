@@ -12,7 +12,7 @@ AI Markdown displays a growing answer in React or Vue. Each time your app receiv
   <a href="guides/quick-start.md?framework=mantine"><strong>React + Mantine 9</strong><span>Use Mantine typography and highlighted code</span></a>
 </nav>
 
-Each guide goes from installation to an answer you can see and update. The Mantine integration is for React applications.
+Each link goes from installation to an answer you can see and update. The Mantine integration is for React applications.
 
 **Or go straight to:** [find a package](guides/index.md#find-a-package) · [interactive examples](examples:) · [validation and measurements](guides/verification.md) · [find a symptom](guides/index.md#find-a-symptom)
 
@@ -25,12 +25,12 @@ Each guide goes from installation to an answer you can see and update. The Manti
 | `Rain **to`       | `Rain **to`                | Rain \*\*to          |
 | `day**`           | `Rain **today**`           | Rain **today**       |
 
-A packet can end in the middle of a word, a bold phrase or a formula. Add it to the same string and update the same component. If the text is already complete, such as a saved message or a report, pass it once.
+A packet can end in the middle of a word, a bold phrase or a formula. Add it to the same string and update the same component. [Unfinished content](guides/unfinished-content.md) shows what the reader sees at that moment. If the text is already complete, such as a saved message or a report, pass it once.
 
 To connect a real response:
 
 1. **Read the response.** [Read SSE events](guides/reading-sse.md) turns network bytes into text. If your SDK already gives you text, check whether it sends [deltas or snapshots](guides/streaming-input.md#tell-deltas-from-snapshots).
-2. **Build the chat message.** Follow the example for [React](guides/chat.md?framework=react), [Vue](guides/chat.md?framework=vue#build-the-chat-message) or [Mantine](guides/chat.md?framework=mantine#build-the-chat-message).
+2. **Build the chat message.** Follow [Streaming chat](guides/chat.md), which has the code for React, Vue and Mantine.
 3. **Handle the ending.** Decide what happens when the answer [finishes, is cancelled or starts again](guides/streaming-input.md#finish-cancel-and-start-again).
 4. **Smooth the display, if you want to.** Text that arrives in bursts can [appear at a steady pace](guides/smooth-streaming.md).
 
@@ -42,16 +42,18 @@ If a tool card or other interface splits one answer into several sections, those
 
 ## Add one thing to an existing page
 
-| You want to…                                   | Go to                                                                                                                       |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Let readers copy a table or download it as CSV | [Table export](guides/tables.md)                                                                                            |
-| Highlight code or draw Mermaid diagrams        | [React and Vue components](guides/optional-components.md) or [Mantine code blocks](guides/code-blocks.md?framework=mantine) |
-| Replace a link, heading or other element       | [Custom components](guides/custom-components.md)                                                                            |
-| Change fonts, spacing or colors                | [CSS variables](guides/design-tokens.md) or [custom typography](guides/custom-typography.md)                                |
-| Control links and raw HTML                     | [URL and HTML policies](guides/url-sanitization.md)                                                                         |
-| Render on the server                           | [React SSR](guides/react-ssr.md) or [Vue SSR](guides/vue-ssr.md)                                                            |
+| You want to…                                       | Go to                                                            |
+| -------------------------------------------------- | ---------------------------------------------------------------- |
+| Highlight code and add a copy button               | [Code blocks](guides/code-blocks.md)                             |
+| Draw Mermaid diagrams                              | [Diagrams](guides/diagrams.md)                                   |
+| Let readers copy a table or download it as CSV     | [Tables](guides/tables.md)                                       |
+| Show image loading states and a fullscreen preview | [Images](guides/images.md)                                       |
+| Replace a link, heading or other element           | [Custom components](guides/custom-components.md)                 |
+| Change fonts, spacing or colors                    | [CSS design tokens](guides/design-tokens.md)                     |
+| Control links and raw HTML                         | [Links and HTML safety](guides/url-sanitization.md)              |
+| Render on the server                               | [React SSR](guides/react-ssr.md) or [Vue SSR](guides/vue-ssr.md) |
 
-By default, React and Vue show fenced code as plain code text. Highlighting, diagrams and table buttons are components you add.
+By default, React and Vue show code, tables and images as plain elements. The first four rows are components you add. Mantine already includes the first two.
 
 <span id="find-the-right-level-of-detail"></span>
 <span id="go-deeper"></span>

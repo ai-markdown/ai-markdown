@@ -1,6 +1,6 @@
 # Find a guide by task
 
-Pick the situation closest to yours. If you haven't rendered anything yet, start with [React](quick-start.md?framework=react), [Vue](quick-start.md?framework=vue) or [React + Mantine](quick-start.md?framework=mantine).
+Pick the situation closest to yours. If you haven't rendered anything yet, start with the [Quick start](quick-start.md). Pages with code for several frameworks have tabs, and your choice is remembered.
 
 - [I already have the text](#i-already-have-the-text)
 - [I am receiving a message](#i-am-receiving-a-message)
@@ -15,79 +15,77 @@ Pick the situation closest to yours. If you haven't rendered anything yet, start
 
 ## I already have the text
 
-| Task                                                     | Guide                                                                                                                       |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Show one complete answer                                 | [React](quick-start.md?framework=react) · [Vue](quick-start.md?framework=vue) · [Mantine](quick-start.md?framework=mantine) |
-| Check whether a Markdown feature works                   | [Markdown features](markdown-features.md)                                                                                   |
-| Let readers copy a table or download CSV                 | [Table export](tables.md)                                                                                                   |
-| Highlight code, preview images or draw diagrams          | [React and Vue components](optional-components.md) · [Mantine code blocks](code-blocks.md?framework=mantine)                |
-| Set spacing for Chinese, Japanese, Korean and mixed text | [CJK typography](cjk-typography.md)                                                                                         |
-| Clean up or convert the text before it is parsed         | [Content preprocessors](content-preprocessors.md)                                                                           |
+| Task                                                     | Guide                                                  |
+| -------------------------------------------------------- | ------------------------------------------------------ |
+| Show one complete answer                                 | [Quick start](quick-start.md)                          |
+| Check whether a Markdown feature works                   | [Markdown features](markdown-features.md)              |
+| Highlight code and add a copy button                     | [Code blocks](code-blocks.md)                          |
+| Draw Mermaid diagrams                                    | [Diagrams](diagrams.md)                                |
+| Let readers copy a table or download it as CSV           | [Tables](tables.md)                                    |
+| Show image loading states and a fullscreen preview       | [Images](images.md)                                    |
+| Set spacing for Chinese, Japanese, Korean and mixed text | [CJK typography](cjk-typography.md)                    |
+| Clean up or convert the text before it is parsed         | [Change text before parsing](content-preprocessors.md) |
 
 <span id="by-scenario-start-here"></span>
 <span id="streaming"></span>
 
 ## I am receiving a message
 
-| Task                                      | React                                                                                                          | Vue                                                                  |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Build a chat message over SSE             | [React chat](chat.md?framework=react) · [with Mantine](chat.md?framework=mantine#build-the-chat-message)       | [Vue chat](chat.md?framework=vue#build-the-chat-message)             |
-| Smooth out text that arrives in bursts    | [React smooth streaming](smooth-streaming.md) · [with Mantine](../reference/react-mantine.md#smooth-streaming) | [Vue smooth component](smooth-streaming.md?framework=vue)            |
-| Show a cursor at the end of the text      | [Streaming cursor](streaming-cursor.md)                                                                        | [Customize the cursor in Vue](streaming-cursor.md#custom-indicators) |
-| Share footnotes and links across sections | [React sections](documents-and-references.md?framework=react)                                                  | [Vue sections](documents-and-references.md?framework=vue)            |
-
-These guides apply to every framework:
-
-- [Read SSE events](reading-sse.md) when you have the bytes of a network response.
-- [Tell deltas from snapshots](streaming-input.md#tell-deltas-from-snapshots) when your SDK gives you text.
-- [Finish, cancel and start again](streaming-input.md#finish-cancel-and-start-again) when you handle a stop or retry button.
-- [Decide whether to split an answer](documents-and-references.md) when a tool card sits in the middle of it.
+| Task                                                                 | Guide                                                                              |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Build a chat message over SSE                                        | [Streaming chat](chat.md)                                                          |
+| Turn the bytes of a network response into text                       | [Read SSE events](reading-sse.md)                                                  |
+| Find out whether your SDK sends pieces or the full text              | [Deltas and snapshots](streaming-input.md#tell-deltas-from-snapshots)              |
+| Handle a stop or retry button                                        | [Finish, cancel and start again](streaming-input.md#finish-cancel-and-start-again) |
+| See what appears while a formula, link or image is incomplete        | [Unfinished content](unfinished-content.md)                                        |
+| Smooth out text that arrives in bursts                               | [Smooth output](smooth-streaming.md)                                               |
+| Show a cursor at the end of the text                                 | [Streaming cursor](streaming-cursor.md)                                            |
+| Put a tool card inside an answer, or share footnotes across sections | [Split answers and shared references](documents-and-references.md)                 |
 
 <span id="content-and-styling"></span>
 
 ## I want to change how something looks
 
-| Task                                               | Guide                                                                                                                 |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Find out which setting controls it                 | [Configure rendering](configuration.md)                                                                               |
-| Replace a link, heading or other element           | [Custom components](custom-components.md)                                                                             |
-| Change spacing, colors or fonts                    | [CSS variables](design-tokens.md)                                                                                     |
-| Use your own typography wrapper                    | [Custom typography](custom-typography.md)                                                                             |
-| Choose which stylesheets to import                 | [Styles](../../../../packages/styles/README.md)                                                                       |
-| Give your custom components data about the message | [Message data](metadata-context.md) · [Vue components and slots](../reference/vue.md#custom-vue-components-and-slots) |
-| Translate names read by screen readers             | [Accessible names](interface-text.md#accessible-names)                                                                |
+| Task                                                         | Guide                                           |
+| ------------------------------------------------------------ | ----------------------------------------------- |
+| Find out which setting controls it                           | [Configure rendering](configuration.md)         |
+| Replace a link, heading or other element                     | [Custom components](custom-components.md)       |
+| Give those components data about the message                 | [Message data](metadata-context.md)             |
+| Change spacing, colors or fonts                              | [CSS design tokens](design-tokens.md)           |
+| Use your own typography wrapper                              | [Custom typography](custom-typography.md)       |
+| Choose which stylesheets to import                           | [Styles](../../../../packages/styles/README.md) |
+| Translate buttons, messages and names read by screen readers | [Interface text](interface-text.md)             |
 
 <span id="integrations-and-performance"></span>
 
 ## I am getting ready to deploy
 
-| Task                                                | Guide                                                           |
-| --------------------------------------------------- | --------------------------------------------------------------- |
-| Render on the server and hydrate                    | [React SSR](react-ssr.md) · [Vue SSR and lifecycle](vue-ssr.md) |
-| Decide which links, images and HTML to allow        | [URL and HTML policies](url-sanitization.md)                    |
-| Find what makes updates expensive                   | [Rendering and performance](rendering-and-performance.md)       |
-| Avoid repeated work in React while text arrives     | [Performance](rendering-and-performance.md)                     |
-| See what has been tested and under which conditions | [Validation and measurements](verification.md)                  |
+| Task                                                | Guide                                             |
+| --------------------------------------------------- | ------------------------------------------------- |
+| Render on the server and hydrate                    | [React SSR](react-ssr.md) · [Vue SSR](vue-ssr.md) |
+| Decide which links, images and HTML to allow        | [Links and HTML safety](url-sanitization.md)      |
+| Find out why long answers are slow                  | [Performance](rendering-and-performance.md)       |
+| See what has been tested and under which conditions | [Validation and measurements](verification.md)    |
 
 <span id="troubleshooting-and-upgrades"></span>
 <span id="find-a-symptom"></span>
 
 ## Something looks wrong
 
-| What you see                                             | Check                                                                                                                                                                |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The page has no typography, or a formula looks scrambled | [Missing stylesheets](troubleshooting.md#markdown-or-math-has-no-styling)                                                                                            |
-| A table appears, but has no download button              | [Register the table component](tables.md)                                                                                                                            |
-| The same words appear twice                              | [A snapshot added as if it were a delta](streaming-input.md#tell-deltas-from-snapshots)                                                                              |
-| Text keeps appearing after you stop or the response ends | [Smooth display is still catching up](troubleshooting.md#text-is-still-appearing-after-the-response-finished)                                                        |
-| A Vue smooth message stops updating                      | [Pass a live getter](troubleshooting.md#a-vue-smooth-wrapper-stops-reacting)                                                                                         |
-| The cursor is missing                                    | [When the cursor hides](troubleshooting.md#the-streaming-cursor-is-hidden)                                                                                           |
-| A footnote is missing, or a reference stays as text      | [References across sections](troubleshooting.md#a-reference-stays-literal-or-a-footnote-is-missing)                                                                  |
-| A link or image address disappears                       | [URL filtering](troubleshooting.md#a-link-or-image-url-disappears)                                                                                                   |
-| Server HTML and the first client render differ           | [Hydration](troubleshooting.md#server-html-and-hydration-differ)                                                                                                     |
-| Long answers become slow                                 | [Find the slow stage](troubleshooting.md#long-streamed-documents-slow-down)                                                                                          |
-| A Vue plugin import fails after an upgrade               | [New plugin import path](framework-transition.md#vue-adapter-migration)                                                                                              |
-| The build cannot find `mermaid`                          | [React and Vue imports without Mermaid](optional-components.md#import-without-mermaid) · [Mantine without diagrams](diagrams.md?framework=mantine#leave-mermaid-out) |
+| What you see                                             | Check                                                                                                         |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| The page has no typography, or a formula looks scrambled | [Missing stylesheets](troubleshooting.md#markdown-or-math-has-no-styling)                                     |
+| A table appears, but has no download button              | [Register the table component](tables.md)                                                                     |
+| The same words appear twice                              | [A snapshot added as if it were a delta](streaming-input.md#tell-deltas-from-snapshots)                       |
+| Text keeps appearing after you stop or the response ends | [Smooth display is still catching up](troubleshooting.md#text-is-still-appearing-after-the-response-finished) |
+| A Vue smooth message stops updating                      | [Pass a live getter](troubleshooting.md#a-vue-smooth-wrapper-stops-reacting)                                  |
+| The cursor is missing                                    | [When the cursor hides](troubleshooting.md#the-streaming-cursor-is-hidden)                                    |
+| A footnote is missing, or a reference stays as text      | [References across sections](troubleshooting.md#a-reference-stays-literal-or-a-footnote-is-missing)           |
+| A link or image address disappears                       | [URL filtering](troubleshooting.md#a-link-or-image-url-disappears)                                            |
+| Server HTML and the first client render differ           | [Hydration](troubleshooting.md#server-html-and-hydration-differ)                                              |
+| Long answers become slow                                 | [Find the slow stage](troubleshooting.md#long-streamed-documents-slow-down)                                   |
+| A Vue plugin import fails after an upgrade               | [New plugin import path](framework-transition.md#vue-adapter-migration)                                       |
+| The build cannot find `mermaid`                          | [Leave Mermaid out](diagrams.md#leave-mermaid-out)                                                            |
 
 For anything else, see [Troubleshooting](troubleshooting.md).
 
@@ -108,13 +106,14 @@ For anything else, see [Troubleshooting](troubleshooting.md).
 | `@ai-markdown/remark-mark-highlight`  | Support `==mark==` in your own unified pipeline           | [Highlight plugin](../../../../packages/remark-mark-highlight/README.md)        |
 | `@ai-markdown/code-language-detector` | Guess a code snippet's language or convert language names | [Code language detector](../../../../packages/code-language-detector/README.md) |
 
-The last three packages work without React, Vue or the rest of AI Markdown. To check versions and see which packages to install, use [Installation](getting-started.md).
+The last three packages work without React, Vue or the rest of AI Markdown. To check versions and see which packages to install, use [Packages and compatibility](getting-started.md).
 
 For a particular part of the API:
 
 - **Props and defaults:** [React](api/react-props.md) · [Vue](../reference/vue.md#component-props) · [Mantine](../reference/react-mantine.md#props-api-reference)
 - **State and context:** [React Hooks](api/react-hooks.md) · [Vue composables](../reference/vue.md#composable-reference)
-- **Types:** [React generics](typescript-generics.md) · [Vue slots and context](../reference/vue.md#slots-and-context-types)
+- **Definitions and footnotes shared by sections:** [Shared references](api/document-registry.md)
+- **Types:** [React types](typescript-generics.md) · [Vue slots and context](../reference/vue.md#slots-and-context-types)
 - **What can change between versions:** [API conventions and stability](api-conventions.md)
 
 ## Upgrade

@@ -1,6 +1,6 @@
 # 按任务查找
 
-从最接近的情况开始。如果还没有显示过内容，先看 [React](quick-start.md?framework=react)、[Vue](quick-start.md?framework=vue) 或 [React + Mantine](quick-start.md?framework=mantine) 快速开始。
+从最接近的情况开始。如果还没有显示过内容，先看[快速开始](quick-start.md)。有多个框架写法的页面都带标签，会记住你的选择。
 
 - [我已经有原文](#i-already-have-the-text)
 - [我正在接收消息](#i-am-receiving-a-message)
@@ -17,14 +17,16 @@
 
 ## 我已经有原文
 
-| 任务                           | 指南                                                                                                                        |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| 显示一条完整回答               | [React](quick-start.md?framework=react) · [Vue](quick-start.md?framework=vue) · [Mantine](quick-start.md?framework=mantine) |
-| 确认某种 Markdown 语法能否使用 | [Markdown 语法支持](markdown-features.md)                                                                                   |
-| 让读者复制表格或下载 CSV       | [表格导出](tables.md)                                                                                                       |
-| 高亮代码、预览图片或显示图表   | [React 与 Vue 组件](optional-components.md) · [Mantine 代码块](code-blocks.md?framework=mantine)                            |
-| 调整中日韩文字与西文混排       | [中日韩排版](cjk-typography.md)                                                                                             |
-| 在解析前清理或转换原文         | [内容预处理](content-preprocessors.md)                                                                                      |
+| 任务                           | 指南                                       |
+| ------------------------------ | ------------------------------------------ |
+| 显示一条完整回答               | [快速开始](quick-start.md)                 |
+| 确认某种 Markdown 语法能否使用 | [Markdown 语法支持](markdown-features.md)  |
+| 高亮代码，添加复制按钮         | [代码块](code-blocks.md)                   |
+| 显示 Mermaid 图表              | [图表](diagrams.md)                        |
+| 让读者复制表格或下载 CSV       | [表格](tables.md)                          |
+| 显示图片加载状态和全屏预览     | [图片](images.md)                          |
+| 调整中日韩文字与西文混排       | [中日韩排版](cjk-typography.md)            |
+| 在解析前清理或转换原文         | [解析前改写文本](content-preprocessors.md) |
 
 <span id="by-scenario-start-here"></span>
 <span id="按任务查找指南"></span>
@@ -34,19 +36,16 @@
 
 ## 我正在接收消息
 
-| 任务                       | React                                                                                                    | Vue                                                        |
-| -------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| 通过 SSE 制作聊天消息      | [React 聊天](chat.md?framework=react) · [搭配 Mantine](chat.md?framework=mantine#build-the-chat-message) | [Vue 聊天](chat.md?framework=vue#build-the-chat-message)   |
-| 让成批到达的文字平滑出现   | [React 平滑输出](smooth-streaming.md) · [搭配 Mantine](../reference/react-mantine.md#smooth-streaming)   | [Vue 平滑组件](smooth-streaming.md?framework=vue)          |
-| 在文字末尾显示光标         | [流式光标](streaming-cursor.md)                                                                          | [在 Vue 中定制光标](streaming-cursor.md#custom-indicators) |
-| 在多个段落间共享脚注和链接 | [React 分段](documents-and-references.md?framework=react)                                                | [Vue 分段](documents-and-references.md?framework=vue)      |
-
-下面几篇适用于所有框架：
-
-- 手里是网络响应的字节时，[读取 SSE 事件](reading-sse.md)。
-- SDK 直接给出文本时，[区分增量与快照](streaming-input.md#tell-deltas-from-snapshots)。
-- 处理停止或重试按钮时，查看[完成、取消与重新开始](streaming-input.md#finish-cancel-and-start-again)。
-- 回答中间插入工具卡片时，[判断是否需要分段](documents-and-references.md)。
+| 任务                                   | 指南                                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| 通过 SSE 制作聊天消息                  | [流式聊天](chat.md)                                                      |
+| 把网络响应的字节变成文本               | [读取 SSE 事件](reading-sse.md)                                          |
+| 确认 SDK 给出的是增量还是全文          | [增量与快照](streaming-input.md#tell-deltas-from-snapshots)              |
+| 处理停止或重试按钮                     | [完成、取消与重新开始](streaming-input.md#finish-cancel-and-start-again) |
+| 了解公式、链接或图片还没写完时显示什么 | [还没写完的内容](unfinished-content.md)                                  |
+| 让成批到达的文字平滑出现               | [平滑输出](smooth-streaming.md)                                          |
+| 在文字末尾显示光标                     | [流式光标](streaming-cursor.md)                                          |
+| 在回答中间插入工具卡片，或跨段共享脚注 | [多段回答与共享引用](documents-and-references.md)                        |
 
 <span id="content-and-styling"></span>
 <span id="内容与样式"></span>
@@ -54,15 +53,15 @@
 
 ## 我想改变显示效果
 
-| 任务                       | 指南                                                                                                    |
-| -------------------------- | ------------------------------------------------------------------------------------------------------- |
-| 确认该改哪项设置           | [配置渲染](configuration.md)                                                                            |
-| 替换链接、标题或其他元素   | [自定义组件](custom-components.md)                                                                      |
-| 修改间距、颜色或字体       | [CSS 变量](design-tokens.md)                                                                            |
-| 使用自己的排版外壳         | [自定义排版](custom-typography.md)                                                                      |
-| 选择需要导入的样式表       | [Styles](../../../../packages/styles/README.md)                                                         |
-| 把消息的数据传给自定义组件 | [消息数据](metadata-context.md) · [Vue 组件与插槽](../reference/vue.md#custom-vue-components-and-slots) |
-| 翻译读屏软件读出的名称     | [无障碍名称](interface-text.md#accessible-names)                                                        |
+| 任务                               | 指南                                            |
+| ---------------------------------- | ----------------------------------------------- |
+| 确认该改哪项设置                   | [配置渲染](configuration.md)                    |
+| 替换链接、标题或其他元素           | [自定义组件](custom-components.md)              |
+| 把消息的数据交给这些组件           | [消息数据](metadata-context.md)                 |
+| 修改间距、颜色或字体               | [CSS 设计变量](design-tokens.md)                |
+| 使用自己的排版外壳                 | [自定义排版](custom-typography.md)              |
+| 选择需要导入的样式表               | [Styles](../../../../packages/styles/README.md) |
+| 翻译按钮、提示和读屏软件读出的名称 | [界面文字](interface-text.md)                   |
 
 <span id="integrations-and-performance"></span>
 <span id="集成与性能"></span>
@@ -70,13 +69,12 @@
 
 ## 我准备上线
 
-| 任务                              | 指南                                                         |
-| --------------------------------- | ------------------------------------------------------------ |
-| 在服务端渲染并完成水合            | [React SSR](react-ssr.md) · [Vue SSR 与生命周期](vue-ssr.md) |
-| 决定允许哪些链接、图片和 HTML     | [URL 与 HTML 策略](url-sanitization.md)                      |
-| 找出更新开销来自哪里              | [渲染与性能](rendering-and-performance.md)                   |
-| 减少 React 在文字到达时的重复工作 | [性能](rendering-and-performance.md)                         |
-| 查看测试过什么，以及测试条件      | [验证与实测](verification.md)                                |
+| 任务                          | 指南                                              |
+| ----------------------------- | ------------------------------------------------- |
+| 在服务端渲染并完成水合        | [React SSR](react-ssr.md) · [Vue SSR](vue-ssr.md) |
+| 决定允许哪些链接、图片和 HTML | [链接与 HTML 安全](url-sanitization.md)           |
+| 找出长回答变慢的原因          | [性能](rendering-and-performance.md)              |
+| 查看测试过什么，以及测试条件  | [验证与实测](verification.md)                     |
 
 <span id="troubleshooting-and-upgrades"></span>
 <span id="故障排查与升级"></span>
@@ -85,20 +83,20 @@
 
 ## 显示不对
 
-| 看到的现象                       | 检查                                                                                                                                                                |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 页面没有排版，或公式显示错乱     | [缺少样式表](troubleshooting.md#markdown-or-math-has-no-styling)                                                                                                    |
-| 有表格，但没有下载按钮           | [注册表格组件](tables.md)                                                                                                                                           |
-| 同样的文字出现两次               | [把快照当成了增量](streaming-input.md#tell-deltas-from-snapshots)                                                                                                   |
-| 停止或响应结束后，文字还在出现   | [平滑显示还没追上](troubleshooting.md#text-is-still-appearing-after-the-response-finished)                                                                          |
-| Vue 平滑消息不再更新             | [传入实时 getter](troubleshooting.md#a-vue-smooth-wrapper-stops-reacting)                                                                                           |
-| 光标没有出现                     | [光标何时隐藏](troubleshooting.md#the-streaming-cursor-is-hidden)                                                                                                   |
-| 缺少脚注，或引用仍显示为文本     | [跨段引用](troubleshooting.md#a-reference-stays-literal-or-a-footnote-is-missing)                                                                                   |
-| 链接或图片地址消失               | [URL 过滤](troubleshooting.md#a-link-or-image-url-disappears)                                                                                                       |
-| 服务端 HTML 与客户端首次渲染不同 | [水合](troubleshooting.md#server-html-and-hydration-differ)                                                                                                         |
-| 长回答越来越慢                   | [找出变慢的阶段](troubleshooting.md#long-streamed-documents-slow-down)                                                                                              |
-| 升级后 Vue 插件导入失败          | [新的插件导入路径](framework-transition.md#vue-adapter-migration)                                                                                                   |
-| 构建时找不到 `mermaid`           | [React 与 Vue 不安装 Mermaid 的导入方式](optional-components.md#import-without-mermaid) · [Mantine 不带图表的配置](diagrams.md?framework=mantine#leave-mermaid-out) |
+| 看到的现象                       | 检查                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------ |
+| 页面没有排版，或公式显示错乱     | [缺少样式表](troubleshooting.md#markdown-or-math-has-no-styling)                           |
+| 有表格，但没有下载按钮           | [注册表格组件](tables.md)                                                                  |
+| 同样的文字出现两次               | [把快照当成了增量](streaming-input.md#tell-deltas-from-snapshots)                          |
+| 停止或响应结束后，文字还在出现   | [平滑显示还没追上](troubleshooting.md#text-is-still-appearing-after-the-response-finished) |
+| Vue 平滑消息不再更新             | [传入实时 getter](troubleshooting.md#a-vue-smooth-wrapper-stops-reacting)                  |
+| 光标没有出现                     | [光标何时隐藏](troubleshooting.md#the-streaming-cursor-is-hidden)                          |
+| 缺少脚注，或引用仍显示为文本     | [跨段引用](troubleshooting.md#a-reference-stays-literal-or-a-footnote-is-missing)          |
+| 链接或图片地址消失               | [URL 过滤](troubleshooting.md#a-link-or-image-url-disappears)                              |
+| 服务端 HTML 与客户端首次渲染不同 | [水合](troubleshooting.md#server-html-and-hydration-differ)                                |
+| 长回答越来越慢                   | [找出变慢的阶段](troubleshooting.md#long-streamed-documents-slow-down)                     |
+| 升级后 Vue 插件导入失败          | [新的插件导入路径](framework-transition.md#vue-adapter-migration)                          |
+| 构建时找不到 `mermaid`           | [不使用 Mermaid](diagrams.md#leave-mermaid-out)                                            |
 
 其他情况见[常见问题排查](troubleshooting.md)。
 
@@ -121,13 +119,14 @@
 | `@ai-markdown/remark-mark-highlight`  | 在自己的 unified 流程中支持 `==标记==` | [高亮标记插件](../../../../packages/remark-mark-highlight/README.md)    |
 | `@ai-markdown/code-language-detector` | 推断代码语言或转换语言名称             | [代码语言检测器](../../../../packages/code-language-detector/README.md) |
 
-最后三个包不依赖 React、Vue 或 AI Markdown 的其他部分。要核对版本并确认该安装哪些包，查看[安装与选择框架](getting-started.md)。
+最后三个包不依赖 React、Vue 或 AI Markdown 的其他部分。要核对版本并确认该安装哪些包，查看[包与兼容性](getting-started.md)。
 
 查询 API 的某一部分：
 
 - **属性与默认值**：[React](api/react-props.md) · [Vue](../reference/vue.md#component-props) · [Mantine](../reference/react-mantine.md#props-api-reference)
 - **状态与上下文**：[React Hooks](api/react-hooks.md) · [Vue 组合式函数](../reference/vue.md#composable-reference)
-- **类型**：[React 泛型](typescript-generics.md) · [Vue 插槽与上下文](../reference/vue.md#slots-and-context-types)
+- **分段共享的定义和脚注**：[读取共享引用](api/document-registry.md)
+- **类型**：[React 类型](typescript-generics.md) · [Vue 插槽与上下文](../reference/vue.md#slots-and-context-types)
 - **哪些内容会随版本变化**：[API 约定与稳定性](api-conventions.md)
 
 <span id="upgrade"></span>

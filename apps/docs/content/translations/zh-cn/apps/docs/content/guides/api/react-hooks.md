@@ -36,40 +36,7 @@
 | `useAIMarkdownBehaviors()`           | `{ math, blockMemo, incrementalParse, preserveOrphanReferences, …wrapper groups }` |
 | `useAIMarkdownMetadata<TMetadata>()` | `TMetadata \| undefined`                                                           |
 
-下面的引用块从主题取得类名，从消息取得来源。改变 `dark` 会通知主题 Hook，传入新的 `meta` 对象会通知元数据 Hook，两者都不会重新解析文字。
-
-```tsx
-import AIMarkdown, {
-  useAIMarkdownMetadata,
-  useAIMarkdownTheme,
-  type AIMarkdownCustomComponents,
-} from '@ai-markdown/react';
-
-interface MessageMeta {
-  source: string;
-}
-
-const Quote: NonNullable<AIMarkdownCustomComponents['blockquote']> = ({ node, children, ...props }) => {
-  const { colorScheme } = useAIMarkdownTheme();
-  const message = useAIMarkdownMetadata<MessageMeta>();
-  return (
-    <blockquote {...props} className={`quote-${colorScheme}`}>
-      {children}
-      {message && <footer>Source: {message.source}</footer>}
-    </blockquote>
-  );
-};
-
-const COMPONENTS = { blockquote: Quote } satisfies AIMarkdownCustomComponents;
-
-export function Answer({ text, dark, meta }: { text: string; dark: boolean; meta: MessageMeta }) {
-  return (
-    <AIMarkdown content={text} colorScheme={dark ? 'dark' : 'light'} metadata={meta} customComponents={COMPONENTS} />
-  );
-}
-```
-
-依赖生成进度的组件以同样方式读取状态 Hook：
+下面的代码块读取其中两个：
 
 ```tsx
 import type { PropsWithChildren } from 'react';
@@ -85,6 +52,8 @@ function CustomCodeBlock({ children }: PropsWithChildren) {
   return <pre className={colorScheme}>{children}</pre>;
 }
 ```
+
+读取消息数据的示例见[消息数据](../metadata-context.md#pass-metadata-and-read-it)。
 
 字段说明：
 
@@ -115,9 +84,7 @@ const { document, metadata, state, theme, behaviors } = useAIMarkdown();
 
 ### `useAIMarkdownMetadata<TMetadata>()`
 
-返回最近的 `<AIMarkdown>` 收到的 `metadata`，没有传入时返回 `undefined`。类型参数是你的断言，运行时不会检查。
-
-这个值会原样传递。内容不变时请复用同一个对象，内容变化时传入新对象。就地修改 ref 或对象不会通知 React。包含回调、两条消息和实时 Store 的完整示例见 [消息数据](../metadata-context.md)。
+返回最近的 `<AIMarkdown>` 收到的 `metadata`，没有传入时返回 `undefined`。类型参数是你的断言，运行时不会检查。作用域、更新和经常变化的值见[消息数据](../metadata-context.md)，怎样把断言集中在一处见 [React 类型](../typescript-generics.md#read-it-through-one-hook)。
 
 <span id="pacing-hooks"></span>
 
@@ -125,49 +92,14 @@ const { document, metadata, state, theme, behaviors } = useAIMarkdown();
 
 需要由自己的组件渲染 Markdown 时使用。其他情况下，[`<AIMarkdownSmoothStream>`](../../reference/react.md#aimarkdownsmoothstream) 用更少的代码就能做到。不要对同一段文字同时使用两者。
 
-`useSmoothStream` 返回当前可见的文字、在显示追上之前一直为 `true` 的 `streaming`，以及 `flush()`：
+| Hook                               | 接受                                                             | 返回                            |
+| ---------------------------------- | ---------------------------------------------------------------- | ------------------------------- |
+| `useSmoothStream(options)`         | `content`、`streaming`、`pacing`、`onDrained`、`now`、`schedule` | `{ content, streaming, flush }` |
+| `useDocumentSmoothStream(options)` | 同上，另有 `documentId` 和 `waiting`                             | 同上                            |
 
-```tsx
-import AIMarkdown, { useSmoothStream } from '@ai-markdown/react';
+渲染时使用返回的 `content` 和 `streaming`，不要用源数据的值。使用 `useDocumentSmoothStream` 时，Hook 和渲染器要传入同一个 `documentId`。
 
-interface AnswerProps {
-  source: string;
-  receiving: boolean;
-  onShown: () => void;
-}
-
-export function Answer({ source, receiving, onShown }: AnswerProps) {
-  const { content, streaming, flush } = useSmoothStream({
-    content: source,
-    streaming: receiving,
-    onDrained: onShown,
-  });
-  return (
-    <>
-      <AIMarkdown content={content} streaming={streaming} />
-      {streaming && (
-        <button type="button" onClick={flush}>
-          Show received text
-        </button>
-      )}
-    </>
-  );
-}
-```
-
-渲染时始终使用返回的 `content` 和 `streaming`，不要用源数据的值。`flush()` 会立即显示已收到的文字。它不会停止请求，最后一个字符也可能要等到数据源结束才显示。
-
-**`onDrained` 何时触发**：每一轮触发一次，时间是 `streaming` 设为 `false`，且剩余文字全部显示之后。数据源结束后，用 `flush()` 显示剩余文字也算。下列情况不会触发：
-
-- 挂载时就有的文字，或空回答；
-- 数据源仍在输出时，显示暂时追上；
-- 可见文字被替换，例如点击“重新生成”。
-
-保存回答或报告错误应以请求结果为准，不要依赖这个回调。
-
-`useDocumentSmoothStream` 另外接受 `documentId` 和 `waiting`。在 `<AIMarkdownDocuments>` 中，ID 相同的 chunk 按挂载顺序依次显示，因此某个 chunk 的 `onDrained` 可能在它自己的数据源结束很久之后才触发。Hook 和渲染器要使用同一个 `documentId`。请求尚未开始的空 chunk 应设置 `waiting`。
-
-每个选项、默认值和数值控制见[平滑输出 API](../smooth-streaming.md#api-reference)。
+[平滑输出](../smooth-streaming.md#stop-show-now-or-replace)中有带「停止」和「立即显示」按钮的完整组件，并说明了 [`onDrained` 何时触发](../smooth-streaming.md#know-when-all-text-is-visible)，以及[每个选项和默认值](../smooth-streaming.md#api-reference)。
 
 <span id="stability-helpers"></span>
 
@@ -246,7 +178,7 @@ function MyMarkdown({ panel, ...rest }: MyMarkdownProps) {
 - **内置键已保留。** `streaming` 和四个行为 props 只能由 `<AIMarkdown>` 提供。把它们传给 Provider 会产生类型错误，运行时也不起作用。
 - **以内层 Provider 为准**，前提是两层使用了相同的分组键。
 - **保持 `value` 稳定**，如上例的 `useMemo`。新对象会通知这个 Context 的所有读取者。
-- **不要用 Provider 传递逐 token 变化的数据**，否则每个 token 都会让所有读取者重新渲染。请使用[元数据中的 Store](../metadata-context.md#stable-containers-and-live-subscriptions)。
+- **不要用 Provider 传递逐 token 变化的数据**，否则每个 token 都会让所有读取者重新渲染。请使用[元数据中可以跟踪的值](../metadata-context.md#values-that-change-often)。
 - **只在一处应用默认值。** 用自己的 Hook 读取分组并补上默认值，`useMantineCodeBlockOptions()` 就是这样做的。参见[为行为分组声明类型](../typescript-generics.md#behavior-groups)。
 
 <span id="group-key-registry"></span>

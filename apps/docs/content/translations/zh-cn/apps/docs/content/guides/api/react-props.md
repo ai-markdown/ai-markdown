@@ -54,7 +54,7 @@
 
 类型：`boolean`。默认值：`true`。
 
-用 KaTeX 渲染公式，包括 mhchem，并[在流式输出时预览公式](../markdown-features.md#math-and-incomplete-input)。设为 `false` 会关闭全部公式处理，`math` 围栏也会变成普通代码块。它不会从安装或打包产物中移除 KaTeX。
+用 KaTeX 渲染公式，包括 mhchem，并[在流式输出时预览公式](../unfinished-content.md#formulas)。设为 `false` 会关闭全部公式处理，`math` 围栏也会变成普通代码块。它不会从安装或打包产物中移除 KaTeX。
 
 ### `enginePlugins`
 
@@ -66,13 +66,13 @@
 
 类型：`AIMDContentPreprocessor[]`。默认值：`undefined`。
 
-在解析前修改源文本的函数，在内置 LaTeX 处理之后按数组顺序执行。要让未写完的 `**bold` 或 `` `code `` 在流式输出时就显示样式，请加入 `createRemendPreprocessor()`，它默认不启用。除了其中的函数，数组本身的引用也要保持稳定。详见[内容预处理](../content-preprocessors.md)。
+在解析前修改源文本的函数，在内置 LaTeX 处理之后按数组顺序执行。要让未写完的 `**bold` 或 `` `code `` 在流式输出时就显示样式，请加入 [`createRemendPreprocessor()`](../unfinished-content.md#close-unfinished-text)，它默认不启用。除了其中的函数，数组本身的引用也要保持稳定。详见[解析前改写文本](../content-preprocessors.md)。
 
 ### `sanitizeSchema`
 
 类型：`SanitizeSchema`。默认值：库内置默认 schema。
 
-规定清洗后保留哪些标签、属性和协议。请用 [`extendSanitizeSchema`](../../reference/react.md#custom-url-schemes-and-sanitization) 构建。从头编写的 schema 会丢失高亮、公式和跨 chunk 引用所需的条目。
+规定清洗后保留哪些标签、属性和协议。请用 [`extendSanitizeSchema`](../url-sanitization.md#sanitizeschema-gate-1-via-extendsanitizeschema) 构建。从头编写的 schema 会丢失高亮、公式和跨 chunk 引用所需的条目。
 
 ### `urlTransform`
 
@@ -80,7 +80,7 @@
 
 检查或改写通过 schema 的每个 URL。默认允许 `http`、`https`、`irc`、`ircs`、`mailto`、`xmpp` 和相对 URL。`null` 仍然使用这个默认函数，不会关闭检查。
 
-放行其他协议时还要扩展 `sanitizeSchema`，因为它先执行。参见[完整示例](../../reference/react.md#allowing-a-custom-scheme)。
+放行其他协议时还要扩展 `sanitizeSchema`，因为它先执行。参见[完整示例](../url-sanitization.md#allowing-a-custom-scheme)。
 
 ### `preserveOrphanReferences`
 
@@ -96,7 +96,7 @@
 
 类型：`AIMarkdownCustomComponents`。默认值：`undefined`。
 
-把 HTML 元素名映射到 React 组件，例如 `{ a: SafeLink }`。组件会收到元素的 props 和源节点 `node`，把 props 展开到 DOM 元素上时请去掉 `node`。值为 `undefined` 的条目会保留默认元素。在映射表中内联定义函数，会使对应元素在父组件渲染时重新挂载。详见 [React 自定义组件](../custom-components.md)。
+把 HTML 元素名映射到 React 组件，例如 `{ a: SafeLink }`。组件会收到元素的 props 和源节点 `node`，把 props 展开到 DOM 元素上时请去掉 `node`。值为 `undefined` 的条目会保留默认元素。在映射表中内联定义函数，会使对应元素在父组件渲染时重新挂载。详见 [自定义组件](../custom-components.md)。
 
 ### `metadata`
 

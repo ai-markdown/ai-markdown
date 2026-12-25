@@ -1,6 +1,6 @@
 # Markdown 语法支持
 
-React 和 Vue 共享解析引擎，但组件、样式和图表集成各不相同；配置展示效果之前，请先选一份[框架快速开始](getting-started.md)。
+本页列出 React、Vue 和 Mantine 都支持的 Markdown 语法。三者使用同一个解析器，相同的原文会得到相同的结构。还没有显示过回答，请先看[快速开始](quick-start.md)。
 
 <span id="built-in-syntax-and-normalization"></span>
 
@@ -51,11 +51,11 @@ const median = (a + b) / 2;
 ```
 ````
 
-| 部分         | 默认输出                                                     | 如何调整                                                                                               |
-| ------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `==median==` | `<mark>median</mark>`                                        | `highlight` 引擎插件                                                                                   |
-| `js` 围栏    | 带 `language-js` 类名的纯代码文本，没有词法着色              | 注册带高亮器的[代码块组件](optional-components.md)，或使用 [Mantine](code-blocks.md?framework=mantine) |
-| 公式         | 由 KaTeX 排版；`streaming` 开启时，可在闭合的 `$` 到达前显示 | `math` 选项，见[数学与不完整的输入](#math-and-incomplete-input)                                        |
+| 部分         | 默认输出                                                     | 如何调整                                                        |
+| ------------ | ------------------------------------------------------------ | --------------------------------------------------------------- |
+| `==median==` | `<mark>median</mark>`                                        | `highlight` 引擎插件                                            |
+| `js` 围栏    | 带 `language-js` 类名的纯代码文本，没有词法着色              | 注册带高亮器的[代码块组件](code-blocks.md)，或使用 Mantine      |
+| 公式         | 由 KaTeX 排版；`streaming` 开启时，可在闭合的 `$` 到达前显示 | `math` 选项，见[数学与不完整的输入](#math-and-incomplete-input) |
 
 去掉 `highlight` 不影响代码着色，添加代码高亮器也不影响 `==`。`mermaid` 围栏同样显示为代码文本，注册能绘制图表的组件后才会成图。
 
@@ -63,9 +63,14 @@ const median = (a + b) / 2;
 
 ## 代码块与图表
 
-React 和 Vue 适配器渲染的是代码文本。围栏不会执行 JavaScript、编译 Vue 模板或求值 MDX。自定义渲染器是应用代码，行为由它们自己决定。
+代码围栏显示的是文字，不会执行 JavaScript、编译 Vue 模板或求值 MDX。
 
-Mantine 为 React 添加代码高亮、JSON 显示格式化、复制控件和 Mermaid 图表。请完成它的 Provider 和 CSS 配置，并阅读[代码块与图表](code-blocks.md?framework=mantine)。不使用 Mantine 时，React 与 Vue 的可选[富组件](optional-components.md)提供带复制控件的代码块、可选的语法高亮和 Mermaid 图表。Mantine 只用于 React。
+| 要增加什么                        | 查看                     | Mantine 是否自带 |
+| --------------------------------- | ------------------------ | ---------------- |
+| 复制按钮、代码高亮和格式化的 JSON | [代码块](code-blocks.md) | 是               |
+| Mermaid 图表                      | [图表](diagrams.md)      | 是               |
+| 表格的复制和 CSV 下载             | [表格](tables.md)        | 否               |
+| 图片的加载状态和全屏预览          | [图片](images.md)        | 否               |
 
 <span id="math-and-incomplete-input"></span>
 

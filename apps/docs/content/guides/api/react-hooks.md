@@ -32,40 +32,7 @@ Each hook subscribes to one context, so it is not notified when another one chan
 | `useAIMarkdownBehaviors()`           | `{ math, blockMemo, incrementalParse, preserveOrphanReferences, …wrapper groups }` |
 | `useAIMarkdownMetadata<TMetadata>()` | `TMetadata \| undefined`                                                           |
 
-This quote takes its class from the theme and its source line from the message. Changing `dark` notifies the theme hook; passing a new `meta` object notifies the metadata hook. Neither parses the text again.
-
-```tsx
-import AIMarkdown, {
-  useAIMarkdownMetadata,
-  useAIMarkdownTheme,
-  type AIMarkdownCustomComponents,
-} from '@ai-markdown/react';
-
-interface MessageMeta {
-  source: string;
-}
-
-const Quote: NonNullable<AIMarkdownCustomComponents['blockquote']> = ({ node, children, ...props }) => {
-  const { colorScheme } = useAIMarkdownTheme();
-  const message = useAIMarkdownMetadata<MessageMeta>();
-  return (
-    <blockquote {...props} className={`quote-${colorScheme}`}>
-      {children}
-      {message && <footer>Source: {message.source}</footer>}
-    </blockquote>
-  );
-};
-
-const COMPONENTS = { blockquote: Quote } satisfies AIMarkdownCustomComponents;
-
-export function Answer({ text, dark, meta }: { text: string; dark: boolean; meta: MessageMeta }) {
-  return (
-    <AIMarkdown content={text} colorScheme={dark ? 'dark' : 'light'} metadata={meta} customComponents={COMPONENTS} />
-  );
-}
-```
-
-A component that depends on progress reads the state hook in the same way:
+This code block reads two of them:
 
 ```tsx
 import type { PropsWithChildren } from 'react';
@@ -81,6 +48,8 @@ function CustomCodeBlock({ children }: PropsWithChildren) {
   return <pre className={colorScheme}>{children}</pre>;
 }
 ```
+
+To read the data of a message, see [Message data](../metadata-context.md#pass-metadata-and-read-it).
 
 Field reference:
 
@@ -109,57 +78,20 @@ It subscribes to **all five contexts** and renders again when any of them change
 
 ### `useAIMarkdownMetadata<TMetadata>()`
 
-Returns the `metadata` of the nearest `<AIMarkdown>`, or `undefined` if it received none. The type argument is your assertion; nothing checks it at runtime.
-
-The value is passed through as it is. Reuse the object while its values stay the same, and pass a new object when they change. Mutating a ref or an object in place does not notify React. [Message data](../metadata-context.md) has complete examples with callbacks, two messages and a live store.
+Returns the `metadata` of the nearest `<AIMarkdown>`, or `undefined` if it received none. The type argument is your assertion; nothing checks it at runtime. [Message data](../metadata-context.md) covers scope, updates and values that change often. [React types](../typescript-generics.md#read-it-through-one-hook) shows how to keep the assertion in one place.
 
 ## Pacing hooks
 
 Use these when your own component renders the Markdown. Otherwise [`<AIMarkdownSmoothStream>`](../../reference/react.md#aimarkdownsmoothstream) does the same with less code. Do not use both for the same text.
 
-`useSmoothStream` returns the visible part of the text, a `streaming` value that stays `true` until that part has caught up, and `flush()`:
+| Hook                               | Accepts                                                          | Returns                         |
+| ---------------------------------- | ---------------------------------------------------------------- | ------------------------------- |
+| `useSmoothStream(options)`         | `content`, `streaming`, `pacing`, `onDrained`, `now`, `schedule` | `{ content, streaming, flush }` |
+| `useDocumentSmoothStream(options)` | The same, plus `documentId` and `waiting`                        | The same                        |
 
-```tsx
-import AIMarkdown, { useSmoothStream } from '@ai-markdown/react';
+Render the returned `content` and `streaming`, not the source values. With `useDocumentSmoothStream`, pass the same `documentId` to the hook and to the renderer.
 
-interface AnswerProps {
-  source: string;
-  receiving: boolean;
-  onShown: () => void;
-}
-
-export function Answer({ source, receiving, onShown }: AnswerProps) {
-  const { content, streaming, flush } = useSmoothStream({
-    content: source,
-    streaming: receiving,
-    onDrained: onShown,
-  });
-  return (
-    <>
-      <AIMarkdown content={content} streaming={streaming} />
-      {streaming && (
-        <button type="button" onClick={flush}>
-          Show received text
-        </button>
-      )}
-    </>
-  );
-}
-```
-
-Always render the returned `content` and `streaming`, not the source values. `flush()` shows the text received so far. It does not stop the request, and the last character may wait until the source ends.
-
-**When `onDrained` runs.** Once per round, after `streaming` was set to `false` and the remaining text has appeared. A `flush()` that shows the rest after the source has ended counts as well. It does not run
-
-- for text that was already there on mount, or an empty answer;
-- when the display catches up while the source is still active;
-- when the visible text is replaced, for example by "regenerate".
-
-Use the completion of the request, not this callback, to save an answer or report an error.
-
-`useDocumentSmoothStream` adds `documentId` and `waiting`. Inside `<AIMarkdownDocuments>`, chunks with the same id appear one after another in mount order, and a chunk's `onDrained` can run long after its own source has ended. Pass the same `documentId` to the hook and to the renderer. Set `waiting` for an empty chunk whose request has not started.
-
-[The smooth streaming API](../smooth-streaming.md#api-reference) lists every option, its default and the numeric controls.
+[Smooth output](../smooth-streaming.md#stop-show-now-or-replace) has a complete component with Stop and Show now buttons, explains [when `onDrained` runs](../smooth-streaming.md#know-when-all-text-is-visible), and lists [every option with its default](../smooth-streaming.md#api-reference).
 
 ## Stability helpers
 
@@ -234,7 +166,7 @@ function MyMarkdown({ panel, ...rest }: MyMarkdownProps) {
 - **Built-in keys are reserved.** `streaming` and the four behavior props come only from `<AIMarkdown>`. Passing them to a provider is a type error and has no effect at runtime.
 - **The inner provider wins** when two of them use the same group key.
 - **Keep `value` stable**, as `useMemo` does above. A new object notifies every reader of that context.
-- **Do not send per-token data through a provider.** Every reader would render on each token. Use [a store in metadata](../metadata-context.md#stable-containers-and-live-subscriptions).
+- **Do not send per-token data through a provider.** Every reader would render on each token. Use [a live value in metadata](../metadata-context.md#values-that-change-often).
 - **Apply defaults in one place.** Read a group through one hook of your own that also fills in the defaults, as `useMantineCodeBlockOptions()` does. See [typing a behavior group](../typescript-generics.md#behavior-groups).
 
 ### Group-key registry

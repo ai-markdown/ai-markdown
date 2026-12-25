@@ -24,6 +24,13 @@ const references = new Set([
   'docs/guides/api/react-hooks',
   'docs/guides/metadata-context',
   'docs/guides/unfinished-content',
+  'docs/guides/release-highlights',
+  'docs/plugins/code-language-detector',
+  'docs/guides/framework-transition',
+  'docs/guides/architecture',
+  'docs/guides/incremental-rendering',
+  'docs/guides/soak-coverage',
+  'docs/guides/markdown-features',
   'docs/guides/cjk-typography',
   'docs/guides/design-tokens',
   'docs/guides/custom-typography',
@@ -50,6 +57,7 @@ const references = new Set([
   'docs/vue',
 ]);
 
+const text = (node) => node.value ?? (node.children ?? []).map(text).join('');
 const elements = (node) => node.children.filter((child) => child.type === 'element');
 
 export function referenceTables() {
@@ -65,11 +73,7 @@ export function referenceTables() {
       const titles = elements(header);
       // The first cell acts as the title of the record. Only subsequent
       // columns need a short text label beside their values.
-      if (
-        titles.length < 2 ||
-        titles.slice(1).some((cell) => cell.children.length !== 1 || cell.children[0].type !== 'text')
-      )
-        return;
+      if (titles.length < 2 || titles.slice(1).some((cell) => !text(cell).trim())) return;
       const rows = elements(body);
       if (rows.some((row) => elements(row).length !== titles.length)) return;
 
@@ -84,7 +88,7 @@ export function referenceTables() {
         row.properties.role = 'row';
         elements(row).forEach((cell, i) => {
           cell.properties.role = 'cell';
-          if (i > 0) cell.properties.dataLabel = titles[i].children[0].value;
+          if (i > 0) cell.properties.dataLabel = text(titles[i]);
         });
       }
     });

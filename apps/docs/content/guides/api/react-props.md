@@ -48,7 +48,7 @@ The built-in cursor follows a footnote definition into the footer while it strea
 
 Type: `boolean`. Default: `true`.
 
-Renders formulas with KaTeX, including mhchem, and [previews them while they stream](../markdown-features.md#math-and-incomplete-input). `false` turns off all math handling, so a `math` fence becomes an ordinary code block. It does not remove KaTeX from the installation or the bundle.
+Renders formulas with KaTeX, including mhchem, and [previews them while they stream](../unfinished-content.md#formulas). `false` turns off all math handling, so a `math` fence becomes an ordinary code block. It does not remove KaTeX from the installation or the bundle.
 
 ### `enginePlugins`
 
@@ -60,13 +60,13 @@ Selects among the five plugins exported from `@ai-markdown/react/plugins`. An ar
 
 Type: `AIMDContentPreprocessor[]`. Default: `undefined`.
 
-Functions that change the source text before it is parsed. They run in array order after the built-in LaTeX step. To style unfinished `**bold` or `` `code `` while it streams, add `createRemendPreprocessor()`; it is not enabled by default. Keep the array itself stable, not only the functions in it. See [content preprocessing](../content-preprocessors.md).
+Functions that change the source text before it is parsed. They run in array order after the built-in LaTeX step. To style unfinished `**bold` or `` `code `` while it streams, add [`createRemendPreprocessor()`](../unfinished-content.md#close-unfinished-text); it is not enabled by default. Keep the array itself stable, not only the functions in it. See [Change text before parsing](../content-preprocessors.md).
 
 ### `sanitizeSchema`
 
 Type: `SanitizeSchema`. Default: library default.
 
-The tags, attributes and protocols that survive sanitization. Build it with [`extendSanitizeSchema`](../../reference/react.md#custom-url-schemes-and-sanitization). A schema written from scratch loses the entries that highlights, math and cross-chunk references need.
+The tags, attributes and protocols that survive sanitization. Build it with [`extendSanitizeSchema`](../url-sanitization.md#sanitizeschema-gate-1-via-extendsanitizeschema). A schema written from scratch loses the entries that highlights, math and cross-chunk references need.
 
 ### `urlTransform`
 
@@ -74,7 +74,7 @@ Type: `UrlTransform | null`. Default: `defaultUrlTransform`.
 
 Checks or rewrites each URL that the schema let through. The default allows `http`, `https`, `irc`, `ircs`, `mailto`, `xmpp` and relative URLs. `null` keeps this default; it does not turn the check off.
 
-To permit another scheme, extend `sanitizeSchema` as well, because it runs first. See [the complete example](../../reference/react.md#allowing-a-custom-scheme).
+To permit another scheme, extend `sanitizeSchema` as well, because it runs first. See [the complete example](../url-sanitization.md#allowing-a-custom-scheme).
 
 ### `preserveOrphanReferences`
 
@@ -88,7 +88,7 @@ Keeps footnote definitions that nothing refers to yet, since the reference may s
 
 Type: `AIMarkdownCustomComponents`. Default: `undefined`.
 
-Maps HTML element names to React components, for example `{ a: SafeLink }`. Each component receives the element's props and the source `node`; leave `node` out when you spread props onto a DOM element. An entry set to `undefined` keeps the default element. Functions defined inline in this map remount their elements when the parent renders. See [React custom components](../custom-components.md).
+Maps HTML element names to React components, for example `{ a: SafeLink }`. Each component receives the element's props and the source `node`; leave `node` out when you spread props onto a DOM element. An entry set to `undefined` keeps the default element. Functions defined inline in this map remount their elements when the parent renders. See [Custom components](../custom-components.md).
 
 ### `metadata`
 

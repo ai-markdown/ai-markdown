@@ -60,7 +60,7 @@ content = update;
 
 如果日志正确，页面仍然重复，请在 Network 面板中查看是否有两个聊天请求。React 严格模式会在开发环境中把 effect 执行两次，因此清理函数要取消第一个请求，并忽略它迟到的更新。
 
-**旧回答混进新回答**　第一个问题还在回答时，发送第二个问题。此时应该只有第二条回答继续变长。如果两边都在写入，请让每条回答使用自己的请求，中止上一个请求，并在每次更新前检查它的 signal。[React](chat.md?framework=react#build-the-chat-message) 和 [Vue](chat.md?framework=vue#build-the-chat-message) 的聊天示例都是这样处理的。
+**旧回答混进新回答**　第一个问题还在回答时，发送第二个问题。此时应该只有第二条回答继续变长。如果两边都在写入，请让每条回答使用自己的请求，中止上一个请求，并在每次更新前检查它的 signal。[聊天示例](chat.md#build-the-chat-message)就是这样处理的。
 
 <span id="the-answer-ends-early"></span>
 
@@ -69,7 +69,7 @@ content = update;
 **先查**　响应结束时打印已保存的原文，将最后几个字与页面对比。
 
 - **原文也停在这里**　问题出在传输层。连接可能在完成事件之前就断开了，客户端也可能把一次网络读取的结束当成了整条回答的结束。请运行 [SSE 检查](reading-sse.md#client-checks)。
-- **原文是完整的**　在截断处附近查找未闭合的代码围栏、公式或 HTML 标签。`streaming` 变为 `false` 后，未闭合的独立公式可能会消失。见[未完成的公式](markdown-features.md#math-and-incomplete-input)。
+- **原文是完整的**　在截断处附近查找未闭合的代码围栏、公式或 HTML 标签。`streaming` 变为 `false` 后，未闭合的独立公式可能会消失。见[还没写完的公式](unfinished-content.md#formulas)。
 
 **预期**　完成后，保存的原文与服务端的完整回答一致，`streaming` 只变为 `false` 一次。
 
@@ -82,7 +82,7 @@ content = update;
 - **长度不变**　平滑渲染器正在显示之前收到的文字，这是正常现象。可见文字追上之前，平滑 Hook 或组合式函数返回的状态会一直保持活跃。需要立即显示时，调用它返回的 `flush`。
 - **长度还在增加**　传输层仍在写入。请中止请求，并忽略之后的更新。把 `streaming` 设为 `false` 不会取消请求，也不会丢弃文字。
 
-见[流式输入](streaming-input.md)、[React 平滑渲染](smooth-streaming.md)或 [Vue 流式渲染](smooth-streaming.md#finish-replace-and-unmount)。
+见[停止、立即显示与替换](smooth-streaming.md#stop-show-now-or-replace)和[流式输入](streaming-input.md)。
 
 <span id="the-streaming-cursor-is-hidden"></span>
 
@@ -105,7 +105,7 @@ content = update;
 - **Mantine**　在 Mantine 样式之后导入 `@ai-markdown/react-mantine/styles.css`。
 - **公式**　另外导入 `katex/dist/katex.min.css`。缺少它时，公式可能显示两遍或排版错乱。
 
-**预期**　标题、列表和表格有正常的间距与边框，`$x^2$` 只显示一个上标 2。样式覆盖、字体和部署问题见 [Styles 包](../../../../packages/styles/README.md#missing-styles)。完整的导入语句和对等依赖见[快速开始](getting-started.md)。
+**预期**　标题、列表和表格有正常的间距与边框，`$x^2$` 只显示一个上标 2。样式覆盖、字体和部署问题见 [Styles 包](../../../../packages/styles/README.md#missing-styles)。完整的导入语句见[快速开始](quick-start.md)。
 
 <span id="a-table-or-code-block-has-no-buttons"></span>
 
@@ -117,7 +117,7 @@ content = update;
 
 **预期**　表格旁出现「Copy table」和「Download CSV」。如果按钮可用但没有样式，说明缺少组件样式表。如果没有按钮，请检查后面的 `table` 配置或 Vue 的 `table` 插槽是否替换了该组件。
 
-Mantine 的代码块自带控件，自定义 `pre` 会将其替换。Mantine 的表格仍需注册 `MarkdownTable`。见[完整的表格示例](../../../../packages/styles/README.md#table-example)和[代码块、图片与表格](optional-components.md)。
+Mantine 的代码块自带控件，自定义 `pre` 会将其替换。Mantine 的表格仍需注册 `MarkdownTable`。完整示例见[表格](tables.md)、[代码块](code-blocks.md)和[图片](images.md)。
 
 <span id="a-reference-stays-literal-or-a-footnote-is-missing"></span>
 
@@ -161,7 +161,7 @@ Mantine 的代码块自带控件，自定义 `pre` 会将其替换。Mantine 的
 
 **预期**　已完成的段落会被复用，大部分工作来自仍在变长的部分。请找出随消息变长的阶段，例如全文预处理、未完成的块、框架转换、代码高亮、图表或布局。增量解析并不会让每次更新都只与新增字符成正比。
 
-React 应用请先[找出最耗时的阶段](rendering-and-performance.md#find-what-is-slow)。Vue 和整个页面的开销见[渲染与性能](rendering-and-performance.md)，Mantine 高亮见[代码生命周期](code-blocks.md?framework=mantine#while-code-is-still-arriving)。
+请对照[找出慢在哪里](rendering-and-performance.md#find-what-is-slow)查找原因。代码高亮的开销见[代码还在到达时](code-blocks.md#while-code-is-still-arriving)。
 
 <span id="deep-html-appears-as-plain-text"></span>
 
@@ -188,7 +188,7 @@ const { content, streaming } = useSmoothStream(() => ({
 
 如果只用 `source.value` 创建一次对象，它会一直保留最初的文字。
 
-**预期**　修改 `source.value` 后，返回的 `content` 随之更新。返回的字段是 computed ref，请在渲染函数中读取 `.value`，或把它们暴露为模板的顶层变量。完整组件见 [Vue 封装层示例](smooth-streaming.md#build-a-custom-wrapper-with-a-live-getter)。
+**预期**　修改 `source.value` 后，返回的 `content` 随之更新。返回的字段是 computed ref，请在渲染函数中读取 `.value`，或把它们暴露为模板的顶层变量。完整组件见 [Vue 示例](smooth-streaming.md?framework=vue#stop-show-now-or-replace)。
 
 <span id="prepare-a-reproduction"></span>
 

@@ -67,6 +67,7 @@ const PREPROCESSORS = [stripFrontmatter];
 <span id="keep-the-original-separate-from-the-parsed-text"></span>
 <span id="reference-stability"></span>
 <span id="footguns-1"></span>
+<span id="避坑指南-1"></span>
 <span id="mutating-shared-state-inside-a-preprocessor"></span>
 <span id="preprocessor-that-depends-on-streaming-state"></span>
 <span id="preprocessor-thats-expensive-on-long-inputs"></span>

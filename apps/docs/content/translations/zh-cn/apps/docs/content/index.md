@@ -14,7 +14,7 @@ AI Markdown 能在 React 和 Vue 中边接收边显示回答。应用每收到�
   <a href="guides/quick-start.md?framework=mantine"><strong>React + Mantine 9</strong><span>用 Mantine 排版和高亮代码</span></a>
 </nav>
 
-每篇都从安装开始，带你显示并更新一条回答。Mantine 集成用于 React 应用。
+每个入口都从安装开始，带你显示并更新一条回答。Mantine 集成用于 React 应用。
 
 **也可以直接查看**：[按包查找](guides/index.md#find-a-package) · [交互示例](examples:) · [验证与实测](guides/verification.md) · [按症状查找](guides/index.md#find-a-symptom)
 
@@ -29,12 +29,12 @@ AI Markdown 能在 React 和 Vue 中边接收边显示回答。应用每收到�
 | `**今天`     | `**今天`              | \*\*今天       |
 | `下雨**`     | `**今天下雨**`        | **今天下雨**   |
 
-一个网络包可能停在半个词、半段粗体或半条公式中间。把它接到同一个字符串后面，更新同一个组件即可。历史消息、报告这类已经完整的文本，传入一次就够了。
+一个网络包可能停在半个词、半段粗体或半条公式中间。把它接到同一个字符串后面，更新同一个组件即可。这时读者会看到什么，见[还没写完的内容](guides/unfinished-content.md)。历史消息、报告这类已经完整的文本，传入一次就够了。
 
 接入真实的响应：
 
 1. **读取响应**。[读取 SSE 事件](guides/reading-sse.md)讲解怎样把网络字节变成文本。如果 SDK 已经给出文本，先确认它发来的是[增量还是快照](guides/streaming-input.md#tell-deltas-from-snapshots)。
-2. **做出聊天消息**。按 [React](guides/chat.md?framework=react)、[Vue](guides/chat.md?framework=vue#build-the-chat-message) 或 [Mantine](guides/chat.md?framework=mantine#build-the-chat-message) 示例接入。
+2. **做出聊天消息**。按[流式聊天](guides/chat.md)示例接入，其中有 React、Vue 和 Mantine 的写法。
 3. **处理结束**。决定回答[完成、取消或重新开始](guides/streaming-input.md#finish-cancel-and-start-again)时怎么做。
 4. **按需平滑显示**。文字一阵一阵到达时，可以让它[匀速出现](guides/smooth-streaming.md)。
 
@@ -49,16 +49,18 @@ AI Markdown 能在 React 和 Vue 中边接收边显示回答。应用每收到�
 
 ## 给已有页面添加一项功能
 
-| 你想做什么                  | 查看                                                                                                           |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 让读者复制表格或下载 CSV    | [表格导出](guides/tables.md)                                                                                   |
-| 高亮代码或显示 Mermaid 图表 | [React 与 Vue 组件](guides/optional-components.md)或 [Mantine 代码块](guides/code-blocks.md?framework=mantine) |
-| 替换链接、标题或其他元素    | [自定义组件](guides/custom-components.md)                                                                      |
-| 修改字体、间距或颜色        | [CSS 变量](guides/design-tokens.md)或[自定义排版](guides/custom-typography.md)                                 |
-| 限制链接和原始 HTML         | [URL 与 HTML 策略](guides/url-sanitization.md)                                                                 |
-| 在服务端渲染                | [React SSR](guides/react-ssr.md) 或 [Vue SSR](guides/vue-ssr.md)                                               |
+| 你想做什么                 | 查看                                                             |
+| -------------------------- | ---------------------------------------------------------------- |
+| 高亮代码，添加复制按钮     | [代码块](guides/code-blocks.md)                                  |
+| 显示 Mermaid 图表          | [图表](guides/diagrams.md)                                       |
+| 让读者复制表格或下载 CSV   | [表格](guides/tables.md)                                         |
+| 显示图片加载状态和全屏预览 | [图片](guides/images.md)                                         |
+| 替换链接、标题或其他元素   | [自定义组件](guides/custom-components.md)                        |
+| 修改字体、间距或颜色       | [CSS 设计变量](guides/design-tokens.md)                          |
+| 限制链接和原始 HTML        | [链接与 HTML 安全](guides/url-sanitization.md)                   |
+| 在服务端渲染               | [React SSR](guides/react-ssr.md) 或 [Vue SSR](guides/vue-ssr.md) |
 
-React 和 Vue 默认把代码围栏显示为普通代码文本。代码高亮、图表和表格按钮都由另外添加的组件提供。
+React 和 Vue 默认把代码、表格和图片显示为普通元素，表中前四项都由另外添加的组件提供。Mantine 已自带前两项。
 
 <span id="go-deeper"></span>
 <span id="深入底层"></span>

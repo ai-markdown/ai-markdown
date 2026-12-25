@@ -1,16 +1,27 @@
 # Choose packages and check compatibility
 
-Most applications install one framework package and its peers. If you have not rendered anything yet, start with a quick start below. Use the rest of this page to add an optional part, check a version or plan an upgrade.
+Most applications install one framework package and its peers. If you have not rendered anything yet, start with the [Quick start](quick-start.md). Use this page to add an optional part, check a version or plan an upgrade.
 
 ## Start with your framework
 
-| Application               | Follow this guide                                       |
-| ------------------------- | ------------------------------------------------------- |
-| React 19 with your own UI | [React quick start](quick-start.md?framework=react)     |
-| Vue 3.5 with your own UI  | [Vue quick start](quick-start.md?framework=vue)         |
-| React 19 with Mantine 9   | [Mantine quick start](quick-start.md?framework=mantine) |
+React 19 and Vue 3.5 have a package of their own, and you bring the interface. React applications can use the Mantine integration instead. Choose it when your application already uses Mantine 9, or when you want its typography, highlighted code and diagrams.
 
-Choose Mantine when your React application already uses it, or when you want its typography, highlighted code and diagrams.
+The [Quick start](quick-start.md) has a tab for each of the three. The table below shows what you get.
+
+| Feature                                                                       | React                                   | Vue                                     | React + Mantine                              |
+| ----------------------------------------------------------------------------- | --------------------------------------- | --------------------------------------- | -------------------------------------------- |
+| GFM, formulas, emoji, sanitized HTML                                          | Built in                                | Built in                                | Built in                                     |
+| [Streaming cursor](streaming-cursor.md), [smooth output](smooth-streaming.md) | Built in                                | Built in                                | From `@ai-markdown/react`                    |
+| [References across sections](documents-and-references.md)                     | Built in                                | Built in                                | From `@ai-markdown/react`                    |
+| Default typography                                                            | Stylesheet from `@ai-markdown/styles`   | Stylesheet from `@ai-markdown/styles`   | Its own stylesheet                           |
+| [Copy code](code-blocks.md)                                                   | Optional component                      | Optional component                      | Built in                                     |
+| [Highlight code](code-blocks.md#choose-a-highlighter)                         | Optional component and your highlighter | Optional component and your highlighter | Built in, with a Mantine highlighter adapter |
+| [Diagrams](diagrams.md)                                                       | Optional component                      | Optional component                      | Built in                                     |
+| [Copy tables and download CSV](tables.md)                                     | Optional component                      | Optional component                      | Optional component                           |
+| [Image preview](images.md)                                                    | Optional component                      | Optional component                      | Optional component                           |
+| [Replace elements](custom-components.md)                                      | Components                              | Components or slots                     | Components                                   |
+
+Optional components are part of the package. You import and register the ones you need.
 
 ## Choose a package
 
@@ -36,23 +47,33 @@ The legacy `@ai-react-markdown/core` was a React renderer, and `@ai-markdown/rea
 
 `katex` is a required peer of every package here that renders or parses math, even when your content has none. Import its stylesheet only when you display formulas.
 
-### React 19
+### Framework packages
+
+<!-- framework-tabs -->
+
+**React**
+
+<span id="react-19"></span>
 
 ```bash
 pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 ```
 
-Leave out `@ai-markdown/styles` when you supply all the CSS yourself. The [React quick start](quick-start.md?framework=react) has the first render.
+Leave out `@ai-markdown/styles` when you supply all the CSS yourself.
 
-### Vue 3.5
+**Vue**
+
+<span id="vue-35"></span>
 
 ```bash
 pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 ```
 
-`@ai-markdown/styles` is optional here too. See [Published release and main](#published-release-and-main) for the Vue patch version, and the [Vue quick start](quick-start.md?framework=vue) for the first render.
+Leave out `@ai-markdown/styles` when you supply all the CSS yourself. See [Published release and main](#published-release-and-main) for the Vue patch version.
 
-### React with Mantine 9
+**React + Mantine**
+
+<span id="react-with-mantine-9"></span>
 
 For a project that already has React 19 and `@mantine/core` 9:
 
@@ -61,7 +82,11 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react @mantine/code-highlight@^
   highlight.js@^11.11.2 mermaid@^12.4.1 katex
 ```
 
-Keep the `@mantine/*` packages on one version. You can leave out `highlight.js` if you give Mantine another highlighter, and `mermaid` if you use the [independent entry](#default-and-independent-entries). This integration has its own stylesheet and does not need `@ai-markdown/styles` for typography. The [Mantine quick start](quick-start.md?framework=mantine) shows the providers and CSS.
+Keep the `@mantine/*` packages on one version. You can leave out `highlight.js` if you give Mantine another highlighter, and `mermaid` if you use the [independent entry](#default-and-independent-entries). This integration has its own stylesheet, so its typography does not need `@ai-markdown/styles`.
+
+<!-- /framework-tabs -->
+
+The [Quick start](quick-start.md) continues with the stylesheets, providers and the first render.
 
 ### A unified pipeline
 
@@ -163,7 +188,7 @@ Browser requirements and hydration limits are in the [React](../reference/react.
 
 <span id="streaming-input-and-document-boundaries"></span>
 
-**Receiving a streamed answer?** Pass the complete text so far on every update. Your application owns decoding, cancellation and retries. Start with [reading SSE events](reading-sse.md), then [React streaming chat](chat.md?framework=react) or [Vue streaming](chat.md?framework=vue). [Streaming input](streaming-input.md) explains completion, and [Split answers and shared references](documents-and-references.md) covers one answer split across several renderers.
+**Receiving a streamed answer?** Pass the complete text so far on every update. Your application owns decoding, cancellation and retries. Start with [reading SSE events](reading-sse.md), then [Streaming chat](chat.md). [Streaming input](streaming-input.md) explains completion, and [Split answers and shared references](documents-and-references.md) covers one answer split across several renderers.
 
 **Still comparing libraries?** See [what has been verified and measured](verification.md).
 

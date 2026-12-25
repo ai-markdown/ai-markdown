@@ -12,6 +12,15 @@
 .sl-markdown-content table {
   font-size: 1rem;
 }
+/* A long address or name wraps in its cell, so it does not push the other columns out of view. */
+.sl-markdown-content td :is(code, a) {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 38.01rem) {
+  .sl-markdown-content :is(th, td) {
+    min-inline-size: 6rem;
+  }
+}
 
 :root {
   --sl-nav-height: 4.5rem;

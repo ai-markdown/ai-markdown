@@ -56,14 +56,14 @@ content = update;
 
 If the log looks right but the page still repeats text, look for two chat requests in the Network panel. React Strict Mode runs an effect twice in development, so cleanup must cancel the first request and ignore its late updates.
 
-**An old answer enters a new one.** Send a second question while the first is still running. Only the second answer should grow. If both write to the page, give every answer its own request, abort the previous one, and check its signal before each update. The [React](chat.md?framework=react#build-the-chat-message) and [Vue](chat.md?framework=vue#build-the-chat-message) chat examples do this.
+**An old answer enters a new one.** Send a second question while the first is still running. Only the second answer should grow. If both write to the page, give every answer its own request, abort the previous one, and check its signal before each update. The [chat example](chat.md#build-the-chat-message) does this.
 
 ## The answer ends early
 
 **First check.** Log the stored source when the response ends, and compare its last characters with the page.
 
 - **The source also stops there.** The problem is in the transport. The connection may have closed before its completion event, or the client may treat the end of one network read as the end of the answer. Use the [SSE checks](reading-sse.md#client-checks).
-- **The source is complete.** Look for an unclosed fence, formula or HTML tag near the cut. A display formula that is still open can disappear when `streaming` becomes `false`. See [incomplete math](markdown-features.md#math-and-incomplete-input).
+- **The source is complete.** Look for an unclosed fence, formula or HTML tag near the cut. A display formula that is still open can disappear when `streaming` becomes `false`. See [unfinished formulas](unfinished-content.md#formulas).
 
 **Expected.** After completion, the stored source matches the server's full answer, and `streaming` changes to `false` once.
 
@@ -74,7 +74,7 @@ If the log looks right but the page still repeats text, look for two chat reques
 - **The length is constant.** A smooth renderer is revealing text that arrived earlier. This is expected. The state returned by the smooth hook or composable stays active until the visible text catches up. Call its `flush` to show the available text at once.
 - **The length still grows.** The transport is still writing. Abort the request and ignore later updates. Setting `streaming` to `false` does not cancel a request or discard text.
 
-See [Streaming input](streaming-input.md), [React smooth rendering](smooth-streaming.md) or [Vue streaming](smooth-streaming.md#finish-replace-and-unmount).
+See [Stop, show now or replace](smooth-streaming.md#stop-show-now-or-replace) and [Streaming input](streaming-input.md).
 
 ## The streaming cursor is hidden
 
@@ -92,7 +92,7 @@ If the cursor only disappears with your own content, look at the last element. T
 - **Mantine:** import `@ai-markdown/react-mantine/styles.css` after the Mantine styles.
 - **Math:** import `katex/dist/katex.min.css` as well. Without it, a formula can appear twice or lose its layout.
 
-**Expected.** Headings, lists and tables have spacing and borders, and `$x^2$` shows one raised 2. The [Styles package](../../../../packages/styles/README.md#missing-styles) covers overrides, fonts and deployment problems. The [quick starts](getting-started.md) list the exact imports and peers.
+**Expected.** Headings, lists and tables have spacing and borders, and `$x^2$` shows one raised 2. The [Styles package](../../../../packages/styles/README.md#missing-styles) covers overrides, fonts and deployment problems. The [Quick start](quick-start.md) has the exact imports.
 
 ## A table or code block has no buttons
 
@@ -102,7 +102,7 @@ Default tables and React or Vue code blocks have no buttons. Copy and download c
 
 **Expected.** “Copy table” and “Download CSV” appear with the table. If they work but look unstyled, the component stylesheet is missing. If they do not appear, look for a later `table` entry or a Vue `table` slot that replaces the component.
 
-Mantine code blocks include their own controls. A custom `pre` replaces them. Mantine tables still need `MarkdownTable`. See the [complete table example](../../../../packages/styles/README.md#table-example) and [code blocks, images and tables](optional-components.md).
+Mantine code blocks include their own controls. A custom `pre` replaces them. Mantine tables still need `MarkdownTable`. See [Tables](tables.md), [Code blocks](code-blocks.md) and [Images](images.md) for complete examples.
 
 ## A reference stays literal or a footnote is missing
 
@@ -138,7 +138,7 @@ If they differ, look for a value read from the browser during render, such as sa
 
 **Expected.** Finished paragraphs are reused, and most work belongs to the part that is still growing. Look for the stage that grows with the message: full-text preprocessors, an unfinished block, framework conversion, highlighting, diagrams or layout. Incremental parsing does not make every update proportional only to new characters.
 
-In React, start with [the stage that costs most](rendering-and-performance.md#find-what-is-slow). For Vue and whole-page costs, see [Rendering and performance](rendering-and-performance.md). For Mantine highlighting, see [the code lifecycle](code-blocks.md?framework=mantine#while-code-is-still-arriving).
+[Find what is slow](rendering-and-performance.md#find-what-is-slow) matches what you see to a cause. For code highlighting, see [while code is still arriving](code-blocks.md#while-code-is-still-arriving).
 
 ## Deep HTML appears as plain text
 
@@ -161,7 +161,7 @@ const { content, streaming } = useSmoothStream(() => ({
 
 An object created once from `source.value` keeps the original text.
 
-**Expected.** Changing `source.value` updates the returned `content`. Returned fields are computed refs, so read `.value` in render functions or expose them at the top level of the template. The [Vue wrapper example](smooth-streaming.md#build-a-custom-wrapper-with-a-live-getter) shows the complete component.
+**Expected.** Changing `source.value` updates the returned `content`. Returned fields are computed refs, so read `.value` in render functions or expose them at the top level of the template. The [Vue example](smooth-streaming.md?framework=vue#stop-show-now-or-replace) shows the complete component.
 
 ## Prepare a reproduction
 
