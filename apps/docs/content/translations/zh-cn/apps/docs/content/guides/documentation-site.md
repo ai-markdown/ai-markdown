@@ -17,7 +17,7 @@ pnpm test:docs     # 链接转换测试，以及构建后站点的链接/锚点�
 pnpm preview:docs  # 在本地预览生产构建
 ```
 
-无需预先构建渲染器相关包。该站点负责渲染文档与代码片段；Storybook 仍负责交互式框架示例。搜索索引在生产构建期间生成；可使用 `pnpm preview:docs` 检验搜索效果。
+无需预先构建渲染器相关包。该站点负责渲染文档与代码片段。搜索索引在生产构建期间生成；可使用 `pnpm preview:docs` 检验搜索效果。
 
 <span id="one-source-per-document"></span>
 
@@ -52,11 +52,11 @@ pnpm preview:docs  # 在本地预览生产构建
 
 在构建时通过环境变量配置静态部署：
 
-| 环境变量             | 用途                                                               | 默认值                          |
-| -------------------- | ------------------------------------------------------------------ | ------------------------------- |
-| `DOCS_SITE_URL`      | 规范 URL（canonical URL）与站点地图（sitemap）生成的绝对站点源地址 | 本地开发时未设置                |
-| `DOCS_BASE`          | URL 路径前缀，例如 `/preview/`                                     | `/`                             |
-| `DOCS_STORYBOOK_URL` | 匹配的 Storybook 组合根地址，包含 `react/` 和 `vue/` 子路径        | 示例链接打开本地 Storybook 说明 |
+| 环境变量             | 用途                                                               | 默认值                        |
+| -------------------- | ------------------------------------------------------------------ | ----------------------------- |
+| `DOCS_SITE_URL`      | 规范 URL（canonical URL）与站点地图（sitemap）生成的绝对站点源地址 | 本地开发时未设置              |
+| `DOCS_BASE`          | URL 路径前缀，例如 `/preview/`                                     | `/`                           |
+| `DOCS_STORYBOOK_URL` | `/examples/` 页面嵌入的地址                                        | 站点基本路径下的 `storybook/` |
 
 ```bash
 DOCS_SITE_URL=https://docs.example.com DOCS_BASE=/preview/ pnpm build:docs

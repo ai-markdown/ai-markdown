@@ -42,7 +42,6 @@ Once the first render works, [Configure rendering](configuration.md) explains wh
 | Swap the typography container                      | [Custom typography](custom-typography.md)                                                   | React / Vue         |
 | Theme spacing, colors and fonts with CSS variables | [CSS tokens](design-tokens.md)                                                              | React / Vue         |
 | Customize rendering and styles in Vue              | [Vue custom rendering and styling](vue-customization.md)                                    | Vue                 |
-| Try your own Markdown in the browser               | [Examples and playgrounds](../examples.md)                                                  | All                 |
 
 ## Integrations and performance
 
@@ -95,7 +94,6 @@ The 1.x-to-2.x migration page and the [July 2026 benchmark](benchmark.md) descri
 | Run checks, tests and builds                 | [Development commands](development-commands.md)                                                  |
 | Learn which package owns which file          | [Architecture overview](architecture.md)                                                         |
 | Edit or deploy this site                     | [Documentation site](documentation-site.md)                                                      |
-| Develop the Storybook examples               | [Interactive examples](storybook.md)                                                             |
 | Measure a change                             | [Benchmarking](benchmarking.md)                                                                  |
 | Validate core contracts and state sequences  | [Core testing](core-testing.md)                                                                  |
 | Decide whether a change needs a soak         | [Soak coverage map](soak-coverage.md)                                                            |

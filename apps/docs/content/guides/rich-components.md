@@ -541,7 +541,7 @@ Streaming is currently document-wide: each mounted code block can retain its own
 
 Set `incremental: false` in `createPierreHighlightAdapter` to use full-frame highlighting. Loaders that omit `LiveTokenizer` also fall back to full-frame highlighting. Custom headless consumers must pass `streaming: true` in `CodeHighlightInput` to activate incremental updates and set it to false on completion.
 
-The reproducible benchmark `node scripts/bench-pierre-highlight.mjs` compares repeated 40-character appends after building core, including the synthetic newline present in real Markdown code frames. It asserts that each incremental run creates exactly one native instance. It includes lexer and token conversion costs, excluding framework/DOM work. Total rendering still traverses the displayed tokens; an append to one very long line must re-tokenize that line. The Storybook engine selector includes **Pierre (full frame)** for comparison.
+The reproducible benchmark `node scripts/bench-pierre-highlight.mjs` compares repeated 40-character appends after building core, including the synthetic newline present in real Markdown code frames. It asserts that each incremental run creates exactly one native instance. It includes lexer and token conversion costs, excluding framework/DOM work. Total rendering still traverses the displayed tokens; an append to one very long line must re-tokenize that line.
 
 ### Preparation and lifecycle
 
@@ -574,13 +574,7 @@ The existing `highlight(code, language)` callback remains supported. Its default
 
 Mantine keeps `CodeHighlightAdapterProvider` as the owner of engine and grammar loading. Set `codeBlock.languageFormat` to match its adapter. `MantineLanguageFormat` remains an alias of the shared `CodeLanguageFormat`. Mantine also accepts a custom language resolver. Its custom-renderer source view now uses that same Provider. An explicit neutral `highlighter` takes precedence and uses the React session instead. Its local Provider only displays the prepared result; it does not run a second preparation pipeline. The same precedence applies to custom-renderer source views.
 
-### Storybook coverage
-
-React and Vue expose **Customization / Code Highlighting**; Mantine exposes **Mantine / Code Highlighting**. Each has nine shared scenarios: engines, language mapping, streaming, asynchronous loading, failure/retry, theme changes, code behaviors, custom renderers, and legacy callback/Provider compatibility. Shared fixtures include TSX/JSX/Vue/Svelte/Objective-C, plaintext, unknown and unlabelled code. The demos expose engine/language selectors, stream controls, document replacement, theme switching and reload. Loading/error scenarios deliberately delay or fail preparation; reload replaces the adapter with a healthy one. Status badges are demo diagnostics, not shipped code-block controls.
-
-Mantine also includes **Native Shiki Provider**, which uses Mantine’s own `createShikiAdapter` with on-demand language loading and a theme switch.
-
-All three showcases offer highlight.js, Shiki and Pierre in every engine selector. Dedicated **Pierre Languages**, **Pierre Streaming**, **Pierre Loading**, **Pierre Theme** and **Pierre Failure Retry** stories exercise the real WASM runtime, source preservation and recovery.
+<span id="storybook-coverage"></span>
 
 ## Mermaid, Pele and Ondine
 
@@ -788,7 +782,3 @@ The three engines retain different layouts and syntax details. The integration u
 SVG renderers, not Pele's mount/zoom API or Ondine's build-time compiler. It does not render
 SVG during SSR and does not enable JavaScript click callbacks. Diagrams are not guaranteed
 to have identical appearance or full feature equivalence across engines.
-
-Storybook's **Diagram Engines** groups in React, Vue and Mantine demonstrate real engines,
-streaming, type-limited WASM fallback, failure/retry, disabling, theme changes and document
-switching. Tests cover lifecycle and binding behavior separately from engine layout.

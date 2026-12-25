@@ -200,4 +200,4 @@ React 和 Vue 的流式光标都需要显式启用。在 Vue 中传入 `:streami
 
 排队中的分块渲染为空，在文档中保留自己的位置，直到轮到它显示。在输入到达前设置 `smoothWaiting` 可预留轮次。开始接收输入或确认结果为空时，将其设回 `false`。
 
-组件与组合式函数的契约，参阅 [Vue 示例](storybook:vue/)和[完整的 Vue 参考](../reference/vue.md#smooth-streaming-and-turn-taking)。
+组件与组合式函数的契约，参阅[完整的 Vue 参考](../reference/vue.md#smooth-streaming-and-turn-taking)。

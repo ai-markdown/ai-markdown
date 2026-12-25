@@ -10,10 +10,18 @@ import { sidebar } from './scripts/navigation.mjs';
 import { normalizeBase, repositoryLinks } from './scripts/links.mjs';
 
 const base = normalizeBase(env.DOCS_BASE);
+// Storybook owns its examples and its guide. These documentation addresses were public.
+const storybookGuide = 'https://github.com/ai-markdown/ai-markdown/blob/main/apps/storybook-hub/README';
 export default defineConfig({
   site: env.DOCS_SITE_URL,
   base,
   trailingSlash: 'always',
+  redirects: {
+    '/docs/examples': `${base}examples/`,
+    '/zh-cn/docs/examples': `${base}zh-cn/examples/`,
+    '/docs/guides/storybook': `${storybookGuide}.md`,
+    '/zh-cn/docs/guides/storybook': `${storybookGuide}.zh-CN.md`,
+  },
   integrations: [
     contentIntegration(),
     starlight({
@@ -36,7 +44,7 @@ export default defineConfig({
   ],
   markdown: {
     processor: unified({
-      rehypePlugins: [rehypeRaw, referenceTables, [repositoryLinks, { base, storybook: env.DOCS_STORYBOOK_URL }]],
+      rehypePlugins: [rehypeRaw, referenceTables, [repositoryLinks, { base }]],
     }),
   },
 });

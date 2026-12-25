@@ -15,7 +15,7 @@ pnpm test:docs     # Link transformation tests and built-site link/anchor checks
 pnpm preview:docs  # Serve the production build locally
 ```
 
-No renderer package build is required. The site renders documentation and code excerpts; Storybook remains responsible for live framework examples. Search is generated during the production build; verify it with `pnpm preview:docs`.
+No renderer package build is required. The site renders documentation and code excerpts. Search is generated during the production build; verify it with `pnpm preview:docs`.
 
 ## One source per document
 
@@ -44,11 +44,11 @@ Rendered Markdown links, reference links and raw HTML links to included document
 
 Configure a static deployment through environment variables at build time:
 
-| Variable             | Purpose                                                                | Default                                         |
-| -------------------- | ---------------------------------------------------------------------- | ----------------------------------------------- |
-| `DOCS_SITE_URL`      | Absolute site origin for canonical URLs and sitemap generation         | Unset for local development                     |
-| `DOCS_BASE`          | URL path prefix, such as `/preview/`                                   | `/`                                             |
-| `DOCS_STORYBOOK_URL` | Matching Storybook composition root, with `react/` and `vue/` children | Example links open local Storybook instructions |
+| Variable             | Purpose                                                        | Default                          |
+| -------------------- | -------------------------------------------------------------- | -------------------------------- |
+| `DOCS_SITE_URL`      | Absolute site origin for canonical URLs and sitemap generation | Unset for local development      |
+| `DOCS_BASE`          | URL path prefix, such as `/preview/`                           | `/`                              |
+| `DOCS_STORYBOOK_URL` | Address that the `/examples/` page embeds                      | `storybook/` under the site base |
 
 ```bash
 DOCS_SITE_URL=https://docs.example.com DOCS_BASE=/preview/ pnpm build:docs

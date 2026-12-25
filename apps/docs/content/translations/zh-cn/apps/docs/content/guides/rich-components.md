@@ -569,7 +569,7 @@ const highlighter = createPierreHighlightAdapter({
 
 在 `createPierreHighlightAdapter` 中设置 `incremental: false` 即使用整帧高亮。加载器没有提供 `LiveTokenizer` 时也会回退到整帧高亮。自定义的 headless 使用方必须在 `CodeHighlightInput` 中传入 `streaming: true` 才能启用增量更新，并在完成时把它设为 false。
 
-可复现的基准测试 `node scripts/bench-pierre-highlight.mjs` 在构建 core 之后比较反复追加 40 个字符的情形，其中包含真实 Markdown 代码帧里的合成换行。它断言每次增量运行恰好创建一个原生实例。它计入词法分析和 token 转换的开销，不含框架和 DOM 的工作。整体渲染仍要遍历所显示的 token；向一个很长的行追加内容时，这一行必须重新分词。Storybook 的引擎选择器包含 **Pierre (full frame)**，可用于对比。
+可复现的基准测试 `node scripts/bench-pierre-highlight.mjs` 在构建 core 之后比较反复追加 40 个字符的情形，其中包含真实 Markdown 代码帧里的合成换行。它断言每次增量运行恰好创建一个原生实例。它计入词法分析和 token 转换的开销，不含框架和 DOM 的工作。整体渲染仍要遍历所显示的 token；向一个很长的行追加内容时，这一行必须重新分词。
 
 <span id="preparation-and-lifecycle"></span>
 
@@ -608,13 +608,7 @@ Mantine 仍由 `CodeHighlightAdapterProvider` 负责引擎和语法的加载。�
 
 <span id="storybook-coverage"></span>
 
-### Storybook 覆盖范围
-
-React 和 Vue 提供 **Customization / Code Highlighting**，Mantine 提供 **Mantine / Code Highlighting**。每一组都有九个共用场景：引擎、语言映射、流式输出、异步加载、失败与重试、主题变化、代码块行为、自定义渲染器，以及对旧回调和 Provider 的兼容。共用的示例数据包括 TSX/JSX/Vue/Svelte/Objective-C、纯文本、未知语言和未标注语言的代码。演示提供引擎和语言选择器、流式控制、文档替换、主题切换和重新加载。加载和错误场景会故意延迟准备过程或让它失败；重新加载会把适配器换成一个正常的。状态徽标是演示用的诊断信息，不是随代码块发布的控件。
-
-Mantine 还有 **Native Shiki Provider**，它使用 Mantine 自己的 `createShikiAdapter`，语言按需加载，并带主题切换。
-
-三套演示的每个引擎选择器里都有 highlight.js、Shiki 和 Pierre。专门的 **Pierre Languages**、**Pierre Streaming**、**Pierre Loading**、**Pierre Theme** 和 **Pierre Failure Retry** story 检验真实的 WASM 运行时、源码的保留和故障恢复。
+<span id="storybook-覆盖范围"></span>
 
 <span id="mermaid-pele-and-ondine"></span>
 
@@ -759,5 +753,3 @@ const mermaidTheme = {
 Mermaid 保持 `strict` 或 `sandbox` 安全级别，主题和画法取自上面的选项。Pele/Ondine 在视口中得到基本的明暗调色板；SVG 或其祖先元素上设置了原生的 `--pele-*` / `--ondine-*` 变量时，以这些变量为准。Mantine 在单独的窗口中打开 SVG 时，解析后的调色板值会随 SVG 一起带过去。主题变化会重新应用调色板；安装之后仅由外部 CSS 引起的变化可能需要重新渲染。字体变化可能需要重新计算布局，不只是替换 CSS。
 
 三个引擎的布局和语法细节各不相同。这套集成使用它们的 SVG 渲染器，不使用 Pele 的 mount/zoom API，也不使用 Ondine 的构建时编译器。它不在 SSR 期间渲染 SVG，也不启用 JavaScript 点击回调。不保证各引擎的图表外观完全一致，也不保证功能完全对等。
-
-React、Vue 和 Mantine 的 Storybook 中都有 **Diagram Engines** 分组，演示真实的引擎、流式输出、限定图表类型的 WASM 回退、失败与重试、禁用、主题变化和文档切换。测试把生命周期和绑定行为与引擎布局分开覆盖。

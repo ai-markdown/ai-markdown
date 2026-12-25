@@ -50,7 +50,6 @@
 | 替换排版容器                            | [自定义排版](custom-typography.md)                                          | React / Vue         |
 | 通过 CSS 变量调整间距、颜色与字体       | [CSS 设计 Token](design-tokens.md)                                          | React / Vue         |
 | 在 Vue 中自定义渲染与样式               | [Vue 自定义渲染与样式定制](vue-customization.md)                            | Vue                 |
-| 在浏览器中试用自己的 Markdown           | [交互示例与 Playground](../examples.md)                                     | 全部                |
 
 <span id="integrations-and-performance"></span>
 
@@ -115,7 +114,6 @@
 | 运行检查、测试与构建       | [开发命令](development-commands.md)                                                        |
 | 了解各包分别负责哪些文件   | [架构设计全景](architecture.md)                                                            |
 | 编辑或部署本站点           | [文档站点](documentation-site.md)                                                          |
-| 开发 Storybook 示例        | [交互式示例](storybook.md)                                                                 |
 | 测量一项改动               | [基准测试方法](benchmarking.md)                                                            |
 | 验证 core 契约与状态序列   | [core 测试](core-testing.md)                                                               |
 | 判断改动是否需要 soak 测试 | [soak 测试覆盖映射](soak-coverage.md)                                                      |

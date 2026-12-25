@@ -107,11 +107,4 @@ React 适配器要求 React 与 React DOM 19。Vue 要求 `^3.5.13`；Mantine �
 
 ## 运行本仓库中的示例
 
-```bash
-pnpm install --frozen-lockfile
-pnpm storybook
-```
-
-Storybook 导航页运行在 6006 端口，React 示例运行在 6007 端口，Vue 示例运行在 6008 端口。本地开发时可直接解析工作区源码与样式，无需预先执行包构建。运行 `pnpm storybook:react` 或 `pnpm storybook:vue` 可单独启动对应的框架目录。静态构建则会使用公开包导出并优先构建依赖包。
-
-公开包位于 `packages/*` 目录下。`apps/storybook-*` 应用、`tooling/storybook-kit`、基准语料集、benchmarks 以及归档原型均属于私有工作区。相关构建与校验命令请参阅[交互式示例](storybook.md)与[开发命令](development-commands.md)。
+参与本仓库开发请看[开发命令](development-commands.md)。公开包位于 `packages/*`，其余工作区都是私有的。

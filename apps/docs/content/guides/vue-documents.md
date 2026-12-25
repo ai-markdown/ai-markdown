@@ -59,4 +59,4 @@ A queued chunk renders empty and keeps its place in the document until its turn.
 
 SSR and initial hydration render local content and local footnotes without publishing contributions. Cross-section definitions become available after mounted contributions commit. Render one complete document through one component when server-only output must contain resolved references.
 
-See [Vue SSR and lifecycle](vue-ssr.md) for the supported boundary and [Vue examples](storybook:vue/) for late definitions, definition replacement, document switching and isolation.
+See [Vue SSR and lifecycle](vue-ssr.md) for the supported boundary.

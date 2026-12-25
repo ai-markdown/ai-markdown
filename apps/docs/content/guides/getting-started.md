@@ -93,11 +93,4 @@ Read [Streaming input](streaming-input.md) for completion and smooth reveal, and
 
 ## Run the examples in this repository
 
-```bash
-pnpm install --frozen-lockfile
-pnpm storybook
-```
-
-The hub runs on port 6006, React on 6007 and Vue on 6008. Development resolves workspace source and styles directly; no preliminary package build is required. `pnpm storybook:react` and `pnpm storybook:vue` start one catalog. Static builds use public package exports and build dependencies first.
-
-Public packages live under `packages/*`. The `apps/storybook-*` apps, `tooling/storybook-kit`, corpus, benchmarks and archived prototypes are private workspaces. See [Interactive examples](storybook.md) and [Development commands](development-commands.md) for build and validation commands.
+To work on this repository, see [Development commands](development-commands.md). Public packages live under `packages/*`; the other workspaces are private.
