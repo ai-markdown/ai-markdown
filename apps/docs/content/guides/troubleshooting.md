@@ -134,11 +134,11 @@ If they differ, look for a value read from the browser during render, such as sa
 
 ## Long streamed documents slow down
 
-**First check.** Record a slow update in the browser's Performance panel. React development builds also list [each Markdown stage](streaming-and-performance.md#built-in-stage-timing-dev-builds-only).
+**First check.** Record a slow update in the browser's Performance panel. React development builds also list [each Markdown stage](incremental-rendering.md#built-in-stage-timing-dev-builds-only).
 
 **Expected.** Finished paragraphs are reused, and most work belongs to the part that is still growing. Look for the stage that grows with the message: full-text preprocessors, an unfinished block, framework conversion, highlighting, diagrams or layout. Incremental parsing does not make every update proportional only to new characters.
 
-In React, start with [the stage that costs most](streaming-and-performance.md#find-the-expensive-stage). For Vue and whole-page costs, see [Rendering and performance](rendering-and-performance.md). For Mantine highlighting, see [the code lifecycle](code-blocks.md?framework=mantine#while-code-is-still-arriving).
+In React, start with [the stage that costs most](rendering-and-performance.md#find-what-is-slow). For Vue and whole-page costs, see [Rendering and performance](rendering-and-performance.md). For Mantine highlighting, see [the code lifecycle](code-blocks.md?framework=mantine#while-code-is-still-arriving).
 
 ## Deep HTML appears as plain text
 

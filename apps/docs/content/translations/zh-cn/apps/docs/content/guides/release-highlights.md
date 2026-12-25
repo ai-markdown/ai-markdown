@@ -1265,7 +1265,7 @@ Mantine 的全部 102 项单元测试通过，React Storybook 套件（111 项�
 
 #### 已知性能限制
 
-超大型 GFM 表格保留了上游二次方复杂度的解析开销。任务列表复选框可能会保守地阻止增量前缀复用；渲染结果保持正确。详情请参阅[流式输出与性能](streaming-and-performance.md)。
+超大型 GFM 表格保留了上游二次方复杂度的解析开销。任务列表复选框可能会保守地阻止增量前缀复用；渲染结果保持正确。详情请参阅[流式输出与性能](rendering-and-performance.md)。
 
 <span id="300--stable-release-and-final-candidate"></span>
 
@@ -1298,7 +1298,7 @@ Node 使用端要求 `^20.19.0 || >=22.12.0`，与 CJS 依赖项的 `require(ESM
 | 2.12–2.13 | 引用保真、保留源码结构的 JSON、等待插槽、代码展示合并、选择性通知 | [跨 chunk 协调](documents-and-references.md)、Mantine README                  |
 | 2.10–2.11 | 截止时间节奏控制与 LaTeX 软原子处理；私有标签溯源                 | [平滑流式输出](smooth-streaming.md)、[内容预处理器](content-preprocessors.md) |
 | 2.5–2.9   | 语法覆盖、扫描器正确性、参考实现与 soak 测试改进                  | [架构设计全景](architecture.md)、[soak 测试覆盖](soak-coverage.md)            |
-| 2.4       | 全仓库正确性审查、SSR 与缓存修复、懒加载代码资产                  | [URL 策略](url-sanitization.md)、[流式性能](streaming-and-performance.md)     |
+| 2.4       | 全仓库正确性审查、SSR 与缓存修复、懒加载代码资产                  | [URL 策略](url-sanitization.md)、[流式性能](rendering-and-performance.md)     |
 | 2.0–2.3   | 平铺配置、光标与平滑呈现表面、engine 包拆分                       | [迁移指南](migrating-to-v2.md)、[光标](streaming-cursor.md)                   |
 | 1.2–1.8   | 初始集成、跨 chunk 协调、自定义扩展、增量解析推进                 | 下文历史记录；具体实现请使用当前指南                                          |
 
@@ -2139,7 +2139,7 @@ Markdown 引擎——增量解析、LaTeX 预处理、定义/脚注机制以及�
 - `config.incrementalParseEnabled` 从可选启用改为默认开启，并移除了 EXPERIMENTAL 标签。晋升条件由 1.6.1 验证战役及其 soak 记录（5 万次 fuzz 样本、2 万次方向测试集前缀、穷举 K=4 遍历——全部通过）达成：纯追加流式现在开箱即用冻结稳定文档前缀并仅重解析尾部，在基准负载下将逐帧解析/转换开销削减了 83–94%。
 - 渲染输出未发生变动。引擎契约——拼接树在结构与位置上与全量解析深等价——由拼接等价性测试套件逐帧保障，每个不安全帧依然静默回退到常规全量解析（非追加变更、尚无安全冻结边界、容器嵌套定义、SSR）。
 - 退出机制：传递 `config={{ incrementalParseEnabled: false }}`。子包作者须知：该字段在 `AIMarkdownRenderConfig` 中仍为可选，省略该字段的自定义 `defaultConfig` 在引擎关卡处仍解析为 `false`——需显式设置为 `true` 以匹配新的库默认值。
-- 全文相关文档完成同步更新（README、`apps/docs/content/guides/streaming-and-performance.md`、`apps/docs/content/guides/benchmark.md`）；下文的历史记录保留原本默认 `false` 的当时记录。
+- 全文相关文档完成同步更新（README、`apps/docs/content/guides/rendering-and-performance.md`、`apps/docs/content/guides/benchmark.md`）；下文的历史记录保留原本默认 `false` 的当时记录。
 
 ---
 
@@ -2154,7 +2154,7 @@ Markdown 引擎——增量解析、LaTeX 预处理、定义/脚注机制以及�
 - `<AIMarkdown>` 新增 `streamingCursor` 插槽，并导出 `AIMarkdownStreamingCursor` 外壳：当 `streaming === true` 时，指示器直接渲染在**最后一个流式字符**之后，并在 Token 停顿期间保持可见活动状态——即使用户未收到新内容，也能区分“仍在生成”与“卡死”。所有操作均在 DOM 层完成（白名单遍历到最后一个文本节点，对其最后一个字符进行 Range 测量——感知代理对——并通过绘制前的 MutationObserver 配合 ResizeObserver/`fonts.ready` 保持命令式 `transform` 同步），因此内容字符串、解析流水线与块级缓存完全不受影响：增量解析保持其追加关卡，通过专用浏览器回归测试用例进行锚定。此前记录的 `content + '▍'` 模式正是因此被废弃——它在每一帧静默强制执行全量解析。
 - 默认指示器为与当前行等高闪烁的圆点，在静默 5 秒后交叉淡变为双色旋转环，并在 Token 恢复时弹回——纯 CSS（仅使用 opacity/transform，无布局属性），感知 `prefers-reduced-motion`，标记 `aria-hidden`，复制安全（绝不位于文本流内部），关键帧通过 `useInsertionEffect` 去重注入单一 `document.head` 标签。自定义视觉效果通过 `indicator` 契约接入（`{ width, height, lastMutationAt }`）。无法锚定的尾部（代码围栏、KaTeX 输出、SVG、原生 HTML、空元素——或首个 Token 之前的空内容）在这些帧中隐藏光标；当文本尾部返回时重新显示。RTL 锚定在正确侧，补偿祖先 `transform: scale`，SSR 仅输出惰性外壳（无水合跳动）。
 - 合并前经三轮审查强化：修复了 RTL 重叠、排版 `:last-child` 外边距修剪导致的布局突变（该规则现在作为 core 与 mantine 中独立的 Baseline-2023 安全规则集，使最后一个真实块保持无外边距，同时零高度光标外壳保持挂载），以及可能永久抑制停顿状态的毫秒以下 Chromium 定时器提前触发问题（通过偶发故障的 story 发现，通过带截止时间戳的复查重装填解决）；实测浏览器极端测试（并发实例、变形尾部、1 毫秒流、途中重置）未发现其他缺陷。七个浏览器冒烟用例作为永久回归测试夹具与 Node 环境套件一同发布。
-- 文档：`apps/docs/content/guides/streaming-and-performance.md` 的“变体：流式光标”小节记录了该内置插槽（并提示了为何追加光标字符会破坏增量解析），端到端聊天示例同样采纳了该插槽。
+- 文档：`apps/docs/content/guides/rendering-and-performance.md` 的“变体：流式光标”小节记录了该内置插槽（并提示了为何追加光标字符会破坏增量解析），端到端聊天示例同样采纳了该插槽。
 
 ---
 
@@ -2181,7 +2181,7 @@ Markdown 引擎——增量解析、LaTeX 预处理、定义/脚注机制以及�
 - **脚注支持拼接**，而不是强迫每帧进行全量解析。脚注编号、页脚归属/顺序以及反向引用 id 属于 mdast-util-to-hast 内部的整文档状态，因此引擎在尾部头部重放前缀的脚注事件序列（按出现次数、文档顺序记录定义与引用）——尾部运行精确重建该状态，重新生成完整的文档页脚，并且页脚的位置通过双重规则重写回文档坐标（注入定义段按段处理，尾部原生节点进行常规位移）。带定义基准语料从“衡量回退开销”转变为 >50% 拼接帧；重度脚注的浏览器冒烟测试在 StrictMode 下锚定实时 DOM 等价性。
 - **跨 chunk（`<AIMarkdownDocuments>`）文档同样支持拼接**。每个 chunk 由注册表驱动的虚拟定义后缀作为始终属于尾部的输入传递给引擎：追加关卡与边界扫描仅关注 chunk 自身的文本，因此虚拟变动（同级 chunk 流式输出时标签的到达/离开）仅重新解析尾部。引用污染是正确性兜底——虚拟定义绝不存在于 chunk 自身文本中，因此虚拟解析的引用绝不进入冻结前缀。专用的 `CrossChunkIncrementalCompare` story 与协同浏览器冒烟测试随仲裁器的后缀变动场景一同提供。
 - **Sanitize 剥离的前缀节点支持拼接**（HTML 注释、`<?…?>` 虚假注释、`<script>`）：其孤立的换行分隔符由分隔符序列对齐模型重新推导，而不再触发全量解析回退（此前冻结前缀包含此类节点时每帧均会触发回退）。
-- 每一帧依然重新检查关卡链，在无法证明安全时静默回退到常规全量解析：非追加内容变更、尚无安全冻结边界、无法原样重新注入的容器嵌套定义，或超出对齐模型的 hast 布局。SSR 始终走全量路径。参见 `apps/docs/content/guides/streaming-and-performance.md` 中的“增量解析（前缀冻结）”章节。
+- 每一帧依然重新检查关卡链，在无法证明安全时静默回退到常规全量解析：非追加内容变更、尚无安全冻结边界、无法原样重新注入的容器嵌套定义，或超出对齐模型的 hast 布局。SSR 始终走全量路径。参见 `apps/docs/content/guides/rendering-and-performance.md` 中的“增量解析（前缀冻结）”章节。
 - 新增可选的 `createRemendPreprocessor()`——基于 Vercel Streamdown 零依赖 `remend` 引擎构建的流式尾部修复工具：未闭合的 `**bold`/`` `code ``/`~~strike~~`/链接在流式中途渲染为样式而非字面量。作为可选辅助函数暴露（实际打包依赖于包构建与使用者打包工具），在规范文本上为无操作（最终帧完全一致），`linkMode` 在 URL 清洗器下默认仅文本，数学公式补全永久关闭（内置 LaTeX 预处理器管理 `$`）。与块级缓存自由组合；在增量解析下，仅未闭合构造内部的帧会发生回退。参见 `apps/docs/content/guides/content-preprocessors.md`。
 - 开发阶段遥测增加 `ai-markdown:stage:scan` 测量项（边界检测器），`parse`/`transform` 在发生拼接的帧中仅报告尾部耗时。`BlockMemoComparison` 基准 story 在块级缓存一侧增加 `incremental` 开关。
 - 发布前经偏重召回率的多角度审查加当日的一轮打磨强化：修复了六个探测确认的检测器边界问题（缩进代码合并、形似定义的延续行、块引用嵌套定义、行中 `$$`、带反引号的围栏 info 字符串、html 块类型 3–5），每一个均转化为永久测试用例；v1 时代的脚注绕过逻辑升级为感知围栏/代码跨度（后在 v2 注入重放下完全移除）；检测器增加检查点增量扫描（扫描阶段在 4× 下从 9 降至 4 ms，在 16× 下从 84 降至 13 ms），附带恢复与全新扫描等价性的属性测试；插件链统一收敛（`pluginChain.ts`），并对实验记录进行了方向一致性锚定；`apps/docs/content/guides/benchmark.md` 发布重新校准的真实浏览器数据（84%/94% 流水线节省，boost p50 从 32 降至 7.5 ms——未受强化修改影响）。
@@ -2323,7 +2323,7 @@ Markdown 引擎——增量解析、LaTeX 预处理、定义/脚注机制以及�
 - 输出与禁用路径**逐字节一致**——由覆盖每种插件排列的 `byteEquivalence.test.tsx` 测试套件验证。
 - 流水线重构为**三个独立阶段**（解析、规划、渲染），使记忆化能够在阶段之间进行拦截，而无需修改上游 `react-markdown` API。
 
-> 使用者一侧的引用稳定性规则请参阅[流式输出与性能](streaming-and-performance.md)。
+> 使用者一侧的引用稳定性规则请参阅[流式输出与性能](rendering-and-performance.md)。
 
 ---
 

@@ -66,6 +66,8 @@ CJK 渲染涉及三个互相独立的关注点：识别中日韩标点符号旁�
 
 在两个组件中传入相同的 `text="今天我用React19重构了项目"`，渲染结果会保留原文的间距。
 
+<!-- framework-tabs -->
+
 **React**
 
 ```tsx
@@ -94,6 +96,8 @@ const withoutPangu = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
   <AIMarkdown :content="text" :engine-plugins="withoutPangu" />
 </template>
 ```
+
+<!-- /framework-tabs -->
 
 > 请注意，显式传入的 `enginePlugins` 数组会**整体替换**默认的插件列表（不会进行自动合并）。上述使用 `filter` 的写法是仅禁用某一个插件同时保留其余默认插件的推荐模式。
 
@@ -255,6 +259,8 @@ const SCHEMA = extendSanitizeSchema((s) => {
 
 下面是一套中文网站的完整配置，使用品牌字体并略微放宽行高。两个框架共用同一份覆盖样式。
 
+<!-- framework-tabs -->
+
 **React**
 
 ```tsx
@@ -282,6 +288,8 @@ defineProps<{ content: string }>();
   <AIMarkdown :content="content" font-size="1rem" />
 </template>
 ```
+
+<!-- /framework-tabs -->
 
 ```css
 /* my-cjk-overrides.css */

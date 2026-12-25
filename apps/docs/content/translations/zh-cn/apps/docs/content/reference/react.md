@@ -654,7 +654,7 @@ interface MyMetadata {
 | KaTeX    | `^0.16`、`^0.17`、`^0.18.2` 或 `^0.19`（必需）                                                                                                                                                                |
 | Node     | `>=22.12.0`（`engines.node`）                                                                                                                                                                                 |
 | 模块格式 | 包含类型声明的 ESM 与 CJS 产物，显式声明了 `sideEffects`                                                                                                                                                      |
-| 运行时   | 浏览器、Node、Edge / Workers；支持通过 `renderToString` 执行服务端渲染，打包产物保留了适用于 React Server Components 应用的 `"use client"` 指令——详见[流式与性能指南](../guides/streaming-and-performance.md) |
+| 运行时   | 浏览器、Node、Edge / Workers；支持通过 `renderToString` 执行服务端渲染，打包产物保留了适用于 React Server Components 应用的 `"use client"` 指令——详见[流式与性能指南](../guides/rendering-and-performance.md) |
 | 打包行为 | ESM/CJS 产物且声明了副作用；减少插件配置可关闭其流水线行为，但不保证其底层依赖从最终打包产物中彻底移除                                                                                                        |
 
 <span id="architecture-overview"></span>
@@ -777,7 +777,7 @@ interface MyMetadata {
 - **跨 chunk 协调**：测试定义晚到和 chunk 重新挂载的情况。服务端和水合后的第一帧只解析本地定义，effect 执行后才会用上共享定义。自动生成的 ID 不会加入共享文档。
 - **URL 策略**：跨 chunk 解析的引用遵循显示它的那个 chunk 的策略。注册表返回的是未经处理的 URL，在自己的侧边栏中渲染之前，请先应用你的策略。
 
-测量数据见[验证与实测](../guides/verification.md)和 [React 增量渲染](../guides/streaming-and-performance.md)。基于适配器开发请看[开发 React 集成](../guides/extending-via-subpackage.md)和[内部架构](../guides/architecture.md)。公开输入在 [`src/index.tsx`](../../../../packages/react/src/index.tsx) 中解析，渲染逻辑在 [`MarkdownContent`](../../../../packages/react/src/components/MarkdownContent.tsx) 中。
+测量数据见[验证与实测](../guides/verification.md)和 [React 增量渲染](../guides/rendering-and-performance.md)。基于适配器开发请看[开发 React 集成](../guides/extending-via-subpackage.md)和[内部架构](../guides/architecture.md)。公开输入在 [`src/index.tsx`](../../../../packages/react/src/index.tsx) 中解析，渲染逻辑在 [`MarkdownContent`](../../../../packages/react/src/components/MarkdownContent.tsx) 中。
 
 <span id="license"></span>
 

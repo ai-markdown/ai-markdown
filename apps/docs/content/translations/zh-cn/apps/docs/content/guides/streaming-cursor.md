@@ -6,7 +6,12 @@
 
 ## 启用光标
 
-### React
+<span id="react"></span>
+<span id="vue"></span>
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/react';
@@ -21,7 +26,7 @@ export function StreamingMessage({ content, done }: { content: string; done: boo
 }
 ```
 
-### Vue
+**Vue**
 
 ```vue
 <script setup lang="ts">
@@ -37,6 +42,12 @@ defineProps<{ content: string; done: boolean }>();
 </template>
 ```
 
+**React + Mantine**
+
+同 React 的写法，把 `AIMarkdown` 换成 `MantineAIMarkdown`。光标样式已包含在 Mantine 的样式表中。
+
+<!-- /framework-tabs -->
+
 `content` 应始终等于实际收到的 Markdown。光标画在页面上层，不属于正文，选中和复制回答时都不会带上它。`streaming` 变为 false 后，光标随即移除。使用 [React](smooth-streaming.md) 或 [Vue](smooth-streaming.md#in-vue) 平滑输出时，它会保留到最后的文字显示完。
 
 <span id="accessibility"></span>
@@ -47,7 +58,7 @@ defineProps<{ content: string; done: boolean }>();
 <span id="expecting-a-waiting-indicator-before-the-first-token"></span>
 <span id="期望在首个-token-产生前展示等待状态"></span>
 
-第一个字到达之前没有可以跟随的文字，因此光标不显示。请在 Markdown 组件旁边显示自己的等待提示，或者先用它代替组件。[React 聊天示例](chat.md?framework=react)中有现成的写法。
+第一个字到达之前没有可以跟随的文字，因此光标不显示。请在 Markdown 组件旁边显示自己的等待提示，或者先用它代替组件。[聊天示例](chat.md)中有现成的写法。
 
 <span id="the-default-indicator"></span>
 <span id="默认指示器"></span>
@@ -184,7 +195,9 @@ const components: AIMarkdownCustomComponents = {
 
 把组件传给 `indicator`，就能换掉读者看到的图形，寻找和跟随文字仍由外壳完成。两个组件都要定义在渲染消息的组件之外，并且只定义一次。
 
-React：
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
 import AIMarkdown, { AIMarkdownStreamingCursor, type AIMarkdownStreamingIndicatorProps } from '@ai-markdown/react';
@@ -202,7 +215,7 @@ const MyCursor = () => <AIMarkdownStreamingCursor indicator={MyIndicator} />;
 <AIMarkdown content={content} streaming={!done} streamingCursor={MyCursor} />;
 ```
 
-Vue：
+**Vue**
 
 ```vue
 <script setup lang="ts">
@@ -224,6 +237,8 @@ const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStreamingCurs
   <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="BarCursor" />
 </template>
 ```
+
+<!-- /framework-tabs -->
 
 外壳会传入三个值：
 
@@ -271,7 +286,7 @@ const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStreamingCurs
 
 传入 `content + '▍'` 会把光标写进源文本，带来三个问题：
 
-1. **每次更新都要解析整条消息。** [增量解析](streaming-and-performance.md#incremental-parse-prefix-freeze)要求新内容是在旧内容后面追加的。删掉光标字符，再加到更后面，就不再是追加。
+1. **每次更新都要解析整条消息。** [增量解析](incremental-rendering.md#incremental-parse-prefix-freeze)要求新内容是在旧内容后面追加的。删掉光标字符，再加到更后面，就不再是追加。
 2. **字符会混进公式、图表和代码。** 未写完的 `$$` 公式可能解析失败，Mermaid 也会把它当作图表源码。
 3. **结束时内容还要再变一次。** 去掉这个字符会更新最后一块，尽管回答本身没有变化。
 

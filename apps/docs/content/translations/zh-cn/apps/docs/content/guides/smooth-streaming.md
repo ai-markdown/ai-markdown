@@ -2,6 +2,10 @@
 
 模型的输出时快时慢：一次来 40 个字，停 300 毫秒，又连着来三批。每到一批就渲染，回答会一顿一顿地往外跳。`AIMarkdownSmoothStream` 接收的仍是你本来要传给 `<AIMarkdown>` 的累积全文，再以更平稳的节奏显示出来。
 
+<!-- framework-tabs -->
+
+**React**
+
 ```tsx
 import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/react';
 import '@ai-markdown/styles/markdown.css';
@@ -13,9 +17,38 @@ export function PacedMessage({ markdown, producing }: { markdown: string; produc
 }
 ```
 
-`content` 传入截至目前收到的全文。`streaming` 在数据源正常结束、出错或被停止之前保持为 true。组件接受 `<AIMarkdown>` 的全部 props，插件、自定义组件、清洗和共享引用的用法都不变。
+**Vue**
 
-使用 Vue 时，请看 [Vue 平滑输出](#in-vue)。使用 Mantine 或自己的封装时，请[改用 Hook](#composing-with-wrappers)。
+```vue
+<script setup lang="ts">
+import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
+
+defineProps<{ markdown: string; producing: boolean }>();
+</script>
+
+<template>
+  <AIMarkdownSmoothStream :content="markdown" :streaming="producing" :streaming-cursor="AIMarkdownStreamingCursor" />
+</template>
+```
+
+**React + Mantine**
+
+```tsx
+import { AIMarkdownStreamingCursor, useSmoothStream } from '@ai-markdown/react';
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+
+export function PacedMessage({ markdown, producing }: { markdown: string; producing: boolean }) {
+  const { flush, ...smooth } = useSmoothStream({ content: markdown, streaming: producing });
+  return <MantineAIMarkdown {...smooth} streamingCursor={AIMarkdownStreamingCursor} />;
+}
+```
+
+`AIMarkdownSmoothStream` 渲染的是 React 基础组件，所以 Mantine 要用 Hook，再把结果传给 `MantineAIMarkdown`。
+
+<!-- /framework-tabs -->
+
+`content` 传入截至目前收到的全文。`streaming` 在数据源正常结束、出错或被停止之前保持为 true。组件接受 `<AIMarkdown>` 的全部 props，插件、自定义组件、清洗和共享引用的用法都不变。
 
 <span id="decide-whether-to-smooth"></span>
 
@@ -101,12 +134,12 @@ Hook 在 effect 中同步输入，所以替换的内容比新 props 晚一次提
 
 ### 如何知道文字全部显示完
 
-| 使用位置                                                  | 对应的名字                                                                                        |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| React 组件 `<AIMarkdownSmoothStream>`                     | `onSmoothDrained` prop                                                                            |
-| React Hook `useSmoothStream` 和 `useDocumentSmoothStream` | `onDrained` 选项                                                                                  |
-| Vue 模板中的 `<AIMarkdownSmoothStream>`                   | `@smooth-drained` 事件                                                                            |
-| Vue 的同名组合式函数                                      | 输入中的 `onDrained`，输入应写成[读取实时值的 getter](#build-a-custom-wrapper-with-a-live-getter) |
+| 使用位置                                                  | 对应的名字                                                                      |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| React 组件 `<AIMarkdownSmoothStream>`                     | `onSmoothDrained` prop                                                          |
+| React Hook `useSmoothStream` 和 `useDocumentSmoothStream` | `onDrained` 选项                                                                |
+| Vue 模板中的 `<AIMarkdownSmoothStream>`                   | `@smooth-drained` 事件                                                          |
+| Vue 的同名组合式函数                                      | 输入中的 `onDrained`，输入应写成[读取实时值的 getter](#pace-your-own-component) |
 
 回调表示之前未显示的文字已经显示完，不表示请求成功。没有文字需要逐步显示时不会触发，例如空回答、挂载时就有的文字和直接替换。停止或请求失败时，如果还有收到但未显示的文字，等它们显示完，回调照样会触发。
 
@@ -117,6 +150,10 @@ Hook 在 effect 中同步输入，所以替换的内容比新 props 晚一次提
 ## 停止、立即显示与替换
 
 这是三件不同的事。停止会结束生成，立即显示会结束动画，替换会改变文字。
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
 import AIMarkdown, { AIMarkdownStreamingCursor, useSmoothStream } from '@ai-markdown/react';
@@ -147,109 +184,65 @@ export function PacedAnswer({ markdown, producing, onStop }: PacedAnswerProps) {
 }
 ```
 
-`onStop` 由你的应用实现，在其中取消请求并把 `producing` 设为 false。已经收到但还没显示的文字，有三种处理方式：
+**Vue**
 
-| 停止后想要的效果         | 怎么做                                                                    | 结果                                 |
-| ------------------------ | ------------------------------------------------------------------------- | ------------------------------------ |
-| 让收到的文字显示完       | 取消请求，把 `producing` 设为 false                                       | 文字再显示片刻，随后光标消失         |
-| 立即显示收到的文字       | 同时调用 `flush()`                                                        | 文字全部出现，最后一个字可能稍晚片刻 |
-| 只保留当时已经看到的文字 | 把 `smooth.content` 传给处理函数并存为回答，同时把 `producing` 设为 false | 未显示的文字被丢弃，不触发回调       |
+```vue
+<script setup lang="ts">
+import AIMarkdown, { AIMarkdownStreamingCursor, useSmoothStream } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
+
+const props = defineProps<{ markdown: string; producing: boolean }>();
+const emit = defineEmits<{ stop: [] }>();
+const { content, streaming, flush } = useSmoothStream(() => ({
+  content: props.markdown,
+  streaming: props.producing,
+}));
+</script>
+
+<template>
+  <article :aria-busy="streaming">
+    <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="AIMarkdownStreamingCursor" />
+    <button v-if="producing" type="button" @click="emit('stop')">Stop</button>
+    <button v-if="streaming" type="button" @click="flush">Show now</button>
+  </article>
+</template>
+```
+
+**React + Mantine**
+
+同 React 的写法，把 `AIMarkdown` 换成 `MantineAIMarkdown`。
+
+<!-- /framework-tabs -->
+
+停止由你的应用实现，在其中取消请求并把 `producing` 设为 false。已经收到但还没显示的文字，有三种处理方式：
+
+| 停止后想要的效果         | 怎么做                                                                       | 结果                                 |
+| ------------------------ | ---------------------------------------------------------------------------- | ------------------------------------ |
+| 让收到的文字显示完       | 取消请求，把 `producing` 设为 false                                          | 文字再显示片刻，随后光标消失         |
+| 立即显示收到的文字       | 同时调用 `flush()`                                                           | 文字全部出现，最后一个字可能稍晚片刻 |
+| 只保留当时已经看到的文字 | 把 Hook 或组合式函数返回的 `content` 存为回答，同时把 `producing` 设为 false | 未显示的文字被丢弃，不触发回调       |
 
 `flush()` 不会停止请求。数据源尚未结束时，它会留下最后一个字，因为那可能只是半个 emoji。后续文字到达，或 `streaming` 变为 false 后，这个字才会出现。组件被 React `<Activity>` 隐藏期间，`flush()` 不起作用。
 
 <span id="composing-with-wrappers"></span>
 <span id="与封装层配合使用"></span>
 <span id="use-the-hook-with-mantine-or-your-own-wrapper"></span>
-
-## 在 Mantine 或自己的封装中使用 Hook
-
-`AIMarkdownSmoothStream` 渲染的是 React 基础组件。要让其他封装也平滑显示，就调用 Hook，把结果传下去。Hook 来自 React 适配器：
-
-```tsx
-import { useSmoothStream } from '@ai-markdown/react';
-import MantineAIMarkdown from '@ai-markdown/react-mantine';
-
-function ChatMessage({ markdown, pending }: { markdown: string; pending: boolean }) {
-  const smooth = useSmoothStream({ content: markdown, streaming: pending });
-  return <MantineAIMarkdown {...smooth} />;
-}
-```
-
-`smooth.content` 是目前可见的部分。复制和保存时请使用完整的 `markdown`。把 `flush` 一并传给基础组件也没关系，它们会忽略不认识的 props。
-
 <span id="in-vue"></span>
-
-## 在 Vue 中使用
-
 <span id="smooth-the-visible-output"></span>
-
-### 启用平滑呈现
-
-将 `AIMarkdown` 替换为 `AIMarkdownSmoothStream`，即可为后续追加的内容控制节奏：
-
-```vue
-<script setup lang="ts">
-import { ref } from 'vue';
-import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
-
-const content = ref('');
-const streaming = ref(true);
-// 把解码后的文本追加到 content.value；结束时设置 streaming.value = false。
-</script>
-
-<template>
-  <AIMarkdownSmoothStream
-    :content="content"
-    :streaming="streaming"
-    :streaming-cursor="AIMarkdownStreamingCursor"
-    smooth-pacing="balanced"
-  />
-</template>
-```
-
-节奏（pacing）接受 `smooth`、`balanced`（组件默认值）或 `responsive`。初始内容直接显示，包括 SSR 与重新挂载；后续追加可以逐步显示，替换则直接切换到新内容。生成端结束后可能仍有积压文本；显示状态的 `streaming` 在积压排空后才结束。
-
-每次积压的文本显示完毕时，组件发出一次 [`smoothDrained`](../reference/vue.md#smoothdrained) 事件（模板中写作 `@smooth-drained`）。两个平滑流式组合式函数都接受 `onDrained` 回调。
-
 <span id="build-a-custom-wrapper-with-a-live-getter"></span>
-
-### 自定义封装层
-
-在 setup 中调用组合式函数。普通对象可用于固定输入。要跟踪更新，请传入响应式对象、ref 或 getter。下面的封装组件每次都从 ref 中读取最新值。
-
-```vue
-<script setup lang="ts">
-import { ref } from 'vue';
-import AIMarkdown, { AIMarkdownStreamingCursor, useSmoothStream } from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
-
-const source = ref('');
-const producing = ref(true);
-const { content, streaming, flush } = useSmoothStream(() => ({
-  content: source.value,
-  streaming: producing.value,
-  pacing: 'responsive',
-}));
-</script>
-
-<template>
-  <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="AIMarkdownStreamingCursor" />
-  <button type="button" @click="flush">Reveal available text</button>
-</template>
-```
-
-返回的 `content` 和 `streaming` 是只读 computed ref。模板会解包上面这些顶层 ref；渲染函数必须读取 `.value`。组合式函数在卸载时释放其侦听器和控制器。
-
-要轮流显示分块，请将它们挂载在同一个启用了 `smoothTurnTaking`（默认开启）的 `AIMarkdownDocuments` 容器中，各分块的 `useDocumentSmoothStream` getter 需返回相同的非空 `documentId`。省略该 ID 即可独立显示。排队期间，返回的 `content` 为空，`streaming` 为 `false`。详见 [多段回答与共享引用](documents-and-references.md)。
-
 <span id="finish-replace-and-unmount"></span>
+<span id="在-vue-中使用"></span>
+<span id="启用平滑呈现"></span>
+<span id="自定义封装层"></span>
+<span id="结束替换与卸载"></span>
+<span id="在-mantine-或自己的封装中使用-hook"></span>
+<span id="pace-your-own-component"></span>
 
-### 结束、替换与卸载
+## 用在自己的组件中
 
-`flush()` 显示当前可释放的内容，但活跃流最后一个未确认字素仍可能保留；它不会中止传输。初始内容和 SSR 输出会直接显示，不会从空字符串重新播放。替换源文本会直接切换内容。组件卸载时会释放控制器和侦听器，并退出文档协调。文档 ID 改变，或不再满足协调条件时，会取消原来的订阅。
+需要[立即显示按钮](#stop-show-now-or-replace)、自己的封装，或 Mantine 时，请使用 `useSmoothStream`。它返回目前可见的 `content`、仍在显示时为 true 的 `streaming`，以及 `flush`。复制和保存时请使用你自己的完整文本。
 
-组合式函数的输入和返回值详见 [Vue 参考](../reference/vue.md#composable-reference)。
+在 Vue 中，请在 setup 里调用它，并像上面的例子那样传入 getter，这样才能跟踪 prop 的更新。普通对象只适合固定的输入。返回的 `content` 和 `streaming` 是只读的计算属性 ref，在脚本中用 `.value` 读取。
 
 <span id="multi-chunk-documents-turn-taking"></span>
 <span id="多-chunk-文档轮流呈现"></span>
@@ -258,6 +251,10 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 
 只有一条回答已经[拆成可独立解析的分段](documents-and-references.md)时才需要这一节，例如中间夹着工具卡片。在 `<AIMarkdownDocuments>` 中，`documentId` 相同的平滑分段会依次显示。前面的分段都已结束输出并显示完，后一段才开始。
 
+<!-- framework-tabs -->
+
+**React**
+
 ```tsx
 <AIMarkdownDocuments>
   <AIMarkdownSmoothStream documentId={id} content={a} streaming={aLive} />
@@ -265,12 +262,41 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 </AIMarkdownDocuments>
 ```
 
+**Vue**
+
+```vue
+<AIMarkdownDocuments>
+  <AIMarkdownSmoothStream :document-id="id" :content="a" :streaming="aLive" />
+  <AIMarkdownSmoothStream :document-id="id" :content="b" :streaming="bLive" />
+</AIMarkdownDocuments>
+```
+
+<!-- /framework-tabs -->
+
 自己封装时，调用 `useDocumentSmoothStream`，并给 Hook 和组件传入相同的 ID：
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
 const smooth = useDocumentSmoothStream({ documentId: id, content, streaming });
 return <MantineAIMarkdown {...smooth} documentId={id} />;
 ```
+
+**Vue**
+
+```ts
+const { content, streaming } = useDocumentSmoothStream(() => ({
+  documentId: props.id,
+  content: props.markdown,
+  streaming: props.producing,
+}));
+```
+
+渲染时，把同一个 ID 传给 `AIMarkdown`。
+
+<!-- /framework-tabs -->
 
 **后面的分段要先以空内容挂载。** 只有首次渲染时没有文字的分段才会等待。如果等第一段文字到达才创建分段，这些文字会立即出现，可能与前一段同时显示。请在分段或工具调用开始时就创建它，传入 `content=""` 和 [`smoothWaiting`](#empty-chunks-awaiting-their-first-input)，之后再追加文字。
 
@@ -288,6 +314,8 @@ React 与 Vue 的完整示例见[让分段依次显示](documents-and-references
 <span id="api-reference"></span>
 
 ## API 参考
+
+下面列出 React 的名称。Vue 的 prop、事件和组合式函数作用相同，类型见 [Vue 参考](../reference/vue.md#composable-reference)。
 
 <span id="aimarkdownsmoothstream-extra-props"></span>
 
@@ -353,12 +381,12 @@ Hook 底层的控制器不依赖 React 和 DOM，可以直接用在其他环境�
 import { createSmoothStreamController } from '@ai-markdown/engine';
 
 const controller = createSmoothStreamController({ pacing: 'balanced' });
-controller.update(''); // 如果第一次追加需要动画，先用空内容初始化。
+controller.update(''); // Initialize empty if the first append should animate.
 const unsubscribe = controller.subscribe(() => render(controller.getVisible()));
-render(controller.getVisible()); // subscribe 不会发出初始快照。
+render(controller.getVisible()); // subscribe does not emit the initial snapshot.
 socket.on('token', (accumulated) => controller.update(accumulated));
 socket.on('done', () => controller.finish());
-// 宿主销毁时：移除 socket 监听器，调用 unsubscribe() 和 controller.dispose()。
+// On host teardown: remove socket listeners, unsubscribe(), controller.dispose().
 ```
 
 `@ai-markdown/react` 也导出同一个函数及其类型。
@@ -390,7 +418,7 @@ socket.on('done', () => controller.finish());
 
 平滑显示最多每个动画帧更新一次文字，比网络更频繁。每次可见的文字都是在上一次的基础上延长，所以渲染器可以复用已完成的块，主要解析尚未完成的末尾。请保持 `blockMemo` 和 `incrementalParse` 开启，两者默认都是开启的。
 
-单帧仍可能很慢。很长的未完成块、扫描全文的 `contentPreprocessors`、语法高亮、页面布局和你自己的组件都会增加开销，有些语法还会触发全文解析。请先了解[增量解析何时回退](streaming-and-performance.md#incremental-parse-prefix-freeze)，再用与实际消息相近的内容[测量](streaming-and-performance.md#profiling)。
+单帧仍可能很慢。很长的未完成块、扫描全文的 `contentPreprocessors`、语法高亮、页面布局和你自己的组件都会增加开销，有些语法还会触发全文解析。请先了解[增量解析何时回退](incremental-rendering.md#incremental-parse-prefix-freeze)，再用与实际消息相近的内容[测量](incremental-rendering.md#profiling)。
 
 <span id="behavior-details"></span>
 <span id="核心行为细节"></span>
@@ -415,6 +443,10 @@ socket.on('done', () => controller.finish());
 
 `streaming={false}` 的空分段会被当作已完成的空结果，从而让出位置。如果要在输入开始之前挂载分段，请从首次渲染起就设置 `smoothWaiting`：
 
+<!-- framework-tabs -->
+
+**React**
+
 ```tsx
 <AIMarkdownSmoothStream
   documentId="answer"
@@ -423,6 +455,19 @@ socket.on('done', () => controller.finish());
   smoothWaiting={status === 'waiting'}
 />
 ```
+
+**Vue**
+
+```vue
+<AIMarkdownSmoothStream
+  document-id="answer"
+  :content="text"
+  :streaming="status === 'streaming'"
+  :smooth-waiting="status === 'waiting'"
+/>
+```
+
+<!-- /framework-tabs -->
 
 开始输入，或请求以空内容结束时，清除这个标记。它不会显示光标，也不会拦住已经到达的文字。已经完成的分段无法用它重新排队，需要时请用新的 key 挂载一个新分段。
 
@@ -475,6 +520,10 @@ socket.on('done', () => controller.finish());
 
 逐步出现的文字是普通内容，因此库不会根据 `prefers-reduced-motion` 自动关闭平滑显示。用户有此偏好时，请换用普通组件：
 
+<!-- framework-tabs -->
+
+**React**
+
 ```tsx
 import { useSyncExternalStore } from 'react';
 import AIMarkdown, { AIMarkdownSmoothStream, type AIMarkdownProps } from '@ai-markdown/react';
@@ -496,6 +545,33 @@ export function MotionAwareMessage(props: AIMarkdownProps) {
   return reduced ? <AIMarkdown {...props} /> : <AIMarkdownSmoothStream {...props} />;
 }
 ```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import AIMarkdown, { AIMarkdownSmoothStream } from '@ai-markdown/vue';
+
+defineProps<{ content: string; streaming: boolean }>();
+const reduced = ref(false);
+let media: MediaQueryList | undefined;
+const update = () => (reduced.value = Boolean(media?.matches));
+
+onMounted(() => {
+  media = window.matchMedia('(prefers-reduced-motion: reduce)');
+  media.addEventListener('change', update);
+  update();
+});
+onBeforeUnmount(() => media?.removeEventListener('change', update));
+</script>
+
+<template>
+  <component :is="reduced ? AIMarkdown : AIMarkdownSmoothStream" :content="content" :streaming="streaming" />
+</template>
+```
+
+<!-- /framework-tabs -->
 
 文字仍会随到达更新。[内置光标](streaming-cursor.md#check-reduced-motion)会通过自己的 CSS 遵循这项偏好。
 

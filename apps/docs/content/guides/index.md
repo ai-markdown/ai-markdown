@@ -66,7 +66,7 @@ These guides apply to every framework:
 | Render on the server and hydrate                    | [React SSR](react-ssr.md) · [Vue SSR and lifecycle](vue-ssr.md) |
 | Decide which links, images and HTML to allow        | [URL and HTML policies](url-sanitization.md)                    |
 | Find what makes updates expensive                   | [Rendering and performance](rendering-and-performance.md)       |
-| Avoid repeated work in React while text arrives     | [React incremental rendering](streaming-and-performance.md)     |
+| Avoid repeated work in React while text arrives     | [React incremental rendering](rendering-and-performance.md)     |
 | See what has been tested and under which conditions | [Validation and measurements](verification.md)                  |
 
 <span id="troubleshooting-and-upgrades"></span>

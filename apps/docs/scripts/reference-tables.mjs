@@ -23,6 +23,7 @@ const references = new Set([
   'docs/guides/api/react-props',
   'docs/guides/api/react-hooks',
   'docs/guides/metadata-context',
+  'docs/guides/rendering-and-performance',
   'docs/guides/typescript-generics',
   'docs/guides/api-conventions',
   'docs/guides/benchmarking',

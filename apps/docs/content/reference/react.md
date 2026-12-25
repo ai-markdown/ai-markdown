@@ -589,7 +589,7 @@ interface MyMetadata {
 | KaTeX          | `^0.16`, `^0.17`, `^0.18.2` or `^0.19` (required)                                                                                                                                                                              |
 | Node           | `>=22.12.0` (`engines.node`)                                                                                                                                                                                                   |
 | Module formats | ESM and CJS, TypeScript types for both, `sideEffects` declared                                                                                                                                                                 |
-| Runtimes       | Browser, Node, edge/workers; server rendering via `renderToString`, and the bundle keeps its `"use client"` directive for React Server Components apps — see [Streaming & performance](../guides/streaming-and-performance.md) |
+| Runtimes       | Browser, Node, edge/workers; server rendering via `renderToString`, and the bundle keeps its `"use client"` directive for React Server Components apps — see [Streaming & performance](../guides/rendering-and-performance.md) |
 | Bundling       | ESM/CJS artifacts and declared side effects; selecting fewer plugins disables their pipeline behavior, but does not guarantee their dependencies disappear from the bundle                                                     |
 
 ## Architecture Overview
@@ -692,7 +692,7 @@ Check the plain renderer with its CSS first. Then add one thing at a time: token
 - **Coordination.** Test a definition that arrives late and a chunk that remounts. The server and the first hydrated frame resolve only local definitions; shared ones follow once effects have run. An auto-generated id never joins a shared document.
 - **URL policy.** A reference resolved across chunks follows the policy of the chunk that shows it. The registry returns raw URLs, so apply your policy before rendering them in a sidebar of your own.
 
-For measurements, see [verification](../guides/verification.md) and [React incremental rendering](../guides/streaming-and-performance.md). To build on the adapter, see [React integrations](../guides/extending-via-subpackage.md) and the [architecture](../guides/architecture.md). The public inputs are resolved in [`src/index.tsx`](../../../../packages/react/src/index.tsx); rendering lives in [`MarkdownContent`](../../../../packages/react/src/components/MarkdownContent.tsx).
+For measurements, see [verification](../guides/verification.md) and [React incremental rendering](../guides/rendering-and-performance.md). To build on the adapter, see [React integrations](../guides/extending-via-subpackage.md) and the [architecture](../guides/architecture.md). The public inputs are resolved in [`src/index.tsx`](../../../../packages/react/src/index.tsx); rendering lives in [`MarkdownContent`](../../../../packages/react/src/components/MarkdownContent.tsx).
 
 ## License
 

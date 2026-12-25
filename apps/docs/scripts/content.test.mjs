@@ -175,6 +175,8 @@ test('translations keep the code of every page with framework tabs', () => {
     ['optional-components', () => true],
     ['tables', () => true],
     ['images', () => true],
+    ['metadata-context', () => true],
+    ['smooth-streaming', (code) => !/content=/.test(code) || code.includes('import ')],
     ['diagrams', () => true],
   ]) {
     const source = `apps/docs/content/guides/${name}.md`;

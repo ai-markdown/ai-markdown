@@ -53,7 +53,7 @@ export const guides = [
   ),
   group('Appearance & behavior', '外观与行为', [
     guide('configuration', 'Configuration', '配置与复用'),
-    guide('metadata-context', 'React metadata', 'React 元数据'),
+    guide('metadata-context', 'Message data', '消息数据'),
     guide('custom-typography', 'Themes & styles', '主题与样式'),
     guide('design-tokens', 'Design tokens', '设计变量'),
     guide('custom-components', 'Custom components', '自定义组件'),
@@ -64,7 +64,6 @@ export const guides = [
     guide('react-ssr', 'React server rendering', 'React 服务端渲染'),
     guide('vue-ssr', 'Vue server rendering', 'Vue 服务端渲染'),
     guide('rendering-and-performance', 'Performance', '性能'),
-    guide('streaming-and-performance', 'React incremental rendering', 'React 增量渲染'),
     guide('troubleshooting', 'Troubleshooting', '常见问题'),
   ]),
   group('API reference', 'API 参考', [
@@ -95,6 +94,7 @@ export const maintenance = [
       page('docs/engine', 'Engine', 'Engine'),
       guide('api/core-engine-contracts', 'Core & Engine contracts', 'Core 与 Engine 契约'),
       guide('component-toolkit', 'Component toolkit', '组件开发工具'),
+      guide('incremental-rendering', 'Incremental rendering', '增量渲染'),
       guide('building-an-adapter', 'Framework adapters', '开发框架适配器'),
       guide('extending-via-subpackage', 'React integrations', '开发 React 集成'),
       page('docs/plugins/rehype-katex', 'rehype-katex', 'rehype-katex 公式插件'),
@@ -151,10 +151,7 @@ readingPath(
   'docs/guides/api/document-registry'
 );
 readingPath(
-  'docs/guides/custom-components',
-  'docs/guides/metadata-context',
   'docs/guides/react-ssr',
-  'docs/guides/streaming-and-performance',
   'docs/react',
   'docs/guides/api/react-props',
   'docs/guides/api/react-hooks',
@@ -169,6 +166,7 @@ readingPath(
   'docs/guides/tables',
   'docs/guides/images'
 );
+readingPath('docs/guides/custom-components', 'docs/guides/metadata-context', 'docs/guides/interface-text');
 readingPath('docs/styles', 'docs/guides/custom-typography', 'docs/guides/design-tokens');
 readingPath('docs/guides/getting-started', 'docs/guides/api-conventions');
 readingPath('docs/guides/release-highlights', 'docs/guides/framework-transition');

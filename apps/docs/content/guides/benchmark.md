@@ -2,7 +2,7 @@
 
 **Archive.** These measurements were taken on 2026-07-15 with **1.x development builds** of the React package. Do not use them to estimate the speed of a current version. To choose or upgrade a version, read [Validation and measurements](verification.md). To measure your own change, use [Run benchmarks](benchmarking.md).
 
-The study compared block memoization and incremental parsing with the implementation before them. The switches were called `config.blockMemoEnabled` and `config.incrementalParseEnabled`; they are now `blockMemo` and `incrementalParse`, both on by default. “v2 regimes” below means the second iteration of the incremental engine in this study, not package 2.0. Preprocessing, boundary detection, planning, registry subscriptions and code presentation have all changed since. [Streaming and performance](streaming-and-performance.md) describes the current implementation.
+The study compared block memoization and incremental parsing with the implementation before them. The switches were called `config.blockMemoEnabled` and `config.incrementalParseEnabled`; they are now `blockMemo` and `incrementalParse`, both on by default. “v2 regimes” below means the second iteration of the incremental engine in this study, not package 2.0. Preprocessing, boundary detection, planning, registry subscriptions and code presentation have all changed since. [Streaming and performance](rendering-and-performance.md) describes the current implementation.
 
 ## Read one result before quoting it
 

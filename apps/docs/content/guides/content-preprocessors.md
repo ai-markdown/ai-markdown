@@ -21,6 +21,8 @@ Repair guesses which markers are unfinished, so turn it off when the answer ends
 
 Select between stable arrays at the call site.
 
+<!-- framework-tabs -->
+
 **React**
 
 ```tsx
@@ -47,6 +49,8 @@ const REPAIR = [createRemendPreprocessor()];
   <AIMarkdown :content="content" :streaming="pending" :content-preprocessors="pending ? REPAIR : undefined" />
 </template>
 ```
+
+<!-- /framework-tabs -->
 
 The final update intentionally re-evaluates the original source without synthetic closers. If that source ends in incomplete syntax, the final visual result can change. Keep repair active after completion only when completing such syntax is part of your application's contract.
 
@@ -319,7 +323,7 @@ Compose by ordering, not by combining functions inside one preprocessor — this
 
 ## Reference stability
 
-`contentPreprocessors` is a **`WARN_ONLY`** prop in the stability firewall (see [streaming and performance → the function-valued exception](streaming-and-performance.md#the-function-valued-exception-urltransform-contentpreprocessors)): a function array cannot be deep-compared, so there is no deep-equal safety net. An inline array is a fresh identity every render — it re-runs preprocessing on a parent render even when source text is unchanged; downstream work is invalidated when the resulting string or other dependencies actually change; development builds warn after a few identity flips within a short window. Use a stable module binding for fixed transforms, or `useMemo`/`useCallback` with complete dependencies for dynamic ones:
+`contentPreprocessors` is a **`WARN_ONLY`** prop in the stability firewall (see [streaming and performance → the function-valued exception](incremental-rendering.md#the-function-valued-exception-urltransform-contentpreprocessors)): a function array cannot be deep-compared, so there is no deep-equal safety net. An inline array is a fresh identity every render — it re-runs preprocessing on a parent render even when source text is unchanged; downstream work is invalidated when the resulting string or other dependencies actually change; development builds warn after a few identity flips within a short window. Use a stable module binding for fixed transforms, or `useMemo`/`useCallback` with complete dependencies for dynamic ones:
 
 ```ts
 // ✅ Stable identity — the chain runs only when `content` changes.

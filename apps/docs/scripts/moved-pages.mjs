@@ -19,6 +19,9 @@ const components = [
 
 // Former address → the page that replaced it, then any page that took over some of its sections.
 export const movedPages = {
+  'docs/guides/streaming-and-performance': {
+    to: ['docs/guides/rendering-and-performance', 'docs/guides/incremental-rendering'],
+  },
   'docs/guides/rich-components': { to: components },
   'docs/guides/mantine-code-blocks': { to: components.slice(1), framework: 'mantine' },
   'docs/guides/react-quick-start': { to: ['docs/guides/quick-start'], framework: 'react' },

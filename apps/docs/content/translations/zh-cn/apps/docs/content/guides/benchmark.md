@@ -2,7 +2,7 @@
 
 **历史档案。** 这些数据于 2026-07-15 在 React 包的 **1.x 开发构建**上测得，不能用来估计当前版本的速度。选型或升级请看[验证与实测](verification.md)，测量自己的改动请看[运行性能测试](benchmarking.md)。
 
-这项研究把块缓存和增量解析与此前的实现对比。当时的开关是 `config.blockMemoEnabled` 与 `config.incrementalParseEnabled`，现在名为 `blockMemo` 和 `incrementalParse`，默认都开启。后文的“v2 机制”指研究中增量引擎的第二次迭代，与 2.0 版本的包无关。此后，预处理、边界检测、块规划、注册表订阅和代码展示都有变化。当前实现见[流式输出与性能](streaming-and-performance.md)。
+这项研究把块缓存和增量解析与此前的实现对比。当时的开关是 `config.blockMemoEnabled` 与 `config.incrementalParseEnabled`，现在名为 `blockMemo` 和 `incrementalParse`，默认都开启。后文的“v2 机制”指研究中增量引擎的第二次迭代，与 2.0 版本的包无关。此后，预处理、边界检测、块规划、注册表订阅和代码展示都有变化。当前实现见[流式输出与性能](rendering-and-performance.md)。
 
 <span id="read-one-result-before-quoting-it"></span>
 

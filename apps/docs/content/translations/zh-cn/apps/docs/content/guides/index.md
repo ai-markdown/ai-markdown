@@ -75,7 +75,7 @@
 | 在服务端渲染并完成水合            | [React SSR](react-ssr.md) · [Vue SSR 与生命周期](vue-ssr.md) |
 | 决定允许哪些链接、图片和 HTML     | [URL 与 HTML 策略](url-sanitization.md)                      |
 | 找出更新开销来自哪里              | [渲染与性能](rendering-and-performance.md)                   |
-| 减少 React 在文字到达时的重复工作 | [React 增量渲染](streaming-and-performance.md)               |
+| 减少 React 在文字到达时的重复工作 | [React 增量渲染](rendering-and-performance.md)               |
 | 查看测试过什么，以及测试条件      | [验证与实测](verification.md)                                |
 
 <span id="troubleshooting-and-upgrades"></span>

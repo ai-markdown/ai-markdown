@@ -157,11 +157,11 @@ Mantine 的代码块自带控件，自定义 `pre` 会将其替换。Mantine 的
 
 ## 长的流式文档变慢
 
-**先查**　在浏览器的 Performance 面板中录制一次较慢的更新。React 开发构建还会列出 [Markdown 各阶段的耗时](streaming-and-performance.md#built-in-stage-timing-dev-builds-only)。
+**先查**　在浏览器的 Performance 面板中录制一次较慢的更新。React 开发构建还会列出 [Markdown 各阶段的耗时](incremental-rendering.md#built-in-stage-timing-dev-builds-only)。
 
 **预期**　已完成的段落会被复用，大部分工作来自仍在变长的部分。请找出随消息变长的阶段，例如全文预处理、未完成的块、框架转换、代码高亮、图表或布局。增量解析并不会让每次更新都只与新增字符成正比。
 
-React 应用请先[找出最耗时的阶段](streaming-and-performance.md#find-the-expensive-stage)。Vue 和整个页面的开销见[渲染与性能](rendering-and-performance.md)，Mantine 高亮见[代码生命周期](code-blocks.md?framework=mantine#while-code-is-still-arriving)。
+React 应用请先[找出最耗时的阶段](rendering-and-performance.md#find-what-is-slow)。Vue 和整个页面的开销见[渲染与性能](rendering-and-performance.md)，Mantine 高亮见[代码生命周期](code-blocks.md?framework=mantine#while-code-is-still-arriving)。
 
 <span id="deep-html-appears-as-plain-text"></span>
 

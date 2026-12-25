@@ -1,63 +1,17 @@
-# React streaming and performance
+# Incremental rendering
 
-React and Vue both enable `blockMemo` by default. Both decide which blocks to reuse by the same rules. The hooks and profiling examples below use React. See the [Vue reference](../reference/vue.md#component-props) and [package setup](getting-started.md).
+How the renderer reuses earlier work while an answer grows, when it falls back to a full parse, and how to read its stage timing. This page is for adapter authors and contributors. To speed up your own page, start with [Performance](rendering-and-performance.md). The hooks and profiling examples use React.
 
-Streaming repeatedly renders a growing Markdown document. Engine provides append-aware preprocessing and verified incremental parsing; React uses the shared core block planner and caches rendered React nodes.
+## Where the frameworks differ
 
-## Find the expensive stage
+| Stage                                | React                                                                | Vue                                                      |
+| ------------------------------------ | -------------------------------------------------------------------- | -------------------------------------------------------- |
+| Parsing and contribution preparation | Shared engine/core sessions                                          | Shared engine/core sessions                              |
+| Block planning                       | Uses the core block planner                                          | Uses the core block planner with `blockMemo`             |
+| Framework conversion                 | Can reuse cached React blocks with `blockMemo` (default `true`)      | Skips unchanged blocks with `blockMemo` (default `true`) |
+| Presentation                         | React typography and custom components; optional Mantine integration | Vue components, slots and application CSS                |
 
-Record one slow update, then start with the row that matches:
-
-| What you see                                           | Likely cause                                         | Go to                                                                |
-| ------------------------------------------------------ | ---------------------------------------------------- | -------------------------------------------------------------------- |
-| Finished paragraphs render again on every update       | A prop gets a new identity on each render            | [Reference stability](#reference-stability-across-props)             |
-| `parse` and `transform` grow with the whole message    | Updates are not pure appends, or no boundary is safe | [Automatic fallback](#automatic-fallback-when-the-flag-does-nothing) |
-| Only a long table or an unbroken paragraph is slow     | One growing block is parsed again                    | [A giant single block](#building-a-giant-single-block-document)      |
-| Markdown stages are short, but the page still stutters | Highlighting, diagrams, your components or layout    | [Measure the whole page](rendering-and-performance.md)               |
-| Only Mantine code blocks lag                           | The display interval or the highlighter              | [Mantine code display cadence](#mantine-code-display-cadence)        |
-
-[Stage timing](#built-in-stage-timing-dev-builds-only) shows how to see `parse`, `transform` and the other stages. Three props are easy to confuse: `streaming` reports that the answer is still being produced, `incrementalParse` reuses parsed text, and `blockMemo` reuses rendered blocks. Turning `streaming` on does not enable the other two, which are already on.
-
-## The streaming flag
-
-```tsx
-<AIMarkdown content={chunk} streaming={!done} />
-```
-
-`streaming` is a plain boolean exposed via the `useAIMarkdownState()` narrow hook. The React adapter uses the flag to mount the cursor slot, expose a source-tail signal, typeset unfinished formulas and, with [tail repair](content-preprocessors.md#streaming-images), show the "Generating…" state of an unfinished image; custom components can also read it. Mantine uses it for code-display scheduling and diagram/language-detection behavior. The parser optimization gates are separate.
-
-Since the v2 context split, a `streaming` flip wakes **only `useAIMarkdownState()` subscribers** — components that read other narrow hooks (`useAIMarkdownTheme()`, `useAIMarkdownBehaviors()`, …) no longer re-render on stream start/end. The aggregate `useAIMarkdown()` subscribes to all five contexts and _does_ re-render on every flip; keep it out of per-block components.
-
-### Common uses
-
-```tsx
-import { useAIMarkdownState } from '@ai-markdown/react';
-
-function CodeWithCopy({ children, onCopy }: { children?: React.ReactNode; onCopy: () => void }) {
-  const { streaming } = useAIMarkdownState();
-  return (
-    <div>
-      {!streaming && (
-        <button type="button" onClick={onCopy}>
-          Copy
-        </button>
-      )}
-      <pre>{children}</pre>
-    </div>
-  );
-}
-```
-
-- **Hide interactive UI while streaming** — copy buttons, edit buttons, expand buttons. Mid-stream code is rarely actionable.
-- **Show typing/streaming cursor** at the end of partial content. Import `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css` for the blinking dot and stalled ring. The cursor unmounts when `streaming === false`.
-- **Throttle expensive renders and hold back errors** during streaming — e.g. the Mantine Mermaid block renders appended source at most once every `codeBlock.mermaidIntervalMs`, shows the source until the first successful render, keeps the last good diagram while a truncated source fails to parse, and reports a parse error only after one final render once streaming ends.
-- **Defer heavy rehydration** — components that produce side effects (analytics, route prefetch) can skip while content is mutating.
-
-### What `streaming` does NOT do
-
-It does **not** switch the parsing pipeline. The one difference in the output is the preview: while the flag is true, unfinished formulas are typeset and, with [tail repair](content-preprocessors.md#streaming-images), unfinished images show a placeholder. The same remark/rehype plugins run; the same sanitization applies. Block-memoization is on whether or not `streaming === true`. It does not select a different Markdown grammar. Lifecycle-driven UI, including the cursor and Mantine code handling, can still change when the flag changes.
-
----
+Both adapters ignore `incrementalParse` when `blockMemo` is false. Turning off `blockMemo` also disables cross-chunk reference and footnote coordination. Incremental parsing works independently of the `streaming` flag.
 
 ## Block-level memoization
 
@@ -101,13 +55,11 @@ Output is **structurally** unchanged for standalone use. Performance regresses t
 - Environments where the `useRef`-backed cache is undesirable.
 - A/B comparing cost.
 
-Compare more than time when you turn it off. In standalone use the final HTML must stay the same, but custom components in every block render on each update. In the [comparison below](#compare-stable-and-inline-component-maps), that is 100 `Link` renders per append instead of 0. Inside `AIMarkdownDocuments`, references to other sections also stop resolving. Set `blockMemo` back to `true` after the diagnosis and check these references again.
+Compare more than time when you turn it off. In standalone use the final HTML must stay the same, but custom components in every block render on each update. In the [comparison below](rendering-and-performance.md#compare-stable-and-inline-component-maps), that is 100 `Link` renders per append instead of 0. Inside `AIMarkdownDocuments`, references to other sections also stop resolving. Set `blockMemo` back to `true` after the diagnosis and check these references again.
 
 In production for streaming workloads: **leave it on**.
 
 > ⚠️ **Cross-chunk coordination requires `blockMemo` to stay `true`.** When the flag is `false`, the renderer takes the legacy path which **does not wire `Registry` through**. Wrapping `<AIMarkdown>` in `<AIMarkdownDocuments>` while keeping `blockMemo={false}` silently degrades — cross-chunk references remain unresolved with standalone semantics and the document-wide aggregate footer is not produced. If you need cross-chunk behavior, keep block memoization enabled (the default).
-
----
 
 ## Incremental parse (prefix-freeze)
 
@@ -160,8 +112,6 @@ On the Storybook benchmark payloads, the freeze boundary covers ~73–87% of rea
 - The tail re-parse still costs O(tail); a document that never emits a blank line degrades gracefully to full parses.
 - **Very long GFM tables parse quadratically, and a streaming table is one block.** The upstream table tokenizer (`micromark-extension-gfm-table` 2.1.1, pulled in by `remark-gfm`) rebuilds its event list per row, so parse time grows with the square of the row count. Measured in this repository with plain `remark-parse` + `remark-gfm` (Node 24, no ai-markdown code involved): 500 rows 69 ms, 1000 rows 151 ms, 2000 rows 533 ms, 4000 rows 2.1 s. The freeze boundary cannot split a table, so while a table is still streaming every appended row re-parses the whole table. The cost you see depends on row count, append cadence and device: at 500 rows each streamed row already re-parses for ~70 ms on a desktop CPU. If a model can emit long tables, split them into separate messages or documents (`<AIMarkdownDocuments>` chunks each parse only their own table) or paginate on the application side. The engine does not work around this upstream behaviour.
 
----
-
 ## Reference stability across props
 
 Block-memoization treats several props as cache dependencies. A new identity on any of them invalidates the entire document cache:
@@ -198,57 +148,6 @@ function MyApp() {
 
 Development builds emit a rate-limited `console.warn` after 3+ identity flips on a `WARN_ONLY` prop (and after 3+ deep-equal _restores_ on a `DEEP_EQUAL` prop — the caller is inlining objects and paying one comparison per frame). The warnings are dead-code-eliminated in production.
 
-### Compare stable and inline component maps
-
-This component renders 100 paragraphs, each with one link, and counts how often `Link` renders:
-
-```tsx
-import { useEffect, useState } from 'react';
-import AIMarkdown, { type AIMarkdownCustomComponents } from '@ai-markdown/react';
-
-let linkRenders = 0;
-
-function Link({ href, children }: { href?: string; children?: React.ReactNode }) {
-  linkRenders += 1;
-  return <a href={href}>{children}</a>;
-}
-
-const STABLE: AIMarkdownCustomComponents = { a: Link };
-const LONG_MESSAGE = Array.from({ length: 100 }, (_, i) => `Paragraph ${i} has a [link](/page/${i}).`).join('\n\n');
-
-export function CompareComponentMaps({ inline }: { inline: boolean }) {
-  const [content, setContent] = useState(LONG_MESSAGE);
-  const components: AIMarkdownCustomComponents = inline ? { a: (props) => <Link {...props} /> } : STABLE;
-
-  useEffect(() => {
-    console.log(inline ? 'inline' : 'stable', linkRenders);
-    linkRenders = 0;
-  });
-
-  return (
-    <>
-      <button type="button" onClick={() => setContent((text) => text + '\n\nOne more paragraph.')}>
-        Append
-      </button>
-      <AIMarkdown content={content} streaming customComponents={components} />
-    </>
-  );
-}
-```
-
-Render it once with `inline={false}` and once with `inline`, outside Strict Mode. Press Append a few times. After the first render, which logs 100 in both cases, each append gives:
-
-| Component map           | `Link` renders per append | Existing link elements |
-| ----------------------- | ------------------------- | ---------------------- |
-| `STABLE`, module scope  | 0                         | Kept                   |
-| Created on every render | 100                       | Replaced               |
-
-Both versions produce the same HTML, so comparing the output alone does not reveal the extra work. An inline component is also a new component type each time. React mounts all links again, and any local state or focus inside them is lost. An inline map that contains the module-level `Link`, such as `{ a: Link }`, keeps the blocks but costs one comparison per render.
-
-To check your own page, count renders in your most common custom component in the same way. Also compare the final text and links before and after the fix.
-
----
-
 ## The `useStableValue` hook
 
 ```ts
@@ -270,35 +169,6 @@ function MyChat({ rawMeta }: { rawMeta: ChatMeta }) {
 ```
 
 Cost: an `isEqual` on every render. Cheap for small objects; not cheap for arbitrary blobs. Don't apply blindly — use the existing reference if it's already stable.
-
----
-
-## Streaming patterns
-
-<span id="approach-a--single-aimarkdown-with-growing-content"></span>
-<span id="approach-b--chunked-with-aimarkdowndocuments"></span>
-
-Use one `<AIMarkdown>` per message and pass it the growing full text. It has one cache and needs no wrapper, and it is usually faster. The [React chat example](chat.md?framework=react#build-the-chat-message) shows the complete component.
-
-Split a message only when its sections can be parsed independently and need their own metadata, controls or virtualization. Each section then has its own block cache, and [`<AIMarkdownDocuments>`](documents-and-references.md) coordinates references between them. See the [sectioned example](chat.md?framework=react#show-an-answer-in-several-sections).
-
-### Variant: streaming cursor
-
-```tsx
-import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/react';
-
-function StreamingMessage({ content, done }: { content: string; done: boolean }) {
-  return <AIMarkdown content={content} streaming={!done} streamingCursor={AIMarkdownStreamingCursor} />;
-}
-```
-
-The `streamingCursor` slot renders the given component after the content while `streaming === true` and unmounts it when streaming ends. The built-in `AIMarkdownStreamingCursor` positions an indicator right after the **last rendered character**, entirely at the DOM layer — the markdown source, the parse pipeline, and the block-memo cache are untouched, so incremental parsing keeps its append gate and no block is invalidated by the cursor.
-
-**Full documentation: [Streaming cursor](streaming-cursor.md)** — hide conditions, the custom-indicator contract, stall behavior, RTL/SSR/chunked-mode details, known boundaries, and footguns. What matters for _this_ document is the performance contract: the slot component is compared by identity (define it at module scope, like `Typography`), and the cursor adds zero work to the parse/memoization pipeline.
-
-> ⚠️ **Do not append a cursor character to `content`** (the `content + '▍'` pattern previously documented here). It defeats incremental parsing on every frame — `c1 + '▍'` → `c1 + delta + '▍'` is never a pure append, so the engine silently falls back to a full parse — and the character can land inside unclosed math or mermaid fences, corrupting their source.
-
----
 
 ## Profiling
 
@@ -355,77 +225,44 @@ one boolean check per stage.
 
 If you suspect `blockMemo` enabled is producing different output than disabled, the library's test suite includes a `byteEquivalence.test.tsx` harness that asserts byte-identical HTML across every plugin permutation. Failures should be reported as bugs.
 
----
-
-## Footguns
-
-### Per-render closure-as-prop
-
-Already covered above for `urlTransform`. The same anti-pattern applies to any prop with reference identity:
+## The streaming flag
 
 ```tsx
-import AIMarkdown, { type AIMarkdownCustomComponents, type AIMDContentPreprocessor } from '@ai-markdown/react';
-import { highlight, pangu } from '@ai-markdown/react/plugins';
+<AIMarkdown content={chunk} streaming={!done} />
+```
 
-// ⚠️ All of these are new objects/functions every render.
-function Bad({ content }: { content: string }) {
+`streaming` is a plain boolean exposed via the `useAIMarkdownState()` narrow hook. The React adapter uses the flag to mount the cursor slot, expose a source-tail signal, typeset unfinished formulas and, with [tail repair](content-preprocessors.md#streaming-images), show the "Generating…" state of an unfinished image; custom components can also read it. Mantine uses it for code-display scheduling and diagram/language-detection behavior. The parser optimization gates are separate.
+
+Since the v2 context split, a `streaming` flip wakes **only `useAIMarkdownState()` subscribers** — components that read other narrow hooks (`useAIMarkdownTheme()`, `useAIMarkdownBehaviors()`, …) no longer re-render on stream start/end. The aggregate `useAIMarkdown()` subscribes to all five contexts and _does_ re-render on every flip; keep it out of per-block components.
+
+### Common uses
+
+```tsx
+import { useAIMarkdownState } from '@ai-markdown/react';
+
+function CodeWithCopy({ children, onCopy }: { children?: React.ReactNode; onCopy: () => void }) {
+  const { streaming } = useAIMarkdownState();
   return (
-    <AIMarkdown
-      content={content}
-      customComponents={{
-        a: ({ href, children }) => (
-          <a href={href} className="link">
-            {children}
-          </a>
-        ),
-      }}
-      contentPreprocessors={[(c) => c.trim()]}
-      enginePlugins={[highlight, pangu]}
-    />
-  );
-}
-
-// ✅ Hoist — define once at module scope.
-const Link = ({ href, children }: { href?: string; children?: React.ReactNode }) => (
-  <a href={href} className="link">
-    {children}
-  </a>
-);
-const trim: AIMDContentPreprocessor = (c) => c.trim();
-
-const COMPONENTS: AIMarkdownCustomComponents = { a: Link };
-const PREPROCESSORS: AIMDContentPreprocessor[] = [trim];
-const PLUGINS = [highlight, pangu];
-
-function Good({ content }: { content: string }) {
-  return (
-    <AIMarkdown
-      content={content}
-      customComponents={COMPONENTS}
-      contentPreprocessors={PREPROCESSORS}
-      enginePlugins={PLUGINS}
-    />
+    <div>
+      {!streaming && (
+        <button type="button" onClick={onCopy}>
+          Copy
+        </button>
+      )}
+      <pre>{children}</pre>
+    </div>
   );
 }
 ```
 
-The `useStableValue` deep-equal safety net rescues `customComponents` and the others — but the deep-compare itself costs time, and `urlTransform` has no safety net at all.
+- **Hide interactive UI while streaming** — copy buttons, edit buttons, expand buttons. Mid-stream code is rarely actionable.
+- **Show typing/streaming cursor** at the end of partial content. Import `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css` for the blinking dot and stalled ring. The cursor unmounts when `streaming === false`.
+- **Throttle expensive renders and hold back errors** during streaming — e.g. the Mantine Mermaid block renders appended source at most once every `codeBlock.mermaidIntervalMs`, shows the source until the first successful render, keeps the last good diagram while a truncated source fails to parse, and reports a parse error only after one final render once streaming ends.
+- **Defer heavy rehydration** — components that produce side effects (analytics, route prefetch) can skip while content is mutating.
 
-### Disabling block-memo as a "perf fix"
+### What `streaming` does NOT do
 
-If something feels slow, the instinct may be to disable block-memo to "see if it helps." Almost always:
-
-- Disabling it makes things **slower**, not faster, for streaming content.
-- The actual culprit is usually a non-stable prop reference (above).
-- Disable `blockMemo` only for debugging correctness issues.
-
-### Building a giant single-block document
-
-Block memoization wins by dividing work into many small caches. If your content is one giant paragraph with no blank lines (one block from CommonMark's perspective), there's nothing to subdivide and memoization can't help. This is rare in practice — LLM output is almost always multi-block — but for pathological inputs the per-frame cost is dominated by parsing, not by render.
-
-### Mistaking `streaming` for an in-progress signal that pauses rendering
-
-`streaming === true` does not delay rendering. Content is rendered immediately as it arrives. The flag communicates lifecycle and controls associated UI. For buffered delivery, batch upstream updates with a bounded flush interval and flush on completion; a trailing debounce can postpone output indefinitely under continuous input. For visual typewriter pacing, use [smooth streaming](smooth-streaming.md), which tracks source completion and reveal completion separately.
+It does **not** switch the parsing pipeline. The one difference in the output is the preview: while the flag is true, unfinished formulas are typeset and, with [tail repair](content-preprocessors.md#streaming-images), unfinished images show a placeholder. The same remark/rehype plugins run; the same sanitization applies. Block-memoization is on whether or not `streaming === true`. It does not select a different Markdown grammar. Lifecycle-driven UI, including the cursor and Mantine code handling, can still change when the flag changes.
 
 ## Mantine code display cadence
 
@@ -443,6 +280,12 @@ Application batching can be a valid optimization when update frequency exceeds t
 
 A smooth reveal intentionally adds visual updates between network arrivals. Its prefix often qualifies for incremental parsing, but a freeze-safe boundary is still required. A long unfinished fence, an unresolved early reference (under the L4 rule), a streaming definition, or a rewriting preprocessor can keep frames on the full path. “Append-only” is the first gate, not a guarantee that the whole frame is constant-time.
 
+## Context and cache boundaries
+
+A new metadata reference wakes metadata consumers without invalidating the parse/block cache. A new `urlTransform` reference invalidates rendered output even if the function body looks unchanged. A new preprocessor-array reference reruns preprocessing, but a primitive string that remains equal by value can still leave downstream memos intact. A changed slot component type can remount the subtree rather than merely invalidate a block.
+
+Use `useStableRecord` to understand these policies, not to suppress real updates. `DEEP_EQUAL` restores a previous reference only for equal values; it cannot rescue a newly created component function. `WARN_ONLY` diagnoses identity churn without altering it. `PASS_THROUGH` leaves opaque metadata untouched. Keep expensive work inside custom renderers memoized by its actual input, and keep their subscriptions as narrow as practical.
+
 ## A repeatable investigation
 
 1. Record package versions and the exact accumulated source sequence. Preserve replacements and completion events.
@@ -453,9 +296,3 @@ A smooth reveal intentionally adds visual updates between network arrivals. Its 
 6. Recheck correctness on the same frame sequence. A fast result that omitted content is a failed run.
 
 The [historical benchmark tables](benchmark.md) record a specific development-build experiment. The [browser harness](../../../../benchmarks/README.md) measures published build entries and has explicit pacing and measurement limits. Neither supplies a universal frame-rate guarantee or proves that all cost is proportional to the newest token.
-
-## Context and cache boundaries
-
-A new metadata reference wakes metadata consumers without invalidating the parse/block cache. A new `urlTransform` reference invalidates rendered output even if the function body looks unchanged. A new preprocessor-array reference reruns preprocessing, but a primitive string that remains equal by value can still leave downstream memos intact. A changed slot component type can remount the subtree rather than merely invalidate a block.
-
-Use `useStableRecord` to understand these policies, not to suppress real updates. `DEEP_EQUAL` restores a previous reference only for equal values; it cannot rescue a newly created component function. `WARN_ONLY` diagnoses identity churn without altering it. `PASS_THROUGH` leaves opaque metadata untouched. Keep expensive work inside custom renderers memoized by its actual input, and keep their subscriptions as narrow as practical.

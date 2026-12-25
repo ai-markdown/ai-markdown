@@ -14,7 +14,7 @@ Nothing in this experimental directory is imported by the engine's production `s
 the last blank-line boundary and re-lexes only the tail, cutting cumulative
 streaming parse cost from O(N²) to O(N). Our block-memoization already avoids
 re-RENDERING unchanged blocks, but, at the start of this study, `unified.parse` still ran over the full
-document every frame (apps/docs/content/guides/streaming-and-performance.md, "Profiling").
+document every frame (apps/docs/content/guides/rendering-and-performance.md, "Profiling").
 
 Could a prefix-freeze rule be **safe** for our CommonMark/unified pipeline —
 and how much parse work would it actually skip?

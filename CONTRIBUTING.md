@@ -195,7 +195,7 @@ This rule was learned once before, recorded in a commit named for it, and then n
 ## What makes a good PR
 
 - **Test coverage for behavior changes.** New behavior gets new tests; bug fixes get regression tests. The `byteEquivalence.test.tsx` harness exists to catch silent drift between code paths — leverage it.
-- **Reference stability discipline.** Anything that participates in the block-memo cache (`customComponents`, `urlTransform`, `sanitizeSchema`, `contentPreprocessors`, `enginePlugins`) must be safe under inline / module-scope / `useMemo`. See [`apps/docs/content/guides/streaming-and-performance.md`](https://ai-markdown.github.io/docs/guides/streaming-and-performance/).
+- **Reference stability discipline.** Anything that participates in the block-memo cache (`customComponents`, `urlTransform`, `sanitizeSchema`, `contentPreprocessors`, `enginePlugins`) must be safe under inline / module-scope / `useMemo`. See [`apps/docs/content/guides/incremental-rendering.md`](https://ai-markdown.github.io/docs/guides/incremental-rendering/).
 - **Docs updates.** If your PR changes public API or visible behavior, update the relevant doc(s):
   - Props / config → the canonical adapter reference under `apps/docs/content/reference/` + relevant task guide + JSDoc. Update a package README when its installation or minimal example changes; core/engine/plugin references still originate in their package READMEs.
   - Mechanism / invariant → relevant file under `apps/docs/content/guides/`.

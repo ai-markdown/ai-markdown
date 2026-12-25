@@ -183,7 +183,7 @@ chunk 在协调文档中的位置。默认按页面上的顺序排列，重新�
 - `'conservative'` 只冻结无需事后校验的内容，可用来判断问题是否出在提前冻结这一步。
 - `false` 每次更新都解析整个文档。
 
-能节省多少开销以及如何测量，见 [React 增量渲染](../streaming-and-performance.md)。
+能节省多少开销以及如何测量，见 [React 增量渲染](../rendering-and-performance.md)。
 
 <span id="props-of-other-components"></span>
 

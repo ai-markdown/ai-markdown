@@ -171,7 +171,7 @@ When text is appended, parses only the part that can still change. It applies wh
 - `'conservative'` freezes only what needs no later check. Use it to find out whether that early step causes a problem.
 - `false` parses the whole document on every update.
 
-See [React incremental rendering](../streaming-and-performance.md) for what this saves and how to measure it.
+See [React incremental rendering](../rendering-and-performance.md) for what this saves and how to measure it.
 
 ## Props of other components
 

@@ -44,6 +44,8 @@ Read ==this== in [the guide](/guide).
 
 下面的示例同时应用表中的三项修改。
 
+<!-- framework-tabs -->
+
 **React**
 
 ```tsx
@@ -103,6 +105,8 @@ defineProps<{ text: string }>();
   <AIMarkdown v-bind="ANSWER_CONFIG" :content="text" />
 </template>
 ```
+
+<!-- /framework-tabs -->
 
 写在共用配置之后的 prop 会覆盖当前渲染器的同名选项。覆盖以整个值为单位，不会合并。例如再次传入 `customComponents` 时，需要先展开共用的映射，否则共用的链接组件会丢失。Mantine 可以使用同样的 React 配置片段，自己的选项则用 `defineMantineBehaviors` 定义。
 

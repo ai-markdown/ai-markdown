@@ -38,6 +38,8 @@ Each renderer reads its own props. For a single answer, pass the options directl
 
 The example applies all three changes from the table.
 
+<!-- framework-tabs -->
+
 **React**
 
 ```tsx
@@ -97,6 +99,8 @@ defineProps<{ text: string }>();
   <AIMarkdown v-bind="ANSWER_CONFIG" :content="text" />
 </template>
 ```
+
+<!-- /framework-tabs -->
 
 A prop placed after the shared object overrides the same option for that renderer. Whole values are replaced, not merged: a second `customComponents` drops the shared link unless you spread the shared map into the new one. Mantine accepts the React fragments and adds `defineMantineBehaviors` for its own options.
 

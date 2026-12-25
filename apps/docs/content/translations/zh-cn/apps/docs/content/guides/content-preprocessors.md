@@ -26,6 +26,8 @@
 
 在调用组件的位置切换两个引用稳定的值。
 
+<!-- framework-tabs -->
+
 **React**
 
 ```tsx
@@ -52,6 +54,8 @@ const REPAIR = [createRemendPreprocessor()];
   <AIMarkdown :content="content" :streaming="pending" :content-preprocessors="pending ? REPAIR : undefined" />
 </template>
 ```
+
+<!-- /framework-tabs -->
 
 最后一次更新会用没有补入闭合符的原文重新渲染。如果原文以不完整的语法结尾，最终显示可能与前一帧不同。只有产品明确要求补全这类语法时，才在结束后继续修复。
 
@@ -360,7 +364,7 @@ const pipeline: AIMDContentPreprocessor[] = [
 
 ## 引用稳定性规范
 
-`contentPreprocessors` 在稳定性防火墙中被标记为 **`WARN_ONLY`**（仅告警）级别 prop（参见 [流式与性能 → 函数值例外规范](streaming-and-performance.md#the-function-valued-exception-urltransform-contentpreprocessors)）：由于函数数组无法进行深度内容递归比对，因此没有深度比较作为安全兜底。在 JSX 中直接书写行内数组意味着每一帧渲染都会生成一个全新的数组引用——这会导致父组件即使在源文本完全未变的情况下也强行重跑预处理链；当转换后的字符串或依赖项发生真实变动时，下游的所有工作将被迫重做；在开发环境中，短时间内频繁变动引用会触发控制台告警。对于固定转换，请声明在模块顶层作用域；对于动态依赖应用状态的场景，请使用带有完备依赖项数组的 `useMemo`/`useCallback`：
+`contentPreprocessors` 在稳定性防火墙中被标记为 **`WARN_ONLY`**（仅告警）级别 prop（参见 [流式与性能 → 函数值例外规范](incremental-rendering.md#the-function-valued-exception-urltransform-contentpreprocessors)）：由于函数数组无法进行深度内容递归比对，因此没有深度比较作为安全兜底。在 JSX 中直接书写行内数组意味着每一帧渲染都会生成一个全新的数组引用——这会导致父组件即使在源文本完全未变的情况下也强行重跑预处理链；当转换后的字符串或依赖项发生真实变动时，下游的所有工作将被迫重做；在开发环境中，短时间内频繁变动引用会触发控制台告警。对于固定转换，请声明在模块顶层作用域；对于动态依赖应用状态的场景，请使用带有完备依赖项数组的 `useMemo`/`useCallback`：
 
 ```ts
 // ✅ 引用稳定——只有 `content` 变化时预处理链才会运行。

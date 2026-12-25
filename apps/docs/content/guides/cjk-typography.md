@@ -58,6 +58,8 @@ CJK characters are full-width; Latin letters and digits are half-width. Without 
 
 Pass `text="今天我用React19重构了项目"` to either component to preserve the original spacing.
 
+<!-- framework-tabs -->
+
 **React**
 
 ```tsx
@@ -86,6 +88,8 @@ const withoutPangu = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
   <AIMarkdown :content="text" :engine-plugins="withoutPangu" />
 </template>
 ```
+
+<!-- /framework-tabs -->
 
 > Note that a passed `enginePlugins` array **replaces** the default selection wholesale (it isn't merged). The `filter` idiom above is the recommended way to turn off exactly one plugin while keeping the rest.
 
@@ -231,6 +235,8 @@ If you have a concrete CJK rendering need that's not covered here, opening an is
 
 A complete config for a Chinese-language site, using brand fonts and slightly looser line-height. Both frameworks use the same override stylesheet.
 
+<!-- framework-tabs -->
+
 **React**
 
 ```tsx
@@ -258,6 +264,8 @@ defineProps<{ content: string }>();
   <AIMarkdown :content="content" font-size="1rem" />
 </template>
 ```
+
+<!-- /framework-tabs -->
 
 ```css
 /* my-cjk-overrides.css */

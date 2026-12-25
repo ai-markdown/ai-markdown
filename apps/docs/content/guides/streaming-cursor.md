@@ -4,7 +4,12 @@ The cursor marks where new text will appear while an answer is being written. It
 
 ## Enable the cursor
 
-### React
+<span id="react"></span>
+<span id="vue"></span>
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/react';
@@ -19,7 +24,7 @@ export function StreamingMessage({ content, done }: { content: string; done: boo
 }
 ```
 
-### Vue
+**Vue**
 
 ```vue
 <script setup lang="ts">
@@ -35,7 +40,13 @@ defineProps<{ content: string; done: boolean }>();
 </template>
 ```
 
-Keep `content` equal to the Markdown you have received. The cursor is drawn over the page and is never part of the text, so selecting and copying the answer does not pick it up. It is removed when `streaming` becomes false. With [React](smooth-streaming.md) or [Vue](smooth-streaming.md#in-vue) smooth output it stays until the last text is visible.
+**React + Mantine**
+
+Use the React example with `MantineAIMarkdown` in place of `AIMarkdown`. The Mantine stylesheet already contains the cursor styles.
+
+<!-- /framework-tabs -->
+
+Keep `content` equal to the Markdown you have received. The cursor is drawn over the page and is never part of the text, so selecting and copying the answer does not pick it up. It is removed when `streaming` becomes false. With [smooth output](smooth-streaming.md) it stays until the last text is visible.
 
 <span id="accessibility"></span>
 
@@ -43,7 +54,7 @@ The cursor is hidden from assistive technology with `aria-hidden`. Set `aria-bus
 
 <span id="expecting-a-waiting-indicator-before-the-first-token"></span>
 
-Before the first character there is no text to follow, so the cursor stays hidden. Show your own waiting indicator beside or instead of the Markdown component until text arrives. The [React chat example](chat.md?framework=react) includes one.
+Before the first character there is no text to follow, so the cursor stays hidden. Show your own waiting indicator beside or instead of the Markdown component until text arrives. The [chat example](chat.md) includes one.
 
 <span id="the-default-indicator"></span>
 
@@ -169,7 +180,9 @@ The built-in image renderers use the same attribute. The "Generating…" pill of
 
 Pass a component to `indicator` to change what the reader sees. The shell still finds and follows the text. Define both components once, outside the component that renders the message.
 
-In React:
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
 import AIMarkdown, { AIMarkdownStreamingCursor, type AIMarkdownStreamingIndicatorProps } from '@ai-markdown/react';
@@ -187,7 +200,7 @@ const MyCursor = () => <AIMarkdownStreamingCursor indicator={MyIndicator} />;
 <AIMarkdown content={content} streaming={!done} streamingCursor={MyCursor} />;
 ```
 
-In Vue:
+**Vue**
 
 ```vue
 <script setup lang="ts">
@@ -209,6 +222,8 @@ const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStreamingCurs
   <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="BarCursor" />
 </template>
 ```
+
+<!-- /framework-tabs -->
 
 The shell passes three values:
 
@@ -250,7 +265,7 @@ Know these limits:
 
 Passing `content + '▍'` puts the cursor into the source, which has three effects:
 
-1. **Every update parses the whole message.** [Incremental parsing](streaming-and-performance.md#incremental-parse-prefix-freeze) needs each value to extend the previous one. Removing the character and adding it further on is not an extension.
+1. **Every update parses the whole message.** [Incremental parsing](incremental-rendering.md#incremental-parse-prefix-freeze) needs each value to extend the previous one. Removing the character and adding it further on is not an extension.
 2. **The character becomes part of formulas, diagrams and code.** An unfinished `$$` block can fail to parse, and a Mermaid diagram receives it as source.
 3. **The end of the stream changes the text again.** Removing the character updates the last block even though the answer is the same.
 
