@@ -38,7 +38,7 @@ npm install @ai-markdown/code-language-detector
 | 还在增长的片段             | [`StreamingLanguageDetector`](#streaming)                                                 |
 | 每次渲染都会重复出现的片段 | [`DetectionCache`](#cache-across-renders)                                                 |
 
-围栏上写明的名称比推断更可靠，因此只在没有名称时检测。React、Vue 和 Mantine 的[现成代码块](../../apps/docs/content/guides/rich-components.md)已经这样处理，使用它们时无需另外安装本包。
+围栏上写明的名称比推断更可靠，因此只在没有名称时检测。React、Vue 和 Mantine 的[现成代码块](../../apps/docs/content/guides/optional-components.md)已经这样处理，使用它们时无需另外安装本包。
 
 <span id="one-shot-detection"></span>
 

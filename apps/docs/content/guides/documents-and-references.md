@@ -368,36 +368,7 @@ Footnote IDs change at that point, so do not save the earlier ones as permanent 
 
 ## Accessible names
 
-Screen readers announce footnotes, their return links and unnamed task checkboxes. The default names are in English. Translate them with `accessibilityLabels`:
-
-```ts
-const labels = {
-  footnotes: '脚注',
-  footnote: (n: number) => '脚注 ' + n,
-  footnoteBackref: (n: number, occurrence: number) => '返回脚注 ' + n + ' 的第 ' + occurrence + ' 处引用',
-  task: '任务',
-};
-```
-
-<!-- framework-tabs -->
-
-**React**
-
-```tsx
-<AIMarkdown content={content} accessibilityLabels={labels} />
-```
-
-**Vue**
-
-```vue
-<AIMarkdown :content="content" :accessibility-labels="labels" />
-```
-
-<!-- /framework-tabs -->
-
-Pass the same labels to every section of a document, on both the server and the client.
-
-Footnote numbers and occurrences start at 1. In the tool card example, the second return link is announced as occurrence 2 of footnote 1. `task` is used only when a task has no text or image description. Names written by the author take precedence, and omitted fields keep the English defaults.
+Screen readers announce footnotes and their return links. To [translate these names](interface-text.md#accessible-names), pass the same `accessibilityLabels` to every section, on both the server and the client.
 
 <span id="footguns"></span>
 <span id="checking-a-coordinated-integration"></span>

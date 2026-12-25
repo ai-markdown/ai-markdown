@@ -31,7 +31,7 @@
 | `@ai-markdown/react-mantine/independent`                 | `createMantineAIMarkdown`、`createMarkdownCodeBlock`、引擎加载器   | 否               |
 | `@ai-markdown/react-mantine/components/code/independent` | `createMarkdownCodeBlock`、引擎加载器                              | 否               |
 
-两条独立路径都要求显式传入 `mermaidEngine`：传加载器，或者传 `false`，让 `mermaid` 围栏显示为源码。[选择入口](../guides/mantine-code-blocks.md#choose-an-entry)为每条路径给出了完整示例。`@ai-markdown/react` 的导入路径也照常可用，例如 [`components/table`](../guides/rich-components.md#mantine-and-styling)。
+两条独立路径都要求显式传入 `mermaidEngine`：传加载器，或者传 `false`，让 `mermaid` 围栏显示为源码。[选择入口](../guides/diagrams.md?framework=mantine#leave-mermaid-out)为每条路径给出了完整示例。`@ai-markdown/react` 的导入路径也照常可用，例如 [`components/table`](../guides/optional-components.md#import-the-styles)。
 
 <span id="package-family"></span>
 
@@ -131,7 +131,7 @@ import 'katex/dist/katex.min.css';
 
 highlight.js 主题放在最前面，让 Mantine 继续控制代码块的背景和间距。没有主题时，代码有高亮标记但没有颜色。`github.css` 是浅色主题，应用有深色模式时还要加载深色主题。
 
-注册图片、表格组件或自定义语言渲染器时，还需安装相同版本的 `@ai-markdown/styles` 并导入 `@ai-markdown/styles/components.css`，为它们提供中性外观；参见[富组件](../guides/rich-components.md#mantine-and-styling)。
+注册图片、表格组件或自定义语言渲染器时，还需安装相同版本的 `@ai-markdown/styles` 并导入 `@ai-markdown/styles/components.css`，为它们提供中性外观；参见[富组件](../guides/optional-components.md#import-the-styles)。
 
 <span id="quick-start"></span>
 
@@ -178,7 +178,7 @@ Mantine 继承默认开启的 `math`。通过 `defineMantineBehaviors({ math: fa
 
 `MantineAIMarkdownProps<TMetadata>` 继承自 `AIMarkdownProps<TMetadata>`——完整支持 React 适配器的所有 props（`enginePlugins`、`blockMemo`、`incrementalParse`、`preserveOrphanReferences`、`streamingCursor` 等），并扩展了 Mantine 专有的 `codeBlock` prop。下表列出了具有 Mantine 默认值覆盖或新增的 props（未列出的 props 完全继承 React 适配器默认值——详见 [React props 参考](../guides/api/react-props.md)）。
 
-通过 [`accessibilityLabels`](../guides/documents-and-references.md#accessible-names) 可为脚注和没有名称的任务设置本地化文案。
+通过 [`accessibilityLabels`](../guides/interface-text.md#accessible-names) 可为脚注和没有名称的任务设置本地化文案。
 
 | prop               | 类型                                     | 默认值                           | 说明                                                                                                                                               |
 | ------------------ | ---------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -209,12 +209,12 @@ Mantine 继承默认开启的 `math`。通过 `defineMantineBehaviors({ math: fa
 | `expandNestedJson`          | `boolean`                              | `true`                              | 格式化时，将包含 JSON 对象或数组的字符串值展开                                                                                                                                                                                                                                                                                                                                                                      |
 | `highlightIntervalMs`       | `number`                               | `50`                                | 合并流式追加过程中的代码展示更新；设为 0 则每次更新立即刷新                                                                                                                                                                                                                                                                                                                                                         |
 | `mermaidIntervalMs`         | `number`                               | `300`                               | 源码持续追加时同一代码块两次 Mermaid 渲染尝试之间的最短间隔；整段改写和流结束不受此限，屏幕上的图不是由最终源码画出时会再渲染一次；设为 0 则每次更新都尝试                                                                                                                                                                                                                                                          |
-| `highlighter`               | `CodeHighlightAdapter`                 | `undefined`                         | 中性的高亮器适配器，代替 `CodeHighlightAdapterProvider` 中的适配器。它自带语言名称规则，所以 `languageFormat` 不起作用。见[共享的代码高亮](../guides/rich-components.md#shared-code-highlighting)                                                                                                                                                                                                                   |
-| `mermaidEngine`             | `DiagramEngineLoader \| false`         | Mermaid                             | 绘制 `mermaid` 围栏的引擎。`false` 表示显示源码。独立工厂没有默认引擎，必须传入。见[选择入口](../guides/mantine-code-blocks.md#choose-an-entry)                                                                                                                                                                                                                                                                     |
+| `highlighter`               | `CodeHighlightAdapter`                 | `undefined`                         | 中性的高亮器适配器，代替 `CodeHighlightAdapterProvider` 中的适配器。它自带语言名称规则，所以 `languageFormat` 不起作用。见[共享的代码高亮](../guides/code-blocks.md#choose-a-highlighter)                                                                                                                                                                                                                           |
+| `mermaidEngine`             | `DiagramEngineLoader \| false`         | Mermaid                             | 绘制 `mermaid` 围栏的引擎。`false` 表示显示源码。独立工厂没有默认引擎，必须传入。见[选择入口](../guides/diagrams.md?framework=mantine#leave-mermaid-out)                                                                                                                                                                                                                                                            |
 | `mermaidFallback`           | `boolean`                              | `true`                              | 在默认入口上，所选引擎能识别但不支持某种图表时，改由 Mermaid 绘制。对独立入口不起作用                                                                                                                                                                                                                                                                                                                               |
-| `mermaidTheme`              | `MermaidTheme`                         | `undefined`                         | Mermaid 主题：跟随配色的主题系列（`redux-color`、`redux`、`neo`、`base`），或 `{ light, dark }`，每一边写主题名或 `{ theme, themeVariables }`。不设置时保留 Mermaid 按图表类型的主题，暗色下配对为对应的暗色主题。不使用通过 `mermaid.initialize` 设置的主题。见 [Mermaid 主题与画法](../guides/rich-components.md#mermaid-theme-and-look)                                                                          |
+| `mermaidTheme`              | `MermaidTheme`                         | `undefined`                         | Mermaid 主题：跟随配色的主题系列（`redux-color`、`redux`、`neo`、`base`），或 `{ light, dark }`，每一边写主题名或 `{ theme, themeVariables }`。不设置时保留 Mermaid 按图表类型的主题，暗色下配对为对应的暗色主题。不使用通过 `mermaid.initialize` 设置的主题。见 [Mermaid 主题与画法](../guides/diagrams.md#theme-and-look)                                                                                         |
 | `mermaidLook`               | `MermaidLook`                          | `undefined`                         | Mermaid 画法：`classic`、`handDrawn` 或 `neo`。不设置时保留 Mermaid 按图表类型的画法。不使用通过 `mermaid.initialize` 设置的画法                                                                                                                                                                                                                                                                                    |
-| `labels`                    | `LabelsOption<MantineCodeBlockLabels>` | 英语                                | 代码块的文案：部分对象，或每次渲染都会调用的、返回部分对象的函数。见[文案与翻译](../guides/mantine-code-blocks.md#text-and-translation)                                                                                                                                                                                                                                                                             |
+| `labels`                    | `LabelsOption<MantineCodeBlockLabels>` | 英语                                | 代码块的文案：部分对象，或每次渲染都会调用的、返回部分对象的函数。见[文案与翻译](../guides/interface-text.md?framework=mantine)                                                                                                                                                                                                                                                                                     |
 | `mermaidLabels`             | `LabelsOption<MantineMermaidLabels>`   | 英语                                | Mermaid 图表块的文案，形式相同                                                                                                                                                                                                                                                                                                                                                                                      |
 
 显式设为 undefined 的字段保留包默认值。两个间隔都必须为非负有限数字；非法数值自动回退为默认值（50 毫秒与 300 毫秒）。请勿因为组边界允许 null（视为未传）就假定单个具体字段也支持传入 null：没有任何单个字段接受 `null`。`MermaidTheme` 和 `MermaidLook` 类型从 `@ai-markdown/react-mantine`、`@ai-markdown/react-mantine/components` 和 `@ai-markdown/core/components` 导出。
@@ -314,13 +314,13 @@ function MyComponent() {
 <span id="language-auto-detection"></span>
 <span id="preloading-the-on-demand-assets"></span>
 
-渲染行为和配置示例请参阅[代码块渲染指南](../guides/mantine-code-blocks.md#code-block-rendering)。
+渲染行为和配置示例请参阅[代码块渲染指南](../guides/code-blocks.md?framework=mantine#options)。
 
 <span id="mermaid-diagrams"></span>
 
 ## Mermaid 图表
 
-渲染行为和配置示例请参阅 [Mermaid 图表指南](../guides/mantine-code-blocks.md#mermaid-diagrams)。
+渲染行为和配置示例请参阅 [Mermaid 图表指南](../guides/diagrams.md?framework=mantine)。
 
 <span id="color-scheme-integration"></span>
 
@@ -370,7 +370,7 @@ const customComponents: AIMarkdownCustomComponents = {
 <MantineAIMarkdown content={markdown} customComponents={customComponents} />;
 ```
 
-若要覆盖默认的 `<pre>` 处理器（此举将不再使用内置的代码高亮、Mermaid 和 JSON 美化），请在自定义组件表中包含 `pre` 映射。恢复默认的方法，以及只增加一种语言的写法，见[替换 `pre` 与恢复默认](../guides/mantine-code-blocks.md#replace-pre-or-restore-it)。
+若要覆盖默认的 `<pre>` 处理器（此举将不再使用内置的代码高亮、Mermaid 和 JSON 美化），请在自定义组件表中包含 `pre` 映射。恢复默认的方法，以及只增加一种语言的写法，见[替换 `pre` 与恢复默认](../guides/code-blocks.md?framework=mantine#show-a-language-with-your-own-component)。
 
 <span id="cross-chunk-coordination"></span>
 
@@ -533,7 +533,7 @@ function ChatChunk({ id, markdown, pending }: { id: string; markdown: string; pe
 
 ## 流式代码：源码、展示与异步任务
 
-渲染行为和配置示例请参阅[流式代码：源码、展示与异步任务](../guides/mantine-code-blocks.md#streaming-code-source-display-and-asynchronous-work)。
+渲染行为和配置示例请参阅[流式代码：源码、展示与异步任务](../guides/code-blocks.md?framework=mantine#while-code-is-still-arriving)。
 
 <span id="verify-an-application-setup"></span>
 

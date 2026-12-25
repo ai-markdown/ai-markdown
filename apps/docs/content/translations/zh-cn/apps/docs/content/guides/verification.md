@@ -209,7 +209,7 @@ detectLanguage('npm install foo').language; // null
 
 尽量让模型在围栏里写明语言，有标记时优先采用。其余情况，请从自己的产品里收集短命令、混合语言和尚未写完的代码，分别记录判断错误、没有判断和输出途中语言变化的次数。
 
-[React 和 Vue 的可选代码块](rich-components.md)以及 [Mantine 代码块](mantine-code-blocks.md#language-auto-detection)默认开启探测。如果纯文本更适合你的内容，在 `codeBlock` 选项中设置 `autoDetectUnknownLanguage: false`。
+[React 和 Vue 的可选代码块](optional-components.md)以及 [Mantine 代码块](code-blocks.md?framework=mantine#while-code-is-still-arriving)默认开启探测。如果纯文本更适合你的内容，在 `codeBlock` 选项中设置 `autoDetectUnknownLanguage: false`。
 
 <span id="verify-your-app"></span>
 <span id="check-it-with-your-own-answers"></span>

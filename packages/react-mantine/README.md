@@ -93,7 +93,7 @@ Engine-specific options belong to `createPeleLoader` / `createOndineLoader`.
 Use `components/code/independent` to supply an engine without importing Mermaid.
 React/Vue expose `useDiagram` and `DiagramViewport` at `components/diagram`.
 Mantine's `independent` entry exports `createMantineAIMarkdown` for the same dependency isolation.
-See the [complete guide](https://github.com/ai-markdown/ai-markdown/blob/main/apps/docs/content/guides/rich-components.md#mermaid-pele-and-ondine)
+See the [complete guide](https://github.com/ai-markdown/ai-markdown/blob/main/apps/docs/content/guides/diagrams.md)
 for setup, themes, lifetime contracts and support boundaries.
 
 ## License

@@ -149,7 +149,7 @@ The position of a chunk in a coordinated document. By default chunks follow thei
 
 Type: `AIMarkdownAccessibilityLabels`. Default: English labels.
 
-Names that screen readers announce for the footnote section, references, backlinks and tasks without text. Fields you leave out keep their English text. Use the same labels for every chunk of a document. See [accessible names](../documents-and-references.md#accessible-names).
+Names that screen readers announce for the footnote section, references, backlinks and tasks without text. Fields you leave out keep their English text. Use the same labels for every chunk of a document. See [accessible names](../interface-text.md#accessible-names).
 
 ## Rendering strategy
 

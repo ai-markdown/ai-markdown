@@ -102,7 +102,7 @@ Default tables and React or Vue code blocks have no buttons. Copy and download c
 
 **Expected.** “Copy table” and “Download CSV” appear with the table. If they work but look unstyled, the component stylesheet is missing. If they do not appear, look for a later `table` entry or a Vue `table` slot that replaces the component.
 
-Mantine code blocks include their own controls. A custom `pre` replaces them. Mantine tables still need `MarkdownTable`. See the [complete table example](../../../../packages/styles/README.md#table-example) and [code blocks, images and tables](rich-components.md).
+Mantine code blocks include their own controls. A custom `pre` replaces them. Mantine tables still need `MarkdownTable`. See the [complete table example](../../../../packages/styles/README.md#table-example) and [code blocks, images and tables](optional-components.md).
 
 ## A reference stays literal or a footnote is missing
 
@@ -138,7 +138,7 @@ If they differ, look for a value read from the browser during render, such as sa
 
 **Expected.** Finished paragraphs are reused, and most work belongs to the part that is still growing. Look for the stage that grows with the message: full-text preprocessors, an unfinished block, framework conversion, highlighting, diagrams or layout. Incremental parsing does not make every update proportional only to new characters.
 
-In React, start with [the stage that costs most](streaming-and-performance.md#find-the-expensive-stage). For Vue and whole-page costs, see [Rendering and performance](rendering-and-performance.md). For Mantine highlighting, see [the code lifecycle](mantine-code-blocks.md#streaming-code-source-display-and-asynchronous-work).
+In React, start with [the stage that costs most](streaming-and-performance.md#find-the-expensive-stage). For Vue and whole-page costs, see [Rendering and performance](rendering-and-performance.md). For Mantine highlighting, see [the code lifecycle](code-blocks.md?framework=mantine#while-code-is-still-arriving).
 
 ## Deep HTML appears as plain text
 

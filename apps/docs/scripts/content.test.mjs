@@ -172,6 +172,10 @@ test('translations keep the code of every page with framework tabs', () => {
     ['api/document-registry', () => true],
     ['chat', () => true],
     ['custom-components', () => true],
+    ['optional-components', () => true],
+    ['tables', () => true],
+    ['images', () => true],
+    ['diagrams', () => true],
   ]) {
     const source = `apps/docs/content/guides/${name}.md`;
     const english = examples(source).filter(selects);

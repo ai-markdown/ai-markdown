@@ -179,7 +179,7 @@ export function tableToCsv(table: Element): string | undefined {
 
 表头为 `Route`、`Time`，数据为 `A`、`15` 的表格会得到 `Route,Time` 和 `A,15` 两行，以 CRLF 分隔。遇到合并单元格等无法表示的表格时，`projectTable` 返回 `reason`，不返回 `rows`。`serializeTable` 会在需要时为单元格加引号，并在电子表格会当作公式执行的文本前加一个撇号。
 
-[自己写渲染器或适配器](../../apps/docs/content/guides/rich-components.md#build-a-renderer-or-an-adapter)按任务列出了其余导出，并给出代码块、图表和图片预览的例子。
+[自己写渲染器或适配器](../../apps/docs/content/guides/component-toolkit.md#build-a-renderer-or-an-adapter)按任务列出了其余导出，并给出代码块、图表和图片预览的例子。
 
 <span id="build-and-validation"></span>
 

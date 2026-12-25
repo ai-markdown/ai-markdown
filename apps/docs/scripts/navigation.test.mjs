@@ -33,7 +33,7 @@ test('guides advance within their reading path in both deployments and languages
         ['guides/chat', 'guides/streaming-input'],
         ['guides/smooth-streaming', 'guides/documents-and-references'],
         ['guides/vue-ssr', 'vue'],
-        ['guides/mantine-code-blocks', 'react/mantine'],
+        ['guides/tables', 'guides/images'],
         ['guides/custom-typography', 'guides/design-tokens'],
         ['styles', 'guides/custom-typography'],
         ['guides/markdown-features', 'guides/code-blocks'],

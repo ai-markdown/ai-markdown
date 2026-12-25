@@ -42,14 +42,14 @@ If a tool card or other interface splits one answer into several sections, those
 
 ## Add one thing to an existing page
 
-| You want to…                                   | Go to                                                                                                         |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Let readers copy a table or download it as CSV | [Table export](guides/rich-components.md#table-export)                                                        |
-| Highlight code or draw Mermaid diagrams        | [React and Vue components](guides/rich-components.md) or [Mantine code blocks](guides/mantine-code-blocks.md) |
-| Replace a link, heading or other element       | [Custom components](guides/custom-components.md)                                                              |
-| Change fonts, spacing or colors                | [CSS variables](guides/design-tokens.md) or [custom typography](guides/custom-typography.md)                  |
-| Control links and raw HTML                     | [URL and HTML policies](guides/url-sanitization.md)                                                           |
-| Render on the server                           | [React SSR](guides/react-ssr.md) or [Vue SSR](guides/vue-ssr.md)                                              |
+| You want to…                                   | Go to                                                                                                                       |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Let readers copy a table or download it as CSV | [Table export](guides/tables.md)                                                                                            |
+| Highlight code or draw Mermaid diagrams        | [React and Vue components](guides/optional-components.md) or [Mantine code blocks](guides/code-blocks.md?framework=mantine) |
+| Replace a link, heading or other element       | [Custom components](guides/custom-components.md)                                                                            |
+| Change fonts, spacing or colors                | [CSS variables](guides/design-tokens.md) or [custom typography](guides/custom-typography.md)                                |
+| Control links and raw HTML                     | [URL and HTML policies](guides/url-sanitization.md)                                                                         |
+| Render on the server                           | [React SSR](guides/react-ssr.md) or [Vue SSR](guides/vue-ssr.md)                                                            |
 
 By default, React and Vue show fenced code as plain code text. Highlighting, diagrams and table buttons are components you add.
 

@@ -6,14 +6,14 @@ Replace the component that renders an element, such as every link or heading. Th
 
 ## Decide what to change
 
-| What you want to change                                | Use                                                                                  |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| Font size, spacing or colors                           | [Themes and styles](custom-typography.md)                                            |
-| The element around the whole answer                    | A [`Typography` component](custom-typography.md)                                     |
-| Code blocks, images or tables with ready-made controls | [Code blocks](code-blocks.md) or the [other optional components](rich-components.md) |
-| One kind of element, such as every link                | A component in `customComponents`, on this page                                      |
-| One element in one Vue template, in a few lines        | A [Vue slot](#use-a-vue-slot-for-a-small-change)                                     |
-| Markdown syntax                                        | [Engine plugins](markdown-features.md#selectable-engine-plugins)                     |
+| What you want to change                                | Use                                                                                      |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Font size, spacing or colors                           | [Themes and styles](custom-typography.md)                                                |
+| The element around the whole answer                    | A [`Typography` component](custom-typography.md)                                         |
+| Code blocks, images or tables with ready-made controls | [Code blocks](code-blocks.md) or the [other optional components](optional-components.md) |
+| One kind of element, such as every link                | A component in `customComponents`, on this page                                          |
+| One element in one Vue template, in a few lines        | A [Vue slot](#use-a-vue-slot-for-a-small-change)                                         |
+| Markdown syntax                                        | [Engine plugins](markdown-features.md#selectable-engine-plugins)                         |
 
 <span id="replace-one-element-and-check-the-result"></span>
 <span id="map-an-element-to-a-vue-component"></span>
@@ -230,7 +230,7 @@ withDefaults(defineProps<{ alt?: string }>(), { alt: '' });
 
 <!-- /framework-tabs -->
 
-An empty `alt` tells screen readers to skip an image without a description. This component also replaces the built-in "Generating…" indicator, so handle [unfinished images](content-preprocessors.md#streaming-images) if you use tail repair. For a preview and gallery, use the [image component](rich-components.md).
+An empty `alt` tells screen readers to skip an image without a description. This component also replaces the built-in "Generating…" indicator, so handle [unfinished images](content-preprocessors.md#streaming-images) if you use tail repair. For a preview and gallery, use the [image component](optional-components.md).
 
 <span id="wrap-tables-for-horizontal-scroll-on-mobile"></span>
 

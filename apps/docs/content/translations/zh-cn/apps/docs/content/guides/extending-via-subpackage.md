@@ -456,7 +456,7 @@ Mantine 对 schema 采用第二种方式，不会自动注入规则。使用方�
 - **默认入口**无需配置即可使用。如果它的代码块能绘制图表，就按需加载引擎，并把引擎声明为可选对等依赖。
 - **独立入口**从不导入引擎。它导出工厂函数，由应用传入加载器或 `false`。
 
-两个入口应由同一个封装工厂生成，行为才会一致。Mantine 把代码组件传给 `createMantineMarkdown`：`@ai-markdown/react-mantine` 使用带默认 Mermaid 加载器的组件，`@ai-markdown/react-mantine/independent` 则导出 `createMantineAIMarkdown`，由调用方选择。组件要在模块作用域创建一次；每次渲染都创建新的组件类型，会让所有代码块重新挂载。两个入口在应用中的用法见 [Mantine 代码块](mantine-code-blocks.md)。
+两个入口应由同一个封装工厂生成，行为才会一致。Mantine 把代码组件传给 `createMantineMarkdown`：`@ai-markdown/react-mantine` 使用带默认 Mermaid 加载器的组件，`@ai-markdown/react-mantine/independent` 则导出 `createMantineAIMarkdown`，由调用方选择。组件要在模块作用域创建一次；每次渲染都创建新的组件类型，会让所有代码块重新挂载。两个入口在应用中的用法见 [Mantine 代码块](code-blocks.md?framework=mantine)。
 
 检查时，在没有安装引擎的环境中打包独立入口。构建应当成功，代码高亮也应正常。
 

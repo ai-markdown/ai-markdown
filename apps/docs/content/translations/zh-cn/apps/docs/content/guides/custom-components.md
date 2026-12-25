@@ -9,14 +9,14 @@
 
 ## 先确定要改什么
 
-| 想改什么                            | 用什么                                                       |
-| ----------------------------------- | ------------------------------------------------------------ |
-| 字号、间距或颜色                    | [主题与样式](custom-typography.md)                           |
-| 包住整条回答的元素                  | [`Typography` 组件](custom-typography.md)                    |
-| 带现成操作按钮的代码块、图片或表格  | [代码块](code-blocks.md)或[其他可选组件](rich-components.md) |
-| 某一种元素，例如每个链接            | 本页的 `customComponents`                                    |
-| 某个 Vue 模板里的某种元素，几行就够 | [Vue 插槽](#use-a-vue-slot-for-a-small-change)               |
-| Markdown 语法                       | [引擎插件](markdown-features.md#selectable-engine-plugins)   |
+| 想改什么                            | 用什么                                                           |
+| ----------------------------------- | ---------------------------------------------------------------- |
+| 字号、间距或颜色                    | [主题与样式](custom-typography.md)                               |
+| 包住整条回答的元素                  | [`Typography` 组件](custom-typography.md)                        |
+| 带现成操作按钮的代码块、图片或表格  | [代码块](code-blocks.md)或[其他可选组件](optional-components.md) |
+| 某一种元素，例如每个链接            | 本页的 `customComponents`                                        |
+| 某个 Vue 模板里的某种元素，几行就够 | [Vue 插槽](#use-a-vue-slot-for-a-small-change)                   |
+| Markdown 语法                       | [引擎插件](markdown-features.md#selectable-engine-plugins)       |
 
 <span id="replace-one-element"></span>
 <span id="replace-one-element-and-check-the-result"></span>
@@ -248,7 +248,7 @@ withDefaults(defineProps<{ alt?: string }>(), { alt: '' });
 
 <!-- /framework-tabs -->
 
-空的 `alt` 会让读屏软件跳过没有说明的图片。这个组件也会取代内置的“Generating…”提示，使用尾部修复时请自行处理[没写完的图片](content-preprocessors.md#streaming-images)。需要预览和画廊时，请使用[图片组件](rich-components.md)。
+空的 `alt` 会让读屏软件跳过没有说明的图片。这个组件也会取代内置的“Generating…”提示，使用尾部修复时请自行处理[没写完的图片](content-preprocessors.md#streaming-images)。需要预览和画廊时，请使用[图片组件](optional-components.md)。
 
 <span id="let-wide-tables-scroll"></span>
 <span id="wrap-tables-for-horizontal-scroll-on-mobile"></span>

@@ -95,7 +95,7 @@ Their references give complete pipelines: [math](../../../../packages/rehype-kat
 
 ## Default and independent entries
 
-The root entry of the React and Vue packages renders tables, images and code fences as plain elements. Import a component and [register it](rich-components.md) to add copy buttons, downloads, previews or diagrams. The paths below use React. Vue has the same paths under `@ai-markdown/vue`.
+The root entry of the React and Vue packages renders tables, images and code fences as plain elements. Import a component and [register it](optional-components.md) to add copy buttons, downloads, previews or diagrams. The paths below use React. Vue has the same paths under `@ai-markdown/vue`.
 
 | What you want                                      | Import from                                              | Mermaid needed         |
 | -------------------------------------------------- | -------------------------------------------------------- | ---------------------- |

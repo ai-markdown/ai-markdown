@@ -163,7 +163,7 @@ export function tableToCsv(table: Element): string | undefined {
 
 A table with a header `Route`, `Time` and a row `A`, `15` becomes `Route,Time` and `A,15`, separated by CRLF. `projectTable` returns a `reason` instead of `rows` when it cannot represent the table, for example because cells are merged. `serializeTable` quotes cells where needed and adds a leading apostrophe to text that a spreadsheet would run as a formula.
 
-[Build a renderer or an adapter](https://ai-markdown.github.io/docs/guides/rich-components/#build-a-renderer-or-an-adapter) lists the other exports by task, with examples for code blocks, diagrams and image previews.
+[Build a renderer or an adapter](https://ai-markdown.github.io/docs/guides/component-toolkit/#build-a-renderer-or-an-adapter) lists the other exports by task, with examples for code blocks, diagrams and image previews.
 
 ## Build and validation
 

@@ -536,7 +536,7 @@ defineProps<{ id: string; sections: Section[]; pending: boolean }>();
 | 让文字匀速出现   | [平滑输出](smooth-streaming.md)                   |
 | 更换光标         | [流式光标](streaming-cursor.md#custom-indicators) |
 | 高亮并复制代码   | [代码块](code-blocks.md)                          |
-| 把表格下载为 CSV | [表格](rich-components.md#table-export)           |
+| 把表格下载为 CSV | [表格](tables.md)                                 |
 | 在服务端渲染页面 | [React SSR](react-ssr.md) · [Vue SSR](vue-ssr.md) |
 
 以上改动都不影响请求代码。

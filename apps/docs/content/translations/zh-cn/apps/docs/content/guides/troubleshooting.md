@@ -117,7 +117,7 @@ content = update;
 
 **预期**　表格旁出现「Copy table」和「Download CSV」。如果按钮可用但没有样式，说明缺少组件样式表。如果没有按钮，请检查后面的 `table` 配置或 Vue 的 `table` 插槽是否替换了该组件。
 
-Mantine 的代码块自带控件，自定义 `pre` 会将其替换。Mantine 的表格仍需注册 `MarkdownTable`。见[完整的表格示例](../../../../packages/styles/README.md#table-example)和[代码块、图片与表格](rich-components.md)。
+Mantine 的代码块自带控件，自定义 `pre` 会将其替换。Mantine 的表格仍需注册 `MarkdownTable`。见[完整的表格示例](../../../../packages/styles/README.md#table-example)和[代码块、图片与表格](optional-components.md)。
 
 <span id="a-reference-stays-literal-or-a-footnote-is-missing"></span>
 
@@ -161,7 +161,7 @@ Mantine 的代码块自带控件，自定义 `pre` 会将其替换。Mantine 的
 
 **预期**　已完成的段落会被复用，大部分工作来自仍在变长的部分。请找出随消息变长的阶段，例如全文预处理、未完成的块、框架转换、代码高亮、图表或布局。增量解析并不会让每次更新都只与新增字符成正比。
 
-React 应用请先[找出最耗时的阶段](streaming-and-performance.md#find-the-expensive-stage)。Vue 和整个页面的开销见[渲染与性能](rendering-and-performance.md)，Mantine 高亮见[代码生命周期](mantine-code-blocks.md#streaming-code-source-display-and-asynchronous-work)。
+React 应用请先[找出最耗时的阶段](streaming-and-performance.md#find-the-expensive-stage)。Vue 和整个页面的开销见[渲染与性能](rendering-and-performance.md)，Mantine 高亮见[代码生命周期](code-blocks.md?framework=mantine#while-code-is-still-arriving)。
 
 <span id="deep-html-appears-as-plain-text"></span>
 

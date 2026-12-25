@@ -118,7 +118,7 @@ for (const frame of ['# Hello', '# Hello\n\nworld', '# Hello\n\nworld and more']
 
 Use `AIMarkdownAccessibilityLabels` to override the names of generated controls. The read-only `defaultAccessibilityLabels` export contains the English defaults. For example, `defaultAccessibilityLabels.footnoteBackref(2, 3)` returns `Back to reference 2-3` for the third occurrence of footnote 2. Both arguments start at one.
 
-React, Vue and Mantine applications can pass [`accessibilityLabels`](https://ai-markdown.github.io/docs/guides/documents-and-references/#accessible-names) directly. Omitted fields keep their defaults. The `task` fallback applies only when neither text nor an image alternative names the task.
+React, Vue and Mantine applications can pass [`accessibilityLabels`](https://ai-markdown.github.io/docs/guides/interface-text/#accessible-names) directly. Omitted fields keep their defaults. The `task` fallback applies only when neither text nor an image alternative names the task.
 
 ## Verification
 

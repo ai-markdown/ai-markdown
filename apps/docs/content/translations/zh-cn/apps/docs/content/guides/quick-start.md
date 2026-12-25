@@ -39,7 +39,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 <span id="set-up-without-diagrams"></span>
 <span id="不带图表的配置"></span>
 
-默认组件能显示图表，所以即使回答中没有图表，构建工具也要求安装 `mermaid`。不想安装它时，使用[不带图表的配置](mantine-code-blocks.md#highlight-code-without-diagrams)。
+默认组件能显示图表，所以即使回答中没有图表，构建工具也要求安装 `mermaid`。不想安装它时，使用[不带图表的配置](diagrams.md?framework=mantine#leave-mermaid-out)。
 
 <!-- /framework-tabs -->
 
@@ -238,7 +238,7 @@ export function Answer() {
 | 接入聊天接口，处理停止和错误 | [流式聊天](chat.md)                                                                                    |
 | 平滑显示文字或显示光标       | [平滑输出](smooth-streaming.md) · [流式光标](streaming-cursor.md)                                      |
 | 高亮代码，让读者复制         | [代码块](code-blocks.md)                                                                               |
-| 添加表格下载、图表或图片预览 | [图表、图片与表格](rich-components.md) · [Mantine 图表](mantine-code-blocks.md)                        |
+| 添加表格下载、图表或图片预览 | [图表、图片与表格](optional-components.md) · [Mantine 图表](code-blocks.md?framework=mantine)          |
 | 改变某个元素的外观或行为     | [自定义组件](custom-components.md)                                                                     |
 | 跟随 Mantine 应用的配色      | [配色方案集成](../reference/react-mantine.md#color-scheme-integration)                                 |
 | 在服务端渲染                 | [React](react-ssr.md) · [Vue，含 `<KeepAlive>` 和 `<Suspense>`](vue-ssr.md)                            |

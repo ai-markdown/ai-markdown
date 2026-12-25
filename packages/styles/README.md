@@ -84,7 +84,7 @@ components.css
 | `@ai-markdown/styles/components/image.css`   | Image, its loading and error states, the fullscreen preview and the placeholder | `components/image`                                                        |
 | `@ai-markdown/styles/components/diagram.css` | Diagram viewport and controls                                                   | `components/diagram`                                                      |
 
-Every component stylesheet works without `markdown.css`: it imports `tokens.css` and the shared rules it needs by relative path. `code.css` contains the look of diagrams only. Whether Mermaid is loaded depends on the [JavaScript entry and its options](https://ai-markdown.github.io/docs/guides/rich-components/#imports-without-mermaid).
+Every component stylesheet works without `markdown.css`: it imports `tokens.css` and the shared rules it needs by relative path. `code.css` contains the look of diagrams only. Whether Mermaid is loaded depends on the [JavaScript entry and its options](https://ai-markdown.github.io/docs/guides/optional-components/#import-without-mermaid).
 
 ### Using both collections
 
@@ -172,7 +172,7 @@ Each part of the setup has a visible effect. If yours stops at an earlier row, t
 | + `table` mapped to `MarkdownTable` | Working buttons with the browser's default look          |
 | + `components/table.css`            | A bordered panel with a toolbar and horizontal scrolling |
 
-For the other components, their options and translated labels, see [code blocks, diagrams, images and tables](https://ai-markdown.github.io/docs/guides/rich-components/).
+For the other components, their options and translated labels, see [code blocks, diagrams, images and tables](https://ai-markdown.github.io/docs/guides/optional-components/).
 
 <span id="custom-typography"></span>
 
@@ -248,7 +248,7 @@ Mantine typography does not read `tokens.css`. Change colors and fonts in your M
 
 The shared rich components still use this package. To add the table from the example above, pass the same `customComponents` to `MantineAIMarkdown`, install `@ai-markdown/styles`, and import `@ai-markdown/styles/components/table.css`.
 
-If you map `pre` to your own component, it replaces Mantine's code block together with its highlighting and diagrams, and needs its own stylesheet. The shared `MarkdownCodeBlock` from `@ai-markdown/react`, for example, uses `components/code.css`. Remove the `pre` entry to get Mantine's block back. Providers, languages and diagram options are described in [Mantine code blocks and diagrams](https://ai-markdown.github.io/docs/guides/mantine-code-blocks/).
+If you map `pre` to your own component, it replaces Mantine's code block together with its highlighting and diagrams, and needs its own stylesheet. The shared `MarkdownCodeBlock` from `@ai-markdown/react`, for example, uses `components/code.css`. Remove the `pre` entry to get Mantine's block back. Providers, languages and diagram options are described in [Mantine code blocks and diagrams](https://ai-markdown.github.io/docs/guides/code-blocks/?framework=mantine).
 
 <span id="missing-styles"></span>
 

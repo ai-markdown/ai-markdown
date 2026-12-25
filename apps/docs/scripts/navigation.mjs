@@ -43,8 +43,10 @@ export const guides = [
     [
       guide('markdown-features', 'Markdown & math', 'Markdown 语法与公式'),
       guide('code-blocks', 'Code blocks', '代码块'),
-      guide('rich-components', 'Diagrams, images & tables', '图表、图片与表格'),
-      guide('mantine-code-blocks', 'Mantine code & diagrams', 'Mantine 代码与图表'),
+      guide('diagrams', 'Diagrams', '图表'),
+      guide('tables', 'Tables', '表格'),
+      guide('images', 'Images', '图片'),
+      guide('optional-components', 'Optional components', '可选组件一览'),
       guide('cjk-typography', 'CJK & mixed-language text', '中日韩排版'),
     ],
     false
@@ -55,6 +57,7 @@ export const guides = [
     guide('custom-typography', 'Themes & styles', '主题与样式'),
     guide('design-tokens', 'Design tokens', '设计变量'),
     guide('custom-components', 'Custom components', '自定义组件'),
+    guide('interface-text', 'Interface text & accessibility', '界面文字与无障碍'),
   ]),
   group('Production', '上线', [
     guide('url-sanitization', 'Links & HTML safety', '链接与 HTML 安全'),
@@ -91,6 +94,7 @@ export const maintenance = [
       page('docs/core', 'Core', 'Core'),
       page('docs/engine', 'Engine', 'Engine'),
       guide('api/core-engine-contracts', 'Core & Engine contracts', 'Core 与 Engine 契约'),
+      guide('component-toolkit', 'Component toolkit', '组件开发工具'),
       guide('building-an-adapter', 'Framework adapters', '开发框架适配器'),
       guide('extending-via-subpackage', 'React integrations', '开发 React 集成'),
       page('docs/plugins/rehype-katex', 'rehype-katex', 'rehype-katex 公式插件'),
@@ -157,13 +161,13 @@ readingPath(
   'docs/guides/typescript-generics'
 );
 readingPath('docs/guides/vue-ssr', 'docs/vue');
-readingPath('docs/guides/mantine-code-blocks', 'docs/react/mantine');
 readingPath(
   'docs/guides/configuration',
   'docs/guides/markdown-features',
   'docs/guides/code-blocks',
-  'docs/guides/rich-components',
-  'docs/guides/cjk-typography'
+  'docs/guides/diagrams',
+  'docs/guides/tables',
+  'docs/guides/images'
 );
 readingPath('docs/styles', 'docs/guides/custom-typography', 'docs/guides/design-tokens');
 readingPath('docs/guides/getting-started', 'docs/guides/api-conventions');

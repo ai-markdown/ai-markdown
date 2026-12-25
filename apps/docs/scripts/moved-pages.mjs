@@ -7,8 +7,20 @@ import { locales } from '../src/i18n/config.mjs';
 
 const documents = ['docs/guides/documents-and-references', 'docs/guides/api/document-registry'];
 
+const components = [
+  'docs/guides/optional-components',
+  'docs/guides/code-blocks',
+  'docs/guides/diagrams',
+  'docs/guides/tables',
+  'docs/guides/images',
+  'docs/guides/interface-text',
+  'docs/guides/component-toolkit',
+];
+
 // Former address → the page that replaced it, then any page that took over some of its sections.
 export const movedPages = {
+  'docs/guides/rich-components': { to: components },
+  'docs/guides/mantine-code-blocks': { to: components.slice(1), framework: 'mantine' },
   'docs/guides/react-quick-start': { to: ['docs/guides/quick-start'], framework: 'react' },
   'docs/guides/vue-quick-start': { to: ['docs/guides/quick-start'], framework: 'vue' },
   'docs/guides/react-mantine-quick-start': { to: ['docs/guides/quick-start'], framework: 'mantine' },
@@ -57,7 +69,7 @@ export function movedPagesIntegration(base) {
         for (const locale of Object.keys(locales)) {
           const prefix = locale === 'root' ? '' : `${locale}/`;
           for (const [from, { to, framework }] of Object.entries(movedPages)) {
-            const address = (page) => `${base}${prefix}${page}/?framework=${framework}`;
+            const address = (page) => `${base}${prefix}${page}/${framework ? `?framework=${framework}` : ''}`;
             const ids = to.map((page) => pageIds(readFileSync(resolve(dist, prefix + page, 'index.html'), 'utf8')));
             const sections = {};
             to.slice(1).forEach((page, i) => {

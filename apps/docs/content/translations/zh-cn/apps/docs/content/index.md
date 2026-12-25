@@ -49,14 +49,14 @@ AI Markdown 能在 React 和 Vue 中边接收边显示回答。应用每收到�
 
 ## 给已有页面添加一项功能
 
-| 你想做什么                  | 查看                                                                                             |
-| --------------------------- | ------------------------------------------------------------------------------------------------ |
-| 让读者复制表格或下载 CSV    | [表格导出](guides/rich-components.md#table-export)                                               |
-| 高亮代码或显示 Mermaid 图表 | [React 与 Vue 组件](guides/rich-components.md)或 [Mantine 代码块](guides/mantine-code-blocks.md) |
-| 替换链接、标题或其他元素    | [自定义组件](guides/custom-components.md)                                                        |
-| 修改字体、间距或颜色        | [CSS 变量](guides/design-tokens.md)或[自定义排版](guides/custom-typography.md)                   |
-| 限制链接和原始 HTML         | [URL 与 HTML 策略](guides/url-sanitization.md)                                                   |
-| 在服务端渲染                | [React SSR](guides/react-ssr.md) 或 [Vue SSR](guides/vue-ssr.md)                                 |
+| 你想做什么                  | 查看                                                                                                           |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 让读者复制表格或下载 CSV    | [表格导出](guides/tables.md)                                                                                   |
+| 高亮代码或显示 Mermaid 图表 | [React 与 Vue 组件](guides/optional-components.md)或 [Mantine 代码块](guides/code-blocks.md?framework=mantine) |
+| 替换链接、标题或其他元素    | [自定义组件](guides/custom-components.md)                                                                      |
+| 修改字体、间距或颜色        | [CSS 变量](guides/design-tokens.md)或[自定义排版](guides/custom-typography.md)                                 |
+| 限制链接和原始 HTML         | [URL 与 HTML 策略](guides/url-sanitization.md)                                                                 |
+| 在服务端渲染                | [React SSR](guides/react-ssr.md) 或 [Vue SSR](guides/vue-ssr.md)                                               |
 
 React 和 Vue 默认把代码围栏显示为普通代码文本。代码高亮、图表和表格按钮都由另外添加的组件提供。
 

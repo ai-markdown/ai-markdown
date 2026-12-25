@@ -424,7 +424,7 @@ A diagram engine or a highlighter can be larger than the rest of your package. D
 - The **default entry** works without configuration. If its code block can draw diagrams, load the engine on demand and declare it as an optional peer.
 - An **independent entry** never imports the engine. It exports a factory, and the application passes a loader or `false`.
 
-Build both from one wrapper factory so that their behavior stays the same. Mantine passes its code component into `createMantineMarkdown`; `@ai-markdown/react-mantine` uses the component with the default Mermaid loader, while `@ai-markdown/react-mantine/independent` exports `createMantineAIMarkdown` for the caller's choice. Create the component once at module scope, because a new component type on each render remounts every code block. See [Mantine code blocks](mantine-code-blocks.md) for both entries from an application's side.
+Build both from one wrapper factory so that their behavior stays the same. Mantine passes its code component into `createMantineMarkdown`; `@ai-markdown/react-mantine` uses the component with the default Mermaid loader, while `@ai-markdown/react-mantine/independent` exports `createMantineAIMarkdown` for the caller's choice. Create the component once at module scope, because a new component type on each render remounts every code block. See [Mantine code blocks](code-blocks.md?framework=mantine) for both entries from an application's side.
 
 To check the split, bundle the independent entry without the engine installed. The build should succeed and code highlighting should still work.
 

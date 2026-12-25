@@ -10,17 +10,17 @@ Find what `@ai-markdown/react` exports, which path to import it from, and which 
 
 These are all the public JavaScript entries of the package. A deeper path that is not in this table is internal.
 
-| Import path                                      | Main exports                                                                           | Use it to                                                                                  | Mermaid                            |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------- |
-| `@ai-markdown/react`                             | `AIMarkdown`, `AIMarkdownSmoothStream`, `AIMarkdownDocuments`, hooks, providers, types | [Render an answer](#quick-start)                                                           | Not imported                       |
-| `@ai-markdown/react/plugins`                     | `highlight`, `definitionList`, `smartypants`, `pangu`, `removeComments`                | [Choose optional syntax](#engine-plugins)                                                  | Not imported                       |
-| `@ai-markdown/react/components`                  | `MarkdownCodeBlock`, `MarkdownImage`, `MarkdownTable` and their factories              | Register all three together                                                                | Bundlers may resolve it            |
-| `@ai-markdown/react/components/code`             | `MarkdownCodeBlock`, `createMarkdownCodeBlock`, `loadMermaid`                          | [Show code and Mermaid diagrams](../guides/rich-components.md#react)                       | Default engine, loaded on demand   |
-| `@ai-markdown/react/components/code/plain`       | `MarkdownCodeBlock`, `createMarkdownCodeBlock`, `useCodeBlock`, `useCodeHighlight`     | [Show code without a diagram engine](../guides/rich-components.md#imports-without-mermaid) | Not imported                       |
-| `@ai-markdown/react/components/code/independent` | `createMarkdownCodeBlock`, `createPeleLoader`, `createOndineLoader`                    | [Choose the diagram engine yourself](../guides/rich-components.md#no-mermaid-dependency)   | Only if your own loader imports it |
-| `@ai-markdown/react/components/image`            | `MarkdownImage`, `createMarkdownImage`                                                 | [Preview images](../guides/rich-components.md#image-preview)                               | Not imported                       |
-| `@ai-markdown/react/components/table`            | `MarkdownTable`, `createMarkdownTable`                                                 | [Copy a table or download it as CSV](../guides/rich-components.md#table-export)            | Not imported                       |
-| `@ai-markdown/react/components/diagram`          | `useDiagram`, `DiagramViewport`                                                        | [Build your own diagram view](../guides/rich-components.md#custom-ui-and-lifecycle)        | Not imported; you pass a loader    |
+| Import path                                      | Main exports                                                                           | Use it to                                                                                     | Mermaid                            |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `@ai-markdown/react`                             | `AIMarkdown`, `AIMarkdownSmoothStream`, `AIMarkdownDocuments`, hooks, providers, types | [Render an answer](#quick-start)                                                              | Not imported                       |
+| `@ai-markdown/react/plugins`                     | `highlight`, `definitionList`, `smartypants`, `pangu`, `removeComments`                | [Choose optional syntax](#engine-plugins)                                                     | Not imported                       |
+| `@ai-markdown/react/components`                  | `MarkdownCodeBlock`, `MarkdownImage`, `MarkdownTable` and their factories              | Register all three together                                                                   | Bundlers may resolve it            |
+| `@ai-markdown/react/components/code`             | `MarkdownCodeBlock`, `createMarkdownCodeBlock`, `loadMermaid`                          | [Show code and Mermaid diagrams](../guides/optional-components.md#register-all-components)    | Default engine, loaded on demand   |
+| `@ai-markdown/react/components/code/plain`       | `MarkdownCodeBlock`, `createMarkdownCodeBlock`, `useCodeBlock`, `useCodeHighlight`     | [Show code without a diagram engine](../guides/optional-components.md#import-without-mermaid) | Not imported                       |
+| `@ai-markdown/react/components/code/independent` | `createMarkdownCodeBlock`, `createPeleLoader`, `createOndineLoader`                    | [Choose the diagram engine yourself](../guides/diagrams.md#use-another-engine)                | Only if your own loader imports it |
+| `@ai-markdown/react/components/image`            | `MarkdownImage`, `createMarkdownImage`                                                 | [Preview images](../guides/images.md)                                                         | Not imported                       |
+| `@ai-markdown/react/components/table`            | `MarkdownTable`, `createMarkdownTable`                                                 | [Copy a table or download it as CSV](../guides/tables.md)                                     | Not imported                       |
+| `@ai-markdown/react/components/diagram`          | `useDiagram`, `DiagramViewport`                                                        | [Build your own diagram view](../guides/component-toolkit.md#custom-ui-and-lifecycle)         | Not imported; you pass a loader    |
 
 CSS is separate. Import it from [`@ai-markdown/styles`](../../../../packages/styles/README.md); no JavaScript entry adds it for you.
 
@@ -39,8 +39,8 @@ CSS is separate. Import it from [`@ai-markdown/styles`](../../../../packages/sty
 | `defaultUrlTransform`, `extendSanitizeSchema`                          | root                           | [URL schemes and sanitization](#custom-url-schemes-and-sanitization)                                                                       |
 | `defaultEnginePlugins`, `pangu` and the other plugins                  | `/plugins`                     | [Engine plugins](#engine-plugins)                                                                                                          |
 | `MarkdownTable`                                                        | `/components/table`            | [Rich components](#rich-components)                                                                                                        |
-| `MarkdownImage`                                                        | `/components/image`            | [Image preview](../guides/rich-components.md#image-preview)                                                                                |
-| `MarkdownCodeBlock`                                                    | `/components/code` or `/plain` | [Code blocks and diagrams](../guides/rich-components.md#react)                                                                             |
+| `MarkdownImage`                                                        | `/components/image`            | [Image preview](../guides/images.md)                                                                                                       |
+| `MarkdownCodeBlock`                                                    | `/components/code` or `/plain` | [Code blocks and diagrams](../guides/optional-components.md#register-all-components)                                                       |
 
 For every name, including types, see [Exported API](#exported-api).
 
@@ -137,7 +137,7 @@ Three other components have props of their own. These are not `<AIMarkdown>` pro
 | `<AIMarkdownStreamingCursor>` | [`indicator`](#aimarkdownstreamingcursor)                                                           |
 | `<AIMarkdownDocuments>`       | [`preserveOrphanReferences`, `smoothTurnTaking`, `children`](#aimarkdowndocuments-props)            |
 
-To localize footnotes and unnamed tasks, pass [`accessibilityLabels`](../guides/documents-and-references.md#accessible-names).
+To localize footnotes and unnamed tasks, pass [`accessibilityLabels`](../guides/interface-text.md#accessible-names).
 
 ## Streaming Support
 
@@ -288,7 +288,7 @@ const components = { pre: CodeBlock };
 import { DiagramViewport, useDiagram } from '@ai-markdown/react/components/diagram';
 ```
 
-[Code blocks, diagrams, images and tables](../guides/rich-components.md) covers highlighting, options, labels and engines.
+[Code blocks, diagrams, images and tables](../guides/optional-components.md) covers highlighting, options, labels and engines.
 
 ## Engine Plugins
 

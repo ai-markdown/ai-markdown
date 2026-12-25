@@ -104,7 +104,7 @@ A prop placed after the shared object overrides the same option for that rendere
 
 GFM, math processing, emoji, source line breaks, CJK-aware delimiter parsing and guarded raw HTML belong to the base pipeline. The five shipped optional plugins are enabled by default. Passing `enginePlugins` replaces that optional set; an empty array does not disable the base pipeline or sanitization.
 
-The `highlight` plugin means `==marked text==`, not code syntax highlighting. For syntax highlighting and Mermaid, use the [React or Vue code block](rich-components.md), [Mantine](mantine-code-blocks.md) or your own renderer. See [marks, code and formulas side by side](markdown-features.md#marks-code-and-formulas-side-by-side).
+The `highlight` plugin means `==marked text==`, not code syntax highlighting. For syntax highlighting and Mermaid, use the [React or Vue code block](optional-components.md), [Mantine](code-blocks.md?framework=mantine) or your own renderer. See [marks, code and formulas side by side](markdown-features.md#marks-code-and-formulas-side-by-side).
 
 ## Keep configuration stable
 

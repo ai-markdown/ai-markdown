@@ -200,7 +200,7 @@ This minor aligns styles, engine, core, React, Vue and Mantine at `3.9.0`. The h
 
 #### Mermaid theme and look options
 
-- New code block options `mermaidTheme` and `mermaidLook` in React, Vue and Mantine. `mermaidTheme` takes a family (`redux-color`, `redux`, `neo`, `base`) that follows the color scheme, or `{ light, dark }` with a theme name or `{ theme, themeVariables }` per side. `mermaidLook` takes `classic`, `handDrawn` or `neo`. Precedence, highest first: the diagram's frontmatter or `%%{init}%%` directive, then these options, then Mermaid's per-type defaults. Without `mermaidTheme`, light mode keeps Mermaid 12's per-type themes and dark mode pairs them (`redux-color` with `redux-dark-color`, the others with `dark`). See [Mermaid theme and look](rich-components.md#mermaid-theme-and-look).
+- New code block options `mermaidTheme` and `mermaidLook` in React, Vue and Mantine. `mermaidTheme` takes a family (`redux-color`, `redux`, `neo`, `base`) that follows the color scheme, or `{ light, dark }` with a theme name or `{ theme, themeVariables }` per side. `mermaidLook` takes `classic`, `handDrawn` or `neo`. Precedence, highest first: the diagram's frontmatter or `%%{init}%%` directive, then these options, then Mermaid's per-type defaults. Without `mermaidTheme`, light mode keeps Mermaid 12's per-type themes and dark mode pairs them (`redux-color` with `redux-dark-color`, the others with `dark`). See [Mermaid theme and look](diagrams.md#theme-and-look).
 - Core exports `openDiagramStage`, `mermaidAppearanceKey` and `resolveMermaidAppearance`, and the `DiagramAnchor`, `DiagramStage`, `MermaidTheme`, `MermaidThemeName`, `MermaidThemeSide`, `MermaidLook` and `MermaidAppearance` types. `DiagramRequest` and `DiagramInput` take `theme`, `look` and `anchor`; `ensureMermaidInitialized` writes the configuration on every call. React's and Vue's `/components` entries also export `DiagramAnchor`, `MermaidTheme`, `MermaidThemeName`, `MermaidThemeSide` and `MermaidLook`; Mantine's root and `/components` entries export the four appearance types.
 
 #### Mermaid rendering fixes
@@ -432,7 +432,7 @@ With the remend preprocessor, an image whose URL is still arriving renders a "Ge
 - remend moves from `1.3.1` to `1.5.1`, the version that marks unfinished image destinations.
 - Vue's `dist/styles.css` and the component stylesheet are now bundled into single files without a package `@import`, so they load through a plain `<link>`.
 
-See [content preprocessors](content-preprocessors.md) and [rich components](rich-components.md).
+See [content preprocessors](content-preprocessors.md) and [rich components](optional-components.md).
 
 #### Cursor entry for custom elements
 
@@ -653,7 +653,7 @@ Mantine now declares Mermaid as an optional peer instead of installing it as a r
 pnpm add @ai-markdown/react@3.5.0 @ai-markdown/react-mantine@3.5.0 mermaid
 ```
 
-Applications that intentionally omit Mermaid can use the documented independent entries with an explicit alternative engine loader or `mermaidEngine: false`. See the [diagram setup and independent-entry examples](rich-components.md) before changing imports.
+Applications that intentionally omit Mermaid can use the documented independent entries with an explicit alternative engine loader or `mermaidEngine: false`. See the [diagram setup and independent-entry examples](optional-components.md) before changing imports.
 
 #### Highlighting
 
@@ -767,7 +767,7 @@ The neutral React and Vue components now run the state machine Mantine used. Man
 
 #### Text
 
-- **Every component's text is an option of that component.** Toolbar text, status messages and accessible names were English literals. Each component now has its own labels type and English defaults: `CodeBlockLabels`, `DiagramLabels`, `ImageLabels` and `TableLabels`. There is no shared dictionary, and no translations are bundled. `createMarkdownCodeBlock` takes `labels` and `diagramLabels`, `createMarkdownImage` takes `labels`, and the new `createMarkdownTable` takes `labels`, in React and Vue alike. A value is a partial object, or a function that returns one and is called on every render; in React that function may call hooks, so it can read an i18n context. See [text and translation](rich-components.md#text-and-translation).
+- **Every component's text is an option of that component.** Toolbar text, status messages and accessible names were English literals. Each component now has its own labels type and English defaults: `CodeBlockLabels`, `DiagramLabels`, `ImageLabels` and `TableLabels`. There is no shared dictionary, and no translations are bundled. `createMarkdownCodeBlock` takes `labels` and `diagramLabels`, `createMarkdownImage` takes `labels`, and the new `createMarkdownTable` takes `labels`, in React and Vue alike. A value is a partial object, or a function that returns one and is called on every render; in React that function may call hooks, so it can read an i18n context. See [text and translation](interface-text.md).
 - **Mantine** takes `labels` and `mermaidLabels` in the `codeBlock` options, typed as `MantineCodeBlockLabels` and `MantineMermaidLabels`.
 - Default output is unchanged for the supplied components with mermaid: every default is the string that was there before. Two fallbacks that only other callers reach read differently: a custom `DiagramEngine` whose `parse` resolves to a falsy value now shows "Mermaid could not render this diagram.", and a table whose projection fails unexpectedly shows "Table source is unavailable".
 
@@ -778,7 +778,7 @@ The neutral React and Vue components now run the state machine Mantine used. Man
 
 #### `@ai-markdown/core/components`
 
-Core now holds the logic of the optional components: for code, append detection, the display throttle, language detection, the JSON scanner, the Mermaid state machine, and `createCodeBlockSession`, which assembles the first four into what one code block shows; for images, the gallery and `createImagePreviewController`. The React, Vue and Mantine code blocks read that session and keep option resolution, highlighter language names and markup; React exposes it as `useCodeBlock`. Mantine's own copies are removed. The new [Build a renderer or an adapter](rich-components.md#build-a-renderer-or-an-adapter) section documents this entry.
+Core now holds the logic of the optional components: for code, append detection, the display throttle, language detection, the JSON scanner, the Mermaid state machine, and `createCodeBlockSession`, which assembles the first four into what one code block shows; for images, the gallery and `createImagePreviewController`. The React, Vue and Mantine code blocks read that session and keep option resolution, highlighter language names and markup; React exposes it as `useCodeBlock`. Mantine's own copies are removed. The new [Build a renderer or an adapter](component-toolkit.md#build-a-renderer-or-an-adapter) section documents this entry.
 
 - **Breaking changes in a minor release.** They ship in `3.4.0` by maintainer decision rather than waiting for a major version. An application that only registers the supplied components is affected by the first two.
   - The React image preview is a native `<dialog>` with the markup the Vue preview already had, in place of the `@rc-component/image` elements. The layout classes (`aimd-image-preview`, `-mask`, `-body`, `-img`, `-close`, `-switch`, `-footer`, `-progress`, `-actions`) are unchanged. Two classes the React preview used are gone: the `aimd-image-preview-surface` wrapper around the image, and `aimd-image-sr-only`, since the buttons are now named by `aria-label`. In React and Vue alike, the `aimd-image-fade-*` transition classes are replaced by `data-phase="opening|open|closing"` on the dialog. Styles written against the old transition classes or against `z-index` stacking need a look: a modal dialog is in the browser's top layer.
@@ -827,7 +827,7 @@ This minor release aligns engine, core, React, Mantine and Vue at `3.3.0`. `@ai-
 
 #### Code, image and table components
 
-- **New optional entries register directly on Markdown.** `@ai-markdown/react/components` and `@ai-markdown/vue/components` export `MarkdownCodeBlock`, `MarkdownImage` and `MarkdownTable`. React passes them through `customComponents`, Vue through `components`; no AST wrapper or extra provider is involved. `@ai-markdown/react-mantine/components` exports the same three names on top of Mantine's existing code block. Base Markdown rendering does not import any of them. See [code blocks, diagrams, images and tables](rich-components.md).
+- **New optional entries register directly on Markdown.** `@ai-markdown/react/components` and `@ai-markdown/vue/components` export `MarkdownCodeBlock`, `MarkdownImage` and `MarkdownTable`. React passes them through `customComponents`, Vue through `components`; no AST wrapper or extra provider is involved. `@ai-markdown/react-mantine/components` exports the same three names on top of Mantine's existing code block. Base Markdown rendering does not import any of them. See [code blocks, diagrams, images and tables](optional-components.md).
 - **Code blocks.** `createMarkdownCodeBlock` takes a per-language renderer map, an optional `highlight(code, language)` callback, and JSON formatting options. Mermaid is a built-in renderer selected by an explicit `mermaid` fence and loaded on the client. `mermaid@^11.17.2` is an optional peer of React and Vue, needed only by the default code entry; `components/code/plain`, `components/image` and `components/table` resolve without it. Copy always uses the latest raw source.
 - **Images.** Server-rendered images stay visible before JavaScript loads. After hydration the component shows loading and error states and opens a keyboard-operable fullscreen preview with flip, rotate and zoom. Loaded images in one Markdown root form a gallery by default. `createMarkdownImage` configures the thumbnail and toolbar icons, the grouping boundary (`group`) and whether a preview is offered (`preview`).
 - **Tables.** The wrapper adds keyboard-focusable horizontal scrolling, Copy table (TSV) and Download CSV. Export reads the committed sanitized table and follows Markdown semantics for links, inline code, images and math. Tables with merged cells stay visible with export disabled.

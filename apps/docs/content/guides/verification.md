@@ -186,7 +186,7 @@ Code that arrives line by line was measured on a different sample and judged at 
 
 Ask your model to name the language in the fence, and prefer that name when it is there. For the rest, collect short commands, mixed-language blocks and unfinished code from your own product. Record wrong answers, missing answers and changes of language while streaming.
 
-Detection is on by default in the optional [React and Vue code blocks](rich-components.md) and in [Mantine code blocks](mantine-code-blocks.md#language-auto-detection). If plain text suits your content better, set `autoDetectUnknownLanguage: false` in the `codeBlock` options.
+Detection is on by default in the optional [React and Vue code blocks](optional-components.md) and in [Mantine code blocks](code-blocks.md?framework=mantine#while-code-is-still-arriving). If plain text suits your content better, set `autoDetectUnknownLanguage: false` in the `codeBlock` options.
 
 <span id="verify-your-app"></span>
 

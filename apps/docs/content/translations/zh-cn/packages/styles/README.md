@@ -92,7 +92,7 @@ components.css
 | `@ai-markdown/styles/components/image.css`   | 图片、加载和失败状态、全屏预览及占位提示 | `components/image`                                                        |
 | `@ai-markdown/styles/components/diagram.css` | 图表视口和控件                           | `components/diagram`                                                      |
 
-每个组件样式表都可以脱离 `markdown.css` 使用，它会通过相对路径导入 `tokens.css` 和所需的公共规则。`code.css` 只包含图表的外观，是否加载 Mermaid 取决于 [JavaScript 入口及其选项](https://ai-markdown.github.io/docs/guides/rich-components/#imports-without-mermaid)。
+每个组件样式表都可以脱离 `markdown.css` 使用，它会通过相对路径导入 `tokens.css` 和所需的公共规则。`code.css` 只包含图表的外观，是否加载 Mermaid 取决于 [JavaScript 入口及其选项](https://ai-markdown.github.io/docs/guides/optional-components/#import-without-mermaid)。
 
 <span id="using-both-collections"></span>
 
@@ -187,7 +187,7 @@ B,24
 | + 把 `table` 映射为 `MarkdownTable` | 按钮可用，外观是浏览器默认样式     |
 | + `components/table.css`            | 带边框的面板，含工具栏，可横向滚动 |
 
-其他组件、选项和按钮文字的翻译见[代码块、图表、图片与表格](https://ai-markdown.github.io/docs/guides/rich-components/)。
+其他组件、选项和按钮文字的翻译见[代码块、图表、图片与表格](https://ai-markdown.github.io/docs/guides/optional-components/)。
 
 <span id="custom-typography"></span>
 <span id="keep-your-own-typography-and-colors"></span>
@@ -273,7 +273,7 @@ Mantine 排版不读取 `tokens.css`。颜色和字体请在 Mantine 主题中�
 
 共享的富组件仍然使用本包的样式。要加入上例中的表格，把同样的 `customComponents` 传给 `MantineAIMarkdown`，安装 `@ai-markdown/styles`，再导入 `@ai-markdown/styles/components/table.css`。
 
-把 `pre` 映射为自己的组件后，Mantine 的代码块连同高亮和图表都会被替换，新组件需要自己的样式。例如，`@ai-markdown/react` 的共享组件 `MarkdownCodeBlock` 使用 `components/code.css`。删除 `pre` 映射即可恢复 Mantine 的代码块。Provider、语言和图表选项见 [Mantine 代码块与图表](https://ai-markdown.github.io/docs/guides/mantine-code-blocks/)。
+把 `pre` 映射为自己的组件后，Mantine 的代码块连同高亮和图表都会被替换，新组件需要自己的样式。例如，`@ai-markdown/react` 的共享组件 `MarkdownCodeBlock` 使用 `components/code.css`。删除 `pre` 映射即可恢复 Mantine 的代码块。Provider、语言和图表选项见 [Mantine 代码块与图表](https://ai-markdown.github.io/docs/guides/code-blocks/?framework=mantine)。
 
 <span id="missing-styles"></span>
 <span id="when-styles-are-missing"></span>

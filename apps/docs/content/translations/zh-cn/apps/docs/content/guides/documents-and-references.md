@@ -421,36 +421,7 @@ defineProps<{ id: string; parts: LivePart[] }>();
 
 ## 无障碍名称
 
-读屏软件会读出脚注、返回链接和没有文字的任务框。默认名称是英文，可以用 `accessibilityLabels` 翻译：
-
-```ts
-const labels = {
-  footnotes: '脚注',
-  footnote: (n: number) => '脚注 ' + n,
-  footnoteBackref: (n: number, occurrence: number) => '返回脚注 ' + n + ' 的第 ' + occurrence + ' 处引用',
-  task: '任务',
-};
-```
-
-<!-- framework-tabs -->
-
-**React**
-
-```tsx
-<AIMarkdown content={content} accessibilityLabels={labels} />
-```
-
-**Vue**
-
-```vue
-<AIMarkdown :content="content" :accessibility-labels="labels" />
-```
-
-<!-- /framework-tabs -->
-
-同一文档的每个分段都要传入相同的配置，服务端和客户端也要一致。
-
-脚注编号和引用次数都从 1 开始。在工具卡片的例子里，第二个返回链接会读作「返回脚注 1 的第 2 处引用」。`task` 只在任务项没有文字和图片说明时使用。作者写明的名称优先，未配置的字段沿用英文默认值。
+读屏软件会读出脚注和返回链接。要[翻译这些名称](interface-text.md#accessible-names)，请给每个分段传入相同的 `accessibilityLabels`，服务端和客户端也要一致。
 
 <span id="check-your-integration"></span>
 <span id="footguns"></span>

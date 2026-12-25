@@ -9,7 +9,7 @@
 
 用于文本高亮语法的 [remark](https://github.com/remarkjs/remark) 插件。`==text==` 会转换为 MDAST 的 `mark` 节点，其 `data.hName` 告知 remark-rehype 生成 `<mark>text</mark>`。该包同时注册了解析扩展与 Markdown 序列化扩展；它不提供 CSS 样式或 HTML 安全清洗器。
 
-这个语法用来标记正文中的文字。要为围栏中的源代码着色，请看[共享的代码高亮](../../apps/docs/content/guides/rich-components.md#shared-code-highlighting)。
+这个语法用来标记正文中的文字。要为围栏中的源代码着色，请看[共享的代码高亮](../../apps/docs/content/guides/code-blocks.md#choose-a-highlighter)。
 
 在 unified 中使用命名的 `remarkMarkHighlight` 导出。别名 `remarkMark` 保留了上游导出名称，更底层的 micromark/mdast 扩展可用于自定义流水线。两个框架适配器默认通过 engine 的密封 `highlight` 插件启用此功能，因此 React 和 Vue 应用程序无需单独安装或注册本包。
 

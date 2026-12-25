@@ -230,7 +230,7 @@ ESM 和 CommonJS 现在都通过独立插件 `@ai-markdown/rehype-katex` 调用�
 
 #### Mermaid 主题与画法选项
 
-- React、Vue 和 Mantine 新增代码块选项 `mermaidTheme` 和 `mermaidLook`。`mermaidTheme` 可以写跟随配色的主题系列（`redux-color`、`redux`、`neo`、`base`），也可以写 `{ light, dark }`，每一边写主题名或 `{ theme, themeVariables }`。`mermaidLook` 可选 `classic`、`handDrawn` 或 `neo`。优先级从高到低：图表的 frontmatter 或 `%%{init}%%` 指令、这两个选项、Mermaid 按图表类型的默认值。不设置 `mermaidTheme` 时，亮色保留 Mermaid 12 按类型的主题，暗色做配对（`redux-color` 配 `redux-dark-color`，其余配 `dark`）。详见 [Mermaid 主题与画法](rich-components.md#mermaid-theme-and-look)。
+- React、Vue 和 Mantine 新增代码块选项 `mermaidTheme` 和 `mermaidLook`。`mermaidTheme` 可以写跟随配色的主题系列（`redux-color`、`redux`、`neo`、`base`），也可以写 `{ light, dark }`，每一边写主题名或 `{ theme, themeVariables }`。`mermaidLook` 可选 `classic`、`handDrawn` 或 `neo`。优先级从高到低：图表的 frontmatter 或 `%%{init}%%` 指令、这两个选项、Mermaid 按图表类型的默认值。不设置 `mermaidTheme` 时，亮色保留 Mermaid 12 按类型的主题，暗色做配对（`redux-color` 配 `redux-dark-color`，其余配 `dark`）。详见 [Mermaid 主题与画法](diagrams.md#theme-and-look)。
 - core 新增导出 `openDiagramStage`、`mermaidAppearanceKey`、`resolveMermaidAppearance`，以及 `DiagramAnchor`、`DiagramStage`、`MermaidTheme`、`MermaidThemeName`、`MermaidThemeSide`、`MermaidLook`、`MermaidAppearance` 类型。`DiagramRequest` 和 `DiagramInput` 新增 `theme`、`look` 和 `anchor`；`ensureMermaidInitialized` 每次调用都会写入配置。React 和 Vue 的 `/components` 入口同时导出 `DiagramAnchor`、`MermaidTheme`、`MermaidThemeName`、`MermaidThemeSide`、`MermaidLook`；Mantine 的根入口和 `/components` 导出其中四个外观类型。
 
 <span id="mermaid-rendering-fixes"></span>
@@ -502,7 +502,7 @@ React 与 Vue 渲染同一个指示器，即 React 在 3.7.0 中的设计：一�
 - remend 从 `1.3.1` 升级到 `1.5.1`，这是会标记未完成图片地址的版本。
 - Vue 的 `dist/styles.css` 与组件样式表现在各自打包为单个文件，不再包含指向包的 `@import`，因此可以直接通过 `<link>` 加载。
 
-参见[内容预处理器](content-preprocessors.md)与[富组件](rich-components.md)。
+参见[内容预处理器](content-preprocessors.md)与[富组件](optional-components.md)。
 
 <span id="cursor-entry-for-custom-elements"></span>
 
@@ -777,7 +777,7 @@ Mantine 现在把 Mermaid 声明为可选对等依赖，不再作为运行时依
 pnpm add @ai-markdown/react@3.5.0 @ai-markdown/react-mantine@3.5.0 mermaid
 ```
 
-有意不安装 Mermaid 的应用，可以使用文档中的独立入口，并显式提供其他引擎的加载器，或设置 `mermaidEngine: false`。修改导入之前，请先阅读[图表设置与独立入口示例](rich-components.md)。
+有意不安装 Mermaid 的应用，可以使用文档中的独立入口，并显式提供其他引擎的加载器，或设置 `mermaidEngine: false`。修改导入之前，请先阅读[图表设置与独立入口示例](optional-components.md)。
 
 <span id="highlighting"></span>
 
@@ -919,7 +919,7 @@ soak 影响检查判定此区间需要完整 soak 测试，因为插件链、引
 
 #### 文案
 
-- **每个组件的文字都是该组件自己的选项。** 工具栏文字、状态提示和无障碍名称以前是写死的英语。现在每个组件有自己的文案类型和英语默认值：`CodeBlockLabels`、`DiagramLabels`、`ImageLabels` 和 `TableLabels`。没有共用的字典，库也不内置任何翻译。React 和 Vue 中，`createMarkdownCodeBlock` 接受 `labels` 和 `diagramLabels`，`createMarkdownImage` 接受 `labels`，新增的 `createMarkdownTable` 接受 `labels`。值可以是部分对象，也可以是返回部分对象的函数，后者每次渲染都会被调用；在 React 中这个函数可以调用 Hook，所以能读取 i18n Context。见[文案与翻译](rich-components.md#text-and-translation)。
+- **每个组件的文字都是该组件自己的选项。** 工具栏文字、状态提示和无障碍名称以前是写死的英语。现在每个组件有自己的文案类型和英语默认值：`CodeBlockLabels`、`DiagramLabels`、`ImageLabels` 和 `TableLabels`。没有共用的字典，库也不内置任何翻译。React 和 Vue 中，`createMarkdownCodeBlock` 接受 `labels` 和 `diagramLabels`，`createMarkdownImage` 接受 `labels`，新增的 `createMarkdownTable` 接受 `labels`。值可以是部分对象，也可以是返回部分对象的函数，后者每次渲染都会被调用；在 React 中这个函数可以调用 Hook，所以能读取 i18n Context。见[文案与翻译](interface-text.md)。
 - **Mantine** 在 `codeBlock` 选项里接受 `labels` 和 `mermaidLabels`，类型为 `MantineCodeBlockLabels` 和 `MantineMermaidLabels`。
 - 自带组件配合 Mermaid 使用时默认输出没有变化：每个默认值都是原来的那句话。有两处只有其他调用方会遇到的回退文字不同了：自定义 `DiagramEngine` 的 `parse` 返回假值时，现在显示“Mermaid could not render this diagram.”；表格投影意外失败时，显示“Table source is unavailable”。
 
@@ -932,7 +932,7 @@ soak 影响检查判定此区间需要完整 soak 测试，因为插件链、引
 
 #### `@ai-markdown/core/components`
 
-core 现在包含可选组件的逻辑。代码方面：追加判断、显示节流、语言检测、JSON 扫描器、Mermaid 状态机，以及把前四项组装成“一个代码块显示什么”的 `createCodeBlockSession`。图片方面：图片组和 `createImagePreviewController`。React、Vue 和 Mantine 的代码块都读取这个会话，自己只保留选项解析、高亮器语言名和标记结构；React 以 `useCodeBlock` 的形式提供它。Mantine 自己的副本已删除。新增的[自己写渲染器或适配器](rich-components.md#build-a-renderer-or-an-adapter)一节介绍了这个入口。
+core 现在包含可选组件的逻辑。代码方面：追加判断、显示节流、语言检测、JSON 扫描器、Mermaid 状态机，以及把前四项组装成“一个代码块显示什么”的 `createCodeBlockSession`。图片方面：图片组和 `createImagePreviewController`。React、Vue 和 Mantine 的代码块都读取这个会话，自己只保留选项解析、高亮器语言名和标记结构；React 以 `useCodeBlock` 的形式提供它。Mantine 自己的副本已删除。新增的[自己写渲染器或适配器](component-toolkit.md#build-a-renderer-or-an-adapter)一节介绍了这个入口。
 
 - **次版本中的破坏性变更。** 这些变更经维护者决定随 `3.4.0` 发布，不等待主版本。只注册自带组件的应用会受到前两条影响。
   - React 的图片预览改为原生 `<dialog>`，标记结构与 Vue 预览原有的相同，不再是 `@rc-component/image` 的元素。布局类名（`aimd-image-preview`、`-mask`、`-body`、`-img`、`-close`、`-switch`、`-footer`、`-progress`、`-actions`）不变。React 预览原来使用的两个类名已去掉：包在图片外面的 `aimd-image-preview-surface`，以及 `aimd-image-sr-only`（按钮现在通过 `aria-label` 命名）。React 和 Vue 的 `aimd-image-fade-*` 过渡类都由对话框上的 `data-phase="opening|open|closing"` 取代。针对旧过渡类或依赖 `z-index` 层叠写的样式需要检查：模态对话框位于浏览器的顶层。
@@ -995,7 +995,7 @@ core 现在包含可选组件的逻辑。代码方面：追加判断、显示节
 
 #### 代码、图片与表格组件
 
-- **新增可选入口，直接注册到 Markdown 上。** `@ai-markdown/react/components` 与 `@ai-markdown/vue/components` 导出 `MarkdownCodeBlock`、`MarkdownImage` 和 `MarkdownTable`。React 通过 `customComponents` 传入，Vue 通过 `components` 传入，不需要 AST 包装器或额外的 Provider。`@ai-markdown/react-mantine/components` 在 Mantine 现有代码块之上导出同样三个名称。基础 Markdown 渲染不会引入其中任何一个。详见[代码块、图表、图片与表格](rich-components.md)。
+- **新增可选入口，直接注册到 Markdown 上。** `@ai-markdown/react/components` 与 `@ai-markdown/vue/components` 导出 `MarkdownCodeBlock`、`MarkdownImage` 和 `MarkdownTable`。React 通过 `customComponents` 传入，Vue 通过 `components` 传入，不需要 AST 包装器或额外的 Provider。`@ai-markdown/react-mantine/components` 在 Mantine 现有代码块之上导出同样三个名称。基础 Markdown 渲染不会引入其中任何一个。详见[代码块、图表、图片与表格](optional-components.md)。
 - **代码块。** `createMarkdownCodeBlock` 接受按语言划分的渲染器映射、可选的 `highlight(code, language)` 回调以及 JSON 格式化选项。Mermaid 是内置渲染器，由显式的 `mermaid` 围栏选中，并在客户端加载。`mermaid@^11.17.2` 是 React 和 Vue 的可选对等依赖，只有默认代码入口需要；`components/code/plain`、`components/image` 和 `components/table` 不依赖它。复制始终使用最新的原始源码。
 - **图片。** 服务端渲染的图片在 JavaScript 加载前保持可见。水合之后组件显示加载和错误状态，并提供可用键盘操作的全屏预览，支持翻转、旋转和缩放。同一个 Markdown 根节点内已加载的图片默认组成画廊。`createMarkdownImage` 可配置缩略图和工具栏图标、分组边界（`group`）以及是否提供预览（`preview`）。
 - **表格。** 包装器增加可用键盘聚焦的横向滚动、复制表格（TSV）和下载 CSV。导出读取已提交的、经过清洗的表格，并按 Markdown 语义处理链接、行内代码、图片和数学公式。含合并单元格的表格仍然显示，但导出被禁用。

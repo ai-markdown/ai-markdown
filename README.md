@@ -72,14 +72,14 @@ defineProps<{ text: string; done: boolean }>();
 
 For React applications using Mantine 9, follow the [Mantine quick start](https://ai-markdown.github.io/docs/guides/quick-start/?framework=mantine). It includes the theme and highlighting providers, style imports and a complete component. Install matching versions of the React adapter and Mantine integration.
 
-[Code blocks and diagrams](https://ai-markdown.github.io/docs/guides/mantine-code-blocks/) · [Mantine API](https://ai-markdown.github.io/docs/react/mantine/#props-api-reference)
+[Code blocks and diagrams](https://ai-markdown.github.io/docs/guides/code-blocks/?framework=mantine) · [Mantine API](https://ai-markdown.github.io/docs/react/mantine/#props-api-reference)
 
 <a name="features"></a>
 
 ## Why ai-markdown?
 
 - **Streaming.** Append decoded text to the current message. Set `streaming` to `false` on completion or cancellation. Both adapters enable incremental parsing by default. Smooth reveal and the cursor are opt-in.
-- **Markdown for AI responses.** Render GFM, KaTeX math, footnotes and mixed CJK text. Add syntax highlighting, Mermaid, image previews or table export through the [rich components](https://ai-markdown.github.io/docs/guides/rich-components/).
+- **Markdown for AI responses.** Render GFM, KaTeX math, footnotes and mixed CJK text. Add syntax highlighting, Mermaid, image previews or table export through the [rich components](https://ai-markdown.github.io/docs/guides/optional-components/).
 - **Shared documents.** Render one message with one component. If an answer spans independently mounted sections, use `AIMarkdownDocuments` to share footnotes and reference definitions across those sections.
 
 <a name="stream-from-an-llm"></a>
@@ -105,7 +105,7 @@ For React applications using Mantine 9, follow the [Mantine quick start](https:/
 | Display the cursor                                | [Streaming cursor](https://ai-markdown.github.io/docs/guides/streaming-cursor/)                                                                                                           |
 | Share footnotes or localize accessible names      | [Documents and references](https://ai-markdown.github.io/docs/guides/documents-and-references/)                                                                                           |
 | Replace Markdown elements                         | [React components](https://ai-markdown.github.io/docs/guides/custom-components/) · [Vue components and slots](https://ai-markdown.github.io/docs/guides/custom-components/?framework=vue) |
-| Render highlighted code and diagrams              | [Rich components](https://ai-markdown.github.io/docs/guides/rich-components/) · [Mantine](https://ai-markdown.github.io/docs/guides/mantine-code-blocks/)                                 |
+| Render highlighted code and diagrams              | [Rich components](https://ai-markdown.github.io/docs/guides/optional-components/) · [Mantine](https://ai-markdown.github.io/docs/guides/code-blocks/?framework=mantine)                   |
 | Read message metadata in a child                  | [React context](https://ai-markdown.github.io/docs/guides/metadata-context/) · [Vue slots](https://ai-markdown.github.io/docs/vue/#custom-vue-components-and-slots)                       |
 | Enable plugins or strip frontmatter               | [Markdown features](https://ai-markdown.github.io/docs/guides/markdown-features/) · [Preprocessors](https://ai-markdown.github.io/docs/guides/content-preprocessors/)                     |
 | Customize typography                              | [CSS variables](https://ai-markdown.github.io/docs/guides/design-tokens/) · [Mixed-language text](https://ai-markdown.github.io/docs/guides/cjk-typography/)                              |

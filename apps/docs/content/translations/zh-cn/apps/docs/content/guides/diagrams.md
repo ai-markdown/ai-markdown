@@ -1,0 +1,346 @@
+# 图表
+
+把标着 `mermaid` 的围栏画成图表。读者可以切换到源码，也可以复制。
+
+<span id="draw-a-mermaid-diagram"></span>
+<span id="mermaid-pele-and-ondine"></span>
+<span id="storybook-coverage"></span>
+<span id="diagram-in-react"></span>
+<span id="diagram-in-vue"></span>
+<span id="mermaid-diagrams"></span>
+<span id="installation-and-appearance"></span>
+<span id="storybook-覆盖范围"></span>
+<span id="storybook-演示"></span>
+<span id="mermaidpele-与-ondine"></span>
+<span id="react-图表"></span>
+<span id="vue-图表"></span>
+<span id="mermaid-图表"></span>
+<span id="安装与外观"></span>
+
+## 画出 Mermaid 图表
+
+<!-- framework-tabs -->
+
+**React**
+
+```bash
+pnpm add mermaid@^12.4.1 @ai-markdown/styles
+```
+
+````tsx
+import AIMarkdown from '@ai-markdown/react';
+import { MarkdownCodeBlock } from '@ai-markdown/react/components/code';
+import '@ai-markdown/styles/markdown.css';
+import '@ai-markdown/styles/components/code.css';
+
+const components = { pre: MarkdownCodeBlock };
+const content = '```mermaid\ngraph TD\n  A[Question] --> B[Answer]\n```';
+
+export function DiagramAnswer() {
+  return <AIMarkdown content={content} customComponents={components} />;
+}
+````
+
+**Vue**
+
+```bash
+pnpm add mermaid@^12.4.1 @ai-markdown/styles
+```
+
+````vue
+<script setup lang="ts">
+import { AIMarkdown } from '@ai-markdown/vue';
+import { MarkdownCodeBlock } from '@ai-markdown/vue/components/code';
+import '@ai-markdown/styles/markdown.css';
+import '@ai-markdown/styles/components/code.css';
+
+const components = { pre: MarkdownCodeBlock };
+const content = '```mermaid\ngraph TD\n  A[Question] --> B[Answer]\n```';
+</script>
+
+<template>
+  <AIMarkdown :content="content" :custom-components="components" />
+</template>
+````
+
+**React + Mantine**
+
+[快速开始](quick-start.md?framework=mantine)已经包含图表。请保留其中的 Provider 和样式表，把下面的组件放在里面。
+
+````tsx
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+
+const content = '```mermaid\ngraph TD\n  A[Question] --> B[Answer]\n```';
+
+export function DiagramAnswer() {
+  return <MantineAIMarkdown content={content} />;
+}
+````
+
+<!-- /framework-tabs -->
+
+回答中会出现两个相连的方框。这个代码块同样能显示普通代码。在 React 和 Vue 中，把[高亮器](code-blocks.md#highlight-and-copy-code)传给同一路径下的 `createMarkdownCodeBlock`，代码就会有颜色。
+
+第一张图表出现时，浏览器才加载 Mermaid。服务端输出的是源码。
+
+<span id="while-a-diagram-is-arriving"></span>
+<span id="how-a-diagram-updates"></span>
+<span id="图表如何更新"></span>
+
+## 图表还在生成时
+
+只写了一半的图表通常画不出来。组件会等待，不显示中途的错误：
+
+| 时刻                   | 读者看到什么                             |
+| ---------------------- | ---------------------------------------- |
+| 还没有任何内容能画出来 | “Waiting for diagram…”，Mantine 显示源码 |
+| 新到的部分暂时画不出来 | 上一次画成功的图表                       |
+| 回答结束，源码正确     | 最终的图表                               |
+| 回答结束，源码有误     | 错误信息、重试按钮和源码                 |
+
+回答结束时，请把 `streaming` 设为 `false`。在那之前错误不会显示，“Waiting for diagram…”也可能一直留在页面上。组件最多每 300 毫秒尝试一次，可以用 `mermaidIntervalMs` 修改。
+
+<span id="when-a-diagram-fails"></span>
+<span id="图表失败时"></span>
+
+## 图表画不出来时
+
+| 看到的现象                       | 怎么处理                                                                           |
+| -------------------------------- | ---------------------------------------------------------------------------------- |
+| Mermaid 指出某一行有误           | 源码不正确。修改它，或把错误信息交给模型修复                                       |
+| “Diagram engine could not load.” | 下载失败，每隔 1.5 秒重试一次，三次后仍未成功。在 Network 面板检查请求，再点击重试 |
+| 提到 `maxTextSize` 的信息        | 源码超过 Mermaid 的 50,000 字符上限。用 `mermaid.initialize` 调高 `maxTextSize`    |
+| 构建时找不到 `mermaid`           | 安装它，或者[不安装 Mermaid](#leave-mermaid-out)                                   |
+
+<span id="theme-and-look"></span>
+<span id="mermaid-theme-and-look"></span>
+<span id="mermaid-主题与画法"></span>
+
+## 主题与画法
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+const components = { pre: createMarkdownCodeBlock({ mermaidTheme: 'neo', mermaidLook: 'classic' }) };
+```
+
+**Vue**
+
+```ts
+export const AppCodeBlock = createMarkdownCodeBlock({ mermaidTheme: 'neo', mermaidLook: 'classic' });
+```
+
+**React + Mantine**
+
+```tsx
+const codeBlock = { mermaidTheme: 'neo', mermaidLook: 'classic' } as const;
+
+<MantineAIMarkdown content={content} codeBlock={codeBlock} />;
+```
+
+<!-- /framework-tabs -->
+
+`mermaidTheme` 决定颜色。写主题系列时，会跟随回答的配色：
+
+| `mermaidTheme` | 浅色          | 深色               |
+| -------------- | ------------- | ------------------ |
+| `redux-color`  | `redux-color` | `redux-dark-color` |
+| `redux`        | `redux`       | `redux-dark`       |
+| `neo`          | `neo`         | `neo-dark`         |
+| `base`         | `base`        | `dark`             |
+
+要用自己的颜色，请分别为浅色和深色指定主题和变量：
+
+```ts
+const mermaidTheme = {
+  light: { theme: 'base', themeVariables: { primaryColor: '#e8f0fe' } },
+  dark: { theme: 'base', themeVariables: { darkMode: true, primaryColor: '#1e3a5f' } },
+} as const;
+```
+
+深色一边使用 `base` 时，要设置 `darkMode: true`，否则文字颜色太深，看不清。
+
+`mermaidLook` 决定画法：`classic`、`handDrawn` 或 `neo`。
+
+两个都不设置时，各类图表保持 Mermaid 的默认外观。写在图表里的设置（frontmatter 或 `%%{init}%%`）优先于这两个选项。用 `mermaid.initialize` 设置的主题在这里不起作用，其他设置是否有效见 [Mermaid 配置](component-toolkit.md#mermaid-configuration)。
+
+<span id="use-another-engine"></span>
+<span id="choose-an-engine"></span>
+<span id="no-mermaid-dependency"></span>
+<span id="draw-with-another-engine"></span>
+<span id="choose-an-entry"></span>
+<span id="选择引擎"></span>
+<span id="不依赖-mermaid"></span>
+<span id="选择入口"></span>
+<span id="换用其他图表引擎"></span>
+
+## 换用其他引擎
+
+[Pele](https://www.npmjs.com/package/pele) 和 [Ondine](https://www.npmjs.com/package/ondine) 也能画 `mermaid` 围栏。安装所选的引擎，再从 independent 路径导入代码块，构建就不再需要 `mermaid`。
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import { createMarkdownCodeBlock, createPeleLoader } from '@ai-markdown/react/components/code/independent';
+
+const components = {
+  pre: createMarkdownCodeBlock({ mermaidEngine: createPeleLoader(() => import('pele')) }),
+};
+```
+
+**Vue**
+
+```ts
+import { createMarkdownCodeBlock, createPeleLoader } from '@ai-markdown/vue/components/code/independent';
+
+export const AppCodeBlock = createMarkdownCodeBlock({
+  mermaidEngine: createPeleLoader(() => import('pele')),
+});
+```
+
+**React + Mantine**
+
+```tsx
+import { createMantineAIMarkdown, createPeleLoader } from '@ai-markdown/react-mantine/independent';
+
+const Markdown = createMantineAIMarkdown({
+  mermaidEngine: createPeleLoader(() => import('pele')),
+});
+```
+
+在同样的 Provider 内，用 `Markdown` 代替 `MantineAIMarkdown`。
+
+<!-- /framework-tabs -->
+
+加载函数在渲染之外创建一次。各引擎的布局、颜色和支持的语法不同，请先用自己的图表试一试。
+
+Ondine 以 WebAssembly 运行，由应用决定怎样加载：
+
+```ts
+const ondine = createOndineLoader(async () => {
+  const [{ create }, { wasm }] = await Promise.all([
+    import('ondine/compiler/wasm'),
+    import('ondine/compiler/wasm/all'),
+  ]);
+  return create({ modules: { all: wasm } });
+});
+```
+
+<span id="fall-back-to-mermaid"></span>
+
+### 由 Mermaid 补足
+
+如果希望所选引擎不支持的图表类型由 Mermaid 来画，请把同一个加载函数传给默认路径：`components/code`，在 Mantine 中是 `codeBlock={{ mermaidEngine }}`，并保留 `mermaid` 依赖。只有图表类型不受支持时才会这样做，语法错误和下载失败不会。设置 `mermaidFallback: false` 可以关闭。
+
+<span id="leave-mermaid-out"></span>
+<span id="highlight-code-without-diagrams"></span>
+<span id="只要代码高亮不要图表"></span>
+
+## 不安装 Mermaid
+
+如果 `mermaid` 围栏显示成源码就可以，请选择不包含 Mermaid 的导入路径，构建时就不需要这个包：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import { MarkdownCodeBlock } from '@ai-markdown/react/components/code/plain';
+
+const components = { pre: MarkdownCodeBlock };
+```
+
+**Vue**
+
+```ts
+import { MarkdownCodeBlock } from '@ai-markdown/vue/components/code/plain';
+
+const components = { pre: MarkdownCodeBlock };
+```
+
+**React + Mantine**
+
+````tsx
+import { MantineProvider } from '@mantine/core';
+import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
+import { createMantineAIMarkdown } from '@ai-markdown/react-mantine/independent';
+import hljs from 'highlight.js/lib/core';
+import javascript from 'highlight.js/lib/languages/javascript';
+import 'highlight.js/styles/github.css';
+import '@mantine/core/styles.css';
+import '@mantine/code-highlight/styles.css';
+import '@ai-markdown/react-mantine/styles.css';
+
+hljs.registerLanguage('javascript', javascript);
+const adapter = createHighlightJsAdapter(hljs);
+const Markdown = createMantineAIMarkdown({ mermaidEngine: false });
+
+export function Answer() {
+  return (
+    <MantineProvider>
+      <CodeHighlightAdapterProvider adapter={adapter}>
+        <Markdown content={'```js\nconst answer = 42;\n```'} />
+      </CodeHighlightAdapterProvider>
+    </MantineProvider>
+  );
+}
+````
+
+这样构建时，应用的任何地方都不要从 `@ai-markdown/react-mantine` 根入口或它的 `components` 路径导入，因为两者都引用了 Mermaid。
+
+<!-- /framework-tabs -->
+
+在默认路径上设置 `mermaidEngine: false` 也能关闭图表，但仍要安装这个包。参见[全部导入路径](optional-components.md#import-without-mermaid)。
+
+<span id="load-mermaid-early"></span>
+<span id="preloading-the-on-demand-assets"></span>
+<span id="预加载按需资源"></span>
+
+## 提前加载 Mermaid
+
+首屏就有图表时，可以在应用启动时开始下载：
+
+<!-- framework-tabs -->
+
+**React**
+
+```ts
+import { preloadCodeAssets } from '@ai-markdown/react/components/code';
+
+preloadCodeAssets().catch(() => {});
+```
+
+**Vue**
+
+```ts
+import { preloadCodeAssets } from '@ai-markdown/vue/components/code';
+
+preloadCodeAssets().catch(() => {});
+```
+
+**React + Mantine**
+
+```ts
+import { preloadMantineCodeAssets } from '@ai-markdown/react-mantine';
+
+void preloadMantineCodeAssets();
+```
+
+<!-- /framework-tabs -->
+
+使用其他引擎时，请调用 independent 路径中的 `preloadDiagramEngine(loader)`。
+
+<span id="security-and-limits"></span>
+<span id="theme-and-support-boundaries"></span>
+<span id="主题与支持范围"></span>
+
+## 安全与限制
+
+- 图表使用 Mermaid 的 `strict` 安全级别，也可以设为 `sandbox`。图表中的点击回调不会执行。
+- 图表只在浏览器中绘制。
+- 修改按钮文字和提示，见[界面文字](interface-text.md)。
+- 要为图表编写自己的控件，见[自定义图表界面](component-toolkit.md#custom-ui-and-lifecycle)。

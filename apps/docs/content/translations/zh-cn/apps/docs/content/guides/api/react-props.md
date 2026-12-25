@@ -159,7 +159,7 @@ chunk 在协调文档中的位置。默认按页面上的顺序排列，重新�
 
 类型：`AIMarkdownAccessibilityLabels`。默认值：英文文案。
 
-屏幕阅读器为脚注区、引用、返回链接和没有文字的任务框朗读的名称。未设置的字段保留英文。同一文档的所有 chunk 应使用相同文案。详见[可访问名称](../documents-and-references.md#accessible-names)。
+屏幕阅读器为脚注区、引用、返回链接和没有文字的任务框朗读的名称。未设置的字段保留英文。同一文档的所有 chunk 应使用相同文案。详见[可访问名称](../interface-text.md#accessible-names)。
 
 <span id="rendering-strategy"></span>
 

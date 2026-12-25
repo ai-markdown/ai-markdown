@@ -14,17 +14,17 @@
 
 下表是这个包全部的公开 JavaScript 入口。不在表中的更深路径属于内部文件。
 
-| 导入路径                                         | 主要导出                                                                             | 用途                                                                           | Mermaid                |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | ---------------------- |
-| `@ai-markdown/react`                             | `AIMarkdown`、`AIMarkdownSmoothStream`、`AIMarkdownDocuments`、Hooks、Provider、类型 | [显示一条回答](#quick-start)                                                   | 不导入                 |
-| `@ai-markdown/react/plugins`                     | `highlight`、`definitionList`、`smartypants`、`pangu`、`removeComments`              | [选择可选语法](#engine-plugins)                                                | 不导入                 |
-| `@ai-markdown/react/components`                  | `MarkdownCodeBlock`、`MarkdownImage`、`MarkdownTable` 及其工厂函数                   | 一次注册三种组件                                                               | 打包工具可能会解析它   |
-| `@ai-markdown/react/components/code`             | `MarkdownCodeBlock`、`createMarkdownCodeBlock`、`loadMermaid`                        | [显示代码和 Mermaid 图表](../guides/rich-components.md#react)                  | 默认引擎，按需加载     |
-| `@ai-markdown/react/components/code/plain`       | `MarkdownCodeBlock`、`createMarkdownCodeBlock`、`useCodeBlock`、`useCodeHighlight`   | [显示代码，不带图表引擎](../guides/rich-components.md#imports-without-mermaid) | 不导入                 |
-| `@ai-markdown/react/components/code/independent` | `createMarkdownCodeBlock`、`createPeleLoader`、`createOndineLoader`                  | [自行选择图表引擎](../guides/rich-components.md#no-mermaid-dependency)         | 仅当你的加载器导入它时 |
-| `@ai-markdown/react/components/image`            | `MarkdownImage`、`createMarkdownImage`                                               | [预览图片](../guides/rich-components.md#image-preview)                         | 不导入                 |
-| `@ai-markdown/react/components/table`            | `MarkdownTable`、`createMarkdownTable`                                               | [复制表格或下载 CSV](../guides/rich-components.md#table-export)                | 不导入                 |
-| `@ai-markdown/react/components/diagram`          | `useDiagram`、`DiagramViewport`                                                      | [编写自己的图表视图](../guides/rich-components.md#custom-ui-and-lifecycle)     | 不导入，由你传入加载器 |
+| 导入路径                                         | 主要导出                                                                             | 用途                                                                                | Mermaid                |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ---------------------- |
+| `@ai-markdown/react`                             | `AIMarkdown`、`AIMarkdownSmoothStream`、`AIMarkdownDocuments`、Hooks、Provider、类型 | [显示一条回答](#quick-start)                                                        | 不导入                 |
+| `@ai-markdown/react/plugins`                     | `highlight`、`definitionList`、`smartypants`、`pangu`、`removeComments`              | [选择可选语法](#engine-plugins)                                                     | 不导入                 |
+| `@ai-markdown/react/components`                  | `MarkdownCodeBlock`、`MarkdownImage`、`MarkdownTable` 及其工厂函数                   | 一次注册三种组件                                                                    | 打包工具可能会解析它   |
+| `@ai-markdown/react/components/code`             | `MarkdownCodeBlock`、`createMarkdownCodeBlock`、`loadMermaid`                        | [显示代码和 Mermaid 图表](../guides/optional-components.md#register-all-components) | 默认引擎，按需加载     |
+| `@ai-markdown/react/components/code/plain`       | `MarkdownCodeBlock`、`createMarkdownCodeBlock`、`useCodeBlock`、`useCodeHighlight`   | [显示代码，不带图表引擎](../guides/optional-components.md#import-without-mermaid)   | 不导入                 |
+| `@ai-markdown/react/components/code/independent` | `createMarkdownCodeBlock`、`createPeleLoader`、`createOndineLoader`                  | [自行选择图表引擎](../guides/diagrams.md#use-another-engine)                        | 仅当你的加载器导入它时 |
+| `@ai-markdown/react/components/image`            | `MarkdownImage`、`createMarkdownImage`                                               | [预览图片](../guides/images.md)                                                     | 不导入                 |
+| `@ai-markdown/react/components/table`            | `MarkdownTable`、`createMarkdownTable`                                               | [复制表格或下载 CSV](../guides/tables.md)                                           | 不导入                 |
+| `@ai-markdown/react/components/diagram`          | `useDiagram`、`DiagramViewport`                                                      | [编写自己的图表视图](../guides/component-toolkit.md#custom-ui-and-lifecycle)        | 不导入，由你传入加载器 |
 
 CSS 需要另外从 [`@ai-markdown/styles`](../../../../packages/styles/README.md) 导入，JavaScript 入口不会自动引入样式。
 
@@ -45,8 +45,8 @@ CSS 需要另外从 [`@ai-markdown/styles`](../../../../packages/styles/README.m
 | `defaultUrlTransform`、`extendSanitizeSchema`               | 根入口                         | [URL 协议与清洗](#custom-url-schemes-and-sanitization)                                                                                      |
 | `defaultEnginePlugins`、`pangu` 等插件                      | `/plugins`                     | [引擎插件](#engine-plugins)                                                                                                                 |
 | `MarkdownTable`                                             | `/components/table`            | [富组件](#rich-components)                                                                                                                  |
-| `MarkdownImage`                                             | `/components/image`            | [图片预览](../guides/rich-components.md#image-preview)                                                                                      |
-| `MarkdownCodeBlock`                                         | `/components/code` 或 `/plain` | [代码块与图表](../guides/rich-components.md#react)                                                                                          |
+| `MarkdownImage`                                             | `/components/image`            | [图片预览](../guides/images.md)                                                                                                             |
+| `MarkdownCodeBlock`                                         | `/components/code` 或 `/plain` | [代码块与图表](../guides/optional-components.md#register-all-components)                                                                    |
 
 包括类型在内的完整名单见[导出的 API](#exported-api)。
 
@@ -157,7 +157,7 @@ function StreamingChat({ content, isStreaming }: { content: string; isStreaming:
 | `<AIMarkdownStreamingCursor>` | [`indicator`](#aimarkdownstreamingcursor)                                                           |
 | `<AIMarkdownDocuments>`       | [`preserveOrphanReferences`、`smoothTurnTaking`、`children`](#aimarkdowndocuments-props)            |
 
-脚注和没有文字的任务框可以通过 [`accessibilityLabels`](../guides/documents-and-references.md#accessible-names) 本地化。
+脚注和没有文字的任务框可以通过 [`accessibilityLabels`](../guides/interface-text.md#accessible-names) 本地化。
 
 <span id="streaming-support"></span>
 
@@ -312,7 +312,7 @@ const components = { pre: CodeBlock };
 import { DiagramViewport, useDiagram } from '@ai-markdown/react/components/diagram';
 ```
 
-高亮、选项、文案和引擎见[代码块、图表、图片与表格](../guides/rich-components.md)。
+高亮、选项、文案和引擎见[代码块、图表、图片与表格](../guides/optional-components.md)。
 
 <span id="engine-plugins"></span>
 

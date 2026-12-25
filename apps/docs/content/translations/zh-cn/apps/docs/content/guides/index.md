@@ -21,8 +21,8 @@
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
 | 显示一条完整回答               | [React](quick-start.md?framework=react) · [Vue](quick-start.md?framework=vue) · [Mantine](quick-start.md?framework=mantine) |
 | 确认某种 Markdown 语法能否使用 | [Markdown 语法支持](markdown-features.md)                                                                                   |
-| 让读者复制表格或下载 CSV       | [表格导出](rich-components.md#table-export)                                                                                 |
-| 高亮代码、预览图片或显示图表   | [React 与 Vue 组件](rich-components.md) · [Mantine 代码块](mantine-code-blocks.md)                                          |
+| 让读者复制表格或下载 CSV       | [表格导出](tables.md)                                                                                                       |
+| 高亮代码、预览图片或显示图表   | [React 与 Vue 组件](optional-components.md) · [Mantine 代码块](code-blocks.md?framework=mantine)                            |
 | 调整中日韩文字与西文混排       | [中日韩排版](cjk-typography.md)                                                                                             |
 | 在解析前清理或转换原文         | [内容预处理](content-preprocessors.md)                                                                                      |
 
@@ -62,7 +62,7 @@
 | 使用自己的排版外壳         | [自定义排版](custom-typography.md)                                                                          |
 | 选择需要导入的样式表       | [Styles](../../../../packages/styles/README.md)                                                             |
 | 把消息的数据传给自定义组件 | [React 元数据](metadata-context.md) · [Vue 组件与插槽](../reference/vue.md#custom-vue-components-and-slots) |
-| 翻译读屏软件读出的名称     | [无障碍名称](documents-and-references.md#accessible-names)                                                  |
+| 翻译读屏软件读出的名称     | [无障碍名称](interface-text.md#accessible-names)                                                            |
 
 <span id="integrations-and-performance"></span>
 <span id="集成与性能"></span>
@@ -85,20 +85,20 @@
 
 ## 显示不对
 
-| 看到的现象                       | 检查                                                                                                                                                                    |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 页面没有排版，或公式显示错乱     | [缺少样式表](troubleshooting.md#markdown-or-math-has-no-styling)                                                                                                        |
-| 有表格，但没有下载按钮           | [注册表格组件](rich-components.md#table-export)                                                                                                                         |
-| 同样的文字出现两次               | [把快照当成了增量](streaming-input.md#tell-deltas-from-snapshots)                                                                                                       |
-| 停止或响应结束后，文字还在出现   | [平滑显示还没追上](troubleshooting.md#text-is-still-appearing-after-the-response-finished)                                                                              |
-| Vue 平滑消息不再更新             | [传入实时 getter](troubleshooting.md#a-vue-smooth-wrapper-stops-reacting)                                                                                               |
-| 光标没有出现                     | [光标何时隐藏](troubleshooting.md#the-streaming-cursor-is-hidden)                                                                                                       |
-| 缺少脚注，或引用仍显示为文本     | [跨段引用](troubleshooting.md#a-reference-stays-literal-or-a-footnote-is-missing)                                                                                       |
-| 链接或图片地址消失               | [URL 过滤](troubleshooting.md#a-link-or-image-url-disappears)                                                                                                           |
-| 服务端 HTML 与客户端首次渲染不同 | [水合](troubleshooting.md#server-html-and-hydration-differ)                                                                                                             |
-| 长回答越来越慢                   | [找出变慢的阶段](troubleshooting.md#long-streamed-documents-slow-down)                                                                                                  |
-| 升级后 Vue 插件导入失败          | [新的插件导入路径](framework-transition.md#vue-adapter-migration)                                                                                                       |
-| 构建时找不到 `mermaid`           | [React 与 Vue 不安装 Mermaid 的导入方式](rich-components.md#imports-without-mermaid) · [Mantine 不带图表的配置](mantine-code-blocks.md#highlight-code-without-diagrams) |
+| 看到的现象                       | 检查                                                                                                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 页面没有排版，或公式显示错乱     | [缺少样式表](troubleshooting.md#markdown-or-math-has-no-styling)                                                                                                    |
+| 有表格，但没有下载按钮           | [注册表格组件](tables.md)                                                                                                                                           |
+| 同样的文字出现两次               | [把快照当成了增量](streaming-input.md#tell-deltas-from-snapshots)                                                                                                   |
+| 停止或响应结束后，文字还在出现   | [平滑显示还没追上](troubleshooting.md#text-is-still-appearing-after-the-response-finished)                                                                          |
+| Vue 平滑消息不再更新             | [传入实时 getter](troubleshooting.md#a-vue-smooth-wrapper-stops-reacting)                                                                                           |
+| 光标没有出现                     | [光标何时隐藏](troubleshooting.md#the-streaming-cursor-is-hidden)                                                                                                   |
+| 缺少脚注，或引用仍显示为文本     | [跨段引用](troubleshooting.md#a-reference-stays-literal-or-a-footnote-is-missing)                                                                                   |
+| 链接或图片地址消失               | [URL 过滤](troubleshooting.md#a-link-or-image-url-disappears)                                                                                                       |
+| 服务端 HTML 与客户端首次渲染不同 | [水合](troubleshooting.md#server-html-and-hydration-differ)                                                                                                         |
+| 长回答越来越慢                   | [找出变慢的阶段](troubleshooting.md#long-streamed-documents-slow-down)                                                                                              |
+| 升级后 Vue 插件导入失败          | [新的插件导入路径](framework-transition.md#vue-adapter-migration)                                                                                                   |
+| 构建时找不到 `mermaid`           | [React 与 Vue 不安装 Mermaid 的导入方式](optional-components.md#import-without-mermaid) · [Mantine 不带图表的配置](diagrams.md?framework=mantine#leave-mermaid-out) |
 
 其他情况见[常见问题排查](troubleshooting.md)。
 

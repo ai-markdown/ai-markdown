@@ -45,11 +45,11 @@ const median = (a + b) / 2;
 ```
 ````
 
-| Part           | Default output                                                            | How to change it                                                                                                   |
-| -------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `==median==`   | `<mark>median</mark>`                                                     | The `highlight` engine plugin                                                                                      |
-| The `js` fence | Plain code text with the class `language-js`, no token colors             | Register a [code block component](rich-components.md) with a highlighter, or use [Mantine](mantine-code-blocks.md) |
-| The formula    | Typeset by KaTeX; while `streaming`, it can appear before the closing `$` | The `math` option; see [Math and incomplete input](#math-and-incomplete-input)                                     |
+| Part           | Default output                                                            | How to change it                                                                                                                 |
+| -------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `==median==`   | `<mark>median</mark>`                                                     | The `highlight` engine plugin                                                                                                    |
+| The `js` fence | Plain code text with the class `language-js`, no token colors             | Register a [code block component](optional-components.md) with a highlighter, or use [Mantine](code-blocks.md?framework=mantine) |
+| The formula    | Typeset by KaTeX; while `streaming`, it can appear before the closing `$` | The `math` option; see [Math and incomplete input](#math-and-incomplete-input)                                                   |
 
 Removing `highlight` leaves code colors unchanged, and adding a code highlighter leaves `==` unchanged. A `mermaid` fence also stays code text until you add a component that draws diagrams.
 
@@ -57,7 +57,7 @@ Removing `highlight` leaves code colors unchanged, and adding a code highlighter
 
 The React and Vue adapters render code text. Fences do not execute JavaScript, compile Vue templates or evaluate MDX. Custom renderers are application code and define their own behavior.
 
-Mantine adds code highlighting, JSON display formatting, copy controls and Mermaid diagrams to React. Complete its provider/CSS setup and read [Code blocks and diagrams](mantine-code-blocks.md). Without Mantine, the optional [rich components](rich-components.md) for React and Vue add a code block with copy controls, optional highlighting and Mermaid diagrams. Mantine is React-only.
+Mantine adds code highlighting, JSON display formatting, copy controls and Mermaid diagrams to React. Complete its provider/CSS setup and read [Code blocks and diagrams](code-blocks.md?framework=mantine). Without Mantine, the optional [rich components](optional-components.md) for React and Vue add a code block with copy controls, optional highlighting and Mermaid diagrams. Mantine is React-only.
 
 ## Math and incomplete input
 

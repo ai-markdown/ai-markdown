@@ -507,7 +507,7 @@ Several sections can be active at once, and each then shows a cursor. To reveal 
 | Reveal text at a steady pace  | [Smooth output](smooth-streaming.md)                      |
 | Change the cursor             | [Streaming cursor](streaming-cursor.md#custom-indicators) |
 | Highlight code and copy it    | [Code blocks](code-blocks.md)                             |
-| Download a table as CSV       | [Tables](rich-components.md#table-export)                 |
+| Download a table as CSV       | [Tables](tables.md)                                       |
 | Render the page on the server | [React SSR](react-ssr.md) · [Vue SSR](vue-ssr.md)         |
 
 The request code stays the same in all of these.
