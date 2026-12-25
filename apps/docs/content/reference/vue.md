@@ -519,17 +519,9 @@ Vue supports `<KeepAlive>` and `<Suspense>`. See what happens to footnotes, turn
 
 This implementation does not claim React/Mantine UI parity: Mantine remains React-only. Base Markdown rendering in Vue leaves code fences as code text; the optional `@ai-markdown/vue/components` entries add the code block with Mermaid, the image preview and the table. Nuxt-specific packaging requires separate verification. Parsing correctness continues to use the repository's shared oracle and release soak gates.
 
-## Interactive examples
-
-Run `pnpm storybook:vue` from the repository root. The development launcher resolves package source and styles directly for live updates on port 6008; `pnpm storybook` also starts React and the combined entry on port 6006.
-
-The chapter names and order follow the React catalog. Start with **Streaming/Streaming Basics**, then **Incremental Parsing**, **Smooth Streaming**, **Streaming Cursor**, **Turn Taking** and **Error Recovery** for the corresponding lifecycle contracts. **Documents/Cross-Chunk Coordination** covers late definitions and repeated footnotes; **Definition Lifecycle** covers updates and isolation. **Basics/Engine Plugins** demonstrates reactive plugin selection. **Customization/Custom Components** and **Metadata** cover mapping, scoped slots and context; **URL Sanitization**, **Content Preprocessors** and **Orphan References** cover output policies. Each chapter includes usage notes and browser assertions; relevant examples expose editable Controls.
+<span id="interactive-examples"></span>
 
 The typography shell and rich components read the same instance theme. Each rich root sets `data-aimd-variant`, `data-aimd-color-scheme` and inline `--aimd-font-size-root`, including under custom typography.
-
-Explore **Customization/Theming** for examples of both wrappers and the shared tokens.
-
-General examples read corpus excerpts. Cross-chunk and plugin syntax fixtures remain purpose-built to isolate their contracts. See the [catalog guide](https://ai-markdown.github.io/docs/guides/storybook/) for comparable React examples and run `pnpm test:storybook:vue` to verify the Vue stories in Chromium.
 
 ## Browser stress verification
 

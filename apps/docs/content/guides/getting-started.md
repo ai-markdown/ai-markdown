@@ -169,9 +169,4 @@ Browser requirements and hydration limits are in the [React](../reference/react.
 
 ## Run the examples in this repository
 
-```bash
-pnpm install --frozen-lockfile
-pnpm storybook
-```
-
-The hub runs on port 6006, React on 6007 and Vue on 6008. `pnpm storybook:react` and `pnpm storybook:vue` start one catalog. You do not need to build the packages first. See [Interactive examples](storybook.md) and [Development commands](development-commands.md) for builds and checks.
+To work on this repository, see [Development commands](development-commands.md).

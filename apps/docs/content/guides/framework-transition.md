@@ -226,6 +226,6 @@ React `<Activity>` and Vue `<KeepAlive>` support coordinated chunks. A hidden or
 
 ### Documentation site
 
-Use the [documentation site](https://ai-markdown.github.io/docs/) for current integration guides and API references, package READMEs for minimal setup, and [Storybook](storybook.md) for interactive examples.
+Use the [documentation site](https://ai-markdown.github.io/docs/) for current integration guides and API references, and package READMEs for minimal setup.
 
 Package READMEs continue to include complete installation, minimal examples, environment requirements and important limitations. Legacy 1.x-to-2.x guidance remains historical material; new users should start with the current framework README and this migration guide.

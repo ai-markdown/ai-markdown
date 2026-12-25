@@ -65,7 +65,7 @@ By default, React and Vue show fenced code as plain code text. Highlighting, dia
 
 ## Decide whether it fits
 
-- [Open the interactive examples](examples:) and replace the sample with your own Markdown. [Interactive examples](examples.md) suggests what to try.
+- [Open the interactive examples](examples:) and replace the sample with your own Markdown.
 - [Compare packages and version requirements](guides/getting-started.md) before you install.
 - [Read what has been tested and measured](guides/verification.md), including the conditions and limits of each result.
 

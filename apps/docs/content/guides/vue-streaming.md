@@ -207,4 +207,4 @@ For a custom look, bind your indicator with the shell’s `indicator` prop and p
 
 A queued chunk renders empty and keeps its place in the document until its turn. Set `smoothWaiting` to reserve its turn before input arrives, then clear it when input begins or an empty result completes.
 
-Explore [Vue examples](storybook:vue/) and the [complete Vue reference](../reference/vue.md#smooth-streaming-and-turn-taking) for the component and composable contracts.
+See the [complete Vue reference](../reference/vue.md#smooth-streaming-and-turn-taking) for the component and composable contracts.

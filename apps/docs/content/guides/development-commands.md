@@ -88,7 +88,7 @@ None of these needs a package build. See [documentation site](documentation-site
 | `pnpm test:storybook:site`                              | Verify an existing static export under a nested deployment path, including navigation, Controls and isolated iframes.                                                                                |
 | `pnpm test:storybook:visual`                            | Compare reviewed screenshots in a pinned Linux Playwright container (requires Docker and a static Storybook build).                                                                                  |
 
-For a public documentation export, use `STORYBOOK_DOCS_EXPORT=1 pnpm build:storybook`. See [Storybook](storybook.md) for catalog structure and deployment details.
+For a public documentation export, use `STORYBOOK_DOCS_EXPORT=1 pnpm build:storybook`.
 
 ## Full local preflight
 

@@ -109,6 +109,15 @@ test('each package reference lists its public import paths in both languages', (
   assert.deepEqual(missing, []);
 });
 
+test('documentation does not depend on Storybook stories', () => {
+  // Docs and Storybook change independently. The site header links to /examples/.
+  for (const { source } of pages()) {
+    if (source.endsWith('release-highlights.md')) continue;
+    const markdown = readFileSync(resolve(root, source), 'utf8');
+    assert.doesNotMatch(markdown, /\]\((?:storybook:|[^)\s]*(?:\/storybook\/|\?path=\/(?:story|docs)\/))/, source);
+  }
+});
+
 test('canonical sources and aliases have unambiguous routes', () => {
   const routes = new Set();
   const sources = new Set();

@@ -45,7 +45,7 @@ test('framework tutorials advance within their reading path in both deployments 
         ['guides/mantine-code-blocks', 'react/mantine'],
         ['guides/custom-typography', 'guides/design-tokens'],
         ['styles', 'guides/custom-typography'],
-        ['examples', 'guides/verification'],
+        ['guides/markdown-features', 'guides/code-blocks'],
         ['guides/streaming-input', 'guides/reading-sse'],
       ]) {
         const docs = prefix + 'docs/';

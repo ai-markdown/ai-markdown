@@ -23,7 +23,6 @@ Pick the situation closest to yours. If you haven't rendered anything yet, start
 | Highlight code, preview images or draw diagrams          | [React and Vue components](rich-components.md) · [Mantine code blocks](mantine-code-blocks.md)      |
 | Set spacing for Chinese, Japanese, Korean and mixed text | [CJK typography](cjk-typography.md)                                                                 |
 | Clean up or convert the text before it is parsed         | [Content preprocessors](content-preprocessors.md)                                                   |
-| Try a sample before writing code                         | [Interactive examples](../examples.md)                                                              |
 
 <span id="by-scenario-start-here"></span>
 <span id="streaming"></span>
@@ -145,7 +144,6 @@ The 1.x guide covers that upgrade only. Continue with the package migration to r
 | Run checks, tests and builds              | [Development commands](development-commands.md) |
 | Find the package that owns a file         | [Architecture](architecture.md)                 |
 | Edit or deploy this site                  | [Documentation site](documentation-site.md)     |
-| Add or change an interactive example      | [Storybook](storybook.md)                       |
 | Measure a code change                     | [Benchmarking](benchmarking.md)                 |
 | Test Core and sequences of state changes  | [Core testing](core-testing.md)                 |
 | Decide whether a change needs a soak test | [Soak coverage](soak-coverage.md)               |

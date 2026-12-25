@@ -100,7 +100,7 @@ pnpm exec playwright install chromium firefox webkit
 | `pnpm test:storybook:site`                              | 验证嵌套部署路径下的现有静态导出，包括导航、Controls 面板与隔离 iframe。                                                                         |
 | `pnpm test:storybook:visual`                            | 在固定的 Linux Playwright 容器中比较已审查的截图；需要 Docker 和已构建的静态 Storybook。                                                         |
 
-若需导出公开文档，使用 `STORYBOOK_DOCS_EXPORT=1 pnpm build:storybook`。目录结构与部署细节请参阅 [Storybook](storybook.md)。
+若需导出公开文档，使用 `STORYBOOK_DOCS_EXPORT=1 pnpm build:storybook`。
 
 <span id="full-local-preflight"></span>
 

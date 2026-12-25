@@ -22,7 +22,6 @@ function markdownFiles(directory) {
 export function pages() {
   const english = [
     { source: 'apps/docs/content/index.md', slug: 'docs' },
-    { source: 'apps/docs/content/examples.md', slug: 'docs/examples' },
     ...markdownFiles('apps/docs/content/guides').map((source) => ({
       source,
       slug:

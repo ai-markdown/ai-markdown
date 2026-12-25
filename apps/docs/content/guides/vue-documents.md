@@ -97,4 +97,4 @@ A section cached by `<KeepAlive>` leaves the document. The remaining footnotes a
 
 SSR and initial hydration render local content and local footnotes without publishing contributions. Cross-section definitions become available after mounted contributions commit. The [first two frames](vue-ssr.md#first-two-frames) show the difference. Render one complete document through one component when server-only output must contain resolved references.
 
-See [Vue SSR and lifecycle](vue-ssr.md) for the supported boundary and [Vue examples](storybook:vue/) for late definitions, definition replacement, document switching and isolation.
+See [Vue SSR and lifecycle](vue-ssr.md) for the supported boundary.

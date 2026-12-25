@@ -558,17 +558,9 @@ Vue 支持 `<KeepAlive>` 和 `<Suspense>`。章节被[缓存后恢复](../guides
 
 <span id="interactive-examples"></span>
 
-## 交互式示例
-
-在仓库根目录运行 `pnpm storybook:vue`。开发启动器直接解析包源码与样式，在 6008 端口提供热更新；`pnpm storybook` 会同时启动 React 并在 6006 端口提供聚合入口。
-
-章节名称与顺序与 React 目录对齐。建议依次查阅 **Streaming/Streaming Basics**、**Incremental Parsing**、**Smooth Streaming**、**Streaming Cursor**、**Turn Taking** 与 **Error Recovery** 了解对应生命周期。**Documents/Cross-Chunk Coordination** 演示了后置定义与重复脚注；**Definition Lifecycle** 展示了更新与隔离机制。**Basics/Engine Plugins** 演示了响应式插件选择。**Customization/Custom Components** 与 **Metadata** 展示了元素映射、作用域插槽与上下文；**URL Sanitization**、**Content Preprocessors** 与 **Orphan References** 展示了输出策略。每个章节均包含使用说明与浏览器断言；相关示例提供可编辑的 Controls 控件。
+<span id="交互式示例"></span>
 
 排版容器和富组件读取同一实例主题。即使使用自定义排版，各富组件的根元素也会设置 `data-aimd-variant`、`data-aimd-color-scheme` 与行内 `--aimd-font-size-root`。
-
-在 **Customization/Theming** 中可以查看两种容器和共享设计变量的示例。
-
-通用示例读取语料库节选。跨 chunk 与插件语法的测试夹具仍然是专门编写的，以便单独验证各自的契约。可对照的 React 示例请参阅[目录指南](https://ai-markdown.github.io/docs/guides/storybook/)，并运行 `pnpm test:storybook:vue` 在 Chromium 中验证 Vue 示例。
 
 <span id="browser-stress-verification"></span>
 

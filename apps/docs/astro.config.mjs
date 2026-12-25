@@ -6,14 +6,23 @@ import { env } from 'node:process';
 import { locales } from './src/i18n/config.mjs';
 import { contentIntegration } from './scripts/content.mjs';
 import { referenceTables } from './scripts/reference-tables.mjs';
+import { frameworkTabs } from './scripts/framework-tabs.mjs';
 import { sidebar } from './scripts/navigation.mjs';
 import { normalizeBase, repositoryLinks } from './scripts/links.mjs';
 
 const base = normalizeBase(env.DOCS_BASE);
+// Storybook owns its examples and its guide. These documentation addresses were public.
+const storybookGuide = 'https://github.com/ai-markdown/ai-markdown/blob/main/apps/storybook-hub/README';
 export default defineConfig({
   site: env.DOCS_SITE_URL,
   base,
   trailingSlash: 'always',
+  redirects: {
+    '/docs/examples': `${base}examples/`,
+    '/zh-cn/docs/examples': `${base}zh-cn/examples/`,
+    '/docs/guides/storybook': `${storybookGuide}.md`,
+    '/zh-cn/docs/guides/storybook': `${storybookGuide}.zh-CN.md`,
+  },
   integrations: [
     contentIntegration(),
     starlight({
@@ -31,12 +40,13 @@ export default defineConfig({
       description: 'Markdown rendering for React and Vue: installation, streaming, customization and adapter APIs.',
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/ai-markdown/ai-markdown' }],
       customCss: ['./src/styles/custom.css'],
+      routeMiddleware: './src/route-data.ts',
       sidebar,
     }),
   ],
   markdown: {
     processor: unified({
-      rehypePlugins: [rehypeRaw, referenceTables, [repositoryLinks, { base, storybook: env.DOCS_STORYBOOK_URL }]],
+      rehypePlugins: [rehypeRaw, frameworkTabs, referenceTables, [repositoryLinks, { base }]],
     }),
   },
 });

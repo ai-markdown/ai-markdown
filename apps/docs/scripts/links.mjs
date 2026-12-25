@@ -8,7 +8,7 @@ export function normalizeBase(base = '/') {
   return `${base.replace(/\/+$/, '')}/`;
 }
 
-export function rewriteUrl(url, source, entries, base = '/', storybook = '', locale = '') {
+export function rewriteUrl(url, source, entries, base = '/', locale = '') {
   const localizedBase = `${normalizeBase(base)}${locale ? `${locale}/` : ''}`;
   if (url.startsWith('english:')) return `${normalizeBase(base)}${url.slice('english:'.length)}`;
   const publicSite = 'https://ai-markdown.github.io/';
@@ -19,11 +19,6 @@ export function rewriteUrl(url, source, entries, base = '/', storybook = '', loc
   if (url === site || url.startsWith(`${site}docs/`) || url.startsWith(`${site}examples/`))
     return `${localizedBase}${url.slice(site.length)}`;
   if (url === 'examples:') return `${localizedBase}examples/`;
-  if (url.startsWith('storybook:')) {
-    if (!storybook) return `${localizedBase}docs/guides/storybook/`;
-    const suffix = url.slice('storybook:'.length);
-    return `${storybook.replace(/\/$/, '')}/${suffix}`;
-  }
   const prefix = `${repo}/blob/main/`;
   const absoluteRepo = url.startsWith(prefix);
   if (!absoluteRepo && /^(?:[a-z][a-z\d+.-]*:|\/\/|#|\/)/i.test(url)) return url;
@@ -42,7 +37,7 @@ export function rewriteUrl(url, source, entries, base = '/', storybook = '', loc
 
 // Transform rendered links, including raw HTML anchors and reference links;
 // fenced examples are text nodes and remain byte-for-byte untouched.
-export function repositoryLinks({ base = '/', storybook = '' } = {}) {
+export function repositoryLinks({ base = '/' } = {}) {
   return (tree, file) => {
     const entries = pages();
     const slug = relative(generated, file.path)
@@ -64,7 +59,6 @@ export function repositoryLinks({ base = '/', storybook = '' } = {}) {
             page.canonicalSource || page.source,
             localizedEntries,
             base,
-            storybook,
             page.locale || ''
           );
         }

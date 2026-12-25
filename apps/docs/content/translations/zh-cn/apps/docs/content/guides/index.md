@@ -25,7 +25,6 @@
 | 高亮代码、预览图片或显示图表   | [React 与 Vue 组件](rich-components.md) · [Mantine 代码块](mantine-code-blocks.md)                  |
 | 调整中日韩文字与西文混排       | [中日韩排版](cjk-typography.md)                                                                     |
 | 在解析前清理或转换原文         | [内容预处理](content-preprocessors.md)                                                              |
-| 写代码前先试一段内容           | [交互示例](../examples.md)                                                                          |
 
 <span id="by-scenario-start-here"></span>
 <span id="按任务查找指南"></span>
@@ -164,7 +163,6 @@
 | 运行检查、测试和构建       | [开发命令](development-commands.md) |
 | 查找文件属于哪个包         | [架构](architecture.md)             |
 | 编辑或部署本站             | [文档站点](documentation-site.md)   |
-| 添加或修改交互示例         | [Storybook](storybook.md)           |
 | 测量一项代码改动           | [性能测试](benchmarking.md)         |
 | 测试 Core 和连续的状态变化 | [Core 测试](core-testing.md)        |
 | 判断改动是否需要 soak 测试 | [soak 测试覆盖](soak-coverage.md)   |

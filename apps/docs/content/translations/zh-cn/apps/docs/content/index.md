@@ -77,7 +77,7 @@ React 和 Vue 默认把代码围栏显示为普通代码文本。代码高亮、
 
 ## 判断是否适合你的项目
 
-- [打开交互示例](examples:)，换成自己的 Markdown 看看效果。[交互示例说明](examples.md)列出了可以试的内容。
+- [打开交互示例](examples:)，换成自己的 Markdown 看看效果。
 - 安装前先[比较各个包和版本要求](guides/getting-started.md)。
 - [查看做过哪些验证和实测](guides/verification.md)，以及每项结果的条件和限制。
 

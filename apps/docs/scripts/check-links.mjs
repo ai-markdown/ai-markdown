@@ -110,15 +110,6 @@ for (const [locale, config] of Object.entries(locales)) {
       document.links.includes(`${base}${prefix}examples/`),
       'Examples navigation must enter the embedded workspace'
     );
-    if (pageRoute === 'examples') {
-      let embedded = false;
-      visit(document.tree, 'element', (node) => {
-        if (node.tagName === 'iframe' && node.properties.id === 'examples-catalog') {
-          embedded = Boolean(node.properties.src && node.properties.title);
-        }
-      });
-      assert(embedded, 'Examples must include an accessible Storybook iframe');
-    }
   }
 }
 for (const { slug, locale } of pages()) {

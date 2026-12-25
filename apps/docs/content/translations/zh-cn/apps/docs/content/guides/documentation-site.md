@@ -25,7 +25,7 @@ pnpm test:docs     # 先测试源文件，再检查构建后站点的链接和�
 pnpm preview:docs  # 在本地预览生产构建
 ```
 
-无需预先构建渲染器包。该站点负责渲染文档与代码片段；Storybook 仍负责交互式框架示例。`test:docs` 读取 `apps/docs/dist/`，因此每次修改后都要重新构建，检查才会覆盖新内容。搜索索引也由生产构建生成，可用 `pnpm preview:docs` 试搜。
+无需预先构建渲染器包。该站点负责渲染文档与代码片段。`test:docs` 读取 `apps/docs/dist/`，因此每次修改后都要重新构建，检查才会覆盖新内容。搜索索引也由生产构建生成，可用 `pnpm preview:docs` 试搜。
 
 <span id="one-source-per-document"></span>
 
@@ -35,7 +35,7 @@ pnpm preview:docs  # 在本地预览生产构建
 - `apps/docs/content/reference/{react,vue,react-mantine}.md` 拥有完整的适配器参考文档。它们的路由保持为 `/docs/react/`、`/docs/vue/` 和 `/docs/react/mantine/`。
 - 六个包以 `packages/<name>/README.md` 作为站内参考的源文件：styles、core、engine，以及独立发布的 KaTeX 插件、高亮插件和代码语言检测器。同一份文件也会发布到 npm。React、Vue 和 Mantine 的 README 只包含安装步骤、最小示例及文档链接。
 - `apps/docs/content/translations/zh-cn/` 存放每一页的中文源文件，路径与英文文件在仓库中的路径一致。
-- `apps/docs/content/index.md` 与 `examples.md` 是文档总览和示例目录的源文件。英文和中文首页路由共享 `apps/docs/src/components/Home.astro`；示例路由共享 `Examples.astro`。
+- `apps/docs/content/index.md` 是文档总览的源文件。英文和中文首页路由共享 `apps/docs/src/components/Home.astro`；示例路由共享 `Examples.astro`。
 - `apps/docs/scripts/content.mjs` 将这些源文件映射为路由，并生成带有规范文件编辑链接的 Starlight frontmatter。适配器参考文档将其旧的 README 路径声明为源别名，以便原有的 README 链接和锚点仍能解析到完整的站点参考文档。
 - `apps/docs/src/content/docs/` 是由脚本生成并被 Git 忽略的目录。请勿手动编辑。开发模式会监视规范源文件，并重新生成发生变动的页面，包括文件的添加与删除。
 
@@ -130,11 +130,11 @@ pnpm preview:docs  # 在本地预览生产构建
 
 在构建时通过环境变量配置静态部署：
 
-| 环境变量             | 用途                                                               | 默认值                          |
-| -------------------- | ------------------------------------------------------------------ | ------------------------------- |
-| `DOCS_SITE_URL`      | 规范 URL（canonical URL）与站点地图（sitemap）生成的绝对站点源地址 | 本地开发时未设置                |
-| `DOCS_BASE`          | URL 路径前缀，例如 `/preview/`                                     | `/`                             |
-| `DOCS_STORYBOOK_URL` | 匹配的 Storybook 组合根地址，包含 `react/` 和 `vue/` 子路径        | 示例链接打开本地 Storybook 说明 |
+| 环境变量             | 用途                                                               | 默认值                        |
+| -------------------- | ------------------------------------------------------------------ | ----------------------------- |
+| `DOCS_SITE_URL`      | 规范 URL（canonical URL）与站点地图（sitemap）生成的绝对站点源地址 | 本地开发时未设置              |
+| `DOCS_BASE`          | URL 路径前缀，例如 `/preview/`                                     | `/`                           |
+| `DOCS_STORYBOOK_URL` | `/examples/` 页面嵌入的地址                                        | 站点基本路径下的 `storybook/` |
 
 ```bash
 DOCS_SITE_URL=https://docs.example.com DOCS_BASE=/preview/ pnpm build:docs
@@ -211,4 +211,4 @@ gh run list --repo ai-markdown/ai-markdown.github.io --workflow publish.yml --li
 
 ## 相关维护指南
 
-文档站以外的检查见[开发命令](development-commands.md)，站内嵌入的示例见 [Storybook 开发](storybook.md)。API 页面需要准确写明的稳定性承诺见 [API 稳定性与约定](api-conventions.md)。
+文档站以外的检查见[开发命令](development-commands.md)。API 页面需要准确写明的稳定性承诺见 [API 稳定性与约定](api-conventions.md)。

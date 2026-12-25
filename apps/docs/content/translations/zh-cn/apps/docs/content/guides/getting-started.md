@@ -196,9 +196,4 @@ pnpm update --latest "@ai-markdown/*"
 
 ## 运行本仓库中的示例
 
-```bash
-pnpm install --frozen-lockfile
-pnpm storybook
-```
-
-导航页运行在 6006 端口，React 示例在 6007，Vue 示例在 6008。`pnpm storybook:react` 和 `pnpm storybook:vue` 可只启动 React 或 Vue 的示例，无需先构建各个包。构建与检查命令见[交互式示例](storybook.md)和[开发命令](development-commands.md)。
+参与本仓库开发请看[开发命令](development-commands.md)。

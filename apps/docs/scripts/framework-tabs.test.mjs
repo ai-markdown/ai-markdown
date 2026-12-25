@@ -14,7 +14,10 @@ test('framework tabs keep every panel and its label in the HTML', async () => {
   assert.match(html, /<div data-framework="React"><p class="framework-label"><strong>React<\/strong><\/p>/);
   assert.match(html, /<div data-framework="Vue">[\s\S]*Note[\s\S]*vue\(\)[\s\S]*<framework-tabs-ready>/);
   assert.doesNotMatch(html, /hidden|<!--/);
-  assert.ok(html.indexOf('Before') < html.indexOf('<framework-tabs>') && html.indexOf('After') > html.indexOf('</framework-tabs>'));
+  assert.ok(
+    html.indexOf('Before') < html.indexOf('<framework-tabs>') &&
+      html.indexOf('After') > html.indexOf('</framework-tabs>')
+  );
 });
 
 test('invalid framework tabs stop the build', async () => {

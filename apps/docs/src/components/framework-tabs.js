@@ -30,7 +30,9 @@
         tab.addEventListener('click', () => this.choose(i));
         tab.addEventListener('keydown', (event) => {
           const last = this.tabs.length - 1;
-          const next = { ArrowRight: i === last ? 0 : i + 1, ArrowLeft: i ? i - 1 : last, Home: 0, End: last }[event.key];
+          const next = { ArrowRight: i === last ? 0 : i + 1, ArrowLeft: i ? i - 1 : last, Home: 0, End: last }[
+            event.key
+          ];
           if (next === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
           event.preventDefault();
           this.choose(next);
