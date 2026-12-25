@@ -1,6 +1,6 @@
 # 样式
 
-先导入默认样式表，再修改其中的 CSS 变量。只有需要不同的标记结构时，才替换外壳组件。
+先导入默认样式表，再修改其中的 CSS 变量。只有需要改变 HTML 结构时，才替换排版组件。
 
 - **CSS 变量**：字体、字号、间距和颜色来自同一套[设计变量](design-tokens.md)。
 - **样式变体**：同一页面可以同时使用多种样式。
@@ -61,9 +61,9 @@ export function Answer({ text }: { text: string }) {
 <!-- /framework-tabs -->
 
 - `fontSize` 设置正文字号，标题和间距随之缩放。数字表示像素，字符串请使用 `px` 或 `rem`，不要使用 `em`。
-- `colorScheme` 默认是 `light`。React 和 Vue 不会跟随系统配色。
+- `colorScheme` 默认是 `light`。React 和 Vue 不会跟随系统配色。参见[深色模式](#dark-mode)。
 
-样式缺失时，参见 [Styles](../../../../packages/styles/README.md#missing-styles)。
+样式缺失时，参见 [`@ai-markdown/styles`](../../../../packages/styles/README.md#missing-styles)。
 
 <span id="sizes-spacing-and-colors"></span>
 
@@ -86,6 +86,21 @@ export function Answer({ text }: { text: string }) {
 ```
 
 内容中的代码块、表格和图片同样使用这些值。写在 `:root` 或父元素上不起作用，因为每个组件都会声明自己的变量。
+
+<span id="body-font"></span>
+
+## 正文字体
+
+内容沿用外层元素的字体。在自己的容器上设置 `font-family`：
+
+```css
+.answer {
+  font-family: Inter, system-ui, sans-serif;
+}
+```
+
+- 标题和代码有单独的变量：`--aimd-font-family-headings` 和 `--aimd-font-family-monospace`。
+- 使用 Mantine 时，在主题中设置 `fontFamily`。
 
 <span id="style-variants"></span>
 <span id="multiple-variants-via-attributes"></span>
@@ -144,8 +159,55 @@ defineProps<{ answer: string }>();
 }
 ```
 
-- 名称可以任意取。新名称从默认值开始，不包含你对 `default` 的修改。
-- `max-width` 这类针对外壳的规则，要加上类名 `aimd-typography-root`，因为代码块和表格也带有同样的属性。
+- 名称可以任意取。新变体使用库的初始值，不会继承你对 `default` 的修改。
+- `max-width` 这类针对根元素的规则，要加上类名 `aimd-typography-root`，因为代码块和表格也带有同样的属性。
+
+<span id="dark-mode"></span>
+
+## 深色模式
+
+`colorScheme="dark"` 只改变内容的颜色，不会为页面添加背景。请在自己的容器上设置深色背景：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+<div className="answer" data-theme={dark ? 'dark' : 'light'}>
+  <AIMarkdown content={text} colorScheme={dark ? 'dark' : 'light'} />
+</div>
+```
+
+**Vue**
+
+```vue
+<div class="answer" :data-theme="dark ? 'dark' : 'light'">
+  <AIMarkdown :content="text" :color-scheme="dark ? 'dark' : 'light'" />
+</div>
+```
+
+**React + Mantine**
+
+文字和背景都跟随 `MantineProvider` 的配色，不需要额外的 CSS。
+
+<!-- /framework-tabs -->
+
+```css
+.answer[data-theme='dark'] {
+  background: #0d1117;
+}
+```
+
+要为某个变体单独设置深色配色，请同时使用两个属性：
+
+```css
+[data-aimd-variant='report'][data-aimd-color-scheme='dark'] {
+  --aimd-color-text: #e8e3d9;
+  --aimd-color-anchor: #ffb86c;
+}
+```
+
+配色名要保留为 `dark`，代码高亮和图表只对这个名称使用深色。
 
 <span id="chat-bubbles"></span>
 <span id="wrapping-inside-a-chat-bubble"></span>
@@ -177,7 +239,7 @@ defineProps<{ answer: string }>();
 
 ## 自定义排版组件
 
-`Typography` 替换内容外层的元素。下面使用带无障碍名称的 `<article>`，并保留默认外观：
+`Typography` 替换排版组件，它输出内容外层的根元素。下面使用带无障碍名称的 `<article>`，并保留默认外观：
 
 <!-- framework-tabs -->
 
@@ -187,7 +249,7 @@ defineProps<{ answer: string }>();
 import AIMarkdown, { type AIMarkdownTypographyComponent } from '@ai-markdown/react';
 import '@ai-markdown/styles/markdown.css';
 
-const ArticleShell: AIMarkdownTypographyComponent = ({ children, ref, fontSize, variant, colorScheme, style }) => (
+const ArticleTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, variant, colorScheme, style }) => (
   <article
     ref={ref}
     className="aimd-typography-root"
@@ -201,14 +263,14 @@ const ArticleShell: AIMarkdownTypographyComponent = ({ children, ref, fontSize, 
 );
 
 export function Answer({ text }: { text: string }) {
-  return <AIMarkdown content={text} Typography={ArticleShell} />;
+  return <AIMarkdown content={text} Typography={ArticleTypography} />;
 }
 ```
 
 **Vue**
 
 ```vue
-<!-- ArticleShell.vue -->
+<!-- ArticleTypography.vue -->
 <script setup lang="ts">
 defineProps<{ fontSize: string; variant: string; colorScheme: string }>();
 </script>
@@ -231,10 +293,10 @@ defineProps<{ fontSize: string; variant: string; colorScheme: string }>();
 <script setup lang="ts">
 import AIMarkdown, { defineTheme } from '@ai-markdown/vue';
 import '@ai-markdown/styles/markdown.css';
-import ArticleShell from './ArticleShell.vue';
+import ArticleTypography from './ArticleTypography.vue';
 
 defineProps<{ text: string }>();
-const theme = defineTheme({ Typography: ArticleShell });
+const theme = defineTheme({ Typography: ArticleTypography });
 </script>
 
 <template>
@@ -248,14 +310,14 @@ const theme = defineTheme({ Typography: ArticleShell });
 import type { AIMarkdownTypographyComponent } from '@ai-markdown/react';
 import MantineAIMarkdown, { MantineAIMarkdownTypography } from '@ai-markdown/react-mantine';
 
-const ArticleShell: AIMarkdownTypographyComponent = (props) => (
+const ArticleTypography: AIMarkdownTypographyComponent = (props) => (
   <article aria-label="Assistant message">
     <MantineAIMarkdownTypography {...props} />
   </article>
 );
 
 export function Answer({ text }: { text: string }) {
-  return <MantineAIMarkdown content={text} Typography={ArticleShell} />;
+  return <MantineAIMarkdown content={text} Typography={ArticleTypography} />;
 }
 ```
 
@@ -291,13 +353,13 @@ export function Answer({ text }: { text: string }) {
 - 组件在渲染之外定义一次，否则每次更新都会重新创建内容。
 - `fontSize`、`variant` 和 `colorScheme` 不是 HTML 属性，不要展开到元素上。
 
-组件中可以使用 Hook、读取主题或提供 Context。消息数据请使用 [`metadata`](metadata-context.md)。
+组件中可以读取主题，也可以向内容提供 Context（React）或 `provide`（Vue）的值。消息数据请使用 [`metadata`](metadata-context.md)。
 
 <span id="use-with-split-rendering"></span>
 
 ### 与分段渲染配合
 
-- **React**：把 `ref` 绑定到内容外层的元素，它决定[各分段](documents-and-references.md)的顺序。组件自己也需要 ref 时，请合并两者。缺少时开发版本会给出警告。
+- **React**：把 `ref` 绑定到内容外层的元素，它决定[各分段](documents-and-references.md)的顺序。组件自己也需要 ref 时，请合并两者。缺少时开发环境会给出警告。
 - **Vue**：自动找到该元素。
 - 使用 portal 或 `<Teleport>` 时，在每个分段上设置 `documentIndex`。
 
@@ -318,7 +380,7 @@ export function Answer({ text }: { text: string }) {
 
 ## 附加样式组件
 
-`ExtraStyles` 在外壳和内容之间增加一层元素，例如用来限定 CSS 作用域：
+`ExtraStyles` 在根元素和内容之间增加一层元素，例如用来限定 CSS 作用域：
 
 <!-- framework-tabs -->
 

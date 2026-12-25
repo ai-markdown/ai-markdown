@@ -1,6 +1,6 @@
 # 流式光标
 
-`AIMarkdownStreamingCursor` 在流式输出期间，于最后一个字后面显示指示符。默认关闭。
+流式输出时，`AIMarkdownStreamingCursor` 在最后一个字后面显示光标。默认关闭。
 
 - **自动定位**：跟随最后的可见文字，包括标题、列表和表格单元格。
 - **不属于内容**：绘制在页面上层，选中和复制文字时不会带上它。
@@ -72,7 +72,7 @@ export function StreamingMessage({ content, done }: { content: string; done: boo
 
 <!-- /framework-tabs -->
 
-光标对辅助技术隐藏。像上面那样在消息容器上设置 `aria-busy`，可以告知内容仍在变化。
+读屏软件不会读出光标。请像上面那样在消息容器上设置 `aria-busy`，告知内容仍在变化。
 
 <span id="default-animation"></span>
 <span id="choose-the-default-animation-styles"></span>
@@ -249,15 +249,17 @@ const components: AIMarkdownCustomComponents = {
 
 ## 常见问题
 
+<span id="do-not-append-a-cursor-character"></span>
 <span id="append-a-cursor-character"></span>
 <span id="why-not-append-a-cursor-character"></span>
 <span id="going-back-to-content---because-its-inline-in-code-blocks"></span>
 <span id="为什么不能直接追加光标字符"></span>
 <span id="因为代码块内需要显示光标而回退到-content--"></span>
+<span id="直接追加光标字符"></span>
 
-### 直接追加光标字符
+### 不要在内容末尾追加光标字符
 
-不要传入 `content + '▍'`。这个字符会进入公式、图表和代码，而且每次更新都要重新解析整条消息。
+使用 `content + '▍'` 时，这个字符会进入公式、图表和代码，而且每次更新都要重新解析整条消息。
 
 <span id="the-cursor-restarts-on-every-update"></span>
 <span id="inline-slot-components"></span>
@@ -267,8 +269,10 @@ const components: AIMarkdownCustomComponents = {
 
 传给 `streamingCursor` 的组件是在渲染过程中创建的。请在模块顶层定义一次。
 
+<span id="the-cursor-stays-after-the-message-ended"></span>
 <span id="the-cursor-stays-after-the-response-ended"></span>
+<span id="响应结束后光标仍然显示"></span>
 
-### 响应结束后光标仍然显示
+### 消息结束后光标仍然显示
 
 `streaming` 仍为 `true`。完成、出错和停止时都要设为 `false`。使用[平滑输出](smooth-streaming.md)时，光标会保留到文字全部显示完。

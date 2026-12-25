@@ -17,7 +17,7 @@ Render accumulated Markdown in React, including streaming responses, GFM, math a
 - Node `>=22.12.0` for server/build consumers.
 - ESM and CJS with TypeScript declarations. Core and engine are exact-version dependencies; applications do not install them separately.
 - KaTeX is a required peer. Install it in your application and import its CSS when displaying math.
-- The stylesheets are in `@ai-markdown/styles`, which is not a dependency of this package; it is declared as an optional peer of the same version. Install it to import the default typography (`@ai-markdown/styles/markdown.css`) or the rich-component styles. The cursor is opt-in in both React and Vue. Pass `streamingCursor={AIMarkdownStreamingCursor}` to show it. The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation.
+- The stylesheets are in `@ai-markdown/styles`, which is not a dependency of this package; it is declared as an optional peer of the same version. Install it to import the default typography (`@ai-markdown/styles/markdown.css`) or the optional component styles. The cursor is opt-in in both React and Vue. Pass `streamingCursor={AIMarkdownStreamingCursor}` to show it. The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation.
 - `<AIMarkdownDocuments>` uses `WeakRef` and `FinalizationRegistry` (ES2021) when the runtime provides them, so a per-document scope resolved by a render that never commits can be garbage collected. On a runtime without them the wrapper keeps strong references instead: scopes are still released when their last chunk unmounts, but a scope resolved only by an abandoned render stays cached until a chunk registers into it and later releases it.
 
 ## Installation
@@ -38,17 +38,17 @@ export function Answer() {
 }
 ```
 
-Pass the complete current string as `content`, appending decoded transport text to your application state. `streaming` describes producer state; incremental parsing is enabled separately by default. In a React Server Components application, use a client boundary and import global CSS from the location permitted by your host framework.
+Pass all text received so far as `content`, and append each received piece to your application state. `streaming` describes producer state; incremental parsing is enabled separately by default. In a React Server Components application, use a client boundary and import global CSS from the location permitted by your host framework.
 
-The exported `DefaultTypography` renders its theme props and attaches the typography `ref` to its root for automatic document ordering. Built-in rich components read the theme from context. Each root exposes `data-aimd-variant`, `data-aimd-color-scheme` and inline `--aimd-font-size-root`. Match the attributes in application CSS to override the shared tokens, including under custom typography.
+The exported `DefaultTypography` renders its theme props and attaches the typography `ref` to its root for automatic document ordering. The optional components read the theme from context. Each root exposes `data-aimd-variant`, `data-aimd-color-scheme` and inline `--aimd-font-size-root`. Match the attributes in application CSS to override the shared tokens, including under custom typography.
 
 ## Documentation
 
 - [Installation and API reference](https://ai-markdown.github.io/docs/react/): props, hooks, providers, public exports and compatibility details.
-- [Streaming chat](https://ai-markdown.github.io/docs/guides/chat/?framework=react) and [smooth streaming](https://ai-markdown.github.io/docs/guides/smooth-streaming/).
-- [Documents and references](https://ai-markdown.github.io/docs/guides/documents-and-references/).
-- [Custom components](https://ai-markdown.github.io/docs/guides/custom-components/) and [CSS tokens](https://ai-markdown.github.io/docs/guides/design-tokens/).
-- [Package migration](https://ai-markdown.github.io/docs/guides/framework-transition/) from the former `@ai-react-markdown` scope.
+- [Streaming chat](https://ai-markdown.github.io/docs/guides/chat/?framework=react) and [smooth output](https://ai-markdown.github.io/docs/guides/smooth-streaming/).
+- [Split rendering](https://ai-markdown.github.io/docs/guides/documents-and-references/).
+- [Custom components](https://ai-markdown.github.io/docs/guides/custom-components/) and [Design tokens](https://ai-markdown.github.io/docs/guides/design-tokens/).
+- [Migration](https://ai-markdown.github.io/docs/guides/framework-transition/) from the former `@ai-react-markdown` scope.
 
 The independent site owns the detailed API and guides. This README provides the package's minimal installation and usage path.
 

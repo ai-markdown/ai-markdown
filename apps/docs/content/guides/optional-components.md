@@ -19,7 +19,7 @@ Tables, images and code blocks render as plain HTML by default. Register optiona
 | [Diagrams with another engine](diagrams.md#use-another-engine) | `pre`     | `components/code/independent` | The engine                |
 | [All of them](#register-all-components)                        | All three | `components`                  | `mermaid`                 |
 
-Add the package name in front, such as `@ai-markdown/react/components/table` or `@ai-markdown/vue/components/table`. Mantine projects use the table and image from `@ai-markdown/react`.
+Add the package name in front, such as `@ai-markdown/react/components/table` or `@ai-markdown/vue/components/table`. Mantine projects import the table and image from `@ai-markdown/react`, and need `@ai-markdown/styles` for their stylesheets.
 
 <span id="react"></span>
 <span id="vue"></span>
@@ -29,6 +29,10 @@ Add the package name in front, such as `@ai-markdown/react/components/table` or 
 <!-- framework-tabs -->
 
 **React**
+
+```bash
+pnpm add @ai-markdown/styles mermaid@^12.4.1
+```
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
@@ -43,9 +47,11 @@ export function Answer({ content, streaming }: { content: string; streaming: boo
 }
 ```
 
-Install `mermaid@^12.4.1` for this import path.
-
 **Vue**
+
+```bash
+pnpm add @ai-markdown/styles mermaid@^12.4.1
+```
 
 ```vue
 <script setup lang="ts">
@@ -63,9 +69,11 @@ const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: Markdown
 </template>
 ```
 
-Install `mermaid@^12.4.1` for this import path.
-
 **React + Mantine**
+
+```bash
+pnpm add @ai-markdown/styles
+```
 
 ```tsx
 import MantineAIMarkdown from '@ai-markdown/react-mantine';

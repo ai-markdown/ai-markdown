@@ -4,7 +4,7 @@
 
 - **按标签名替换**：每个键是一个 HTML 标签名，其他元素保持默认。
 - **接收完成的元素**：组件收到属性和渲染后的内容，而不是 Markdown。
-- **支持 Hook 与状态**：组件可以读取[元数据](metadata-context.md)和流式状态。
+- **状态与数据**：组件可以保存状态，也可以读取[元数据](metadata-context.md)和流式状态。
 
 修改字体、间距和颜色见[样式](custom-typography.md)。带按钮的代码块、表格和图片有现成的[可选组件](optional-components.md)。
 
@@ -95,7 +95,68 @@ const content = '[**Read** more](https://example.com) or [go back](/chats).';
 
 - **传递全部属性**：页内链接需要 `id`，脚注需要 `id`、`href`、`aria-label` 和 `data-footnote-*`。`class` 或 `className` 要合并。
 - **原样渲染内容**：其中可能包含强调、代码、链接或公式。
-- **不要把 `node` 写入 DOM**：它是语法树中的元素。在 React 中需要从 props 中取出。在 Vue 中，只有声明为 props 时才会收到 `node`、`streaming` 和 `metadata`。
+- **不要把 `node` 写入 DOM，也不要修改它**：它是语法树中的元素，由已完成的块共用。在 React 中需要从 props 中取出。在 Vue 中，只有声明为 props 时才会收到 `node`、`streaming` 和 `metadata`。没有 `props` 列表的函数式组件会把三者都作为属性收到。
+
+<span id="keep-component-references-stable"></span>
+<span id="reference-stability-matters"></span>
+<span id="reuse-styles-and-shared-configuration"></span>
+<span id="call-hooks-before-conditional-returns"></span>
+<span id="heavy-work-in-render--measure-first"></span>
+<span id="引用稳定性reference-stability的重要性"></span>
+<span id="必须在条件分支返回之前调用-react-hook"></span>
+<span id="渲染过程中的高开销计算--先度量"></span>
+<span id="复用样式与共享配置"></span>
+
+### 保持组件引用稳定
+
+每个组件只创建一次。每次更新都创建新组件会丢失状态：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+// ⚠️ A new component on every render: its state is lost and blocks render again.
+function Parent({ content }: { content: string }) {
+  const Link = () => <a href="/">Home</a>;
+  return <AIMarkdown content={content} customComponents={{ a: Link }} />;
+}
+
+// ✅ Defined once, outside the component.
+const components = { a: AnswerLink };
+```
+
+组件内有耗时计算时，使用 `useMemo`。
+
+**Vue**
+
+导入的组件可以像上面那样在 `<script setup>` 中组成映射表。用 `createMarkdown*()` 创建的组件要放在单独的模块里：
+
+```ts
+// code-block.ts
+import { createMarkdownCodeBlock } from '@ai-markdown/vue/components/code/plain';
+
+export const AppCodeBlock = createMarkdownCodeBlock();
+```
+
+组件内有耗时计算时，使用 `computed`。
+
+<!-- /framework-tabs -->
+
+- 组件相同的新映射表可以识别，但每次更新都要比较。
+- 共用映射表见[共享配置](configuration.md#shared-configuration)。
+
+<span id="output-is-not-checked-again"></span>
+<span id="keep-output-policy-explicit"></span>
+<span id="footguns"></span>
+<span id="dont-mutate-nodeproperties-from-a-custom-component"></span>
+<span id="避坑指南"></span>
+<span id="切勿在自定义组件中直接修改-nodeproperties"></span>
+<span id="保持明确的输出策略"></span>
+
+### 输出不会再次检查
+
+URL 和 HTML 检查在组件之前执行。自行添加的 URL 需要验证，也不要把未转义的源文本传给 `dangerouslySetInnerHTML`（React）或 `v-html`（Vue）。参见[链接与 HTML 安全](url-sanitization.md#urls-in-custom-components)。
 
 <span id="replaceable-elements"></span>
 <span id="choose-the-element"></span>
@@ -103,16 +164,16 @@ const content = '[**Read** more](https://example.com) or [go back](/chats).';
 
 ## 可替换的元素
 
-| 元素                  | 键                                                     | 说明                                                                 |
-| --------------------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
-| 链接                  | `a`                                                    | 包括脚注标记和返回链接                                               |
-| 标题                  | `h1`–`h6`                                              | 保留 `id`，供页内链接使用                                            |
-| 围栏代码块            | `pre`                                                  | 内部是 `code` 元素，参见[自定义代码块](#custom-code-block)           |
-| 行内代码              | `code`                                                 | 对默认 `pre` 内部同样生效                                            |
-| 图片                  | `img`                                                  | 流式输出时可能没有 `src`，参见[图片](incomplete-markdown.md#images)  |
-| 任务复选框            | `input`                                                | 默认带有 `disabled`                                                  |
-| `==标记==` 与定义列表 | `mark`、`dl`、`dt`、`dd`                               | 需要开启对应的[插件](markdown-features.md#selectable-engine-plugins) |
-| 其他                  | `p`、`blockquote`、`del`、`ul`、`ol`、`li`、`table` 等 | 公式也会使用 `span`                                                  |
+| 元素                      | 键                                                     | 说明                                                                 |
+| ------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
+| 链接                      | `a`                                                    | 包括脚注标记和返回链接                                               |
+| 标题                      | `h1`–`h6`                                              | 保留 `id`，供页内链接使用                                            |
+| 代码围栏                  | `pre`                                                  | 内部是 `code` 元素，参见[自定义代码块](#custom-code-block)           |
+| 行内代码                  | `code`                                                 | 对默认 `pre` 内部同样生效                                            |
+| 图片                      | `img`                                                  | 流式输出时可能没有 `src`，参见[图片](incomplete-markdown.md#images)  |
+| 任务复选框                | `input`                                                | 默认带有 `disabled`                                                  |
+| `==文本高亮==` 与定义列表 | `mark`、`dl`、`dt`、`dd`                               | 需要开启对应的[插件](markdown-features.md#selectable-engine-plugins) |
+| 其他                      | `p`、`blockquote`、`del`、`ul`、`ol`、`li`、`table` 等 | 公式也会使用 `span`                                                  |
 
 值为 `undefined` 的条目保持默认。在 Vue 中，条目也可以是另一个标签名，或用 `Fragment` 只保留内容。
 
@@ -143,7 +204,8 @@ Children.props = ['nodes'];
 </template>
 ```
 
-`children` 是渲染后的节点数组，由小组件 `Children` 输出。
+- `children` 是渲染后的节点数组。模板中的 `{{ children }}` 只会输出文字，因此用小组件 `Children` 渲染这些节点。
+- `metadata`、`node` 和 `streaming` 也是插槽 props，参见[在插槽中读取元数据](metadata-context.md#vue-slots)。
 
 <span id="components-and-slots-compared"></span>
 <span id="choose-between-a-component-and-a-slot"></span>
@@ -166,7 +228,7 @@ Children.props = ['nodes'];
 
 ## 传递数据
 
-应用数据通过 `metadata` 传入。渲染器内的任何组件都可以读取它，以及流式状态：
+应用数据通过 `metadata` 传入。内容中的任何组件都可以读取它和流式状态：
 
 <!-- framework-tabs -->
 
@@ -213,6 +275,22 @@ const state = useAIMarkdownState();
 
 ## 示例
 
+<span id="external-link-icon"></span>
+
+### 外部链接图标
+
+使用[替换元素](#replace-an-element)中的 `a` 组件，再用 CSS 添加图标：
+
+```css
+.aimd-typography-root a[target='_blank']::after {
+  content: ' ↗';
+  content: ' ↗' / ' (opens in a new tab)';
+}
+```
+
+- 站内链接和脚注没有 `target`，不会显示图标。
+- `/` 后面的文字供屏幕阅读器使用。不支持这种写法的浏览器使用第一行。
+
 <span id="lazy-loaded-images"></span>
 <span id="lazy-load-images"></span>
 
@@ -242,7 +320,7 @@ withDefaults(defineProps<{ alt?: string }>(), { alt: '' });
 
 <!-- /framework-tabs -->
 
-它同时会替换[未完成图片](incomplete-markdown.md#images)内置的“Generating…”标签。
+它还会替换[未完成图片](incomplete-markdown.md#images)内置的“Generating…”标签。
 
 <span id="scrollable-tables"></span>
 <span id="wrap-tables-for-horizontal-scroll-on-mobile"></span>
@@ -349,7 +427,7 @@ watch(
 
 ### 自定义代码块
 
-只有需要不同的标记结构时才自行编写。现成的[代码块](code-blocks.md)已包含高亮和复制。下面的函数读取元素中的文字：
+只有需要改变 HTML 结构时才自行编写。现成的[代码块](code-blocks.md)已包含代码高亮和复制。下面的函数读取元素中的文字：
 
 ```ts
 // text-of.ts
@@ -442,7 +520,7 @@ async function copy() {
 
 ### 标题锚点
 
-标题默认没有 `id`。下面的组件根据文字生成：
+标题默认没有 `id`。下面的组件根据文字生成，适用于所有级别：
 
 <!-- framework-tabs -->
 
@@ -452,26 +530,34 @@ async function copy() {
 import { useAIMarkdownDocument, type AIMarkdownCustomComponents } from '@ai-markdown/react';
 import { textOf } from './text-of';
 
-const Heading: NonNullable<AIMarkdownCustomComponents['h2']> = ({ node, children, ...props }) => {
+const Heading: NonNullable<AIMarkdownCustomComponents['h1']> = ({ node, children, ...props }) => {
   const { clobberPrefix } = useAIMarkdownDocument();
+  const Tag = (node?.tagName ?? 'h2') as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
   const slug = textOf(node)
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '-');
   const id = props.id ?? `${clobberPrefix}heading-${slug}`;
   return (
-    <h2 {...props} id={id}>
+    <Tag {...props} id={id}>
       <a href={`#${id}`}>{children}</a>
-    </h2>
+    </Tag>
   );
 };
 
-export const headingComponents = { h2: Heading } satisfies AIMarkdownCustomComponents;
+export const headingComponents = {
+  h1: Heading,
+  h2: Heading,
+  h3: Heading,
+  h4: Heading,
+  h5: Heading,
+  h6: Heading,
+} satisfies AIMarkdownCustomComponents;
 ```
 
 **Vue**
 
 ```vue
-<!-- Heading.vue, registered as { h2: Heading } -->
+<!-- Heading.vue, registered as { h1: Heading, h2: Heading, … } up to h6 -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useAIMarkdownDocument, type MarkdownElementContext } from '@ai-markdown/vue';
@@ -488,15 +574,15 @@ const headingId = computed(() => {
 </script>
 
 <template>
-  <h2 :id="headingId">
+  <component :is="node?.tagName ?? 'h2'" :id="headingId">
     <a :href="`#${headingId}`"><slot /></a>
-  </h2>
+  </component>
 </template>
 ```
 
 <!-- /framework-tabs -->
 
-- `clobberPrefix` 用来区分不同消息的 ID。请从文档 Context 中读取，因为较长的 ID 会被缩短。
+- `clobberPrefix` 用来区分不同消息的 ID。请用 `useAIMarkdownDocument()` 读取，因为较长的 ID 会被缩短。
 - 文字相同的标题会得到相同的 ID。需要永久链接时，请使用自己数据中的 ID。
 
 <span id="use-with-mantine-code-blocks"></span>
@@ -515,50 +601,15 @@ const headingId = computed(() => {
 
 调整 Mantine 代码块请使用它的 [`codeBlock` 选项](code-blocks.md?framework=mantine#options)。
 
-<span id="keep-component-references-stable"></span>
-<span id="reference-stability-matters"></span>
-<span id="reuse-styles-and-shared-configuration"></span>
-<span id="call-hooks-before-conditional-returns"></span>
-<span id="heavy-work-in-render--measure-first"></span>
-<span id="引用稳定性reference-stability的重要性"></span>
-<span id="必须在条件分支返回之前调用-react-hook"></span>
-<span id="渲染过程中的高开销计算--先度量"></span>
-<span id="复用样式与共享配置"></span>
-
-## 保持组件引用稳定
-
-组件和映射表要在渲染或 setup 之外定义：
-
-```tsx
-// ⚠️ A new component on every render: its state is lost and blocks render again.
-function Parent({ content }: { content: string }) {
-  const Link = () => <a href="/">Home</a>;
-  return <AIMarkdown content={content} customComponents={{ a: Link }} />;
-}
-
-// ✅ Defined once, outside the component.
-const components = { a: AnswerLink };
-```
-
-- 组件相同的新映射表可以识别，但每次更新都要比较。
-- 组件内有耗时计算时，使用 `useMemo` 或 `computed`。
-- 共用映射表见[共享配置](configuration.md#shared-configuration)。
-
+<span id="containers-and-the-streaming-cursor"></span>
 <span id="safety-and-the-cursor"></span>
-<span id="keep-output-policy-explicit"></span>
-<span id="footguns"></span>
 <span id="a-wrapper-element-can-hide-the-streaming-cursor"></span>
-<span id="dont-mutate-nodeproperties-from-a-custom-component"></span>
-<span id="避坑指南"></span>
 <span id="包装元素可能让流式光标隐藏"></span>
-<span id="切勿在自定义组件中直接修改-nodeproperties"></span>
-<span id="保持明确的输出策略"></span>
+<span id="安全与光标"></span>
 
-## 安全与光标
+## 容器与流式光标
 
-- **输出不会再次检查**：URL 和 HTML 检查在组件之前执行。自行添加的 URL 需要验证，也不要把未转义的源文本传给 `dangerouslySetInnerHTML` 或 `v-html`。参见[链接与 HTML 安全](url-sanitization.md)。
-- **`node` 是只读的**：已完成的块会共用它。
-- **容器需要 `data-aimd-cursor="allow"`**：否则[流式光标](streaming-cursor.md#cursor-entry-for-your-own-elements-370)在 `div`、`section` 或自定义元素中会隐藏。不属于内容的标签使用 `"deny"`。
+包含内容的 `div`、`section` 或自定义元素要加上 `data-aimd-cursor="allow"`，否则[流式光标](streaming-cursor.md#cursor-entry-for-your-own-elements-370)在其中会隐藏。不属于内容的标签使用 `"deny"`。
 
 <span id="verification"></span>
 <span id="heading-identity-and-component-verification"></span>

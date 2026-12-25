@@ -18,6 +18,8 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
   highlight.js@^11.11.2 mermaid@^12.4.1 katex
 ```
 
+使用[表格和图片组件](#custom-components)时，另需安装相同版本的 `@ai-markdown/styles`。
+
 <span id="peer-dependencies"></span>
 
 ### 对等依赖
@@ -36,7 +38,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 ```
 
 - **`highlight.js`**：可选，仅用于 Mantine 的 highlight.js 适配器。
-- **`mermaid`**：仅使用两个独立入口时可以不安装。
+- **`mermaid`**：仅使用两个独立入口时可以不安装。使用其他入口但没有安装时，Vite 仍能完成构建，但显示图表时会提示“Diagram engine could not load.”；其他打包工具可能构建失败。
 - **`katex`**：即使内容中没有公式也需要安装。
 
 <span id="css-dependencies"></span>
@@ -113,7 +115,7 @@ export function Answer({ content, isStreaming }: { content: string; isStreaming:
 | ------------------ | ---------------------------------------- | ------------------------------ | ------------------------------- |
 | `codeBlock`        | `OptionalInput<MantineCodeBlockOptions>` | 见[选项](#codeblock-options)   | 代码块和图表的选项              |
 | `colorScheme`      | `AIMarkdownColorScheme`                  | 跟随 `MantineProvider`         | 配色方案                        |
-| `Typography`       | `AIMarkdownTypographyComponent`          | `MantineAIMarkdownTypography`  | 内容的外层组件                  |
+| `Typography`       | `AIMarkdownTypographyComponent`          | `MantineAIMarkdownTypography`  | 包裹内容的排版组件              |
 | `ExtraStyles`      | `AIMarkdownExtraStylesComponent`         | `MantineAIMDefaultExtraStyles` | `Typography` 内部的附加外层组件 |
 | `customComponents` | `AIMarkdownCustomComponents`             | `{ pre: MarkdownCodeBlock }`   | 与默认值合并，传入的映射优先    |
 
@@ -122,25 +124,39 @@ export function Answer({ content, isStreaming }: { content: string; isStreaming:
 
 ### `codeBlock` 选项
 
-| 字段                        | 类型                                   | 默认值                              | 说明                                                                                                                   |
-| --------------------------- | -------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `defaultExpanded`           | `boolean`                              | `true`                              | 完整显示长代码块。`false` 表示折叠并显示展开按钮                                                                       |
-| `autoDetectUnknownLanguage` | `boolean`                              | `true`                              | [检测](../guides/code-blocks.md#language-auto-detection)未标注代码块的语言                                             |
-| `languageFormat`            | `CodeLanguageResolver`                 | `MantineLanguageFormat.HighlightJs` | Mantine 适配器使用的[语言名称](../guides/code-blocks.md#highlighter-language-names)：`HighlightJs`、`Shiki` 或函数     |
-| `formatJson`                | `boolean`                              | `true`                              | 缩进有效的 JSON，保留数字写法、重复键和顺序                                                                            |
-| `expandNestedJson`          | `boolean`                              | `true`                              | 同时展开包含 JSON 对象或数组的字符串                                                                                   |
-| `highlightIntervalMs`       | `number`                               | `50`                                | 流式代码两次更新的最短间隔，`0` 表示每次都更新                                                                         |
-| `mermaidIntervalMs`         | `number`                               | `300`                               | 流式图表两次渲染的最短间隔，`0` 表示每次都尝试。最终内容不会延迟                                                       |
-| `highlighter`               | `CodeHighlightAdapter`                 | `undefined`                         | 代替 Mantine 适配器的[共享高亮器](../guides/code-blocks.md#highlighters)，此时 `languageFormat` 无效                   |
-| `mermaidEngine`             | `DiagramEngineLoader \| false`         | Mermaid                             | [图表引擎](../guides/diagrams.md?framework=mantine#choose-an-engine)。`false` 表示显示源码。独立入口的工厂函数必须传入 |
-| `mermaidFallback`           | `boolean`                              | `true`                              | 所选引擎不支持的图表类型改由 Mermaid 绘制，对独立入口无效                                                              |
-| `mermaidTheme`              | `MermaidTheme`                         | `undefined`                         | [主题](../guides/diagrams.md#theme-and-look)：`redux-color`、`redux`、`neo`、`base` 或 `{ light, dark }`               |
-| `mermaidLook`               | `MermaidLook`                          | `undefined`                         | `classic`、`handDrawn` 或 `neo`                                                                                        |
-| `labels`                    | `LabelsOption<MantineCodeBlockLabels>` | 英文                                | 代码块的[界面文字](../guides/interface-text.md?framework=mantine)，对象或函数                                          |
-| `mermaidLabels`             | `LabelsOption<MantineMermaidLabels>`   | 英文                                | 图表的界面文字，形式相同                                                                                               |
+代码块选项：
+
+| 字段                        | 类型                                   | 默认值                              | 说明                                                                                |
+| --------------------------- | -------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------- |
+| `defaultExpanded`           | `boolean`                              | `true`                              | `false` 表示折叠所有代码块                                                          |
+| `autoDetectUnknownLanguage` | `boolean`                              | `true`                              | [检测](../guides/code-blocks.md#language-auto-detection)未标注代码块的语言          |
+| `languageFormat`            | `CodeLanguageResolver`                 | `MantineLanguageFormat.HighlightJs` | Mantine 适配器使用的[语言名称](../guides/code-blocks.md#highlighter-language-names) |
+| `highlighter`               | `CodeHighlightAdapter`                 | `undefined`                         | 代替 Mantine 适配器的[共享高亮器](../guides/code-blocks.md#highlighters)            |
+| `formatJson`                | `boolean`                              | `true`                              | 缩进有效的 JSON                                                                     |
+| `expandNestedJson`          | `boolean`                              | `true`                              | 同时展开包含 JSON 的字符串                                                          |
+| `highlightIntervalMs`       | `number`                               | `50`                                | 流式代码两次更新的最短间隔                                                          |
+| `labels`                    | `LabelsOption<MantineCodeBlockLabels>` | 英文                                | 代码块的[界面文字](../guides/interface-text.md?framework=mantine)                   |
+
+代码块中的[图表](../guides/diagrams.md?framework=mantine)选项：
+
+| 字段                | 类型                                 | 默认值      | 说明                                                                                       |
+| ------------------- | ------------------------------------ | ----------- | ------------------------------------------------------------------------------------------ |
+| `mermaidEngine`     | `DiagramEngineLoader \| false`       | Mermaid     | [图表引擎](../guides/diagrams.md?framework=mantine#choose-an-engine)，`false` 表示显示源码 |
+| `mermaidFallback`   | `boolean`                            | `true`      | 所选引擎不支持的图表类型改由 Mermaid 绘制                                                  |
+| `mermaidTheme`      | `MermaidTheme`                       | `undefined` | [主题](../guides/diagrams.md#theme-and-look)，或 `{ light, dark }`                         |
+| `mermaidLook`       | `MermaidLook`                        | `undefined` | `classic`、`handDrawn` 或 `neo`                                                            |
+| `mermaidIntervalMs` | `number`                             | `300`       | 流式图表两次渲染的最短间隔                                                                 |
+| `mermaidLabels`     | `LabelsOption<MantineMermaidLabels>` | 英文        | 图表的界面文字                                                                             |
+
+- **折叠的代码块**：最高 320 像素，并显示展开按钮。较短的代码块也有这个按钮。
+- **JSON**：保留数字写法、重复键和顺序。
+- **间隔**：`0` 表示每次都更新，最终的图表不会延迟。无效的值使用默认值。
+- **独立入口**：工厂函数必须传入 `mermaidEngine`，并忽略 `mermaidFallback`。
+- **`highlighter`**：设置后 `languageFormat` 无效。
+
+各处设置的优先级：
 
 - 省略或为 `undefined` 的字段使用默认值，任何字段都不接受 `null`。
-- 无效的间隔使用默认值。
 - `codeBlock` prop 会整体替换外层 `AIMarkdownBehaviorsProvider` 的分组。省略或传入 `null` 时使用外层分组。
 - 传给 `createMantineAIMarkdown` 的选项优先于以上两者。
 
@@ -185,7 +201,7 @@ const BEHAVIORS = defineMantineBehaviors({
 | 导出                                                                                             | 说明                                                       |
 | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
 | `useMantineCodeBlockOptions()`                                                                   | 已应用默认值的 `codeBlock` 选项，用于自定义代码组件        |
-| `useMantineAIMarkdownMetadata<T>()`                                                              | `metadata` prop，附带 Mantine 封装使用的类型               |
+| `useMantineAIMarkdownMetadata<T>()`                                                              | `metadata` prop，附带封装组件使用的类型                    |
 | `defineMantineBehaviors(values)`                                                                 | 包含 `codeBlock` 的行为 props 分组，带类型且已冻结         |
 | `preloadMantineCodeAssets(load?)`                                                                | 提前加载 Mermaid 或指定的引擎                              |
 | `MantineAIMarkdownTypography`                                                                    | 使用当前字号的 Mantine `<Typography>`，默认的 `Typography` |
@@ -250,14 +266,20 @@ function CodeStatus() {
 
 ## 自定义组件
 
-表格和图片组件也可以[注册](../guides/optional-components.md)使用。样式来自相同版本的 `@ai-markdown/styles`：
+表格和图片组件也可以[注册](../guides/optional-components.md)使用。它们来自 React 包，样式来自 `@ai-markdown/styles`：
+
+```bash
+pnpm add @ai-markdown/styles
+```
 
 ```tsx
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
-import { MarkdownTable } from '@ai-markdown/react-mantine/components';
-import '@ai-markdown/styles/components.css';
+import { MarkdownImage } from '@ai-markdown/react/components/image';
+import { MarkdownTable } from '@ai-markdown/react/components/table';
+import '@ai-markdown/styles/components/image.css';
+import '@ai-markdown/styles/components/table.css';
 
-const components = { table: MarkdownTable };
+const components = { img: MarkdownImage, table: MarkdownTable };
 
 <MantineAIMarkdown content={markdown} customComponents={components} />;
 ```
@@ -357,14 +379,4 @@ import MantineAIMarkdown from '@ai-markdown/react-mantine';
 
 ## 相关包
 
-| 包                                                                                             | 说明                                   |
-| ---------------------------------------------------------------------------------------------- | -------------------------------------- |
-| [`@ai-markdown/react`](react.md)                                                               | React 渲染组件                         |
-| [`@ai-markdown/vue`](vue.md)                                                                   | Vue 渲染组件                           |
-| [`@ai-markdown/react-mantine`](react-mantine.md)                                               | React 渲染组件的 Mantine 集成          |
-| [`@ai-markdown/styles`](../../../../packages/styles/README.md)                                 | 默认排版和可选组件的样式表             |
-| [`@ai-markdown/core`](../../../../packages/core/README.md)                                     | 适配器使用的框架无关逻辑               |
-| [`@ai-markdown/engine`](../../../../packages/engine/README.md)                                 | Markdown 解析与语法树                  |
-| [`@ai-markdown/rehype-katex`](../../../../packages/rehype-katex/README.md)                     | unified 流水线中的公式渲染             |
-| [`@ai-markdown/remark-mark-highlight`](../../../../packages/remark-mark-highlight/README.md)   | unified 流水线中的 `==mark==` 语法     |
-| [`@ai-markdown/code-language-detector`](../../../../packages/code-language-detector/README.md) | 代码语言检测，以及高亮器使用的语言名称 |
+其他包参见[包概览](../guides/getting-started.md)。

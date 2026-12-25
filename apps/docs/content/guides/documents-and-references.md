@@ -206,7 +206,7 @@ Take both from your data. The key identifies the section, and `documentId` ident
 
 | Setup                               | Result                                               |
 | ----------------------------------- | ---------------------------------------------------- |
-| Same ID in one wrapper              | References are shared                                |
+| Same ID in one document wrapper     | References are shared                                |
 | No ID or an empty ID                | The section is independent                           |
 | Same ID without a wrapper           | Nothing is shared, and footnote HTML IDs can collide |
 | Different IDs, or separate wrappers | Separate documents                                   |
@@ -299,10 +299,7 @@ Use `AIMarkdownSmoothStream` for the sections. Each waits until the ones before 
 
 ```tsx
 import { AIMarkdownDocuments, AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/react';
-
-type LivePart =
-  | { id: string; kind: 'text'; markdown: string; status: 'waiting' | 'streaming' | 'done' }
-  | { id: string; kind: 'tool'; summary: string };
+import type { LivePart } from './parts';
 
 export function LiveAnswer({ id, parts }: { id: string; parts: LivePart[] }) {
   return (
@@ -331,10 +328,7 @@ export function LiveAnswer({ id, parts }: { id: string; parts: LivePart[] }) {
 ```vue
 <script setup lang="ts">
 import { AIMarkdownDocuments, AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
-
-type LivePart =
-  | { id: string; kind: 'text'; markdown: string; status: 'waiting' | 'streaming' | 'done' }
-  | { id: string; kind: 'tool'; summary: string };
+import type { LivePart } from './parts';
 
 defineProps<{ id: string; parts: LivePart[] }>();
 </script>
@@ -358,10 +352,90 @@ defineProps<{ id: string; parts: LivePart[] }>();
 
 <!-- /framework-tabs -->
 
-- Add a later section with `markdown: ''` and `status: 'waiting'` as soon as it is known. A section that mounts with text shows it at once.
-- Set `status` to `'done'` when a section completes, fails or is stopped, even if it is empty.
+- Sections take turns in the order in which they mount. The page order used for footnotes and `documentIndex` have no effect. For a new sequence, use new keys.
 - Tool cards appear as soon as they are added.
-- `documentIndex` does not change turns. For a new sequence, use new keys.
+
+### From events to sections
+
+Have the server announce each section with an empty start event before its first text. This function turns the events into `parts`:
+
+```ts
+// parts.ts
+export type LivePart =
+  | { id: string; kind: 'text'; markdown: string; status: 'waiting' | 'streaming' | 'done' }
+  | { id: string; kind: 'tool'; summary: string };
+
+export type PartEvent =
+  | { type: 'text-start'; id: string }
+  | { type: 'text'; id: string; text: string }
+  | { type: 'text-end'; id: string }
+  | { type: 'tool'; id: string; summary: string }
+  | { type: 'end' };
+
+export function applyEvent(parts: LivePart[], event: PartEvent): LivePart[] {
+  switch (event.type) {
+    case 'text-start':
+      return [...parts, { id: event.id, kind: 'text', markdown: '', status: 'waiting' }];
+    case 'tool':
+      return [...parts, { id: event.id, kind: 'tool', summary: event.summary }];
+    case 'text':
+      return parts.map((part) =>
+        part.kind === 'text' && part.id === event.id
+          ? { ...part, markdown: part.markdown + event.text, status: 'streaming' }
+          : part
+      );
+    case 'text-end':
+      return parts.map((part) => (part.kind === 'text' && part.id === event.id ? { ...part, status: 'done' } : part));
+    case 'end':
+      return parts.map((part) => (part.kind === 'text' ? { ...part, status: 'done' } : part));
+  }
+}
+```
+
+A section must be on the page while it is still empty. If it mounts with text, that text shows at once, even while an earlier section is still appearing. Render each start event before you apply the text that follows it:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import { useReducer } from 'react';
+import { flushSync } from 'react-dom';
+import { applyEvent, type PartEvent } from './parts';
+
+export function useLiveParts() {
+  const [parts, dispatch] = useReducer(applyEvent, []);
+  const receive = (event: PartEvent) => {
+    if (event.type === 'text-start') flushSync(() => dispatch(event));
+    else dispatch(event);
+  };
+  return { parts, receive };
+}
+```
+
+**Vue**
+
+```ts
+import { nextTick, ref } from 'vue';
+import { applyEvent, type LivePart, type PartEvent } from './parts';
+
+export function useLiveParts() {
+  const parts = ref<LivePart[]>([]);
+  async function receive(event: PartEvent) {
+    parts.value = applyEvent(parts.value, event);
+    if (event.type === 'text-start') await nextTick();
+  }
+  return { parts, receive };
+}
+```
+
+Await `receive` for each event before you handle the next one.
+
+<!-- /framework-tabs -->
+
+- Send `end` when the message completes, fails or is stopped. It ends every section, including empty ones.
+- If your server has no start event, call `receive` with a `text-start` event yourself before the first text of a new section.
+- With the events in [Streaming chat](chat.md#split-rendering), the first `section` event with an empty `text` is the start event.
 
 For independent sections and custom components, see [Smooth output](smooth-streaming.md#multi-chunk-documents-turn-taking).
 

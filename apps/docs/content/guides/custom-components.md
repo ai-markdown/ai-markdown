@@ -4,7 +4,7 @@
 
 - **By tag name** - each key is an HTML tag, and other elements keep their default.
 - **Finished elements** - the component receives attributes and rendered content, not Markdown.
-- **Hooks and state** - components can read [metadata](metadata-context.md) and the streaming state.
+- **State and data** - components can keep state and read [metadata](metadata-context.md) and the streaming state.
 
 For fonts, spacing and colors, see [Styling](custom-typography.md). Code blocks, tables and images with buttons are ready-made [optional components](optional-components.md).
 
@@ -89,22 +89,74 @@ Output:
 
 - **Pass on all attributes.** In-page links need `id`, and footnotes need `id`, `href`, `aria-label` and `data-footnote-*`. Merge `class` or `className`.
 - **Render the content as it is.** It can contain emphasis, code, links or formulas.
-- **Keep `node` out of the DOM.** It is the syntax tree element. In React, take it out of the props. In Vue, `node`, `streaming` and `metadata` arrive only when declared as props.
+- **Keep `node` out of the DOM, and do not change it.** It is the syntax tree element, shared by finished blocks. In React, take it out of the props. In Vue, `node`, `streaming` and `metadata` arrive only when declared as props. A functional component without a `props` list gets all three as attributes.
+
+<span id="reference-stability-matters"></span>
+<span id="reuse-styles-and-shared-configuration"></span>
+<span id="call-hooks-before-conditional-returns"></span>
+<span id="heavy-work-in-render--measure-first"></span>
+
+### Keep component references stable
+
+Create each component once. A new component on every update loses its state:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+// ⚠️ A new component on every render: its state is lost and blocks render again.
+function Parent({ content }: { content: string }) {
+  const Link = () => <a href="/">Home</a>;
+  return <AIMarkdown content={content} customComponents={{ a: Link }} />;
+}
+
+// ✅ Defined once, outside the component.
+const components = { a: AnswerLink };
+```
+
+For expensive work inside a component, use `useMemo`.
+
+**Vue**
+
+Map imported components in `<script setup>`, as above. Create components with `createMarkdown*()` in a separate module:
+
+```ts
+// code-block.ts
+import { createMarkdownCodeBlock } from '@ai-markdown/vue/components/code/plain';
+
+export const AppCodeBlock = createMarkdownCodeBlock();
+```
+
+For expensive work inside a component, use `computed`.
+
+<!-- /framework-tabs -->
+
+- A new map with the same components is recognized, but compared on every update.
+- To share a map, see [Shared configuration](configuration.md#shared-configuration).
+
+<span id="keep-output-policy-explicit"></span>
+<span id="footguns"></span>
+<span id="dont-mutate-nodeproperties-from-a-custom-component"></span>
+
+### Output is not checked again
+
+URL and HTML checks run before your component. Validate URLs that you add, and never pass unescaped source text to `dangerouslySetInnerHTML` (React) or `v-html` (Vue). See [Links and HTML safety](url-sanitization.md#urls-in-custom-components).
 
 <span id="choose-the-element"></span>
 
 ## Replaceable elements
 
-| Element                          | Key                                                   | Notes                                                                                 |
-| -------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Links                            | `a`                                                   | Includes footnote marks and return links                                              |
-| Headings                         | `h1`–`h6`                                             | Keep `id` for in-page links                                                           |
-| Fenced code blocks               | `pre`                                                 | Contains a `code` element. See [custom code block](#custom-code-block)                |
-| Inline code                      | `code`                                                | Also applies inside a default `pre`                                                   |
-| Images                           | `img`                                                 | Can arrive without `src` while streaming. See [images](incomplete-markdown.md#images) |
-| Task checkboxes                  | `input`                                               | Arrive with `disabled` set                                                            |
-| `==marks==` and definition lists | `mark`, `dl`, `dt`, `dd`                              | Require the matching [plugin](markdown-features.md#selectable-engine-plugins)         |
-| Others                           | `p`, `blockquote`, `del`, `ul`, `ol`, `li`, `table` … | Formulas also use `span`                                                              |
+| Element                                     | Key                                                   | Notes                                                                                 |
+| ------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Links                                       | `a`                                                   | Includes footnote marks and return links                                              |
+| Headings                                    | `h1`–`h6`                                             | Keep `id` for in-page links                                                           |
+| Fenced code blocks                          | `pre`                                                 | Contains a `code` element. See [custom code block](#custom-code-block)                |
+| Inline code                                 | `code`                                                | Also applies inside a default `pre`                                                   |
+| Images                                      | `img`                                                 | Can arrive without `src` while streaming. See [images](incomplete-markdown.md#images) |
+| Task checkboxes                             | `input`                                               | Arrive with `disabled` set                                                            |
+| `==highlighted text==` and definition lists | `mark`, `dl`, `dt`, `dd`                              | Require the matching [plugin](markdown-features.md#selectable-engine-plugins)         |
+| Others                                      | `p`, `blockquote`, `del`, `ul`, `ol`, `li`, `table` … | Formulas also use `span`                                                              |
 
 An entry set to `undefined` keeps the default. In Vue, an entry can also be another tag name, or `Fragment` to keep only the content.
 
@@ -133,7 +185,8 @@ Children.props = ['nodes'];
 </template>
 ```
 
-`children` is an array of rendered nodes. The small `Children` component outputs it.
+- `children` is an array of rendered nodes. A template prints `{{ children }}` as text, so the small `Children` component outputs the nodes.
+- `metadata`, `node` and `streaming` are slot props too. See [metadata in a slot](metadata-context.md#vue-slots).
 
 <span id="choose-between-a-component-and-a-slot"></span>
 
@@ -196,6 +249,20 @@ See [Metadata](metadata-context.md).
 <span id="recipes"></span>
 
 ## Examples
+
+### External link icon
+
+Use the `a` component from [Replace an element](#replace-an-element), and add the icon in CSS:
+
+```css
+.aimd-typography-root a[target='_blank']::after {
+  content: ' ↗';
+  content: ' ↗' / ' (opens in a new tab)';
+}
+```
+
+- Internal links and footnotes have no `target`, so they get no icon.
+- The text after `/` is for screen readers. Browsers without support for it use the first line.
 
 <span id="lazy-load-images"></span>
 
@@ -325,7 +392,7 @@ This changes the checkbox on the page, not the Markdown. To save the state, call
 
 ### Custom code block
 
-Build one only for different markup. The ready-made [code block](code-blocks.md) includes highlighting and copying. This helper reads the text of an element:
+Build one only to change the HTML structure. The ready-made [code block](code-blocks.md) includes highlighting and copying. This helper reads the text of an element:
 
 ```ts
 // text-of.ts
@@ -415,7 +482,7 @@ async function copy() {
 
 ### Heading anchors
 
-Headings have no `id` by default. This component derives one from the text:
+Headings have no `id` by default. This component derives one from the text, for every level:
 
 <!-- framework-tabs -->
 
@@ -425,26 +492,34 @@ Headings have no `id` by default. This component derives one from the text:
 import { useAIMarkdownDocument, type AIMarkdownCustomComponents } from '@ai-markdown/react';
 import { textOf } from './text-of';
 
-const Heading: NonNullable<AIMarkdownCustomComponents['h2']> = ({ node, children, ...props }) => {
+const Heading: NonNullable<AIMarkdownCustomComponents['h1']> = ({ node, children, ...props }) => {
   const { clobberPrefix } = useAIMarkdownDocument();
+  const Tag = (node?.tagName ?? 'h2') as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
   const slug = textOf(node)
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '-');
   const id = props.id ?? `${clobberPrefix}heading-${slug}`;
   return (
-    <h2 {...props} id={id}>
+    <Tag {...props} id={id}>
       <a href={`#${id}`}>{children}</a>
-    </h2>
+    </Tag>
   );
 };
 
-export const headingComponents = { h2: Heading } satisfies AIMarkdownCustomComponents;
+export const headingComponents = {
+  h1: Heading,
+  h2: Heading,
+  h3: Heading,
+  h4: Heading,
+  h5: Heading,
+  h6: Heading,
+} satisfies AIMarkdownCustomComponents;
 ```
 
 **Vue**
 
 ```vue
-<!-- Heading.vue, registered as { h2: Heading } -->
+<!-- Heading.vue, registered as { h1: Heading, h2: Heading, … } up to h6 -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useAIMarkdownDocument, type MarkdownElementContext } from '@ai-markdown/vue';
@@ -461,15 +536,15 @@ const headingId = computed(() => {
 </script>
 
 <template>
-  <h2 :id="headingId">
+  <component :is="node?.tagName ?? 'h2'" :id="headingId">
     <a :href="`#${headingId}`"><slot /></a>
-  </h2>
+  </component>
 </template>
 ```
 
 <!-- /framework-tabs -->
 
-- `clobberPrefix` keeps the IDs of different messages apart. Read it from the document context, because long IDs are shortened.
+- `clobberPrefix` keeps the IDs of different messages apart. Read it with `useAIMarkdownDocument()`, because long IDs are shortened.
 - Headings with the same text get the same ID. For permanent links, use IDs from your own data.
 
 <span id="interaction-with-mantine-defaults"></span>
@@ -486,40 +561,12 @@ Your components are added to the Mantine defaults:
 
 To adjust the Mantine code block, use its [`codeBlock` options](code-blocks.md?framework=mantine#options).
 
-<span id="reference-stability-matters"></span>
-<span id="reuse-styles-and-shared-configuration"></span>
-<span id="call-hooks-before-conditional-returns"></span>
-<span id="heavy-work-in-render--measure-first"></span>
-
-## Keep component references stable
-
-Define components and the map outside render or setup:
-
-```tsx
-// ⚠️ A new component on every render: its state is lost and blocks render again.
-function Parent({ content }: { content: string }) {
-  const Link = () => <a href="/">Home</a>;
-  return <AIMarkdown content={content} customComponents={{ a: Link }} />;
-}
-
-// ✅ Defined once, outside the component.
-const components = { a: AnswerLink };
-```
-
-- A new map with the same components is recognized, but compared on every update.
-- For expensive work inside a component, use `useMemo` or `computed`.
-- To share a map, see [Shared configuration](configuration.md#shared-configuration).
-
-<span id="keep-output-policy-explicit"></span>
-<span id="footguns"></span>
+<span id="safety-and-the-cursor"></span>
 <span id="a-wrapper-element-can-hide-the-streaming-cursor"></span>
-<span id="dont-mutate-nodeproperties-from-a-custom-component"></span>
 
-## Safety and the cursor
+## Containers and the streaming cursor
 
-- **Output is not checked again.** URL and HTML checks run before your component. Validate URLs that you add, and never pass source text to `dangerouslySetInnerHTML` or `v-html` unescaped. See [Links and HTML safety](url-sanitization.md).
-- **`node` is read-only.** Finished blocks share it.
-- **Containers need `data-aimd-cursor="allow"`.** Otherwise the [streaming cursor](streaming-cursor.md#cursor-entry-for-your-own-elements-370) hides inside a `div`, `section` or custom element. Use `"deny"` for labels that are not content.
+Add `data-aimd-cursor="allow"` to a `div`, `section` or custom element that holds content. Otherwise the [streaming cursor](streaming-cursor.md#cursor-entry-for-your-own-elements-370) hides inside it. Use `"deny"` for labels that are not content.
 
 <span id="heading-identity-and-component-verification"></span>
 

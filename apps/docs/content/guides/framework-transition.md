@@ -188,7 +188,7 @@ const components: AIMarkdownCustomComponents = { h1: 'h2' };
 
 In `3.11.0`, IDs of footnote labels that end in `-2` or a higher number changed in React and Vue. For `[^note-2]`, `fn-note-2` is now `fn-note%2d2`, and `fnref-note-2` is now `fnref-note%2d2`.
 
-Update hand-written links, selectors and snapshots. Markdown content and generated backlinks need no change. Keep `documentId`, keys and the order of sections as they are.
+Update hand-written links, selectors and snapshots. Markdown content and generated return links need no change. Keep `documentId`, keys and the order of sections as they are.
 
 <span id="check-the-upgraded-application"></span>
 
@@ -197,7 +197,7 @@ Update hand-written links, selectors and snapshots. Markdown content and generat
 - Run `pnpm list "@ai-react-markdown/*" "@ai-markdown/*"` again. No old package remains, and the adapter, styles and Mantine packages have the same version. The standalone plugins have their own versions.
 - Open a page with a heading, a table and a formula to check the styles.
 - With server rendering, check hydration in [React](react-ssr.md#check-the-first-frames-before-release) or [Vue](vue-ssr.md).
-- With several sections, test links, footnotes and backlinks between sections.
+- With several sections, test links, footnotes and return links between sections.
 - Stop a message and start another. Its text appears once.
 
 <span id="background"></span>

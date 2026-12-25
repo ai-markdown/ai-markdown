@@ -13,7 +13,7 @@
 - **不需要处理函数**：可直接与 remark-rehype 配合。
 - **直接替换**：[`remark-mark-highlight`](https://www.npmjs.com/package/remark-mark-highlight) 的维护延续版本，并支持 CommonJS。
 
-React 和 Vue 应用已通过 [`highlight` 插件](https://ai-markdown.github.io/docs/guides/markdown-features/#selectable-engine-plugins)内置它。为源代码着色参见[代码块](https://ai-markdown.github.io/docs/guides/code-blocks/#highlighters)。
+React 和 Vue 应用已通过 [`highlight` 插件](https://ai-markdown.github.io/docs/guides/markdown-features/#selectable-engine-plugins)内置它。代码高亮参见[代码块](https://ai-markdown.github.io/docs/guides/code-blocks/#highlighters)。
 
 <span id="install"></span>
 
@@ -134,9 +134,7 @@ console.log(String(markdown));
 
 ## 开发
 
-- `pnpm --filter @ai-markdown/remark-mark-highlight test` 用 50 个用例与原包对照，不含 GFM。依赖与其他插件的嵌套规则时，请测试自己的组合。
-- `node packages/remark-mark-highlight/scripts/audit-serialization.mjs` 用生成的输入检查写回结果，需要先构建本包。
-- 每次修改语法，都要添加一个解析示例和一个往返示例。
+参见[开发命令](https://ai-markdown.github.io/docs/guides/development-commands/)。
 
 <span id="versioning"></span>
 <span id="版本策略"></span>

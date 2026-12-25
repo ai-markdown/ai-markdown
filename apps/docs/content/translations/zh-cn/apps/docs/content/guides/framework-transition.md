@@ -211,7 +211,7 @@ const components: AIMarkdownCustomComponents = { h1: 'h2' };
 
 在 `3.11.0` 中，以 `-2` 或更大数字结尾的脚注标签，其 ID 在 React 和 Vue 中都发生了变化。对于 `[^note-2]`，`fn-note-2` 变为 `fn-note%2d2`，`fnref-note-2` 变为 `fnref-note%2d2`。
 
-更新手写的链接、选择器和快照。Markdown 内容和自动生成的回链不需要修改。`documentId`、key 和分段顺序保持不变。
+更新手写的链接、选择器和快照。Markdown 内容和自动生成的返回链接不需要修改。`documentId`、key 和分段顺序保持不变。
 
 <span id="verification"></span>
 <span id="check-the-upgraded-application"></span>
@@ -222,7 +222,7 @@ const components: AIMarkdownCustomComponents = { h1: 'h2' };
 - 再次运行 `pnpm list "@ai-react-markdown/*" "@ai-markdown/*"`。旧包应当全部移除，适配器、Styles 和 Mantine 包的版本相同。独立插件有自己的版本。
 - 打开包含标题、表格和公式的页面，检查样式。
 - 使用服务端渲染时，检查 [React](react-ssr.md#check-the-first-frames-before-release) 或 [Vue](vue-ssr.md) 的水合。
-- 使用多个分段时，测试跨分段的链接、脚注和回链。
+- 使用多个分段时，测试跨分段的链接、脚注和返回链接。
 - 停止一条消息，再开始另一条，文字应当只出现一次。
 
 <span id="old-packages"></span>

@@ -2,7 +2,7 @@
 
 本页写给框架适配器的作者，说明每个会话、语法树和注册表归谁所有，以及何时可以读取、发布和释放。应用通常直接使用 React 或 Vue 包，不需要这些接口。
 
-想先看可运行的例子，请从[开发框架适配器](../building-an-adapter.md)开始。函数签名与安装说明见 [core](../../../../../packages/core/README.md) 和 [engine](../../../../../packages/engine/README.md) 参考。本文记录的公开 API 从 3.0.0 起遵循语义化版本，破坏性变更需要升级主版本。
+想先看可运行的例子，请从[开发框架适配器](../building-an-adapter.md)开始。函数签名与安装说明见 [core](../../../../../packages/core/README.md) 和 [engine](../../../../../packages/engine/README.md) 参考。本文记录的公开 API 从 3.0.0 起遵循语义化版本，含有不兼容变更的次版本见[稳定性策略](../api-conventions.md#stability-policy)。
 
 <span id="layers-and-consumers"></span>
 

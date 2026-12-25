@@ -1,6 +1,6 @@
 # 图表
 
-代码块组件把 `mermaid` 围栏绘制成图表。Mantine 已经内置。
+代码块组件把 `mermaid` 代码块绘制成图表。Mantine 已经内置。
 
 - **按需加载**：第一张图表出现时，才在浏览器中下载 Mermaid。
 - **流式输出**：源码不完整时，保留最近一次有效的图表。
@@ -46,6 +46,8 @@ export function DiagramAnswer() {
 }
 ````
 
+这个组件也用于普通代码。需要颜色时，使用 `@ai-markdown/react/components/code` 中的 `createMarkdownCodeBlock`。参见[完整示例](code-blocks.md#complete-example)。
+
 **Vue**
 
 ```bash
@@ -68,6 +70,8 @@ const content = '```mermaid\ngraph TD\n  A[Question] --> B[Answer]\n```';
 </template>
 ````
 
+这个组件也用于普通代码。需要颜色时，使用 `@ai-markdown/vue/components/code` 中的 `createMarkdownCodeBlock`。参见[完整示例](code-blocks.md#complete-example)。
+
 **React + Mantine**
 
 [快速开始](quick-start.md?framework=mantine)已经包含图表。请保留其中的 Provider 和样式表，把下面的组件放在里面。
@@ -84,8 +88,6 @@ export function DiagramAnswer() {
 
 <!-- /framework-tabs -->
 
-这个组件也用于普通代码。需要颜色时，用同一路径下的 `createMarkdownCodeBlock` 创建组件，并传入[高亮器](code-blocks.md#highlighting-and-copying)。
-
 <span id="theme-and-look"></span>
 <span id="mermaid-theme-and-look"></span>
 <span id="mermaid-主题与画法"></span>
@@ -97,12 +99,16 @@ export function DiagramAnswer() {
 **React**
 
 ```tsx
+import { createMarkdownCodeBlock } from '@ai-markdown/react/components/code';
+
 const components = { pre: createMarkdownCodeBlock({ mermaidTheme: 'neo', mermaidLook: 'classic' }) };
 ```
 
 **Vue**
 
 ```ts
+import { createMarkdownCodeBlock } from '@ai-markdown/vue/components/code';
+
 export const AppCodeBlock = createMarkdownCodeBlock({ mermaidTheme: 'neo', mermaidLook: 'classic' });
 ```
 
@@ -116,7 +122,7 @@ const codeBlock = { mermaidTheme: 'neo', mermaidLook: 'classic' } as const;
 
 <!-- /framework-tabs -->
 
-`mermaidTheme` 可以传入主题系列，颜色随配色方案切换：
+`mermaidTheme` 接受以下主题系列的名称，颜色随配色方案切换：
 
 | 系列          | 浅色          | 深色               |
 | ------------- | ------------- | ------------------ |
@@ -180,7 +186,7 @@ const mermaidTheme = {
 
 ## 使用其他引擎
 
-[Pele](https://www.npmjs.com/package/pele) 和 [Ondine](https://www.npmjs.com/package/ondine) 可以绘制同样的围栏。安装引擎并从 `independent` 路径导入，不需要 `mermaid` 包。
+[Pele](https://www.npmjs.com/package/pele) 和 [Ondine](https://www.npmjs.com/package/ondine) 可以绘制同样的代码块。安装引擎并从 `independent` 路径导入，不需要 `mermaid` 包。
 
 <!-- framework-tabs -->
 
@@ -285,7 +291,7 @@ const codeBlock = { mermaidEngine: createPeleLoader(() => import('pele')) };
 
 ## 不安装 Mermaid
 
-使用不含 Mermaid 的导入路径，`mermaid` 围栏显示为源码，构建时也不需要这个包：
+使用不含 Mermaid 的导入路径，`mermaid` 代码块显示为源码，构建时也不需要这个包：
 
 <!-- framework-tabs -->
 
@@ -401,7 +407,8 @@ void preloadMantineCodeAssets();
 
 ### “Diagram engine could not load.”
 
-下载失败，每隔 1.5 秒重试一次，三次后仍未成功。在 Network 面板中检查请求，再点击重试按钮。
+- 确认已经安装 `mermaid`。没有安装时，Vite 仍能完成构建，在浏览器中显示这条信息。
+- 如果已经安装，说明下载失败，每隔 1.5 秒重试一次，三次后仍未成功。在 Network 面板中检查请求，再点击重试按钮。
 
 <span id="the-source-exceeds-maxtextsize"></span>
 
@@ -413,4 +420,4 @@ Mermaid 默认最多接受 50,000 个字符。用 `mermaid.initialize({ maxTextS
 
 ### 构建时找不到 `mermaid`
 
-安装它，或[不安装 Mermaid](#leave-mermaid-out)。
+esbuild 等打包工具在缺少这个包时会停止构建。安装它，或[不安装 Mermaid](#leave-mermaid-out)。

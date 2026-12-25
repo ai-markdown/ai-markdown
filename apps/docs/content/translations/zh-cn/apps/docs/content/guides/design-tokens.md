@@ -26,7 +26,7 @@ React 和 Vue 的默认排版与可选组件使用同一套 CSS 变量。加载�
 }
 ```
 
-- 默认值没有优先级，因此样式表的先后顺序不影响结果。
+- 默认变量的选择器优先级为 0，无论样式表先后，你的设置都会生效。
 - 写在 `:root` 或父元素上不起作用，每个组件都会声明自己的变量。
 - 写在 `.aimd-typography-root` 上只影响正文，不影响可选组件。
 - 库的规则不在任何级联层中，会胜过 `@layer` 里的规则。请把修改写在层外，或者把库导入到更早的层。
@@ -114,6 +114,7 @@ React 和 Vue 的默认排版与可选组件使用同一套 CSS 变量。加载�
 | `--aimd-h5-font-size` | `var(--aimd-font-size-root)`               |
 | `--aimd-h6-font-size` | `calc(var(--aimd-font-size-root) * 0.875)` |
 
+<span id="heading-line-height-and-weight"></span>
 <span id="heading-metadata"></span>
 <span id="标题排版元数据"></span>
 
@@ -195,7 +196,7 @@ React 和 Vue 的默认排版与可选组件使用同一套 CSS 变量。加载�
 ```
 
 - 配色自带背景时，还要设置 `--aimd-color-text`。
-- 只有配色名恰好是 `dark` 时，代码高亮和图表才会收到 `dark`。自己设计深色配色时，请保留 `colorScheme="dark"`，并针对 `variant` 名称设置颜色。
+- 只有配色名恰好是 `dark` 时，代码高亮和图表才会收到 `dark`。自己设计深色配色时，请保留 `colorScheme="dark"`，并[为变体设置深色](custom-typography.md#dark-mode)。
 
 <span id="examples"></span>
 <span id="common-recipes"></span>
@@ -226,8 +227,26 @@ React 和 Vue 的默认排版与可选组件使用同一套 CSS 变量。加载�
 
 ### 减小聊天间距
 
+使用单独的变体，文章的间距不受影响：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+<AIMarkdown content={text} variant="chat" />
+```
+
+**Vue**
+
+```vue
+<AIMarkdown :content="text" variant="chat" />
+```
+
+<!-- /framework-tabs -->
+
 ```css
-[data-aimd-variant='default'] {
+[data-aimd-variant='chat'] {
   --aimd-spacing-md: calc(var(--aimd-font-size-root) * 0.8);
   --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 1);
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 1.6);
@@ -289,7 +308,7 @@ React 和 Vue 的默认排版与可选组件使用同一套 CSS 变量。加载�
 
 ### 单个实例的样式
 
-设置 `variant` 名称。它从默认值开始，不包含你对 `default` 的修改：
+设置 `variant` 名称。它使用库的初始值，不会继承你对 `default` 的修改：
 
 <!-- framework-tabs -->
 

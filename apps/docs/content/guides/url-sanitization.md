@@ -1,11 +1,11 @@
 # Links and HTML safety
 
-`AIMarkdown` sanitizes links, images and raw HTML in the content. It is always on and needs no setup.
+`AIMarkdown` sanitizes links, images and raw HTML in the content. Sanitization is always on and needs no setup.
 
 - **No scripts** - `<script>`, event handlers and inline styles are removed.
 - **Protocol allowlist** - links and images accept known protocols only.
 - **Two checks** - `sanitizeSchema` covers tags, attributes and protocols, `urlTransform` covers each address.
-- **Any `https:` host** - answers can link to every website and load images from it. [Restrict image hosts](#restrict-image-hosts) if that is a risk.
+- **Any `https:` host** - messages can link to every website and load images from it. [Restrict image hosts](#restrict-image-hosts) if that is a risk.
 
 <span id="what-the-default-policy-keeps"></span>
 
@@ -177,7 +177,24 @@ Pass both values as `sanitizeSchema` and `urlTransform`.
 
 - Relative image addresses such as `/logo.png` are blocked too.
 - Keep the slash at the end of the address. Without it, `https://images.example.com.evil.test` passes.
+- To allow one directory, compare the resolved address. With `startsWith`, `https://images.example.com/public/../private.png` passes. `URL.canParse(url) && new URL(url).href.startsWith(IMAGES)` resolves `..` first.
 - Add a [Content Security Policy](https://developer.mozilla.org/docs/Web/HTTP/Guides/CSP) with `img-src` as a second barrier.
+
+### Custom protocol and image limit together
+
+A component accepts one `sanitizeSchema` and one `urlTransform`. Put all rules into them:
+
+```ts
+const schema = extendSanitizeSchema((draft) => {
+  draft.protocols!.href!.push('myapp');
+  draft.tagNames = draft.tagNames!.filter((tag) => tag !== 'source');
+});
+const urlTransform: UrlTransform = (url, key, node) => {
+  if (key === 'href' && url.startsWith('myapp:')) return url;
+  if (key === 'src' && !url.startsWith(IMAGES)) return null;
+  return defaultUrlTransform(url, key, node);
+};
+```
 
 <span id="sanitizeschema-gate-1-via-extendsanitizeschema"></span>
 <span id="why-use-the-helper-instead-of-building-a-schema-from-scratch"></span>
@@ -260,7 +277,7 @@ Your function replaces the default one. Call `defaultUrlTransform(url, key, node
 
 ## URLs in custom components
 
-A [custom component](custom-components.md) receives addresses that passed both checks. A blocked address is missing or empty. Send links through a confirmation page and show blocked ones as text:
+A [custom component](custom-components.md) receives addresses that passed both checks. A blocked address is missing or empty. This component sends external links through a confirmation page and shows blocked ones as text:
 
 <!-- framework-tabs -->
 
@@ -269,10 +286,17 @@ A [custom component](custom-components.md) receives addresses that passed both c
 ```tsx
 import AIMarkdown, { type AIMarkdownCustomComponents } from '@ai-markdown/react';
 
-const components: AIMarkdownCustomComponents = {
-  a: ({ href, children }) =>
-    href ? <a href={`/leave?to=${encodeURIComponent(href)}`}>{children}</a> : <>{children}</>,
-};
+const components = {
+  a: ({ node, href, children, ...props }) => {
+    if (!href) return <span>{children}</span>;
+    const target = /^https?:\/\//i.test(href) ? `/leave?to=${encodeURIComponent(href)}` : href;
+    return (
+      <a {...props} href={target}>
+        {children}
+      </a>
+    );
+  },
+} satisfies AIMarkdownCustomComponents;
 
 export function Answer({ content }: { content: string }) {
   return <AIMarkdown content={content} customComponents={components} />;
@@ -284,18 +308,25 @@ export function Answer({ content }: { content: string }) {
 ```vue
 <!-- LeaveLink.vue, registered as { a: LeaveLink } -->
 <script setup lang="ts">
+import { computed } from 'vue';
+
 defineOptions({ inheritAttrs: false });
-defineProps<{ href?: string }>();
+const props = defineProps<{ href?: string }>();
+const target = computed(() => {
+  const href = props.href ?? '';
+  return /^https?:\/\//i.test(href) ? `/leave?to=${encodeURIComponent(href)}` : href;
+});
 </script>
 
 <template>
-  <a v-if="href" :href="`/leave?to=${encodeURIComponent(href)}`"><slot /></a>
-  <slot v-else />
+  <a v-if="target" v-bind="$attrs" :href="target"><slot /></a>
+  <span v-else><slot /></span>
 </template>
 ```
 
 <!-- /framework-tabs -->
 
+- Relative links and footnotes such as `#part` keep their address. Pass on all other attributes, because footnotes need them.
 - Addresses your component creates, or reads from [metadata](metadata-context.md), are not checked. Validate them first.
 - The page behind `/leave` has to check `to` as well.
 

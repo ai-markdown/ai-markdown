@@ -24,7 +24,7 @@ Use the attribute that owns the variable as the selector:
 }
 ```
 
-- The defaults have no specificity, so the order of the stylesheets does not matter.
+- The selectors of the defaults have zero specificity, so your values win in any stylesheet order.
 - Values on `:root` or a parent element have no effect. Each component declares its own.
 - Values on `.aimd-typography-root` reach the text, but not the optional components.
 - The package rules are in no cascade layer and win over rules inside `@layer`. Keep changes outside a layer, or import the package into an earlier one.
@@ -98,7 +98,9 @@ Body text uses `fontSize` and has no variable of its own.
 | `--aimd-h5-font-size` | `var(--aimd-font-size-root)`               |
 | `--aimd-h6-font-size` | `calc(var(--aimd-font-size-root) * 0.875)` |
 
-### Heading metadata
+<span id="heading-metadata"></span>
+
+### Heading line height and weight
 
 | Token                        | Default                          | Notes                              |
 | ---------------------------- | -------------------------------- | ---------------------------------- |
@@ -162,7 +164,7 @@ With `initial`, body text takes the text color of the surrounding page.
 ```
 
 - A scheme with its own background also needs `--aimd-color-text`.
-- Code highlighting and diagrams receive `dark` only when the scheme is named exactly `dark`. For a dark design of your own, keep `colorScheme="dark"` and set the colors for a `variant` name.
+- Code highlighting and diagrams receive `dark` only when the scheme is named exactly `dark`. For a dark design of your own, keep `colorScheme="dark"` and set the [colors of a variant](custom-typography.md#dark-mode).
 
 <span id="common-recipes"></span>
 
@@ -184,8 +186,26 @@ With `initial`, body text takes the text color of the surrounding page.
 
 ### Compact spacing for chat
 
+Use a separate variant, so that articles keep their spacing:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+<AIMarkdown content={text} variant="chat" />
+```
+
+**Vue**
+
+```vue
+<AIMarkdown :content="text" variant="chat" />
+```
+
+<!-- /framework-tabs -->
+
 ```css
-[data-aimd-variant='default'] {
+[data-aimd-variant='chat'] {
   --aimd-spacing-md: calc(var(--aimd-font-size-root) * 0.8);
   --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 1);
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 1.6);
@@ -234,7 +254,7 @@ With `initial`, body text takes the text color of the surrounding page.
 
 ### Styles for one instance
 
-Set a `variant` name. It starts from the defaults, not from your changes to `default`:
+Set a `variant` name. It starts from the library's values, not from your changes to `default`:
 
 <!-- framework-tabs -->
 

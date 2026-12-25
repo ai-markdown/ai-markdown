@@ -9,9 +9,9 @@
 
 Framework-independent rendering logic for ai-markdown adapters.
 
-- **Sessions** - parse a growing text and keep the state of one chunk.
+- **Sessions** - parse a growing text and keep the state of one section.
 - **Block planning** - stable keys, and reuse of blocks that did not change.
-- **Split content** - shared footnotes, references and reveal order across several chunks.
+- **Split rendering** - shared footnotes, references and reveal order across several sections.
 - **Component logic** - code blocks, tables, images and diagrams without a framework.
 
 Applications install `@ai-markdown/react` or `@ai-markdown/vue`, which include this package. Install it directly only to [build a framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/). To process Markdown without sessions, [`@ai-markdown/engine`](https://ai-markdown.github.io/docs/engine/) is enough.
@@ -26,13 +26,13 @@ pnpm add @ai-markdown/core @ai-markdown/engine katex
 
 - Keep core and engine at the same version.
 - KaTeX is a required peer dependency. Import its stylesheet only when you show math.
-- `@ai-react-markdown/core` is a different, older package. Its replacement is `@ai-markdown/react`. See the [migration guide](https://ai-markdown.github.io/docs/guides/framework-transition/).
+- `@ai-react-markdown/core` is a different, older package. Its replacement is `@ai-markdown/react`. See [Migration](https://ai-markdown.github.io/docs/guides/framework-transition/).
 
 <span id="a-pipeline-session-is-local-to-one-consumer"></span>
 
 ## Usage
 
-Create one session and one planner per chunk. Pass the complete text so far on every update:
+Create one session and one planner per section. Pass all text received so far on every update:
 
 ```ts
 import { createBlockPlanner, createPipelineSession } from '@ai-markdown/core';
@@ -69,9 +69,9 @@ const blocks = planBlocks(trees.mdast, trees.hast, content);
 
 The result contains the MDAST and HAST trees and a block plan, but no framework nodes.
 
-- A shared document needs its own `provenance` value per chunk. Pass the same value to the engine's tag verifier and handlers.
+- A shared document needs its own `provenance` value per section. Pass the same value to the engine's tag verifier and handlers.
 - Do not change the returned trees. Call `cloneHastForRender` first if you need to.
-- Do not share a session or planner between chunks or server requests.
+- Do not share a session or planner between sections or server requests.
 
 ## Import paths
 
@@ -85,9 +85,9 @@ The result contains the MDAST and HAST trees and a block plan, but no framework 
 | Option                                                  | Type                                                           | Description                                                                                                           |
 | ------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `content`                                               | `string`                                                       | The complete preprocessed text                                                                                        |
-| `targetPhantoms`                                        | `{ missingFootnotes: Set<string>; missingLinks: Set<string> }` | Labels defined in other chunks                                                                                        |
+| `targetPhantoms`                                        | `{ missingFootnotes: Set<string>; missingLinks: Set<string> }` | Labels defined in other sections                                                                                      |
 | `remarkPlugins`, `rehypePlugins`, `remarkRehypeOptions` | -                                                              | The pipeline. Keep the same objects between updates                                                                   |
-| `handlers`                                              | -                                                              | Handlers for cross-chunk references                                                                                   |
+| `handlers`                                              | -                                                              | Handlers for references between sections                                                                              |
 | `preserveForBodyHarvest`                                | `boolean`                                                      | Keep footnote definitions so that they can be published                                                               |
 | `documentId`                                            | `string`                                                       | ID of the document                                                                                                    |
 | `provenance`                                            | `string`                                                       | Marks the placeholders created by this session                                                                        |
@@ -123,23 +123,23 @@ cache = result.cache;
 
 - The third argument is the shared document, or `null` for standalone rendering.
 - Replace the previous cache with the returned one, so that removed blocks are released.
-- Start with a new cache when the plugins, the registry or the chunk's symbol change.
+- Start with a new cache when the plugins, the registry or the section's symbol change.
 - Keys identify siblings. An equal key does not mean equal output.
 
-Raw HTML and definitions are planned again in full, so the cost of an update can still grow with the document. See [incremental rendering](https://ai-markdown.github.io/docs/guides/incremental-rendering/#what-invalidates-a-block).
+Raw HTML and definitions are planned again in full, so the cost of an update can still grow with the document. See [Incremental rendering](https://ai-markdown.github.io/docs/guides/incremental-rendering/#what-invalidates-a-block).
 
 <span id="preparation-and-commit-have-different-effects"></span>
 
 ## Shared documents
 
-Each update of a chunk follows these steps:
+Each update of a section follows these steps:
 
 1. **Prepare** - preprocess the text, derive the missing labels and the policy, then parse and plan.
 2. **Render** - convert the plan to framework nodes.
-3. **Commit** - after the render is mounted, register the chunk and call `createContributionSession().commit()`.
-4. **Release** - on unmount, release the registration and the reveal slot.
+3. **Commit** - after the render is mounted, register the section and call `createContributionSession().commit()`.
+4. **Release** - on unmount, release the registration and the place in the queue.
 
-Steps 1 and 2 change no shared state, so an abandoned render needs no cleanup. On the server, stop after step 2. See [framework adapters](https://ai-markdown.github.io/docs/guides/building-an-adapter/#add-coordination-at-the-host-lifecycle-boundary) for a complete example.
+Steps 1 and 2 change no shared state, so an abandoned render needs no cleanup. On the server, stop after step 2. See [Build a framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/#add-coordination-at-the-host-lifecycle-boundary) for a complete example.
 
 <span id="shared-preparation-decisions"></span>
 
@@ -147,18 +147,18 @@ Steps 1 and 2 change no shared state, so an abandoned render needs no cleanup. O
 
 | Function                     | Result                                                              |
 | ---------------------------- | ------------------------------------------------------------------- |
-| `derivePhantomTargets()`     | Labels that this text may use and another chunk defines             |
+| `derivePhantomTargets()`     | Labels that this text may use and another section defines           |
 | `deriveCoordinationPolicy()` | `coordinated`, `orphan` or `standalone`, with the matching handlers |
 | `buildContributionChain()`   | The settings that decide whether published data is still valid      |
 
 - They register and publish nothing.
-- Pass the previous result of the same chunk as the second argument to the first two. An unchanged result keeps its identity.
+- Pass the previous result of the same section as the second argument to the first two. An unchanged result keeps its identity.
 
 <span id="footnotes-before-document-registration"></span>
 
 ### Footnotes before registration
 
-Server rendering and the first hydration render show one footer per chunk. Give each chunk its own footnote IDs:
+Server rendering and the first hydration render show one footnote list per section. Give each section its own footnote IDs:
 
 ```ts
 import { scopeLocalFootnotes } from '@ai-markdown/core';
@@ -167,7 +167,7 @@ const { tree, prefix } = scopeLocalFootnotes(trees.hast, 'example-', 'chunk-1');
 ```
 
 - Render `tree` with `prefix`. Keep the original tree for registration.
-- The chunk ID must be unique and the same on the server and in the browser.
+- The section ID must be unique and the same on the server and in the browser.
 - An optional fourth argument sets the [accessible names](https://ai-markdown.github.io/docs/guides/interface-text/#accessible-names).
 
 ## Component helpers
@@ -187,7 +187,7 @@ export function tableToCsv(table: Element): string | undefined {
 - `projectTable` returns a `reason` instead of `rows` for a table it cannot represent, for example with merged cells.
 - `serializeTable` adds an apostrophe to text that a spreadsheet would run as a formula.
 
-See the [component toolkit](https://ai-markdown.github.io/docs/guides/component-toolkit/#build-a-renderer-or-an-adapter) for all exports and more examples.
+See [Component toolkit](https://ai-markdown.github.io/docs/guides/component-toolkit/#build-a-renderer-or-an-adapter) for all exports and more examples.
 
 <span id="public-api-and-write-capabilities"></span>
 
@@ -197,7 +197,7 @@ See the [component toolkit](https://ai-markdown.github.io/docs/guides/component-
 
 | Export                                                                                                               | Description                                                  |
 | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `createPipelineSession`                                                                                              | Parses the text of one chunk and keeps its state             |
+| `createPipelineSession`                                                                                              | Parses the text of one section and keeps its state           |
 | `createMathPreviewSession`                                                                                           | Shows an unfinished formula without changing the parsed tree |
 | `createBlockPlanner`                                                                                                 | Plans blocks and reuses the previous plan                    |
 | `buildBlocks`                                                                                                        | Plans blocks once, without state                             |
@@ -212,7 +212,7 @@ See the [component toolkit](https://ai-markdown.github.io/docs/guides/component-
 | Export                                                                       | Description                                                        |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `derivePhantomTargets`, `deriveCoordinationPolicy`, `buildContributionChain` | [Preparation](#preparation)                                        |
-| `createContributionSession`                                                  | Publishes the definitions of a mounted chunk                       |
+| `createContributionSession`                                                  | Publishes the definitions of a mounted section                     |
 | `buildAggregateTree`                                                         | Builds the shared footnote section                                 |
 | `buildFootnoteMark`                                                          | Builds one footnote reference                                      |
 | `resolveDocumentReference`                                                   | Resolves a link or image reference                                 |
@@ -222,8 +222,8 @@ See the [component toolkit](https://ai-markdown.github.io/docs/guides/component-
 
 | Export                    | Description                                                 |
 | ------------------------- | ----------------------------------------------------------- |
-| `createSmoothCoordinator` | Reveals chunks one after another                            |
-| `evaluateGateWarn`        | Detects a chunk that blocks the ones after it               |
+| `createSmoothCoordinator` | Reveals sections one after another                          |
+| `evaluateGateWarn`        | Detects a section that blocks the ones after it             |
 | `deriveTailSignal`        | Finds text that ends inside a footnote or a link definition |
 | `detectAnchorTextNode`    | Finds the text node the cursor follows                      |
 
@@ -243,29 +243,7 @@ See the [component toolkit](https://ai-markdown.github.io/docs/guides/component-
 
 ## Development
 
-```bash
-pnpm install --frozen-lockfile
-pnpm build
-pnpm --filter @ai-markdown/core typecheck
-pnpm --filter @ai-markdown/core test
-pnpm test:core-contracts
-```
-
-Build before you test, because the distribution tests load the built files.
-
-| Source file                                                        | Responsibility                               |
-| ------------------------------------------------------------------ | -------------------------------------------- |
-| `pipelineSession.ts`                                               | Full, incremental and plain-text parsing     |
-| `coordinationPreparation.ts`                                       | Missing labels and policy                    |
-| `blockPlan.ts`, `blockPlanner.ts`, `blockReuse.ts`                 | Block plan and cache                         |
-| `contribution.ts`, `aggregateFootnotes.ts`, `documentRendering.ts` | Shared definitions, footnotes and references |
-| `smoothCoordinator.ts`, `tailSignal.ts`, `cursorAnchor.ts`         | Reveal order and cursor                      |
-
-- **Dependencies** - core depends on engine and code-language-detector. The adapters depend on core and engine. `assert-boundary.mjs` checks the direction.
-- **Adapters own** - component creation, lifecycle, subscriptions, hydration and DOM measurement.
-- **Published data** - republished only when the definitions, references, labels or parse settings changed. Link URLs are sanitized by the chunk that shows them.
-- **Reveal order** - a completed chunk stays completed until it unregisters. Removal waits for a microtask, so an immediate new registration keeps its place.
-- **Tests** - see [core testing](https://ai-markdown.github.io/docs/guides/core-testing/).
+See [Development commands](https://ai-markdown.github.io/docs/guides/development-commands/).
 
 ## License
 

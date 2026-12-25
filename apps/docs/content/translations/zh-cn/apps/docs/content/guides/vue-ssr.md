@@ -1,20 +1,162 @@
 # Vue 服务端渲染
 
-`AIMarkdown` 可以在服务端渲染，并在浏览器中水合，需要 Vue `^3.5.13`，不需要额外选项。
+`AIMarkdown` 可以在服务端渲染，然后在浏览器中完成“水合”（hydration），不需要额外选项。Vue 版本要求是 `^3.5.13`。
 
 - **真实元素**：服务端返回渲染后的 VNode，不使用 `v-html`。
 - **ID 一致**：自动生成的 ID 来自 `useId()`，两端相同。
-- **不重播**：已有内容直接显示，[平滑输出](smooth-streaming.md)也一样，只有之后追加的部分才有动画。
+- **不重播**：已有内容直接显示，使用[平滑输出](smooth-streaming.md)时也不会重播。
 - **自动清理**：卸载时释放侦听器、控制器和光标观察器。
 
+<span id="usage"></span>
+
+## 用法
+
+示例使用带 `@vitejs/plugin-vue` 的 Vite 项目。两个入口用相同的内容创建同一个应用：
+
+```vue
+<!-- src/App.vue -->
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+
+defineProps<{ content: string }>();
+</script>
+
+<template>
+  <AIMarkdown :content="content" document-id="message-1" />
+</template>
+```
+
+```ts
+// src/entry-server.ts
+import { createSSRApp } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import App from './App.vue';
+
+export const render = (content: string) => renderToString(createSSRApp(App, { content }));
+```
+
+```ts
+// src/entry-client.ts
+import { createSSRApp } from 'vue';
+import '@ai-markdown/styles/markdown.css';
+import 'katex/dist/katex.min.css';
+import App from './App.vue';
+
+const content: string = JSON.parse(document.getElementById('content')!.textContent!);
+
+createSSRApp(App, { content }).mount('#root');
+```
+
+页面中包含 HTML 和水合所需的内容：
+
+```html
+<!doctype html>
+<html lang="en">
+  <body>
+    <div id="root"><!--app--></div>
+    <script id="content" type="application/json">
+      <!--content-->
+    </script>
+    <script type="module" src="/src/entry-client.ts"></script>
+  </body>
+</html>
+```
+
+服务端填入这两部分。用 `node server.js` 启动，再打开 `http://localhost:3000`：
+
+```js
+// server.js
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { createServer as createVite } from 'vite';
+
+const vite = await createVite({ server: { middlewareMode: true }, appType: 'custom' });
+
+createServer((request, response) => {
+  vite.middlewares(request, response, async () => {
+    const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
+    const { render } = await vite.ssrLoadModule('/src/entry-server.ts');
+    const html = await render(content);
+    const template = await vite.transformIndexHtml(request.url, await readFile('index.html', 'utf8'));
+    response.setHeader('content-type', 'text/html; charset=utf-8');
+    response.end(
+      template
+        .replace('<!--app-->', () => html)
+        .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
+    );
+  });
+}).listen(3000);
+```
+
+- **样式**：在客户端入口中导入，由打包工具处理。Node 不能加载 CSS，不经打包直接运行的文件导入 CSS 时，会报 `ERR_UNKNOWN_FILE_EXTENSION`。
+- **页面中的内容**：需要替换 `<`，否则消息中的 `</script>` 会提前结束该元素。
+- **生产环境**：这个服务器只用于开发，构建方式参见 [Vite SSR](https://vite.dev/guide/ssr#building-for-production)。
+
+## Nuxt
+
+在配置中注册样式表：
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  css: ['katex/dist/katex.min.css', '@ai-markdown/styles/markdown.css'],
+});
+```
+
+用 `useFetch` 读取已保存的消息。数据包含在页面中，浏览器会用相同的内容水合：
+
+```vue
+<!-- app/pages/messages/[id].vue -->
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+
+const id = String(useRoute().params.id);
+const { data: message } = await useFetch(`/api/messages/${id}`);
+</script>
+
+<template>
+  <AIMarkdown v-if="message" :content="message.text" :document-id="message.id" />
+</template>
+```
+
+```ts
+// server/api/messages/[id].get.ts
+export default defineEventHandler((event) => {
+  const id = getRouterParam(event, 'id') ?? '';
+  return { id, text: '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$', complete: true }; // Load it from your database.
+});
+```
+
+要流式输出新消息，请使用 [Vue 聊天组件](chat.md?framework=vue#chat-message-component)，并把[服务端路由](chat.md#server-route)保存为 `server/utils/chat-route.ts`。由下面的接口调用它：
+
+```ts
+// server/api/chat.post.ts
+import { POST } from '../utils/chat-route';
+
+export default defineEventHandler((event) => {
+  const controller = new AbortController();
+  event.node.res.once('close', () => controller.abort());
+  return POST(new Request(toWebRequest(event), { signal: controller.signal }));
+});
+```
+
+- **取消**：用户离开页面时，`close` 事件会停止生成。没有它，Nuxt 会让数据流一直运行到结束。
+- **继续已保存的消息**：在页面中使用[状态与生命周期](#state-and-lifecycle)中的组件。
+- **测试版本**：Nuxt 4.7.1 与 Vue 3.5.48，包括开发环境和生产构建。
+
+<span id="initial-render-and-request-isolation"></span>
 <span id="server-output"></span>
 <span id="what-the-server-renders"></span>
 <span id="服务端渲染机制"></span>
 <span id="服务端渲染什么"></span>
+<span id="服务端输出"></span>
 
-## 服务端输出
+## 首次渲染与请求隔离
 
-服务端和客户端首次渲染要使用相同的 `content`、`documentId`、`fontSize`、`variant` 和 `colorScheme`。每个请求都要创建自己的应用和状态，例如在请求处理函数中调用 `createSSRApp`。模块顶层的 `ref` 会被所有访问者共用。
+服务端和客户端首次渲染要使用相同的 `content`、`documentId`、`fontSize`、`variant` 和 `colorScheme`。
+
+- 每个请求都要创建自己的应用和状态，如上面的 `render`。
+- 服务端模块顶层的 `ref` 会被所有访问者共用。
 
 <span id="state-and-lifecycle"></span>
 <span id="own-state-at-the-right-lifetime"></span>
@@ -25,20 +167,24 @@
 在 `setup` 中渲染已保存的文字，在 `onMounted` 中发起请求：
 
 ```vue
+<!-- SavedMessage.vue -->
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import AIMarkdown from '@ai-markdown/vue';
-import { resumeAnswer } from './resume-answer';
+import { resumeMessage } from './resume-message';
 
 const props = defineProps<{ id: string; initialContent: string; complete: boolean }>();
 const content = ref(props.initialContent);
 const streaming = ref(!props.complete);
+const failed = ref(false);
 const controller = new AbortController();
 
 onMounted(async () => {
   if (props.complete) return;
   try {
-    await resumeAnswer(props.id, controller.signal, (fullText) => (content.value = fullText));
+    await resumeMessage(props.id, controller.signal, (fullText) => (content.value = fullText));
+  } catch {
+    failed.value = !controller.signal.aborted;
   } finally {
     streaming.value = false;
   }
@@ -48,10 +194,11 @@ onBeforeUnmount(() => controller.abort());
 
 <template>
   <AIMarkdown :content="content" :document-id="id" :streaming="streaming" />
+  <p v-if="failed" role="alert">The message could not be completed.</p>
 </template>
 ```
 
-`resumeAnswer` 由你的应用提供，它把到目前为止的全文传给第三个参数。消息可能切换时，请给组件设置 `:key`。
+`resumeMessage` 由你的应用提供，它把目前收到的全文传给第三个参数。消息可能切换时，请给组件设置 `:key`。
 
 | 工作                                      | 位置                  |
 | ----------------------------------------- | --------------------- |
@@ -60,14 +207,16 @@ onBeforeUnmount(() => controller.abort());
 | 请求和浏览器存储                          | `onMounted`           |
 | 取消请求                                  | `onBeforeUnmount`     |
 
-组件不会取消你的请求。基于 [Core](api/core-engine-contracts.md) 编写封装时，请用 `shallowRef` 保存语法树和注册表。
+组件不会取消你的请求。基于 [Core](api/core-engine-contracts.md) 编写封装组件时，请用 `shallowRef` 保存语法树和注册表。
 
+<span id="shared-references"></span>
 <span id="hydration"></span>
 <span id="first-two-frames"></span>
 <span id="compare-the-first-two-frames"></span>
 <span id="对照前两帧"></span>
+<span id="水合过程"></span>
 
-## 水合过程
+## 共享引用
 
 使用[分段渲染](documents-and-references.md)时，指向其他分段的引用在挂载之后才会解析：
 
@@ -147,14 +296,17 @@ const showBeta = ref(true);
 
 ## 卸载与切换文档
 
-卸载分段会释放它的定义、脚注编号和显示次序。修改 `documentId` 会先对旧文档做同样的处理，再注册到新文档。两者都不会取消请求。
+卸载分段会释放它的定义、脚注编号和队列位置。修改 `documentId` 会先对旧文档做同样的处理，再注册到新文档。两者都不会取消请求。
 
+<span id="test-coverage"></span>
 <span id="supported-integration-evidence"></span>
+<span id="验证范围与支持依据"></span>
 
-## 验证范围与支持依据
+## 测试范围
 
 - 测试在 Chromium、Firefox 和 WebKit 中覆盖水合、共享引用、切换文档、平滑输出和光标。
 - 发布的包经过 ESM、CJS、类型声明、CSS 和服务端渲染测试。
-- 测试使用 Vue 自带的服务端渲染器，不包括 Nuxt 等框架。请在自己的应用中检查服务端 HTML、水合和一次更新。
+- 自动测试使用 Vue 自带的服务端渲染器。[Nuxt](#nuxt) 经过手动检查，包括服务端 HTML、样式、水合、流式输出和离开页面。
+- 使用其他框架时，请在自己的应用中检查服务端 HTML、水合和一次更新。
 
 参见 [Vue 参考](../reference/vue.md#verification-and-scope)。

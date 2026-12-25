@@ -1,6 +1,6 @@
 # 开发命令
 
-以下命令都在仓库根目录运行。如果你只想在应用中使用 AI Markdown，请从[按任务查找](../index.md)开始。
+以下命令都在仓库根目录运行。如果你只想在应用中使用 AI Markdown，请从[介绍](../index.md)开始。
 
 <span id="set-up-the-checkout"></span>
 
@@ -71,6 +71,18 @@ pnpm exec playwright install chromium firefox webkit
 | `pnpm test:perf-control`        | 有界性能检查的比较规则。不打开浏览器。                                                                                                                       |
 
 运行完整的浏览器测试前，请使用 `pnpm exec playwright install chromium firefox webkit` 安装浏览器。适配器浏览器检查需要已构建的包依赖；Vue 检查还会读取其生成的 CSS 样式。
+
+<span id="single-packages"></span>
+
+## 单个包
+
+| 包                     | 命令                                                                  | 说明                                                                                                                                            |
+| ---------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| core                   | `pnpm --filter @ai-markdown/core test`                                | 先构建，因为分发测试会加载构建后的文件。源文件的职责见[内部架构](architecture.md)                                                               |
+| engine                 | `pnpm --filter @ai-markdown/engine fuzz:splice`                       | 对比增量解析与完整解析的结果。每个已知差异都保留为固定测试。`src/experiments/prefixFreeze/README.md` 中的数字来自最初的研究，不代表当前的扫描器 |
+| remark-mark-highlight  | `pnpm --filter @ai-markdown/remark-mark-highlight test`               | 与原始包对比 50 个用例，不包含 GFM。每次修改语法，都要添加一个解析示例和一个往返示例                                                            |
+| remark-mark-highlight  | `node packages/remark-mark-highlight/scripts/audit-serialization.mjs` | 用生成的输入检查序列化。先构建                                                                                                                  |
+| code-language-detector | 见[语言检测规则](language-detection-rules.md)                         | 性能测试和新增规则                                                                                                                              |
 
 <span id="documentation"></span>
 

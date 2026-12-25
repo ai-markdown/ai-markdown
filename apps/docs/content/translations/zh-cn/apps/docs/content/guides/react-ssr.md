@@ -1,31 +1,133 @@
 # React 服务端渲染
 
-`AIMarkdown` 可以在服务端渲染，并在浏览器中水合，不需要额外选项。
+`AIMarkdown` 可以在服务端渲染，然后在浏览器中完成“水合”（hydration），不需要额外选项。
 
 - **完整输出**：服务端解析全部内容，返回完成的 HTML。
-- **不重播**：已有内容直接显示，[平滑输出](smooth-streaming.md)也一样，只有之后追加的部分才有动画。
-- **客户端组件**：包入口自带 `'use client'`。
+- **不重播**：已有内容直接显示，使用[平滑输出](smooth-streaming.md)时也不会重播。
+- **Server Components**：包入口自带 `'use client'`，服务端组件可以直接导入。
 - **Node**：服务端和构建环境需要 `>=22.12.0`。
 
-<span id="use-a-client-boundary-in-rsc-applications"></span>
-<span id="在-rsc-应用中划分客户端边界"></span>
+<span id="usage"></span>
 
-## React Server Components
+## 用法
 
-把渲染器放进客户端组件。它的内容仍会出现在服务端 HTML 中：
+示例使用带 `@vitejs/plugin-react` 的 Vite 项目。两个入口用相同的内容渲染同一个组件：
 
 ```tsx
-'use client';
-
+// src/App.tsx
 import AIMarkdown from '@ai-markdown/react';
 
-export function MarkdownAnswer({ content }: { content: string }) {
-  return <AIMarkdown content={content} />;
+export function App({ content }: { content: string }) {
+  return <AIMarkdown content={content} documentId="message-1" />;
 }
 ```
 
-- 从服务端组件传入可序列化的数据，例如 `content`。
-- 回调、组件映射表和预处理器放在客户端组件内部。
+```tsx
+// src/entry-server.tsx
+import { renderToString } from 'react-dom/server';
+import { App } from './App';
+
+export const render = (content: string) => renderToString(<App content={content} />);
+```
+
+```tsx
+// src/entry-client.tsx
+import { hydrateRoot } from 'react-dom/client';
+import '@ai-markdown/styles/markdown.css';
+import 'katex/dist/katex.min.css';
+import { App } from './App';
+
+const content: string = JSON.parse(document.getElementById('content')!.textContent!);
+
+hydrateRoot(document.getElementById('root')!, <App content={content} />);
+```
+
+页面中包含 HTML 和水合所需的内容：
+
+```html
+<!doctype html>
+<html lang="en">
+  <body>
+    <div id="root"><!--app--></div>
+    <script id="content" type="application/json">
+      <!--content-->
+    </script>
+    <script type="module" src="/src/entry-client.tsx"></script>
+  </body>
+</html>
+```
+
+服务端填入这两部分。用 `node server.js` 启动，再打开 `http://localhost:3000`：
+
+```js
+// server.js
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { createServer as createVite } from 'vite';
+
+const vite = await createVite({ server: { middlewareMode: true }, appType: 'custom' });
+
+createServer((request, response) => {
+  vite.middlewares(request, response, async () => {
+    const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
+    const { render } = await vite.ssrLoadModule('/src/entry-server.tsx');
+    const html = await render(content);
+    const template = await vite.transformIndexHtml(request.url, await readFile('index.html', 'utf8'));
+    response.setHeader('content-type', 'text/html; charset=utf-8');
+    response.end(
+      template
+        .replace('<!--app-->', () => html)
+        .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
+    );
+  });
+}).listen(3000);
+```
+
+- **样式**：在客户端入口中导入，由打包工具处理。Node 不能加载 CSS，不经打包直接运行的文件导入 CSS 时，会报 `ERR_UNKNOWN_FILE_EXTENSION`。
+- **页面中的内容**：需要替换 `<`，否则消息中的 `</script>` 会提前结束该元素。
+- **生产环境**：这个服务器只用于开发，构建方式参见 [Vite SSR](https://vite.dev/guide/ssr#building-for-production)。
+
+<span id="react-server-components"></span>
+<span id="use-a-client-boundary-in-rsc-applications"></span>
+<span id="在-rsc-应用中划分客户端边界"></span>
+
+## Next.js
+
+在根布局中导入样式表：
+
+```tsx
+// app/layout.tsx
+import type { ReactNode } from 'react';
+import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}
+```
+
+服务端组件可以直接渲染 `AIMarkdown`：
+
+```tsx
+// app/messages/[id]/page.tsx
+import AIMarkdown from '@ai-markdown/react';
+import { getMessage } from '../../messages';
+
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const message = await getMessage((await params).id);
+  return <AIMarkdown content={message.text} documentId={message.id} />;
+}
+```
+
+`getMessage` 由你的应用提供，用于读取已保存的消息。
+
+- **只传字符串等可序列化的 props**：像上面那样，直接在服务端组件中使用。
+- **用到 state、回调或自定义组件**：文件要以 `'use client'` 开头，并向它传入 `content` 等可序列化的数据。它的内容仍会出现在服务端 HTML 中。参见[发起请求](#start-requests)。
+- **自己的 CSS**：`globals.css` 等文件放在包的样式之后导入。
 
 <span id="initial-render"></span>
 <span id="render-a-stable-initial-document"></span>
@@ -44,9 +146,7 @@ export function MarkdownAnswer({ content }: { content: string }) {
 
 ## 样式与首屏主题
 
-在框架允许导入全局 CSS 的位置导入样式表，让它们随服务端 HTML 一起加载。Next.js App Router 中通常是[根布局](chat.md?framework=react#nextjs)。
-
-两端传入相同的 `colorScheme`、`variant` 和 `fontSize`：
+样式表要随服务端 HTML 一起加载，首屏才有样式。两端传入相同的 `colorScheme`、`variant` 和 `fontSize`：
 
 ```tsx
 <AIMarkdown content={content} colorScheme={schemeFromCookie} />
@@ -65,20 +165,20 @@ export function MarkdownAnswer({ content }: { content: string }) {
 先渲染已保存的文字，再在 effect 中继续输出。effect 不会在服务端运行：
 
 ```tsx
-// Answer.tsx
+// SavedMessage.tsx
 'use client';
 
 import { useEffect, useState } from 'react';
 import AIMarkdown from '@ai-markdown/react';
-import { resumeAnswer } from './resume-answer';
+import { resumeMessage } from './resume-message';
 
-interface AnswerProps {
+interface SavedMessageProps {
   id: string;
   initialContent: string;
   complete: boolean;
 }
 
-export function Answer({ id, initialContent, complete }: AnswerProps) {
+export function SavedMessage({ id, initialContent, complete }: SavedMessageProps) {
   const [content, setContent] = useState(initialContent);
   const [streaming, setStreaming] = useState(!complete);
   const [failed, setFailed] = useState(false);
@@ -87,7 +187,7 @@ export function Answer({ id, initialContent, complete }: AnswerProps) {
     if (complete) return;
     const controller = new AbortController();
     const { signal } = controller;
-    resumeAnswer(id, signal, (fullText) => {
+    resumeMessage(id, signal, (fullText) => {
       if (!signal.aborted) setContent(fullText);
     })
       .catch(() => {
@@ -102,18 +202,18 @@ export function Answer({ id, initialContent, complete }: AnswerProps) {
   return (
     <>
       <AIMarkdown content={content} documentId={id} streaming={streaming} />
-      {failed && <p role="alert">The answer could not be completed.</p>}
+      {failed && <p role="alert">The message could not be completed.</p>}
     </>
   );
 }
 ```
 
-`resumeAnswer` 由你的应用提供。它把到目前为止的全文传给第三个参数，在结束时完成 Promise，并把 `signal` 传给请求。
+`resumeMessage` 由你的应用提供。它把目前收到的全文传给第三个参数，在结束时完成 Promise，并把 `signal` 传给请求。
 
 设置 `key`，让另一条消息使用自己的状态：
 
 ```tsx
-<Answer key={answer.id} id={answer.id} initialContent={answer.text} complete={answer.complete} />
+<SavedMessage key={message.id} id={message.id} initialContent={message.text} complete={message.complete} />
 ```
 
 - 如果数据源只发送新增文字，请把它[追加](streaming-input.md#tell-deltas-from-snapshots)到 `initialContent` 后面。
@@ -163,10 +263,10 @@ export function Answer({ id, initialContent, complete }: AnswerProps) {
 检查隔离时，同时请求两条消息，再在其中一条的响应里搜索另一条的文字：
 
 ```sh
-curl -s http://localhost:3000/answers/a > a.html &
-curl -s http://localhost:3000/answers/b > b.html &
+curl -s http://localhost:3000/messages/a > a.html &
+curl -s http://localhost:3000/messages/b > b.html &
 wait
-grep -c 'text that only answer B contains' a.html
+grep -c 'text that only message B contains' a.html
 ```
 
 最后一条命令应输出 `0`。出现问题时，参见[水合问题](troubleshooting.md#server-html-and-hydration-differ)。

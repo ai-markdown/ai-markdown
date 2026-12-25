@@ -211,7 +211,9 @@ Code, formulas and HTML tags are not changed. While content is streaming, a quot
 const plugins = defaultEnginePlugins.filter((plugin) => plugin !== smartypants);
 ```
 
-## Bold, strikethrough and marks
+<span id="bold-strikethrough-and-marks"></span>
+
+## Bold, strikethrough and highlighted text
 
 | Source                 | Result                            |
 | ---------------------- | --------------------------------- |
@@ -220,9 +222,9 @@ const plugins = defaultEnginePlugins.filter((plugin) => plugin !== smartypants);
 | `前面==「重点」==后面` | 前面 ==「重点」== 后面            |
 | `前面「==重点==」后面` | 前面「<mark>重点</mark>」后面     |
 
-Marks follow the standard Markdown rule. Put the punctuation outside the marks, or add a space on both sides.
+`==` between text and CJK punctuation, as in `前面==「`, is not recognized as highlighted text. Put the punctuation outside the `==`, or add a space on both sides.
 
-### URL boundaries
+## URL boundaries
 
 A bare URL ends before `。．，、？！：；（）【】「」『』〈〉《》“”‘’`:
 
@@ -261,7 +263,7 @@ See [Extend the HTML allowlist](url-sanitization.md#extend-the-html-allowlist).
 
 ## Unsupported features
 
-- **Vertical text** - set `writing-mode: vertical-rl` on a parent element.
+- **Vertical text** - no built-in option. Set `writing-mode: vertical-rl` on a parent element.
 - **Punctuation conversion** - for example, from `,` to `，`.
 - **Line breaking rules** - beyond those of the browser.
 

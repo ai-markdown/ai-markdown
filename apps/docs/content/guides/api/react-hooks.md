@@ -1,6 +1,6 @@
 # React hooks
 
-Hooks for custom components and wrappers, exported from `@ai-markdown/react`. For Vue, see its [composables](../../reference/vue.md#composable-reference).
+Hooks for custom components and wrapper components, exported from `@ai-markdown/react`. For Vue, see its [composables](../../reference/vue.md#composable-reference).
 
 ## Choose a hook
 
@@ -10,7 +10,7 @@ Hooks for custom components and wrappers, exported from `@ai-markdown/react`. Fo
 | [`useAIMarkdownTheme()`](#useaimarkdowntheme)                  | Font size, variant and color scheme             | `<AIMarkdown>`          |
 | [`useAIMarkdownMetadata()`](#useaimarkdownmetadatatmetadata)   | The `metadata` prop                             | `<AIMarkdown>`          |
 | [`useAIMarkdownDocument()`](#useaimarkdowndocument)            | Document ID and anchor prefix                   | `<AIMarkdown>`          |
-| [`useAIMarkdownBehaviors()`](#useaimarkdownbehaviors)          | Rendering options and wrapper groups            | `<AIMarkdown>`          |
+| [`useAIMarkdownBehaviors()`](#useaimarkdownbehaviors)          | Rendering options and added groups              | `<AIMarkdown>`          |
 | [`useSmoothStream()`](#usesmoothstreamoptions)                 | Evenly paced content                            | Any component           |
 | [`useDocumentSmoothStream()`](#usedocumentsmoothstreamoptions) | Paced content, one section after another        | `<AIMarkdownDocuments>` |
 | [`useDocumentRegistry()`](document-registry.md)                | References shared between sections              | `<AIMarkdownDocuments>` |
@@ -123,7 +123,7 @@ Use these when your own component renders the Markdown. Otherwise use [`<AIMarkd
 ### `useSmoothStream(options)`
 
 ```tsx
-function PacedAnswer({ text, producing }: { text: string; producing: boolean }) {
+function PacedMessage({ text, producing }: { text: string; producing: boolean }) {
   const { flush, ...smooth } = useSmoothStream({ content: text, streaming: producing });
   return (
     <>
@@ -140,7 +140,7 @@ function PacedAnswer({ text, producing }: { text: string; producing: boolean }) 
 
 | Option      | Type                                     | Default         | Description                              |
 | ----------- | ---------------------------------------- | --------------- | ---------------------------------------- |
-| `content`   | `string`                                 | Required        | The complete text so far                 |
+| `content`   | `string`                                 | Required        | All text received so far                 |
 | `streaming` | `boolean`                                | `false`         | Whether content is still arriving        |
 | `pacing`    | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'`    | Pacing preset                            |
 | `onDrained` | `() => void`                             | None            | Runs when hidden text has become visible |
@@ -165,7 +165,7 @@ It accepts the options above, and:
 | Option       | Type      | Default | Description                                                 |
 | ------------ | --------- | ------- | ----------------------------------------------------------- |
 | `documentId` | `string`  | None    | The shared document. Without it, the section is independent |
-| `waiting`    | `boolean` | `false` | Keeps the place of an empty section                         |
+| `waiting`    | `boolean` | `false` | Keeps the place of an empty section in the queue            |
 
 ## Stability helpers
 
@@ -211,9 +211,9 @@ export function usePanelOptions(panel: Partial<PanelOptions> | undefined) {
 
 Define the table outside render. Keys missing from it are dropped. `<AIMarkdown>` already does this for its own props.
 
-## Additive Providers
+## Additive providers
 
-`AIMarkdownBehaviorsProvider` and `AIMarkdownStateProvider` add groups to `useAIMarkdownBehaviors()` and `useAIMarkdownState()`. Use them for the options of a wrapper or your own message states. Place them outside `<AIMarkdown>`:
+`AIMarkdownBehaviorsProvider` and `AIMarkdownStateProvider` add groups to `useAIMarkdownBehaviors()` and `useAIMarkdownState()`. Use them for the options of a wrapper component or your own message states. Place them outside `<AIMarkdown>`:
 
 ```tsx
 import { useMemo } from 'react';
@@ -249,7 +249,7 @@ function MyMarkdown({ panel, ...rest }: MyMarkdownProps) {
 
 ### Group key registration
 
-Group keys share one namespace, and a duplicate is overridden without a warning. Published wrappers register their key here with a pull request. Applications should use a specific name such as `chatPanel`.
+Group keys share one namespace, and a duplicate is overridden without a warning. Published wrapper packages register their key here with a pull request. Applications should use a specific name such as `chatPanel`.
 
 | Group key   | Context   | Owner                        |
 | ----------- | --------- | ---------------------------- |

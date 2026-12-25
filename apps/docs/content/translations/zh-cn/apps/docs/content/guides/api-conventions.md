@@ -45,7 +45,7 @@ node -p "Object.keys(require('@ai-markdown/react/package.json').exports).join('\
 
 ## 稳定性策略
 
-从 3.0.0 起，公开 API 遵循语义化版本。
+从 3.0.0 起，公开 API 遵循语义化版本。以下次版本是例外，包含不兼容变更：[3.2.0](release-highlights.md#320)、[3.4.0](release-highlights.md#340)、[3.8.0](release-highlights.md#380)、[3.9.0](release-highlights.md#390) 和 [3.11.0](release-highlights.md#3110)。升级次版本前，请先阅读[升级说明](release-highlights.md#check-before-you-upgrade)。
 
 | API                                      | 次版本中的变化                                      |
 | ---------------------------------------- | --------------------------------------------------- |
@@ -59,8 +59,7 @@ node -p "Object.keys(require('@ai-markdown/react/package.json').exports).join('\
 | `@ai-markdown/engine` 中有文档说明的导出 | 稳定                                                |
 | 具体的 HTML 输出                         | 不稳定，测试中请使用语义化查询                      |
 
-- 应用依赖某个默认值时，请自行设置。
-- 次版本升级前也要阅读版本更新。[3.8.0](release-highlights.md#380)、[3.9.0](release-highlights.md#390) 和 [3.11.0](release-highlights.md#3110) 包含破坏性变更。
+应用依赖某个默认值时，请自行设置。
 
 <span id="react-and-vue-differences"></span>
 <span id="react-与-vue-的差别"></span>

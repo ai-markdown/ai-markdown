@@ -1,5 +1,5 @@
 import { env } from 'node:process';
-import { readingNavigation } from './navigation.mjs';
+import { archiveSlugs, readingNavigation } from './navigation.mjs';
 import { normalizeBase } from './links.mjs';
 import { locales } from '../src/i18n/config.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -71,7 +71,8 @@ export function syncContent(output = generated) {
       .join('');
     const readme = /(?:^|\/)packages\/[\w-]+\/README\.md$/.test(source);
     const body = readme ? withoutReadmeHeader(raw.slice(heading[0].length)) : raw.slice(heading[0].length);
-    const text = `---\ntitle: ${JSON.stringify(title)}\n${navigation}slug: ${JSON.stringify(slug)}\neditUrl: ${JSON.stringify(`${repo}/edit/main/${source}`)}\n---\n${body}`;
+    const search = archiveSlugs.has(slug.replace(/^zh-cn\//, '')) ? 'pagefind: false\n' : '';
+    const text = `---\ntitle: ${JSON.stringify(title)}\n${navigation}${search}slug: ${JSON.stringify(slug)}\neditUrl: ${JSON.stringify(`${repo}/edit/main/${source}`)}\n---\n${body}`;
     const target = resolve(output, `${slug || 'index'}.md`);
     expected.add(target);
     mkdirSync(dirname(target), { recursive: true });

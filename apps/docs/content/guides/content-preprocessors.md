@@ -12,7 +12,7 @@
 
 ### Remove frontmatter
 
-This function removes a YAML header between two `---` lines:
+This function removes a YAML header between two `---` lines. The header never appears, also while it is still arriving:
 
 <!-- framework-tabs -->
 
@@ -21,10 +21,11 @@ This function removes a YAML header between two `---` lines:
 ```tsx
 import AIMarkdown, { type AIMDContentPreprocessor } from '@ai-markdown/react';
 
+const HEADER = /^---\r?\n(?:[\s\S]*?\r?\n)?---(?:\r?\n|$)/;
 const stripFrontmatter: AIMDContentPreprocessor = (content) => {
-  if (!content.startsWith('---\n')) return content;
-  const end = content.indexOf('\n---\n', 3);
-  return end < 0 ? content : content.slice(end + 5);
+  // The first line can still be incomplete, such as `--`.
+  if (!/^(?:-{1,3}\r?$|---\r?\n)/.test(content)) return content;
+  return HEADER.test(content) ? content.replace(HEADER, '') : '';
 };
 const PREPROCESSORS = [stripFrontmatter];
 
@@ -40,10 +41,11 @@ export function Report({ text }: { text: string }) {
 import AIMarkdown, { type AIMDContentPreprocessor } from '@ai-markdown/vue';
 
 defineProps<{ text: string }>();
+const HEADER = /^---\r?\n(?:[\s\S]*?\r?\n)?---(?:\r?\n|$)/;
 const stripFrontmatter: AIMDContentPreprocessor = (content) => {
-  if (!content.startsWith('---\n')) return content;
-  const end = content.indexOf('\n---\n', 3);
-  return end < 0 ? content : content.slice(end + 5);
+  // The first line can still be incomplete, such as `--`.
+  if (!/^(?:-{1,3}\r?$|---\r?\n)/.test(content)) return content;
+  return HEADER.test(content) ? content.replace(HEADER, '') : '';
 };
 const PREPROCESSORS = [stripFrontmatter];
 </script>
@@ -59,13 +61,16 @@ Use the React example with `MantineAIMarkdown` in place of `AIMarkdown`.
 
 <!-- /framework-tabs -->
 
-| Input                            | While streaming or complete                         |
-| -------------------------------- | --------------------------------------------------- |
-| `---⏎title: Report`              | The unfinished header is shown: a rule and its text |
-| `---⏎title: Report⏎---⏎`         | Nothing; the header is complete and removed         |
-| `---⏎title: Report⏎---⏎# Result` | The heading "Result"                                |
+| Text so far                      | Rendered                          |
+| -------------------------------- | --------------------------------- |
+| `--`                             | Nothing                           |
+| `---⏎title: Rep`                 | Nothing, the header is incomplete |
+| `---⏎title: Report⏎---`          | Nothing, the header ends the text |
+| `---⏎title: Report⏎---⏎# Result` | The heading "Result"              |
+| `# Result`                       | The heading "Result"              |
 
-`⏎` stands for a newline. For `\r\n` line endings, add them to both checks.
+- `⏎` stands for a newline, `\n` or `\r\n`.
+- Use it only if a first line `---` always starts a header. Other text that begins with `---` stays hidden until a second `---` line.
 
 <span id="keep-the-original-separate-from-the-parsed-text"></span>
 <span id="reference-stability"></span>
@@ -183,18 +188,8 @@ Nothing runs for empty text.
 - If a function moves a formula into another context, such as a code block, the preview is skipped.
 
 <span id="math-normalization-details"></span>
+<span id="formula-normalization"></span>
 
-### Formula normalization
-
-- **Delimiters** - `$x$` and `\(x\)` are inline formulas. `$$` and `\[ … \]` on their own lines are display formulas.
-- **Protected** - code, HTML tags, and the content of `<code>`, `<pre>`, `<kbd>`, `<samp>`, `<math>` and `<svg>`. An unclosed tag of this kind protects everything after it. Write it as inline code to mention it in text.
-- **Currency** - a single `$` without a partner on the same line stays text, as in `US$ per unit`.
-- **Tables** - `|` inside a formula does not split the cell.
-- **Unclosed display formulas** - removed from the formal output until the closing `$$` arrives. `$$` in the middle of a paragraph ends with that paragraph.
-- **Misplaced closers** - `$$` at the end of the last formula line, or with extra indentation, is corrected. This does not cover block quotes, deeply indented lists, formulas that start on a list marker line, or a closing `$$` followed by text.
-- **Punctuation** - a period after the closing `$$` or `\]` stays outside the formula.
-- **First line** - TeX after the opening `$$`, such as `$$\frac{a}{b}`, belongs to the formula. Plain words there are metadata.
-
-For reliable streaming, put each display delimiter on its own line. In block quotes and lists, keep the prefix on both lines.
+For the rules of step 2, see [Formula normalization](markdown-features.md#formula-normalization).
 
 Source: [`preprocessors/index.ts`](../../../../packages/engine/src/preprocessors/index.ts), [`latex.ts`](../../../../packages/engine/src/preprocessors/latex.ts) and [`remend.ts`](../../../../packages/engine/src/preprocessors/remend.ts).

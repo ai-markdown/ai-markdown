@@ -2,8 +2,8 @@
 
 Pass all text received so far as `content` on every update, and set `streaming` to `true` while more is coming.
 
-- **One component per message** - a network packet is not a new component. It can end inside a word, a code block or a formula.
-- **Complete text** - `content` is always the whole message, not the latest piece.
+- **One component per message** - do not create a component for every network packet. A packet can end inside a word, a code block or a formula.
+- **Complete text** - `content` is always the whole message, not only the latest piece.
 - **Any source** - Fetch, an SDK or a WebSocket. Requests, decoding, cancellation and retries stay in your application.
 
 <span id="use-one-renderer-per-message"></span>
@@ -52,7 +52,7 @@ export function Message({ content, streaming }: { content: string; streaming: bo
 <!-- /framework-tabs -->
 
 - Start with an empty string and append decoded text to it.
-- For a complete component with a request, see [Streaming chat](chat.md). To decode a response yourself, see [Read SSE](reading-sse.md).
+- For a complete component with a request, see [Streaming chat](chat.md). To decode a response yourself, see [Read SSE events](reading-sse.md).
 
 <span id="tell-deltas-from-snapshots"></span>
 
@@ -62,18 +62,18 @@ SDKs send updates in one of two forms. Log two consecutive updates to see which 
 
 | Form     | First update | Second update | How to update |
 | -------- | ------------ | ------------- | ------------- |
-| Delta    | 今天         | 下雨          | Append        |
-| Snapshot | 今天         | 今天下雨      | Replace       |
+| Delta    | `Rain `      | `today`       | Append        |
+| Snapshot | `Rain `      | `Rain today`  | Replace       |
 
 ```ts
 // Each update contains only new text.
 content += update;
 
-// Each update contains the full answer so far.
+// Each update contains all text received so far.
 content = update;
 ```
 
-Appending snapshots repeats text: 今天今天下雨. Replacing with deltas loses text: 下雨.
+Appending snapshots repeats text: "Rain Rain today". Replacing with deltas loses text: "today".
 
 ## Finish, cancel and start again
 
@@ -86,7 +86,7 @@ Appending snapshots repeats text: 今天今天下雨. Replacing with deltas lose
 
 - Ignore updates from an aborted request.
 - `content` can be replaced at any time. The new text is shown at once.
-- In [split rendering](documents-and-references.md#reveal-sections-one-after-another), give the sections of a new message new keys.
+- When you [reveal sections one after another](documents-and-references.md#reveal-sections-one-after-another), give the sections of a new message new keys.
 
 <span id="separate-producer-state-from-displayed-state"></span>
 
@@ -96,7 +96,7 @@ Appending snapshots repeats text: 今天今天下雨. Replacing with deltas lose
 
 - Use your request state to save the message or allow the next request.
 - Use the `streaming` value returned by the smooth hook or composable for controls that wait for the last visible text.
-- `streaming` does not switch incremental parsing. That is [`incrementalParse`](api/react-props.md), on by default.
+- `streaming` does not switch incremental parsing. [`incrementalParse`](api/react-props.md) controls it and is on by default.
 
 <span id="choose-the-framework-recipe"></span>
 

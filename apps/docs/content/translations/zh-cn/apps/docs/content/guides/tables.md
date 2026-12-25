@@ -22,6 +22,10 @@
 
 **React**
 
+```bash
+pnpm add @ai-markdown/styles
+```
+
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
 import { MarkdownTable } from '@ai-markdown/react/components/table';
@@ -37,6 +41,10 @@ export function Routes() {
 ```
 
 **Vue**
+
+```bash
+pnpm add @ai-markdown/styles
+```
 
 ```vue
 <script setup lang="ts">
@@ -55,6 +63,10 @@ const content = '| Route | Minutes |\n| --- | --- |\n| A | 15 |\n| B | 24 |';
 ```
 
 **React + Mantine**
+
+```bash
+pnpm add @ai-markdown/styles
+```
 
 ```tsx
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
@@ -127,7 +139,7 @@ export const AppTable = createMarkdownTable({ labels: { copy: 'Copier', download
 
 **React + Mantine**
 
-使用 React 的示例。
+使用 React 的示例，同样从 `@ai-markdown/react/components/table` 导入。
 
 <!-- /framework-tabs -->
 

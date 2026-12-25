@@ -5,7 +5,7 @@
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
 
-export function Answer({ content, done }: { content: string; done: boolean }) {
+export function ChatMessage({ content, done }: { content: string; done: boolean }) {
   return <AIMarkdown content={content} streaming={!done} colorScheme="dark" />;
 }
 ```
@@ -24,7 +24,8 @@ export function Answer({ content, done }: { content: string; done: boolean }) {
 
 - `undefined` 和 `null` 都表示使用默认值。类型上只有 `urlTransform` 接受 `null`。
 - 对象、数组、函数和组件要在渲染之外创建。参见[性能](../rendering-and-performance.md#keep-options-stable)。
-- 封装组件共用这些名称。例如 Mantine 增加了 `codeBlock`。给自己的封装添加 prop 前，请先核对是否重名。
+- 封装组件共用这些名称。例如 Mantine 增加了 `codeBlock`。给自己的封装组件添加 prop 前，请先核对是否重名。
+- 要在组件之外定义选项，参见[各函数接受的 props](../typescript-generics.md#check-configuration-with-satisfies)。
 
 <span id="content-and-streaming-state"></span>
 <span id="input-and-progress"></span>
@@ -36,7 +37,7 @@ export function Answer({ content, done }: { content: string; done: boolean }) {
 
 类型：`string`。必填。
 
-到目前为止收到的完整 Markdown，不是最新的一段。只传新增文字会替换已显示的内容。
+目前收到的全文，不是最新的片段。只传新增文字会替换已显示的内容。
 
 ### `streaming`
 
@@ -64,7 +65,7 @@ export function Answer({ content, done }: { content: string; done: boolean }) {
 
 类型：`boolean`。默认值：`true`。
 
-用 KaTeX 渲染公式，包括 mhchem。设为 `false` 时，`math` 围栏成为普通代码块。打包体积不变。
+用 KaTeX 渲染公式，包括 mhchem。设为 `false` 时，`math` 代码围栏显示为普通代码块。打包体积不变。
 
 ```tsx
 <AIMarkdown content={content} math={false} />
@@ -74,7 +75,7 @@ export function Answer({ content, done }: { content: string; done: boolean }) {
 
 类型：`readonly AIMarkdownEnginePlugin[]`。默认值：`defaultEnginePlugins`，即全部五个插件。
 
-启用的[可选插件](../markdown-features.md)。传入的数组会替换默认集合。GFM、公式和清洗不是插件，始终开启。其他 remark 或 rehype 插件会被忽略。
+启用的[可选插件](../markdown-features.md)。传入的数组会替换默认集合。GFM 和清洗始终开启，公式由 [`math`](#math) 控制，都不受这个列表影响。其他 remark 或 rehype 插件会被忽略。
 
 ```tsx
 import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
@@ -127,7 +128,7 @@ const urlTransform: UrlTransform = (url, key, node) =>
 
 类型：`boolean`。默认值：`true`。
 
-保留没有被引用的脚注定义，因为引用可能稍后才到达。`false` 会移除它们。在 `<AIMarkdownDocuments>` 内部，以包装组件的同名 prop 为准。
+保留没有被引用的脚注定义，因为引用可能稍后才到达。`false` 会移除它们。在 `<AIMarkdownDocuments>` 内部，以文档容器的同名 prop 为准。
 
 <span id="components-and-styling"></span>
 <span id="elements-and-appearance"></span>
@@ -238,7 +239,7 @@ const components: AIMarkdownCustomComponents = {
 
 ## 性能选项
 
-两项都应保持开启。单独使用组件时，它们不影响输出结果。
+两项都应保持开启。不使用[分段渲染](../documents-and-references.md)时，关闭它们只会变慢，不改变显示结果。
 
 ### `blockMemo`
 
@@ -262,11 +263,11 @@ const components: AIMarkdownCustomComponents = {
 
 ## 其他组件的 props
 
-| prop                                                                     | 组件                          | 参考                                                               |
-| ------------------------------------------------------------------------ | ----------------------------- | ------------------------------------------------------------------ |
-| `smoothPacing`、`onSmoothDrained`、`smoothCoordination`、`smoothWaiting` | `<AIMarkdownSmoothStream>`    | [平滑输出](../../reference/react.md#aimarkdownsmoothstream)        |
-| `smoothTurnTaking`、`preserveOrphanReferences`                           | `<AIMarkdownDocuments>`       | [文档包装组件](../../reference/react.md#aimarkdowndocuments-props) |
-| `indicator`                                                              | `<AIMarkdownStreamingCursor>` | [流式光标](../../reference/react.md#aimarkdownstreamingcursor)     |
-| `codeBlock`                                                              | `<MantineAIMarkdown>`         | [Mantine](../../reference/react-mantine.md)                        |
+| prop                                                                     | 组件                          | 参考                                                           |
+| ------------------------------------------------------------------------ | ----------------------------- | -------------------------------------------------------------- |
+| `smoothPacing`、`onSmoothDrained`、`smoothCoordination`、`smoothWaiting` | `<AIMarkdownSmoothStream>`    | [平滑输出](../../reference/react.md#aimarkdownsmoothstream)    |
+| `smoothTurnTaking`、`preserveOrphanReferences`                           | `<AIMarkdownDocuments>`       | [文档容器](../../reference/react.md#aimarkdowndocuments-props) |
+| `indicator`                                                              | `<AIMarkdownStreamingCursor>` | [流式光标](../../reference/react.md#aimarkdownstreamingcursor) |
+| `codeBlock`                                                              | `<MantineAIMarkdown>`         | [Mantine](../../reference/react-mantine.md)                    |
 
 `onDrained` 是[平滑输出 Hook](react-hooks.md#smooth-output-hooks) 的选项。

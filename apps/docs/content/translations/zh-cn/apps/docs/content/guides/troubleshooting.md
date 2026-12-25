@@ -1,6 +1,6 @@
 # 常见问题
 
-常见问题与解决办法。
+按现象查找原因。先用一条固定消息判断问题出在应用代码，还是样式和安装。
 
 <span id="basic-check"></span>
 <span id="find-a-symptom"></span>
@@ -40,7 +40,7 @@ content = update;
 
 参见[增量与快照](streaming-input.md#tell-deltas-from-snapshots)。其他原因：
 
-- **发起了两次请求**：React 严格模式在开发环境中会执行两次 Effect。在清理函数中取消第一次请求，并忽略迟到的更新。
+- **发起了两次请求**：React 严格模式在开发环境中会执行两次 effect。在清理函数中取消第一次请求，并忽略迟到的更新。
 - **混入旧消息的文字**：每条消息使用自己的请求，取消上一个请求，并在每次更新前检查它的信号。参见[流式聊天](chat.md#chat-message-component)。
 
 <span id="output-ends-early"></span>
@@ -51,7 +51,7 @@ content = update;
 
 对比已保存文本与页面的末尾：
 
-- **已保存的文本不完整**：连接提前关闭，或者客户端把一次网络读取当成了结束。使用 [SSE 检查](reading-sse.md#client-checks)。
+- **已保存的文本不完整**：连接提前关闭，或者客户端把一次网络读取当成了结束。使用 [SSE 测试](reading-sse.md#client-checks)。
 - **已保存的文本完整**：检查是否有未闭合的代码围栏、公式或 HTML 标签。`streaming` 变为 `false` 时，未闭合的块级公式可能消失。参见[公式](incomplete-markdown.md#formulas)。
 
 <span id="text-is-still-appearing-after-the-response-finished"></span>
@@ -85,6 +85,39 @@ content = update;
 - **公式**：`katex/dist/katex.min.css`。没有它时，公式可能显示两次。
 
 样式覆盖、字体和部署问题见 [`@ai-markdown/styles`](../../../../packages/styles/README.md#missing-styles)。
+
+<span id="the-build-cannot-find-ai-markdownstyles"></span>
+
+## 构建时找不到 `@ai-markdown/styles`
+
+[可选组件](optional-components.md)的样式表位于单独的包中，例如 `@ai-markdown/styles/components/table.css`。Mantine 包不会安装它，请添加与框架包相同的版本：
+
+```sh
+pnpm add @ai-markdown/styles
+```
+
+<span id="the-build-cannot-find-mermaid"></span>
+
+## 构建时找不到 `mermaid`
+
+代码块组件通过 `mermaid` 显示图表，需要安装这个包。缺少它时，有些打包工具会中止构建。Vite 7 可以完成构建，但页面会显示“Diagram engine could not load.”。
+
+- **需要图表**：运行 `pnpm add mermaid@^12.4.1`。
+- **不需要图表**：使用[不含 Mermaid 的导入路径](optional-components.md#import-without-mermaid)。
+
+<span id="pale-text-on-a-light-page"></span>
+
+## 浅色页面上的文字过淡
+
+`colorScheme="dark"` 改变文字和组件的颜色，页面背景保持不变。请给容器设置深色背景，或传入 `light`：
+
+```css
+.message {
+  background: #0d1117;
+}
+```
+
+要跟随系统或页面的主题切换，参见[深色模式](custom-typography.md#dark-mode)。
 
 <span id="missing-table-or-code-buttons"></span>
 <span id="a-table-or-code-block-has-no-buttons"></span>

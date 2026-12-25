@@ -225,3 +225,7 @@ framework-tabs[data-ready] > [role='tabpanel'] {
 framework-tabs[data-ready] > [role='tabpanel'] > .framework-label + * {
   margin-block-start: 0.75rem;
 }
+/* Deeply indented code keeps a smaller minimum width, so it also wraps on a phone. */
+.sl-markdown-content .expressive-code pre.wrap .ec-line .code {
+  min-width: min(14ch, var(--ecMaxLine, 14ch));
+}

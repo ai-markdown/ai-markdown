@@ -38,7 +38,7 @@ export function Answer({ content, isStreaming }: { content: string; isStreaming:
 }
 ```
 
-- Pass the whole text so far as `content`, not only the latest piece.
+- Pass all text received so far as `content`, not only the latest piece.
 - Set `streaming` to `false` on completion, errors and stop.
 - No JavaScript entry loads CSS. The KaTeX stylesheet is needed only for math.
 
@@ -66,9 +66,10 @@ See [Streaming chat](../guides/chat.md?framework=react) for a complete example.
 
 Other paths in the package are internal. The code entries also export `CodeLanguageFormat`, `resolveCodeHighlightLanguage` and `createPierreHighlightAdapter`.
 
+<span id="props-api-reference"></span>
 <span id="aimarkdownpropstmetadata"></span>
 
-## Props API Reference
+## Components
 
 ### `<AIMarkdown>`
 
@@ -78,12 +79,12 @@ The default export, also available by name. [React props](../guides/api/react-pr
 
 Reveals text at an even pace. It accepts every `<AIMarkdown>` prop and four more:
 
-| Name                 | Type                                     | Default      | Description                                                        |
-| -------------------- | ---------------------------------------- | ------------ | ------------------------------------------------------------------ |
-| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | Reveal pace. Can change during a stream                            |
-| `onSmoothDrained`    | `() => void`                             | —            | Called when the source has ended and the remaining text is visible |
-| `smoothCoordination` | `boolean`                                | `true`       | Take turns with other smooth sections of the same document         |
-| `smoothWaiting`      | `boolean`                                | `false`      | Reserve the turn of an empty section until its input starts        |
+| Name                 | Type                                     | Default      | Description                                                            |
+| -------------------- | ---------------------------------------- | ------------ | ---------------------------------------------------------------------- |
+| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | Reveal pace. Can change during a stream                                |
+| `onSmoothDrained`    | `() => void`                             | —            | Called when the source has ended and the remaining text is visible     |
+| `smoothCoordination` | `boolean`                                | `true`       | Take turns with other smooth sections of the same document             |
+| `smoothWaiting`      | `boolean`                                | `false`      | Keep the place of an empty section in the queue until its input starts |
 
 ```tsx
 import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/react';
@@ -96,7 +97,7 @@ import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/
 />;
 ```
 
-`onSmoothDrained` is not called when there was nothing left to reveal. See [Smooth output](../guides/smooth-streaming.md).
+`onSmoothDrained` runs just before the last characters are added to the page. Use `requestAnimationFrame` inside it to scroll or measure. It is not called when there was nothing left to reveal. See [Smooth output](../guides/smooth-streaming.md).
 
 ### `<AIMarkdownStreamingCursor>`
 
@@ -104,7 +105,6 @@ Pass it to `streamingCursor`. Its only prop is `indicator`, a component that rep
 
 <span id="cross-chunk-coordination"></span>
 <span id="aimarkdowndocuments-props"></span>
-<span id="components"></span>
 
 ### `<AIMarkdownDocuments>`
 
@@ -139,13 +139,13 @@ Sections are ordered by their position in the page. Pass `documentIndex` to ever
 - A portal shows the content elsewhere.
 - A custom `Typography` component does not attach its `ref` to an element.
 
-A section hidden by `<Activity>` leaves the document: its footnotes and its turn are released until it is shown again.
+A section hidden by `<Activity>` leaves the document: its footnotes and its place in the queue are released until it is shown again.
 
 <span id="built-in-default-typography"></span>
 
 ### `DefaultTypography`
 
-The default root element. Its attributes follow `variant`, `colorScheme` and `fontSize`:
+The default typography component. Its root element has these attributes, which follow `variant`, `colorScheme` and `fontSize`:
 
 ```html
 <div
@@ -200,7 +200,7 @@ export function useSources(documentId: string): Registry | null {
 <span id="group-key-registry"></span>
 <span id="providers"></span>
 
-## Additive Providers
+## Additive providers
 
 `AIMarkdownBehaviorsProvider` and `AIMarkdownStateProvider` pass the options of a wrapper to its components. Place them around `<AIMarkdown>`. See [Additive providers](../guides/api/react-hooks.md#additive-providers).
 
@@ -223,7 +223,7 @@ export function useSources(documentId: string): Registry | null {
 <span id="example-selective-plugins"></span>
 <span id="ai-markdownreactplugins-subpath"></span>
 
-## Engine Plugins
+## Engine plugins
 
 `highlight`, `definitionList`, `removeComments`, `smartypants` and `pangu` are all on by default. A list passed to `enginePlugins` replaces the whole selection:
 
@@ -324,14 +324,4 @@ For code written before 3.0.0, see [Migration](../guides/framework-transition.md
 
 ## Related packages
 
-| Package                                                                                        | Description                                                        |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| [`@ai-markdown/react`](react.md)                                                               | React renderer                                                     |
-| [`@ai-markdown/vue`](vue.md)                                                                   | Vue renderer                                                       |
-| [`@ai-markdown/react-mantine`](react-mantine.md)                                               | Mantine integration for the React renderer                         |
-| [`@ai-markdown/styles`](../../../../packages/styles/README.md)                                 | Stylesheets for the default typography and the optional components |
-| [`@ai-markdown/core`](../../../../packages/core/README.md)                                     | Framework-independent logic for adapters                           |
-| [`@ai-markdown/engine`](../../../../packages/engine/README.md)                                 | Markdown parsing and syntax trees                                  |
-| [`@ai-markdown/rehype-katex`](../../../../packages/rehype-katex/README.md)                     | Math for a unified pipeline                                        |
-| [`@ai-markdown/remark-mark-highlight`](../../../../packages/remark-mark-highlight/README.md)   | `==mark==` syntax for a unified pipeline                           |
-| [`@ai-markdown/code-language-detector`](../../../../packages/code-language-detector/README.md) | Language detection and language names for highlighters             |
+See [Packages](../guides/getting-started.md) for the other packages.

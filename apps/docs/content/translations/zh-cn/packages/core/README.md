@@ -11,7 +11,7 @@ ai-markdown 适配器共用的渲染逻辑，不依赖具体框架。
 
 - **会话**：解析持续增长的文本，保存单个分段的状态。
 - **块规划**：提供稳定的 key，复用没有变化的块。
-- **分段内容**：多个分段共享脚注和引用，并按顺序显示。
+- **分段渲染**：多个分段共享脚注和引用，并按顺序显示。
 - **组件逻辑**：不依赖框架的代码块、表格、图片和图表逻辑。
 
 应用安装 `@ai-markdown/react` 或 `@ai-markdown/vue` 即可，两者已包含本包。只有[开发框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/)时才需要直接安装。如果处理 Markdown 时不需要会话，使用 [`@ai-markdown/engine`](https://ai-markdown.github.io/docs/engine/) 就够了。
@@ -28,7 +28,7 @@ pnpm add @ai-markdown/core @ai-markdown/engine katex
 
 - core 与 engine 的版本必须相同。
 - KaTeX 是必需的对等依赖，只在显示公式时才需要导入它的样式表。
-- `@ai-react-markdown/core` 是另一个旧包，由 `@ai-markdown/react` 取代。参见[迁移指南](https://ai-markdown.github.io/docs/guides/framework-transition/)。
+- `@ai-react-markdown/core` 是另一个旧包，由 `@ai-markdown/react` 取代。参见[迁移](https://ai-markdown.github.io/docs/guides/framework-transition/)。
 
 <span id="usage"></span>
 <span id="a-pipeline-session-is-local-to-one-consumer"></span>
@@ -36,7 +36,7 @@ pnpm add @ai-markdown/core @ai-markdown/engine katex
 
 ## 用法
 
-每个分段创建一个会话和一个规划器。每次更新都传入到目前为止的完整文本：
+每个分段创建一个会话和一个规划器。每次更新都传入目前收到的全文：
 
 ```ts
 import { createBlockPlanner, createPipelineSession } from '@ai-markdown/core';
@@ -151,7 +151,7 @@ cache = result.cache;
 1. **准备**：预处理文本，得出缺少的标签和策略，然后解析并规划。
 2. **渲染**：把规划转换为框架节点。
 3. **提交**：渲染结果挂载后，注册分段并调用 `createContributionSession().commit()`。
-4. **释放**：卸载时释放注册和显示顺序中的位置。
+4. **释放**：卸载时释放注册和队列位置。
 
 前两步不改变共享状态，放弃的渲染不需要清理。服务端只执行前两步。完整示例参见[开发框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/#add-coordination-at-the-host-lifecycle-boundary)。
 
@@ -208,7 +208,7 @@ export function tableToCsv(table: Element): string | undefined {
 - 遇到无法表示的表格（例如含有合并单元格）时，`projectTable` 返回 `reason`，不返回 `rows`。
 - 电子表格会当作公式执行的文本，`serializeTable` 会在前面加上单引号。
 
-全部导出和更多示例参见[组件工具包](https://ai-markdown.github.io/docs/guides/component-toolkit/#build-a-renderer-or-an-adapter)。
+全部导出和更多示例参见[组件开发工具](https://ai-markdown.github.io/docs/guides/component-toolkit/#build-a-renderer-or-an-adapter)。
 
 <span id="public-api-and-write-capabilities"></span>
 <span id="公开-api-与写入能力"></span>
@@ -276,29 +276,7 @@ export function tableToCsv(table: Element): string | undefined {
 
 ## 开发
 
-```bash
-pnpm install --frozen-lockfile
-pnpm build
-pnpm --filter @ai-markdown/core typecheck
-pnpm --filter @ai-markdown/core test
-pnpm test:core-contracts
-```
-
-测试前要先构建，因为发布产物的测试会加载构建后的文件。
-
-| 源文件                                                             | 职责                           |
-| ------------------------------------------------------------------ | ------------------------------ |
-| `pipelineSession.ts`                                               | 完整解析、增量解析和纯文本后备 |
-| `coordinationPreparation.ts`                                       | 缺少的标签和策略               |
-| `blockPlan.ts`、`blockPlanner.ts`、`blockReuse.ts`                 | 块规划和缓存                   |
-| `contribution.ts`、`aggregateFootnotes.ts`、`documentRendering.ts` | 共享的定义、脚注和引用         |
-| `smoothCoordinator.ts`、`tailSignal.ts`、`cursorAnchor.ts`         | 显示顺序和光标                 |
-
-- **依赖方向**：core 依赖 engine 和 code-language-detector，适配器依赖 core 和 engine，由 `assert-boundary.mjs` 检查。
-- **适配器负责**：创建组件、生命周期、订阅、水合和 DOM 测量。
-- **已发布的数据**：只在定义、引用、标签或解析设置变化时重新发布。链接 URL 由显示它的分段负责清理。
-- **显示顺序**：分段完成后，在注销之前一直视为已完成。移除操作延迟到微任务，立即重新注册可保留原位置。
-- **测试**：参见 [core 测试](https://ai-markdown.github.io/docs/guides/core-testing/)。
+参见[开发命令](https://ai-markdown.github.io/docs/guides/development-commands/)。
 
 <span id="license"></span>
 

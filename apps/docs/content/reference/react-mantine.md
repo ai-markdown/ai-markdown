@@ -15,7 +15,9 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
   highlight.js@^11.11.2 mermaid@^12.4.1 katex
 ```
 
-### Peer Dependencies
+- Add `@ai-markdown/styles`, at the same version, to use the [table and image components](#custom-components).
+
+### Peer dependencies
 
 ```json
 {
@@ -31,10 +33,10 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 ```
 
 - **`highlight.js`** - optional, for Mantine's highlight.js adapter only.
-- **`mermaid`** - optional if you import only the two independent paths.
+- **`mermaid`** - optional if you import only the two independent paths. With any other path, Vite builds the application without it, but a diagram shows "Diagram engine could not load." Other bundlers may fail the build.
 - **`katex`** - required even without math in the content.
 
-### CSS Dependencies
+### CSS dependencies
 
 Import the stylesheets once, in this order:
 
@@ -88,8 +90,9 @@ The independent paths need a `mermaidEngine`. See [Leave Mermaid out](../guides/
 
 <span id="mantineaimarkdownpropstmetadata"></span>
 <span id="configuration"></span>
+<span id="props-api-reference"></span>
 
-## Props API Reference
+## Props
 
 `MantineAIMarkdown` accepts all [React props](../guides/api/react-props.md). These are added or have another default:
 
@@ -97,7 +100,7 @@ The independent paths need a `mermaidEngine`. See [Leave Mermaid out](../guides/
 | ------------------ | ---------------------------------------- | --------------------------------- | ----------------------------------------------------- |
 | `codeBlock`        | `OptionalInput<MantineCodeBlockOptions>` | See [options](#codeblock-options) | Options of the code block and its diagrams            |
 | `colorScheme`      | `AIMarkdownColorScheme`                  | From `MantineProvider`            | Color scheme                                          |
-| `Typography`       | `AIMarkdownTypographyComponent`          | `MantineAIMarkdownTypography`     | Component around the content                          |
+| `Typography`       | `AIMarkdownTypographyComponent`          | `MantineAIMarkdownTypography`     | Typography component around the content               |
 | `ExtraStyles`      | `AIMarkdownExtraStylesComponent`         | `MantineAIMDefaultExtraStyles`    | Another wrapper inside `Typography`                   |
 | `customComponents` | `AIMarkdownCustomComponents`             | `{ pre: MarkdownCodeBlock }`      | Merged with the default. Your entries take precedence |
 
@@ -105,25 +108,39 @@ The independent paths need a `mermaidEngine`. See [Leave Mermaid out](../guides/
 
 ### `codeBlock` options
 
-| Field                       | Type                                   | Default                             | Description                                                                                                                                 |
-| --------------------------- | -------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `defaultExpanded`           | `boolean`                              | `true`                              | Show long blocks in full. `false` collapses them with an expand button                                                                      |
-| `autoDetectUnknownLanguage` | `boolean`                              | `true`                              | [Detect the language](../guides/code-blocks.md#language-auto-detection) of unlabelled blocks                                                |
-| `languageFormat`            | `CodeLanguageResolver`                 | `MantineLanguageFormat.HighlightJs` | [Language names](../guides/code-blocks.md#highlighter-language-names) of your Mantine adapter: `HighlightJs`, `Shiki` or a function         |
-| `formatJson`                | `boolean`                              | `true`                              | Indent valid JSON. Numbers, duplicate keys and order are kept                                                                               |
-| `expandNestedJson`          | `boolean`                              | `true`                              | Also expand strings that contain JSON objects or arrays                                                                                     |
-| `highlightIntervalMs`       | `number`                               | `50`                                | Shortest time between two updates of streaming code. `0` updates every time                                                                 |
-| `mermaidIntervalMs`         | `number`                               | `300`                               | Shortest time between two renders of a streaming diagram. `0` tries every update. The final source is not delayed                           |
-| `highlighter`               | `CodeHighlightAdapter`                 | `undefined`                         | A [shared highlighter](../guides/code-blocks.md#highlighters) instead of the Mantine adapter. `languageFormat` then has no effect           |
-| `mermaidEngine`             | `DiagramEngineLoader \| false`         | Mermaid                             | [Diagram engine](../guides/diagrams.md?framework=mantine#choose-an-engine). `false` shows the source. Required by the independent factories |
-| `mermaidFallback`           | `boolean`                              | `true`                              | Let Mermaid draw types that the chosen engine does not support. No effect on independent entries                                            |
-| `mermaidTheme`              | `MermaidTheme`                         | `undefined`                         | [Theme](../guides/diagrams.md#theme-and-look): `redux-color`, `redux`, `neo`, `base` or `{ light, dark }`                                   |
-| `mermaidLook`               | `MermaidLook`                          | `undefined`                         | `classic`, `handDrawn` or `neo`                                                                                                             |
-| `labels`                    | `LabelsOption<MantineCodeBlockLabels>` | English                             | [Text](../guides/interface-text.md?framework=mantine) of the code block, as an object or a function                                         |
-| `mermaidLabels`             | `LabelsOption<MantineMermaidLabels>`   | English                             | Text of the diagram, in the same form                                                                                                       |
+For the code block:
+
+| Field                       | Type                                   | Default                             | Description                                                                                   |
+| --------------------------- | -------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------- |
+| `defaultExpanded`           | `boolean`                              | `true`                              | `false` collapses every block                                                                 |
+| `autoDetectUnknownLanguage` | `boolean`                              | `true`                              | [Detect the language](../guides/code-blocks.md#language-auto-detection) of unlabelled blocks  |
+| `languageFormat`            | `CodeLanguageResolver`                 | `MantineLanguageFormat.HighlightJs` | [Language names](../guides/code-blocks.md#highlighter-language-names) of your Mantine adapter |
+| `highlighter`               | `CodeHighlightAdapter`                 | `undefined`                         | A [shared highlighter](../guides/code-blocks.md#highlighters) instead of the Mantine adapter  |
+| `formatJson`                | `boolean`                              | `true`                              | Indent valid JSON                                                                             |
+| `expandNestedJson`          | `boolean`                              | `true`                              | Also expand strings that contain JSON                                                         |
+| `highlightIntervalMs`       | `number`                               | `50`                                | Shortest time between two updates of streaming code                                           |
+| `labels`                    | `LabelsOption<MantineCodeBlockLabels>` | English                             | [Text](../guides/interface-text.md?framework=mantine) of the code block                       |
+
+For the [diagrams](../guides/diagrams.md?framework=mantine) in it:
+
+| Field               | Type                                 | Default     | Description                                                                                          |
+| ------------------- | ------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------- |
+| `mermaidEngine`     | `DiagramEngineLoader \| false`       | Mermaid     | [Diagram engine](../guides/diagrams.md?framework=mantine#choose-an-engine). `false` shows the source |
+| `mermaidFallback`   | `boolean`                            | `true`      | Let Mermaid draw types that the chosen engine does not support                                       |
+| `mermaidTheme`      | `MermaidTheme`                       | `undefined` | [Theme](../guides/diagrams.md#theme-and-look), or `{ light, dark }`                                  |
+| `mermaidLook`       | `MermaidLook`                        | `undefined` | `classic`, `handDrawn` or `neo`                                                                      |
+| `mermaidIntervalMs` | `number`                             | `300`       | Shortest time between two renders of a streaming diagram                                             |
+| `mermaidLabels`     | `LabelsOption<MantineMermaidLabels>` | English     | Text of the diagram                                                                                  |
+
+- **Collapsed blocks** - at most 320 pixels high, with a button that expands them. Short blocks get the button too.
+- **JSON** - numbers, duplicate keys and order are kept.
+- **Intervals** - `0` updates every time. The final diagram is not delayed. Invalid values use the defaults.
+- **Independent entries** - the factories require `mermaidEngine` and ignore `mermaidFallback`.
+- **`highlighter`** - turns `languageFormat` off.
+
+How the values are combined:
 
 - Omitted and `undefined` fields use the defaults. No field accepts `null`.
-- Invalid intervals use the defaults.
 - A `codeBlock` prop replaces the group of an outer `AIMarkdownBehaviorsProvider` as a whole. Omit it or pass `null` to use the outer group.
 - Options passed to `createMantineAIMarkdown` take precedence over both.
 
@@ -160,7 +177,7 @@ These exports come from the package root. Use the [React hooks](../guides/api/re
 | Export                                                                                           | Description                                                                     |
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
 | `useMantineCodeBlockOptions()`                                                                   | The `codeBlock` options with defaults applied, for custom code components       |
-| `useMantineAIMarkdownMetadata<T>()`                                                              | The `metadata` prop, typed for Mantine wrappers                                 |
+| `useMantineAIMarkdownMetadata<T>()`                                                              | The `metadata` prop, typed for wrapper components                               |
 | `defineMantineBehaviors(values)`                                                                 | A typed, frozen group of behavior props with `codeBlock`                        |
 | `preloadMantineCodeAssets(load?)`                                                                | Loads Mermaid, or the given engine, in advance                                  |
 | `MantineAIMarkdownTypography`                                                                    | Mantine's `<Typography>` with the resolved font size. The default `Typography`  |
@@ -202,31 +219,37 @@ function CodeStatus() {
 <span id="mantineaimdefaultextrastyles"></span>
 <span id="components"></span>
 
-## Typography and Styling
+## Typography and styling
 
 Pass `Typography` or `ExtraStyles` to replace the defaults. A custom `Typography` component must attach the `ref` it receives and apply `style`. See [Styling](../guides/custom-typography.md).
 
-### Color Scheme Integration
+### Color scheme integration
 
 Without `colorScheme`, the component follows `MantineProvider`. Under `auto` it uses the system setting in the browser and `light` on the server. Diagrams use the same scheme.
 
-## Custom Components
+## Custom components
 
-Tables and images can be [registered](../guides/optional-components.md) too. Their styles come from `@ai-markdown/styles`, installed at the same version:
+Tables and images can be [registered](../guides/optional-components.md) too. They are the components of the React package, and their styles come from `@ai-markdown/styles`:
+
+```bash
+pnpm add @ai-markdown/styles
+```
 
 ```tsx
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
-import { MarkdownTable } from '@ai-markdown/react-mantine/components';
-import '@ai-markdown/styles/components.css';
+import { MarkdownImage } from '@ai-markdown/react/components/image';
+import { MarkdownTable } from '@ai-markdown/react/components/table';
+import '@ai-markdown/styles/components/image.css';
+import '@ai-markdown/styles/components/table.css';
 
-const components = { table: MarkdownTable };
+const components = { img: MarkdownImage, table: MarkdownTable };
 
 <MantineAIMarkdown content={markdown} customComponents={components} />;
 ```
 
 An entry for `pre` replaces the whole Mantine code block. To change one language only, see [Custom rendering for a language](../guides/code-blocks.md?framework=mantine#custom-rendering-for-a-language).
 
-## Smooth Streaming
+## Smooth streaming
 
 Combine `useSmoothStream` from the React package with the Mantine component:
 
@@ -300,14 +323,4 @@ For code written for 1.x, see [Upgrading from 1.x](../guides/migrating-to-v2.md)
 
 ## Related packages
 
-| Package                                                                                        | Description                                                        |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| [`@ai-markdown/react`](react.md)                                                               | React renderer                                                     |
-| [`@ai-markdown/vue`](vue.md)                                                                   | Vue renderer                                                       |
-| [`@ai-markdown/react-mantine`](react-mantine.md)                                               | Mantine integration for the React renderer                         |
-| [`@ai-markdown/styles`](../../../../packages/styles/README.md)                                 | Stylesheets for the default typography and the optional components |
-| [`@ai-markdown/core`](../../../../packages/core/README.md)                                     | Framework-independent logic for adapters                           |
-| [`@ai-markdown/engine`](../../../../packages/engine/README.md)                                 | Markdown parsing and syntax trees                                  |
-| [`@ai-markdown/rehype-katex`](../../../../packages/rehype-katex/README.md)                     | Math for a unified pipeline                                        |
-| [`@ai-markdown/remark-mark-highlight`](../../../../packages/remark-mark-highlight/README.md)   | `==mark==` syntax for a unified pipeline                           |
-| [`@ai-markdown/code-language-detector`](../../../../packages/code-language-detector/README.md) | Language detection and language names for highlighters             |
+See [Packages](../guides/getting-started.md) for the other packages.

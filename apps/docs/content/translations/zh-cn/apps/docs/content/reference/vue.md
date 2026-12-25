@@ -20,7 +20,7 @@ pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 - `core` 和 `engine` 会自动安装为相同版本。
 - `@ai-markdown/styles` 是可选的，版本需与本包一致。
 - 使用绘制 Mermaid 图表的入口时，另需安装 `mermaid@^12.4.1`。
-- `3.10.0` 的插件导入路径和主题 props 不同，参见 [Vue 迁移](../guides/framework-transition.md#vue-adapter-migration)。
+- `3.10.0` 的插件导入路径和主题 props 不同，参见[迁移](../guides/framework-transition.md#vue-adapter-migration)。
 
 <span id="usage"></span>
 <span id="minimal-component"></span>
@@ -42,7 +42,7 @@ defineProps<{ content: string; streaming: boolean }>();
 </template>
 ```
 
-- `content` 传入到目前为止的全文，而不是最新的一段。
+- `content` 传入目前收到的全文，而不是最新的片段。
 - 完成、出错和停止时，把 `streaming` 设为 `false`。
 - JavaScript 入口不会加载样式。KaTeX 样式表仅在显示公式时需要。
 
@@ -72,29 +72,41 @@ defineProps<{ content: string; streaming: boolean }>();
 
 默认导出 `AIMarkdown` 的 props。在模板中使用短横线写法，例如 `:document-id`。
 
-| Prop                                                                                                                                                          | 默认值              | 说明                                                                                                                                                              |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `content` <a id="prop-content" href="#prop-content" aria-label="链接到 content">#</a>                                                                         | 必填                | 到目前为止的完整 Markdown。`null` 不渲染内容                                                                                                                      |
-| `streaming` <a id="prop-streaming" href="#prop-streaming" aria-label="链接到 streaming">#</a>                                                                 | `false`             | 内容是否仍在输出。控制光标显示，并传给自定义组件和插槽                                                                                                            |
-| `documentId` <a id="prop-document-id" href="#prop-document-id" aria-label="链接到 documentId">#</a>                                                           | `useId()`           | [分段渲染](#multiple-chunks-in-one-document)的共享 ID。省略、`null` 或空字符串时自动生成                                                                          |
-| `documentIndex` <a id="prop-document-index" href="#prop-document-index" aria-label="链接到 documentIndex">#</a>                                               | 页面顺序            | 在相同 `documentId` 的分段中的次序                                                                                                                                |
-| `fontSize` <a id="prop-font-size" href="#prop-font-size" aria-label="链接到 fontSize">#</a>                                                                   | `0.9375rem`         | CSS 长度，或以像素为单位的数字                                                                                                                                    |
-| `variant` <a id="prop-variant" href="#prop-variant" aria-label="链接到 variant">#</a>                                                                         | `'default'`         | 排版变体名称                                                                                                                                                      |
-| `colorScheme` <a id="prop-color-scheme" href="#prop-color-scheme" aria-label="链接到 colorScheme">#</a>                                                       | `'light'`           | 配色方案，样式表内置 `light` 和 `dark`                                                                                                                            |
-| `Typography` <a id="prop-typography" href="#prop-typography" aria-label="链接到 Typography">#</a>                                                             | `DefaultTypography` | 内容的外层组件，接收其声明的主题 props                                                                                                                            |
-| `ExtraStyles` <a id="prop-extra-styles" href="#prop-extra-styles" aria-label="链接到 ExtraStyles">#</a>                                                       | —                   | `Typography` 内部的附加外层组件                                                                                                                                   |
-| `math` <a id="prop-math" href="#prop-math" aria-label="链接到 math">#</a>                                                                                     | `true`              | [数学与化学公式](../guides/markdown-features.md#math-and-incomplete-input)，包括流式输出中未完成的公式                                                            |
-| `blockMemo` <a id="prop-block-memo" href="#prop-block-memo" aria-label="链接到 blockMemo">#</a>                                                               | `true`              | 复用已完成的块。`false` 表示每次更新都转换全部内容，且引用只在当前分段内解析                                                                                      |
-| `incrementalParse` <a id="prop-incremental-parse" href="#prop-incremental-parse" aria-label="链接到 incrementalParse">#</a>                                   | `true`              | 在浏览器中只解析新增的末尾。[`'conservative'`](../guides/api/react-props.md#incrementalparse) 不使用乐观策略，`false` 表示解析全文。`blockMemo` 为 `false` 时忽略 |
-| `preserveOrphanReferences` <a id="prop-preserve-orphan-references" href="#prop-preserve-orphan-references" aria-label="链接到 preserveOrphanReferences">#</a> | `true`              | 保留没有引用的脚注定义。`AIMarkdownDocuments` 的设置优先                                                                                                          |
-| `enginePlugins` <a id="prop-engine-plugins" href="#prop-engine-plugins" aria-label="链接到 enginePlugins">#</a>                                               | 全部五个            | 选用的内置[插件](../guides/markdown-features.md#selectable-engine-plugins)                                                                                        |
-| `contentPreprocessors` <a id="prop-content-preprocessors" href="#prop-content-preprocessors" aria-label="链接到 contentPreprocessors">#</a>                   | `[]`                | 同步的[文本转换](../guides/content-preprocessors.md)，在 LaTeX 规范化之后运行                                                                                     |
-| `sanitizeSchema` <a id="prop-sanitize-schema" href="#prop-sanitize-schema" aria-label="链接到 sanitizeSchema">#</a>                                           | 内置规则            | 允许的 HTML。用 [`extendSanitizeSchema`](../guides/url-sanitization.md) 生成修改后的副本                                                                          |
-| `urlTransform` <a id="prop-url-transform" href="#prop-url-transform" aria-label="链接到 urlTransform">#</a>                                                   | 安全协议            | 清洗之后对每个属性应用的 [URL 规则](../guides/url-sanitization.md)                                                                                                |
-| `accessibilityLabels` <a id="prop-accessibility-labels" href="#prop-accessibility-labels" aria-label="链接到 accessibilityLabels">#</a>                       | 英文                | 脚注和无文字任务项的[无障碍名称](../guides/interface-text.md#accessible-names)                                                                                    |
-| `customComponents` <a id="prop-custom-components" href="#prop-custom-components" aria-label="链接到 customComponents">#</a>                                   | `{}`                | 标签到 [Vue 组件](#custom-vue-components-and-slots)的映射                                                                                                         |
-| `metadata` <a id="prop-metadata" href="#prop-metadata" aria-label="链接到 metadata">#</a>                                                                     | `undefined`         | 传给自定义组件和插槽的数据                                                                                                                                        |
-| `streamingCursor` <a id="prop-streaming-cursor" href="#prop-streaming-cursor" aria-label="链接到 streamingCursor">#</a>                                       | —                   | 流式输出时显示在末尾的组件，例如 `AIMarkdownStreamingCursor`                                                                                                      |
+| Prop                                                                                                                                                          | 默认值              | 说明                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `content` <a id="prop-content" href="#prop-content" aria-label="链接到 content">#</a>                                                                         | 必填                | 目前收到的全部 Markdown。`null` 不渲染内容                                                                 |
+| `streaming` <a id="prop-streaming" href="#prop-streaming" aria-label="链接到 streaming">#</a>                                                                 | `false`             | 内容是否仍在输出。控制光标显示，并传给自定义组件和插槽                                                     |
+| `documentId` <a id="prop-document-id" href="#prop-document-id" aria-label="链接到 documentId">#</a>                                                           | `useId()`           | [分段渲染](#multiple-chunks-in-one-document)的共享 ID。省略、`null` 或空字符串时自动生成                   |
+| `documentIndex` <a id="prop-document-index" href="#prop-document-index" aria-label="链接到 documentIndex">#</a>                                               | 页面顺序            | 在相同 `documentId` 的分段中的顺序                                                                         |
+| `fontSize` <a id="prop-font-size" href="#prop-font-size" aria-label="链接到 fontSize">#</a>                                                                   | `0.9375rem`         | CSS 长度，或以像素为单位的数字                                                                             |
+| `variant` <a id="prop-variant" href="#prop-variant" aria-label="链接到 variant">#</a>                                                                         | `'default'`         | 排版变体名称                                                                                               |
+| `colorScheme` <a id="prop-color-scheme" href="#prop-color-scheme" aria-label="链接到 colorScheme">#</a>                                                       | `'light'`           | 配色方案，样式表内置 `light` 和 `dark`                                                                     |
+| `Typography` <a id="prop-typography" href="#prop-typography" aria-label="链接到 Typography">#</a>                                                             | `DefaultTypography` | 包裹内容的排版组件，接收其声明的主题 props                                                                 |
+| `ExtraStyles` <a id="prop-extra-styles" href="#prop-extra-styles" aria-label="链接到 ExtraStyles">#</a>                                                       | —                   | `Typography` 内部的附加外层组件                                                                            |
+| `math` <a id="prop-math" href="#prop-math" aria-label="链接到 math">#</a>                                                                                     | `true`              | [数学与化学公式](../guides/markdown-features.md#math-and-incomplete-input)，包括流式输出中未完成的公式     |
+| `blockMemo` <a id="prop-block-memo" href="#prop-block-memo" aria-label="链接到 blockMemo">#</a>                                                               | `true`              | 复用已完成的块。`false` 表示每次更新都转换全部内容，且引用只在当前分段内解析                               |
+| `incrementalParse` <a id="prop-incremental-parse" href="#prop-incremental-parse" aria-label="链接到 incrementalParse">#</a>                                   | `true`              | 在浏览器中只解析新增的末尾，可选 `true`、`'conservative'` 或 `false`，参见[增量解析](#incremental-parsing) |
+| `preserveOrphanReferences` <a id="prop-preserve-orphan-references" href="#prop-preserve-orphan-references" aria-label="链接到 preserveOrphanReferences">#</a> | `true`              | 保留没有引用的脚注定义。`AIMarkdownDocuments` 的设置优先                                                   |
+| `enginePlugins` <a id="prop-engine-plugins" href="#prop-engine-plugins" aria-label="链接到 enginePlugins">#</a>                                               | 全部五个            | 选用的内置[插件](../guides/markdown-features.md#selectable-engine-plugins)                                 |
+| `contentPreprocessors` <a id="prop-content-preprocessors" href="#prop-content-preprocessors" aria-label="链接到 contentPreprocessors">#</a>                   | `[]`                | 同步的[文本转换](../guides/content-preprocessors.md)，在 LaTeX 规范化之后运行                              |
+| `sanitizeSchema` <a id="prop-sanitize-schema" href="#prop-sanitize-schema" aria-label="链接到 sanitizeSchema">#</a>                                           | 内置规则            | 允许的 HTML。用 [`extendSanitizeSchema`](../guides/url-sanitization.md) 生成修改后的副本                   |
+| `urlTransform` <a id="prop-url-transform" href="#prop-url-transform" aria-label="链接到 urlTransform">#</a>                                                   | 安全协议            | 清洗之后对每个属性应用的 [URL 规则](../guides/url-sanitization.md)                                         |
+| `accessibilityLabels` <a id="prop-accessibility-labels" href="#prop-accessibility-labels" aria-label="链接到 accessibilityLabels">#</a>                       | 英文                | 脚注和无文字任务项的[无障碍名称](../guides/interface-text.md#accessible-names)                             |
+| `customComponents` <a id="prop-custom-components" href="#prop-custom-components" aria-label="链接到 customComponents">#</a>                                   | `{}`                | 标签到 [Vue 组件](#custom-vue-components-and-slots)的映射                                                  |
+| `metadata` <a id="prop-metadata" href="#prop-metadata" aria-label="链接到 metadata">#</a>                                                                     | `undefined`         | 传给自定义组件和插槽的数据                                                                                 |
+| `streamingCursor` <a id="prop-streaming-cursor" href="#prop-streaming-cursor" aria-label="链接到 streamingCursor">#</a>                                       | —                   | 流式输出时显示在末尾的组件，例如 `AIMarkdownStreamingCursor`                                               |
+
+<span id="incremental-parsing"></span>
+
+### 增量解析
+
+`incrementalParse` 决定每次更新时重新解析多少文本，各个值的输出相同：
+
+- **`true`**：保留已完成的文本，即使其中的引用（例如 `[1]`）还没有定义。定义出现或变化时，重新解析全文。
+- **`'conservative'`**：只保留到第一个定义尚未完成的引用为止。如果消息先引用、后给出定义，速度会变慢。可用于排查解析问题。
+- **`false`**：每次更新都解析全文。
+
+`blockMemo` 为 `false` 时，增量解析也会关闭。被替换的文本和服务端输出始终完整解析。
 
 <span id="updates-of-finished-blocks"></span>
 <span id="finished-blocks"></span>
@@ -176,7 +188,7 @@ const emit = defineEmits<{ shown: [] }>();
 | ----------------------------------------------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------- |
 | `smoothPacing` <a id="prop-smooth-pacing" href="#prop-smooth-pacing" aria-label="链接到 smoothPacing">#</a>                         | `'balanced'` | `'smooth'`、`'balanced'` 或 `'responsive'`，输出过程中可以更改 |
 | `smoothCoordination` <a id="prop-smooth-coordination" href="#prop-smooth-coordination" aria-label="链接到 smoothCoordination">#</a> | `true`       | 与同一文档的其他平滑分段依次显示                               |
-| `smoothWaiting` <a id="prop-smooth-waiting" href="#prop-smooth-waiting" aria-label="链接到 smoothWaiting">#</a>                     | `false`      | 为空分段保留次序。开始输入或确认结果为空时设回 `false`         |
+| `smoothWaiting` <a id="prop-smooth-waiting" href="#prop-smooth-waiting" aria-label="链接到 smoothWaiting">#</a>                     | `false`      | 为空分段保留队列位置。开始输入或确认结果为空时设回 `false`     |
 
 ### `smoothDrained`
 
@@ -319,7 +331,9 @@ const components = { table: MarkdownTable };
 </template>
 ```
 
-`MarkdownCodeBlock` 对应 `pre`，`MarkdownImage` 对应 `img`。参见[可选组件](../guides/optional-components.md)和[组件工具包](../guides/component-toolkit.md)。
+- **其他元素**：`MarkdownCodeBlock` 对应 `pre`，`MarkdownImage` 对应 `img`。参见[可选组件](../guides/optional-components.md)。
+- **按钮文字**：向工厂函数传入 `labels`，例如 `createMarkdownTable({ labels: { copy: 'Copy table' } })`。全部文字参见[本地化与无障碍](../guides/interface-text.md?framework=vue)。
+- **自定义界面**：参见[组件开发工具](../guides/component-toolkit.md)。
 
 <span id="composable-reference"></span>
 <span id="组合式函数参考"></span>
@@ -338,7 +352,7 @@ function useSmoothStream(input: MaybeRefOrGetter<UseSmoothStreamOptions>): UseSm
 
 | 选项              | 类型                 | 说明                                          |
 | ----------------- | -------------------- | --------------------------------------------- |
-| `content`         | `string`             | 必填，到目前为止的全文                        |
+| `content`         | `string`             | 必填，目前收到的全文                          |
 | `streaming`       | `boolean`            | 内容是否仍在输出，默认 `false`                |
 | `pacing`          | `SmoothStreamPacing` | 默认 `'balanced'`                             |
 | `onDrained`       | `() => void`         | 规则与 [`smoothDrained`](#smoothdrained) 相同 |
@@ -347,8 +361,8 @@ function useSmoothStream(input: MaybeRefOrGetter<UseSmoothStreamOptions>): UseSm
 | 返回值                            | 说明                                                            |
 | --------------------------------- | --------------------------------------------------------------- |
 | `content: ComputedRef<string>`    | 当前显示的文字                                                  |
-| `streaming: ComputedRef<boolean>` | 显示完全部文字之前为 `true`，等待次序时为 `false`               |
-| `flush(): void`                   | 立即显示已有文字。挂载前、等待次序时或被 `KeepAlive` 停用时无效 |
+| `streaming: ComputedRef<boolean>` | 显示完全部文字之前为 `true`，排队等待时为 `false`               |
+| `flush(): void`                   | 立即显示已有文字。挂载前、排队等待时或被 `KeepAlive` 停用时无效 |
 
 ### `useDocumentSmoothStream`
 
@@ -361,7 +375,7 @@ function useDocumentSmoothStream(source: MaybeRefOrGetter<UseDocumentSmoothStrea
 | 选项         | 类型      | 说明                                             |
 | ------------ | --------- | ------------------------------------------------ |
 | `documentId` | `string`  | 依次显示时必填，外层还需要 `AIMarkdownDocuments` |
-| `waiting`    | `boolean` | 等待输入时保留次序，默认 `false`                 |
+| `waiting`    | `boolean` | 等待输入时保留队列位置，默认 `false`             |
 
 <span id="context-composables"></span>
 
@@ -534,7 +548,7 @@ const components = { pre: MarkdownCodeBlock };
 | 产物格式       | ESM 和 CommonJS，附带 TypeScript 类型                                                                   |
 
 - **缓存与异步加载**：参见 [`<KeepAlive>`](../guides/vue-ssr.md#keepalive) 和 [`<Suspense>`](../guides/vue-ssr.md#suspense)。
-- **不包含**：Mantine 集成仅支持 React，Nuxt 未经测试。
+- **不包含**：Mantine 集成仅支持 React，自动化测试不包括 Nuxt。用法见 [Nuxt](../guides/vue-ssr.md#nuxt)。
 - **测试**：参见[验证与实测](../guides/verification.md)和[开发命令](../guides/development-commands.md)。
 
 其他包参见[包概览](../guides/getting-started.md)。

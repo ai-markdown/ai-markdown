@@ -21,7 +21,7 @@
 | [使用其他图表引擎](diagrams.md#use-another-engine) | `pre`    | `components/code/independent` | 对应的引擎           |
 | [全部组件](#register-all-components)               | 以上三个 | `components`                  | `mermaid`            |
 
-路径前加上包名，例如 `@ai-markdown/react/components/table` 或 `@ai-markdown/vue/components/table`。Mantine 项目使用 `@ai-markdown/react` 中的表格和图片组件。
+路径前加上包名，例如 `@ai-markdown/react/components/table` 或 `@ai-markdown/vue/components/table`。Mantine 项目从 `@ai-markdown/react` 导入表格和图片组件，并安装 `@ai-markdown/styles` 以使用它们的样式表。
 
 <span id="register-all-components"></span>
 <span id="react"></span>
@@ -32,6 +32,10 @@
 <!-- framework-tabs -->
 
 **React**
+
+```bash
+pnpm add @ai-markdown/styles mermaid@^12.4.1
+```
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
@@ -46,9 +50,11 @@ export function Answer({ content, streaming }: { content: string; streaming: boo
 }
 ```
 
-这个导入路径需要安装 `mermaid@^12.4.1`。
-
 **Vue**
+
+```bash
+pnpm add @ai-markdown/styles mermaid@^12.4.1
+```
 
 ```vue
 <script setup lang="ts">
@@ -66,9 +72,11 @@ const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: Markdown
 </template>
 ```
 
-这个导入路径需要安装 `mermaid@^12.4.1`。
-
 **React + Mantine**
+
+```bash
+pnpm add @ai-markdown/styles
+```
 
 ```tsx
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
@@ -84,11 +92,11 @@ export function Answer({ content, streaming }: { content: string; streaming: boo
 }
 ```
 
-Mantine 保留自己的 `pre`，代码和图表不用在这里注册。
+Mantine 保留自己的 `pre`，代码和图表不需要在这里注册。
 
 <!-- /framework-tabs -->
 
-组件映射表在渲染之外创建一次。在 Vue 中，带选项的组件要放在单独的模块里创建，因为 `<script setup>` 会为每个实例执行一次。
+组件映射表在渲染之外创建一次。在 Vue 中，带选项的组件要放在单独的模块里创建，因为 `<script setup>` 会为每个实例运行一次。
 
 <span id="import-the-styles"></span>
 <span id="mantine-and-styling"></span>
@@ -125,12 +133,12 @@ Mantine 保留自己的 `pre`，代码和图表不用在这里注册。
 
 构建是否需要 `mermaid` 包，由导入路径决定。`mermaidEngine: false` 只停止绘制，不会去掉依赖。
 
-| 导入路径                                            | 是否需要 `mermaid`               |
-| --------------------------------------------------- | -------------------------------- |
-| `components`、`components/code`                     | 需要                             |
-| `components/code/plain`                             | 不需要，`mermaid` 围栏显示为源码 |
-| `components/code/independent`、`components/diagram` | 仅当传入的加载函数导入它时需要   |
-| `components/image`、`components/table`              | 不需要                           |
+| 导入路径                                            | 是否需要 `mermaid`                 |
+| --------------------------------------------------- | ---------------------------------- |
+| `components`、`components/code`                     | 需要                               |
+| `components/code/plain`                             | 不需要，`mermaid` 代码块显示为源码 |
+| `components/code/independent`、`components/diagram` | 仅当传入的加载函数导入它时需要     |
+| `components/image`、`components/table`              | 不需要                             |
 
 Mantine 的做法见[不安装 Mermaid](diagrams.md?framework=mantine#leave-mermaid-out)。
 

@@ -5,7 +5,7 @@ All props of `<AIMarkdown>`. `<AIMarkdownSmoothStream>` accepts them too. Only `
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
 
-export function Answer({ content, done }: { content: string; done: boolean }) {
+export function ChatMessage({ content, done }: { content: string; done: boolean }) {
   return <AIMarkdown content={content} streaming={!done} colorScheme="dark" />;
 }
 ```
@@ -22,7 +22,8 @@ export function Answer({ content, done }: { content: string; done: boolean }) {
 
 - `undefined` and `null` both select the default. The types accept `null` only for `urlTransform`.
 - Create objects, arrays, functions and components outside render. See [Performance](../rendering-and-performance.md#keep-options-stable).
-- Wrappers share this namespace. Mantine, for example, adds `codeBlock`. Check the names before adding a prop to your own wrapper.
+- Wrapper components share this namespace. Mantine, for example, adds `codeBlock`. Check the names before adding a prop to your own.
+- To define options outside a component, see [which function takes which props](../typescript-generics.md#check-configuration-with-satisfies).
 
 <span id="input-and-progress"></span>
 
@@ -32,7 +33,7 @@ export function Answer({ content, done }: { content: string; done: boolean }) {
 
 Type: `string`. Required.
 
-The complete Markdown received so far, not the latest piece. Passing only the new text replaces what is on screen.
+All text received so far, not the latest piece. Passing only the new text replaces what is on screen.
 
 ### `streaming`
 
@@ -68,7 +69,7 @@ Renders formulas with KaTeX, including mhchem. With `false`, a `math` fence beco
 
 Type: `readonly AIMarkdownEnginePlugin[]`. Default: `defaultEnginePlugins`, all five plugins.
 
-The enabled [optional plugins](../markdown-features.md). The array replaces the default set. GFM, math and sanitization are not plugins and stay on. Other remark or rehype plugins are ignored.
+The enabled [optional plugins](../markdown-features.md). The array replaces the default set. GFM and sanitization are always on, and [`math`](#math) controls formulas. This list affects none of them. Other remark or rehype plugins are ignored.
 
 ```tsx
 import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
@@ -121,7 +122,7 @@ const urlTransform: UrlTransform = (url, key, node) =>
 
 Type: `boolean`. Default: `true`.
 
-Keeps footnote definitions without a reference, because the reference may still arrive. `false` drops them. Inside `<AIMarkdownDocuments>`, the prop of the wrapper applies instead.
+Keeps footnote definitions without a reference, because the reference may still arrive. `false` drops them. Inside `<AIMarkdownDocuments>`, the prop of the document wrapper applies instead.
 
 <span id="elements-and-appearance"></span>
 
@@ -216,7 +217,7 @@ The position of a section in a shared document. Set it on every section if the l
 
 Type: `AIMarkdownAccessibilityLabels`. Default: English labels.
 
-Names for the footnote section, references, backlinks and tasks. Missing fields keep the English text. Use the same labels in every section of a document. See [accessible names](../interface-text.md#accessible-names).
+Names for the footnote section, references, return links and tasks. Missing fields keep the English text. Use the same labels in every section of a document. See [accessible names](../interface-text.md#accessible-names).
 
 ```tsx
 <AIMarkdown content={content} accessibilityLabels={{ footnotes: 'Sources' }} />
@@ -226,7 +227,7 @@ Names for the footnote section, references, backlinks and tasks. Missing fields 
 
 ## Performance options
 
-Keep both on. In a standalone component they do not change the output.
+Keep both on. Without [split rendering](../documents-and-references.md), turning them off only makes updates slower and does not change the result.
 
 ### `blockMemo`
 

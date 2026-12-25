@@ -64,12 +64,8 @@ test('public package lists match the release manifest in every language', () => 
   check('README.md', tableRow);
   check('CONTRIBUTING.md', /^- \[`packages\/([\w-]+)`\]/gm);
 
-  const tables = [
-    'apps/docs/content/guides/getting-started.md',
-    'apps/docs/content/reference/react.md',
-    'apps/docs/content/reference/react-mantine.md',
-    'packages/engine/README.md',
-  ];
+  // Other pages link to these two lists instead of repeating them.
+  const tables = ['apps/docs/content/index.md', 'apps/docs/content/guides/getting-started.md'];
   for (const { source, canonicalSource = source } of pages()) {
     if (tables.includes(canonicalSource)) check(source, tableRow);
     if (canonicalSource === 'apps/docs/content/guides/architecture.md') {
@@ -139,7 +135,9 @@ test('adapter routes publish complete site references and edit their canonical s
     assert.equal(page.slug, name === 'react-mantine' ? 'docs/react/mantine' : `docs/${name}`);
     const output = readFileSync(resolve(generated, `${page.slug}.md`), 'utf8');
     assert.ok(output.includes(`/edit/main/${source}`));
-    assert.ok(output.includes(name === 'vue' ? '## Component props' : '## Props API Reference'));
+    assert.ok(
+      output.includes({ react: '## Components', vue: '## Component props', 'react-mantine': '## Props' }[name])
+    );
   }
 });
 
@@ -180,6 +178,12 @@ test('translations keep the code of every page with framework tabs', () => {
     ['streaming-input', () => true],
     ['streaming-cursor', () => true],
     ['diagrams', () => true],
+    ['code-blocks', () => true],
+    ['interface-text', () => true],
+    ['markdown-features', () => true],
+    ['rendering-and-performance', () => true],
+    ['react-ssr', () => true],
+    ['vue-ssr', () => true],
   ]) {
     const source = `apps/docs/content/guides/${name}.md`;
     const english = examples(source).filter(selects);

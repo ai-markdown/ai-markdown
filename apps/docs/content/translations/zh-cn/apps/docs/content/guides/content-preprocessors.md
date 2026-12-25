@@ -16,7 +16,7 @@
 
 ### 移除 Frontmatter
 
-下面的函数移除两行 `---` 之间的 YAML 文件头：
+下面的函数移除两行 `---` 之间的 YAML 文件头。流式输出时，文件头也不会短暂显示：
 
 <!-- framework-tabs -->
 
@@ -25,10 +25,11 @@
 ```tsx
 import AIMarkdown, { type AIMDContentPreprocessor } from '@ai-markdown/react';
 
+const HEADER = /^---\r?\n(?:[\s\S]*?\r?\n)?---(?:\r?\n|$)/;
 const stripFrontmatter: AIMDContentPreprocessor = (content) => {
-  if (!content.startsWith('---\n')) return content;
-  const end = content.indexOf('\n---\n', 3);
-  return end < 0 ? content : content.slice(end + 5);
+  // The first line can still be incomplete, such as `--`.
+  if (!/^(?:-{1,3}\r?$|---\r?\n)/.test(content)) return content;
+  return HEADER.test(content) ? content.replace(HEADER, '') : '';
 };
 const PREPROCESSORS = [stripFrontmatter];
 
@@ -44,10 +45,11 @@ export function Report({ text }: { text: string }) {
 import AIMarkdown, { type AIMDContentPreprocessor } from '@ai-markdown/vue';
 
 defineProps<{ text: string }>();
+const HEADER = /^---\r?\n(?:[\s\S]*?\r?\n)?---(?:\r?\n|$)/;
 const stripFrontmatter: AIMDContentPreprocessor = (content) => {
-  if (!content.startsWith('---\n')) return content;
-  const end = content.indexOf('\n---\n', 3);
-  return end < 0 ? content : content.slice(end + 5);
+  // The first line can still be incomplete, such as `--`.
+  if (!/^(?:-{1,3}\r?$|---\r?\n)/.test(content)) return content;
+  return HEADER.test(content) ? content.replace(HEADER, '') : '';
 };
 const PREPROCESSORS = [stripFrontmatter];
 </script>
@@ -63,13 +65,16 @@ const PREPROCESSORS = [stripFrontmatter];
 
 <!-- /framework-tabs -->
 
-| 输入                             | 渲染结果                             |
-| -------------------------------- | ------------------------------------ |
-| `---⏎title: Report`              | 显示未完成的头部，即一条分隔线和文字 |
-| `---⏎title: Report⏎---⏎`         | 头部完整并被移除，没有内容           |
-| `---⏎title: Report⏎---⏎# Result` | 标题“Result”                         |
+| 目前收到的全文                   | 渲染结果               |
+| -------------------------------- | ---------------------- |
+| `--`                             | 无                     |
+| `---⏎title: Rep`                 | 无，文件头尚未完成     |
+| `---⏎title: Report⏎---`          | 无，文件头之后没有内容 |
+| `---⏎title: Report⏎---⏎# Result` | 标题“Result”           |
+| `# Result`                       | 标题“Result”           |
 
-`⏎` 表示换行。换行符为 `\r\n` 时，两处判断都要加上它。
+- `⏎` 表示换行，可以是 `\n` 或 `\r\n`。
+- 只适用于第一行的 `---` 一定是文件头的情况。其他以 `---` 开头的文本，在出现第二行 `---` 之前不会显示。
 
 <span id="guidelines"></span>
 <span id="keep-the-original-separate-from-the-parsed-text"></span>
@@ -223,18 +228,8 @@ See [[Release notes]].
 <span id="formula-normalization"></span>
 <span id="math-normalization-details"></span>
 <span id="公式规范化细节"></span>
+<span id="公式规范化"></span>
 
-### 公式规范化
+第 2 步的规则见[公式规范化](markdown-features.md#formula-normalization)。
 
-- **分隔符**：`$x$` 和 `\(x\)` 是行内公式。单独成行的 `$$` 和 `\[ … \]` 是块级公式。
-- **保护区域**：代码、HTML 标签，以及 `<code>`、`<pre>`、`<kbd>`、`<samp>`、`<math>` 和 `<svg>` 中的内容。这类标签没有闭合时，后面的内容全部受保护。在文字中提到它们时，请写成行内代码。
-- **货币符号**：同一行内没有配对的单个 `$` 保留为文字，例如 `US$ per unit`。
-- **表格**：公式中的 `|` 不会拆分单元格。
-- **未闭合的块级公式**：结尾的 `$$` 到达之前，不进入正式输出。段落中间的 `$$` 以该段落为界。
-- **位置不当的结束符**：公式最后一行末尾的 `$$`，或缩进过多的 `$$` 会得到修正。引用块、深层缩进的列表、与列表标记同行开始的公式，以及后面还有文字的 `$$` 不在修正范围内。
-- **标点**：结尾 `$$` 或 `\]` 之后的句点留在公式之外。
-- **首行内容**：开头 `$$` 之后的 TeX 属于公式，例如 `$$\frac{a}{b}`。普通单词则是元数据。
-
-为保证流式输出稳定，块级公式的起止分隔符请各占一行。在引用块和列表中，两行都要保留前缀。
-
-源码：[`preprocessors/index.ts`](../../../../packages/engine/src/preprocessors/index.ts)、 [`latex.ts`](../../../../packages/engine/src/preprocessors/latex.ts) 和 [`remend.ts`](../../../../packages/engine/src/preprocessors/remend.ts)。
+源码：[`preprocessors/index.ts`](../../../../packages/engine/src/preprocessors/index.ts)、[`latex.ts`](../../../../packages/engine/src/preprocessors/latex.ts) 和 [`remend.ts`](../../../../packages/engine/src/preprocessors/remend.ts)。

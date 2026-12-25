@@ -3,28 +3,128 @@
 `AIMarkdown` renders on the server and hydrates in the browser. No option is needed.
 
 - **Full output** - the server parses the complete content and returns finished HTML.
-- **No replay** - existing content appears at once, also with [smooth output](smooth-streaming.md). Only later additions animate.
-- **Client component** - the package entry carries `'use client'`.
+- **No replay** - existing content appears at once and is not animated again, also with [smooth output](smooth-streaming.md).
+- **Server Components** - the package entry carries `'use client'`, so a server component can import it.
 - **Node** - `>=22.12.0` on servers and in builds.
 
-<span id="use-a-client-boundary-in-rsc-applications"></span>
+## Usage
 
-## React Server Components
-
-Wrap the renderer in a client component. It is still part of the server HTML:
+This example uses a Vite project with `@vitejs/plugin-react`. Both entries render the same component with the same content:
 
 ```tsx
-'use client';
-
+// src/App.tsx
 import AIMarkdown from '@ai-markdown/react';
 
-export function MarkdownAnswer({ content }: { content: string }) {
-  return <AIMarkdown content={content} />;
+export function App({ content }: { content: string }) {
+  return <AIMarkdown content={content} documentId="message-1" />;
 }
 ```
 
-- Pass serializable data, such as `content`, from server components.
-- Keep callbacks, component maps and preprocessors inside the client component.
+```tsx
+// src/entry-server.tsx
+import { renderToString } from 'react-dom/server';
+import { App } from './App';
+
+export const render = (content: string) => renderToString(<App content={content} />);
+```
+
+```tsx
+// src/entry-client.tsx
+import { hydrateRoot } from 'react-dom/client';
+import '@ai-markdown/styles/markdown.css';
+import 'katex/dist/katex.min.css';
+import { App } from './App';
+
+const content: string = JSON.parse(document.getElementById('content')!.textContent!);
+
+hydrateRoot(document.getElementById('root')!, <App content={content} />);
+```
+
+The page contains the HTML and the content for hydration:
+
+```html
+<!doctype html>
+<html lang="en">
+  <body>
+    <div id="root"><!--app--></div>
+    <script id="content" type="application/json">
+      <!--content-->
+    </script>
+    <script type="module" src="/src/entry-client.tsx"></script>
+  </body>
+</html>
+```
+
+The server fills in both. Run it with `node server.js` and open `http://localhost:3000`:
+
+```js
+// server.js
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { createServer as createVite } from 'vite';
+
+const vite = await createVite({ server: { middlewareMode: true }, appType: 'custom' });
+
+createServer((request, response) => {
+  vite.middlewares(request, response, async () => {
+    const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
+    const { render } = await vite.ssrLoadModule('/src/entry-server.tsx');
+    const html = await render(content);
+    const template = await vite.transformIndexHtml(request.url, await readFile('index.html', 'utf8'));
+    response.setHeader('content-type', 'text/html; charset=utf-8');
+    response.end(
+      template
+        .replace('<!--app-->', () => html)
+        .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
+    );
+  });
+}).listen(3000);
+```
+
+- **Styles** - import them in the client entry, so that the bundler handles them. Node cannot load CSS: an import in a file that runs without a bundler fails with `ERR_UNKNOWN_FILE_EXTENSION`.
+- **Content in the page** - replace `<`, so that a message containing `</script>` cannot end the element.
+- **Production** - this server is for development. See [Vite SSR](https://vite.dev/guide/ssr#building-for-production) for the build.
+
+<span id="react-server-components"></span>
+<span id="use-a-client-boundary-in-rsc-applications"></span>
+
+## Next.js
+
+Import the stylesheets in the root layout:
+
+```tsx
+// app/layout.tsx
+import type { ReactNode } from 'react';
+import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}
+```
+
+A server component can render `AIMarkdown` directly:
+
+```tsx
+// app/messages/[id]/page.tsx
+import AIMarkdown from '@ai-markdown/react';
+import { getMessage } from '../../messages';
+
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const message = await getMessage((await params).id);
+  return <AIMarkdown content={message.text} documentId={message.id} />;
+}
+```
+
+`getMessage` is a function of your application that loads a saved message.
+
+- **Only strings and other serializable props** - use `AIMarkdown` in a server component, as above.
+- **State, callbacks or custom components** - start the file with `'use client'`, and pass it serializable data such as `content`. It is still part of the server HTML. See [Start requests](#start-requests).
+- **Your own CSS** - import a file such as `globals.css` after the package styles.
 
 <span id="render-a-stable-initial-document"></span>
 
@@ -39,9 +139,7 @@ Use the same `content`, `documentId` and options on the server and in the first 
 
 ## Styles and initial theme
 
-Import the stylesheets where your framework allows global CSS, so that they load with the server HTML. In the Next.js App Router, this is usually the [root layout](chat.md?framework=react#nextjs).
-
-Pass the same `colorScheme`, `variant` and `fontSize` on both sides:
+Load the stylesheets with the server HTML, so that the first screen is styled. Pass the same `colorScheme`, `variant` and `fontSize` on both sides:
 
 ```tsx
 <AIMarkdown content={content} colorScheme={schemeFromCookie} />
@@ -55,23 +153,23 @@ Pass the same `colorScheme`, `variant` and `fontSize` on both sides:
 
 ## Start requests
 
-Render the saved text first, then continue the answer in an effect. Effects do not run on the server:
+Render the saved text first, then continue the message in an effect. Effects do not run on the server:
 
 ```tsx
-// Answer.tsx
+// SavedMessage.tsx
 'use client';
 
 import { useEffect, useState } from 'react';
 import AIMarkdown from '@ai-markdown/react';
-import { resumeAnswer } from './resume-answer';
+import { resumeMessage } from './resume-message';
 
-interface AnswerProps {
+interface SavedMessageProps {
   id: string;
   initialContent: string;
   complete: boolean;
 }
 
-export function Answer({ id, initialContent, complete }: AnswerProps) {
+export function SavedMessage({ id, initialContent, complete }: SavedMessageProps) {
   const [content, setContent] = useState(initialContent);
   const [streaming, setStreaming] = useState(!complete);
   const [failed, setFailed] = useState(false);
@@ -80,7 +178,7 @@ export function Answer({ id, initialContent, complete }: AnswerProps) {
     if (complete) return;
     const controller = new AbortController();
     const { signal } = controller;
-    resumeAnswer(id, signal, (fullText) => {
+    resumeMessage(id, signal, (fullText) => {
       if (!signal.aborted) setContent(fullText);
     })
       .catch(() => {
@@ -95,18 +193,18 @@ export function Answer({ id, initialContent, complete }: AnswerProps) {
   return (
     <>
       <AIMarkdown content={content} documentId={id} streaming={streaming} />
-      {failed && <p role="alert">The answer could not be completed.</p>}
+      {failed && <p role="alert">The message could not be completed.</p>}
     </>
   );
 }
 ```
 
-`resumeAnswer` is a function of your application. It calls the third argument with the full text so far, resolves at the end and passes `signal` to its request.
+`resumeMessage` is a function of your application. It calls the third argument with all text received so far, resolves at the end and passes `signal` to its request.
 
-Use a `key`, so that another answer starts with its own state:
+Use a `key`, so that another message starts with its own state:
 
 ```tsx
-<Answer key={answer.id} id={answer.id} initialContent={answer.text} complete={answer.complete} />
+<SavedMessage key={message.id} id={message.id} initialContent={message.text} complete={message.complete} />
 ```
 
 - If the source sends only new text, [append it](streaming-input.md#tell-deltas-from-snapshots) to `initialContent`.
@@ -130,30 +228,30 @@ To resolve every reference in the server HTML, pass the complete content to one 
 
 ## State isolation
 
-- Keep answer state in the request or component that owns it. A module variable on the server is shared by all visitors.
-- Do not publish registry changes from render in your own wrappers. See [core contracts](api/core-engine-contracts.md).
+- Keep message state in the request or component that owns it. A module variable on the server is shared by all visitors.
+- Do not publish registry changes from render in your own wrapper components. See [core contracts](api/core-engine-contracts.md).
 
 <span id="check-the-first-frames-before-release"></span>
 
 ## Verification
 
-Test with an answer that is still being generated. Use a production build, except for step 2:
+Test with a message that is still being generated. Use a production build, except for step 2:
 
-| Step                | Check                                                                                   | Expected result                                     |
-| ------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| 1. Server HTML      | Open the page source                                                                    | It contains the rendered text                       |
-| 2. Hydration        | Open the console in a development build                                                 | No warning, no change of text or theme              |
-| 3. First update     | Select the first paragraph in the Elements panel, run `$0.isConnected` after the update | `true`, and the new text appears once               |
-| 4. Completed answer | Reload the page                                                                         | The full answer is in the HTML and does not animate |
-| 5. Leaving the page | Navigate away during the answer                                                         | The request is cancelled                            |
+| Step                 | Check                                                                                   | Expected result                                      |
+| -------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| 1. Server HTML       | Open the page source                                                                    | It contains the rendered text                        |
+| 2. Hydration         | Open the console in a development build                                                 | No warning, no change of text or theme               |
+| 3. First update      | Select the first paragraph in the Elements panel, run `$0.isConnected` after the update | `true`, and the new text appears once                |
+| 4. Completed message | Reload the page                                                                         | The full message is in the HTML and does not animate |
+| 5. Leaving the page  | Navigate away while the message is streaming                                            | The request is cancelled                             |
 
-To check isolation, request two answers at the same time and search one for text of the other:
+To check isolation, request two messages at the same time and search one for text of the other:
 
 ```sh
-curl -s http://localhost:3000/answers/a > a.html &
-curl -s http://localhost:3000/answers/b > b.html &
+curl -s http://localhost:3000/messages/a > a.html &
+curl -s http://localhost:3000/messages/b > b.html &
 wait
-grep -c 'text that only answer B contains' a.html
+grep -c 'text that only message B contains' a.html
 ```
 
 The last command prints `0`. For failures, see [hydration problems](troubleshooting.md#server-html-and-hydration-differ).

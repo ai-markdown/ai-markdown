@@ -20,6 +20,10 @@ Register the component under `img`:
 
 **React**
 
+```bash
+pnpm add @ai-markdown/styles
+```
+
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
 import { MarkdownImage } from '@ai-markdown/react/components/image';
@@ -35,6 +39,10 @@ export function Photos() {
 ```
 
 **Vue**
+
+```bash
+pnpm add @ai-markdown/styles
+```
 
 ```vue
 <script setup lang="ts">
@@ -54,6 +62,10 @@ const content = '![Lake](/images/lake.jpg)\n\n![Ridge](/images/ridge.jpg)';
 
 **React + Mantine**
 
+```bash
+pnpm add @ai-markdown/styles
+```
+
 ```tsx
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
 import { MarkdownImage } from '@ai-markdown/react/components/image';
@@ -69,7 +81,7 @@ export function Photos() {
 
 <!-- /framework-tabs -->
 
-Install `@ai-markdown/styles` at the same version as the framework package.
+Keep `@ai-markdown/styles` at the same version as the framework package.
 
 | Action       | Mouse and touch              | Keyboard   |
 | ------------ | ---------------------------- | ---------- |
@@ -144,16 +156,16 @@ Use the React example. Import `createMarkdownImage` from `@ai-markdown/react/com
 
 <!-- /framework-tabs -->
 
-| Option                                  | Default   | Description                                                   |
-| --------------------------------------- | --------- | ------------------------------------------------------------- |
-| `scaleStep`                             | `0.5`     | Each step multiplies or divides the size by 1 plus this value |
-| `minScale`, `maxScale`                  | `1`, `50` | Smallest and largest zoom                                     |
-| `movable`                               | `true`    | Allow dragging and pinching                                   |
-| `wheel`                                 | `true`    | Zoom with the wheel or a trackpad pinch                       |
-| `onOpenChange(open, { current, item })` | -         | The preview starts to open or close                           |
-| `afterOpenChange(open)`                 | -         | Opening or closing has finished                               |
-| `onChange(current, previous)`           | -         | Another image is shown                                        |
-| `onTransform({ transform, action })`    | -         | The image is zoomed, rotated, flipped or moved                |
+| Option                                  | Default   | Description                                                      |
+| --------------------------------------- | --------- | ---------------------------------------------------------------- |
+| `scaleStep`                             | `0.5`     | Zoom step. `0.5` zooms in to 1.5 times the size, or out to 1/1.5 |
+| `minScale`, `maxScale`                  | `1`, `50` | Smallest and largest zoom                                        |
+| `movable`                               | `true`    | Allow dragging and pinching                                      |
+| `wheel`                                 | `true`    | Zoom with the wheel or a trackpad pinch                          |
+| `onOpenChange(open, { current, item })` | -         | The preview starts to open or close                              |
+| `afterOpenChange(open)`                 | -         | Opening or closing has finished                                  |
+| `onChange(current, previous)`           | -         | Another image is shown                                           |
+| `onTransform({ transform, action })`    | -         | The image is zoomed, rotated, flipped or moved                   |
 
 Removing the image while the preview is open closes it without calling `onOpenChange` or `afterOpenChange`.
 

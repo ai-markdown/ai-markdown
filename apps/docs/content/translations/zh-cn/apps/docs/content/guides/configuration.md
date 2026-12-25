@@ -59,221 +59,49 @@ export function Answer({ content, done }: { content: string; done: boolean }) {
 <span id="了解默认启用的能力"></span>
 <span id="覆盖默认值前先确认作用范围"></span>
 <span id="查询具体选项"></span>
+<span id="内容与流式状态"></span>
+<span id="解析"></span>
+<span id="组件与数据"></span>
+<span id="样式"></span>
+<span id="安全"></span>
+<span id="分段渲染"></span>
+<span id="性能"></span>
+<span id="content-and-streaming"></span>
+<span id="parsing"></span>
+<span id="components-and-data"></span>
+<span id="styling"></span>
+<span id="safety"></span>
+<span id="split-rendering"></span>
+<span id="performance"></span>
 
 ## 选项概览
 
-| 选项                                           | 默认值      | 说明                                                             |
-| ---------------------------------------------- | ----------- | ---------------------------------------------------------------- |
-| [`content`](#content-and-streaming)            | 必填        | 到目前为止的完整 Markdown                                        |
-| [`streaming`](#content-and-streaming)          | `false`     | 内容是否仍在到达                                                 |
-| [`streamingCursor`](#content-and-streaming)    | 无          | 流式输出时显示在末尾的组件                                       |
-| [`math`](#parsing)                             | `true`      | 数学公式                                                         |
-| [`enginePlugins`](#parsing)                    | 全部五个    | 可选的语法与排版插件                                             |
-| [`contentPreprocessors`](#parsing)             | 无          | 解析前改写文本的函数                                             |
-| [`customComponents`](#components-and-data)     | 无          | 替换元素的组件                                                   |
-| [`metadata`](#components-and-data)             | 无          | 交给自定义组件的数据                                             |
-| [`fontSize`](#styling)                         | `0.9375rem` | 基准字号，标题和间距随之缩放                                     |
-| [`variant`](#styling)                          | `default`   | 样式变体的名称                                                   |
-| [`colorScheme`](#styling)                      | `light`     | `light`、`dark` 或自定义名称。Mantine 跟随其 Provider            |
-| [`Typography`](#styling)                       | 默认外壳    | 内容外层的组件                                                   |
-| [`ExtraStyles`](#styling)                      | 无          | `Typography` 内的附加元素                                        |
-| [`sanitizeSchema`](#safety)                    | 内置规则    | 允许的 HTML 和协议                                               |
-| [`urlTransform`](#safety)                      | 内置函数    | 检查或改写每个 URL                                               |
-| [`documentId`](#split-rendering)               | 自动生成    | 同一文档的各分段使用相同的 ID                                    |
-| [`documentIndex`](#split-rendering)            | 页面顺序    | 分段的位置                                                       |
-| [`preserveOrphanReferences`](#split-rendering) | `true`      | 保留尚未被引用的脚注                                             |
-| [`accessibilityLabels`](#styling)              | 英文        | 屏幕阅读器名称，参见[本地化](interface-text.md#accessible-names) |
-| [`blockMemo`](#performance)                    | `true`      | 复用已完成的块                                                   |
-| [`incrementalParse`](#performance)             | `true`      | 只解析新增的末尾                                                 |
-
-完整类型见 [React](api/react-props.md)、[Vue](../reference/vue.md#component-props) 和 [Mantine](../reference/react-mantine.md#configuration) 参考。
-
-<span id="content-and-streaming"></span>
-
-## 内容与流式状态
-
-每次更新都传入完整文本，在完成、出错和停止时把 `streaming` 设为 `false`：
-
-<!-- framework-tabs -->
-
-**React**
-
-```tsx
-<AIMarkdown content={content} streaming={!done} streamingCursor={AIMarkdownStreamingCursor} />
-```
-
-**Vue**
-
-```vue
-<AIMarkdown :content="content" :streaming="!done" :streaming-cursor="AIMarkdownStreamingCursor" />
-```
-
-<!-- /framework-tabs -->
-
-参见[流式输入](streaming-input.md)、[流式光标](streaming-cursor.md)和[平滑输出](smooth-streaming.md)。
-
-<span id="parsing"></span>
-
-## 解析
-
-<!-- framework-tabs -->
-
-**React**
-
-```tsx
-// Turn off formulas, and keep every optional plugin except pangu.
-<AIMarkdown content={content} math={false} enginePlugins={withoutPangu} />
-```
-
-**Vue**
-
-```vue
-<!-- Turn off formulas, and keep every optional plugin except pangu. -->
-<AIMarkdown :content="content" :math="false" :engine-plugins="withoutPangu" />
-```
-
-<!-- /framework-tabs -->
-
-```ts
-// Vue: '@ai-markdown/vue/plugins'
-import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
-
-const withoutPangu = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
-```
-
-- **始终开启**：表格、任务列表、脚注、Emoji、换行和中日韩强调语法。
-- **`math`**：显示公式还需要导入 KaTeX 样式表。
-- **`enginePlugins`**：替换默认列表，传入空列表会关闭全部五个插件。只接受[自带的插件](markdown-features.md#selectable-engine-plugins)，不接受其他 remark 或 rehype 插件。
-- **`contentPreprocessors`**：参见[内容预处理](content-preprocessors.md)。
-
-插件列表中的 `highlight` 指 `==标记==` 语法。代码高亮由[代码块组件](code-blocks.md)提供。
-
-<span id="components-and-data"></span>
-
-## 组件与数据
-
-<!-- framework-tabs -->
-
-**React**
-
-```tsx
-<AIMarkdown content={content} customComponents={components} metadata={metadata} />
-```
-
-**Vue**
-
-```vue
-<AIMarkdown :content="content" :custom-components="components" :metadata="metadata" />
-```
-
-<!-- /framework-tabs -->
-
-- **`customComponents`**：替换[链接、标题等元素](custom-components.md)。
-- **`metadata`**：把[消息数据](metadata-context.md)交给这些组件。
-
-在 React 和 Vue 中，代码高亮、图表以及表格和图片的按钮属于[可选组件](optional-components.md)。Mantine 自带代码高亮和图表。
-
-<span id="styling"></span>
-
-## 样式
-
-<!-- framework-tabs -->
-
-**React**
-
-```tsx
-<AIMarkdown content={content} fontSize={14} variant="compact" colorScheme="dark" />
-```
-
-**Vue**
-
-```vue
-<AIMarkdown :content="content" :font-size="14" variant="compact" color-scheme="dark" />
-```
-
-**React + Mantine**
-
-```tsx
-<MantineAIMarkdown content={content} fontSize={14} />
-```
-
-<!-- /framework-tabs -->
-
-React 和 Vue 不会自动跟随系统配色，需要传入当前配色。参见[样式](custom-typography.md)和[设计变量](design-tokens.md)。
-
-<span id="safety"></span>
-
-## 安全
-
-<!-- framework-tabs -->
-
-**React**
-
-```tsx
-<AIMarkdown content={content} sanitizeSchema={schema} urlTransform={urlTransform} />
-```
-
-**Vue**
-
-```vue
-<AIMarkdown :content="content" :sanitize-schema="schema" :url-transform="urlTransform" />
-```
-
-<!-- /framework-tabs -->
-
-默认会清洗原始 HTML，并移除危险的 URL。参见[链接与 HTML 安全](url-sanitization.md)。
-
-<span id="split-rendering"></span>
-
-## 分段渲染
-
-<!-- framework-tabs -->
-
-**React**
-
-```tsx
-<AIMarkdownDocuments>
-  <AIMarkdown documentId="answer-1" content={before} />
-  <AIMarkdown documentId="answer-1" content={after} />
-</AIMarkdownDocuments>
-```
-
-**Vue**
-
-```vue
-<AIMarkdownDocuments>
-  <AIMarkdown document-id="answer-1" :content="before" />
-  <AIMarkdown document-id="answer-1" :content="after" />
-</AIMarkdownDocuments>
-```
-
-<!-- /framework-tabs -->
-
-`documentId` 相同的分段共享脚注和链接定义。参见[分段渲染](documents-and-references.md)。
-
-<span id="performance"></span>
-
-## 性能
-
-这两个选项应保持开启，只在排查问题时关闭：
-
-<!-- framework-tabs -->
-
-**React**
-
-```tsx
-<AIMarkdown content={content} incrementalParse={false} />
-```
-
-**Vue**
-
-```vue
-<AIMarkdown :content="content" :incremental-parse="false" />
-```
-
-<!-- /framework-tabs -->
-
-关闭 `blockMemo` 会同时关闭增量解析和共享引用。参见[性能](rendering-and-performance.md)。
+| 选项                                                              | 默认值      | 说明                                                                           |
+| ----------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------ |
+| [`content`](streaming-input.md)                                   | 必填        | 目前收到的全文                                                                 |
+| [`streaming`](streaming-input.md)                                 | `false`     | 内容是否仍在到达。完成、出错和停止时设为 `false`                               |
+| [`streamingCursor`](streaming-cursor.md)                          | 无          | 流式输出时显示在末尾的组件                                                     |
+| [`math`](markdown-features.md#math)                               | `true`      | 数学公式，显示时需要 KaTeX 样式表                                              |
+| [`enginePlugins`](markdown-features.md#selectable-engine-plugins) | 全部五个    | 可选的语法与排版插件，传入的列表会替换默认列表                                 |
+| [`contentPreprocessors`](content-preprocessors.md)                | 无          | 解析前改写文本的函数                                                           |
+| [`customComponents`](custom-components.md)                        | 无          | 替换元素的组件                                                                 |
+| [`metadata`](metadata-context.md)                                 | 无          | 交给自定义组件的数据                                                           |
+| [`fontSize`](custom-typography.md)                                | `0.9375rem` | 基准字号，标题和间距随之缩放                                                   |
+| [`variant`](custom-typography.md#style-variants)                  | `default`   | 样式变体的名称                                                                 |
+| [`colorScheme`](custom-typography.md#dark-mode)                   | `light`     | `light`、`dark` 或自定义名称。React 和 Vue 不跟随系统，Mantine 跟随其 Provider |
+| [`Typography`](custom-typography.md#custom-typography-component)  | 内置组件    | 内容外层的排版组件                                                             |
+| [`ExtraStyles`](custom-typography.md#extra-styles-component)      | 无          | `Typography` 内的附加元素                                                      |
+| [`sanitizeSchema`](url-sanitization.md#extend-the-html-allowlist) | 内置规则    | 允许的 HTML 和协议                                                             |
+| [`urlTransform`](url-sanitization.md#urltransform)                | 内置函数    | 检查或改写每个 URL                                                             |
+| [`documentId`](documents-and-references.md)                       | 自动生成    | 同一文档的各分段使用相同的 ID                                                  |
+| [`documentIndex`](documents-and-references.md)                    | 页面顺序    | 分段的位置                                                                     |
+| [`preserveOrphanReferences`](documents-and-references.md)         | `true`      | 保留尚未被引用的脚注                                                           |
+| [`accessibilityLabels`](interface-text.md#accessible-names)       | 英文        | 屏幕阅读器名称                                                                 |
+| [`blockMemo`](rendering-and-performance.md)                       | `true`      | 复用已完成的块。关闭后，增量解析和共享引用也会关闭                             |
+| [`incrementalParse`](rendering-and-performance.md)                | `true`      | 只解析新增的末尾                                                               |
+
+- 完整类型见 [React](api/react-props.md)、[Vue](../reference/vue.md#component-props) 和 [Mantine](../reference/react-mantine.md#configuration) 参考。
+- 在 React 和 Vue 中，代码高亮、图表以及表格和图片的按钮属于[可选组件](optional-components.md)。Mantine 自带代码高亮和图表，用 [`codeBlock`](code-blocks.md?framework=mantine#options) 设置。
 
 <span id="shared-configuration"></span>
 <span id="configure-one-answer-or-share-a-setup"></span>
@@ -283,18 +111,23 @@ React 和 Vue 不会自动跟随系统配色，需要传入当前配色。参见
 
 ## 共享配置
 
-选项只定义一次，再展开到每个组件。下面的示例设置字号、让 `==` 原样显示，并在链接后添加箭头：
+选项只定义一次，再展开到每个组件。下面的示例设置字号、关闭公式、让 `==` 原样显示，并延迟加载图片：
 
 <!-- framework-tabs -->
 
 **React**
 
 ```tsx
-import AIMarkdown, { definePipeline, defineTheme, type AIMarkdownCustomComponents } from '@ai-markdown/react';
+import AIMarkdown, {
+  defineBehaviors,
+  definePipeline,
+  defineTheme,
+  type AIMarkdownCustomComponents,
+} from '@ai-markdown/react';
 import { defaultEnginePlugins, highlight } from '@ai-markdown/react/plugins';
 
 const customComponents = {
-  a: ({ node, children, ...props }) => <a {...props}>{children} →</a>,
+  img: ({ node, alt = '', ...props }) => <img {...props} alt={alt} loading="lazy" />,
 } satisfies AIMarkdownCustomComponents;
 
 const ANSWER_CONFIG = {
@@ -303,6 +136,7 @@ const ANSWER_CONFIG = {
     enginePlugins: defaultEnginePlugins.filter((plugin) => plugin !== highlight),
     customComponents,
   }),
+  ...defineBehaviors({ math: false }),
 };
 
 export function Answer({ text }: { text: string }) {
@@ -315,13 +149,13 @@ export function Answer({ text }: { text: string }) {
 ```ts
 // answer-config.ts
 import { defineComponent, h } from 'vue';
-import { definePipeline, defineTheme } from '@ai-markdown/vue';
+import { defineBehaviors, definePipeline, defineTheme } from '@ai-markdown/vue';
 import { defaultEnginePlugins, highlight } from '@ai-markdown/vue/plugins';
 
-const AnswerLink = defineComponent({
+const LazyImage = defineComponent({
   inheritAttrs: false,
-  setup(_, { attrs, slots }) {
-    return () => h('a', attrs, [slots.default?.(), ' →']);
+  setup(_, { attrs }) {
+    return () => h('img', { ...attrs, loading: 'lazy' });
   },
 });
 
@@ -329,8 +163,9 @@ export const ANSWER_CONFIG = {
   ...defineTheme({ fontSize: 18 }),
   ...definePipeline({
     enginePlugins: defaultEnginePlugins.filter((plugin) => plugin !== highlight),
-    customComponents: { a: AnswerLink },
+    customComponents: { img: LazyImage },
   }),
+  ...defineBehaviors({ math: false }),
 };
 ```
 
@@ -355,7 +190,7 @@ import MantineAIMarkdown, { defineMantineBehaviors } from '@ai-markdown/react-ma
 import { defaultEnginePlugins, highlight } from '@ai-markdown/react/plugins';
 
 const customComponents = {
-  a: ({ node, children, ...props }) => <a {...props}>{children} →</a>,
+  img: ({ node, alt = '', ...props }) => <img {...props} alt={alt} loading="lazy" />,
 } satisfies AIMarkdownCustomComponents;
 
 const ANSWER_CONFIG = {
@@ -364,8 +199,8 @@ const ANSWER_CONFIG = {
     enginePlugins: defaultEnginePlugins.filter((plugin) => plugin !== highlight),
     customComponents,
   }),
-  // Options that only the Mantine component has.
-  ...defineMantineBehaviors({ codeBlock: { defaultExpanded: false } }),
+  // Replaces `defineBehaviors` and adds `codeBlock`.
+  ...defineMantineBehaviors({ math: false, codeBlock: { defaultExpanded: false } }),
 };
 
 export function Answer({ text }: { text: string }) {
@@ -375,6 +210,14 @@ export function Answer({ text }: { text: string }) {
 
 <!-- /framework-tabs -->
 
-- `defineTheme`、`definePipeline`、`defineBehaviors` 和 `defineMantineBehaviors` 检查选项名称并冻结对象，不会影响全局。
+| 函数                     | 选项                                                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `defineTheme`            | `fontSize`、`variant`、`colorScheme`、`Typography`、`ExtraStyles`                                                    |
+| `definePipeline`         | `contentPreprocessors`、`enginePlugins`、`customComponents`、`sanitizeSchema`、`urlTransform`、`accessibilityLabels` |
+| `defineBehaviors`        | `math`、`blockMemo`、`incrementalParse`、`preserveOrphanReferences`                                                  |
+| `defineMantineBehaviors` | 与 `defineBehaviors` 相同，并增加 `codeBlock`                                                                        |
+
+- 选项放错函数会出现类型错误。`metadata`、`documentId` 等其他选项直接传给每个组件。
+- 这些函数只检查选项名称并冻结对象，不会注册全局配置。
 - 后面的 prop 会替换整个值。要在 `customComponents` 中追加组件，请把共享的映射表展开到新的映射表中。
 - 对象要在[渲染之外](rendering-and-performance.md#keep-options-stable)定义。

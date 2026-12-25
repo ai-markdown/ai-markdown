@@ -6,8 +6,9 @@
 | --------------------------------------------- | -------- | --------------------------------- | --------------------------- |
 | [输出一致性](#output-consistency)             | 测试方法 | 当前源码                          | Engine、Core、React、Vue    |
 | [版本性能对比](#performance-between-versions) | 测试方法 | 任意两份构建                      | React 对 React，Vue 对 Vue  |
+| [块复用](#block-reuse)                        | 实测结果 | 3.13.2 之后的源码，2026-12-25     | React、Vue                  |
 | [公式预览](#formula-preview)                  | 实测结果 | 3.13.0 候选版，2026-12-20         | React、Vue、React + Mantine |
-| [代码语言识别](#code-language-detection)      | 实测结果 | 2026-09-18 的数据，未注明构建版本 | `code-language-detector`    |
+| [代码语言检测](#code-language-detection)      | 实测结果 | 2026-09-18 的数据，未注明构建版本 | `code-language-detector`    |
 
 测试方法不代表某个版本已经通过。[2026 年 7 月基准测试](benchmark.md)是 1.x 开发构建的历史记录。
 
@@ -89,6 +90,26 @@
 
 这些数据不能用来比较 React 与 Vue。参见[测试方法](../../../../benchmarks/sentinel/README.md)和[运行性能测试](benchmarking.md)。
 
+<span id="block-reuse"></span>
+<span id="block-reuse-and-incremental-parsing"></span>
+
+## 块复用与增量解析
+
+同一条不断增长的消息，分别使用默认设置和 `blockMemo={false}`（会同时关闭增量解析）。测量日期为 2026-12-25。
+
+| 框架  | 设置             | 全部更新   | 三次运行的范围   | 中位数    | P95       |
+| ----- | ---------------- | ---------- | ---------------- | --------- | --------- |
+| React | 默认             | 763 毫秒   | 753–774 毫秒     | 1.7 毫秒  | 6.1 毫秒  |
+| React | 关闭 `blockMemo` | 3,576 毫秒 | 3,549–3,679 毫秒 | 10.5 毫秒 | 20.0 毫秒 |
+| Vue   | 默认             | 794 毫秒   | 719–819 毫秒     | 1.6 毫秒  | 5.9 毫秒  |
+| Vue   | 关闭 `blockMemo` | 3,637 毫秒 | 3,504–3,673 毫秒 | 11.0 毫秒 | 19.8 毫秒 |
+
+- **内容**：2 万字符，包含标题、段落、列表、公式、代码块、表格和脚注，每次追加 60 个字符，共 334 次更新。
+- **耗时**：从状态改变到 DOM 更新完成，React 使用 `flushSync`，Vue 使用 `nextTick`。不包括网络、布局、绘制、代码高亮和图表。
+- **环境**：3.13.2 之后源码的生产构建，无头 Chromium 160，不限制 CPU，Ryzen 9 7945HX，Linux。
+- **输出**：两种设置最终的文字和 HTML 大小相同。
+- **适用范围**：消息越短，差距越小；单张很长的表格几乎没有提升。这些数字不用于比较 React 和 Vue，也不用于比较其他库。
+
 <span id="formula-preview"></span>
 <span id="math-preview"></span>
 <span id="what-formula-previews-gain-and-cost"></span>
@@ -125,7 +146,6 @@
 | 新增 JavaScript，gzip   | React 25,562 B、Vue 25,190 B、React + Mantine 25,351 B | 压缩后的测试应用与基线对比，不含 CSS 和字体 |
 | 新增 JavaScript，Brotli | React 22,879 B、Vue 22,514 B、React + Mantine 22,899 B | 同一份打包结果                              |
 
-- 体积超过了最初的限制，即 gzip 16 KiB 和 Brotli 15 KiB。项目为这项功能把限制放宽到 28 KiB 和 25 KiB，代码并没有变小。
 - `math: false` 会关闭公式，但不会减小打包体积。
 - 3.13.1 和 3.13.2 修改了部分流式公式的解析，尚未重新测量。
 
@@ -148,7 +168,7 @@
 <span id="how-far-does-code-language-detection-go"></span>
 <span id="代码语言能自动识别到什么程度"></span>
 
-## 代码语言识别
+## 代码语言检测
 
 [检测器](../../../../packages/code-language-detector/README.md)推测没有语言标记的代码围栏，依据不足时返回 `null`。
 

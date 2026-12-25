@@ -42,23 +42,23 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 </template>
 ```
 
-Pass the complete accumulated string as `content`. Your application owns transport framing, cancellation and retries. React and Vue share the default typography and design tokens. KaTeX CSS is separate.
+Pass all text received so far as `content`. Your application owns transport framing, cancellation and retries. React and Vue share the default typography and design tokens. KaTeX CSS is separate.
 
 The cursor is opt-in in both React and Vue. In Vue, pass `:streaming-cursor="AIMarkdownStreamingCursor"` to show the default indicator while streaming. The default cursor blinks as a dot. After five seconds without content mutations it becomes a spinning ring, then returns to a dot when content changes. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them. To customize it, bind your component to the shell’s `indicator` prop and pass that shell to `streamingCursor`.
 
-Use `fontSize`, `variant` and `colorScheme` to theme a renderer. The default typography and each rich component set `data-aimd-variant`, `data-aimd-color-scheme` and inline `--aimd-font-size-root` from the instance theme. Create `const theme = defineTheme({ Typography: ArticleShell, ExtraStyles: QuoteScope })` and pass `<AIMarkdown v-bind="theme" :content="source" />`. Each wrapper renders its default slot. See the [Vue migration guide](https://ai-markdown.github.io/docs/guides/framework-transition/#vue-adapter-migration) for updated imports, types and composables.
+Use `fontSize`, `variant` and `colorScheme` to theme a renderer. The default typography and each optional component set `data-aimd-variant`, `data-aimd-color-scheme` and inline `--aimd-font-size-root` from the instance theme. Create `const theme = defineTheme({ Typography: ArticleShell, ExtraStyles: QuoteScope })` and pass `<AIMarkdown v-bind="theme" :content="source" />`. Each wrapper renders its default slot. See [Migration](https://ai-markdown.github.io/docs/guides/framework-transition/#vue-adapter-migration) for updated imports, types and composables.
 
 Vue uses `customComponents` and named element slots for customization. Use `defineTheme`, `definePipeline` and `defineBehaviors` to share props. Import plugins from `@ai-markdown/vue/plugins`. Wrap the renderer in `AIMarkdownStateProvider` or `AIMarkdownBehaviorsProvider` to supply application groups. In a descendant’s setup, `useAIMarkdown()` exposes the document, metadata, state, theme and behaviors. Nuxt-specific packaging requires separate verification.
 
-Vue supports `<KeepAlive>` and `<Suspense>`. A cached chunk leaves the document, giving up its footnote numbers, the shared footer and its smooth-stream turn. On activation it returns to its page position. A chunk already admitted to the stream resumes from its retained progress. A queued chunk still waits for admission. An async chunk under `<Suspense>` joins in page order when its branch resolves.
+Vue supports `<KeepAlive>` and `<Suspense>`. A cached section leaves the document, giving up its footnote numbers, the shared footer and its place in the smooth output queue. On activation it returns to its page position. A section already admitted to the stream resumes from its retained progress. A queued section still waits for admission. An async section under `<Suspense>` joins in page order when its branch resolves.
 
-A standalone `AIMarkdown` preserves unreferenced footnote definitions by default. Under `AIMarkdownDocuments`, the wrapper’s `preserveOrphanReferences` setting applies to every chunk and also defaults to `true`.
+A standalone `AIMarkdown` preserves unreferenced footnote definitions by default. Under `AIMarkdownDocuments`, the wrapper’s `preserveOrphanReferences` setting applies to every section and also defaults to `true`.
 
 ## Documentation
 
 - [Component and composable reference](https://ai-markdown.github.io/docs/vue/).
 - [Streaming](https://ai-markdown.github.io/docs/guides/chat/?framework=vue): reactive input, smooth reveal and live getters.
-- [Documents and references](https://ai-markdown.github.io/docs/guides/documents-and-references/): sections, ordering and isolation.
+- [Split rendering](https://ai-markdown.github.io/docs/guides/documents-and-references/): sections, ordering and isolation.
 - [Custom rendering and styling](https://ai-markdown.github.io/docs/guides/custom-components/?framework=vue).
 - [SSR and lifecycle](https://ai-markdown.github.io/docs/guides/vue-ssr/): hydration and mounted contributions.
 

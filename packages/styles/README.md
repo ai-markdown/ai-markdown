@@ -6,7 +6,7 @@
 [![@ai-markdown/styles monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/styles?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/styles)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE)
 
-Stylesheets for the default typography and the built-in rich components.
+Stylesheets for the default typography and the optional components.
 
 - **CSS only** - no JavaScript, no type declarations and no root entry. Import one of the paths below.
 - **Framework-independent** - React and Vue share the same files.
@@ -22,7 +22,7 @@ pnpm add @ai-markdown/styles
 ```
 
 - Install the same version as `@ai-markdown/react` or `@ai-markdown/vue`. Both declare it as an optional peer dependency and do not install it.
-- You do not need it if you write all styles yourself or use only the [Mantine stylesheet](#mantine).
+- You do not need it if you write all styles yourself. With Mantine, you need it only for the [table and image components](#mantine).
 
 ## Usage
 
@@ -189,7 +189,7 @@ The default components render this element. A [custom typography component](http
 | `data-aimd-color-scheme` | Selects colors                                                                            |
 | `--aimd-font-size-root`  | Base size for all other sizes. React and Vue set it from `fontSize`. Default: `0.9375rem` |
 
-The rich components set the same attributes on their own root elements.
+The optional components set the same attributes on their own root elements.
 
 <span id="add-only-the-cursor-animation"></span>
 
@@ -206,7 +206,7 @@ import '@ai-markdown/styles/cursor.css';
 
 ## Mantine
 
-`@ai-markdown/react-mantine/styles.css` contains everything the Mantine renderer needs, including the cursor animation. `@ai-markdown/styles` is not required:
+`@ai-markdown/react-mantine/styles.css` contains everything the Mantine renderer needs, including the cursor animation:
 
 ```ts
 import 'highlight.js/styles/github.css'; // only with the highlight.js adapter
@@ -218,7 +218,7 @@ import 'katex/dist/katex.min.css'; // only when you show math
 
 - Colors and fonts come from your Mantine theme. Sizes and spacing follow the `fontSize` prop.
 - Import a highlight.js theme before the Mantine stylesheets.
-- To use a shared component, such as `MarkdownTable`, install `@ai-markdown/styles` and import its stylesheet.
+- To use `MarkdownTable` or `MarkdownImage`, install `@ai-markdown/styles` and import `components/table.css` or `components/image.css`.
 - A custom `pre` component replaces the Mantine code block and needs its own stylesheet.
 
 Override a heading size or paragraph spacing in a stylesheet loaded after the package:
@@ -253,7 +253,7 @@ Override a heading size or paragraph spacing in a stylesheet loaded after the pa
 
 ## Other frameworks
 
-Render the [required markup](#required-markup) and import these stylesheets. All class names start with `aimd-`. See [framework adapters](https://ai-markdown.github.io/docs/guides/building-an-adapter/).
+Render the [required markup](#required-markup) and import these stylesheets. All class names start with `aimd-`. See [Build a framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/).
 
 ## Versioning
 

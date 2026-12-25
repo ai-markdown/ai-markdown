@@ -229,9 +229,11 @@ export function Answer({ text }: { text: string }) {
 const plugins = defaultEnginePlugins.filter((plugin) => plugin !== smartypants);
 ```
 
+<span id="bold-strikethrough-and-highlighted-text"></span>
 <span id="bold-strikethrough-and-marks"></span>
+<span id="粗体删除线和标记"></span>
 
-## 粗体、删除线和标记
+## 粗体、删除线和文本高亮
 
 | 源码                   | 渲染结果                          |
 | ---------------------- | --------------------------------- |
@@ -240,11 +242,11 @@ const plugins = defaultEnginePlugins.filter((plugin) => plugin !== smartypants);
 | `前面==「重点」==后面` | 前面 ==「重点」== 后面            |
 | `前面「==重点==」后面` | 前面「<mark>重点</mark>」后面     |
 
-标记遵循标准 Markdown 规则。请把标点放在标记外，或在两侧加上空格。
+`==` 一侧是文字、另一侧是中日韩标点时，例如 `前面==「`，不会识别为文本高亮。请把标点放在 `==` 外，或在两侧加上空格。
 
 <span id="url-boundaries"></span>
 
-### URL 边界
+## URL 边界
 
 没有括号的网址在 `。．，、？！：；（）【】「」『』〈〉《》“”‘’` 之前结束：
 
@@ -289,7 +291,7 @@ export const schema = extendSanitizeSchema((draft) => {
 
 ## 不支持的功能
 
-- **竖排文字**：在父元素上设置 `writing-mode: vertical-rl`。
+- **竖排文字**：没有内置选项，可在父元素上设置 `writing-mode: vertical-rl`。
 - **标点转换**：例如把 `,` 转换为 `，`。
 - **断行规则**：只使用浏览器自带的规则。
 

@@ -38,6 +38,7 @@ export default defineConfig({
         Header: './src/components/Header.astro',
         Head: './src/components/Head.astro',
         Hero: './src/components/Hero.astro',
+        MarkdownContent: './src/components/MarkdownContent.astro',
         PageTitle: './src/components/PageTitle.astro',
         SiteTitle: './src/components/SiteTitle.astro',
         LanguageSelect: './src/components/LanguageSelect.astro',

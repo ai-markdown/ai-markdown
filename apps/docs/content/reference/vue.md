@@ -18,7 +18,7 @@ pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 - `core` and `engine` are installed automatically at the same version.
 - `@ai-markdown/styles` is optional. Use the same version as this package.
 - Add `mermaid@^12.4.1` for an entry that draws Mermaid diagrams.
-- Version `3.10.0` has different plugin imports and theme props. See the [Vue migration](../guides/framework-transition.md#vue-adapter-migration).
+- Version `3.10.0` has different plugin imports and theme props. See [Migration](../guides/framework-transition.md#vue-adapter-migration).
 
 <span id="minimal-component"></span>
 
@@ -38,7 +38,7 @@ defineProps<{ content: string; streaming: boolean }>();
 </template>
 ```
 
-- Pass the whole text so far as `content`, not only the latest piece.
+- Pass all text received so far as `content`, not only the latest piece.
 - Set `streaming` to `false` on completion, errors and stop.
 - No JavaScript entry loads CSS. The KaTeX stylesheet is needed only for math.
 
@@ -64,29 +64,39 @@ Other paths in the package are internal. `components`, `components/code` and `co
 
 Props of `AIMarkdown`, the default export. In templates, write them in kebab-case, such as `:document-id`.
 
-| Prop                                                                                                                                                           | Default             | Description                                                                                                                                                                                                  |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `content` <a id="prop-content" href="#prop-content" aria-label="Link to content">#</a>                                                                         | Required            | The whole Markdown text so far. `null` renders nothing                                                                                                                                                       |
-| `streaming` <a id="prop-streaming" href="#prop-streaming" aria-label="Link to streaming">#</a>                                                                 | `false`             | Whether more text is coming. Controls the cursor and is passed to custom components and slots                                                                                                                |
-| `documentId` <a id="prop-document-id" href="#prop-document-id" aria-label="Link to documentId">#</a>                                                           | `useId()`           | Shared ID for [split rendering](#multiple-chunks-in-one-document). Omitted, `null` and empty values use an automatic ID                                                                                      |
-| `documentIndex` <a id="prop-document-index" href="#prop-document-index" aria-label="Link to documentIndex">#</a>                                               | Page order          | Order of this section among those with the same `documentId`                                                                                                                                                 |
-| `fontSize` <a id="prop-font-size" href="#prop-font-size" aria-label="Link to fontSize">#</a>                                                                   | `0.9375rem`         | CSS length, or a number in pixels                                                                                                                                                                            |
-| `variant` <a id="prop-variant" href="#prop-variant" aria-label="Link to variant">#</a>                                                                         | `'default'`         | Name of the typography variant                                                                                                                                                                               |
-| `colorScheme` <a id="prop-color-scheme" href="#prop-color-scheme" aria-label="Link to colorScheme">#</a>                                                       | `'light'`           | Color scheme. The stylesheet includes `light` and `dark`                                                                                                                                                     |
-| `Typography` <a id="prop-typography" href="#prop-typography" aria-label="Link to Typography">#</a>                                                             | `DefaultTypography` | Component around the content, with the theme props it declares                                                                                                                                               |
-| `ExtraStyles` <a id="prop-extra-styles" href="#prop-extra-styles" aria-label="Link to ExtraStyles">#</a>                                                       | —                   | Another wrapper inside `Typography`                                                                                                                                                                          |
-| `math` <a id="prop-math" href="#prop-math" aria-label="Link to math">#</a>                                                                                     | `true`              | [Math and chemistry](../guides/markdown-features.md#math-and-incomplete-input), including unfinished formulas while streaming                                                                                |
-| `blockMemo` <a id="prop-block-memo" href="#prop-block-memo" aria-label="Link to blockMemo">#</a>                                                               | `true`              | Reuse finished blocks. `false` converts everything on each update and resolves references only within this section                                                                                           |
-| `incrementalParse` <a id="prop-incremental-parse" href="#prop-incremental-parse" aria-label="Link to incrementalParse">#</a>                                   | `true`              | Parse only the new end in the browser. [`'conservative'`](../guides/api/react-props.md#incrementalparse) drops the optimistic strategies, `false` parses the whole text. Ignored when `blockMemo` is `false` |
-| `preserveOrphanReferences` <a id="prop-preserve-orphan-references" href="#prop-preserve-orphan-references" aria-label="Link to preserveOrphanReferences">#</a> | `true`              | Keep footnote definitions without a reference. `AIMarkdownDocuments` overrides it                                                                                                                            |
-| `enginePlugins` <a id="prop-engine-plugins" href="#prop-engine-plugins" aria-label="Link to enginePlugins">#</a>                                               | All five            | Selection of the built-in [plugins](../guides/markdown-features.md#selectable-engine-plugins)                                                                                                                |
-| `contentPreprocessors` <a id="prop-content-preprocessors" href="#prop-content-preprocessors" aria-label="Link to contentPreprocessors">#</a>                   | `[]`                | Synchronous [text transforms](../guides/content-preprocessors.md), after LaTeX normalization                                                                                                                 |
-| `sanitizeSchema` <a id="prop-sanitize-schema" href="#prop-sanitize-schema" aria-label="Link to sanitizeSchema">#</a>                                           | Built-in schema     | Allowed HTML. Derive a changed copy with [`extendSanitizeSchema`](../guides/url-sanitization.md)                                                                                                             |
-| `urlTransform` <a id="prop-url-transform" href="#prop-url-transform" aria-label="Link to urlTransform">#</a>                                                   | Safe protocols      | [URL rule](../guides/url-sanitization.md) for each attribute, after sanitization                                                                                                                             |
-| `accessibilityLabels` <a id="prop-accessibility-labels" href="#prop-accessibility-labels" aria-label="Link to accessibilityLabels">#</a>                       | English             | [Accessible names](../guides/interface-text.md#accessible-names) of footnotes and tasks without text                                                                                                         |
-| `customComponents` <a id="prop-custom-components" href="#prop-custom-components" aria-label="Link to customComponents">#</a>                                   | `{}`                | Map from tags to [Vue components](#custom-vue-components-and-slots)                                                                                                                                          |
-| `metadata` <a id="prop-metadata" href="#prop-metadata" aria-label="Link to metadata">#</a>                                                                     | `undefined`         | Your data for custom components and slots                                                                                                                                                                    |
-| `streamingCursor` <a id="prop-streaming-cursor" href="#prop-streaming-cursor" aria-label="Link to streamingCursor">#</a>                                       | —                   | Component shown at the end of the text while streaming, such as `AIMarkdownStreamingCursor`                                                                                                                  |
+| Prop                                                                                                                                                           | Default             | Description                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `content` <a id="prop-content" href="#prop-content" aria-label="Link to content">#</a>                                                                         | Required            | All Markdown text received so far. `null` renders nothing                                                                     |
+| `streaming` <a id="prop-streaming" href="#prop-streaming" aria-label="Link to streaming">#</a>                                                                 | `false`             | Whether more text is coming. Controls the cursor and is passed to custom components and slots                                 |
+| `documentId` <a id="prop-document-id" href="#prop-document-id" aria-label="Link to documentId">#</a>                                                           | `useId()`           | Shared ID for [split rendering](#multiple-chunks-in-one-document). Omitted, `null` and empty values use an automatic ID       |
+| `documentIndex` <a id="prop-document-index" href="#prop-document-index" aria-label="Link to documentIndex">#</a>                                               | Page order          | Order of this section among those with the same `documentId`                                                                  |
+| `fontSize` <a id="prop-font-size" href="#prop-font-size" aria-label="Link to fontSize">#</a>                                                                   | `0.9375rem`         | CSS length, or a number in pixels                                                                                             |
+| `variant` <a id="prop-variant" href="#prop-variant" aria-label="Link to variant">#</a>                                                                         | `'default'`         | Name of the typography variant                                                                                                |
+| `colorScheme` <a id="prop-color-scheme" href="#prop-color-scheme" aria-label="Link to colorScheme">#</a>                                                       | `'light'`           | Color scheme. The stylesheet includes `light` and `dark`                                                                      |
+| `Typography` <a id="prop-typography" href="#prop-typography" aria-label="Link to Typography">#</a>                                                             | `DefaultTypography` | Typography component around the content, with the theme props it declares                                                     |
+| `ExtraStyles` <a id="prop-extra-styles" href="#prop-extra-styles" aria-label="Link to ExtraStyles">#</a>                                                       | —                   | Another wrapper inside `Typography`                                                                                           |
+| `math` <a id="prop-math" href="#prop-math" aria-label="Link to math">#</a>                                                                                     | `true`              | [Math and chemistry](../guides/markdown-features.md#math-and-incomplete-input), including unfinished formulas while streaming |
+| `blockMemo` <a id="prop-block-memo" href="#prop-block-memo" aria-label="Link to blockMemo">#</a>                                                               | `true`              | Reuse finished blocks. `false` converts everything on each update and resolves references only within this section            |
+| `incrementalParse` <a id="prop-incremental-parse" href="#prop-incremental-parse" aria-label="Link to incrementalParse">#</a>                                   | `true`              | Parse only the new end in the browser: `true`, `'conservative'` or `false`. See [Incremental parsing](#incremental-parsing)   |
+| `preserveOrphanReferences` <a id="prop-preserve-orphan-references" href="#prop-preserve-orphan-references" aria-label="Link to preserveOrphanReferences">#</a> | `true`              | Keep footnote definitions without a reference. `AIMarkdownDocuments` overrides it                                             |
+| `enginePlugins` <a id="prop-engine-plugins" href="#prop-engine-plugins" aria-label="Link to enginePlugins">#</a>                                               | All five            | Selection of the built-in [plugins](../guides/markdown-features.md#selectable-engine-plugins)                                 |
+| `contentPreprocessors` <a id="prop-content-preprocessors" href="#prop-content-preprocessors" aria-label="Link to contentPreprocessors">#</a>                   | `[]`                | Synchronous [text transforms](../guides/content-preprocessors.md), after LaTeX normalization                                  |
+| `sanitizeSchema` <a id="prop-sanitize-schema" href="#prop-sanitize-schema" aria-label="Link to sanitizeSchema">#</a>                                           | Built-in schema     | Allowed HTML. Derive a changed copy with [`extendSanitizeSchema`](../guides/url-sanitization.md)                              |
+| `urlTransform` <a id="prop-url-transform" href="#prop-url-transform" aria-label="Link to urlTransform">#</a>                                                   | Safe protocols      | [URL rule](../guides/url-sanitization.md) for each attribute, after sanitization                                              |
+| `accessibilityLabels` <a id="prop-accessibility-labels" href="#prop-accessibility-labels" aria-label="Link to accessibilityLabels">#</a>                       | English             | [Accessible names](../guides/interface-text.md#accessible-names) of footnotes and tasks without text                          |
+| `customComponents` <a id="prop-custom-components" href="#prop-custom-components" aria-label="Link to customComponents">#</a>                                   | `{}`                | Map from tags to [Vue components](#custom-vue-components-and-slots)                                                           |
+| `metadata` <a id="prop-metadata" href="#prop-metadata" aria-label="Link to metadata">#</a>                                                                     | `undefined`         | Your data for custom components and slots                                                                                     |
+| `streamingCursor` <a id="prop-streaming-cursor" href="#prop-streaming-cursor" aria-label="Link to streamingCursor">#</a>                                       | —                   | Component shown at the end of the text while streaming, such as `AIMarkdownStreamingCursor`                                   |
+
+### Incremental parsing
+
+`incrementalParse` changes how much text is parsed again on each update. The output is the same with every value:
+
+- **`true`** - keeps finished text even when it contains a reference without a definition, such as `[1]`. When a definition arrives or changes, the whole text is parsed again.
+- **`'conservative'`** - keeps text only up to the first reference without a finished definition. Slower when a message cites sources before it defines them. Use it to rule out a parsing problem.
+- **`false`** - parses the whole text on every update.
+
+`blockMemo: false` also turns incremental parsing off. Replaced text and server output are always parsed in full.
 
 <span id="finished-blocks"></span>
 <span id="what-updates-finished-blocks"></span>
@@ -153,11 +163,11 @@ const emit = defineEmits<{ shown: [] }>();
 
 It accepts all [component props](#component-props) and three more:
 
-| Prop                                                                                                                                 | Default      | Description                                                                             |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ------------ | --------------------------------------------------------------------------------------- |
-| `smoothPacing` <a id="prop-smooth-pacing" href="#prop-smooth-pacing" aria-label="Link to smoothPacing">#</a>                         | `'balanced'` | `'smooth'`, `'balanced'` or `'responsive'`. Can change during a stream                  |
-| `smoothCoordination` <a id="prop-smooth-coordination" href="#prop-smooth-coordination" aria-label="Link to smoothCoordination">#</a> | `true`       | Take turns with other smooth sections of the same document                              |
-| `smoothWaiting` <a id="prop-smooth-waiting" href="#prop-smooth-waiting" aria-label="Link to smoothWaiting">#</a>                     | `false`      | Reserve the turn of an empty section. Clear it when input starts or the result is empty |
+| Prop                                                                                                                                 | Default      | Description                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------ | -------------------------------------------------------------------------------------------------- |
+| `smoothPacing` <a id="prop-smooth-pacing" href="#prop-smooth-pacing" aria-label="Link to smoothPacing">#</a>                         | `'balanced'` | `'smooth'`, `'balanced'` or `'responsive'`. Can change during a stream                             |
+| `smoothCoordination` <a id="prop-smooth-coordination" href="#prop-smooth-coordination" aria-label="Link to smoothCoordination">#</a> | `true`       | Take turns with other smooth sections of the same document                                         |
+| `smoothWaiting` <a id="prop-smooth-waiting" href="#prop-smooth-waiting" aria-label="Link to smoothWaiting">#</a>                     | `false`      | Keep the place of an empty section in the queue. Clear it when input starts or the result is empty |
 
 ### `smoothDrained`
 
@@ -289,7 +299,9 @@ const components = { table: MarkdownTable };
 </template>
 ```
 
-Use `pre` for `MarkdownCodeBlock` and `img` for `MarkdownImage`. See [Optional components](../guides/optional-components.md) and [Component toolkit](../guides/component-toolkit.md).
+- **Other elements** - use `pre` for `MarkdownCodeBlock` and `img` for `MarkdownImage`. See [Optional components](../guides/optional-components.md).
+- **Button text** - pass `labels` to a factory, for example `createMarkdownTable({ labels: { copy: 'Copy table' } })`. See [Localization and accessibility](../guides/interface-text.md?framework=vue) for every label.
+- **Your own interface** - see [Component toolkit](../guides/component-toolkit.md).
 
 ## Composable reference
 
@@ -305,7 +317,7 @@ Paces one text. Pass a [getter](../guides/smooth-streaming.md#build-a-custom-wra
 
 | Option            | Type                 | Description                                                     |
 | ----------------- | -------------------- | --------------------------------------------------------------- |
-| `content`         | `string`             | Required. The whole text so far                                 |
+| `content`         | `string`             | Required. All text received so far                              |
 | `streaming`       | `boolean`            | Whether more text is coming. Default `false`                    |
 | `pacing`          | `SmoothStreamPacing` | Default `'balanced'`                                            |
 | `onDrained`       | `() => void`         | Same rules as [`smoothDrained`](#smoothdrained)                 |
@@ -325,10 +337,10 @@ function useDocumentSmoothStream(source: MaybeRefOrGetter<UseDocumentSmoothStrea
 
 Adds turns within a document. It returns the same members and accepts two more options:
 
-| Option       | Type      | Description                                                        |
-| ------------ | --------- | ------------------------------------------------------------------ |
-| `documentId` | `string`  | Required for turns, together with an `AIMarkdownDocuments` wrapper |
-| `waiting`    | `boolean` | Reserve the turn while waiting for input. Default `false`          |
+| Option       | Type      | Description                                                          |
+| ------------ | --------- | -------------------------------------------------------------------- |
+| `documentId` | `string`  | Required for turns, together with an `AIMarkdownDocuments` wrapper   |
+| `waiting`    | `boolean` | Keep the place in the queue while waiting for input. Default `false` |
 
 <span id="context-composables"></span>
 
@@ -493,7 +505,7 @@ The [type declarations](../../../../tooling/api-reports/vue.api.txt) contain eve
 | Formats         | ESM and CommonJS, with TypeScript types                                                                             |
 
 - **Caching and async loading** - see [`<KeepAlive>`](../guides/vue-ssr.md#keepalive) and [`<Suspense>`](../guides/vue-ssr.md#suspense).
-- **Not included** - the Mantine integration is for React only, and Nuxt is not tested.
+- **Not included** - the Mantine integration is for React only, and the automated tests do not include Nuxt. See the [Nuxt setup](../guides/vue-ssr.md#nuxt).
 - **Tests** - see [Validation and measurements](../guides/verification.md) and [Development commands](../guides/development-commands.md).
 
 See [Packages](../guides/getting-started.md) for the other packages.

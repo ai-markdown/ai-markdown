@@ -28,25 +28,25 @@ interface Message {
 }
 
 // Reuse the field types of the message, then add the callback.
-type AnswerMeta = Pick<Message, 'id' | 'sourceName'> & {
+type MessageMeta = Pick<Message, 'id' | 'sourceName'> & {
   onOpenSource: (id: string) => void;
 };
 
-export const useAnswerMeta = () => useAIMarkdownMetadata<AnswerMeta>();
+export const useMessageMeta = () => useAIMarkdownMetadata<MessageMeta>();
 
-export function Answer({ message, onOpenSource }: { message: Message; onOpenSource: (id: string) => void }) {
-  // Compiles: every field of AnswerMeta is present.
+export function ChatMessage({ message, onOpenSource }: { message: Message; onOpenSource: (id: string) => void }) {
+  // Compiles: every field of MessageMeta is present.
   return (
-    <AIMarkdown<AnswerMeta>
+    <AIMarkdown<MessageMeta>
       content={message.text}
       metadata={{ id: message.id, sourceName: message.sourceName, onOpenSource }}
     />
   );
 }
 
-export function BrokenAnswer({ message }: { message: Message }) {
+export function BrokenMessage({ message }: { message: Message }) {
   return (
-    <AIMarkdown<AnswerMeta>
+    <AIMarkdown<MessageMeta>
       content={message.text}
       // @ts-expect-error onOpenSource is missing.
       metadata={{ id: message.id, sourceName: message.sourceName }}
@@ -55,7 +55,7 @@ export function BrokenAnswer({ message }: { message: Message }) {
 }
 ```
 
-- 写成带类型参数的 `<AIMarkdown<AnswerMeta>`。省略时，类型由传入的对象推导，缺少字段不会报错。
+- 写成带类型参数的 `<AIMarkdown<MessageMeta>`。省略时，类型由传入的对象推导，缺少字段不会报错。
 - 使用普通的 `type` 或 `interface`。`AIMarkdownMetadata` 是 `Record<string, any>`，继承它的类型不会检查拼写错误的字段。
 
 <span id="typed-hook"></span>
@@ -72,7 +72,7 @@ export function BrokenAnswer({ message }: { message: Message }) {
 
 ```tsx
 function SourceLabel() {
-  const meta = useAnswerMeta(); // AnswerMeta | undefined
+  const meta = useMessageMeta(); // MessageMeta | undefined
   if (!meta) return null;
   return <cite>{meta.sourceName}</cite>; // sourceName is a string here
 }
@@ -83,6 +83,22 @@ function SourceLabel() {
 - 需要处理 `undefined`，渲染器可能没有收到元数据。
 
 作用域和更新规则参见[元数据](metadata-context.md)。
+
+<span id="type-of-one-element-component"></span>
+
+## 单个元素组件的类型
+
+用标签名从组件映射表中取出类型，元素的 props 和 `node` 就都有类型：
+
+```tsx
+import type { AIMarkdownCustomComponents } from '@ai-markdown/react';
+
+export const ExternalLink: NonNullable<AIMarkdownCustomComponents['a']> = ({ node, ...props }) => (
+  <a {...props} target="_blank" rel="noreferrer" />
+);
+```
+
+映射表的每个条目都允许 `undefined`，`NonNullable` 用于去掉它。参见[自定义组件](custom-components.md)。
 
 <span id="generic-wrapper-components"></span>
 <span id="preserve-inference-in-wrappers"></span>
@@ -114,7 +130,7 @@ function MessageMarkdownImpl<T extends AIMarkdownMetadata = AIMarkdownMetadata>(
 export const MessageMarkdown = memo(MessageMarkdownImpl) as typeof MessageMarkdownImpl;
 ```
 
-`<MessageMarkdown<AnswerMeta> … />` 会像原组件一样检查 `metadata`。
+`<MessageMarkdown<MessageMeta> … />` 会像原组件一样检查 `metadata`。
 
 <span id="behavior-groups"></span>
 <span id="scattering-as-assertions-at-read-sites"></span>
@@ -200,6 +216,7 @@ function Message({ text, documentId }: { text: string; documentId?: string | und
 - 按值收窄类型：`props.documentId !== undefined`。`'documentId' in props` 不能说明有值。
 - `Required<Pick<AIMarkdownProps, 'variant'>>` 仍包含 `undefined`，请使用 `{ [K in 'variant']-?: Exclude<AIMarkdownProps[K], undefined> }`。
 
+<span id="check-configuration-with-satisfies"></span>
 <span id="check-fragments-without-widening-away-useful-types"></span>
 <span id="在不放宽有用类型的前提下检查配置片段"></span>
 
@@ -226,7 +243,15 @@ export const pipeline = definePipeline({ customComponents: components, urlTransf
 // Use it as <AIMarkdown content={text} {...pipeline} />.
 ```
 
-`defineTheme`、`defineBehaviors` 和 `definePipeline` 会检查字段并冻结对象，不会合并默认值，也不会校验 JSON。
+每个 define 函数只接受一组 props，传入其他组的 prop 会产生类型错误：
+
+| 函数              | Props                                                                                                                |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `defineTheme`     | `fontSize`、`variant`、`colorScheme`、`Typography`、`ExtraStyles`                                                    |
+| `defineBehaviors` | `math`、`blockMemo`、`incrementalParse`、`preserveOrphanReferences`                                                  |
+| `definePipeline`  | `contentPreprocessors`、`accessibilityLabels`、`urlTransform`、`sanitizeSchema`、`customComponents`、`enginePlugins` |
+
+这些函数检查名称并冻结对象，不会合并默认值，也不会校验 JSON。
 
 <span id="api-stability-of-urltransform-and-sanitizeschema"></span>
 

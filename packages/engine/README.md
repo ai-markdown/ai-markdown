@@ -11,10 +11,10 @@ String and syntax-tree processing for ai-markdown: preprocessing, the unified pi
 
 - **Incremental** - reuses earlier work while a text grows, with the same result as a full parse.
 - **LaTeX preprocessing** - tells currency from formulas and normalizes delimiters.
-- **Shared references** - footnotes and links across several chunks.
+- **Shared references** - footnotes and links across several sections.
 - **Portable** - browsers, Node.js, workers and embedded runtimes, without DOM access.
 
-Applications install `@ai-markdown/react` or `@ai-markdown/vue`, which include this package. See [Getting started](https://ai-markdown.github.io/docs/guides/getting-started/). Install it directly to process Markdown yourself or to [build a framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/).
+Applications install `@ai-markdown/react` or `@ai-markdown/vue`, which include this package. See [Packages](https://ai-markdown.github.io/docs/guides/getting-started/). Install it directly to process Markdown yourself or to [build a framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/).
 
 ## Install
 
@@ -24,13 +24,13 @@ pnpm add @ai-markdown/engine katex
 
 - KaTeX is a required peer dependency. Import its stylesheet only when you show math.
 - The root entry registers the mhchem extension on your KaTeX.
-- When upgrading from 2.x, see the [migration guide](https://ai-markdown.github.io/docs/guides/framework-transition/).
+- When upgrading from 2.x, see [Migration](https://ai-markdown.github.io/docs/guides/framework-transition/).
 
 <span id="example-driving-the-incremental-parser"></span>
 
 ## Usage
 
-Parse a text that keeps growing. Pass the complete text every time, and keep the returned state:
+Parse a text that keeps growing. Pass all text received so far every time, and keep the returned state:
 
 ```ts
 import {
@@ -134,7 +134,7 @@ preprocessLaTeX('Price is $100, and \\(x^2\\) is inline math.');
 | `defListEnabled`                                        | `boolean`            | Whether `definitionList` is active                                         |
 | `gfmTaskListItems`                                      | `boolean`            | Set to `true` when the pipeline includes remark-gfm. Default: `false`      |
 | `mathFlow`                                              | `boolean`            | Whether the pipeline includes remark-math. Leave it out if you do not know |
-| `phantomSuffix`                                         | `string`             | Definitions from other chunks                                              |
+| `phantomSuffix`                                         | `string`             | Definitions from other sections                                            |
 
 `mathFlow` controls how `$$` is read:
 
@@ -168,26 +168,26 @@ defaultAccessibilityLabels.footnoteBackref(2, 3); // 'Back to reference 2-3'
 
 ## API
 
-| Task                                  | Exports                                                                                                                             |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Preprocess                            | `preprocessLaTeX`, `createIncrementalLatexPreprocessor`, `createRemendPreprocessor`, `preprocessAIMDContent`, `preprocessAIMDFrame` |
-| Build the pipeline                    | `buildCoreRemarkPlugins`, `buildCoreRehypePlugins`, `buildCoreRemarkRehypeOptions`                                                  |
-| Select plugins                        | `highlight`, `definitionList`, `removeComments`, `smartypants`, `pangu`, `defaultEnginePlugins`, `isEnginePlugin`                   |
-| Parse once                            | `createProcessor`, `parseStage`, `transformStage`                                                                                   |
-| Parse a growing text                  | `advanceIncrementalParse`, `computeFreezeBoundary`                                                                                  |
-| Sanitize                              | `sanitizeSchema`, `extendSanitizeSchema`, `defaultUrlTransform`, `buildTransform`                                                   |
-| Coordinate chunks                     | `createRegistry`, `extractContributions`, `extractDefBodiesFromHast`, `resolveCrossChunkReference`, `buildCrossChunkHandlers`       |
-| Find definitions                      | `collectDefLabels`, `createDefLabelScanner`                                                                                         |
-| Complete references from other chunks | `buildPhantomSuffix`, `phantomSuffixCloser`, `createPhantomSuffixCloser`                                                            |
-| Verify placeholders                   | `rehypeVerifyEngineTags`, `ENGINE_PLACEHOLDER_TAGS`, `ENGINE_PROVENANCE_PROPERTY`                                                   |
-| Adjust footnotes and links            | `rehypeRebaseHashLinks`, `rehypeFooterAdorn`, `isFootnoteSection`, `footnoteSafeId`, `sourceIdFromFootnoteLiId`                     |
-| Reveal text smoothly                  | `createSmoothStreamController`, `SMOOTH_STREAM_PACING_PRESETS`                                                                      |
-| Preview math and images               | `renderMathPreview`, `GENERATING_IMAGE_STATUS`                                                                                      |
-| Walk a tree                           | `visitTree`, `SKIP`, `EXIT`, `lastMeaningfulIdx`                                                                                    |
-| Normalize IDs                         | `normalizeId`, `normalizeForMatch`, `shortenDocumentId`, `hasLoneSurrogate`                                                         |
-| Measure stages                        | `measureStage`, `subscribeStageTimings`, `PIPELINE_STAGES`, `STAGE_MEASURE_PREFIX`                                                  |
-| Accessible names                      | `defaultAccessibilityLabels`                                                                                                        |
-| Handle errors                         | `EngineRawHtmlDepthError`                                                                                                           |
+| Task                                    | Exports                                                                                                                             |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Preprocess                              | `preprocessLaTeX`, `createIncrementalLatexPreprocessor`, `createRemendPreprocessor`, `preprocessAIMDContent`, `preprocessAIMDFrame` |
+| Build the pipeline                      | `buildCoreRemarkPlugins`, `buildCoreRehypePlugins`, `buildCoreRemarkRehypeOptions`                                                  |
+| Select plugins                          | `highlight`, `definitionList`, `removeComments`, `smartypants`, `pangu`, `defaultEnginePlugins`, `isEnginePlugin`                   |
+| Parse once                              | `createProcessor`, `parseStage`, `transformStage`                                                                                   |
+| Parse a growing text                    | `advanceIncrementalParse`, `computeFreezeBoundary`                                                                                  |
+| Sanitize                                | `sanitizeSchema`, `extendSanitizeSchema`, `defaultUrlTransform`, `buildTransform`                                                   |
+| Coordinate sections                     | `createRegistry`, `extractContributions`, `extractDefBodiesFromHast`, `resolveCrossChunkReference`, `buildCrossChunkHandlers`       |
+| Find definitions                        | `collectDefLabels`, `createDefLabelScanner`                                                                                         |
+| Complete references from other sections | `buildPhantomSuffix`, `phantomSuffixCloser`, `createPhantomSuffixCloser`                                                            |
+| Verify placeholders                     | `rehypeVerifyEngineTags`, `ENGINE_PLACEHOLDER_TAGS`, `ENGINE_PROVENANCE_PROPERTY`                                                   |
+| Adjust footnotes and links              | `rehypeRebaseHashLinks`, `rehypeFooterAdorn`, `isFootnoteSection`, `footnoteSafeId`, `sourceIdFromFootnoteLiId`                     |
+| Reveal text smoothly                    | `createSmoothStreamController`, `SMOOTH_STREAM_PACING_PRESETS`                                                                      |
+| Preview math and images                 | `renderMathPreview`, `GENERATING_IMAGE_STATUS`                                                                                      |
+| Walk a tree                             | `visitTree`, `SKIP`, `EXIT`, `lastMeaningfulIdx`                                                                                    |
+| Normalize IDs                           | `normalizeId`, `normalizeForMatch`, `shortenDocumentId`, `hasLoneSurrogate`                                                         |
+| Measure stages                          | `measureStage`, `subscribeStageTimings`, `PIPELINE_STAGES`, `STAGE_MEASURE_PREFIX`                                                  |
+| Accessible names                        | `defaultAccessibilityLabels`                                                                                                        |
+| Handle errors                           | `EngineRawHtmlDepthError`                                                                                                           |
 
 - `sanitizeSchema` is read-only. Use `extendSanitizeSchema` to change a copy.
 - `sanitizeCrossChunkUrl` is deprecated and remains available in 3.x. Use `resolveCrossChunkReference`, which also handles hash links, `title` and `alt`.
@@ -199,7 +199,7 @@ The rehype sanitizer runs in the pipeline. Your renderer must handle the rest:
 
 - Apply the URL policy to the attributes that remain, with `buildTransform`.
 - Convert the tree to components and load the CSS.
-- For shared documents, register chunks after mounting, subscribe to changes, resolve placeholders and render one footnote section. [`@ai-markdown/core`](https://ai-markdown.github.io/docs/core/) provides these parts.
+- For shared documents, register sections after mounting, subscribe to changes, resolve placeholders and render one footnote section. [`@ai-markdown/core`](https://ai-markdown.github.io/docs/core/) provides these parts.
 
 <span id="runtime-support"></span>
 
@@ -230,41 +230,20 @@ Measured on 2026-09-11 with `scripts/measure-raw-depth.mjs`. Run it again when a
 
 ## Versioning
 
-Released together with styles, core, react, vue and react-mantine at the same version. Public exports follow semantic versioning from 3.0.0. See the [release highlights](https://ai-markdown.github.io/docs/guides/release-highlights/).
+Released together with styles, core, react, vue and react-mantine at the same version. Public exports follow semantic versioning from 3.0.0. See [Release notes](https://ai-markdown.github.io/docs/guides/release-highlights/).
 
 <span id="相关包家族"></span>
 
 ## Package family
 
-| Package                                                                                                    | Description                                     | Version     |
-| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ----------- |
-| [`@ai-markdown/react`](https://www.npmjs.com/package/@ai-markdown/react)                                   | React components and hooks                      | Shared      |
-| [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 components and composables              | Shared      |
-| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine typography, code blocks and Mermaid     | Shared      |
-| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | Default typography and component styles         | Shared      |
-| [`@ai-markdown/core`](https://www.npmjs.com/package/@ai-markdown/core)                                     | Sessions, block planning and coordination       | Shared      |
-| [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | Preprocessing, pipeline and incremental parsing | Shared      |
-| [`@ai-markdown/rehype-katex`](https://www.npmjs.com/package/@ai-markdown/rehype-katex)                     | KaTeX plugin for rehype                         | Independent |
-| [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | `==mark==` plugin for remark                    | Independent |
-| [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | Language detection for code blocks              | Independent |
+See [Packages](https://ai-markdown.github.io/docs/guides/getting-started/) for the other packages.
 
 <span id="verification"></span>
 <span id="repository-commands"></span>
 
 ## Development
 
-```bash
-pnpm --filter @ai-markdown/engine build
-pnpm --filter @ai-markdown/engine typecheck
-pnpm --filter @ai-markdown/engine fuzz:splice
-pnpm --filter @ai-markdown/engine soak:coverage
-```
-
-- `fuzz:splice` compares incremental results with full parses. `soak:coverage` checks the coverage map.
-- Every known difference from a full parse is kept as a fixed test.
-- Only a complete release run counts as release evidence. Smoke and replay runs do not. See [soak coverage](https://ai-markdown.github.io/docs/guides/soak-coverage/).
-- `src/experiments/prefixFreeze/README.md` records the original study. Its numbers do not describe the current scanner.
-- [Architecture](https://ai-markdown.github.io/docs/guides/architecture/) describes the order of the stages.
+See [Development commands](https://ai-markdown.github.io/docs/guides/development-commands/).
 
 ## License
 

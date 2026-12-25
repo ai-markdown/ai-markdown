@@ -2,7 +2,7 @@
 
 [Documentation](https://ai-markdown.github.io/docs/) · [中文文档](https://ai-markdown.github.io/zh-cn/docs/) · [Interactive examples](https://ai-markdown.github.io/examples/) · [Release notes](https://ai-markdown.github.io/docs/guides/release-highlights/)
 
-Render a growing Markdown response in **React or Vue**. Pass the accumulated text for each answer to one component. As new text arrives, AI Markdown reuses settled blocks and updates the unfinished part of the answer.
+A Markdown component for **React and Vue** that displays a message while an AI model is still writing it. Formulas are typeset as they arrive, finished blocks are not rendered again, and footnotes and links still work when a tool card splits the message.
 
 [![CI on main](https://img.shields.io/github/actions/workflow/status/ai-markdown/ai-markdown/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/ai-markdown/ai-markdown/actions/workflows/ci.yml)
 [![Latest stable GitHub release](https://img.shields.io/github/v/release/ai-markdown/ai-markdown?sort=semver&label=release)](https://github.com/ai-markdown/ai-markdown/releases)
@@ -78,9 +78,14 @@ For React applications using Mantine 9, follow the [Mantine quick start](https:/
 
 ## Why ai-markdown?
 
-- **Streaming.** Append decoded text to the current message. Set `streaming` to `false` on completion or cancellation. Both adapters enable incremental parsing by default. Smooth reveal and the cursor are opt-in.
-- **Markdown for AI responses.** Render GFM, KaTeX math, footnotes and mixed CJK text. Add syntax highlighting, Mermaid, image previews or table export through the [rich components](https://ai-markdown.github.io/docs/guides/optional-components/).
-- **Shared documents.** Render one message with one component. If an answer spans independently mounted sections, use `AIMarkdownDocuments` to share footnotes and reference definitions across those sections.
+- **Long messages stay fast.** Finished blocks are kept, and mainly the new end is parsed. For a 20,000-character message in 334 updates, this took 0.76 s in total in React and 0.79 s in Vue, against 3.6 s with block reuse off. See the [measurement](https://ai-markdown.github.io/docs/guides/verification/#block-reuse).
+- **Unfinished text is readable.** Formulas are typeset while they arrive. Bold text and links can be closed for display with an optional preprocessor.
+- **One message can have several parts.** Text before and after a tool card shares links and footnotes with `AIMarkdownDocuments`.
+- **Text appears at an even pace.** Smooth output and the streaming cursor are optional.
+- **Rich content.** GFM, KaTeX, footnotes and mixed CJK text. Code highlighting, Mermaid, image previews and table export are [optional components](https://ai-markdown.github.io/docs/guides/optional-components/).
+- **React and Vue.** Both use the same engine, with the same syntax and options.
+
+Other remark and rehype plugins cannot be added. The [introduction](https://ai-markdown.github.io/docs/) lists the requirements and limits.
 
 <a name="stream-from-an-llm"></a>
 <a name="render-chunked-chat-messages-with-cross-chunk-references"></a>

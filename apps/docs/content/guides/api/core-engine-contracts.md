@@ -2,7 +2,7 @@
 
 This page is for authors of framework adapters. It states who owns each session, tree and registry, and when each may be read, published or released. Applications normally use the React or Vue package and do not need these interfaces.
 
-For a working example, start with [Build a framework adapter](../building-an-adapter.md). For signatures and installation, see the [core](../../../../../packages/core/README.md) and [engine](../../../../../packages/engine/README.md) references. The documented public APIs follow semantic versioning from 3.0.0; breaking changes require a new major version.
+For a working example, start with [Build a framework adapter](../building-an-adapter.md). For signatures and installation, see the [core](../../../../../packages/core/README.md) and [engine](../../../../../packages/engine/README.md) references. The documented public APIs follow semantic versioning from 3.0.0; the [stability policy](../api-conventions.md#stability-policy) lists the minor versions that contain breaking changes.
 
 ## Layers and consumers
 

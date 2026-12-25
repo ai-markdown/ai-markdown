@@ -1,12 +1,20 @@
 # Read SSE events
 
-Turn the bytes of a `POST` response into text for [`content`](streaming-input.md). The two TypeScript files on this page work with React, Vue and Mantine.
+Turn the bytes of a `POST` response into text for [`content`](streaming-input.md). The files work with React, Vue and Mantine.
 
 - **No dependencies** - Fetch and standard web APIs only.
 - **Split reads** - characters, lines and events may be cut anywhere.
 - **Cancellation** - leaving the loop cancels the response.
 
-If your SDK already returns decoded text, skip this page and check its [update form](streaming-input.md#tell-deltas-from-snapshots).
+| File                   | Purpose                                                                |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `chat-protocol.ts`     | [Validate the response and events](#chat-protocol)                     |
+| `read-sse.ts`          | [Parse events](#read-sse-data)                                         |
+| `chat-stream.test.mjs` | [Test the reader](#run-the-reader-tests), optional                     |
+| `mock-chat-server.mjs` | [Use mock data](#try-the-component-without-a-model) instead of a model |
+
+- For a complete chat with these files and the steps to start it, see [Chat message component](chat.md#chat-message-component).
+- If your SDK already returns decoded text, skip this page. See [Deltas and snapshots](streaming-input.md#tell-deltas-from-snapshots).
 
 <span id="request-and-events"></span>
 <span id="one-request-from-start-to-finish"></span>
@@ -24,9 +32,9 @@ Accept: text/event-stream
 The server answers with status 200 and `Content-Type: text/event-stream`. Each event carries one JSON object and ends with a blank line, including the last one:
 
 ```text
-data: {"type":"delta","text":"今天"}
+data: {"type":"delta","text":"Rain "}
 
-data: {"type":"delta","text":"下雨"}
+data: {"type":"delta","text":"today"}
 
 data: {"type":"done"}
 
@@ -142,7 +150,7 @@ export async function* readSseData(body: ReadableStream<Uint8Array>): AsyncGener
 
 ## Accumulate text
 
-Call the two functions in this order. The [chat components](chat.md#chat-message-component) already contain this loop.
+Call the two functions in this order. The [chat message component](chat.md#chat-message-component) already contains this loop.
 
 ```ts
 import { parseChatEvent, requireEventStream } from './chat-protocol';
@@ -190,8 +198,9 @@ import { parseChatEvent, requireEventStream } from './chat-protocol.ts';
 import { readSseData } from './read-sse.ts';
 
 const frame = (event) => `data: ${JSON.stringify(event)}\n\n`;
-const today = frame({ type: 'delta', text: '今天' });
-const rain = frame({ type: 'delta', text: '下雨' });
+// ☔ takes 3 bytes and 🌂 takes 4, so both arrive in pieces.
+const first = frame({ type: 'delta', text: 'Rain ☔ ' });
+const second = frame({ type: 'delta', text: 'today 🌂' });
 const done = frame({ type: 'done' });
 
 function respond(source, contentType = 'text/event-stream') {
@@ -216,22 +225,22 @@ async function read(response) {
 }
 
 test('joins split characters, line endings and events', async () => {
-  const source = `: ping\n\n${today}${rain}${done}`;
+  const source = `: ping\n\n${first}${second}${done}`;
   for (const eol of ['\n', '\r\n', '\r']) {
-    assert.deepEqual(await read(respond(source.replaceAll('\n', eol))), { text: '今天下雨', end: 'done' });
+    assert.deepEqual(await read(respond(source.replaceAll('\n', eol))), { text: 'Rain ☔ today 🌂', end: 'done' });
   }
 });
 
 test('joins several data lines before parsing', async () => {
-  const source = 'data: {"type":"delta",\ndata: "text":"# 今天\\n\\n下雨"}\n\n';
-  assert.deepEqual(await read(respond(source + done)), { text: '# 今天\n\n下雨', end: 'done' });
+  const source = 'data: {"type":"delta",\ndata: "text":"# Rain ☔\\n\\ntoday"}\n\n';
+  assert.deepEqual(await read(respond(source + done)), { text: '# Rain ☔\n\ntoday', end: 'done' });
 });
 
 test('keeps partial text when the answer is incomplete or fails', async () => {
-  assert.deepEqual(await read(respond(today)), { text: '今天', end: 'incomplete' });
-  assert.deepEqual(await read(respond(today + done.trimEnd())), { text: '今天', end: 'incomplete' });
+  assert.deepEqual(await read(respond(first)), { text: 'Rain ☔ ', end: 'incomplete' });
+  assert.deepEqual(await read(respond(first + done.trimEnd())), { text: 'Rain ☔ ', end: 'incomplete' });
   const failed = frame({ type: 'error', message: 'Generation failed' });
-  assert.deepEqual(await read(respond(today + failed)), { text: '今天', end: 'Generation failed' });
+  assert.deepEqual(await read(respond(first + failed)), { text: 'Rain ☔ ', end: 'Generation failed' });
 });
 
 test('rejects malformed events', async () => {
@@ -240,10 +249,10 @@ test('rejects malformed events', async () => {
 });
 
 test('checks the status and media type', async () => {
-  const accepted = respond(today + done, 'Text/Event-Stream; charset=utf-8');
+  const accepted = respond(first + done, 'Text/Event-Stream; charset=utf-8');
   assert.equal((await read(accepted)).end, 'done');
   for (const type of ['text/plain', 'text/event-stream-extra']) {
-    await assert.rejects(read(respond(today + done, type)), /Expected an SSE response/);
+    await assert.rejects(read(respond(first + done, type)), /Expected an SSE response/);
   }
   assert.throws(() => requireEventStream(new Response('', { status: 503 })), /503/);
 });
@@ -259,18 +268,37 @@ node --test chat-stream.test.mjs
 
 ### Use mock data
 
-This server sends the example slowly, without a model or an API key:
+Save this server in the project root. It slowly sends a message with bold text, a link, a formula and code, without a model or an API key:
 
 ```js
 // mock-chat-server.mjs
 import { createServer } from 'node:http';
 import { setTimeout as wait } from 'node:timers/promises';
 
-const frame = (event) => `data: ${JSON.stringify(event)}\n\n`;
-const today = frame({ type: 'delta', text: '今天' });
-const rain = frame({ type: 'delta', text: '下雨' });
-const done = frame({ type: 'done' });
-const failed = frame({ type: 'error', message: 'Generation failed' });
+const answer = `**Rain** today, up to 12 mm. See the [forecast](https://example.com/forecast).
+
+Water on a roof: $V = A \\times d$
+
+\`\`\`js
+const litres = 80 * 12;
+\`\`\`
+`;
+const deltas = answer.match(/[^]{1,8}/g).map((text) => ({ type: 'delta', text }));
+const done = { type: 'done' };
+const sections = [
+  { type: 'section', index: 0, text: 'Checking the **forecast**.[^1]', done: true },
+  { type: 'tool', index: 1, name: 'forecast', result: null },
+  { type: 'section', index: 2, text: '', done: false },
+  { type: 'tool', index: 1, name: 'forecast', result: '12 mm' },
+  { type: 'section', index: 2, text: 'Take an umbrella.', done: false },
+  { type: 'section', index: 2, text: '\n\n[^1]: Weather service', done: true },
+];
+
+const replies = {
+  cut: deltas.slice(0, 5),
+  error: [...deltas.slice(0, 5), { type: 'error', message: 'Generation failed' }],
+  tool: [...sections, done],
+};
 
 createServer(async (request, response) => {
   if (request.method !== 'POST' || request.url !== '/api/chat') return response.writeHead(404).end();
@@ -288,14 +316,13 @@ createServer(async (request, response) => {
     'content-type': prompt === 'plain' ? 'text/plain' : 'text/event-stream; charset=utf-8',
     'cache-control': 'no-cache, no-transform',
   });
-  // Use the prompts "cut", "error" and "plain" to try the failures.
-  let events = today + rain + done;
-  if (prompt === 'cut') events = today;
-  if (prompt === 'error') events = today + failed;
-  for (const byte of Buffer.from(events)) {
+  const events = replies[prompt] ?? [...deltas, done];
+  const bytes = Buffer.from(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''));
+  // Send 10 bytes at a time, so that events arrive in pieces.
+  for (let at = 0; at < bytes.length; at += 10) {
     if (response.destroyed) return;
-    response.write(Uint8Array.of(byte));
-    await wait(20);
+    response.write(bytes.subarray(at, at + 10));
+    await wait(25);
   }
   response.end();
 }).listen(8787, '127.0.0.1');
@@ -307,26 +334,53 @@ Start it with `node mock-chat-server.mjs`, then send a request:
 curl -N http://127.0.0.1:8787/api/chat -H 'content-type: application/json' -d '{"prompt":"How is the weather?"}'
 ```
 
-In a Vite app, forward `/api` to it:
+In a Vite app, forward `/api` to it. This is the complete configuration file:
+
+<!-- framework-tabs -->
+
+**React**
 
 ```ts
-server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
+// vite.config.ts
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [react()],
+  server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
+});
 ```
 
-In Next.js, use the [route handler](chat.md#server-route) instead.
+**Vue**
+
+```ts
+// vite.config.ts
+import vue from '@vitejs/plugin-vue';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [vue()],
+  server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
+});
+```
+
+<!-- /framework-tabs -->
+
+In Next.js, use the [server route](chat.md#server-route) instead.
 
 <span id="check-the-component"></span>
 
 ### Test the component
 
-| Prompt or action        | Expected result                                       |
-| ----------------------- | ----------------------------------------------------- |
-| Any other prompt        | 今天下雨 appears once, and the Stop button disappears |
-| `cut`                   | 今天 stays, with an incomplete message error          |
-| `error`                 | 今天 stays, with “Generation failed”                  |
-| `plain`                 | No text, with an error about the response type        |
-| Stop after 今天         | 今天 stays, and nothing is added                      |
-| A new prompt after 今天 | Only the new text is shown                            |
+| Prompt or action            | Expected result                                                                  |
+| --------------------------- | -------------------------------------------------------------------------------- |
+| Any other prompt            | The full message appears once, and the Stop button becomes Retry                 |
+| `cut`                       | The first words stay, with the error “Stream ended before the done event”        |
+| `error`                     | The first words stay, with the error “Generation failed”                         |
+| `plain`                     | No text, with the error “Expected an SSE response”                               |
+| `tool`                      | The error “Unknown chat event”. Needs [Split rendering](chat.md#split-rendering) |
+| Stop while text is arriving | The received text stays, and nothing is added                                    |
+| Retry after stopping        | The message is cleared and starts again                                          |
 
 <span id="find-the-failing-layer"></span>
 

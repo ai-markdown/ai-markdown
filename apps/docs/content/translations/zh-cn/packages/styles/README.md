@@ -6,7 +6,7 @@
 [![@ai-markdown/styles monthly downloads](https://img.shields.io/npm/dm/@ai-markdown/styles?label=downloads%2Fmonth&color=blue)](https://www.npmjs.com/package/@ai-markdown/styles)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE)
 
-默认排版和内置富组件的样式表。
+默认排版和可选组件的样式表。
 
 - **只有 CSS**：没有 JavaScript、类型声明和根入口，导入时使用下面的路径。
 - **不依赖框架**：React 和 Vue 使用同一套文件。
@@ -24,7 +24,7 @@ pnpm add @ai-markdown/styles
 ```
 
 - 版本要与 `@ai-markdown/react` 或 `@ai-markdown/vue` 相同。两者把它声明为可选的对等依赖，不会自动安装。
-- 样式全部自己编写，或只使用 [Mantine 样式表](#mantine)时，不需要安装。
+- 样式全部自己编写时不需要安装。使用 Mantine 时，仅[表格和图片组件](#mantine)需要它。
 
 <span id="usage"></span>
 <span id="table-example"></span>
@@ -215,7 +215,7 @@ const content = '| Route | Minutes |\n| --- | --- |\n| A | 15 |\n| B | 24 |';
 | `data-aimd-color-scheme` | 选择颜色                                                              |
 | `--aimd-font-size-root`  | 其他尺寸的基准。React 和 Vue 根据 `fontSize` 设置，默认为 `0.9375rem` |
 
-富组件会在自己的根元素上设置相同的属性。
+可选组件会在自己的根元素上设置相同的属性。
 
 <span id="cursor-animation-only"></span>
 <span id="add-only-the-cursor-animation"></span>
@@ -235,7 +235,7 @@ import '@ai-markdown/styles/cursor.css';
 
 ## Mantine
 
-`@ai-markdown/react-mantine/styles.css` 包含 Mantine 渲染器所需的全部样式和光标动画，不需要 `@ai-markdown/styles`：
+`@ai-markdown/react-mantine/styles.css` 包含 Mantine 渲染组件所需的全部样式和光标动画：
 
 ```ts
 import 'highlight.js/styles/github.css'; // only with the highlight.js adapter
@@ -247,7 +247,7 @@ import 'katex/dist/katex.min.css'; // only when you show math
 
 - 颜色和字体来自 Mantine 主题，尺寸和间距随 `fontSize` 变化。
 - highlight.js 主题要在 Mantine 样式表之前导入。
-- 使用 `MarkdownTable` 等共享组件时，需要安装 `@ai-markdown/styles` 并导入对应的样式表。
+- 使用 `MarkdownTable` 或 `MarkdownImage` 时，需要安装 `@ai-markdown/styles`，并导入 `components/table.css` 或 `components/image.css`。
 - 自定义的 `pre` 组件会替换 Mantine 代码块，需要自己的样式表。
 
 标题字号和段落间距在本包之后加载的样式表中覆盖：

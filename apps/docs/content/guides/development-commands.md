@@ -1,6 +1,6 @@
 # Development commands
 
-Run every command here from the repository root. If you only want to use AI Markdown in an application, start with the [guide index](../index.md) instead.
+Run every command here from the repository root. If you only want to use AI Markdown in an application, start with the [introduction](../index.md) instead.
 
 ## Set up the checkout
 
@@ -63,6 +63,16 @@ If a public export or type changed, also run `pnpm build` and `pnpm check:public
 | `pnpm test:perf-control`        | Comparison rules of the bounded performance check. Does not open a browser.                                                                                                                              |
 
 For the full browser suite, install the browsers with `pnpm exec playwright install chromium firefox webkit`. Adapter browser checks require built package dependencies; the Vue check also reads its generated CSS.
+
+## Single packages
+
+| Package                | Command                                                               | Notes                                                                                                                                                                                                    |
+| ---------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| core                   | `pnpm --filter @ai-markdown/core test`                                | Build first, because the distribution tests load the built files. The [architecture](architecture.md) lists the source files                                                                             |
+| engine                 | `pnpm --filter @ai-markdown/engine fuzz:splice`                       | Compares incremental results with full parses. Every known difference is kept as a fixed test. The numbers in `src/experiments/prefixFreeze/README.md` describe the first study, not the current scanner |
+| remark-mark-highlight  | `pnpm --filter @ai-markdown/remark-mark-highlight test`               | Compares 50 cases with the original package, without GFM. Add a parsing and a round-trip example to every syntax change                                                                                  |
+| remark-mark-highlight  | `node packages/remark-mark-highlight/scripts/audit-serialization.mjs` | Checks the writer on generated input. Build first                                                                                                                                                        |
+| code-language-detector | See [Language detection rules](language-detection-rules.md)           | Benchmarks and new rules                                                                                                                                                                                 |
 
 ## Documentation
 

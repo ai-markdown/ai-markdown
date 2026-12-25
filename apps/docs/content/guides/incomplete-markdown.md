@@ -1,10 +1,10 @@
 # Incomplete Markdown
 
-While content is streaming, its end is often incomplete: a formula without its closing `$`, or half a link. Formulas are previewed automatically. `createRemendPreprocessor` closes other syntax for display.
+While content is streaming, its end is often incomplete: a formula without its closing `$`, or half a link. Formulas are previewed automatically. For other syntax, turn on repair with `createRemendPreprocessor`.
 
 - **Formulas** - typeset while they are being written. On by default.
 - **Bold, links and code** - closed for display with the preprocessor. Off by default.
-- **Images** - shown as a placeholder with the preprocessor.
+- **Images** - replaced by a placeholder until the address is complete. Part of the same preprocessor.
 - **Source unchanged** - your `content` is never modified.
 
 ## Usage
@@ -57,11 +57,35 @@ export function RepairedMessage({ content, pending }: { content: string; pending
 
 <!-- /framework-tabs -->
 
-Create the list once, outside render. With [smooth output](smooth-streaming.md), use the `streaming` value returned by the hook as `pending`.
+Create the array once at module level, not during render. To use it with smooth output, see the [complete example](smooth-streaming.md#complete-example).
 
 ### Turn repair off at the end
 
 Complete text can contain a single marker on purpose. Repair would make the end of `Pass **kwargs to the function.` bold, and show `Index a[0` as Index a0.
+
+### Stopped messages
+
+If a message is stopped inside bold text or a link, removing repair brings the source back, such as `**the imp` or `[the guide](https://exam`. To keep the repaired display, leave repair on for these messages:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+<AIMarkdown content={content} streaming={pending} contentPreprocessors={pending || stopped ? REPAIR : undefined} />
+```
+
+**Vue**
+
+```vue
+<AIMarkdown :content="content" :streaming="pending" :content-preprocessors="pending || stopped ? REPAIR : undefined" />
+```
+
+<!-- /framework-tabs -->
+
+- Save `stopped` with the message, so that it looks the same when loaded again.
+- An unfinished image shows its alternative text instead of the placeholder.
+- An unfinished formula returns to source text in both cases. See [Formulas](#formulas).
 
 <span id="what-the-reader-sees"></span>
 

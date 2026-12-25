@@ -1,10 +1,10 @@
 # 不完整的 Markdown
 
-流式输出时，内容末尾往往是不完整的，例如公式缺少结尾的 `$`，或链接只有一半。公式会自动预览，其他语法可以用 `createRemendPreprocessor` 在显示时补全。
+流式输出时，内容末尾往往是不完整的，例如公式缺少结尾的 `$`，或链接只有一半。公式会自动预览，其他语法需要启用 `createRemendPreprocessor` 补全。
 
 - **公式**：边输出边排版，默认开启。
 - **粗体、链接和代码**：使用预处理器在显示时补全，默认关闭。
-- **图片**：使用预处理器时显示占位。
+- **图片**：地址完整之前显示占位，由同一个预处理器提供。
 - **不修改源码**：传入的 `content` 始终不变。
 
 <span id="usage"></span>
@@ -59,13 +59,39 @@ export function RepairedMessage({ content, pending }: { content: string; pending
 
 <!-- /framework-tabs -->
 
-列表要在渲染之外创建一次。使用[平滑输出](smooth-streaming.md)时，把 Hook 或组合式函数返回的 `streaming` 作为 `pending`。
+在模块顶层创建一次数组，不要在渲染时创建。与平滑输出一起使用时，见[完整示例](smooth-streaming.md#complete-example)。
 
 <span id="turn-repair-off-at-the-end"></span>
 
 ### 输出结束时关闭补全
 
 完整的文本可能有意只包含一个标记。补全会把 `Pass **kwargs to the function.` 的后半句变成粗体，并把 `Index a[0` 显示为 Index a0。
+
+<span id="stopped-messages"></span>
+
+### 停止的消息
+
+在粗体或链接中间停止时，移除补全会重新显示源码，例如 `**the imp` 或 `[the guide](https://exam`。需要保持补全后的显示时，为这些消息保留补全：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+<AIMarkdown content={content} streaming={pending} contentPreprocessors={pending || stopped ? REPAIR : undefined} />
+```
+
+**Vue**
+
+```vue
+<AIMarkdown :content="content" :streaming="pending" :content-preprocessors="pending || stopped ? REPAIR : undefined" />
+```
+
+<!-- /framework-tabs -->
+
+- 把 `stopped` 与消息一起保存，再次加载时显示才会一致。
+- 不完整的图片显示替代文字，不再显示占位。
+- 无论是否保留补全，不完整的公式都会恢复为源码文字，见[公式](#formulas)。
 
 <span id="supported-syntax"></span>
 <span id="what-the-reader-sees"></span>

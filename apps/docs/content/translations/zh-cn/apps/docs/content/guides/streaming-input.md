@@ -1,9 +1,9 @@
 # 流式输入
 
-每次更新时，把目前收到的全部文本作为 `content` 传入。内容仍在接收时，将 `streaming` 设为 `true`。
+每次更新时，把目前收到的全文作为 `content` 传入。内容仍在接收时，将 `streaming` 设为 `true`。
 
-- **每条消息一个组件**：网络包不是新的组件，它可能停在单词、代码块或公式中间。
-- **传入全文**：`content` 始终是整条消息，不是最新收到的一段。
+- **每条消息一个组件**：不要为每个网络包新建组件。一个包可能在单词、代码块或公式中间断开。
+- **传入全文**：`content` 始终是整条消息，不是最新收到的片段。
 - **不限数据来源**：Fetch、SDK 或 WebSocket 都可以。请求、解码、取消和重试由应用负责。
 
 <span id="usage"></span>
@@ -54,7 +54,7 @@ export function Message({ content, streaming }: { content: string; streaming: bo
 <!-- /framework-tabs -->
 
 - 从空字符串开始，把解码后的文本追加到后面。
-- 带请求的完整组件见[流式聊天](chat.md)。自行解码响应见[读取 SSE](reading-sse.md)。
+- 带请求的完整组件见[流式聊天](chat.md)。自行解码响应见[读取 SSE 事件](reading-sse.md)。
 
 <span id="deltas-and-snapshots"></span>
 <span id="tell-deltas-from-snapshots"></span>
@@ -73,7 +73,7 @@ SDK 的更新有两种形式。打印连续两次更新，即可确认是哪一�
 // Each update contains only new text.
 content += update;
 
-// Each update contains the full answer so far.
+// Each update contains all text received so far.
 content = update;
 ```
 
@@ -93,7 +93,7 @@ content = update;
 
 - 忽略已取消请求的后续更新。
 - `content` 可以随时替换，新文本立即显示。
-- 使用[分段渲染](documents-and-references.md#reveal-sections-one-after-another)时，新消息的分段要使用新的 key。
+- [依次显示分段](documents-and-references.md#reveal-sections-one-after-another)时，新消息的分段要使用新的 key。
 
 <span id="producer-state-and-displayed-state"></span>
 <span id="separate-producer-state-from-displayed-state"></span>

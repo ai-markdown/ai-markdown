@@ -14,7 +14,7 @@ ai-markdown 的字符串与语法树处理：预处理、unified 流水线和增
 - **共享引用**：脚注和链接可以跨多个分段。
 - **可移植**：支持浏览器、Node.js、Worker 和嵌入式运行时，不访问 DOM。
 
-应用安装 `@ai-markdown/react` 或 `@ai-markdown/vue` 即可，两者已包含本包，参见[开始使用](https://ai-markdown.github.io/docs/guides/getting-started/)。自行处理 Markdown 或[开发框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/)时才需要直接安装。
+应用安装 `@ai-markdown/react` 或 `@ai-markdown/vue` 即可，两者已包含本包，参见[包概览](https://ai-markdown.github.io/docs/guides/getting-started/)。自行处理 Markdown 或[开发框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/)时才需要直接安装。
 
 <span id="install"></span>
 
@@ -26,7 +26,7 @@ pnpm add @ai-markdown/engine katex
 
 - KaTeX 是必需的对等依赖，只在显示公式时才需要导入它的样式表。
 - 根入口会在应用的 KaTeX 上注册 mhchem 扩展。
-- 从 2.x 升级参见[迁移指南](https://ai-markdown.github.io/docs/guides/framework-transition/)。
+- 从 2.x 升级参见[迁移](https://ai-markdown.github.io/docs/guides/framework-transition/)。
 
 <span id="usage"></span>
 <span id="example-driving-the-incremental-parser"></span>
@@ -34,7 +34,7 @@ pnpm add @ai-markdown/engine katex
 
 ## 用法
 
-解析持续增长的文本。每次传入完整文本，并保存返回的状态：
+解析持续增长的文本。每次传入目前收到的全文，并保存返回的状态：
 
 ```ts
 import {
@@ -69,7 +69,7 @@ for (const frame of ['# Hello', '# Hello\n\nworld', '# Hello\n\nworld and more']
 }
 ```
 
-结果是经过安全清理的 HAST 语法树，不是 HTML 或组件。渲染之前，请先查看[适配器职责](#adapter-responsibilities)。
+结果是经过清洗的 HAST 语法树，不是 HTML 或组件。渲染之前，请先查看[适配器职责](#adapter-responsibilities)。
 
 <span id="import-paths"></span>
 <span id="choose-an-entry"></span>
@@ -196,7 +196,7 @@ defaultAccessibilityLabels.footnoteBackref(2, 3); // 'Back to reference 2-3'
 | 选择插件               | `highlight`、`definitionList`、`removeComments`、`smartypants`、`pangu`、`defaultEnginePlugins`、`isEnginePlugin`                   |
 | 单次解析               | `createProcessor`、`parseStage`、`transformStage`                                                                                   |
 | 解析持续增长的文本     | `advanceIncrementalParse`、`computeFreezeBoundary`                                                                                  |
-| 安全清理               | `sanitizeSchema`、`extendSanitizeSchema`、`defaultUrlTransform`、`buildTransform`                                                   |
+| 清洗                   | `sanitizeSchema`、`extendSanitizeSchema`、`defaultUrlTransform`、`buildTransform`                                                   |
 | 协调分段               | `createRegistry`、`extractContributions`、`extractDefBodiesFromHast`、`resolveCrossChunkReference`、`buildCrossChunkHandlers`       |
 | 查找定义               | `collectDefLabels`、`createDefLabelScanner`                                                                                         |
 | 补全来自其他分段的引用 | `buildPhantomSuffix`、`phantomSuffixCloser`、`createPhantomSuffixCloser`                                                            |
@@ -218,7 +218,7 @@ defaultAccessibilityLabels.footnoteBackref(2, 3); // 'Back to reference 2-3'
 
 ## 适配器职责
 
-rehype 安全清理在流水线中进行，其余工作由渲染器完成：
+rehype 清洗在流水线中进行，其余工作由渲染器完成：
 
 - 使用 `buildTransform`，对保留下来的属性应用 URL 策略。
 - 把语法树转换为组件，并加载 CSS。
@@ -260,7 +260,7 @@ rehype 安全清理在流水线中进行，其余工作由渲染器完成：
 
 ## 版本
 
-与 styles、core、react、vue 和 react-mantine 统一发布，版本号相同。公开导出自 3.0.0 起遵循语义化版本。参见[版本更新亮点](https://ai-markdown.github.io/docs/guides/release-highlights/)。
+与 styles、core、react、vue 和 react-mantine 统一发布，版本号相同。公开导出自 3.0.0 起遵循语义化版本。参见[版本更新](https://ai-markdown.github.io/docs/guides/release-highlights/)。
 
 <span id="package-family"></span>
 <span id="相关包家族"></span>
@@ -268,17 +268,7 @@ rehype 安全清理在流水线中进行，其余工作由渲染器完成：
 
 ## 相关包
 
-| 包                                                                                                         | 说明                           | 版本 |
-| ---------------------------------------------------------------------------------------------------------- | ------------------------------ | ---- |
-| [`@ai-markdown/react`](https://www.npmjs.com/package/@ai-markdown/react)                                   | React 组件和 Hook              | 统一 |
-| [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 组件和组合式函数       | 统一 |
-| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine 排版、代码块和 Mermaid | 统一 |
-| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | 默认排版和组件样式             | 统一 |
-| [`@ai-markdown/core`](https://www.npmjs.com/package/@ai-markdown/core)                                     | 会话、块规划和协调             | 统一 |
-| [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | 预处理、流水线和增量解析       | 统一 |
-| [`@ai-markdown/rehype-katex`](https://www.npmjs.com/package/@ai-markdown/rehype-katex)                     | rehype 的 KaTeX 插件           | 独立 |
-| [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | remark 的 `==mark==` 插件      | 独立 |
-| [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | 代码块语言检测                 | 独立 |
+其他包参见[包概览](https://ai-markdown.github.io/docs/guides/getting-started/)。
 
 <span id="development"></span>
 <span id="verification"></span>
@@ -288,18 +278,7 @@ rehype 安全清理在流水线中进行，其余工作由渲染器完成：
 
 ## 开发
 
-```bash
-pnpm --filter @ai-markdown/engine build
-pnpm --filter @ai-markdown/engine typecheck
-pnpm --filter @ai-markdown/engine fuzz:splice
-pnpm --filter @ai-markdown/engine soak:coverage
-```
-
-- `fuzz:splice` 对比增量解析与完整解析的结果，`soak:coverage` 检查覆盖映射表。
-- 每个已知的与完整解析不一致的情况，都保留为固定测试。
-- 只有完整的发布测试才算发布依据，smoke 和 replay 运行不算。参见 [soak 测试覆盖](https://ai-markdown.github.io/docs/guides/soak-coverage/)。
-- `src/experiments/prefixFreeze/README.md` 记录了最初的研究，其中的数字不代表当前的扫描器。
-- 各阶段的顺序参见[架构](https://ai-markdown.github.io/docs/guides/architecture/)。
+参见[开发命令](https://ai-markdown.github.io/docs/guides/development-commands/)。
 
 <span id="license"></span>
 <span id="开源协议"></span>

@@ -1,8 +1,8 @@
-# 发布历史
+# 版本更新
 
 本文档记录了每个版本的用户可见变更、实现修复与验证测试证据。条目按发布版本线分组，最新版本置于最前。单个提交请查阅 [Git 提交历史](https://github.com/ai-markdown/ai-markdown/commits/main/)，已发布的版本记录请查阅 [发布页面](https://github.com/ai-markdown/ai-markdown/releases)。
 
-请将各个条目视为对应版本的历史事实陈述。文档中保留了旧版配置名称、依赖项选择、默认值、soak 测试规模与性能测量数据，以便读者在具体的历史语境中理解版本升级。有关当前 API，请参阅 [React](../reference/react.md)、[Vue](../reference/vue.md) 与 [Mantine](../reference/react-mantine.md) 参考文档以及[指南目录](../index.md)；若从 1.x 升级，请从[迁移对照指南](migrating-to-v2.md)开始阅读。
+请将各个条目视为对应版本的历史事实陈述。文档中保留了旧版配置名称、依赖项选择、默认值、soak 测试规模与性能测量数据，以便读者在具体的历史语境中理解版本升级。有关当前 API，请参阅 [React](../reference/react.md)、[Vue](../reference/vue.md) 与 [Mantine](../reference/react-mantine.md) 参考文档以及[介绍](../index.md)；若从 1.x 升级，请从[迁移对照指南](migrating-to-v2.md)开始阅读。
 
 验证测试数量属于对应候选版本报告的历史数据，并非针对本次文档修订重新执行的测试。同样，零缺陷的模糊测试（fuzz）或 soak 测试轮次仅能证明其受测输入族与配置下的表现；后续条目将说明在扩展这些输入族时发现的其他缺陷。
 

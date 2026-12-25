@@ -29,9 +29,8 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
   highlight.js@^11.11.2 katex mermaid@^12.4.1
 ```
 
-Mermaid is now an optional peer. Existing applications using the default entry or
-Mermaid fallback must install it explicitly when upgrading. Applications using only
-the independent entry with another engine can omit it.
+- Applications that use only the independent entry can leave out `mermaid`. With any other entry, Vite builds the application without it, but a diagram shows "Diagram engine could not load." Other bundlers may fail the build.
+- Add `@ai-markdown/styles`, at the same version, to use the [table and image components](https://ai-markdown.github.io/docs/react/mantine/#custom-components).
 
 ## Quick Start
 
@@ -58,7 +57,7 @@ export function Answer() {
 }
 ```
 
-Mantine supplies its own typography and theme. The shared rich table, image and custom-language code shell use the resolved React theme to set their own scheme and variant attributes and inline font-size anchor.
+Mantine supplies its own typography and theme. The table and image components and the custom-language code shell use the resolved React theme to set their own scheme and variant attributes and inline font-size anchor.
 
 The Mantine adapter stylesheet includes the streaming cursor animation and the generating-image chip styles. Both providers and the stylesheet imports are part of this setup. KaTeX CSS is required for the math example. Keep the adapter object stable. Replacing the `pre` renderer transfers code formatting, copy, highlighting and diagram behavior to your component.
 

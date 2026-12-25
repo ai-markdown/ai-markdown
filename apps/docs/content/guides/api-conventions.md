@@ -39,7 +39,7 @@ The framework packages do not re-export everything. To call an engine function s
 
 ## Stability policy
 
-Public APIs follow semantic versioning from 3.0.0.
+Public APIs follow semantic versioning from 3.0.0. These minor versions are exceptions and contain breaking changes: [3.2.0](release-highlights.md#320), [3.4.0](release-highlights.md#340), [3.8.0](release-highlights.md#380), [3.9.0](release-highlights.md#390) and [3.11.0](release-highlights.md#3110). Read the [upgrade notes](release-highlights.md#check-before-you-upgrade) before a minor upgrade.
 
 | API                                             | In a minor version                                                  |
 | ----------------------------------------------- | ------------------------------------------------------------------- |
@@ -53,8 +53,7 @@ Public APIs follow semantic versioning from 3.0.0.
 | Documented exports of `@ai-markdown/engine`     | Stable                                                              |
 | Exact HTML output                               | Not stable. Use semantic queries in tests                           |
 
-- Set a value yourself if your application depends on a default.
-- Read the release notes before a minor upgrade too. [3.8.0](release-highlights.md#380), [3.9.0](release-highlights.md#390) and [3.11.0](release-highlights.md#3110) contain breaking changes.
+Set a value yourself if your application depends on a default.
 
 ## React and Vue differences
 

@@ -161,7 +161,7 @@ The cursor stays hidden when the content ends in something other than text:
 - Horizontal rules and line breaks
 - [Table](tables.md) and [code block](code-blocks.md) components. A plain Markdown table keeps the cursor in its cells.
 
-It does not move back to an earlier paragraph. Before the first character arrives, show your own waiting indicator, as in the [chat example](chat.md).
+It does not move back to an earlier paragraph. Before the first character arrives, show your own waiting indicator, as in the [streaming chat](chat.md) example.
 
 <span id="definition-aware-anchoring-221"></span>
 
@@ -221,12 +221,13 @@ const components: AIMarkdownCustomComponents = {
 
 ## FAQ
 
+<span id="append-a-cursor-character"></span>
 <span id="why-not-append-a-cursor-character"></span>
 <span id="going-back-to-content---because-its-inline-in-code-blocks"></span>
 
-### Append a cursor character
+### Do not append a cursor character
 
-Do not pass `content + '▍'`. The character ends up in formulas, diagrams and code, and every update parses the whole message again.
+With `content + '▍'`, the character ends up in formulas, diagrams and code, and every update parses the whole message again.
 
 <span id="inline-slot-components"></span>
 
@@ -234,6 +235,8 @@ Do not pass `content + '▍'`. The character ends up in formulas, diagrams and c
 
 The component passed to `streamingCursor` is created during render. Define it once at module level.
 
-### The cursor stays after the response ended
+<span id="the-cursor-stays-after-the-response-ended"></span>
+
+### The cursor stays after the message ended
 
 `streaming` is still `true`. Set it to `false` on completion, errors and stop. With [smooth output](smooth-streaming.md), the cursor stays until the last text is visible.

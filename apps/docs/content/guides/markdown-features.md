@@ -4,10 +4,10 @@ The React, Vue and Mantine components share one parser and render the same synta
 
 - **GitHub Flavored Markdown** - tables, task lists, strikethrough, autolinks and footnotes.
 - **Math** - KaTeX formulas and chemical equations.
-- **Optional plugins** - marks, definition lists, comment removal, typographic punctuation and CJK spacing.
+- **Optional plugins** - highlighted text, definition lists, comment removal, typographic punctuation and CJK spacing.
 - **HTML** - rendered after [sanitization](url-sanitization.md).
 
-Everything on this page is on by default. The five plugins are the only parts of the list that `enginePlugins` changes.
+Everything on this page is on by default. `enginePlugins` controls only the five [optional plugins](#optional-plugins).
 
 <span id="built-in-syntax-and-normalization"></span>
 
@@ -191,6 +191,23 @@ While `streaming` is `true`, an unfinished formula is already typeset. Pass the 
 
 Dollar signs then stay as typed, and a `math` fence becomes an ordinary code block.
 
+### Formula normalization
+
+Before parsing, formulas are rewritten to one form, such as `$x$` to `$$x$$`:
+
+- **Delimiters** - `$x$` and `\(x\)` are inline formulas. `$$` and `\[ … \]` on their own lines are display formulas.
+- **Protected** - code, HTML tags, and the content of `<code>`, `<pre>`, `<kbd>`, `<samp>`, `<math>` and `<svg>`. An unclosed tag of this kind protects everything after it. Write it as inline code to mention it in text.
+- **Currency** - a single `$` without a partner on the same line stays text, as in `US$ per unit`.
+- **Tables** - `|` inside a formula does not split the cell.
+- **Unclosed display formulas** - removed from the formal output until the closing `$$` arrives. `$$` in the middle of a paragraph ends with that paragraph.
+- **Misplaced closers** - `$$` at the end of the last formula line, or with extra indentation, is corrected. This does not cover block quotes, deeply indented lists, formulas that start on a list marker line, or a closing `$$` followed by text.
+- **Punctuation** - a period after the closing `$$` or `\]` stays outside the formula.
+- **First line** - TeX after the opening `$$`, such as `$$\frac{a}{b}`, belongs to the formula. Plain words there are metadata.
+
+For reliable streaming, put each display delimiter on its own line. In block quotes and lists, keep the prefix on both lines.
+
+Normalization runs before your own functions. See [Execution order](content-preprocessors.md#execution-order).
+
 <span id="selectable-engine-plugins"></span>
 
 ## Optional plugins
@@ -268,7 +285,9 @@ Renders as:
 
 <dl><dt>Token</dt><dd>A unit of text.</dd></dl>
 
-## Marks, code and formulas side by side
+<span id="marks-code-and-formulas-side-by-side"></span>
+
+## Highlighted text, code and formulas
 
 "Highlighting" can mean two things, and each has its own switch:
 
@@ -279,8 +298,9 @@ Renders as:
 | `$x^2$`                | The `math` prop                              |
 
 <span id="output-policy-and-references"></span>
+<span id="safety-and-references"></span>
 
-## Safety and references
+## Related pages
 
 - [Links and HTML safety](url-sanitization.md) - the allowed HTML and URLs.
 - [Split rendering](documents-and-references.md) - footnotes and link definitions shared between components.

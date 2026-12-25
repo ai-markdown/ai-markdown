@@ -1,6 +1,6 @@
 # FAQ
 
-Common problems and how to fix them.
+Find the cause by symptom. Start with a fixed message, which shows whether the problem is in the application code, or in the styles and the installation.
 
 <span id="find-a-symptom"></span>
 <span id="start-with-a-fixed-message"></span>
@@ -44,7 +44,7 @@ See [Deltas and snapshots](streaming-input.md#tell-deltas-from-snapshots). Other
 
 Compare the end of the stored text with the page:
 
-- **The stored text is incomplete** - the connection closed early, or the client treats one network read as the end. Use the [SSE checks](reading-sse.md#client-checks).
+- **The stored text is incomplete** - the connection closed early, or the client treats one network read as the end. Use the [SSE tests](reading-sse.md#client-checks).
 - **The stored text is complete** - look for an unclosed code fence, formula or HTML tag. An open display formula can disappear when `streaming` becomes `false`. See [Formulas](incomplete-markdown.md#formulas).
 
 ## Text is still appearing after the response finished
@@ -69,6 +69,33 @@ Import the stylesheets for your package:
 - **Formulas** - `katex/dist/katex.min.css`. Without it, a formula can appear twice.
 
 For overrides, fonts and deployment, see [`@ai-markdown/styles`](../../../../packages/styles/README.md#missing-styles).
+
+## The build cannot find `@ai-markdown/styles`
+
+The stylesheets of the [optional components](optional-components.md), such as `@ai-markdown/styles/components/table.css`, are in a separate package. The Mantine package does not install it. Add the version of your framework package:
+
+```sh
+pnpm add @ai-markdown/styles
+```
+
+## The build cannot find `mermaid`
+
+The code block component loads diagrams from `mermaid`, which must be installed. Without it, some bundlers stop the build. Vite 7 finishes it, and the page shows "Diagram engine could not load."
+
+- **With diagrams** - run `pnpm add mermaid@^12.4.1`.
+- **Without diagrams** - use an [import path without Mermaid](optional-components.md#import-without-mermaid).
+
+## Pale text on a light page
+
+`colorScheme="dark"` changes the colors of the text and of the components. The page keeps its own background. Set a dark one on the container, or pass `light`:
+
+```css
+.message {
+  background: #0d1117;
+}
+```
+
+To follow the system or your theme switch, see [Dark mode](custom-typography.md#dark-mode).
 
 <span id="a-table-or-code-block-has-no-buttons"></span>
 

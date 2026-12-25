@@ -80,6 +80,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 - Keep all `@mantine/*` packages on one version.
 - Leave out `highlight.js` when Mantine uses another highlighter.
 - Leave out `mermaid` with an [independent entry](#default-and-independent-entries).
+- Add `@ai-markdown/styles` to use the [table](tables.md) and [image](images.md) components.
 
 <!-- /framework-tabs -->
 
@@ -99,16 +100,16 @@ pnpm add @ai-markdown/code-language-detector
 
 ### Peer dependencies
 
-| Peer                                       | Declared by                                     | Range                                            | Needed                              |
-| ------------------------------------------ | ----------------------------------------------- | ------------------------------------------------ | ----------------------------------- |
-| `react`, `react-dom`                       | React, Mantine                                  | `^19.0.0`                                        | Always                              |
-| `vue`                                      | Vue                                             | `^3.5.13`                                        | Always                              |
-| `katex`                                    | React, Vue, Mantine, core, engine, rehype-katex | `^0.16.0 \|\| ^0.17.0 \|\| ^0.18.2 \|\| ^0.19.0` | Always                              |
-| `@ai-markdown/react`                       | Mantine                                         | Same version                                     | Always                              |
-| `@mantine/core`, `@mantine/code-highlight` | Mantine                                         | `^9.0.0`                                         | Always                              |
-| `@ai-markdown/styles`                      | React, Vue                                      | Same version                                     | When its CSS is imported            |
-| `mermaid`                                  | React, Vue, Mantine                             | `^12.4.1`                                        | With an entry that loads Mermaid    |
-| `highlight.js`                             | Mantine                                         | `^11.11.2`                                       | With Mantine's highlight.js adapter |
+| Peer                                       | Declared by                                     | Range                                            | Needed                                                                                       |
+| ------------------------------------------ | ----------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `react`, `react-dom`                       | React, Mantine                                  | `^19.0.0`                                        | Always                                                                                       |
+| `vue`                                      | Vue                                             | `^3.5.13`                                        | Always                                                                                       |
+| `katex`                                    | React, Vue, Mantine, core, engine, rehype-katex | `^0.16.0 \|\| ^0.17.0 \|\| ^0.18.2 \|\| ^0.19.0` | Always                                                                                       |
+| `@ai-markdown/react`                       | Mantine                                         | Same version                                     | Always                                                                                       |
+| `@mantine/core`, `@mantine/code-highlight` | Mantine                                         | `^9.0.0`                                         | Always                                                                                       |
+| `@ai-markdown/styles`                      | React, Vue                                      | Same version                                     | For the default typography and optional components. With Mantine, only for tables and images |
+| `mermaid`                                  | React, Vue, Mantine                             | `^12.4.1`                                        | With an entry that loads Mermaid                                                             |
+| `highlight.js`                             | Mantine                                         | `^11.11.2`                                       | With Mantine's highlight.js adapter                                                          |
 
 <span id="default-and-independent-entries"></span>
 
@@ -129,7 +130,7 @@ pnpm add @ai-markdown/code-language-detector
 | `@ai-markdown/react-mantine/components/code/independent` | Mantine code block with your own diagram engine | Only if passed in |
 
 - Vue has the same paths under `@ai-markdown/vue`.
-- "Yes" means that a bundler must find `mermaid`, even if no diagram is shown.
+- "Yes" means that `mermaid` must be installed. Without it, Vite still builds the application, but a diagram shows "Diagram engine could not load." Other bundlers may fail the build.
 - These entries do not load CSS. Import it from [`@ai-markdown/styles`](../../../../packages/styles/README.md#css-entries).
 
 <span id="current-release"></span>
@@ -137,18 +138,21 @@ pnpm add @ai-markdown/code-language-detector
 
 ## Versions
 
-This guide targets the `3.13.2` package train. Compare your installation with npm:
+This guide targets the `3.13.2` package train. It also describes merged changes that are not on npm yet. They are listed under [Unreleased](release-highlights.md#unreleased).
+
+Compare your installation with npm:
 
 ```bash
 pnpm list "@ai-markdown/*"
 pnpm view @ai-markdown/vue dist-tags.latest peerDependencies
 ```
 
-### Published release and main
+<span id="published-release-and-main"></span>
 
-- **Unreleased features** - these pages describe the `main` branch. Entries under [Unreleased](release-highlights.md#unreleased) are not on npm yet.
+### Notes for Vue
+
 - **Vue version** - releases up to `3.13.2` also accept Vue `^3.5.0`, but unmounting `AIMarkdownSmoothStream` can throw before Vue 3.5.13. Use 3.5.13 or later.
-- **Vue `3.10.0`** - plugin imports and theme props differ. See the [Vue migration](framework-transition.md#vue-adapter-migration).
+- **Package version `3.10.0`** - plugin imports and theme props differ. See [Migration](framework-transition.md#vue-adapter-migration).
 
 <span id="upgrade-packages-together"></span>
 

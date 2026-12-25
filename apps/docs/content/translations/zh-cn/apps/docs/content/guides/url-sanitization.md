@@ -192,7 +192,26 @@ export const urlTransform: UrlTransform = (url, key, node) =>
 
 - `/logo.png` 等相对图片地址也会被拦截。
 - 保留地址末尾的斜杠，否则 `https://images.example.com.evil.test` 也能通过。
+- 只允许某个目录时，请比较解析后的地址。直接使用 `startsWith`，`https://images.example.com/public/../private.png` 也能通过。`URL.canParse(url) && new URL(url).href.startsWith(IMAGES)` 会先解析 `..`。
 - 建议再用[内容安全策略](https://developer.mozilla.org/docs/Web/HTTP/Guides/CSP)的 `img-src` 加一道限制。
+
+<span id="custom-protocol-and-image-limit-together"></span>
+
+### 同时设置自定义协议和图片域名
+
+每个组件只接受一个 `sanitizeSchema` 和一个 `urlTransform`，所有规则都写在其中：
+
+```ts
+const schema = extendSanitizeSchema((draft) => {
+  draft.protocols!.href!.push('myapp');
+  draft.tagNames = draft.tagNames!.filter((tag) => tag !== 'source');
+});
+const urlTransform: UrlTransform = (url, key, node) => {
+  if (key === 'href' && url.startsWith('myapp:')) return url;
+  if (key === 'src' && !url.startsWith(IMAGES)) return null;
+  return defaultUrlTransform(url, key, node);
+};
+```
 
 <span id="extend-the-html-allowlist"></span>
 <span id="sanitizeschema-gate-1-via-extendsanitizeschema"></span>
@@ -283,7 +302,7 @@ type UrlTransform = (url: string, key: string, node: Readonly<Element>) => strin
 
 ### 复用默认规则
 
-你的函数会替换默认函数。自己不处理的地址，都交给 `defaultUrlTransform(url, key, node)`。`urlTransform={null}` 会恢复默认，这道检查无法关闭。
+你的函数会替换默认函数。自行处理之外的地址，都交给 `defaultUrlTransform(url, key, node)`。`urlTransform={null}` 会恢复默认，这道检查无法关闭。
 
 <span id="urls-in-custom-components"></span>
 <span id="what-custom-components-must-check"></span>
@@ -291,7 +310,7 @@ type UrlTransform = (url: string, key: string, node: Readonly<Element>) => strin
 
 ## 自定义组件中的 URL
 
-[自定义组件](custom-components.md)收到的地址已经通过两道检查。被拦截的地址不存在或为空。让链接先经过确认页，并把被拦截的链接显示为文字：
+[自定义组件](custom-components.md)收到的地址已经通过两道检查。被拦截的地址不存在或为空。下面的组件让外部链接先经过确认页，并把被拦截的链接显示为文字：
 
 <!-- framework-tabs -->
 
@@ -300,10 +319,17 @@ type UrlTransform = (url: string, key: string, node: Readonly<Element>) => strin
 ```tsx
 import AIMarkdown, { type AIMarkdownCustomComponents } from '@ai-markdown/react';
 
-const components: AIMarkdownCustomComponents = {
-  a: ({ href, children }) =>
-    href ? <a href={`/leave?to=${encodeURIComponent(href)}`}>{children}</a> : <>{children}</>,
-};
+const components = {
+  a: ({ node, href, children, ...props }) => {
+    if (!href) return <span>{children}</span>;
+    const target = /^https?:\/\//i.test(href) ? `/leave?to=${encodeURIComponent(href)}` : href;
+    return (
+      <a {...props} href={target}>
+        {children}
+      </a>
+    );
+  },
+} satisfies AIMarkdownCustomComponents;
 
 export function Answer({ content }: { content: string }) {
   return <AIMarkdown content={content} customComponents={components} />;
@@ -315,18 +341,25 @@ export function Answer({ content }: { content: string }) {
 ```vue
 <!-- LeaveLink.vue, registered as { a: LeaveLink } -->
 <script setup lang="ts">
+import { computed } from 'vue';
+
 defineOptions({ inheritAttrs: false });
-defineProps<{ href?: string }>();
+const props = defineProps<{ href?: string }>();
+const target = computed(() => {
+  const href = props.href ?? '';
+  return /^https?:\/\//i.test(href) ? `/leave?to=${encodeURIComponent(href)}` : href;
+});
 </script>
 
 <template>
-  <a v-if="href" :href="`/leave?to=${encodeURIComponent(href)}`"><slot /></a>
-  <slot v-else />
+  <a v-if="target" v-bind="$attrs" :href="target"><slot /></a>
+  <span v-else><slot /></span>
 </template>
 ```
 
 <!-- /framework-tabs -->
 
+- 相对链接和 `#part` 等脚注地址保持不变。其他属性也要传递，脚注需要它们。
 - 组件自己拼接的地址，或从[元数据](metadata-context.md)读取的地址不会经过检查，请先验证。
 - `/leave` 页面也要检查 `to`。
 

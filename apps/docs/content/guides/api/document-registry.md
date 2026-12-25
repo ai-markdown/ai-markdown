@@ -30,7 +30,7 @@ function useDocumentRegistry(
 
 <!-- /framework-tabs -->
 
-Call it inside `AIMarkdownDocuments` with the `documentId` of the sections. It returns `null` outside the wrapper and for an empty ID. In a component inside `AIMarkdown`, pass both values from `useAIMarkdownDocument()`.
+Call it inside `AIMarkdownDocuments` with the `documentId` of the sections. It returns `null` outside the document wrapper and for an empty ID. In a component inside `AIMarkdown`, pass both values from `useAIMarkdownDocument()`.
 
 <span id="reactively-reading-the-registry"></span>
 <span id="expecting-registry-to-update-during-a-render"></span>

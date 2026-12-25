@@ -1,6 +1,6 @@
 # 快速开始
 
-安装依赖，渲染一条消息，并在文本到达时更新它。在标签中选择的框架对所有页面生效。
+安装依赖，渲染一条消息，并在文本到达时更新它。示例按框架分标签，选择一次后，其他页面也会切换到该框架。
 
 <span id="installation"></span>
 <span id="set-up-without-diagrams"></span>
@@ -38,7 +38,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 
 - 需要 React 19 和 Mantine 9。已有 Mantine 的应用只需安装缺少的包。
 - `@ai-markdown/react-mantine` 与 `@ai-markdown/react` 必须使用相同版本。
-- 即使没有图表，构建时也需要 `mermaid`。不想安装时，使用[不含 Mermaid 的配置](diagrams.md?framework=mantine#leave-mermaid-out)。
+- 即使没有图表，构建时也需要 `mermaid`。不需要时，参见[不安装 Mermaid](diagrams.md?framework=mantine#leave-mermaid-out)。
 
 <!-- /framework-tabs -->
 
@@ -68,7 +68,7 @@ export function Answer() {
 }
 ```
 
-在 Next.js 等 React Server Components 应用中，文件要以 `'use client'` 开头。参见 [React 服务端渲染](react-ssr.md#use-a-client-boundary-in-rsc-applications)。
+这个组件只传字符串，因此也可以在 Next.js 等应用的服务端组件中直接使用。用到状态、回调或自定义组件时，文件要以 `'use client'` 开头。参见 [React 服务端渲染](react-ssr.md#use-a-client-boundary-in-rsc-applications)。
 
 **Vue**
 
@@ -119,12 +119,12 @@ export function Answer() {
 
 样式表保持以下顺序：
 
-| 样式表                                  | 内容                                                  |
-| --------------------------------------- | ----------------------------------------------------- |
-| `highlight.js/styles/github.css`        | 浅色页面的代码颜色。支持深色模式时，另外加载深色主题  |
-| `@mantine/core/styles.css`              | Mantine 基础样式                                      |
-| `@mantine/code-highlight/styles.css`    | 代码块的布局和控件                                    |
-| `@ai-markdown/react-mantine/styles.css` | Markdown 间距、图表和光标，代替 `@ai-markdown/styles` |
+| 样式表                                  | 内容                                                                                 |
+| --------------------------------------- | ------------------------------------------------------------------------------------ |
+| `highlight.js/styles/github.css`        | 浅色页面的代码颜色。深色模式见[浅色与深色主题](code-blocks.md#light-and-dark-themes) |
+| `@mantine/core/styles.css`              | Mantine 基础样式                                                                     |
+| `@mantine/code-highlight/styles.css`    | 代码块的布局和控件                                                                   |
+| `@ai-markdown/react-mantine/styles.css` | Markdown 间距、图表和光标，代替 `@ai-markdown/styles`                                |
 
 <!-- /framework-tabs -->
 
@@ -136,13 +136,13 @@ export function Answer() {
 
 ## 流式更新
 
-把完整文本保存在状态中，每收到一段就追加：
+把目前收到的全文保存在状态中，每收到一个片段就追加：
 
 <!-- framework-tabs -->
 
 **React**
 
-替换 `Answer.tsx`：
+替换 `Answer.tsx`。在 React Server Components 应用中，文件开头要加上 `'use client'`：
 
 ```tsx
 import { useState } from 'react';
@@ -217,7 +217,7 @@ export function Answer() {
 
 点击按钮后，同一个段落中的 `Rain **to` 变为“Rain **today**.”。
 
-- 无论分多少段到达，每条消息只使用一个组件。
+- 无论收到多少个片段，每条消息只使用一个组件。
 - 如果 SDK 每次返回全文，直接赋值，不要追加。
 - 文本到达期间把 `streaming` 设为 `true`，结束时设为 `false`。[光标](streaming-cursor.md)、[公式预览](incomplete-markdown.md)和图表依赖这个值。
 
@@ -234,7 +234,7 @@ export function Answer() {
 
 ## 后续步骤
 
-- [流式聊天](chat.md)：接入接口，包含停止、重试和错误处理。
+- [流式聊天](chat.md)：接入自己的接口或 Vercel AI SDK，包含停止、重试和错误处理。
 - [平滑输出](smooth-streaming.md)和[流式光标](streaming-cursor.md)
 - [代码块](code-blocks.md)、[图表](diagrams.md)、[表格](tables.md)和[图片](images.md)：代码高亮、复制按钮、CSV 下载和预览。
 - [样式](custom-typography.md)和[自定义组件](custom-components.md)

@@ -123,7 +123,97 @@ export function CodeAnswer() {
 
 <!-- /framework-tabs -->
 
-`github.css` is a light theme. For a dark mode, load a dark highlight.js theme as well.
+- `highlight.js/lib/common` contains the common languages. Import `highlight.js` for all of them.
+- `github.css` is a light theme. For dark mode, see [Light and dark themes](#light-and-dark-themes).
+
+### Light and dark themes
+
+All highlight.js themes use the same selectors, so only one may be active at a time.
+
+If the page always follows the system setting, limit the dark theme to it in a CSS file:
+
+```css
+@import 'highlight.js/styles/github.css';
+@import 'highlight.js/styles/github-dark.css' (prefers-color-scheme: dark);
+```
+
+If users can switch the color scheme, remove the import of `github.css`, load both themes as text and output the one in use. `?inline` is a Vite feature. The React and Vue tabs reuse the component from the example above:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import dark from 'highlight.js/styles/github-dark.css?inline';
+import light from 'highlight.js/styles/github.css?inline';
+
+export function Answer({ content, colorScheme }: { content: string; colorScheme: 'light' | 'dark' }) {
+  return (
+    <>
+      <style>{colorScheme === 'dark' ? dark : light}</style>
+      <AIMarkdown content={content} colorScheme={colorScheme} customComponents={components} />
+    </>
+  );
+}
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import { AIMarkdown } from '@ai-markdown/vue';
+import { AppCodeBlock } from './markdown-code';
+import dark from 'highlight.js/styles/github-dark.css?inline';
+import light from 'highlight.js/styles/github.css?inline';
+import '@ai-markdown/styles/markdown.css';
+import '@ai-markdown/styles/components/code.css';
+
+defineProps<{ content: string; colorScheme: 'light' | 'dark' }>();
+const components = { pre: AppCodeBlock };
+</script>
+
+<template>
+  <component is="style">{{ colorScheme === 'dark' ? dark : light }}</component>
+  <AIMarkdown :content="content" :color-scheme="colorScheme" :custom-components="components" />
+</template>
+```
+
+**React + Mantine**
+
+```tsx
+import type { ReactNode } from 'react';
+import { MantineProvider, useComputedColorScheme } from '@mantine/core';
+import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
+import hljs from 'highlight.js/lib/common';
+import dark from 'highlight.js/styles/github-dark.css?inline';
+import light from 'highlight.js/styles/github.css?inline';
+import '@mantine/core/styles.css';
+import '@mantine/code-highlight/styles.css';
+import '@ai-markdown/react-mantine/styles.css';
+
+const adapter = createHighlightJsAdapter(hljs);
+
+function CodeTheme() {
+  const colorScheme = useComputedColorScheme('light');
+  return <style>{colorScheme === 'dark' ? dark : light}</style>;
+}
+
+export function Providers({ children }: { children: ReactNode }) {
+  return (
+    <MantineProvider defaultColorScheme="auto">
+      <CodeTheme />
+      <CodeHighlightAdapterProvider adapter={adapter}>{children}</CodeHighlightAdapterProvider>
+    </MantineProvider>
+  );
+}
+```
+
+Place the Markdown component inside `Providers`. The colors change together with the Mantine color scheme.
+
+<!-- /framework-tabs -->
+
+- In React and Vue, pass the current `colorScheme` in both cases. It sets the background of the code block.
+- [Shiki](#shiki) and [Pierre](#pierre) follow `colorScheme` and need no theme stylesheet.
 
 <span id="defaults-and-shared-options"></span>
 
@@ -165,11 +255,16 @@ const codeBlock = { defaultExpanded: false, formatJson: false };
 | `highlightIntervalMs`       | `50`    | `50`              | Shortest time between updates while streaming |
 | `labels`                    | English | English           | [Button labels](#button-labels)               |
 
+`defaultExpanded: false` applies to every block, whatever its length:
+
+- **Height** - collapsed code is at most 320 px high in Mantine, and 20 times the base font size in React and Vue, where it scrolls.
+- **Short code** - keeps its Expand button. Mantine also fades the end of the code.
+
 To share options across an application, set the `codeBlock` group of `AIMarkdownBehaviorsProvider`. Options on the component take precedence. In Mantine, the `codeBlock` prop replaces the whole group.
 
 ## Highlighters
 
-Replace the `highlighter` object to change the highlighter. In Mantine, pass it as `codeBlock.highlighter`. Vue has the same exports under `@ai-markdown/vue/components/code/plain`.
+Replace the `highlighter` object to change the highlighter. In Mantine, pass it as `codeBlock.highlighter`.
 
 | Highlighter  | Suited to          | Colors from                       |
 | ------------ | ------------------ | --------------------------------- |
@@ -181,7 +276,18 @@ To show a toolbar without colors, register the ready-made `MarkdownCodeBlock` fr
 
 ### Shiki
 
+Create the highlighter in its own module, with the languages and themes you need:
+
+<!-- framework-tabs -->
+
+**React**
+
+```bash
+pnpm add shiki @ai-markdown/styles
+```
+
 ```ts
+// shiki-highlighter.ts
 import { createHighlighter } from 'shiki';
 import { CodeLanguageFormat, type CodeHighlightAdapter } from '@ai-markdown/react/components/code/plain';
 
@@ -189,7 +295,7 @@ const shiki = await createHighlighter({
   langs: ['tsx', 'typescript', 'vue'],
   themes: ['github-light-high-contrast', 'github-dark-high-contrast'],
 });
-const highlighter: CodeHighlightAdapter = {
+export const highlighter: CodeHighlightAdapter = {
   languageFormat: CodeLanguageFormat.Shiki,
   supports: (language) => shiki.getLoadedLanguages().includes(language),
   highlight: ({ code, language, colorScheme }) => ({
@@ -206,19 +312,116 @@ const highlighter: CodeHighlightAdapter = {
 };
 ```
 
-Languages that are not loaded appear as plain text.
+````tsx
+import AIMarkdown from '@ai-markdown/react';
+import { createMarkdownCodeBlock } from '@ai-markdown/react/components/code/plain';
+import { highlighter } from './shiki-highlighter';
+import '@ai-markdown/styles/markdown.css';
+import '@ai-markdown/styles/components/code.css';
 
-Mantine's own Shiki adapter works in the provider. Set `languageFormat` so that it receives Shiki's language names:
+const components = { pre: createMarkdownCodeBlock({ highlighter }) };
+const content = '```ts\nconst answer: number = 42;\n```';
 
-```tsx
-import MantineAIMarkdown, { MantineLanguageFormat } from '@ai-markdown/react-mantine';
+export function CodeAnswer({ colorScheme }: { colorScheme: 'light' | 'dark' }) {
+  return <AIMarkdown content={content} colorScheme={colorScheme} customComponents={components} />;
+}
+````
 
-const CODE_BLOCK = {
-  languageFormat: MantineLanguageFormat.Shiki,
-};
+**Vue**
 
-<MantineAIMarkdown content={markdown} codeBlock={CODE_BLOCK} />;
+```bash
+pnpm add shiki @ai-markdown/styles
 ```
+
+```ts
+// shiki-highlighter.ts
+import { createHighlighter } from 'shiki';
+import { CodeLanguageFormat, type CodeHighlightAdapter } from '@ai-markdown/vue/components/code/plain';
+
+const shiki = await createHighlighter({
+  langs: ['tsx', 'typescript', 'vue'],
+  themes: ['github-light-high-contrast', 'github-dark-high-contrast'],
+});
+export const highlighter: CodeHighlightAdapter = {
+  languageFormat: CodeLanguageFormat.Shiki,
+  supports: (language) => shiki.getLoadedLanguages().includes(language),
+  highlight: ({ code, language, colorScheme }) => ({
+    tokens: shiki
+      .codeToTokens(code, {
+        lang: language as 'tsx' | 'typescript' | 'vue',
+        theme: colorScheme === 'dark' ? 'github-dark-high-contrast' : 'github-light-high-contrast',
+      })
+      .tokens.flatMap((line, index) => [
+        ...(index ? [{ text: '\n' }] : []),
+        ...line.map(({ content, color, fontStyle }) => ({ text: content, color, fontStyle })),
+      ]),
+  }),
+};
+```
+
+```ts
+// markdown-code.ts
+import { createMarkdownCodeBlock } from '@ai-markdown/vue/components/code/plain';
+import { highlighter } from './shiki-highlighter';
+
+export const AppCodeBlock = createMarkdownCodeBlock({ highlighter });
+```
+
+````vue
+<script setup lang="ts">
+import { AIMarkdown } from '@ai-markdown/vue';
+import { AppCodeBlock } from './markdown-code';
+import '@ai-markdown/styles/markdown.css';
+import '@ai-markdown/styles/components/code.css';
+
+defineProps<{ colorScheme: 'light' | 'dark' }>();
+const components = { pre: AppCodeBlock };
+const content = '```ts\nconst answer: number = 42;\n```';
+</script>
+
+<template>
+  <AIMarkdown :content="content" :color-scheme="colorScheme" :custom-components="components" />
+</template>
+````
+
+**React + Mantine**
+
+Mantine has its own Shiki adapter for the provider, with a light and a dark theme built in. `languageFormat` passes it the language names of Shiki:
+
+```bash
+pnpm add shiki
+```
+
+````tsx
+import { MantineProvider } from '@mantine/core';
+import { CodeHighlightAdapterProvider, createShikiAdapter } from '@mantine/code-highlight';
+import MantineAIMarkdown, { MantineLanguageFormat } from '@ai-markdown/react-mantine';
+import '@mantine/core/styles.css';
+import '@mantine/code-highlight/styles.css';
+import '@ai-markdown/react-mantine/styles.css';
+
+const adapter = createShikiAdapter(async () => {
+  const { createHighlighter } = await import('shiki');
+  return createHighlighter({ langs: ['tsx', 'typescript', 'vue'], themes: [] });
+});
+const codeBlock = { languageFormat: MantineLanguageFormat.Shiki };
+const content = '```ts\nconst answer: number = 42;\n```';
+
+export function CodeAnswer() {
+  return (
+    <MantineProvider defaultColorScheme="auto">
+      <CodeHighlightAdapterProvider adapter={adapter}>
+        <MantineAIMarkdown content={content} codeBlock={codeBlock} />
+      </CodeHighlightAdapterProvider>
+    </MantineProvider>
+  );
+}
+````
+
+<!-- /framework-tabs -->
+
+- Languages that are not loaded appear as plain text.
+- Top-level `await` needs an ES2022 build target. This is the default in Vite 7.
 
 <span id="pierre-highlights"></span>
 
@@ -229,6 +432,48 @@ Pierre highlights only the new part of code that is still growing.
 ```bash
 pnpm add @pierre/highlights
 ```
+
+<!-- framework-tabs -->
+
+**React**
+
+```ts
+import { createMarkdownCodeBlock, createPierreHighlightAdapter } from '@ai-markdown/react/components/code/plain';
+
+// Keep this instance stable and share it across code blocks.
+const highlighter = createPierreHighlightAdapter({
+  load: async () => {
+    const [runtime, light, dark] = await Promise.all([
+      import('@pierre/highlights'),
+      import('@pierre/highlights/themes/github-light-high-contrast'),
+      import('@pierre/highlights/themes/github-dark-high-contrast'),
+    ]);
+    return { ...runtime, themes: { light: light.default, dark: dark.default } };
+  },
+});
+const components = { pre: createMarkdownCodeBlock({ highlighter }) };
+```
+
+**Vue**
+
+```ts
+import { createMarkdownCodeBlock, createPierreHighlightAdapter } from '@ai-markdown/vue/components/code/plain';
+
+// Keep this instance stable and share it across code blocks.
+const highlighter = createPierreHighlightAdapter({
+  load: async () => {
+    const [runtime, light, dark] = await Promise.all([
+      import('@pierre/highlights'),
+      import('@pierre/highlights/themes/github-light-high-contrast'),
+      import('@pierre/highlights/themes/github-dark-high-contrast'),
+    ]);
+    return { ...runtime, themes: { light: light.default, dark: dark.default } };
+  },
+});
+export const AppCodeBlock = createMarkdownCodeBlock({ highlighter });
+```
+
+**React + Mantine**
 
 ```ts
 import { createPierreHighlightAdapter } from '@ai-markdown/react/components/code/plain';
@@ -244,7 +489,12 @@ const highlighter = createPierreHighlightAdapter({
     return { ...runtime, themes: { light: light.default, dark: dark.default } };
   },
 });
+const codeBlock = { highlighter };
 ```
+
+Pass `codeBlock` to `MantineAIMarkdown`.
+
+<!-- /framework-tabs -->
 
 - It loads in the browser. The server renders plain code.
 - Set `streaming` to `false` when the content ends, so that memory is released.
@@ -329,7 +579,140 @@ const codeBlock = { labels: { copy: 'Copier', copied: 'Copié', copyTooltip: 'Co
 
 <!-- /framework-tabs -->
 
-To switch languages at runtime, pass a function. See [Localization](interface-text.md).
+- To switch languages at runtime, pass a function.
+- For all entries and a complete translation, see [Localization and accessibility](interface-text.md#all-entries).
+
+## Complete example
+
+Highlighting, Mermaid diagrams and translated buttons in one component. React and Vue import it from `components/code`, which includes [Mermaid](diagrams.md):
+
+<!-- framework-tabs -->
+
+**React**
+
+```bash
+pnpm add highlight.js mermaid@^12.4.1 @ai-markdown/styles
+```
+
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+import {
+  CodeLanguageFormat,
+  createMarkdownCodeBlock,
+  type CodeHighlightAdapter,
+} from '@ai-markdown/react/components/code';
+import hljs from 'highlight.js/lib/common';
+import 'highlight.js/styles/github.css';
+import '@ai-markdown/styles/markdown.css';
+import '@ai-markdown/styles/components/code.css';
+
+const highlighter: CodeHighlightAdapter = {
+  languageFormat: CodeLanguageFormat.HighlightJs,
+  supports: (language) => Boolean(hljs.getLanguage(language)),
+  highlight: ({ code, language }) => ({ html: hljs.highlight(code, { language }).value }),
+};
+const CodeBlock = createMarkdownCodeBlock({
+  highlighter,
+  labels: {
+    copy: 'Copier',
+    copied: 'Copié',
+    expand: 'Déplier',
+    collapse: 'Replier',
+    showSource: 'Afficher le code',
+    showPreview: 'Afficher le diagramme',
+  },
+  diagramLabels: { waiting: 'Diagramme en attente…', retry: 'Réessayer' },
+});
+const components = { pre: CodeBlock };
+
+export function Answer({ content, streaming }: { content: string; streaming: boolean }) {
+  return <AIMarkdown content={content} streaming={streaming} customComponents={components} />;
+}
+```
+
+**Vue**
+
+```bash
+pnpm add highlight.js mermaid@^12.4.1 @ai-markdown/styles
+```
+
+```ts
+// markdown-code.ts
+import {
+  CodeLanguageFormat,
+  createMarkdownCodeBlock,
+  type CodeHighlightAdapter,
+} from '@ai-markdown/vue/components/code';
+import hljs from 'highlight.js/lib/common';
+
+const highlighter: CodeHighlightAdapter = {
+  languageFormat: CodeLanguageFormat.HighlightJs,
+  supports: (language) => Boolean(hljs.getLanguage(language)),
+  highlight: ({ code, language }) => ({ html: hljs.highlight(code, { language }).value }),
+};
+export const AppCodeBlock = createMarkdownCodeBlock({
+  highlighter,
+  labels: {
+    copy: 'Copier',
+    copied: 'Copié',
+    expand: 'Déplier',
+    collapse: 'Replier',
+    showSource: 'Afficher le code',
+    showPreview: 'Afficher le diagramme',
+  },
+  diagramLabels: { waiting: 'Diagramme en attente…', retry: 'Réessayer' },
+});
+```
+
+```vue
+<script setup lang="ts">
+import { AIMarkdown } from '@ai-markdown/vue';
+import { AppCodeBlock } from './markdown-code';
+import 'highlight.js/styles/github.css';
+import '@ai-markdown/styles/markdown.css';
+import '@ai-markdown/styles/components/code.css';
+
+defineProps<{ content: string; streaming: boolean }>();
+const components = { pre: AppCodeBlock };
+</script>
+
+<template>
+  <AIMarkdown :content="content" :streaming="streaming" :custom-components="components" />
+</template>
+```
+
+**React + Mantine**
+
+The packages of the [quick start](quick-start.md?framework=mantine) are sufficient:
+
+```tsx
+import { MantineProvider } from '@mantine/core';
+import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+import hljs from 'highlight.js/lib/common';
+import 'highlight.js/styles/github.css';
+import '@mantine/core/styles.css';
+import '@mantine/code-highlight/styles.css';
+import '@ai-markdown/react-mantine/styles.css';
+
+const adapter = createHighlightJsAdapter(hljs);
+const codeBlock = {
+  labels: { copy: 'Copier', copied: 'Copié', copyTooltip: 'Copier', copiedTooltip: 'Copié' },
+  mermaidLabels: { showCode: 'Afficher le code', showCodeTooltip: 'Afficher le code', retry: 'Réessayer' },
+};
+
+export function Answer({ content, streaming }: { content: string; streaming: boolean }) {
+  return (
+    <MantineProvider>
+      <CodeHighlightAdapterProvider adapter={adapter}>
+        <MantineAIMarkdown content={content} streaming={streaming} codeBlock={codeBlock} />
+      </CodeHighlightAdapterProvider>
+    </MantineProvider>
+  );
+}
+```
+
+<!-- /framework-tabs -->
 
 <span id="extend-a-code-language"></span>
 <span id="replace-pre-or-restore-it"></span>
@@ -403,7 +786,7 @@ Set `streaming` to `false` when the content ends. A language on the fence takes 
 
 ## Mantine code block on its own
 
-Use the Mantine code block with the base React component and your own typography:
+For Mantine projects only. Use the Mantine code block with the base React component and your own typography:
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
@@ -431,6 +814,10 @@ Import `@ai-markdown/styles/components/code.css` in React and Vue.
 ### Code has no colors
 
 Set a highlighter that supports the language, and load its theme.
+
+### Colors are wrong in light or dark mode
+
+Two highlight.js themes are active at once. See [Light and dark themes](#light-and-dark-themes).
 
 ### Blocks lose their state on every update
 

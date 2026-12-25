@@ -131,7 +131,7 @@ const { document, metadata, state, theme, behaviors } = useAIMarkdown();
 ### `useSmoothStream(options)`
 
 ```tsx
-function PacedAnswer({ text, producing }: { text: string; producing: boolean }) {
+function PacedMessage({ text, producing }: { text: string; producing: boolean }) {
   const { flush, ...smooth } = useSmoothStream({ content: text, streaming: producing });
   return (
     <>
@@ -148,7 +148,7 @@ function PacedAnswer({ text, producing }: { text: string; producing: boolean }) 
 
 | 选项        | 类型                                     | 默认值       | 说明                       |
 | ----------- | ---------------------------------------- | ------------ | -------------------------- |
-| `content`   | `string`                                 | 必填         | 到目前为止的全文           |
+| `content`   | `string`                                 | 必填         | 目前收到的全文             |
 | `streaming` | `boolean`                                | `false`      | 内容是否仍在到达           |
 | `pacing`    | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | 节奏预设                   |
 | `onDrained` | `() => void`                             | 无           | 未显示的文字全部出现后执行 |
@@ -173,7 +173,7 @@ function PacedSection({ id, text, producing }: { id: string; text: string; produ
 | 选项         | 类型      | 默认值  | 说明                               |
 | ------------ | --------- | ------- | ---------------------------------- |
 | `documentId` | `string`  | 无      | 共享的文档。未设置时，分段独立显示 |
-| `waiting`    | `boolean` | `false` | 为空分段保留位置                   |
+| `waiting`    | `boolean` | `false` | 为空分段保留队列位置               |
 
 <span id="stability-helpers"></span>
 

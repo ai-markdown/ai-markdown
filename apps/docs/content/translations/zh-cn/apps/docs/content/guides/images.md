@@ -27,6 +27,10 @@
 
 **React**
 
+```bash
+pnpm add @ai-markdown/styles
+```
+
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
 import { MarkdownImage } from '@ai-markdown/react/components/image';
@@ -42,6 +46,10 @@ export function Photos() {
 ```
 
 **Vue**
+
+```bash
+pnpm add @ai-markdown/styles
+```
 
 ```vue
 <script setup lang="ts">
@@ -60,6 +68,10 @@ const content = '![Lake](/images/lake.jpg)\n\n![Ridge](/images/ridge.jpg)';
 ```
 
 **React + Mantine**
+
+```bash
+pnpm add @ai-markdown/styles
+```
 
 ```tsx
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
@@ -157,16 +169,16 @@ export const AppImage = createMarkdownImage({ preview: { maxScale: 8, wheel: fal
 
 <!-- /framework-tabs -->
 
-| 选项                                    | 默认值    | 说明                              |
-| --------------------------------------- | --------- | --------------------------------- |
-| `scaleStep`                             | `0.5`     | 每一步将尺寸乘以或除以 1 加上该值 |
-| `minScale`、`maxScale`                  | `1`、`50` | 最小和最大倍数                    |
-| `movable`                               | `true`    | 允许拖动和捏合                    |
-| `wheel`                                 | `true`    | 允许滚轮或触控板捏合缩放          |
-| `onOpenChange(open, { current, item })` | -         | 预览开始打开或关闭                |
-| `afterOpenChange(open)`                 | -         | 打开或关闭完成                    |
-| `onChange(current, previous)`           | -         | 切换到其他图片                    |
-| `onTransform({ transform, action })`    | -         | 缩放、旋转、翻转或移动            |
+| 选项                                    | 默认值    | 说明                                                  |
+| --------------------------------------- | --------- | ----------------------------------------------------- |
+| `scaleStep`                             | `0.5`     | 缩放步长。`0.5` 表示每次放大到 1.5 倍，或缩小到 1/1.5 |
+| `minScale`、`maxScale`                  | `1`、`50` | 最小和最大倍数                                        |
+| `movable`                               | `true`    | 允许拖动和捏合                                        |
+| `wheel`                                 | `true`    | 允许滚轮或触控板捏合缩放                              |
+| `onOpenChange(open, { current, item })` | -         | 预览开始打开或关闭                                    |
+| `afterOpenChange(open)`                 | -         | 打开或关闭完成                                        |
+| `onChange(current, previous)`           | -         | 切换到其他图片                                        |
+| `onTransform({ transform, action })`    | -         | 缩放、旋转、翻转或移动                                |
 
 预览打开时移除图片，预览会直接关闭，不调用 `onOpenChange` 和 `afterOpenChange`。
 

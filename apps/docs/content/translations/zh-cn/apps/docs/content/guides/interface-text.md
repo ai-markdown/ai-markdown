@@ -1,6 +1,6 @@
 # 本地化与无障碍
 
-翻译组件添加的按钮、提示和屏幕阅读器名称。默认文字为英文，库中不附带译文。
+把组件自带的按钮、提示和屏幕阅读器名称换成其他语言。默认是英文，库中不附带译文。
 
 <span id="button-and-message-text"></span>
 <span id="text-and-translation"></span>
@@ -8,7 +8,7 @@
 
 ## 按钮与提示文字
 
-只传入需要修改的条目，其余保持默认：
+只传入需要修改的[条目](#all-entries)，其余保持默认：
 
 <!-- framework-tabs -->
 
@@ -63,22 +63,446 @@ const codeBlock = {
 
 <!-- /framework-tabs -->
 
-下列对象包含全部条目及其默认文字：
-
-| 文字                | 选项                      | 全部条目                        |
-| ------------------- | ------------------------- | ------------------------------- |
-| 代码块              | `labels`                  | `defaultCodeBlockLabels`        |
-| React 和 Vue 的图表 | `diagramLabels`           | `defaultDiagramLabels`          |
-| 图片                | `labels`                  | `defaultImageLabels`            |
-| 表格                | `labels`                  | `defaultTableLabels`            |
-| Mantine 的代码块    | `codeBlock.labels`        | `defaultMantineCodeBlockLabels` |
-| Mantine 的图表      | `codeBlock.mermaidLabels` | `defaultMantineMermaidLabels`   |
-
-最后两个从 `@ai-markdown/react-mantine` 导入，其余从 `@ai-markdown/core/components` 导入。
-
 - 图表的错误详情来自 Mermaid，不会翻译。
-- 代码块工具栏显示的语言是围栏上写的名称。
-- 在 Mantine 中，工具提示是单独的条目，例如 `copyTooltip`。图表源码视图中的复制按钮，文字取自主题中 `CodeHighlight` 的默认 props。
+- 代码块工具栏显示的语言是代码围栏上写的名称。
+
+<span id="complete-chinese-configuration"></span>
+
+## 完整的中文配置
+
+这个模块翻译全部条目，包括[无障碍名称](#accessible-names)：
+
+<!-- framework-tabs -->
+
+**React**
+
+```ts
+// markdown-zh.ts
+import { createMarkdownCodeBlock, createMarkdownImage, createMarkdownTable } from '@ai-markdown/react/components';
+
+export const components = {
+  pre: createMarkdownCodeBlock({
+    labels: {
+      actions: '代码块操作',
+      plainText: '文本',
+      copy: '复制代码',
+      copied: '已复制',
+      copyFailed: '复制失败',
+      showSource: '显示源码',
+      showPreview: '显示预览',
+      expand: '展开',
+      collapse: '收起',
+      previewFailed: '预览失败，源码显示在下方。',
+    },
+    diagramLabels: {
+      waiting: '等待图表…',
+      rendering: '正在绘制图表…',
+      loadFailed: '图表引擎加载失败。',
+      retry: '重试',
+      renderFailed: 'Mermaid 无法绘制这张图表。',
+      tooLarge: (length, limit) => `图表源码有 ${length} 个字符，超过 Mermaid 的上限 ${limit}。`,
+    },
+  }),
+  img: createMarkdownImage({
+    labels: {
+      close: '关闭预览',
+      prev: '上一张',
+      next: '下一张',
+      rotateLeft: '向左旋转',
+      rotateRight: '向右旋转',
+      zoomIn: '放大',
+      zoomOut: '缩小',
+      flipX: '水平翻转',
+      flipY: '垂直翻转',
+      generating: '生成中…',
+      loading: '图片加载中…',
+      loadFailed: '图片加载失败。',
+      open: (alt) => (alt ? `预览图片：${alt}` : '预览图片'),
+      preview: '图片预览',
+      actions: '图片预览操作',
+    },
+  }),
+  table: createMarkdownTable({
+    labels: {
+      actions: '表格操作',
+      copy: '复制表格',
+      download: '下载 CSV',
+      copied: '表格已复制',
+      copyFailed: '复制失败',
+      scrollRegion: '可滚动的表格',
+      mergedCells: '含有合并单元格的表格无法导出',
+      notRectangular: '各行列数不同的表格无法导出',
+      unsupportedStructure: '不支持的表格结构',
+      unsupportedContent: '不支持的表格内容',
+      unavailable: '没有可用的表格源码',
+    },
+  }),
+};
+
+export const accessibilityLabels = {
+  footnotes: '脚注',
+  footnote: (n: number) => `脚注 ${n}`,
+  footnoteBackref: (n: number, occurrence: number) =>
+    occurrence === 1 ? `返回脚注 ${n} 的引用处` : `返回脚注 ${n} 的第 ${occurrence} 处引用`,
+  task: '任务',
+};
+```
+
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+import { accessibilityLabels, components } from './markdown-zh';
+import '@ai-markdown/styles/markdown.css';
+import '@ai-markdown/styles/components.css';
+
+export function Answer({ content }: { content: string }) {
+  return <AIMarkdown content={content} customComponents={components} accessibilityLabels={accessibilityLabels} />;
+}
+```
+
+**Vue**
+
+```ts
+// markdown-zh.ts
+import { createMarkdownCodeBlock, createMarkdownImage, createMarkdownTable } from '@ai-markdown/vue/components';
+
+export const components = {
+  pre: createMarkdownCodeBlock({
+    labels: {
+      actions: '代码块操作',
+      plainText: '文本',
+      copy: '复制代码',
+      copied: '已复制',
+      copyFailed: '复制失败',
+      showSource: '显示源码',
+      showPreview: '显示预览',
+      expand: '展开',
+      collapse: '收起',
+      previewFailed: '预览失败，源码显示在下方。',
+    },
+    diagramLabels: {
+      waiting: '等待图表…',
+      rendering: '正在绘制图表…',
+      loadFailed: '图表引擎加载失败。',
+      retry: '重试',
+      renderFailed: 'Mermaid 无法绘制这张图表。',
+      tooLarge: (length, limit) => `图表源码有 ${length} 个字符，超过 Mermaid 的上限 ${limit}。`,
+    },
+  }),
+  img: createMarkdownImage({
+    labels: {
+      close: '关闭预览',
+      prev: '上一张',
+      next: '下一张',
+      rotateLeft: '向左旋转',
+      rotateRight: '向右旋转',
+      zoomIn: '放大',
+      zoomOut: '缩小',
+      flipX: '水平翻转',
+      flipY: '垂直翻转',
+      generating: '生成中…',
+      loading: '图片加载中…',
+      loadFailed: '图片加载失败。',
+      open: (alt) => (alt ? `预览图片：${alt}` : '预览图片'),
+      preview: '图片预览',
+      actions: '图片预览操作',
+    },
+  }),
+  table: createMarkdownTable({
+    labels: {
+      actions: '表格操作',
+      copy: '复制表格',
+      download: '下载 CSV',
+      copied: '表格已复制',
+      copyFailed: '复制失败',
+      scrollRegion: '可滚动的表格',
+      mergedCells: '含有合并单元格的表格无法导出',
+      notRectangular: '各行列数不同的表格无法导出',
+      unsupportedStructure: '不支持的表格结构',
+      unsupportedContent: '不支持的表格内容',
+      unavailable: '没有可用的表格源码',
+    },
+  }),
+};
+
+export const accessibilityLabels = {
+  footnotes: '脚注',
+  footnote: (n: number) => `脚注 ${n}`,
+  footnoteBackref: (n: number, occurrence: number) =>
+    occurrence === 1 ? `返回脚注 ${n} 的引用处` : `返回脚注 ${n} 的第 ${occurrence} 处引用`,
+  task: '任务',
+};
+```
+
+```vue
+<script setup lang="ts">
+import { AIMarkdown } from '@ai-markdown/vue';
+import { accessibilityLabels, components } from './markdown-zh';
+import '@ai-markdown/styles/markdown.css';
+import '@ai-markdown/styles/components.css';
+
+defineProps<{ content: string }>();
+</script>
+
+<template>
+  <AIMarkdown :content="content" :custom-components="components" :accessibility-labels="accessibilityLabels" />
+</template>
+```
+
+**React + Mantine**
+
+```ts
+// markdown-zh.ts
+import { createTheme } from '@mantine/core';
+import { CodeHighlight } from '@mantine/code-highlight';
+import { createMarkdownImage } from '@ai-markdown/react/components/image';
+import { createMarkdownTable } from '@ai-markdown/react/components/table';
+
+export const codeBlock = {
+  labels: {
+    actions: '代码块操作',
+    plainText: '文本',
+    copy: '复制代码',
+    copied: '已复制',
+    copyFailed: '复制失败',
+    showSource: '显示源码',
+    showPreview: '显示预览',
+    expand: '展开',
+    collapse: '收起',
+    previewFailed: '预览失败，源码显示在下方。',
+    copyTooltip: '复制',
+    copiedTooltip: '已复制',
+  },
+  mermaidLabels: {
+    loadFailed: '图表引擎加载失败。',
+    retry: '重试',
+    renderFailed: 'Mermaid 无法绘制这张图表。',
+    tooLarge: (length: number, limit: number) => `图表源码有 ${length} 个字符，超过 Mermaid 的上限 ${limit}。`,
+    errorTitle: '图表渲染出错',
+    render: '显示图表',
+    renderTooltip: '显示图表',
+    openInNewWindow: '在新窗口中打开图表',
+    openInNewWindowTooltip: '在新窗口中打开',
+    showCode: '显示图表源码',
+    showCodeTooltip: '显示源码',
+    copy: '复制图表源码',
+    copied: '图表源码已复制',
+    copyTooltip: '复制',
+    copiedTooltip: '已复制',
+    expand: '展开',
+    collapse: '收起',
+  },
+};
+
+export const components = {
+  img: createMarkdownImage({
+    labels: {
+      close: '关闭预览',
+      prev: '上一张',
+      next: '下一张',
+      rotateLeft: '向左旋转',
+      rotateRight: '向右旋转',
+      zoomIn: '放大',
+      zoomOut: '缩小',
+      flipX: '水平翻转',
+      flipY: '垂直翻转',
+      generating: '生成中…',
+      loading: '图片加载中…',
+      loadFailed: '图片加载失败。',
+      open: (alt) => (alt ? `预览图片：${alt}` : '预览图片'),
+      preview: '图片预览',
+      actions: '图片预览操作',
+    },
+  }),
+  table: createMarkdownTable({
+    labels: {
+      actions: '表格操作',
+      copy: '复制表格',
+      download: '下载 CSV',
+      copied: '表格已复制',
+      copyFailed: '复制失败',
+      scrollRegion: '可滚动的表格',
+      mergedCells: '含有合并单元格的表格无法导出',
+      notRectangular: '各行列数不同的表格无法导出',
+      unsupportedStructure: '不支持的表格结构',
+      unsupportedContent: '不支持的表格内容',
+      unavailable: '没有可用的表格源码',
+    },
+  }),
+};
+
+// The copy button in the source view of a diagram.
+export const theme = createTheme({
+  components: {
+    CodeHighlight: CodeHighlight.extend({ defaultProps: { copyLabel: '复制', copiedLabel: '已复制' } }),
+  },
+});
+
+export const accessibilityLabels = {
+  footnotes: '脚注',
+  footnote: (n: number) => `脚注 ${n}`,
+  footnoteBackref: (n: number, occurrence: number) =>
+    occurrence === 1 ? `返回脚注 ${n} 的引用处` : `返回脚注 ${n} 的第 ${occurrence} 处引用`,
+  task: '任务',
+};
+```
+
+把 `theme` 传给[快速开始](quick-start.md?framework=mantine)中的 `MantineProvider`：
+
+```tsx
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+import { accessibilityLabels, codeBlock, components } from './markdown-zh';
+import '@ai-markdown/styles/components/image.css';
+import '@ai-markdown/styles/components/table.css';
+
+export function Answer({ content }: { content: string }) {
+  return (
+    <MantineAIMarkdown
+      content={content}
+      codeBlock={codeBlock}
+      customComponents={components}
+      accessibilityLabels={accessibilityLabels}
+    />
+  );
+}
+```
+
+<!-- /framework-tabs -->
+
+React 和 Vue 的 `components` 路径需要安装 `mermaid`。不安装时，见[不安装 Mermaid 时的导入方式](optional-components.md#import-without-mermaid)。
+
+<span id="all-entries"></span>
+
+## 全部条目
+
+<span id="code-block"></span>
+
+### 代码块
+
+通过 `createMarkdownCodeBlock` 的 `labels` 传入：
+
+| 条目            | 默认文字                                   | 出现的位置                   |
+| --------------- | ------------------------------------------ | ---------------------------- |
+| `actions`       | Code block actions                         | 工具栏的名称                 |
+| `plainText`     | text                                       | 没有语言的代码块             |
+| `copy`          | Copy code                                  | 复制按钮                     |
+| `copied`        | Copied                                     | 复制成功后                   |
+| `copyFailed`    | Copy failed                                | 复制失败时                   |
+| `showSource`    | Show source                                | 从图表或自定义渲染切换到源码 |
+| `showPreview`   | Show preview                               | 从源码切换回来               |
+| `expand`        | Expand                                     | 展开按钮                     |
+| `collapse`      | Collapse                                   | 收起按钮                     |
+| `previewFailed` | Preview failed. Source is available below. | 自定义渲染出错时             |
+
+<span id="diagram"></span>
+
+### 图表
+
+通过 `createMarkdownCodeBlock` 的 `diagramLabels` 传入：
+
+| 条目                      | 默认文字                                                          | 出现的位置                        |
+| ------------------------- | ----------------------------------------------------------------- | --------------------------------- |
+| `waiting`                 | Waiting for diagram…                                              | 流式输出中，尚未绘制              |
+| `rendering`               | Rendering diagram…                                                | 正在绘制首张图表                  |
+| `loadFailed`              | Diagram engine could not load.                                    | 引擎没有安装或下载失败            |
+| `retry`                   | Retry diagram                                                     | 重试按钮                          |
+| `renderFailed`            | Mermaid could not render this diagram.                            | 绘制失败，且 Mermaid 没有给出原因 |
+| `tooLarge(length, limit)` | Diagram source is … characters, above mermaid's maxTextSize of …. | 源码过长                          |
+
+<span id="image"></span>
+
+### 图片
+
+通过 `createMarkdownImage` 的 `labels` 传入：
+
+| 条目          | 默认文字                   | 出现的位置              |
+| ------------- | -------------------------- | ----------------------- |
+| `close`       | Close preview              | 预览工具栏              |
+| `prev`        | Previous image             | 预览工具栏              |
+| `next`        | Next image                 | 预览工具栏              |
+| `rotateLeft`  | Rotate left                | 预览工具栏              |
+| `rotateRight` | Rotate right               | 预览工具栏              |
+| `zoomIn`      | Zoom in                    | 预览工具栏              |
+| `zoomOut`     | Zoom out                   | 预览工具栏              |
+| `flipX`       | Flip horizontally          | 预览工具栏              |
+| `flipY`       | Flip vertically            | 预览工具栏              |
+| `generating`  | Generating…                | 地址仍在流式输出        |
+| `loading`     | Loading image…             | 加载中                  |
+| `loadFailed`  | Image could not be loaded. | 加载失败                |
+| `open(alt)`   | Preview image: …           | 打开预览的图片的名称    |
+| `preview`     | Image preview              | 预览中没有 `alt` 的图片 |
+| `actions`     | Image preview actions      | 预览工具栏的名称        |
+
+<span id="table"></span>
+
+### 表格
+
+通过 `createMarkdownTable` 的 `labels` 传入：
+
+| 条目                   | 默认文字                                         | 出现的位置       |
+| ---------------------- | ------------------------------------------------ | ---------------- |
+| `actions`              | Table actions                                    | 工具栏的名称     |
+| `copy`                 | Copy table                                       | 复制按钮         |
+| `download`             | Download CSV                                     | 下载按钮         |
+| `copied`               | Table copied                                     | 复制成功后       |
+| `copyFailed`           | Copy failed                                      | 复制失败时       |
+| `scrollRegion`         | Scrollable table                                 | 可滚动表格的名称 |
+| `mergedCells`          | Only tables without merged cells can be exported | 按钮禁用时       |
+| `notRectangular`       | Only rectangular tables can be exported          | 按钮禁用时       |
+| `unsupportedStructure` | Unsupported table structure                      | 按钮禁用时       |
+| `unsupportedContent`   | Unsupported table content                        | 按钮禁用时       |
+| `unavailable`          | Table source is unavailable                      | 按钮禁用时       |
+
+### Mantine
+
+`codeBlock.labels` 接受[代码块](#code-block)的条目，以下几项不同：
+
+| 条目                 | 默认文字                   | 出现的位置         |
+| -------------------- | -------------------------- | ------------------ |
+| `expand`、`collapse` | Expand code、Collapse code | 展开和收起按钮     |
+| `copyTooltip`        | Copy                       | 复制按钮的工具提示 |
+| `copiedTooltip`      | Copied                     | 复制后的工具提示   |
+
+`codeBlock.mermaidLabels` 接受：
+
+| 条目                                              | 默认文字                             | 出现的位置             |
+| ------------------------------------------------- | ------------------------------------ | ---------------------- |
+| `errorTitle`                                      | Mermaid Render Error                 | 出错时源码的标题       |
+| `render`                                          | Render Mermaid diagram               | 返回图表的按钮         |
+| `renderTooltip`                                   | Render Mermaid                       | 工具提示               |
+| `openInNewWindow`                                 | Open Mermaid diagram in a new window | 新窗口按钮             |
+| `openInNewWindowTooltip`                          | Open in new window                   | 工具提示               |
+| `showCode`                                        | Show Mermaid code                    | 源码按钮               |
+| `showCodeTooltip`                                 | Show Mermaid Code                    | 工具提示               |
+| `copy`                                            | Copy Mermaid code                    | 图表的复制按钮         |
+| `copyTooltip`                                     | Copy                                 | 工具提示               |
+| `copied`                                          | Mermaid code copied                  | 复制后的按钮           |
+| `copiedTooltip`                                   | Copied                               | 工具提示               |
+| `expand`、`collapse`                              | Expand code、Collapse code           | 图表的源码视图         |
+| `loadFailed`、`retry`、`renderFailed`、`tooLarge` | 与[图表](#diagram)相同               | 与[图表](#diagram)相同 |
+
+图表源码视图中的复制按钮，文字取自主题中 `CodeHighlight` 默认 props 的 `copyLabel` 和 `copiedLabel`。
+
+<span id="default-objects"></span>
+
+### 默认文字对象
+
+默认文字也可以导入，例如用来检查译文是否完整：
+
+```bash
+pnpm add @ai-markdown/core
+```
+
+```ts
+import {
+  defaultCodeBlockLabels,
+  defaultDiagramLabels,
+  defaultImageLabels,
+  defaultTableLabels,
+} from '@ai-markdown/core/components';
+```
+
+- `@ai-markdown/core` 的版本要与框架包相同。框架包不导出这些对象。
+- Mantine 从 `@ai-markdown/react-mantine` 导出 `defaultMantineCodeBlockLabels` 和 `defaultMantineMermaidLabels`。
 
 <span id="switch-languages-at-runtime"></span>
 

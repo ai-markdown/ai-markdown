@@ -85,7 +85,7 @@ const allowAppLinks: UrlTransform = (url, key, node) =>
 | `sanitizeSchema`、`enginePlugins` | 每次更新都要比较，块不变                  |
 | `metadata`                        | 只更新[读取它的组件](metadata-context.md) |
 
-选项反复变化时，开发版本会给出警告。无法在渲染之外创建的值，可以用 `useStableValue` 保持稳定：
+选项反复变化时，开发环境会给出警告。无法在渲染之外创建的值，可以用 `useStableValue` 保持稳定：
 
 ```tsx
 import { useStableValue } from '@ai-markdown/react';
@@ -140,7 +140,7 @@ export function CompareComponentMaps({ inline }: { inline: boolean }) {
 | 只创建一次     | 0                        | 保留       |
 | 每次渲染都创建 | 100                      | 重新创建   |
 
-两种情况的 HTML 相同。请在严格模式之外运行。
+两种情况的 HTML 相同。请先关闭 React 严格模式，它会重复渲染，影响计数。
 
 <span id="append-only"></span>
 <span id="disabling-block-memo-as-a-perf-fix"></span>
@@ -148,7 +148,7 @@ export function CompareComponentMaps({ inline }: { inline: boolean }) {
 
 ## 仅追加内容
 
-传入到目前为止的全文，并且只在末尾增加。
+传入目前收到的全文，并且只在末尾追加。
 
 - 预处理器改动前面的文字时，整条消息都要重新解析。
 - 未闭合的代码围栏或列表会留在需要重复解析的部分。
@@ -163,7 +163,7 @@ export function CompareComponentMaps({ inline }: { inline: boolean }) {
 
 还在增长的块，每次更新都要重新解析。
 
-- **长表格**：耗时按行数的平方增长。仅解析器本身，500 行用时 69 毫秒，1,000 行 151 毫秒，2,000 行 533 毫秒。请让模型输出较短的表格，或使用[分段渲染](documents-and-references.md)。
+- **长表格**：耗时按行数的平方增长。仅解析器本身，500 行用时 69 毫秒，1,000 行 151 毫秒，2,000 行 533 毫秒。请让模型输出较短的表格，或拆成几张各自带表头的表格。
 - **没有空行的文字**：几千字的单个段落就是一个块。请让模型分段。
 
 <span id="batch-updates"></span>
@@ -180,7 +180,7 @@ export function CompareComponentMaps({ inline }: { inline: boolean }) {
 
 ## 合并更新
 
-按固定时间合并小段文字，并立即显示最后一段：
+按固定间隔合并零碎的片段，最后一个片段立即显示：
 
 ```ts
 let latest = '';
@@ -201,7 +201,7 @@ export function push(content: string, done: boolean, show: (content: string) => 
 }
 ```
 
-- 不要使用每来一段就重新计时的防抖，否则持续输出时什么都不会显示。
+- 不要使用每来一个片段就重新计时的防抖，否则持续输出时什么都不会显示。
 - 需要文字匀速出现时，请改用[平滑输出](smooth-streaming.md)。
 - 代码高亮和图表已经自动合并，间隔分别由 `highlightIntervalMs` 和 `mermaidIntervalMs` 设置。
 
@@ -224,17 +224,54 @@ export interface Frame {
   content: string; // everything received so far, not the latest piece
 }
 
-export async function replay(frames: Frame[], show: (content: string) => void) {
+export async function replay(frames: Frame[], show: (content: string) => void | Promise<void>) {
+  const times: number[] = [];
   const start = performance.now();
   for (const [index, { at, content }] of frames.entries()) {
     await new Promise((resolve) => setTimeout(resolve, Math.max(0, start + at - performance.now())));
     performance.mark(`answer-update-${index}`);
-    show(content);
+    const before = performance.now();
+    await show(content);
+    times.push(performance.now() - before);
   }
+  return times;
+}
+
+export function summarize(times: number[]) {
+  const sorted = times.slice(1).sort((a, b) => a - b); // The first update also mounts the component.
+  const at = (share: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))];
+  return { total: sorted.reduce((sum, time) => sum + time, 0), median: at(0.5), p95: at(0.95) };
 }
 ```
 
-在 `show` 中更新传给 `content` 的状态。`replay` 完成后，把 `streaming` 设为 `false`。
+`show` 要等页面更新后才结束：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import { flushSync } from 'react-dom';
+
+const times = await replay(frames, (content) => flushSync(() => setContent(content)));
+console.log(summarize(times));
+```
+
+**Vue**
+
+```ts
+import { nextTick } from 'vue';
+
+const times = await replay(frames, async (next) => {
+  content.value = next;
+  await nextTick();
+});
+console.log(summarize(times));
+```
+
+<!-- /framework-tabs -->
+
+完成后把 `streaming` 设为 `false`。这里只统计解析和渲染，不包括布局、绘制和平滑输出。
 
 <span id="2-keep-everything-else-fixed"></span>
 
@@ -256,7 +293,7 @@ export async function replay(frames: Frame[], show: (content: string) => void) {
 | ------------ | -------------------------- |
 | 增量解析     | `incrementalParse={false}` |
 | 代码高亮     | 去掉高亮器                 |
-| 图表         | 从内容中去掉图表围栏       |
+| 图表         | 从内容中去掉图表代码围栏   |
 | 自定义组件   | 去掉 `customComponents`    |
 
 不要先从 `blockMemo={false}` 开始，它会同时改变好几项。React 开发构建可以用[阶段计时](incremental-rendering.md#built-in-stage-timing-dev-builds-only)区分解析和渲染。
@@ -275,6 +312,12 @@ export async function replay(frames: Frame[], show: (content: string) => void) {
 - 运行次数和波动
 
 差异小于各次运行之间的波动时，不能得出结论。
+
+<span id="5-compare-with-a-reference"></span>
+
+### 5. 与参考值比较
+
+一条 [2 万字符的测试消息](verification.md#block-reuse)，在性能较好的笔记本处理器上，每次更新的中位数是 1.6–1.7 毫秒，P95 约 6 毫秒。关闭块复用后，分别约为 11 毫秒和 20 毫秒。单次更新低于 16 毫秒，就能在 60 Hz 屏幕的一帧内完成。
 
 <span id="related-pages"></span>
 <span id="what-incremental-parsing-saves"></span>

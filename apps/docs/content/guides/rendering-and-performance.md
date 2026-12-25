@@ -1,11 +1,11 @@
 # Performance
 
-While content grows, `AIMarkdown` keeps finished blocks and parses mainly the new end. Both are on by default in React and Vue.
+While content grows, `AIMarkdown` keeps finished blocks and parses mainly the new end. Block reuse and incremental parsing are on by default in React and Vue.
 
 - **Block reuse** (`blockMemo`) - a finished block is not rendered again.
 - **Incremental parsing** (`incrementalParse`) - only text that can still change is parsed.
 - **Independent of `streaming`** - both also apply to other appended text.
-- **Stable options required** - a new function or component on every render discards the savings.
+- **Stable options required** - a new function or component on every render cancels the benefit.
 
 <span id="find-the-expensive-stage"></span>
 
@@ -133,7 +133,7 @@ export function CompareComponentMaps({ inline }: { inline: boolean }) {
 | Created once            | 0                       | Kept           |
 | Created on every render | 100                     | Replaced       |
 
-The HTML is the same in both cases. Run it outside Strict Mode.
+The HTML is the same in both cases. Turn Strict Mode off first, because it renders twice and changes the counts.
 
 <span id="disabling-block-memo-as-a-perf-fix"></span>
 
@@ -152,7 +152,7 @@ Pass the complete text so far and add only to its end.
 
 A growing block is parsed again on every update.
 
-- **Long tables** - the time grows with the square of the row count. The parser alone took 69 ms for 500 rows, 151 ms for 1,000 and 533 ms for 2,000. Ask the model for shorter tables, or use [split rendering](documents-and-references.md).
+- **Long tables** - the time grows with the square of the row count. The parser alone took 69 ms for 500 rows, 151 ms for 1,000 and 533 ms for 2,000. Ask the model for shorter tables, or for several tables that each have a header.
 - **Text without blank lines** - several thousand words in one paragraph are one block. Ask the model for paragraphs.
 
 <span id="mistaking-streaming-for-an-in-progress-signal-that-pauses-rendering"></span>
@@ -203,17 +203,54 @@ export interface Frame {
   content: string; // everything received so far, not the latest piece
 }
 
-export async function replay(frames: Frame[], show: (content: string) => void) {
+export async function replay(frames: Frame[], show: (content: string) => void | Promise<void>) {
+  const times: number[] = [];
   const start = performance.now();
   for (const [index, { at, content }] of frames.entries()) {
     await new Promise((resolve) => setTimeout(resolve, Math.max(0, start + at - performance.now())));
     performance.mark(`answer-update-${index}`);
-    show(content);
+    const before = performance.now();
+    await show(content);
+    times.push(performance.now() - before);
   }
+  return times;
+}
+
+export function summarize(times: number[]) {
+  const sorted = times.slice(1).sort((a, b) => a - b); // The first update also mounts the component.
+  const at = (share: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))];
+  return { total: sorted.reduce((sum, time) => sum + time, 0), median: at(0.5), p95: at(0.95) };
 }
 ```
 
-In `show`, update the state passed to `content`. Set `streaming` to `false` when `replay` resolves.
+`show` must finish when the page is updated:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import { flushSync } from 'react-dom';
+
+const times = await replay(frames, (content) => flushSync(() => setContent(content)));
+console.log(summarize(times));
+```
+
+**Vue**
+
+```ts
+import { nextTick } from 'vue';
+
+const times = await replay(frames, async (next) => {
+  content.value = next;
+  await nextTick();
+});
+console.log(summarize(times));
+```
+
+<!-- /framework-tabs -->
+
+Set `streaming` to `false` afterwards. The times cover parsing and rendering, not layout, paint or smooth output.
 
 ### 2. Keep everything else fixed
 
@@ -247,6 +284,10 @@ Compare the final text, links, footnotes and code first. Different output means 
 - number of runs and their spread
 
 A difference smaller than the spread between runs is not a result.
+
+### 5. Compare with a reference
+
+A [test message of 20,000 characters](verification.md#block-reuse) took 1.6–1.7 ms per update (median) and about 6 ms (P95) on a fast laptop. With block reuse off, it took about 11 ms and 20 ms. An update that stays below 16 ms fits into one frame at 60 Hz.
 
 <span id="what-incremental-parsing-saves"></span>
 <span id="what-the-adapters-share"></span>

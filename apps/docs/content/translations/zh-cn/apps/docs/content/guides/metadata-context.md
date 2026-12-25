@@ -109,6 +109,31 @@ const components = { blockquote: SourceQuote };
 - 没有传入 `metadata` 时，值为 `undefined`。
 - 组件映射表只定义一次。不要用消息数据构建它，否则每次变化都会重新创建元素。
 
+<span id="vue-slots"></span>
+
+### Vue 插槽
+
+[插槽](custom-components.md#vue-slots)直接收到 `metadata`，不需要组合式函数：
+
+```vue
+<script setup lang="ts">
+import type { FunctionalComponent, VNodeChild } from 'vue';
+import AIMarkdown from '@ai-markdown/vue';
+
+defineProps<{ text: string; messageId: string }>();
+const Children: FunctionalComponent<{ nodes: VNodeChild[] }> = (props) => props.nodes;
+Children.props = ['nodes'];
+</script>
+
+<template>
+  <AIMarkdown :content="text" :metadata="{ messageId }">
+    <template #blockquote="{ properties, children, metadata }">
+      <blockquote v-bind="properties" :data-message="metadata?.messageId"><Children :nodes="children" /></blockquote>
+    </template>
+  </AIMarkdown>
+</template>
+```
+
 <span id="suitable-data"></span>
 <span id="metadata-vs-render-facing-props-vs-prop-drilling"></span>
 <span id="what-belongs-in-metadata"></span>
@@ -199,11 +224,23 @@ const openSource = (id: string) => emit('openSource', id);
 
 ## 更新行为
 
-传入新对象时，读取元数据的组件都会更新。内容不会重新解析，已完成的块保持不变。在 React 中，父组件经常渲染时请缓存该对象：
+传入新对象时，读取元数据的组件都会更新。内容不会重新解析，已完成的块保持不变。父组件经常渲染时，请在数据变化之前保持同一个对象：
+
+<!-- framework-tabs -->
+
+**React**
 
 ```tsx
 const metadata = useMemo(() => ({ messageId, sourceName, onOpenSource }), [messageId, sourceName, onOpenSource]);
 ```
+
+**Vue**
+
+```ts
+const metadata = computed(() => ({ messageId: props.messageId, sourceName: props.sourceName, onOpenSource }));
+```
+
+<!-- /framework-tabs -->
 
 <span id="frequently-changing-values"></span>
 <span id="stable-containers-and-live-subscriptions"></span>
@@ -369,56 +406,126 @@ export const useAnswerMeta = () => useAIMarkdownMetadata<AnswerMeta>();
 
 ## 示例：解析引文
 
-内容中包含 `[1](cite://42)`，由组件查找对应的 URL：
+内容中包含 `[1](cite://42)`。组件在元数据中查找编号 `42`，并链接到对应的 URL：
 
 <!-- framework-tabs -->
 
 **React**
 
 ```tsx
-import { useAIMarkdownMetadata } from '@ai-markdown/react';
+import { useMemo } from 'react';
+import AIMarkdown, {
+  defaultUrlTransform,
+  extendSanitizeSchema,
+  useAIMarkdownMetadata,
+  type AIMarkdownCustomComponents,
+  type UrlTransform,
+} from '@ai-markdown/react';
 
-interface CitationMeta {
-  citations: Map<string, { title: string; url: string }>;
-}
+type Citations = Map<string, { title: string; url: string }>;
 
-function CitedLink({ href, children }: { href?: string; children?: React.ReactNode }) {
-  const meta = useAIMarkdownMetadata<CitationMeta>();
-  if (href?.startsWith('cite://')) {
-    const id = href.slice('cite://'.length);
-    const c = meta?.citations.get(id);
-    if (c)
-      return (
-        <a href={c.url} title={c.title}>
-          {children}
-        </a>
-      );
+const CitedLink: NonNullable<AIMarkdownCustomComponents['a']> = ({ node, href, children, ...props }) => {
+  const citations = useAIMarkdownMetadata<{ citations: Citations }>()?.citations;
+  if (!href?.startsWith('cite://')) {
+    return (
+      <a {...props} href={href}>
+        {children}
+      </a>
+    );
   }
-  return <a href={href}>{children}</a>;
+  const citation = citations?.get(href.slice('cite://'.length));
+  if (!citation) return <span>{children}</span>;
+  return (
+    <a {...props} href={citation.url} title={citation.title}>
+      {children}
+    </a>
+  );
+};
+
+const components = { a: CitedLink } satisfies AIMarkdownCustomComponents;
+const schema = extendSanitizeSchema((draft) => {
+  draft.protocols!.href!.push('cite');
+});
+const urlTransform: UrlTransform = (url, key, node) =>
+  key === 'href' && url.startsWith('cite://') ? url : defaultUrlTransform(url, key, node);
+
+export function CitedAnswer({ text, citations }: { text: string; citations: Citations }) {
+  const metadata = useMemo(() => ({ citations }), [citations]);
+  return (
+    <AIMarkdown
+      content={text}
+      metadata={metadata}
+      customComponents={components}
+      sanitizeSchema={schema}
+      urlTransform={urlTransform}
+    />
+  );
 }
 ```
 
 **Vue**
 
 ```vue
-<!-- CitedLink.vue, registered as { a: CitedLink } -->
+<!-- CitedLink.vue -->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useAIMarkdownMetadata } from '@ai-markdown/vue';
+import type { Citations } from './citations';
 
+defineOptions({ inheritAttrs: false });
 const props = defineProps<{ href?: string }>();
-const meta = useAIMarkdownMetadata<{ citations: Map<string, { title: string; url: string }> }>();
+const meta = useAIMarkdownMetadata<{ citations: Citations }>();
+const isCitation = computed(() => props.href?.startsWith('cite://') ?? false);
 const citation = computed(() =>
-  props.href?.startsWith('cite://') ? meta.value?.citations.get(props.href.slice('cite://'.length)) : undefined
+  isCitation.value ? meta.value?.citations.get(props.href!.slice('cite://'.length)) : undefined
 );
 </script>
 
 <template>
-  <a :href="citation?.url ?? href" :title="citation?.title"><slot /></a>
+  <a v-if="!isCitation" v-bind="$attrs" :href="href"><slot /></a>
+  <a v-else-if="citation" v-bind="$attrs" :href="citation.url" :title="citation.title"><slot /></a>
+  <span v-else><slot /></span>
+</template>
+```
+
+```ts
+// citations.ts
+import { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '@ai-markdown/vue';
+
+export type Citations = Map<string, { title: string; url: string }>;
+
+export const schema = extendSanitizeSchema((draft) => {
+  draft.protocols!.href!.push('cite');
+});
+export const urlTransform: UrlTransform = (url, key, node) =>
+  key === 'href' && url.startsWith('cite://') ? url : defaultUrlTransform(url, key, node);
+```
+
+```vue
+<!-- CitedAnswer.vue -->
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+import CitedLink from './CitedLink.vue';
+import { schema, urlTransform, type Citations } from './citations';
+
+defineProps<{ text: string; citations: Citations }>();
+const components = { a: CitedLink };
+</script>
+
+<template>
+  <AIMarkdown
+    :content="text"
+    :metadata="{ citations }"
+    :custom-components="components"
+    :sanitize-schema="schema"
+    :url-transform="urlTransform"
+  />
 </template>
 ```
 
 <!-- /framework-tabs -->
 
-- 先在[两道 URL 检查](url-sanitization.md#allowing-a-custom-scheme)中允许 `cite:` 协议。
-- 最终的 URL 需要自行验证，此时检查已经执行完毕。
+- `cite:` 不是默认允许的协议，`sanitizeSchema` 和 `urlTransform` 都要放行。参见[自定义协议](url-sanitization.md#allowing-a-custom-scheme)。
+- 找不到的编号显示为普通文字。
+- 要传递全部属性，脚注也使用同一个 `a` 组件。
+- 引文的 URL 来自你的数据，需要自行验证。此时检查已经执行完毕。

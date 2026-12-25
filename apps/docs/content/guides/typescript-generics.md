@@ -25,25 +25,25 @@ interface Message {
 }
 
 // Reuse the field types of the message, then add the callback.
-type AnswerMeta = Pick<Message, 'id' | 'sourceName'> & {
+type MessageMeta = Pick<Message, 'id' | 'sourceName'> & {
   onOpenSource: (id: string) => void;
 };
 
-export const useAnswerMeta = () => useAIMarkdownMetadata<AnswerMeta>();
+export const useMessageMeta = () => useAIMarkdownMetadata<MessageMeta>();
 
-export function Answer({ message, onOpenSource }: { message: Message; onOpenSource: (id: string) => void }) {
-  // Compiles: every field of AnswerMeta is present.
+export function ChatMessage({ message, onOpenSource }: { message: Message; onOpenSource: (id: string) => void }) {
+  // Compiles: every field of MessageMeta is present.
   return (
-    <AIMarkdown<AnswerMeta>
+    <AIMarkdown<MessageMeta>
       content={message.text}
       metadata={{ id: message.id, sourceName: message.sourceName, onOpenSource }}
     />
   );
 }
 
-export function BrokenAnswer({ message }: { message: Message }) {
+export function BrokenMessage({ message }: { message: Message }) {
   return (
-    <AIMarkdown<AnswerMeta>
+    <AIMarkdown<MessageMeta>
       content={message.text}
       // @ts-expect-error onOpenSource is missing.
       metadata={{ id: message.id, sourceName: message.sourceName }}
@@ -52,7 +52,7 @@ export function BrokenAnswer({ message }: { message: Message }) {
 }
 ```
 
-- Write `<AIMarkdown<AnswerMeta>` with the type argument. Without it, the type is inferred from the object, and a missing field is not reported.
+- Write `<AIMarkdown<MessageMeta>` with the type argument. Without it, the type is inferred from the object, and a missing field is not reported.
 - Use a plain `type` or `interface`. `AIMarkdownMetadata` is a `Record<string, any>`, so a type that extends it accepts misspelled fields.
 
 <span id="read-it-through-one-hook"></span>
@@ -65,7 +65,7 @@ Read the data through the hook exported above:
 
 ```tsx
 function SourceLabel() {
-  const meta = useAnswerMeta(); // AnswerMeta | undefined
+  const meta = useMessageMeta(); // MessageMeta | undefined
   if (!meta) return null;
   return <cite>{meta.sourceName}</cite>; // sourceName is a string here
 }
@@ -76,6 +76,20 @@ function SourceLabel() {
 - Handle `undefined`. The renderer may have received no metadata.
 
 See [Metadata](metadata-context.md) for scope and updates.
+
+## Type of one element component
+
+Index the component map with the tag name. The props of the element and `node` are then typed:
+
+```tsx
+import type { AIMarkdownCustomComponents } from '@ai-markdown/react';
+
+export const ExternalLink: NonNullable<AIMarkdownCustomComponents['a']> = ({ node, ...props }) => (
+  <a {...props} target="_blank" rel="noreferrer" />
+);
+```
+
+`NonNullable` removes the `undefined` that the map allows for every entry. See [Custom components](custom-components.md).
 
 <span id="preserve-inference-in-wrappers"></span>
 
@@ -105,7 +119,7 @@ function MessageMarkdownImpl<T extends AIMarkdownMetadata = AIMarkdownMetadata>(
 export const MessageMarkdown = memo(MessageMarkdownImpl) as typeof MessageMarkdownImpl;
 ```
 
-`<MessageMarkdown<AnswerMeta> … />` now checks `metadata` like the original.
+`<MessageMarkdown<MessageMeta> … />` now checks `metadata` like the original.
 
 <span id="scattering-as-assertions-at-read-sites"></span>
 
@@ -135,7 +149,7 @@ export function usePanelGroup(): ResolvedPanelGroup {
 ```
 
 - List the fields of the result as above. `{ ...defaults, ...group }` lets an explicit `undefined` replace a default.
-- See [React integrations](extending-via-subpackage.md) for a complete wrapper.
+- See [React integrations](extending-via-subpackage.md) for a complete wrapper component.
 
 <span id="other-typed-streaming-surfaces"></span>
 
@@ -184,7 +198,9 @@ The same holds inside maps. This keeps the default `pre` when `enabled` is `fals
 - Narrow by value: `props.documentId !== undefined`. `'documentId' in props` proves nothing.
 - `Required<Pick<AIMarkdownProps, 'variant'>>` still includes `undefined`. Use `{ [K in 'variant']-?: Exclude<AIMarkdownProps[K], undefined> }`.
 
-## Check fragments without widening away useful types
+<span id="check-fragments-without-widening-away-useful-types"></span>
+
+## Check configuration with `satisfies`
 
 Use `satisfies` for component maps, and annotate URL callbacks with `UrlTransform`:
 
@@ -207,7 +223,15 @@ export const pipeline = definePipeline({ customComponents: components, urlTransf
 // Use it as <AIMarkdown content={text} {...pipeline} />.
 ```
 
-`defineTheme`, `defineBehaviors` and `definePipeline` check the fields and freeze the object. They do not merge defaults or validate JSON.
+Each define function accepts one group of props. A prop from another group is a type error:
+
+| Function          | Props                                                                                                                |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `defineTheme`     | `fontSize`, `variant`, `colorScheme`, `Typography`, `ExtraStyles`                                                    |
+| `defineBehaviors` | `math`, `blockMemo`, `incrementalParse`, `preserveOrphanReferences`                                                  |
+| `definePipeline`  | `contentPreprocessors`, `accessibilityLabels`, `urlTransform`, `sanitizeSchema`, `customComponents`, `enginePlugins` |
+
+The functions check the names and freeze the object. They do not merge defaults or validate JSON.
 
 ## API stability of `UrlTransform` and `SanitizeSchema`
 

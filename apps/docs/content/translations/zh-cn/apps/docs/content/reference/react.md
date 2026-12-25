@@ -48,7 +48,7 @@ export function Answer({ content, isStreaming }: { content: string; isStreaming:
 }
 ```
 
-- `content` 传入到目前为止的全文，而不是最新的一段。
+- `content` 传入目前收到的全文，而不是最新的片段。
 - 完成、出错和停止时，把 `streaming` 设为 `false`。
 - JavaScript 入口不会加载样式。KaTeX 样式表仅在显示公式时需要。
 
@@ -82,6 +82,7 @@ export function Answer({ content, isStreaming }: { content: string; isStreaming:
 
 包内其他路径属于内部实现。各代码入口还导出 `CodeLanguageFormat`、`resolveCodeHighlightLanguage` 和 `createPierreHighlightAdapter`。
 
+<span id="components"></span>
 <span id="props-api-reference"></span>
 <span id="aimarkdownpropstmetadata"></span>
 <span id="props-api-参考"></span>
@@ -101,7 +102,7 @@ export function Answer({ content, isStreaming }: { content: string; isStreaming:
 | `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | 显示节奏，输出过程中可以更改         |
 | `onSmoothDrained`    | `() => void`                             | —            | 内容输出结束且剩余文字全部显示后调用 |
 | `smoothCoordination` | `boolean`                                | `true`       | 与同一文档的其他平滑分段依次显示     |
-| `smoothWaiting`      | `boolean`                                | `false`      | 为空分段保留次序，直到开始输入       |
+| `smoothWaiting`      | `boolean`                                | `false`      | 为空分段保留队列位置，直到开始输入   |
 
 ```tsx
 import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/react';
@@ -114,7 +115,7 @@ import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/
 />;
 ```
 
-没有剩余文字需要显示时，不会调用 `onSmoothDrained`。参见[平滑输出](../guides/smooth-streaming.md)。
+`onSmoothDrained` 执行时，最后几个字还没有写入页面，需要滚动或测量时，请放到 `requestAnimationFrame` 中。没有剩余文字需要显示时不会调用。参见[平滑输出](../guides/smooth-streaming.md)。
 
 ### `<AIMarkdownStreamingCursor>`
 
@@ -122,7 +123,6 @@ import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/
 
 <span id="cross-chunk-coordination"></span>
 <span id="aimarkdowndocuments-props"></span>
-<span id="components"></span>
 <span id="跨-chunk-文档协调"></span>
 
 ### `<AIMarkdownDocuments>`
@@ -160,14 +160,14 @@ import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/react';
 - 通过 Portal 显示在其他位置。
 - 自定义 `Typography` 组件没有把 `ref` 绑定到元素。
 
-被 `<Activity>` 隐藏的分段会退出文档，让出脚注编号和显示次序，重新显示后恢复。
+被 `<Activity>` 隐藏的分段会退出文档，释放脚注编号和队列位置，重新显示后恢复。
 
 <span id="built-in-default-typography"></span>
 <span id="内置默认排版组件"></span>
 
 ### `DefaultTypography`
 
-默认的根元素。属性随 `variant`、`colorScheme` 和 `fontSize` 变化：
+默认的排版组件。根元素的属性随 `variant`、`colorScheme` 和 `fontSize` 变化：
 
 ```html
 <div
@@ -222,9 +222,9 @@ export function useSources(documentId: string): Registry | null {
 <span id="additive-providers"></span>
 <span id="group-key-registry"></span>
 <span id="providers"></span>
-<span id="附加-provider"></span>
+<span id="provider"></span>
 
-## Provider
+## 附加 Provider
 
 `AIMarkdownBehaviorsProvider` 和 `AIMarkdownStateProvider` 把封装组件的选项传给内部组件，放在 `<AIMarkdown>` 外层。参见[附加 Provider](../guides/api/react-hooks.md#additive-providers)。
 
@@ -384,14 +384,4 @@ const PLUGINS = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
 
 ## 相关包
 
-| 包                                                                                             | 说明                                   |
-| ---------------------------------------------------------------------------------------------- | -------------------------------------- |
-| [`@ai-markdown/react`](react.md)                                                               | React 渲染组件                         |
-| [`@ai-markdown/vue`](vue.md)                                                                   | Vue 渲染组件                           |
-| [`@ai-markdown/react-mantine`](react-mantine.md)                                               | React 渲染组件的 Mantine 集成          |
-| [`@ai-markdown/styles`](../../../../packages/styles/README.md)                                 | 默认排版和可选组件的样式表             |
-| [`@ai-markdown/core`](../../../../packages/core/README.md)                                     | 适配器使用的框架无关逻辑               |
-| [`@ai-markdown/engine`](../../../../packages/engine/README.md)                                 | Markdown 解析与语法树                  |
-| [`@ai-markdown/rehype-katex`](../../../../packages/rehype-katex/README.md)                     | unified 流水线中的公式渲染             |
-| [`@ai-markdown/remark-mark-highlight`](../../../../packages/remark-mark-highlight/README.md)   | unified 流水线中的 `==mark==` 语法     |
-| [`@ai-markdown/code-language-detector`](../../../../packages/code-language-detector/README.md) | 代码语言检测，以及高亮器使用的语言名称 |
+其他包参见[包概览](../guides/getting-started.md)。

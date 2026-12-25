@@ -1,6 +1,6 @@
 # Quick start
 
-Install a package, render a message and update it as text arrives. The framework selected in a tab applies to all pages.
+Install a package, render a message and update it as text arrives. Examples have a tab for each framework. Select one once, and the other pages use it too.
 
 <span id="set-up-without-diagrams"></span>
 
@@ -36,7 +36,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 
 - Requires React 19 and Mantine 9. In an existing Mantine app, add only the missing packages.
 - Keep `@ai-markdown/react-mantine` and `@ai-markdown/react` on the same version.
-- `mermaid` is needed at build time even without diagrams. To leave it out, use the [setup without Mermaid](diagrams.md?framework=mantine#leave-mermaid-out).
+- `mermaid` is needed at build time even without diagrams. To leave it out, see [Leave Mermaid out](diagrams.md?framework=mantine#leave-mermaid-out).
 
 <!-- /framework-tabs -->
 
@@ -64,7 +64,7 @@ export function Answer() {
 }
 ```
 
-In a React Server Components app such as Next.js, start the file with `'use client'`. See [React SSR](react-ssr.md#use-a-client-boundary-in-rsc-applications).
+This component also works in a server component, for example in Next.js, because its props are plain strings. Start the file with `'use client'` when it uses state, callbacks or custom components. See [React server rendering](react-ssr.md#use-a-client-boundary-in-rsc-applications).
 
 **Vue**
 
@@ -115,12 +115,12 @@ If the app already has a `MantineProvider`, add only `CodeHighlightAdapterProvid
 
 Keep the stylesheets in this order:
 
-| Stylesheet                              | Contents                                                              |
-| --------------------------------------- | --------------------------------------------------------------------- |
-| `highlight.js/styles/github.css`        | Code colors for light pages. Add a dark theme for dark mode           |
-| `@mantine/core/styles.css`              | Mantine base styles                                                   |
-| `@mantine/code-highlight/styles.css`    | Code block layout and controls                                        |
-| `@ai-markdown/react-mantine/styles.css` | Markdown spacing, diagrams and cursor. Replaces `@ai-markdown/styles` |
+| Stylesheet                              | Contents                                                                                                     |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `highlight.js/styles/github.css`        | Code colors for light pages. See [light and dark themes](code-blocks.md#light-and-dark-themes) for dark mode |
+| `@mantine/core/styles.css`              | Mantine base styles                                                                                          |
+| `@mantine/code-highlight/styles.css`    | Code block layout and controls                                                                               |
+| `@ai-markdown/react-mantine/styles.css` | Markdown spacing, diagrams and cursor. Replaces `@ai-markdown/styles`                                        |
 
 <!-- /framework-tabs -->
 
@@ -130,13 +130,13 @@ The page shows a bold **world** and a typeset formula. The KaTeX stylesheet is n
 
 ## Streaming updates
 
-Keep the complete text in state and append each new piece:
+Keep all text received so far in state and append each new piece:
 
 <!-- framework-tabs -->
 
 **React**
 
-Replace `Answer.tsx`:
+Replace `Answer.tsx`. In a React Server Components app, add `'use client'` at the top:
 
 ```tsx
 import { useState } from 'react';
@@ -222,7 +222,7 @@ export function Answer() {
 
 ## Next steps
 
-- [Streaming chat](chat.md): connect an endpoint, with stop, retry and errors.
+- [Streaming chat](chat.md): connect your endpoint or the Vercel AI SDK, with stop, retry and error handling.
 - [Smooth output](smooth-streaming.md) and [streaming cursor](streaming-cursor.md)
 - [Code blocks](code-blocks.md), [diagrams](diagrams.md), [tables](tables.md) and [images](images.md): highlighting, copy buttons, CSV download and previews.
 - [Styling](custom-typography.md) and [custom components](custom-components.md)

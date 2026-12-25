@@ -105,6 +105,8 @@ export const guides = [
   ]),
 ];
 
+const archives = 'Archives';
+
 // For readers who build on the lower-level packages or maintain this repository.
 export const maintenance = [
   group(
@@ -116,6 +118,7 @@ export const maintenance = [
       guide('incremental-rendering', 'Incremental rendering', '增量渲染'),
       guide('building-an-adapter', 'Framework adapters', '开发框架适配器'),
       guide('extending-via-subpackage', 'React integrations', '开发 React 集成'),
+      guide('language-detection-rules', 'Language detection rules', '语言检测规则'),
     ],
     false
   ),
@@ -133,7 +136,7 @@ export const maintenance = [
     ],
     false
   ),
-  group('Archives', '归档', [
+  group(archives, '归档', [
     guide('migrating-to-v2', 'Upgrading from 1.x', '从 1.x 升级'),
     guide('releasing-3.0', '3.0 release review', '3.0 验收记录'),
     guide('benchmark', '1.x measurements', '1.x 性能记录'),
@@ -217,3 +220,14 @@ export function readingNavigation(slug, locale, base = '/') {
   };
   return { prev: link(path[0]), next: link(path[1]) };
 }
+
+// Release notes and repository pages mention every feature. Guides come first in the search results.
+export function searchWeight(id) {
+  const slug = id.replace(/^zh-cn\//, '');
+  return maintenanceSlugs.has(slug) || slug === 'docs/guides/release-highlights' ? '0.1' : undefined;
+}
+
+/** Archives describe old versions, so the site search leaves them out. */
+export const archiveSlugs = new Set(
+  pagesIn(maintenance.filter((item) => item.label === archives)).map((item) => item.slug)
+);

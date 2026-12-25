@@ -32,7 +32,7 @@ function useDocumentRegistry(
 
 <!-- /framework-tabs -->
 
-在 `AIMarkdownDocuments` 内部调用，并传入分段的 `documentId`。在包装组件外部或 ID 为空时返回 `null`。在 `AIMarkdown` 内部的组件中，请传入 `useAIMarkdownDocument()` 返回的两个值。
+在 `AIMarkdownDocuments` 内部调用，并传入分段的 `documentId`。在文档容器外部或 ID 为空时返回 `null`。在 `AIMarkdown` 内部的组件中，请传入 `useAIMarkdownDocument()` 返回的两个值。
 
 <span id="subscribe-to-updates"></span>
 <span id="reactively-reading-the-registry"></span>

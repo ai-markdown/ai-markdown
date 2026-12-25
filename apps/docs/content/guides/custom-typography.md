@@ -1,6 +1,6 @@
 # Styling
 
-Load the default stylesheet, then change its CSS variables. Replace the wrapper component only for different markup.
+Load the default stylesheet, then change its CSS variables. Replace the typography component only to change the HTML structure.
 
 - **CSS variables** - fonts, sizes, spacing and colors come from one set of [design tokens](design-tokens.md).
 - **Variants** - several styles can exist on one page.
@@ -59,9 +59,9 @@ Change fonts and colors in the Mantine theme. The CSS variables on this page do 
 <!-- /framework-tabs -->
 
 - `fontSize` sets the body size. Headings and spacing scale with it. A number means pixels. Use `px` or `rem` in a string, not `em`.
-- `colorScheme` is `light` by default. React and Vue do not follow the system.
+- `colorScheme` is `light` by default. React and Vue do not follow the system. See [Dark mode](#dark-mode).
 
-If styles are missing, see [Styles](../../../../packages/styles/README.md#missing-styles).
+If styles are missing, see [`@ai-markdown/styles`](../../../../packages/styles/README.md#missing-styles).
 
 ## Sizes, spacing and colors
 
@@ -82,6 +82,19 @@ Set variables on `data-aimd-variant` for sizes, spacing and fonts, and on `data-
 ```
 
 They also apply to code blocks, tables and images in the content. Values on `:root` or a parent element have no effect, because each component declares its own.
+
+## Body font
+
+The content uses the font of the element around it. Set `font-family` on your container:
+
+```css
+.answer {
+  font-family: Inter, system-ui, sans-serif;
+}
+```
+
+- Headings and code have their own variables, `--aimd-font-family-headings` and `--aimd-font-family-monospace`.
+- With Mantine, set `fontFamily` in the theme.
 
 <span id="multiple-variants-via-attributes"></span>
 <span id="multiple-variants-via-class-names"></span>
@@ -138,8 +151,53 @@ defineProps<{ answer: string }>();
 }
 ```
 
-- Any name works. A new name starts from the default values, not from your changes to `default`.
-- For rules on the wrapper, such as `max-width`, add the class `aimd-typography-root`. Code blocks and tables carry the same attribute.
+- Any name works. A new variant starts from the library's values, not from your changes to `default`.
+- For rules on the root element, such as `max-width`, add the class `aimd-typography-root`. Code blocks and tables carry the same attribute.
+
+## Dark mode
+
+`colorScheme="dark"` changes the colors of the content, but adds no background to the page. Set a dark background on your container:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+<div className="answer" data-theme={dark ? 'dark' : 'light'}>
+  <AIMarkdown content={text} colorScheme={dark ? 'dark' : 'light'} />
+</div>
+```
+
+**Vue**
+
+```vue
+<div class="answer" :data-theme="dark ? 'dark' : 'light'">
+  <AIMarkdown :content="text" :color-scheme="dark ? 'dark' : 'light'" />
+</div>
+```
+
+**React + Mantine**
+
+Text and background follow the color scheme of `MantineProvider`. No extra CSS is needed.
+
+<!-- /framework-tabs -->
+
+```css
+.answer[data-theme='dark'] {
+  background: #0d1117;
+}
+```
+
+To give one variant its own dark colors, combine both attributes:
+
+```css
+[data-aimd-variant='report'][data-aimd-color-scheme='dark'] {
+  --aimd-color-text: #e8e3d9;
+  --aimd-color-anchor: #ffb86c;
+}
+```
+
+Keep the name `dark`. Code highlighting and diagrams use dark colors only for this name.
 
 <span id="wrapping-inside-a-chat-bubble"></span>
 
@@ -163,7 +221,7 @@ Inherited rules such as `white-space: pre-wrap` are reset, and long URLs wrap. T
 
 ## Custom typography component
 
-`Typography` replaces the element around the content. This one is an `<article>` with an accessible name and the default look:
+`Typography` replaces the typography component, which renders the root element around the content. This one is an `<article>` with an accessible name and the default look:
 
 <!-- framework-tabs -->
 
@@ -173,7 +231,7 @@ Inherited rules such as `white-space: pre-wrap` are reset, and long URLs wrap. T
 import AIMarkdown, { type AIMarkdownTypographyComponent } from '@ai-markdown/react';
 import '@ai-markdown/styles/markdown.css';
 
-const ArticleShell: AIMarkdownTypographyComponent = ({ children, ref, fontSize, variant, colorScheme, style }) => (
+const ArticleTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, variant, colorScheme, style }) => (
   <article
     ref={ref}
     className="aimd-typography-root"
@@ -187,14 +245,14 @@ const ArticleShell: AIMarkdownTypographyComponent = ({ children, ref, fontSize, 
 );
 
 export function Answer({ text }: { text: string }) {
-  return <AIMarkdown content={text} Typography={ArticleShell} />;
+  return <AIMarkdown content={text} Typography={ArticleTypography} />;
 }
 ```
 
 **Vue**
 
 ```vue
-<!-- ArticleShell.vue -->
+<!-- ArticleTypography.vue -->
 <script setup lang="ts">
 defineProps<{ fontSize: string; variant: string; colorScheme: string }>();
 </script>
@@ -217,10 +275,10 @@ defineProps<{ fontSize: string; variant: string; colorScheme: string }>();
 <script setup lang="ts">
 import AIMarkdown, { defineTheme } from '@ai-markdown/vue';
 import '@ai-markdown/styles/markdown.css';
-import ArticleShell from './ArticleShell.vue';
+import ArticleTypography from './ArticleTypography.vue';
 
 defineProps<{ text: string }>();
-const theme = defineTheme({ Typography: ArticleShell });
+const theme = defineTheme({ Typography: ArticleTypography });
 </script>
 
 <template>
@@ -234,14 +292,14 @@ const theme = defineTheme({ Typography: ArticleShell });
 import type { AIMarkdownTypographyComponent } from '@ai-markdown/react';
 import MantineAIMarkdown, { MantineAIMarkdownTypography } from '@ai-markdown/react-mantine';
 
-const ArticleShell: AIMarkdownTypographyComponent = (props) => (
+const ArticleTypography: AIMarkdownTypographyComponent = (props) => (
   <article aria-label="Assistant message">
     <MantineAIMarkdownTypography {...props} />
   </article>
 );
 
 export function Answer({ text }: { text: string }) {
-  return <MantineAIMarkdown content={text} Typography={ArticleShell} />;
+  return <MantineAIMarkdown content={text} Typography={ArticleTypography} />;
 }
 ```
 
@@ -264,7 +322,7 @@ export function Answer({ text }: { text: string }) {
 - Define the component once, outside render. Otherwise the content is created again on every update.
 - `fontSize`, `variant` and `colorScheme` are not HTML attributes. Do not spread them onto the element.
 
-The component can use hooks, read a theme or provide a context. For message data, use [`metadata`](metadata-context.md).
+The component can read a theme, or provide a value to the content through a context (React) or `provide` (Vue). For message data, use [`metadata`](metadata-context.md).
 
 ### Use with split rendering
 
@@ -283,7 +341,7 @@ Keep the content and the [cursor](streaming-cursor.md) in one normal element. A 
 
 ## Extra styles component
 
-`ExtraStyles` adds an element between the wrapper and the content, for example for a CSS scope:
+`ExtraStyles` adds an element between the root element and the content, for example for a CSS scope:
 
 <!-- framework-tabs -->
 

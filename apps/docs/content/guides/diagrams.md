@@ -38,6 +38,8 @@ export function DiagramAnswer() {
 }
 ````
 
+The same component renders ordinary code. To add colors, use `createMarkdownCodeBlock` from `@ai-markdown/react/components/code`. See the [complete example](code-blocks.md#complete-example).
+
 **Vue**
 
 ```bash
@@ -60,6 +62,8 @@ const content = '```mermaid\ngraph TD\n  A[Question] --> B[Answer]\n```';
 </template>
 ````
 
+The same component renders ordinary code. To add colors, use `createMarkdownCodeBlock` from `@ai-markdown/vue/components/code`. See the [complete example](code-blocks.md#complete-example).
+
 **React + Mantine**
 
 Diagrams are part of the [quick start](quick-start.md?framework=mantine). Keep its providers and stylesheets around this component.
@@ -76,8 +80,6 @@ export function DiagramAnswer() {
 
 <!-- /framework-tabs -->
 
-The same component renders ordinary code. To add colors, create it with `createMarkdownCodeBlock` from the same path and pass a [highlighter](code-blocks.md#highlighting-and-copying).
-
 <span id="mermaid-theme-and-look"></span>
 
 ## Theme and look
@@ -87,12 +89,16 @@ The same component renders ordinary code. To add colors, create it with `createM
 **React**
 
 ```tsx
+import { createMarkdownCodeBlock } from '@ai-markdown/react/components/code';
+
 const components = { pre: createMarkdownCodeBlock({ mermaidTheme: 'neo', mermaidLook: 'classic' }) };
 ```
 
 **Vue**
 
 ```ts
+import { createMarkdownCodeBlock } from '@ai-markdown/vue/components/code';
+
 export const AppCodeBlock = createMarkdownCodeBlock({ mermaidTheme: 'neo', mermaidLook: 'classic' });
 ```
 
@@ -106,7 +112,7 @@ const codeBlock = { mermaidTheme: 'neo', mermaidLook: 'classic' } as const;
 
 <!-- /framework-tabs -->
 
-`mermaidTheme` accepts a theme family that follows the color scheme:
+`mermaidTheme` accepts the name of one of these theme families. The colors follow the color scheme:
 
 | Family        | Light         | Dark               |
 | ------------- | ------------- | ------------------ |
@@ -368,7 +374,8 @@ The source is invalid. Fix it, or send the message back to the model.
 
 ### "Diagram engine could not load."
 
-The download failed after three retries, 1.5 seconds apart. Check the request in the Network panel, then press Retry.
+- Check that `mermaid` is installed. Without it, Vite still builds, and this message appears in the browser.
+- If it is installed, the download failed after three retries, 1.5 seconds apart. Check the request in the Network panel, then press Retry.
 
 ### The source exceeds `maxTextSize`
 
@@ -376,4 +383,4 @@ Mermaid accepts 50,000 characters by default. Raise the limit with `mermaid.init
 
 ### The build cannot find `mermaid`
 
-Install it, or [leave Mermaid out](#leave-mermaid-out).
+Bundlers such as esbuild stop when the package is missing. Install it, or [leave Mermaid out](#leave-mermaid-out).

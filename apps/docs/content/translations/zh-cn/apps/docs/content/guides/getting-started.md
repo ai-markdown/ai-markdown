@@ -88,6 +88,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 - 所有 `@mantine/*` 包使用同一版本。
 - Mantine 使用其他高亮器时，可以不安装 `highlight.js`。
 - 使用[独立入口](#default-and-independent-entries)时，可以不安装 `mermaid`。
+- 使用[表格](tables.md)和[图片](images.md)组件时，另需安装 `@ai-markdown/styles`。
 
 <!-- /framework-tabs -->
 
@@ -111,16 +112,16 @@ pnpm add @ai-markdown/code-language-detector
 
 ### 对等依赖
 
-| 对等依赖                                   | 声明者                                          | 版本范围                                         | 何时需要                              |
-| ------------------------------------------ | ----------------------------------------------- | ------------------------------------------------ | ------------------------------------- |
-| `react`、`react-dom`                       | React、Mantine                                  | `^19.0.0`                                        | 始终需要                              |
-| `vue`                                      | Vue                                             | `^3.5.13`                                        | 始终需要                              |
-| `katex`                                    | React、Vue、Mantine、core、engine、rehype-katex | `^0.16.0 \|\| ^0.17.0 \|\| ^0.18.2 \|\| ^0.19.0` | 始终需要                              |
-| `@ai-markdown/react`                       | Mantine                                         | 相同版本                                         | 始终需要                              |
-| `@mantine/core`、`@mantine/code-highlight` | Mantine                                         | `^9.0.0`                                         | 始终需要                              |
-| `@ai-markdown/styles`                      | React、Vue                                      | 相同版本                                         | 导入其样式表时                        |
-| `mermaid`                                  | React、Vue、Mantine                             | `^12.4.1`                                        | 使用会加载 Mermaid 的入口时           |
-| `highlight.js`                             | Mantine                                         | `^11.11.2`                                       | 使用 Mantine 的 highlight.js 适配器时 |
+| 对等依赖                                   | 声明者                                          | 版本范围                                         | 何时需要                                                       |
+| ------------------------------------------ | ----------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------- |
+| `react`、`react-dom`                       | React、Mantine                                  | `^19.0.0`                                        | 始终需要                                                       |
+| `vue`                                      | Vue                                             | `^3.5.13`                                        | 始终需要                                                       |
+| `katex`                                    | React、Vue、Mantine、core、engine、rehype-katex | `^0.16.0 \|\| ^0.17.0 \|\| ^0.18.2 \|\| ^0.19.0` | 始终需要                                                       |
+| `@ai-markdown/react`                       | Mantine                                         | 相同版本                                         | 始终需要                                                       |
+| `@mantine/core`、`@mantine/code-highlight` | Mantine                                         | `^9.0.0`                                         | 始终需要                                                       |
+| `@ai-markdown/styles`                      | React、Vue                                      | 相同版本                                         | 使用默认排版或可选组件时。Mantine 仅在使用表格和图片组件时需要 |
+| `mermaid`                                  | React、Vue、Mantine                             | `^12.4.1`                                        | 使用会加载 Mermaid 的入口时                                    |
+| `highlight.js`                             | Mantine                                         | `^11.11.2`                                       | 使用 Mantine 的 highlight.js 适配器时                          |
 
 <span id="optional-component-entries"></span>
 <span id="default-and-independent-entries"></span>
@@ -143,7 +144,7 @@ pnpm add @ai-markdown/code-language-detector
 | `@ai-markdown/react-mantine/components/code/independent` | 使用自选图表引擎的 Mantine 代码块   | 仅在自行传入时 |
 
 - Vue 在 `@ai-markdown/vue` 下提供相同的路径。
-- “是”表示打包时必须能找到 `mermaid`，即使内容中没有图表。
+- “是”表示需要安装 `mermaid`。没有安装时，Vite 仍能完成构建，但显示图表时会提示“Diagram engine could not load.”；其他打包工具可能构建失败。
 - 这些入口不会加载样式，请从 [`@ai-markdown/styles`](../../../../packages/styles/README.md#css-entries) 导入。
 
 <span id="versions"></span>
@@ -153,21 +154,24 @@ pnpm add @ai-markdown/code-language-detector
 
 ## 版本
 
-本指南针对 `3.13.2` 版本系列。对比已安装的版本与 npm 上的版本：
+本指南针对 `3.13.2` 版本系列。文档也包含已合并但尚未发布到 npm 的改动，这些改动列在[未发布](release-highlights.md#unreleased)中。
+
+对比已安装的版本与 npm 上的版本：
 
 ```bash
 pnpm list "@ai-markdown/*"
 pnpm view @ai-markdown/vue dist-tags.latest peerDependencies
 ```
 
+<span id="notes-for-vue"></span>
 <span id="published-release-and-main"></span>
+<span id="已发布版本与-main-分支"></span>
 <span id="已发布版本与主干"></span>
 
-### 已发布版本与 main 分支
+### Vue 注意事项
 
-- **未发布的功能**：文档对应 `main` 分支。[未发布](release-highlights.md#unreleased)下列出的内容尚未发布到 npm。
 - **Vue 版本**：`3.13.2` 及更早版本也接受 Vue `^3.5.0`，但在 Vue 3.5.13 之前，卸载 `AIMarkdownSmoothStream` 可能抛出错误。请使用 3.5.13 或更高版本。
-- **Vue 包 `3.10.0`**：插件导入路径和主题 props 不同，参见 [Vue 迁移](framework-transition.md#vue-adapter-migration)。
+- **包版本 `3.10.0`**：插件导入路径和主题 props 不同，参见[迁移](framework-transition.md#vue-adapter-migration)。
 
 <span id="upgrading"></span>
 <span id="upgrade-packages-together"></span>

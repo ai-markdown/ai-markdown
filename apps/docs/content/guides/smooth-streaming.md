@@ -53,12 +53,130 @@ export function PacedMessage({ markdown, producing }: { markdown: string; produc
 }
 ```
 
-With Mantine, use the hook and pass its result to `MantineAIMarkdown`.
+With Mantine, call `useSmoothStream` and pass its result to `MantineAIMarkdown`.
 
 <!-- /framework-tabs -->
 
 - Pass the complete text received so far, and keep `streaming` on until the source completes, fails or is stopped.
 - Use `AIMarkdown` for saved messages and for text that your SDK already releases word by word.
+
+## Complete example
+
+This component adds [syntax repair](incomplete-markdown.md), a cursor, and buttons for Stop and Show now. It uses the `useSmoothStream` hook, because the repair and the buttons depend on whether text is still appearing.
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import AIMarkdown, { AIMarkdownStreamingCursor, createRemendPreprocessor, useSmoothStream } from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
+
+const REPAIR = [createRemendPreprocessor()];
+
+interface StreamingMessageProps {
+  markdown: string;
+  producing: boolean;
+  onStop: (visible: string) => void;
+}
+
+export function StreamingMessage({ markdown, producing, onStop }: StreamingMessageProps) {
+  const { flush, ...smooth } = useSmoothStream({ content: markdown, streaming: producing });
+  return (
+    <article aria-busy={smooth.streaming}>
+      <AIMarkdown
+        {...smooth}
+        contentPreprocessors={smooth.streaming ? REPAIR : undefined}
+        streamingCursor={AIMarkdownStreamingCursor}
+      />
+      {producing && (
+        <button type="button" onClick={() => onStop(smooth.content)}>
+          Stop
+        </button>
+      )}
+      {smooth.streaming && (
+        <button type="button" onClick={flush}>
+          Show now
+        </button>
+      )}
+    </article>
+  );
+}
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import AIMarkdown, { AIMarkdownStreamingCursor, createRemendPreprocessor, useSmoothStream } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
+
+const REPAIR = [createRemendPreprocessor()];
+
+const props = defineProps<{ markdown: string; producing: boolean }>();
+const emit = defineEmits<{ stop: [visible: string] }>();
+const { content, streaming, flush } = useSmoothStream(() => ({
+  content: props.markdown,
+  streaming: props.producing,
+}));
+</script>
+
+<template>
+  <article :aria-busy="streaming">
+    <AIMarkdown
+      :content="content"
+      :streaming="streaming"
+      :content-preprocessors="streaming ? REPAIR : undefined"
+      :streaming-cursor="AIMarkdownStreamingCursor"
+    />
+    <button v-if="producing" type="button" @click="emit('stop', content)">Stop</button>
+    <button v-if="streaming" type="button" @click="flush">Show now</button>
+  </article>
+</template>
+```
+
+**React + Mantine**
+
+```tsx
+import { AIMarkdownStreamingCursor, createRemendPreprocessor, useSmoothStream } from '@ai-markdown/react';
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+import '@ai-markdown/react-mantine/styles.css';
+
+const REPAIR = [createRemendPreprocessor()];
+
+interface StreamingMessageProps {
+  markdown: string;
+  producing: boolean;
+  onStop: (visible: string) => void;
+}
+
+export function StreamingMessage({ markdown, producing, onStop }: StreamingMessageProps) {
+  const { flush, ...smooth } = useSmoothStream({ content: markdown, streaming: producing });
+  return (
+    <article aria-busy={smooth.streaming}>
+      <MantineAIMarkdown
+        {...smooth}
+        contentPreprocessors={smooth.streaming ? REPAIR : undefined}
+        streamingCursor={AIMarkdownStreamingCursor}
+      />
+      {producing && (
+        <button type="button" onClick={() => onStop(smooth.content)}>
+          Stop
+        </button>
+      )}
+      {smooth.streaming && (
+        <button type="button" onClick={flush}>
+          Show now
+        </button>
+      )}
+    </article>
+  );
+}
+```
+
+<!-- /framework-tabs -->
+
+`streaming` returned by the hook stays `true` until the last text is visible, so repair and the cursor stay on until then.
 
 <span id="how-pacing-works"></span>
 <span id="set-the-pace"></span>
@@ -83,90 +201,57 @@ Choose a preset with `smoothPacing`. It can change during a stream.
 
 <!-- /framework-tabs -->
 
-| Preset               | Room between bursts       | Largest planned lag | Use it for                  |
-| -------------------- | ------------------------- | ------------------- | --------------------------- |
-| `balanced` (default) | About 1 arrival interval  | 2.5 s               | Most messages               |
-| `smooth`             | About 1.7 intervals       | 3.5 s               | Bursts that are far apart   |
-| `responsive`         | About 0.45 of an interval | 0.8 s               | Staying close to the source |
+| Preset               | Buffer (in arrival intervals) | Longest delay behind the source | Use it for                   |
+| -------------------- | ----------------------------- | ------------------------------- | ---------------------------- |
+| `balanced` (default) | About 1                       | 2.5 s                           | Most messages                |
+| `smooth`             | About 1.7                     | 3.5 s                           | Pieces that arrive far apart |
+| `responsive`         | About 0.45                    | 0.8 s                           | Staying close to the source  |
 
 - The controller measures the gaps between recent arrivals and adapts after two slower ones.
-- If the source sends less often than the largest lag, the text pauses. Send smaller pieces more often.
+- If the gap between pieces is longer than this delay, the text pauses. Send smaller pieces more often.
 - A background tab or a busy main thread can delay a frame. The next frame catches up.
 
 ## Stop, show now or replace
 
-Use `useSmoothStream` for these controls. `flush` shows the text received so far at once.
+To stop, abort your request and set `producing` to `false`. Then choose what happens to received text that is not visible yet:
+
+| Result                | What to do                                                |
+| --------------------- | --------------------------------------------------------- |
+| It finishes appearing | Nothing more                                              |
+| It appears at once    | Call `flush()`                                            |
+| It is dropped         | Replace your text with the `content` returned by the hook |
+
+The [complete example](#complete-example) passes the visible text to `onStop` or `@stop`. This handler drops the rest. To keep it, remove the line that uses `visible`:
 
 <!-- framework-tabs -->
 
 **React**
 
 ```tsx
-import AIMarkdown, { AIMarkdownStreamingCursor, useSmoothStream } from '@ai-markdown/react';
-
-interface PacedAnswerProps {
-  markdown: string;
-  producing: boolean;
-  onStop: () => void;
+function stop(visible: string) {
+  request.abort();
+  setProducing(false);
+  setMarkdown(visible);
 }
 
-export function PacedAnswer({ markdown, producing, onStop }: PacedAnswerProps) {
-  const { flush, ...smooth } = useSmoothStream({ content: markdown, streaming: producing });
-  return (
-    <article aria-busy={smooth.streaming}>
-      <AIMarkdown {...smooth} streamingCursor={AIMarkdownStreamingCursor} />
-      {producing && (
-        <button type="button" onClick={onStop}>
-          Stop
-        </button>
-      )}
-      {smooth.streaming && (
-        <button type="button" onClick={flush}>
-          Show now
-        </button>
-      )}
-    </article>
-  );
-}
+<StreamingMessage markdown={markdown} producing={producing} onStop={stop} />;
 ```
 
 **Vue**
 
-```vue
-<script setup lang="ts">
-import AIMarkdown, { AIMarkdownStreamingCursor, useSmoothStream } from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
-
-const props = defineProps<{ markdown: string; producing: boolean }>();
-const emit = defineEmits<{ stop: [] }>();
-const { content, streaming, flush } = useSmoothStream(() => ({
-  content: props.markdown,
-  streaming: props.producing,
-}));
-</script>
-
-<template>
-  <article :aria-busy="streaming">
-    <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="AIMarkdownStreamingCursor" />
-    <button v-if="producing" type="button" @click="emit('stop')">Stop</button>
-    <button v-if="streaming" type="button" @click="flush">Show now</button>
-  </article>
-</template>
+```ts
+function stop(visible: string) {
+  request.abort();
+  producing.value = false;
+  markdown.value = visible;
+}
 ```
 
-**React + Mantine**
-
-Use the React example with `MantineAIMarkdown` in place of `AIMarkdown`.
+```vue
+<StreamingMessage :markdown="markdown" :producing="producing" @stop="stop" />
+```
 
 <!-- /framework-tabs -->
-
-To stop, abort your request and set `producing` to `false`. Then choose what happens to text that is not visible yet:
-
-| Result                | What to do                                              |
-| --------------------- | ------------------------------------------------------- |
-| It finishes appearing | Nothing more                                            |
-| It appears at once    | Call `flush()`                                          |
-| It is dropped         | Store the `content` returned by the hook as the message |
 
 - `flush()` does not stop the request.
 - While the source is open, `flush()` leaves out the last character, because it may be half an emoji.
@@ -175,20 +260,44 @@ To stop, abort your request and set `producing` to `false`. Then choose what hap
 
 ## Completion callback
 
-`onSmoothDrained` runs once when the last hidden text has appeared:
+`onSmoothDrained` runs once when no received text is hidden any more. It runs just before the last characters are added to the page. To scroll, measure or read the message, wait for that update with `requestAnimationFrame` in React or `nextTick` in Vue:
 
 <!-- framework-tabs -->
 
 **React**
 
 ```tsx
-<AIMarkdownSmoothStream content={markdown} streaming={producing} onSmoothDrained={focusInput} />
+import { useRef } from 'react';
+import { AIMarkdownSmoothStream } from '@ai-markdown/react';
+
+export function ScrollingMessage({ markdown, producing }: { markdown: string; producing: boolean }) {
+  const end = useRef<HTMLDivElement>(null);
+  const scrollToEnd = () => requestAnimationFrame(() => end.current?.scrollIntoView({ block: 'end' }));
+  return (
+    <>
+      <AIMarkdownSmoothStream content={markdown} streaming={producing} onSmoothDrained={scrollToEnd} />
+      <div ref={end} />
+    </>
+  );
+}
 ```
 
 **Vue**
 
 ```vue
-<AIMarkdownSmoothStream :content="markdown" :streaming="producing" @smooth-drained="focusInput" />
+<script setup lang="ts">
+import { nextTick, useTemplateRef } from 'vue';
+import { AIMarkdownSmoothStream } from '@ai-markdown/vue';
+
+defineProps<{ markdown: string; producing: boolean }>();
+const end = useTemplateRef<HTMLElement>('end');
+const scrollToEnd = () => nextTick(() => end.value?.scrollIntoView({ block: 'end' }));
+</script>
+
+<template>
+  <AIMarkdownSmoothStream :content="markdown" :streaming="producing" @smooth-drained="scrollToEnd" />
+  <div ref="end" />
+</template>
 ```
 
 <!-- /framework-tabs -->
@@ -196,7 +305,7 @@ To stop, abort your request and set `producing` to `false`. Then choose what hap
 - The hooks and composables call it `onDrained`.
 - It does not run when nothing was hidden: an empty message, text present at mount, or replaced text.
 - It does run after Stop or an error if received text was still hidden. It does not mean that the request succeeded.
-- For state that must settle in every case, use the `streaming` value returned by the hook.
+- To know reliably whether all text is visible, use the `streaming` value returned by the hook, not the callback.
 
 <span id="the-streaming-prop-shifts-one-step"></span>
 <span id="when-the-source-has-finished-but-text-is-still-appearing"></span>
@@ -210,7 +319,7 @@ To stop, abort your request and set `producing` to `false`. Then choose what hap
 
 - The [streaming cursor](streaming-cursor.md) and `useAIMarkdownState().streaming` follow the renderer value.
 - The remaining text appears within a finishing window of at least 320 ms (`smooth`), 240 ms (`balanced`) or 150 ms (`responsive`), and at most three times that.
-- A hidden React `<Activity>` pauses the window until it is shown again.
+- Hiding the component with React `<Activity>` or Vue `<KeepAlive>` pauses the text until it is shown again.
 
 <span id="choose-the-lifecycle-deliberately"></span>
 <span id="what-animates-and-what-appears-at-once"></span>
@@ -271,9 +380,9 @@ In [split rendering](documents-and-references.md), smooth sections with the same
 
 <!-- /framework-tabs -->
 
-A section starts when all earlier sections have ended and are fully visible.
+A section starts when all earlier sections have ended and are fully visible. Earlier means mounted earlier. The page order used for footnotes has no effect.
 
-- Mount later sections with empty `content`. A section that mounts with text shows it at once.
+- Mount later sections with empty `content`. A section that mounts with text shows it at once. See [events to sections](documents-and-references.md#from-events-to-sections) for the data handling.
 - Set `streaming` to `false` for every section, including empty and failed ones. Otherwise later sections stay hidden.
 - Each `documentId` has its own queue. Tool cards and plain `AIMarkdown` sections are not part of it.
 - A removed section releases the ones after it.
@@ -330,7 +439,7 @@ Set `smoothCoordination` to `false` to take one section out of the queue:
 
 <!-- /framework-tabs -->
 
-To turn the queue off for all sections, set `smoothTurnTaking={false}` on `AIMarkdownDocuments`.
+To turn the queue off for all sections, set `smoothTurnTaking` to `false` on `AIMarkdownDocuments`. In a Vue template, write `:smooth-turn-taking="false"`.
 
 <span id="documentid-written-twice-on-the-manual-path"></span>
 
@@ -363,7 +472,7 @@ Pass the same ID to `AIMarkdown`.
 
 ## API reference
 
-The tables use the React names. For Vue types, see the [Vue reference](../reference/vue.md#composable-reference).
+Vue templates use the kebab-case names, such as `smooth-pacing`, and the `@smooth-drained` event. For all Vue types, see the [Vue reference](../reference/vue.md#composable-reference).
 
 <span id="aimarkdownsmoothstream-extra-props"></span>
 
@@ -391,6 +500,10 @@ It accepts all `AIMarkdown` props and:
 
 `now` and `schedule` are read once, when the hook first runs.
 
+<!-- framework-tabs -->
+
+**React**
+
 ```ts
 interface UseSmoothStreamResult {
   content: string;
@@ -398,6 +511,22 @@ interface UseSmoothStreamResult {
   flush: () => void;
 }
 ```
+
+**Vue**
+
+Pass the options as a getter. The composable returns refs:
+
+```ts
+import type { ComputedRef } from 'vue';
+
+interface UseSmoothStreamResult {
+  content: ComputedRef<string>;
+  streaming: ComputedRef<boolean>;
+  flush: () => void;
+}
+```
+
+<!-- /framework-tabs -->
 
 ### `useDocumentSmoothStream(options)`
 
@@ -462,9 +591,10 @@ The controller also accepts `bufferFactor`, `correctionTauMs`, `minCharsPerSecon
 
 ## FAQ
 
+<span id="the-last-character-or-the-cursor-never-settles"></span>
 <span id="forgetting-to-flip-streaming-to-false"></span>
 
-### The last character or the cursor never settles
+### The last character is missing or the cursor stays
 
 `streaming` is still `true`. Set it to `false` on completion, errors and stop.
 
@@ -472,7 +602,7 @@ The controller also accepts `bufferFactor`, `correctionTauMs`, `minCharsPerSecon
 
 ### An inserted section stays hidden
 
-Turns follow the order in which sections mount. A section inserted later joins the end of the queue. Set `smoothCoordination` to `false` for it. [`documentIndex`](documents-and-references.md#reorder-and-remove-sections) does not change turns.
+A section inserted later joins the end of the queue, wherever it is on the page. Set its `smoothCoordination` to `false`. [`documentIndex`](documents-and-references.md#reorder-and-remove-sections) does not change turns.
 
 <span id="recycling-the-actively-streaming-chunk-in-a-virtualized-list"></span>
 
@@ -484,7 +614,7 @@ The section being revealed was unmounted, which released the next one. Keep the 
 
 ### Uneven pace
 
-The input is already paced. Pass the text as your transport received it.
+Other code, such as your SDK, already smooths the text. Pass the text as it arrives from the network.
 
 <span id="reduced-motion-users"></span>
 

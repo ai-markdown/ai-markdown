@@ -4,14 +4,153 @@
 
 - **Real elements** - the server returns rendered VNodes, not `v-html`.
 - **Matching IDs** - generated IDs come from `useId()` and agree on both sides.
-- **No replay** - existing content appears at once, also with [smooth output](smooth-streaming.md). Only later additions animate.
+- **No replay** - existing content appears at once and is not animated again, also with [smooth output](smooth-streaming.md).
 - **Automatic cleanup** - watchers, controllers and cursor observers are released on unmount.
 
+## Usage
+
+This example uses a Vite project with `@vitejs/plugin-vue`. Both entries create the same application with the same content:
+
+```vue
+<!-- src/App.vue -->
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+
+defineProps<{ content: string }>();
+</script>
+
+<template>
+  <AIMarkdown :content="content" document-id="message-1" />
+</template>
+```
+
+```ts
+// src/entry-server.ts
+import { createSSRApp } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import App from './App.vue';
+
+export const render = (content: string) => renderToString(createSSRApp(App, { content }));
+```
+
+```ts
+// src/entry-client.ts
+import { createSSRApp } from 'vue';
+import '@ai-markdown/styles/markdown.css';
+import 'katex/dist/katex.min.css';
+import App from './App.vue';
+
+const content: string = JSON.parse(document.getElementById('content')!.textContent!);
+
+createSSRApp(App, { content }).mount('#root');
+```
+
+The page contains the HTML and the content for hydration:
+
+```html
+<!doctype html>
+<html lang="en">
+  <body>
+    <div id="root"><!--app--></div>
+    <script id="content" type="application/json">
+      <!--content-->
+    </script>
+    <script type="module" src="/src/entry-client.ts"></script>
+  </body>
+</html>
+```
+
+The server fills in both. Run it with `node server.js` and open `http://localhost:3000`:
+
+```js
+// server.js
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { createServer as createVite } from 'vite';
+
+const vite = await createVite({ server: { middlewareMode: true }, appType: 'custom' });
+
+createServer((request, response) => {
+  vite.middlewares(request, response, async () => {
+    const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
+    const { render } = await vite.ssrLoadModule('/src/entry-server.ts');
+    const html = await render(content);
+    const template = await vite.transformIndexHtml(request.url, await readFile('index.html', 'utf8'));
+    response.setHeader('content-type', 'text/html; charset=utf-8');
+    response.end(
+      template
+        .replace('<!--app-->', () => html)
+        .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
+    );
+  });
+}).listen(3000);
+```
+
+- **Styles** - import them in the client entry, so that the bundler handles them. Node cannot load CSS: an import in a file that runs without a bundler fails with `ERR_UNKNOWN_FILE_EXTENSION`.
+- **Content in the page** - replace `<`, so that a message containing `</script>` cannot end the element.
+- **Production** - this server is for development. See [Vite SSR](https://vite.dev/guide/ssr#building-for-production) for the build.
+
+## Nuxt
+
+Register the stylesheets in the configuration:
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  css: ['katex/dist/katex.min.css', '@ai-markdown/styles/markdown.css'],
+});
+```
+
+Load the saved message with `useFetch`. The data is part of the page, so the browser hydrates with the same content:
+
+```vue
+<!-- app/pages/messages/[id].vue -->
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+
+const id = String(useRoute().params.id);
+const { data: message } = await useFetch(`/api/messages/${id}`);
+</script>
+
+<template>
+  <AIMarkdown v-if="message" :content="message.text" :document-id="message.id" />
+</template>
+```
+
+```ts
+// server/api/messages/[id].get.ts
+export default defineEventHandler((event) => {
+  const id = getRouterParam(event, 'id') ?? '';
+  return { id, text: '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$', complete: true }; // Load it from your database.
+});
+```
+
+To stream a new message, use the [Vue chat component](chat.md?framework=vue#chat-message-component) and save the [server route](chat.md#server-route) as `server/utils/chat-route.ts`. This endpoint calls it:
+
+```ts
+// server/api/chat.post.ts
+import { POST } from '../utils/chat-route';
+
+export default defineEventHandler((event) => {
+  const controller = new AbortController();
+  event.node.res.once('close', () => controller.abort());
+  return POST(new Request(toWebRequest(event), { signal: controller.signal }));
+});
+```
+
+- **Cancellation** - the `close` event stops the generation when the reader leaves. Without it, Nuxt lets the stream run to the end.
+- **Continue a saved message** - use the component from [State and lifecycle](#state-and-lifecycle) in the page.
+- **Tested versions** - Nuxt 4.7.1 with Vue 3.5.48, in development and in the production build.
+
+<span id="server-output"></span>
 <span id="what-the-server-renders"></span>
 
-## Server output
+## Initial render and request isolation
 
-Use the same `content`, `documentId`, `fontSize`, `variant` and `colorScheme` on the server and in the first client render. Create the application and its state for each request, as in `createSSRApp` inside the request handler. A `ref` at module level is shared by all visitors.
+Use the same `content`, `documentId`, `fontSize`, `variant` and `colorScheme` on the server and in the first client render.
+
+- Create the application and its state for each request, as `render` does above.
+- A `ref` at module level on the server is shared by all visitors.
 
 <span id="own-state-at-the-right-lifetime"></span>
 
@@ -20,20 +159,24 @@ Use the same `content`, `documentId`, `fontSize`, `variant` and `colorScheme` on
 Render the saved text in `setup` and start the request in `onMounted`:
 
 ```vue
+<!-- SavedMessage.vue -->
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import AIMarkdown from '@ai-markdown/vue';
-import { resumeAnswer } from './resume-answer';
+import { resumeMessage } from './resume-message';
 
 const props = defineProps<{ id: string; initialContent: string; complete: boolean }>();
 const content = ref(props.initialContent);
 const streaming = ref(!props.complete);
+const failed = ref(false);
 const controller = new AbortController();
 
 onMounted(async () => {
   if (props.complete) return;
   try {
-    await resumeAnswer(props.id, controller.signal, (fullText) => (content.value = fullText));
+    await resumeMessage(props.id, controller.signal, (fullText) => (content.value = fullText));
+  } catch {
+    failed.value = !controller.signal.aborted;
   } finally {
     streaming.value = false;
   }
@@ -43,10 +186,11 @@ onBeforeUnmount(() => controller.abort());
 
 <template>
   <AIMarkdown :content="content" :document-id="id" :streaming="streaming" />
+  <p v-if="failed" role="alert">The message could not be completed.</p>
 </template>
 ```
 
-`resumeAnswer` is a function of your application. It calls the third argument with the full text so far. Set a `:key` on the component if the answer can change.
+`resumeMessage` is a function of your application. It calls the third argument with all text received so far. Set a `:key` on the component if the message can change.
 
 | Work                                      | Place                                       |
 | ----------------------------------------- | ------------------------------------------- |
@@ -55,12 +199,13 @@ onBeforeUnmount(() => controller.abort());
 | Requests and browser storage              | `onMounted`                                 |
 | Cancelling requests                       | `onBeforeUnmount`                           |
 
-The component never cancels your request. In wrappers around [core](api/core-engine-contracts.md), keep trees and registries in `shallowRef`.
+The component never cancels your request. In wrapper components around [core](api/core-engine-contracts.md), keep trees and registries in `shallowRef`.
 
+<span id="hydration"></span>
 <span id="first-two-frames"></span>
 <span id="compare-the-first-two-frames"></span>
 
-## Hydration
+## Shared references
 
 With [split rendering](documents-and-references.md), references to another section resolve after mounting:
 
@@ -77,11 +222,11 @@ import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/vue';
 </template>
 ```
 
-|              | Server HTML and first client render         | After mounting                            |
-| ------------ | ------------------------------------------- | ----------------------------------------- |
-| Section 1    | `A claim[^source] and [site][url].` as text | Footnote mark 1 and a link on “site”      |
-| Section 2    | Its own footnote list, without a backlink   | The shared footnote list, with a backlink |
-| Footnote IDs | Temporary, separate for each section        | Shared by the document                    |
+|              | Server HTML and first client render         | After mounting                              |
+| ------------ | ------------------------------------------- | ------------------------------------------- |
+| Section 1    | `A claim[^source] and [site][url].` as text | Footnote mark 1 and a link on “site”        |
+| Section 2    | Its own footnote list, without return links | The shared footnote list, with return links |
+| Footnote IDs | Temporary, separate for each section        | Shared by the document                      |
 
 - Vue reports no hydration mismatch.
 - Do not save the temporary footnote IDs as permalinks.
@@ -136,12 +281,15 @@ An async section joins the document when it resolves, and the footnote numbers a
 
 ## Unmount and switch documents
 
-Unmounting a section releases its definitions, footnote numbers and turn. Changing `documentId` does the same for the old document and registers with the new one. Neither cancels a request.
+Unmounting a section releases its definitions, footnote numbers and place in the queue. Changing `documentId` does the same for the old document and registers with the new one. Neither cancels a request.
 
-## Supported integration evidence
+<span id="supported-integration-evidence"></span>
+
+## Test coverage
 
 - Tests cover hydration, shared references, switching documents, smooth output and the cursor in Chromium, Firefox and WebKit.
 - The published packages are tested with ESM, CJS, type declarations, CSS and server rendering.
-- The tests use Vue's own server renderer. Nuxt and other frameworks are not covered: check the server HTML, hydration and one update in your application.
+- The automated tests use Vue's own server renderer. [Nuxt](#nuxt) was checked by hand: server HTML, styles, hydration, streaming and leaving the page.
+- With other frameworks, check the server HTML, hydration and one update in your application.
 
 See the [Vue reference](../reference/vue.md#verification-and-scope).

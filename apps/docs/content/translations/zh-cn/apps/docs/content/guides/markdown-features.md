@@ -4,10 +4,10 @@ React、Vue 和 Mantine 组件使用同一个解析器，支持的语法完全�
 
 - **GitHub Flavored Markdown**：表格、任务列表、删除线、自动链接和脚注。
 - **公式**：KaTeX 数学公式和化学方程式。
-- **可选插件**：标记、定义列表、移除注释、标点美化和中英文间距。
+- **可选插件**：文本高亮、定义列表、移除注释、标点美化和中英文间距。
 - **HTML**：经过[清洗](url-sanitization.md)后渲染。
 
-本页的语法默认全部开启。`enginePlugins` 只影响其中的五个插件。
+本页的语法默认全部开启。`enginePlugins` 只控制五个[可选插件](#optional-plugins)。
 
 <span id="built-in-syntax-and-normalization"></span>
 <span id="内置语法与规范化"></span>
@@ -218,6 +218,26 @@ $\ce{2H2 + O2 -> 2H2O}$ releases $\pu{285.8 kJ//mol}$.
 
 关闭后，美元符号原样显示，`math` 围栏成为普通代码块。
 
+<span id="formula-normalization"></span>
+<span id="公式规范化细节"></span>
+
+### 公式规范化
+
+解析之前，公式会改写为统一的形式，例如 `$x$` 改写为 `$$x$$`：
+
+- **分隔符**：`$x$` 和 `\(x\)` 是行内公式。单独成行的 `$$` 和 `\[ … \]` 是块级公式。
+- **保护区域**：代码、HTML 标签，以及 `<code>`、`<pre>`、`<kbd>`、`<samp>`、`<math>` 和 `<svg>` 中的内容。这类标签没有闭合时，后面的内容全部受保护。在文字中提到它们时，请写成行内代码。
+- **货币符号**：同一行内没有配对的单个 `$` 保留为文字，例如 `US$ per unit`。
+- **表格**：公式中的 `|` 不会拆分单元格。
+- **未闭合的块级公式**：结尾的 `$$` 到达之前，不进入正式输出。段落中间的 `$$` 以该段落为界。
+- **位置不当的结束符**：公式最后一行末尾的 `$$`，或缩进过多的 `$$` 会得到修正。引用块、深层缩进的列表、与列表标记同行开始的公式，以及后面还有文字的 `$$` 不在修正范围内。
+- **标点**：结尾 `$$` 或 `\]` 之后的句点留在公式之外。
+- **首行内容**：开头 `$$` 之后的 TeX 属于公式，例如 `$$\frac{a}{b}`。普通单词则是元数据。
+
+为保证流式输出稳定，块级公式的起止分隔符请各占一行。在引用块和列表中，两行都要保留前缀。
+
+规范化先于你的函数执行。参见[执行顺序](content-preprocessors.md#execution-order)。
+
 <span id="optional-plugins"></span>
 <span id="selectable-engine-plugins"></span>
 <span id="可选引擎插件"></span>
@@ -301,12 +321,14 @@ Token
 
 <dl><dt>Token</dt><dd>A unit of text.</dd></dl>
 
+<span id="highlighted-text-code-and-formulas"></span>
 <span id="marks-code-and-formulas-side-by-side"></span>
+<span id="标记代码高亮与公式的区别"></span>
 <span id="对照标记代码和公式"></span>
 
-## 标记、代码高亮与公式的区别
+## 文本高亮、代码高亮与公式的区别
 
-“高亮”可以指两件事，各有各的开关：
+“高亮”指两种功能，分别控制：
 
 | 源码            | 由什么控制                            |
 | --------------- | ------------------------------------- |
@@ -314,11 +336,13 @@ Token
 | 代码块中的颜色  | [高亮器](code-blocks.md#highlighters) |
 | `$x^2$`         | `math` prop                           |
 
+<span id="related-pages"></span>
 <span id="safety-and-references"></span>
 <span id="output-policy-and-references"></span>
 <span id="输出策略与引用"></span>
+<span id="安全与引用"></span>
 
-## 安全与引用
+## 相关文档
 
 - [链接与 HTML 安全](url-sanitization.md)：允许的 HTML 和 URL。
 - [分段渲染](documents-and-references.md)：在组件之间共享脚注和链接定义。

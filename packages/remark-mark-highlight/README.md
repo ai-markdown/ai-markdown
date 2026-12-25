@@ -116,9 +116,7 @@ A `mark` node has children, like `strong`. Keep its `data.hName`, which tells re
 
 ## Development
 
-- `pnpm --filter @ai-markdown/remark-mark-highlight test` compares 50 cases with the original package, without GFM. Test your own combination if you rely on a nesting rule with other plugins.
-- `node packages/remark-mark-highlight/scripts/audit-serialization.mjs` checks the writer on generated input. Build the package first.
-- Add a parsing example and a round-trip example to every syntax change.
+See [Development commands](https://ai-markdown.github.io/docs/guides/development-commands/).
 
 ## Versioning
 

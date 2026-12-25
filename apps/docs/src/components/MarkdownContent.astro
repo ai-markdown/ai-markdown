@@ -1,0 +1,7 @@
+---
+import DefaultMarkdownContent from '@astrojs/starlight/components/MarkdownContent.astro';
+import { searchWeight } from '../../scripts/navigation.mjs';
+---
+<div data-pagefind-weight={searchWeight(Astro.locals.starlightRoute.id)}>
+  <DefaultMarkdownContent><slot /></DefaultMarkdownContent>
+</div>

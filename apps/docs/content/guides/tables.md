@@ -18,6 +18,10 @@ Register the component under `table`:
 
 **React**
 
+```bash
+pnpm add @ai-markdown/styles
+```
+
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
 import { MarkdownTable } from '@ai-markdown/react/components/table';
@@ -33,6 +37,10 @@ export function Routes() {
 ```
 
 **Vue**
+
+```bash
+pnpm add @ai-markdown/styles
+```
 
 ```vue
 <script setup lang="ts">
@@ -52,6 +60,10 @@ const content = '| Route | Minutes |\n| --- | --- |\n| A | 15 |\n| B | 24 |';
 
 **React + Mantine**
 
+```bash
+pnpm add @ai-markdown/styles
+```
+
 ```tsx
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
 import { MarkdownTable } from '@ai-markdown/react/components/table';
@@ -67,7 +79,7 @@ export function Routes() {
 
 <!-- /framework-tabs -->
 
-Install `@ai-markdown/styles` at the same version as the framework package. The downloaded file contains:
+Keep `@ai-markdown/styles` at the same version as the framework package. The downloaded file contains:
 
 ```text
 Route,Minutes
@@ -115,7 +127,7 @@ export const AppTable = createMarkdownTable({ labels: { copy: 'Copier', download
 
 **React + Mantine**
 
-Use the React example.
+Use the React example, also with the import from `@ai-markdown/react/components/table`.
 
 <!-- /framework-tabs -->
 

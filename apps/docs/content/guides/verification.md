@@ -6,6 +6,7 @@ What the repository tests, the numbers it has measured, and the conditions of ea
 | ------------------------------------------------------------- | --------------- | ------------------------------------- | ------------------------------------ |
 | [Output consistency](#output-consistency)                     | Test method     | Current source                        | Engine, Core, React, Vue             |
 | [Performance between versions](#performance-between-versions) | Test method     | Any two builds                        | React against React, Vue against Vue |
+| [Block reuse](#block-reuse)                                   | Measured result | Source after 3.13.2, 2026-12-25       | React, Vue                           |
 | [Formula preview](#formula-preview)                           | Measured result | 3.13.0 candidate, 2026-12-20          | React, Vue, React + Mantine          |
 | [Code language detection](#code-language-detection)           | Measured result | Table of 2026-09-18, build not stated | `code-language-detector`             |
 
@@ -37,9 +38,9 @@ The [soak coverage map](soak-coverage.md) lists each optimization with its test.
 
 ### Example: rewritten content
 
-Replay these frames to test your own setup. Answer A has two sections with one `documentId`, and answer B has another ID. All are inside one `AIMarkdownDocuments`.
+Replay these frames to test your own setup. Message A has two sections with one `documentId`, and message B has another ID. All are inside one `AIMarkdownDocuments`.
 
-| Frame | Answer A, section 1  | Answer A, section 2   | Answer B             | Expected result                     |
+| Frame | Message A, section 1 | Message A, section 2  | Message B            | Expected result                     |
 | ----- | -------------------- | --------------------- | -------------------- | ----------------------------------- |
 | 1     | `See the [route][r]` | `Details follow.`     | `Another [route][r]` | No links, the brackets show as text |
 | 2     | unchanged            | add `[r]: /route-a`   | unchanged            | A links to `/route-a`, B is text    |
@@ -77,6 +78,25 @@ The performance check builds an old and a new revision and runs both on one mach
 
 The numbers do not compare React with Vue. See the [method](../../../../benchmarks/sentinel/README.md) and [Run benchmarks](benchmarking.md).
 
+<span id="block-reuse"></span>
+
+## Block reuse and incremental parsing
+
+One growing message with the default settings, and with `blockMemo={false}`, which also turns off incremental parsing. Measured on 2026-12-25.
+
+| Framework | Setting         | All updates | Range of 3 runs | Median  | P95     |
+| --------- | --------------- | ----------- | --------------- | ------- | ------- |
+| React     | Default         | 763 ms      | 753–774 ms      | 1.7 ms  | 6.1 ms  |
+| React     | `blockMemo` off | 3,576 ms    | 3,549–3,679 ms  | 10.5 ms | 20.0 ms |
+| Vue       | Default         | 794 ms      | 719–819 ms      | 1.6 ms  | 5.9 ms  |
+| Vue       | `blockMemo` off | 3,637 ms    | 3,504–3,673 ms  | 11.0 ms | 19.8 ms |
+
+- **Content** - 20,000 characters with headings, paragraphs, lists, formulas, code blocks, tables and footnotes, added 60 characters at a time in 334 updates.
+- **Time** - from the state change until the DOM is updated, with `flushSync` in React and `nextTick` in Vue. Network, layout, paint, highlighting and diagrams are not included.
+- **Environment** - production build of the source after 3.13.2, headless Chromium 160 without CPU throttling, Ryzen 9 7945HX, Linux.
+- **Output** - the final text and the size of the HTML were equal in both settings.
+- **Limits** - shorter messages gain less, and a single very long table gains little. The numbers do not compare React with Vue, or AI Markdown with another library.
+
 <span id="math-preview"></span>
 <span id="what-formula-previews-gain-and-cost"></span>
 
@@ -107,7 +127,6 @@ An unfinished formula is typeset while it streams. Measured on the 3.13.0 candid
 | Added JavaScript, gzip   | React 25,562 B, Vue 25,190 B, React + Mantine 25,351 B             | Minified test app against the baseline, no CSS or fonts |
 | Added JavaScript, Brotli | React 22,879 B, Vue 22,514 B, React + Mantine 22,899 B             | The same bundles                                        |
 
-- The size exceeded the first limits of 16 KiB (gzip) and 15 KiB (Brotli). The project raised them to 28 KiB and 25 KiB for this feature. The code did not get smaller.
 - `math: false` turns off formulas, but does not reduce the bundle.
 - Versions 3.13.1 and 3.13.2 changed the parsing of some streamed formulas and were not measured.
 
@@ -182,7 +201,7 @@ About 66% of all snippets got the exact language. A related language is, for exa
 
 ## Verify with your own content
 
-Replay one real answer with the same updates, once for each version, and record:
+Replay one real message with the same updates, once for each version, and record:
 
 ```text
 Framework, adapter version and enabled features:
