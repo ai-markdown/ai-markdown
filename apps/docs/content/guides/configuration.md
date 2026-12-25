@@ -1,6 +1,6 @@
 # Configure rendering
 
-Start with a working [React](react-quick-start.md), [Vue](vue-quick-start.md) or [Mantine](react-mantine-quick-start.md) setup. Then choose the layer you need to change. React and Vue share parsing options, but their component and styling APIs differ.
+Start with a working [React](quick-start.md?framework=react), [Vue](quick-start.md?framework=vue) or [Mantine](quick-start.md?framework=mantine) setup. Then choose the layer you need to change. React and Vue share parsing options, but their component and styling APIs differ.
 
 ## Choose what to change
 
@@ -14,7 +14,7 @@ Start with a working [React](react-quick-start.md), [Vue](vue-quick-start.md) or
 | Replace links, code blocks or other elements | React `customComponents`; Vue `customComponents` or named slots                                                       | [React](custom-components.md) · [Vue](vue-customization.md)                                                                |
 | Change fonts, spacing and colors             | React and Vue typography/CSS variables; for Mantine, the theme for fonts and colors, `fontSize` for sizes and spacing | [React](custom-typography.md) · [Vue](vue-customization.md) · [Mantine](../../../../packages/styles/README.md#mantine-css) |
 | Control allowed HTML and URLs                | `sanitizeSchema` and `urlTransform`                                                                                   | [Links and HTML safety](url-sanitization.md)                                                                               |
-| Share references across sections             | `AIMarkdownDocuments` with an explicit document id                                                                    | [Documents and references](documents-and-references.md)                                                                    |
+| Share references across sections             | `AIMarkdownDocuments` with an explicit document id                                                                    | [Split answers and shared references](documents-and-references.md)                                                         |
 
 ## Compare three requests on one answer
 

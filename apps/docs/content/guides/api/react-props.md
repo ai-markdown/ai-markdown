@@ -1,6 +1,6 @@
 # React props
 
-Every prop of `<AIMarkdown>`, with its type, default and the conditions under which it takes effect. `<AIMarkdownSmoothStream>` accepts all of them too. Props that belong to other components are [listed at the end](#props-of-other-components). To set up a page first, follow the [React quick start](../react-quick-start.md).
+Every prop of `<AIMarkdown>`, with its type, default and the conditions under which it takes effect. `<AIMarkdownSmoothStream>` accepts all of them too. Props that belong to other components are [listed at the end](#props-of-other-components). To set up a page first, follow the [React quick start](../quick-start.md?framework=react).
 
 ## Props and defaults
 
@@ -137,7 +137,7 @@ Identifies the logical document. It prefixes footnote ids and their links, so `[
 - **One renderer per message:** leave it out unless you need predictable ids, for example for deep links.
 - **One answer in several renderers:** wrap them in `<AIMarkdownDocuments>` and pass the same id to each. An empty string or `null` counts as missing, and that chunk renders on its own.
 
-Any string is safe. Ids longer than 16 characters appear as a short hash in the rendered `id` and `href` values; `useAIMarkdownDocument()` and `useDocumentRegistry()` still use the original. Read `clobberPrefix` from the hook instead of rebuilding the prefix. See [React document coordination](../cross-chunk-coordination.md#the-documentid-rule).
+Any string is safe. Ids longer than 16 characters appear as a short hash in the rendered `id` and `href` values; `useAIMarkdownDocument()` and `useDocumentRegistry()` still use the original. Read `clobberPrefix` from the hook instead of rebuilding the prefix. See [Split answers and shared references](../documents-and-references.md#the-documentid-rule).
 
 ### `documentIndex`
 

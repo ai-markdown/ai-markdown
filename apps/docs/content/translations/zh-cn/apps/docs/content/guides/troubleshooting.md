@@ -130,7 +130,7 @@ Mantine 的代码块自带控件，自定义 `pre` 会将其替换。Mantine 的
 
 **预期**　挂载后，引用可以跳转到目标，脚注按页面顺序编号。如果定义在另一段，服务端 HTML 中仍可能显示 `[文字][标签]`。
 
-文档容器无法拼接拆在不同组件里的代码围栏或其他语法。未被引用的定义还受所配置的孤立定义策略影响。见[文档与引用](documents-and-references.md)。
+文档容器无法拼接拆在不同组件里的代码围栏或其他语法。未被引用的定义还受所配置的孤立定义策略影响。见[多段回答与共享引用](documents-and-references.md)。
 
 <span id="a-link-or-image-url-disappears"></span>
 

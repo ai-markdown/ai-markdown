@@ -1,8 +1,15 @@
-/* global HTMLElement, addEventListener, customElements, document, localStorage, location, scrollBy */
+/* global HTMLElement, URL, addEventListener, customElements, document, history, localStorage, location, scrollBy */
 // Runs inline while the page is parsed, so the saved framework is shown before the first paint.
 // Without JavaScript every framework stays visible, one after the other.
 (() => {
   const key = 'ai-markdown-docs-framework';
+  const save = (name) => {
+    try {
+      localStorage.setItem(key, name);
+    } catch {
+      // The choice still applies to this page.
+    }
+  };
   const read = () => {
     try {
       return localStorage.getItem(key);
@@ -10,6 +17,8 @@
       return null;
     }
   };
+  // ?framework=vue opens a page for one framework. "mantine" stands for "React + Mantine".
+  const requested = new URL(location.href).searchParams.get('framework');
   const groups = new Set();
   let count = 0;
 
@@ -49,7 +58,11 @@
       this.prepend(list);
       this.dataset.ready = '';
       groups.add(this);
-      this.follow(read());
+      const linked = this.panels.find(({ dataset }) => dataset.framework.split(' ').at(-1).toLowerCase() === requested)
+        ?.dataset.framework;
+      // A link sets the first choice, but does not replace one the reader made.
+      if (linked && !read()) save(linked);
+      this.follow(linked ?? (requested === 'mantine' ? 'React' : read()));
       this.reveal();
     }
     disconnectedCallback() {
@@ -77,11 +90,11 @@
       for (const group of groups) group.follow(name);
       // Panels above can change height. Keep the clicked tab where it was.
       scrollBy({ top: this.getBoundingClientRect().top - top, behavior: 'instant' });
-      try {
-        localStorage.setItem(key, name);
-      } catch {
-        // The choice still applies to this page.
-      }
+      save(name);
+      const address = new URL(location.href);
+      if (!address.searchParams.has('framework')) return;
+      address.searchParams.delete('framework');
+      history.replaceState(history.state, '', address);
     }
     // An address can point into a closed panel, such as a former heading.
     reveal() {

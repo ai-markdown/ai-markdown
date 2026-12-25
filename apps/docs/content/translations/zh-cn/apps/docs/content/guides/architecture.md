@@ -221,7 +221,7 @@ clobberPrefix = `${encodeURIComponent(shortenDocumentId(documentId))}-user-conte
 
 超过 16 个字符的 ID 会先经 MurmurHash3 哈希并转为 Base62，使传入 UUID 或 nanoid 时的 HTML 保持简短。缩短只影响渲染用的前缀；`useAIMarkdownDocument().documentId` 仍是原值，注册表也以原值为键。含未配对代理项的 UTF-16 ID（例如上游在 emoji 中间截断）无论长短都会哈希：以原始 UTF-16 码元和独立的种子计算，既不会抛出 `URIError`，不同的损坏 ID 也能得到不同前缀，冲突上限与长 ID 同为 2^32。开发构建会输出警告，提示上游数据已损坏。
 
-**同一逻辑文档的分块使用相同的 `documentId`**，因此前缀一致。[`<AIMarkdownDocuments>`](cross-chunk-coordination.md) 的跨 chunk 锚点跳转就依赖这一点。
+**同一逻辑文档的分块使用相同的 `documentId`**，因此前缀一致。[`<AIMarkdownDocuments>`](documents-and-references.md) 的跨 chunk 锚点跳转就依赖这一点。
 
 ---
 

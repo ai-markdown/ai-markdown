@@ -2,7 +2,7 @@
 
 在 Vue 中边生成边显示聊天回答。读者可以停止和重试，连接失败时会看到错误提示。
 
-请先按 [Vue 快速开始](vue-quick-start.md)显示出一段 Markdown。如果 SDK 直接给你文本，不需要自己读取 HTTP 流，请看[SDK 返回文本时](#render-incoming-text)。
+请先按 [Vue 快速开始](quick-start.md?framework=vue)显示出一段 Markdown。如果 SDK 直接给你文本，不需要自己读取 HTTP 流，请看[SDK 返回文本时](#render-incoming-text)。
 
 <span id="stream-a-chat-response-over-sse"></span>
 <span id="build-the-chat-message"></span>
@@ -171,7 +171,7 @@ function finish() {
 | 更换光标                 | 传入自己的[指示器](streaming-cursor.md#custom-indicators)                                        |
 | 高亮并复制代码           | 注册[代码块组件](code-blocks.md)                                                                 |
 | 把表格下载为 CSV         | 注册 [Vue 表格组件](rich-components.md#table-in-vue)                                             |
-| 让一条回答的各段共用脚注 | 把各段放进 [`AIMarkdownDocuments`](vue-documents.md)                                             |
+| 让一条回答的各段共用脚注 | 把各段放进 [`AIMarkdownDocuments`](documents-and-references.md)                                  |
 | 在服务端渲染页面         | 检查[水合和请求时机](vue-ssr.md)                                                                 |
 
 以上改动都不影响请求代码。

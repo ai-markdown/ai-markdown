@@ -152,7 +152,7 @@ export function ChatMessage({ id, prompt }: ChatMessageProps) {
 
 ### 用 Mantine 渲染
 
-保留上面的请求代码。完成 [Mantine 快速开始](react-mantine-quick-start.md)后，替换 `ChatMessage.tsx` 中的渲染器：
+保留上面的请求代码。完成 [Mantine 快速开始](quick-start.md?framework=mantine)后，替换 `ChatMessage.tsx` 中的渲染器：
 
 ```tsx
 import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
@@ -361,7 +361,7 @@ function ChunkedMessage({ id, chunks, pending }: { id: string; chunks: Chunk[]; 
 
 每个活跃的 chunk 只要拥有合法的文本锚点，就会获得一个光标。该示例允许同时存在多个活跃 chunk；只有当服务端严格串行推送时，才能保证仅有最后一个 chunk 在流式生成。如果多个分段同时接收内容，但希望逐段显示、始终只有一处在出字，请使用文档级的轮流显示。
 
-跨 chunk 协调负责共享脚注编号与引用定义。它**不会**拼接跨组件被切断的段落、延续列表序号，也不会闭合在另一个实例中打开的代码围栏。请保持 `blockMemo` 开启；关闭后，每个 chunk 都会独立渲染，不再参与协调。`documentIndex` 负责对已挂载 chunk 的注册表贡献进行排序，但无法保留已卸载 chunk 的定义。在引入虚拟化之前，请阅读[跨 chunk 协调指南](cross-chunk-coordination.md)。
+跨 chunk 协调负责共享脚注编号与引用定义。它**不会**拼接跨组件被切断的段落、延续列表序号，也不会闭合在另一个实例中打开的代码围栏。请保持 `blockMemo` 开启；关闭后，每个 chunk 都会独立渲染，不再参与协调。`documentIndex` 负责对已挂载 chunk 的注册表贡献进行排序，但无法保留已卸载 chunk 的定义。在引入虚拟化之前，请阅读[多段回答与共享引用](documents-and-references.md)。
 
 <span id="add-smooth-reveal-without-changing-the-protocol"></span>
 

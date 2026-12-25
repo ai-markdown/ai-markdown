@@ -50,7 +50,7 @@
 - 回答 B 使用另一个 `documentId`。
 - `blockMemo` 保持开启，这也是默认值。
 
-[React](cross-chunk-coordination.md) 和 [Vue](vue-documents.md) 指南给出了完整写法。普通聊天消息只需要一个渲染器。
+完整写法见[多段回答与共享引用](documents-and-references.md)。普通聊天消息只需要一个渲染器。
 
 <span id="why-compare-with-a-fresh-render"></span>
 
@@ -233,5 +233,5 @@ detectLanguage('npm install foo').language; // null
 
 - 要重放消息，并把解析与高亮、布局分开，请看[测量应用的渲染开销](rendering-and-performance.md)。
 - 要运行仓库自己的对照，请看[运行性能测试](benchmarking.md)和[soak 测试覆盖](soak-coverage.md)。
-- 准备接入时，打开 [React](react-quick-start.md)、[Vue](vue-quick-start.md) 或 [React + Mantine](react-mantine-quick-start.md) 快速开始。
+- 准备接入时，打开 [React](quick-start.md?framework=react)、[Vue](quick-start.md?framework=vue) 或 [React + Mantine](quick-start.md?framework=mantine) 快速开始。
 - 只使用语言检测器时，直接看它的[包参考](../../../../packages/code-language-detector/README.md)。

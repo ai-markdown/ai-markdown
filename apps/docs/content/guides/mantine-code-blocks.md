@@ -1,6 +1,6 @@
 # Mantine code blocks and diagrams
 
-Complete the [Mantine quick start](react-mantine-quick-start.md) first: both providers and the stylesheets are required for its highlighted code presentation. This guide describes the built-in `pre` renderer. See the [Mantine reference](../reference/react-mantine.md#props-api-reference) for prop defaults.
+Complete the [Mantine quick start](quick-start.md?framework=mantine) first: both providers and the stylesheets are required for its highlighted code presentation. This guide describes the built-in `pre` renderer. See the [Mantine reference](../reference/react-mantine.md#props-api-reference) for prop defaults.
 
 ## Choose an entry
 

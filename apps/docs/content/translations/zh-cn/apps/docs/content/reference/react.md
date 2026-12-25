@@ -1,6 +1,6 @@
 # React 组件与导入入口
 
-在这里查 `@ai-markdown/react` 导出了什么、从哪个路径导入，以及某个 prop 属于哪个组件。还没有显示过内容，请先看 [React 快速开始](../guides/react-quick-start.md)。Vue 3.5 有单独的[参考](vue.md)。
+在这里查 `@ai-markdown/react` 导出了什么、从哪个路径导入，以及某个 prop 属于哪个组件。还没有显示过内容，请先看 [React 快速开始](../guides/quick-start.md?framework=react)。Vue 3.5 有单独的[参考](vue.md)。
 
 > **正在升级？** 3.0.0 之前的代码见[包名迁移](../guides/framework-transition.md)，使用 1.x `config` 对象的代码见 [v2 迁移指南](../guides/migrating-to-v2.md)。
 
@@ -228,7 +228,7 @@ import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/react';
 </AIMarkdownDocuments>;
 ```
 
-不使用该容器时，每个 `<AIMarkdown>` 只在自己的内容中解析引用。每个 chunk 本身必须是完整的 Markdown，容器不会把被切成两半的代码围栏、表格或段落重新拼起来。详见 [React 文档协调](../guides/cross-chunk-coordination.md)。
+不使用该容器时，每个 `<AIMarkdown>` 只在自己的内容中解析引用。每个 chunk 本身必须是完整的 Markdown，容器不会把被切成两半的代码围栏、表格或段落重新拼起来。详见 [多段回答与共享引用](../guides/documents-and-references.md)。
 
 <span id="chunks-that-mount-out-of-order-virtualized-lists"></span>
 
@@ -264,7 +264,7 @@ React 支持 `<Activity>`。被隐藏的分块暂时退出文档，不占用脚�
 
 返回该 ID 对应的 Provider 级注册表；在 `<AIMarkdownDocuments>` 外部、ID 为空/未定义、或 `documentIdExplicit` 为 false 时返回 `null`。导出了只读的 `Registry` 类型；该 Hook 本身不会注册 chunk，也不会自动将组件订阅到注册表变更中。
 
-若需响应式读取，请通过 React 的外部存储 API 订阅注册表并做好清理；详见[响应式注册表读取](../guides/cross-chunk-coordination.md#reactively-reading-the-registry)。请将返回的定义与快照视为借用数据。注册与释放由 Provider 和渲染器的生命周期负责；使用这个只读 Hook 的代码不得修改注册表内部结构。
+若需响应式读取，请通过 React 的外部存储 API 订阅注册表并做好清理；详见[响应式注册表读取](../guides/api/document-registry.md#subscribe-to-changes)。请将返回的定义与快照视为借用数据。注册与释放由 Provider 和渲染器的生命周期负责；使用这个只读 Hook 的代码不得修改注册表内部结构。
 
 ```tsx
 import { useDocumentRegistry, type Registry } from '@ai-markdown/react';

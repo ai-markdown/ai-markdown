@@ -7,6 +7,7 @@ import { locales } from './src/i18n/config.mjs';
 import { contentIntegration } from './scripts/content.mjs';
 import { referenceTables } from './scripts/reference-tables.mjs';
 import { frameworkTabs } from './scripts/framework-tabs.mjs';
+import { movedPagesIntegration } from './scripts/moved-pages.mjs';
 import { sidebar } from './scripts/navigation.mjs';
 import { normalizeBase, repositoryLinks } from './scripts/links.mjs';
 
@@ -25,6 +26,7 @@ export default defineConfig({
   },
   integrations: [
     contentIntegration(),
+    movedPagesIntegration(base),
     starlight({
       title: 'AI Markdown',
       favicon: '/brand/organization-mark.png',

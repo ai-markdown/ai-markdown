@@ -1,6 +1,6 @@
 # 按任务查找
 
-从最接近的情况开始。如果还没有显示过内容，先看 [React](react-quick-start.md)、[Vue](vue-quick-start.md) 或 [React + Mantine](react-mantine-quick-start.md) 快速开始。
+从最接近的情况开始。如果还没有显示过内容，先看 [React](quick-start.md?framework=react)、[Vue](quick-start.md?framework=vue) 或 [React + Mantine](quick-start.md?framework=mantine) 快速开始。
 
 - [我已经有原文](#i-already-have-the-text)
 - [我正在接收消息](#i-am-receiving-a-message)
@@ -17,14 +17,14 @@
 
 ## 我已经有原文
 
-| 任务                           | 指南                                                                                                |
-| ------------------------------ | --------------------------------------------------------------------------------------------------- |
-| 显示一条完整回答               | [React](react-quick-start.md) · [Vue](vue-quick-start.md) · [Mantine](react-mantine-quick-start.md) |
-| 确认某种 Markdown 语法能否使用 | [Markdown 语法支持](markdown-features.md)                                                           |
-| 让读者复制表格或下载 CSV       | [表格导出](rich-components.md#table-export)                                                         |
-| 高亮代码、预览图片或显示图表   | [React 与 Vue 组件](rich-components.md) · [Mantine 代码块](mantine-code-blocks.md)                  |
-| 调整中日韩文字与西文混排       | [中日韩排版](cjk-typography.md)                                                                     |
-| 在解析前清理或转换原文         | [内容预处理](content-preprocessors.md)                                                              |
+| 任务                           | 指南                                                                                                                        |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| 显示一条完整回答               | [React](quick-start.md?framework=react) · [Vue](quick-start.md?framework=vue) · [Mantine](quick-start.md?framework=mantine) |
+| 确认某种 Markdown 语法能否使用 | [Markdown 语法支持](markdown-features.md)                                                                                   |
+| 让读者复制表格或下载 CSV       | [表格导出](rich-components.md#table-export)                                                                                 |
+| 高亮代码、预览图片或显示图表   | [React 与 Vue 组件](rich-components.md) · [Mantine 代码块](mantine-code-blocks.md)                                          |
+| 调整中日韩文字与西文混排       | [中日韩排版](cjk-typography.md)                                                                                             |
+| 在解析前清理或转换原文         | [内容预处理](content-preprocessors.md)                                                                                      |
 
 <span id="by-scenario-start-here"></span>
 <span id="按任务查找指南"></span>
@@ -39,7 +39,7 @@
 | 通过 SSE 制作聊天消息      | [React 聊天](streaming-chat-example.md) · [搭配 Mantine](streaming-chat-example.md#render-with-mantine) | [Vue 聊天](vue-streaming.md#stream-a-chat-response-over-sse) |
 | 让成批到达的文字平滑出现   | [React 平滑输出](smooth-streaming.md) · [搭配 Mantine](../reference/react-mantine.md#smooth-streaming)  | [Vue 平滑组件](smooth-streaming.md#in-vue)                   |
 | 在文字末尾显示光标         | [流式光标](streaming-cursor.md)                                                                         | [在 Vue 中定制光标](vue-streaming.md#customize-the-cursor)   |
-| 在多个段落间共享脚注和链接 | [React 文档协调](cross-chunk-coordination.md)                                                           | [Vue 文档协调](vue-documents.md)                             |
+| 在多个段落间共享脚注和链接 | [React 分段](documents-and-references.md?framework=react)                                               | [Vue 分段](documents-and-references.md?framework=vue)        |
 
 下面几篇适用于所有框架：
 
@@ -85,20 +85,20 @@
 
 ## 显示不对
 
-| 看到的现象                       | 检查                                                                                                                                                                  |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 页面没有排版，或公式显示错乱     | [缺少样式表](troubleshooting.md#markdown-or-math-has-no-styling)                                                                                                      |
-| 有表格，但没有下载按钮           | [注册表格组件](rich-components.md#table-export)                                                                                                                       |
-| 同样的文字出现两次               | [把快照当成了增量](streaming-input.md#tell-deltas-from-snapshots)                                                                                                     |
-| 停止或响应结束后，文字还在出现   | [平滑显示还没追上](troubleshooting.md#text-is-still-appearing-after-the-response-finished)                                                                            |
-| Vue 平滑消息不再更新             | [传入实时 getter](troubleshooting.md#a-vue-smooth-wrapper-stops-reacting)                                                                                             |
-| 光标没有出现                     | [光标何时隐藏](troubleshooting.md#the-streaming-cursor-is-hidden)                                                                                                     |
-| 缺少脚注，或引用仍显示为文本     | [跨段引用](troubleshooting.md#a-reference-stays-literal-or-a-footnote-is-missing)                                                                                     |
-| 链接或图片地址消失               | [URL 过滤](troubleshooting.md#a-link-or-image-url-disappears)                                                                                                         |
-| 服务端 HTML 与客户端首次渲染不同 | [水合](troubleshooting.md#server-html-and-hydration-differ)                                                                                                           |
-| 长回答越来越慢                   | [找出变慢的阶段](troubleshooting.md#long-streamed-documents-slow-down)                                                                                                |
-| 升级后 Vue 插件导入失败          | [新的插件导入路径](framework-transition.md#vue-adapter-migration)                                                                                                     |
-| 构建时找不到 `mermaid`           | [React 与 Vue 不安装 Mermaid 的导入方式](rich-components.md#imports-without-mermaid) · [Mantine 不带图表的配置](react-mantine-quick-start.md#set-up-without-diagrams) |
+| 看到的现象                       | 检查                                                                                                                                                                    |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 页面没有排版，或公式显示错乱     | [缺少样式表](troubleshooting.md#markdown-or-math-has-no-styling)                                                                                                        |
+| 有表格，但没有下载按钮           | [注册表格组件](rich-components.md#table-export)                                                                                                                         |
+| 同样的文字出现两次               | [把快照当成了增量](streaming-input.md#tell-deltas-from-snapshots)                                                                                                       |
+| 停止或响应结束后，文字还在出现   | [平滑显示还没追上](troubleshooting.md#text-is-still-appearing-after-the-response-finished)                                                                              |
+| Vue 平滑消息不再更新             | [传入实时 getter](troubleshooting.md#a-vue-smooth-wrapper-stops-reacting)                                                                                               |
+| 光标没有出现                     | [光标何时隐藏](troubleshooting.md#the-streaming-cursor-is-hidden)                                                                                                       |
+| 缺少脚注，或引用仍显示为文本     | [跨段引用](troubleshooting.md#a-reference-stays-literal-or-a-footnote-is-missing)                                                                                       |
+| 链接或图片地址消失               | [URL 过滤](troubleshooting.md#a-link-or-image-url-disappears)                                                                                                           |
+| 服务端 HTML 与客户端首次渲染不同 | [水合](troubleshooting.md#server-html-and-hydration-differ)                                                                                                             |
+| 长回答越来越慢                   | [找出变慢的阶段](troubleshooting.md#long-streamed-documents-slow-down)                                                                                                  |
+| 升级后 Vue 插件导入失败          | [新的插件导入路径](framework-transition.md#vue-adapter-migration)                                                                                                       |
+| 构建时找不到 `mermaid`           | [React 与 Vue 不安装 Mermaid 的导入方式](rich-components.md#imports-without-mermaid) · [Mantine 不带图表的配置](mantine-code-blocks.md#highlight-code-without-diagrams) |
 
 其他情况见[常见问题排查](troubleshooting.md)。
 

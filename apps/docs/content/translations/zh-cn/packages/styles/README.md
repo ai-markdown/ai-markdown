@@ -15,15 +15,15 @@ React 和 Vue 导入 `@ai-markdown/styles/markdown.css` 即可获得默认排版
 
 ## 选择要导入的样式
 
-| 想要的效果                     | 导入之前                                                                                | 样式表                                                             |
-| ------------------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 在 React 或 Vue 中使用默认排版 | 保留默认排版外壳                                                                        | `@ai-markdown/styles/markdown.css`                                 |
-| 自己写排版，只要光标动画       | 给 `streamingCursor` 传入光标组件                                                       | `@ai-markdown/styles/cursor.css`                                   |
-| 表格带复制和下载按钮           | 把 `table` 映射为 `MarkdownTable`                                                       | `@ai-markdown/styles/components/table.css`                         |
-| 多种富组件的默认外观           | 注册要用的组件                                                                          | `@ai-markdown/styles/components.css`                               |
-| 沿用默认元素规则，数值自己定   | 外壳带上[所需标记](#custom-typography)，并定义变量                                      | `@ai-markdown/styles/typography.css`                               |
-| React + Mantine                | 配置好 [Provider](https://ai-markdown.github.io/docs/guides/react-mantine-quick-start/) | `@ai-markdown/react-mantine/styles.css`，放在 Mantine 自身样式之后 |
-| 公式排版正确                   | 安装 `katex`                                                                            | KaTeX 提供的 `katex/dist/katex.min.css`                            |
+| 想要的效果                     | 导入之前                                                                                    | 样式表                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| 在 React 或 Vue 中使用默认排版 | 保留默认排版外壳                                                                            | `@ai-markdown/styles/markdown.css`                                 |
+| 自己写排版，只要光标动画       | 给 `streamingCursor` 传入光标组件                                                           | `@ai-markdown/styles/cursor.css`                                   |
+| 表格带复制和下载按钮           | 把 `table` 映射为 `MarkdownTable`                                                           | `@ai-markdown/styles/components/table.css`                         |
+| 多种富组件的默认外观           | 注册要用的组件                                                                              | `@ai-markdown/styles/components.css`                               |
+| 沿用默认元素规则，数值自己定   | 外壳带上[所需标记](#custom-typography)，并定义变量                                          | `@ai-markdown/styles/typography.css`                               |
+| React + Mantine                | 配置好 [Provider](https://ai-markdown.github.io/docs/guides/quick-start/?framework=mantine) | `@ai-markdown/react-mantine/styles.css`，放在 Mantine 自身样式之后 |
+| 公式排版正确                   | 安装 `katex`                                                                                | KaTeX 提供的 `katex/dist/katex.min.css`                            |
 
 普通 Markdown 表格只需要 `markdown.css`。导入样式不会注册组件，导入组件也不会加载它的样式。
 
@@ -43,7 +43,7 @@ npm install @ai-markdown/styles
 pnpm list @ai-markdown/react @ai-markdown/vue @ai-markdown/styles
 ```
 
-新项目请从 [React](https://ai-markdown.github.io/docs/guides/react-quick-start/) 或 [Vue](https://ai-markdown.github.io/docs/guides/vue-quick-start/) 快速开始入手。
+新项目请从 [React](https://ai-markdown.github.io/docs/guides/quick-start/?framework=react) 或 [Vue](https://ai-markdown.github.io/docs/guides/quick-start/?framework=vue) 快速开始入手。
 
 <span id="css-entries"></span>
 <span id="what-each-entry-contains"></span>

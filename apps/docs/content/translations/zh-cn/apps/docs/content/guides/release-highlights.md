@@ -1295,7 +1295,7 @@ Node 使用端要求 `^20.19.0 || >=22.12.0`，与 CJS 依赖项的 `require(ESM
 
 | 版本线    | 主要变更                                                          | 当前参考指南                                                                  |
 | --------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| 2.12–2.13 | 引用保真、保留源码结构的 JSON、等待插槽、代码展示合并、选择性通知 | [跨 chunk 协调](cross-chunk-coordination.md)、Mantine README                  |
+| 2.12–2.13 | 引用保真、保留源码结构的 JSON、等待插槽、代码展示合并、选择性通知 | [跨 chunk 协调](documents-and-references.md)、Mantine README                  |
 | 2.10–2.11 | 截止时间节奏控制与 LaTeX 软原子处理；私有标签溯源                 | [平滑流式输出](smooth-streaming.md)、[内容预处理器](content-preprocessors.md) |
 | 2.5–2.9   | 语法覆盖、扫描器正确性、参考实现与 soak 测试改进                  | [架构设计全景](architecture.md)、[soak 测试覆盖](soak-coverage.md)            |
 | 2.4       | 全仓库正确性审查、SSR 与缓存修复、懒加载代码资产                  | [URL 策略](url-sanitization.md)、[流式性能](streaming-and-performance.md)     |
@@ -2311,7 +2311,7 @@ Markdown 引擎——增量解析、LaTeX 预处理、定义/脚注机制以及�
 - 聚合脚注页脚在文档的**最后一个** chunk 处渲染一次；在流式输出期间随 chunk 挂载/卸载自动重新排序。
 - 通过 `documentId` prop 实现每个文档的 id 命名空间（省略时通过 `useId()` 自动生成）——防止同一页面渲染多个 `<AIMarkdown>` 实例时脚注反向引用发生冲突。
 
-> 完整模型请参阅[跨 chunk 协同](cross-chunk-coordination.md)。
+> 完整模型请参阅[跨 chunk 协同](documents-and-references.md)。
 
 <span id="130--block-level-memoization"></span>
 

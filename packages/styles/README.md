@@ -14,15 +14,15 @@ For React and Vue, `@ai-markdown/styles/markdown.css` gives you the default typo
 
 ## Choose your imports
 
-| What you want                                  | Before the import                                                                            | Stylesheet                                                             |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Default typography in React or Vue             | Keep the default typography shell                                                            | `@ai-markdown/styles/markdown.css`                                     |
-| Your own typography, with an animated cursor   | Pass a cursor component to `streamingCursor`                                                 | `@ai-markdown/styles/cursor.css`                                       |
-| Tables with copy and download buttons          | Map `table` to `MarkdownTable`                                                               | `@ai-markdown/styles/components/table.css`                             |
-| The default look of several rich components    | Register the components you use                                                              | `@ai-markdown/styles/components.css`                                   |
-| The default element rules with your own values | Give the shell the [required markup](#custom-typography) and define the variables            | `@ai-markdown/styles/typography.css`                                   |
-| React + Mantine                                | Set up the [providers](https://ai-markdown.github.io/docs/guides/react-mantine-quick-start/) | `@ai-markdown/react-mantine/styles.css`, after the Mantine stylesheets |
-| Math that is laid out correctly                | Install `katex`                                                                              | `katex/dist/katex.min.css`, from KaTeX                                 |
+| What you want                                  | Before the import                                                                                | Stylesheet                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Default typography in React or Vue             | Keep the default typography shell                                                                | `@ai-markdown/styles/markdown.css`                                     |
+| Your own typography, with an animated cursor   | Pass a cursor component to `streamingCursor`                                                     | `@ai-markdown/styles/cursor.css`                                       |
+| Tables with copy and download buttons          | Map `table` to `MarkdownTable`                                                                   | `@ai-markdown/styles/components/table.css`                             |
+| The default look of several rich components    | Register the components you use                                                                  | `@ai-markdown/styles/components.css`                                   |
+| The default element rules with your own values | Give the shell the [required markup](#custom-typography) and define the variables                | `@ai-markdown/styles/typography.css`                                   |
+| React + Mantine                                | Set up the [providers](https://ai-markdown.github.io/docs/guides/quick-start/?framework=mantine) | `@ai-markdown/react-mantine/styles.css`, after the Mantine stylesheets |
+| Math that is laid out correctly                | Install `katex`                                                                                  | `katex/dist/katex.min.css`, from KaTeX                                 |
 
 A plain Markdown table needs only `markdown.css`. Importing a stylesheet never registers a component, and importing a component never loads its stylesheet.
 
@@ -40,7 +40,7 @@ In an existing project, check the installed versions. If they differ, install th
 pnpm list @ai-markdown/react @ai-markdown/vue @ai-markdown/styles
 ```
 
-For a new project, start with the [React](https://ai-markdown.github.io/docs/guides/react-quick-start/) or [Vue](https://ai-markdown.github.io/docs/guides/vue-quick-start/) quick start.
+For a new project, start with the [React](https://ai-markdown.github.io/docs/guides/quick-start/?framework=react) or [Vue](https://ai-markdown.github.io/docs/guides/quick-start/?framework=vue) quick start.
 
 <span id="css-entries"></span>
 

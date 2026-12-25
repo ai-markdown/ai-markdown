@@ -163,26 +163,20 @@ test('every published English document has a Chinese source and canonical route'
   }
 });
 
-test('translations retain the verified quick starts and both chat examples', () => {
-  for (const name of [
-    'react-quick-start',
-    'vue-quick-start',
-    'react-mantine-quick-start',
-    'vue-streaming',
-    'streaming-chat-example',
+test('translations keep the code of the quick start, shared answers and both chat examples', () => {
+  const examples = (file) =>
+    readFileSync(resolve(root, file), 'utf8').match(/^```(?:bash|tsx?|vue)\n[\s\S]*?^```/gm) ?? [];
+  for (const [name, selects] of [
+    ['quick-start', () => true],
+    ['documents-and-references', () => true],
+    ['api/document-registry', () => true],
+    ['vue-streaming', (code) => code.includes('readSseData')],
+    ['streaming-chat-example', (code) => code.includes('readSseData')],
   ]) {
     const source = `apps/docs/content/guides/${name}.md`;
-    const example = (file) => {
-      const markdown = readFileSync(resolve(root, file), 'utf8');
-      const snippets = markdown.match(/^```(?:tsx|vue)\n[\s\S]*?^```/gm);
-      const result =
-        name === 'vue-streaming' || name === 'streaming-chat-example'
-          ? snippets?.find((snippet) => snippet.includes('readSseData'))
-          : snippets?.[0];
-      assert.ok(result, file);
-      return result;
-    };
-    assert.equal(example('apps/docs/content/translations/zh-cn/' + source), example(source), source);
+    const english = examples(source).filter(selects);
+    assert.ok(english.length, source);
+    assert.deepEqual(examples(`apps/docs/content/translations/zh-cn/${source}`).filter(selects), english, source);
   }
 });
 

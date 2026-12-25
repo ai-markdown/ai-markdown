@@ -86,11 +86,11 @@ defineProps<{ text: string; streaming: boolean }>();
         <Tabs syncKey="home-framework">
           <TabItem label="React">
             <Code code={reactExample} lang="tsx" />
-            <div class="setup-note"><p>{chinese ? "父组件传入当前完整文本和生成状态。安装依赖与框架配置见快速开始。" : "Pass the accumulated text and producer state from your parent component. See the quick start for dependencies and framework setup."}</p><a href={`${docs}guides/react-quick-start/`}>{chinese ? "接入 React →" : "Set up React →"}</a></div>
+            <div class="setup-note"><p>{chinese ? "父组件传入当前完整文本和生成状态。安装依赖与框架配置见快速开始。" : "Pass the accumulated text and producer state from your parent component. See the quick start for dependencies and framework setup."}</p><a href={`${docs}guides/quick-start/?framework=react`}>{chinese ? "接入 React →" : "Set up React →"}</a></div>
           </TabItem>
           <TabItem label="Vue">
             <Code code={vueExample} lang="vue" />
-            <div class="setup-note"><p>{chinese ? "父组件传入当前完整文本和生成状态。传入光标组件即可启用流式光标。" : "Pass the accumulated text and producer state from your parent component. Pass the cursor component to opt in."}</p><a href={`${docs}guides/vue-quick-start/`}>{chinese ? "接入 Vue →" : "Set up Vue →"}</a></div>
+            <div class="setup-note"><p>{chinese ? "父组件传入当前完整文本和生成状态。传入光标组件即可启用流式光标。" : "Pass the accumulated text and producer state from your parent component. Pass the cursor component to opt in."}</p><a href={`${docs}guides/quick-start/?framework=vue`}>{chinese ? "接入 Vue →" : "Set up Vue →"}</a></div>
           </TabItem>
         </Tabs>
       </div>
@@ -100,9 +100,9 @@ defineProps<{ text: string; streaming: boolean }>();
       <p class="eyebrow">{t("02 / CHOOSE YOUR STARTING POINT")}</p>
       <h2 id="framework-title">{t("One engine. Your framework.")}</h2>
       <div class="framework-grid">
-        <a href={`${docs}guides/react-quick-start/`} class="framework-card"><span class="card-number">@ai-markdown/react</span><h3>React</h3><p>{t("Components, hooks and custom renderers that fit your application.")}</p><span class="card-link">{t("React quick start \u2192")}</span></a>
-        <a href={`${docs}guides/vue-quick-start/`} class="framework-card"><span class="card-number">@ai-markdown/vue</span><h3>Vue</h3><p>{t("Reactive props, scoped slots and composables for Vue applications.")}</p><span class="card-link">{t("Vue quick start \u2192")}</span></a>
-        <a href={`${docs}guides/react-mantine-quick-start/`} class="framework-card"><span class="card-number">@ai-markdown/react-mantine</span><h3>Mantine <small>{chinese ? "React 集成" : "for React"}</small></h3><p>{t("Theme-aware typography, highlighted code and Mermaid diagrams.")}</p><span class="card-link">{t("Mantine quick start \u2192")}</span></a>
+        <a href={`${docs}guides/quick-start/?framework=react`} class="framework-card"><span class="card-number">@ai-markdown/react</span><h3>React</h3><p>{t("Components, hooks and custom renderers that fit your application.")}</p><span class="card-link">{t("React quick start \u2192")}</span></a>
+        <a href={`${docs}guides/quick-start/?framework=vue`} class="framework-card"><span class="card-number">@ai-markdown/vue</span><h3>Vue</h3><p>{t("Reactive props, scoped slots and composables for Vue applications.")}</p><span class="card-link">{t("Vue quick start \u2192")}</span></a>
+        <a href={`${docs}guides/quick-start/?framework=mantine`} class="framework-card"><span class="card-number">@ai-markdown/react-mantine</span><h3>Mantine <small>{chinese ? "React 集成" : "for React"}</small></h3><p>{t("Theme-aware typography, highlighted code and Mermaid diagrams.")}</p><span class="card-link">{t("Mantine quick start \u2192")}</span></a>
       </div>
     </section>
 

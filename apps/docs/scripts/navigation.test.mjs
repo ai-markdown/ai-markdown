@@ -24,22 +24,14 @@ test('every canonical topic appears once in the bilingual sidebar', () => {
   }
 });
 
-test('framework tutorials advance within their reading path in both deployments and languages', () => {
+test('guides advance within their reading path in both deployments and languages', () => {
   for (const base of ['/', '/ai-markdown/']) {
     for (const locale of [undefined, 'zh-cn']) {
       const prefix = locale ? `${locale}/` : '';
-      for (const [framework, next] of [
-        ['react', 'streaming-chat-example'],
-        ['vue', 'vue-streaming'],
-        ['react-mantine', 'mantine-code-blocks'],
-      ]) {
-        const navigation = readingNavigation(`${prefix}docs/guides/${framework}-quick-start`, locale, base);
-        assert.equal(navigation.prev, false);
-        assert.equal(navigation.next.link, `${base}${prefix}docs/guides/${next}/`);
-        if (locale) assert.match(navigation.next.label, /[\u3400-\u9fff]/);
-      }
       for (const [from, to] of [
-        ['guides/streaming-chat-example', 'guides/smooth-streaming'],
+        ['guides/quick-start', 'guides/streaming-input'],
+        ['guides/streaming-chat-example', 'guides/custom-components'],
+        ['guides/smooth-streaming', 'guides/documents-and-references'],
         ['guides/vue-streaming', 'guides/vue-customization'],
         ['guides/vue-ssr', 'vue'],
         ['guides/mantine-code-blocks', 'react/mantine'],
@@ -52,7 +44,12 @@ test('framework tutorials advance within their reading path in both deployments 
         assert.equal(readingNavigation(docs + from, locale, base).next.link, base + docs + to + '/');
         assert.equal(readingNavigation(docs + to, locale, base).prev.link, base + docs + from + '/');
       }
-      assert.equal(readingNavigation(`${prefix}docs`, locale, base).prev, false);
+      for (const first of ['docs', 'docs/guides/quick-start'])
+        assert.equal(readingNavigation(prefix + first, locale, base).prev, false);
+      if (locale) {
+        const { next } = readingNavigation(`${prefix}docs/guides/quick-start`, locale, base);
+        assert.match(next.label, /[\u3400-\u9fff]/);
+      }
       for (const slug of [
         'docs/engine',
         'docs/guides/benchmark',

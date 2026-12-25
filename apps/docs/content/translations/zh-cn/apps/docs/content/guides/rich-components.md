@@ -2,7 +2,7 @@
 
 AI Markdown 默认就能把表格、图片和代码围栏渲染成普通 HTML。这里的可选组件为它们加上交互：复制和下载表格、预览图片、给代码上色、画出图表。通过 `customComponents` 注册需要的那几个即可，不用增加 Provider。
 
-下面的例子假定页面已经按 [React](react-quick-start.md) 或 [Vue](vue-quick-start.md) 快速开始显示出 Markdown。
+下面的例子假定页面已经按 [React](quick-start.md?framework=react) 或 [Vue](quick-start.md?framework=vue) 快速开始显示出 Markdown。
 
 <span id="choose-by-effect"></span>
 

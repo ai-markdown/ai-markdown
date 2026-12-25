@@ -6,11 +6,11 @@
 
 ## 从你的框架开始
 
-| 应用                     | 对应指南                                         |
-| ------------------------ | ------------------------------------------------ |
-| React 19，使用自己的 UI  | [React 快速开始](react-quick-start.md)           |
-| Vue 3.5，使用自己的 UI   | [Vue 快速开始](vue-quick-start.md)               |
-| React 19，使用 Mantine 9 | [Mantine 快速开始](react-mantine-quick-start.md) |
+| 应用                     | 对应指南                                             |
+| ------------------------ | ---------------------------------------------------- |
+| React 19，使用自己的 UI  | [React 快速开始](quick-start.md?framework=react)     |
+| Vue 3.5，使用自己的 UI   | [Vue 快速开始](quick-start.md?framework=vue)         |
+| React 19，使用 Mantine 9 | [Mantine 快速开始](quick-start.md?framework=mantine) |
 
 React 应用已经在用 Mantine，或想要它的排版、代码高亮和图表时，选择 Mantine 集成。
 
@@ -48,7 +48,7 @@ React 和 Vue 包会带上同版本的 core 与 engine。engine 会带上 KaTeX 
 pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 ```
 
-如果 CSS 全部由自己编写，可以去掉 `@ai-markdown/styles`。首次渲染见 [React 快速开始](react-quick-start.md)。
+如果 CSS 全部由自己编写，可以去掉 `@ai-markdown/styles`。首次渲染见 [React 快速开始](quick-start.md?framework=react)。
 
 ### Vue 3.5
 
@@ -56,7 +56,7 @@ pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 ```
 
-这里的 `@ai-markdown/styles` 同样可选。Vue 补丁版本的要求见[已发布版本与主干](#published-release-and-main)，首次渲染见 [Vue 快速开始](vue-quick-start.md)。
+这里的 `@ai-markdown/styles` 同样可选。Vue 补丁版本的要求见[已发布版本与主干](#published-release-and-main)，首次渲染见 [Vue 快速开始](quick-start.md?framework=vue)。
 
 <span id="react-with-mantine-9"></span>
 
@@ -69,7 +69,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react @mantine/code-highlight@^
   highlight.js@^11.11.2 mermaid@^12.4.1 katex
 ```
 
-各个 `@mantine/*` 包应保持同一版本。为 Mantine 配置其他高亮器时，可以去掉 `highlight.js`。使用[独立入口](#default-and-independent-entries)时，可以去掉 `mermaid`。这个集成自带样式表，排版不需要 `@ai-markdown/styles`。Provider 和 CSS 的写法见 [Mantine 快速开始](react-mantine-quick-start.md)。
+各个 `@mantine/*` 包应保持同一版本。为 Mantine 配置其他高亮器时，可以去掉 `highlight.js`。使用[独立入口](#default-and-independent-entries)时，可以去掉 `mermaid`。这个集成自带样式表，排版不需要 `@ai-markdown/styles`。Provider 和 CSS 的写法见 [Mantine 快速开始](quick-start.md?framework=mantine)。
 
 <span id="a-unified-pipeline"></span>
 
@@ -188,7 +188,7 @@ pnpm update --latest "@ai-markdown/*"
 <span id="streaming-input-and-document-boundaries"></span>
 <span id="流式输入与文档边界"></span>
 
-**要接收流式回答？** 每次更新都传入到目前为止的完整文本，解码、取消和重试由应用负责。先看[读取 SSE 事件](reading-sse.md)，再看 [React 流式聊天](streaming-chat-example.md)或 [Vue 流式输出](vue-streaming.md)。如何判断回答结束见[流式输入](streaming-input.md)，一条回答分给多个渲染器时见[文档与引用](documents-and-references.md)。
+**要接收流式回答？** 每次更新都传入到目前为止的完整文本，解码、取消和重试由应用负责。先看[读取 SSE 事件](reading-sse.md)，再看 [React 流式聊天](streaming-chat-example.md)或 [Vue 流式输出](vue-streaming.md)。如何判断回答结束见[流式输入](streaming-input.md)，一条回答分给多个渲染器时见[多段回答与共享引用](documents-and-references.md)。
 
 **还在比较方案？** 查看[项目做过哪些验证与实测](verification.md)。
 

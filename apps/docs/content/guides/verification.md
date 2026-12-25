@@ -46,7 +46,7 @@ Leave a blank line before each definition. The result depends on four conditions
 - B uses a different `documentId`.
 - `blockMemo` stays on, which is the default.
 
-The [React](cross-chunk-coordination.md) and [Vue](vue-documents.md) guides show the setup. An ordinary chat message needs only one renderer.
+[Split answers and shared references](documents-and-references.md) shows the setup. An ordinary chat message needs only one renderer.
 
 ### Why compare with a fresh render
 
@@ -209,5 +209,5 @@ Check the output before you compare times. A run that lost text or a link is a f
 
 - To replay a message and separate parsing from highlighting and layout, continue with [Measure rendering costs](rendering-and-performance.md).
 - To run the repository's own comparisons, see [Run benchmarks](benchmarking.md) and [Soak coverage](soak-coverage.md).
-- To start building, open the [React](react-quick-start.md), [Vue](vue-quick-start.md) or [React + Mantine](react-mantine-quick-start.md) quick start.
+- To start building, open the [React](quick-start.md?framework=react), [Vue](quick-start.md?framework=vue) or [React + Mantine](quick-start.md?framework=mantine) quick start.
 - To use only the language detector, go to its [package reference](../../../../packages/code-language-detector/README.md).

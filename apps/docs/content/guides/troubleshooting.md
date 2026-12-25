@@ -113,7 +113,7 @@ Mantine code blocks include their own controls. A custom `pre` replaces them. Ma
 
 **Expected.** After mounting, the reference links to its target and footnotes are numbered in page order. Server HTML can still show `[text][label]` when the definition is in another section.
 
-A document wrapper cannot join a fence or other syntax split between components. Unreferenced definitions also follow the configured orphan policy. See [Documents and references](documents-and-references.md).
+A document wrapper cannot join a fence or other syntax split between components. Unreferenced definitions also follow the configured orphan policy. See [Split answers and shared references](documents-and-references.md).
 
 ## A link or image URL disappears
 

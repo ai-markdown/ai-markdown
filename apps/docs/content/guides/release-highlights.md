@@ -1078,7 +1078,7 @@ The [RC release workflow](https://github.com/ai-markdown/ai-markdown/actions/run
 
 | Release line | Main changes                                                                                                | Current guide                                                                            |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 2.12–2.13    | Reference fidelity, source-preserving JSON, waiting slots, code-display coalescing, selective notifications | [Cross-chunk coordination](cross-chunk-coordination.md), Mantine README                  |
+| 2.12–2.13    | Reference fidelity, source-preserving JSON, waiting slots, code-display coalescing, selective notifications | [Cross-chunk coordination](documents-and-references.md), Mantine README                  |
 | 2.10–2.11    | Deadline pacing and LaTeX soft-atom handling; private-tag provenance                                        | [Smooth streaming](smooth-streaming.md), [preprocessors](content-preprocessors.md)       |
 | 2.5–2.9      | Grammar coverage, scanner correctness, oracle and soak improvements                                         | [Architecture](architecture.md), [soak coverage](soak-coverage.md)                       |
 | 2.4          | Repository-wide correctness review, SSR and cache fixes, lazy code assets                                   | [URL policy](url-sanitization.md), [streaming performance](streaming-and-performance.md) |
@@ -2104,7 +2104,7 @@ The 1.3 line introduced the largest feature in the library to date: coordinated 
 - Aggregate footnote footer renders once at the **last** chunk of the document; reorders automatically as chunks mount/unmount during streaming.
 - Per-document id namespace via `documentId` prop (auto-generated via `useId()` when omitted) — prevents footnote backref collisions when multiple `<AIMarkdown>` instances render on the same page.
 
-> See [Cross-chunk Coordination](cross-chunk-coordination.md) for the full model.
+> See [Cross-chunk Coordination](documents-and-references.md) for the full model.
 
 ### 1.3.0 — Block-level memoization
 

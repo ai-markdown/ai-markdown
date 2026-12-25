@@ -1,6 +1,6 @@
 # Find a guide by task
 
-Pick the situation closest to yours. If you haven't rendered anything yet, start with [React](react-quick-start.md), [Vue](vue-quick-start.md) or [React + Mantine](react-mantine-quick-start.md).
+Pick the situation closest to yours. If you haven't rendered anything yet, start with [React](quick-start.md?framework=react), [Vue](quick-start.md?framework=vue) or [React + Mantine](quick-start.md?framework=mantine).
 
 - [I already have the text](#i-already-have-the-text)
 - [I am receiving a message](#i-am-receiving-a-message)
@@ -15,14 +15,14 @@ Pick the situation closest to yours. If you haven't rendered anything yet, start
 
 ## I already have the text
 
-| Task                                                     | Guide                                                                                               |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Show one complete answer                                 | [React](react-quick-start.md) · [Vue](vue-quick-start.md) · [Mantine](react-mantine-quick-start.md) |
-| Check whether a Markdown feature works                   | [Markdown features](markdown-features.md)                                                           |
-| Let readers copy a table or download CSV                 | [Table export](rich-components.md#table-export)                                                     |
-| Highlight code, preview images or draw diagrams          | [React and Vue components](rich-components.md) · [Mantine code blocks](mantine-code-blocks.md)      |
-| Set spacing for Chinese, Japanese, Korean and mixed text | [CJK typography](cjk-typography.md)                                                                 |
-| Clean up or convert the text before it is parsed         | [Content preprocessors](content-preprocessors.md)                                                   |
+| Task                                                     | Guide                                                                                                                       |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Show one complete answer                                 | [React](quick-start.md?framework=react) · [Vue](quick-start.md?framework=vue) · [Mantine](quick-start.md?framework=mantine) |
+| Check whether a Markdown feature works                   | [Markdown features](markdown-features.md)                                                                                   |
+| Let readers copy a table or download CSV                 | [Table export](rich-components.md#table-export)                                                                             |
+| Highlight code, preview images or draw diagrams          | [React and Vue components](rich-components.md) · [Mantine code blocks](mantine-code-blocks.md)                              |
+| Set spacing for Chinese, Japanese, Korean and mixed text | [CJK typography](cjk-typography.md)                                                                                         |
+| Clean up or convert the text before it is parsed         | [Content preprocessors](content-preprocessors.md)                                                                           |
 
 <span id="by-scenario-start-here"></span>
 <span id="streaming"></span>
@@ -34,7 +34,7 @@ Pick the situation closest to yours. If you haven't rendered anything yet, start
 | Build a chat message over SSE             | [React chat](streaming-chat-example.md) · [with Mantine](streaming-chat-example.md#render-with-mantine)        | [Vue chat](vue-streaming.md#stream-a-chat-response-over-sse)         |
 | Smooth out text that arrives in bursts    | [React smooth streaming](smooth-streaming.md) · [with Mantine](../reference/react-mantine.md#smooth-streaming) | [Vue smooth component](smooth-streaming.md#in-vue)                   |
 | Show a cursor at the end of the text      | [Streaming cursor](streaming-cursor.md)                                                                        | [Customize the cursor in Vue](vue-streaming.md#customize-the-cursor) |
-| Share footnotes and links across sections | [React documents](cross-chunk-coordination.md)                                                                 | [Vue documents](vue-documents.md)                                    |
+| Share footnotes and links across sections | [React sections](documents-and-references.md?framework=react)                                                  | [Vue sections](documents-and-references.md?framework=vue)            |
 
 These guides apply to every framework:
 
@@ -74,20 +74,20 @@ These guides apply to every framework:
 
 ## Something looks wrong
 
-| What you see                                             | Check                                                                                                                                                                  |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The page has no typography, or a formula looks scrambled | [Missing stylesheets](troubleshooting.md#markdown-or-math-has-no-styling)                                                                                              |
-| A table appears, but has no download button              | [Register the table component](rich-components.md#table-export)                                                                                                        |
-| The same words appear twice                              | [A snapshot added as if it were a delta](streaming-input.md#tell-deltas-from-snapshots)                                                                                |
-| Text keeps appearing after you stop or the response ends | [Smooth display is still catching up](troubleshooting.md#text-is-still-appearing-after-the-response-finished)                                                          |
-| A Vue smooth message stops updating                      | [Pass a live getter](troubleshooting.md#a-vue-smooth-wrapper-stops-reacting)                                                                                           |
-| The cursor is missing                                    | [When the cursor hides](troubleshooting.md#the-streaming-cursor-is-hidden)                                                                                             |
-| A footnote is missing, or a reference stays as text      | [References across sections](troubleshooting.md#a-reference-stays-literal-or-a-footnote-is-missing)                                                                    |
-| A link or image address disappears                       | [URL filtering](troubleshooting.md#a-link-or-image-url-disappears)                                                                                                     |
-| Server HTML and the first client render differ           | [Hydration](troubleshooting.md#server-html-and-hydration-differ)                                                                                                       |
-| Long answers become slow                                 | [Find the slow stage](troubleshooting.md#long-streamed-documents-slow-down)                                                                                            |
-| A Vue plugin import fails after an upgrade               | [New plugin import path](framework-transition.md#vue-adapter-migration)                                                                                                |
-| The build cannot find `mermaid`                          | [React and Vue imports without Mermaid](rich-components.md#imports-without-mermaid) · [Mantine without diagrams](react-mantine-quick-start.md#set-up-without-diagrams) |
+| What you see                                             | Check                                                                                                                                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The page has no typography, or a formula looks scrambled | [Missing stylesheets](troubleshooting.md#markdown-or-math-has-no-styling)                                                                                                |
+| A table appears, but has no download button              | [Register the table component](rich-components.md#table-export)                                                                                                          |
+| The same words appear twice                              | [A snapshot added as if it were a delta](streaming-input.md#tell-deltas-from-snapshots)                                                                                  |
+| Text keeps appearing after you stop or the response ends | [Smooth display is still catching up](troubleshooting.md#text-is-still-appearing-after-the-response-finished)                                                            |
+| A Vue smooth message stops updating                      | [Pass a live getter](troubleshooting.md#a-vue-smooth-wrapper-stops-reacting)                                                                                             |
+| The cursor is missing                                    | [When the cursor hides](troubleshooting.md#the-streaming-cursor-is-hidden)                                                                                               |
+| A footnote is missing, or a reference stays as text      | [References across sections](troubleshooting.md#a-reference-stays-literal-or-a-footnote-is-missing)                                                                      |
+| A link or image address disappears                       | [URL filtering](troubleshooting.md#a-link-or-image-url-disappears)                                                                                                       |
+| Server HTML and the first client render differ           | [Hydration](troubleshooting.md#server-html-and-hydration-differ)                                                                                                         |
+| Long answers become slow                                 | [Find the slow stage](troubleshooting.md#long-streamed-documents-slow-down)                                                                                              |
+| A Vue plugin import fails after an upgrade               | [New plugin import path](framework-transition.md#vue-adapter-migration)                                                                                                  |
+| The build cannot find `mermaid`                          | [React and Vue imports without Mermaid](rich-components.md#imports-without-mermaid) · [Mantine without diagrams](mantine-code-blocks.md#highlight-code-without-diagrams) |
 
 For anything else, see [Troubleshooting](troubleshooting.md).
 

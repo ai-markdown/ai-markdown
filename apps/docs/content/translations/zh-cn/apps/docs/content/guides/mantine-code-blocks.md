@@ -1,6 +1,6 @@
 # Mantine 代码块与图表
 
-请先完成 [Mantine 快速开始](react-mantine-quick-start.md)：语法高亮代码展示需要正确配置双层 Provider 并引入对应的样式表。本指南介绍内置的 `pre` 元素渲染器。props 默认值请参阅 [Mantine 参考](../reference/react-mantine.md#props-api-reference)。
+请先完成 [Mantine 快速开始](quick-start.md?framework=mantine)：语法高亮代码展示需要正确配置双层 Provider 并引入对应的样式表。本指南介绍内置的 `pre` 元素渲染器。props 默认值请参阅 [Mantine 参考](../reference/react-mantine.md#props-api-reference)。
 
 <span id="choose-an-entry"></span>
 

@@ -83,7 +83,7 @@ const content = '```js\nconst answer = 42;\n```';
 
 **React + Mantine**
 
-Highlighting is part of the [quick start](react-mantine-quick-start.md), so there is nothing else to install. The renderer uses the highlighter in `CodeHighlightAdapterProvider`.
+Highlighting is part of the [quick start](quick-start.md?framework=mantine), so there is nothing else to install. The renderer uses the highlighter in `CodeHighlightAdapterProvider`.
 
 ````tsx
 import { MantineProvider } from '@mantine/core';

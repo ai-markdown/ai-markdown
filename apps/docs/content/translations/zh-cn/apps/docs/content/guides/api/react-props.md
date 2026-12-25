@@ -1,6 +1,6 @@
 # React props
 
-本页列出 `<AIMarkdown>` 的全部 props，包括类型、默认值和生效条件。`<AIMarkdownSmoothStream>` 也接受这些 props。属于其他组件的 props [列在页末](#props-of-other-components)。还没有搭好页面，请先看 [React 快速开始](../react-quick-start.md)。
+本页列出 `<AIMarkdown>` 的全部 props，包括类型、默认值和生效条件。`<AIMarkdownSmoothStream>` 也接受这些 props。属于其他组件的 props [列在页末](#props-of-other-components)。还没有搭好页面，请先看 [React 快速开始](../quick-start.md?framework=react)。
 
 <span id="props-and-defaults"></span>
 
@@ -147,7 +147,7 @@
 - **每条消息一个渲染器**：无需传入，除非需要可预测的 id，例如用于深度链接。
 - **一条回答分成多个渲染器**：用 `<AIMarkdownDocuments>` 包住它们，并传入同一个 id。空字符串或 `null` 视为未传，该 chunk 会独立渲染。
 
-可以使用任意字符串。超过 16 个字符的 id 在渲染出的 `id` 和 `href` 中会显示为短哈希，`useAIMarkdownDocument()` 和 `useDocumentRegistry()` 仍使用原值。需要前缀时请从 Hook 读取 `clobberPrefix`，不要自行拼接。详见 [React 文档协调](../cross-chunk-coordination.md#the-documentid-rule)。
+可以使用任意字符串。超过 16 个字符的 id 在渲染出的 `id` 和 `href` 中会显示为短哈希，`useAIMarkdownDocument()` 和 `useDocumentRegistry()` 仍使用原值。需要前缀时请从 Hook 读取 `clobberPrefix`，不要自行拼接。详见 [多段回答与共享引用](../documents-and-references.md#the-documentid-rule)。
 
 ### `documentIndex`
 

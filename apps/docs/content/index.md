@@ -7,9 +7,9 @@ AI Markdown displays a growing answer in React or Vue. Each time your app receiv
 ## Show one answer
 
 <nav class="framework-paths not-content" aria-label="Quick starts">
-  <a href="guides/react-quick-start.md"><strong>React 19</strong><span>Render an answer with JSX</span></a>
-  <a href="guides/vue-quick-start.md"><strong>Vue 3.5</strong><span>Render an answer in a single-file component</span></a>
-  <a href="guides/react-mantine-quick-start.md"><strong>React + Mantine 9</strong><span>Use Mantine typography and highlighted code</span></a>
+  <a href="guides/quick-start.md?framework=react"><strong>React 19</strong><span>Render an answer with JSX</span></a>
+  <a href="guides/quick-start.md?framework=vue"><strong>Vue 3.5</strong><span>Render an answer in a single-file component</span></a>
+  <a href="guides/quick-start.md?framework=mantine"><strong>React + Mantine 9</strong><span>Use Mantine typography and highlighted code</span></a>
 </nav>
 
 Each guide goes from installation to an answer you can see and update. The Mantine integration is for React applications.

@@ -1,6 +1,6 @@
 # Vue 参考
 
-在这里查找 `@ai-markdown/vue` 的导入路径、prop、事件、插槽和组合式函数。想先显示一条回答，请从 [Vue 快速开始](../guides/vue-quick-start.md)入手；接入聊天回答，请继续阅读 [Vue 流式指南](../guides/vue-streaming.md)。
+在这里查找 `@ai-markdown/vue` 的导入路径、prop、事件、插槽和组合式函数。想先显示一条回答，请从 [Vue 快速开始](../guides/quick-start.md?framework=vue)入手；接入聊天回答，请继续阅读 [Vue 流式指南](../guides/vue-streaming.md)。
 
 下面的每个导入路径、prop 和插槽都有一个 `#` 链接，可以复制分享。同一链接在中英文页面中指向相同条目。
 

@@ -39,7 +39,7 @@ export function Answer({ text, done }: { text: string; done: boolean }) {
 }
 ```
 
-[First render](https://ai-markdown.github.io/docs/guides/react-quick-start/) · [Streaming chat](https://ai-markdown.github.io/docs/guides/streaming-chat-example/) · [React props](https://ai-markdown.github.io/docs/guides/api/react-props/)
+[First render](https://ai-markdown.github.io/docs/guides/quick-start/?framework=react) · [Streaming chat](https://ai-markdown.github.io/docs/guides/streaming-chat-example/) · [React props](https://ai-markdown.github.io/docs/guides/api/react-props/)
 
 <a name="vue-adapter"></a>
 <a name="vue-35"></a>
@@ -64,13 +64,13 @@ defineProps<{ text: string; done: boolean }>();
 </template>
 ```
 
-[First render](https://ai-markdown.github.io/docs/guides/vue-quick-start/) · [Streaming in Vue](https://ai-markdown.github.io/docs/guides/vue-streaming/) · [Vue props and composables](https://ai-markdown.github.io/docs/vue/)
+[First render](https://ai-markdown.github.io/docs/guides/quick-start/?framework=vue) · [Streaming in Vue](https://ai-markdown.github.io/docs/guides/vue-streaming/) · [Vue props and composables](https://ai-markdown.github.io/docs/vue/)
 
 <a name="mantine-integration"></a>
 
 ### Mantine
 
-For React applications using Mantine 9, follow the [Mantine quick start](https://ai-markdown.github.io/docs/guides/react-mantine-quick-start/). It includes the theme and highlighting providers, style imports and a complete component. Install matching versions of the React adapter and Mantine integration.
+For React applications using Mantine 9, follow the [Mantine quick start](https://ai-markdown.github.io/docs/guides/quick-start/?framework=mantine). It includes the theme and highlighting providers, style imports and a complete component. Install matching versions of the React adapter and Mantine integration.
 
 [Code blocks and diagrams](https://ai-markdown.github.io/docs/guides/mantine-code-blocks/) · [Mantine API](https://ai-markdown.github.io/docs/react/mantine/#props-api-reference)
 
@@ -110,7 +110,7 @@ For React applications using Mantine 9, follow the [Mantine quick start](https:/
 | Enable plugins or strip frontmatter               | [Markdown features](https://ai-markdown.github.io/docs/guides/markdown-features/) · [Preprocessors](https://ai-markdown.github.io/docs/guides/content-preprocessors/)       |
 | Customize typography                              | [CSS variables](https://ai-markdown.github.io/docs/guides/design-tokens/) · [Mixed-language text](https://ai-markdown.github.io/docs/guides/cjk-typography/)                |
 | Configure URL schemes and HTML handling           | [Links and HTML safety](https://ai-markdown.github.io/docs/guides/url-sanitization/)                                                                                        |
-| Coordinate several renderers                      | [React](https://ai-markdown.github.io/docs/guides/cross-chunk-coordination/) · [Vue](https://ai-markdown.github.io/docs/guides/vue-documents/)                              |
+| Coordinate several renderers                      | [Split answers and shared references](https://ai-markdown.github.io/docs/guides/documents-and-references/)                                                                  |
 | Render on the server                              | [React SSR](https://ai-markdown.github.io/docs/guides/react-ssr/) · [Vue SSR](https://ai-markdown.github.io/docs/guides/vue-ssr/)                                           |
 
 <a name="advanced-customization--extension"></a>

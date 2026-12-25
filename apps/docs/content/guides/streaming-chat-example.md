@@ -140,7 +140,7 @@ Aborting a client request does not guarantee that a provider has stopped billabl
 
 ### Render with Mantine
 
-Keep the request code above. After the [Mantine quick start](react-mantine-quick-start.md), change the renderer inside `ChatMessage.tsx`:
+Keep the request code above. After the [Mantine quick start](quick-start.md?framework=mantine), change the renderer inside `ChatMessage.tsx`:
 
 ```tsx
 import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
@@ -339,7 +339,7 @@ function ChunkedMessage({ id, chunks, pending }: { id: string; chunks: Chunk[]; 
 
 Each active chunk gets a cursor if it has an eligible text tail. The example allows several active chunks; only a sequential server contract guarantees that the last chunk alone is streaming. For one visual typewriter across concurrent section sources, use document smooth turn-taking.
 
-Cross-chunk coordination shares footnote numbering and reference definitions. It does not join paragraphs, continue a list, or close a code fence opened in another instance. Keep `blockMemo` enabled; the non-memoized path renders each chunk with standalone semantics. `documentIndex` orders the mounted registry contributions, but it cannot preserve definitions belonging to unmounted sections. See [cross-chunk coordination](cross-chunk-coordination.md) before adding virtualization.
+Cross-chunk coordination shares footnote numbering and reference definitions. It does not join paragraphs, continue a list, or close a code fence opened in another instance. Keep `blockMemo` enabled; the non-memoized path renders each chunk with standalone semantics. `documentIndex` orders the mounted registry contributions, but it cannot preserve definitions belonging to unmounted sections. See [cross-chunk coordination](documents-and-references.md) before adding virtualization.
 
 ## Add smooth reveal without changing the protocol
 

@@ -9,6 +9,7 @@ import { INDEPENDENT, TRAIN } from '../../../scripts/release-packages.mjs';
 import { root, pages } from './content.mjs';
 import { normalizeBase } from './links.mjs';
 import { locales } from '../src/i18n/config.mjs';
+import { movedPages } from './moved-pages.mjs';
 
 const dist = resolve(root, env.DOCS_DIST || 'apps/docs/dist');
 const base = normalizeBase(env.DOCS_BASE);
@@ -112,6 +113,10 @@ for (const [locale, config] of Object.entries(locales)) {
     );
   }
 }
+for (const from of Object.keys(movedPages))
+  for (const prefix of ['', 'zh-cn/'])
+    if (!documents.has(resolve(dist, prefix + from, 'index.html')))
+      failures.push(`Missing moved page: ${prefix}${from}`);
 for (const { slug, locale } of pages()) {
   const document = documents.get(resolve(dist, slug, 'index.html'));
   if (!document) {

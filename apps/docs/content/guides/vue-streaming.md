@@ -2,7 +2,7 @@
 
 Show a chat answer in Vue while it is being generated. The reader can stop it, try again, and sees an error when the connection fails.
 
-Start from a page that already renders Markdown with the [Vue quick start](vue-quick-start.md). If your SDK gives you text instead of an HTTP stream, go to [text from an SDK](#render-incoming-text).
+Start from a page that already renders Markdown with the [Vue quick start](quick-start.md?framework=vue). If your SDK gives you text instead of an HTTP stream, go to [text from an SDK](#render-incoming-text).
 
 <span id="stream-a-chat-response-over-sse"></span>
 
@@ -160,7 +160,7 @@ This assumes that each callback delivers new text only. Some SDKs deliver the wh
 | Change the cursor                           | Pass your own [indicator](streaming-cursor.md#custom-indicators)                                           |
 | Highlight code and copy it                  | Register a [code block](code-blocks.md)                                                                    |
 | Download a table as CSV                     | Register the [Vue table](rich-components.md#table-in-vue)                                                  |
-| Share footnotes between parts of one answer | Wrap the parts in [`AIMarkdownDocuments`](vue-documents.md)                                                |
+| Share footnotes between parts of one answer | Wrap the parts in [`AIMarkdownDocuments`](documents-and-references.md)                                     |
 | Render the page on the server               | Check [hydration and request timing](vue-ssr.md)                                                           |
 
 The request code stays the same in all of these.

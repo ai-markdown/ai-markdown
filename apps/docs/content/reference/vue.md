@@ -1,6 +1,6 @@
 # Vue reference
 
-Look up an import, prop, event, slot or composable of `@ai-markdown/vue`. To get a first answer on screen, start with the [Vue quick start](../guides/vue-quick-start.md); for a chat answer, continue with [Vue streaming](../guides/vue-streaming.md).
+Look up an import, prop, event, slot or composable of `@ai-markdown/vue`. To get a first answer on screen, start with the [Vue quick start](../guides/quick-start.md?framework=vue); for a chat answer, continue with [Vue streaming](../guides/vue-streaming.md).
 
 Every import path, prop and slot below has a `#` link that you can copy and share. It opens the same entry in English and Chinese.
 

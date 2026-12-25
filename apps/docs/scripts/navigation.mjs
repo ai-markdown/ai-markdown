@@ -17,9 +17,7 @@ export const guides = [
     '开始',
     [
       page('docs', 'Introduction', '介绍'),
-      guide('react-quick-start', 'React quick start', 'React 快速开始'),
-      guide('vue-quick-start', 'Vue quick start', 'Vue 快速开始'),
-      guide('react-mantine-quick-start', 'React + Mantine quick start', 'React + Mantine 快速开始'),
+      guide('quick-start', 'Quick start', '快速开始'),
       guide('verification', 'Validation & measurements', '验证与实测'),
       page('docs/guides', 'Find a guide by task', '按任务查找'),
     ],
@@ -37,8 +35,6 @@ export const guides = [
       guide('streaming-cursor', 'Streaming cursor', '流式光标'),
       guide('content-preprocessors', 'Unfinished content', '还没写完的内容'),
       guide('documents-and-references', 'Split answers & shared references', '多段回答与共享引用'),
-      guide('cross-chunk-coordination', 'React document coordination', 'React 协调多段正文'),
-      guide('vue-documents', 'Vue document coordination', 'Vue 协调多段正文'),
     ],
     false
   ),
@@ -78,6 +74,7 @@ export const guides = [
     guide('typescript-generics', 'React types', 'React 类型'),
     page('docs/react/mantine', 'React + Mantine', 'React + Mantine'),
     page('docs/vue', 'Vue', 'Vue'),
+    guide('api/document-registry', 'Shared references', '读取共享引用'),
     page('docs/styles', 'Styles', 'Styles 样式'),
     guide('api-conventions', 'API conventions', 'API 约定'),
   ]),
@@ -145,12 +142,14 @@ function readingPath(...topics) {
 }
 
 readingPath('docs', 'docs/guides/verification');
-readingPath('docs/guides', 'docs/guides/streaming-input', 'docs/guides/reading-sse');
+readingPath('docs/guides/quick-start', 'docs/guides/streaming-input', 'docs/guides/reading-sse');
 readingPath(
-  'docs/guides/react-quick-start',
-  'docs/guides/streaming-chat-example',
   'docs/guides/smooth-streaming',
-  'docs/guides/cross-chunk-coordination',
+  'docs/guides/documents-and-references',
+  'docs/guides/api/document-registry'
+);
+readingPath(
+  'docs/guides/streaming-chat-example',
   'docs/guides/custom-components',
   'docs/guides/metadata-context',
   'docs/guides/react-ssr',
@@ -160,15 +159,8 @@ readingPath(
   'docs/guides/api/react-hooks',
   'docs/guides/typescript-generics'
 );
-readingPath(
-  'docs/guides/vue-quick-start',
-  'docs/guides/vue-streaming',
-  'docs/guides/vue-customization',
-  'docs/guides/vue-documents',
-  'docs/guides/vue-ssr',
-  'docs/vue'
-);
-readingPath('docs/guides/react-mantine-quick-start', 'docs/guides/mantine-code-blocks', 'docs/react/mantine');
+readingPath('docs/guides/vue-streaming', 'docs/guides/vue-customization', 'docs/guides/vue-ssr', 'docs/vue');
+readingPath('docs/guides/mantine-code-blocks', 'docs/react/mantine');
 readingPath(
   'docs/guides/configuration',
   'docs/guides/markdown-features',

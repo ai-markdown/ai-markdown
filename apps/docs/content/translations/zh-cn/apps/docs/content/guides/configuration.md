@@ -1,6 +1,6 @@
 # 配置渲染
 
-先按 [React](react-quick-start.md)、[Vue](vue-quick-start.md) 或 [Mantine](react-mantine-quick-start.md) 快速开始完成首次渲染，再选择需要调整的部分。React 和 Vue 共享解析选项，组件与样式 API 则有所不同。
+先按 [React](quick-start.md?framework=react)、[Vue](quick-start.md?framework=vue) 或 [Mantine](quick-start.md?framework=mantine) 快速开始完成首次渲染，再选择需要调整的部分。React 和 Vue 共享解析选项，组件与样式 API 则有所不同。
 
 <span id="choose-what-to-change"></span>
 
@@ -16,7 +16,7 @@
 | 替换链接、代码块等元素 | React 的 `customComponents`；Vue 的 `customComponents` 或具名插槽                        | [React](custom-components.md) · [Vue](vue-customization.md)                                                                |
 | 调整字体、间距和颜色   | React 与 Vue 排版及 CSS 变量；Mantine 用主题调整字体和颜色，用 `fontSize` 调整字号和间距 | [React](custom-typography.md) · [Vue](vue-customization.md) · [Mantine](../../../../packages/styles/README.md#mantine-css) |
 | 控制允许的 HTML 与 URL | `sanitizeSchema` 和 `urlTransform`                                                       | [链接与 HTML 安全](url-sanitization.md)                                                                                    |
-| 在文档各区块间共享引用 | `AIMarkdownDocuments` 与明确的文档 id                                                    | [文档与引用](documents-and-references.md)                                                                                  |
+| 在文档各区块间共享引用 | `AIMarkdownDocuments` 与明确的文档 id                                                    | [多段回答与共享引用](documents-and-references.md)                                                                          |
 
 <span id="compare-three-requests-on-one-answer"></span>
 

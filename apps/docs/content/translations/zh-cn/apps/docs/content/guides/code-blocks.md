@@ -85,7 +85,7 @@ const content = '```js\nconst answer = 42;\n```';
 
 **React + Mantine**
 
-[快速开始](react-mantine-quick-start.md)已经包含高亮，不用再装别的。渲染器使用 `CodeHighlightAdapterProvider` 里的高亮器。
+[快速开始](quick-start.md?framework=mantine)已经包含高亮，不用再装别的。渲染器使用 `CodeHighlightAdapterProvider` 里的高亮器。
 
 ````tsx
 import { MantineProvider } from '@mantine/core';

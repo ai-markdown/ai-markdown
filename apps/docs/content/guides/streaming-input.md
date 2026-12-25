@@ -16,7 +16,7 @@ For an ordinary chat answer, start with an empty string and append decoded text 
 
 The renderer does not implement Fetch, SSE framing, UTF-8 decoding, cancellation or retries. In particular, a Fetch reader's byte chunks are not necessarily complete SSE events. [Read SSE events](reading-sse.md) provides a reader that both frameworks can use.
 
-If parts of an answer need separate controls and can each be parsed alone, see [documents and references](documents-and-references.md) before splitting the message.
+If parts of an answer need separate controls and can each be parsed alone, read [when to split an answer](documents-and-references.md) first.
 
 ## Tell deltas from snapshots
 
@@ -49,7 +49,7 @@ Smooth rendering shows initial content immediately, including server output and 
 
 On completion, set the input `streaming` state to `false`. On cancellation, abort your transport and stop further updates, then clear that state. Already received text can still drain through a smooth renderer. Decide in application code whether cancellation should retain or discard that text.
 
-Replacing `content` is supported. When a new message also needs a fresh coordinated turn, give it a new component registration; a coordinator's completion is sticky within the current registration lifetime. See [documents and references](documents-and-references.md).
+Replacing `content` is supported. When a new message also needs a fresh coordinated turn, give it a new component registration; a coordinator's completion is sticky within the current registration lifetime. See [revealing sections one after another](documents-and-references.md#reveal-sections-one-after-another).
 
 ## Choose the framework recipe
 

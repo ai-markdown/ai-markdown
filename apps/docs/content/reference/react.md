@@ -1,6 +1,6 @@
 # React components and entry points
 
-Find what `@ai-markdown/react` exports, which path to import it from, and which component owns a prop. If you have not rendered anything yet, start with the [React quick start](../guides/react-quick-start.md). Vue 3.5 has its own [reference](vue.md).
+Find what `@ai-markdown/react` exports, which path to import it from, and which component owns a prop. If you have not rendered anything yet, start with the [React quick start](../guides/quick-start.md?framework=react). Vue 3.5 has its own [reference](vue.md).
 
 > **Upgrading?** For code written before 3.0.0, see [package migration](../guides/framework-transition.md). For the 1.x `config` object, see the [v2 migration guide](../guides/migrating-to-v2.md).
 
@@ -208,7 +208,7 @@ import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/react';
 </AIMarkdownDocuments>;
 ```
 
-Without the wrapper, each `<AIMarkdown>` resolves references only within its own content. Each chunk must be complete Markdown on its own: the wrapper does not rejoin a fence, table or paragraph that was cut in two. See [React document coordination](../guides/cross-chunk-coordination.md).
+Without the wrapper, each `<AIMarkdown>` resolves references only within its own content. Each chunk must be complete Markdown on its own: the wrapper does not rejoin a fence, table or paragraph that was cut in two. See [Split answers and shared references](../guides/documents-and-references.md).
 
 ### Chunks that mount out of order (virtualized lists)
 
@@ -242,7 +242,7 @@ The full signature is `useDocumentRegistry(documentId: string | undefined, docum
 
 Returns the provider-owned registry for the ID, or `null` outside `<AIMarkdownDocuments>`, for an empty/undefined ID, or when `documentIdExplicit` is false. The read-only `Registry` type is exported; the hook does not register a chunk or subscribe the component to registry changes.
 
-For reactive reads, pair a registry subscription with cleanup through React's external-store API; see [Reactive registry reads](../guides/cross-chunk-coordination.md#reactively-reading-the-registry). Treat returned definitions and snapshots as borrowed data. Provider and renderer lifecycle owns registration and release; a consumer of this read hook must not mutate registry internals.
+For reactive reads, pair a registry subscription with cleanup through React's external-store API; see [Reactive registry reads](../guides/api/document-registry.md#subscribe-to-changes). Treat returned definitions and snapshots as borrowed data. Provider and renderer lifecycle owns registration and release; a consumer of this read hook must not mutate registry internals.
 
 ```tsx
 import { useDocumentRegistry, type Registry } from '@ai-markdown/react';

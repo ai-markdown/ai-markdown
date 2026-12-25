@@ -18,7 +18,7 @@ React 与 Vue 适配器在每次更新时都接收当前完整的 Markdown 字�
 
 渲染器本身不包含 Fetch 请求、SSE 分帧、UTF-8 字符解码、请求取消或网络重试。特别需要注意，Fetch 读取器每次产出的一段字节（chunk）不一定是完整的 SSE 事件。[读取 SSE 事件](reading-sse.md)提供了两个框架都能使用的读取器。
 
-如果回答的各部分可以独立解析，并且需要单独的控件，拆分前请先阅读[文档与引用](documents-and-references.md)。
+如果回答的各部分可以独立解析，并且需要单独的控件，拆分前请先阅读[多段回答与共享引用](documents-and-references.md)。
 
 <span id="tell-deltas-from-snapshots"></span>
 
@@ -59,7 +59,7 @@ content = update;
 
 生成正常结束时，将传入的 `streaming` 设为 `false`。若操作被取消，请中止网络请求并停止更新文本，随后清除 `streaming` 状态。此时已接收到的文本仍会通过平滑渲染器自然显示完毕。应用可以根据业务需求决定取消时是保留还是丢弃已接收文本。
 
-支持直接替换 `content`。如果新消息要重新参与协调，请让组件重新挂载，例如换一个 `key`。协调器一旦把某次注册标记为完成，在它注销之前不会恢复。详见[文档与引用](documents-and-references.md)。
+支持直接替换 `content`。如果新消息要重新参与协调，请让组件重新挂载，例如换一个 `key`。协调器一旦把某次注册标记为完成，在它注销之前不会恢复。详见[多段回答与共享引用](documents-and-references.md)。
 
 <span id="choose-the-framework-recipe"></span>
 

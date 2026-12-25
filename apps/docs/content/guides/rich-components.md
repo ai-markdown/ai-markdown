@@ -2,7 +2,7 @@
 
 Without any extra setup, AI Markdown renders tables, images and fenced code as ordinary HTML. The optional components add interaction: copying and downloading a table, previewing an image, highlighting code, drawing a diagram. Register the ones you need through `customComponents`. They need no additional provider.
 
-The examples below assume a page that already renders Markdown with the [React](react-quick-start.md) or [Vue](vue-quick-start.md) quick start.
+The examples below assume a page that already renders Markdown with the [React](quick-start.md?framework=react) or [Vue](quick-start.md?framework=vue) quick start.
 
 ## Choose by effect
 

@@ -241,7 +241,7 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 
 返回的 `content` 和 `streaming` 是只读 computed ref。模板会解包上面这些顶层 ref；渲染函数必须读取 `.value`。组合式函数在卸载时释放其侦听器和控制器。
 
-要轮流显示分块，请将它们挂载在同一个启用了 `smoothTurnTaking`（默认开启）的 `AIMarkdownDocuments` 容器中，各分块的 `useDocumentSmoothStream` getter 需返回相同的非空 `documentId`。省略该 ID 即可独立显示。排队期间，返回的 `content` 为空，`streaming` 为 `false`。详见 [Vue 文档与引用](vue-documents.md)。
+要轮流显示分块，请将它们挂载在同一个启用了 `smoothTurnTaking`（默认开启）的 `AIMarkdownDocuments` 容器中，各分块的 `useDocumentSmoothStream` getter 需返回相同的非空 `documentId`。省略该 ID 即可独立显示。排队期间，返回的 `content` 为空，`streaming` 为 `false`。详见 [多段回答与共享引用](documents-and-references.md)。
 
 <span id="finish-replace-and-unmount"></span>
 
@@ -283,7 +283,7 @@ return <MantineAIMarkdown {...smooth} documentId={id} />;
 
 给某个分段设置 `smoothCoordination={false}`，它就独立显示。在 `<AIMarkdownDocuments>` 上设置 `smoothTurnTaking={false}`，可关闭整个队列。正在等待的分段会立即放行，如果它的数据源已经结束，文字会一次全部出现。
 
-Vue 的队列规则相同，注册细节见 [Vue 分段的轮流显示](vue-documents.md#coordinate-smooth-sections)。
+React 与 Vue 的完整示例见[让分段依次显示](documents-and-references.md#reveal-sections-one-after-another)，两边的队列规则相同。
 
 <span id="api-reference"></span>
 
@@ -300,7 +300,7 @@ Vue 的队列规则相同，注册细节见 [Vue 分段的轮流显示](vue-docu
 | `smoothWaiting`      | `boolean`                                | `false`      | 为空分段保留队列位置，直到开始输入或以空内容结束                                         |
 | `smoothCoordination` | `boolean`                                | `true`       | 与同一文档的其他平滑分段轮流显示，设为 `false` 则独立显示                                |
 
-其余 props 都传给 `<AIMarkdown>`。轮流显示还需要显式的 `documentId`，以及开启了 `smoothTurnTaking`（默认开启）的 [`<AIMarkdownDocuments>`](cross-chunk-coordination.md#aimarkdowndocuments-props)。
+其余 props 都传给 `<AIMarkdown>`。轮流显示还需要显式的 `documentId`，以及开启了 `smoothTurnTaking`（默认开启）的 [`<AIMarkdownDocuments>`](documents-and-references.md#aimarkdowndocuments-props)。
 
 ### `useSmoothStream(options)`
 
@@ -431,7 +431,7 @@ socket.on('done', () => controller.finish());
 
 ### 中途插入的分段迟迟不显示
 
-轮流显示按挂载顺序进行。[`documentIndex`](cross-chunk-coordination.md#reorder-and-remove-sections) 决定引用和脚注的顺序，不影响显示次序。后来插到中间的分段会排在队尾，在其他分段完成之前，那个位置是空的。请给它设置 `smoothCoordination={false}`。
+轮流显示按挂载顺序进行。[`documentIndex`](documents-and-references.md#reorder-and-remove-sections) 决定引用和脚注的顺序，不影响显示次序。后来插到中间的分段会排在队尾，在其他分段完成之前，那个位置是空的。请给它设置 `smoothCoordination={false}`。
 
 <span id="documentid-written-twice-on-the-manual-path"></span>
 <span id="手动路径下-documentid-重复传入引发的不一致"></span>

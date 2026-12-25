@@ -4,11 +4,11 @@ Most applications install one framework package and its peers. If you have not r
 
 ## Start with your framework
 
-| Application               | Follow this guide                                   |
-| ------------------------- | --------------------------------------------------- |
-| React 19 with your own UI | [React quick start](react-quick-start.md)           |
-| Vue 3.5 with your own UI  | [Vue quick start](vue-quick-start.md)               |
-| React 19 with Mantine 9   | [Mantine quick start](react-mantine-quick-start.md) |
+| Application               | Follow this guide                                       |
+| ------------------------- | ------------------------------------------------------- |
+| React 19 with your own UI | [React quick start](quick-start.md?framework=react)     |
+| Vue 3.5 with your own UI  | [Vue quick start](quick-start.md?framework=vue)         |
+| React 19 with Mantine 9   | [Mantine quick start](quick-start.md?framework=mantine) |
 
 Choose Mantine when your React application already uses it, or when you want its typography, highlighted code and diagrams.
 
@@ -42,7 +42,7 @@ The legacy `@ai-react-markdown/core` was a React renderer, and `@ai-markdown/rea
 pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 ```
 
-Leave out `@ai-markdown/styles` when you supply all the CSS yourself. The [React quick start](react-quick-start.md) has the first render.
+Leave out `@ai-markdown/styles` when you supply all the CSS yourself. The [React quick start](quick-start.md?framework=react) has the first render.
 
 ### Vue 3.5
 
@@ -50,7 +50,7 @@ Leave out `@ai-markdown/styles` when you supply all the CSS yourself. The [React
 pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 ```
 
-`@ai-markdown/styles` is optional here too. See [Published release and main](#published-release-and-main) for the Vue patch version, and the [Vue quick start](vue-quick-start.md) for the first render.
+`@ai-markdown/styles` is optional here too. See [Published release and main](#published-release-and-main) for the Vue patch version, and the [Vue quick start](quick-start.md?framework=vue) for the first render.
 
 ### React with Mantine 9
 
@@ -61,7 +61,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react @mantine/code-highlight@^
   highlight.js@^11.11.2 mermaid@^12.4.1 katex
 ```
 
-Keep the `@mantine/*` packages on one version. You can leave out `highlight.js` if you give Mantine another highlighter, and `mermaid` if you use the [independent entry](#default-and-independent-entries). This integration has its own stylesheet and does not need `@ai-markdown/styles` for typography. The [Mantine quick start](react-mantine-quick-start.md) shows the providers and CSS.
+Keep the `@mantine/*` packages on one version. You can leave out `highlight.js` if you give Mantine another highlighter, and `mermaid` if you use the [independent entry](#default-and-independent-entries). This integration has its own stylesheet and does not need `@ai-markdown/styles` for typography. The [Mantine quick start](quick-start.md?framework=mantine) shows the providers and CSS.
 
 ### A unified pipeline
 
@@ -163,7 +163,7 @@ Browser requirements and hydration limits are in the [React](../reference/react.
 
 <span id="streaming-input-and-document-boundaries"></span>
 
-**Receiving a streamed answer?** Pass the complete text so far on every update. Your application owns decoding, cancellation and retries. Start with [reading SSE events](reading-sse.md), then [React streaming chat](streaming-chat-example.md) or [Vue streaming](vue-streaming.md). [Streaming input](streaming-input.md) explains completion, and [Documents and references](documents-and-references.md) covers one answer split across several renderers.
+**Receiving a streamed answer?** Pass the complete text so far on every update. Your application owns decoding, cancellation and retries. Start with [reading SSE events](reading-sse.md), then [React streaming chat](streaming-chat-example.md) or [Vue streaming](vue-streaming.md). [Streaming input](streaming-input.md) explains completion, and [Split answers and shared references](documents-and-references.md) covers one answer split across several renderers.
 
 **Still comparing libraries?** See [what has been verified and measured](verification.md).
 

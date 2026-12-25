@@ -221,7 +221,7 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 
 Returned `content` and `streaming` are read-only computed refs. Templates unwrap the top-level refs above; render functions must read `.value`. The composable releases its watcher and controller on unmount.
 
-To share turns, mount the chunks inside an `AIMarkdownDocuments` wrapper with `smoothTurnTaking` enabled (the default). Return the same nonempty `documentId` from each chunk’s `useDocumentSmoothStream` getter. Omit it to pace independently. While queued, the composable returns empty `content` and `streaming` is false. See [Vue documents](vue-documents.md).
+To share turns, mount the chunks inside an `AIMarkdownDocuments` wrapper with `smoothTurnTaking` enabled (the default). Return the same nonempty `documentId` from each chunk’s `useDocumentSmoothStream` getter. Omit it to pace independently. While queued, the composable returns empty `content` and `streaming` is false. See [Split answers and shared references](documents-and-references.md).
 
 ### Finish, replace and unmount
 
@@ -258,7 +258,7 @@ return <MantineAIMarkdown {...smooth} documentId={id} />;
 
 Set `smoothCoordination={false}` on one section to let it reveal on its own, or `smoothTurnTaking={false}` on `<AIMarkdownDocuments>` to turn the queue off. A waiting section is released immediately. If its source has already ended, its text appears in one step.
 
-In Vue the queue works the same way, with [Vue-specific registration rules](vue-documents.md#coordinate-smooth-sections).
+[Reveal sections one after another](documents-and-references.md#reveal-sections-one-after-another) has a complete React and Vue example. The queue works the same way in both.
 
 ## API reference
 
@@ -271,7 +271,7 @@ In Vue the queue works the same way, with [Vue-specific registration rules](vue-
 | `smoothWaiting`      | `boolean`                                | `false`      | Holds an empty section's place in the queue until input starts or completes empty                                  |
 | `smoothCoordination` | `boolean`                                | `true`       | Takes turns with other smooth sections of the same document; `false` reveals independently                         |
 
-All other props go to `<AIMarkdown>`. Turn-taking also needs an explicit `documentId` and an [`<AIMarkdownDocuments>`](cross-chunk-coordination.md#aimarkdowndocuments-props) wrapper whose `smoothTurnTaking` is on (the default).
+All other props go to `<AIMarkdown>`. Turn-taking also needs an explicit `documentId` and an [`<AIMarkdownDocuments>`](documents-and-references.md#aimarkdowndocuments-props) wrapper whose `smoothTurnTaking` is on (the default).
 
 ### `useSmoothStream(options)`
 
@@ -386,7 +386,7 @@ Clear it when input starts, or when the request ends with no text. It shows no c
 
 ### Chunks inserted out of mount order
 
-Turns follow the order in which sections mounted. [`documentIndex`](cross-chunk-coordination.md#reorder-and-remove-sections) orders references and footnotes, not turns. A section inserted into the middle later joins the end of the queue and leaves a gap until the others finish. Give that section `smoothCoordination={false}`.
+Turns follow the order in which sections mounted. [`documentIndex`](documents-and-references.md#reorder-and-remove-sections) orders references and footnotes, not turns. A section inserted into the middle later joins the end of the queue and leaves a gap until the others finish. Give that section `smoothCoordination={false}`.
 
 ### `documentId` written twice on the manual path
 

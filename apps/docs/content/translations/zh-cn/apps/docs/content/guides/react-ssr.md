@@ -1,6 +1,6 @@
 # React 服务端渲染（SSR）与水合
 
-React 适配器支持服务端渲染（SSR）与客户端水合（Hydration）。安装与样式导入请参阅 [React 快速开始](react-quick-start.md)。服务端与构建工具依赖 Node `>=22.12.0`。
+React 适配器支持服务端渲染（SSR）与客户端水合（Hydration）。安装与样式导入请参阅 [React 快速开始](quick-start.md?framework=react)。服务端与构建工具依赖 Node `>=22.12.0`。
 
 如果页面已经接好，可以直接做[上线检查](#check-the-first-frames-before-release)，依次对比服务端 HTML、水合后的页面和第一次更新。
 
@@ -118,7 +118,7 @@ export function Answer({ id, initialContent, complete }: AnswerProps) {
 | 客户端首帧  | 与服务端相同                      |
 | 挂载之后    | “route”变成指向 `/route-a` 的链接 |
 
-如果业务要求服务端输出的 HTML 必须解析所有引用，请将完整文档文本传给单一渲染器。仅在页面排版确实需要独立挂载的各个部分时才使用[文档协调](cross-chunk-coordination.md)，并为此渲染路径保持开启 React 的 `blockMemo` prop。
+如果业务要求服务端输出的 HTML 必须解析所有引用，请将完整文档文本传给单一渲染器。仅在页面排版确实需要独立挂载的各个部分时才使用[文档协调](documents-and-references.md)，并为此渲染路径保持开启 React 的 `blockMemo` prop。
 
 <span id="own-mutable-state-per-consumer"></span>
 

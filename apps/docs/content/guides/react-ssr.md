@@ -1,6 +1,6 @@
 # React SSR and hydration
 
-The React adapter supports server rendering and client hydration. Use the [React quick start](react-quick-start.md) for installation and CSS. Server/build consumers require Node `>=22.12.0`.
+The React adapter supports server rendering and client hydration. Use the [React quick start](quick-start.md?framework=react) for installation and CSS. Server/build consumers require Node `>=22.12.0`.
 
 If your page already works, go to the [release check](#check-the-first-frames-before-release). It compares the server HTML, the hydrated page and the first update.
 
@@ -108,7 +108,7 @@ Suppose two sections share a `documentId`. The first contains `See [route][r].` 
 | First client frame | The same text                   |
 | After mounting     | “route” as a link to `/route-a` |
 
-If server-only output must resolve all references, pass the complete document to one renderer. Use [document coordination](cross-chunk-coordination.md) when independently mounted sections are a layout requirement, and keep React's `blockMemo` enabled for that path.
+If server-only output must resolve all references, pass the complete document to one renderer. Use [document coordination](documents-and-references.md) when independently mounted sections are a layout requirement, and keep React's `blockMemo` enabled for that path.
 
 ## Own mutable state per consumer
 
