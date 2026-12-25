@@ -170,7 +170,7 @@ const codeBlock = { defaultExpanded: false, formatJson: false };
 | `highlightIntervalMs`       | `50`         | `50`    | 代码增长时，两次显示更新的最短间隔     |
 | `labels`                    | 英文         | 英文    | 按钮文字，见[下文](#translate-buttons) |
 
-要在整个应用里共用选项，请放进 `AIMarkdownBehaviorsProvider` 的 `codeBlock` 分组。直接设在组件上的选项优先于分组。
+要在整个应用里共用选项，请放进 `AIMarkdownBehaviorsProvider` 的 `codeBlock` 分组。直接设在组件上的选项优先于分组。在 Mantine 中，`codeBlock` prop 会替换整个分组。
 
 <span id="choose-a-highlighter"></span>
 

@@ -73,7 +73,7 @@ Use the React example with `MantineAIMarkdown` in place of `AIMarkdown`.
 
 - **Return the same result for the same text.** It runs again on every update, and React may run it for a render that is never shown. Do not count or store anything in it.
 - **Expect incomplete text.** Test it with every beginning of a real answer, not only with the finished one.
-- **Create the list once**, outside render, as above. A new list on every render [counts as a change](rendering-and-performance.md#keep-options-stable).
+- **Create the list once**, outside render, as above. With a new list on every render, your functions [run again](rendering-and-performance.md#keep-options-stable) even if the text is the same.
 - **Keep it fast.** It receives the whole answer each time, not only the new part.
 - **Do slow or asynchronous work first**, and pass the result as `content`.
 

@@ -81,12 +81,12 @@ Mermaid is loaded in the browser when the first diagram appears. The server rend
 
 Half a diagram usually cannot be drawn. The component waits and hides the errors in between:
 
-| Moment                                      | What the reader sees                             |
-| ------------------------------------------- | ------------------------------------------------ |
-| Nothing could be drawn yet                  | "Waiting for diagram…". Mantine shows the source |
-| A new part cannot be drawn yet              | The last good diagram                            |
-| The answer ends and the source is valid     | The final diagram                                |
-| The answer ends and the source is not valid | An error with a Retry button, and the source     |
+| Moment                                      | What the reader sees                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Nothing could be drawn yet                  | "Waiting for diagram…". Mantine shows the source                                                 |
+| A new part cannot be drawn yet              | The last good diagram                                                                            |
+| The answer ends and the source is valid     | The final diagram                                                                                |
+| The answer ends and the source is not valid | An error with a Retry button. Mantine also shows the source; in React and Vue, press Show source |
 
 Set `streaming` to `false` when the answer ends. Until then, errors stay hidden and "Waiting for diagram…" can stay on screen. The component tries at most once every 300 ms; change this with `mermaidIntervalMs`.
 

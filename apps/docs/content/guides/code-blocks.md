@@ -161,7 +161,7 @@ const codeBlock = { defaultExpanded: false, formatJson: false };
 | `highlightIntervalMs`       | `50`          | `50`    | Shortest time between display updates while appended |
 | `labels`                    | English       | English | Text of the buttons, see [below](#translate-buttons) |
 
-To share options across an application, put them in the `codeBlock` group of `AIMarkdownBehaviorsProvider`. An option set on the component wins over the group.
+To share options across an application, put them in the `codeBlock` group of `AIMarkdownBehaviorsProvider`. An option set on the component wins over the group. In Mantine, a `codeBlock` prop replaces the whole group.
 
 ## Choose a highlighter
 

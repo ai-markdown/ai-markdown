@@ -274,7 +274,7 @@ const meta = useAIMarkdownMetadata<{ progress: Ref<number> }>();
 </template>
 ```
 
-传入 `:metadata="{ progress }"`，其中 `progress` 是一个 `ref`。工作推进时设置 `progress.value = 40`，标签会显示 `40%`。
+在脚本中创建对象 `const metadata = { progress }`，其中 `progress` 是一个 `ref`，再传入 `:metadata="metadata"`。工作推进时设置 `progress.value = 40`，标签会显示 `40%`。不要在模板里直接写 `{ progress }`，那样 Vue 传入的是当前数值，而不是 ref。
 
 <!-- /framework-tabs -->
 

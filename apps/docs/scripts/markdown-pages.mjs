@@ -73,7 +73,7 @@ export function summary(markdown) {
     // A note such as "**Archive.**" introduces the first sentence.
     .map((block) =>
       block
-        .replace(/^\*\*[^*]+(?:\.\*\*\s|\*\*　)/, '')
+        .replace(/^\*\*[^*]+(?:\.\*\*\s|\*\*\u3000)/, '')
         .replaceAll('\n', ' ')
         .replace(/!?\[([^\]]*)\]\([^)]*\)|\*\*/g, '$1')
     )

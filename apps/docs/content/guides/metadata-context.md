@@ -254,7 +254,7 @@ const meta = useAIMarkdownMetadata<{ progress: Ref<number> }>();
 </template>
 ```
 
-Pass `:metadata="{ progress }"`, where `progress` is a `ref`, and set `progress.value = 40` as work proceeds. The label shows `40%`.
+Create the object in the script, `const metadata = { progress }`, where `progress` is a `ref`, and pass `:metadata="metadata"`. Set `progress.value = 40` as work proceeds, and the label shows `40%`. Don't write `{ progress }` in the template: Vue would pass the current number instead of the ref.
 
 <!-- /framework-tabs -->
 

@@ -83,7 +83,7 @@ const PREPROCESSORS = [stripFrontmatter];
 
 - **相同的文本要返回相同的结果。** 每次更新都会重新调用，React 还可能为一次最终没有显示的渲染调用它。不要在里面计数或保存数据。
 - **要能处理不完整的文本。** 测试时用真实回答的每一段开头，而不只是写完的全文。
-- **列表只创建一次**，像上面那样放在渲染之外。每次渲染都新建[会被当作变化](rendering-and-performance.md#keep-options-stable)。
+- **列表只创建一次**，像上面那样放在渲染之外。如果每次渲染都新建，即使文本没变，函数也会[重新运行](rendering-and-performance.md#keep-options-stable)。
 - **要足够快。** 它每次收到的是整条回答，而不只是新增的部分。
 - **耗时或异步的工作要先完成**，再把结果作为 `content` 传入。
 

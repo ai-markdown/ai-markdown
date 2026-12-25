@@ -68,13 +68,14 @@ const allowAppLinks: UrlTransform = (url, key, node) =>
 
 <!-- /framework-tabs -->
 
-| Option                                             | If you create it on every render                                      |
-| -------------------------------------------------- | --------------------------------------------------------------------- |
-| `urlTransform`, `contentPreprocessors`             | Always counts as a change, because functions cannot be compared       |
-| `customComponents` with the same components        | Recognized as equal, but compared on every update                     |
-| `customComponents` with a component defined inline | Every element is created anew, and state and focus inside it are lost |
-| `sanitizeSchema`, `enginePlugins`                  | Recognized as equal, but compared on every update                     |
-| `metadata`                                         | Updates only the [components that read it](metadata-context.md)       |
+| Option                                             | If you create it on every render                                                             |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `urlTransform`                                     | All finished blocks render again, because functions cannot be compared                       |
+| `contentPreprocessors`                             | Your functions run again over the whole text. Finished blocks stay if the result is the same |
+| `customComponents` with the same components        | Recognized as equal, but compared on every update                                            |
+| `customComponents` with a component defined inline | Every element is created anew, and state and focus inside it are lost                        |
+| `sanitizeSchema`, `enginePlugins`                  | Recognized as equal, but compared on every update                                            |
+| `metadata`                                         | Updates only the [components that read it](metadata-context.md)                              |
 
 Development builds print a warning when an option keeps changing. If you cannot keep a value stable in the parent, `useStableValue` returns the previous one while the content is equal.
 

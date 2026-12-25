@@ -71,7 +71,7 @@ The preview takes over the page until the reader closes it with Escape or the Cl
 | State                                       | What the reader sees                                                            |
 | ------------------------------------------- | ------------------------------------------------------------------------------- |
 | The address is still being generated        | A "Generating…" indicator, if [tail repair](unfinished-content.md#images) is on |
-| The answer ended without a complete address | An error message                                                                |
+| The answer ended without a complete address | The source text, or an error message if tail repair stays on                    |
 | The image is loading                        | A placeholder                                                                   |
 | The image failed to load                    | An error message with the `alt` text                                            |
 | The image is ready                          | The image, which opens the preview                                              |

@@ -73,13 +73,14 @@ const allowAppLinks: UrlTransform = (url, key, node) =>
 
 <!-- /framework-tabs -->
 
-| 选项                                       | 每次渲染都新建会怎样                           |
-| ------------------------------------------ | ---------------------------------------------- |
-| `urlTransform`、`contentPreprocessors`     | 始终算作变化，因为函数无法比较                 |
-| `customComponents`，其中的组件没变         | 能识别为相同，但每次更新都要比较               |
-| `customComponents`，其中的组件是内联定义的 | 所有对应元素重新创建，内部的状态和焦点都会丢失 |
-| `sanitizeSchema`、`enginePlugins`          | 能识别为相同，但每次更新都要比较               |
-| `metadata`                                 | 只更新[读取它的组件](metadata-context.md)      |
+| 选项                                       | 每次渲染都新建会怎样                               |
+| ------------------------------------------ | -------------------------------------------------- |
+| `urlTransform`                             | 所有已完成的块重新渲染，因为函数无法比较           |
+| `contentPreprocessors`                     | 你的函数会重新处理全文。结果不变时，已完成的块保留 |
+| `customComponents`，其中的组件没变         | 能识别为相同，但每次更新都要比较                   |
+| `customComponents`，其中的组件是内联定义的 | 所有对应元素重新创建，内部的状态和焦点都会丢失     |
+| `sanitizeSchema`、`enginePlugins`          | 能识别为相同，但每次更新都要比较                   |
+| `metadata`                                 | 只更新[读取它的组件](metadata-context.md)          |
 
 某个选项一直在变时，开发版本会给出警告。如果无法在父组件里保持稳定，可以用 `useStableValue`，内容相同时它返回之前的值。
 
