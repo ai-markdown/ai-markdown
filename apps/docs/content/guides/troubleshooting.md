@@ -74,7 +74,7 @@ If the log looks right but the page still repeats text, look for two chat reques
 - **The length is constant.** A smooth renderer is revealing text that arrived earlier. This is expected. The state returned by the smooth hook or composable stays active until the visible text catches up. Call its `flush` to show the available text at once.
 - **The length still grows.** The transport is still writing. Abort the request and ignore later updates. Setting `streaming` to `false` does not cancel a request or discard text.
 
-See [Streaming input](streaming-input.md), [React smooth rendering](smooth-streaming.md) or [Vue streaming](vue-streaming.md#finish-replace-and-unmount).
+See [Streaming input](streaming-input.md), [React smooth rendering](smooth-streaming.md) or [Vue streaming](smooth-streaming.md#finish-replace-and-unmount).
 
 ## The streaming cursor is hidden
 
@@ -161,7 +161,7 @@ const { content, streaming } = useSmoothStream(() => ({
 
 An object created once from `source.value` keeps the original text.
 
-**Expected.** Changing `source.value` updates the returned `content`. Returned fields are computed refs, so read `.value` in render functions or expose them at the top level of the template. The [Vue wrapper example](vue-streaming.md#build-a-custom-wrapper-with-a-live-getter) shows the complete component.
+**Expected.** Changing `source.value` updates the returned `content`. Returned fields are computed refs, so read `.value` in render functions or expose them at the top level of the template. The [Vue wrapper example](smooth-streaming.md#build-a-custom-wrapper-with-a-live-getter) shows the complete component.
 
 ## Prepare a reproduction
 

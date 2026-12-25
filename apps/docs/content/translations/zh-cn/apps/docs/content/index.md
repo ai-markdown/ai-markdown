@@ -36,7 +36,7 @@ AI Markdown 能在 React 和 Vue 中边接收边显示回答。应用每收到�
 1. **读取响应**。[读取 SSE 事件](guides/reading-sse.md)讲解怎样把网络字节变成文本。如果 SDK 已经给出文本，先确认它发来的是[增量还是快照](guides/streaming-input.md#tell-deltas-from-snapshots)。
 2. **做出聊天消息**。按 [React](guides/streaming-chat-example.md)、[Vue](guides/vue-streaming.md#stream-a-chat-response-over-sse) 或 [Mantine](guides/streaming-chat-example.md#render-with-mantine) 示例接入。
 3. **处理结束**。决定回答[完成、取消或重新开始](guides/streaming-input.md#finish-cancel-and-start-again)时怎么做。
-4. **按需平滑显示**。文字一阵一阵到达时，可以让它在 [React](guides/smooth-streaming.md) 或 [Vue](guides/vue-streaming.md#smooth-the-visible-output) 中匀速出现。
+4. **按需平滑显示**。文字一阵一阵到达时，可以让它在 [React](guides/smooth-streaming.md) 或 [Vue](guides/smooth-streaming.md#in-vue) 中匀速出现。
 
 如果工具卡片或其他界面把一条回答隔成几段，这些段落仍然可以[共享链接和脚注](guides/documents-and-references.md)。普通消息用一个组件就够了。
 

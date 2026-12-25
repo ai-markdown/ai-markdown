@@ -394,4 +394,4 @@ Next.js 用户可以改用[路由处理函数](streaming-chat-example.md#streami
 
 ### 停止后仍有文字出现
 
-如果累积的字符串还在变长，检查每次更新之前是否判断了中止信号。如果字符串已经不变，说明平滑渲染器正在显示先前收到的文本。调用 [React](smooth-streaming.md) 或 [Vue](vue-streaming.md#finish-replace-and-unmount) 的 `flush`，可以立即显示这些文本。
+如果累积的字符串还在变长，检查每次更新之前是否判断了中止信号。如果字符串已经不变，说明平滑渲染器正在显示先前收到的文本。调用 [React](smooth-streaming.md) 或 [Vue](smooth-streaming.md#finish-replace-and-unmount) 的 `flush`，可以立即显示这些文本。

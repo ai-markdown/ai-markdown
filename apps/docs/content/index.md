@@ -32,7 +32,7 @@ To connect a real response:
 1. **Read the response.** [Read SSE events](guides/reading-sse.md) turns network bytes into text. If your SDK already gives you text, check whether it sends [deltas or snapshots](guides/streaming-input.md#tell-deltas-from-snapshots).
 2. **Build the chat message.** Follow the example for [React](guides/streaming-chat-example.md), [Vue](guides/vue-streaming.md#stream-a-chat-response-over-sse) or [Mantine](guides/streaming-chat-example.md#render-with-mantine).
 3. **Handle the ending.** Decide what happens when the answer [finishes, is cancelled or starts again](guides/streaming-input.md#finish-cancel-and-start-again).
-4. **Smooth the display, if you want to.** Text that arrives in bursts can appear at a steady pace in [React](guides/smooth-streaming.md) or [Vue](guides/vue-streaming.md#smooth-the-visible-output).
+4. **Smooth the display, if you want to.** Text that arrives in bursts can appear at a steady pace in [React](guides/smooth-streaming.md) or [Vue](guides/smooth-streaming.md#in-vue).
 
 If a tool card or other interface splits one answer into several sections, those sections can still [share links and footnotes](guides/documents-and-references.md). An ordinary message needs only one component.
 

@@ -39,12 +39,12 @@ If search engines or readers without JavaScript need the resolved references, pa
 
 ## Own state at the right lifetime
 
-| Work                                                 | Where it belongs                                                                                     |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Initial content, IDs and theme                       | `setup`, with the same values on server and client                                                   |
-| Smooth composables                                   | `setup`, with a [getter over live state](vue-streaming.md#build-a-custom-wrapper-with-a-live-getter) |
-| Starting the answer request, reading browser storage | `onMounted`, or a user action                                                                        |
-| Cancelling the request                               | `onBeforeUnmount`, or the cleanup of the watcher that started it                                     |
+| Work                                                 | Where it belongs                                                                                        |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Initial content, IDs and theme                       | `setup`, with the same values on server and client                                                      |
+| Smooth composables                                   | `setup`, with a [getter over live state](smooth-streaming.md#build-a-custom-wrapper-with-a-live-getter) |
+| Starting the answer request, reading browser storage | `onMounted`, or a user action                                                                           |
+| Cancelling the request                               | `onBeforeUnmount`, or the cleanup of the watcher that started it                                        |
 
 The adapter creates browser controllers and watchers on mount and releases them on unmount. When you opt in to the cursor, its observers and animation frames are created on the client and released on unmount. It does not cancel your request.
 

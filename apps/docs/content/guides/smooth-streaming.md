@@ -1,4 +1,4 @@
-# React smooth streaming
+# Smooth output
 
 Model output arrives unevenly: 40 characters at once, a pause of 300 ms, then three more bursts. Rendering each burst as it lands makes the answer jump. `AIMarkdownSmoothStream` takes the same accumulated text you would pass to `<AIMarkdown>` and reveals it at a steadier pace.
 
@@ -15,7 +15,7 @@ export function PacedMessage({ markdown, producing }: { markdown: string; produc
 
 Pass the full text received so far as `content`, and keep `streaming` true until the source finishes, fails or is stopped. The component accepts every `<AIMarkdown>` prop. Plugins, custom components, sanitization and shared references work the same way.
 
-Using Vue? Go to [Vue smooth output](vue-streaming.md#smooth-the-visible-output). For Mantine or your own wrapper, [use the hook](#composing-with-wrappers).
+Using Vue? Go to [smooth output in Vue](#in-vue). For Mantine or your own wrapper, [use the hook](#composing-with-wrappers).
 
 ## Decide whether to smooth
 
@@ -91,12 +91,12 @@ Suppose the server sends its last event at 10.0 s with two sentences still hidde
 
 ### Know when all text is visible
 
-| Where you are                                                | Name to use                                                                                                           |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| React component, `<AIMarkdownSmoothStream>`                  | `onSmoothDrained` prop                                                                                                |
-| React hooks, `useSmoothStream` and `useDocumentSmoothStream` | `onDrained` option                                                                                                    |
-| Vue template, `<AIMarkdownSmoothStream>`                     | `@smooth-drained` event                                                                                               |
-| Vue composables of the same names                            | `onDrained` in the input, which should be a [live getter](vue-streaming.md#build-a-custom-wrapper-with-a-live-getter) |
+| Where you are                                                | Name to use                                                                                           |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| React component, `<AIMarkdownSmoothStream>`                  | `onSmoothDrained` prop                                                                                |
+| React hooks, `useSmoothStream` and `useDocumentSmoothStream` | `onDrained` option                                                                                    |
+| Vue template, `<AIMarkdownSmoothStream>`                     | `@smooth-drained` event                                                                               |
+| Vue composables of the same names                            | `onDrained` in the input, which should be a [live getter](#build-a-custom-wrapper-with-a-live-getter) |
 
 The callback reports that hidden text finished appearing. It does not report that the request succeeded. It stays silent when there was nothing to reveal: an empty answer, text present at mount, or a direct replacement. It does fire after Stop or a failed request if received text was still hidden.
 
@@ -162,6 +162,72 @@ function ChatMessage({ markdown, pending }: { markdown: string; pending: boolean
 ```
 
 `smooth.content` is the visible prefix. Keep `markdown` as the complete text for copying and saving. Passing `flush` through to the base components is harmless, since they ignore unknown props.
+
+## In Vue
+
+### Smooth the visible output
+
+Replace `AIMarkdown` with `AIMarkdownSmoothStream` to pace future appends:
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
+
+const content = ref('');
+const streaming = ref(true);
+// Append decoded text to content.value; set streaming.value = false when finished.
+</script>
+
+<template>
+  <AIMarkdownSmoothStream
+    :content="content"
+    :streaming="streaming"
+    :streaming-cursor="AIMarkdownStreamingCursor"
+    smooth-pacing="balanced"
+  />
+</template>
+```
+
+Pacing accepts `smooth`, `balanced` (the component default), or `responsive`. Initial content is shown completely, including SSR and remounts. Future appends animate while streaming; replacements snap. When the source finishes, displayed streaming state remains active until the visible output drains.
+
+The component emits [`smoothDrained`](../reference/vue.md#smoothdrained) (`@smooth-drained` in a template) once when a reveal backlog drains. Both smooth composables accept the `onDrained` callback.
+
+### Build a custom wrapper with a live getter
+
+Call composables during setup. A plain object supplies fixed inputs. To follow updates, pass a reactive object, a ref or a getter. This wrapper reads the latest values from the refs on each run.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import AIMarkdown, { AIMarkdownStreamingCursor, useSmoothStream } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
+
+const source = ref('');
+const producing = ref(true);
+const { content, streaming, flush } = useSmoothStream(() => ({
+  content: source.value,
+  streaming: producing.value,
+  pacing: 'responsive',
+}));
+</script>
+
+<template>
+  <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="AIMarkdownStreamingCursor" />
+  <button type="button" @click="flush">Reveal available text</button>
+</template>
+```
+
+Returned `content` and `streaming` are read-only computed refs. Templates unwrap the top-level refs above; render functions must read `.value`. The composable releases its watcher and controller on unmount.
+
+To share turns, mount the chunks inside an `AIMarkdownDocuments` wrapper with `smoothTurnTaking` enabled (the default). Return the same nonempty `documentId` from each chunk’s `useDocumentSmoothStream` getter. Omit it to pace independently. While queued, the composable returns empty `content` and `streaming` is false. See [Vue documents](vue-documents.md).
+
+### Finish, replace and unmount
+
+`flush()` reveals the content that can be released now. On a live stream it may still hold back the last unconfirmed grapheme, and it does not abort the transport. Initial content and SSR output are not replayed from an empty string. Replacing the source snaps to the new content. Unmounting releases the controller, watchers and coordination membership. A change of document identity or coordination eligibility releases the previous subscription.
+
+See the [Vue reference](../reference/vue.md#composable-reference) for composable inputs and return values.
 
 ## Multi-chunk documents: turn-taking
 

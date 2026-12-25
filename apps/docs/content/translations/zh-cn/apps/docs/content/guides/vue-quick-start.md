@@ -57,7 +57,7 @@ const content = ref(first);
 ## 接下来在 Vue 中做什么
 
 - **接入聊天接口**：[制作 `ChatMessage.vue`](vue-streaming.md#stream-a-chat-response-over-sse)，包含停止和错误处理。
-- **平滑显示文字或显示光标**：[使用平滑组件](vue-streaming.md#smooth-the-visible-output)，或者[开启光标](streaming-cursor.md)。
+- **平滑显示文字或显示光标**：[使用平滑组件](smooth-streaming.md#in-vue)，或者[开启光标](streaming-cursor.md)。
 - **添加表格下载、代码高亮或图表**：[只注册需要的组件](rich-components.md#vue)。不注册时，表格没有按钮，代码围栏显示为普通文本。
 - **改变某个元素**：[使用 Vue 组件或插槽](vue-customization.md)。
 - **在服务端渲染，或使用 `<KeepAlive>`、`<Suspense>`**：[Vue SSR 与生命周期](vue-ssr.md)。

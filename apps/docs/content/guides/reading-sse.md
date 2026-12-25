@@ -371,4 +371,4 @@ Your source sends the full text each time, but the client appends it. See [delta
 
 ### Text still appears after Stop
 
-If the accumulated string keeps growing, check the abort signal before every update. If it no longer changes, a smooth renderer is revealing text that arrived earlier. Call its `flush` in [React](smooth-streaming.md) or [Vue](vue-streaming.md#finish-replace-and-unmount) to show that text at once.
+If the accumulated string keeps growing, check the abort signal before every update. If it no longer changes, a smooth renderer is revealing text that arrived earlier. Call its `flush` in [React](smooth-streaming.md) or [Vue](smooth-streaming.md#finish-replace-and-unmount) to show that text at once.

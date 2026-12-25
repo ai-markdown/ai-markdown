@@ -82,7 +82,7 @@ content = update;
 - **长度不变**　平滑渲染器正在显示之前收到的文字，这是正常现象。可见文字追上之前，平滑 Hook 或组合式函数返回的状态会一直保持活跃。需要立即显示时，调用它返回的 `flush`。
 - **长度还在增加**　传输层仍在写入。请中止请求，并忽略之后的更新。把 `streaming` 设为 `false` 不会取消请求，也不会丢弃文字。
 
-见[流式输入](streaming-input.md)、[React 平滑渲染](smooth-streaming.md)或 [Vue 流式渲染](vue-streaming.md#finish-replace-and-unmount)。
+见[流式输入](streaming-input.md)、[React 平滑渲染](smooth-streaming.md)或 [Vue 流式渲染](smooth-streaming.md#finish-replace-and-unmount)。
 
 <span id="the-streaming-cursor-is-hidden"></span>
 
@@ -188,7 +188,7 @@ const { content, streaming } = useSmoothStream(() => ({
 
 如果只用 `source.value` 创建一次对象，它会一直保留最初的文字。
 
-**预期**　修改 `source.value` 后，返回的 `content` 随之更新。返回的字段是 computed ref，请在渲染函数中读取 `.value`，或把它们暴露为模板的顶层变量。完整组件见 [Vue 封装层示例](vue-streaming.md#build-a-custom-wrapper-with-a-live-getter)。
+**预期**　修改 `source.value` 后，返回的 `content` 随之更新。返回的字段是 computed ref，请在渲染函数中读取 `.value`，或把它们暴露为模板的顶层变量。完整组件见 [Vue 封装层示例](smooth-streaming.md#build-a-custom-wrapper-with-a-live-getter)。
 
 <span id="prepare-a-reproduction"></span>
 

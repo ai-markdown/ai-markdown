@@ -35,7 +35,7 @@ defineProps<{ content: string; done: boolean }>();
 </template>
 ```
 
-Keep `content` equal to the Markdown you have received. The cursor is drawn over the page and is never part of the text, so selecting and copying the answer does not pick it up. It is removed when `streaming` becomes false. With [React](smooth-streaming.md) or [Vue](vue-streaming.md#smooth-the-visible-output) smooth output it stays until the last text is visible.
+Keep `content` equal to the Markdown you have received. The cursor is drawn over the page and is never part of the text, so selecting and copying the answer does not pick it up. It is removed when `streaming` becomes false. With [React](smooth-streaming.md) or [Vue](smooth-streaming.md#in-vue) smooth output it stays until the last text is visible.
 
 <span id="accessibility"></span>
 

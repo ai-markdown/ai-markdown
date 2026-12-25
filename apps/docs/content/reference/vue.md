@@ -304,7 +304,7 @@ Import the composables and their input types from `@ai-markdown/vue`. Call them 
 function useSmoothStream(input: MaybeRefOrGetter<UseSmoothStreamOptions>): UseSmoothStreamResult;
 ```
 
-Paces one text without document coordination. Pass a plain object for fixed inputs, or a reactive object, ref or [getter over live state](../guides/vue-streaming.md#build-a-custom-wrapper-with-a-live-getter) for updates. Reading `props.content` into a plain object once captures its initial value.
+Paces one text without document coordination. Pass a plain object for fixed inputs, or a reactive object, ref or [getter over live state](../guides/smooth-streaming.md#build-a-custom-wrapper-with-a-live-getter) for updates. Reading `props.content` into a plain object once captures its initial value.
 
 | Input field | Type                 | Default and contract                                                                           |
 | ----------- | -------------------- | ---------------------------------------------------------------------------------------------- |

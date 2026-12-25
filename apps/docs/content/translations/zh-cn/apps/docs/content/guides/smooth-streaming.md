@@ -1,4 +1,4 @@
-# React 平滑流式输出
+# 平滑输出
 
 模型的输出时快时慢：一次来 40 个字，停 300 毫秒，又连着来三批。每到一批就渲染，回答会一顿一顿地往外跳。`AIMarkdownSmoothStream` 接收的仍是你本来要传给 `<AIMarkdown>` 的累积全文，再以更平稳的节奏显示出来。
 
@@ -15,7 +15,7 @@ export function PacedMessage({ markdown, producing }: { markdown: string; produc
 
 `content` 传入截至目前收到的全文。`streaming` 在数据源正常结束、出错或被停止之前保持为 true。组件接受 `<AIMarkdown>` 的全部 props，插件、自定义组件、清洗和共享引用的用法都不变。
 
-使用 Vue 时，请看 [Vue 平滑输出](vue-streaming.md#smooth-the-visible-output)。使用 Mantine 或自己的封装时，请[改用 Hook](#composing-with-wrappers)。
+使用 Vue 时，请看 [Vue 平滑输出](#in-vue)。使用 Mantine 或自己的封装时，请[改用 Hook](#composing-with-wrappers)。
 
 <span id="decide-whether-to-smooth"></span>
 
@@ -101,12 +101,12 @@ Hook 在 effect 中同步输入，所以替换的内容比新 props 晚一次提
 
 ### 如何知道文字全部显示完
 
-| 使用位置                                                  | 对应的名字                                                                                                        |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| React 组件 `<AIMarkdownSmoothStream>`                     | `onSmoothDrained` prop                                                                                            |
-| React Hook `useSmoothStream` 和 `useDocumentSmoothStream` | `onDrained` 选项                                                                                                  |
-| Vue 模板中的 `<AIMarkdownSmoothStream>`                   | `@smooth-drained` 事件                                                                                            |
-| Vue 的同名组合式函数                                      | 输入中的 `onDrained`，输入应写成[读取实时值的 getter](vue-streaming.md#build-a-custom-wrapper-with-a-live-getter) |
+| 使用位置                                                  | 对应的名字                                                                                        |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| React 组件 `<AIMarkdownSmoothStream>`                     | `onSmoothDrained` prop                                                                            |
+| React Hook `useSmoothStream` 和 `useDocumentSmoothStream` | `onDrained` 选项                                                                                  |
+| Vue 模板中的 `<AIMarkdownSmoothStream>`                   | `@smooth-drained` 事件                                                                            |
+| Vue 的同名组合式函数                                      | 输入中的 `onDrained`，输入应写成[读取实时值的 getter](#build-a-custom-wrapper-with-a-live-getter) |
 
 回调表示之前未显示的文字已经显示完，不表示请求成功。没有文字需要逐步显示时不会触发，例如空回答、挂载时就有的文字和直接替换。停止或请求失败时，如果还有收到但未显示的文字，等它们显示完，回调照样会触发。
 
@@ -176,6 +176,80 @@ function ChatMessage({ markdown, pending }: { markdown: string; pending: boolean
 ```
 
 `smooth.content` 是目前可见的部分。复制和保存时请使用完整的 `markdown`。把 `flush` 一并传给基础组件也没关系，它们会忽略不认识的 props。
+
+<span id="in-vue"></span>
+
+## 在 Vue 中使用
+
+<span id="smooth-the-visible-output"></span>
+
+### 启用平滑呈现
+
+将 `AIMarkdown` 替换为 `AIMarkdownSmoothStream`，即可为后续追加的内容控制节奏：
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
+
+const content = ref('');
+const streaming = ref(true);
+// 把解码后的文本追加到 content.value；结束时设置 streaming.value = false。
+</script>
+
+<template>
+  <AIMarkdownSmoothStream
+    :content="content"
+    :streaming="streaming"
+    :streaming-cursor="AIMarkdownStreamingCursor"
+    smooth-pacing="balanced"
+  />
+</template>
+```
+
+节奏（pacing）接受 `smooth`、`balanced`（组件默认值）或 `responsive`。初始内容直接显示，包括 SSR 与重新挂载；后续追加可以逐步显示，替换则直接切换到新内容。生成端结束后可能仍有积压文本；显示状态的 `streaming` 在积压排空后才结束。
+
+每次积压的文本显示完毕时，组件发出一次 [`smoothDrained`](../reference/vue.md#smoothdrained) 事件（模板中写作 `@smooth-drained`）。两个平滑流式组合式函数都接受 `onDrained` 回调。
+
+<span id="build-a-custom-wrapper-with-a-live-getter"></span>
+
+### 自定义封装层
+
+在 setup 中调用组合式函数。普通对象可用于固定输入。要跟踪更新，请传入响应式对象、ref 或 getter。下面的封装组件每次都从 ref 中读取最新值。
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import AIMarkdown, { AIMarkdownStreamingCursor, useSmoothStream } from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
+
+const source = ref('');
+const producing = ref(true);
+const { content, streaming, flush } = useSmoothStream(() => ({
+  content: source.value,
+  streaming: producing.value,
+  pacing: 'responsive',
+}));
+</script>
+
+<template>
+  <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="AIMarkdownStreamingCursor" />
+  <button type="button" @click="flush">Reveal available text</button>
+</template>
+```
+
+返回的 `content` 和 `streaming` 是只读 computed ref。模板会解包上面这些顶层 ref；渲染函数必须读取 `.value`。组合式函数在卸载时释放其侦听器和控制器。
+
+要轮流显示分块，请将它们挂载在同一个启用了 `smoothTurnTaking`（默认开启）的 `AIMarkdownDocuments` 容器中，各分块的 `useDocumentSmoothStream` getter 需返回相同的非空 `documentId`。省略该 ID 即可独立显示。排队期间，返回的 `content` 为空，`streaming` 为 `false`。详见 [Vue 文档与引用](vue-documents.md)。
+
+<span id="finish-replace-and-unmount"></span>
+
+### 结束、替换与卸载
+
+`flush()` 显示当前可释放的内容，但活跃流最后一个未确认字素仍可能保留；它不会中止传输。初始内容和 SSR 输出会直接显示，不会从空字符串重新播放。替换源文本会直接切换内容。组件卸载时会释放控制器和侦听器，并退出文档协调。文档 ID 改变，或不再满足协调条件时，会取消原来的订阅。
+
+组合式函数的输入和返回值详见 [Vue 参考](../reference/vue.md#composable-reference)。
 
 <span id="multi-chunk-documents-turn-taking"></span>
 <span id="多-chunk-文档轮流呈现"></span>

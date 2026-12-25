@@ -333,7 +333,7 @@ const emit = defineEmits<{ shown: [] }>();
 function useSmoothStream(input: MaybeRefOrGetter<UseSmoothStreamOptions>): UseSmoothStreamResult;
 ```
 
-控制一段文本的显示节奏，不参与文档协调。固定输入可直接传对象，动态输入可传响应式对象、ref 或[读取实时状态的 getter](../guides/vue-streaming.md#build-a-custom-wrapper-with-a-live-getter)。只在创建普通对象时读取一次 `props.content` 会保留初始值。
+控制一段文本的显示节奏，不参与文档协调。固定输入可直接传对象，动态输入可传响应式对象、ref 或[读取实时状态的 getter](../guides/smooth-streaming.md#build-a-custom-wrapper-with-a-live-getter)。只在创建普通对象时读取一次 `props.content` 会保留初始值。
 
 | 输入字段    | 类型                 | 默认值与契约                                                                 |
 | ----------- | -------------------- | ---------------------------------------------------------------------------- |

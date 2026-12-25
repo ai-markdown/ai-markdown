@@ -49,7 +49,7 @@ Both parts belong to one answer, so they stay in one `<AIMarkdown>`. In a real c
 ## Next steps in Vue
 
 - **Connect a chat endpoint:** [build `ChatMessage.vue`](vue-streaming.md#stream-a-chat-response-over-sse) with stop and error handling.
-- **Smooth the text or show a cursor:** [use the smooth component](vue-streaming.md#smooth-the-visible-output) or [turn on the cursor](streaming-cursor.md).
+- **Smooth the text or show a cursor:** [use the smooth component](smooth-streaming.md#in-vue) or [turn on the cursor](streaming-cursor.md).
 - **Add table download, highlighted code or diagrams:** [register only the components you need](rich-components.md#vue). Without them, tables have no buttons and fenced code stays plain.
 - **Change an element:** [use a Vue component or a slot](vue-customization.md).
 - **Render on the server, or use `<KeepAlive>` or `<Suspense>`:** [Vue SSR and lifecycle](vue-ssr.md).

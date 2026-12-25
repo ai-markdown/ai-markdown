@@ -1,3 +1,4 @@
+/* global HTMLElement, addEventListener, customElements, document, localStorage, location, scrollBy */
 // Runs inline while the page is parsed, so the saved framework is shown before the first paint.
 // Without JavaScript every framework stays visible, one after the other.
 (() => {

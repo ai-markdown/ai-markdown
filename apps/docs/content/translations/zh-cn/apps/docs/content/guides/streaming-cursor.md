@@ -37,7 +37,7 @@ defineProps<{ content: string; done: boolean }>();
 </template>
 ```
 
-`content` 应始终等于实际收到的 Markdown。光标画在页面上层，不属于正文，选中和复制回答时都不会带上它。`streaming` 变为 false 后，光标随即移除。使用 [React](smooth-streaming.md) 或 [Vue](vue-streaming.md#smooth-the-visible-output) 平滑输出时，它会保留到最后的文字显示完。
+`content` 应始终等于实际收到的 Markdown。光标画在页面上层，不属于正文，选中和复制回答时都不会带上它。`streaming` 变为 false 后，光标随即移除。使用 [React](smooth-streaming.md) 或 [Vue](smooth-streaming.md#in-vue) 平滑输出时，它会保留到最后的文字显示完。
 
 <span id="accessibility"></span>
 <span id="可访问性"></span>

@@ -1,57 +1,18 @@
-# Vue chat over SSE and smooth streaming
+# Vue chat
 
-Start with the [Vue quick start](vue-quick-start.md). Keep the complete Markdown and the request status in separate refs. Pass the full text to `content` on every update.
+Show a chat answer in Vue while it is being generated. The reader can stop it, try again, and sees an error when the connection fails.
 
-- For an SSE endpoint, jump to [ChatMessage.vue](#stream-a-chat-response-over-sse) for cancellation, retries and errors.
-- If your SDK already returns text, [check for deltas or snapshots](streaming-input.md#tell-deltas-from-snapshots), then follow the next section.
-- If the text appears too quickly, [pace the output](#smooth-the-visible-output) without changing the request.
+Start from a page that already renders Markdown with the [Vue quick start](vue-quick-start.md). If your SDK gives you text instead of an HTTP stream, go to [text from an SDK](#render-incoming-text).
 
-## Render incoming text
+<span id="stream-a-chat-response-over-sse"></span>
 
-```vue
-<script setup lang="ts">
-import { ref } from 'vue';
-import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
+## Build the chat message
 
-const content = ref('');
-const streaming = ref(false);
+Place three files together:
 
-function start() {
-  content.value = '';
-  streaming.value = true;
-}
-
-function append(decodedText: string) {
-  if (streaming.value) content.value += decodedText;
-}
-
-function finish() {
-  streaming.value = false;
-}
-
-// Connect these functions to your transport's start, decoded-text and finish events.
-// Abort that transport as well when cancelling; finish() only updates renderer state.
-</script>
-
-<template>
-  <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="AIMarkdownStreamingCursor" />
-</template>
-```
-
-`streaming` shows the cursor and reaches components through `useAIMarkdownState()` and the `streaming` prop. The library does not set `aria-busy`; mark your own message container. It does not enable incremental parsing; `incrementalParse` already defaults to `true` on the client. Import KaTeX's stylesheet as described in setup when rendering math.
-
-## Stream a chat response over SSE
-
-Start with the [Vue quick start](vue-quick-start.md), then place three files together:
-
-1. Copy [`chat-protocol.ts`](reading-sse.md#chat-protocol). It checks the response and each event.
-2. Copy [`read-sse.ts`](reading-sse.md#read-sse-data). It reads complete events from the response bytes.
-3. Save the component below as `ChatMessage.vue`.
-
-The component sends `{ "prompt": "…" }` to `POST /api/chat` and expects `delta` events followed by `done` or `error`. See the [full request and response](reading-sse.md#request-and-events). If you have no endpoint yet, use the [mock server and Vite proxy](reading-sse.md#try-the-component-without-a-model).
-
-Pass a new `id` for each answer, including when you retry the same prompt. This component waits for mount before sending a request. Changing either prop cancels the previous request. The Stop button keeps the text already received.
+1. [`chat-protocol.ts`](reading-sse.md#chat-protocol) checks the response and each event.
+2. [`read-sse.ts`](reading-sse.md#read-sse-data) reads complete events from the network.
+3. `ChatMessage.vue`, shown here, sends the request and displays the answer.
 
 ```vue
 <script setup lang="ts">
@@ -123,88 +84,83 @@ onMounted(() => {
 </template>
 ```
 
-The watcher also aborts on unmount. Checking the signal prevents late text from reaching a new answer. The identity check in `finally` keeps a previous request from clearing the new answer’s loading state. A failed request, a response that isn’t SSE, or a connection that closes without `done` reports an error and keeps any text already received.
-
-Render it with a new `id` for each request:
+Use it with a new `id` for every answer:
 
 ```vue
 <ChatMessage :id="requestId" :prompt="prompt" />
 ```
 
-Use the [component checks](reading-sse.md#check-the-component) to try Stop, a changed prompt and an incomplete answer. To pace this answer, replace `AIMarkdown` in the component with the smooth version below and leave the request code unchanged.
+The component sends `{ "prompt": "…" }` to `POST /api/chat`. It expects `delta` events with text, then `done` or `error`. The [request and response format](reading-sse.md#request-and-events) has a complete example. No endpoint yet? Try it with the [mock server](reading-sse.md#try-the-component-without-a-model).
 
-To download a table in the answer as CSV, [register the Vue table component](rich-components.md#table-in-vue). For server rendering, [check hydration and request timing](vue-ssr.md).
+## Stop, retry and errors
 
-## Smooth the visible output
+| What happens                              | What the reader sees                       | What the component does                          |
+| ----------------------------------------- | ------------------------------------------ | ------------------------------------------------ |
+| The reader presses Stop                   | The received text stays, the cursor leaves | Aborts the request and sets `pending` to `false` |
+| You pass a new `id`, even with one prompt | An empty answer that fills again           | Aborts the old request and starts a new one      |
+| The server sends `error`                  | The received text and the error message    | Ends the answer                                  |
+| The connection closes before `done`       | The received text and an error message     | Treats the answer as incomplete                  |
+| The component is removed                  | Nothing                                    | Aborts the request                               |
 
-Replace `AIMarkdown` with `AIMarkdownSmoothStream` to pace future appends:
+To retry, change `id` and keep the same `prompt`.
+
+Late text cannot reach a newer answer, because each request checks its own abort signal. `streaming` follows `pending`, so it turns `false` after Stop, an error or a broken connection. The library does not set `aria-busy`; the example sets it on the message.
+
+Go through the [component checks](reading-sse.md#check-the-component) with your own endpoint, in particular Stop and a connection that breaks halfway.
+
+<span id="render-incoming-text"></span>
+
+## Text from an SDK
+
+If your SDK already decodes the stream, keep the full text in one ref and the request status in another:
 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
+import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
 import '@ai-markdown/styles/markdown.css';
 
 const content = ref('');
-const streaming = ref(true);
-// Append decoded text to content.value; set streaming.value = false when finished.
-</script>
+const streaming = ref(false);
 
-<template>
-  <AIMarkdownSmoothStream
-    :content="content"
-    :streaming="streaming"
-    :streaming-cursor="AIMarkdownStreamingCursor"
-    smooth-pacing="balanced"
-  />
-</template>
-```
+function start() {
+  content.value = '';
+  streaming.value = true;
+}
 
-Pacing accepts `smooth`, `balanced` (the component default), or `responsive`. Initial content is shown completely, including SSR and remounts. Future appends animate while streaming; replacements snap. When the source finishes, displayed streaming state remains active until the visible output drains.
+function append(decodedText: string) {
+  if (streaming.value) content.value += decodedText;
+}
 
-The component emits [`smoothDrained`](../reference/vue.md#smoothdrained) (`@smooth-drained` in a template) once when a reveal backlog drains. Both smooth composables accept the `onDrained` callback.
+function finish() {
+  streaming.value = false;
+}
 
-## Build a custom wrapper with a live getter
-
-Call composables during setup. A plain object supplies fixed inputs. To follow updates, pass a reactive object, a ref or a getter. This wrapper reads the latest values from the refs on each run.
-
-```vue
-<script setup lang="ts">
-import { ref } from 'vue';
-import AIMarkdown, { AIMarkdownStreamingCursor, useSmoothStream } from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
-
-const source = ref('');
-const producing = ref(true);
-const { content, streaming, flush } = useSmoothStream(() => ({
-  content: source.value,
-  streaming: producing.value,
-  pacing: 'responsive',
-}));
+// Connect these functions to your transport's start, decoded-text and finish events.
+// Abort that transport as well when cancelling; finish() only updates renderer state.
 </script>
 
 <template>
   <AIMarkdown :content="content" :streaming="streaming" :streaming-cursor="AIMarkdownStreamingCursor" />
-  <button type="button" @click="flush">Reveal available text</button>
 </template>
 ```
 
-Returned `content` and `streaming` are read-only computed refs. Templates unwrap the top-level refs above; render functions must read `.value`. The composable releases its watcher and controller on unmount.
+This assumes that each callback delivers new text only. Some SDKs deliver the whole answer every time; [tell them apart](streaming-input.md#tell-deltas-from-snapshots) before you append.
 
-To share turns, mount the chunks inside an `AIMarkdownDocuments` wrapper with `smoothTurnTaking` enabled (the default). Return the same nonempty `documentId` from each chunk’s `useDocumentSmoothStream` getter. Omit it to pace independently. While queued, the composable returns empty `content` and `streaming` is false. See [Vue documents](vue-documents.md).
+<span id="smooth-the-visible-output"></span>
+<span id="build-a-custom-wrapper-with-a-live-getter"></span>
+<span id="finish-replace-and-unmount"></span>
+<span id="customize-the-cursor"></span>
 
-## Finish, replace and unmount
+## Improve the answer
 
-`flush()` reveals the content that can be released now. On a live stream it may still hold back the last unconfirmed grapheme, and it does not abort the transport. Initial content and SSR output are not replayed from an empty string. Replacing the source snaps to the new content. Unmounting releases the controller, watchers and coordination membership. A change of document identity or coordination eligibility releases the previous subscription.
+| You want to                                 | Change                                                                                                     |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Reveal text at a steady pace                | Replace `AIMarkdown` with `AIMarkdownSmoothStream`. See [smooth output in Vue](smooth-streaming.md#in-vue) |
+| Change the cursor                           | Pass your own [indicator](streaming-cursor.md#custom-indicators)                                           |
+| Highlight code and copy it                  | Register a [code block](code-blocks.md)                                                                    |
+| Download a table as CSV                     | Register the [Vue table](rich-components.md#table-in-vue)                                                  |
+| Share footnotes between parts of one answer | Wrap the parts in [`AIMarkdownDocuments`](vue-documents.md)                                                |
+| Render the page on the server               | Check [hydration and request timing](vue-ssr.md)                                                           |
 
-See the [Vue reference](../reference/vue.md#composable-reference) for composable inputs and return values.
-
-## Customize the cursor
-
-The cursor is opt-in in both React and Vue. In Vue, pass `:streaming-cursor="AIMarkdownStreamingCursor"` to show the default indicator while streaming. Without `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`, the dot and stalled ring are visible and static. Import either stylesheet to animate them. The default animation respects reduced motion. Code, math, images and unsupported tails hide the measured cursor instead of anchoring it to an earlier paragraph; an unfinished image hides it like a finished one. A component of yours can [declare whether the cursor may enter it](../reference/vue.md#cursor-behavior).
-
-For a custom look, bind your indicator with the shell’s `indicator` prop and pass the bound shell to `streamingCursor`. See [Custom indicators](streaming-cursor.md#custom-indicators).
-
-A queued chunk renders empty and keeps its place in the document until its turn. Set `smoothWaiting` to reserve its turn before input arrives, then clear it when input begins or an empty result completes.
-
-See the [complete Vue reference](../reference/vue.md#smooth-streaming-and-turn-taking) for the component and composable contracts.
+The request code stays the same in all of these.

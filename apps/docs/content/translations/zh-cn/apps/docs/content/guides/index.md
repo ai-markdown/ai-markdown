@@ -37,7 +37,7 @@
 | 任务                       | React                                                                                                   | Vue                                                          |
 | -------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | 通过 SSE 制作聊天消息      | [React 聊天](streaming-chat-example.md) · [搭配 Mantine](streaming-chat-example.md#render-with-mantine) | [Vue 聊天](vue-streaming.md#stream-a-chat-response-over-sse) |
-| 让成批到达的文字平滑出现   | [React 平滑输出](smooth-streaming.md) · [搭配 Mantine](../reference/react-mantine.md#smooth-streaming)  | [Vue 平滑组件](vue-streaming.md#smooth-the-visible-output)   |
+| 让成批到达的文字平滑出现   | [React 平滑输出](smooth-streaming.md) · [搭配 Mantine](../reference/react-mantine.md#smooth-streaming)  | [Vue 平滑组件](smooth-streaming.md#in-vue)                   |
 | 在文字末尾显示光标         | [流式光标](streaming-cursor.md)                                                                         | [在 Vue 中定制光标](vue-streaming.md#customize-the-cursor)   |
 | 在多个段落间共享脚注和链接 | [React 文档协调](cross-chunk-coordination.md)                                                           | [Vue 文档协调](vue-documents.md)                             |
 
