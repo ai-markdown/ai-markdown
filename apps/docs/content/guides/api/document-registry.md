@@ -32,8 +32,9 @@ In a component rendered inside `AIMarkdown`, take both arguments from `useAIMark
 
 <span id="reactively-reading-the-registry"></span>
 <span id="expecting-registry-to-update-during-a-render"></span>
+<span id="subscribe-to-changes"></span>
 
-## Subscribe to changes
+## Subscribe to updates
 
 The registry changes after sections mount, outside your framework's state. A component that reads it only once misses definitions that arrive later. This helper reads a value again after every change. Save it as `useRegistryValue`:
 
@@ -94,8 +95,9 @@ The registry is empty on the server and during hydration.
 
 <span id="recipe-per-label-footnote-number-badge"></span>
 <span id="recipe-counting-refs-per-label"></span>
+<span id="show-a-footnote-number-or-count"></span>
 
-### Show a footnote number or count
+### Footnote numbers and counts
 
 <!-- framework-tabs -->
 
@@ -139,8 +141,9 @@ const usage = useRegistryValue(
 `getRefsForLabel` counts footnote citations in the main text. Citations inside other footnotes are numbered but not counted. For links and images, count the entries in `chunkData` yourself.
 
 <span id="recipe-backlink-panel-via-resolvelinkdef"></span>
+<span id="list-the-link-sources"></span>
 
-### List the link sources
+### Link source list
 
 <!-- framework-tabs -->
 
@@ -243,8 +246,9 @@ const sources = useRegistryValue(
 Treat everything the registry returns as read-only. Changing a returned `LinkDef` changes it for every reader. The types `Registry`, `ChunkData`, `FootnoteDef`, `LinkDef`, `RefRecord` and `RefKind` are exported from both framework packages.
 
 <span id="label-notification-routing"></span>
+<span id="follow-one-label"></span>
 
-### Follow one label
+### Subscribe to one label
 
 `subscribeLabel` suits a component that shows a single source.
 
@@ -256,6 +260,6 @@ Use `subscribe` for footnote text, `chunkData` or a view of the whole document.
 
 <span id="whats-not-exposed"></span>
 
-### What is not exposed
+### Internal data
 
 The registry has no public methods to register or change sections, and nothing returns the symbol of the current section. If you are writing a framework adapter, use the [registration contract](core-engine-contracts.md).

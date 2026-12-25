@@ -1,10 +1,12 @@
 # API 规范与稳定性
 
-本页帮你判断一个导入能否依赖、默认值记录在哪里，以及次版本可能改变什么，并对比 React 与 Vue 的 API。要完成具体任务，请查[指南目录](index.md)。
+本页帮你判断一个导入能否依赖、默认值记录在哪里，以及次版本可能改变什么，并对比 React 与 Vue 的 API。要完成具体任务，请查[指南目录](../index.md)。
 
 <span id="check-whether-an-import-is-public"></span>
+<span id="public-import-paths"></span>
+<span id="判断一个导入是否公开"></span>
 
-## 判断一个导入是否公开
+## 公开导入路径
 
 路径列在包的 `exports` 中，并且类型声明导出了对应名称，这个导入就是公开的。用 Node 可以列出已安装包的路径：
 
@@ -21,8 +23,10 @@ node -p "Object.keys(require('@ai-markdown/react/package.json').exports).join('\
 适配器不会转导出共享包的全部内容。要调用 `preprocessLaTeX` 这类 engine 函数，请把与适配器同版本的 `@ai-markdown/engine` 加入项目依赖，再从它导入。
 
 <span id="find-a-default-or-an-option"></span>
+<span id="defaults-and-options"></span>
+<span id="查找默认值和选项"></span>
 
-## 查找默认值和选项
+## 默认值与选项
 
 | 要查的内容                       | 参考                                                              |
 | -------------------------------- | ----------------------------------------------------------------- |
@@ -59,8 +63,9 @@ node -p "Object.keys(require('@ai-markdown/react/package.json').exports).join('\
 **升级次版本前也要看发布说明。** 上表是一般规则，3.x 的一些次版本有过例外。例如 [3.8.0](release-highlights.md#380)、[3.9.0](release-highlights.md#390) 和 [3.11.0](release-highlights.md#3110) 都包含破坏性变更，各自的条目写明了需要修改的地方。
 
 <span id="react-and-vue-differences"></span>
+<span id="react-与-vue-的差别"></span>
 
-## React 与 Vue 的差别
+## React 与 Vue 的差异
 
 两个适配器共用解析逻辑，大多数选项的名称也相同。下表列出同一任务在两边的不同写法。
 
@@ -84,8 +89,9 @@ node -p "Object.keys(require('@ai-markdown/react/package.json').exports).join('\
 两个适配器在客户端均默认启用增量解析，`enginePlugins`、`contentPreprocessors`、`sanitizeSchema` 和 `urlTransform` 的配置方式一致。配置未变化时，请保持数组和策略对象的引用稳定。传入 `enginePlugins` 会整体替换已启用的插件集合，请从插件清单中选择。
 
 <span id="check-a-version-difference"></span>
+<span id="遇到版本差异时怎样查证"></span>
 
-## 遇到版本差异时怎样查证
+## 核对版本差异
 
 示例与实际结果不一致时：
 
@@ -103,8 +109,10 @@ Vue 的最低版本就是一个例子。已发布的包接受什么范围、`mai
 `@ai-markdown/core` 负责与框架无关的会话、规划、贡献及平滑协调；`@ai-markdown/engine` 负责语法解析、语法树算法及注册表原语。两者均为具有明确导出的公开包。安装 `@ai-markdown/react` 或 `@ai-markdown/vue` 时，会将二者解析为精确版本依赖项。适配器开发者可以直接使用它们，保持六个统一发布的包（styles、engine、core、react、vue 和 react-mantine）处于严格相同的版本。对其已记录公开契约的破坏性变更需要升级主版本；React 包提供了在应用指南中使用的组件和 Hook API。已记录的契约本身见 [core 与 engine 契约](api/core-engine-contracts.md)。
 
 <span id="conventions-used-in-the-guides"></span>
+<span id="documentation-conventions"></span>
+<span id="指南中的约定"></span>
 
-## 指南中的约定
+## 文档约定
 
 - **代码块**按用途进行标注。完整方案包含所需的导入语句；较小的片段假定已存在周围的应用上下文变量；封装模板使用明确命名的占位符模块。在使用前请安装包的对等依赖并导入必需的 CSS。
 - **避坑指南**章节（如有）收集了常见反模式与稳定性陷阱。有关跨适配器的故障现象与修复方案，请参阅[故障排查](troubleshooting.md)。
@@ -125,8 +133,10 @@ Vue 的最低版本就是一个例子。已发布的包接受什么范围、`mai
 Issue 追踪平台：<https://github.com/ai-markdown/ai-markdown/issues>
 
 <span id="reading-the-implementation-alongside-the-guides"></span>
+<span id="source-code"></span>
+<span id="结合源码实现阅读指南"></span>
 
-## 结合源码实现阅读指南
+## 对照源码
 
 在修改某项特性的文档之前，请沿其归属模块追踪该数据。公开 props 在 React 适配器中解析；语法与增量算法归属于 engine；流水线会话、规划与贡献编排归属于共享 core；React Provider、生命周期 Effect 与缓存元素构建归属于 React 适配器；Mantine 负责自身的代码展示与分组默认值。在 engine 中导出的符号并不自动等同于受支持的 React API。
 

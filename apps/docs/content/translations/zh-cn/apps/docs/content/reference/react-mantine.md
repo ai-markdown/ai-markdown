@@ -1,4 +1,4 @@
-# Mantine 参考
+# @ai-markdown/react-mantine
 
 `@ai-markdown/react-mantine` 为 React 渲染器注入 Mantine 呈现体系：支持主题排版、可折叠且带语法高亮的代码块、保留原始词法的 JSON 格式化以及 Mermaid 图表。其 `MantineAIMarkdown` 封装层完整接收 React 适配器的 props，并扩展了一个 `codeBlock` 行为分组。
 
@@ -7,8 +7,9 @@
 > **从 1.x 升级？** v2.0.0 移除了 1.x 基于对象的 `config` 通道——Mantine 代码块选项现已收归平铺的 `codeBlock` prop，渲染状态 Hook 也由窄订阅 Hook 与 `useMantineCodeBlockOptions()` 取代。详见[迁移指南](https://ai-markdown.github.io/docs/guides/migrating-to-v2/)。
 
 <span id="what-it-adds-to-the-react-adapter"></span>
+<span id="为-react-适配器增加的能力"></span>
 
-## 为 React 适配器增加的能力
+## 新增功能
 
 - **Mantine 排版**：Markdown 内容包裹在 Mantine 的 `<Typography>` 中，继承当前主题的字体系列、行高与颜色 Token。
 - **语法高亮**：代码块通过 `@mantine/code-highlight` 及你提供的适配器（highlight.js 或 Shiki）渲染，提供带有语言标签的选项卡、展开/折叠功能，并可借助 `@ai-markdown/code-language-detector` 自动检测未标注语言的代码块。
@@ -209,7 +210,7 @@ Mantine 继承默认开启的 `math`。通过 `defineMantineBehaviors({ math: fa
 | `expandNestedJson`          | `boolean`                              | `true`                              | 格式化时，将包含 JSON 对象或数组的字符串值展开                                                                                                                                                                                                                                                                                                                                                                      |
 | `highlightIntervalMs`       | `number`                               | `50`                                | 合并流式追加过程中的代码展示更新；设为 0 则每次更新立即刷新                                                                                                                                                                                                                                                                                                                                                         |
 | `mermaidIntervalMs`         | `number`                               | `300`                               | 源码持续追加时同一代码块两次 Mermaid 渲染尝试之间的最短间隔；整段改写和流结束不受此限，屏幕上的图不是由最终源码画出时会再渲染一次；设为 0 则每次更新都尝试                                                                                                                                                                                                                                                          |
-| `highlighter`               | `CodeHighlightAdapter`                 | `undefined`                         | 中性的高亮器适配器，代替 `CodeHighlightAdapterProvider` 中的适配器。它自带语言名称规则，所以 `languageFormat` 不起作用。见[共享的代码高亮](../guides/code-blocks.md#choose-a-highlighter)                                                                                                                                                                                                                           |
+| `highlighter`               | `CodeHighlightAdapter`                 | `undefined`                         | 中性的高亮器适配器，代替 `CodeHighlightAdapterProvider` 中的适配器。它自带语言名称规则，所以 `languageFormat` 不起作用。见[共享的代码高亮](../guides/code-blocks.md#highlighters)                                                                                                                                                                                                                                   |
 | `mermaidEngine`             | `DiagramEngineLoader \| false`         | Mermaid                             | 绘制 `mermaid` 围栏的引擎。`false` 表示显示源码。独立工厂没有默认引擎，必须传入。见[选择入口](../guides/diagrams.md?framework=mantine#leave-mermaid-out)                                                                                                                                                                                                                                                            |
 | `mermaidFallback`           | `boolean`                              | `true`                              | 在默认入口上，所选引擎能识别但不支持某种图表时，改由 Mermaid 绘制。对独立入口不起作用                                                                                                                                                                                                                                                                                                                               |
 | `mermaidTheme`              | `MermaidTheme`                         | `undefined`                         | Mermaid 主题：跟随配色的主题系列（`redux-color`、`redux`、`neo`、`base`），或 `{ light, dark }`，每一边写主题名或 `{ theme, themeVariables }`。不设置时保留 Mermaid 按图表类型的主题，暗色下配对为对应的暗色主题。不使用通过 `mermaid.initialize` 设置的主题。见 [Mermaid 主题与画法](../guides/diagrams.md#theme-and-look)                                                                                         |
@@ -370,7 +371,7 @@ const customComponents: AIMarkdownCustomComponents = {
 <MantineAIMarkdown content={markdown} customComponents={customComponents} />;
 ```
 
-若要覆盖默认的 `<pre>` 处理器（此举将不再使用内置的代码高亮、Mermaid 和 JSON 美化），请在自定义组件表中包含 `pre` 映射。恢复默认的方法，以及只增加一种语言的写法，见[替换 `pre` 与恢复默认](../guides/code-blocks.md?framework=mantine#show-a-language-with-your-own-component)。
+若要覆盖默认的 `<pre>` 处理器（此举将不再使用内置的代码高亮、Mermaid 和 JSON 美化），请在自定义组件表中包含 `pre` 映射。恢复默认的方法，以及只增加一种语言的写法，见[替换 `pre` 与恢复默认](../guides/code-blocks.md?framework=mantine#custom-rendering-for-a-language)。
 
 <span id="cross-chunk-coordination"></span>
 
@@ -533,11 +534,12 @@ function ChatChunk({ id, markdown, pending }: { id: string; markdown: string; pe
 
 ## 流式代码：源码、展示与异步任务
 
-渲染行为和配置示例请参阅[流式代码：源码、展示与异步任务](../guides/code-blocks.md?framework=mantine#while-code-is-still-arriving)。
+渲染行为和配置示例请参阅[流式代码：源码、展示与异步任务](../guides/code-blocks.md?framework=mantine#behavior-while-streaming)。
 
 <span id="verify-an-application-setup"></span>
+<span id="应用集成校验清单"></span>
 
-## 应用集成校验清单
+## 验证
 
 测试亮色与暗色模式、已知语言、未标注语言、包含超大数值字面量的 JSON、嵌套 JSON 字符串、以及从尚未闭合过渡到合法语法的 Mermaid 代码围栏。复制每个代码块源码并对比空白字符是否与原始输入完全一致。随后将代码块替换为相同长度的不同内容，在挂起的高亮合并间隔期间结束数据流，并在图表渲染完毕后切换应用主题。
 

@@ -2,7 +2,9 @@
 
 Tables, images and fenced code render as ordinary HTML. These components add interaction to them. Register only the ones you need. They need no extra provider.
 
-## Choose by effect
+<span id="choose-by-effect"></span>
+
+## Component list
 
 | What you want                                              | Element   | Import path                   | What else to install              |
 | ---------------------------------------------------------- | --------- | ----------------------------- | --------------------------------- |
@@ -116,8 +118,9 @@ The components never import CSS themselves. `@ai-markdown/styles/components.css`
 Change `--aimd-color-border`, `--aimd-color-surface` and `--aimd-color-surface-text` to recolor the panels. Sizes and spacing follow the [design tokens](design-tokens.md) of the answer. The [styles package](../../../../packages/styles/README.md) lists every stylesheet.
 
 <span id="check-the-result"></span>
+<span id="fix-common-problems"></span>
 
-## Fix common problems
+## Common problems
 
 | What you see                                                 | What to check                                                                                  |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |

@@ -19,7 +19,9 @@ The package migration covers legacy `2.14.1` to stable `3.0.0` under `@ai-markdo
 
 The stylesheet imports on this page use `@ai-markdown/styles`, which is published from 3.8.0. They require `@ai-markdown/react` or `@ai-markdown/vue` 3.8.0 or later. A 3.x release before 3.8.0 ships its stylesheets inside the framework package; follow the README of the version you install.
 
-## Find a failed import or prop
+<span id="find-a-failed-import-or-prop"></span>
+
+## Look up an error
 
 Look up the import or prop that your build, type checker or page no longer accepts:
 
@@ -50,7 +52,9 @@ Look up the import or prop that your build, type checker or page no longer accep
 
 Vue has no legacy React import mapping. Install `@ai-markdown/vue` and `@ai-markdown/styles` with Vue `^3.5.13`, import `@ai-markdown/styles/markdown.css`, and use the [Vue setup](getting-started.md#vue-35). React components and hooks cannot be migrated by substituting `/vue` in every import.
 
-## React installation and API continuity
+<span id="react-installation-and-api-continuity"></span>
+
+## React migration
 
 ```bash
 pnpm remove @ai-react-markdown/core
@@ -83,7 +87,9 @@ Continue passing the complete accumulated Markdown string. `AIMarkdown`, the nar
 
 React 19 is the supported initial peer range. ESM/CJS, development/production conditions, declarations and the React `use client` directive are retained. KaTeX is a required peer. Install `katex` in your application and import its stylesheet only when displaying math. Custom renderers must still apply the documented final-element URL policy.
 
-## Mantine integration
+<span id="mantine-integration"></span>
+
+## Mantine migration
 
 ```bash
 pnpm remove @ai-react-markdown/mantine
@@ -94,7 +100,9 @@ Keep the existing React 19, Mantine 9 and highlight.js peers. The initial 3.0.0 
 
 The integration remains React-specific; it cannot render Vue nodes. Mermaid loading and the optional math stylesheet follow the existing integration behavior.
 
-## Vue adapter migration
+<span id="vue-adapter-migration"></span>
+
+## Vue migration
 
 **Upgrading from `3.10.0` to `3.11.0` changes the Vue API.** Check the installed version with `pnpm list @ai-markdown/vue`. If you still use `3.10.0`, keep the old imports and lowercase theme props. Update the package, configuration and consuming code together. Vue keeps named slots, lifecycle hooks and reactive refs.
 

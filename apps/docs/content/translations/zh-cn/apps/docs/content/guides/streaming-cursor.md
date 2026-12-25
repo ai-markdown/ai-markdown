@@ -63,8 +63,10 @@ defineProps<{ content: string; done: boolean }>();
 <span id="the-default-indicator"></span>
 <span id="默认指示器"></span>
 <span id="choose-the-default-animation-styles"></span>
+<span id="default-animation"></span>
+<span id="选择默认动画样式"></span>
 
-## 选择默认动画样式
+## 默认动画
 
 内置指示器是一个圆点，大小与当前行匹配。渲染内容五秒没有变化时，它会变成圆环，内容再次变化后恢复为圆点。
 
@@ -84,8 +86,10 @@ defineProps<{ content: string; done: boolean }>();
 系统设置了减少动态效果时，默认指示器不再闪烁和旋转，圆点与圆环仍可从形状上区分。
 
 <span id="where-the-cursor-stops"></span>
+<span id="cursor-position"></span>
+<span id="光标停在哪里"></span>
 
-## 光标停在哪里
+## 光标位置
 
 末尾是正文时，光标跟在最后一个可见的字后面。段落、标题、列表项、表格单元格、引用块、定义列表和行内格式都算正文。末尾是其他内容时，光标会隐藏，不会退回前面的段落。
 
@@ -118,8 +122,10 @@ Then open the page.
 正在输出 `[^n]: text` 这样的脚注定义时，光标会跟着新文字进入脚注列表，嵌套在其他脚注中的定义也一样。其他时候，光标会跳过末尾的脚注列表，留在正文结尾。如果共享脚注列表由另一个分段显示，光标会先隐藏，等自己这一段又有可跟随的文字时再出现。
 
 <span id="when-the-cursor-hides"></span>
+<span id="hide-conditions"></span>
+<span id="光标何时会隐藏"></span>
 
-### 光标何时会隐藏
+### 隐藏条件
 
 | 回答末尾是                                     | 光标隐藏的原因                                                                          |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -137,8 +143,10 @@ Then open the page.
 `MarkdownTable` 和 `MarkdownCodeBlock` 把内容放在光标不会进入的元素里，所以回答末尾位于其中时，光标隐藏。普通 Markdown 表格的单元格可以显示光标。
 
 <span id="cursor-entry-for-your-own-elements-370"></span>
+<span id="control-cursor-entry-370"></span>
+<span id="让自己的元素决定光标能否进入370"></span>
 
-## 让自己的元素决定光标能否进入（3.7.0+）
+## 控制光标进入元素（3.7.0+）
 
 在寻找最后一个文本节点的过程中，只有标签位于一份固定的正文容器名单上的元素才会被进入。标签名只是一种猜测；你提供的组件才知道自己的文本是不是正文。它用一个属性 `data-aimd-cursor` 来声明：
 
@@ -254,8 +262,10 @@ const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStreamingCurs
 <span id="integrating-a-custom-typography-wrapper"></span>
 <span id="配合自定义排版包装器使用"></span>
 <span id="check-your-layout"></span>
+<span id="layout-checks"></span>
+<span id="在自己的布局中检查"></span>
 
-## 在自己的布局中检查
+## 布局检查
 
 光标通过父元素找到正文。[自定义排版组件](custom-typography.md#children-dom-structure-and-cursor-placement)必须把正文和光标放在同一个真实元素里。Fragment 或 `display: contents` 没有自己的盒子，无法作为定位基准。工具栏请放在 Markdown 之外，以免其中的文字被当成回答的结尾。
 
@@ -296,8 +306,9 @@ const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStreamingCurs
 追加的字符确实能显示在代码块里，内置光标则会在那里隐藏。如果一定要这种效果，就要接受上述代价，并且不要把这个字符保存或复制出去。
 
 <span id="how-it-works"></span>
+<span id="运行机制"></span>
 
-## 运行机制
+## 工作原理
 
 1. **插槽。** `streaming` 为 true 时，渲染器在正文之后挂载 `streamingCursor` 组件，不传任何 props。组件按引用比较。
 2. **外壳。** `AIMarkdownStreamingCursor` 找到最后一个文本节点，用 Range API 测量最后一个字，再把绝对定位的容器移到旁边。内容、尺寸、滚动位置或字体变化时会重新测量。位置直接写入 DOM，不会引起框架重新渲染。
@@ -308,8 +319,10 @@ const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStreamingCurs
 Vue 的细节见[光标行为](../reference/vue.md#cursor-behavior)。
 
 <span id="footguns"></span>
+<span id="common-mistakes"></span>
+<span id="避坑指南"></span>
 
-## 避坑指南
+## 注意事项
 
 <span id="inline-slot-components"></span>
 

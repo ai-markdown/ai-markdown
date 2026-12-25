@@ -4,8 +4,10 @@ Vue 适配器支持 Vue `^3.5.13` 的服务端渲染与水合。服务端与首�
 
 <span id="what-the-server-renders"></span>
 <span id="服务端渲染机制"></span>
+<span id="server-output"></span>
+<span id="服务端渲染什么"></span>
 
-## 服务端渲染什么
+## 服务端输出
 
 服务端完整解析一次，渲染真实的 Vue VNode，不通过 `v-html` 或 `innerHTML` 插入 Markdown 结果。平滑流式组件会完整显示初始内容，挂载后才对追加的文本播放动画。
 
@@ -13,8 +15,10 @@ Vue 适配器支持 Vue `^3.5.13` 的服务端渲染与水合。服务端与首�
 
 <span id="first-two-frames"></span>
 <span id="compare-the-first-two-frames"></span>
+<span id="hydration"></span>
+<span id="对照前两帧"></span>
 
-## 对照前两帧
+## 水合过程
 
 服务端 HTML 与挂载后的页面有一处可见差别，就是章节之间的引用。在服务端渲染下面的组件，再进行水合：
 
@@ -42,8 +46,10 @@ import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/vue';
 如果搜索引擎或禁用 JavaScript 的读者需要看到解析好的引用，请把完整文本交给一个 `AIMarkdown`。
 
 <span id="own-state-at-the-right-lifetime"></span>
+<span id="state-and-lifecycle"></span>
+<span id="在正确的生命周期内管理状态"></span>
 
-## 在正确的生命周期内管理状态
+## 状态与生命周期
 
 | 工作                         | 放在哪里                                                                                            |
 | ---------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -60,10 +66,10 @@ import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/vue';
 
 如果围绕 core 构建底层封装，请将语法树、注册表与协调器存放在 Vue 的浅层引用中。深层响应式代理会改变对象引用，影响共享层对引用稳定性的判断。详见 [core 与 engine 契约](api/core-engine-contracts.md)。
 
-<span id="keepalive"></span>
 <span id="hide-and-restore-a-section-with-keepalive"></span>
+<span id="用-keepalive-隐藏并恢复章节"></span>
 
-## 用 KeepAlive 隐藏并恢复章节
+## KeepAlive
 
 这个页面会缓存中间一段：
 
@@ -104,10 +110,10 @@ const showBeta = ref(true);
 
 网络请求由应用管理：章节隐藏期间，回答仍可继续写入应用状态。如果应当停止，请在 `onDeactivated` 中处理。
 
-<span id="suspense"></span>
 <span id="load-a-section-behind-suspense"></span>
+<span id="用-suspense-加载章节"></span>
 
-## 用 Suspense 加载章节
+## Suspense
 
 异步章节在所在分支就绪后加入文档。假设上例的中间一段仍在加载，页面显示 Alpha¹ 和 Gamma²；就绪后，编号变为 1、2、3。水合时会复用该分支已有的服务端 HTML。
 

@@ -24,10 +24,7 @@ export function pages() {
     { source: 'apps/docs/content/index.md', slug: 'docs' },
     ...markdownFiles('apps/docs/content/guides').map((source) => ({
       source,
-      slug:
-        source === 'apps/docs/content/guides/index.md'
-          ? 'docs/guides'
-          : source.replace(/^apps\/docs\/content\/guides\//, 'docs/guides/').replace(/\.md$/, ''),
+      slug: source.replace(/^apps\/docs\/content\/guides\//, 'docs/guides/').replace(/\.md$/, ''),
     })),
     ...['react', 'vue', 'react-mantine'].map((name) => ({
       source: `apps/docs/content/reference/${name}.md`,

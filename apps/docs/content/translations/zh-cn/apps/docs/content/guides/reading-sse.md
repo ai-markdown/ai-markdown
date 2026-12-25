@@ -2,14 +2,16 @@
 
 本页将 `POST` 请求的响应转换为文本增量，再把累积的回答交给 React 或 Vue。两份 TypeScript 文件不导入框架，也不依赖 AI Markdown，两个聊天示例都使用它们。
 
-直接接入组件时，选择 [Vue 的 ChatMessage.vue](chat.md?framework=vue#build-the-chat-message) 或 [React 与 Mantine 的 ChatMessage.tsx](chat.md?framework=react#build-the-chat-message)。两个示例都列出了要从本页复制的文件。
+直接接入组件时，选择 [Vue 的 ChatMessage.vue](chat.md?framework=vue#chat-message-component) 或 [React 与 Mantine 的 ChatMessage.tsx](chat.md?framework=react#chat-message-component)。两个示例都列出了要从本页复制的文件。
 
 如果 SDK 已经给出解码后的文本，可以跳过本页，直接到[流式输入](streaming-input.md#tell-deltas-from-snapshots)确认它发送的是增量还是快照。拿到的是 Fetch 响应的字节时，从这里开始。
 
 <span id="request-and-events"></span>
 <span id="one-request-from-start-to-finish"></span>
+<span id="request-and-response-example"></span>
+<span id="一次完整的请求与响应"></span>
 
-## 一次完整的请求与响应
+## 请求与响应示例
 
 客户端发送 JSON 格式的提问：
 
@@ -52,12 +54,14 @@ ChatMessage.tsx      React，使用 Mantine 时也选它
 ChatMessage.vue      Vue
 ```
 
-先复制 [`chat-protocol.ts`](#chat-protocol) 和 [`read-sse.ts`](#read-sse-data)，再选择 [React](chat.md?framework=react#build-the-chat-message) 或 [Vue](chat.md?framework=vue#build-the-chat-message) 的组件。
+先复制 [`chat-protocol.ts`](#chat-protocol) 和 [`read-sse.ts`](#read-sse-data)，再选择 [React](chat.md?framework=react#chat-message-component) 或 [Vue](chat.md?framework=vue#chat-message-component) 的组件。
 
 <span id="chat-protocol"></span>
 <span id="check-the-response-and-its-events"></span>
+<span id="validate-the-response-and-events"></span>
+<span id="检查响应和事件"></span>
 
-## 检查响应和事件
+## 校验响应与事件
 
 ```ts
 // chat-protocol.ts
@@ -94,8 +98,10 @@ export function parseChatEvent(data: string): ChatEvent {
 
 <span id="read-sse-data"></span>
 <span id="read-complete-events-from-the-bytes"></span>
+<span id="parse-events"></span>
+<span id="从字节中读出完整事件"></span>
 
-## 从字节中读出完整事件
+## 解析事件
 
 一次网络读取可能停在任何位置。示例的第一个字「今」在 UTF-8 中是 `E4 BB 8A`，某次读取可能只到 `E4 BB`。一次读取也可能只有半行，或包含多个事件，所以不能把读到的字节直接交给 `JSON.parse`。
 
@@ -162,8 +168,10 @@ export async function* readSseData(body: ReadableStream<Uint8Array>): AsyncGener
 
 <span id="consume-answer"></span>
 <span id="build-the-answer"></span>
+<span id="accumulate-text"></span>
+<span id="累积回答"></span>
 
-## 累积回答
+## 累积文本
 
 下面的函数展示调用顺序。框架组件中已经包含同样的循环，不需要另存为第三个文件。
 
@@ -198,17 +206,21 @@ export async function consumeAnswer(response: Response, signal: AbortSignal, app
 
 接下来使用完整组件：
 
-- **React：** [`ChatMessage.tsx`](chat.md?framework=react#build-the-chat-message) 在 Effect 中发起请求。使用 Mantine 时，保留请求代码，[替换渲染器](chat.md?framework=mantine#build-the-chat-message)即可。
-- **Vue：** [`ChatMessage.vue`](chat.md?framework=vue#build-the-chat-message) 在挂载后发起请求，并侦听 props 的变化。
+- **React：** [`ChatMessage.tsx`](chat.md?framework=react#chat-message-component) 在 Effect 中发起请求。使用 Mantine 时，保留请求代码，[替换渲染器](chat.md?framework=mantine#chat-message-component)即可。
+- **Vue：** [`ChatMessage.vue`](chat.md?framework=vue#chat-message-component) 在挂载后发起请求，并侦听 props 的变化。
 
 <span id="client-checks"></span>
 <span id="test-the-reader-and-your-client"></span>
+<span id="testing"></span>
+<span id="测试读取器和客户端"></span>
 
-## 测试读取器和客户端
+## 测试
 
 <span id="run-the-reader-tests"></span>
+<span id="test-the-reader"></span>
+<span id="运行读取器测试"></span>
 
-### 运行读取器测试
+### 测试读取器
 
 把下面的文件与两份共享文件放在一起。测试每次只发送一个字节，汉字、行尾和事件都会被拆开。
 
@@ -286,8 +298,10 @@ node --test chat-stream.test.mjs
 ```
 
 <span id="try-the-component-without-a-model"></span>
+<span id="use-mock-data"></span>
+<span id="不接模型也能试用组件"></span>
 
-### 不接模型也能试用组件
+### 使用模拟数据
 
 这个本地服务器不需要框架或 API 密钥。它每次写出一个字节，慢慢发送示例回答，留出时间让你点击停止或更换提问。
 
@@ -343,11 +357,13 @@ curl -N http://127.0.0.1:8787/api/chat -H 'content-type: application/json' -d '{
 server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
 ```
 
-Next.js 用户可以改用[路由处理函数](chat.md?framework=react#add-a-server-route)，它会原样返回提问内容。
+Next.js 用户可以改用[路由处理函数](chat.md?framework=react#server-route)，它会原样返回提问内容。
 
 <span id="check-the-component"></span>
+<span id="test-the-component"></span>
+<span id="检查组件"></span>
 
-### 检查组件
+### 测试组件
 
 启动模拟服务器后，两个客户端应得到相同的结果：
 
@@ -361,35 +377,47 @@ Next.js 用户可以改用[路由处理函数](chat.md?framework=react#add-a-ser
 | 出现「今天」后更换提问 | 只显示新回答                             |
 
 <span id="find-the-failing-layer"></span>
+<span id="common-problems"></span>
+<span id="判断问题出在哪一层"></span>
 
-## 判断问题出在哪一层
+## 常见问题
 
 <span id="no-text-appears"></span>
+<span id="no-output"></span>
+<span id="没有任何文字"></span>
 
-### 没有任何文字
+### 没有输出
 
 在浏览器的 Network 面板中查看响应。状态码应为 200，类型应为 `text/event-stream`，每个事件后都应有空行。如果事件在最后一次性到达，可能是代理或压缩层缓冲了响应。
 
 <span id="characters-are-garbled"></span>
+<span id="garbled-characters"></span>
+<span id="出现乱码"></span>
 
-### 出现乱码
+### 乱码
 
 整个响应使用同一个 `TextDecoder`，并设置 `{ stream: true }`。每次读取都新建解码器，会破坏边界处的字符。
 
 <span id="paragraphs-run-together"></span>
+<span id="merged-paragraphs"></span>
+<span id="段落连在一起"></span>
 
-### 段落连在一起
+### 段落合并
 
 确认服务端用 `JSON.stringify` 编码每个增量，客户端追加 `text` 时没有去除空白。
 
 <span id="text-repeats-as-in-今天今天下雨"></span>
+<span id="repeated-text"></span>
+<span id="文字重复例如今天今天下雨"></span>
 
-### 文字重复，例如「今天今天下雨」
+### 文字重复
 
 数据源每次都发送全文，客户端却在追加。参见[增量与快照的区别](streaming-input.md#tell-deltas-from-snapshots)。
 
 <span id="text-still-appears-after-stop"></span>
+<span id="output-after-stopping"></span>
+<span id="停止后仍有文字出现"></span>
 
-### 停止后仍有文字出现
+### 停止后仍有输出
 
 如果累积的字符串还在变长，检查每次更新之前是否判断了中止信号。如果字符串已经不变，说明平滑渲染器正在显示先前收到的文本。调用 [React](smooth-streaming.md) 或 [Vue](smooth-streaming.md#finish-replace-and-unmount) 的 `flush`，可以立即显示这些文本。

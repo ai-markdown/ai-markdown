@@ -3,8 +3,9 @@
 Use this page to decide whether a check or measurement applies to your framework, content and version. For chat answers that keep changing, start with update correctness. For an upgrade, start with the comparison of two versions of the same adapter. Each section states what was tested, what the result supports and what you still need to check in your own app.
 
 <span id="choose-evidence"></span>
+<span id="find-the-evidence-for-your-situation"></span>
 
-## Find the evidence for your situation
+## Overview
 
 | What you are building                                | Read first                                                         | Then check on your own page                                                                |
 | ---------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
@@ -22,12 +23,15 @@ Each section opens with a line that names its type:
 A date is the date of the record, not of this page. If the source gives no version or date, the line says so. React + Mantine is listed only where that integration was run itself.
 
 <span id="update-correctness"></span>
+<span id="does-the-text-stay-correct-after-many-updates"></span>
 
-## Does the text stay correct after many updates?
+## Output consistency
 
 **Checking method** · Engine, Core, React and Vue · current repository source · no run result is quoted here
 
-### Try it with one rewritten answer
+<span id="try-it-with-one-rewritten-answer"></span>
+
+### Example: rewritten content
 
 You can replay this example in your app. It is an illustration, separate from the automated tests. Answer A is one document shown in two sections, and answer B is another document. Each cell gives the Markdown for that frame.
 
@@ -48,7 +52,9 @@ Leave a blank line before each definition. The result depends on four conditions
 
 [Split answers and shared references](documents-and-references.md) shows the setup. An ordinary chat message needs only one renderer.
 
-### Why compare with a fresh render
+<span id="why-compare-with-a-fresh-render"></span>
+
+### Comparison method
 
 The adapters keep finished blocks and reparse only what may have changed. A mistake there can leave old text or an old link on the page. The repository checks for this by rendering the same input in two ways:
 
@@ -64,16 +70,21 @@ This method has a limit. Both renders share code, so they can share a mistake. K
 The [soak coverage map](soak-coverage.md) lists each optimization with its comparison and test leg. To state that a version passed, link the run report for that version. A test listed in the map is not a passing result.
 
 <span id="version-comparison"></span>
+<span id="does-an-upgrade-slow-the-same-adapter-down"></span>
 
-## Does an upgrade slow the same adapter down?
+## Performance between versions
 
 **Checking method** · React against React, Vue against Vue · any two built revisions · no run result is quoted here
 
-### Run both versions under the same conditions
+<span id="run-both-versions-under-the-same-conditions"></span>
+
+### Test conditions
 
 The repository's bounded performance check builds an old and a new revision and runs both on one machine in the same Chromium instance. Each pair receives the same bytes in the same 64 updates and must produce the same final text. The check covers four kinds of content: medium prose, long prose, a fenced code block, and references defined in another section.
 
-### What the result can tell you
+<span id="what-the-result-can-tell-you"></span>
+
+### Interpretation
 
 | Result       | Meaning                                                                                         | What to do                                           |
 | ------------ | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
@@ -86,12 +97,15 @@ React commits each update with `flushSync`, and Vue waits for `nextTick`. This f
 The [comparison method](../../../../benchmarks/sentinel/README.md) documents the thresholds and memory check. [Run benchmarks](benchmarking.md) helps you pick a repository tool, and [Measure rendering costs](rendering-and-performance.md) covers your own app.
 
 <span id="math-preview"></span>
+<span id="what-formula-previews-gain-and-cost"></span>
 
-## What formula previews gain and cost
+## Formula preview
 
 **Measured result** · React, Vue and React + Mantine · 3.13.0 candidate against commit `1c0b7e10` · 2026-12-20
 
-### What the reader sees
+<span id="what-the-reader-sees"></span>
+
+### Display
 
 With previews on, a formula is typeset while it is still being written. Without them, the reader waits for the closing delimiter.
 
@@ -104,7 +118,9 @@ With previews on, a formula is typeset while it is still being written. Without 
 
 Some input has to wait for the next characters, such as a dollar sign that could be a price or a command name that is only half written. See [math and incomplete input](markdown-features.md#math-and-incomplete-input).
 
-### The gain and the size increase
+<span id="the-gain-and-the-size-increase"></span>
+
+### Speed and size
 
 Both columns come from the same candidate build.
 
@@ -138,12 +154,15 @@ Versions 3.13.1 and 3.13.2 later changed how some streamed formulas are parsed. 
 The [full record](../../../../benchmarks/runner/math-preview.md#3130-candidate-on-2026-12-20) has the memory results, bundle totals and report names.
 
 <span id="language-detection"></span>
+<span id="how-far-does-code-language-detection-go"></span>
 
-## How far does code language detection go?
+## Code language detection
 
 **Measured result** · `@ai-markdown/code-language-detector` · holdout table published 2026-09-18, exact package build not stated
 
-### Which snippets get an answer
+<span id="which-snippets-get-an-answer"></span>
+
+### Detection scope
 
 The detector is used only when a code fence has no language. It returns `null` when the evidence is weak, and the block is shown as plain text.
 
@@ -168,7 +187,9 @@ detectLanguage('npm install foo').language; // null
 
 Detection never overrides a language named in the fence. A missing answer is also different from a wrong one, so count them separately.
 
-### Coverage and precision use different totals
+<span id="coverage-and-precision-use-different-totals"></span>
+
+### Coverage and precision
 
 The holdout set contains real project files that were never used to design the rules. Of its 504 files, 502 were long enough to count. Each snippet is the first 8 to 35 lines of a file, given to the detector in one piece.
 
@@ -182,15 +203,18 @@ A close relative is a language from the same family, such as JavaScript for a Ty
 
 Code that arrives line by line was measured on a different sample and judged at different moments. Do not mix those numbers with the table above. They are in the [detector's accuracy section](../../../../packages/code-language-detector/README.md#accuracy-and-performance).
 
-### Decide whether to use it
+<span id="decide-whether-to-use-it"></span>
+
+### Recommendations
 
 Ask your model to name the language in the fence, and prefer that name when it is there. For the rest, collect short commands, mixed-language blocks and unfinished code from your own product. Record wrong answers, missing answers and changes of language while streaming.
 
-Detection is on by default in the optional [React and Vue code blocks](optional-components.md) and in [Mantine code blocks](code-blocks.md?framework=mantine#while-code-is-still-arriving). If plain text suits your content better, set `autoDetectUnknownLanguage: false` in the `codeBlock` options.
+Detection is on by default in the optional [React and Vue code blocks](optional-components.md) and in [Mantine code blocks](code-blocks.md?framework=mantine#behavior-while-streaming). If plain text suits your content better, set `autoDetectUnknownLanguage: false` in the `codeBlock` options.
 
 <span id="verify-your-app"></span>
+<span id="check-it-with-your-own-answers"></span>
 
-## Check it with your own answers
+## Verify with your own content
 
 Pick one real answer that worries you, replay it with the same increments, and fill in this record. For an upgrade, make one copy for each version.
 

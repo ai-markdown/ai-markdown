@@ -1,4 +1,4 @@
-# React 组件与导入入口
+# @ai-markdown/react
 
 在这里查 `@ai-markdown/react` 导出了什么、从哪个路径导入，以及某个 prop 属于哪个组件。还没有显示过内容，请先看 [React 快速开始](../guides/quick-start.md?framework=react)。Vue 3.5 有单独的[参考](vue.md)。
 
@@ -85,8 +85,9 @@ function App() {
 <span id="features"></span>
 <span id="特性"></span>
 <span id="what-the-base-component-renders"></span>
+<span id="基础组件能显示什么"></span>
 
-### 基础组件能显示什么
+### 基础组件的渲染范围
 
 GFM、公式、Emoji、换行和清洗后的 HTML，五个[引擎插件](#engine-plugins)默认开启。每种语法的示例见 [Markdown 语法](../guides/markdown-features.md)。注册[富组件](#rich-components)之前，表格、图片和代码围栏都是普通元素。
 
@@ -525,8 +526,9 @@ URL 要经过两次检查，先是 `sanitizeSchema`，再是 `urlTransform`。�
 <span id="documentation"></span>
 <span id="相关指南文档"></span>
 <span id="integration-checks-and-implementation-boundaries"></span>
+<span id="集成检查与实现边界"></span>
 
-## 集成检查与实现边界
+## 验证
 
 先确认基础渲染器和它的 CSS 正常，再逐项添加 CSS 变量、`customComponents`、元数据，最后才是 schema 或 URL 策略。这样很容易分清问题出在样式、解析还是清洗。
 

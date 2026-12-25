@@ -23,8 +23,10 @@
 ## Hooks
 
 <span id="the-five-narrow-hooks"></span>
+<span id="context-hooks"></span>
+<span id="五个窄订阅-hook"></span>
 
-### 五个窄订阅 Hook
+### 按 Context 订阅的 Hook
 
 每个 Hook 只订阅一个 Context，其他 Context 变化时不会收到通知。不过，父组件渲染时仍可能带动你的组件重新渲染。
 
@@ -87,8 +89,10 @@ const { document, metadata, state, theme, behaviors } = useAIMarkdown();
 返回最近的 `<AIMarkdown>` 收到的 `metadata`，没有传入时返回 `undefined`。类型参数是你的断言，运行时不会检查。作用域、更新和经常变化的值见[消息数据](../metadata-context.md)，怎样把断言集中在一处见 [React 类型](../typescript-generics.md#read-it-through-one-hook)。
 
 <span id="pacing-hooks"></span>
+<span id="smooth-output-hooks"></span>
+<span id="节奏控制-hooks"></span>
 
-## 节奏控制 Hooks
+## 平滑输出 Hook
 
 需要由自己的组件渲染 Markdown 时使用。其他情况下，[`<AIMarkdownSmoothStream>`](../../reference/react.md#aimarkdownsmoothstream) 用更少的代码就能做到。不要对同一段文字同时使用两者。
 
@@ -178,12 +182,14 @@ function MyMarkdown({ panel, ...rest }: MyMarkdownProps) {
 - **内置键已保留。** `streaming` 和四个行为 props 只能由 `<AIMarkdown>` 提供。把它们传给 Provider 会产生类型错误，运行时也不起作用。
 - **以内层 Provider 为准**，前提是两层使用了相同的分组键。
 - **保持 `value` 稳定**，如上例的 `useMemo`。新对象会通知这个 Context 的所有读取者。
-- **不要用 Provider 传递逐 token 变化的数据**，否则每个 token 都会让所有读取者重新渲染。请使用[元数据中可以跟踪的值](../metadata-context.md#values-that-change-often)。
+- **不要用 Provider 传递逐 token 变化的数据**，否则每个 token 都会让所有读取者重新渲染。请使用[元数据中可以跟踪的值](../metadata-context.md#frequently-changing-values)。
 - **只在一处应用默认值。** 用自己的 Hook 读取分组并补上默认值，`useMantineCodeBlockOptions()` 就是这样做的。参见[为行为分组声明类型](../typescript-generics.md#behavior-groups)。
 
 <span id="group-key-registry"></span>
+<span id="group-key-registration"></span>
+<span id="组键注册表"></span>
 
-### 组键注册表
+### 分组键注册
 
 在每个 Context 中，所有封装层和应用共用一个命名空间，重复的键会被**静默**覆盖。封装包发布前，请通过 PR 在这里登记自己的键。应用应使用自己的名称，例如用 `chatPanel` 而不是 `panel`。
 

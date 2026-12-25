@@ -1,4 +1,4 @@
-# Vue 参考
+# @ai-markdown/vue
 
 在这里查找 `@ai-markdown/vue` 的导入路径、prop、事件、插槽和组合式函数。想先显示一条回答，请从 [Vue 快速开始](../guides/quick-start.md?framework=vue)入手；接入聊天回答，请继续阅读 [Vue 流式指南](../guides/chat.md?framework=vue)。
 
@@ -43,7 +43,7 @@ pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 | `@ai-markdown/vue/components/table` <a id="entry-table" href="#entry-table" aria-label="链接到 @ai-markdown/vue/components/table">#</a>                                             | `MarkdownTable`、`createMarkdownTable`                                                                                                             | 不使用                                             |
 | `@ai-markdown/vue/components/diagram` <a id="entry-diagram" href="#entry-diagram" aria-label="链接到 @ai-markdown/vue/components/diagram">#</a>                                     | `useDiagram`、`DiagramViewport`、`createPeleLoader`、`createOndineLoader`、`preloadDiagramEngine`                                                  | 不使用，需自行传入加载器                           |
 
-`components`、`components/code` 和 `components/code/plain` 还导出 `CodeLanguageFormat`、`resolveCodeHighlightLanguage` 和 `createPierreHighlightAdapter`，用于[代码高亮](../guides/code-blocks.md#choose-a-highlighter)。`dist/` 和 `src/` 下的文件不是公开入口。准确签名见 [API 与分发产物](#api-and-distribution)。
+`components`、`components/code` 和 `components/code/plain` 还导出 `CodeLanguageFormat`、`resolveCodeHighlightLanguage` 和 `createPierreHighlightAdapter`，用于[代码高亮](../guides/code-blocks.md#highlighters)。`dist/` 和 `src/` 下的文件不是公开入口。准确签名见 [API 与分发产物](#api-and-distribution)。
 
 <span id="code-image-table-and-diagram-components"></span>
 
@@ -130,8 +130,9 @@ const content = ref('# Answer\n\n**Markdown**, $x^2$ and 中文.');
 
 <span id="finished-blocks"></span>
 <span id="what-updates-finished-blocks"></span>
+<span id="哪些变化会更新已完成的块"></span>
 
-### 哪些变化会更新已完成的块
+### 更新行为
 
 以下规则适用于 3.13.2 之后的版本。在 3.13.2 及更早版本中，只要使用了插槽或自定义 `urlTransform`，每次追加都会重新转换所有块；`streaming` 或 `metadata` 变化时，没有声明它们的组件也会重新渲染。
 
@@ -217,8 +218,10 @@ Markdown 文本不会被当作 Vue 模板进行二次解析。即使配置了宽
 `AIMarkdownCustomComponents` 将 Vue 原生元素名映射到组件、原生标签或 `Fragment`。`customComponents` prop 也接受值为 `undefined` 的条目，这类条目保留该标签的默认渲染。映射组件接收元素属性，以及 `node`、`streaming` 与 `metadata` 中它声明为 prop 的那些值，并在默认插槽中接收转换后的子节点。`MarkdownElementSlot` 是接收 `MarkdownElementContext` 并返回 Vue 子节点的函数类型。完整用法见[自定义渲染指南](../guides/custom-components.md?framework=vue)。
 
 <span id="multiple-chunks-in-one-document"></span>
+<span id="split-rendering"></span>
+<span id="单文档多-chunk-协调"></span>
 
-## 单文档多 chunk 协调
+## 分段渲染
 
 ```vue
 <script setup lang="ts">
@@ -262,8 +265,10 @@ const chunks = ['A claim[^source] and [site][url].', '[^source]: Shared citation
 
 <span id="smooth-streaming-and-turn-taking"></span>
 <span id="平滑流式与轮流呈现"></span>
+<span id="smooth-output"></span>
+<span id="平滑流式与轮流显示"></span>
 
-## 平滑流式与轮流显示
+## 平滑输出
 
 `AIMarkdownSmoothStream` 控制追加文本的显示节奏。初始内容会完整显示，包括服务端渲染和重新挂载。后续追加的文本才播放动画。生成端结束后，组件先显示完剩余文本，再清除流式状态。替换文本会直接切换，不会重放无关内容。
 
@@ -314,8 +319,9 @@ const emit = defineEmits<{ shown: [] }>();
 没有文本等待显示时，事件**不会**触发：挂载时回答已经完整、文本被替换，或流结束后又做了编辑。因此不要只凭这个事件判断回答是否完成。另外，它触发时 Vue 还没有把最后几个字符更新到 DOM，需要测量页面时请先调用 `await nextTick()`。
 
 <span id="turn-taking"></span>
+<span id="轮流显示"></span>
 
-### 轮流显示
+### 分段依次显示
 
 在 `AIMarkdownDocuments` 内，显式指定相同文档 ID 的平滑分块共享一个协调器。挂载时内容为空的分块会等待先注册的平滑分块显示完毕。排队中的分块渲染为空，在文档中保留自己的位置，直到轮到它显示。挂载时已有内容的分块不会隐藏已经可见的文本。
 

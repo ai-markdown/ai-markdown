@@ -2,7 +2,6 @@
 
 把标着 `mermaid` 的围栏画成图表。读者可以切换到源码，也可以复制。
 
-<span id="draw-a-mermaid-diagram"></span>
 <span id="mermaid-pele-and-ondine"></span>
 <span id="storybook-coverage"></span>
 <span id="diagram-in-react"></span>
@@ -16,8 +15,9 @@
 <span id="vue-图表"></span>
 <span id="mermaid-图表"></span>
 <span id="安装与外观"></span>
+<span id="render-a-mermaid-diagram"></span>
 
-## 画出 Mermaid 图表
+## 渲染 Mermaid 图表
 
 <!-- framework-tabs -->
 
@@ -79,15 +79,15 @@ export function DiagramAnswer() {
 
 <!-- /framework-tabs -->
 
-回答中会出现两个相连的方框。这个代码块同样能显示普通代码。在 React 和 Vue 中，把[高亮器](code-blocks.md#highlight-and-copy-code)传给同一路径下的 `createMarkdownCodeBlock`，代码就会有颜色。
+回答中会出现两个相连的方框。这个代码块同样能显示普通代码。在 React 和 Vue 中，把[高亮器](code-blocks.md#highlighting-and-copying)传给同一路径下的 `createMarkdownCodeBlock`，代码就会有颜色。
 
 第一张图表出现时，浏览器才加载 Mermaid。服务端输出的是源码。
 
-<span id="while-a-diagram-is-arriving"></span>
 <span id="how-a-diagram-updates"></span>
 <span id="图表如何更新"></span>
+<span id="behavior-while-streaming"></span>
 
-## 图表还在生成时
+## 流式输出时的行为
 
 只写了一半的图表通常画不出来。组件会等待，不显示中途的错误：
 
@@ -102,8 +102,9 @@ export function DiagramAnswer() {
 
 <span id="when-a-diagram-fails"></span>
 <span id="图表失败时"></span>
+<span id="error-handling"></span>
 
-## 图表画不出来时
+## 错误处理
 
 | 看到的现象                       | 怎么处理                                                                           |
 | -------------------------------- | ---------------------------------------------------------------------------------- |
@@ -116,7 +117,7 @@ export function DiagramAnswer() {
 <span id="mermaid-theme-and-look"></span>
 <span id="mermaid-主题与画法"></span>
 
-## 主题与画法
+## 主题与外观
 
 <!-- framework-tabs -->
 
@@ -176,7 +177,7 @@ const mermaidTheme = {
 <span id="选择入口"></span>
 <span id="换用其他图表引擎"></span>
 
-## 换用其他引擎
+## 使用其他引擎
 
 [Pele](https://www.npmjs.com/package/pele) 和 [Ondine](https://www.npmjs.com/package/ondine) 也能画 `mermaid` 围栏。安装所选的引擎，再从 independent 路径导入代码块，构建就不再需要 `mermaid`。
 
@@ -232,7 +233,7 @@ const ondine = createOndineLoader(async () => {
 
 <span id="fall-back-to-mermaid"></span>
 
-### 由 Mermaid 补足
+### 回退到 Mermaid
 
 如果希望所选引擎不支持的图表类型由 Mermaid 来画，请把同一个加载函数传给默认路径：`components/code`，在 Mantine 中是 `codeBlock={{ mermaidEngine }}`，并保留 `mermaid` 依赖。只有图表类型不受支持时才会这样做，语法错误和下载失败不会。设置 `mermaidFallback: false` 可以关闭。
 
@@ -296,11 +297,11 @@ export function Answer() {
 
 在默认路径上设置 `mermaidEngine: false` 也能关闭图表，但仍要安装这个包。参见[全部导入路径](optional-components.md#import-without-mermaid)。
 
-<span id="load-mermaid-early"></span>
 <span id="preloading-the-on-demand-assets"></span>
 <span id="预加载按需资源"></span>
+<span id="preload-mermaid"></span>
 
-## 提前加载 Mermaid
+## 预加载 Mermaid
 
 首屏就有图表时，可以在应用启动时开始下载：
 

@@ -2,7 +2,7 @@
 
 Show a chat answer while it is being generated. The reader can stop it, try again, and sees an error when the connection fails.
 
-Start from a page that already renders Markdown with the [quick start](quick-start.md). If your SDK gives you text instead of an HTTP stream, go to [text from an SDK](#text-from-an-sdk).
+Start from a page that already renders Markdown with the [quick start](quick-start.md). If your SDK gives you text instead of an HTTP stream, go to [text from an SDK](#use-an-sdk).
 
 <span id="stream-a-chat-response-over-sse"></span>
 <span id="approach-a-single-aimarkdown-with-growing-content"></span>
@@ -10,7 +10,7 @@ Start from a page that already renders Markdown with the [quick start](quick-sta
 <span id="transport-contract-json-inside-sse"></span>
 <span id="a-reader-that-survives-network-boundaries"></span>
 
-## Build the chat message
+## Chat message component
 
 Place three files together:
 
@@ -223,11 +223,11 @@ Load the stylesheets from the [quick start](quick-start.md?framework=mantine#ren
 
 <!-- /framework-tabs -->
 
-The component sends `{ "prompt": "…" }` to `POST /api/chat`. It expects `delta` events with text, then `done` or `error`. See the [request and response format](reading-sse.md#request-and-events). No endpoint yet? Use the [mock server](reading-sse.md#try-the-component-without-a-model) or the [route below](#add-a-server-route).
+The component sends `{ "prompt": "…" }` to `POST /api/chat`. It expects `delta` events with text, then `done` or `error`. See the [request and response format](reading-sse.md#request-and-events). No endpoint yet? Use the [mock server](reading-sse.md#try-the-component-without-a-model) or the [route below](#server-route).
 
 <span id="why-this-works"></span>
 
-## Stop, retry and errors
+## Stop, retry and error handling
 
 | What happens                                   | What the reader sees                       | What the component does                          |
 | ---------------------------------------------- | ------------------------------------------ | ------------------------------------------------ |
@@ -245,7 +245,7 @@ Aborting a request in the browser does not always stop the model. Pass the serve
 
 <span id="render-incoming-text"></span>
 
-## Text from an SDK
+## Use an SDK
 
 If your SDK already decodes the stream, keep the full text in state and add each piece. Here `subscribe` stands for your SDK's call. It returns a function that cancels.
 
@@ -316,7 +316,7 @@ This assumes that each callback delivers new text only. Some SDKs deliver the wh
 
 <span id="streaming-api-route"></span>
 
-## Add a server route
+## Server route
 
 This route works in Next.js and in any server that uses the Web `Request` and `Response` types. It echoes the prompt, so you can run it without a model. Replace only `generate` with your provider's text stream.
 
@@ -392,7 +392,7 @@ Each `pull` sends one event, so the route produces text only as fast as the clie
 <span id="nextjs-app-router-specifics"></span>
 <span id="css-imports-go-in-layouttsx"></span>
 
-### Use it in a Next.js app
+### Next.js
 
 Put the message component in a file that starts with `'use client'`. Define custom components, preprocessors and URL callbacks there too, because functions cannot be passed from a server component. Import the stylesheets in the root layout for a predictable order:
 
@@ -415,7 +415,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 <span id="approach-b-chunked-rendering-with-aimarkdowndocuments"></span>
 <span id="choosing-between-a-and-b"></span>
 
-## Show an answer in several sections
+## Split rendering
 
 Use this only when the server knows where a complete section ends, for example around a tool card. A network read is not such a boundary. Read [when to split an answer](documents-and-references.md) first.
 
@@ -500,7 +500,7 @@ Several sections can be active at once, and each then shows a cursor. To reveal 
 <span id="add-smooth-reveal-without-changing-the-protocol"></span>
 <span id="customize-the-cursor"></span>
 
-## Improve the answer
+## Next steps
 
 | You want to                   | Read                                                      |
 | ----------------------------- | --------------------------------------------------------- |
@@ -513,8 +513,9 @@ Several sections can be active at once, and each then shows a cursor. To reveal 
 The request code stays the same in all of these.
 
 <span id="integration-checks"></span>
+<span id="check-your-integration"></span>
 
-## Check your integration
+## Verification
 
 - Go through the [component checks](reading-sse.md#check-the-component) with your own endpoint, in particular Stop and a connection that breaks halfway.
 - Change the prompt while text is arriving. The old answer must not add to the new one.

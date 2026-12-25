@@ -1,4 +1,4 @@
-# 消息数据
+# 元数据
 
 把消息 ID、来源或回调等数据交给回答内部的自定义组件。数据通过 `metadata` 传入，库原样传递，不读取其中的内容。
 
@@ -6,15 +6,16 @@
 <span id="metadata-vs-render-facing-props-vs-prop-drilling"></span>
 <span id="什么信息适合放进元数据"></span>
 <span id="metadata-与渲染-props-及-prop-逐层透传的选型比对"></span>
+<span id="suitable-data"></span>
 
-## 什么适合放进元数据
+## 适用的数据
 
 | 数据                                | 放在哪里                                                                                                                                            |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 自定义组件需要的消息 ID、来源或回调 | `metadata`                                                                                                                                          |
 | 主题、字号、流式状态或文档 ID       | Markdown 组件的 props。自定义组件用 [React Hook](api/react-hooks.md#choose-a-hook) 或 [Vue 组合式函数](../reference/vue.md#context-composables)读取 |
 | 应用的 Store 中已有的状态           | 在自定义组件中直接读取该 Store                                                                                                                      |
-| 随每个 token 变化的值               | 在 `metadata` 中放入[可以跟踪的值](#values-that-change-often)                                                                                       |
+| 随每个 token 变化的值               | 在 `metadata` 中放入[可以跟踪的值](#frequently-changing-values)                                                                                     |
 
 <span id="pass-metadata-and-read-it"></span>
 <span id="forgetting-that-metadata-can-be-undefined"></span>
@@ -25,8 +26,10 @@
 <span id="遗漏处理-metadata-可能为-undefined-的边界情况"></span>
 <span id="在自定义组件外部错误调用-useaimarkdownmetadata"></span>
 <span id="常见用法"></span>
+<span id="pass-and-read-metadata"></span>
+<span id="传入并读取元数据"></span>
 
-## 传入并读取元数据
+## 传入与读取
 
 下面的组件会在每个引用块下方显示回答的来源：
 
@@ -118,13 +121,13 @@ const components = { blockquote: SourceQuote };
 
 没有传入 `metadata` 时，读到的是 `undefined`，因此要先判断。
 
-<span id="each-answer-has-its-own-value"></span>
 <span id="scope-one-answer-one-value"></span>
 <span id="provider-boundaries-and-safe-application-data"></span>
 <span id="作用域每条回答各用各的值"></span>
 <span id="provider-作用域边界与应用级安全数据流"></span>
+<span id="scope"></span>
 
-## 每条回答各用各的值
+## 作用域
 
 自定义组件读取的是上层最近的 Markdown 组件的元数据，因此同一页上的两条回答互不影响：
 
@@ -189,19 +192,21 @@ const openSource = (id: string) => emit('openSource', id);
 <span id="stabilizing-metadata-when-you-dont-need-to"></span>
 <span id="为什么采用独立的-context"></span>
 <span id="在不需要时稳定元数据"></span>
+<span id="update-behavior"></span>
+<span id="元数据变化会更新什么"></span>
 
-## 元数据变化会更新什么
+## 更新行为
 
 传入新的 `metadata` 对象时，所有读取它的组件都会更新。Markdown 不会重新解析，已完成的块保持不变。在 React 中，如果读取者开销较大或父组件经常渲染，请用 `useMemo` 让对象保持稳定。
 
-<span id="values-that-change-often"></span>
 <span id="stable-containers-and-live-subscriptions"></span>
 <span id="storing-huge-state-trees-in-metadata"></span>
 <span id="稳定容器句柄与实时响应式订阅"></span>
 <span id="稳定的-store-与实时订阅"></span>
 <span id="避免在-metadata-中挂载巨型状态树"></span>
+<span id="frequently-changing-values"></span>
 
-## 经常变化的值
+## 高频更新的值
 
 如果一个值每秒变化很多次，请保持 `metadata` 对象不变，并在其中放入组件可以跟踪的内容，这样只有相关组件会更新：
 
@@ -283,8 +288,10 @@ const meta = useAIMarkdownMetadata<{ progress: Ref<number> }>();
 <span id="add-types"></span>
 <span id="typing-the-metadata-generic"></span>
 <span id="为元数据泛型声明类型"></span>
+<span id="types"></span>
+<span id="补上类型"></span>
 
-## 补上类型
+## 类型
 
 写在 `useAIMarkdownMetadata` 上的类型只是你的预期，不会与上层组件核对。请把类型和调用放在同一个文件里：
 
@@ -334,7 +341,7 @@ export const useAnswerMeta = () => useAIMarkdownMetadata<AnswerMeta>();
 <span id="结合消息标识进行埋点数据统计"></span>
 <span id="流式生成期间展示单条消息专属的思考中状态"></span>
 
-## 示例：查找引文地址
+## 示例：解析引文
 
 模型输出 `[1](cite://42)`，由组件查找真实地址：
 
@@ -389,4 +396,4 @@ const citation = computed(() =>
 
 请先在[两道 URL 检查](url-sanitization.md#allowing-a-custom-scheme)中放行 `cite:`，否则地址到不了这个组件。填入真实地址时，这些检查已经执行完毕，因此你需要自行验证。
 
-其他操作也可以这样做：在自己的[代码块](custom-components.md#build-your-own-code-block)按钮里调用 `metadata.onRegenerate()`，或者在点击链接时连同消息 ID 一起上报。
+其他操作也可以这样做：在自己的[代码块](custom-components.md#custom-code-block)按钮里调用 `metadata.onRegenerate()`，或者在点击链接时连同消息 ID 一起上报。

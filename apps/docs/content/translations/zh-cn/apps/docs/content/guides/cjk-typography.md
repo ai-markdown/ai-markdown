@@ -2,11 +2,11 @@
 
 Markdown 组件会在中文与英文、数字之间加空格，把直引号换成弯引号，并能把 `**「重点」**` 识别为粗体，这些都不需要设置。字体、行高和页面语言由你决定。
 
-<span id="what-changes-by-default"></span>
 <span id="see-what-changes-in-one-message"></span>
 <span id="用一条消息对照排版变化"></span>
+<span id="default-behavior"></span>
 
-## 默认会改变什么
+## 默认行为
 
 ```markdown
 他说"用React19重构",运行`npm run build`。
@@ -22,11 +22,11 @@ Markdown 组件会在中文与英文、数字之间加空格，把直引号换�
 
 代码不会改变。半角逗号仍是半角逗号，如果你的规范要求 `，`，请在提示词中说明。
 
-<span id="what-is-on"></span>
 <span id="what-works-out-of-the-box"></span>
 <span id="开箱即用特性"></span>
+<span id="default-features"></span>
 
-### 默认开启的功能
+### 默认功能
 
 | 功能                                       | 能否关闭          |
 | ------------------------------------------ | ----------------- |
@@ -36,7 +36,6 @@ Markdown 组件会在中文与英文、数字之间加空格，把直引号换�
 | 直接写出的网址遇到 `，`、`。` 等标点就结束 | 不能              |
 | 原文换行，页面也换行                       | 不能              |
 
-<span id="set-the-font-and-line-height"></span>
 <span id="fonts-and-css"></span>
 <span id="line-height-for-cjk"></span>
 <span id="quick-recipe-chinese-first-layout"></span>
@@ -45,8 +44,9 @@ Markdown 组件会在中文与英文、数字之间加空格，把直引号换�
 <span id="cjk-行高调整"></span>
 <span id="快速实践中文优先布局方案"></span>
 <span id="覆盖字体时遗漏了根节点的-font-family"></span>
+<span id="font-and-line-height"></span>
 
-## 设置字体和行高
+## 字体与行高
 
 正文使用页面的字体，搭配 Mantine 时使用主题中的字体。默认行高是 1.55，中文稍大一些更易读。`lang` 告诉浏览器这是什么语言，会影响浏览器选用的字体和屏幕阅读器的发音。可以填 `zh-Hans`、`zh-Hant`、`ja` 或 `ko`。
 
@@ -137,17 +137,16 @@ export function Answer({ text }: { text: string }) {
 
 如果某个字与旁边的字样子不同，说明第一个字体里没有这个字，浏览器改用了别的字体。浏览器的检查器会显示实际使用的字体。
 
-<span id="spaces-between-cjk-and-latin-text"></span>
 <span id="what-pangu-spacing-does"></span>
 <span id="hair-space-vs-ascii-space-confusion"></span>
 <span id="盘古之白pangu空格机制"></span>
 <span id="极细空格hair-space与-ascii-空格的区别"></span>
+<span id="spacing-between-cjk-and-latin-text"></span>
 
-## 中英文之间的空格
+## 中英文间距
 
 `今天我用React19重构了项目` 会显示为 `今天我用 React19 重构了项目`。这是写进文本的普通空格（`U+0020`），所以复制时也会带上。原来就有空格的地方不会再加一个。
 
-<span id="turn-the-spaces-off"></span>
 <span id="turning-pangu-off"></span>
 <span id="when-to-keep-pangu-off"></span>
 <span id="disabling-pangu-when-content-is-already-pre-spaced"></span>
@@ -156,8 +155,9 @@ export function Answer({ text }: { text: string }) {
 <span id="适合保持关闭-pangu-的场景"></span>
 <span id="在文本已完成预加空格时关闭-pangu"></span>
 <span id="engineplugins-采用整组替换机制"></span>
+<span id="turn-off-automatic-spacing"></span>
 
-### 关闭空格
+### 关闭自动间距
 
 如果你的规范不使用这种空格（许多日文和韩文内容就是这样），或者文本已经加好空格，可以关闭它：
 
@@ -239,11 +239,11 @@ export function Answer({ text }: { text: string }) {
 
 `==标记==` 沿用标准规则，这样在其他工具里的效果也相同。因此 `前面==「重点」==后面` 会显示等号。可以把标点放到外面，写成 `前面「==重点==」后面`，或者在两侧都加上空格。
 
-<span id="web-addresses"></span>
+<span id="url-boundaries"></span>
 
-### 网址
+### URL 边界
 
-`见 https://example.com，然后` 只会链接 `https://example.com`。遇到 `。．，、？！：；（）【】「」『』〈〉《》“”‘’` 中的任何一个，网址就结束。`<https://example.com，然后>` 和 `[文字](https://example.com，然后)` 则按写出的完整地址处理。如果网址后面没有标点、直接跟着中文，请看[网址后面紧跟中文](content-preprocessors.md#chinese-text-directly-after-a-url)。
+`见 https://example.com，然后` 只会链接 `https://example.com`。遇到 `。．，、？！：；（）【】「」『』〈〉《》“”‘’` 中的任何一个，网址就结束。`<https://example.com，然后>` 和 `[文字](https://example.com，然后)` 则按写出的完整地址处理。如果网址后面没有标点、直接跟着中文，请看[网址后面紧跟中文](content-preprocessors.md#separate-urls-from-chinese-text)。
 
 <span id="line-breaks"></span>
 <span id="line-breaking-semantics"></span>
@@ -278,13 +278,13 @@ export const schema = extendSanitizeSchema((draft) => {
 });
 ```
 
-作为 `sanitizeSchema` 传入后，`<rt lang="ja" class="reading">` 的两个属性都会保留。参见[允许更多 HTML](url-sanitization.md#allow-more-html)。
+作为 `sanitizeSchema` 传入后，`<rt lang="ja" class="reading">` 的两个属性都会保留。参见[允许更多 HTML](url-sanitization.md#extend-the-html-allowlist)。
 
-<span id="not-included"></span>
 <span id="whats-intentionally-not-done"></span>
 <span id="明确不做的事项"></span>
+<span id="unsupported-features"></span>
 
-## 不包含的功能
+## 不支持的功能
 
 - **竖排。**请在自己的 CSS 中给父元素设置 `writing-mode: vertical-rl`。
 - **标点转换**，例如把 `,` 换成 `，`。
@@ -297,21 +297,23 @@ export const schema = extendSanitizeSchema((draft) => {
 <span id="避坑指南"></span>
 <span id="在自动化测试中断言严格的逐字节内容"></span>
 <span id="多语言排版问题排查定位"></span>
+<span id="common-problems"></span>
+<span id="解决常见问题"></span>
 
-## 解决常见问题
+## 常见问题
 
-| 看到的现象               | 原因                                     | 怎么处理                                                      |
-| ------------------------ | ---------------------------------------- | ------------------------------------------------------------- |
-| 多出空格                 | `pangu`                                  | [关闭空格](#turn-the-spaces-off)                              |
-| 引号或破折号变了         | `smartypants`                            | 把文字写成代码，或去掉这个插件                                |
-| 显示出 `==`              | 标记内侧紧挨着标点                       | [把标点移到外面](#bold-strikethrough-and-marks)               |
-| 一行没写满就换行         | 原文中有换行                             | [把行连起来](#line-breaks)                                    |
-| 只有标题换了字体         | `--aimd-font-family-headings` 只用于标题 | 在组件外层[设置 `font-family`](#set-the-font-and-line-height) |
-| 测试找不到 `今天用React` | 页面中是 `今天用 React`                  | 按显示的文字断言，或在测试中关闭这两个插件                    |
+| 看到的现象               | 原因                                     | 怎么处理                                              |
+| ------------------------ | ---------------------------------------- | ----------------------------------------------------- |
+| 多出空格                 | `pangu`                                  | [关闭空格](#turn-off-automatic-spacing)               |
+| 引号或破折号变了         | `smartypants`                            | 把文字写成代码，或去掉这个插件                        |
+| 显示出 `==`              | 标记内侧紧挨着标点                       | [把标点移到外面](#bold-strikethrough-and-marks)       |
+| 一行没写满就换行         | 原文中有换行                             | [把行连起来](#line-breaks)                            |
+| 只有标题换了字体         | `--aimd-font-family-headings` 只用于标题 | 在组件外层[设置 `font-family`](#font-and-line-height) |
+| 测试找不到 `今天用React` | 页面中是 `今天用 React`                  | 按显示的文字断言，或在测试中关闭这两个插件            |
 
-<span id="how-quotes-are-paired"></span>
+<span id="quote-pairing-rules"></span>
 
-## 引号怎样配对
+## 引号配对规则
 
 位于块开头、空格后或开括号后的引号是开引号。位于块结尾、空格或闭标点之前，或者在非中日韩的字母、数字之后的引号是闭引号。其他位置的引号开闭交替。一对引号可以跨越粗体和链接，但不能跨越两个段落或表格单元格。
 

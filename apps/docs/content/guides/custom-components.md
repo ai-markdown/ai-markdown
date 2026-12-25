@@ -4,7 +4,7 @@ Replace the component that renders an element, such as every link or heading. Th
 
 <span id="start-with-the-wrapper"></span>
 
-## Decide what to change
+## Choose an approach
 
 | What you want to change                                | Use                                                                                      |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
@@ -12,14 +12,14 @@ Replace the component that renders an element, such as every link or heading. Th
 | The element around the whole answer                    | A [`Typography` component](custom-typography.md)                                         |
 | Code blocks, images or tables with ready-made controls | [Code blocks](code-blocks.md) or the [other optional components](optional-components.md) |
 | One kind of element, such as every link                | A component in `customComponents`, on this page                                          |
-| One element in one Vue template, in a few lines        | A [Vue slot](#use-a-vue-slot-for-a-small-change)                                         |
+| One element in one Vue template, in a few lines        | A [Vue slot](#vue-slots)                                                                 |
 | Markdown syntax                                        | [Engine plugins](markdown-features.md#selectable-engine-plugins)                         |
 
 <span id="replace-one-element-and-check-the-result"></span>
 <span id="map-an-element-to-a-vue-component"></span>
 <span id="open-external-links-in-a-new-tab-keep-internal-links-in-tab"></span>
 
-## Replace one element
+## Replace an element
 
 This component opens external links in a new tab. Other links stay in the current one.
 
@@ -80,7 +80,7 @@ const content = '[**Read** more](https://example.com) or [go back](/chats).';
 
 **React + Mantine**
 
-Use the React example with `MantineAIMarkdown` in place of `AIMarkdown`. Your components are added to the ones Mantine supplies. See [with Mantine](#keep-mantines-code-blocks).
+Use the React example with `MantineAIMarkdown` in place of `AIMarkdown`. Your components are added to the ones Mantine supplies. See [with Mantine](#use-with-mantine-code-blocks).
 
 <!-- /framework-tabs -->
 
@@ -99,17 +99,19 @@ Three rules keep the rest of the answer working:
 - **Render the content as it is.** It may hold emphasis, code, links or math. Don't turn it into a string.
 - **Leave `node` out of the DOM.** It describes the element in the syntax tree. In React, take it out before you spread the props, as above. In Vue, you receive `node`, `streaming` and `metadata` only if you declare them as props.
 
-## Choose the element
+<span id="choose-the-element"></span>
 
-| To change                              | Key                      | Keep in mind                                                                                       |
-| -------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------- |
-| Links                                  | `a`                      | Footnote marks and their return links are also `a`                                                 |
-| Headings                               | `h1`–`h6`                | Keep `id`, so that links into the answer still work                                                |
-| Fenced code blocks                     | `pre`                    | It contains a `code` element, not a string. See [your own code block](#build-your-own-code-block)  |
-| Inline code                            | `code`                   | By default, this key also applies inside a fenced block                                            |
-| Images                                 | `img`                    | An unfinished image can arrive without `src`. See [streaming images](unfinished-content.md#images) |
-| Task checkboxes                        | `input`                  | They arrive with `disabled` set                                                                    |
-| `==marked text==` and definition lists | `mark`, `dl`, `dt`, `dd` | Only while the matching [plugin](markdown-features.md#selectable-engine-plugins) is on             |
+## Replaceable elements
+
+| To change                              | Key                      | Keep in mind                                                                                        |
+| -------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------- |
+| Links                                  | `a`                      | Footnote marks and their return links are also `a`                                                  |
+| Headings                               | `h1`–`h6`                | Keep `id`, so that links into the answer still work                                                 |
+| Fenced code blocks                     | `pre`                    | It contains a `code` element, not a string. See [your own code block](#custom-code-block)           |
+| Inline code                            | `code`                   | By default, this key also applies inside a fenced block                                             |
+| Images                                 | `img`                    | An unfinished image can arrive without `src`. See [streaming images](incomplete-markdown.md#images) |
+| Task checkboxes                        | `input`                  | They arrive with `disabled` set                                                                     |
+| `==marked text==` and definition lists | `mark`, `dl`, `dt`, `dd` | Only while the matching [plugin](markdown-features.md#selectable-engine-plugins) is on              |
 
 Other keys include `p`, `blockquote`, `del`, lists and table elements. Math also uses `span`, so a component for every `span` must handle math too.
 
@@ -117,7 +119,7 @@ An entry set to `undefined`, as in `{ a: enabled ? AnswerLink : undefined }`, ke
 
 <span id="override-an-element-with-a-scoped-slot"></span>
 
-## Use a Vue slot for a small change
+## Vue slots
 
 In Vue, a slot named after the tag does the same without a separate file:
 
@@ -142,7 +144,9 @@ Children.props = ['nodes'];
 
 `children` is an array of rendered nodes, so the small `Children` component outputs it. In a render function, pass `children` to `h()`.
 
-### Choose between a component and a slot
+<span id="choose-between-a-component-and-a-slot"></span>
+
+### Components and slots compared
 
 |                                 | Component                       | Slot                                                                      |
 | ------------------------------- | ------------------------------- | ------------------------------------------------------------------------- |
@@ -155,7 +159,7 @@ If both exist for a tag, the slot wins. In long answers, prefer a component when
 
 <span id="read-context-in-a-child-component"></span>
 
-## Read your own data
+## Pass data
 
 Pass data from your application, such as a message ID or a callback, through the `metadata` prop. Any component inside the renderer can read it, along with the state of the answer:
 
@@ -204,7 +208,7 @@ Read `state.streaming` where you need it. Destructuring it in `setup` copies the
 
 <span id="lazy-load-images"></span>
 
-### Load images when they come into view
+### Lazy-loaded images
 
 <!-- framework-tabs -->
 
@@ -230,11 +234,11 @@ withDefaults(defineProps<{ alt?: string }>(), { alt: '' });
 
 <!-- /framework-tabs -->
 
-An empty `alt` tells screen readers to skip an image without a description. This component also replaces the built-in "Generating…" indicator, so handle [unfinished images](unfinished-content.md#images) if you use tail repair. For a preview and gallery, use the [image component](optional-components.md).
+An empty `alt` tells screen readers to skip an image without a description. This component also replaces the built-in "Generating…" indicator, so handle [unfinished images](incomplete-markdown.md#images) if you use tail repair. For a preview and gallery, use the [image component](optional-components.md).
 
 <span id="wrap-tables-for-horizontal-scroll-on-mobile"></span>
 
-### Let wide tables scroll
+### Scrollable tables
 
 <!-- framework-tabs -->
 
@@ -270,7 +274,7 @@ defineOptions({ inheritAttrs: false });
 
 <span id="render-task-list-checkboxes-as-toggleable-controls"></span>
 
-### Make task checkboxes work
+### Interactive task lists
 
 <!-- framework-tabs -->
 
@@ -328,7 +332,7 @@ This changes the checkbox on the page, not the Markdown. To save it, call your a
 <span id="custom-code-block-with-copy-button-react-no-mantine"></span>
 <span id="accessing-the-underlying-mdasthast-node"></span>
 
-### Build your own code block
+### Custom code block
 
 The ready-made [code block](code-blocks.md) has highlighting, copying and translation. Build your own only if you need different markup. Both this example and the next one read the text of an element with a small helper:
 
@@ -420,7 +424,7 @@ The button sits outside `pre`, so it is not formatted or copied as code. The tex
 <span id="add-anchor-links-to-headings"></span>
 <span id="generating-ids-that-share-the-document-namespace"></span>
 
-### Link to headings
+### Heading anchors
 
 Markdown headings have no `id` by default. This component derives one from the text:
 
@@ -483,7 +487,7 @@ const headingId = computed(() => {
 <span id="call-hooks-before-conditional-returns"></span>
 <span id="heavy-work-in-render--measure-first"></span>
 
-## Define components once
+## Keep component references stable
 
 Create the components and the map outside render or setup:
 
@@ -506,7 +510,7 @@ To extend the map of a UI package, copy it and override only the tags you change
 
 <span id="interaction-with-mantine-defaults"></span>
 
-## Keep Mantine's code blocks
+## Use with Mantine code blocks
 
 `MantineAIMarkdown` supplies its own `pre` with highlighting, diagrams and JSON formatting. Your components are added on top:
 
@@ -529,7 +533,7 @@ To adjust the code block instead of replacing it, use the [`codeBlock` options](
 
 <span id="heading-identity-and-component-verification"></span>
 
-## Check a replacement
+## Verification
 
 Try an ordinary link, a link into the answer, a footnote cited twice, a fenced block, inline code and raw `<pre>` HTML. The text should be complete, links should reach their targets, and every control should work with the keyboard.
 

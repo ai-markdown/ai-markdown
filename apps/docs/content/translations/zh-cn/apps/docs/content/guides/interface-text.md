@@ -1,12 +1,12 @@
-# 界面文字
+# 本地化与无障碍
 
 翻译组件添加的按钮、提示和读屏名称。默认是英文，库不内置其他语言。
 
-<span id="buttons-and-messages"></span>
 <span id="text-and-translation"></span>
 <span id="文案与翻译"></span>
+<span id="button-and-message-text"></span>
 
-## 按钮与提示
+## 按钮与提示文字
 
 每个组件都有自己的文字选项，只传需要改的条目。
 
@@ -78,9 +78,9 @@ const codeBlock = {
 
 在 Mantine 中，悬浮提示是单独的条目，例如 `copyTooltip`。图表源码视图里的复制按钮，文字取自 Mantine 主题中 `CodeHighlight` 的默认属性。
 
-<span id="change-the-language-while-the-page-is-open"></span>
+<span id="switch-languages-at-runtime"></span>
 
-## 页面打开时切换语言
+## 运行时切换语言
 
 传入一个函数。它在每次渲染时执行，文字就会跟随你的翻译库：
 

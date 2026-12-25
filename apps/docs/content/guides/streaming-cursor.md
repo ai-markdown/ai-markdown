@@ -57,8 +57,9 @@ The cursor is hidden from assistive technology with `aria-hidden`. Set `aria-bus
 Before the first character there is no text to follow, so the cursor stays hidden. Show your own waiting indicator beside or instead of the Markdown component until text arrives. The [chat example](chat.md) includes one.
 
 <span id="the-default-indicator"></span>
+<span id="choose-the-default-animation-styles"></span>
 
-## Choose the default animation styles
+## Default animation
 
 The built-in indicator is a dot sized to the current line. After five seconds without a change in the rendered content it becomes a ring, and it returns to a dot when the content changes.
 
@@ -77,7 +78,9 @@ The ring means that the content has not changed for a while. It cannot tell a sl
 
 When the system asks for reduced motion, the default indicator stops blinking and spinning. The dot and the ring still differ in shape.
 
-## Where the cursor stops
+<span id="where-the-cursor-stops"></span>
+
+## Cursor position
 
 The cursor follows the last visible text when that text is prose: a paragraph, heading, list item, table cell, blockquote, definition list or inline formatting. If the content ends in something else, the cursor hides. It does not move back to an earlier paragraph.
 
@@ -107,7 +110,9 @@ A hidden cursor does not mean that the request ended.
 
 While a footnote definition such as `[^n]: text` is being written, the cursor follows the new characters into the footnote list, including a footnote nested in another one. Otherwise the footnote list at the end is skipped and the cursor stays at the end of the main text. If another section renders the shared footnote list, the cursor hides until its own section has text to follow.
 
-### When the cursor hides
+<span id="when-the-cursor-hides"></span>
+
+### Hide conditions
 
 | The answer ends in                                           | Why the cursor hides                                                                                       |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
@@ -124,7 +129,9 @@ While a footnote definition such as `[^n]: text` is being written, the cursor fo
 
 `MarkdownTable` and `MarkdownCodeBlock` place their content in elements that the cursor does not enter, so it is hidden while the answer ends inside them. A plain Markdown table keeps the cursor in its cells.
 
-## Cursor entry for your own elements (3.7.0+)
+<span id="cursor-entry-for-your-own-elements-370"></span>
+
+## Control cursor entry (3.7.0+)
 
 The walk to the last text node enters an element only when its tag is on a fixed list of prose containers. A tag name is a guess; a component you supply knows whether its text is prose. It says so with one attribute, `data-aimd-cursor`:
 
@@ -236,8 +243,9 @@ The position is not passed, because the shell applies it directly. Respect `pref
 
 <span id="behavior-details"></span>
 <span id="integrating-a-custom-typography-wrapper"></span>
+<span id="check-your-layout"></span>
 
-## Check your layout
+## Layout checks
 
 The cursor finds the content through its parent element. A [custom typography component](custom-typography.md#children-dom-structure-and-cursor-placement) must keep the content and the cursor together inside one real element. A Fragment or `display: contents` removes the box that positions are measured from. Put toolbars outside the Markdown so that their text is not taken for the end of the answer.
 
@@ -283,7 +291,9 @@ The stall timer restarts on any change to the content's DOM, including a diagram
 
 For Vue-specific details, see [Cursor behavior](../reference/vue.md#cursor-behavior).
 
-## Footguns
+<span id="footguns"></span>
+
+## Common mistakes
 
 ### Inline slot components
 

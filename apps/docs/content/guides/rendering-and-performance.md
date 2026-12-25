@@ -4,17 +4,17 @@ A long answer grows many times a second. The renderer therefore keeps finished b
 
 <span id="find-the-expensive-stage"></span>
 
-## Find what is slow
+## Diagnose performance problems
 
 Record one slow update in the browser's Performance panel, then start with the row that matches:
 
 | What you see                                       | Likely cause                                          | What to do                                                                     |
 | -------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------ |
 | Finished paragraphs render again on every update   | An option is a new object or function each time       | [Keep options stable](#keep-options-stable)                                    |
-| Only a long table or an unbroken paragraph is slow | One growing block is parsed again and again           | [Limit very long blocks](#limit-very-long-blocks)                              |
+| Only a long table or an unbroken paragraph is slow | One growing block is parsed again and again           | [Limit very long blocks](#avoid-very-long-blocks)                              |
 | Work grows with the whole message                  | The text is changed before its end, not only extended | [Append only](#append-only)                                                    |
 | Markdown is fast, but the page still stutters      | Highlighting, diagrams, layout or your own components | [Measure one message](#measure-one-real-message) and remove one part at a time |
-| The page updates far more often than it can paint  | Many small network packets                            | [Update less often](#update-less-often)                                        |
+| The page updates far more often than it can paint  | Many small network packets                            | [Update less often](#batch-updates)                                            |
 
 <span id="per-render-closure-as-prop"></span>
 <span id="footguns-1"></span>
@@ -81,7 +81,7 @@ Development builds print a warning when an option keeps changing. If you cannot 
 
 <span id="compare-stable-and-inline-component-maps"></span>
 
-### See the difference
+### Comparison
 
 This React component renders 100 paragraphs with one link each, and counts how often a link renders:
 
@@ -138,7 +138,7 @@ Keep `blockMemo` and `incrementalParse` on. Turning off `blockMemo` also turns o
 
 <span id="building-a-giant-single-block-document"></span>
 
-## Limit very long blocks
+## Avoid very long blocks
 
 A block that is still growing cannot be reused. Two cases matter:
 
@@ -151,15 +151,16 @@ A block that is still growing cannot be reused. Two cases matter:
 <span id="approach-b--chunked-with-aimarkdowndocuments"></span>
 <span id="variant-streaming-cursor"></span>
 
-## Update less often
+## Batch updates
 
 If text arrives in many tiny pieces, collect them for a short, fixed time, such as 50 ms, and always pass on the last piece at once when the answer ends. Don't use a debounce that restarts with every piece, or a steady stream shows nothing. To make text appear evenly instead, use [smooth output](smooth-streaming.md).
 
 Code blocks already do this for highlighting, with `highlightIntervalMs`, and diagrams with `mermaidIntervalMs`.
 
 <span id="measure-your-app"></span>
+<span id="measure-one-real-message"></span>
 
-## Measure one real message
+## Measure performance
 
 ### 1. Replay the same input
 
@@ -187,7 +188,9 @@ In `show`, set the state that you pass to `content`. Keep `streaming` on during 
 
 Use a production build, the same device and browser, and the same enabled features. Include your real CSS, custom components, highlighter and providers. Change one thing at a time, such as the adapter version. Discard a warm-up run, then repeat several times.
 
-### 3. Find where the time goes
+<span id="3-find-where-the-time-goes"></span>
+
+### 3. Analyze the timing
 
 Record the replay in the browser's Performance panel. The `answer-update-*` marks show where each update starts, and the panel separates scripting from layout and paint. Then change one factor and replay:
 
@@ -222,7 +225,7 @@ If the difference is smaller than the spread between repeated runs, treat the re
 <span id="keep-update-costs-visible"></span>
 <span id="continue-with-measured-guidance"></span>
 
-## Read more
+## Related pages
 
 - [Validation and measurements](verification.md): what the project has measured, with conditions and limits.
 - [Incremental rendering](incremental-rendering.md): how reuse works, when it falls back, and stage timing.

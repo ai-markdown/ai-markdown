@@ -1,4 +1,4 @@
-# Vue reference
+# @ai-markdown/vue
 
 Look up an import, prop, event, slot or composable of `@ai-markdown/vue`. To get a first answer on screen, start with the [Vue quick start](../guides/quick-start.md?framework=vue); for a chat answer, continue with [Vue streaming](../guides/chat.md?framework=vue).
 
@@ -39,7 +39,7 @@ The package has nine public import paths.
 | `@ai-markdown/vue/components/table` <a id="entry-table" href="#entry-table" aria-label="Link to @ai-markdown/vue/components/table">#</a>                                             | `MarkdownTable`, `createMarkdownTable`                                                                                                                                        | Not used                                            |
 | `@ai-markdown/vue/components/diagram` <a id="entry-diagram" href="#entry-diagram" aria-label="Link to @ai-markdown/vue/components/diagram">#</a>                                     | `useDiagram`, `DiagramViewport`, `createPeleLoader`, `createOndineLoader`, `preloadDiagramEngine`                                                                             | Not used. Pass a loader yourself                    |
 
-`components`, `components/code` and `components/code/plain` also export `CodeLanguageFormat`, `resolveCodeHighlightLanguage` and `createPierreHighlightAdapter` for [code highlighting](../guides/code-blocks.md#choose-a-highlighter). Files under `dist/` and `src/` are not public. For exact signatures, see [API and distribution](#api-and-distribution).
+`components`, `components/code` and `components/code/plain` also export `CodeLanguageFormat`, `resolveCodeHighlightLanguage` and `createPierreHighlightAdapter` for [code highlighting](../guides/code-blocks.md#highlighters). Files under `dist/` and `src/` are not public. For exact signatures, see [API and distribution](#api-and-distribution).
 
 ### Code, image, table and diagram components
 
@@ -198,7 +198,9 @@ An element slot takes precedence over the matching `customComponents` entry. `AI
 
 `AIMarkdownCustomComponents` maps native Vue element names to components, native tags or `Fragment`. The `customComponents` prop also accepts entries set to `undefined`, which keep the default rendering of that tag. Mapped components receive element attributes, plus whichever of `node`, `streaming` and `metadata` they declare as props, with converted children in their default slot. `MarkdownElementSlot` is a function from `MarkdownElementContext` to a Vue child value. See [custom rendering](../guides/custom-components.md?framework=vue) for complete examples.
 
-## Multiple chunks in one document
+<span id="multiple-chunks-in-one-document"></span>
+
+## Split rendering
 
 ```vue
 <script setup lang="ts">
@@ -240,7 +242,9 @@ The aggregate footer follows the wrapper’s orphan policy. By default, a defini
 
 SSR renders each chunk’s local content and local footnote numbers without registering or publishing contributions. The first hydration render uses the same path. Cross-chunk resolution becomes available after mounted contributions commit. Consequently, a definition supplied only by another chunk is not pre-resolved in server HTML. If server-only output needs fully resolved references, render the complete document through one component.
 
-## Smooth streaming and turn-taking
+<span id="smooth-streaming-and-turn-taking"></span>
+
+## Smooth output
 
 `AIMarkdownSmoothStream` paces how appended text appears. Its initial content is shown completely, including SSR and remounts. Future appends animate. Finishing the source drains the remaining reveal before clearing the rendered streaming state. Replacements snap rather than replaying unrelated content.
 

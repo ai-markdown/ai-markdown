@@ -20,8 +20,10 @@ pnpm list "@ai-react-markdown/*" "@ai-markdown/*"
 本页的样式表导入使用 `@ai-markdown/styles`，该包从 3.8.0 开始发布，因此要求 `@ai-markdown/react` 或 `@ai-markdown/vue` 为 3.8.0 或更高版本。3.8.0 之前的 3.x 版本把样式表放在框架包内，请按所安装版本的 README 操作。
 
 <span id="find-a-failed-import-or-prop"></span>
+<span id="look-up-an-error"></span>
+<span id="查找报错的导入或属性"></span>
 
-## 查找报错的导入或属性
+## 按报错查找
 
 如果构建、类型检查或页面不再接受某个导入或属性，请在这里查找：
 
@@ -57,8 +59,10 @@ pnpm list "@ai-react-markdown/*" "@ai-markdown/*"
 Vue 没有旧版 React 的导入映射。安装 `@ai-markdown/vue`、`@ai-markdown/styles` 与 Vue `^3.5.13`，导入 `@ai-markdown/styles/markdown.css`，并按照 [Vue 安装指南](getting-started.md#vue-35) 进行配置。不能仅仅通过将导入中的路径简单替换为 `/vue` 来迁移 React 组件与 Hook。
 
 <span id="react-installation-and-api-continuity"></span>
+<span id="react-migration"></span>
+<span id="react-安装与-api-延续性"></span>
 
-## React 安装与 API 延续性
+## React 迁移
 
 ```bash
 pnpm remove @ai-react-markdown/core
@@ -92,8 +96,10 @@ export function Answer({ content, streaming }: { content: string; streaming: boo
 React 19 是当前支持的初始对等依赖范围。保留了 ESM/CJS、开发/生产条件导出、类型声明以及 React `use client` 指令。KaTeX 是必需的对等依赖。请在应用中直接安装 `katex`，仅在展示数学公式时引入它的样式表。自定义渲染器仍须执行文档中说明的最终元素 URL 策略。
 
 <span id="mantine-integration"></span>
+<span id="mantine-migration"></span>
+<span id="mantine-集成"></span>
 
-## Mantine 集成
+## Mantine 迁移
 
 ```bash
 pnpm remove @ai-react-markdown/mantine
@@ -105,8 +111,10 @@ pnpm add @ai-markdown/react @ai-markdown/react-mantine
 该集成保持专属于 React；它不能渲染 Vue 节点。Mermaid 加载逻辑与可选的数学公式样式表遵循现有的集成行为。
 
 <span id="vue-adapter-migration"></span>
+<span id="vue-migration"></span>
+<span id="vue-适配器迁移"></span>
 
-## Vue 适配器迁移
+## Vue 迁移
 
 **从 `3.10.0` 升级到 `3.11.0` 时，Vue API 有不兼容变更。** 先用 `pnpm list @ai-markdown/vue` 查看项目安装的版本。若仍在使用 `3.10.0`，请保留原有导入方式和小写排版属性。升级时一起更新包、配置和调用代码。Vue 继续使用具名插槽、生命周期钩子和响应式 ref。
 
@@ -195,8 +203,9 @@ const components: AIMarkdownCustomComponents = { h1: 'h2' };
 SSR 不会运行注册相关的生命周期逻辑，并保留局部脚注行为。宿主环境为服务端输出选用单次解析；随后的客户端帧必须建立自己的会话与注册。切勿将某个请求中可变的注册表或规划器序列化传递给另一个请求。稳定版 v3 保留了 React SSR 的既有表现；Vue 同样支持服务端渲染与初始水合，直到挂载完成后协调机制才激活。
 
 <span id="check-the-upgraded-application"></span>
+<span id="升级后检查应用"></span>
 
-## 升级后检查应用
+## 升级后的检查
 
 1. **版本一致**　再次运行 `pnpm list "@ai-react-markdown/*" "@ai-markdown/*"`。应用中不应再有 `@ai-react-markdown` 的包，适配器、Styles 和 Mantine 的版本应该相同。独立插件有自己的版本号。
 2. **样式**　打开一个包含标题、表格和公式的页面。旧样式表失效时，类型检查不一定会报错。

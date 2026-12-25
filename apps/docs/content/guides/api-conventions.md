@@ -1,8 +1,10 @@
 # API conventions and stability
 
-Use this page to check whether you can rely on an import, where a default is documented, and what may change in a minor version. It also compares the React and Vue APIs. For a specific task, use the [guide directory](index.md).
+Use this page to check whether you can rely on an import, where a default is documented, and what may change in a minor version. It also compares the React and Vue APIs. For a specific task, use the [guide directory](../index.md).
 
-## Check whether an import is public
+<span id="check-whether-an-import-is-public"></span>
+
+## Public import paths
 
 An import is public when its path is listed in the package's `exports` and its type declarations export the name. List the paths of an installed package with Node:
 
@@ -18,7 +20,9 @@ node -p "Object.keys(require('@ai-markdown/react/package.json').exports).join('\
 
 Adapters do not re-export everything from the shared packages. To call an engine function such as `preprocessLaTeX`, add `@ai-markdown/engine` to your own dependencies at the version of your adapter, and import it from there.
 
-## Find a default or an option
+<span id="find-a-default-or-an-option"></span>
+
+## Defaults and options
 
 | You are looking for                   | Reference                                                              |
 | ------------------------------------- | ---------------------------------------------------------------------- |
@@ -90,7 +94,9 @@ The minimum Vue version is a current example. [Choose packages and check compati
 
 `@ai-markdown/core` owns framework-independent sessions, planning, contributions and smooth coordination; `@ai-markdown/engine` owns parsing, tree algorithms and registry primitives. Both are public packages with explicit exports. Installing `@ai-markdown/react` or `@ai-markdown/vue` resolves both as exact-version dependencies. Adapter authors can use them directly, keeping the six release-train packages (styles, engine, core, react, vue and react-mantine) aligned at the same exact train version. Breaking changes to their documented public contracts require a new major version; the React package supplies the component and hook API used in the application guides. The documented contracts themselves are listed in [Core and engine contracts](api/core-engine-contracts.md).
 
-## Conventions used in the guides
+<span id="conventions-used-in-the-guides"></span>
+
+## Documentation conventions
 
 - **Code blocks** are labeled by purpose. Complete recipes include their required imports; smaller fragments assume the surrounding application values, and wrapper templates use explicitly named placeholder modules. Install the package peers and import required CSS before using them.
 - **Footguns** sections, where present, collect anti-patterns and stability traps. For symptoms and fixes across adapters, see [Troubleshooting](troubleshooting.md).
@@ -108,7 +114,9 @@ If you find a documented API that doesn't behave as described, or a customizatio
 
 Issue tracker: <https://github.com/ai-markdown/ai-markdown/issues>
 
-## Reading the implementation alongside the guides
+<span id="reading-the-implementation-alongside-the-guides"></span>
+
+## Source code
 
 Follow a value through its owner before changing its documentation. Public props are resolved in the React adapter; syntax and incremental algorithms belong to engine; pipeline sessions, plans and contribution orchestration belong to shared core; React providers, effects, and cached element construction belong to the React adapter; Mantine owns its code presentation and group defaults. An export in engine is not automatically a supported React API.
 

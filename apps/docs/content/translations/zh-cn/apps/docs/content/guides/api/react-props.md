@@ -23,8 +23,10 @@
 **prop 名称注册表**：封装层与这些 props 共用一个命名空间，例如 Mantine 增加了 `codeBlock`。新增 prop 之前，请先检查本页以及你所扩展的封装层。类型冲突时 TypeScript 会报错，而纯 JavaScript 会静默覆盖原值。
 
 <span id="input-and-progress"></span>
+<span id="content-and-streaming-state"></span>
+<span id="输入与进度"></span>
 
-## 输入与进度
+## 内容与流式状态
 
 ### `content`
 
@@ -47,14 +49,16 @@
 脚注定义流式到达时，内置光标会跟随文字进入页脚。没有可见文字可以指向时它会隐藏，例如正在接收链接定义。详见[流式光标](../streaming-cursor.md)。
 
 <span id="parsing-and-output-policy"></span>
+<span id="parsing-and-safety"></span>
+<span id="解析与输出策略"></span>
 
-## 解析与输出策略
+## 解析与安全
 
 ### `math`
 
 类型：`boolean`。默认值：`true`。
 
-用 KaTeX 渲染公式，包括 mhchem，并[在流式输出时预览公式](../unfinished-content.md#formulas)。设为 `false` 会关闭全部公式处理，`math` 围栏也会变成普通代码块。它不会从安装或打包产物中移除 KaTeX。
+用 KaTeX 渲染公式，包括 mhchem，并[在流式输出时预览公式](../incomplete-markdown.md#formulas)。设为 `false` 会关闭全部公式处理，`math` 围栏也会变成普通代码块。它不会从安装或打包产物中移除 KaTeX。
 
 ### `enginePlugins`
 
@@ -66,7 +70,7 @@
 
 类型：`AIMDContentPreprocessor[]`。默认值：`undefined`。
 
-在解析前修改源文本的函数，在内置 LaTeX 处理之后按数组顺序执行。要让未写完的 `**bold` 或 `` `code `` 在流式输出时就显示样式，请加入 [`createRemendPreprocessor()`](../unfinished-content.md#close-unfinished-text)，它默认不启用。除了其中的函数，数组本身的引用也要保持稳定。详见[解析前改写文本](../content-preprocessors.md)。
+在解析前修改源文本的函数，在内置 LaTeX 处理之后按数组顺序执行。要让未写完的 `**bold` 或 `` `code `` 在流式输出时就显示样式，请加入 [`createRemendPreprocessor()`](../incomplete-markdown.md#syntax-repair)，它默认不启用。除了其中的函数，数组本身的引用也要保持稳定。详见[解析前改写文本](../content-preprocessors.md)。
 
 ### `sanitizeSchema`
 
@@ -89,8 +93,10 @@
 保留暂时没有被引用的脚注定义，因为引用可能稍后才到。设为 `false` 会丢弃它们。在 `<AIMarkdownDocuments>` 中始终以容器的同名 prop 为准，即使容器上没有写它。
 
 <span id="elements-and-appearance"></span>
+<span id="components-and-styling"></span>
+<span id="元素与外观"></span>
 
-## 元素与外观
+## 组件与样式
 
 ### `customComponents`
 
@@ -135,8 +141,10 @@
 `'light'`、`'dark'` 或自定义名称，写入 `data-aimd-color-scheme`。它不会跟随操作系统或页面主题，请由应用传入当前值。自定义名称以浅色配色为起点。
 
 <span id="document-identity-and-accessible-names"></span>
+<span id="document-id-and-accessible-names"></span>
+<span id="文档身份与可访问名称"></span>
 
-## 文档身份与可访问名称
+## 文档 ID 与无障碍名称
 
 ### `documentId`
 
@@ -162,8 +170,10 @@ chunk 在协调文档中的位置。默认按页面上的顺序排列，重新�
 屏幕阅读器为脚注区、引用、返回链接和没有文字的任务框朗读的名称。未设置的字段保留英文。同一文档的所有 chunk 应使用相同文案。详见[可访问名称](../interface-text.md#accessible-names)。
 
 <span id="rendering-strategy"></span>
+<span id="performance-options"></span>
+<span id="渲染策略"></span>
 
-## 渲染策略
+## 性能选项
 
 除非正在查找问题的原因，否则请保持这两个 props 开启。对于独立文档，它们不影响渲染结果。
 

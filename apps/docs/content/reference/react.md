@@ -1,4 +1,4 @@
-# React components and entry points
+# @ai-markdown/react
 
 Find what `@ai-markdown/react` exports, which path to import it from, and which component owns a prop. If you have not rendered anything yet, start with the [React quick start](../guides/quick-start.md?framework=react). Vue 3.5 has its own [reference](vue.md).
 

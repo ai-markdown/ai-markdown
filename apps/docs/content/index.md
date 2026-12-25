@@ -1,10 +1,11 @@
-# Your first Markdown answer
+# Introduction
 
 AI Markdown displays a growing answer in React or Vue. Each time your app receives more text, pass the **complete answer so far** to one component. It renders the text, code, tables and math.
 
 <span id="choose-your-framework"></span>
+<span id="show-one-answer"></span>
 
-## Show one answer
+## Choose a framework
 
 <nav class="framework-paths not-content" aria-label="Quick starts">
   <a href="guides/quick-start.md?framework=react"><strong>React 19</strong><span>Render an answer with JSX</span></a>
@@ -14,18 +15,19 @@ AI Markdown displays a growing answer in React or Vue. Each time your app receiv
 
 Each link goes from installation to an answer you can see and update. The Mantine integration is for React applications.
 
-**Or go straight to:** [find a package](guides/index.md#find-a-package) · [interactive examples](examples:) · [validation and measurements](guides/verification.md) · [find a symptom](guides/index.md#find-a-symptom)
+**Or go straight to:** [find a package](guides/getting-started.md) · [interactive examples](examples:) · [validation and measurements](guides/verification.md) · [find a symptom](guides/troubleshooting.md)
 
 <span id="build-a-streaming-experience"></span>
+<span id="keep-it-updated-while-the-answer-arrives"></span>
 
-## Keep it updated while the answer arrives
+## Streaming updates
 
 | Text that arrives | What you pass as `content` | What the reader sees |
 | ----------------- | -------------------------- | -------------------- |
 | `Rain **to`       | `Rain **to`                | Rain \*\*to          |
 | `day**`           | `Rain **today**`           | Rain **today**       |
 
-A packet can end in the middle of a word, a bold phrase or a formula. Add it to the same string and update the same component. [Unfinished content](guides/unfinished-content.md) shows what the reader sees at that moment. If the text is already complete, such as a saved message or a report, pass it once.
+A packet can end in the middle of a word, a bold phrase or a formula. Add it to the same string and update the same component. [Unfinished content](guides/incomplete-markdown.md) shows what the reader sees at that moment. If the text is already complete, such as a saved message or a report, pass it once.
 
 To connect a real response:
 
@@ -39,8 +41,9 @@ If a tool card or other interface splits one answer into several sections, those
 <span id="customize-rendering"></span>
 <span id="customize-your-renderer"></span>
 <span id="make-it-fit-your-application"></span>
+<span id="add-one-thing-to-an-existing-page"></span>
 
-## Add one thing to an existing page
+## Common features
 
 | You want to…                                       | Go to                                                            |
 | -------------------------------------------------- | ---------------------------------------------------------------- |
@@ -57,15 +60,18 @@ By default, React and Vue show code, tables and images as plain elements. The fi
 
 <span id="find-the-right-level-of-detail"></span>
 <span id="go-deeper"></span>
+<span id="find-a-specific-answer"></span>
 
-## Find a specific answer
+## Find documentation
 
-- **You know the task:** [Find a guide by task](guides/index.md).
-- **Something looks wrong:** [look up the symptom](guides/index.md#find-a-symptom).
-- **You know the package name:** [look up the package](guides/index.md#find-a-package).
+- **You know the task:** [Find a guide by task](guides/getting-started.md).
+- **Something looks wrong:** [look up the symptom](guides/troubleshooting.md).
+- **You know the package name:** [look up the package](guides/getting-started.md).
 - **You need a prop or an export:** open the [React](reference/react.md), [Vue](reference/vue.md) or [Mantine](reference/react-mantine.md) reference.
 
-## Decide whether it fits
+<span id="decide-whether-it-fits"></span>
+
+## Evaluate the library
 
 - [Open the interactive examples](examples:) and replace the sample with your own Markdown.
 - [Compare packages and version requirements](guides/getting-started.md) before you install.

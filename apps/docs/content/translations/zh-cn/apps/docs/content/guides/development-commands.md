@@ -1,6 +1,6 @@
 # 开发命令
 
-以下命令都在仓库根目录运行。如果你只想在应用中使用 AI Markdown，请从[按任务查找](index.md)开始。
+以下命令都在仓库根目录运行。如果你只想在应用中使用 AI Markdown，请从[按任务查找](../index.md)开始。
 
 <span id="set-up-the-checkout"></span>
 

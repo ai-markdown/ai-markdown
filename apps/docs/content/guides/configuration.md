@@ -2,7 +2,9 @@
 
 Every option is a prop of the Markdown component. This page shows which one to use, how to share a setup between several answers, and what is already on. If nothing is on the page yet, start with the [quick start](quick-start.md).
 
-## Choose what to change
+<span id="choose-what-to-change"></span>
+
+## Option overview
 
 | Goal                                         | Option                                                                       | Guide                                                               |
 | -------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------- |
@@ -19,7 +21,7 @@ Every option is a prop of the Markdown component. This page shows which one to u
 
 <span id="compare-three-requests-on-one-answer"></span>
 
-## Find the right level
+## Choose the right option
 
 Requests that sound alike can need different options. Take this source:
 
@@ -38,7 +40,7 @@ If the text or its structure is wrong, look at syntax and preprocessing. If the 
 <span id="configure-one-answer-or-share-a-setup"></span>
 <span id="keep-configuration-stable"></span>
 
-## Share a setup
+## Shared configuration
 
 For one answer, pass the options directly. To use the same setup in several places, define it once in a module. This example makes all three changes:
 
@@ -141,7 +143,7 @@ Define the setup outside render, as here. [Performance](rendering-and-performanc
 <span id="know-what-is-enabled"></span>
 <span id="check-the-scope-before-overriding"></span>
 
-## What is on by default
+## Defaults
 
 | Part                                                                                        | Default                                                      | How to change it                                                                |
 | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
@@ -157,6 +159,8 @@ Define the setup outside render, as here. [Performance](rendering-and-performanc
 
 `highlight` in the plugin list means `==marked text==`, not code colors. `enginePlugins` accepts only the plugins that ship with the library, not other remark or rehype plugins.
 
-## Look up exact options
+<span id="look-up-exact-options"></span>
+
+## Full reference
 
 Types, defaults and precedence are in the references for [React](api/react-props.md), [Vue](../reference/vue.md#component-props) and [Mantine](../reference/react-mantine.md#configuration). If a result surprises you, see [Troubleshooting](troubleshooting.md).

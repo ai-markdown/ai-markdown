@@ -1,4 +1,4 @@
-# Split answers and shared references
+# Split rendering and shared references
 
 An answer usually needs one Markdown component, however many network packets it arrives in. Split it only when something else has to sit between two parts of the text, such as a tool card. The parts can then share links, images and footnotes.
 
@@ -7,8 +7,9 @@ An answer usually needs one Markdown component, however many network packets it 
 <span id="choose-between-one-and-several-renderers"></span>
 <span id="approach-a-re-rendering-the-same-aimarkdown-with-growing-content"></span>
 <span id="approach-b-one-aimarkdown-per-logical-markdown-chunk-chunked"></span>
+<span id="choose-the-boundary-deliberately"></span>
 
-## Choose the boundary deliberately
+## When to split
 
 | What you have                                                              | How to render it                                                                       |
 | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -17,9 +18,11 @@ An answer usually needs one Markdown component, however many network packets it 
 | One answer with a tool card or collapsible panel between complete sections | One component per section inside `AIMarkdownDocuments`, all with the same `documentId` |
 | Server HTML that must contain every resolved reference                     | One component with the complete text                                                   |
 
-Sharing references adds work on each update. It has no benefit when all the text is in one component. The [chat guide](chat.md?framework=react#show-an-answer-in-several-sections) shows server events for an answer in sections.
+Sharing references adds work on each update. It has no benefit when all the text is in one component. The [chat guide](chat.md?framework=react#split-rendering) shows server events for an answer in sections.
 
-### Check that each section can stand alone
+<span id="check-that-each-section-can-stand-alone"></span>
+
+### Requirements
 
 Each component parses its own text. A code fence, table, list, formula or emphasis that starts in one component cannot end in another. This split is broken in both parts:
 
@@ -46,8 +49,9 @@ Shared references can supply a missing definition. They cannot close the fence. 
 <span id="share-definitions-across-sections"></span>
 <span id="add-and-withdraw-a-late-source"></span>
 <span id="implement-it-in-your-framework"></span>
+<span id="split-around-a-tool-card"></span>
 
-## Split around a tool card
+## Insert a tool card
 
 This answer pauses while a tool looks up the logs, and its sources arrive last. Put the sections in one `AIMarkdownDocuments` and give each one the answer's ID. The button adds and removes the section with the sources.
 
@@ -152,8 +156,9 @@ const parts = computed(() => (hasSources.value ? [...body, sources] : body));
 <span id="using-a-non-stable-documentid"></span>
 <span id="identity-order-and-isolation"></span>
 <span id="give-each-section-a-stable-identity"></span>
+<span id="give-sections-stable-keys-and-one-documentid"></span>
 
-## Give sections stable keys and one `documentId`
+## Keys and `documentId`
 
 The key identifies a section. The `documentId` identifies the answer it belongs to. Take both from your data, such as a database ID. Models often reuse labels such as `[^1]`, so give each answer its own `documentId`.
 
@@ -171,7 +176,7 @@ Keep `blockMemo` on (the default). Without it, the component renders independent
 <span id="long-ids-are-auto-hashed"></span>
 <span id="auto-generated-ids"></span>
 
-### Long IDs are shortened in HTML
+### Long IDs
 
 An ID longer than 16 characters is shortened for the HTML `id` and `href` attributes. `useAIMarkdownDocument()` returns the ID you passed as `documentId` and the actual attribute prefix as `clobberPrefix`. A component without an ID gets one from the framework, which keeps the footnotes of different messages apart and is stable across server rendering.
 
@@ -179,7 +184,7 @@ An ID longer than 16 characters is shortened for the HTML `id` and `href` attrib
 <span id="let-earlier-sections-read-later-sources"></span>
 <span id="late-definitions-and-footnotes"></span>
 
-## What the sections share
+## What is shared
 
 | Markdown                                   | What the sections share                                 |
 | ------------------------------------------ | ------------------------------------------------------- |
@@ -350,7 +355,7 @@ In a Vue template, write the names with hyphens, such as `:smooth-turn-taking="f
 <span id="nesting-aimarkdowndocuments"></span>
 <span id="nested-wrappers-throw-dev--degrade-prod"></span>
 
-### Do not nest wrappers
+### Nesting
 
 `AIMarkdownDocuments` cannot contain another one. Development builds throw. Production builds log an error and use the outer wrapper. One wrapper can hold any number of documents, so place it once above the messages or once per message.
 
@@ -372,8 +377,9 @@ Screen readers announce footnotes and their return links. To [translate these na
 
 <span id="footguns"></span>
 <span id="checking-a-coordinated-integration"></span>
+<span id="check-your-integration"></span>
 
-## Check your integration
+## Verification
 
 1. Add a definition after its citation. The citation should resolve without remounting its section.
 2. Change the definition's URL and title, then remove it. The link should follow and then return to plain text.

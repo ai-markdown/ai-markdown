@@ -20,7 +20,7 @@ test('every canonical topic appears once in the bilingual sidebar', () => {
   );
   for (const item of nodes) {
     assert.ok(item.label);
-    assert.match(item.translations['zh-CN'], /[\u3400-\u9fff]|React|Vue|Core|Engine|Mantine/);
+    assert.match(item.translations['zh-CN'], /[\u3400-\u9fff]|React|^@ai-markdown\//);
   }
 });
 
@@ -31,20 +31,17 @@ test('guides advance within their reading path in both deployments and languages
       for (const [from, to] of [
         ['guides/quick-start', 'guides/chat'],
         ['guides/chat', 'guides/streaming-input'],
-        ['guides/smooth-streaming', 'guides/documents-and-references'],
-        ['guides/vue-ssr', 'vue'],
+        ['guides/streaming-input', 'guides/reading-sse'],
+        ['guides/smooth-streaming', 'guides/streaming-cursor'],
         ['guides/tables', 'guides/images'],
         ['guides/custom-typography', 'guides/design-tokens'],
-        ['styles', 'guides/custom-typography'],
-        ['guides/markdown-features', 'guides/code-blocks'],
-        ['guides/streaming-input', 'guides/reading-sse'],
+        ['react', 'guides/api/react-props'],
       ]) {
         const docs = prefix + 'docs/';
         assert.equal(readingNavigation(docs + from, locale, base).next.link, base + docs + to + '/');
         assert.equal(readingNavigation(docs + to, locale, base).prev.link, base + docs + from + '/');
       }
-      for (const first of ['docs', 'docs/guides/quick-start'])
-        assert.equal(readingNavigation(prefix + first, locale, base).prev, false);
+      assert.equal(readingNavigation(`${prefix}docs`, locale, base).prev, false);
       if (locale) {
         const { next } = readingNavigation(`${prefix}docs/guides/quick-start`, locale, base);
         assert.match(next.label, /[\u3400-\u9fff]/);

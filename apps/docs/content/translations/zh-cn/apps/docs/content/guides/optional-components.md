@@ -3,8 +3,10 @@
 表格、图片和围栏代码默认渲染成普通 HTML。这些组件为它们加上交互，只需注册用得到的几个，不用增加 Provider。
 
 <span id="choose-by-effect"></span>
+<span id="component-list"></span>
+<span id="按效果选择"></span>
 
-## 按效果选择
+## 组件列表
 
 | 想要的效果                                         | 元素     | 导入路径                      | 另外安装                   |
 | -------------------------------------------------- | -------- | ----------------------------- | -------------------------- |
@@ -92,7 +94,7 @@ Mantine 保留自己的 `pre`，代码和图表不用在这里注册。
 <span id="imports-without-mermaid"></span>
 <span id="不安装-mermaid"></span>
 
-## 不安装 Mermaid 时怎样导入
+## 不安装 Mermaid 时的导入方式
 
 `mermaidEngine: false` 这样的选项能让图表不再绘制，但打包时仍然要能找到 `mermaid` 包。如果不想安装它，请选择导入路径：
 
@@ -125,6 +127,7 @@ Mantine 的做法见[不安装 Mermaid](diagrams.md?framework=mantine#leave-merm
 <span id="fix-common-problems"></span>
 <span id="check-the-result"></span>
 <span id="检查结果"></span>
+<span id="common-problems"></span>
 
 ## 常见问题
 

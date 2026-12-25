@@ -1,10 +1,12 @@
-# 选择包与核对兼容性
+# 包与兼容性
 
 大多数应用只需安装一个框架包和它的对等依赖。如果还没有渲染过内容，请先看[快速开始](quick-start.md)。需要增加可选功能、核对版本或准备升级时，再查本页其余部分。
 
 <span id="start-with-your-framework"></span>
+<span id="features-by-framework"></span>
+<span id="从你的框架开始"></span>
 
-## 从你的框架开始
+## 各框架支持的功能
 
 React 19 和 Vue 3.5 各有自己的包，界面由你决定。React 应用也可以使用 Mantine 集成：应用已经在用 Mantine 9，或者想要它的排版、代码高亮和图表时，选择它。
 
@@ -17,7 +19,7 @@ React 19 和 Vue 3.5 各有自己的包，界面由你决定。React 应用也�
 | [跨段引用](documents-and-references.md)                          | 自带                           | 自带                           | 来自 `@ai-markdown/react`       |
 | 默认排版                                                         | `@ai-markdown/styles` 的样式表 | `@ai-markdown/styles` 的样式表 | 自带样式表                      |
 | [复制代码](code-blocks.md)                                       | 可选组件                       | 可选组件                       | 自带                            |
-| [代码高亮](code-blocks.md#choose-a-highlighter)                  | 可选组件，加上你的高亮器       | 可选组件，加上你的高亮器       | 自带，需配置 Mantine 高亮适配器 |
+| [代码高亮](code-blocks.md#highlighters)                          | 可选组件，加上你的高亮器       | 可选组件，加上你的高亮器       | 自带，需配置 Mantine 高亮适配器 |
 | [图表](diagrams.md)                                              | 可选组件                       | 可选组件                       | 自带                            |
 | [复制表格、下载 CSV](tables.md)                                  | 可选组件                       | 可选组件                       | 可选组件                        |
 | [图片预览](images.md)                                            | 可选组件                       | 可选组件                       | 可选组件                        |
@@ -26,8 +28,10 @@ React 19 和 Vue 3.5 各有自己的包，界面由你决定。React 应用也�
 可选组件已包含在包里，导入并注册需要的那个即可。
 
 <span id="choose-a-package"></span>
+<span id="packages"></span>
+<span id="选择包"></span>
 
-## 选择包
+## 包列表
 
 点击包名进入对应的参考，查看这个包的导入路径。
 
@@ -48,8 +52,10 @@ React 和 Vue 包会带上同版本的 core 与 engine。engine 会带上 KaTeX 
 旧包 `@ai-react-markdown/core` 是 React 渲染器，现由 `@ai-markdown/react` 替代。新的 `@ai-markdown/core` 不含 React 或 Vue 组件。修改导入语句前，请先看[包迁移指南](framework-transition.md)。
 
 <span id="install-only-what-you-use"></span>
+<span id="installation"></span>
+<span id="只安装用得到的包"></span>
 
-## 只安装用得到的包
+## 安装
 
 凡是负责渲染或解析公式的包，都把 `katex` 列为必需的对等依赖，内容里没有公式时也要安装。它的样式表只在显示公式时引入。
 
@@ -98,8 +104,10 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react @mantine/code-highlight@^
 样式表、Provider 和首次渲染见[快速开始](quick-start.md)。
 
 <span id="a-unified-pipeline"></span>
+<span id="standalone-plugins"></span>
+<span id="unified-流水线"></span>
 
-### unified 流水线
+### 独立插件
 
 下面三个工具都能单独使用，无需安装框架包、core 或 engine。只运行需要的那一行即可。
 
@@ -155,8 +163,9 @@ React 和 Vue 包的根入口会把表格、图片和代码围栏渲染成普通
 
 <span id="current-release"></span>
 <span id="check-your-version"></span>
+<span id="确认版本"></span>
 
-## 确认版本
+## 检查版本
 
 本指南针对 `3.13.2` 版本系列。先列出项目已安装的版本，再与 npm 对照：
 
@@ -168,8 +177,9 @@ pnpm view @ai-markdown/vue dist-tags.latest peerDependencies
 安装时省略版本号，会使用 npm 的 `latest` 标签。需要可复现的构建时，请固定版本并保留锁文件。
 
 <span id="published-release-and-main"></span>
+<span id="已发布版本与主干"></span>
 
-### 已发布版本与主干
+### 已发布版本与 main 分支
 
 文档描述的是 `main` 分支，内容可能比 npm 新。列在[尚未发布](release-highlights.md#unreleased)下的变化还没有进入任何已发布的包。
 
@@ -178,8 +188,10 @@ pnpm view @ai-markdown/vue dist-tags.latest peerDependencies
 **仍在使用 `3.10.0` 的 Vue 项目**从 `@ai-markdown/vue` 导入插件，排版属性写作 `typography` 和 `extraStyles`。从 `3.11.0` 起，名称与本站指南一致。升级前请先看 [Vue 适配器迁移](framework-transition.md#vue-adapter-migration)。
 
 <span id="upgrade-packages-together"></span>
+<span id="upgrading"></span>
+<span id="哪些包要一起升级"></span>
 
-## 哪些包要一起升级
+## 升级
 
 | 版本方式 | 包                                                          | 升级时怎么做                                                |
 | -------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
@@ -203,8 +215,10 @@ pnpm update --latest "@ai-markdown/*"
 浏览器要求和水合限制见 [React](../reference/react.md#compatibility) 与 [Vue](../reference/vue.md#requirements-and-dependencies) 参考。
 
 <span id="choose-your-next-task"></span>
+<span id="next-steps"></span>
+<span id="接下来做什么"></span>
 
-## 接下来做什么
+## 后续步骤
 
 <span id="react-and-vue-api-differences"></span>
 <span id="react-与-vue-的-api-差异"></span>
@@ -219,7 +233,9 @@ pnpm update --latest "@ai-markdown/*"
 **还在比较方案？** 查看[项目做过哪些验证与实测](verification.md)。
 
 <span id="run-the-examples-in-this-repository"></span>
+<span id="run-the-repository-examples"></span>
+<span id="运行本仓库中的示例"></span>
 
-## 运行本仓库中的示例
+## 运行仓库示例
 
 参与本仓库开发请看[开发命令](development-commands.md)。

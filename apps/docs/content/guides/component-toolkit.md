@@ -25,7 +25,9 @@ For authors of renderers, component libraries and framework adapters. These part
 
 An image adapter calls `isGeneratingImage(attrs)` before rendering a thumbnail. When it returns true, read the message’s `streaming` state. While streaming, render the generating chip. Once streaming ends, render the adapter’s failed-image state, just as for a load error. Put `data-aimd-cursor="deny"` (`CURSOR_ENTRY_ATTRIBUTE`) on either so that the [streaming cursor](streaming-cursor.md#cursor-entry-for-your-own-elements-370) does not sit after its label. Start image loading when the destination arrives. Give the chip the class `aimd-image-generating` and include `@ai-markdown/styles/image-generating.css` in the adapter's stylesheet to get the supplied look. `@ai-markdown/styles/markdown.css`, `@ai-markdown/styles/components/image.css` (and so `components.css`) and Mantine's `styles.css` already contain it.
 
-### Append or rewrite
+<span id="append-or-rewrite"></span>
+
+### Append and replace
 
 The `code` a renderer receives is the hast text of the block, which always ends with one newline that the Markdown source does not have. A chunk that lands in the middle of a line therefore turns `ab\n` into `abc\n`, and a plain prefix test reports a rewrite on almost every chunk. `extendsCode` compares without that newline:
 
@@ -39,7 +41,9 @@ extendsCode('ax\n', 'ab\n'); // false: rewritten
 
 Use it whenever a renderer keeps work between updates, such as an incremental parser or a timer. The supplied code block already uses it to decide `resetKey`, so a renderer that only needs to know when to start over can watch `resetKey`.
 
-### A code block of your own
+<span id="a-code-block-of-your-own"></span>
+
+### Code block renderer
 
 `createCodeBlockSession` is what the supplied code blocks are built on. One session per block turns the block's source into what to show: the text for the highlighter, the language, and a generation that changes when the block is rewritten.
 
@@ -77,9 +81,11 @@ Import `useCodeBlock` from `@ai-markdown/react/components/code/plain` or `@ai-ma
 
 When Vue deactivates a `KeepAlive` view or React hides an `Activity`, code blocks stop timers, release incremental highlighters and ignore late preparation results. On return they process the current input with the usual throttling. Vue also skips synchronous highlighting while cached. React can still call synchronous highlighters during background renders. Keep those functions pure and load resources in `prepare`.
 
-### A diagram renderer
+<span id="a-diagram-renderer"></span>
 
-`createDiagramController` is the render policy described under [How a diagram updates](diagrams.md#while-a-diagram-is-arriving): no error while streaming, one corrective pass at the end, bounded download retries, and no repeated render for unchanged input. The host passes every change of its inputs to `update` and draws the state it receives.
+### Diagram renderer
+
+`createDiagramController` is the render policy described under [How a diagram updates](diagrams.md#behavior-while-streaming): no error while streaming, one corrective pass at the end, bounded download retries, and no repeated render for unchanged input. The host passes every change of its inputs to `update` and draws the state it receives.
 
 ```ts
 import { createDiagramController, defaultDiagramLabels, diagramErrorText } from '@ai-markdown/core/components';
@@ -117,7 +123,9 @@ The built-in `DiagramViewport` runs the cleanup returned by `view.bind` on repla
 
 `anchor` returns the element the diagram is shown in, one that stays laid out while the diagram is hidden or has failed (here `wrapper`, around `host`); Mermaid measures inside it when an attempt runs, and without it measures at the top of the page body, where a Gantt chart's width and the label fonts may not match. `theme` and `look` take the values of `mermaidTheme` and `mermaidLook`.
 
-### An image preview
+<span id="an-image-preview"></span>
+
+### Image preview
 
 `createImagePreviewController` is the preview without a framework or a DOM: which image of a gallery is shown, how it is transformed, and where it is in opening and closing. The host forwards its events as numbers and draws the state it receives.
 
@@ -175,7 +183,9 @@ img.addEventListener('pointerup', (event) => controller.pointerUp(event.pointerI
 
 The supplied React and Vue previews are this controller in a native modal `<dialog>`. `zoomImage`, `reboundImage`, `imagePinchCenter` and `imageWheelRatio` are the calculations it applies, exported for a host that needs one of them alone.
 
-### Calling Mermaid yourself
+<span id="calling-mermaid-yourself"></span>
+
+### Call Mermaid directly
 
 Mermaid keeps one global configuration and one global renderer. If the page renders Mermaid outside these components, run that work through the same queue, or its `initialize` can change the theme between our initialization and our render:
 
@@ -221,7 +231,7 @@ mermaidRenderQueue.cancel(owner);
 
 ## Custom UI and lifecycle
 
-`components/diagram` exports `useDiagram` and `DiagramViewport` without importing any engine. Use them to design the diagram's own controls, and register the result as a [language renderer](code-blocks.md#show-a-language-with-your-own-component).
+`components/diagram` exports `useDiagram` and `DiagramViewport` without importing any engine. Use them to design the diagram's own controls, and register the result as a [language renderer](code-blocks.md#custom-rendering-for-a-language).
 
 In React:
 
@@ -351,7 +361,7 @@ In Vue, destructure `const { language, status, result, error, retry } = useCodeH
 
 SSR runs no preparation or timers: synchronous/preloaded adapters can highlight on the server; adapters still requiring preparation render source and load after mounting. Frameworks submit complete display frames; an incremental backend derives edits from those frames. Backends are created and mutated only on commit, including React layout effects, so abandoned renders allocate no WASM instances. During SSR, adapters with mutable backends render plain source.
 
-### Pierre adapter in detail
+### Pierre adapter
 
 The adapter deduplicates initialization across blocks, supports retry after a failed import, selects the supplied light/dark theme and checks the runtime's language support. Unsupported languages render plain source. Tokens use UTF-16 offsets to preserve original newlines and Unicode text, and render as escaped text nodes. Initialization starts after mounting, so SSR displays source without initializing WASM. While `streaming` is true, the adapter uses Pierre's native `LiveTokenizer`: it updates only the appended suffix, retains lexer state and caches unchanged lines' themed tokens. Markdown's synthetic trailing newline is replaced as part of that suffix edit, so mid-line frames such as `ab\n → abc\n` keep the same native instance. The last incomplete line is highlighted immediately. Source replacement, language/theme changes and document generations reset the instance. Completion, switching from source to a custom preview, and unmounting release its WASM state. Static blocks use full-frame tokenization without allocating a live instance. `streaming` is the document streaming flag: even a closed fence can retain its live instance until the document finishes or the block is suspended/unmounted. Set the flag to false when generation finishes. The shared display throttle still applies.
 

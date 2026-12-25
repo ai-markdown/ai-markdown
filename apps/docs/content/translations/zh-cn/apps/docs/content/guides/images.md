@@ -73,25 +73,25 @@ export function Photos() {
 
 预览会占满页面，按 Escape 或点关闭按钮退出。工具栏可以缩放、旋转和翻转。滚轮、双指捏合和双击也能缩放，拖动可以移动图片，方向键切换图片。
 
-<span id="while-images-are-arriving"></span>
+<span id="loading-and-error-states"></span>
 
-## 图片还没到达时
+## 加载与错误状态
 
-| 状态                   | 读者看到什么                                                        |
-| ---------------------- | ------------------------------------------------------------------- |
-| 地址还在生成           | “Generating…”提示，需要开启[尾部修复](unfinished-content.md#images) |
-| 回答结束，但地址不完整 | 原文。如果仍开启尾部修复，则是错误提示                              |
-| 图片正在加载           | 占位图标                                                            |
-| 图片加载失败           | 错误提示和 `alt` 文字                                               |
-| 图片已就绪             | 图片，点击打开预览                                                  |
+| 状态                   | 读者看到什么                                                         |
+| ---------------------- | -------------------------------------------------------------------- |
+| 地址还在生成           | “Generating…”提示，需要开启[尾部修复](incomplete-markdown.md#images) |
+| 回答结束，但地址不完整 | 原文。如果仍开启尾部修复，则是错误提示                               |
+| 图片正在加载           | 占位图标                                                             |
+| 图片加载失败           | 错误提示和 `alt` 文字                                                |
+| 图片已就绪             | 图片，点击打开预览                                                   |
 
 服务端渲染的图片在 JavaScript 加载之前就能看到，水合之后才可以预览。
 
-<span id="group-images-into-a-gallery"></span>
 <span id="image-icons-and-galleries"></span>
 <span id="图片图标与分组预览"></span>
+<span id="image-groups"></span>
 
-## 把图片分组
+## 图片分组
 
 同一条回答里已加载的图片组成一个画廊，按页面顺序排列。共用同一个 `documentId` 的[多个分段](documents-and-references.md)也是如此。不同回答互不影响。链接或按钮里的图片保留原来的行为，不会打开预览。
 
@@ -178,6 +178,7 @@ export const AppImage = createMarkdownImage({
 预览的动画持续 0.3 秒，读者选择减少动态效果时没有动画。预览显示浏览器实际选用的地址，所以响应式图片照常工作，但不能另外指定高清地址。
 
 <span id="fix-common-problems"></span>
+<span id="common-problems"></span>
 
 ## 常见问题
 

@@ -6,7 +6,7 @@ Let readers copy a table or download it as a CSV file. Without any setup, tables
 <span id="table-in-react"></span>
 <span id="table-in-vue"></span>
 
-## Add copy and download buttons
+## Copy and download
 
 <!-- framework-tabs -->
 
@@ -71,7 +71,9 @@ B,24
 
 A copied table can be pasted into a spreadsheet. Wide tables scroll sideways, also with the keyboard.
 
-## What is exported
+<span id="what-is-exported"></span>
+
+## Export format
 
 - **Text, not markup.** Links give their label, images their `alt` text, inline code its text, and formulas their TeX source.
 - **The table as it is now.** If the answer is still arriving, the export contains the rows shown when the reader presses the button.
@@ -79,11 +81,11 @@ A copied table can be pasted into a spreadsheet. Wide tables scroll sideways, al
 - **Safe text for spreadsheets.** Text that looks like a formula gets an apostrophe in front, so that a spreadsheet does not run it. Negative numbers stay numbers.
 - **CSV in UTF-8 with a BOM,** so that spreadsheet programs read non-English text correctly. Copying uses tabs between the columns.
 
-### When the buttons are disabled
+### Disabled buttons
 
 Only a rectangular table without merged cells can be exported. Other tables stay readable, and the disabled buttons give the reason. This happens mostly with tables written in raw HTML.
 
-## Change the table
+## Customize the table
 
 - **Button text:** pass [`labels`](interface-text.md) to `createMarkdownTable`.
 - **Cells:** register your own [`th` or `td`](custom-components.md). They work inside this component.
@@ -91,7 +93,9 @@ Only a rectangular table without merged cells can be exported. Other tables stay
 
 The component does not sort, filter, edit or page through data. To do that, register your own `table` component. To reuse only the export, use `projectTable` and `serializeTable` from the [component toolkit](component-toolkit.md).
 
-## Fix common problems
+<span id="fix-common-problems"></span>
+
+## Common problems
 
 | What you see                     | What to check                                                                       |
 | -------------------------------- | ----------------------------------------------------------------------------------- |

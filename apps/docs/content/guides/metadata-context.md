@@ -1,21 +1,23 @@
-# Message data
+# Metadata
 
 Give the custom components inside an answer the data of their message, such as its ID, its source or a callback. Pass it as `metadata`. The library passes it on unchanged and does not read it.
 
 <span id="metadata-vs-render-facing-props-vs-prop-drilling"></span>
+<span id="what-belongs-in-metadata"></span>
 
-## What belongs in metadata
+## Suitable data
 
 | Data                                                             | Where to put it                                                                                                                                                                     |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A message ID, a source or a callback that custom components need | `metadata`                                                                                                                                                                          |
 | Theme, font size, streaming state or document ID                 | Props of the Markdown component. Custom components read them with the [React hooks](api/react-hooks.md#choose-a-hook) or [Vue composables](../reference/vue.md#context-composables) |
 | State that already lives in a store of your application          | Read that store in the custom component                                                                                                                                             |
-| A value that changes on every token                              | A [live value](#values-that-change-often) inside `metadata`                                                                                                                         |
+| A value that changes on every token                              | A [live value](#frequently-changing-values) inside `metadata`                                                                                                                       |
 
 <span id="forgetting-that-metadata-can-be-undefined"></span>
+<span id="pass-metadata-and-read-it"></span>
 
-## Pass metadata and read it
+## Pass and read metadata
 
 This component shows the source of an answer below every quote:
 
@@ -111,7 +113,7 @@ Without a `metadata` prop, the value is `undefined`, so check for it.
 <span id="provider-boundaries-and-safe-application-data"></span>
 <span id="calling-useaimarkdownmetadata-outside-a-custom-component"></span>
 
-## Each answer has its own value
+## Scope
 
 A custom component reads the metadata of the nearest Markdown component above it. Two answers on one page therefore keep their own values:
 
@@ -173,15 +175,16 @@ To check this, render two messages with the text `> Rain today` and the sources 
 
 <span id="why-a-separate-context"></span>
 <span id="stabilizing-metadata-when-you-dont-need-to"></span>
+<span id="what-a-change-updates"></span>
 
-## What a change updates
+## Update behavior
 
 A new `metadata` object updates every component that reads it. The Markdown is not parsed again, and finished blocks stay as they are. In React, keep the object stable with `useMemo` if the readers are expensive or the parent renders often.
 
 <span id="stable-containers-and-live-subscriptions"></span>
 <span id="storing-huge-state-trees-in-metadata"></span>
 
-## Values that change often
+## Frequently changing values
 
 For a value that changes many times a second, keep the `metadata` object the same and put something in it that components can follow. Only those components then update:
 
@@ -261,8 +264,9 @@ Create the object in the script, `const metadata = { progress }`, where `progres
 The same approach suits large state. Pass an ID and select the message from your store instead of passing a whole transcript.
 
 <span id="typing-the-metadata-generic"></span>
+<span id="add-types"></span>
 
-## Add types
+## Types
 
 The type you give to `useAIMarkdownMetadata` states what you expect. It is not checked against the component above, so keep the type and the call in one file:
 
@@ -364,4 +368,4 @@ const citation = computed(() =>
 
 Allow `cite:` in [both URL checks](url-sanitization.md#allowing-a-custom-scheme) first; otherwise the address never reaches this component. Those checks have already run when you insert the real address, so validate it yourself.
 
-The same pattern serves other actions: call `metadata.onRegenerate()` from a button in your own [code block](custom-components.md#build-your-own-code-block), or report a clicked link with the message ID.
+The same pattern serves other actions: call `metadata.onRegenerate()` from a button in your own [code block](custom-components.md#custom-code-block), or report a clicked link with the message ID.

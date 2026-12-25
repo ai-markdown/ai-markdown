@@ -2,13 +2,14 @@
 
 Turn a `POST` response into text deltas, then hand the accumulated answer to React or Vue. The two TypeScript files on this page have no framework or AI Markdown imports, so both chat examples share them.
 
-For the UI, go to [ChatMessage.vue for Vue](chat.md?framework=vue#build-the-chat-message) or [ChatMessage.tsx for React and Mantine](chat.md?framework=react#build-the-chat-message). Each example lists the files to copy from this page.
+For the UI, go to [ChatMessage.vue for Vue](chat.md?framework=vue#chat-message-component) or [ChatMessage.tsx for React and Mantine](chat.md?framework=react#chat-message-component). Each example lists the files to copy from this page.
 
 If your SDK already gives you decoded text, you don't need this page. Go to [Streaming input](streaming-input.md#tell-deltas-from-snapshots) to check whether it sends deltas or snapshots. Start here when you hold the bytes of a Fetch response.
 
 <span id="request-and-events"></span>
+<span id="one-request-from-start-to-finish"></span>
 
-## One request from start to finish
+## Request and response example
 
 The client sends a JSON prompt:
 
@@ -51,11 +52,12 @@ ChatMessage.tsx      React, with or without Mantine
 ChatMessage.vue      Vue
 ```
 
-Copy [`chat-protocol.ts`](#chat-protocol) and [`read-sse.ts`](#read-sse-data), then take the component for [React](chat.md?framework=react#build-the-chat-message) or [Vue](chat.md?framework=vue#build-the-chat-message).
+Copy [`chat-protocol.ts`](#chat-protocol) and [`read-sse.ts`](#read-sse-data), then take the component for [React](chat.md?framework=react#chat-message-component) or [Vue](chat.md?framework=vue#chat-message-component).
 
 <span id="chat-protocol"></span>
+<span id="check-the-response-and-its-events"></span>
 
-## Check the response and its events
+## Validate the response and events
 
 ```ts
 // chat-protocol.ts
@@ -91,8 +93,9 @@ export function parseChatEvent(data: string): ChatEvent {
 Encoding each delta as JSON also protects the Markdown. A newline in the answer travels as `\n` inside the string and cannot be mistaken for the end of an SSE line. Append `text` exactly as received; trimming it can remove a paragraph break or code indentation.
 
 <span id="read-sse-data"></span>
+<span id="read-complete-events-from-the-bytes"></span>
 
-## Read complete events from the bytes
+## Parse events
 
 A network read can stop anywhere. The first character of the sample, `今`, is `E4 BB 8A` in UTF-8, and one read may end after `E4 BB`. A read can also contain half a line or several events, so never pass its bytes straight to `JSON.parse`.
 
@@ -158,8 +161,9 @@ export async function* readSseData(body: ReadableStream<Uint8Array>): AsyncGener
 The reader ignores named events, `id` and `retry`, and it does not reconnect. If your server relies on them, use a client built for that protocol. Don't run a second parser over a stream your transport library already decodes.
 
 <span id="consume-answer"></span>
+<span id="build-the-answer"></span>
 
-## Build the answer
+## Accumulate text
 
 This function shows the order of the calls. The framework components contain the same loop, so you don't need to save it as a third file.
 
@@ -194,14 +198,17 @@ After `done` or Stop, a [smooth renderer](streaming-input.md#separate-producer-s
 
 Continue with the complete component:
 
-- **React:** [`ChatMessage.tsx`](chat.md?framework=react#build-the-chat-message) runs the request in an effect. With Mantine, keep that request code and [replace the renderer](chat.md?framework=mantine#build-the-chat-message).
-- **Vue:** [`ChatMessage.vue`](chat.md?framework=vue#build-the-chat-message) starts after mount and watches its props.
+- **React:** [`ChatMessage.tsx`](chat.md?framework=react#chat-message-component) runs the request in an effect. With Mantine, keep that request code and [replace the renderer](chat.md?framework=mantine#chat-message-component).
+- **Vue:** [`ChatMessage.vue`](chat.md?framework=vue#chat-message-component) starts after mount and watches its props.
 
 <span id="client-checks"></span>
+<span id="test-the-reader-and-your-client"></span>
 
-## Test the reader and your client
+## Testing
 
-### Run the reader tests
+<span id="run-the-reader-tests"></span>
+
+### Test the reader
 
 Save this file beside the two shared files. It sends the response one byte at a time, which splits every Chinese character, line ending and event.
 
@@ -278,7 +285,9 @@ Node 22.18 or later runs it without extra packages:
 node --test chat-stream.test.mjs
 ```
 
-### Try the component without a model
+<span id="try-the-component-without-a-model"></span>
+
+### Use mock data
 
 This local server needs no framework or API key. It sends the sample answer slowly, one byte per write, so you have time to press Stop or change the prompt.
 
@@ -334,9 +343,11 @@ In a Vite app, send `/api` requests to it by adding this option to your existing
 server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
 ```
 
-Next.js users can run the [route handler](chat.md?framework=react#add-a-server-route) instead. It echoes the prompt.
+Next.js users can run the [route handler](chat.md?framework=react#server-route) instead. It echoes the prompt.
 
-### Check the component
+<span id="check-the-component"></span>
+
+### Test the component
 
 With the mock server running, both clients should give the same result:
 
@@ -349,24 +360,36 @@ With the mock server running, both clients should give the same result:
 | Press Stop after 今天        | 今天 stays, nothing is added and the Stop button disappears |
 | Change the prompt after 今天 | Only the new answer is shown                                |
 
-## Find the failing layer
+<span id="find-the-failing-layer"></span>
 
-### No text appears
+## Common problems
+
+<span id="no-text-appears"></span>
+
+### No output
 
 Look at the response in the browser's Network panel. It needs status 200, the `text/event-stream` type and a blank line after every event. If events arrive in one burst at the end, a proxy or compression layer is probably buffering them.
 
-### Characters are garbled
+<span id="characters-are-garbled"></span>
+
+### Garbled characters
 
 Use one `TextDecoder` for the whole response with `{ stream: true }`. Creating a decoder for each read breaks characters at the boundary.
 
-### Paragraphs run together
+<span id="paragraphs-run-together"></span>
+
+### Merged paragraphs
 
 Check that the server encodes each delta with `JSON.stringify` and that the client appends `text` without trimming it.
 
-### Text repeats, as in 今天今天下雨
+<span id="text-repeats-as-in-今天今天下雨"></span>
+
+### Repeated text
 
 Your source sends the full text each time, but the client appends it. See [deltas and snapshots](streaming-input.md#tell-deltas-from-snapshots).
 
-### Text still appears after Stop
+<span id="text-still-appears-after-stop"></span>
+
+### Output after stopping
 
 If the accumulated string keeps growing, check the abort signal before every update. If it no longer changes, a smooth renderer is revealing text that arrived earlier. Call its `flush` in [React](smooth-streaming.md) or [Vue](smooth-streaming.md#finish-replace-and-unmount) to show that text at once.

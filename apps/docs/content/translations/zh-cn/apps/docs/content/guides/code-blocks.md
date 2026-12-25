@@ -2,21 +2,20 @@
 
 为围栏代码加上高亮、复制和折叠。不做任何设置时，代码块是可以选中的纯文本。
 
-<span id="highlight-and-copy-code"></span>
 <span id="code-blocks"></span>
 <span id="code-in-react"></span>
 <span id="code-in-vue"></span>
 <span id="shared-code-highlighting"></span>
 <span id="code-highlight-adapter"></span>
 <span id="code-block-rendering"></span>
-<span id="代码块"></span>
 <span id="react-代码"></span>
 <span id="vue-代码"></span>
 <span id="共享的代码高亮"></span>
 <span id="代码块渲染"></span>
 <span id="代码高亮适配器"></span>
+<span id="highlighting-and-copying"></span>
 
-## 高亮并复制代码
+## 代码高亮与复制
 
 高亮需要你自己安装一个高亮器。下面用 highlight.js。
 
@@ -172,9 +171,9 @@ const codeBlock = { defaultExpanded: false, formatJson: false };
 
 要在整个应用里共用选项，请放进 `AIMarkdownBehaviorsProvider` 的 `codeBlock` 分组。直接设在组件上的选项优先于分组。在 Mantine 中，`codeBlock` prop 会替换整个分组。
 
-<span id="choose-a-highlighter"></span>
+<span id="highlighters"></span>
 
-## 选择高亮器
+## 高亮器
 
 | 高亮器       | 适合的情况                           | 颜色来自                  |
 | ------------ | ------------------------------------ | ------------------------- |
@@ -283,15 +282,15 @@ const highlighter = createPierreHighlightAdapter({
 
 `expandNestedJson` 还会展开存放在字符串里的对象或数组。如果读者需要看出它原本是字符串，请关闭这个选项。
 
-<span id="while-code-is-still-arriving"></span>
 <span id="copying-and-language-detection"></span>
 <span id="language-auto-detection"></span>
 <span id="streaming-code-source-display-and-asynchronous-work"></span>
 <span id="复制与语言检测"></span>
 <span id="语言自动检测"></span>
 <span id="流式代码源码展示与异步任务"></span>
+<span id="behavior-while-streaming"></span>
 
-## 代码还在生成时
+## 流式输出时的行为
 
 - **复制**　始终复制最新的源码，即使画面稍微落后。
 - **高亮**　最多每 50 毫秒更新一次。回答结束或代码被改写时立即更新。
@@ -300,13 +299,13 @@ const highlighter = createPierreHighlightAdapter({
 
 回答结束时，请把 `streaming` 设为 `false`。围栏上写明的语言始终优先于检测结果，所以最好[让模型写上语言](verification.md#language-detection)。
 
-<span id="show-a-language-with-your-own-component"></span>
 <span id="extend-a-code-language"></span>
 <span id="replace-pre-or-restore-it"></span>
 <span id="扩展代码语言"></span>
 <span id="替换-pre-与恢复默认"></span>
+<span id="custom-rendering-for-a-language"></span>
 
-## 用自己的组件显示某种语言
+## 自定义某种语言的渲染
 
 可以为一种围栏语言提供自己的预览。下面处理 `status` 围栏：
 
@@ -357,13 +356,13 @@ const components = { pre: createMarkdownCodeBlock({ renderers: { status: StatusP
 
 要显示图表，请使用现成的[图表渲染器](diagrams.md)。
 
-如果改为注册自己的 `pre` 组件，它会取代整个代码块，见[自定义组件](custom-components.md#build-your-own-code-block)。
+如果改为注册自己的 `pre` 组件，它会取代整个代码块，见[自定义组件](custom-components.md#custom-code-block)。
 
-<span id="use-only-mantines-code-block"></span>
 <span id="use-only-the-code-block"></span>
 <span id="只使用代码块"></span>
+<span id="mantine-code-block-on-its-own"></span>
 
-## 只使用 Mantine 的代码块
+## 单独使用 Mantine 代码块
 
 想在 `AIMarkdown` 外保留自己的排版，只用 Mantine 的代码块时，请自行注册：
 
@@ -378,10 +377,10 @@ const components = { pre: createMarkdownCodeBlock({ mermaidEngine: false }) };
 
 外层仍要保留两个 Mantine Provider，并自行传入 `colorScheme`，因为 `AIMarkdown` 不会从 Mantine 读取它。
 
-<span id="translate-the-buttons"></span>
 <span id="translate-buttons"></span>
+<span id="button-labels"></span>
 
-## 翻译按钮
+## 按钮文字
 
 只传需要改的文字，其余保持英文。
 
@@ -416,6 +415,7 @@ const codeBlock = { labels: { copy: '复制代码', copied: '已复制', copyToo
 页面打开期间可能切换语言时，请传函数而不是对象，见[界面文字](interface-text.md)。
 
 <span id="fix-common-problems"></span>
+<span id="common-problems"></span>
 
 ## 常见问题
 

@@ -220,7 +220,6 @@ test('Chinese current snippets follow candidate and stable versions while transl
       'reference/react-mantine.md',
     ];
     const historicalPaths = [
-      'guides/index.md',
       'guides/api-conventions.md',
       'guides/release-highlights.md',
       'guides/migrating-to-v2.md',

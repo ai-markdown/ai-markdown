@@ -211,12 +211,12 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 
 ## 示例
 
-<span id="more-space-for-long-texts"></span>
 <span id="roomier-reading-layout"></span>
 <span id="宽松舒朗的长文阅读排版"></span>
 <span id="宽松的长文排版"></span>
+<span id="larger-spacing-for-articles"></span>
 
-### 长文使用更宽松的间距
+### 增大长文间距
 
 ```css
 [data-aimd-variant='default'] {
@@ -226,12 +226,12 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 }
 ```
 
-<span id="less-space-in-a-chat"></span>
 <span id="compact-chat-layout-less-vertical-space"></span>
 <span id="紧凑型聊天界面布局压缩垂直空间"></span>
 <span id="紧凑的聊天布局减少纵向空间"></span>
+<span id="compact-spacing-for-chat"></span>
 
-### 聊天使用更紧凑的间距
+### 减小聊天间距
 
 ```css
 [data-aimd-variant='default'] {
@@ -243,14 +243,14 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 }
 ```
 
-<span id="heavier-main-heading"></span>
 <span id="heavier-h1-lighter-other-headings"></span>
 <span id="heavier-headings-lighter-body-strong"></span>
 <span id="强化标题字重弱化正文粗体"></span>
 <span id="加重标题减轻其他粗体"></span>
 <span id="加重一级标题减轻其余标题"></span>
+<span id="h1-weight"></span>
 
-### 加重一级标题
+### 一级标题字重
 
 ```css
 [data-aimd-variant='default'] {
@@ -260,11 +260,12 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 }
 ```
 
-<span id="links-in-your-brand-color"></span>
 <span id="brand-accent-link-color"></span>
 <span id="品牌强调色链接样式"></span>
+<span id="link-color"></span>
+<span id="品牌色链接"></span>
 
-### 品牌色链接
+### 链接颜色
 
 ```css
 [data-aimd-color-scheme='light'] {
@@ -275,11 +276,12 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 }
 ```
 
-<span id="another-font-for-headings"></span>
 <span id="different-font-for-headings"></span>
 <span id="为标题指定独立字体系列"></span>
+<span id="heading-font"></span>
+<span id="标题使用另一种字体"></span>
 
-### 标题使用另一种字体
+### 标题字体
 
 ```css
 [data-aimd-variant='default'] {
@@ -287,12 +289,12 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 }
 ```
 
-<span id="change-only-one-answer"></span>
 <span id="scope-to-a-single-component-instance"></span>
 <span id="限定作用域于单一组件实例"></span>
 <span id="只作用于一个实例"></span>
+<span id="styles-for-one-instance"></span>
 
-### 只改一条回答
+### 单个实例的样式
 
 给这条回答起一个自己的 `variant` 名称：
 
@@ -326,7 +328,6 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 }
 ```
 
-<span id="when-a-change-has-no-effect"></span>
 <span id="footguns"></span>
 <span id="specificity-wars-with-downstream-resets"></span>
 <span id="a-predictable-override-workflow"></span>
@@ -335,8 +336,9 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 <span id="避免与下游-css-reset-产生特异性冲突"></span>
 <span id="与应用的-css-重置冲突"></span>
 <span id="样式覆盖步骤"></span>
+<span id="changes-without-effect"></span>
 
-## 修改没有生效时
+## 修改未生效
 
 在浏览器开发者工具中查看实际生效的规则。层、`!important`、权重和先后顺序是不同的原因。
 
@@ -350,19 +352,20 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 
 改动较大时，请在两种配色下检查标题、表格、行内代码，以及引用块中的公式。
 
-<span id="what-can-change-between-versions"></span>
 <span id="stability-contract"></span>
 <span id="接口稳定性契约"></span>
 <span id="稳定性约定"></span>
+<span id="version-compatibility"></span>
 
-## 版本之间会有什么变化
+## 版本兼容性
 
 变量的名称和用途在同一个主版本内保持不变，默认值可能随次版本调整。如果布局依赖某个值，请自己设置它。
 
-<span id="which-stylesheet-contains-them"></span>
 <span id="where-these-tokens-live-in-the-build"></span>
 <span id="构建产物文件分布"></span>
+<span id="stylesheets"></span>
+<span id="变量在哪个样式表中"></span>
 
-## 变量在哪个样式表中
+## 变量所在的样式表
 
 `@ai-markdown/styles/markdown.css` 包含这些变量，每个组件样式表也包含它们。只想加载变量时，见[各入口包含什么](../../../../packages/styles/README.md#css-entries)。元素规则在 [`typography.css`](../../../../packages/styles/typography.css) 中。

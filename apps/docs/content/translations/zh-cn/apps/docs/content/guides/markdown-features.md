@@ -1,10 +1,12 @@
-# Markdown 语法支持
+# Markdown 语法与公式
 
 本页列出 React、Vue 和 Mantine 都支持的 Markdown 语法。三者使用同一个解析器，相同的原文会得到相同的结构。还没有显示过回答，请先看[快速开始](quick-start.md)。
 
 <span id="built-in-syntax-and-normalization"></span>
+<span id="built-in-syntax"></span>
+<span id="内置语法与规范化"></span>
 
-## 内置语法与规范化
+## 内置语法
 
 | 功能                  | 行为                                                       | 试一试                                                      |
 | --------------------- | ---------------------------------------------------------- | ----------------------------------------------------------- |
@@ -20,8 +22,10 @@
 `enginePlugins` 为空数组时，这些阶段仍然生效。这个 prop 选择的是下面的可选插件目录，不会关闭基础流水线或清洗。
 
 <span id="selectable-engine-plugins"></span>
+<span id="optional-plugins"></span>
+<span id="可选引擎插件"></span>
 
-## 可选引擎插件
+## 可选插件
 
 随包提供的五个插件默认全部开启。传入数组会替换启用的集合。无论数组里的顺序如何，引擎都按自己固定的顺序执行。
 
@@ -38,8 +42,9 @@
 这里只接受随包提供的目录对象。`enginePlugins` 不是任意 remark/rehype 插件的扩展入口。应用层支持的配置方式见 [React 插件参考](../reference/react.md#engine-plugins)和[内容预处理器](content-preprocessors.md)。
 
 <span id="marks-code-and-formulas-side-by-side"></span>
+<span id="对照标记代码和公式"></span>
 
-## 对照标记、代码和公式
+## 标记、代码高亮与公式的区别
 
 这三项常被笼统地叫作“高亮”或“预览”，开关却各不相同。在默认配置下渲染这段原文：
 
@@ -73,14 +78,18 @@ const median = (a + b) / 2;
 | 图片的加载状态和全屏预览          | [图片](images.md)        | 否               |
 
 <span id="math-and-incomplete-input"></span>
+<span id="math"></span>
+<span id="数学与不完整的输入"></span>
 
-## 数学与不完整的输入
+## 数学公式
 
 默认开启公式渲染。请在应用中安装必需的对等依赖 `katex`，并引入 `import 'katex/dist/katex.min.css'`。缺少这份样式时，同一个公式可能出现两次，一次是 MathML，一次是没有样式的文本。
 
 <span id="write-inline-and-display-formulas"></span>
+<span id="inline-and-display-formulas"></span>
+<span id="书写行内和块级公式"></span>
 
-### 书写行内和块级公式
+### 行内公式与块级公式
 
 行内公式可以写成 `$x_i$` 或 `\(x_i\)`。块级公式的起止符 `$$` 或 `\[` 和 `\]` 各占一行，也可使用标记为 `math` 的代码围栏。紧跟起始 `$$` 写的公式内容（如 `$$\frac{a}{b}` 后面还有其他行）仍属于公式；写在该位置的普通文字是元数据。
 
@@ -91,22 +100,27 @@ const median = (a + b) / 2;
 <span id="what-appears-before-a-formula-closes"></span>
 <span id="keep-one-renderer-for-incomplete-input"></span>
 <span id="用同一个渲染器处理未完成的输入"></span>
+<span id="streaming-preview"></span>
+<span id="公式闭合前会显示什么"></span>
 
-### 公式闭合前会显示什么
+### 流式预览
 
-`streaming` 为 true 时，没写完的公式会以预览的形式排版。请始终把全文交给同一个组件，不要把一个公式、代码块或表格行拆给两个组件。各个阶段的显示效果，以及回答停在公式中间时的结果，见[还没写完的内容](unfinished-content.md#formulas)。
+`streaming` 为 true 时，没写完的公式会以预览的形式排版。请始终把全文交给同一个组件，不要把一个公式、代码块或表格行拆给两个组件。各个阶段的显示效果，以及回答停在公式中间时的结果，见[还没写完的内容](incomplete-markdown.md#formulas)。
 
 <span id="turn-math-off"></span>
+<span id="关闭公式处理"></span>
 
-### 关闭公式处理
+### 关闭公式
 
 在 React 或 Vue 中用 `const plain = defineBehaviors({ math: false })` 配置开关。在 React 中展开 `{...plain}`，在 Vue 中使用 `v-bind="plain"`。Mantine 支持 `defineMantineBehaviors({ math: false })`。关闭后同时跳过公式规范化、解析、预览和排版，转义和强调仍遵循普通 Markdown 规则，`math` 围栏成为普通代码块。把 `enginePlugins` 设为 `[]` 不会影响公式开关。
 
 **升级说明。** 如果应用曾为补偿旧版行为而在公式起始美元符之后把 `\ce` 或 `\pu` 的反斜杠写两次，请移除这层补偿，保留 JavaScript 字符串的正常转义。引擎在共享的每个 KaTeX 模块实例中注册一次 mhchem。若已有同名宏，请核对 `\ce`、`\pu` 和 `\tripledash` 的行为。关闭单个组件的公式处理不会注销宏或减小打包体积。独立的 `@ai-markdown/rehype-katex` 插件保留原有注册方式。
 
 <span id="output-policy-and-references"></span>
+<span id="safety-and-references"></span>
+<span id="输出策略与引用"></span>
 
-## 输出策略与引用
+## 安全与引用
 
 清洗和最终的 URL 转换是两个独立的阶段。自定义组件对自己的输出负责。放宽其中任何一项策略之前，请先阅读 [URL 与原始 HTML](url-sanitization.md)。
 

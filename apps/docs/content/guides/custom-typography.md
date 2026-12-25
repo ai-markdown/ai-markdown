@@ -4,7 +4,7 @@ Start with the default stylesheet, then change its variables. Replace the elemen
 
 <span id="choose-where-to-make-the-change"></span>
 
-## Load the default look
+## Import the default styles
 
 <!-- framework-tabs -->
 
@@ -58,7 +58,7 @@ The Mantine component takes fonts and colors from your Mantine theme and follows
 
 Missing styles are covered in [Styles](../../../../packages/styles/README.md#missing-styles). Colors and buttons for code, tables and images come with the [optional components](optional-components.md).
 
-## Change sizes, spacing and colors
+## Sizes, spacing and colors
 
 Set the variables on the attributes that the renderer writes: `data-aimd-variant` for sizes, spacing and fonts, and `data-aimd-color-scheme` for colors.
 
@@ -81,7 +81,7 @@ The new values also reach code blocks, tables and images inside the answer. Valu
 <span id="multiple-variants-via-attributes"></span>
 <span id="multiple-variants-via-class-names"></span>
 
-## Use different styles in different places
+## Style variants
 
 Give each place its own `variant` name. For example, a compact chat message and a wide report can show the same answer:
 
@@ -137,7 +137,7 @@ Any name works. It starts from the default values, not from your changes to `def
 
 <span id="wrapping-inside-a-chat-bubble"></span>
 
-## Inside a chat bubble
+## Chat bubbles
 
 Chat bubbles often set line-break rules for plain text, such as `white-space: pre-wrap`. The default wrapper resets them, so the answer does not inherit extra blank lines or broken words. Long addresses wrap.
 
@@ -156,7 +156,7 @@ In a flex row, use `min-width: 0` on the bubble. For Korean text that should bre
 <span id="reusing-the-default-stylesheet-with-a-custom-wrapper"></span>
 <span id="mantine-extending-vs-replacing"></span>
 
-## Replace the wrapper
+## Custom typography component
 
 The answer sits in one wrapper element. Replace it through `Typography` to use another element, add attributes, or provide context to everything inside. This wrapper is an `<article>` with a name for screen readers, and keeps the default look:
 
@@ -251,7 +251,7 @@ export function Answer({ text }: { text: string }) {
 <span id="inject-a-context-provider-above-markdown-content"></span>
 <span id="add-aria-landmarks-for-screen-readers"></span>
 
-### Rules for a wrapper
+### Component requirements
 
 - **Render all children unchanged.** They can include a hidden marker and the cursor besides the text.
 - **Pass on the style.** It carries the font size that headings and spacing use. In React, spread `style`. Vue adds it to a single root element by itself; with several roots or `inheritAttrs: false`, bind `$attrs` to the element around the slot.
@@ -261,7 +261,7 @@ export function Answer({ text }: { text: string }) {
 
 The wrapper is an ordinary component. It can read the theme of your design system or provide a context. For data about the message, use [`metadata`](metadata-context.md).
 
-### Wrappers in split answers
+### Use with split rendering
 
 [Sections of one answer](documents-and-references.md) are ordered by their position on the page. React finds that position through the `ref` your wrapper receives. Attach it to the element around the content, and keep that element mounted. If your component needs a ref as well, merge the two. React prints a warning in development when a section has no element. Vue finds the element itself.
 
@@ -270,13 +270,13 @@ If the wrapper moves the content elsewhere, with a portal or `<Teleport>`, set `
 <span id="children-dom-structure-and-cursor-placement"></span>
 <span id="add-a-display-contents-wrapper-for-grid-layout"></span>
 
-### Wrappers and the cursor
+### Use with the streaming cursor
 
 The [streaming cursor](streaming-cursor.md) is placed relative to the element that directly contains the blocks. Keep the blocks and the cursor together in one normal element. An element with `display: contents` has no box of its own, so the cursor cannot be placed in it.
 
 <span id="the-extrastyles-slot"></span>
 
-## Add an element inside the wrapper
+## Extra styles component
 
 `ExtraStyles` adds a second element between the wrapper and the content. Use it for a CSS scope that should stay when the wrapper changes:
 

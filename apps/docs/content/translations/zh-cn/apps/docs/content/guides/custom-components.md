@@ -2,12 +2,12 @@
 
 替换渲染某种元素的组件，例如所有链接或标题。Markdown 仍由解析器处理，你的组件收到的是解析好的元素，包括属性和内容。
 
-<span id="decide-what-to-change"></span>
 <span id="start-with-the-wrapper"></span>
 <span id="从包装器开始"></span>
 <span id="从外层开始"></span>
+<span id="choose-an-approach"></span>
 
-## 先确定要改什么
+## 选择自定义方式
 
 | 想改什么                            | 用什么                                                           |
 | ----------------------------------- | ---------------------------------------------------------------- |
@@ -15,18 +15,18 @@
 | 包住整条回答的元素                  | [`Typography` 组件](custom-typography.md)                        |
 | 带现成操作按钮的代码块、图片或表格  | [代码块](code-blocks.md)或[其他可选组件](optional-components.md) |
 | 某一种元素，例如每个链接            | 本页的 `customComponents`                                        |
-| 某个 Vue 模板里的某种元素，几行就够 | [Vue 插槽](#use-a-vue-slot-for-a-small-change)                   |
+| 某个 Vue 模板里的某种元素，几行就够 | [Vue 插槽](#vue-slots)                                           |
 | Markdown 语法                       | [引擎插件](markdown-features.md#selectable-engine-plugins)       |
 
-<span id="replace-one-element"></span>
 <span id="replace-one-element-and-check-the-result"></span>
 <span id="map-an-element-to-a-vue-component"></span>
 <span id="open-external-links-in-a-new-tab-keep-internal-links-in-tab"></span>
 <span id="替换一个元素并检查结果"></span>
 <span id="外部链接在新标签页打开站内链接在当前页跳转"></span>
 <span id="将-html-元素映射到-vue-组件"></span>
+<span id="replace-an-element"></span>
 
-## 替换一种元素
+## 替换元素
 
 下面的组件让外部链接在新标签页打开，其他链接仍在当前页打开。
 
@@ -87,7 +87,7 @@ const content = '[**Read** more](https://example.com) or [go back](/chats).';
 
 **React + Mantine**
 
-使用 React 的示例，把 `AIMarkdown` 换成 `MantineAIMarkdown`。你的组件会加到 Mantine 自带的组件之上，见[与 Mantine 一起使用](#keep-mantines-code-blocks)。
+使用 React 的示例，把 `AIMarkdown` 换成 `MantineAIMarkdown`。你的组件会加到 Mantine 自带的组件之上，见[与 Mantine 一起使用](#use-with-mantine-code-blocks)。
 
 <!-- /framework-tabs -->
 
@@ -107,28 +107,30 @@ const content = '[**Read** more](https://example.com) or [go back](/chats).';
 - **不要把 `node` 写进 DOM。** 它是该元素在语法树中的描述。在 React 中，像上面那样先把它取出，再展开其余 props。在 Vue 中，只有声明为 prop 才会收到 `node`、`streaming` 和 `metadata`。
 
 <span id="choose-the-element"></span>
+<span id="replaceable-elements"></span>
+<span id="选择要替换的元素"></span>
 
-## 选择要替换的元素
+## 可替换的元素
 
-| 想修改什么                | 键名                     | 注意事项                                                                             |
-| ------------------------- | ------------------------ | ------------------------------------------------------------------------------------ |
-| 链接                      | `a`                      | 脚注标记和返回链接也是 `a`                                                           |
-| 标题                      | `h1`–`h6`                | 保留 `id`，跳到回答内部的链接才有效                                                  |
-| 围栏代码块                | `pre`                    | 里面是一个 `code` 元素，不是字符串。见[编写自己的代码块](#build-your-own-code-block) |
-| 行内代码                  | `code`                   | 默认情况下，这个键也作用于围栏代码块内部                                             |
-| 图片                      | `img`                    | 没写完的图片可能没有 `src`。见[流式图片](unfinished-content.md#images)               |
-| 任务框                    | `input`                  | 默认带有 `disabled`                                                                  |
-| `==高亮文字==` 和定义列表 | `mark`、`dl`、`dt`、`dd` | 开启对应[插件](markdown-features.md#selectable-engine-plugins)时才有                 |
+| 想修改什么                | 键名                     | 注意事项                                                                     |
+| ------------------------- | ------------------------ | ---------------------------------------------------------------------------- |
+| 链接                      | `a`                      | 脚注标记和返回链接也是 `a`                                                   |
+| 标题                      | `h1`–`h6`                | 保留 `id`，跳到回答内部的链接才有效                                          |
+| 围栏代码块                | `pre`                    | 里面是一个 `code` 元素，不是字符串。见[编写自己的代码块](#custom-code-block) |
+| 行内代码                  | `code`                   | 默认情况下，这个键也作用于围栏代码块内部                                     |
+| 图片                      | `img`                    | 没写完的图片可能没有 `src`。见[流式图片](incomplete-markdown.md#images)      |
+| 任务框                    | `input`                  | 默认带有 `disabled`                                                          |
+| `==高亮文字==` 和定义列表 | `mark`、`dl`、`dt`、`dd` | 开启对应[插件](markdown-features.md#selectable-engine-plugins)时才有         |
 
 其他键还有 `p`、`blockquote`、`del`、列表和表格元素。公式也会用到 `span`，所以替换所有 `span` 的组件必须能处理公式。
 
 值为 `undefined` 的条目，例如 `{ a: enabled ? AnswerLink : undefined }`，保持默认渲染。在 Vue 中，值还可以是另一个标签名，或者用 `Fragment` 只保留内容。
 
-<span id="use-a-vue-slot-for-a-small-change"></span>
 <span id="override-an-element-with-a-scoped-slot"></span>
 <span id="使用作用域插槽覆盖元素"></span>
+<span id="vue-slots"></span>
 
-## 用 Vue 插槽做小改动
+## Vue 插槽
 
 在 Vue 中，使用与标签同名的插槽，不另建文件也能做到：
 
@@ -154,8 +156,10 @@ Children.props = ['nodes'];
 `children` 是渲染好的节点数组，所以用一个小组件 `Children` 输出它。在渲染函数中，把 `children` 传给 `h()` 即可。
 
 <span id="choose-between-a-component-and-a-slot"></span>
+<span id="components-and-slots-compared"></span>
+<span id="选择组件还是插槽"></span>
 
-### 选择组件还是插槽
+### 组件与插槽的区别
 
 |                                 | 组件               | 插槽                                             |
 | ------------------------------- | ------------------ | ------------------------------------------------ |
@@ -166,11 +170,11 @@ Children.props = ['nodes'];
 
 同一标签两者都有时，使用插槽。回答很长，而插槽又要用 `v-if` 或动态名称时，请改用组件。参见[哪些变化会更新已完成的块](../reference/vue.md#finished-blocks)。
 
-<span id="read-your-own-data"></span>
 <span id="read-context-in-a-child-component"></span>
 <span id="在子组件中读取上下文"></span>
+<span id="pass-data"></span>
 
-## 读取自己的数据
+## 传递数据
 
 消息 ID、回调等应用数据可以通过 `metadata` 属性传入。渲染器内的任何组件都能读取它，也能读取回答的状态：
 
@@ -215,14 +219,14 @@ const state = useAIMarkdownState();
 
 <span id="examples"></span>
 <span id="recipes"></span>
+<span id="常见用法"></span>
 
-## 常见用法
+## 示例
 
-<span id="load-images-when-they-come-into-view"></span>
 <span id="lazy-load-images"></span>
-<span id="图片懒加载"></span>
+<span id="lazy-loaded-images"></span>
 
-### 图片进入视野时再加载
+### 图片懒加载
 
 <!-- framework-tabs -->
 
@@ -248,13 +252,13 @@ withDefaults(defineProps<{ alt?: string }>(), { alt: '' });
 
 <!-- /framework-tabs -->
 
-空的 `alt` 会让读屏软件跳过没有说明的图片。这个组件也会取代内置的“Generating…”提示，使用尾部修复时请自行处理[没写完的图片](unfinished-content.md#images)。需要预览和画廊时，请使用[图片组件](optional-components.md)。
+空的 `alt` 会让读屏软件跳过没有说明的图片。这个组件也会取代内置的“Generating…”提示，使用尾部修复时请自行处理[没写完的图片](incomplete-markdown.md#images)。需要预览和画廊时，请使用[图片组件](optional-components.md)。
 
-<span id="let-wide-tables-scroll"></span>
 <span id="wrap-tables-for-horizontal-scroll-on-mobile"></span>
 <span id="为表格添加移动端横向滚动容器"></span>
+<span id="scrollable-tables"></span>
 
-### 让宽表格可以横向滚动
+### 可滚动的表格
 
 <!-- framework-tabs -->
 
@@ -288,11 +292,11 @@ defineOptions({ inheritAttrs: false });
 
 <!-- /framework-tabs -->
 
-<span id="make-task-checkboxes-work"></span>
 <span id="render-task-list-checkboxes-as-toggleable-controls"></span>
 <span id="将任务列表勾选框渲染为可交互控件"></span>
+<span id="interactive-task-lists"></span>
 
-### 让任务框可以勾选
+### 可交互的任务列表
 
 <!-- framework-tabs -->
 
@@ -346,14 +350,14 @@ watch(
 
 这只改变页面上的任务框，不会修改 Markdown。要保存结果，请通过 `metadata` 调用你的应用，并用自己数据中的 ID 标识任务。源文中的位置会随每次编辑改变。
 
-<span id="build-your-own-code-block"></span>
 <span id="copy-button-on-code-blocks"></span>
 <span id="custom-code-block-with-copy-button-react-no-mantine"></span>
 <span id="accessing-the-underlying-mdasthast-node"></span>
 <span id="带复制按钮的自定义代码块react不使用-mantine"></span>
 <span id="访问底层的-mdasthast-语法树节点"></span>
+<span id="custom-code-block"></span>
 
-### 编写自己的代码块
+### 自定义代码块
 
 现成的[代码块组件](code-blocks.md)已经支持高亮、复制和翻译。只有需要不同的结构时才自己写。这个例子和下一个例子都用一个小函数读取元素中的文字：
 
@@ -442,13 +446,13 @@ async function copy() {
 
 按钮放在 `pre` 外面，所以不会按代码排版，也不会被复制。得到的文字保留末尾的换行。
 
-<span id="link-to-headings"></span>
 <span id="add-anchor-links-to-headings"></span>
 <span id="generating-ids-that-share-the-document-namespace"></span>
 <span id="为标题添加锚点链接"></span>
 <span id="生成共享文档命名空间的-id"></span>
+<span id="heading-anchors"></span>
 
-### 给标题加上链接
+### 标题锚点
 
 Markdown 标题默认没有 `id`。下面的组件根据文字生成一个：
 
@@ -506,7 +510,6 @@ const headingId = computed(() => {
 
 `clobberPrefix` 用来避免不同回答的 ID 冲突。较长的 ID 会缩短，所以请始终从文档上下文读取它。文字相同的两个标题仍会得到相同的 ID。需要长期有效的链接时，请使用自己数据中的 ID。
 
-<span id="define-components-once"></span>
 <span id="reference-stability-matters"></span>
 <span id="reuse-styles-and-shared-configuration"></span>
 <span id="call-hooks-before-conditional-returns"></span>
@@ -515,8 +518,9 @@ const headingId = computed(() => {
 <span id="必须在条件分支返回之前调用-react-hook"></span>
 <span id="渲染过程中的高开销计算--先度量"></span>
 <span id="复用样式与共享配置"></span>
+<span id="keep-component-references-stable"></span>
 
-## 组件只定义一次
+## 保持组件引用稳定
 
 在渲染函数或 setup 之外创建组件和映射表：
 
@@ -537,11 +541,11 @@ const components = { a: AnswerLink };
 
 扩展 UI 包提供的映射表时，先复制一份，再覆盖要改的标签。要在多个页面共用映射表，请看[配置](configuration.md)。
 
-<span id="keep-mantines-code-blocks"></span>
 <span id="interaction-with-mantine-defaults"></span>
 <span id="与-mantine-默认组件的交互机制"></span>
+<span id="use-with-mantine-code-blocks"></span>
 
-## 保留 Mantine 的代码块
+## 与 Mantine 代码块配合
 
 `MantineAIMarkdown` 自带 `pre` 组件，负责高亮、图表和 JSON 排版。你的组件加在它之上：
 
@@ -567,11 +571,11 @@ const components = { a: AnswerLink };
 - **`node` 只能读取。** 已完成的块会被缓存，并共用这个对象。
 - **告诉光标哪些容器可以进入。** 如果把回答文字放在 `div`、`section` 或自定义元素里，请给它加上 `data-aimd-cursor="allow"`，否则光标到那里会隐藏。徽章等不属于回答的文字用 `"deny"`。参见[光标能否进入](streaming-cursor.md#cursor-entry-for-your-own-elements-370)。
 
-<span id="check-a-replacement"></span>
 <span id="heading-identity-and-component-verification"></span>
 <span id="标题标识与组件行为验证"></span>
+<span id="verification"></span>
 
-## 检查替换结果
+## 验证
 
 试一试普通链接、跳到回答内部的链接、引用两次的脚注、围栏代码、行内代码和原始 `<pre>` HTML。文字应当完整，链接应当能到达目标，所有控件都应当能用键盘操作。
 

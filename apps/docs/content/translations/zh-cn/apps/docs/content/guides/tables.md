@@ -2,15 +2,15 @@
 
 让读者复制表格，或下载成 CSV 文件。不做任何设置时，表格是普通 HTML。
 
-<span id="add-copy-and-download-buttons"></span>
 <span id="table-export"></span>
 <span id="table-in-react"></span>
 <span id="table-in-vue"></span>
 <span id="表格导出"></span>
 <span id="react-表格"></span>
 <span id="vue-表格"></span>
+<span id="copy-and-download"></span>
 
-## 添加复制和下载按钮
+## 复制与下载
 
 <!-- framework-tabs -->
 
@@ -76,8 +76,10 @@ B,24
 复制的表格可以直接粘贴到电子表格中。较宽的表格可以横向滚动，也能用键盘操作。
 
 <span id="what-is-exported"></span>
+<span id="export-format"></span>
+<span id="导出的内容"></span>
 
-## 导出的内容
+## 导出格式
 
 - **导出文字，不含标记。** 链接取文字，图片取 `alt`，行内代码取原文，公式取 TeX 源码。
 - **导出当前的表格。** 回答还在生成时，导出的是点击按钮那一刻已有的行。
@@ -85,15 +87,15 @@ B,24
 - **可以安全地放进电子表格。** 看起来像公式的文字前面会加一个单引号，避免被电子表格执行。负数仍是数字。
 - **CSV 使用带 BOM 的 UTF-8，** 电子表格软件能正确显示中文。复制时，各列用制表符分隔。
 
-<span id="when-the-buttons-are-disabled"></span>
+<span id="disabled-buttons"></span>
 
-### 什么时候按钮不可用
+### 按钮禁用条件
 
 只有没有合并单元格的矩形表格才能导出。其他表格仍可正常阅读，按钮会停用并说明原因。这多半出现在用原始 HTML 写的表格上。
 
-<span id="change-the-table"></span>
+<span id="customize-the-table"></span>
 
-## 调整表格
+## 自定义表格
 
 - **按钮文字：**把 [`labels`](interface-text.md) 传给 `createMarkdownTable`。
 - **单元格：**注册自己的 [`th` 或 `td`](custom-components.md)，它们可以在这个组件里使用。
@@ -102,6 +104,7 @@ B,24
 这个组件不提供排序、筛选、编辑和分页。需要这些功能时，请注册自己的 `table` 组件。如果只想复用导出功能，可以使用[组件开发工具](component-toolkit.md)中的 `projectTable` 和 `serializeTable`。
 
 <span id="fix-common-problems"></span>
+<span id="common-problems"></span>
 
 ## 常见问题
 

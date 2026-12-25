@@ -37,8 +37,10 @@ function useDocumentRegistry(
 <span id="expecting-registry-to-update-during-a-render"></span>
 <span id="响应式读取注册表"></span>
 <span id="期望-registry-在渲染期间瞬间更新"></span>
+<span id="subscribe-to-updates"></span>
+<span id="订阅变化"></span>
 
-## 订阅变化
+## 订阅更新
 
 注册表在分段挂载之后才更新，而且不属于框架的状态。只读取一次的组件会漏掉后到的定义。下面的辅助函数在每次变化后重新读取，把它保存为 `useRegistryValue`：
 
@@ -102,8 +104,10 @@ export function useRegistryValue<T>(
 <span id="recipe-counting-refs-per-label"></span>
 <span id="实战示例按标签显示脚注编号角标"></span>
 <span id="实战示例统计单个标签的引用次数"></span>
+<span id="footnote-numbers-and-counts"></span>
+<span id="显示脚注编号或引用次数"></span>
 
-### 显示脚注编号或引用次数
+### 脚注编号与引用次数
 
 <!-- framework-tabs -->
 
@@ -149,8 +153,10 @@ const usage = useRegistryValue(
 <span id="list-the-link-sources"></span>
 <span id="recipe-backlink-panel-via-resolvelinkdef"></span>
 <span id="实战示例基于-resolvelinkdef-构建引用面板"></span>
+<span id="link-source-list"></span>
+<span id="列出链接来源"></span>
 
-### 列出链接来源
+### 链接来源列表
 
 <!-- framework-tabs -->
 
@@ -259,8 +265,10 @@ const sources = useRegistryValue(
 <span id="follow-one-label"></span>
 <span id="label-notification-routing"></span>
 <span id="标签通知路由分发机制"></span>
+<span id="subscribe-to-one-label"></span>
+<span id="只跟踪一个标签"></span>
 
-### 只跟踪一个标签
+### 订阅单个标签
 
 只显示一个来源的组件适合使用 `subscribeLabel`。
 
@@ -270,10 +278,11 @@ const sources = useRegistryValue(
 
 读取脚注正文、`chunkData` 或整份文档时，请使用 `subscribe`。
 
-<span id="what-is-not-exposed"></span>
 <span id="whats-not-exposed"></span>
 <span id="哪些内容没有被暴露"></span>
+<span id="internal-data"></span>
+<span id="哪些内容没有公开"></span>
 
-### 哪些内容没有公开
+### 未公开的内容
 
 注册表没有公开注册或修改分段的方法，也无法取得当前分段的 symbol。编写框架适配器时，请看[注册契约](core-engine-contracts.md)。

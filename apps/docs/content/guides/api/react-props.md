@@ -20,7 +20,9 @@ Define objects, arrays, functions and components outside the render function, or
 
 **Prop-name registry.** Wrappers share one namespace with these props; Mantine, for example, adds `codeBlock`. Check this page and the wrappers you extend before adding a prop. TypeScript reports a conflicting type, while plain JavaScript silently overrides the value.
 
-## Input and progress
+<span id="input-and-progress"></span>
+
+## Content and streaming state
 
 ### `content`
 
@@ -42,13 +44,15 @@ A component to render at the end of the text while `streaming` is `true`. Pass `
 
 The built-in cursor follows a footnote definition into the footer while it streams. It hides when it has no visible text to point at, for example during a link definition. See [Streaming cursor](../streaming-cursor.md).
 
-## Parsing and output policy
+<span id="parsing-and-output-policy"></span>
+
+## Parsing and safety
 
 ### `math`
 
 Type: `boolean`. Default: `true`.
 
-Renders formulas with KaTeX, including mhchem, and [previews them while they stream](../unfinished-content.md#formulas). `false` turns off all math handling, so a `math` fence becomes an ordinary code block. It does not remove KaTeX from the installation or the bundle.
+Renders formulas with KaTeX, including mhchem, and [previews them while they stream](../incomplete-markdown.md#formulas). `false` turns off all math handling, so a `math` fence becomes an ordinary code block. It does not remove KaTeX from the installation or the bundle.
 
 ### `enginePlugins`
 
@@ -60,7 +64,7 @@ Selects among the five plugins exported from `@ai-markdown/react/plugins`. An ar
 
 Type: `AIMDContentPreprocessor[]`. Default: `undefined`.
 
-Functions that change the source text before it is parsed. They run in array order after the built-in LaTeX step. To style unfinished `**bold` or `` `code `` while it streams, add [`createRemendPreprocessor()`](../unfinished-content.md#close-unfinished-text); it is not enabled by default. Keep the array itself stable, not only the functions in it. See [Change text before parsing](../content-preprocessors.md).
+Functions that change the source text before it is parsed. They run in array order after the built-in LaTeX step. To style unfinished `**bold` or `` `code `` while it streams, add [`createRemendPreprocessor()`](../incomplete-markdown.md#syntax-repair); it is not enabled by default. Keep the array itself stable, not only the functions in it. See [Change text before parsing](../content-preprocessors.md).
 
 ### `sanitizeSchema`
 
@@ -82,7 +86,9 @@ Type: `boolean`. Default: `true`.
 
 Keeps footnote definitions that nothing refers to yet, since the reference may still arrive. `false` drops them. Inside `<AIMarkdownDocuments>` the wrapper's prop of the same name always wins, even when you leave it out there.
 
-## Elements and appearance
+<span id="elements-and-appearance"></span>
+
+## Components and styling
 
 ### `customComponents`
 
@@ -126,7 +132,9 @@ Type: `AIMarkdownColorScheme`. Default: `'light'`.
 
 `'light'`, `'dark'` or a name of your own, written to `data-aimd-color-scheme`. It does not follow the operating system or a theme on the page; pass the current value from your application. A custom name starts from the light colors.
 
-## Document identity and accessible names
+<span id="document-identity-and-accessible-names"></span>
+
+## Document ID and accessible names
 
 ### `documentId`
 
@@ -151,7 +159,9 @@ Type: `AIMarkdownAccessibilityLabels`. Default: English labels.
 
 Names that screen readers announce for the footnote section, references, backlinks and tasks without text. Fields you leave out keep their English text. Use the same labels for every chunk of a document. See [accessible names](../interface-text.md#accessible-names).
 
-## Rendering strategy
+<span id="rendering-strategy"></span>
+
+## Performance options
 
 Leave both props on unless you are looking for the cause of a problem. For a standalone document they do not change the result.
 

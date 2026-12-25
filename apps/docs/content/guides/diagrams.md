@@ -9,7 +9,7 @@ Draw a fence marked `mermaid` as a diagram. Readers can switch to the source and
 <span id="mermaid-diagrams"></span>
 <span id="installation-and-appearance"></span>
 
-## Draw a Mermaid diagram
+## Render a Mermaid diagram
 
 <!-- framework-tabs -->
 
@@ -71,13 +71,13 @@ export function DiagramAnswer() {
 
 <!-- /framework-tabs -->
 
-The answer shows two connected boxes. This code block also shows ordinary code. In React and Vue, pass a [highlighter](code-blocks.md#highlight-and-copy-code) to `createMarkdownCodeBlock` from the same import path to add colors.
+The answer shows two connected boxes. This code block also shows ordinary code. In React and Vue, pass a [highlighter](code-blocks.md#highlighting-and-copying) to `createMarkdownCodeBlock` from the same import path to add colors.
 
 Mermaid is loaded in the browser when the first diagram appears. The server renders the source.
 
 <span id="how-a-diagram-updates"></span>
 
-## While a diagram is arriving
+## Behavior while streaming
 
 Half a diagram usually cannot be drawn. The component waits and hides the errors in between:
 
@@ -90,7 +90,9 @@ Half a diagram usually cannot be drawn. The component waits and hides the errors
 
 Set `streaming` to `false` when the answer ends. Until then, errors stay hidden and "Waiting for diagram…" can stay on screen. The component tries at most once every 300 ms; change this with `mermaidIntervalMs`.
 
-## When a diagram fails
+<span id="when-a-diagram-fails"></span>
+
+## Error handling
 
 | What you see                     | What to do                                                                                                        |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -274,7 +276,7 @@ In this build, don't import from `@ai-markdown/react-mantine` or its `components
 
 <span id="preloading-the-on-demand-assets"></span>
 
-## Load Mermaid early
+## Preload Mermaid
 
 If the first screen contains a diagram, start the download when your application starts:
 

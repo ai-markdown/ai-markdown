@@ -177,7 +177,7 @@ Code highlighting, diagrams and custom code renderers know only dark and light. 
 
 <span id="roomier-reading-layout"></span>
 
-### More space for long texts
+### Larger spacing for articles
 
 ```css
 [data-aimd-variant='default'] {
@@ -189,7 +189,7 @@ Code highlighting, diagrams and custom code renderers know only dark and light. 
 
 <span id="compact-chat-layout-less-vertical-space"></span>
 
-### Less space in a chat
+### Compact spacing for chat
 
 ```css
 [data-aimd-variant='default'] {
@@ -204,7 +204,7 @@ Code highlighting, diagrams and custom code renderers know only dark and light. 
 <span id="heavier-h1-lighter-other-headings"></span>
 <span id="heavier-headings-lighter-body-strong"></span>
 
-### Heavier main heading
+### H1 weight
 
 ```css
 [data-aimd-variant='default'] {
@@ -216,7 +216,7 @@ Code highlighting, diagrams and custom code renderers know only dark and light. 
 
 <span id="brand-accent-link-color"></span>
 
-### Links in your brand color
+### Link color
 
 ```css
 [data-aimd-color-scheme='light'] {
@@ -229,7 +229,7 @@ Code highlighting, diagrams and custom code renderers know only dark and light. 
 
 <span id="different-font-for-headings"></span>
 
-### Another font for headings
+### Heading font
 
 ```css
 [data-aimd-variant='default'] {
@@ -239,7 +239,7 @@ Code highlighting, diagrams and custom code renderers know only dark and light. 
 
 <span id="scope-to-a-single-component-instance"></span>
 
-### Change only one answer
+### Styles for one instance
 
 Give the answer a `variant` name of its own:
 
@@ -277,7 +277,7 @@ The new name starts from the defaults, not from your changes to `default`. To ch
 <span id="specificity-wars-with-downstream-resets"></span>
 <span id="a-predictable-override-workflow"></span>
 
-## When a change has no effect
+## Changes without effect
 
 Look at the rule that wins in the browser's developer tools. A layer, `!important`, specificity and order are separate reasons.
 
@@ -293,12 +293,12 @@ After a larger change, look at a heading, a table, inline code and a formula ins
 
 <span id="stability-contract"></span>
 
-## What can change between versions
+## Version compatibility
 
 Names of variables and what they control stay the same within a major version. Default values can change in a minor version. If your layout depends on a value, set it yourself.
 
 <span id="where-these-tokens-live-in-the-build"></span>
 
-## Which stylesheet contains them
+## Stylesheets
 
 `@ai-markdown/styles/markdown.css` includes the variables, and so does each component stylesheet. To load them alone, see [what each entry contains](../../../../packages/styles/README.md#css-entries). The element rules are in [`typography.css`](../../../../packages/styles/typography.css).

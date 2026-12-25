@@ -1,21 +1,23 @@
-# 还没写完的内容
+# 不完整的 Markdown
 
 回答还在生成时，末尾往往是不完整的：公式缺少结尾的 `$`，表格还没有行，链接只有一半。本页说明这时读者会看到什么，以及你可以调整什么。
 
 <span id="what-the-reader-sees"></span>
+<span id="default-display"></span>
+<span id="读者会看到什么"></span>
 
-## 读者会看到什么
+## 默认显示效果
 
-| 没写完的部分                 | 显示效果                                               | 可以怎么做                           |
-| ---------------------------- | ------------------------------------------------------ | ------------------------------------ |
-| 段落、标题、列表             | 目前已有的文字                                         | 不需要设置                           |
-| 代码块                       | 逐行变长的代码块                                       | [代码块](code-blocks.md)             |
-| 公式                         | `streaming` 为 true 时显示[排版预览](#formulas)        | 随 `math` 默认开启                   |
-| 粗体、斜体、行内代码、删除线 | 标记原样显示，例如 `**the imp`                         | [显示时补全](#close-unfinished-text) |
-| 链接                         | 原文，例如 `[the gui`                                  | [显示时补全](#close-unfinished-text) |
-| 图片                         | 原文                                                   | [显示占位](#images)                  |
-| 表格                         | 表头下面那一行写完之前是普通文字，之后是逐行变长的表格 | [表格](tables.md)                    |
-| 图表                         | 先显示源码，之后显示最近一次成功绘制的图               | [图表](diagrams.md)                  |
+| 没写完的部分                 | 显示效果                                               | 可以怎么做                   |
+| ---------------------------- | ------------------------------------------------------ | ---------------------------- |
+| 段落、标题、列表             | 目前已有的文字                                         | 不需要设置                   |
+| 代码块                       | 逐行变长的代码块                                       | [代码块](code-blocks.md)     |
+| 公式                         | `streaming` 为 true 时显示[排版预览](#formulas)        | 随 `math` 默认开启           |
+| 粗体、斜体、行内代码、删除线 | 标记原样显示，例如 `**the imp`                         | [显示时补全](#syntax-repair) |
+| 链接                         | 原文，例如 `[the gui`                                  | [显示时补全](#syntax-repair) |
+| 图片                         | 原文                                                   | [显示占位](#images)          |
+| 表格                         | 表头下面那一行写完之前是普通文字，之后是逐行变长的表格 | [表格](tables.md)            |
+| 图表                         | 先显示源码，之后显示最近一次成功绘制的图               | [图表](diagrams.md)          |
 
 文字还在到达时传入 `streaming`，在完成、出错和停止时都设为 false。这些预览都取决于它。
 
@@ -36,9 +38,9 @@
 
 如果回答停在公式中间，结果取决于公式的开头写法。行内公式恢复为原文。单独一行 `$$` 开头的公式会消失，前面的文字保留。`math` 代码围栏会按现有内容排版，可能显示 KaTeX 错误。请保留原文，供复制和重试使用。
 
-<span id="close-unfinished-text"></span>
+<span id="syntax-repair"></span>
 
-## 显示时补全
+## 语法补全
 
 `createRemendPreprocessor` 会为显示补上缺少的标记。只在回答生成期间使用：
 
@@ -96,9 +98,9 @@ export function RepairedMessage({ content, pending }: { content: string; pending
 
 你自己的 `content` 不会改变。保存和复制都使用它，下一段文字也追加到它后面。
 
-<span id="turn-it-off-at-the-end"></span>
+<span id="turn-repair-off-at-the-end"></span>
 
-### 结束时关闭
+### 输出结束时关闭补全
 
 这个函数靠猜测判断哪些标记没写完，而写完的文字也可能有意只含一个标记：`Pass **kwargs to the function.` 会从 `**` 之后变成粗体，`Index a[0` 会丢掉方括号。所以示例只在回答生成期间传入它。移除之后，末尾会按原样显示。
 
@@ -158,9 +160,9 @@ defineOptions({ inheritAttrs: false });
 
 如果 `sanitizeSchema` 是你完整写出来的，请在 `img` 上放行 `data-status`，或者改用会保留它的 `extendSanitizeSchema`。
 
-<span id="cost"></span>
+<span id="performance"></span>
 
-## 开销
+## 性能
 
 补上的标记不属于你的原文，所以下一次更新就不再只是在上一次的末尾追加，这些更新会重新解析整条消息。真正的标记到达后，增量解析就会恢复。通常只有一小部分更新受影响。
 

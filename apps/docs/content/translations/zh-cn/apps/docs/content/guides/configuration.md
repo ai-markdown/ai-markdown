@@ -4,8 +4,9 @@
 
 <span id="choose-what-to-change"></span>
 <span id="按需求选择配置"></span>
+<span id="option-overview"></span>
 
-## 按需求选择选项
+## 选项概览
 
 | 目标                          | 选项                                                              | 指南                                                                  |
 | ----------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -20,11 +21,11 @@
 | 决定允许哪些链接和 HTML       | `sanitizeSchema` 和 `urlTransform`                                | [链接与 HTML 安全](url-sanitization.md)                               |
 | 让多个分段共享脚注和链接      | `documentId`，放在 `AIMarkdownDocuments` 中                       | [多段回答](documents-and-references.md)                               |
 
-<span id="find-the-right-level"></span>
 <span id="compare-three-requests-on-one-answer"></span>
 <span id="用同一条回答对照三种需求"></span>
+<span id="choose-the-right-option"></span>
 
-## 找对修改的位置
+## 选择合适的选项
 
 听起来相近的需求，用到的选项可能不同。以这段原文为例：
 
@@ -40,13 +41,13 @@ Read ==this== in [the guide](/guide).
 
 文字或结构不对，检查语法和解析前的改写。元素没错但行为要变，替换这个元素。只有外观不对，修改样式。
 
-<span id="share-a-setup"></span>
 <span id="configure-one-answer-or-share-a-setup"></span>
 <span id="keep-configuration-stable"></span>
 <span id="单独配置或共用一套配置"></span>
 <span id="保持配置引用稳定"></span>
+<span id="shared-configuration"></span>
 
-## 共用一套配置
+## 共享配置
 
 只配置一条回答时，直接传入选项。多处使用同一套配置时，在模块中定义一次。下面的示例同时完成上面三项修改：
 
@@ -146,13 +147,13 @@ export function Answer({ text }: { text: string }) {
 
 像示例这样在渲染之外定义配置，原因见[性能](rendering-and-performance.md#keep-options-stable)。
 
-<span id="what-is-on-by-default"></span>
 <span id="know-what-is-enabled"></span>
 <span id="check-the-scope-before-overriding"></span>
 <span id="了解默认启用的能力"></span>
 <span id="覆盖默认值前先确认作用范围"></span>
+<span id="defaults"></span>
 
-## 默认开启了什么
+## 默认设置
 
 | 功能                                                           | 默认                                           | 怎样修改                                               |
 | -------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------ |
@@ -169,7 +170,9 @@ export function Answer({ text }: { text: string }) {
 插件列表中的 `highlight` 指 `==标记文字==`，不是代码着色。`enginePlugins` 只接受库自带的插件，不接受其他 remark 或 rehype 插件。
 
 <span id="look-up-exact-options"></span>
+<span id="full-reference"></span>
+<span id="查询具体选项"></span>
 
-## 查询具体选项
+## 完整参考
 
 类型、默认值和优先级见 [React](api/react-props.md)、[Vue](../reference/vue.md#component-props) 和 [Mantine](../reference/react-mantine.md#configuration) 参考。结果与预期不符时，请看[常见问题](troubleshooting.md)。

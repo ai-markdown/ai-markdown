@@ -1,10 +1,10 @@
-# Change text before parsing
+# Content preprocessing
 
 Some sources add things that are not Markdown: a metadata header, a marker at the end, a link syntax of their own. A content preprocessor is a function that receives the complete text and returns the text to parse.
 
 <span id="strip-yaml-frontmatter"></span>
 
-## Remove a header
+## Remove frontmatter
 
 This function removes a YAML header such as `title: Report` between two `---` lines:
 
@@ -69,7 +69,7 @@ Use the React example with `MantineAIMarkdown` in place of `AIMarkdown`.
 <span id="preprocessor-thats-expensive-on-long-inputs"></span>
 <span id="verification-and-source-locations"></span>
 
-## Rules for your function
+## Guidelines
 
 - **Return the same result for the same text.** It runs again on every update, and React may run it for a render that is never shown. Do not count or store anything in it.
 - **Expect incomplete text.** Test it with every beginning of a real answer, not only with the finished one.
@@ -87,7 +87,7 @@ Your `content` is not modified. Save and copy that, not the changed text, and ad
 
 <span id="replace-wikilink-syntax-with-standard-markdown-links"></span>
 
-### Links in double brackets
+### Wiki links
 
 ```ts
 const wikiLinks: AIMDContentPreprocessor = (content) =>
@@ -98,7 +98,7 @@ const wikiLinks: AIMDContentPreprocessor = (content) =>
 
 <span id="translate-llm-specific-markers-end-of-stream-citation-tags-etc"></span>
 
-### Markers from the model
+### Remove model markers
 
 ```ts
 const stripStreamMarkers: AIMDContentPreprocessor = (content) =>
@@ -107,7 +107,7 @@ const stripStreamMarkers: AIMDContentPreprocessor = (content) =>
 
 <span id="auto-link-bare-urls-that-the-model-emitted-without-"></span>
 
-### Chinese text directly after a URL
+### Separate URLs from Chinese text
 
 Most bare URLs need no function. A final period stays outside the link in `see https://example.com.`, and so does the comma in `见 https://example.com，然后`. Only text attached directly to the address joins the link, as in `见https://example.com然后`. If your addresses never contain Chinese characters, separate them:
 
@@ -121,13 +121,13 @@ The example becomes `见<https://example.com>然后`. The cost is that `https://
 
 <span id="multi-step-pipeline"></span>
 
-### Several steps
+### Combine preprocessors
 
 Put the functions in one list. Each receives the result of the one before it: `[stripFrontmatter, stripStreamMarkers, wikiLinks]`.
 
 <span id="when-a-preprocessor-is-the-wrong-tool"></span>
 
-## When not to use it
+## When to use it
 
 A preprocessor sees text only. It cannot tell a code block from a paragraph, so the double-bracket example changes both lines here:
 
@@ -144,7 +144,7 @@ See [[Release notes]].
 | Text in a format you control                        | A preprocessor                                                                                                                         |
 | How a link, image or other element looks or behaves | A [custom component](custom-components.md)                                                                                             |
 | Quotes, spacing, marks or definition lists          | [`enginePlugins`](markdown-features.md#selectable-engine-plugins)                                                                      |
-| Bold text or links that are not finished yet        | [Unfinished content](unfinished-content.md)                                                                                            |
+| Bold text or links that are not finished yet        | [Unfinished content](incomplete-markdown.md)                                                                                           |
 | New syntax that must respect code blocks            | Your own renderer on the [engine](../../../../packages/engine/README.md); the React and Vue components accept only the shipped plugins |
 
 <span id="start-with-an-unfinished-answer"></span>
@@ -154,14 +154,13 @@ See [[Release notes]].
 <span id="interactions-with-the-streaming-optimizations"></span>
 <span id="footguns"></span>
 
-### Unfinished answers
+### Incomplete content
 
-The library ships one preprocessor, `createRemendPreprocessor`. It closes unfinished text and shows a placeholder for unfinished images while an answer is being written. See [Close unfinished text](unfinished-content.md#close-unfinished-text) and [Images](unfinished-content.md#images).
+The library ships one preprocessor, `createRemendPreprocessor`. It closes unfinished text and shows a placeholder for unfinished images while an answer is being written. See [Close unfinished text](incomplete-markdown.md#syntax-repair) and [Images](incomplete-markdown.md#images).
 
-<span id="execution-order"></span>
 <span id="leading-byte-order-marks"></span>
 
-## What runs before your function
+## Execution order
 
 React and Vue first remove byte order marks at the start of the text, then normalize formulas if `math` is on, and then call your functions. Your function therefore receives `Mean: $$x$$ ok` for the source `Mean: $x$ ok`. With `math` turned off, it receives the original text without the byte order marks. For empty text nothing runs.
 
@@ -173,7 +172,7 @@ Returning the input unchanged preserves the preview. The preview never restores 
 
 <span id="math-normalization-details"></span>
 
-### How formulas are normalized
+### Formula normalization
 
 The built-in stage recognizes supported math delimiters and currency, protects code regions, normalizes bracket-delimited math, and escapes math pipes so they do not become GFM table separators. Inline `$x$` and `\(x\)` normalize to the inline `$$x$$` representation consumed by the configured `remark-math` instance (`singleDollarTextMath: false`). Display math uses line-oriented delimiters.
 

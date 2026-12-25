@@ -18,7 +18,9 @@ The renderer does not implement Fetch, SSE framing, UTF-8 decoding, cancellation
 
 If parts of an answer need separate controls and can each be parsed alone, read [when to split an answer](documents-and-references.md) first.
 
-## Tell deltas from snapshots
+<span id="tell-deltas-from-snapshots"></span>
+
+## Deltas and snapshots
 
 Check what your SDK or transport gives you. Log two consecutive updates for the same answer:
 
@@ -37,7 +39,9 @@ content = update;
 
 Both sources end with 今天下雨. Appending snapshots produces 今天今天下雨, while replacing with deltas leaves only 下雨. In either case, pass the full current string to the renderer.
 
-## Separate producer state from displayed state
+<span id="separate-producer-state-from-displayed-state"></span>
+
+## Producer state and displayed state
 
 `streaming` describes whether the producer is active. Incremental parsing is controlled separately by `incrementalParse`, which defaults to `true` in both adapters on the client.
 
@@ -51,12 +55,14 @@ On completion, set the input `streaming` state to `false`. On cancellation, abor
 
 Replacing `content` is supported. When a new message also needs a fresh coordinated turn, give it a new component registration; a coordinator's completion is sticky within the current registration lifetime. See [revealing sections one after another](documents-and-references.md#reveal-sections-one-after-another).
 
-## Choose the framework recipe
+<span id="choose-the-framework-recipe"></span>
+
+## Related pages
 
 If you receive raw SSE bytes, copy the [shared protocol and reader](reading-sse.md) first.
 
 - **React:** [chat over SSE](chat.md?framework=react), [smooth rendering](smooth-streaming.md), [cursor](streaming-cursor.md).
-- **Vue:** [chat over SSE](chat.md?framework=vue#build-the-chat-message), [smooth rendering](smooth-streaming.md?framework=vue), [cursor](streaming-cursor.md).
-- **Mantine:** [chat over SSE](chat.md?framework=mantine#build-the-chat-message), [smooth streaming](../reference/react-mantine.md#smooth-streaming), [code display cadence](../reference/react-mantine.md#streaming-code-source-display-and-asynchronous-work).
+- **Vue:** [chat over SSE](chat.md?framework=vue#chat-message-component), [smooth rendering](smooth-streaming.md?framework=vue), [cursor](streaming-cursor.md).
+- **Mantine:** [chat over SSE](chat.md?framework=mantine#chat-message-component), [smooth streaming](../reference/react-mantine.md#smooth-streaming), [code display cadence](../reference/react-mantine.md#streaming-code-source-display-and-asynchronous-work).
 
 Use a cursor component or slot instead of appending a cursor character to the Markdown source. This keeps the indicator out of parsing, copying and saved content.

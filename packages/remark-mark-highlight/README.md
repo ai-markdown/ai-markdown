@@ -9,7 +9,7 @@
 
 A [remark](https://github.com/remarkjs/remark) syntax plugin for highlighted text. `==text==` becomes an mdast `mark` node whose `data.hName` tells remark-rehype to produce `<mark>text</mark>`. The package registers both parsing and Markdown serialization extensions; it does not provide CSS or an HTML sanitizer.
 
-This syntax marks words in the text. To color source code inside a fence, see [shared code highlighting](https://ai-markdown.github.io/docs/guides/code-blocks/#choose-a-highlighter).
+This syntax marks words in the text. To color source code inside a fence, see [shared code highlighting](https://ai-markdown.github.io/docs/guides/code-blocks/#highlighters).
 
 Use the named `remarkMarkHighlight` export with unified. The alias `remarkMark` retains the upstream export name, and lower-level micromark/mdast extensions are available for custom pipelines. Both framework adapters enable this capability through the engine’s sealed `highlight` plugin by default, so React and Vue applications do not need to install or register this package separately.
 

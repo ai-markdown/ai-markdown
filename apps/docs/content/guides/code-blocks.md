@@ -2,14 +2,13 @@
 
 Show fenced code with highlighting, a copy button and a collapse control. Without any setup, a code block is plain text that readers can select.
 
-<span id="code-blocks"></span>
 <span id="code-in-react"></span>
 <span id="code-in-vue"></span>
 <span id="shared-code-highlighting"></span>
 <span id="code-highlight-adapter"></span>
 <span id="code-block-rendering"></span>
 
-## Highlight and copy code
+## Highlighting and copying
 
 Highlighting needs a highlighter that you install. This example uses highlight.js.
 
@@ -163,7 +162,7 @@ const codeBlock = { defaultExpanded: false, formatJson: false };
 
 To share options across an application, put them in the `codeBlock` group of `AIMarkdownBehaviorsProvider`. An option set on the component wins over the group. In Mantine, a `codeBlock` prop replaces the whole group.
 
-## Choose a highlighter
+## Highlighters
 
 | Highlighter  | Choose it when                                            | Colors come from                  |
 | ------------ | --------------------------------------------------------- | --------------------------------- |
@@ -272,7 +271,7 @@ A complete JSON block can be indented for display, with exact numbers. The copy 
 <span id="language-auto-detection"></span>
 <span id="streaming-code-source-display-and-asynchronous-work"></span>
 
-## While code is still arriving
+## Behavior while streaming
 
 - **Copying** always takes the latest source, even if the display is a moment behind.
 - **Highlighting** updates at most once every 50 ms. The end of the answer and a rewrite show at once.
@@ -284,7 +283,7 @@ Set `streaming` to `false` when the answer ends. The language you write after th
 <span id="extend-a-code-language"></span>
 <span id="replace-pre-or-restore-it"></span>
 
-## Show a language with your own component
+## Custom rendering for a language
 
 Give a fence language its own preview. This one handles a `status` fence:
 
@@ -335,11 +334,11 @@ A detected language never selects your component. Only a language written on the
 
 For diagrams, use the [diagram renderer](diagrams.md) that is already supplied.
 
-A `pre` component of your own replaces the whole code block instead. See [custom components](custom-components.md#build-your-own-code-block).
+A `pre` component of your own replaces the whole code block instead. See [custom components](custom-components.md#custom-code-block).
 
 <span id="use-only-the-code-block"></span>
 
-## Use only Mantine's code block
+## Mantine code block on its own
 
 To keep your own typography around `AIMarkdown` and take just the code block from Mantine, register it yourself:
 
@@ -356,7 +355,7 @@ Keep both Mantine providers around it, and pass `colorScheme` yourself, because 
 
 <span id="translate-buttons"></span>
 
-## Translate the buttons
+## Button labels
 
 Pass only the text you want to change. The rest stays English.
 
@@ -390,7 +389,9 @@ const codeBlock = { labels: { copy: 'Copier', copied: 'Copié', copyTooltip: 'Co
 
 If the language can change while the page is open, pass a function instead of an object. See [interface text](interface-text.md).
 
-## Fix common problems
+<span id="fix-common-problems"></span>
+
+## Common problems
 
 | What you see                            | What to check                                                                                                               |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |

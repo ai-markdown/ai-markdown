@@ -9,8 +9,10 @@ function AIMarkdown<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata>(
 ```
 
 <span id="derive-metadata-from-a-message-type"></span>
+<span id="metadata-types"></span>
+<span id="从消息类型推导元数据"></span>
 
-## 从消息类型推导元数据
+## 元数据类型
 
 <span id="extending-metadata"></span>
 <span id="扩展元数据"></span>
@@ -59,8 +61,10 @@ export function BrokenAnswer({ message }: { message: Message }) {
 元数据使用普通的 `type` 或 `interface` 即可，不要继承 `AIMarkdownMetadata`。它是 `Record<string, any>`，继承之后，拼错的字段会被当作 `any` 而通过编译。
 
 <span id="read-it-through-one-hook"></span>
+<span id="typed-hook"></span>
+<span id="通过一个-hook-读取"></span>
 
-## 通过一个 Hook 读取
+## 封装 Hook
 
 <span id="the-assertion-problem-and-where-it-lives-now"></span>
 <span id="asserting-a-wider-tmetadata-than-the-provider-supplies"></span>
@@ -80,8 +84,10 @@ function SourceLabel() {
 即便如此也要处理 `undefined`，因为渲染器可能根本没有收到元数据。作用域和更新见 [消息数据](metadata-context.md)。
 
 <span id="preserve-inference-in-wrappers"></span>
+<span id="generic-wrapper-components"></span>
+<span id="在封装层中保留类型推导"></span>
 
-## 在封装层中保留类型推导
+## 泛型封装组件
 
 把类型参数继续传下去。`memo` 会丢掉它，因此导出组件时要恢复签名：
 
@@ -110,8 +116,9 @@ export const MessageMarkdown = memo(MessageMarkdownImpl) as typeof MessageMarkdo
 这样 `<MessageMarkdown<AnswerMeta> … />` 就会像原组件一样检查 `metadata`。这里的断言只恢复签名，运行时不做任何检查。
 
 <span id="behavior-groups"></span>
+<span id="为行为分组声明类型"></span>
 
-## 为行为分组声明类型
+## 行为分组类型
 
 封装层自己的选项通过 [`AIMarkdownBehaviorsProvider`](api/react-hooks.md#additive-providers) 传递。`useAIMarkdownBehaviors()` 没有类型参数，返回的分组类型是 `object | undefined`。请在一个 Hook 中完成类型断言并应用默认值：
 
@@ -198,8 +205,9 @@ function Message({ text, documentId }: { text: string; documentId?: string | und
 库返回给你的值，例如 `useMantineCodeBlockOptions()` 的结果，其中保证存在的成员不带 `undefined`。
 
 <span id="check-fragments-without-widening-away-useful-types"></span>
+<span id="在不放宽有用类型的前提下检查配置片段"></span>
 
-## 在不放宽有用类型的前提下检查配置片段
+## 使用 `satisfies` 检查配置
 
 `satisfies` 会检查组件映射表中的元素名和 props，同时保留它的精确类型。请用 `UrlTransform` 标注 URL 回调，这样 `node` 的类型才符合 `defaultUrlTransform` 的要求：
 
@@ -235,8 +243,10 @@ export const pipeline = definePipeline({ customComponents: components, urlTransf
 <span id="upgrade-from-two-type-arguments"></span>
 <span id="避坑指南"></span>
 <span id="传入-1x-风格的泛型参数"></span>
+<span id="migrate-from-two-type-arguments"></span>
+<span id="从两个类型参数升级"></span>
 
-## 从两个类型参数升级
+## 从旧版类型参数迁移
 
 1.x 的第一个类型参数是配置类型，请删除它：
 

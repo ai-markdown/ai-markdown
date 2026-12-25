@@ -1,12 +1,12 @@
-# 解析前改写文本
+# 内容预处理
 
 有些来源会带上不属于 Markdown 的内容：开头的元信息、结尾的标记，或自己的链接写法。内容预处理器是一个函数，它接收完整文本，返回要解析的文本。
 
-<span id="remove-a-header"></span>
 <span id="strip-yaml-frontmatter"></span>
 <span id="剥除-yaml-frontmatter"></span>
+<span id="remove-frontmatter"></span>
 
-## 去掉文件头
+## 移除 Frontmatter
 
 下面的函数会去掉两行 `---` 之间的 YAML 文件头，例如 `title: Report`：
 
@@ -63,7 +63,6 @@ const PREPROCESSORS = [stripFrontmatter];
 
 `⏎` 表示换行。没写完的文件头会短暂出现，因为函数还不知道结束行会不会到达。如果不能接受，请在传入 `content` 之前先留住文件头。换行符是 `\r\n` 时，两处判断都要加上它。
 
-<span id="rules-for-your-function"></span>
 <span id="keep-the-original-separate-from-the-parsed-text"></span>
 <span id="reference-stability"></span>
 <span id="footguns-1"></span>
@@ -79,8 +78,9 @@ const PREPROCESSORS = [stripFrontmatter];
 <span id="预处理器逻辑依赖流式状态"></span>
 <span id="在超长输入上运行高-cpu-开销的预处理器"></span>
 <span id="验证策略与核心源码索引"></span>
+<span id="guidelines"></span>
 
-## 编写函数的规则
+## 编写规则
 
 - **相同的文本要返回相同的结果。** 每次更新都会重新调用，React 还可能为一次最终没有显示的渲染调用它。不要在里面计数或保存数据。
 - **要能处理不完整的文本。** 测试时用真实回答的每一段开头，而不只是写完的全文。
@@ -100,11 +100,11 @@ const PREPROCESSORS = [stripFrontmatter];
 
 ## 更多示例
 
-<span id="links-in-double-brackets"></span>
 <span id="replace-wikilink-syntax-with-standard-markdown-links"></span>
 <span id="将-wikilink-语法替换为标准-markdown-链接"></span>
+<span id="wiki-links"></span>
 
-### 双方括号链接
+### Wiki 链接
 
 ```ts
 const wikiLinks: AIMDContentPreprocessor = (content) =>
@@ -113,22 +113,22 @@ const wikiLinks: AIMDContentPreprocessor = (content) =>
 
 `See [[Release notes]].` 会变成指向 `/wiki/Release%20notes` 的链接，之后仍会经过[安全检查](url-sanitization.md)和你自己的链接组件。
 
-<span id="markers-from-the-model"></span>
 <span id="translate-llm-specific-markers-end-of-stream-citation-tags-etc"></span>
 <span id="翻译大模型专属标记如-end-of-stream引文标签等"></span>
+<span id="remove-model-markers"></span>
 
-### 模型输出的标记
+### 移除模型标记
 
 ```ts
 const stripStreamMarkers: AIMDContentPreprocessor = (content) =>
   content.replace(/\[end of stream\]\s*$/i, '').replace(/<\/citation>/g, '');
 ```
 
-<span id="chinese-text-directly-after-a-url"></span>
 <span id="auto-link-bare-urls-that-the-model-emitted-without-"></span>
 <span id="自动链接大模型未包裹--输出的裸-url"></span>
+<span id="separate-urls-from-chinese-text"></span>
 
-### 网址后面紧跟中文
+### 分隔 URL 与中文
 
 大多数网址不需要处理。`see https://example.com.` 末尾的句点和 `见 https://example.com，然后` 中的逗号都不会进入链接。只有直接连在地址后面的文字才会混进去，例如 `见https://example.com然后`。如果你的地址从不包含中文，可以把它们分开：
 
@@ -140,19 +140,19 @@ const separateGluedUrls: AIMDContentPreprocessor = (content) => content.replace(
 
 上例会变成 `见<https://example.com>然后`。代价是 `https://zh.wikipedia.org/wiki/数学` 会在 `数学` 之前被截断，代码块里的地址也会被改写。
 
-<span id="several-steps"></span>
 <span id="multi-step-pipeline"></span>
 <span id="多阶段复合流水线"></span>
+<span id="combine-preprocessors"></span>
 
-### 多个步骤
+### 组合多个预处理器
 
 把函数放进同一个列表，后一个接收前一个的结果：`[stripFrontmatter, stripStreamMarkers, wikiLinks]`。
 
-<span id="when-not-to-use-it"></span>
 <span id="when-a-preprocessor-is-the-wrong-tool"></span>
 <span id="何时不适合使用预处理器"></span>
+<span id="when-to-use-it"></span>
 
-## 什么时候不该用
+## 适用范围
 
 预处理器只看得到文本，分不清代码块和段落。所以双方括号的例子会把下面两行都改掉：
 
@@ -169,10 +169,9 @@ See [[Release notes]].
 | 你能控制其格式的文本         | 预处理器                                                                                                 |
 | 链接、图片等元素的外观或行为 | [自定义组件](custom-components.md)                                                                       |
 | 引号、间距、标记或定义列表   | [`enginePlugins`](markdown-features.md#selectable-engine-plugins)                                        |
-| 还没写完的粗体或链接         | [还没写完的内容](unfinished-content.md)                                                                  |
+| 还没写完的粗体或链接         | [还没写完的内容](incomplete-markdown.md)                                                                 |
 | 需要避开代码块的新语法       | 基于 [engine](../../../../packages/engine/README.md) 编写自己的渲染器。React 和 Vue 组件只接受自带的插件 |
 
-<span id="unfinished-answers"></span>
 <span id="start-with-an-unfinished-answer"></span>
 <span id="stream-only-repair-with-explicit-completion-behavior"></span>
 <span id="built-in-optional-streaming-tail-repair-createremendpreprocessor"></span>
@@ -185,18 +184,17 @@ See [[Release notes]].
 <span id="可选的流式尾部修复createremendpreprocessor"></span>
 <span id="流式图片"></span>
 <span id="与流式优化的关系"></span>
+<span id="incomplete-content"></span>
 
-### 没写完的回答
+### 不完整的内容
 
-库自带一个预处理器 `createRemendPreprocessor`。它在回答生成期间补全没写完的文字，并为没写完的图片显示占位。参见[显示时补全](unfinished-content.md#close-unfinished-text)和[图片](unfinished-content.md#images)。
+库自带一个预处理器 `createRemendPreprocessor`。它在回答生成期间补全没写完的文字，并为没写完的图片显示占位。参见[显示时补全](incomplete-markdown.md#syntax-repair)和[图片](incomplete-markdown.md#images)。
 
-<span id="what-runs-before-your-function"></span>
 <span id="execution-order"></span>
 <span id="leading-byte-order-marks"></span>
-<span id="执行顺序"></span>
 <span id="开头的字节顺序标记"></span>
 
-## 在你的函数之前执行什么
+## 执行顺序
 
 React 和 Vue 先去掉文本开头的字节顺序标记，再在 `math` 开启时规范公式写法，然后才调用你的函数。因此原文是 `Mean: $x$ ok` 时，你的函数收到的是 `Mean: $$x$$ ok`。关闭 `math` 后，收到的是去掉字节顺序标记的原文。文本为空时什么都不执行。
 
@@ -208,11 +206,11 @@ React 和 Vue 先去掉文本开头的字节顺序标记，再在 `math` 开启�
 
 回调原样返回输入时，预览会保留。预览不会恢复回调在当前帧收到并删除的文字。以独占一行的 `$$` 开始的块级公式尚未闭合时，回调只收到公式之前的规范化文本（可能是空字符串）。预览仍可能显示这段未闭合的公式，回退到未闭合状态时也是如此。要生成摘要或限制显示范围，请先裁剪或过滤原始输入，再将结果作为 `content` 传入。
 
-<span id="how-formulas-are-normalized"></span>
 <span id="math-normalization-details"></span>
 <span id="公式规范化细节"></span>
+<span id="formula-normalization"></span>
 
-### 公式怎样规范
+### 公式规范化
 
 LaTeX 预处理器识别数学分隔符和货币符号，保护代码区域，规范括号形式的公式，并转义公式中的竖线，避免它被当成 GFM 表格分隔符。行内 `$x$` 和 `\(x\)` 会转换成 `$$x$$`，交给配置了 `singleDollarTextMath: false` 的 `remark-math` 处理；块级公式按行识别分隔符。因此，自定义预处理器收到的美元符号写法可能已被规范化。
 

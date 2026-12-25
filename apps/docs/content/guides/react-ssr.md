@@ -4,7 +4,9 @@ The React adapter supports server rendering and client hydration. Use the [React
 
 If your page already works, go to the [release check](#check-the-first-frames-before-release). It compares the server HTML, the hydrated page and the first update.
 
-## Render a stable initial document
+<span id="render-a-stable-initial-document"></span>
+
+## Initial render
 
 Pass the same initial `content`, document identity and rendering configuration on the server and first client render. Start applying transport updates after your application has established its client lifecycle. Do not derive the initial Markdown from browser-only values when the server rendered a different string.
 
@@ -12,7 +14,9 @@ For example, if the server renders `It is **raining**.`, the first client render
 
 Server rendering uses the full pipeline. Incremental parsing is a client optimization and is effective only with `blockMemo` enabled. Smooth components display initial content immediately, including server output; future appends can animate. Mounting an already completed answer does not replay it.
 
-## Use a client boundary in RSC applications
+<span id="use-a-client-boundary-in-rsc-applications"></span>
+
+## React Server Components
 
 The package's React entry retains its `use client` directive. In a React Server Components application, keep application hooks and function-valued renderer configuration inside a client component. Pass serializable source data across the server/client boundary.
 
@@ -30,15 +34,19 @@ A client component can still participate in server-generated initial HTML; the d
 
 Keep callbacks, custom component maps and preprocessor functions on the client side of that boundary. The [streaming chat recipe](chat.md?framework=react) separates the application transport from the renderer and includes a server route example.
 
-## Load styles and choose the first theme
+<span id="load-styles-and-choose-the-first-theme"></span>
 
-Import global typography and KaTeX styles from the location permitted by your application framework, so that they load with the server HTML. In the Next.js App Router, this is usually the [root layout](chat.md?framework=react#use-it-in-a-nextjs-app).
+## Styles and initial theme
+
+Import global typography and KaTeX styles from the location permitted by your application framework, so that they load with the server HTML. In the Next.js App Router, this is usually the [root layout](chat.md?framework=react#nextjs).
 
 Pass the same `colorScheme`, `variant` and `fontSize` on the server and in the first client render. A different value causes an attribute warning in development, and React keeps the server's value on the element. The page can then stay light although the client asked for `dark`.
 
 If the choice is stored in a cookie, read it on the server and pass it down as a prop. If only the browser knows it, render the default first and change the prop in an effect. The first screen then uses the default theme for a moment.
 
-## Start requests after mounting
+<span id="start-requests-after-mounting"></span>
+
+## Start requests
 
 Render the saved text first, then continue the answer from an effect. Effects do not run on the server, so the request starts once in the browser.
 
@@ -96,7 +104,9 @@ Render the component with a key, so that another answer starts with its own stat
 
 In development, Strict Mode starts the effect twice and cancels the first run. The server should accept a repeated resume request.
 
-## Account for shared references
+<span id="account-for-shared-references"></span>
+
+## Shared references
 
 For coordinated sections, the server and hydration render use local reference semantics. Definitions supplied only by other mounted chunks become available after contribution effects commit. A late-hydrating boundary must initially match the server snapshot even if another boundary has already contributed.
 
@@ -110,7 +120,9 @@ Suppose two sections share a `documentId`. The first contains `See [route][r].` 
 
 If server-only output must resolve all references, pass the complete document to one renderer. Use [document coordination](documents-and-references.md) when independently mounted sections are a layout requirement, and keep React's `blockMemo` enabled for that path.
 
-## Own mutable state per consumer
+<span id="own-mutable-state-per-consumer"></span>
+
+## State isolation
 
 Keep application-owned sessions and document state scoped to the request or component that owns them. Custom components must produce compatible initial markup on the server and client. Prefer effects for browser measurements instead of reading layout during render.
 
@@ -118,7 +130,9 @@ The adapter's registry registration and contribution work follows committed Reac
 
 See the [React reference](../reference/react.md#integration-checks-and-implementation-boundaries) for integration checks and the [core contracts](api/core-engine-contracts.md) for lower-level ownership rules. The standalone SSR example does not by itself establish every host framework's routing, bundling or deployment configuration.
 
-## Check the first frames before release
+<span id="check-the-first-frames-before-release"></span>
+
+## Verification
 
 Use an answer that is still being generated, and a production build for every step except hydration. Suppose its saved text is `It is **raining**.`, and the first update adds a second paragraph, `Bring a coat.`
 

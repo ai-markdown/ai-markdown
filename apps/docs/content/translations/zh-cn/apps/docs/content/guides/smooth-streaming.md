@@ -51,8 +51,10 @@ export function PacedMessage({ markdown, producing }: { markdown: string; produc
 `content` 传入截至目前收到的全文。`streaming` 在数据源正常结束、出错或被停止之前保持为 true。组件接受 `<AIMarkdown>` 的全部 props，插件、自定义组件、清洗和共享引用的用法都不变。
 
 <span id="decide-whether-to-smooth"></span>
+<span id="when-to-use-it"></span>
+<span id="判断要不要平滑显示"></span>
 
-## 判断要不要平滑显示
+## 适用场景
 
 | 输入                                                    | 使用                                     |
 | ------------------------------------------------------- | ---------------------------------------- |
@@ -66,8 +68,10 @@ export function PacedMessage({ markdown, producing }: { markdown: string; produc
 <span id="choose-the-lifecycle-deliberately"></span>
 <span id="明确选择生命周期表现"></span>
 <span id="what-animates-and-what-appears-at-once"></span>
+<span id="reveal-rules"></span>
+<span id="哪些内容会逐步显示哪些会立即出现"></span>
 
-## 哪些内容会逐步显示，哪些会立即出现
+## 显示规则
 
 首次渲染时已有的文字会完整显示，只有之后追加的文字才逐步出现。用两种方式显示同一句话，对比一下：
 
@@ -94,8 +98,10 @@ Hook 在 effect 中同步输入，所以替换的内容比新 props 晚一次提
 <span id="how-pacing-works"></span>
 <span id="节奏控制原理"></span>
 <span id="set-the-pace"></span>
+<span id="pacing-presets"></span>
+<span id="设置显示节奏"></span>
 
-## 设置显示节奏
+## 节奏预设
 
 `smoothPacing` 有三个预设。可以在输出途中切换，不会重新开始。
 
@@ -116,8 +122,10 @@ Hook 在 effect 中同步输入，所以替换的内容比新 props 晚一次提
 <span id="the-streaming-prop-shifts-one-step"></span>
 <span id="streaming-prop-顺延一步"></span>
 <span id="when-the-source-has-finished-but-text-is-still-appearing"></span>
+<span id="completion-state"></span>
+<span id="数据已收完文字还在显示"></span>
 
-## 数据已收完，文字还在显示
+## 完成状态
 
 这里有两个状态。你传入的 `streaming` 表示数据源是否还在输出。内部渲染器的 `streaming` 会一直保持为 true，直到文字也显示完，所以光标会跟到最后。自定义组件通过 `useAIMarkdownState().streaming` 读到的是后者。
 
@@ -131,15 +139,17 @@ Hook 在 effect 中同步输入，所以替换的内容比新 props 晚一次提
 | 片刻之后 | 已结束 | `false`              | `false`              | 显示回答的操作按钮，移动焦点或滚动 |
 
 <span id="know-when-all-text-is-visible"></span>
+<span id="completion-callback"></span>
+<span id="如何知道文字全部显示完"></span>
 
-### 如何知道文字全部显示完
+### 完成回调
 
-| 使用位置                                                  | 对应的名字                                                                      |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| React 组件 `<AIMarkdownSmoothStream>`                     | `onSmoothDrained` prop                                                          |
-| React Hook `useSmoothStream` 和 `useDocumentSmoothStream` | `onDrained` 选项                                                                |
-| Vue 模板中的 `<AIMarkdownSmoothStream>`                   | `@smooth-drained` 事件                                                          |
-| Vue 的同名组合式函数                                      | 输入中的 `onDrained`，输入应写成[读取实时值的 getter](#pace-your-own-component) |
+| 使用位置                                                  | 对应的名字                                                                |
+| --------------------------------------------------------- | ------------------------------------------------------------------------- |
+| React 组件 `<AIMarkdownSmoothStream>`                     | `onSmoothDrained` prop                                                    |
+| React Hook `useSmoothStream` 和 `useDocumentSmoothStream` | `onDrained` 选项                                                          |
+| Vue 模板中的 `<AIMarkdownSmoothStream>`                   | `@smooth-drained` 事件                                                    |
+| Vue 的同名组合式函数                                      | 输入中的 `onDrained`，输入应写成[读取实时值的 getter](#custom-components) |
 
 回调表示之前未显示的文字已经显示完，不表示请求成功。没有文字需要逐步显示时不会触发，例如空回答、挂载时就有的文字和直接替换。停止或请求失败时，如果还有收到但未显示的文字，等它们显示完，回调照样会触发。
 
@@ -236,9 +246,9 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 <span id="自定义封装层"></span>
 <span id="结束替换与卸载"></span>
 <span id="在-mantine-或自己的封装中使用-hook"></span>
-<span id="pace-your-own-component"></span>
+<span id="custom-components"></span>
 
-## 用在自己的组件中
+## 自定义组件
 
 需要[立即显示按钮](#stop-show-now-or-replace)、自己的封装，或 Mantine 时，请使用 `useSmoothStream`。它返回目前可见的 `content`、仍在显示时为 true 的 `streaming`，以及 `flush`。复制和保存时请使用你自己的完整文本。
 
@@ -246,8 +256,10 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 
 <span id="multi-chunk-documents-turn-taking"></span>
 <span id="多-chunk-文档轮流呈现"></span>
+<span id="reveal-sections-in-order"></span>
+<span id="多段文档轮流显示"></span>
 
-## 多段文档：轮流显示
+## 分段内容依次显示
 
 只有一条回答已经[拆成可独立解析的分段](documents-and-references.md)时才需要这一节，例如中间夹着工具卡片。在 `<AIMarkdownDocuments>` 中，`documentId` 相同的平滑分段会依次显示。前面的分段都已结束输出并显示完，后一段才开始。
 
@@ -413,8 +425,10 @@ socket.on('done', () => controller.finish());
 <span id="why-this-composes-well-here"></span>
 <span id="与增量解析配合"></span>
 <span id="rendering-cost"></span>
+<span id="performance"></span>
+<span id="渲染开销"></span>
 
-## 渲染开销
+## 性能
 
 平滑显示最多每个动画帧更新一次文字，比网络更频繁。每次可见的文字都是在上一次的基础上延长，所以渲染器可以复用已完成的块，主要解析尚未完成的末尾。请保持 `blockMemo` 和 `incrementalParse` 开启，两者默认都是开启的。
 
@@ -425,21 +439,25 @@ socket.on('done', () => controller.finish());
 <span id="footguns"></span>
 <span id="避坑指南"></span>
 <span id="fix-common-problems"></span>
+<span id="common-problems"></span>
+<span id="解决常见问题"></span>
 
-## 解决常见问题
+## 常见问题
 
 <span id="forgetting-to-flip-streaming-to-false"></span>
 <span id="忘记将-streaming-重置为-false"></span>
 <span id="the-last-character-or-the-cursor-never-settles"></span>
+<span id="最后一个字不出现或光标一直不消失"></span>
 
-### 最后一个字不出现，或光标一直不消失
+### 最后一个字或光标未结束
 
 这是因为 `streaming` 仍为 true。正常完成、出错和取消时都要把它设为 false，并以传输层的真实事件为准。文档中有多个平滑分段时，某一段始终不结束，后面的分段也会一直不显示。如果某段等待了约十秒，而它前面的分段毫无进展，开发版本会在控制台给出警告。
 
 <span id="empty-chunks-awaiting-their-first-input"></span>
 <span id="等待首次输入的空-chunk"></span>
+<span id="空分段还在等待首次输入"></span>
 
-### 空分段还在等待首次输入
+### 空分段的等待状态
 
 `streaming={false}` 的空分段会被当作已完成的空结果，从而让出位置。如果要在输入开始之前挂载分段，请从首次渲染起就设置 `smoothWaiting`：
 
@@ -473,8 +491,9 @@ socket.on('done', () => controller.finish());
 
 <span id="chunks-inserted-out-of-mount-order"></span>
 <span id="偏离挂载顺序插入的-chunk"></span>
+<span id="中途插入的分段迟迟不显示"></span>
 
-### 中途插入的分段迟迟不显示
+### 插入的分段未显示
 
 轮流显示按挂载顺序进行。[`documentIndex`](documents-and-references.md#reorder-and-remove-sections) 决定引用和脚注的顺序，不影响显示次序。后来插到中间的分段会排在队尾，在其他分段完成之前，那个位置是空的。请给它设置 `smoothCoordination={false}`。
 
@@ -508,15 +527,19 @@ socket.on('done', () => controller.finish());
 
 <span id="stacking-a-second-pacing-layer"></span>
 <span id="叠加双重节奏控制"></span>
+<span id="uneven-pace"></span>
+<span id="显示速度忽快忽慢"></span>
 
-### 显示速度忽快忽慢
+### 显示速度不均匀
 
 多半是输入已经被控制过节奏。请把传输层收到的原始文本直接交给组件。
 
 <span id="reduced-motion-users"></span>
 <span id="偏好减少动画的用户适配"></span>
+<span id="reduced-motion"></span>
+<span id="用户希望减少动态效果"></span>
 
-### 用户希望减少动态效果
+### 减少动态效果
 
 逐步出现的文字是普通内容，因此库不会根据 `prefers-reduced-motion` 自动关闭平滑显示。用户有此偏好时，请换用普通组件：
 
@@ -577,8 +600,10 @@ onBeforeUnmount(() => media?.removeEventListener('change', update));
 
 <span id="asserting-on-wall-clock-timing-in-tests"></span>
 <span id="在单元测试中断言物理时钟"></span>
+<span id="control-time-in-tests"></span>
+<span id="测试结果受真实时间影响"></span>
 
-### 测试结果受真实时间影响
+### 在测试中控制时间
 
 向 Hook 或控制器传入 `now` 和 `schedule`，自行推进时间。等待真实计时器会让测试结果取决于机器速度。
 

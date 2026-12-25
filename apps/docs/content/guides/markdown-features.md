@@ -1,8 +1,10 @@
-# Markdown features
+# Markdown and math
 
 This page lists the Markdown that works in React, Vue and Mantine. All three use the same parser, so the same text gives the same structure. To display your first answer, see the [Quick start](quick-start.md).
 
-## Built-in syntax and normalization
+<span id="built-in-syntax-and-normalization"></span>
+
+## Built-in syntax
 
 | Feature                               | Behavior                                                                                            | Try it                                                            |
 | ------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
@@ -17,7 +19,9 @@ This page lists the Markdown that works in React, Vue and Mantine. All three use
 
 These stages remain active when `enginePlugins` is an empty array. That prop selects the optional catalog below; it does not disable the base pipeline or sanitization.
 
-## Selectable engine plugins
+<span id="selectable-engine-plugins"></span>
+
+## Optional plugins
 
 All five shipped plugins are enabled by default. Passing an array replaces the enabled set. The engine keeps its canonical execution order regardless of the order in your array.
 
@@ -64,11 +68,15 @@ A code fence shows its text. It never runs JavaScript, compiles a Vue template o
 | Copy and CSV download for tables                   | [Tables](tables.md)           | No                    |
 | Loading states and a fullscreen preview for images | [Images](images.md)           | No                    |
 
-## Math and incomplete input
+<span id="math-and-incomplete-input"></span>
+
+## Math
 
 Math is enabled by default. Install the required `katex` peer in the application and load `import 'katex/dist/katex.min.css'`. Without that stylesheet a formula can appear twice, once as MathML and once as unstyled text.
 
-### Write inline and display formulas
+<span id="write-inline-and-display-formulas"></span>
+
+### Inline and display formulas
 
 Use `$x_i$` or `\(x_i\)` in prose. For displays, put `$$` or `\[` and `\]` on separate lines, or use a fenced code block labeled `math`. Formula text written right after an opening `$$` (`$$\frac{a}{b}` followed by more lines) stays part of the formula; plain words there are metadata.
 
@@ -77,10 +85,11 @@ The same renderer understands mhchem, including `$\ce{2H2 + O2 -> 2H2O}$` and `$
 In a JavaScript string, write `\\frac` or use `String.raw`. A single backslash in `'$\frac{a}{b}$'` is consumed by JavaScript before the renderer sees it.
 
 <span id="keep-one-renderer-for-incomplete-input"></span>
+<span id="what-appears-before-a-formula-closes"></span>
 
-### What appears before a formula closes
+### Streaming preview
 
-While `streaming` is true, an unfinished formula is typeset as a preview. Keep passing the whole text to one component; do not split a formula, code block or table row between two. [Unfinished content](unfinished-content.md#formulas) shows each step and what happens when an answer stops inside a formula.
+While `streaming` is true, an unfinished formula is typeset as a preview. Keep passing the whole text to one component; do not split a formula, code block or table row between two. [Unfinished content](incomplete-markdown.md#formulas) shows each step and what happens when an answer stops inside a formula.
 
 ### Turn math off
 
@@ -88,7 +97,9 @@ Use `const plain = defineBehaviors({ math: false })` with the React or Vue adapt
 
 **Upgrading existing applications.** Remove any workaround that doubles the backslash before `\ce` or `\pu` after an opening dollar; keep normal JavaScript escaping. The engine loads mhchem once per shared KaTeX module instance, so check any custom `\ce`, `\pu` or `\tripledash` definitions. Disabling math for one component leaves those registrations and the bundle size unchanged. The independent `@ai-markdown/rehype-katex` plugin keeps its own registration policy.
 
-## Output policy and references
+<span id="output-policy-and-references"></span>
+
+## Safety and references
 
 Sanitization and final URL transformation are separate stages. Custom components are responsible for their own output. Read [URLs and raw HTML](url-sanitization.md) before broadening either policy.
 

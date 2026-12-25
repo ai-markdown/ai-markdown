@@ -19,6 +19,9 @@ const components = [
 
 // Former address → the page that replaced it, then any page that took over some of its sections.
 export const movedPages = {
+  'docs/guides': {
+    to: ['docs', 'docs/guides/getting-started', 'docs/guides/troubleshooting', 'docs/guides/api-conventions'],
+  },
   'docs/guides/streaming-and-performance': {
     to: ['docs/guides/rendering-and-performance', 'docs/guides/incremental-rendering'],
   },

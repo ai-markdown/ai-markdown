@@ -1,19 +1,21 @@
-# Unfinished content
+# Incomplete Markdown
 
 While an answer is being written, its last part is often incomplete: a formula without its closing `$`, a table without rows, half a link. This page shows what the reader sees at that moment and what you can change.
 
-## What the reader sees
+<span id="what-the-reader-sees"></span>
 
-| Unfinished part                          | What appears                                                                 | What you can do                                |
-| ---------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------- |
-| Paragraph, heading or list               | The text so far                                                              | Nothing to set up                              |
-| Code block                               | A code block that grows line by line                                         | [Code blocks](code-blocks.md)                  |
-| Formula                                  | A [typeset preview](#formulas) while `streaming` is true                     | On by default with `math`                      |
-| Bold, italic, inline code, strikethrough | The markers as text, such as `**the imp`                                     | [Close it for display](#close-unfinished-text) |
-| Link                                     | The source text, such as `[the gui`                                          | [Close it for display](#close-unfinished-text) |
-| Image                                    | The source text                                                              | [Show a placeholder](#images)                  |
-| Table                                    | Plain text until the line below the header is complete, then a growing table | [Tables](tables.md)                            |
-| Diagram                                  | Its source, then the last drawing that worked                                | [Diagrams](diagrams.md)                        |
+## Default display
+
+| Unfinished part                          | What appears                                                                 | What you can do                        |
+| ---------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------- |
+| Paragraph, heading or list               | The text so far                                                              | Nothing to set up                      |
+| Code block                               | A code block that grows line by line                                         | [Code blocks](code-blocks.md)          |
+| Formula                                  | A [typeset preview](#formulas) while `streaming` is true                     | On by default with `math`              |
+| Bold, italic, inline code, strikethrough | The markers as text, such as `**the imp`                                     | [Close it for display](#syntax-repair) |
+| Link                                     | The source text, such as `[the gui`                                          | [Close it for display](#syntax-repair) |
+| Image                                    | The source text                                                              | [Show a placeholder](#images)          |
+| Table                                    | Plain text until the line below the header is complete, then a growing table | [Tables](tables.md)                    |
+| Diagram                                  | Its source, then the last drawing that worked                                | [Diagrams](diagrams.md)                |
 
 Pass `streaming` while text is still arriving, and set it to false on completion, error and stop. The previews depend on it.
 
@@ -32,7 +34,7 @@ Prices such as `$5` and partial commands such as `\fra` wait for the next text.
 
 If an answer stops inside a formula, the result depends on how the formula was opened. An inline formula returns to source text. A display opened by `$$` on its own line disappears, while the text before it stays. A `math` code fence is typeset as it stands and can show a KaTeX error. Keep the original text available for copying and retrying.
 
-## Close unfinished text
+## Syntax repair
 
 `createRemendPreprocessor` adds the missing markers for display. Use it only while the answer is being written:
 
@@ -90,7 +92,7 @@ export function RepairedMessage({ content, pending }: { content: string; pending
 
 Your own `content` stays unchanged. Save and copy that text, and add the next piece to it.
 
-### Turn it off at the end
+### Turn repair off at the end
 
 The function guesses which markers are unfinished. Finished text can contain a single marker on purpose: `Pass **kwargs to the function.` would become bold after `**`, and `Index a[0` would lose its bracket. That is why the example passes it only while the answer is pending. When it is removed, the last part is shown exactly as written.
 
@@ -146,7 +148,7 @@ If you keep the function on after the answer ends, `data-status` stays on an ima
 
 If you write a complete `sanitizeSchema` yourself, allow `data-status` on `img`, or build it with `extendSanitizeSchema`, which keeps it.
 
-## Cost
+## Performance
 
 An added marker is not part of your text, so the next update no longer only extends the previous one. Those updates parse the whole message again. Incremental parsing resumes when the marker really arrives. Usually this affects a small share of the updates.
 

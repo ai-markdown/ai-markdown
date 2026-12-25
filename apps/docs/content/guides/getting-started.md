@@ -1,8 +1,10 @@
-# Choose packages and check compatibility
+# Packages and compatibility
 
 Most applications install one framework package and its peers. If you have not rendered anything yet, start with the [Quick start](quick-start.md). Use this page to add an optional part, check a version or plan an upgrade.
 
-## Start with your framework
+<span id="start-with-your-framework"></span>
+
+## Features by framework
 
 React 19 and Vue 3.5 have a package of their own, and you bring the interface. React applications can use the Mantine integration instead. Choose it when your application already uses Mantine 9, or when you want its typography, highlighted code and diagrams.
 
@@ -15,7 +17,7 @@ The [Quick start](quick-start.md) has a tab for each of the three. The table bel
 | [References across sections](documents-and-references.md)                     | Built in                                | Built in                                | From `@ai-markdown/react`                    |
 | Default typography                                                            | Stylesheet from `@ai-markdown/styles`   | Stylesheet from `@ai-markdown/styles`   | Its own stylesheet                           |
 | [Copy code](code-blocks.md)                                                   | Optional component                      | Optional component                      | Built in                                     |
-| [Highlight code](code-blocks.md#choose-a-highlighter)                         | Optional component and your highlighter | Optional component and your highlighter | Built in, with a Mantine highlighter adapter |
+| [Highlight code](code-blocks.md#highlighters)                                 | Optional component and your highlighter | Optional component and your highlighter | Built in, with a Mantine highlighter adapter |
 | [Diagrams](diagrams.md)                                                       | Optional component                      | Optional component                      | Built in                                     |
 | [Copy tables and download CSV](tables.md)                                     | Optional component                      | Optional component                      | Optional component                           |
 | [Image preview](images.md)                                                    | Optional component                      | Optional component                      | Optional component                           |
@@ -23,7 +25,9 @@ The [Quick start](quick-start.md) has a tab for each of the three. The table bel
 
 Optional components are part of the package. You import and register the ones you need.
 
-## Choose a package
+<span id="choose-a-package"></span>
+
+## Packages
 
 Each name links to a reference that lists the import paths of that package.
 
@@ -43,7 +47,9 @@ The React and Vue packages bring core and engine with them at the same version. 
 
 The legacy `@ai-react-markdown/core` was a React renderer, and `@ai-markdown/react` replaces it. The new `@ai-markdown/core` has no React or Vue components. Read the [migration guide](framework-transition.md) before renaming imports.
 
-## Install only what you use
+<span id="install-only-what-you-use"></span>
+
+## Installation
 
 `katex` is a required peer of every package here that renders or parses math, even when your content has none. Import its stylesheet only when you display formulas.
 
@@ -88,7 +94,9 @@ Keep the `@mantine/*` packages on one version. You can leave out `highlight.js` 
 
 The [Quick start](quick-start.md) continues with the stylesheets, providers and the first render.
 
-### A unified pipeline
+<span id="a-unified-pipeline"></span>
+
+### Standalone plugins
 
 The three tools below work without a framework package, core or engine. Run only the lines you need.
 
@@ -159,7 +167,9 @@ These pages describe the `main` branch, which can be ahead of npm. Anything list
 
 **Vue projects still on `3.10.0`** import plugins from `@ai-markdown/vue` and use `typography` and `extraStyles`. Versions from `3.11.0` use the names in these guides. Read the [Vue migration guide](framework-transition.md#vue-adapter-migration) before you upgrade.
 
-## Upgrade packages together
+<span id="upgrade-packages-together"></span>
+
+## Upgrading
 
 | Versioning       | Packages                                                    | When you upgrade                                                            |
 | ---------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -180,7 +190,9 @@ Servers and builds need Node `>=22.12.0`. The CommonJS output loads ESM dependen
 
 Browser requirements and hydration limits are in the [React](../reference/react.md#compatibility) and [Vue](../reference/vue.md#requirements-and-dependencies) references.
 
-## Choose your next task
+<span id="choose-your-next-task"></span>
+
+## Next steps
 
 <span id="react-and-vue-api-differences"></span>
 
@@ -192,6 +204,8 @@ Browser requirements and hydration limits are in the [React](../reference/react.
 
 **Still comparing libraries?** See [what has been verified and measured](verification.md).
 
-## Run the examples in this repository
+<span id="run-the-examples-in-this-repository"></span>
+
+## Run the repository examples
 
 To work on this repository, see [Development commands](development-commands.md).

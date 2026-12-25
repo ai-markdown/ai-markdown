@@ -2,21 +2,21 @@
 
 较长的回答每秒会增长很多次。渲染器因此保留已完成的块，主要解析新增的末尾，这两项默认都已开启。本页帮你找出自己页面里慢的部分，并保住这些优化。
 
-<span id="find-what-is-slow"></span>
 <span id="find-the-expensive-stage"></span>
 <span id="找出最耗时的阶段"></span>
+<span id="diagnose-performance-problems"></span>
 
-## 找出慢在哪里
+## 定位性能问题
 
 用浏览器的 Performance 面板录制一次较慢的更新，再从符合的一行开始：
 
 | 看到的现象                       | 可能的原因                           | 怎么处理                                                    |
 | -------------------------------- | ------------------------------------ | ----------------------------------------------------------- |
 | 每次更新都重新渲染已完成的段落   | 某个选项每次都是新的对象或函数       | [保持选项稳定](#keep-options-stable)                        |
-| 只有长表格或没有空行的长段落变慢 | 同一个块在变长，每次都要重新解析     | [限制过长的块](#limit-very-long-blocks)                     |
+| 只有长表格或没有空行的长段落变慢 | 同一个块在变长，每次都要重新解析     | [限制过长的块](#avoid-very-long-blocks)                     |
 | 工作量随整条消息变长             | 改动了前面的文字，而不只是在末尾追加 | [只在末尾追加](#append-only)                                |
 | Markdown 很快，页面仍然卡顿      | 高亮、图表、布局或自定义组件         | [测量一条消息](#measure-one-real-message)，每次去掉一个部分 |
-| 页面更新的次数远多于能绘制的次数 | 网络包小而多                         | [减少更新次数](#update-less-often)                          |
+| 页面更新的次数远多于能绘制的次数 | 网络包小而多                         | [减少更新次数](#batch-updates)                              |
 
 <span id="keep-options-stable"></span>
 <span id="per-render-closure-as-prop"></span>
@@ -84,11 +84,11 @@ const allowAppLinks: UrlTransform = (url, key, node) =>
 
 某个选项一直在变时，开发版本会给出警告。如果无法在父组件里保持稳定，可以用 `useStableValue`，内容相同时它返回之前的值。
 
-<span id="see-the-difference"></span>
 <span id="compare-stable-and-inline-component-maps"></span>
 <span id="对比稳定和行内的组件映射"></span>
+<span id="comparison"></span>
 
-### 对比两种写法
+### 示例对比
 
 下面的 React 组件渲染 100 个段落，每段一个链接，并统计链接渲染了多少次：
 
@@ -139,24 +139,23 @@ export function CompareComponentMaps({ inline }: { inline: boolean }) {
 <span id="disabling-block-memo-as-a-perf-fix"></span>
 <span id="误以为关闭-block-memo-能修复性能"></span>
 
-## 只在末尾追加
+## 仅追加内容
 
 始终传入到目前为止的全文，并且只在末尾增加。如果改动了前面的文字，例如预处理器改写全文，整条消息就要重新解析。还没写完的内容，例如没有闭合的代码围栏，也会留在需要重新解析的部分。不要在 `content` 末尾添加光标字符，请使用[流式光标](streaming-cursor.md)。
 
 `blockMemo` 和 `incrementalParse` 请保持开启。关闭 `blockMemo` 会同时关闭增量解析和[共享引用](documents-and-references.md)，它只适合用来排查问题，不能让页面变快。
 
-<span id="limit-very-long-blocks"></span>
 <span id="building-a-giant-single-block-document"></span>
 <span id="构造没有空行的单块长篇文档"></span>
+<span id="avoid-very-long-blocks"></span>
 
-## 限制过长的块
+## 避免过长的块
 
 还在增长的块无法复用。需要留意两种情况：
 
 - **长表格。** 解析表格的时间按行数的平方增长。只测底层解析器时，500 行用了 69 毫秒，1,000 行 151 毫秒，2,000 行 533 毫秒，而且每增加一行都要重来一次。请让模型输出较短的表格，或者在表格之间[拆分回答](documents-and-references.md)。
 - **没有空行的文字。** 几千字的单个段落就是一个块。请让模型分段。
 
-<span id="update-less-often"></span>
 <span id="mistaking-streaming-for-an-in-progress-signal-that-pauses-rendering"></span>
 <span id="streaming-patterns"></span>
 <span id="流式架构模式选型"></span>
@@ -167,8 +166,9 @@ export function CompareComponentMaps({ inline }: { inline: boolean }) {
 <span id="approach-a--single-aimarkdown-with-growing-content"></span>
 <span id="approach-b--chunked-with-aimarkdowndocuments"></span>
 <span id="variant-streaming-cursor"></span>
+<span id="batch-updates"></span>
 
-## 减少更新次数
+## 合并更新
 
 如果文字以很多小段到达，可以按固定的短时间合并，例如 50 毫秒，回答结束时立即传入最后一段。不要使用每来一段就重新计时的防抖，否则持续输出时什么都不会显示。如果是想让文字匀速出现，请使用[平滑输出](smooth-streaming.md)。
 
@@ -176,8 +176,10 @@ export function CompareComponentMaps({ inline }: { inline: boolean }) {
 
 <span id="measure-your-app"></span>
 <span id="measure-one-real-message"></span>
+<span id="measure-performance"></span>
+<span id="测量一条真实消息"></span>
 
-## 测量一条真实消息
+## 性能测量
 
 <span id="1-replay-the-same-input"></span>
 
@@ -210,8 +212,10 @@ export async function replay(frames: Frame[], show: (content: string) => void) {
 使用生产构建，保持设备、浏览器和开启的功能不变，并带上实际的 CSS、自定义组件、高亮器和 Provider。每次只改一项，例如适配器版本。舍弃一次预热运行，再重复多次。
 
 <span id="3-find-where-the-time-goes"></span>
+<span id="3-analyze-the-timing"></span>
+<span id="3-找出时间花在哪里"></span>
 
-### 3. 找出时间花在哪里
+### 3. 分析耗时
 
 用浏览器的 Performance 面板录制重放过程。`answer-update-*` 标记指出每次更新的起点，面板会分开显示脚本执行、布局和绘制。然后每次改变一个因素再重放：
 
@@ -225,8 +229,9 @@ export async function replay(frames: Frame[], show: (content: string) => void) {
 不要一开始就关闭 `blockMemo`。它会同时关闭增量解析和共享引用，等于一次改变了好几项。React 开发构建的[阶段计时](incremental-rendering.md#built-in-stage-timing-dev-builds-only)能区分解析、规划和渲染，适合定位开销，不能当作生产环境的耗时。
 
 <span id="4-check-the-output-then-record-the-times"></span>
+<span id="4-先核对输出再记录耗时"></span>
 
-### 4. 先核对输出，再记录耗时
+### 4. 核对输出并记录耗时
 
 先确认最终的文本、链接、脚注和代码都相同。如果不同，说明两次运行做的工作不一样，耗时也就无法比较。
 
@@ -242,7 +247,6 @@ export async function replay(frames: Frame[], show: (content: string) => void) {
 
 如果差异小于重复运行之间的波动，就先不下结论，再多跑几次。
 
-<span id="read-more"></span>
 <span id="what-incremental-parsing-saves"></span>
 <span id="what-the-adapters-share"></span>
 <span id="where-the-frameworks-differ"></span>
@@ -253,8 +257,9 @@ export async function replay(frames: Frame[], show: (content: string) => void) {
 <span id="框架之间的差异"></span>
 <span id="让更新成本可见"></span>
 <span id="继续阅读有测量依据的指南"></span>
+<span id="related-pages"></span>
 
-## 继续阅读
+## 相关文档
 
 - [验证与实测](verification.md)：项目测过什么，以及条件和局限。
 - [增量渲染](incremental-rendering.md)：怎样复用、何时回退，以及阶段计时。

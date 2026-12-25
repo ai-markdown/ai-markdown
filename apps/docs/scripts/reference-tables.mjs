@@ -4,7 +4,6 @@ import { visit } from 'unist-util-visit';
 // measurement tables elsewhere in their original side-by-side layout.
 const references = new Set([
   'docs',
-  'docs/guides',
   'docs/guides/reading-sse',
   'docs/guides/streaming-input',
   'docs/guides/verification',
@@ -23,7 +22,7 @@ const references = new Set([
   'docs/guides/api/react-props',
   'docs/guides/api/react-hooks',
   'docs/guides/metadata-context',
-  'docs/guides/unfinished-content',
+  'docs/guides/incomplete-markdown',
   'docs/guides/release-highlights',
   'docs/plugins/code-language-detector',
   'docs/guides/framework-transition',

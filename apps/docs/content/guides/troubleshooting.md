@@ -18,7 +18,9 @@ Find your symptom, then run its first check. Each section tells you what the che
 | A Vue smooth wrapper no longer updates         | Check what the composable receives         | [Vue wrapper](#a-vue-smooth-wrapper-stops-reacting)                             |
 | An import fails after an upgrade               | Find the old import in the migration table | [Failed imports](framework-transition.md#find-a-failed-import-or-prop)          |
 
-## Start with a fixed message
+<span id="start-with-a-fixed-message"></span>
+
+## Basic check
 
 List the installed versions:
 
@@ -56,14 +58,16 @@ content = update;
 
 If the log looks right but the page still repeats text, look for two chat requests in the Network panel. React Strict Mode runs an effect twice in development, so cleanup must cancel the first request and ignore its late updates.
 
-**An old answer enters a new one.** Send a second question while the first is still running. Only the second answer should grow. If both write to the page, give every answer its own request, abort the previous one, and check its signal before each update. The [chat example](chat.md#build-the-chat-message) does this.
+**An old answer enters a new one.** Send a second question while the first is still running. Only the second answer should grow. If both write to the page, give every answer its own request, abort the previous one, and check its signal before each update. The [chat example](chat.md#chat-message-component) does this.
 
-## The answer ends early
+<span id="the-answer-ends-early"></span>
+
+## Output ends early
 
 **First check.** Log the stored source when the response ends, and compare its last characters with the page.
 
 - **The source also stops there.** The problem is in the transport. The connection may have closed before its completion event, or the client may treat the end of one network read as the end of the answer. Use the [SSE checks](reading-sse.md#client-checks).
-- **The source is complete.** Look for an unclosed fence, formula or HTML tag near the cut. A display formula that is still open can disappear when `streaming` becomes `false`. See [unfinished formulas](unfinished-content.md#formulas).
+- **The source is complete.** Look for an unclosed fence, formula or HTML tag near the cut. A display formula that is still open can disappear when `streaming` becomes `false`. See [unfinished formulas](incomplete-markdown.md#formulas).
 
 **Expected.** After completion, the stored source matches the server's full answer, and `streaming` changes to `false` once.
 
@@ -84,7 +88,9 @@ See [Stop, show now or replace](smooth-streaming.md#stop-show-now-or-replace) an
 
 If the cursor only disappears with your own content, look at the last element. The cursor hides for code, math and images, including unfinished images, and for a definition whose text appears elsewhere. It also hides inside a custom component whose tag is not a prose container, until the component [declares `data-aimd-cursor="allow"`](streaming-cursor.md#cursor-entry-for-your-own-elements-370). It never moves back to an earlier paragraph. See [Streaming cursor](streaming-cursor.md#when-the-cursor-hides) or [Vue cursor behavior](../reference/vue.md#cursor-behavior).
 
-## Markdown or math has no styling
+<span id="markdown-or-math-has-no-styling"></span>
+
+## Missing styles
 
 **First check.** Inspect the outer Markdown element. With the default typography it has the class `aimd-typography-root`, and its rules should come from `markdown.css`.
 
@@ -94,7 +100,9 @@ If the cursor only disappears with your own content, look at the last element. T
 
 **Expected.** Headings, lists and tables have spacing and borders, and `$x^2$` shows one raised 2. The [Styles package](../../../../packages/styles/README.md#missing-styles) covers overrides, fonts and deployment problems. The [Quick start](quick-start.md) has the exact imports.
 
-## A table or code block has no buttons
+<span id="a-table-or-code-block-has-no-buttons"></span>
+
+## Missing table or code buttons
 
 Default tables and React or Vue code blocks have no buttons. Copy and download come from optional components.
 
@@ -104,7 +112,9 @@ Default tables and React or Vue code blocks have no buttons. Copy and download c
 
 Mantine code blocks include their own controls. A custom `pre` replaces them. Mantine tables still need `MarkdownTable`. See [Tables](tables.md), [Code blocks](code-blocks.md) and [Images](images.md) for complete examples.
 
-## A reference stays literal or a footnote is missing
+<span id="a-reference-stays-literal-or-a-footnote-is-missing"></span>
+
+## Missing references or footnotes
 
 **First check.** Render the complete answer in one component.
 
@@ -115,7 +125,9 @@ Mantine code blocks include their own controls. A custom `pre` replaces them. Ma
 
 A document wrapper cannot join a fence or other syntax split between components. Unreferenced definitions also follow the configured orphan policy. See [Split answers and shared references](documents-and-references.md).
 
-## A link or image URL disappears
+<span id="a-link-or-image-url-disappears"></span>
+
+## Missing link or image URLs
 
 **First check.** Inspect the element. A blocked link usually keeps its text:
 
@@ -132,13 +144,15 @@ A document wrapper cannot join a fence or other syntax split between components.
 
 If they differ, look for a value read from the browser during render, such as saved text, the window size or the system theme. Read it after mounting. Links defined in another section can also change after mounting, without a warning. Follow [React SSR](react-ssr.md#check-the-first-frames-before-release) or [Vue SSR](vue-ssr.md). Your host framework may need additional integration work.
 
-## Long streamed documents slow down
+<span id="long-streamed-documents-slow-down"></span>
+
+## Slow long content
 
 **First check.** Record a slow update in the browser's Performance panel. React development builds also list [each Markdown stage](incremental-rendering.md#built-in-stage-timing-dev-builds-only).
 
 **Expected.** Finished paragraphs are reused, and most work belongs to the part that is still growing. Look for the stage that grows with the message: full-text preprocessors, an unfinished block, framework conversion, highlighting, diagrams or layout. Incremental parsing does not make every update proportional only to new characters.
 
-[Find what is slow](rendering-and-performance.md#find-what-is-slow) matches what you see to a cause. For code highlighting, see [while code is still arriving](code-blocks.md#while-code-is-still-arriving).
+[Find what is slow](rendering-and-performance.md#diagnose-performance-problems) matches what you see to a cause. For code highlighting, see [while code is still arriving](code-blocks.md#behavior-while-streaming).
 
 ## Deep HTML appears as plain text
 
@@ -148,7 +162,9 @@ An engine `EngineRawHtmlDepthError` triggers a plain-text fallback for that fram
 
 **Expected.** Normal rendering returns once the nesting is reduced. Errors from plugins and handlers do not use this fallback and can still propagate. See [Core error contracts](api/core-engine-contracts.md#core-factories-and-lifecycles).
 
-## A Vue smooth wrapper stops reacting
+<span id="a-vue-smooth-wrapper-stops-reacting"></span>
+
+## Vue smooth output does not update
 
 **First check.** Look at the argument of `useSmoothStream`. It should be a getter that reads the current `.value` each time:
 
@@ -163,7 +179,9 @@ An object created once from `source.value` keeps the original text.
 
 **Expected.** Changing `source.value` updates the returned `content`. Returned fields are computed refs, so read `.value` in render functions or expose them at the top level of the template. The [Vue example](smooth-streaming.md?framework=vue#stop-show-now-or-replace) shows the complete component.
 
-## Prepare a reproduction
+<span id="prepare-a-reproduction"></span>
+
+## Report a problem
 
 If the problem remains, reduce it to one component and one message. Keep the values together, because a different version or update order can hide the bug.
 

@@ -1,6 +1,6 @@
 # Development commands
 
-Run every command here from the repository root. If you only want to use AI Markdown in an application, start with the [guide index](index.md) instead.
+Run every command here from the repository root. If you only want to use AI Markdown in an application, start with the [guide index](../index.md) instead.
 
 ## Set up the checkout
 

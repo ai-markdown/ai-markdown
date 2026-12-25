@@ -2,9 +2,8 @@
 
 边生成边显示聊天回答。读者可以停止和重试，连接失败时会看到错误提示。
 
-请先按[快速开始](quick-start.md)显示出一段 Markdown。如果 SDK 直接给你文本，不需要自己读取 HTTP 流，请看[SDK 返回文本时](#text-from-an-sdk)。
+请先按[快速开始](quick-start.md)显示出一段 Markdown。如果 SDK 直接给你文本，不需要自己读取 HTTP 流，请看[SDK 返回文本时](#use-an-sdk)。
 
-<span id="build-the-chat-message"></span>
 <span id="stream-a-chat-response-over-sse"></span>
 <span id="approach-a-single-aimarkdown-with-growing-content"></span>
 <span id="what-youll-build"></span>
@@ -15,8 +14,9 @@
 <span id="抵御网络断包的读取器"></span>
 <span id="能处理网络拆分的读取器"></span>
 <span id="方案-a单-aimarkdown-持续累积内容"></span>
+<span id="chat-message-component"></span>
 
-## 编写聊天消息组件
+## 聊天消息组件
 
 把三个文件放在一起：
 
@@ -230,13 +230,13 @@ export function MantineChat({ id, prompt }: { id: string; prompt: string }) {
 
 <!-- /framework-tabs -->
 
-组件向 `POST /api/chat` 发送 `{ "prompt": "…" }`，接收带文字的 `delta` 事件，最后收到 `done` 或 `error`。参见[请求与响应格式](reading-sse.md#request-and-events)。还没有接口时，可以用[模拟服务器](reading-sse.md#try-the-component-without-a-model)或[下面的路由](#add-a-server-route)。
+组件向 `POST /api/chat` 发送 `{ "prompt": "…" }`，接收带文字的 `delta` 事件，最后收到 `done` 或 `error`。参见[请求与响应格式](reading-sse.md#request-and-events)。还没有接口时，可以用[模拟服务器](reading-sse.md#try-the-component-without-a-model)或[下面的路由](#server-route)。
 
-<span id="stop-retry-and-errors"></span>
 <span id="why-this-works"></span>
 <span id="为什么该方案效果良好"></span>
+<span id="stop-retry-and-error-handling"></span>
 
-## 停止、重试与错误
+## 停止、重试与错误处理
 
 | 发生了什么                  | 读者看到                   | 组件做了什么                        |
 | --------------------------- | -------------------------- | ----------------------------------- |
@@ -252,10 +252,10 @@ export function MantineChat({ id, prompt }: { id: string; prompt: string }) {
 
 在浏览器中取消请求，不一定能让模型停下。模型服务的接口支持取消时，请把服务端的请求信号传给它。在开发环境中，React 严格模式会把每个请求发起两次，并取消第一次。
 
-<span id="text-from-an-sdk"></span>
 <span id="render-incoming-text"></span>
+<span id="use-an-sdk"></span>
 
-## SDK 返回文本时
+## 接入 SDK
 
 SDK 已经解码好数据流时，把完整文本保存在状态里，每收到一段就接上。下面的 `subscribe` 代表你的 SDK 调用，它返回一个用来取消的函数。
 
@@ -324,11 +324,11 @@ onBeforeUnmount(() => cancel?.());
 
 这里假定每次回调只给出新增的文字。有些 SDK 每次都给出整条回答，追加之前请先[区分这两种情况](streaming-input.md#tell-deltas-from-snapshots)。
 
-<span id="add-a-server-route"></span>
 <span id="streaming-api-route"></span>
 <span id="流式-api-路由"></span>
+<span id="server-route"></span>
 
-## 添加服务端路由
+## 服务端路由
 
 这个路由可以用在 Next.js，以及任何使用 Web 标准 `Request` 和 `Response` 的服务端。它会原样返回提问，所以没有模型也能运行。接入时只需把 `generate` 换成模型服务的文本流。
 
@@ -401,13 +401,12 @@ export async function POST(request: Request) {
 
 每次 `pull` 只发送一个事件，客户端读多快，路由就产出多快。`x-accel-buffering` 请求兼容的代理不要攒着文字。如果部署后文字仍然成批到达，请检查链路中是否有代理在缓冲。
 
-<span id="use-it-in-a-nextjs-app"></span>
 <span id="nextjs-app-router-specifics"></span>
 <span id="css-imports-go-in-layouttsx"></span>
 <span id="nextjs-app-router-细节"></span>
 <span id="在-layouttsx-中导入-css"></span>
 
-### 在 Next.js 应用中使用
+### Next.js
 
 消息组件要放在以 `'use client'` 开头的文件中。自定义组件、预处理器和 URL 回调也要在那里定义，因为函数不能从服务端组件传过来。请在根布局中导入样式表，这样顺序是确定的：
 
@@ -427,13 +426,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 }
 ```
 
-<span id="show-an-answer-in-several-sections"></span>
 <span id="approach-b-chunked-rendering-with-aimarkdowndocuments"></span>
 <span id="choosing-between-a-and-b"></span>
 <span id="方案-b使用-aimarkdowndocuments-按-chunk-渲染"></span>
 <span id="方案-a-与方案-b-的权衡选择"></span>
+<span id="split-rendering"></span>
 
-## 把一条回答分段显示
+## 分段渲染
 
 只有服务端知道一段完整内容在哪里结束时才这样做，例如中间夹着工具卡片。一次网络读取不是这样的边界。请先看[什么时候拆分回答](documents-and-references.md)。
 
@@ -515,7 +514,6 @@ defineProps<{ id: string; sections: Section[]; pending: boolean }>();
 
 多个分段可以同时生成，这时每段都会显示光标。要让它们依次显示，请使用[平滑分段](documents-and-references.md#reveal-sections-one-after-another)。
 
-<span id="improve-the-answer"></span>
 <span id="add-smooth-reveal-without-changing-the-protocol"></span>
 <span id="customize-the-cursor"></span>
 <span id="在不修改协议的前提下增加平滑流式输出"></span>
@@ -528,8 +526,9 @@ defineProps<{ id: string; sections: Section[]; pending: boolean }>();
 <span id="自定义封装层"></span>
 <span id="结束替换与卸载"></span>
 <span id="定制光标"></span>
+<span id="next-steps"></span>
 
-## 继续完善
+## 后续步骤
 
 | 想要的效果       | 看哪里                                            |
 | ---------------- | ------------------------------------------------- |
@@ -544,8 +543,10 @@ defineProps<{ id: string; sections: Section[]; pending: boolean }>();
 <span id="check-your-integration"></span>
 <span id="integration-checks"></span>
 <span id="集成验证核对清单"></span>
+<span id="verification"></span>
+<span id="检查你的接入"></span>
 
-## 检查你的接入
+## 验证
 
 - 接上自己的接口后，按[组件检查表](reading-sse.md#check-the-component)试一遍，重点试停止和中途断开。
 - 文字到达期间更换提问。旧回答不能再往新回答里添加内容。

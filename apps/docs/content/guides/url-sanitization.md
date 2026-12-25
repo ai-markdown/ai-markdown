@@ -4,7 +4,7 @@ Model output is untrusted text. It can contain links, images and raw HTML. The M
 
 <span id="what-the-default-policy-keeps"></span>
 
-## What is kept by default
+## Default rules
 
 ```md
 [Docs](https://example.com/docs)
@@ -27,7 +27,7 @@ Model output is untrusted text. It can contain links, images and raw HTML. The M
 
 <span id="default-allowlist"></span>
 
-### Allowed addresses
+### Allowed protocols
 
 | Where                     | Protocols                                        |
 | ------------------------- | ------------------------------------------------ |
@@ -36,11 +36,11 @@ Model output is untrusted text. It can contain links, images and raw HTML. The M
 
 Relative addresses such as `/docs`, `?page=2` and `#part` are allowed everywhere. `javascript:`, `data:` and `file:` are not. Protocols must be in lower case, so `HTTPS://example.com` loses its address.
 
-Any `https:` site is allowed. An answer can therefore link to every website, and load images from it. To change that, [limit images to your own server](#limit-images-to-your-own-server).
+Any `https:` site is allowed. An answer can therefore link to every website, and load images from it. To change that, [limit images to your own server](#restrict-image-hosts).
 
 <span id="the-two-gate-model"></span>
 
-## Two checks
+## How URLs are checked
 
 Each address passes two checks, in this order. To allow something new, change both:
 
@@ -54,7 +54,7 @@ Each address passes two checks, in this order. To allow something new, change bo
 <span id="key-aware-policies"></span>
 <span id="reference-stability--asymmetric-handling"></span>
 
-## Allow links into your app
+## Custom protocols
 
 This example allows `myapp:` addresses on links, but not on images:
 
@@ -120,7 +120,7 @@ Create both values once, outside render. A `urlTransform` written inline is a ne
 
 <span id="regex-escaping-for-scheme-names"></span>
 
-### Several protocols
+### Allow several protocols
 
 Compare names instead of writing a regular expression. In `/^web+share:/`, the `+` would mean "one or more b":
 
@@ -135,7 +135,7 @@ const urlTransform: UrlTransform = (url, key, node) => {
 
 Add the same names to `draft.protocols!.href!`.
 
-## Limit images to your own server
+## Restrict image hosts
 
 An image is loaded as soon as it appears. An answer could use its address to report that it was read, or to send out text from the conversation. Allow only your own server:
 
@@ -186,7 +186,7 @@ Pass both as `sanitizeSchema` and `urlTransform`. Relative image addresses such 
 <span id="reassigning-the-local-schema-parameter-inside-extendsanitizeschema"></span>
 <span id="keep-the-policy-boundary-explicit"></span>
 
-## Allow more HTML
+## Extend the HTML allowlist
 
 `extendSanitizeSchema` gives you a copy of the default rules to change. This example lets `<span class="badge">New</span>` keep its class:
 
@@ -210,7 +210,7 @@ const schema = extendSanitizeSchema((draft) => {
 <span id="throwing-inside-the-extendsanitizeschema-modifier"></span>
 <span id="assuming-every-schema-field-is-present"></span>
 
-### See the default rules
+### Default sanitize schema
 
 ```ts
 extendSanitizeSchema((draft) => console.log(draft));
@@ -241,14 +241,14 @@ type UrlTransform = (url: string, key: string, node: Readonly<Element>) => strin
 <span id="composing-with-defaulturltransform"></span>
 <span id="setting-urltransformnull"></span>
 
-### Keep the default rules
+### Reuse the default transform
 
 Call `defaultUrlTransform` for everything you don't handle yourself. It is the library's own check, and your function replaces it. Passing `null` as `urlTransform` restores the default; the check cannot be turned off.
 
 <span id="find-where-a-url-was-lost"></span>
 <span id="footguns"></span>
 
-## Find out where an address was lost
+## Debug a missing URL
 
 Look at the element in the browser's inspector:
 
@@ -270,7 +270,7 @@ With only one of the two set, `[Open item](myapp://items/42)` stays without an a
 
 <span id="what-custom-components-must-check"></span>
 
-## Check addresses in your own components
+## URLs in custom components
 
 A [custom component](custom-components.md) receives an address that has passed both checks. A blocked link has no address, or an empty one. This example sends readers through a confirmation page, and shows blocked links as text:
 
@@ -312,25 +312,25 @@ Nothing checks the new address `/leave?to=…`, because your component created i
 
 <span id="cross-chunk-symmetry"></span>
 
-## Answers in several sections
+## Split rendering
 
 [Sections of one answer](documents-and-references.md) can use each other's link definitions. The section that shows a link applies its own `sanitizeSchema` and `urlTransform`. Permissive rules in one section don't affect the others.
 
 <span id="trusting-defurl-from-usedocumentregistry-without-sanitizing"></span>
 
-### Addresses from the document registry
+### URLs in the document registry
 
 `resolveLinkDef(label)` in the [document registry](api/document-registry.md) returns the address as it was written, which can be `javascript:alert(1)`. Pass it through `defaultUrlTransform` or your own function before you use it as a link.
 
 <span id="check-the-policy-before-release"></span>
 
-## Before you release
+## Security checklist
 
 Check these with your own rules: an `https:` link and image, a relative address, `?time=10:30`, `#part`, your own protocol, `javascript:`, and an empty address `[text]()`. If you split answers into sections, repeat the check with a link defined in another section.
 
 <span id="final-element-policy-for-cross-chunk-references"></span>
 
-## How it works inside
+## Implementation
 
 The first check is [`rehype-sanitize`](https://github.com/rehypejs/rehype-sanitize), which runs while the Markdown is converted. The second runs when the elements are rendered. KaTeX and custom components add their output after the first check. Everything that the formula step inserts is created by KaTeX, not copied from the answer.
 

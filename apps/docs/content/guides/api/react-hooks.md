@@ -20,7 +20,9 @@ Read renderer state in a custom component, control how fast text appears, or pas
 
 ## Hooks
 
-### The five narrow hooks
+<span id="the-five-narrow-hooks"></span>
+
+### Context hooks
 
 Each hook subscribes to one context, so it is not notified when another one changes. A parent that renders can still render your component again.
 
@@ -80,7 +82,9 @@ It subscribes to **all five contexts** and renders again when any of them change
 
 Returns the `metadata` of the nearest `<AIMarkdown>`, or `undefined` if it received none. The type argument is your assertion; nothing checks it at runtime. [Message data](../metadata-context.md) covers scope, updates and values that change often. [React types](../typescript-generics.md#read-it-through-one-hook) shows how to keep the assertion in one place.
 
-## Pacing hooks
+<span id="pacing-hooks"></span>
+
+## Smooth output hooks
 
 Use these when your own component renders the Markdown. Otherwise [`<AIMarkdownSmoothStream>`](../../reference/react.md#aimarkdownsmoothstream) does the same with less code. Do not use both for the same text.
 
@@ -166,10 +170,12 @@ function MyMarkdown({ panel, ...rest }: MyMarkdownProps) {
 - **Built-in keys are reserved.** `streaming` and the four behavior props come only from `<AIMarkdown>`. Passing them to a provider is a type error and has no effect at runtime.
 - **The inner provider wins** when two of them use the same group key.
 - **Keep `value` stable**, as `useMemo` does above. A new object notifies every reader of that context.
-- **Do not send per-token data through a provider.** Every reader would render on each token. Use [a live value in metadata](../metadata-context.md#values-that-change-often).
+- **Do not send per-token data through a provider.** Every reader would render on each token. Use [a live value in metadata](../metadata-context.md#frequently-changing-values).
 - **Apply defaults in one place.** Read a group through one hook of your own that also fills in the defaults, as `useMantineCodeBlockOptions()` does. See [typing a behavior group](../typescript-generics.md#behavior-groups).
 
-### Group-key registry
+<span id="group-key-registry"></span>
+
+### Group key registration
 
 All wrappers and the application share one namespace per context, and a duplicate key is overridden **silently**. Wrapper packages register their key here with a pull request before release. Applications should use a name of their own, such as `chatPanel` instead of `panel`.
 

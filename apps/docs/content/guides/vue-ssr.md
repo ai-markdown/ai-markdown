@@ -2,15 +2,18 @@
 
 The Vue adapter supports server rendering and hydration with Vue `^3.5.13`. Use the same initial content and application structure on the server and first client render. Vue's `useId()` supplies application-local IDs that can match across that boundary.
 
-## What the server renders
+<span id="what-the-server-renders"></span>
+
+## Server output
 
 The server uses a full parse and renders actual Vue VNodes. It does not insert the Markdown result through `v-html` or `innerHTML`. Smooth components show their initial content completely; they begin animating future appends after mounting.
 
 The server renders the selected typography shell and its theme attributes. Use the same `fontSize`, `variant` and `colorScheme` for hydration. Descendants can read the theme during setup on both server and client.
 
 <span id="first-two-frames"></span>
+<span id="compare-the-first-two-frames"></span>
 
-## Compare the first two frames
+## Hydration
 
 References between sections are the one visible difference between the server HTML and the mounted page. Render this component on the server, then hydrate it:
 
@@ -37,7 +40,9 @@ The first client render deliberately repeats the server result, so Vue reports n
 
 If search engines or readers without JavaScript need the resolved references, pass the complete text to a single `AIMarkdown`.
 
-## Own state at the right lifetime
+<span id="own-state-at-the-right-lifetime"></span>
+
+## State and lifecycle
 
 | Work                                                 | Where it belongs                                                                                        |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -54,9 +59,9 @@ Use stable component keys for the same section and new identities for new coordi
 
 If building a low-level wrapper around core, keep trees, registries and coordinators in shallow Vue references. Deep reactive proxies change identity assumptions used by the shared layer. See [core and engine contracts](api/core-engine-contracts.md).
 
-<span id="keepalive"></span>
+<span id="hide-and-restore-a-section-with-keepalive"></span>
 
-## Hide and restore a section with KeepAlive
+## KeepAlive
 
 This page caches its middle section:
 
@@ -97,9 +102,9 @@ With `AIMarkdownSmoothStream`, hiding also affects the reveal:
 
 The transport is yours: an answer can keep arriving in your state while its section is hidden. Use `onDeactivated` if it should stop.
 
-<span id="suspense"></span>
+<span id="load-a-section-behind-suspense"></span>
 
-## Load a section behind Suspense
+## Suspense
 
 An async section joins when its branch resolves. If the middle section of the example above is still loading, the page shows Alpha¹ and Gamma². Once it resolves, the numbers become 1, 2 and 3. Server HTML for the resolved branch is reused during hydration.
 

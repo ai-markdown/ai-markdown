@@ -11,7 +11,7 @@ export const onRequest = defineRouteMiddleware(async (context, next) => {
   const chinese = route.locale === 'zh-cn';
   const [label, href] = maintenance
     ? [chinese ? '← 返回使用文档' : '← Back to the guides', 'docs/']
-    : [chinese ? '集成与维护 →' : 'Integrations & maintenance →', 'docs/core/'];
+    : [chinese ? '集成与维护 →' : 'Integrations & maintenance →', 'docs/guides/api/core-engine-contracts/'];
   const link = {
     type: 'link' as const,
     label,

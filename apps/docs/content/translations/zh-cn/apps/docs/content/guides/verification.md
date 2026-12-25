@@ -4,8 +4,10 @@
 
 <span id="choose-evidence"></span>
 <span id="find-the-evidence-for-your-situation"></span>
+<span id="overview"></span>
+<span id="先按应用场景找证据"></span>
 
-## 先按应用场景找证据
+## 概览
 
 | 你在做什么                       | 先读哪一节                                          | 在自己的页面上再看什么                               |
 | -------------------------------- | --------------------------------------------------- | ---------------------------------------------------- |
@@ -24,14 +26,18 @@
 
 <span id="update-correctness"></span>
 <span id="does-the-text-stay-correct-after-many-updates"></span>
+<span id="output-consistency"></span>
+<span id="反复更新后正文还正确吗"></span>
 
-## 反复更新后正文还正确吗
+## 输出一致性
 
 **检查方法** · Engine、Core、React 和 Vue · 当前仓库源码 · 此处不引用运行结果
 
 <span id="try-it-with-one-rewritten-answer"></span>
+<span id="example-rewritten-content"></span>
+<span id="用一条被改写的回答试一试"></span>
 
-### 用一条被改写的回答试一试
+### 示例：内容改写
 
 你可以在应用里重放下面的例子。它只用于演示，与仓库的自动化测试无关。回答 A 是一份文档，分成两段显示，回答 B 是另一份文档。单元格里是该帧的 Markdown。
 
@@ -53,8 +59,10 @@
 完整写法见[多段回答与共享引用](documents-and-references.md)。普通聊天消息只需要一个渲染器。
 
 <span id="why-compare-with-a-fresh-render"></span>
+<span id="comparison-method"></span>
+<span id="为什么要与重新渲染的结果对照"></span>
 
-### 为什么要与重新渲染的结果对照
+### 对照方法
 
 适配器会保留已完成的块，只重新解析可能变化的部分。这里一旦出错，页面上就可能留下旧文字或旧链接。仓库用两种方式渲染相同的输入来检查：
 
@@ -71,20 +79,26 @@
 
 <span id="version-comparison"></span>
 <span id="does-an-upgrade-slow-the-same-adapter-down"></span>
+<span id="performance-between-versions"></span>
+<span id="同一适配器升级后会变慢吗"></span>
 
-## 同一适配器升级后会变慢吗
+## 版本性能对比
 
 **检查方法** · React 对 React，Vue 对 Vue · 任意两个已构建的版本 · 此处不引用运行结果
 
 <span id="run-both-versions-under-the-same-conditions"></span>
+<span id="test-conditions"></span>
+<span id="让两个版本在相同条件下运行"></span>
 
-### 让两个版本在相同条件下运行
+### 测试条件
 
 仓库的有界性能检查会分别构建新旧两个版本，在同一台机器、同一个 Chromium 实例里运行。每组对照收到相同的字节，同样更新 64 次，最终文本也必须一致。检查覆盖四种内容：中篇正文、长篇正文、代码围栏，以及定义在另一段里的引用。
 
 <span id="what-the-result-can-tell-you"></span>
+<span id="interpretation"></span>
+<span id="结果能说明什么"></span>
 
-### 结果能说明什么
+### 结果说明
 
 | 结果     | 含义                                                            | 接下来做什么                 |
 | -------- | --------------------------------------------------------------- | ---------------------------- |
@@ -98,14 +112,18 @@ React 用 `flushSync` 提交每次更新，Vue 则等待 `nextTick`。这样能�
 
 <span id="math-preview"></span>
 <span id="what-formula-previews-gain-and-cost"></span>
+<span id="formula-preview"></span>
+<span id="公式预览的收益和代价"></span>
 
-## 公式预览的收益和代价
+## 公式预览
 
 **有实测结果** · React、Vue 和 React + Mantine · 3.13.0 候选构建对照提交 `1c0b7e10` · 2026-12-20
 
 <span id="what-the-reader-sees"></span>
+<span id="display"></span>
+<span id="读者会看到什么"></span>
 
-### 读者会看到什么
+### 显示效果
 
 开启预览后，公式还没写完就会开始排版。没有预览时，读者要等到公式闭合。
 
@@ -119,8 +137,10 @@ React 用 `flushSync` 提交每次更新，Vue 则等待 `nextTick`。这样能�
 有些输入要等后面的字符，例如可能表示价格的美元符号，或只写了一半的命令名。详见[数学公式与未完成输入](markdown-features.md#math-and-incomplete-input)。
 
 <span id="the-gain-and-the-size-increase"></span>
+<span id="speed-and-size"></span>
+<span id="收益与增加的体积"></span>
 
-### 收益与增加的体积
+### 速度与体积
 
 下面的数字都来自同一份候选构建。
 
@@ -155,14 +175,18 @@ P95 表示约 95% 的更新没有超过这个耗时。计时和反复流式输�
 
 <span id="language-detection"></span>
 <span id="how-far-does-code-language-detection-go"></span>
+<span id="code-language-detection"></span>
+<span id="代码语言能自动识别到什么程度"></span>
 
-## 代码语言能自动识别到什么程度
+## 代码语言识别
 
 **有实测结果** · `@ai-markdown/code-language-detector` · 留出集数据发布于 2026-09-18，来源未注明对应的包构建
 
 <span id="which-snippets-get-an-answer"></span>
+<span id="detection-scope"></span>
+<span id="哪些片段会得到判断"></span>
 
-### 哪些片段会得到判断
+### 识别范围
 
 只有代码围栏没有标明语言时，才会使用检测器。证据不足时它返回 `null`，代码块按纯文本显示。
 
@@ -188,8 +212,10 @@ detectLanguage('npm install foo').language; // null
 探测结果不会覆盖围栏里写明的语言。另外，没有判断和判断错误是两回事，请分开统计。
 
 <span id="coverage-and-precision-use-different-totals"></span>
+<span id="coverage-and-precision"></span>
+<span id="覆盖率和精确率的分母不同"></span>
 
-### 覆盖率和精确率的分母不同
+### 覆盖率与精确率
 
 留出集由真实项目文件组成，从未用于设计规则。504 个文件中有 502 个长度足够，计入统计。每个片段取文件开头的 8 到 35 行，一次性交给检测器。
 
@@ -204,17 +230,21 @@ detectLanguage('npm install foo').language; // null
 逐行输入的实验使用了不同的样本，判断时点也不同，数字不能与上表混用。结果见[检测器的准确率说明](../../../../packages/code-language-detector/README.md#accuracy-and-performance)。
 
 <span id="decide-whether-to-use-it"></span>
+<span id="recommendations"></span>
+<span id="决定是否使用"></span>
 
-### 决定是否使用
+### 适用建议
 
 尽量让模型在围栏里写明语言，有标记时优先采用。其余情况，请从自己的产品里收集短命令、混合语言和尚未写完的代码，分别记录判断错误、没有判断和输出途中语言变化的次数。
 
-[React 和 Vue 的可选代码块](optional-components.md)以及 [Mantine 代码块](code-blocks.md?framework=mantine#while-code-is-still-arriving)默认开启探测。如果纯文本更适合你的内容，在 `codeBlock` 选项中设置 `autoDetectUnknownLanguage: false`。
+[React 和 Vue 的可选代码块](optional-components.md)以及 [Mantine 代码块](code-blocks.md?framework=mantine#behavior-while-streaming)默认开启探测。如果纯文本更适合你的内容，在 `codeBlock` 选项中设置 `autoDetectUnknownLanguage: false`。
 
 <span id="verify-your-app"></span>
 <span id="check-it-with-your-own-answers"></span>
+<span id="verify-with-your-own-content"></span>
+<span id="带着自己的回答再验证一次"></span>
 
-## 带着自己的回答再验证一次
+## 自行验证
 
 选一条你最担心的真实回答，按相同的增量重放，并填写下面的记录。评估升级时，每个版本各填一份。
 

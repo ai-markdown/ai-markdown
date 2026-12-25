@@ -1,10 +1,10 @@
-# Interface text
+# Localization and accessibility
 
 Translate the buttons, messages and screen reader names that the components add. The defaults are in English, and no translations are included.
 
 <span id="text-and-translation"></span>
 
-## Buttons and messages
+## Button and message text
 
 Each component has its own text option. Pass only the entries you want to change.
 
@@ -76,7 +76,7 @@ Two kinds of text are not options. An error in a diagram is Mermaid's own messag
 
 In Mantine, tooltips are separate entries, such as `copyTooltip`. The copy button inside the source view of a diagram takes its text from the `CodeHighlight` default props of your Mantine theme.
 
-## Change the language while the page is open
+## Switch languages at runtime
 
 Pass a function. It runs on every render, so the text follows your translation library:
 

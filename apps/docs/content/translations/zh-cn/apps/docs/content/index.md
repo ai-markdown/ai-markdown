@@ -1,12 +1,14 @@
-# 从一条 Markdown 回答开始
+# 介绍
 
 AI Markdown 能在 React 和 Vue 中边接收边显示回答。应用每收到一段新文本，就把**目前为止的完整回答**交给同一个组件，由它渲染正文、代码、表格和公式。
 
 <span id="choose-your-framework"></span>
 <span id="选择你的框架"></span>
 <span id="show-one-answer"></span>
+<span id="choose-a-framework"></span>
+<span id="先显示一条回答"></span>
 
-## 先显示一条回答
+## 选择框架
 
 <nav class="framework-paths not-content" aria-label="快速开始">
   <a href="guides/quick-start.md?framework=react"><strong>React 19</strong><span>用 JSX 显示一条回答</span></a>
@@ -16,20 +18,22 @@ AI Markdown 能在 React 和 Vue 中边接收边显示回答。应用每收到�
 
 每个入口都从安装开始，带你显示并更新一条回答。Mantine 集成用于 React 应用。
 
-**也可以直接查看**：[按包查找](guides/index.md#find-a-package) · [交互示例](examples:) · [验证与实测](guides/verification.md) · [按症状查找](guides/index.md#find-a-symptom)
+**也可以直接查看**：[按包查找](guides/getting-started.md) · [交互示例](examples:) · [验证与实测](guides/verification.md) · [按症状查找](guides/troubleshooting.md)
 
 <span id="build-a-streaming-experience"></span>
 <span id="构建流式体验"></span>
 <span id="keep-it-updated-while-the-answer-arrives"></span>
+<span id="streaming-updates"></span>
+<span id="回答还在生成时持续更新"></span>
 
-## 回答还在生成时持续更新
+## 流式更新
 
 | 新收到的文本 | 传给 `content` 的内容 | 读者看到的效果 |
 | ------------ | --------------------- | -------------- |
 | `**今天`     | `**今天`              | \*\*今天       |
 | `下雨**`     | `**今天下雨**`        | **今天下雨**   |
 
-一个网络包可能停在半个词、半段粗体或半条公式中间。把它接到同一个字符串后面，更新同一个组件即可。这时读者会看到什么，见[还没写完的内容](guides/unfinished-content.md)。历史消息、报告这类已经完整的文本，传入一次就够了。
+一个网络包可能停在半个词、半段粗体或半条公式中间。把它接到同一个字符串后面，更新同一个组件即可。这时读者会看到什么，见[还没写完的内容](guides/incomplete-markdown.md)。历史消息、报告这类已经完整的文本，传入一次就够了。
 
 接入真实的响应：
 
@@ -46,8 +50,10 @@ AI Markdown 能在 React 和 Vue 中边接收边显示回答。应用每收到�
 <span id="make-it-fit-your-application"></span>
 <span id="接入应用的样式与交互"></span>
 <span id="add-one-thing-to-an-existing-page"></span>
+<span id="common-features"></span>
+<span id="给已有页面添加一项功能"></span>
 
-## 给已有页面添加一项功能
+## 常用功能
 
 | 你想做什么                 | 查看                                                             |
 | -------------------------- | ---------------------------------------------------------------- |
@@ -67,17 +73,21 @@ React 和 Vue 默认把代码、表格和图片显示为普通元素，表中前
 <span id="find-the-right-level-of-detail"></span>
 <span id="找到需要的说明"></span>
 <span id="find-a-specific-answer"></span>
+<span id="find-documentation"></span>
+<span id="直接查找答案"></span>
 
-## 直接查找答案
+## 查找文档
 
-- **知道要做什么**：[按任务查找](guides/index.md)。
-- **显示不对**：[按症状查找](guides/index.md#find-a-symptom)。
-- **知道包名**：[按包查找](guides/index.md#find-a-package)。
+- **知道要做什么**：[按任务查找](guides/getting-started.md)。
+- **显示不对**：[按症状查找](guides/troubleshooting.md)。
+- **知道包名**：[按包查找](guides/getting-started.md)。
 - **要查某个属性或导出**：打开 [React](reference/react.md)、[Vue](reference/vue.md) 或 [Mantine](reference/react-mantine.md) 参考。
 
 <span id="decide-whether-it-fits"></span>
+<span id="evaluate-the-library"></span>
+<span id="判断是否适合你的项目"></span>
 
-## 判断是否适合你的项目
+## 选型参考
 
 - [打开交互示例](examples:)，换成自己的 Markdown 看看效果。
 - 安装前先[比较各个包和版本要求](guides/getting-started.md)。

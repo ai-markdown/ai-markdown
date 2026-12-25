@@ -19,8 +19,10 @@
 | 升级后导入报错                    | 在迁移表中查找旧导入               | [导入报错](framework-transition.md#find-a-failed-import-or-prop)       |
 
 <span id="start-with-a-fixed-message"></span>
+<span id="basic-check"></span>
+<span id="先用一条固定消息试试"></span>
 
-## 先用一条固定消息试试
+## 基本检查
 
 列出已安装的版本：
 
@@ -37,8 +39,9 @@ It is **raining**. See the [forecast](https://example.com/forecast).
 如果这条消息显示正常，说明安装没有问题，请检查应用怎样拼出 `content`。如果它也不正常，先检查样式表、自定义组件和安装。
 
 <span id="repeated-or-mixed-text"></span>
+<span id="文字重复或串到别的回答"></span>
 
-## 文字重复或串到别的回答
+## 文字重复或混入其他消息
 
 **先查**　保存之前，打印每次收到的更新。假设页面显示「今天今天下雨」，日志是：
 
@@ -60,22 +63,25 @@ content = update;
 
 如果日志正确，页面仍然重复，请在 Network 面板中查看是否有两个聊天请求。React 严格模式会在开发环境中把 effect 执行两次，因此清理函数要取消第一个请求，并忽略它迟到的更新。
 
-**旧回答混进新回答**　第一个问题还在回答时，发送第二个问题。此时应该只有第二条回答继续变长。如果两边都在写入，请让每条回答使用自己的请求，中止上一个请求，并在每次更新前检查它的 signal。[聊天示例](chat.md#build-the-chat-message)就是这样处理的。
+**旧回答混进新回答**　第一个问题还在回答时，发送第二个问题。此时应该只有第二条回答继续变长。如果两边都在写入，请让每条回答使用自己的请求，中止上一个请求，并在每次更新前检查它的 signal。[聊天示例](chat.md#chat-message-component)就是这样处理的。
 
 <span id="the-answer-ends-early"></span>
+<span id="output-ends-early"></span>
+<span id="回答提前结束"></span>
 
-## 回答提前结束
+## 输出提前结束
 
 **先查**　响应结束时打印已保存的原文，将最后几个字与页面对比。
 
 - **原文也停在这里**　问题出在传输层。连接可能在完成事件之前就断开了，客户端也可能把一次网络读取的结束当成了整条回答的结束。请运行 [SSE 检查](reading-sse.md#client-checks)。
-- **原文是完整的**　在截断处附近查找未闭合的代码围栏、公式或 HTML 标签。`streaming` 变为 `false` 后，未闭合的独立公式可能会消失。见[还没写完的公式](unfinished-content.md#formulas)。
+- **原文是完整的**　在截断处附近查找未闭合的代码围栏、公式或 HTML 标签。`streaming` 变为 `false` 后，未闭合的独立公式可能会消失。见[还没写完的公式](incomplete-markdown.md#formulas)。
 
 **预期**　完成后，保存的原文与服务端的完整回答一致，`streaming` 只变为 `false` 一次。
 
 <span id="text-is-still-appearing-after-the-response-finished"></span>
+<span id="响应结束后文字还在出现"></span>
 
-## 响应结束后文字还在出现
+## 响应结束后仍有文字出现
 
 **先查**　在完成或停止之后，打印已保存原文的长度。
 
@@ -85,8 +91,9 @@ content = update;
 见[停止、立即显示与替换](smooth-streaming.md#stop-show-now-or-replace)和[流式输入](streaming-input.md)。
 
 <span id="the-streaming-cursor-is-hidden"></span>
+<span id="流式光标被隐藏"></span>
 
-## 流式光标被隐藏
+## 流式光标未显示
 
 **先查**　将 `streaming` 设为 `true`，把 `AIMarkdownStreamingCursor` 传给 `streamingCursor` prop，再让内容以一个普通段落结尾。React 和 Vue 都需要传入这个组件。
 
@@ -96,8 +103,10 @@ content = update;
 
 <span id="markdown-or-math-has-no-styling"></span>
 <span id="markdown-或数学没有样式"></span>
+<span id="missing-styles"></span>
+<span id="markdown-或公式没有样式"></span>
 
-## Markdown 或公式没有样式
+## 样式缺失
 
 **先查**　查看 Markdown 最外层元素。使用默认排版时，它带有 `aimd-typography-root` 类，样式规则应来自 `markdown.css`。
 
@@ -108,8 +117,10 @@ content = update;
 **预期**　标题、列表和表格有正常的间距与边框，`$x^2$` 只显示一个上标 2。样式覆盖、字体和部署问题见 [Styles 包](../../../../packages/styles/README.md#missing-styles)。完整的导入语句见[快速开始](quick-start.md)。
 
 <span id="a-table-or-code-block-has-no-buttons"></span>
+<span id="missing-table-or-code-buttons"></span>
+<span id="表格或代码块没有按钮"></span>
 
-## 表格或代码块没有按钮
+## 表格或代码块缺少按钮
 
 默认表格，以及 React 和 Vue 的默认代码块都没有按钮。复制和下载由可选组件提供。
 
@@ -120,8 +131,10 @@ content = update;
 Mantine 的代码块自带控件，自定义 `pre` 会将其替换。Mantine 的表格仍需注册 `MarkdownTable`。完整示例见[表格](tables.md)、[代码块](code-blocks.md)和[图片](images.md)。
 
 <span id="a-reference-stays-literal-or-a-footnote-is-missing"></span>
+<span id="missing-references-or-footnotes"></span>
+<span id="引用仍是字面文本或脚注缺失"></span>
 
-## 引用仍是字面文本或脚注缺失
+## 引用或脚注缺失
 
 **先查**　用一个组件渲染完整的回答。
 
@@ -133,8 +146,10 @@ Mantine 的代码块自带控件，自定义 `pre` 会将其替换。Mantine 的
 文档容器无法拼接拆在不同组件里的代码围栏或其他语法。未被引用的定义还受所配置的孤立定义策略影响。见[多段回答与共享引用](documents-and-references.md)。
 
 <span id="a-link-or-image-url-disappears"></span>
+<span id="missing-link-or-image-urls"></span>
+<span id="链接或图片-url-消失"></span>
 
-## 链接或图片 URL 消失
+## 链接或图片地址丢失
 
 **先查**　查看元素。链接被拦截后，通常还会保留文字：
 
@@ -154,14 +169,16 @@ Mantine 的代码块自带控件，自定义 `pre` 会将其替换。Mantine 的
 如果两端不同，请查找渲染时从浏览器读取的值，例如本地保存的文字、窗口尺寸或系统主题，并改为挂载后再读取。如果链接的定义在另一段，挂载后链接也会变化，这种变化不会产生警告。请按 [React SSR](react-ssr.md#check-the-first-frames-before-release) 或 [Vue SSR](vue-ssr.md) 检查。具体的宿主框架可能还需要额外的集成工作。
 
 <span id="long-streamed-documents-slow-down"></span>
+<span id="slow-long-content"></span>
+<span id="长的流式文档变慢"></span>
 
-## 长的流式文档变慢
+## 长内容性能下降
 
 **先查**　在浏览器的 Performance 面板中录制一次较慢的更新。React 开发构建还会列出 [Markdown 各阶段的耗时](incremental-rendering.md#built-in-stage-timing-dev-builds-only)。
 
 **预期**　已完成的段落会被复用，大部分工作来自仍在变长的部分。请找出随消息变长的阶段，例如全文预处理、未完成的块、框架转换、代码高亮、图表或布局。增量解析并不会让每次更新都只与新增字符成正比。
 
-请对照[找出慢在哪里](rendering-and-performance.md#find-what-is-slow)查找原因。代码高亮的开销见[代码还在到达时](code-blocks.md#while-code-is-still-arriving)。
+请对照[找出慢在哪里](rendering-and-performance.md#diagnose-performance-problems)查找原因。代码高亮的开销见[代码还在到达时](code-blocks.md#behavior-while-streaming)。
 
 <span id="deep-html-appears-as-plain-text"></span>
 
@@ -174,8 +191,10 @@ engine 抛出 `EngineRawHtmlDepthError` 时，这一帧会改为显示纯文本�
 **预期**　减少嵌套后恢复正常渲染。插件和处理器抛出的错误不使用这个回退，仍可能向外传播。见 [core 错误契约](api/core-engine-contracts.md#core-factories-and-lifecycles)。
 
 <span id="a-vue-smooth-wrapper-stops-reacting"></span>
+<span id="vue-smooth-output-does-not-update"></span>
+<span id="vue-平滑封装层不再响应"></span>
 
-## Vue 平滑封装层不再响应
+## Vue 平滑输出不更新
 
 **先查**　查看 `useSmoothStream` 的参数。它应该是一个 getter，每次都读取当前的 `.value`：
 
@@ -191,8 +210,10 @@ const { content, streaming } = useSmoothStream(() => ({
 **预期**　修改 `source.value` 后，返回的 `content` 随之更新。返回的字段是 computed ref，请在渲染函数中读取 `.value`，或把它们暴露为模板的顶层变量。完整组件见 [Vue 示例](smooth-streaming.md?framework=vue#stop-show-now-or-replace)。
 
 <span id="prepare-a-reproduction"></span>
+<span id="report-a-problem"></span>
+<span id="准备复现材料"></span>
 
-## 准备复现材料
+## 提交问题
 
 如果问题仍然存在，请缩减到一个组件和一条消息。版本或更新顺序不同，问题就可能不再出现，因此要把下面的信息一起保留。
 

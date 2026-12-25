@@ -8,7 +8,9 @@ function AIMarkdown<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata>(
 ): ReactElement;
 ```
 
-## Derive metadata from a message type
+<span id="derive-metadata-from-a-message-type"></span>
+
+## Metadata types
 
 <span id="extending-metadata"></span>
 
@@ -55,7 +57,9 @@ Write `<AIMarkdown<AnswerMeta>` with the type argument. Without it, TypeScript i
 
 Use a plain `type` or `interface` for your metadata. Do not extend `AIMarkdownMetadata`: it is a `Record<string, any>`, so a misspelled field would then compile as `any`.
 
-## Read it through one hook
+<span id="read-it-through-one-hook"></span>
+
+## Typed hook
 
 <span id="the-assertion-problem-and-where-it-lives-now"></span>
 <span id="asserting-a-wider-tmetadata-than-the-provider-supplies"></span>
@@ -72,7 +76,9 @@ The type argument of `useAIMarkdownMetadata` is an assertion. TypeScript cannot 
 
 Handle `undefined` even so: the renderer may have received no metadata. See [Message data](metadata-context.md) for scope and updates.
 
-## Preserve inference in wrappers
+<span id="preserve-inference-in-wrappers"></span>
+
+## Generic wrapper components
 
 Pass the type parameter on. `memo` drops it, so restore the signature when you export the component:
 
@@ -211,8 +217,9 @@ export const pipeline = definePipeline({ customComponents: components, urlTransf
 
 <span id="footguns"></span>
 <span id="passing-v1x-style-generic-arguments"></span>
+<span id="upgrade-from-two-type-arguments"></span>
 
-## Upgrade from two type arguments
+## Migrate from two type arguments
 
 Version 1.x had a configuration type as the first argument. Remove it:
 

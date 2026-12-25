@@ -66,21 +66,21 @@ Install `@ai-markdown/styles` at the same version as your framework package, and
 
 The preview takes over the page until the reader closes it with Escape or the Close button. The toolbar zooms, rotates and flips. The wheel, a pinch and a double click also zoom, and dragging moves the image. The arrow keys change the image.
 
-## While images are arriving
+## Loading and error states
 
-| State                                       | What the reader sees                                                            |
-| ------------------------------------------- | ------------------------------------------------------------------------------- |
-| The address is still being generated        | A "Generating…" indicator, if [tail repair](unfinished-content.md#images) is on |
-| The answer ended without a complete address | The source text, or an error message if tail repair stays on                    |
-| The image is loading                        | A placeholder                                                                   |
-| The image failed to load                    | An error message with the `alt` text                                            |
-| The image is ready                          | The image, which opens the preview                                              |
+| State                                       | What the reader sees                                                             |
+| ------------------------------------------- | -------------------------------------------------------------------------------- |
+| The address is still being generated        | A "Generating…" indicator, if [tail repair](incomplete-markdown.md#images) is on |
+| The answer ended without a complete address | The source text, or an error message if tail repair stays on                     |
+| The image is loading                        | A placeholder                                                                    |
+| The image failed to load                    | An error message with the `alt` text                                             |
+| The image is ready                          | The image, which opens the preview                                               |
 
 Images rendered on the server are visible before JavaScript loads. The preview becomes available after hydration.
 
 <span id="image-icons-and-galleries"></span>
 
-## Group images into a gallery
+## Image groups
 
 All loaded images of one answer form a gallery, in page order. So do the images of [several sections](documents-and-references.md) that share a `documentId`. Different answers stay separate. An image inside a link or a button keeps that behavior and does not open the preview.
 
@@ -162,7 +162,9 @@ To change the text, pass [`labels`](interface-text.md).
 
 The preview animates for 0.3 seconds, and not at all for readers who prefer reduced motion. It shows the address that the browser selected, so responsive images keep working. It has no separate high-resolution address.
 
-## Fix common problems
+<span id="fix-common-problems"></span>
+
+## Common problems
 
 | What you see                          | What to check                                                                      |
 | ------------------------------------- | ---------------------------------------------------------------------------------- |

@@ -3,8 +3,9 @@
 写给渲染器、组件库和框架适配器的作者。现成的[代码块](code-blocks.md)、[图表](diagrams.md)、[图片](images.md)和[表格](tables.md)都由这些部分组成。如果只是使用那些组件，不需要看本页。
 
 <span id="build-a-renderer-or-an-adapter"></span>
+<span id="自己写渲染器或适配器"></span>
 
-## 自己写渲染器或适配器
+## 构建渲染器或适配器
 
 `@ai-markdown/core/components` 包含 React、Vue 和 Mantine 组件共用的逻辑，不含任何框架或 DOM 类型。编写自定义语言渲染器、替换某个自带组件，或者为其他框架编写组件时，都可以使用它。`@ai-markdown/core` 因语言检测函数而依赖 `@ai-markdown/code-language-detector`。
 
@@ -28,8 +29,10 @@
 图片适配器在渲染缩略图前调用 `isGeneratingImage(attrs)`。返回 true 时，读取消息的 `streaming` 状态。流式期间渲染生成中的胶囊，消息结束后渲染适配器用于加载失败的图片状态。两种情况都加上 `data-aimd-cursor="deny"`（`CURSOR_ENTRY_ATTRIBUTE`），让[流式光标](streaming-cursor.md#cursor-entry-for-your-own-elements-370)不会停在其文案之后。地址到达后开始加载图片。给胶囊加上 `aimd-image-generating` 类，并在适配器的样式表中引入 `@ai-markdown/styles/image-generating.css`，即可得到自带的外观。`@ai-markdown/styles/markdown.css`、`@ai-markdown/styles/components/image.css`（因而也包括 `components.css`） 和 Mantine 的 `styles.css` 已经包含它。
 
 <span id="append-or-rewrite"></span>
+<span id="append-and-replace"></span>
+<span id="追加还是替换"></span>
 
-### 追加还是替换
+### 追加与替换
 
 渲染器收到的 `code` 是代码块的 hast 文本，它的末尾总有一个 Markdown 源码里没有的换行。因此落在一行中间的 chunk 会把 `ab\n` 变成 `abc\n`，直接做前缀判断时，几乎每个 chunk 都会被当成替换。`extendsCode` 比较时不计这个换行：
 
@@ -44,8 +47,10 @@ extendsCode('ax\n', 'ab\n'); // false：替换
 渲染器在两次更新之间保留了工作成果（例如增量解析器或定时器）时，都应该用它来判断。自带的代码块已经用它决定 `resetKey`，只需要知道何时重新开始的渲染器观察 `resetKey` 即可。
 
 <span id="a-code-block-of-your-own"></span>
+<span id="code-block-renderer"></span>
+<span id="自己写代码块"></span>
 
-### 自己写代码块
+### 代码块渲染器
 
 自带的代码块都建立在 `createCodeBlockSession` 之上。每个代码块一个会话，它把代码块的源码变成要显示的内容：交给高亮器的文本、语言，以及代码块被替换时会变化的代次。
 
@@ -84,10 +89,11 @@ React 应用从 `@ai-markdown/react/components/code/plain` 引入 `useCodeBlock(
 Vue 的 `KeepAlive` 停用视图或 React 的 `Activity` 隐藏视图时，代码块会停止计时、释放增量高亮会话，并忽略旧的异步准备结果。恢复后按原有节流设置处理当前输入。Vue 缓存期间还会跳过同步高亮。React 仍可能在后台渲染时调用同步高亮函数，请保持函数纯净，把资源加载放进 `prepare`。
 
 <span id="a-diagram-renderer"></span>
+<span id="diagram-renderer"></span>
 
 ### 图表渲染器
 
-`createDiagramController` 实现了[图表如何更新](diagrams.md#while-a-diagram-is-arriving)一节描述的渲染策略：流式期间不报错，结束后做一次纠正渲染，下载重试次数有上限，输入不变时不重复渲染。宿主把输入的每次变化传给 `update`，并按收到的状态绘制。
+`createDiagramController` 实现了[图表如何更新](diagrams.md#behavior-while-streaming)一节描述的渲染策略：流式期间不报错，结束后做一次纠正渲染，下载重试次数有上限，输入不变时不重复渲染。宿主把输入的每次变化传给 `update`，并按收到的状态绘制。
 
 ```ts
 import { createDiagramController, defaultDiagramLabels, diagramErrorText } from '@ai-markdown/core/components';
@@ -126,6 +132,7 @@ release();
 `anchor` 返回显示图表的元素，这个元素在图表隐藏或失败时也保持布局（这里是包住 `host` 的 `wrapper`）；每次渲染尝试时 Mermaid 在其中量算尺寸，不传时则在页面 body 顶部量算，甘特图的宽度和标签字体可能对不上。`theme` 和 `look` 的取值与 `mermaidTheme`、`mermaidLook` 相同。
 
 <span id="an-image-preview"></span>
+<span id="image-preview"></span>
 
 ### 图片预览
 
@@ -186,8 +193,10 @@ img.addEventListener('pointerup', (event) => controller.pointerUp(event.pointerI
 自带的 React 和 Vue 预览就是把这个控制器放在原生模态 `<dialog>` 里。`zoomImage`、`reboundImage`、`imagePinchCenter` 和 `imageWheelRatio` 是它使用的计算函数，单独导出，供只需要其中一项的宿主使用。
 
 <span id="calling-mermaid-yourself"></span>
+<span id="call-mermaid-directly"></span>
+<span id="自己调用-mermaid"></span>
 
-### 自己调用 Mermaid
+### 直接调用 Mermaid
 
 Mermaid 只有一份全局配置和一个全局渲染器。如果页面在这些组件之外也渲染 Mermaid，请把那部分工作放进同一个队列，否则它的 `initialize` 可能在我们的初始化和渲染之间改掉主题：
 
@@ -235,7 +244,7 @@ mermaidRenderQueue.cancel(owner);
 
 ## 自定义 UI 与生命周期
 
-`components/diagram` 导出 `useDiagram` 和 `DiagramViewport`，不导入任何引擎。用它们可以自己设计图表的控件，再把结果注册为[语言渲染器](code-blocks.md#show-a-language-with-your-own-component)。
+`components/diagram` 导出 `useDiagram` 和 `DiagramViewport`，不导入任何引擎。用它们可以自己设计图表的控件，再把结果注册为[语言渲染器](code-blocks.md#custom-rendering-for-a-language)。
 
 React：
 
@@ -358,9 +367,9 @@ Vue 可解构 `const { language, status, result, error, retry } = useCodeHighlig
 
 SSR 不运行准备过程，也不启动定时器：同步的或已预加载的适配器可以在服务端高亮；仍需准备的适配器先输出源码，挂载后再加载。框架提交的是完整的显示帧，增量后端从这些帧推导出编辑。后端只在提交时创建和修改（包括 React 的 layout effect），所以被丢弃的渲染不会分配 WASM 实例。SSR 期间，带可变后端的适配器输出纯源码。
 
-<span id="pierre-adapter-in-detail"></span>
+<span id="pierre-adapter"></span>
 
-### Pierre 适配器的细节
+### Pierre 适配器
 
 适配器会让多个代码块共用一次初始化，导入失败后可以重试，按明暗配色选用所提供的主题，并检查运行时是否支持该语言。不支持的语言显示纯源码。token 使用 UTF-16 偏移量，以保留原有的换行和 Unicode 文本，并渲染成转义后的文本节点。初始化在挂载后开始，所以 SSR 显示源码，不会初始化 WASM。`streaming` 为 true 时，适配器使用 Pierre 原生的 `LiveTokenizer`：它只更新追加的后缀，保留词法分析器状态，并缓存未变化行的带主题 token。Markdown 合成的末尾换行会作为这次后缀编辑的一部分被替换，所以 `ab\n → abc\n` 这样落在行中间的帧仍使用同一个原生实例。最后一行即使不完整也会立即高亮。源码替换、语言或主题变化以及文档代次变化都会重置实例。流式完成、从源码切换到自定义预览以及卸载会释放它的 WASM 状态。静态代码块使用整帧分词，不分配实时实例。`streaming` 是文档级的流式标志：即使围栏已经闭合，代码块也可能一直保留它的实时实例，直到文档结束，或者该代码块被挂起/卸载。生成结束时请把这个标志设为 false。共享的显示节流仍然生效。
 

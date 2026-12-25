@@ -1,4 +1,4 @@
-# 多段回答与共享引用
+# 分段渲染与共享引用
 
 无论一条回答分多少个网络包到达，通常只用一个 Markdown 组件。只有正文中间需要插入别的内容时才拆开，例如工具卡片。拆开后的分段仍可以共享链接、图片和脚注。
 
@@ -16,8 +16,10 @@
 <span id="选择一个还是多个渲染器"></span>
 <span id="方案-a在同一个-aimarkdown-上更新累积内容累积模式"></span>
 <span id="方案-b每个逻辑-chunk-对应一个-aimarkdown多-chunk-模式"></span>
+<span id="when-to-split"></span>
+<span id="先决定要不要拆分"></span>
 
-## 先决定要不要拆分
+## 何时拆分
 
 | 你的内容                                       | 怎样渲染                                                              |
 | ---------------------------------------------- | --------------------------------------------------------------------- |
@@ -26,11 +28,13 @@
 | 一条回答，完整的分段之间夹着工具卡片或折叠面板 | 每个分段一个组件，放进 `AIMarkdownDocuments`，使用相同的 `documentId` |
 | 服务端 HTML 必须包含全部解析好的引用           | 一个组件，传入全文                                                    |
 
-共享引用会增加每次更新的工作量。全文都在一个组件里时，用它没有好处。分段回答的服务端事件见[聊天指南](chat.md?framework=react#show-an-answer-in-several-sections)。
+共享引用会增加每次更新的工作量。全文都在一个组件里时，用它没有好处。分段回答的服务端事件见[聊天指南](chat.md?framework=react#split-rendering)。
 
 <span id="check-that-each-section-can-stand-alone"></span>
+<span id="requirements"></span>
+<span id="确认每一段都能单独解析"></span>
 
-### 确认每一段都能单独解析
+### 拆分要求
 
 每个组件只解析自己的文字。代码围栏、表格、列表、公式或强调在一个组件里开始，就不能在另一个组件里结束。下面这样拆，两段都会出错：
 
@@ -62,8 +66,9 @@ Then deploy.
 <span id="在你的框架中实现"></span>
 <span id="在章节间共享定义"></span>
 <span id="添加和撤销后到的来源"></span>
+<span id="insert-a-tool-card"></span>
 
-## 用工具卡片隔开正文
+## 在正文中插入工具卡片
 
 下面的回答中途调用工具查询日志，来源最后才到。把各分段放进同一个 `AIMarkdownDocuments`，都传入这条回答的 ID。点击按钮可以加入或移除来源所在的分段。
 
@@ -175,8 +180,10 @@ const parts = computed(() => (hasSources.value ? [...body, sources] : body));
 <span id="共享了-documentid-却省略了-aimarkdowndocuments-容器"></span>
 <span id="传入不稳定的-documentid"></span>
 <span id="为章节使用稳定的标识"></span>
+<span id="keys-and-documentid"></span>
+<span id="使用稳定的-key-和同一个-documentid"></span>
 
-## 使用稳定的 key 和同一个 `documentId`
+## key 与 `documentId`
 
 key 标识分段，`documentId` 标识分段所属的回答。两者都应取自你的数据，例如数据库 ID。模型常重复使用 `[^1]` 这样的标签，所以每条回答都要有自己的 `documentId`。
 
@@ -191,18 +198,17 @@ key 标识分段，`documentId` 标识分段所属的回答。两者都应取自
 
 `blockMemo` 保持开启（默认值）。关闭后，组件会独立渲染。
 
-<span id="long-ids-are-shortened-in-html"></span>
 <span id="long-ids-are-auto-hashed"></span>
 <span id="auto-generated-ids"></span>
 <span id="自动生成的-id"></span>
 <span id="超长-id-自动哈希缩写"></span>
 <span id="较长的-id-会自动缩短"></span>
+<span id="long-ids"></span>
 
-### 较长的 ID 在 HTML 中会缩短
+### 长 ID 的缩短规则
 
 超过 16 个字符的 ID 在写入 HTML 的 `id` 和 `href` 时会缩短。`useAIMarkdownDocument()` 返回的 `documentId` 是你传入的原值，`clobberPrefix` 是属性中实际使用的前缀。没有传 ID 的组件由框架自动生成，不同消息的脚注因此不会冲突，在服务端渲染时也保持稳定。
 
-<span id="what-the-sections-share"></span>
 <span id="what-gets-coordinated"></span>
 <span id="let-earlier-sections-read-later-sources"></span>
 <span id="late-definitions-and-footnotes"></span>
@@ -210,8 +216,9 @@ key 标识分段，`documentId` 标识分段所属的回答。两者都应取自
 <span id="后到的定义与脚注"></span>
 <span id="哪些内容会被跨-chunk-协调"></span>
 <span id="让前面的分段读取后到的来源"></span>
+<span id="what-is-shared"></span>
 
-## 分段之间共享什么
+## 共享范围
 
 | Markdown                                  | 共享的内容                   |
 | ----------------------------------------- | ---------------------------- |
@@ -295,7 +302,7 @@ First[^a] and second[^b].
 <span id="加入平滑输出与轮流显示"></span>
 <span id="让章节依次显示"></span>
 
-## 让分段依次显示
+## 依次显示分段
 
 分段改用 `AIMarkdownSmoothStream`。前面的分段都已结束并显示完，后一段才开始：
 
@@ -387,14 +394,14 @@ defineProps<{ id: string; parts: LivePart[] }>();
 | `preserveOrphanReferences` | `boolean` | `true` | 保留尚未被引用的脚注定义，会覆盖每个分段的同名 prop       |
 | `smoothTurnTaking`         | `boolean` | `true` | 让同一文档的平滑分段轮流显示，设为 `false` 则各自独立显示 |
 
-<span id="do-not-nest-wrappers"></span>
 <span id="nesting-aimarkdowndocuments"></span>
 <span id="nested-wrappers-throw-dev--degrade-prod"></span>
 <span id="嵌套-aimarkdowndocuments-容器"></span>
 <span id="嵌套容器开发环境抛错--生产环境降级"></span>
 <span id="不要嵌套开发时抛错生产环境降级"></span>
+<span id="nesting"></span>
 
-### 不要嵌套
+### 嵌套限制
 
 `AIMarkdownDocuments` 内不能再放一个 `AIMarkdownDocuments`。开发版本会抛出错误，生产版本会在控制台报错，并使用外层的包装组件。一个包装组件可以容纳任意数量的文档，所以可以在所有消息外面放一个，也可以每条消息放一个。
 
@@ -428,8 +435,10 @@ defineProps<{ id: string; parts: LivePart[] }>();
 <span id="checking-a-coordinated-integration"></span>
 <span id="避坑指南"></span>
 <span id="协调集成的验证清单"></span>
+<span id="verification"></span>
+<span id="检查你的接入"></span>
 
-## 检查你的接入
+## 验证
 
 1. 先显示引用，再加入定义。引用应当得到解析，所在分段无需重新挂载。
 2. 修改定义的 URL 和标题，再移除定义。链接应当先随之更新，然后变回原文。

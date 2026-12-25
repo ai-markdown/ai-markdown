@@ -50,7 +50,9 @@ export function PacedMessage({ markdown, producing }: { markdown: string; produc
 
 Pass the full text received so far as `content`, and keep `streaming` true until the source finishes, fails or is stopped. The component accepts every `<AIMarkdown>` prop. Plugins, custom components, sanitization and shared references work the same way.
 
-## Decide whether to smooth
+<span id="decide-whether-to-smooth"></span>
+
+## When to use it
 
 | Input                                                                 | Use                                                       |
 | --------------------------------------------------------------------- | --------------------------------------------------------- |
@@ -62,8 +64,9 @@ Pass the full text received so far as `content`, and keep `streaming` true until
 Use one pacing layer. If a transport helper already types the text out, a second layer chases the first and the speed becomes uneven.
 
 <span id="choose-the-lifecycle-deliberately"></span>
+<span id="what-animates-and-what-appears-at-once"></span>
 
-## What animates and what appears at once
+## Reveal rules
 
 The text present at the first render is shown in full. Only text appended after that animates. Compare two ways to show the same sentence:
 
@@ -88,8 +91,9 @@ A replacement reaches the screen one commit after the new prop, because the hook
 To animate a regenerated answer, set `content` to an empty string and `streaming` to true before the first new text. If the new text replaces the old text directly, its first part appears at once.
 
 <span id="how-pacing-works"></span>
+<span id="set-the-pace"></span>
 
-## Set the pace
+## Pacing presets
 
 `smoothPacing` selects one of three presets. You can change it during a stream without restarting the reveal.
 
@@ -108,8 +112,9 @@ These are scheduling targets. A background tab or a busy main thread can delay a
 Text advances by grapheme cluster, so an emoji or a combined character appears whole. Without `Intl.Segmenter` the fallback advances by code point, and a joined emoji may appear in steps.
 
 <span id="the-streaming-prop-shifts-one-step"></span>
+<span id="when-the-source-has-finished-but-text-is-still-appearing"></span>
 
-## When the source has finished but text is still appearing
+## Completion state
 
 There are two states to track. Your `streaming` prop says whether the source is still producing. The renderer inside keeps `streaming === true` until the visible text has also caught up, so the cursor stays with the text. `useAIMarkdownState().streaming` reports this second state to custom components.
 
@@ -122,14 +127,16 @@ Suppose the server sends its last event at 10.0 s with two sentences still hidde
 | 10.0 s         | Finished | `false`          | `true`               | Save the full text and allow a new request      |
 | A moment later | Finished | `false`          | `false`              | Show the answer's actions, move focus or scroll |
 
-### Know when all text is visible
+<span id="know-when-all-text-is-visible"></span>
 
-| Where you are                                                | Name to use                                                                         |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| React component, `<AIMarkdownSmoothStream>`                  | `onSmoothDrained` prop                                                              |
-| React hooks, `useSmoothStream` and `useDocumentSmoothStream` | `onDrained` option                                                                  |
-| Vue template, `<AIMarkdownSmoothStream>`                     | `@smooth-drained` event                                                             |
-| Vue composables of the same names                            | `onDrained` in the input, which should be a [live getter](#pace-your-own-component) |
+### Completion callback
+
+| Where you are                                                | Name to use                                                                   |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| React component, `<AIMarkdownSmoothStream>`                  | `onSmoothDrained` prop                                                        |
+| React hooks, `useSmoothStream` and `useDocumentSmoothStream` | `onDrained` option                                                            |
+| Vue template, `<AIMarkdownSmoothStream>`                     | `@smooth-drained` event                                                       |
+| Vue composables of the same names                            | `onDrained` in the input, which should be a [live getter](#custom-components) |
 
 The callback reports that hidden text finished appearing. It does not report that the request succeeded. It stays silent when there was nothing to reveal: an empty answer, text present at mount, or a direct replacement. It does fire after Stop or a failed request if received text was still hidden.
 
@@ -219,13 +226,15 @@ Stopping belongs to your application. Abort the request and set `producing` to f
 <span id="build-a-custom-wrapper-with-a-live-getter"></span>
 <span id="finish-replace-and-unmount"></span>
 
-## Pace your own component
+## Custom components
 
 Use `useSmoothStream` for a [Show now button](#stop-show-now-or-replace), a wrapper of your own or Mantine. It returns the visible `content`, a `streaming` value that stays true while text is still appearing, and `flush`. Keep your own complete text for copying and saving.
 
 In Vue, call it in setup and pass a getter as in the example above, so that it follows your props. A plain object suits fixed input only. The returned `content` and `streaming` are read-only computed refs, so use `.value` in script.
 
-## Multi-chunk documents: turn-taking
+<span id="multi-chunk-documents-turn-taking"></span>
+
+## Reveal sections in order
 
 Use this only when one answer is already [split into independent sections](documents-and-references.md), for example around a tool card. Inside `<AIMarkdownDocuments>`, smooth sections with the same `documentId` reveal one after another. A section starts when every earlier section has finished producing and all its text is visible.
 
@@ -382,8 +391,9 @@ socket.on('done', () => controller.finish());
 Besides `pacing`, `now` and `schedule`, the controller accepts each `SmoothStreamPacingParams` field as an override: `bufferFactor`, `correctionTauMs`, `minCharsPerSecond`, `drainMs` and `maxLagMs`. `SMOOTH_STREAM_PACING_PRESETS` exports the preset values. `NaN` and `Infinity` fall back to the preset. A new `drainMs` applies the next time a stream finishes. `emaTauMs` is deprecated and has no effect.
 
 <span id="why-this-composes-well-here"></span>
+<span id="rendering-cost"></span>
 
-## Rendering cost
+## Performance
 
 A reveal can update the text on every animation frame, more often than the network does. Each visible prefix extends the previous one, so the renderer can reuse finished blocks and parse mainly the unfinished end. Keep `blockMemo` and `incrementalParse` on (both are defaults).
 
@@ -391,8 +401,9 @@ A frame can still be expensive. A very long unfinished block, a `contentPreproce
 
 <span id="behavior-details"></span>
 <span id="footguns"></span>
+<span id="fix-common-problems"></span>
 
-## Fix common problems
+## Common problems
 
 <span id="forgetting-to-flip-streaming-to-false"></span>
 
@@ -452,11 +463,15 @@ While a definition or footnote body is being revealed, each step updates the sha
 
 `blockMemo={false}` also turns off incremental parsing. Every frame then parses the whole message again.
 
-### Stacking a second pacing layer
+<span id="stacking-a-second-pacing-layer"></span>
+
+### Uneven pace
 
 Uneven, elastic motion usually means the input is already paced. Feed the component the text as your transport received it.
 
-### Reduced-motion users
+<span id="reduced-motion-users"></span>
+
+### Reduced motion
 
 The library does not turn pacing off for `prefers-reduced-motion`, because the changing text is ordinary content. Choose the plain component when the reader prefers less motion:
 
@@ -515,7 +530,9 @@ onBeforeUnmount(() => media?.removeEventListener('change', update));
 
 The text still updates as it arrives. The [built-in cursor](streaming-cursor.md#check-reduced-motion) handles this preference in its own CSS.
 
-### Asserting on wall-clock timing in tests
+<span id="asserting-on-wall-clock-timing-in-tests"></span>
+
+### Control time in tests
 
 Pass `now` and `schedule` to the hook or controller and advance time yourself. Waiting on real timers makes the test depend on the machine's speed.
 
