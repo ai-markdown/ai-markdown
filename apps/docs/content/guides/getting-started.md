@@ -1,6 +1,6 @@
-# Installation
+# Choose packages and check compatibility
 
-Choose the adapter for your application, then follow its quick start. Each quick start includes the install command, required CSS and a complete first render.
+Most applications install one framework package and its peers. If you have not rendered anything yet, start with a quick start below. Use the rest of this page to add an optional part, check a version or plan an upgrade.
 
 ## Start with your framework
 
@@ -10,86 +10,162 @@ Choose the adapter for your application, then follow its quick start. Each quick
 | Vue 3.5 with your own UI  | [Vue quick start](vue-quick-start.md)               |
 | React 19 with Mantine 9   | [Mantine quick start](react-mantine-quick-start.md) |
 
-You normally install one framework adapter and its peer dependencies. Core and engine are installed automatically. Choose Mantine when your React application needs that integration's typography, code highlighting and diagrams.
+Choose Mantine when your React application already uses it, or when you want its typography, highlighted code and diagrams.
 
-Once the first render works, continue to [React streaming chat](streaming-chat-example.md) or [Vue streaming](vue-streaming.md). The rest of this page is a reference for package selection, compatibility and existing installations.
+## Choose a package
+
+Each name links to a reference that lists the import paths of that package.
+
+| Package                                                                                        | Install it yourself to                                                                                 | Version          |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------- |
+| [`@ai-markdown/react`](../reference/react.md)                                                  | Render Markdown in React                                                                               | Release train    |
+| [`@ai-markdown/vue`](../reference/vue.md)                                                      | Render Markdown in Vue                                                                                 | Release train    |
+| [`@ai-markdown/react-mantine`](../reference/react-mantine.md)                                  | Use Mantine typography, code blocks and diagrams, together with the React package                      | Release train    |
+| [`@ai-markdown/styles`](../../../../packages/styles/README.md)                                 | Import the default typography or the stylesheets of the optional components                            | Release train    |
+| [`@ai-markdown/core`](../../../../packages/core/README.md)                                     | Build an adapter for another framework, or reuse the logic behind the code, table and image components | Release train    |
+| [`@ai-markdown/engine`](../../../../packages/engine/README.md)                                 | Process Markdown strings and syntax trees without a framework                                          | Release train    |
+| [`@ai-markdown/rehype-katex`](../../../../packages/rehype-katex/README.md)                     | Render math in your own unified pipeline                                                               | Its own versions |
+| [`@ai-markdown/remark-mark-highlight`](../../../../packages/remark-mark-highlight/README.md)   | Add the `==mark==` syntax to your own unified pipeline                                                 | Its own versions |
+| [`@ai-markdown/code-language-detector`](../../../../packages/code-language-detector/README.md) | Detect the language of unlabelled code, or translate fence names for a highlighter, in your own code   | Its own versions |
+
+The React and Vue packages bring core and engine with them at the same version. Engine brings the KaTeX and highlight plugins. Core brings the language detector. Add one of these to your own dependencies only when your code imports it.
+
+The legacy `@ai-react-markdown/core` was a React renderer, and `@ai-markdown/react` replaces it. The new `@ai-markdown/core` has no React or Vue components. Read the [migration guide](framework-transition.md) before renaming imports.
+
+## Install only what you use
+
+`katex` is a required peer of every package here that renders or parses math, even when your content has none. Import its stylesheet only when you display formulas.
+
+### React 19
+
+```bash
+pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
+```
+
+Leave out `@ai-markdown/styles` when you supply all the CSS yourself. The [React quick start](react-quick-start.md) has the first render.
+
+### Vue 3.5
+
+```bash
+pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
+```
+
+`@ai-markdown/styles` is optional here too. See [Published release and main](#published-release-and-main) for the Vue patch version, and the [Vue quick start](vue-quick-start.md) for the first render.
+
+### React with Mantine 9
+
+For a project that already has React 19 and `@mantine/core` 9:
+
+```bash
+pnpm add @ai-markdown/react-mantine @ai-markdown/react @mantine/code-highlight@^9 \
+  highlight.js@^11.11.2 mermaid@^12.4.1 katex
+```
+
+Keep the `@mantine/*` packages on one version. You can leave out `highlight.js` if you give Mantine another highlighter, and `mermaid` if you use the [independent entry](#default-and-independent-entries). This integration has its own stylesheet and does not need `@ai-markdown/styles` for typography. The [Mantine quick start](react-mantine-quick-start.md) shows the providers and CSS.
+
+### A unified pipeline
+
+The three tools below work without a framework package, core or engine. Run only the lines you need.
+
+```bash
+# Math, after remark-math and remark-rehype
+pnpm add @ai-markdown/rehype-katex katex@^0.19
+
+# ==mark== syntax
+pnpm add @ai-markdown/remark-mark-highlight
+
+# Language detection
+pnpm add @ai-markdown/code-language-detector
+```
+
+Their references give complete pipelines: [math](../../../../packages/rehype-katex/README.md#render-markdown), [highlighted text](../../../../packages/remark-mark-highlight/README.md#use) and [language detection](../../../../packages/code-language-detector/README.md#use).
+
+### Peer dependencies
+
+| Peer                                       | Declared by                                     | Range                                                 | Needed                                      |
+| ------------------------------------------ | ----------------------------------------------- | ----------------------------------------------------- | ------------------------------------------- |
+| `react`, `react-dom`                       | React, Mantine                                  | `^19.0.0`                                             | Always                                      |
+| `vue`                                      | Vue                                             | [Depends on the release](#published-release-and-main) | Always                                      |
+| `katex`                                    | React, Vue, Mantine, core, engine, rehype-katex | `^0.16.0 \|\| ^0.17.0 \|\| ^0.18.2 \|\| ^0.19.0`      | Always                                      |
+| `@ai-markdown/react`                       | Mantine                                         | The same version                                      | Always                                      |
+| `@mantine/core`, `@mantine/code-highlight` | Mantine                                         | `^9.0.0`                                              | Always                                      |
+| `@ai-markdown/styles`                      | React, Vue                                      | The same version                                      | When you import its CSS                     |
+| `mermaid`                                  | React, Vue, Mantine                             | `^12.4.1`                                             | When you import an entry that loads Mermaid |
+| `highlight.js`                             | Mantine                                         | `^11.11.2`                                            | When you use Mantine's highlight.js adapter |
+
+## Default and independent entries
+
+The root entry of the React and Vue packages renders tables, images and code fences as plain elements. Import a component and [register it](rich-components.md) to add copy buttons, downloads, previews or diagrams. The paths below use React. Vue has the same paths under `@ai-markdown/vue`.
+
+| What you want                                      | Import from                                              | Mermaid needed         |
+| -------------------------------------------------- | -------------------------------------------------------- | ---------------------- |
+| Copy and download a table                          | `@ai-markdown/react/components/table`                    | No                     |
+| Preview an image                                   | `@ai-markdown/react/components/image`                    | No                     |
+| A code block without a built-in diagram engine     | `@ai-markdown/react/components/code/plain`               | No                     |
+| A code block with the diagram engine you pass in   | `@ai-markdown/react/components/code/independent`         | Only if you pass it in |
+| A diagram outside a code block                     | `@ai-markdown/react/components/diagram`                  | Only if you pass it in |
+| A code block with Mermaid diagrams                 | `@ai-markdown/react/components/code`                     | Yes                    |
+| All of these components                            | `@ai-markdown/react/components`                          | Yes                    |
+| The Mantine renderer                               | `@ai-markdown/react-mantine`                             | Yes                    |
+| The Mantine renderer with the engine you pass in   | `@ai-markdown/react-mantine/independent`                 | Only if you pass it in |
+| The Mantine code block with the engine you pass in | `@ai-markdown/react-mantine/components/code/independent` | Only if you pass it in |
+| Every Mantine component                            | `@ai-markdown/react-mantine/components`                  | Yes                    |
+
+"Yes" refers to the build. Those entries contain a dynamic import of Mermaid, so a bundler has to find the package even if no diagram is ever shown. The component entries do not import CSS. Add the matching file from [`@ai-markdown/styles`](../../../../packages/styles/README.md#css-entries).
 
 <span id="current-release"></span>
 
 ## Check your version
 
-This guide targets the `3.13.2` package train. An unversioned install follows npm’s `latest` tag, which can lag behind the documentation. Check the published version with `pnpm view @ai-markdown/vue dist-tags.latest` and the installed version with `pnpm list @ai-markdown/vue`. Pin exact versions and keep your lockfile for reproducible builds.
+This guide targets the `3.13.2` package train. List what your project has installed, then compare it with npm:
 
-**Vue users upgrading from `3.10.0`** should read the [Vue migration guide](framework-transition.md#vue-adapter-migration) before updating. That version imports plugins from `@ai-markdown/vue` and uses `typography` and `extraStyles`. The examples below use the `3.11.0` API.
+```bash
+pnpm list "@ai-markdown/*"
+pnpm view @ai-markdown/vue dist-tags.latest peerDependencies
+```
 
-## Choose a package
+An install without a version follows npm’s `latest` tag. Pin exact versions and keep your lockfile for reproducible builds.
 
-| Package                               | Install directly when…                                                                                                 | Public entries                                                                                                                                                                                                    |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ai-markdown/react`                  | Building a React application                                                                                           | Root, `/plugins`, `/components` and its subpaths                                                                                                                                                                  |
-| `@ai-markdown/vue`                    | Building a Vue 3.5 application                                                                                         | Root, `/plugins`, `/components` and its subpaths                                                                                                                                                                  |
-| `@ai-markdown/react-mantine`          | Adding Mantine 9 typography, code highlighting and Mermaid to React                                                    | Root, `/styles.css`, `/components`, `/components/code/independent`, `/independent`                                                                                                                                |
-| `@ai-markdown/core`                   | Building a framework adapter that needs sessions, plans and document coordination                                      | Root, `/components`                                                                                                                                                                                               |
-| `@ai-markdown/engine`                 | Building an adapter or a string/AST pipeline                                                                           | Root                                                                                                                                                                                                              |
-| `@ai-markdown/styles`                 | Importing the default typography or the rich-component stylesheets, with any framework package, or building an adapter | `/markdown.css`, `/tokens.css`, `/typography.css`, `/cursor.css`, `/image-generating.css`, `/components.css`, `/components/code.css`, `/components/table.css`, `/components/image.css`, `/components/diagram.css` |
-| `@ai-markdown/rehype-katex`           | Rendering math in an independent unified pipeline with the KaTeX installed by your application                         | Root                                                                                                                                                                                                              |
-| `@ai-markdown/remark-mark-highlight`  | Adding `==mark==` to an independent unified pipeline                                                                   | Root                                                                                                                                                                                                              |
-| `@ai-markdown/code-language-detector` | Detecting unlabelled code, or mapping fence language names to highlighter names, outside the built-in code blocks      | Root                                                                                                                                                                                                              |
+### Published release and main
 
-Each package exposes `/package.json`. Use the documented public entries and avoid internal `src/` and `dist/` paths. Both `@ai-markdown/react/plugins` and `@ai-markdown/vue/plugins` come with their respective adapter.
+These pages describe the `main` branch, which can be ahead of npm. Anything listed under [Unreleased](release-highlights.md#unreleased) is not in a published package yet.
 
-React and Vue install matching versions of core and engine automatically. The Mantine integration requires the same version of the React adapter. See its [peer requirements](../reference/react-mantine.md#peer-dependencies) and upgrade both together. If you use the stylesheets, install `@ai-markdown/styles` at the same version as your adapter. Both adapters declare it as an optional peer.
+**Vue.** Releases through `3.13.2` accept Vue `^3.5.0`. Newer versions, including the `main` branch, require `^3.5.13`. Use Vue 3.5.13 or later in both cases. On earlier 3.5 patches, unmounting `AIMarkdownSmoothStream` could throw.
 
-Engine installs `@ai-markdown/remark-mark-highlight` and `@ai-markdown/rehype-katex`. Core, React, Vue and Mantine depend on `@ai-markdown/code-language-detector`. These three utilities have their own version numbers.
+**Vue projects still on `3.10.0`** import plugins from `@ai-markdown/vue` and use `typography` and `extraStyles`. Versions from `3.11.0` use the names in these guides. Read the [Vue migration guide](framework-transition.md#vue-adapter-migration) before you upgrade.
 
-The legacy `@ai-react-markdown/core` was a React renderer; its replacement is `@ai-markdown/react`. The new `@ai-markdown/core` has no React components or Vue components. See the [migration guide](framework-transition.md) before renaming existing imports.
+## Upgrade packages together
+
+| Versioning       | Packages                                                    | When you upgrade                                                            |
+| ---------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Release train    | styles, engine, core, react, vue, react-mantine             | Move every one that you installed yourself to the same version              |
+| Its own versions | rehype-katex, remark-mark-highlight, code-language-detector | Core and engine accept a compatible range. Upgrade your own copy separately |
+
+The release train tells you which versions belong together. It is not an install list. React with the default CSS, for example, has two train packages to upgrade: the adapter and `@ai-markdown/styles`. With Mantine, upgrade `@ai-markdown/react` in the same step.
+
+```bash
+pnpm update --latest "@ai-markdown/*"
+```
+
+Read the [release history](release-highlights.md) between your two versions first, including for minor releases. Some of them need changes in your code or your peers.
 
 ## Runtime requirements
 
-Server/build consumers require Node `>=22.12.0`. The CJS output loads ESM dependencies through Node's `require(ESM)` support; earlier Node 22 releases can fail with `ERR_REQUIRE_ESM`. Repository contributors use the versions in [`.nvmrc`](../../../../.nvmrc) and [`package.json`](../../../../package.json).
+Servers and builds need Node `>=22.12.0`. The CommonJS output loads ESM dependencies through `require(ESM)`, and earlier Node 22 releases can fail with `ERR_REQUIRE_ESM`. To work on this repository, use the versions in [`.nvmrc`](../../../../.nvmrc) and [`package.json`](../../../../package.json).
 
-React requires React and React DOM 19. Vue requires `^3.5.13`; Mantine is a React integration using Mantine 9. The framework quick starts below include their required peers and stylesheet imports. KaTeX is a required peer. Install `katex` in your application and import its stylesheet only when displaying math.
+Browser requirements and hydration limits are in the [React](../reference/react.md#compatibility) and [Vue](../reference/vue.md#requirements-and-dependencies) references.
 
-Browser API requirements and hydration boundaries are documented in the [React](../reference/react.md#compatibility) and [Vue](../reference/vue.md#requirements-and-dependencies) references. Shared parsing does not imply identical framework or browser behavior.
+## Choose your next task
 
-## React 19
+<span id="react-and-vue-api-differences"></span>
 
-Follow the [React quick start](react-quick-start.md) for installation, required stylesheets and a complete minimal example.
+**Moving between React and Vue?** See [how the two APIs differ](api-conventions.md#react-and-vue-differences).
 
-## Vue 3.5
+<span id="streaming-input-and-document-boundaries"></span>
 
-Follow the [Vue quick start](vue-quick-start.md) for installation, required stylesheets and a complete minimal example.
+**Receiving a streamed answer?** Pass the complete text so far on every update. Your application owns decoding, cancellation and retries. Start with [reading SSE events](reading-sse.md), then [React streaming chat](streaming-chat-example.md) or [Vue streaming](vue-streaming.md). [Streaming input](streaming-input.md) explains completion, and [Documents and references](documents-and-references.md) covers one answer split across several renderers.
 
-## React with Mantine 9
-
-Follow the [Mantine quick start](react-mantine-quick-start.md) for installation, required stylesheets and a complete minimal example.
-
-## React and Vue API differences
-
-| Task                                          | React / React Mantine                                                  | Vue                                                                              |
-| --------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Render current source                         | `content={content}`                                                    | `:content="content"`                                                             |
-| Set producer state                            | `streaming={streaming}`                                                | `:streaming="streaming"`                                                         |
-| Select engine features                        | Catalog from `@ai-markdown/react/plugins`                              | Catalog from `@ai-markdown/vue/plugins`                                          |
-| Replace HTML element rendering                | `customComponents` map of React components                             | `customComponents` map or named element slots; slot wins                         |
-| Read metadata and stream state                | `useAIMarkdownMetadata`, `useAIMarkdownState`                          | Same composable names, plus element props and slot context                       |
-| Style the wrapper                             | `Typography`, `ExtraStyles`, `fontSize`, `variant`, `colorScheme`      | `Typography`, `ExtraStyles`, `fontSize`, `variant`, `colorScheme`                |
-| Show streaming cursor                         | Opt in with `streamingCursor={AIMarkdownStreamingCursor}`              | Opt in with `:streaming-cursor="AIMarkdownStreamingCursor"`                      |
-| Smooth a source                               | `AIMarkdownSmoothStream`, hooks accepting current option objects       | `AIMarkdownSmoothStream`, setup composables accepting live getters               |
-| Show UI while a smooth message waits its turn | Application-rendered; `smoothWaiting` only reserves the queue position | Empty renderer holds its place. Render any waiting UI in the application.        |
-| Share references                              | React `AIMarkdownDocuments` with explicit `documentId`                 | Vue `AIMarkdownDocuments` with explicit `document-id`                            |
-| Retain orphan references                      | Renderer prop and document-provider policy                             | Renderer prop (default `true`) and `AIMarkdownDocuments` policy (default `true`) |
-| Toggle rendered block cache                   | `blockMemo` prop                                                       | `blockMemo` prop                                                                 |
-
-The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation.
-
-Both adapters enable incremental parsing by default on the client. They share the same configuration for `enginePlugins`, `contentPreprocessors`, `sanitizeSchema` and `urlTransform`. Keep arrays and policy objects stable until configuration changes. Providing `enginePlugins` replaces the entire enabled set. Choose entries from the catalog.
-
-## Streaming input and document boundaries
-
-Pass one complete accumulated string per message. Your application owns transport decoding, framing, cancellation and retries; `streaming` reports producer state rather than enabling incremental parsing.
-
-Read [Streaming input](streaming-input.md) for completion and smooth reveal, and [Documents and references](documents-and-references.md) when one logical document intentionally spans multiple renderers. Then follow the [React chat recipe](streaming-chat-example.md) or [Vue streaming guide](vue-streaming.md).
+**Still comparing libraries?** See [what has been verified and measured](verification.md).
 
 ## Run the examples in this repository
 
@@ -98,6 +174,4 @@ pnpm install --frozen-lockfile
 pnpm storybook
 ```
 
-The hub runs on port 6006, React on 6007 and Vue on 6008. Development resolves workspace source and styles directly; no preliminary package build is required. `pnpm storybook:react` and `pnpm storybook:vue` start one catalog. Static builds use public package exports and build dependencies first.
-
-Public packages live under `packages/*`. The `apps/storybook-*` apps, `tooling/storybook-kit`, corpus, benchmarks and archived prototypes are private workspaces. See [Interactive examples](storybook.md) and [Development commands](development-commands.md) for build and validation commands.
+The hub runs on port 6006, React on 6007 and Vue on 6008. `pnpm storybook:react` and `pnpm storybook:vue` start one catalog. You do not need to build the packages first. See [Interactive examples](storybook.md) and [Development commands](development-commands.md) for builds and checks.

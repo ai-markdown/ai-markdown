@@ -1,10 +1,23 @@
 # 自定义排版
 
-React 和 Vue 都使用 `Typography` 和 `ExtraStyles`。两个适配器都会传入解析后的字号、排版变体和配色，Vue 外壳接收其中自己声明的 prop。
+每个 Markdown 实例都渲染在一个外壳里。外壳就是根元素，带有字号、类名和主题属性。需要换元素、加类名或在外围包一层 Provider 时，通过 `Typography` prop 替换它。许多外观调整并不需要新的外壳。
 
-`Typography` 插槽负责一个 Markdown 实例的外层呈现：根元素、字号、类名，以及外围的设计系统 Provider。当内置包装器无法表达你需要的结构时，可以替换它；如果只调整颜色、间距或标题字号，请先使用[设计 Token](design-tokens.md)，这样可以保留现有包装器和样式表。
+<span id="choose-where-to-make-the-change"></span>
 
-包装器是渲染器布局契约的一部分。它接收解析后的主题值和注入的 CSS 变量，并且必须原样渲染其子节点。子节点中可能包含 Markdown 块、隐藏的尾部信号和可选的流式光标。丢弃样式或假定只有一个子节点的包装器，即使在短段落上看起来正常，也可能破坏公式字号或光标定位。
+## 先确定在哪里修改
+
+| 要改什么                                    | 使用                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------- |
+| 加载默认样式，或排查样式缺失                | [`@ai-markdown/styles`](../../../../packages/styles/README.md) 的样式导入 |
+| 颜色、间距、字体或标题字号                  | [CSS 设计变量](design-tokens.md)，保留默认外壳                            |
+| 聊天消息和报告使用不同的数值                | `variant` prop，保留默认外壳，见[下文](#multiple-variants-via-attributes) |
+| 某种元素的渲染方式，如链接或表格            | 在 `customComponents` 中注册组件，见[自定义组件](custom-components.md)    |
+| 根元素、根元素的属性，或正文外围的 Provider | `Typography`                                                              |
+| 外壳内部的额外 CSS 作用域                   | [`ExtraStyles`](#the-extrastyles-slot)                                    |
+
+React 和 Vue 都支持 `Typography` 和 `ExtraStyles`。React 把解析后的字号、排版变体和配色作为 prop 传给外壳，Vue 外壳只接收自己声明的那几项。
+
+外壳（下文也称排版包装器）是渲染器布局契约的一部分。它接收解析后的主题值和注入的 CSS 变量，并且必须原样渲染子节点。子节点中可能有 Markdown 块、隐藏的尾部信号和可选的流式光标。丢弃样式或假定只有一个子节点的包装器，即使短段落看起来正常，也可能破坏公式字号或光标定位。
 
 <span id="the-typography-contract"></span>
 
@@ -70,7 +83,7 @@ const MyTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, 
 <AIMarkdown content={markdown} Typography={MyTypography} />;
 ```
 
-`fontSize` 之所以还作为单独的 prop 提供（它同时也以 `--aimd-font-size-root` 的形式包含在 `style` 中），是因为大多数使用方希望直接在根元素上设置 `font-size`——而在 React 层面，平铺的 prop 比读取 CSS 自定义属性更顺手。
+`fontSize` 之所以还作为单独的 prop 提供（它同时也以 `--aimd-font-size-root` 的形式包含在 `style` 中），是因为多数外壳要直接在根元素上设置 `font-size`，在 React 中读取单独的 prop 比读取 CSS 自定义属性方便。
 
 Vue 使用组件自身的 DOM 节点定位分块；多根组件使用 fragment 的起始节点。自定义排版无需传递 ref。如果通过 `<Teleport>` 把内容显示在别处，请为每个分块设置 `documentIndex`。
 
@@ -115,9 +128,10 @@ const theme = defineTheme({ Typography: ArticleShell, ExtraStyles: QuoteScope })
 
 ## 常见用法
 
+<span id="接入设计系统的主题感知包装器"></span>
 <span id="theme-aware-wrapper-using-a-design-system"></span>
 
-### 接入设计系统的主题感知包装器
+### 接入设计系统的主题
 
 ```tsx
 import type { AIMarkdownTypographyComponent } from '@ai-markdown/react';
@@ -155,7 +169,7 @@ const ChatContextTypography: AIMarkdownTypographyComponent = ({ children, ref, f
 );
 ```
 
-在 `<AIMarkdown>` 内部渲染的任何自定义组件均可自由读取 `ChatToolbarContext`——该模式能够与 [元数据上下文](metadata-context.md) 完美配合，不过对于尚未包装为 Context 的常规业务数据，推荐直接使用 `metadata` 传递。
+`<AIMarkdown>` 内的自定义组件都可以读取 `ChatToolbarContext`，也可以同时使用[元数据上下文](metadata-context.md)。尚未放进 Context 的业务数据，优先通过 `metadata` 传递。
 
 <span id="add-aria-landmarks-for-screen-readers"></span>
 
@@ -169,11 +183,12 @@ const A11yTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize
 );
 ```
 
+<span id="用于-grid-网格布局的-display-contents-包装器"></span>
 <span id="add-a-display-contents-wrapper-for-grid-layout"></span>
 
-### 用于 Grid 网格布局的 `display: contents` 包装器
+### 在网格布局中使用 `display: contents` 包装器
 
-当 Markdown 位于父级 Grid 网格中（例如在聊天界面的单行消息布局中），默认的 `<div>` 包装器可能会打乱网格单元的排布。使用 `display: contents` 可以让包装器对网格布局完全透明：
+当 Markdown 位于父级网格中（例如聊天消息的行布局），默认的 `<div>` 包装器可能打乱网格排布。`display: contents` 可以让包装器不参与网格布局：
 
 ```tsx
 const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, ref, fontSize, style }) => (
@@ -183,7 +198,7 @@ const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, ref, 
 );
 ```
 
-> `display: contents` 会移除包装器的实际 CSS 布局盒（layout box）。请注意检查目标浏览器的可访问性支持，且当搭配依赖内容根容器物理坐标定位的内置流式光标时，请使用常规具有实体布局盒的容器。此模式专用于无需该光标几何测量的网格排版。
+> `display: contents` 会移除包装器的布局盒。请检查目标浏览器的无障碍表现。内置光标的坐标依赖内容根元素，搭配光标时请使用有布局盒的普通元素。这种写法只适合不需要光标定位的布局。
 
 ---
 
@@ -193,7 +208,7 @@ const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, ref, 
 
 ## 通过属性实现多套排版变体
 
-`@ai-markdown/react` 导出的 `DefaultTypography` 将 `variant` 和 `colorScheme` 作为数据属性直接挂载在 `<div className="aimd-typography-root">` 上：
+默认外壳会把 `variant` 和 `colorScheme` 作为数据属性写到根元素上：
 
 ```html
 <div
@@ -206,50 +221,36 @@ const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, ref, 
 </div>
 ```
 
-你可以编写一个输出主题属性的排版组件，并配合针对不同属性值的 CSS 规则，从而在应用中发布多套排版变体：
-
-```tsx
-const MultiVariantTypography: AIMarkdownTypographyComponent = ({
-  children,
-  ref,
-  fontSize,
-  variant,
-  colorScheme,
-  style,
-}) => (
-  <div
-    ref={ref}
-    className="my-typo"
-    data-aimd-variant={variant}
-    data-aimd-color-scheme={colorScheme}
-    style={{ fontSize, ...style }}
-  >
-    {children}
-  </div>
-);
-```
+要在紧凑的聊天气泡和宽屏报告中展示同一份回答，保留默认外壳，给两处各设一个变体即可。导入 `@ai-markdown/styles/markdown.css` 后，只覆盖不同的值：
 
 ```css
-.my-typo[data-aimd-variant='compact'] {
-  line-height: 1.4;
+[data-aimd-variant='compact'] {
+  --aimd-line-height: 1.4;
+  --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 0.75);
+  --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 1.5);
 }
-.my-typo[data-aimd-variant='compact'] h1 {
-  margin-block: 0.5em;
+[data-aimd-variant='report'] {
+  --aimd-line-height: 1.75;
 }
-.my-typo[data-aimd-variant='prose'] {
-  line-height: 1.7;
-}
-.my-typo[data-aimd-variant='prose'] h1 {
-  margin-block: 1.2em;
+.aimd-typography-root[data-aimd-variant='report'] {
+  max-width: 70ch;
+  margin-inline: auto;
 }
 ```
 
 ```tsx
-<AIMarkdown content={c} Typography={MultiVariantTypography} variant="compact" />
-<AIMarkdown content={c} Typography={MultiVariantTypography} variant="prose" />
+<AIMarkdown content={answer} variant="compact" fontSize="0.875rem" />
+<AIMarkdown content={answer} variant="report" fontSize="1.0625rem" colorScheme={scheme} />
 ```
 
-`variant` prop 的类型被定义为 `'default' | (string & {})`——即字面量 `'default'` 联合任意字符串。你可以传入任意自定义变体名称；这个类型让 IDE 仍能补全 `'default'`，又不会限制你使用自定义字符串。
+```vue
+<AIMarkdown :content="answer" variant="compact" font-size="0.875rem" />
+<AIMarkdown :content="answer" variant="report" font-size="1.0625rem" :color-scheme="scheme" />
+```
+
+这些变量也会作用于该实例内的富组件，因为富组件的根元素带有同样的属性。`max-width` 规则写明了外壳的类名，所以不会影响富组件的根元素。自定义外壳需要自己输出这些属性，见[复用默认样式表](#reusing-the-default-stylesheet-with-a-custom-wrapper)。
+
+`variant` prop 的类型是 `'default' | (string & {})`，即 `'default'` 加任意字符串。你可以传入自己的变体名称，IDE 仍会补全 `'default'`。
 
 ---
 
@@ -257,7 +258,7 @@ const MultiVariantTypography: AIMarkdownTypographyComponent = ({
 
 ## `ExtraStyles` 插槽
 
-`ExtraStyles` 是渲染在排版包装器内部、但在具体 Markdown 渲染内容外部的第二个可选包装插槽：
+`ExtraStyles` 是第二个可选的包装器，位于排版包装器之内、Markdown 内容之外：
 
 ```text
 <Typography>
@@ -267,7 +268,7 @@ const MultiVariantTypography: AIMarkdownTypographyComponent = ({
 </Typography>
 ```
 
-它专用于**需要与渲染后的 Markdown 紧密就近放置**、但又**独立于全局排版主题**的 CSS 作用域。Mantine 适配包正是利用该插槽来挂载 `@mantine` 专属的 CSS 变量覆盖规则，从而避免污染排版包装器。
+它适合放置**紧跟 Markdown 内容**、又**独立于排版主题**的 CSS 作用域。Mantine 集成用它限定 `@mantine` CSS 变量的覆盖范围，不影响排版包装器。
 
 ```tsx
 import type { AIMarkdownExtraStylesComponent } from '@ai-markdown/react';
@@ -289,19 +290,21 @@ const MyExtraStyles: AIMarkdownExtraStylesComponent = ({ children }) => (
 
 ---
 
+<span id="mantine扩展与完全替换"></span>
 <span id="mantine-extending-vs-replacing"></span>
 
-## Mantine：扩展与完全替换
+## Mantine：扩展与替换
 
 `@ai-markdown/react-mantine` 导出了以下两个组件：
 
 - `MantineAIMarkdownTypography`——带有 `w="100%"` 与 `fz={fontSize}` 的 Mantine `<Typography>` 容器
 - `MantineAIMDefaultExtraStyles`——渲染 `<div className="aimd-mantine-extra-styles">`，用于激活该包基于 em 的 CSS 变量覆盖
 
-两者均已公开导出。你可以直接复用它们、在其外层再次包装、或者彻底将其替换：
+两者都已导出，可以直接复用、在外面再包一层，或者替换：
 
 ```tsx
-import { MantineAIMarkdownTypography, MantineAIMDefaultExtraStyles } from '@ai-markdown/react-mantine';
+import type { AIMarkdownTypographyComponent } from '@ai-markdown/react';
+import MantineAIMarkdown, { MantineAIMarkdownTypography } from '@ai-markdown/react-mantine';
 
 // 包装 Mantine 的排版组件（例如添加一个外层容器）
 const WrappedTypography: AIMarkdownTypographyComponent = (props) => (
@@ -315,9 +318,10 @@ const WrappedTypography: AIMarkdownTypographyComponent = (props) => (
 
 ---
 
+<span id="避坑指南"></span>
 <span id="footguns"></span>
 
-## 避坑指南
+## 常见错误
 
 <span id="forgetting-to-spread-style"></span>
 
@@ -341,11 +345,12 @@ const Fixed: AIMarkdownTypographyComponent = ({ children, ref, fontSize, style }
 );
 ```
 
+<span id="在每次渲染中重新创建根组件定义"></span>
 <span id="changing-the-rendered-root-element-on-every-render"></span>
 
-### 在每次渲染中重新创建根组件定义
+### 每次渲染都重新创建排版组件
 
-库内置的排版组件已经过 `memo` 优化，但 React 适配器不会自动将调用方传入的任意插槽强制包裹进 `memo`。React 依赖函数或类的引用一致性来识别组件类型。在函数组件内部每次重新定义 Typography 会导致引用发生变更，React 会判定组件类型改变，从而彻底卸载原有子树并重新挂载新子树，导致内部状态与所有渲染缓存全部丢失。请在模块顶层作用域定义插槽组件；仅在具体的 props 使用场景确实能带来重渲染收益时，再为其添加 `memo`。
+内置的排版组件已用 `memo` 包装，但 React 适配器不会自动包装你传入的组件。React 根据函数或类的引用识别组件类型。如果每次渲染都重新创建引用，组件类型就会改变，React 可能卸载旧子树并挂载新子树，其中的状态和缓存也会丢失。请在模块顶层定义插槽组件，只有确实能减少重渲染时才加 `memo`。
 
 ```tsx
 // ⚠️ 每次渲染都产生新的 MyTypography 引用 = Markdown 树整体重新渲染。
@@ -365,11 +370,12 @@ function App() {
 }
 ```
 
+<span id="如果同时覆盖了-children不要将-props-盲目展开到根元素上"></span>
 <span id="dont-spread-props-blindly-onto-the-root-if-you-also-override-children"></span>
 
-### 如果同时覆盖了 children，不要将 `...props` 盲目展开到根元素上
+### 不要把 `...props` 整个展开到根元素上
 
-请明确仅透传你打算对外暴露的标准 HTML 属性，而不要把整个插槽 props 对象无脑展开。`fontSize`、`variant` 和 `colorScheme` 属于组件层面的配置项，并非原生 `<div>` 的合法标准属性。在 JSX 中既通过展开传递 children 又显式声明 JSX children 属于冗余操作；这并不会让包装器自行消失。
+只转发你打算暴露的 HTML 属性，不要展开整个 props 对象。`fontSize`、`variant` 和 `colorScheme` 是组件配置，并非 `<div>` 的原生属性。既通过展开传入 children，又写一次 JSX children 是多余的，但不会让包装器消失。
 
 ```tsx
 // 避免把仅供组件使用的配置作为 DOM 属性转发。
@@ -382,17 +388,17 @@ const Explicit: AIMarkdownTypographyComponent = ({ children, ref, fontSize, vari
 );
 ```
 
-如果你添加的自定义行内样式与系统注入的 `style` 存在重叠属性，请审慎决定展开的前后顺序。`style={{ ...ownStyles, ...style }}` 能够完整保留 React 适配器注入的关键系统变量。颠倒顺序会让你的自定义值完全覆盖系统变量；只有当你明确打算完全接管并对尺寸度量契约承担全部责任时，才应这么做。
+如果你的行内样式与注入的 `style` 有重叠，请留意展开顺序。`style={{ ...ownStyles, ...style }}` 保留 React 适配器注入的值。反过来写会用你的值取代它们，只有打算自己负责尺寸时才这样做。
 
 <span id="children-dom-structure-and-cursor-placement"></span>
 
 ## 子节点、DOM 结构与光标定位
 
-请原样输出渲染 `{children}`。切勿调用 `Children.only`，切勿假设子节点必须是 `<AIMarkdownContent>`，也切勿克隆它来挂载 ref。React 传入的是一个包含渲染内容与光标插槽的完整 Fragment。当提供 `ExtraStyles` 时，它接收的也是同一组子节点。
+请原样渲染 `{children}`。不要调用 `Children.only`，不要假定子节点是 `<AIMarkdownContent>`，也不要为了绑定 ref 而克隆它。React 传入的是一个 Fragment，其中包含内容和光标插槽。提供了 `ExtraStyles` 时，它收到的也是这一组子节点。
 
-内置的光标通过查找自身的 DOM 父节点来定位其内容根容器。必须保证光标与渲染出来的 Markdown 块级元素同处于一个真实的物理 DOM 元素之下。将整组节点统一包裹在单个 `<div>` 内能够正常工作；如果将选定的子节点移出到独立的容器或 React Portal 中，会导致光标定位检测进入错误的子树。`display: contents` 的根元素虽然对网格布局有帮助，但它缺乏常规的物理布局盒，无法为光标提供准确的几何坐标计算基准。当需要将自定义排版包装器与内置流式光标结合使用时，请使用常规的标准布局元素。
+内置光标通过 DOM 父节点找到内容根元素，因此光标和渲染出的块必须位于同一个真实元素之下。用一个 `<div>` 包住整组子节点没有问题，但把其中一部分移到别的容器或 portal 中，光标就可能检查错误的子树。`display: contents` 的根元素有助于网格布局，却没有可供光标计算坐标的布局盒。自定义排版搭配内置光标时，请使用普通的布局元素。
 
-实际的 DOM 结构如下：
+实际结构如下：
 
 ```text
 Typography root
@@ -402,13 +408,14 @@ Typography root
    └─ streamingCursor, while streaming is true
 ```
 
-`ExtraStyles` 仅接收 children 作为参数。如果它需要读取主题数据，可以调用窄粒度的主题 Hook；它并不会通过 prop 接收排版容器的 `style` 对象。CSS 自定义变量通过 DOM 树层级从外层的 Typography 根节点自然继承向下传递。
+`ExtraStyles` 只接收 children，不会收到排版组件的 `style` 对象。需要主题数据时，可以调用只读取主题的 Hook。CSS 变量会从排版根元素继承下来。
 
+<span id="在自定义包装器中复用官方默认样式表"></span>
 <span id="reusing-the-default-stylesheet-with-a-custom-wrapper"></span>
 
-## 在自定义包装器中复用官方默认样式表
+## 在自定义包装器中复用默认样式表
 
-保留 `aimd-typography-root` 类即可使用默认的元素规则。变体和配色属性选择共享变量，合并行内 `style` 即可传递字号。自定义排版可以使用自己的元素规则。React 和 Vue 的内置富组件始终各自从主题上下文读取这三项。
+导入 `@ai-markdown/styles/markdown.css`，再给根元素加上 `aimd-typography-root` 类，即可使用默认的元素规则。变体和配色属性选择共享变量，合并行内 `style` 即可传递字号。自定义排版可以使用自己的元素规则。React 和 Vue 的内置富组件始终各自从主题上下文读取这三项。
 
 ```tsx
 const CompatibleTypography: AIMarkdownTypographyComponent = ({
@@ -432,9 +439,11 @@ const CompatibleTypography: AIMarkdownTypographyComponent = ({
 );
 ```
 
-每个变体都使用共享的尺寸、间距和排版变量。在 `[data-aimd-variant='compact']` 或其他变体对应的选择器中，只需覆盖要调整的值。自定义配色方案字符串以浅色的颜色为底；在 `[data-aimd-color-scheme='<名称>']` 上覆盖不同的颜色即可。在验证自定义包装器时，请使用包含嵌套列表、内含代码块的引用块、标题内数学公式以及处于流式结尾阶段的综合测试用例；这些复杂场景能够精准暴露出纯文本测试中不易察觉的样式继承与子元素布局隐患。
+在 Vue 中，给[上文](#the-typography-contract) `ArticleShell.vue` 的 `<article>` 加上 `class="aimd-typography-root"` 即可。它已经输出了两个属性，行内字号基准也会透传到这个元素上。
 
-底层实现代码参考：[`defs.ts`](../../../../packages/react/src/defs.ts)、[`Default.tsx`](../../../../packages/react/src/components/typography/Default.tsx) 以及 [`index.tsx`](../../../../packages/react/src/index.tsx) 中的 `contentBody` 组合逻辑。
+每个变体都使用共享的尺寸、间距和排版变量。在 `[data-aimd-variant='compact']` 或其他变体对应的选择器中，只需覆盖要调整的值。自定义配色以浅色为底，在 `[data-aimd-color-scheme='<name>']` 上覆盖不同的颜色即可。测试包装器时，请使用嵌套列表、含代码的引用块、标题中的公式和流式输出的结尾，它们能暴露普通段落看不出的继承和子节点布局问题。
+
+实现参考：[`defs.ts`](../../../../packages/react/src/defs.ts)、[`Default.tsx`](../../../../packages/react/src/components/typography/Default.tsx) 以及 [`index.tsx`](../../../../packages/react/src/index.tsx) 中的 `contentBody`。
 
 <span id="wrapping-inside-a-chat-bubble"></span>
 

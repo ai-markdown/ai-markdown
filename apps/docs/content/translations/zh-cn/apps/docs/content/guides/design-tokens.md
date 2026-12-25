@@ -1,8 +1,8 @@
-# CSS 设计 Token
+# CSS 设计变量
 
-React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`。各富组件样式表自行导入这些变量。Mantine 提供自己的排版。
+React 和 Vue 的默认排版与富组件从同一套 CSS 变量中读取尺寸、间距、字体和颜色。覆盖变量就能调整外观，不必重写元素规则，也不必替换外壳。
 
-用共享变量调整间距、文字字号、标题层级、配色和数学公式字号。默认排版的元素规则作用于 `.aimd-typography-root` 的所有后代元素，富组件内部的元素也不例外；各富组件样式表在自己的根元素上覆盖所需的规则。
+本指南假定默认样式已经加载。应导入哪个样式表，见 [`@ai-markdown/styles`](../../../../packages/styles/README.md)。要改动外壳本身，见[自定义排版](custom-typography.md)。Mantine 有自己的排版，各项在哪里调整见 [React + Mantine 的样式](../../../../packages/styles/README.md#mantine-css)。
 
 大多数尺寸由实例的 `fontSize` 推导而来，因此紧凑的消息和字号更大的文章可以使用相同的比例，无需维护多份样式表。但这并不意味着所有 CSS 长度都会缩放：默认圆角使用 `rem`，若干边框和行内内边距使用像素。本指南列出各变量的实际默认值、使用它们的元素，以及决定覆盖是否生效的层叠规则。
 
@@ -10,7 +10,7 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 
 ## 根字号：`--aimd-font-size-root`
 
-所有间距、字号以及标题变量均严格锚定于 `--aimd-font-size-root`，该变量由渲染器根据组件的 `fontSize` prop 自动注入。共享尺寸阶梯使用 `calc(var(--aimd-font-size-root) * k)` 公式——这意味着**更改 `fontSize` 会按比例联动缩放所有基于根变量计算的尺寸**。
+间距、字号和标题变量都以 `--aimd-font-size-root` 为基准，渲染器根据 `fontSize` prop 以行内样式写入它，默认为 `0.9375rem`。共享比例使用 `calc(var(--aimd-font-size-root) * k)` 这样的公式，因此**修改 `fontSize` 会按比例缩放所有基于它的尺寸**。
 
 ```tsx
 <AIMarkdown content={c} fontSize="0.875rem" /> // 约 14px——基于根变量的尺寸随之缩小
@@ -22,18 +22,18 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 <AIMarkdown :content="c" :font-size="18" color-scheme="dark" />
 ```
 
-你仅在需要进行非等比调整时才需要显式覆盖具体单个变量（例如：希望间距更紧凑但字号保持不变、或者加大 H1 字号但正文保持原样等）。
+这个 prop 只影响当前实例，页面上其他回答的字号不变。只有需要非等比调整时，才要单独覆盖变量，例如收紧间距但保持字号，或只放大 H1。
 
 ---
 
-<span id="complete-token-reference"></span>
+<span id="match-the-element-that-owns-a-token"></span>
 
-## 变量参考
+## 找到声明变量的元素
 
-尺寸和字体使用 `:where([data-aimd-variant])`，颜色使用 `:where([data-aimd-color-scheme])`（任何配色名都得到浅色这一套）和 `:where([data-aimd-color-scheme="dark"])`（整套替换）。这些选择器权重为零。用属性选择器直接匹配排版或富组件根元素即可覆盖。共享尺寸规则将 `--aimd-font-size-root` 设为 `0.9375rem`，两个适配器都在每个根元素上以行内样式设置解析后的 `fontSize`。每个变体都使用共享的尺寸、间距和排版变量。在 `[data-aimd-variant='compact']` 或其他变体对应的选择器中，只需覆盖要调整的值。
+变量声明在每个主题根元素上，包括排版外壳，以及其中每个富组件的根元素。用变量所属的属性作选择器，这些根元素就都会使用你的值：
 
 ```css
-[data-aimd-variant='compact'] {
+[data-aimd-variant='default'] {
   --aimd-spacing-md: calc(var(--aimd-font-size-root) * 1.2);
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5);
   --aimd-font-weight-strong: 600;
@@ -43,9 +43,30 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 }
 ```
 
+| 变量             | 属性                     | 默认值的适用范围                          |
+| ---------------- | ------------------------ | ----------------------------------------- |
+| 尺寸、间距和字体 | `data-aimd-variant`      | 所有变体                                  |
+| 颜色             | `data-aimd-color-scheme` | 所有配色都以浅色为底，`dark` 替换整套颜色 |
+
+另外两种选择器看似可行，其实覆盖不全：
+
+- 写在 `:root` 或外层容器上的值只能靠继承传递，而每个主题根元素都声明了自己的值，会将其取代。
+- 写在 `.aimd-typography-root` 上的值能作用于正文，但到不了其中的 `MarkdownTable` 或 `MarkdownCodeBlock`，因为它们的根元素会重新声明这些变量。
+
+默认值使用权重为零的 `:where()`，因此无论导入顺序如何，属性选择器都能覆盖它。层叠层是例外：包内规则不在任何层中，优先于写在 `@layer` 里的覆盖规则。请把覆盖规则写在层外，或者把包的样式表导入到更靠前的层。
+
+---
+
+<span id="complete-token-reference"></span>
+
+## 变量参考
+
+下列默认值声明在 [`tokens.css`](../../../../packages/styles/tokens.css) 中。用什么选择器覆盖，见[找到声明变量的元素](#match-the-element-that-owns-a-token)。
+
+<span id="间距阶梯spacing-scale"></span>
 <span id="spacing-scale"></span>
 
-### 间距阶梯（Spacing scale）
+### 间距
 
 | 变量名称            | 默认计算公式                               | 使用此变量的元素                                    |
 | :------------------ | :----------------------------------------- | :-------------------------------------------------- |
@@ -55,9 +76,10 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 | `--aimd-spacing-lg` | `calc(var(--aimd-font-size-root) * 1.25)`  | 段落下边距、引用块水平内边距                        |
 | `--aimd-spacing-xl` | `calc(var(--aimd-font-size-root) * 1.5)`   | 标题上外边距、列表缩进                              |
 
+<span id="字号阶梯行内字号"></span>
 <span id="font-sizes-inline-scale"></span>
 
-### 字号阶梯（行内字号）
+### 字号
 
 | 变量名称              | 默认计算公式                               | 使用此变量的元素                     |
 | :-------------------- | :----------------------------------------- | :----------------------------------- |
@@ -69,9 +91,10 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 
 正文字号来自 `fontSize` prop：默认排版外壳把它设为根元素的 `font-size`。要调整正文字号，请修改 `fontSize`，所有锚定在根字号上的变量会随之缩放。
 
+<span id="标题字号阶梯"></span>
 <span id="heading-sizes"></span>
 
-### 标题字号阶梯
+### 标题字号
 
 | 变量名称              | 默认计算公式                               |
 | :-------------------- | :----------------------------------------- |
@@ -82,20 +105,22 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 | `--aimd-h5-font-size` | `var(--aimd-font-size-root)`               |
 | `--aimd-h6-font-size` | `calc(var(--aimd-font-size-root) * 0.875)` |
 
-乘数系数（`2.125`、`1.625` 等）对齐了 Mantine 的标题尺寸比例。如需进行非均匀微调，可针对特定标题级别单独覆盖。
+系数（`2.125`、`1.625` 等）与 Mantine 的标题比例一致。如需不等比调整，可单独覆盖某一级标题。
 
+<span id="标题排版元数据"></span>
 <span id="heading-metadata"></span>
 
-### 标题排版元数据
+### 标题行高与字重
 
 | 变量名称                     | 默认取值                         | 说明                             |
 | :--------------------------- | :------------------------------- | :------------------------------- |
 | `--aimd-h{1..6}-line-height` | `1.3, 1.35, 1.4, 1.45, 1.5, 1.5` | 无单位数值，按 h1 至 h6 顺序排列 |
 | `--aimd-h{1..6}-font-weight` | `var(--aimd-font-weight-strong)` | 默认所有标题级别均共享此粗细     |
 
+<span id="共享字重权重"></span>
 <span id="shared-weight"></span>
 
-### 共享字重权重
+### 共享字重
 
 | 变量名称                    | 默认取值 | 使用此变量的元素                                                                                  |
 | :-------------------------- | :------- | :------------------------------------------------------------------------------------------------ |
@@ -103,17 +128,19 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 
 调低到 `500` 或 `600` 可以让视觉层级更轻。这一个变量通常是影响最大的覆盖项。
 
+<span id="katex-数学公式"></span>
 <span id="katex"></span>
 
-### KaTeX 数学公式
+### KaTeX 公式
 
 | 变量名称                 | 默认取值                     | 设计用途与行为                                                                                                             |
 | :----------------------- | :--------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
 | `--aimd-katex-font-size` | `var(--aimd-font-size-root)` | 数学公式字号——无论父元素是引用块还是各级标题，均始终锁定为组件根基准字号。若希望随父容器字号相对缩放，可显式设置为 `1em`。 |
 
+<span id="其它杂项样式"></span>
 <span id="misc"></span>
 
-### 其它杂项样式
+### 其他
 
 | 变量名称                       | 默认取值                    | 使用此变量的元素                           |
 | :----------------------------- | :-------------------------- | :----------------------------------------- |
@@ -122,32 +149,38 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 | `--aimd-font-family-monospace` | 系统等宽字体栈              | `<code>`、`<pre>`                          |
 | `--aimd-font-family-headings`  | `initial`（使用继承的字体） | 所有标题（覆盖此项可使标题字体区别于正文） |
 
+<span id="默认颜色值"></span>
+<span id="default-color-values"></span>
+<span id="浅色模式色彩light"></span>
 <span id="colors-light"></span>
+<span id="color-values"></span>
 
-### 浅色模式色彩（Light）
+### 颜色默认值
 
-声明在每个带 `[data-aimd-color-scheme]` 的根元素上，与配色名无关：
+| 变量名称                       | 用途                     | 浅色      | 深色        |
+| ------------------------------ | ------------------------ | --------- | ----------- |
+| `--aimd-color-text`            | 正文颜色                 | `initial` | `#c9d1d9`   |
+| `--aimd-color-dimmed`          | 说明文字、次要文字       | `#626b73` | `#8b949e`   |
+| `--aimd-color-anchor`          | 链接颜色                 | `#1971c2` | `#58a6ff`   |
+| `--aimd-color-border`          | 表格、键盘按键和面板边框 | `#dee2e6` | `#30363d`   |
+| `--aimd-color-code-bg`         | 代码背景                 | `#f1f3f5` | `#161b22`   |
+| `--aimd-color-code-text`       | 代码文字                 | `#1f2328` | `#c9d1d9`   |
+| `--aimd-color-blockquote-bg`   | 引用块背景               | `#f8f9fa` | `#161b22`   |
+| `--aimd-color-blockquote-text` | 引用块文字               | `#1f2328` | `#c9d1d9`   |
+| `--aimd-color-mark-bg`         | `<mark>` 高亮背景        | `#fff3bf` | `#bb800926` |
+| `--aimd-color-mark-text`       | 高亮文字                 | `#1f2328` | `#f0f6fc`   |
+| `--aimd-color-surface`         | 组件面板背景             | `#f6f8fa` | `#161b22`   |
+| `--aimd-color-surface-text`    | 组件面板文字             | `#1f2328` | `#c9d1d9`   |
 
-| 变量名称                       | 视觉角色                |
-| :----------------------------- | :---------------------- |
-| `--aimd-color-text`            | 正文主文本颜色          |
-| `--aimd-color-dimmed`          | 辅助说明、次级文本颜色  |
-| `--aimd-color-anchor`          | 链接锚点颜色            |
-| `--aimd-color-border`          | 表格、键盘和面板边框    |
-| `--aimd-color-code-bg`         | 行内代码背景色          |
-| `--aimd-color-code-text`       | 行内代码前景色          |
-| `--aimd-color-blockquote-bg`   | 引用块背景色            |
-| `--aimd-color-mark-bg`         | `<mark>` 高亮文本背景色 |
-| `--aimd-color-mark-text`       | 标记文本前景色          |
-| `--aimd-color-surface`         | 组件面板背景            |
-| `--aimd-color-surface-text`    | 组件面板前景            |
-| `--aimd-color-blockquote-text` | 引用块前景              |
+浅色的 `--aimd-color-text` 是 `initial`，因此排版规则 `color: var(--aimd-color-text, inherit)` 会沿用宿主的文字颜色。深色渲染器中如果有一张白底黑字的卡片，卡片里的浅色渲染器正文就是黑色。代码、高亮、引用块和面板的文字颜色都与各自的背景配对，所以在深色页面上，浅色行内代码的文字仍是 `#1f2328`。
 
+<span id="深色模式色彩dark"></span>
 <span id="colors-dark"></span>
+<span id="dark-and-custom-schemes"></span>
 
-### 深色模式色彩（Dark）
+### 深色与自定义配色
 
-深色方案替换共享这一套里的每个颜色。自定义配色方案以浅色的值为底：在 `[data-aimd-color-scheme='sepia']` 或你的配色对应的选择器上，只覆盖不同的颜色即可。浅色这一套里正文颜色跟随宿主，所以自带底色的配色方案还要设置 `--aimd-color-text`。每个带配色属性的根元素都会声明完整的一套，嵌套在另一个渲染器里的渲染器不会拿到外层的颜色变量；除非设置了 `--aimd-color-text`，它的正文仍然继承周围的文字颜色。语法高亮器、图表引擎和自定义代码渲染器只在配色名恰好是 `dark` 时收到 `dark`，其他任何名字都收到 `light`；使用它们的深色设计应保持 `colorScheme="dark"`，并用变体或外层选择器限定自己的覆盖。
+深色方案会替换全部颜色。自定义配色以浅色的值为底：在 `[data-aimd-color-scheme='sepia']` 或你的配色对应的选择器上，只覆盖不同的颜色即可。浅色的正文颜色跟随宿主，所以自带背景的配色还要设置 `--aimd-color-text`。每个带配色属性的根元素都会声明完整的一套，嵌套在另一个渲染器里的渲染器不会拿到外层的颜色变量；除非设置了 `--aimd-color-text`，它的正文仍然继承周围的文字颜色。语法高亮器、图表引擎和自定义代码渲染器只在配色名恰好是 `dark` 时收到 `dark`，其他任何名字都收到 `light`；使用它们的深色设计应保持 `colorScheme="dark"`，并用变体或外层选择器限定自己的覆盖。
 
 ```css
 [data-aimd-color-scheme='dark'] {
@@ -159,13 +192,15 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 
 ---
 
+<span id="常见定制实践方案"></span>
 <span id="common-recipes"></span>
 
-## 常见定制实践方案
+## 常用配方
 
+<span id="宽松舒朗的长文阅读排版"></span>
 <span id="roomier-reading-layout"></span>
 
-### 宽松舒朗的长文阅读排版
+### 宽松的长文排版
 
 ```css
 [data-aimd-variant='default'] {
@@ -175,9 +210,10 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 }
 ```
 
+<span id="紧凑型聊天界面布局压缩垂直空间"></span>
 <span id="compact-chat-layout-less-vertical-space"></span>
 
-### 紧凑型聊天界面布局（压缩垂直空间）
+### 紧凑的聊天布局（减少纵向空间）
 
 ```css
 [data-aimd-variant='default'] {
@@ -189,9 +225,13 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 }
 ```
 
+<span id="强化标题字重弱化正文粗体"></span>
 <span id="heavier-headings-lighter-body-strong"></span>
 
-### 强化标题字重、弱化正文粗体
+<span id="heavier-h1-lighter-other-headings"></span>
+<span id="加重标题减轻其他粗体"></span>
+
+### 加重一级标题，减轻其余标题
 
 ```css
 [data-aimd-variant='default'] {
@@ -201,11 +241,12 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 }
 ```
 
-各个级别的标题字重变量默认回退至 `--aimd-font-weight-strong`，因此单独覆盖 `--aimd-font-weight-strong` 会同时影响所有标题级别。如需精细控制某一级别的标题，请直接覆盖对应的 `--aimd-h{N}-font-weight`。
+各级标题的字重默认取自 `--aimd-font-weight-strong`，因此只覆盖它会同时影响所有标题。要控制某一级标题，请覆盖对应的 `--aimd-h{N}-font-weight`。
 
+<span id="品牌强调色链接样式"></span>
 <span id="brand-accent-link-color"></span>
 
-### 品牌强调色链接样式
+### 品牌色链接
 
 ```css
 [data-aimd-color-scheme='light'] {
@@ -216,9 +257,10 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 }
 ```
 
+<span id="为标题指定独立字体系列"></span>
 <span id="different-font-for-headings"></span>
 
-### 为标题指定独立字体系列
+### 标题使用另一种字体
 
 ```css
 [data-aimd-variant='default'] {
@@ -226,11 +268,30 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 }
 ```
 
+<span id="限定作用域于单一组件实例"></span>
 <span id="scope-to-a-single-component-instance"></span>
 
-### 限定作用域于单一组件实例
+### 只作用于一个实例
 
-上述选择器属于全局样式规则。如需将样式限定在特定局部范围，可通过增加父级容器类名来提升选择器特异性（specificity）：
+上面的选择器会影响页面上的所有实例。要只改一个回答而不影响相邻的回答，给它起一个自己的变体名：
+
+```tsx
+<AIMarkdown content={summary} variant="summary" />
+<AIMarkdown content={details} />
+```
+
+```vue
+<AIMarkdown :content="summary" variant="summary" />
+<AIMarkdown :content="details" />
+```
+
+```css
+[data-aimd-variant='summary'] {
+  --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 0.75);
+}
+```
+
+新的变体名从共享默认值开始，不会带上你对 `default` 的覆盖。如果想改页面某个区域里的所有实例，可以加上父级类名，这样变体和它的其他覆盖都会保留：
 
 ```css
 .chat-message [data-aimd-variant='default'] {
@@ -238,21 +299,20 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 }
 ```
 
-父级包装器 `<div className="chat-message">` 既可以来自你自己的业务布局组件，也可以通过 [自定义 Typography 排版组件](custom-typography.md) 注入。
-
 ---
 
+<span id="接口稳定性契约"></span>
 <span id="stability-contract"></span>
 
-## 接口稳定性契约
+## 稳定性约定
 
-| 规范层面                                | 次版本（Minor 版本）升级下的稳定性保证           |
-| :-------------------------------------- | :----------------------------------------------- |
-| 变量**名称**（如 `--aimd-spacing-md`）  | 稳定。移除或更名需要主版本（Major）升级          |
-| 变量**职责**（变量注入的具体 CSS 属性） | 保证严格稳定                                     |
-| 默认**取值**（乘数系数、基准色彩）      | 随着视觉设计规范的演进，在次版本更新中可能会调整 |
+| 项目                                    | 次版本升级时的稳定性           |
+| :-------------------------------------- | :----------------------------- |
+| 变量**名称**（如 `--aimd-spacing-md`）  | 稳定。移除或更名需要升级主版本 |
+| 变量**职责**（变量作用于哪个 CSS 属性） | 稳定                           |
+| 默认**取值**（系数、颜色）              | 可能随视觉设计调整而变化       |
 
-如果你的应用严格依赖某一特定的像素或绝对尺寸，**请显式覆盖该变量**，而不要隐式依赖默认值。显式覆盖能将该数值永久锁定为你的业务规范，不受未来官方默认值迭代的影响。
+如果应用依赖某个具体的计算值，**请显式覆盖该变量**，不要依赖默认值。覆盖之后，默认值再变化也不会影响它。
 
 ```css
 /* ⚠️ 依赖默认值——次版本升级时可能变化。 */
@@ -268,38 +328,19 @@ React 和 Vue 的默认排版及富组件共用 `@ai-markdown/styles/tokens.css`
 
 ---
 
+<span id="构建产物文件分布"></span>
 <span id="where-these-tokens-live-in-the-build"></span>
 
-## 构建产物文件分布
+## 变量在哪个样式表中
 
-CSS 自定义属性变量由 [`@ai-markdown/styles`](../../../../packages/styles/README.md) 提供，需要在框架包（`@ai-markdown/react` 或 `@ai-markdown/vue`）之外另行安装：
-
-```text
-@ai-markdown/styles/markdown.css           # 默认排版：tokens.css + typography.css + image-generating.css + cursor.css
-@ai-markdown/styles/tokens.css             # 仅变量声明
-@ai-markdown/styles/typography.css         # 读取这些变量的元素规则
-@ai-markdown/styles/image-generating.css   # 图片生成中胶囊
-@ai-markdown/styles/cursor.css             # 默认流式光标
-```
-
-可以整体导入默认排版，也可以用各部分自行组合：
-
-```ts
-import '@ai-markdown/styles/markdown.css';
-// 或
-import '@ai-markdown/styles/tokens.css';
-import '@ai-markdown/styles/typography.css';
-import '@ai-markdown/styles/image-generating.css';
-import '@ai-markdown/styles/cursor.css';
-```
-
-自定义排版可以独立定义正文规则。内置富组件各自在根元素上选择变量，使用自定义排版时也能独立工作。
+`@ai-markdown/styles/markdown.css` 包含这些变量和默认排版，各富组件样式表也会导入自己需要的变量。如果只想加载变量，或者搭配自己的元素规则，见[各入口包含什么](../../../../packages/styles/README.md#css-entries)。
 
 ---
 
+<span id="避坑指南"></span>
 <span id="footguns"></span>
 
-## 避坑指南
+## 常见错误
 
 <span id="overriding---aimd-font-size-root-directly"></span>
 
@@ -315,58 +356,34 @@ import '@ai-markdown/styles/cursor.css';
 // [data-aimd-variant="default"] { --aimd-font-size-root: 1rem; }
 ```
 
+<span id="避免与下游-css-reset-产生特异性冲突"></span>
 <span id="specificity-wars-with-downstream-resets"></span>
 
-### 避免与下游 CSS Reset 产生特异性冲突
+### 与应用的 CSS 重置冲突
 
-在盲目提升选择器权重之前，请先在浏览器开发者工具中检查实际胜出的 CSS 声明。Cascade Layers（层叠层）、`!important`、选择器特异性权重以及源码书写顺序属于不同的层叠维度；在同一层级内，后出现的规则并不会自动击败权重更高的前置规则。
+提高选择器权重之前，先在浏览器开发者工具中查看实际生效的声明。层叠层、`!important`、选择器权重和源码顺序是不同的因素；在同一层中，后出现的规则不一定能胜过权重更高的规则。
 
-官方提供的元素样式规则采用了类似 `.aimd-typography-root :where(h1)` 的选择器结构。`:where(...)` 伪类本身具有零特异性（zero specificity）；根类名仍然贡献一个 class 的权重。一个纯粹的 `h1` 标签选择器权重低于它，而带有应用级作用域限定的选择器则能实现样式覆盖：
+默认的元素规则使用 `.aimd-typography-root :where(h1)` 这样的选择器。`:where(...)` 部分权重为零，根类名仍计一个类的权重。单独的 `h1` 选择器权重更低，带应用作用域的选择器则可以覆盖它：
 
 ```css
-.chat-message .aimd-typography-root {
+.chat-message [data-aimd-variant='default'] {
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 1.8);
 }
 
-/* 只有 Token 无法表达所需改动时，才覆盖元素样式。 */
+/* 只有变量无法表达所需改动时，才覆盖元素样式。 */
 .chat-message .aimd-typography-root h1 {
   letter-spacing: -0.02em;
 }
 ```
 
-变量声明使用零权重的 `:where()`。在相同层叠层中，直接匹配根元素的属性选择器即可覆盖默认值。
-
-<span id="default-color-values"></span>
-
-## 默认颜色值
-
-浅色（light）与深色（dark）模式声明了完全相同的属性变量集合。下表完整记录了当前版本的基准预设值，方便设计师在规划主题时直接对照比对，而无需逆向解析编译后的打包 CSS：
-
-| 变量后缀（`--aimd-color-…`） | 浅色模式（Light） | 深色模式（Dark） |
-| :--------------------------- | :---------------- | :--------------- |
-| `text`                       | `initial`         | `#c9d1d9`        |
-| `dimmed`                     | `#626b73`         | `#8b949e`        |
-| `anchor`                     | `#1971c2`         | `#58a6ff`        |
-| `border`                     | `#dee2e6`         | `#30363d`        |
-| `code-bg`                    | `#f1f3f5`         | `#161b22`        |
-| `code-text`                  | `#1f2328`         | `#c9d1d9`        |
-| `blockquote-bg`              | `#f8f9fa`         | `#161b22`        |
-| `mark-bg`                    | `#fff3bf`         | `#bb800926`      |
-| `mark-text`                  | `#1f2328`         | `#f0f6fc`        |
-| `surface`                    | `#f6f8fa`         | `#161b22`        |
-| `surface-text`               | `#1f2328`         | `#c9d1d9`        |
-| `blockquote-text`            | `#1f2328`         | `#c9d1d9`        |
-
-浅色根元素用 `initial` 重置正文颜色变量。排版规则 `color: var(--aimd-color-text, inherit)` 继承宿主的实际文字颜色，因此深色渲染器中白底黑字卡片里的浅色正文仍为黑色。代码、标记、引用块和面板各自使用与背景配对的前景色。在深色页面上，浅色行内代码仍使用 `#1f2328`。
-
 <span id="a-predictable-override-workflow"></span>
 
 ## 样式覆盖步骤
 
-1. 先行引入 `@ai-markdown/styles/markdown.css`，随后再引入你自己的应用样式表。
+1. 先导入 `@ai-markdown/styles/markdown.css`，再导入应用自己的样式表。
 2. 通过组件 prop 传入有效的绝对字号值（`15`、`'15px'` 或 `'0.9375rem'`）。数值零保持为零；空字符串使用内置默认值。
-3. 在具有应用级作用域的选择器下覆盖语义化变量，避免重复编写针对基础 HTML 元素的繁复规则。
-4. 重点抽检各级标题、表格单元格、行内代码以及嵌套在引用块内的 KaTeX 数学公式的实际计算样式。
+3. 在应用自己的作用域下覆盖变量，不要重复编写元素规则。
+4. 检查标题、表格单元格、行内代码和引用块中 KaTeX 公式的计算样式。
 5. 检查两套配色，并在相反配色的宿主中验证嵌套渲染器。
 
 根字号通过行内样式设置。React 自定义排版组件应将 `style` 传给根元素。Vue 单根组件自动透传行内样式，多根组件可将 `$attrs` 绑定到选定的根元素。参阅[自定义排版](custom-typography.md)。

@@ -1,14 +1,26 @@
 # Build a React integration
 
-These examples target the current package train. Match the React peer version when distributing an integration; see [Getting started](getting-started.md) for installation and package boundaries.
+This guide is for teams that want to ship a reusable React component with their design system's code blocks, typography and defaults. Mantine is the reference implementation. The base renderer, its props, providers and hooks come from `@ai-markdown/react`.
 
-Here, the base renderer, its props, providers and hooks belong to `@ai-markdown/react`. The separate `@ai-markdown/core` supplies framework-independent orchestration and has no React context or UI API. UI integrations keep the React adapter as a peer; framework adapters depend on shared core and engine.
+## Decide what to build
 
-Build a React integration by wrapping `@ai-markdown/react` and defining the design-system behavior around it. Mantine is the reference implementation: it supplies typography, code-block presentation, theme defaults, and typed behavior options while the React adapter and its shared dependencies supply parsing, sanitization, references, and streaming.
+| You need                                                      | Build                                                                                                     |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| A few replaced elements in one application                    | A `customComponents` map; see [React custom components](custom-components.md). Stop there.                |
+| A different font, spacing or color scheme                     | A [custom typography component](custom-typography.md) or [CSS variables](design-tokens.md)                |
+| The same components, options and defaults in several projects | A wrapper package, as described below                                                                     |
+| Another UI framework                                          | A [framework adapter](building-an-adapter.md), or a wrapper around the [Vue package](../reference/vue.md) |
 
-This guide follows that same construction in nine steps, from a behavior-group interface to the package's public barrel and peer dependencies. The `Your…` components and `your-design-system` imports are template names to implement in your package; they are not installed modules. Examples show the contracts you need to preserve, with the source of defaults and the ownership of each prop made explicit.
+A wrapper package leaves most behavior where it already is:
 
-Use the React adapter's public props, slots, additive providers, stable-value helpers, and factories. A React design-system integration does not need direct engine imports. Engine and shared core are public adapter-author packages whose documented exports follow semantic versioning from 3.0.0. A non-React adapter is a different project: it consumes syntax trees directly, depends on matching exact core and engine versions, and takes responsibility for its own rendering lifecycle. The [Vue adapter](../reference/vue.md) is the existing second-framework implementation; use its public components for a Vue UI integration.
+| Layer                       | Owns                                                                                                       |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| The host application        | Content, streaming state, design-system provider, global CSS, any highlighter or diagram engine it chooses |
+| Your wrapper                | Default elements, typography shell, its own option group, its stylesheet                                   |
+| The design-system component | Look and interaction of one element, such as copying code                                                  |
+| `@ai-markdown/react`        | Parsing, sanitization, references, streaming, block reuse                                                  |
+
+The rest of the guide builds such a package from its option group to its public entries. The `Your…` components and `your-design-system` are names to replace with your own; they are not installed modules. Use the React adapter's public props, slots, providers and factories. The examples take one type from `@ai-markdown/engine` and one helper from `@ai-markdown/core/components`; both are public.
 
 ## The extension points, at a glance
 
@@ -36,9 +48,12 @@ The sealed `enginePlugins` set is a deliberate boundary: the incremental engine'
 ├── MantineAIMarkdown (wrapper component)
 │   ├── Typography = MantineAIMarkdownTypography     ← Mantine <Typography> wrapper
 │   ├── ExtraStyles = MantineAIMDefaultExtraStyles   ← CSS scoping for em-based tokens
-│   ├── customComponents.pre = MantineAIMPreCode     ← CodeHighlight + Mermaid + JSON pretty-print
+│   ├── customComponents.pre = MarkdownCodeBlock     ← CodeHighlight + Mermaid + JSON pretty-print
 │   ├── codeBlock prop → AIMarkdownBehaviorsProvider ← the wrapper's behavior group
 │   └── colorScheme = Mantine provider scheme / system query (when not overridden)
+│
+├── independent.tsx
+│   └── createMantineAIMarkdown (same wrapper; the caller chooses the diagram engine)
 │
 ├── defs.tsx
 │   ├── MantineCodeBlockOptions + defaultMantineCodeBlockOptions
@@ -80,13 +95,13 @@ export interface YourAIMarkdownMetadata extends AIMarkdownMetadata {
 }
 ```
 
-Before naming group _prop_ fields, check the prop-name registry — the props table in the [React reference](../reference/react.md#props-api-reference): flat props share one namespace across the React adapter and all wrapper layers (see [Footguns](#footguns)).
+Before naming group _prop_ fields, check the prop-name registry — the [React props table](api/react-props.md): flat props share one namespace across the React adapter and all wrapper layers (see [Footguns](#footguns)).
 
 ---
 
 ## Step 2: Build the wrapper component
 
-The wrapper does four jobs: default the slot components, merge `customComponents`, run its own stability firewall for the props it terminates, and contribute its group through the additive Provider. This mirrors `packages/react-mantine/src/MantineAIMarkdown.tsx`:
+The wrapper does four jobs: default the slot components, merge `customComponents`, run its own stability firewall for the props it terminates, and contribute its group through the additive Provider. This mirrors `packages/react-mantine/src/createMantineMarkdown.tsx`:
 
 ```tsx
 // packages/your-integration/src/YourAIMarkdown.tsx
@@ -101,6 +116,8 @@ import AIMarkdown, {
   useStableRecord,
   useStableValue,
 } from '@ai-markdown/react';
+
+import { omitUndefined } from '@ai-markdown/core/components';
 
 import YourTypography from './components/Typography';
 import YourExtraStyles from './components/ExtraStyles';
@@ -149,9 +166,11 @@ const YourAIMarkdownComponent = <TMetadata extends YourAIMarkdownMetadata = Your
 }: YourAIMarkdownProps<TMetadata>) => {
   const stableCustomComponents = useStableValue(customComponents);
 
-  // Merge: caller overrides win over your defaults.
+  // Merge: caller overrides win over your defaults. An entry set to
+  // `undefined` is not an override, so it must not erase a default.
   const usedComponents = useMemo(
-    () => (stableCustomComponents ? { ...DEFAULT_COMPONENTS, ...stableCustomComponents } : DEFAULT_COMPONENTS),
+    () =>
+      stableCustomComponents ? { ...DEFAULT_COMPONENTS, ...omitUndefined(stableCustomComponents) } : DEFAULT_COMPONENTS,
     [stableCustomComponents]
   );
 
@@ -193,7 +212,7 @@ export default YourAIMarkdown as typeof YourAIMarkdownComponent;
 - The Provider stacks **outside** `<AIMarkdown>`. The React adapter's innermost provider reads your outer context and provides `{ ...outer, ...coreResolved }` downward — consumers see exactly one behaviors context, and built-in keys always win.
 - Own scalar props default via destructuring parameters, strip via rest destructuring, forward `{...rest}`. The rest object's identity needs no stabilization — JSX spread flattens to individual props and React compares them individually.
 - Firewall rule: your `useStableRecord` table holds **only props you terminate** (mantine today: one row, `codeBlock`). Forwarded props are never touched — each prop is stabilized exactly once, at the layer that consumes it.
-- Wrap with `memo`; merge `customComponents` with caller-wins spread order (`{ ...DEFAULT_COMPONENTS, ...callerComponents }`).
+- Wrap with `memo`, and merge `customComponents` per element. With `customComponents={{ table: MyTable }}`, the table changes and code blocks still use `YourPreCode`. With `customComponents={{ pre: MyCode }}`, `YourPreCode` is gone, along with the options and copy button it provided. Say so in your README.
 
 ---
 
@@ -398,6 +417,19 @@ If you ship a perf-flavored switch of your own (a hypothetical `mermaid.lazyRend
 
 ## Step 7: Index / barrel exports
 
+### Keep optional engines out of the default entry
+
+A diagram engine or a highlighter can be larger than the rest of your package. Decide which entry may load it:
+
+- The **default entry** works without configuration. If its code block can draw diagrams, load the engine on demand and declare it as an optional peer.
+- An **independent entry** never imports the engine. It exports a factory, and the application passes a loader or `false`.
+
+Build both from one wrapper factory so that their behavior stays the same. Mantine passes its code component into `createMantineMarkdown`; `@ai-markdown/react-mantine` uses the component with the default Mermaid loader, while `@ai-markdown/react-mantine/independent` exports `createMantineAIMarkdown` for the caller's choice. Create the component once at module scope, because a new component type on each render remounts every code block. See [Mantine code blocks](mantine-code-blocks.md) for both entries from an application's side.
+
+To check the split, bundle the independent entry without the engine installed. The build should succeed and code highlighting should still work.
+
+### Publish the entries and stylesheet
+
 ```ts
 // packages/your-integration/src/index.ts
 export type { YourAIMarkdownProps } from './YourAIMarkdown';
@@ -412,7 +444,7 @@ export { defineYourBehaviors } from './define';
 export type { YourBehaviorProps } from './define';
 ```
 
-Match the shape of `@ai-markdown/react-mantine`'s barrel for consistency. Re-export the typography and extra-styles components so consumers can wrap or compose them.
+Re-export the typography and extra-styles components so consumers can wrap or compose them. Publish your CSS as a named entry such as `./styles.css`, list it in `sideEffects`, and let the application import it. If your components reuse classes from [`@ai-markdown/styles`](../../../../packages/styles/README.md), either include the needed rules in your file, as Mantine does for image status and the cursor, or name the extra import in your README.
 
 ---
 
@@ -432,7 +464,8 @@ Match the shape of `@ai-markdown/react-mantine`'s barrel for consistency. Re-exp
     "mermaid": { "optional": true },
   },
   "dependencies": {
-    // `@ai-markdown/engine`, in the same range as `@ai-markdown/react` above, for its `OptionalInput` type.
+    // `@ai-markdown/engine` for its `OptionalInput` type and `@ai-markdown/core` for `omitUndefined`,
+    // both in the same range as `@ai-markdown/react` above.
     // Direct dependencies needed by every entry point
   },
 }
@@ -457,7 +490,7 @@ function App() {
 }
 ```
 
-Consumers do not need to manage shared core or engine — they install your package and the Mantine-style "drop in" experience is preserved.
+Consumers install your package and its peers. They do not install core or engine themselves.
 
 ---
 
@@ -537,7 +570,7 @@ Group defaults live inside your narrow hook, exactly once. A component that read
 
 ### Prop-name collisions
 
-Flat props share one namespace across the React adapter and all wrapper layers. Check the prop-name registry — the props table in the [React reference](../reference/react.md#props-api-reference) — before adding a field to your wrapper props. A collision is a compile error at the `extends` site for TS consumers — but a **silent override** for plain-JS consumers. Same discipline for group keys inside the Provider value: check the [group-key registry](api/react-hooks.md#group-key-registry) and register your wrapper's keys there via PR — group keys share one namespace per context and a duplicated key resolves by inner-wins silently. Application-local groups should use app-scoped names (`chatPanel`, not `panel`).
+Flat props share one namespace across the React adapter and all wrapper layers. Check the prop-name registry — the [React props table](api/react-props.md) — before adding a field to your wrapper props. A collision is a compile error at the `extends` site for TS consumers — but a **silent override** for plain-JS consumers. Same discipline for group keys inside the Provider value: check the [group-key registry](api/react-hooks.md#group-key-registry) and register your wrapper's keys there via PR — group keys share one namespace per context and a duplicated key resolves by inner-wins silently. Application-local groups should use app-scoped names (`chatPanel`, not `panel`).
 
 ### Wholesale-replacing `sanitizeSchema`
 
@@ -547,16 +580,12 @@ A consumer (or your wrapper) that passes a hand-built `sanitizeSchema` replaces 
 
 ## Distribution
 
-Publishing a `@yourorg/ai-markdown-…` package is the natural unit of distribution. There's no central "integration registry" — discoverability is through npm keywords, your README, and the broader ai-markdown community (link to your package in the parent project's discussion forum or via a PR adding a row to a hypothetical integrations table).
+Publish the package under your own scope, for example `@yourorg/ai-markdown-yourds`. There is no central registry of integrations. Its README should state:
 
-When you publish, consider:
-
-- A README following the structure of `@ai-markdown/react-mantine`.
-- A peer-dep statement that's permissive enough (`^19.0.0` for React and React DOM, and `^3.0.0` for an integration using the stable 3.0.0 adapter APIs).
-- npm keywords: `react`, `markdown`, `ai`, `llm`, `<your-design-system>`, `ai-markdown-integration`.
-- Bundle size disclosure (bundlephobia badges).
-
-Optionally, propose to add a row to the parent project's "Integrations" section if/when one exists.
+- the required provider, CSS imports and peer packages, in installation order;
+- which elements it replaces, and what an application loses by overriding each one;
+- which entry loads optional engines, and how to turn them off;
+- the supported range of `@ai-markdown/react`, with the minimum set by the newest API you use.
 
 ## Validate the published integration contract
 
@@ -565,3 +594,5 @@ Before publishing, exercise the wrapper through its public entry point. Confirm 
 Render both a standalone document and two coordinated chunks, including a reference defined later. Check an ordinary code fence, raw `<pre>` with attributes, an incomplete streaming fence, a final complete block, and a copy action that preserves trailing whitespace. Theme changes and streaming completion should update presentation without requiring a new Markdown string.
 
 Finally inspect packed ESM/CJS entry points, emitted types, stylesheet exports, peer ranges, and `sideEffects` declarations. Your README should name required providers and CSS imports, explain lazy assets, list every public helper, and link to the React adapter for inherited props. The package's defaults and copy policy should be testable statements rather than assumptions about how a design-system component happens to work.
+
+For inherited behavior, link to the [React reference](../reference/react.md) instead of copying it. The [React + Mantine reference](../reference/react-mantine.md) shows how a finished integration documents its own part, and [API stability and conventions](api-conventions.md) lists which React contracts you can rely on.

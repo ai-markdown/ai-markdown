@@ -9,6 +9,8 @@
 
 A [remark](https://github.com/remarkjs/remark) syntax plugin for highlighted text. `==text==` becomes an mdast `mark` node whose `data.hName` tells remark-rehype to produce `<mark>text</mark>`. The package registers both parsing and Markdown serialization extensions; it does not provide CSS or an HTML sanitizer.
 
+This syntax marks words in the text. To color source code inside a fence, see [shared code highlighting](https://ai-markdown.github.io/docs/guides/rich-components/#shared-code-highlighting).
+
 Use the named `remarkMarkHighlight` export with unified. The alias `remarkMark` retains the upstream export name, and lower-level micromark/mdast extensions are available for custom pipelines. Both framework adapters enable this capability through the engine’s sealed `highlight` plugin by default, so React and Vue applications do not need to install or register this package separately.
 
 First-party continuation of the unmaintained [`remark-mark-highlight`](https://www.npmjs.com/package/remark-mark-highlight), used internally by [`@ai-markdown/react`](https://github.com/ai-markdown/ai-markdown/blob/main/packages/react)'s sealed `highlight` engine plugin — published standalone because it is useful outside this repo, and because the upstream's ESM-only exports map broke bare-Node CJS `require()` consumers.
@@ -35,7 +37,7 @@ const tree = processor.runSync(processor.parse('==hi=='));
 // tree contains: { type: 'mark', data: { hName: 'mark' }, children: [...] }
 ```
 
-To render HTML, add the conversion and serialization stages (install their packages alongside unified and remark-parse):
+To render HTML, add the conversion and serialization stages. Install them with `npm install unified remark-parse remark-rehype rehype-stringify`:
 
 ```ts
 import { unified } from 'unified';

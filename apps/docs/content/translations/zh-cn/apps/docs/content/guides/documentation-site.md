@@ -1,6 +1,14 @@
 # 文档站点
 
-独立的文档站点在私有的 `apps/docs` 工作区中使用 [Astro Starlight](https://starlight.astro.build/getting-started/) 构建。React 和 Vue 拥有独立的 API 入口；Mantine 属于 React 集成。应用指南按读者任务组织，API 参考、集成开发和贡献者资料分别分组。英文保持无前缀的 URL；简体中文使用 `/zh-cn/`。
+本页写给修改或部署文档的人。站点位于私有工作区 `apps/docs`，使用 [Astro Starlight](https://starlight.astro.build/getting-started/) 构建。英文页面不带语言前缀，简体中文页面位于 `/zh-cn/` 下。
+
+| 你要做的事                   | 从这里开始                                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| 修正某一页或它的译文         | [找到正文源文件](#one-source-per-document)，再[同步两种语言](#translations-and-anchors)        |
+| 新增指南或包参考             | [新增一个主题](#add-a-topic)                                                                   |
+| 移动主题，或调整上一页下一页 | [导航与阅读路径](#navigation-and-reading-paths)                                                |
+| 公开属性有新增、改动或删除   | [公开选项变更时如何更新文档](#when-a-public-option-changes)                                    |
+| 部署，或排查线上页面未更新   | [链接与部署路径](#links-and-deployment-paths)，再[验证公开部署](#verify-the-public-deployment) |
 
 <span id="run-and-build"></span>
 
@@ -10,14 +18,14 @@
 
 ```bash
 pnpm install
-pnpm dev:docs          # Astro 开发服务器，通常为 http://localhost:4321
+pnpm dev:docs      # Astro 开发服务器，通常为 http://localhost:4321
 pnpm check:docs    # Astro 内容与配置诊断
 pnpm build:docs    # 静态输出到 apps/docs/dist，包含 Pagefind 搜索
-pnpm test:docs     # 链接转换测试，以及构建后站点的链接/锚点检查
+pnpm test:docs     # 先测试源文件，再检查构建后站点的链接和锚点
 pnpm preview:docs  # 在本地预览生产构建
 ```
 
-无需预先构建渲染器相关包。该站点负责渲染文档与代码片段；Storybook 仍负责交互式框架示例。搜索索引在生产构建期间生成；可使用 `pnpm preview:docs` 检验搜索效果。
+无需预先构建渲染器包。该站点负责渲染文档与代码片段；Storybook 仍负责交互式框架示例。`test:docs` 读取 `apps/docs/dist/`，因此每次修改后都要重新构建，检查才会覆盖新内容。搜索索引也由生产构建生成，可用 `pnpm preview:docs` 试搜。
 
 <span id="one-source-per-document"></span>
 
@@ -25,14 +33,75 @@ pnpm preview:docs  # 在本地预览生产构建
 
 - `apps/docs/content/guides/*.md` 与 `apps/docs/content/guides/api/*.md` 是规范的使用指南、架构文档与维护指南。
 - `apps/docs/content/reference/{react,vue,react-mantine}.md` 拥有完整的适配器参考文档。它们的路由保持为 `/docs/react/`、`/docs/vue/` 和 `/docs/react/mantine/`。
-- 适配器相关包的 README 包含安装步骤、最小示例及文档链接。core、engine，以及独立发布的 KaTeX 插件、高亮插件和代码语言探测器，仍以各自包的 README 作为参考文档源。
-- `apps/docs/content/` 拥有文档总览、示例目录及翻译文件。英文和中文首页路由共享 `apps/docs/src/components/Home.astro`；示例路由共享 `Examples.astro`。
+- 六个包以 `packages/<name>/README.md` 作为站内参考的源文件：styles、core、engine，以及独立发布的 KaTeX 插件、高亮插件和代码语言检测器。同一份文件也会发布到 npm。React、Vue 和 Mantine 的 README 只包含安装步骤、最小示例及文档链接。
+- `apps/docs/content/translations/zh-cn/` 存放每一页的中文源文件，路径与英文文件在仓库中的路径一致。
+- `apps/docs/content/index.md` 与 `examples.md` 是文档总览和示例目录的源文件。英文和中文首页路由共享 `apps/docs/src/components/Home.astro`；示例路由共享 `Examples.astro`。
 - `apps/docs/scripts/content.mjs` 将这些源文件映射为路由，并生成带有规范文件编辑链接的 Starlight frontmatter。适配器参考文档将其旧的 README 路径声明为源别名，以便原有的 README 链接和锚点仍能解析到完整的站点参考文档。
 - `apps/docs/src/content/docs/` 是由脚本生成并被 Git 忽略的目录。请勿手动编辑。开发模式会监视规范源文件，并重新生成发生变动的页面，包括文件的添加与删除。
 
-侧边栏按任务组织应用指南，并明确标注框架专用 API。API 参考、集成开发与贡献者工作流独立分组，不放在入门路径中。不要将 React Hook 或排版方案标为共享能力。
+指南只从 `guides/` 与 `guides/api/` 中收录。其他子目录（例如规划或审查记录）不会发布。
 
-新增的顶层指南与 API 指南会自动包含进来。在 `apps/docs/scripts/navigation.mjs` 中添加对应的导航条目。内部规划与审查目录会被排除在外。保留的发布历史按版本划分，与当前的集成指南相互独立。
+<span id="add-a-topic"></span>
+
+## 新增一个主题
+
+[Styles 参考](../../../../packages/styles/README.md)会用到全部步骤，适合当作范例。新增指南可以跳过第一步：放进 `guides/` 或 `guides/api/` 的文件会按文件名得到路由。
+
+1. **映射源文件。** 在 `apps/docs/scripts/content.mjs` 的 `pages()` 中，把包名加入 README 列表。`styles` 这一项把 `packages/styles/README.md` 映射到 `/docs/styles/`。
+2. **写英文源文件。** 开头写唯一的一级标题，它就是页面标题。README 也会在 npm 和 GitHub 上阅读，因此从 README 链接站内页面时，使用完整的 `https://ai-markdown.github.io/docs/…` 地址。指南使用指向源文件的相对链接。
+3. **添加中文镜像。** 路径与英文相同：`apps/docs/content/translations/zh-cn/packages/styles/README.md`。
+4. **放进侧边栏。** 在 `apps/docs/scripts/navigation.mjs` 中添加一项，写好中英文名称。只有存在自然的下一页时，才把它加入阅读路径。
+5. **从其他页面链接过来。** 选择读者最先需要它的地方。对 Styles 来说，是快速开始、包列表和组件指南。
+6. **构建并测试。** 运行 `pnpm build:docs` 与 `pnpm test:docs`。再运行 `pnpm preview:docs`，用两种语言分别搜索包名和一条准确的导入路径，并打开结果。
+
+其余文件由构建生成，不要手动创建或修改：
+
+| 生成路径                                                           | 内容                                  |
+| ------------------------------------------------------------------ | ------------------------------------- |
+| `apps/docs/src/content/docs/docs/styles.md`                        | 英文页面，附带 frontmatter 与编辑链接 |
+| `apps/docs/src/content/docs/zh-cn/docs/styles.md`                  | 中文页面，附带同样的元数据            |
+| `apps/docs/dist/docs/styles/`、`apps/docs/dist/zh-cn/docs/styles/` | 构建后的页面                          |
+| `apps/docs/dist/pagefind/`                                         | 两种语言的搜索索引                    |
+
+缺少中文源文件或侧边栏条目、链接或锚点失效、包参考漏列公开导入路径时，`pnpm test:docs` 都会失败。它无法判断译文是否准确，也不会运行示例，这两项需要自己检查。
+
+<span id="translations-and-anchors"></span>
+
+## 翻译与锚点
+
+在同一次改动中更新两种语言。除 shell 示例的注释外，两边的代码必须相同。相对链接照抄英文源文件：它们按英文文件的位置解析，再指向读者当前语言的页面。
+
+切换语言时，网址中的锚点会保留。`pnpm test:docs` 会逐个检查英文小节的锚点在译文中能否定位。如果中文标题生成的锚点不同，就在标题上方补上英文锚点。
+
+```md
+<span id="translations-and-anchors"></span>
+
+## 翻译与锚点
+```
+
+这样，`documentation-site.md#translations-and-anchors` 在两种语言中都能到达。每个标题还会按自身文字生成锚点，中文标题也一样。修改或删除任一语言的标题时，用同样的写法把旧锚点放在替代内容的标题上方，已有链接就不会失效。换标题时不要改文件名，文件名就是页面地址。
+
+只有中文页面必须指向英文站点时，才使用 `english:` 链接前缀。发布记录和测量数据的译文保留原文的版本、日期与数字。
+
+<span id="navigation-and-reading-paths"></span>
+
+## 导航与阅读路径
+
+`apps/docs/scripts/navigation.mjs` 统一管理两种语言的侧边栏和上一页、下一页链接。七个分组共 63 个主题，每个主题只出现一次：
+
+| 分组       | 收录内容                                     |
+| ---------- | -------------------------------------------- |
+| 开始       | 第一条回答、快速开始、交互示例，以及选型依据 |
+| 流式回答   | 输入、传输、聊天、显示节奏与共享引用         |
+| 内容与样式 | 语法、组件、排版与 CSS 变量                  |
+| 上线       | 应用中的内容安全、服务端渲染与性能           |
+| 包与 API   | 选包、兼容性，以及每个包的参考               |
+| 排查与升级 | 按现象排查、迁移与发布历史                   |
+| 扩展与贡献 | 开发新集成、维护仓库、运行验证，以及历史档案 |
+
+只适用于某个框架的页面，要在名称里写明框架。维护流程和历史测量不放进前六组，需要时从那里的指南链接过来。
+
+上一页和下一页由 `readingPath` 定义的短序列决定，例如 Vue 快速开始、Vue 聊天、Vue 组件，不跟随侧边栏顺序。不在任何序列中的页面没有上一页和下一页，因此要在文末给出可能的下一步。`navigation.test.mjs` 检查每个主题恰好出现一次，并且每个链接在同一语言、同一部署中都能返回。
 
 <span id="keep-current-versions-accurate"></span>
 
@@ -43,6 +112,15 @@ pnpm preview:docs  # 在本地预览生产构建
 `pnpm test:release-control` 会对照根目录清单核验安装要求说明，并对照 Mantine 清单核验集成对等依赖代码片段。它还会在真实的安装要求页面上测试候选版到稳定版的更新流程，同时保持发布历史不变。这些检查覆盖了版本声明与对等依赖代码片段，并非涵盖每个 API 或外部依赖项要求：当框架与 Node 的清单变更时，仍需人工核查它们的版本要求。
 
 历史发布记录、迁移记录与基准测试数据保留其原始版本。不要将它们添加到更新器的当前指南白名单中。已发布的 npm README 快照属于原始 tarball 产物；修改代码库中的 README 并不会替换已发布的版本。
+
+<span id="when-a-public-option-changes"></span>
+
+## 公开选项变更时如何更新文档
+
+1. 共享选项要同步更新中英文的 React 属性条目和 Vue 属性表。两端默认值或用法有差异时，在各自的参考页说明。文档测试会对照 `tooling/api-reports` 中两端的 `AIMarkdownProps` 检查属性名。
+2. 完整示例放在对应指南中，用工作区的包运行后，从参考页链接过去。包 README 保留安装说明，根 README 负责介绍各框架入口。
+3. 用手机宽度查看实际页面。每行介绍一个选项或任务的表格可以通过 `scripts/reference-tables.mjs` 将翻译后的表头用作移动端标签。需要横向对比的表格保留并排布局。
+4. 在仓库根目录运行 `pnpm build:docs` 和 `pnpm test:docs`。链接检查还会用构建产物核对根 README 和各包 README 中的官网链接。
 
 <span id="links-and-deployment-paths"></span>
 
@@ -73,26 +151,26 @@ API 类型声明快照保存在 `tooling/api-reports/` 目录下，并通过 `pn
 
 ## 首页、主题与多语言
 
-站点根路径 `/` 是独立的项目首页。`/docs/` 是文档总览页面，各类指南与相关包参考文档位于该路径下方（例如 `/docs/react/` 和 `/docs/guides/getting-started/`）。`DOCS_BASE` 作为整个站点的可选部署前缀依然有效，例如 `/preview/` 会生成 `/preview/` 和 `/preview/docs/`。
+站点根路径 `/` 是独立的项目首页。`/docs/` 是文档总览页面，各类指南与包参考文档位于该路径下方（例如 `/docs/react/` 和 `/docs/guides/getting-started/`）。`DOCS_BASE` 作为整个站点的可选部署前缀依然有效，例如 `/preview/` 会生成 `/preview/` 和 `/preview/docs/`。
 
 共享头部在首页与文档页面上均提供文档导航、搜索、语言菜单以及 Starlight 的自动/浅色/深色主题切换选项。自动模式遵循系统配色方案；显式选择的主题在跨页面导航与刷新后依然保留。语言菜单可在保持对等页面的同时在英文与简体中文之间切换。
 
 语言配置位于 `apps/docs/src/i18n/config.mjs` 中。英文为 `root` 语言环境，因此英文 URL 没有 `/en/` 前缀。自定义导航翻译位于 `apps/docs/src/content/i18n/`；Starlight 提供标准的界面翻译。
 
-若需添加其他文档语言，请在 `apps/docs/content/translations/<locale>/` 下添加对应的区域配置和翻译指南，严格镜像代码库的规范路径（例如 `fr/apps/docs/content/guides/getting-started.md` 或 `fr/apps/docs/content/reference/vue.md`）。保留首行 H1 标题以及原有的相对源文件链接。生成的页面使用 `/<locale>/docs/...`；缺失翻译的页面会使用 Starlight 的英文回退。已发布的两种语言环境均提供首页与示例路由。在发布任何新语言环境之前，请先添加对等的独立路由。中文文章包含完整说明和原有代码示例；历史记录保留原文的版本、测量数据和适用条件。只有在明确需要链接到英文内容时，才使用 `english:` 链接前缀。Storybook 目录目前保留其英文控件与 Story 名称。文档测试要求每个英文主题都有对应的中文源文件，并验证本地化路由、链接及搜索索引。
+若需添加其他文档语言，请在 `apps/docs/content/translations/<locale>/` 下添加对应的区域配置和翻译指南，严格镜像代码库的规范路径（例如 `fr/apps/docs/content/guides/getting-started.md` 或 `fr/apps/docs/content/reference/vue.md`）。[链接与锚点规则](#translations-and-anchors)与中文页面相同。生成的页面使用 `/<locale>/docs/...`；缺失翻译的页面会使用 Starlight 的英文回退。发布新语言之前，请先添加对应的首页与示例路由。Storybook 目录保留英文控件与 Story 名称。
 
 ## GitHub Pages
 
-`.github/workflows/pages.yml` 从同一提交中同时构建首页、文档与组合后的 Storybook。Pull Request 会验证并上传组合构建产物；推送到 `main` 分支及在 `main` 上的手动运行还会触发部署。PR 产物是可下载的构建文件，而非托管的 PR 预览 URL。
+`.github/workflows/pages.yml` 从同一提交中同时构建首页、文档与组合后的 Storybook。Pull Request 会验证并上传组合构建产物。组织仓库对 `main` 运行同一工作流，重新构建并部署网站。PR 产物是可下载的构建文件，而非托管的 PR 预览 URL。
 
-在代码仓库中启用 **Settings → Pages → Build and deployment → GitHub Actions**。`actions/configure-pages` 会提供实际的源地址与基本路径，包括已配置的自定义域名。工作流中未硬编码任何域名。在默认的项目 URL 下，首页为 `/ai-markdown/`，文档为 `/ai-markdown/docs/`，示例页面为 `/ai-markdown/examples/`，该页面嵌入了托管在 `/ai-markdown/storybook/` 的组合 Storybook 目录。
+在代码仓库中启用 **Settings → Pages → Build and deployment → GitHub Actions**。`actions/configure-pages` 会提供实际的源地址与基本路径，包括已配置的自定义域名。构建所用的地址取自这些设置。
 
 在代码库根目录下复现组合构建：
 
 ```bash
 export DOCS_SITE_URL=https://ai-markdown.github.io
-export DOCS_BASE=/ai-markdown/
-export DOCS_STORYBOOK_URL=https://ai-markdown.github.io/ai-markdown/storybook/
+export DOCS_BASE=/
+export DOCS_STORYBOOK_URL=https://ai-markdown.github.io/storybook/
 pnpm check:docs
 pnpm build:docs
 STORYBOOK_DOCS_EXPORT=1 pnpm build:storybook
@@ -109,13 +187,15 @@ DOCS_DIST=_site pnpm test:docs
 
 公开首页地址为 **`https://ai-markdown.github.io/`**。其发布仓库为 `ai-markdown/ai-markdown.github.io`，符合 GitHub 组织站点的要求。该仓库调用本仓库的可复用 Pages 工作流，并从 `ai-markdown/ai-markdown` 检出应用源码。它大约每 15 分钟检查一次源码变动（定时运行可能存在延迟）；手动调度则会立即触发发布。每次推送到 `main` 时，本仓库也会通过 `SITE_PUBLISH_TOKEN` 先启用该工作流再调度它：仓库 60 天没有活动时，GitHub 会停用其中的定时工作流，定时发布随之无声停止。未存储跨仓库的内容写凭据。
 
-组织部署使用 `/` 作为根路径：`/docs/` 包含文档，`/examples/` 嵌入带有框架切换功能的完整 Storybook 界面，`/storybook/` 仍可用于直接链接与独立使用。现有的位于 `/ai-markdown/` 下的项目部署保持为镜像站点。两套部署各自从自身的 Pages 设置中推导根路径。
+组织部署使用 `/` 作为根路径：`/docs/` 包含文档，`/examples/` 嵌入带有框架切换功能的完整 Storybook 界面，`/storybook/` 仍可用于直接链接与独立使用。`/ai-markdown/` 下的旧地址只会跳转到组织站点的相同路径。推送到本仓库的 `main` 时，会部署这个跳转页，并启动组织站点的工作流。
 
 <span id="verify-both-public-deployments"></span>
+<span id="验证两处公开部署"></span>
+<span id="verify-the-public-deployment"></span>
 
-### 验证两处公开部署
+### 验证公开部署
 
-组织根站点与项目镜像站点属于独立的两次工作流运行。项目 Pages 部署成功并不意味着组织根域名网站已接收到相同的源码。
+本仓库的 Pages 运行只部署跳转页，它成功并不代表网站已经用上新的源码。
 
 合并文档更新后，等待组织发布定时任务运行或显式触发调度：
 
@@ -125,19 +205,10 @@ gh workflow run publish.yml --repo ai-markdown/ai-markdown.github.io --ref main
 gh run list --repo ai-markdown/ai-markdown.github.io --workflow publish.yml --limit 3
 ```
 
-等待该运行成功完成。将组织根站点上的 `/source-commit.txt` 与预期的源码提交进行比对，然后打开修改后的文档页面。对于项目镜像站点，独立验证 `/ai-markdown/source-commit.txt` 及对应页面。检查示例页面及其嵌入的 Storybook，确认其作为组合站点的一部分正常工作；仅在本地进行文档构建并不能保证组件目录已成功部署。
+等待该运行成功完成。将组织根站点上的 `/source-commit.txt` 与预期的源码提交进行比对，然后打开修改后的文档页面。检查示例页面及其嵌入的 Storybook，确认其作为组合站点的一部分正常工作；仅在本地进行文档构建并不能保证组件目录已成功部署。
 
-<span id="navigation-and-reading-paths"></span>
+<span id="related-maintenance-guides"></span>
 
-## 导航与阅读路径
+## 相关维护指南
 
-`apps/docs/scripts/navigation.mjs` 统一管理中英文侧边栏名称，以及框架教程的上一页、下一页链接。应用指南按读者任务组织：开始使用、流式体验、内容与样式、集成与性能、API 参考。集成开发者与贡献者资料分别分组。每个主题只列一次，翻译页面沿用相同结构。
-
-`apps/docs/scripts/content.mjs` 根据语言和部署前缀生成阅读路径。框架快速开始的下一页应指向对应的流式或集成教程，不要直接跳到另一个框架。`navigation.test.mjs` 检查目录覆盖，以及根域名和仓库子路径下的中英文阅读顺序。
-
-## 公开选项变更时如何更新文档
-
-1. 共享选项要同步更新中英文的 React 属性条目和 Vue 属性表。两端默认值或用法有差异时，在各自的参考页说明。文档测试会对照 `tooling/api-reports` 中两端的 `AIMarkdownProps` 检查属性名。
-2. 完整示例放在对应指南中，用工作区的包运行后，从参考页链接过去。包 README 保留安装说明，根 README 负责介绍各框架入口。
-3. 用手机宽度查看实际页面。每行介绍一个选项或任务的表格可以通过 `scripts/reference-tables.mjs` 将翻译后的表头用作移动端标签。需要横向对比的表格保留并排布局。
-4. 在仓库根目录运行 `pnpm build:docs` 和 `pnpm test:docs`。链接检查还会用构建产物核对根 README 和各包 README 中的官网链接。
+文档站以外的检查见[开发命令](development-commands.md)，站内嵌入的示例见 [Storybook 开发](storybook.md)。API 页面需要准确写明的稳定性承诺见 [API 稳定性与约定](api-conventions.md)。

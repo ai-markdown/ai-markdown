@@ -2,22 +2,74 @@
 
 预处理逻辑由共享的 engine 执行。下文使用 React 示例；Vue 同样导出 `createRemendPreprocessor` 和 `AIMDContentPreprocessor`，通过 `:content-preprocessors` 传入。参见 [Vue 指南](../reference/vue.md#component-props)和[安装配置](getting-started.md)。
 
-内容预处理器是一个同步函数，类型为 `(content: string) => string`。它在 Markdown 解析前处理文本，例如移除 Frontmatter、把业务标记转换成标准 Markdown，或规范已知的输入格式。它只能读取字符串，不能访问语法树或 React Context。
+内容预处理器是一个同步函数，类型为 `(content: string) => string`。它在 Markdown 解析前处理文本，例如移除 Frontmatter、把业务标记转换成标准 Markdown，或规范已知的输入格式。它只能读取字符串，不能访问语法树或 React Context。异步操作应在传入 `content` 前完成。
+
+<span id="start-with-an-unfinished-answer"></span>
+
+## 从没写完的回答开始
+
+流式回答经常停在语法中间。可选的[尾部修复](#built-in-optional-streaming-tail-repair-createremendpreprocessor)预处理器会为显示补上闭合符。对照同一条回答逐步增长时的结果：
+
+| 目前的 `content`                                                          | 不修复                                              | 修复后                                    |
+| ------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------- |
+| `Read **the imp`                                                          | Read \*\*the imp                                    | Read **the imp**                          |
+| `Read **the important** part and [the gui`                                | Read **the important** part and \[the gui           | Read **the important** part and the gui   |
+| `Read **the important** part and [the guide](https://exam`                | 文本 `[the guide](`，后接指向 `https://exam` 的链接 | Read **the important** part and the guide |
+| `Read **the important** part and [the guide](https://example.com/guide).` | 完整链接                                            | 同样的完整链接                            |
+
+修复只能猜测哪些标记还没写完，所以回答结束后应当关闭它。`Pass **kwargs to the function.` 本身就是完整的句子，修复会把 `**` 之后的文字全部加粗。
+
+<span id="stream-only-repair-with-explicit-completion-behavior"></span>
+<span id="仅在流式阶段开启修补并明确完成后的呈现行为"></span>
+
+### 只在流式阶段修复
+
+在调用组件的位置切换两个引用稳定的值。
+
+**React**
 
 ```tsx
-import AIMarkdown, { type AIMDContentPreprocessor } from '@ai-markdown/react';
+import AIMarkdown, { createRemendPreprocessor } from '@ai-markdown/react';
 
-const stripFrontmatter: AIMDContentPreprocessor = (content) => {
-  if (!content.startsWith('---\n')) return content;
-  const end = content.indexOf('\n---\n', 3);
-  return end < 0 ? content : content.slice(end + 5);
-};
-const PREPROCESSORS = [stripFrontmatter];
+const REPAIR = [createRemendPreprocessor()];
 
-<AIMarkdown content={raw} contentPreprocessors={PREPROCESSORS} />;
+function RepairedMessage({ content, pending }: { content: string; pending: boolean }) {
+  return <AIMarkdown content={content} streaming={pending} contentPreprocessors={pending ? REPAIR : undefined} />;
+}
 ```
 
-这个示例仅处理以 LF 换行的特定 Frontmatter 格式，未闭合的头部会原样保留；它不是通用 YAML 解析器。函数和数组只需定义一次；如果依赖应用配置，请对其进行记忆化。预处理器不支持异步返回值，远程请求等异步操作应在传入 `content` 前完成。
+**Vue**
+
+```vue
+<script setup lang="ts">
+import AIMarkdown, { createRemendPreprocessor } from '@ai-markdown/vue';
+
+defineProps<{ content: string; pending: boolean }>();
+const REPAIR = [createRemendPreprocessor()];
+</script>
+
+<template>
+  <AIMarkdown :content="content" :streaming="pending" :content-preprocessors="pending ? REPAIR : undefined" />
+</template>
+```
+
+最后一次更新会用没有补入闭合符的原文重新渲染。如果原文以不完整的语法结尾，最终显示可能与前一帧不同。只有产品明确要求补全这类语法时，才在结束后继续修复。
+
+与平滑流式输出一起使用时，需要决定修复跟随数据接收结束还是文字显示结束。在 `useSmoothStream` 之后修复，并使用它返回的 `streaming`，积压文字逐步显示期间的每个前缀都会得到修复。在平滑之前修复，处理的是另一段字符串，中间帧可能不同。
+
+<span id="keep-the-original-separate-from-the-parsed-text"></span>
+
+## 区分原文与送去解析的文本
+
+预处理器只改变解析器收到的内容。渲染器不会修改 `content`，也不会返回处理后的字符串。同一条回答因此有三种文本：
+
+| 文本           | 流式期间的例子     | 用途                                   |
+| -------------- | ------------------ | -------------------------------------- |
+| 应用累积的原文 | `Read **the imp`   | 保存、重试，以及将回答复制为 Markdown  |
+| 送去解析的文本 | `Read **the imp**` | 仅用于渲染当前帧                       |
+| 页面显示的文字 | Read the imp       | 供阅读，也是读者选中文字后复制到的内容 |
+
+下一个网络片段始终追加到原文。如果追加到修复后的字符串，补入的闭合符会留在回答中间。重新生成消息时，用新字符串替换原文并传入，内置预处理会丢弃旧文本的状态。结束、替换和取消的处理见[流式输入](streaming-input.md)。
 
 <span id="execution-order"></span>
 
@@ -30,11 +82,25 @@ React 和 Vue 会先移除文本开头的字节顺序标记（BOM，U+FEFF），
 const result = c(b(a(latexNormalizedContent)));
 ```
 
+例如，原文 `Mean: $x$ ok` 传到回调时已经是 `Mean: $$x$$ ok`。不要假设回调收到的仍是最初的美元符写法。
+
+<span id="leading-byte-order-marks"></span>
+
+### 开头的字节顺序标记
+
 BOM 的移除先于其他所有阶段，会去掉文本开头连续的全部 U+FEFF 字符，无论有多少个。Markdown 解析器会忽略第一个 BOM，但节点坐标不计入它；增量解析器、块规划器和定义扫描器又需要把坐标对应到源文本。先移除 BOM，可以让两者使用一致的坐标。移除整个序列是预处理层有意设定的规则，与直接解析原文有所不同：原生解析 `\uFEFF\uFEFF# Heading` 时，第二个 BOM 会保留为文本，得到一个段落；本库则把开头的连续 BOM 视为编码残留，移除后渲染出标题。因此结果不受转码文件或重新加前缀的流式帧带入的 BOM 数量影响。其他位置的 U+FEFF 是普通文本，原样保留。自定义预处理器不会收到开头的 BOM。
+
+<span id="callbacks-and-the-formula-preview"></span>
+
+### 回调与公式预览
 
 [流式公式预览](markdown-features.md#math-and-incomplete-input)独立计算。用户回调不会收到占位符或临时补全的 TeX。如果预处理器把正文包进代码围栏等结构，导致无法确认原公式位置，组件保留处理后的正式结果并跳过本次预览。
 
 回调原样返回输入时，预览会保留。预览不会恢复回调在当前帧收到并删除的文字。以独占一行的 `$$` 开始的块级公式尚未闭合时，回调只收到公式之前的规范化文本（可能是空字符串）。预览仍可能显示这段未闭合的公式，回退到未闭合状态时也是如此。要生成摘要或限制显示范围，请先裁剪或过滤原始输入，再将结果作为 `content` 传入。
+
+<span id="math-normalization-details"></span>
+
+### 公式规范化细节
 
 LaTeX 预处理器识别数学分隔符和货币符号，保护代码区域，规范括号形式的公式，并转义公式中的竖线，避免它被当成 GFM 表格分隔符。行内 `$x$` 和 `\(x\)` 会转换成 `$$x$$`，交给配置了 `singleDollarTextMath: false` 的 `remark-math` 处理；块级公式按行识别分隔符。因此，自定义预处理器收到的美元符号写法可能已被规范化。
 
@@ -66,7 +132,7 @@ LaTeX 预处理器识别数学分隔符和货币符号，保护代码区域，�
 
 ## 可选的流式尾部修复（`createRemendPreprocessor`）
 
-流式内容的末尾经常是不完整语法，例如 `**bold`、未闭合的 `` `code `` 或 `[link](url`。默认情况下，它们会保留字面符号，直到闭合字符到达。本库提供可选的 `createRemendPreprocessor`，封装了从 Vercel Streamdown 提取的 Markdown 修复库 [`remend`](https://www.npmjs.com/package/remend)（零依赖，Apache-2.0），用于修复它能识别的不完整语法：
+本库提供可选的 `createRemendPreprocessor`，封装了从 Vercel Streamdown 提取的 Markdown 修复库 [`remend`](https://www.npmjs.com/package/remend)（零依赖，Apache-2.0），用于修复它能识别的不完整语法。[开头的例子](#start-with-an-unfinished-answer)展示了效果以及如何在结束时关闭。如果组件始终需要修复，可以这样写：
 
 ```tsx
 import AIMarkdown, { createRemendPreprocessor } from '@ai-markdown/react';
@@ -79,7 +145,7 @@ const PREPROCESSORS = [createRemendPreprocessor()];
 
 该功能需要显式启用。未使用的修复代码能否从产物中移除，取决于发布构建和应用的打包工具；请以实际构建结果判断体积变化。
 
-支持修复粗体、斜体、粗斜体、行内代码、删除线、链接、图片、Setext 标题歧义，以及零散 `>` 和 `~` 的误判。它的设计目标是不改动已经完整的 Markdown，但修复规则随依赖版本变化；升级时，请在集成检查中保留有代表性的完整输入和刻意不完整的输入。
+支持修复粗体、斜体、粗斜体、行内代码、删除线、链接、图片、Setext 标题歧义，以及零散 `>` 和 `~` 的误判。末尾没写完的 HTML 标签会暂不显示，例如 `x <div` 显示为 `x`。它的设计目标是不改动已经完整的 Markdown，但修复规则随依赖版本变化；升级时，请在集成检查中保留有代表性的完整输入和刻意不完整的输入。
 
 有两项默认值与原生 `remend` 不同，其中一项可以覆盖，另一项不可以：
 
@@ -180,7 +246,8 @@ const components = {
 
 - **预处理器工厂函数仅创建一次**（声明在模块顶层作用域或使用 `useMemo`）。在每次渲染中临时调用工厂函数会破坏 `contentPreprocessors` 的稳定引用校验，导致每一帧都全量重跑整条流水线。
 - **在长文本输入下度量修补开销。** 传入的函数在每次内容更新时都会携带完整字符串调用 remend。建议在真实的打字机节奏下，针对长篇文字、重度代码以及残缺行内语法进行充分的性能 Profile 分析。
-- **切勿应用于静态固定内容。** 如果一份正规文档本身就合法地以某种未闭合符号结尾（例如末尾刻意留了一个孤立的星号 `*`），它会被无差别强制闭合。请将该特性严格限定在流式交互 UI 中，或在 `streaming` 转为 false 时动态将其卸载（参考下文的状态切换模式）。
+- **不要用于静态内容。** 写完的文本也可能只有起始标记。修复会把 `Pass **kwargs to the function.` 的后半句加粗，把 `Set the _private field` 的结尾变成斜体，并把 `Index a[0` 显示为 `Index a0`。请只在流式界面中使用，或[在流结束时关闭](#stream-only-repair-with-explicit-completion-behavior)。
+- **未闭合的强调会使其中的公式失去预览。** 对于 `**Mean: $\frac{a+b}{c`，修复会在未闭合的公式后补上 `**`。渲染器随之无法确定预览位置，因此在闭合的 `$` 到达前，TeX 原文会以粗体显示。公式不在未闭合的强调中时，预览不受影响。
 - **修补逻辑在 `preprocessLaTeX` 之后执行**（它运行在调用方插槽中）。在极少数流式中间帧中，若尚未闭合的代码片段内部恰好包含了货币符号（如 `` `$100 and… ``），LaTeX 阶段可能会在反引号被修补闭合之前就抢先对 `$` 执行了转义——这仅仅是该单帧内的瞬时短暂现象；一旦真正的闭合反引号流出，格式便会自动自愈。
 
 ---
@@ -193,15 +260,28 @@ const components = {
 
 ### 剥除 YAML Frontmatter
 
-```ts
+```tsx
+import AIMarkdown, { type AIMDContentPreprocessor } from '@ai-markdown/react';
+
 const stripFrontmatter: AIMDContentPreprocessor = (content) => {
   if (!content.startsWith('---\n')) return content;
   const end = content.indexOf('\n---\n', 3);
-  return end === -1 ? content : content.slice(end + 5);
+  return end < 0 ? content : content.slice(end + 5);
 };
+const PREPROCESSORS = [stripFrontmatter];
+
+<AIMarkdown content={raw} contentPreprocessors={PREPROCESSORS} />;
 ```
 
-开头的强校验将该转换严格限制在起始偏移量为 0 的头部区域，闭合标记查找避免了误吞不完整的残缺头部。如果源文本格式需要支持 CRLF 或文件末尾闭合标记，可补充相应逻辑。无论是这个实现还是任意一条正则表达式，都不是通用的 Frontmatter 解析器。
+| 输入                             | 渲染结果                             |
+| -------------------------------- | ------------------------------------ |
+| `---⏎title: Report`              | 显示未完成的头部，即一条分隔线和文字 |
+| `---⏎title: Report⏎---⏎`         | 头部完整并被移除，没有内容           |
+| `---⏎title: Report⏎---⏎# Result` | 标题“Result”                         |
+
+`⏎` 代表换行。函数还不知道闭合标记是否会到达，所以未完成的头部会短暂显示。如果不希望出现这种情况，可以在传入 `content` 前暂存头部；流结束时仍没有闭合标记，再把它作为正文放出。
+
+开头的检查只允许处理从文本起点开始的头部，查找闭合标记则避免误删不完整的头部。如果源文本格式需要支持 CRLF 或文件末尾闭合标记，可补充相应逻辑。无论是这个实现还是任意一条正则表达式，都不是通用的 Frontmatter 解析器。
 
 <span id="normalize-curly-quotes-back-to-straight"></span>
 
@@ -213,20 +293,17 @@ const stripFrontmatter: AIMDContentPreprocessor = (content) => {
 
 ### 自动链接大模型未包裹 `<…>` 输出的裸 URL
 
-GFM 已经能够自动链接段落文本中的 `https://…`，engine 还会让这类链接在全角标点处结束（`见 https://example.com，然后` 只链接 `https://example.com`），因此 CJK 文本不需要为此使用预处理器。但部分模型输出会把 URL 和 ASCII 标点粘在一起（`see https://example.com.`），GFM 对它的切分不太理想。预处理器可以把这类 URL 改写成显式的自动链接：
+多数裸 URL 不需要预处理。GFM 会把 `see https://example.com.` 末尾的句点留在链接外；engine 会让链接在全角标点处结束，因此 `见 https://example.com，然后` 只链接 `https://example.com`。
+
+剩下的情况是中文紧贴在 URL 后面。在 `见https://example.com然后` 中，地址后的文字会并入链接。如果你的内容不会出现包含未编码中文的 URL，可以把地址改写成显式的自动链接：
 
 ```ts
-// engine 会在这些标点处结束裸 URL。显式的 `<…>` 自动链接会按原样采用，
-// 所以改写也必须在这些标点处停止。
-const FULLWIDTH = '。．，、？！：；（）【】「」『』〈〉《》“”‘’';
-const BARE_URL = new RegExp(
-  `(?<![<\\(\\[\\w])(https?:\\/\\/[^\\s<>"${FULLWIDTH}]+?)(?=[.,;:?!]?(?:\\s|$)|[${FULLWIDTH}])`,
-  'g'
-);
-const explicitAutolinks: AIMDContentPreprocessor = (content) => content.replace(BARE_URL, '<$1>');
+// 仅当 URL 后紧跟汉字，或紧跟一个 ASCII 标点再接汉字时匹配。
+const GLUED_URL = /(?<![<([\w])https?:\/\/[!#-;=?-~]*[\w/](?=[.,;:!?]?\p{Script=Han})/gu;
+const separateGluedUrls: AIMDContentPreprocessor = (content) => content.replace(GLUED_URL, '<$&>');
 ```
 
-如果这两处都不加入全角标点，`见 https://example.com，然后` 会变成 `<https://example.com，然后>`，逗号和后面的文字都会并入链接。
+上例会变成 `见<https://example.com>然后`，只有地址成为链接。已经写在 `<…>` 或 Markdown 链接目标中的 URL 不受影响。代价是 `https://zh.wikipedia.org/wiki/数学` 会在 `数学` 之前断开，代码块中符合条件的 URL 也会被改写。
 
 <span id="convert-nnn-too-many-blank-lines-to-standard-paragraph-breaks"></span>
 
@@ -247,7 +324,7 @@ const wikiLinks: AIMDContentPreprocessor = (content) =>
   content.replace(/\[\[([^\]]+)\]\]/g, (_, name) => `[${name}](/wiki/${encodeURIComponent(name)})`);
 ```
 
-这在对接输出类似 Obsidian 知识库风格语法的 AI 助手时常见。采用预处理器方案能够让整套流水线的其余环节（安全清洗、自定义组件、KaTeX 公式）完全无需改动而保持正常工作。
+适合输出 Obsidian 风格语法的 AI 助手。`See [[Release notes]].` 会变成指向 `/wiki/Release%20notes` 的链接，仍会经过安全清洗和自定义链接组件。代码围栏中的同样写法也会被改写，见[文本转换的局限](#when-a-preprocessor-is-the-wrong-tool)。
 
 <span id="translate-llm-specific-markers-end-of-stream-citation-tags-etc"></span>
 
@@ -302,21 +379,24 @@ function App({ content }) {
 
 ## 何时不适合使用预处理器
 
-预处理器仅在纯文本层面上操作。它无法感知解析后的抽象语法树（AST），无法区分当前文本究竟是属于围栏代码块内部还是属于常规正文段落，因此难以避免对代码块内部的内容造成误伤：
+预处理器只处理纯文本，看不到解析后的语法树，也分不清代码块和正文。前面的 `wikiLinks` 收到这段输入时：
 
 ````markdown
-Look at this output:
+See [[Release notes]].
 
 ```text
----
-my-frontmatter-looking-block
----
+[[Release notes]]
 ```
 ````
 
-如果在此类内容上执行使用 `content.replace(/^---[\s\S]*?---\n/, '')` 的 `stripFrontmatter` 预处理器，虽然在此例中凑巧没事（因为 `---` 并不在文档起始处），但若编写不够严密的正则表达式，极易把代码块内部的代码破坏。对于需要改变 HTML 元素渲染呈现的诉求，请使用能够接收已解析语法树元素的 `customComponents`。真正的语法语义层级转换需要由具备 AST 感知能力的专用插件流水线以及明确的正确性约定来承载。
+两处都会改变。代码示例会显示 `[Release notes](/wiki/Release%20notes)`，而不是它原本要展示的写法。请按要修改的内容选择：
 
-React 适配器仅提供了一套封闭式插件集，并不支持随意向内注入任意第三方 remark/rehype 插件。边界扫描器与等价性验证套件专门针对这套选定的核心语法保驾护航。[React 扩展子包](extending-via-subpackage.md) 推荐通过组合官方公开的插槽与 Provider 实现定制，而非强行开启隐秘的插件后门。如需引入全新的 Markdown 语法，建议向上游提交功能提案，或者自行基于 engine 构建一套独立的集成层并承担相应的校验测试。
+- **已知格式的原文**：使用预处理器。
+- **元素的外观或行为**：使用 [React 自定义组件](custom-components.md)或 [Vue 组件映射与插槽](vue-customization.md)。它们收到的是解析后的元素，不会误改代码文本。
+- **内置的可选语法**：使用 [`enginePlugins`](markdown-features.md#selectable-engine-plugins)。
+- **新的语法**：需要能处理语法树的管线，并配有自己的正确性测试。
+
+React 和 Vue 只开放一组固定的插件，不接受任意 remark/rehype 插件。边界扫描器和等价性测试覆盖的就是这组语法。[React 集成包](extending-via-subpackage.md)通过公开的插槽和 Provider 组合功能，不提供隐藏的插件入口。需要新语法时，可以向上游提议，或基于 engine 建立独立的集成并自行验证。
 
 ---
 
@@ -364,26 +444,6 @@ function StreamingDoc({ rawContent, isStreaming }) {
 本库在 `content` 发生任何改变时均会重新执行预处理器链——在流式输出期间这意味着每个 chunk 到达时都会全量重跑。如果预处理器的单次执行时间复杂度达到 `O(n²)`，它将成为最主要的开销。
 
 对于超大型长篇文档，请使用轻量级、单次遍历（Single-pass）的正则表达式；在盲目优化前，请使用 React DevTools Profiler 进行真实性能采样。
-
-<span id="stream-only-repair-with-explicit-completion-behavior"></span>
-
-## 仅在流式阶段开启修补并明确完成后的呈现行为
-
-当希望在流式输出结束时彻底停止修补逻辑时，可以在组件调用处基于稳定的数组引用进行条件切换：
-
-```tsx
-import AIMarkdown, { createRemendPreprocessor } from '@ai-markdown/react';
-
-const REPAIR = [createRemendPreprocessor()];
-
-function RepairedMessage({ content, pending }: { content: string; pending: boolean }) {
-  return <AIMarkdown content={content} streaming={pending} contentPreprocessors={pending ? REPAIR : undefined} />;
-}
-```
-
-最终完成的一帧更新会刻意使用未经人工修补的原始真实源码重新求值。如果上游原始源文本恰好真的以残缺未闭合的语法结尾，最后一帧的视觉呈现可能会发生回退改变。仅当容纳并补全此类残缺语法明确属于你的产品契约一部分时，才建议在流式结束后依然保留修补处理器。
-
-当结合平滑流式输出（Smooth streaming）使用时，需明确语法修补是跟随底层的“数据源到达完毕”还是跟随上层的“视觉渐进呈现完毕”。如果将修补逻辑放置在 `useSmoothStream` 之后、并传入其返回的 `streaming` 标记，可以在缓冲队列排空期间让中间展示的前缀始终处于被修补的美化状态。如果将修补逻辑放在节奏调度之前，处理的是完全不同的源字符串，可能会生成略有出入的中间渲染帧。
 
 <span id="verification-and-source-locations"></span>
 

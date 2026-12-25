@@ -2,9 +2,23 @@
 
 React 与 Vue 默认都开启 `blockMemo`。两者按同一套规则判断哪些块可以复用。下文的 Hook 与性能分析示例适用于 React。参见 [Vue 指南](../reference/vue.md#component-props) 与 [安装配置](getting-started.md)。
 
-流式输出的本质是在数据持续到达的过程中，高频重复渲染不断增长的 Markdown 文档。engine 提供了感知末尾追加的预处理与经过验证的增量解析机制；React 适配器则调用共享 core 的块规划器并缓存已渲染的 React 节点。`streaming` prop 主要用于描述生命周期状态；它本身并不负责开启这些性能优化。`blockMemo` 与 `incrementalParse` 在默认配置下均处于开启状态。
+流式输出的本质是在数据持续到达的过程中，高频重复渲染不断增长的 Markdown 文档。engine 提供了感知末尾追加的预处理与经过验证的增量解析机制；React 适配器则调用共享 core 的块规划器并缓存已渲染的 React 节点。
 
-本指南详细剖析了各项优化机制所节省的具体开销以及导致其缓存失效的边界条件。同时涵盖了跨 chunk 开销、props 引用稳定性、性能分析以及 Mantine 代码块展示节奏。目标在于帮助你在实际业务负载中准确识别耗时瓶颈，而不是仅仅依据某项开关或单一的历史基准测试数据进行主观推断。
+<span id="find-the-expensive-stage"></span>
+
+## 找出最耗时的阶段
+
+先录制一次较慢的更新，再从符合的一行开始：
+
+| 看到的现象                            | 可能的原因                       | 查看                                                       |
+| ------------------------------------- | -------------------------------- | ---------------------------------------------------------- |
+| 每次更新都会重新渲染已完成的段落      | 某个 prop 每次渲染都是新的引用   | [引用稳定性](#reference-stability-across-props)            |
+| `parse` 和 `transform` 随整条消息变长 | 更新不是纯追加，或者没有安全边界 | [自动回退](#automatic-fallback-when-the-flag-does-nothing) |
+| 只有长表格或没有空行的长段落变慢      | 同一个块在变长，每次都要重新解析 | [单个超大块](#building-a-giant-single-block-document)      |
+| Markdown 各阶段都很短，页面仍然卡顿   | 代码高亮、图表、自定义组件或布局 | [测量整个页面](rendering-and-performance.md)               |
+| 只有 Mantine 代码块滞后               | 显示间隔或高亮器                 | [Mantine 代码展示节奏](#mantine-code-display-cadence)      |
+
+[阶段耗时](#built-in-stage-timing-dev-builds-only)说明了怎样查看 `parse`、`transform` 等阶段。有三个 prop 容易混淆：`streaming` 表示回答还在生成，`incrementalParse` 复用已解析的文本，`blockMemo` 复用已渲染的块。后两项默认开启，与是否打开 `streaming` 无关。
 
 <span id="the-streaming-flag"></span>
 
@@ -14,7 +28,7 @@ React 与 Vue 默认都开启 `blockMemo`。两者按同一套规则判断哪些
 <AIMarkdown content={chunk} streaming={!done} />
 ```
 
-`streaming` 是一个纯布尔值，通过 `useAIMarkdownState()` 细粒度 Hook 对外暴露。React 适配器利用该标记来挂载光标插槽并暴露源码尾部标记信号；自定义组件同样可以读取该状态。Mantine 利用它来调度代码块高亮展示节奏并控制图表渲染与语言自动检测。解析器的性能优化关卡则是完全独立的系统。
+`streaming` 是一个纯布尔值，通过 `useAIMarkdownState()` 细粒度 Hook 对外暴露。React 适配器利用该标记来挂载光标插槽、暴露源码尾部标记信号、排版未写完的公式，并在启用[尾部修复](content-preprocessors.md#streaming-images)时为未完成的图片显示“Generating…”状态；自定义组件同样可以读取该状态。Mantine 利用它来调度代码块高亮展示节奏并控制图表渲染与语言自动检测。解析器的性能优化关卡则是完全独立的系统。
 
 自 v2 版本拆分 Context 以来，`streaming` 的状态翻转**仅会唤醒 `useAIMarkdownState()` 的订阅者**——读取其他细粒度 Hook（`useAIMarkdownTheme()`、`useAIMarkdownBehaviors()` 等）的组件在流式开始或结束时不会发生重渲染。聚合型的 `useAIMarkdown()` 由于同时订阅了全部五个 Context，在每次翻转时均会触发重渲染；请避免在细粒度的逐块组件中调用它。
 
@@ -49,7 +63,7 @@ function CodeWithCopy({ children, onCopy }: { children?: React.ReactNode; onCopy
 
 ### `streaming` 明确不负责的事情
 
-它**不改变**底层语法解析流水线。相同的 remark/rehype 插件链依然运行，安全清洗规则完全一致。无论是否 `streaming === true`，块级缓存均处于激活状态。它不会切换为不同的 Markdown 语法集。受生命周期驱动的 UI（包括光标呈现以及 Mantine 代码块调度）在该标记变动时会相应更新。
+它**不会切换**底层语法解析流水线。输出上唯一的区别是预览：该标记为 true 时，未写完的公式会先行排版；启用[尾部修复](content-preprocessors.md#streaming-images)时，未完成的图片会显示占位。相同的 remark/rehype 插件链依然运行，安全清洗规则完全一致。无论是否 `streaming === true`，块级缓存均处于激活状态。它不会切换为不同的 Markdown 语法集。受生命周期驱动的 UI（包括光标呈现以及 Mantine 代码块调度）在该标记变动时会相应更新。
 
 ---
 
@@ -97,9 +111,11 @@ function CodeWithCopy({ children, onCopy }: { children?: React.ReactNode; onCopy
 
 在单文档独立使用场景下，其输出在**结构上完全不变**。但性能会大幅退化为每一帧均全量重跑整条流水线。关闭该特性的适用场景：
 
-- 调试排查——若怀疑自定义的 remark/rehype 插件与块规划抽象层存在罕见冲突，可关闭此项进行验证。
+- 调试排查——若怀疑自定义组件与块规划抽象层存在罕见冲突，可关闭此项进行验证。
 - 不希望在内存中使用基于 `useRef` 缓存的特殊运行环境。
 - 对比评估性能开销基准。
+
+关闭后不要只对比耗时。独立使用时，最终 HTML 应该相同，但每次更新都会渲染所有块中的自定义组件。在[下文的对比](#compare-stable-and-inline-component-maps)中，每次追加会渲染 100 次 `Link`，而开启时是 0 次。在 `AIMarkdownDocuments` 中，指向其他段落的引用也不再解析。诊断结束后，请把 `blockMemo` 改回 `true`，再检查一次这些引用。
 
 在生产环境中处理流式输出时：**请保持默认开启**。
 
@@ -210,6 +226,57 @@ function MyApp() {
 
 在开发构建中，若检测到 `WARN_ONLY` prop 频繁发生 3 次以上的引用切换，控制台会输出带有频次限制的 `console.warn` 告警（`DEEP_EQUAL` prop 发生 3 次以上深度相等的引用*恢复*时同样会告警——这说明调用方在行内创建对象，每一帧都要为此付出一次比对）。生产构建中该告警逻辑会被作为无用代码彻底剥除。
 
+<span id="compare-stable-and-inline-component-maps"></span>
+
+### 对比稳定和行内的组件映射
+
+下面的组件渲染 100 个段落，每段有一个链接，并统计 `Link` 的渲染次数：
+
+```tsx
+import { useEffect, useState } from 'react';
+import AIMarkdown, { type AIMarkdownCustomComponents } from '@ai-markdown/react';
+
+let linkRenders = 0;
+
+function Link({ href, children }: { href?: string; children?: React.ReactNode }) {
+  linkRenders += 1;
+  return <a href={href}>{children}</a>;
+}
+
+const STABLE: AIMarkdownCustomComponents = { a: Link };
+const LONG_MESSAGE = Array.from({ length: 100 }, (_, i) => `Paragraph ${i} has a [link](/page/${i}).`).join('\n\n');
+
+export function CompareComponentMaps({ inline }: { inline: boolean }) {
+  const [content, setContent] = useState(LONG_MESSAGE);
+  const components: AIMarkdownCustomComponents = inline ? { a: (props) => <Link {...props} /> } : STABLE;
+
+  useEffect(() => {
+    console.log(inline ? 'inline' : 'stable', linkRenders);
+    linkRenders = 0;
+  });
+
+  return (
+    <>
+      <button type="button" onClick={() => setContent((text) => text + '\n\nOne more paragraph.')}>
+        Append
+      </button>
+      <AIMarkdown content={content} streaming customComponents={components} />
+    </>
+  );
+}
+```
+
+在严格模式之外，分别用 `inline={false}` 和 `inline` 渲染它，再点击几次 Append。两种写法的首次渲染都会输出 100，之后每次追加的结果如下：
+
+| 组件映射              | 每次追加时 `Link` 的渲染次数 | 原有的链接元素 |
+| --------------------- | ---------------------------- | -------------- |
+| 模块作用域的 `STABLE` | 0                            | 保留           |
+| 每次渲染时新建        | 100                          | 被替换         |
+
+两种写法生成的 HTML 相同，只对比输出看不出多做的工作。行内组件每次都是新的组件类型，React 会重新挂载所有链接，其中的本地状态和焦点也会丢失。如果行内映射中使用的是模块作用域的 `Link`，例如 `{ a: Link }`，已完成的块仍会保留，但每次渲染要多做一次比较。
+
+检查自己的页面时，可以用同样的方法统计最常用的自定义组件。修复前后还要对比最终的文字和链接。
+
 ---
 
 <span id="the-usestablevalue-hook"></span>
@@ -242,33 +309,14 @@ function MyChat({ rawMeta }: { rawMeta: ChatMeta }) {
 
 ## 流式架构模式选型
 
-两种主流架构方案，命名完全对齐 [流式聊天端到端实战](streaming-chat-example.md)：
-
 <span id="approach-a--single-aimarkdown-with-growing-content"></span>
-
-### 方案 A——单实例 `<AIMarkdown>` 承载递增内容
-
-```tsx
-function GrowingMessage({ content, done }: { content: string; done: boolean }) {
-  return <AIMarkdown content={content} streaming={!done} />;
-}
-```
-
-逻辑更精简且性能通常更优——单一组件实例、单一缓存池、无需容器。当你能在 `<AIMarkdown>` 上游掌控文本拼接且无需对 chunk 做虚拟化时，使用此方案。**除非有明确的理由拆分为多个 chunk，否则请从这里开始。**
-
 <span id="approach-b--chunked-with-aimarkdowndocuments"></span>
+<span id="方案-a单实例-aimarkdown-承载递增内容"></span>
+<span id="方案-b多-chunk-配合-aimarkdowndocuments"></span>
 
-### 方案 B——多 chunk 配合 `<AIMarkdownDocuments>`
+每条消息使用一个 `<AIMarkdown>`，传入不断增长的全文。这种方式只有一份缓存，不需要容器，通常也更快。完整组件见 [React 聊天示例](streaming-chat-example.md#approach-a-single-aimarkdown-with-growing-content)。
 
-```tsx
-<AIMarkdownDocuments>
-  {chunks.map((chunk, i) => (
-    <AIMarkdown key={i} content={chunk} documentId={messageId} streaming={!done && i === chunks.length - 1} />
-  ))}
-</AIMarkdownDocuments>
-```
-
-每个 chunk 维护独立的块级缓存。跨 chunk 引用通过 [`<AIMarkdownDocuments>`](cross-chunk-coordination.md) 自动协同。适用于消息虚拟滚动列表、服务端按逻辑输出多个 chunk、或每个 chunk 需要绑定专属独立元数据的场景。
+只有当各段可以独立解析，并且需要各自的元数据、控件或虚拟滚动时，才拆分消息。拆分后每段有自己的块级缓存，段与段之间的引用由 [`<AIMarkdownDocuments>`](cross-chunk-coordination.md) 协调。见[分段示例](streaming-chat-example.md#approach-b-chunked-rendering-with-aimarkdowndocuments)。
 
 <span id="variant-streaming-cursor"></span>
 

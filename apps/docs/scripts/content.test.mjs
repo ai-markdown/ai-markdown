@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import ts from 'typescript';
 import { INDEPENDENT, TRAIN } from '../../../scripts/release-packages.mjs';
-import { pages, root, generated, syncContent } from './content.mjs';
+import { pages, root, syncContent } from './content.mjs';
 
 // The public API check validates these snapshots against the packages.
 // Reading them here keeps docs CI independent of renderer builds.
@@ -25,8 +26,10 @@ function vueProps(markdown, source) {
     .split('\n')
     .slice(2)
     .map((row) => {
-      const cells = row.match(/^\|\s*`(\w+)`\s*\|[^|]+\|\s*\S.*\|$/);
+      const cells = row.match(/^\|\s*`(\w+)`\s+([^|]+)\|[^|]+\|\s*\S.*\|$/);
       assert.ok(cells, source + ' ' + row);
+      const id = 'prop-' + cells[1].replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+      assert.ok(cells[2].includes(`id="${id}" href="#${id}"`), source + ' ' + id);
       return cells[1];
     });
 }
@@ -82,6 +85,30 @@ test('public package lists match the release manifest in every language', () => 
   }
 });
 
+test('each package reference lists its public import paths in both languages', () => {
+  const entries = pages();
+  const missing = [];
+  for (const name of [...TRAIN, ...INDEPENDENT]) {
+    const file = `packages/${name}/README.md`;
+    const manifest = JSON.parse(readFileSync(resolve(root, 'packages', name, 'package.json'), 'utf8'));
+    const references = entries.filter(
+      (page) => (page.canonicalSource ?? page.source) === file || page.aliases?.includes(file)
+    );
+    assert.ok(references.length, `Missing reference for ${name}`);
+    for (const { source } of references) {
+      // Match whole specifiers. A longer subpath cannot stand in for its parent.
+      const text = readFileSync(resolve(root, source), 'utf8');
+      const paths = new Set(Array.from(text.matchAll(/([`'"])(@ai-markdown\/[\w./-]+)\1/g), (match) => match[2]));
+      for (const entry of Object.keys(manifest.exports)) {
+        if (entry === './package.json') continue;
+        const specifier = manifest.name + entry.slice(1);
+        if (!paths.has(specifier)) missing.push(`${source}: ${specifier}`);
+      }
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
 test('canonical sources and aliases have unambiguous routes', () => {
   const routes = new Set();
   const sources = new Set();
@@ -96,8 +123,11 @@ test('canonical sources and aliases have unambiguous routes', () => {
   }
 });
 
-test('adapter routes publish complete site references and edit their canonical sources', () => {
-  syncContent();
+test('adapter routes publish complete site references and edit their canonical sources', (t) => {
+  // A local test must not rewrite the pagination base of a preview build or a running dev server.
+  const generated = mkdtempSync(resolve(tmpdir(), 'aimd-docs-'));
+  t.after(() => rmSync(generated, { recursive: true, force: true }));
+  syncContent(generated);
   for (const name of ['react', 'vue', 'react-mantine']) {
     const source = `apps/docs/content/reference/${name}.md`;
     const page = pages().find((entry) => entry.source === source);
@@ -124,17 +154,39 @@ test('every published English document has a Chinese source and canonical route'
   }
 });
 
-test('translations retain the verified quick starts and Vue chat example', () => {
-  for (const name of ['react-quick-start', 'vue-quick-start', 'react-mantine-quick-start', 'vue-streaming']) {
+test('translations retain the verified quick starts and both chat examples', () => {
+  for (const name of [
+    'react-quick-start',
+    'vue-quick-start',
+    'react-mantine-quick-start',
+    'vue-streaming',
+    'streaming-chat-example',
+  ]) {
     const source = `apps/docs/content/guides/${name}.md`;
     const example = (file) => {
       const markdown = readFileSync(resolve(root, file), 'utf8');
       const snippets = markdown.match(/^```(?:tsx|vue)\n[\s\S]*?^```/gm);
       const result =
-        name === 'vue-streaming' ? snippets?.find((snippet) => snippet.includes('readSseData')) : snippets?.[0];
+        name === 'vue-streaming' || name === 'streaming-chat-example'
+          ? snippets?.find((snippet) => snippet.includes('readSseData'))
+          : snippets?.[0];
       assert.ok(result, file);
       return result;
     };
     assert.equal(example('apps/docs/content/translations/zh-cn/' + source), example(source), source);
+  }
+});
+
+test('React and Vue share the same SSE reader and protocol in every language', () => {
+  const guide = 'apps/docs/content/guides/reading-sse.md';
+  const sources = pages().filter((page) => (page.canonicalSource ?? page.source) === guide);
+  const snippets = sources.map(({ source }) => {
+    const markdown = readFileSync(resolve(root, source), 'utf8');
+    return markdown.match(/^```ts\n\/\/ (?:chat-protocol|read-sse)\.ts\n[\s\S]*?^```/gm);
+  });
+  assert.ok(snippets.length);
+  for (const files of snippets) {
+    assert.equal(files?.length, 2);
+    assert.deepEqual(files, snippets[0]);
   }
 });

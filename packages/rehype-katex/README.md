@@ -2,6 +2,8 @@
 
 Render inline and display math in a [rehype](https://github.com/rehypejs/rehype) tree with the KaTeX installed by your application. Works with unified, independently of ai-markdown and its framework adapters.
 
+The ai-markdown React, Vue and Mantine renderers already include this plugin. If you use one of them, read [Math and incomplete input](https://ai-markdown.github.io/docs/guides/markdown-features/#math-and-incomplete-input) instead.
+
 ## Install
 
 ```sh
@@ -13,6 +15,8 @@ Use Node.js 22.12 or later. The package provides ESM, CommonJS and TypeScript de
 ```js
 import 'katex/dist/katex.min.css';
 ```
+
+The stylesheet belongs to KaTeX. Without it a formula can appear twice, once as MathML and once as unstyled text.
 
 ## Render Markdown
 
@@ -26,16 +30,24 @@ import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 
+const markdown = String.raw`Take $x \in \RR$.
+
+$$
+\int_0^1 x^2\,dx = \frac{1}{3}
+$$`;
+
 const file = unified()
   .use(remarkParse)
   .use(remarkMath)
   .use(remarkRehype)
   .use(rehypeKatex, { macros: { '\\RR': '\\mathbb{R}' } })
   .use(rehypeStringify)
-  .processSync('Take $x \\in \\RR$.');
+  .processSync(markdown);
 
 console.log(String(file));
 ```
+
+The first formula becomes a `span.katex` inside the paragraph. The second becomes a `span.katex-display` on its own line.
 
 ## API
 

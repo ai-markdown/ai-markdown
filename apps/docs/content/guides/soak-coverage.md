@@ -1,6 +1,16 @@
 # Soak coverage map
 
-The release soak compares stateful and incremental implementations with simpler, stateless oracles. A passing equality assertion is useful only if the optimized path actually ran. Each entry therefore records both the oracle and an anti-vacuity condition: a measurable requirement for engagement with the path being tested.
+The release soak runs long random sessions against the optimized code and compares every step with a simpler implementation that keeps no state. This page is for contributors who change those optimizations and maintainers who approve releases. For what the checks mean to an application, read [Validation and measurements](verification.md#update-correctness).
+
+| You want to                                 | Go to                                                            |
+| ------------------------------------------- | ---------------------------------------------------------------- |
+| Know whether a change needs soak            | [When a release needs soak](#when-a-release-needs-soak)          |
+| Try the legs quickly, or replay one failure | [Smoke, replay and release runs](#smoke-replay-and-release-runs) |
+| Judge a report someone gives you            | [Read a passing report](#read-a-passing-report)                  |
+| Cover a new optimization                    | [Adding or changing an entry](#adding-or-changing-an-entry)      |
+| Approve a release                           | [Manual release approval](#manual-release-approval)              |
+
+Equal output proves little if the optimized path never ran. Each entry below therefore names two things: the simpler implementation it is compared with (the oracle), and a measurable sign that the optimization was really used (the anti-vacuity requirement).
 
 The machine-readable source is [`scripts/soak/coverage-map.json`](../../../../scripts/soak/coverage-map.json). Its validator, [`assert-coverage-map.mjs`](../../../../scripts/soak/assert-coverage-map.mjs), checks that referenced source and tests exist and that every release leg has an owner.
 
@@ -30,6 +40,39 @@ The `core`, `react` and `vue` legs cover what happens after parsing. They share 
 The `math-preview` leg runs two properties per seed. Each shard uses the base seed plus 500 and its shard number. Set `FUZZ5` to control the sample count per property. Release requires at least 4,000 and smoke runs 1,000. A campaign that lacks a leg cannot satisfy either profile. To reproduce a failure, use the same seed base, shard count and budget with `SOAK_PROFILE=smoke RUN_KIND=replay LEGS=math-preview`. The failing assertion identifies the input, sizes and first incorrect prefix. The fast-check report includes the shrink path.
 
 For a single failure, run the printed replay command from the workspace root. Use the shard's original `FUZZ_SEED` and `FUZZ_RUNS` from its runtime report. The negative property derives its fast-check seed with `FUZZ_SEED ^ 0x3344`. Supplying that derived number to the runner would apply the transformation twice. Each `math-preview-<shard>.log` reports measured checkpoints, renders, frozen prefixes and sample diversity. A repeated checkpoint may render the same glyphs.
+
+## Smoke, replay and release runs
+
+| Run     | Purpose                                                  | Command                                                                                                             | Counts for a release |
+| ------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| Smoke   | Check that every leg starts and reports correctly        | `pnpm test:soak-smoke`                                                                                              | No                   |
+| Replay  | Repeat a failure with its original seed base and budgets | `SOAK_PROFILE=smoke RUN_KIND=replay LEGS=<leg> pnpm --filter @ai-markdown/engine soak <seed-base> <label>`          | No                   |
+| Release | Search with a seed base that has not been used before    | `LEGS=<legs> pnpm --filter @ai-markdown/engine soak <seed-base> <label>`, with a clean tree and the default budgets | Yes, for those legs  |
+
+Run `pnpm build` first when the legs include `core`, `react` or `vue`. Leave out `LEGS` to run all of them. For a replay, copy the seed base, shard count (`SHARDS`) and changed budgets from the failed run's `manifest.json`; any difference generates other sessions. The log of the failed shard, `.soak-logs/<run-id>/<leg>-<shard>.log`, holds the failing assertion and its shrunk steps. Turn those steps into a fixed regression test next to the code you repair.
+
+## Read a passing report
+
+For a run of only the `react` leg, `soak-aggregate.mjs --legs react <run-dir>` ends with a summary such as this one. The values are illustrative:
+
+```text
+Release soak: PASS
+Commit: 4f1c…
+Seed base: 202700000
+Profile: release
+Runs: 1
+Legs: react (not a complete campaign)
+Shards: 14/14 passed
+```
+
+It says that the `react` leg passed on that commit with a fresh seed and the release budgets. It does **not** say anything about the parser, core or Vue, because those legs were not run. Before relying on a report, check four things:
+
+1. **Commit.** `repository.commit` in `manifest.json` is the candidate or an ancestor whose relevant source has not changed since.
+2. **Scope.** `Legs` contains everything `pnpm check:soak-impact` asks for. Look up what each leg compares in the table above.
+3. **Kind.** `runKind` is `fresh` and `profile` is `release`. A replay or smoke run cannot be used.
+4. **Remaining gaps.** Hydration, server entries, rich components, Mantine and browser behavior are in no leg. They need their own CI results.
+
+`pnpm check:release-soak` performs the first three checks for a committed candidate. It cannot judge whether the fourth matters for your change.
 
 ## Adding or changing an entry
 

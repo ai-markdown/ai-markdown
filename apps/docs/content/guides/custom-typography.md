@@ -1,10 +1,21 @@
 # Custom typography
 
-React and Vue accept `Typography` and `ExtraStyles`. Both supply the resolved font size, variant and color scheme. A Vue shell receives the props it declares.
+A Markdown instance renders inside a shell: the root element that carries its font size, class names and theme attributes. Replace the shell through the `Typography` prop when you need another element, class or surrounding provider. Many visual changes need no new shell.
 
-The `Typography` slot owns the outer presentation of a Markdown instance: its root element, font size, classes, and any surrounding design-system providers. Replace it when the built-in wrapper cannot express the structure you need. For changes limited to colors, spacing, or heading sizes, start with [design tokens](design-tokens.md); those keep the existing wrapper and stylesheet.
+## Choose where to make the change
 
-A wrapper is part of the renderer's layout contract. It receives resolved theme values and injected CSS variables, and it must render its children intact. The children can contain Markdown blocks, a hidden tail signal, and an optional streaming cursor. A wrapper that drops styles or assumes a single child can break math sizing or cursor placement even if a short paragraph looks correct.
+| Change                                                       | Use                                                                                         |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| Load the default styles, or find out why they are missing    | The stylesheet imports in [`@ai-markdown/styles`](../../../../packages/styles/README.md)    |
+| Colors, spacing, fonts or heading sizes                      | [CSS design tokens](design-tokens.md), with the default shell                               |
+| Different values for chat messages and reports               | The `variant` prop, with the default shell: see [below](#multiple-variants-via-attributes)  |
+| How one element renders, such as links or tables             | A component registered in `customComponents`: see [custom components](custom-components.md) |
+| The root element, its attributes, or a provider around prose | `Typography`                                                                                |
+| An extra CSS scope inside the shell                          | [`ExtraStyles`](#the-extrastyles-slot)                                                      |
+
+React and Vue both accept `Typography` and `ExtraStyles`. React passes the resolved font size, variant and color scheme to the shell as props. A Vue shell receives the ones it declares.
+
+The shell, or typography wrapper, is part of the renderer's layout contract. It receives resolved theme values and injected CSS variables, and it must render its children intact. The children can contain Markdown blocks, a hidden tail signal, and an optional streaming cursor. A wrapper that drops styles or assumes a single child can break math sizing or cursor placement even if a short paragraph looks correct.
 
 ## The Typography contract
 
@@ -179,7 +190,7 @@ const GridFriendlyTypography: AIMarkdownTypographyComponent = ({ children, ref, 
 
 ## Multiple variants via attributes
 
-The `DefaultTypography` component exported by `@ai-markdown/react` exposes `variant` and `colorScheme` as data attributes on a `<div className="aimd-typography-root">`:
+The default shell writes `variant` and `colorScheme` to its root as data attributes:
 
 ```html
 <div
@@ -192,48 +203,34 @@ The `DefaultTypography` component exported by `@ai-markdown/react` exposes `vari
 </div>
 ```
 
-You can ship multiple typography variants by writing one component that emits theme attributes and shipping CSS that targets each:
-
-```tsx
-const MultiVariantTypography: AIMarkdownTypographyComponent = ({
-  children,
-  ref,
-  fontSize,
-  variant,
-  colorScheme,
-  style,
-}) => (
-  <div
-    ref={ref}
-    className="my-typo"
-    data-aimd-variant={variant}
-    data-aimd-color-scheme={colorScheme}
-    style={{ fontSize, ...style }}
-  >
-    {children}
-  </div>
-);
-```
+To show the same answer in a compact chat bubble and in a wide report, keep that shell and give each place its own variant. With `@ai-markdown/styles/markdown.css` imported, override only what differs:
 
 ```css
-.my-typo[data-aimd-variant='compact'] {
-  line-height: 1.4;
+[data-aimd-variant='compact'] {
+  --aimd-line-height: 1.4;
+  --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 0.75);
+  --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 1.5);
 }
-.my-typo[data-aimd-variant='compact'] h1 {
-  margin-block: 0.5em;
+[data-aimd-variant='report'] {
+  --aimd-line-height: 1.75;
 }
-.my-typo[data-aimd-variant='prose'] {
-  line-height: 1.7;
-}
-.my-typo[data-aimd-variant='prose'] h1 {
-  margin-block: 1.2em;
+.aimd-typography-root[data-aimd-variant='report'] {
+  max-width: 70ch;
+  margin-inline: auto;
 }
 ```
 
 ```tsx
-<AIMarkdown content={c} Typography={MultiVariantTypography} variant="compact" />
-<AIMarkdown content={c} Typography={MultiVariantTypography} variant="prose" />
+<AIMarkdown content={answer} variant="compact" fontSize="0.875rem" />
+<AIMarkdown content={answer} variant="report" fontSize="1.0625rem" colorScheme={scheme} />
 ```
+
+```vue
+<AIMarkdown :content="answer" variant="compact" font-size="0.875rem" />
+<AIMarkdown :content="answer" variant="report" font-size="1.0625rem" :color-scheme="scheme" />
+```
+
+The variables also reach the rich components in that instance, whose roots carry the same attributes. The `max-width` rule names the shell's class so that it does not apply to those roots. A custom shell emits the attributes itself; see [reusing the default stylesheet](#reusing-the-default-stylesheet-with-a-custom-wrapper).
 
 The `variant` prop is typed as `'default' | (string & {})` — literal `'default'` plus any string. Pass anything you want; the type keeps `'default'` in IDE autocompletion without locking out arbitrary values.
 
@@ -283,7 +280,8 @@ Use `defineTheme({ ExtraStyles: QuoteScope })` in Vue. The `QuoteScope.vue` comp
 Both are exported. You can re-use them, wrap them, or replace them:
 
 ```tsx
-import { MantineAIMarkdownTypography, MantineAIMDefaultExtraStyles } from '@ai-markdown/react-mantine';
+import type { AIMarkdownTypographyComponent } from '@ai-markdown/react';
+import MantineAIMarkdown, { MantineAIMarkdownTypography } from '@ai-markdown/react-mantine';
 
 // Wrap Mantine's typography (e.g. to add an outer container)
 const WrappedTypography: AIMarkdownTypographyComponent = (props) => (
@@ -378,7 +376,7 @@ Typography root
 
 ## Reusing the default stylesheet with a custom wrapper
 
-Use the `aimd-typography-root` class for the default element rules. Set the variant and color-scheme attributes to select shared tokens and forward the inline `style` for the font-size anchor. A custom shell can supply its own element rules. Built-in React and Vue rich components read all three theme values independently from context.
+Import `@ai-markdown/styles/markdown.css`, then give your root the `aimd-typography-root` class for the default element rules. Set the variant and color-scheme attributes to select shared tokens and forward the inline `style` for the font-size anchor. A custom shell can supply its own element rules. Built-in React and Vue rich components read all three theme values independently from context.
 
 ```tsx
 const CompatibleTypography: AIMarkdownTypographyComponent = ({
@@ -401,6 +399,8 @@ const CompatibleTypography: AIMarkdownTypographyComponent = ({
   </article>
 );
 ```
+
+In Vue, add `class="aimd-typography-root"` to the `<article>` of `ArticleShell.vue` [above](#the-typography-contract). It already emits both attributes, and the inline anchor falls through to it.
 
 Every variant receives the shared size, spacing and typography tokens. Override only the values that differ on `[data-aimd-variant='compact']` or the selector for your variant. A custom color-scheme string starts from the light colors; override the ones that differ on `[data-aimd-color-scheme='<name>']`. Test the wrapper with nested lists, blockquotes containing code, formulas inside headings, and a streaming tail; these expose inheritance and child-layout mistakes that plain prose does not.
 

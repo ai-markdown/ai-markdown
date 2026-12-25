@@ -7,7 +7,7 @@
 [![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/engine)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE)
 
-> **自 3.0.0 起：** React 与 Vue 适配器共享公开的 `@ai-markdown/core` 与 `@ai-markdown/engine` 相关包。详见[迁移指南](https://ai-markdown.github.io/docs/guides/framework-transition/)。
+> **自 3.0.0 起：** React 与 Vue 适配器共享公开的 `@ai-markdown/core` 与 `@ai-markdown/engine` 包。详见[迁移指南](https://ai-markdown.github.io/docs/guides/framework-transition/)。
 
 `@ai-markdown/engine` 包含 ai-markdown 所使用的字符串与语法树处理逻辑：LaTeX 预处理、unified 插件链、增量解析以及共享引用管理。它不依赖 React。框架适配器提供组件生命周期、DOM 渲染、Context 订阅以及语法高亮等展示功能。
 
@@ -15,11 +15,22 @@
 
 以下示例演示了各个独立的入口。它们并不组装一个完整的框架适配器：URL 转换、协调占位符渲染、Effect 时机以及 CSS 仍由适配器负责处理。
 
+<span id="choose-an-entry"></span>
+
+## 选择入口
+
+| 导入路径                      | 提供什么                                             | 是否加载 KaTeX |
+| ----------------------------- | ---------------------------------------------------- | -------------- |
+| `@ai-markdown/engine`         | 预处理器、处理流水线、增量解析、文档注册表和安全策略 | 是             |
+| `@ai-markdown/engine/plugins` | 五个插件描述对象和默认插件集合                       | 否             |
+
+只做一件事时，可以直接看对应的示例：[选择插件](#example-select-plugins)、[预处理 LaTeX](#example-the-latex-preprocessor-on-its-own)、[解析不断增长的文本](#example-driving-the-incremental-parser)。源文本被替换或流水线发生变化时，请看[管理增量状态](#owning-incremental-state)。要把结果变成界面，请看[适配器职责](#adapter-responsibilities)。
+
 <span id="whats-inside"></span>
 
 ## 包含内容
 
-所有内容均从相关包根目录导出（`import { … } from '@ai-markdown/engine'`）；按层次结构划分：
+根入口导出这些模块的公开部分，按层次划分：
 
 | 层次          | 包含模块                                                                                                                                                         | 核心亮点                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -41,9 +52,26 @@
 npm install @ai-markdown/engine katex
 ```
 
-主入口在宿主 KaTeX 实例上注册 mhchem。如只需读取同一组五个插件描述对象，可从 `@ai-markdown/engine/plugins` 导入，避免加载排版引擎。
+根入口会在应用的 KaTeX 实例上注册 mhchem。
 
-ESM 与 CJS 均提供类型声明，打包时只保留 `remark-math` 所需的数学语法代码。`@ai-markdown/rehype-katex` 通过宿主的 KaTeX 渲染公式。第三方许可证见 `dist/THIRD_PARTY_LICENSES.txt`。KaTeX 是必需的对等依赖。请在应用中直接安装 `katex`，仅在展示数学公式时引入它的样式表。
+ESM 与 CJS 均提供类型声明，打包时只保留 `remark-math` 所需的数学语法代码。CJS 构建还会打包那些仅提供 ESM、需要适配默认导出的插件。`@ai-markdown/rehype-katex` 通过宿主的 KaTeX 渲染公式。第三方许可证见 `dist/THIRD_PARTY_LICENSES.txt`。KaTeX 是必需的对等依赖。请在应用中直接安装 `katex`，仅在展示数学公式时引入它的样式表。
+
+<span id="example-select-plugins"></span>
+
+## 示例：选择插件
+
+```ts
+import { defaultEnginePlugins, pangu } from '@ai-markdown/engine/plugins';
+
+export const enginePlugins = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
+
+enginePlugins.map((plugin) => plugin.name);
+// → ['highlight', 'definitionList', 'removeComments', 'smartypants']
+```
+
+把这个列表传给根入口的 `buildCoreRemarkPlugins(enginePlugins)`，用法见[增量解析示例](#example-driving-the-incremental-parser)。列表中去掉 `definitionList` 时，还要调用 `buildCoreRemarkRehypeOptions(false)`，并设置 `defListEnabled: false`。
+
+这些描述对象用来选择本流水线的功能，不是 unified 插件，`unified().use(highlight)` 无法运行。要在自己的 unified 流水线中支持 `==mark==`，请使用 [`@ai-markdown/remark-mark-highlight`](../remark-mark-highlight/README.md)。React 和 Vue 应用可从 `@ai-markdown/react/plugins` 或 `@ai-markdown/vue/plugins` 导入同一组对象，再传给 `enginePlugins`。每个插件的作用见 [Markdown 语法](../../apps/docs/content/guides/markdown-features.md#selectable-engine-plugins)。
 
 <span id="example-the-latex-preprocessor-on-its-own"></span>
 
@@ -110,7 +138,7 @@ React、Vue 和 Mantine 应用可直接传入 [`accessibilityLabels`](../../apps
 
 ## 验证
 
-增量引擎配有五层等价性验证技术栈（固定测试夹具、模糊仲裁器、方向测试集、穷尽普查、仲裁敏感度元测试套件）以及六阶段发布门禁 soak 测试（`scripts/soak/soak.sh`，带有完整的发布配置与全新的随机种子基准）；完整记录位于 `src/experiments/prefixFreeze/README.md` 中。迄今为止发现的每一个可触达的差异均已固定为确定性的测试用例。
+增量引擎配有五层等价性验证技术栈（固定测试夹具、模糊仲裁器、方向测试集、穷尽普查、仲裁敏感度元测试套件）以及发布门禁 soak 测试中的 engine 部分（`scripts/soak/soak.sh`，带有完整的发布配置与全新的随机种子基准）；完整记录位于 `src/experiments/prefixFreeze/README.md` 中。迄今为止发现的每一个可触达的差异均已固定为确定性的测试用例。
 
 <span id="runtime-support"></span>
 
@@ -130,7 +158,7 @@ React、Vue 和 Mantine 应用可直接传入 [`accessibilityLabels`](../../apps
 | Firefox  | ~8193                               | ~2048      | ~4864                            |
 | WebKit   | ~8193                               | ~4096      | 高于原生步骤（原生步骤优先失败） |
 
-该上限比上述最浅的溢出深度低四倍，远高于正常内容（64 层嵌套列表即为 128 层深度）。`@ai-markdown/core` 中 `createPipelineSession` 的使用者会将此类数据帧渲染为纯文本；手动组装的流水线会接收到该错误。当渲染器或浏览器发生变化时，请重新运行该脚本。
+该上限约为上述最浅溢出深度的四分之一，远高于正常内容（64 层嵌套列表即为 128 层深度）。`@ai-markdown/core` 中 `createPipelineSession` 的使用者会将此类数据帧渲染为纯文本；手动组装的流水线会接收到该错误。当渲染器或浏览器发生变化时，请重新运行该脚本。
 
 <span id="versioning"></span>
 
@@ -140,19 +168,21 @@ React、Vue 和 Mantine 应用可直接传入 [`accessibilityLabels`](../../apps
 
 <span id="package-family"></span>
 
-## 相关包家族
+<span id="相关包家族"></span>
 
-| 相关包                                                                                                     | 职责角色                                                                                                         | 版本策略                                     |
-| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| [`@ai-markdown/core`](https://www.npmjs.com/package/@ai-markdown/core)                                     | 与框架无关的会话、块规划、贡献与平滑协调                                                                         | 统一版本发布；精确依赖 engine                |
-| [`@ai-markdown/react`](https://www.npmjs.com/package/@ai-markdown/react)                                   | React 渲染器 —— `<AIMarkdown>`、`<AIMarkdownSmoothStream>`、`<AIMarkdownDocuments>`、Hook、Provider              | 统一版本发布                                 |
-| [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 渲染器 —— 组件、作用域插槽、SSR/水合与平滑组合式函数                                                     | 统一版本发布；精确依赖 core 与 engine        |
-| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI 绑定 —— 主题排版、代码高亮选项卡、Mermaid、配色方案串联                                               | 统一版本发布；同版本 React 对等依赖          |
-| [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | 框架中立引擎 —— 增量解析、LaTeX 预处理、插件流水线、跨 chunk 注册表                                              | 统一版本发布；由共享 core 与各适配器严格固定 |
-| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | 框架无关的样式表——设计变量、默认排版、富组件外观；由导入它们的应用自行安装                                       | 统一版本发布                                 |
-| [`@ai-markdown/rehype-katex`](https://www.npmjs.com/package/@ai-markdown/rehype-katex)                     | 使用应用安装的 KaTeX 渲染公式的 rehype 插件                                                                      | 独立语义化版本发布                           |
-| [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | 支持 `==mark==` 高亮语法的 remark 插件                                                                           | 独立语义化版本发布                           |
-| [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | 为未标注语言的代码块做启发式语言检测，并把围栏上的语言名映射为 Shiki 或 highlight.js 的写法；供 Mantine 集成使用 | 独立语义化版本发布                           |
+## 包家族
+
+| 包                                                                                                         | 职责角色                                                                                                 | 版本策略                                     |
+| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| [`@ai-markdown/core`](https://www.npmjs.com/package/@ai-markdown/core)                                     | 与框架无关的会话、块规划、贡献与平滑协调                                                                 | 统一版本发布；精确依赖 engine                |
+| [`@ai-markdown/react`](https://www.npmjs.com/package/@ai-markdown/react)                                   | React 渲染器 —— `<AIMarkdown>`、`<AIMarkdownSmoothStream>`、`<AIMarkdownDocuments>`、Hook、Provider      | 统一版本发布                                 |
+| [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 渲染器 —— 组件、作用域插槽、SSR/水合与平滑组合式函数                                             | 统一版本发布；精确依赖 core 与 engine        |
+| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI 绑定 —— 主题排版、代码高亮选项卡、Mermaid、配色方案串联                                       | 统一版本发布；同版本 React 对等依赖          |
+| [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | 框架中立引擎 —— 增量解析、LaTeX 预处理、插件流水线、跨 chunk 注册表                                      | 统一版本发布；由共享 core 与各适配器严格固定 |
+| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | 框架无关的样式表——设计变量、默认排版、富组件外观；由导入它们的应用自行安装                               | 统一版本发布                                 |
+| [`@ai-markdown/rehype-katex`](https://www.npmjs.com/package/@ai-markdown/rehype-katex)                     | 使用应用安装的 KaTeX 渲染公式的 rehype 插件                                                              | 独立语义化版本发布                           |
+| [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | 支持 `==mark==` 高亮语法的 remark 插件                                                                   | 独立语义化版本发布                           |
+| [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | 为未标注语言的代码块做启发式语言检测，并把围栏上的语言名映射为 Shiki 或 highlight.js 的写法；core 的依赖 | 独立语义化版本发布                           |
 
 <span id="owning-incremental-state"></span>
 
@@ -182,7 +212,7 @@ HAST 语法树是中间表示，不是最终的 HTML 或 React 输出。Rehype �
 
 ## 代码仓库命令
 
-安装工作区依赖后，使用 `pnpm --filter @ai-markdown/engine build` 进行构建，使用 `pnpm --filter @ai-markdown/engine typecheck` 进行类型检查。该相关包的 `fuzz:splice` 命令用于运行拼接属性测试套件；`soak:coverage` 用于验证覆盖映射表。开发环境的 soak 测试使用 smoke 配置，复用的诊断随机种子标记为 replay 运行。只有完整的发布测试证据才能判定发布合格（PASS）。
+安装工作区依赖后，使用 `pnpm --filter @ai-markdown/engine build` 进行构建，使用 `pnpm --filter @ai-markdown/engine typecheck` 进行类型检查。该包的 `fuzz:splice` 命令用于运行拼接属性测试套件；`soak:coverage` 用于验证覆盖映射表。开发环境的 soak 测试使用 smoke 配置，复用的诊断随机种子标记为 replay 运行。只有完整的发布测试证据才能判定发布合格（PASS）。
 
 实验性 README 记录了最初的 L0–L4 研究与后续的验证历史。其历史测试数量与层级分类不能替代当前的生产扫描器、覆盖映射表或发布运行器配置。
 

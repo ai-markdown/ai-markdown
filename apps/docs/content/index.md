@@ -1,47 +1,74 @@
-# Introduction
+# Your first Markdown answer
 
-Render one answer as it arrives. Start with your framework, then add smooth streaming, math, diagrams or shared footnotes.
+AI Markdown displays a growing answer in React or Vue. Each time your app receives more text, pass the **complete answer so far** to one component. It renders the text, code, tables and math.
 
-## Choose your framework
+<span id="choose-your-framework"></span>
 
-<nav class="framework-paths not-content" aria-label="Framework quick starts">
-  <a href="guides/react-quick-start.md"><strong>React 19</strong><span>Render your first message with JSX</span></a>
-  <a href="guides/vue-quick-start.md"><strong>Vue 3.5</strong><span>Build a single-file component</span></a>
-  <a href="guides/react-mantine-quick-start.md"><strong>Mantine 9</strong><span>Set up React providers and code highlighting</span></a>
+## Show one answer
+
+<nav class="framework-paths not-content" aria-label="Quick starts">
+  <a href="guides/react-quick-start.md"><strong>React 19</strong><span>Render an answer with JSX</span></a>
+  <a href="guides/vue-quick-start.md"><strong>Vue 3.5</strong><span>Render an answer in a single-file component</span></a>
+  <a href="guides/react-mantine-quick-start.md"><strong>React + Mantine 9</strong><span>Use Mantine typography and highlighted code</span></a>
 </nav>
 
-Not sure which package to install? Start with [installation and framework selection](guides/getting-started.md). Want to try it first? [Open the interactive examples](examples:).
+Each guide goes from installation to an answer you can see and update. The Mantine integration is for React applications.
 
-## Build a streaming experience
+**Or go straight to:** [find a package](guides/index.md#find-a-package) · [interactive examples](examples:) · [validation and measurements](guides/verification.md) · [find a symptom](guides/index.md#find-a-symptom)
 
-For a chat response, append incoming text to one string and pass the complete current string to one renderer. The application handles the network connection; AI Markdown handles the rendered content.
+<span id="build-a-streaming-experience"></span>
 
-1. **Receive text:** understand [input, completion and cancellation](guides/streaming-input.md).
-2. **Render a response:** follow the [React chat recipe](guides/streaming-chat-example.md) or [Vue chat recipe](guides/vue-streaming.md#stream-a-chat-response-over-sse).
-3. **Control the pace:** add [React smooth streaming](guides/smooth-streaming.md) or the [Vue smooth component](guides/vue-streaming.md#smooth-the-visible-output).
+## Keep it updated while the answer arrives
 
-[Document coordination](guides/documents-and-references.md) is for one logical document deliberately displayed in multiple sections. A normal chat message does not need it; network packets are not separate Markdown components.
+| Text that arrives | What you pass as `content` | What the reader sees |
+| ----------------- | -------------------------- | -------------------- |
+| `Rain **to`       | `Rain **to`                | Rain \*\*to          |
+| `day**`           | `Rain **today**`           | Rain **today**       |
+
+A packet can end in the middle of a word, a bold phrase or a formula. Add it to the same string and update the same component. If the text is already complete, such as a saved message or a report, pass it once.
+
+To connect a real response:
+
+1. **Read the response.** [Read SSE events](guides/reading-sse.md) turns network bytes into text. If your SDK already gives you text, check whether it sends [deltas or snapshots](guides/streaming-input.md#tell-deltas-from-snapshots).
+2. **Build the chat message.** Follow the example for [React](guides/streaming-chat-example.md), [Vue](guides/vue-streaming.md#stream-a-chat-response-over-sse) or [Mantine](guides/streaming-chat-example.md#render-with-mantine).
+3. **Handle the ending.** Decide what happens when the answer [finishes, is cancelled or starts again](guides/streaming-input.md#finish-cancel-and-start-again).
+4. **Smooth the display, if you want to.** Text that arrives in bursts can appear at a steady pace in [React](guides/smooth-streaming.md) or [Vue](guides/vue-streaming.md#smooth-the-visible-output).
+
+If a tool card or other interface splits one answer into several sections, those sections can still [share links and footnotes](guides/documents-and-references.md). An ordinary message needs only one component.
 
 <span id="customize-rendering"></span>
 <span id="customize-your-renderer"></span>
+<span id="make-it-fit-your-application"></span>
 
-## Make it fit your application
+## Add one thing to an existing page
 
-| You want to…                  | Read next                                                                                                                                                        |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Change rendered elements      | [React custom components](guides/custom-components.md) or [Vue components and styles](guides/vue-customization.md)                                               |
-| Adjust typography             | [Custom typography](guides/custom-typography.md), [Vue styles](guides/vue-customization.md) or [Mantine configuration](reference/react-mantine.md#configuration) |
-| Handle mixed-language content | [CJK typography](guides/cjk-typography.md)                                                                                                                       |
-| Control links and raw HTML    | [URL and HTML policies](guides/url-sanitization.md)                                                                                                              |
-| Use server rendering          | [React SSR](guides/react-ssr.md) or [Vue SSR](guides/vue-ssr.md)                                                                                                 |
+| You want to…                                   | Go to                                                                                                         |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Let readers copy a table or download it as CSV | [Table export](guides/rich-components.md#table-export)                                                        |
+| Highlight code or draw Mermaid diagrams        | [React and Vue components](guides/rich-components.md) or [Mantine code blocks](guides/mantine-code-blocks.md) |
+| Replace a link, heading or other element       | [React components](guides/custom-components.md) or [Vue components and slots](guides/vue-customization.md)    |
+| Change fonts, spacing or colors                | [CSS variables](guides/design-tokens.md) or [custom typography](guides/custom-typography.md)                  |
+| Control links and raw HTML                     | [URL and HTML policies](guides/url-sanitization.md)                                                           |
+| Render on the server                           | [React SSR](guides/react-ssr.md) or [Vue SSR](guides/vue-ssr.md)                                              |
 
-The base adapters render code fences as code text. For syntax highlighting and Mermaid diagrams, use the [React or Vue code block](guides/rich-components.md), Mantine or your own components.
+By default, React and Vue show fenced code as plain code text. Highlighting, diagrams and table buttons are components you add.
 
-<span id="build-an-adapter"></span>
+<span id="find-the-right-level-of-detail"></span>
 <span id="go-deeper"></span>
 
-## Find the right level of detail
+## Find a specific answer
 
-Start with [configuration](guides/configuration.md) to choose the right setting. Use [Find a guide](guides/index.md) for a task, or the [React](reference/react.md), [Vue](reference/vue.md) and [Mantine](reference/react-mantine.md) references for an exact API. If something does not work, start with [troubleshooting](guides/troubleshooting.md).
+- **You know the task:** [Find a guide by task](guides/index.md).
+- **Something looks wrong:** [look up the symptom](guides/index.md#find-a-symptom).
+- **You know the package name:** [look up the package](guides/index.md#find-a-package).
+- **You need a prop or an export:** open the [React](reference/react.md), [Vue](reference/vue.md) or [Mantine](reference/react-mantine.md) reference.
 
-Adapter authors can continue to [Core and Engine contracts](guides/api/core-engine-contracts.md). Development commands, architecture and release archives live under **Contributing**; they are not prerequisites for using the library.
+## Decide whether it fits
+
+- [Open the interactive examples](examples:) and replace the sample with your own Markdown. [Interactive examples](examples.md) suggests what to try.
+- [Compare packages and version requirements](guides/getting-started.md) before you install.
+- [Read what has been tested and measured](guides/verification.md), including the conditions and limits of each result.
+
+<span id="build-an-adapter"></span>
+
+You can also use parts of the project without React or Vue. The [math plugin](../../../packages/rehype-katex/README.md), [`==mark==` syntax plugin](../../../packages/remark-mark-highlight/README.md) and [code language detector](../../../packages/code-language-detector/README.md) each work alone. To support another framework, start with [building an adapter](guides/building-an-adapter.md).

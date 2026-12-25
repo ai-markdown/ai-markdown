@@ -1,6 +1,20 @@
 # Migrating from 1.x to 2.0
 
-This is the historical React 1.x → 2.x API migration. To adopt the current stable 3.0 packages, also follow [From ai-react-markdown to ai-markdown](framework-transition.md); the old React core package is now `@ai-markdown/react`, while `@ai-markdown/core` is framework-independent.
+**Archive.** This page covers only the React 1.x → 2.x API change in the `@ai-react-markdown` packages. If your code has no `config` or `defaultConfig` prop and uses none of the [removed names](#removed-symbols-complete-list), you can skip it.
+
+To reach a current version, make two separate changes:
+
+1. Follow this page and run your application on `@ai-react-markdown/core@2.14.1`, the last release under the old name. If you use Mantine, upgrade `@ai-react-markdown/mantine` to the same version.
+2. [Rename the packages](framework-transition.md), then read the [upgrade notes](release-highlights.md#check-before-you-upgrade) up to your target version. The old React core package is now `@ai-markdown/react`, while `@ai-markdown/core` is framework-independent.
+
+| In your 1.x code                              | Go to                                                                                    |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `config` on a component                       | [Field mapping](#field-mapping-exhaustive)                                               |
+| `extraSyntaxSupported` or another enum option | [Engine plugins](#enums--sealed-engine-plugins)                                          |
+| `useAIMarkdownRenderState`                    | [Hook replacement](#hook-replacement-useaimarkdownrenderstate-is-deleted)                |
+| `defaultConfig` in your own wrapper           | [Wrapper defaults](#integrator-channel-defaultconfig--destructuring-defaults--factories) |
+| Two type arguments, `<MyConfig, MyMetadata>`  | [Generic signatures](#generic-signature-mapping-ts-users)                                |
+| Another removed name                          | [Complete list](#removed-symbols-complete-list)                                          |
 
 The 2.0 migration replaces `config` and `defaultConfig` with flat component props, a sealed engine-plugin selection, and separate contexts for document identity, metadata, state, theme, and behaviors. The old config types and render-state hooks were removed; upgrading requires updating imports and call sites rather than enabling a compatibility flag.
 
@@ -340,8 +354,7 @@ replacement (nothing on the v2 surface is deep-partial).
   on it (cross-chunk placeholders, KaTeX class names). Build schemas with
   `extendSanitizeSchema` — unchanged from 1.x.
 - **Flat props share one namespace across core and wrappers.** Wrapper
-  authors must check the prop-name registry (the props table in the
-  [React reference](../reference/react.md#props-api-reference)) before
+  authors must check the prop-name registry (the [React props table](api/react-props.md)) before
   adding fields; collisions are compile errors for TS consumers but
   silent overrides for plain-JS consumers.
 
@@ -353,6 +366,16 @@ replacement (nothing on the v2 surface is deep-partial).
 4. Move lifecycle, theme, and behavior reads to the corresponding narrow hooks. Preserve metadata as its own generic parameter. Keep all hooks unconditional in custom renderers.
 5. Replace wrapper config snapshots with prop defaults and a typed behavior group. Verify absent groups inherit outer providers and present groups replace them atomically. Apply group defaults in one hook, with a stated policy for explicit undefined fields.
 6. Check standalone and coordinated output, custom URL schemes, math, copied code, and streaming completion. Compare semantic structure and behavior; auto-generated namespaces and later correctness fixes can change literal HTML.
+
+### Check the 2.x version before you continue
+
+Search for the old names. This command should print nothing except unrelated uses of `config=` or `defaultConfig`:
+
+```sh
+grep -rnE 'defaultConfig|useAIMarkdownRenderState|useMantineAIMarkdownRenderState|extraSyntaxSupported|displayOptimizeAbilities|blockMemoEnabled|incrementalParseEnabled|AIMarkdownRender|PartialDeep|config=' src
+```
+
+Then run the type checker and compare one long answer with a table, code, a formula and a custom link before and after the upgrade. Commit this version, and [rename the packages](framework-transition.md) as a separate change.
 
 If compilation passes but performance changes, inspect `incrementalParse` first: the omitted-field behavior intentionally changed from a possible 1.x opt-out to the shipped 2.x default. Then check function identities for `urlTransform`, preprocessors, and slots. Factories are optional; stable module constants or correctly memoized dynamic values express the same configuration.
 

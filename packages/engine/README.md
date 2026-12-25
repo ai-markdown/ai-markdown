@@ -15,9 +15,18 @@
 
 The examples below demonstrate individual entry points. They do not assemble a complete framework adapter: URL transformation, coordinated placeholder rendering, effect timing, and CSS remain the adapter's responsibility.
 
+## Choose an entry
+
+| Import from                   | What you get                                                                                    | Loads KaTeX |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- | ----------- |
+| `@ai-markdown/engine`         | Preprocessors, the processing pipeline, incremental parsing, the document registry and policies | Yes         |
+| `@ai-markdown/engine/plugins` | The five plugin descriptors and the default set                                                 | No          |
+
+For one task, go straight to its example: [select plugins](#example-select-plugins), [preprocess LaTeX](#example-the-latex-preprocessor-on-its-own) or [parse text that keeps growing](#example-driving-the-incremental-parser). When the source or the pipeline changes, read [Owning incremental state](#owning-incremental-state). To turn the result into UI, read [Adapter responsibilities](#adapter-responsibilities).
+
 ## What's inside
 
-Everything is exported from the package root (`import { … } from '@ai-markdown/engine'`); the barrel is grouped by layer:
+The package root exports the public parts of these modules, grouped by layer:
 
 | Layer                    | Modules                                                                                                                                                          | Highlights                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -37,9 +46,24 @@ For definition-label scanning, use `collectDefLabels(source, { math: true })` or
 npm install @ai-markdown/engine katex
 ```
 
-The main entry registers mhchem on the host KaTeX instance. Import the five plugin descriptors from `@ai-markdown/engine/plugins` to read the same catalog without loading the renderer.
+The root entry registers mhchem on the KaTeX instance of your application.
 
 Both ESM and CJS include declarations and bundle the syntax path of `remark-math`. The CJS build also bundles ESM-only plugins that need default-export adaptation. Bundled licenses ship in `dist/THIRD_PARTY_LICENSES.txt`. The external `@ai-markdown/rehype-katex` plugin uses the host renderer. KaTeX is a required peer. Install `katex` in your application and import its stylesheet only when displaying math.
+
+## Example: select plugins
+
+```ts
+import { defaultEnginePlugins, pangu } from '@ai-markdown/engine/plugins';
+
+export const enginePlugins = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
+
+enginePlugins.map((plugin) => plugin.name);
+// → ['highlight', 'definitionList', 'removeComments', 'smartypants']
+```
+
+Pass the list to `buildCoreRemarkPlugins(enginePlugins)` from the root entry, as in the [incremental parser example](#example-driving-the-incremental-parser). When the list leaves out `definitionList`, also call `buildCoreRemarkRehypeOptions(false)` and set `defListEnabled: false`.
+
+The descriptors select features of this pipeline. They are not unified plugins, so `unified().use(highlight)` does not work. For `==mark==` in your own unified pipeline, use [`@ai-markdown/remark-mark-highlight`](https://ai-markdown.github.io/docs/plugins/highlight/). In a React or Vue application, import the same objects from `@ai-markdown/react/plugins` or `@ai-markdown/vue/plugins` and pass them as `enginePlugins`. [Markdown features](https://ai-markdown.github.io/docs/guides/markdown-features/#selectable-engine-plugins) describes each one.
 
 ## Example: the LaTeX preprocessor on its own
 
@@ -136,17 +160,17 @@ Lockstep with `@ai-markdown/react`, which pins this package **exactly** — engi
 
 ## Package family
 
-| Package                                                                                                    | Role                                                                                                                                                     | Version policy                                            |
-| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [`@ai-markdown/core`](https://www.npmjs.com/package/@ai-markdown/core)                                     | Framework-independent sessions, block planning, contributions and smooth coordination                                                                    | Release train; exact engine dependency                    |
-| [`@ai-markdown/react`](https://www.npmjs.com/package/@ai-markdown/react)                                   | The React renderer — `<AIMarkdown>`, `<AIMarkdownSmoothStream>`, `<AIMarkdownDocuments>`, hooks, providers                                               | Release train                                             |
-| [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 renderer — components, scoped slots, SSR/hydration and smooth composables                                                                        | Release train; exact core and engine dependencies         |
-| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI bindings — themed typography, code-highlight tabs, Mermaid, color-scheme wiring                                                               | Release train; same-version React peer                    |
-| [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | Framework-agnostic engine — incremental parsing, LaTeX preprocessing, plugin pipeline, cross-chunk registry                                              | Release train; pinned exactly by shared core and adapters |
-| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | Framework-independent stylesheets — design tokens, default typography, rich-component look; installed by applications that import them                   | Release train                                             |
-| [`@ai-markdown/rehype-katex`](https://www.npmjs.com/package/@ai-markdown/rehype-katex)                     | rehype plugin that renders math with the application's KaTeX installation                                                                                | Independent semver                                        |
-| [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | remark plugin for `==mark==` highlight syntax                                                                                                            | Independent semver                                        |
-| [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | Heuristic language detection for unlabelled code blocks, and fence language names mapped to Shiki or highlight.js names; used by the Mantine integration | Independent semver                                        |
+| Package                                                                                                    | Role                                                                                                                                          | Version policy                                            |
+| ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [`@ai-markdown/core`](https://www.npmjs.com/package/@ai-markdown/core)                                     | Framework-independent sessions, block planning, contributions and smooth coordination                                                         | Release train; exact engine dependency                    |
+| [`@ai-markdown/react`](https://www.npmjs.com/package/@ai-markdown/react)                                   | The React renderer — `<AIMarkdown>`, `<AIMarkdownSmoothStream>`, `<AIMarkdownDocuments>`, hooks, providers                                    | Release train                                             |
+| [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 renderer — components, scoped slots, SSR/hydration and smooth composables                                                             | Release train; exact core and engine dependencies         |
+| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI bindings — themed typography, code-highlight tabs, Mermaid, color-scheme wiring                                                    | Release train; same-version React peer                    |
+| [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | Framework-agnostic engine — incremental parsing, LaTeX preprocessing, plugin pipeline, cross-chunk registry                                   | Release train; pinned exactly by shared core and adapters |
+| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | Framework-independent stylesheets — design tokens, default typography, rich-component look; installed by applications that import them        | Release train                                             |
+| [`@ai-markdown/rehype-katex`](https://www.npmjs.com/package/@ai-markdown/rehype-katex)                     | rehype plugin that renders math with the application's KaTeX installation                                                                     | Independent semver                                        |
+| [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | remark plugin for `==mark==` highlight syntax                                                                                                 | Independent semver                                        |
+| [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | Heuristic language detection for unlabelled code blocks, and fence language names mapped to Shiki or highlight.js names; a dependency of core | Independent semver                                        |
 
 ## Owning incremental state
 

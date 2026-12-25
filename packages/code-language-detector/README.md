@@ -27,6 +27,15 @@ Dual ESM/CJS build: both `import` and `require` work, types included for both.
 
 ## Use
 
+| Your input                                          | Use                                                                                       |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| A fence that already names a language, such as `py` | [`normalizeHighlightJsLanguage` or `normalizeShikiLanguage`](#normalizing-language-names) |
+| A complete snippet without a name                   | [`detectLanguage`](#one-shot-detection)                                                   |
+| A snippet that is still growing                     | [`StreamingLanguageDetector`](#streaming)                                                 |
+| The same snippets on every render                   | [`DetectionCache`](#cache-across-renders)                                                 |
+
+A name on the fence is more reliable than a guess, so detect only when there is none. The [supplied code blocks](https://ai-markdown.github.io/docs/guides/rich-components/) for React, Vue and Mantine already do this. You do not need to install the package for them.
+
 ### One-shot detection
 
 ```ts

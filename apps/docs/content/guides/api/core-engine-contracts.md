@@ -1,6 +1,8 @@
 # Core / engine public API contracts
 
-This guide defines the shared contracts used by framework adapters. The documented public APIs follow semantic versioning from 3.0.0; breaking changes require a new major version. Application authors normally use a framework package; adapter authors can use the engine and core interfaces described here. See the package READMEs for installation and the [core testing guide](../core-testing.md) for behavioral validation.
+This page is for authors of framework adapters. It states who owns each session, tree and registry, and when each may be read, published or released. Applications normally use the React or Vue package and do not need these interfaces.
+
+For a working example, start with [Build a framework adapter](../building-an-adapter.md). For signatures and installation, see the [core](../../../../../packages/core/README.md) and [engine](../../../../../packages/engine/README.md) references. The documented public APIs follow semantic versioning from 3.0.0; breaking changes require a new major version.
 
 ## Layers and consumers
 
@@ -8,7 +10,34 @@ Engine supplies syntax, tree transformations, incremental algorithms, reference 
 
 Core does not re-export the entire engine API or accept ReactNode, VNode, DOM elements, or framework lifecycles. Adapters own tree-to-component conversion, subscription/unmount timing, SSR hydration, slots/context, and cursor measurement. See the [Vue reference](../../reference/vue.md) for implementation and usage.
 
-`cursorPlacement(character, wrapper, layout)` from `@ai-markdown/core/components` takes two viewport rectangles and the wrapper’s `offsetWidth`, `clientWidth` and `rtl` flag. It accounts for uniform scaling, clamps the horizontal offset and returns local `{ x, y, width, height }` or `null` for an unusable character height.
+## One frame from preparation to release
+
+```text
+prepare   scan own labels → derive targets and policy → parse → plan blocks
+          Repeatable. Touches no shared state, so an abandoned render needs no cleanup.
+
+commit    registerChunk → subscribe → contribution commit
+          Only for a frame the host has actually mounted.
+
+notify    registry version changes → affected chunks prepare again
+          Notifications may be merged. Read the current snapshot.
+
+withdraw  update the labels and commit a frame without the definition
+          References move to the next definition in the document, or become plain text.
+
+release   unsubscribe → releaseSymbol → microtask cleanup → onEmpty
+          Registering the same ID again before the microtask keeps its place.
+```
+
+| Object                                           | Owner                | Rule                                                                       |
+| ------------------------------------------------ | -------------------- | -------------------------------------------------------------------------- |
+| Pipeline, planner and contribution session       | One chunk            | Never share between chunks or server requests                              |
+| Parsed trees                                     | The pipeline session | Read only; clone before changing                                           |
+| Registry                                         | One logical document | Read through `Registry`; write through paired `RegistryController` methods |
+| Aggregate footnotes and footnote marks           | The caller           | Fresh trees on every call                                                  |
+| Framework nodes, subscriptions, DOM measurements | The adapter          | Outside core and engine                                                    |
+
+Anything not exported from a package entry is an implementation detail, even if it appears in the repository's source or [Architecture](../architecture.md) guide. In particular, `RegistryInternal` is not part of the public contract.
 
 ## Core factories and lifecycles
 
@@ -27,6 +56,8 @@ Core does not re-export the entire engine API or accept ReactNode, VNode, DOM el
 | `createSmoothCoordinator`            | Optional onEmpty → `SmoothCoordinator`                                                               | Pair register/release; defer cleanup to a microtask; done stays sticky within a registration lifetime                               |
 | `deriveTailSignal`                   | MDAST and actual preprocessed source length → source-tail facts                                      | Does not read DOM; the adapter chooses measurement and presentation                                                                 |
 
+`cursorPlacement(character, wrapper, layout)` from `@ai-markdown/core/components` takes two viewport rectangles and the wrapper’s `offsetWidth`, `clientWidth` and `rtl` flag. It accounts for uniform scaling, clamps the horizontal offset and returns local `{ x, y, width, height }` or `null` for an unusable character height.
+
 For code components, `@ai-markdown/core/components` exports `resolveCodeBlockPolicy` and `resolveDiagramOptions`. Select the nearest behavior group before resolving individual options. Skip disabled diagram renderers before calling `resolveDiagramOptions`. Pass the factory options, group and optional default engine to obtain the loader, fallback, interval, theme and look. An engine-independent entry omits the default loader and needs an explicit engine.
 
 Treat parse/preparation results as borrowed readonly values even where underlying HAST types contain mutable arrays. Clone before changing trees or properties. The shared layer neither deep-freezes every node nor promises fresh identity for every object; adapters must not communicate by mutating snapshots.
@@ -37,9 +68,9 @@ Block keys match logical positions; they do not guarantee cache validity. URL po
 
 ## Definition-label scanning
 
-The definition scanner must use the same math grammar as the rendering pipeline. React and Vue use `createDefLabelScanner({ math: true })`, matching the shipped `remark-math` configuration (`singleDollarTextMath: false`). This recognizes link definitions immediately after display math and excludes definition-shaped text inside math blocks.
+The definition scanner must use the same grammar as the rendering pipeline. React and Vue call `createDefLabelScanner({ math, definitionList })` with their current math switch and whether the definition-list plugin is active. With `math: true`, the scanner matches the shipped `remark-math` configuration (`singleDollarTextMath: false`): it recognizes link definitions immediately after display math and excludes definition-shaped text inside math blocks.
 
-For custom adapters, `collectDefLabels(source, { math: true })` provides the corresponding full parse. Omitting options, or passing `{ math: false }`, preserves the CommonMark + GFM grammar without math. Keep one scanner per chunk; create a new scanner if its grammar changes. The existing `createDefLabelScanner(parse)` callback form remains supported; a custom parse callback must match the scanner's selected grammar.
+For custom adapters, `collectDefLabels(source, { math, definitionList })` provides the corresponding full parse. Both options default to `false`, which preserves the CommonMark + GFM grammar. Keep one scanner per chunk; create a new scanner if its grammar changes. The existing `createDefLabelScanner(parse)` callback form remains supported; a custom parse callback must match the scanner's selected grammar.
 
 ## Engine registry read/write boundaries
 
@@ -81,9 +112,11 @@ The engine controller manages the visible prefix of one source; the core coordin
 
 After building, run `pnpm check:public-api`. The script compares complete declarations, with comments removed, against the [engine](../../../../../tooling/api-reports/engine.api.txt), [core](../../../../../tooling/api-reports/core.api.txt), [React](../../../../../tooling/api-reports/react.api.txt), [React plugins](../../../../../tooling/api-reports/react-plugins.api.txt), [Mantine](../../../../../tooling/api-reports/react-mantine.api.txt), and [Vue](../../../../../tooling/api-reports/vue.api.txt) snapshots. It rejects private registry/coordinator types, local node_modules paths, and framework dependencies in shared layers, and checks that root entries have no star exports. Review signature changes before running `node scripts/check-public-api.mjs --update`.
 
-Snapshots are not semantic proofs. Unit tests cover lifecycle and immutability contracts; real browsers cover Vue's three complete adapter paths. Packed consumers install tarballs outside the workspace and separately exercise ESM/CJS, dev/prod, SSR, and TypeScript. Engine-impacting releases require validated local soak evidence and manual release approval; see [soak coverage](../soak-coverage.md) for the impact policy and evidence reuse rules. Engine soak coverage must not be mistaken for core or adapter lifecycle coverage.
+Snapshots are not semantic proofs. Unit tests cover lifecycle and immutability contracts; real browsers cover Vue's three complete adapter paths. Packed consumers install tarballs outside the workspace and separately exercise ESM/CJS, dev/prod, SSR, and TypeScript. Engine-impacting releases require validated local soak evidence and manual release approval; see [soak coverage](../soak-coverage.md) for the impact policy and evidence reuse rules. The engine legs do not cover core or adapter lifecycles; those have their own legs and tests.
 
 ## API differences from beta.1
+
+This section is a historical record for code written against `3.0.0-beta.1`. Everyone else can stop at the contracts above.
 
 | Surface                                                                    | Decision                                                       | Reason                                                                                     |
 | -------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -100,4 +133,4 @@ Snapshots are not semantic proofs. Unit tests cover lifecycle and immutability c
 | Block digest/fingerprint helpers                                           | Retain as advanced APIs                                        | React's cache uses them; validity still depends on tree and reference policy               |
 | `computeFreezeBoundary` and stage timing                                   | Retain as advanced diagnostics                                 | Development tools use them; no promise of fixed performance values or log bytes            |
 
-These changes were made during the prerelease series and are part of the stable 3.0.0 API. When upgrading from beta.1, use the documented public entries rather than private dist paths. React component, hook, plugin, and CSS public paths retain their existing shape. The existing brand string inside plugin objects remains unchanged so an organization rename alone does not change the semantics of deployed configurations.
+These changes are part of the stable 3.0.0 API. When upgrading from beta.1, use the documented public entries rather than private dist paths. React component, hook, plugin, and CSS public paths retain their existing shape. The existing brand string inside plugin objects remains unchanged so an organization rename alone does not change the semantics of deployed configurations.

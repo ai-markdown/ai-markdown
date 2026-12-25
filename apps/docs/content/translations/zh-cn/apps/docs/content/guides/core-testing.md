@@ -1,6 +1,8 @@
 # core 契约与状态序列验证
 
-`@ai-markdown/core` 是一个独立的、框架中立的相关包，其测试用例与实现代码存放在一起。soak 的 engine 分支验证解析算法，`core` 分支把随机生成的多分块会话与不带任何缓存的会话比对；这里的测试则逐条固定状态、缓存、发布机制与清理逻辑的契约。同样，该验证门禁并不证明 React/Vue DOM 行为、水合（hydration）或宿主生命周期的正确性，这些仍需要适配器层自身的测试来保障。
+修改 `@ai-markdown/core` 之后，或者问题要经过几次更新才出现时，请看本页。这些测试在没有 React 或 Vue 的情况下检查共享会话、缓存、发布与清理。
+
+它们不检查框架的 DOM、水合或生命周期，这些由适配器自己的测试负责。解析器的增量算法和长时间的随机会话由 [soak](soak-coverage.md) 覆盖。
 
 <span id="running-the-gate"></span>
 
@@ -13,9 +15,29 @@ pnpm install --frozen-lockfile
 pnpm test:core-contracts
 ```
 
-该命令会构建 core 及其工作区依赖项，检查 core 的 TypeScript 类型，并运行 core 的所有测试。它不需要预先构建 React/Vue 相关包，也不需要加载根目录的 Storybook 项目。测试还会直接运行实际的 ESM/CJS 开发与生产入口，无需依赖 UI 框架或浏览器全局对象。
+该命令会构建 core 及其工作区依赖项，检查 core 的 TypeScript 类型，并运行 core 的所有测试。它不需要预先构建 React/Vue 包，也不需要加载根目录的 Storybook 项目。测试还会直接运行实际的 ESM/CJS 开发与生产入口，无需依赖 UI 框架或浏览器全局对象。
 
-独立的验证门禁在专用的 `core-contracts` CI 任务中执行。根目录的 `preflight` 预检与 Release 工作流通过共享的相关包构建、工作区类型检查和 `test:unit` 步骤覆盖相同的检查，无需重复构建或测试 core。聚合单元测试命令同样会保护序列设置。任何非零退出码都会导致验证失败。完整命令清单请参阅[开发命令](development-commands.md)。
+独立的验证门禁在专用的 `core-contracts` CI 任务中执行。根目录的 `preflight` 预检与 Release 工作流通过共享的包构建、工作区类型检查和 `test:unit` 步骤覆盖相同的检查，无需重复构建或测试 core。聚合单元测试命令同样会保护序列设置。任何非零退出码都会导致验证失败。完整命令清单请参阅[开发命令](development-commands.md)。
+
+<span id="locate-a-failure"></span>
+
+## 定位一次失败
+
+假设一个分块显示回答，另一个分块提供链接定义。定义到达后链接可用，随后定义被删除，旧链接却还在。按下面的步骤重放，再依次检查各个阶段：
+
+| 步骤            | 定义分块的内容      | 回答中应显示            |
+| --------------- | ------------------- | ----------------------- |
+| 1. 挂载两个分块 | 空                  | 文本 `[the bus][route]` |
+| 2. 加入定义     | `[route]: /route-a` | 指向 `/route-a` 的链接  |
+| 3. 删除定义     | 空                  | 恢复为文本              |
+
+| 第 3 步之后检查                                                                              | 如果不符，问题在                                   | 运行或补充的测试                                                                                             |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| 重新全量解析定义分块，结果中是否已没有 `route` 标签？                                        | **解析**：engine 的扫描器或增量解析                | `packages/engine/src/components/collectDefLabels.test.ts`                                                    |
+| `registry.resolveLinkDef('route')` 是否为 `null`，`registry.labelSet` 中是否已没有 `route`？ | **共享状态**：贡献或注册表                         | `packages/core/src/contribution.test.ts`、`packages/core/src/stateSequences.test.ts`                         |
+| 前两项都正确，页面是否仍显示链接？                                                           | **宿主提交**：漏掉订阅、没有发布，或错误地复用了块 | `packages/react/src/components/documentsCoordination.dom.test.tsx`、`packages/vue/src/documents.dom.test.ts` |
+
+前两项检查不需要页面，可以用[脱离框架的驱动代码](building-an-adapter.md#try-the-lifecycle-without-a-framework)完成。回归测试应加在结果最早出错的阶段；如果只在页面层面测试，就看不出是哪个阶段出了问题。
 
 <span id="coverage-ownership"></span>
 

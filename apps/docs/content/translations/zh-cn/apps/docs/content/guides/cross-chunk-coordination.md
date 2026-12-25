@@ -1,214 +1,179 @@
 # React 文档与引用协调
 
-下方的示例与注册表 Hook 针对 React 环境展开。Vue 提供了其专有的 `AIMarkdownDocuments` 和 `AIMarkdown`，采用相同的显式文档 ID 模型以及相同的容器级 `preserveOrphanReferences`（两个适配器都优先采用容器上的值），但不包含 React 的注册表 Hook。详见 [Vue 指南](../reference/vue.md#multiple-chunks-in-one-document)与[包安装配置](getting-started.md)。
+一条回答由多个 `<AIMarkdown>` 组件显示（例如中间夹着工具卡片），并且各段要共享脚注、链接或图片时，使用本篇的做法。还没确定要不要拆分，请先看[文档与引用](documents-and-references.md)。Vue 用法见 [Vue 文档协调](vue-documents.md)。
 
-一个逻辑 Markdown 文档可以分散在多个 `<AIMarkdown>` 实例中进行展示：例如，多个独立更新的回答章节，它们需要共同引用文末的同一组参考文献。每个渲染器各自解析其收到的 Markdown。当它们共享一个显式且非空的 `documentId` 时，`<AIMarkdownDocuments>` 容器负责在它们之间建立引用定义与脚注编号的关联。
+<span id="when-to-use"></span>
+<span id="何时需要使用"></span>
+<span id="wrap-the-sections-of-one-answer"></span>
 
-这是一个**引用协调层**，而非用于拼接任意切断的网络传输数据的解析器。对于常规的聊天界面，请将 SSE 或网络 Token 增量累积为单个完整字符串。仅当每个 chunk 都是结构完整的 Markdown 语法单元时才拆分为多个渲染器：一个代码围栏、段落、表格或强调语法无法在组件 A 中开启却在组件 B 中闭合。
+## 把同一条回答的分段包起来
+
+把各分段放进 `<AIMarkdownDocuments>`，并都传入这条回答的 ID。下面的例子有两段文字，中间是工具卡片。点击按钮可以加入或移除来源所在的分段。
 
 ```tsx
+import { useState } from 'react';
 import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
 
-interface Message {
-  id: string;
-  chunks: { id: string; markdown: string }[];
-}
+type Part = { id: string; kind: 'text'; markdown: string } | { id: string; kind: 'tool'; summary: string };
 
-function StreamedMessage({ message }: { message: Message }) {
+function AnswerView({ id, parts }: { id: string; parts: Part[] }) {
   return (
     <AIMarkdownDocuments>
-      {message.chunks.map((chunk) => (
-        <AIMarkdown key={chunk.id} content={chunk.markdown} documentId={message.id} />
-      ))}
+      {parts.map((part) =>
+        part.kind === 'text' ? (
+          <AIMarkdown key={part.id} content={part.markdown} documentId={id} />
+        ) : (
+          <aside key={part.id}>{part.summary}</aside>
+        )
+      )}
     </AIMarkdownDocuments>
   );
 }
-```
 
-该容器使得 chunk A 中的脚注引用能够找到后续 chunk B 中的定义，并让链接与图片引用能够解析由其他 chunk 提供的定义。如果不使用该容器，未解析的引用语法会遵循常规的独立 Markdown 行为，通常保留为字面纯文本；它不会自动变成空链接，也不会凭空消失。
+const body: Part[] = [
+  { id: 'before', kind: 'text', markdown: 'Errors began at 14:05.[^log] Follow the [runbook][rb].' },
+  { id: 'search', kind: 'tool', summary: '3 log entries found' },
+  { id: 'after', kind: 'text', markdown: 'Service recovered at 14:20.[^log]' },
+];
+const sources: Part = {
+  id: 'sources',
+  kind: 'text',
+  markdown: '[^log]: Gateway log, 14:05 to 14:20 UTC.\n\n[rb]: https://example.com/runbook',
+};
 
-请保持 `blockMemo` 开启（默认即为开启）。跨 chunk 协调完全建立在该渲染路径之上；如果设置了 `blockMemo={false}`，系统会退化为传统的独立渲染路径，从而失去共享编号、引用解析以及汇总脚注区。
-
-<span id="when-to-use"></span>
-
-## 何时需要使用
-
-| 业务场景                                                               | 是否使用 `<AIMarkdownDocuments>`？                                           |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| 每个逻辑文档使用单个 `<AIMarkdown>` 实例（绝大多数非流式应用）         | **否** — 增加额外开销且无实际收益                                            |
-| 每条聊天消息使用单个 `<AIMarkdown>` 实例，引用全部在消息内部闭环       | **否**                                                                       |
-| 流式消息被拆分为多个 `<AIMarkdown>` 实例（每个均为完整 Markdown 单元） | **是** — 且需要在各个 chunk 间传入相同的 `documentId`                        |
-| 同一页面上存在多条不同的消息，各消息拥有各自独立的内部引用             | **否** — 自动生成的 `documentId` 命名空间已足以避免不同消息间的 HTML ID 碰撞 |
-| 某个概念上的文档在视图上被切分（折叠面板、虚拟列表行）                 | **是** — 前提是引用关系跨越了这些切分边界                                    |
-
----
-
-<span id="the-documentid-rule"></span>
-
-## `documentId` 命名规范
-
-`documentId` 为容易引起碰撞的 HTML 属性（如 `id="…"`、`href="#…"`）提供了**命名空间**。它具备双重语义：
-
-1. **在单一文档内部**：前缀确保脚注反向链接与正文锚点能够准确跳转。
-2. **在同一页面的不同文档之间**：互不相同的前缀能够防止消息 A 的 `<a href="#fn-1">` 误跳转到消息 B 的 `<li id="fn-1">`。
-
-当你把 chunk 包裹在 `<AIMarkdownDocuments>` 内部并传入相同的 `documentId` 时，容器会以该 ID 为键分配一个共享的 `Registry` 注册表，各个 chunk 从而能够观察到彼此发布的定义贡献。
-
-<span id="long-ids-are-auto-hashed"></span>
-
-### 超长 ID 自动哈希缩写
-
-如果你传入的是 UUID 或 Nanoid 等长字符串（超过 16 字符），库内部会通过 MurmurHash3 → Base62 对其进行哈希压缩，以保持渲染出的 HTML 简洁：
-
-```text
-documentId="550e8400-e29b-41d4-a716-446655440000"
-  → state.documentId is the raw value
-  → state.clobberPrefix becomes "Abc123-user-content-" (≤6-char hash)
-  → registry keying uses the raw value
-```
-
-这种缩短仅仅是针对**渲染出的 HTML DOM 属性**所做的处理。`useDocumentRegistry(documentId)` 和 `state.documentId` 观察到的始终是原始完整字符串，因此深层链接与注册表交互完全不受影响。
-
-<span id="auto-generated-ids"></span>
-
-### 自动生成的 ID
-
-如果省略了 `documentId`，库会调用 React 的 `useId()` 自动生成一个。这在 SSR 服务端渲染下是安全的，并在同一实例的多次重渲染间保持稳定。不同的 `<AIMarkdown>` 实例会获得不同的 ID——这在独立渲染模式下正是你所需要的，但在多 chunk 流式模式下**绝非**你所期望的。
-
-> **最常见的使用错误**：将 chunk 包裹在 `<AIMarkdownDocuments>` 中，却忘记传入共享的 `documentId`。自动生成的 ID 只能为独立 HTML 提供防冲突命名空间；省略 `documentId` 会使渲染器主动脱离共享注册表。必须显式传入相同的 ID 才能加入协调；传入空字符串或 null 同样代表脱离协调。
-
----
-
-<span id="what-gets-coordinated"></span>
-
-## 哪些内容会被跨 chunk 协调
-
-系统在两个命名空间中协调三类引用。脚注拥有独立的标签命名；链接与图片则共享 Markdown 的链接定义命名空间：
-
-| 引用类型 | Markdown 语法                             | 是否支持跨 chunk 协调？                               |
-| -------- | ----------------------------------------- | ----------------------------------------------------- |
-| 脚注     | `[^label]` + `[^label]: text`             | ✅ 全局编号、正向链接 href、反向链接 href、汇总脚注区 |
-| 链接引用 | `[click][label]` + `[label]: url "title"` | ✅ 目标 URL 与 title 属性解析                         |
-| 图片引用 | `![alt][label]` + `[label]: url "title"`  | ✅ 目标 URL 与 title 属性解析                         |
-
-**行内链接**（`[click](https://…)`）与**行内图片**（`![alt](https://…)`）无需任何协调——它们在行内直接携带了 URL。注册表仅针对引用样式（Reference-style）的标记起效。
-
-脚注区**只会在整篇文档的最后一个 chunk 末尾渲染一次**，集中汇总来自所有 chunk 的定义。单个 chunk 内部不会生成孤立的局部脚注区——容器内部的 `AggregateFootnotesIfLast` 组件能够自动识别当前 chunk 是否为最后一个 chunk，并在其末尾输出完整的脚注列表。如果 chunk 顺序发生变化（例如流式期间某些 chunk 动态卸载或重新挂载），汇总脚注区会自动跟随转移到新的“最后一个”chunk 下方。
-
-定义在整篇文档中全局可见，无论写在何处。嵌套写在脚注正文中的链接定义或脚注定义（例如 `[^a]: see [x]`，下方缩进书写 `[x]: /url`）会像顶层定义一样被注册表捕获并向外广播，因此兄弟 chunk 中的 `[x]` 能够成功解析。脚注正文是从 chunk 的渲染输出中采集的，并以脚注列表项 `<li id>` 所携带的相同编码 ID 片段为键，因此包含非 ASCII 字符或百分号转义的标签（如 `[^中文]`、`[^a%41]`）在汇总脚注区中能够完好保留其正文内容。系统仅会采集自动合成的脚注区：作者在 Markdown 中手写的原生 `<section data-footnotes>` 属于普通正文内容，绝不会提供脚注正文。
-
-仅在其他脚注中引用的脚注，编号排在所有正文引用之后，先后顺序取决于引用标记在汇总脚注区的显示顺序。`getRefsForLabel` 只统计正文引用。汇总脚注区接着按同一标签的出现次数，为每个可见的嵌套引用分配独立的 ID 和回链。参见[重复引用示例](documents-and-references.md#late-definitions-and-footnotes)。
-
----
-
-<span id="aimarkdowndocuments-props"></span>
-
-## `<AIMarkdownDocuments>` props 配置
-
-| prop                       | 类型        | 默认值 | 用途说明                                                                                                                                                                                                                                                                         |
-| -------------------------- | ----------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `preserveOrphanReferences` | `boolean`   | `true` | **无条件覆盖**每个 chunk 自身的 `preserveOrphanReferences` prop。当为 `true` 时，孤立的 `[^label]: …` 定义（暂未找到匹配的 `[^label]`）会受到保护，不被 `mdast-util-to-hast` 静默丢弃。这对流式至关重要——因为对应的引用标记可能稍后才会在后续 chunk 中到达。                     |
-| `smoothTurnTaking`         | `boolean`   | `true` | 容器级的平滑流式轮流开关：共享该 `documentId` 的 `<AIMarkdownSmoothStream>` chunk 会按照挂载顺序依次逐个打字展开。设为 `false` 则全局关闭等待放行（所有 chunk 各自独立展开）。细节与逃生通道见[平滑流式输出 → 轮流呈现](smooth-streaming.md#multi-chunk-documents-turn-taking)。 |
-| `children`                 | `ReactNode` | —      | 需要进行协调的一组 `<AIMarkdown>` 实例                                                                                                                                                                                                                                           |
-
-```tsx
-<AIMarkdownDocuments preserveOrphanReferences={true}>{children}</AIMarkdownDocuments>
-```
-
-注意：容器上的 `preserveOrphanReferences` prop **优先级高于**各个 chunk 自身的同名 prop。这是刻意设计的：容器级策略通常需要在整组 chunk 中保持一致。
-
-<span id="nested-wrappers-throw-dev--degrade-prod"></span>
-
-### 嵌套容器：开发环境抛错 / 生产环境降级
-
-```tsx
-// 开发环境：立即抛出错误。
-// 生产环境：console.error 报错，照常渲染 children，内层容器不起作用。
-<AIMarkdownDocuments>
-  <AIMarkdownDocuments>{children}</AIMarkdownDocuments>
-</AIMarkdownDocuments>
-```
-
-这种区分是故意的——在开发阶段尽早暴露错误，在生产环境下保证页面容错可用。切勿嵌套容器；若遇到偶发的嵌套协调作用域，外层容器永远是其下所有节点的唯一权威。
-
----
-
-<span id="reading-the-registry-usedocumentregistry"></span>
-
-## 读取注册表：`useDocumentRegistry`
-
-```ts
-function useDocumentRegistry(documentId: string | undefined): Registry | null;
-```
-
-返回值说明：
-
-- 当且仅当 (a) 处于 `<AIMarkdownDocuments>` 容器内部，且 (b) `documentId` 非空时，返回共享的 `Registry` 实例。
-- 其他情况下返回 `null`——在业务中应作为“走独立渲染路径，无协调”处理。
-
-> ℹ️ **该 Hook 可能会分配作用域，但不会注册或发布 chunk**。在渲染期间调用 `useDocumentRegistry(documentId)` 可能会创建一个空的注册表对象。容器使用 `WeakRef` 进行缓存，因此并发渲染以及持有该对象的已挂载组件能够共享同一引用，而被放弃的废弃渲染不会让该对象被容器强引用常驻。垃圾回收器能够自动回收未使用的外壳；终结器（Finalizer）会清理其过期的缓存键，且不会误删该 ID 下的新建作用域。已注册的 chunk 仍通过显式的微任务延迟释放进行及时注销。GC 回收时机与引用解析或注册的正确性无关。
-
-```tsx
-import { useDocumentRegistry, defaultUrlTransform } from '@ai-markdown/react';
-
-function BacklinkPanel({ documentId, label }: { documentId: string; label: string }) {
-  const registry = useDocumentRegistry(documentId);
-  if (!registry) return null;
-
-  const def = registry.resolveLinkDef(label);
-  if (!def) return <span>(unresolved: {label})</span>;
-
-  // ⚠️ def.url 是贡献方 chunk 提供的原始目标地址，
-  // 注册表不做清洗。把它渲染为属性之前，先执行你自己的策略（这里用
-  // 库的默认白名单）；任何 chunk 都可能
-  // 定义 `[evil]: javascript:alert(1)`。
-  const href = defaultUrlTransform(def.url, 'href', { type: 'element', tagName: 'a', properties: {}, children: [] });
+export default function IncidentAnswer() {
+  const [hasSources, setHasSources] = useState(false);
   return (
-    <a href={href || undefined} title={def.title}>
-      {label}
-    </a>
+    <>
+      <button type="button" onClick={() => setHasSources((value) => !value)}>
+        {hasSources ? 'Remove sources' : 'Add sources'}
+      </button>
+      <AnswerView id="answer-1" parts={hasSources ? [...body, sources] : body} />
+    </>
   );
 }
 ```
 
-<span id="registry-surface-read-only"></span>
+加入来源之前，`[^log]` 和 `[runbook][rb]` 按原文显示。加入之后，两处引用都显示 1，runbook 变成链接，末尾出现一份脚注列表。移除来源，又会变回原文。
 
-### `Registry` 接口说明（只读）
+每个分段都必须是[能单独解析的 Markdown](documents-and-references.md#check-that-each-section-can-stand-alone)。普通聊天文本请累积起来，更新同一个组件。
 
-| 字段 / 方法                                         | 返回值类型                                     | 用途说明                                                                                                                                                                              |
-| --------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chunkOrder`                                        | `readonly symbol[]`                            | 分块标识符。默认按注册时已连接的 DOM 节点顺序排列，显式设置 `documentIndex` 时按其升序排列。                                                                                          |
-| `chunkData`                                         | `ReadonlyMap<symbol, ChunkData>`               | 每个 chunk 贡献的引用/定义/链接映射表                                                                                                                                                 |
-| `labelSet`                                          | `{ footnoteLabels, linkLabels }` (ReadonlySet) | 所有 chunk 中自身定义的标签全集                                                                                                                                                       |
-| `version`                                           | `number`                                       | 单调递增的版本号计数器，每次注册表变更时递增                                                                                                                                          |
-| `subscribe(cb)`                                     | 退订函数                                       | 监听整个注册表的任意变更                                                                                                                                                              |
-| `subscribeLabel(kind, label, cb)`                   | 退订函数                                       | 监听经过规范化处理的单个 `link` 或 `footnote` 标签的选择器变更；链接与图片共用 link 监听通道                                                                                          |
-| `canonicalFootnoteFor(label)`                       | `symbol \| null`                               | 查询哪个 chunk 拥有该脚注标签的权威定义                                                                                                                                               |
-| `canonicalLinkFor(label)`                           | `symbol \| null`                               | 查询哪个 chunk 拥有该链接标签的权威定义                                                                                                                                               |
-| `globalNumber(label)`                               | `number \| null`                               | 查询该脚注标签在全文档范围内的统一编号                                                                                                                                                |
-| `resolveLinkDef(label)`                             | `LinkDef \| null`                              | 跨 chunk 查询链接定义                                                                                                                                                                 |
-| `getRefsForLabel(label)`                            | `number`                                       | 统计全篇文档正文流动文本中指向该标签的**脚注**引用标记数量。在另一脚注正文中出现的引用（`RefRecord.nestedIn`）会被编号但不计入该计数；链接/图片引用不参与计数（不存在类似计数器 API） |
-| `globalOccurrenceForRef(chunkSym, label, localIdx)` | `number \| null`                               | 将 chunk 局部的引用索引映射为全文档范围内的全局出现序号                                                                                                                               |
+<span id="the-documentid-rule"></span>
+<span id="documentid-命名规范"></span>
+<span id="give-sections-stable-keys-and-one-documentid"></span>
 
-变异修改方法（`registerChunk`、`allocateSymbol` 等）被刻意**排除**在公开的 `Registry` 类型之外。这些方法仅供内部渲染器驱动；若暴露给用户代码，可能会破坏引用计数、版本递增以及编号的不变性。
+## 使用稳定的 key 和同一个 `documentId`
 
-<span id="whats-not-exposed"></span>
+React key 标识分段，`documentId` 标识分段所属的回答。两者都应取自你的数据。不同的回答使用不同的 `documentId`，这样两条回答都可以使用 `[^1]`。
 
-### 哪些内容没有被暴露
+| 代码中的写法                             | 结果                                      |
+| ---------------------------------------- | ----------------------------------------- |
+| 在包装组件内，使用相同的非空 ID          | 各分段共享引用                            |
+| 没有 ID、空字符串或 `null`               | 组件保持独立                              |
+| ID 相同，但没有包装组件                  | 不共享任何内容，脚注的 HTML ID 还可能重复 |
+| 同一个包装组件内使用不同的 ID            | 各自是独立的文档                          |
+| 每次渲染都换新 ID，例如用了 `Date.now()` | 每次渲染都要注销并重新注册                |
 
-以下内部实现细节被刻意隐藏在公开 API 之外——了解这一点，可以省去寻找它们的功夫：
+<span id="forgetting-to-share-documentid-across-chunks"></span>
+<span id="忘记在-chunk-间共享-documentid"></span>
+<span id="sharing-documentid-without-the-wrapper"></span>
+<span id="共享了-documentid-却省略了-aimarkdowndocuments-容器"></span>
+<span id="using-a-non-stable-documentid"></span>
+<span id="传入不稳定的-documentid"></span>
 
-- **chunk 自身的 `Symbol`**：每个 chunk 在注册表内部都会分配一个独一无二的 `Symbol`。不存在用于从自定义组件读取当前 chunk Symbol 的 Hook。如果你需要 chunk 维度的特定行为，请结合 `useAIMarkdownDocument().documentId`（各 chunk 共享）与自身的作用域逻辑进行推导。
-- **chunk 级 URL 策略 / 跨 chunk URL 清洗上下文**：跨 chunk 占位符会在内部使用当前使用 chunk 的 `urlTransform` 与 `sanitizeSchema` 独立运行逐属性的 `urlTransform`。该机制属于内部细节；你只需为各个 `<AIMarkdown>` 传入这些 props，而无需介入跨 chunk 协调底层。
-- **`Registry` 上的变异方法**：如上所述，公共表面仅暴露选择器、`subscribe` 以及 `subscribeLabel`。
+```tsx
+// ⚠️ 没有共享 ID：各分段保持独立。
+<AIMarkdownDocuments>
+  {chunks.map((chunk) => <AIMarkdown key={chunk.id} content={chunk.markdown} />)}
+</AIMarkdownDocuments>
 
-如果你发现自己需要这些内部细节，正规途径通常是通过公开 API（`documentId`、`metadata`、`urlTransform`、`sanitizeSchema` 以及 `Registry` 的公共选择器）来实现相同目标。如果公开能力确实无法满足业务场景，欢迎提 Issue 说明用例。
+// ✅ 整条回答使用一个稳定的 ID。
+<AIMarkdownDocuments>
+  {chunks.map((chunk) => <AIMarkdown key={chunk.id} content={chunk.markdown} documentId={message.id} />)}
+</AIMarkdownDocuments>
+```
+
+`blockMemo` 保持开启（默认值）。设置 `blockMemo={false}` 后，组件会独立渲染。
+
+<span id="auto-generated-ids"></span>
+<span id="自动生成的-id"></span>
+
+独立组件的 ID 来自 React 的 `useId()`。它能避免不同消息的脚注锚点冲突，在服务端渲染时也保持稳定。
+
+<span id="long-ids-are-auto-hashed"></span>
+<span id="超长-id-自动哈希缩写"></span>
+
+### 较长的 ID 会自动缩短
+
+超过 16 个字符的 ID 在写入 HTML 的 `id` 和 `href` 时会缩短。`useAIMarkdownDocument()` 返回的 `documentId` 是你传入的原值，`clobberPrefix` 是属性中实际使用的前缀。注册表使用原始 ID。
+
+<span id="what-gets-coordinated"></span>
+<span id="哪些内容会被跨-chunk-协调"></span>
+<span id="let-earlier-sections-read-later-sources"></span>
+
+## 让前面的分段读取后到的来源
+
+| Markdown                                  | 分段之间共享什么             |
+| ----------------------------------------- | ---------------------------- |
+| `[^label]` 和 `[^label]: text`            | 编号、双向链接和一份脚注列表 |
+| `[text][label]` 和 `[label]: url "title"` | URL 和标题                   |
+| `![alt][label]` 和 `[label]: url "title"` | URL 和标题                   |
+
+链接和图片共用一套标签，脚注标签单独一套。`[text](https://example.com)` 这样的行内链接不需要协调。
+
+- **定义后到。** 定义所在的分段挂载后，前面分段中的引用随即解析。
+- **定义改变或消失。** 引用会跟着变化。如果另一个分段也定义了同一标签，就改用那个定义。
+- **标签重复定义。** 采用文档顺序中的第一个。
+- **脚注列表。** 整份文档只有一份列表，由最后一段显示。最后一段换了，列表也会跟着移动。
+
+定义可以写在任何位置，包括脚注内部。只被其他脚注引用的脚注，编号排在正文引用的脚注之后。参见[重复引用的例子](documents-and-references.md#late-definitions-and-footnotes)。
+
+即使定义来自其他分段，每个分段仍对自己显示的链接和图片应用自己的 `urlTransform` 与 `sanitizeSchema`。除非有意区分，否则请给每个分段传入相同的策略。参见[跨分段的 URL 策略](url-sanitization.md#cross-chunk-symmetry)。
+
+<span id="variant-hybrid-chunked--virtualization"></span>
+<span id="进阶变体多-chunk-结合虚拟化列表"></span>
+<span id="reorder-and-remove-sections"></span>
+
+## 调整顺序与移除分段
+
+分段挂载时会按页面顺序排列。在末尾增加、在中间插入或重新挂载分段，都无需额外处理。
+
+带 key 的分段只是移动位置时，React 不会重新挂载它。如果列表可以重新排序，或虚拟列表的显示顺序与 DOM 不同，请给每个分段传入 `documentIndex`：
+
+```tsx
+function DocumentRow({ id, index, markdown }: { id: string; index: number; markdown: string }) {
+  return <AIMarkdown content={markdown} documentId={id} documentIndex={index} />;
+}
+```
+
+有索引的分段排在没有索引的分段之前。索引相同时，按注册顺序排列。portal 和部分自定义排版组件也需要索引，见[完整的适用情况](documents-and-references.md#identity-order-and-isolation)。
+
+只有已挂载的分段参与协调。虚拟列表移除某个标签唯一的定义后，引用会变回原文，脚注列表则由仍挂载的最后一段显示。请让包含定义的分段保持挂载。如果整条回答必须随时可以跳转，就只用一个组件。`<AIMarkdownDocuments>` 要放在虚拟列表各行的外层，避免滚动时被移除。
+
+<span id="reading-the-registry-usedocumentregistry"></span>
+<span id="读取注册表usedocumentregistry"></span>
+<span id="read-shared-references-in-your-own-component"></span>
+
+## 在自己的组件中读取共享引用
+
+```ts
+function useDocumentRegistry(documentId: string | undefined, documentIdExplicit?: boolean): Registry | null;
+```
+
+来源面板、引用计数等功能可以使用这个 Hook。在 `<AIMarkdownDocuments>` 内，它返回该文档的注册表。在包装组件之外或 ID 为空时，返回 `null`。`documentIdExplicit` 默认为 `true`。如果组件渲染在 `<AIMarkdown>` 内部，请把 `useAIMarkdownDocument()` 返回的这两个值一起传入，这样独立组件会得到 `null`。
+
+读取注册表不会给文档增加分段。
 
 <span id="reactively-reading-the-registry"></span>
+<span id="响应式读取注册表"></span>
+<span id="expecting-registry-to-update-during-a-render"></span>
+<span id="期望-registry-在渲染期间瞬间更新"></span>
+<span id="subscribe-to-changes"></span>
 
-### 响应式读取注册表
+### 订阅变化
 
-`Registry` 的变更发生在 React 的常规渲染流程之外。如果需要让组件在注册表变更时重新渲染，请通过 `useSyncExternalStore` 进行订阅：
+注册表在分段提交之后才更新，而且不属于 React 状态。只读取一次的组件会漏掉后到的定义。请订阅 `version`：
 
 ```tsx
 import { useSyncExternalStore } from 'react';
@@ -218,28 +183,29 @@ function useRegistryVersion(registry: Registry | null): number {
   return useSyncExternalStore(
     (cb) => (registry ? registry.subscribe(cb) : () => {}),
     () => registry?.version ?? 0,
-    () => 0 // 服务端渲染和水合都发生在贡献 Effect 之前。
+    () => 0 // 服务端渲染和水合都发生在贡献 effect 之前。
   );
 }
 
 function FootnoteCount({ documentId }: { documentId: string }) {
   const registry = useDocumentRegistry(documentId);
-  useRegistryVersion(registry); // version 递增时重新渲染
+  useRegistryVersion(registry); // version 增加时重新渲染
   return <span>{registry?.labelSet.footnoteLabels.size ?? 0} footnotes</span>;
 }
 ```
 
 <span id="recipe-backlink-panel-via-resolvelinkdef"></span>
+<span id="实战示例基于-resolvelinkdef-构建引用面板"></span>
+<span id="list-the-link-sources"></span>
 
-### 实战示例：基于 `resolveLinkDef` 构建引用面板
+### 列出链接来源
 
-在侧边栏中渲染所有跨 chunk 链接引用及其最终解析出的 URL——可用于查看引用出处或展示归属信息：
+这个面板显示每个标签指向哪里。把它放在同一个 `<AIMarkdownDocuments>` 内，其中用到了上面的 `useRegistryVersion`。
 
 ```tsx
-import { useSyncExternalStore } from 'react';
 import { useDocumentRegistry, defaultUrlTransform } from '@ai-markdown/react';
 
-// urlTransform 的第三个参数是 hast 节点；用一个最小的替身即可。
+// urlTransform 的第三个参数是 hast 节点，用一个最小的替身即可。
 const A_NODE: Parameters<typeof defaultUrlTransform>[2] = {
   type: 'element',
   tagName: 'a',
@@ -247,7 +213,7 @@ const A_NODE: Parameters<typeof defaultUrlTransform>[2] = {
   children: [],
 };
 
-function BacklinkPanel({ documentId, labels }: { documentId: string; labels: string[] }) {
+function SourcePanel({ documentId, labels }: { documentId: string; labels: string[] }) {
   const registry = useDocumentRegistry(documentId);
   useRegistryVersion(registry);
 
@@ -260,10 +226,8 @@ function BacklinkPanel({ documentId, labels }: { documentId: string; labels: str
         {labels.map((label) => {
           const def = registry.resolveLinkDef(label);
           if (!def) return <li key={label}>{label} — unresolved</li>;
-          // ⚠️ def.url 是原始值：注册表存储的目标地址未经清洗，
-          // 库的占位符在渲染时才清洗。这里也要这样做
-          // （为你渲染的属性传入正确的 key），参见
-          // url-sanitization 文档。
+          // def.url 是原文中的地址，可能是 javascript:alert(1)。
+          // 用作属性之前，先应用 URL 策略。
           const href = defaultUrlTransform(def.url, 'href', A_NODE);
           return (
             <li key={label}>
@@ -279,75 +243,144 @@ function BacklinkPanel({ documentId, labels }: { documentId: string; labels: str
 }
 ```
 
+`defaultUrlTransform` 是库的默认策略。如果各分段使用自定义策略，这里也要使用相同的策略。参见 [URL 清洗](url-sanitization.md#trusting-defurl-from-usedocumentregistry-without-sanitizing)。
+
 <span id="recipe-per-label-footnote-number-badge"></span>
-
-### 实战示例：按标签显示脚注编号角标
-
-为指定标签渲染全文档范围内的统一脚注编号（例如在引用 Tooltip 旁展示 `[3]`）：
-
-```tsx
-function FootnoteBadge({ documentId, label }: { documentId: string; label: string }) {
-  const registry = useDocumentRegistry(documentId);
-  useRegistryVersion(registry);
-  const n = registry?.globalNumber(label) ?? null;
-  return n === null ? null : <sup>[{n}]</sup>;
-}
-```
-
-`globalNumber` 能够解析跨越所有 chunk 的统一序号——因此即使同一个标签在不同 chunk 中被多次引用，角标展示的编号也绝对一致。
-
+<span id="实战示例按标签显示脚注编号角标"></span>
 <span id="recipe-counting-refs-per-label"></span>
+<span id="实战示例统计单个标签的引用次数"></span>
+<span id="show-a-footnote-number-or-count"></span>
 
-### 实战示例：统计单个标签的引用次数
-
-`getRefsForLabel(label)` 返回全篇文档正文流动文本中指向该标签的**脚注**标记总数（写在其他脚注内部的嵌套引用除外）。可用于展示“该脚注被引用了 N 次”等状态：
+### 显示脚注编号或引用次数
 
 ```tsx
 function FootnoteUsage({ documentId, label }: { documentId: string; label: string }) {
   const registry = useDocumentRegistry(documentId);
   useRegistryVersion(registry);
-  const n = registry?.getRefsForLabel(label) ?? 0;
-  return <span>{n === 0 ? 'unused' : `cited ${n}×`}</span>;
+  const number = registry?.globalNumber(label) ?? null;
+  const count = registry?.getRefsForLabel(label) ?? 0;
+  return number === null ? null : (
+    <span>
+      [{number}] cited {count}×
+    </span>
+  );
 }
 ```
 
-链接/图片引用没有对应的计数器 API——如需此类统计，可自行遍历 `registry.chunkData` 进行汇总。
+`getRefsForLabel` 统计正文中的脚注引用。写在其他脚注里的引用有编号，但不计数。链接和图片的引用次数需要自行从 `registry.chunkData` 统计。
 
----
+<span id="registry-surface-read-only"></span>
+<span id="registry-接口说明只读"></span>
 
-<span id="streaming-patterns"></span>
+### `Registry` 接口（只读）
 
-## 流式接入模式
+| 字段或方法                                          | 返回值                                          | 用途                                                             |
+| --------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------- |
+| `chunkOrder`                                        | `readonly symbol[]`                             | 已挂载的分段，按文档顺序排列                                     |
+| `chunkData`                                         | `ReadonlyMap<symbol, ChunkData>`                | 每个分段的引用和定义                                             |
+| `labelSet`                                          | `{ footnoteLabels, linkLabels }`（ReadonlySet） | 文档中定义过的全部标签                                           |
+| `version`                                           | `number`                                        | 每次变化都会增加                                                 |
+| `subscribe(cb)`                                     | `() => void`                                    | 变化后调用 `cb`，返回取消订阅函数                                |
+| `subscribeLabel(kind, label, cb)`                   | `() => void`                                    | 跟踪一个 `'link'` 或 `'footnote'` 标签，图片使用 `'link'`        |
+| `canonicalFootnoteFor(label)`                       | `symbol \| null`                                | 当前采用的脚注定义来自哪个分段                                   |
+| `canonicalLinkFor(label)`                           | `symbol \| null`                                | 当前采用的链接定义来自哪个分段                                   |
+| `globalNumber(label)`                               | `number \| null`                                | 脚注在整份文档中的编号                                           |
+| `resolveLinkDef(label)`                             | `LinkDef \| null`                               | `identifier`、未经清洗的 `url` 和可选的 `title`                  |
+| `getRefsForLabel(label)`                            | `number`                                        | 正文中的脚注引用次数                                             |
+| `globalOccurrenceForRef(chunkSym, label, localIdx)` | `number \| null`                                | 某分段中的一处引用在该标签全部引用中的序号，`localIdx` 从 1 开始 |
 
-这两种跨文档模式在[流式聊天端到端指南](streaming-chat-example.md)和[流式渲染与性能指南](streaming-and-performance.md)中也使用同样的名称——同样是 `Approach A` / `Approach B`（方案 A / 方案 B），方向也一致（A = 累积模式，B = 多 chunk 模式）。本文优先介绍方案 B，因为该模式才真正需要跨 chunk 协调。
+`Registry`、`ChunkData`、`FootnoteDef`、`LinkDef`、`RefRecord` 和 `RefKind` 都以类型形式从 `@ai-markdown/react` 导出。
 
-<span id="approach-b-one-aimarkdown-per-logical-markdown-chunk-chunked"></span>
+<span id="mutating-registry-returned-objects"></span>
+<span id="原地修改注册表返回的对象"></span>
 
-### 方案 B：每个逻辑 chunk 对应一个 `<AIMarkdown>`（多 chunk 模式）
+注册表返回的内容都应视为只读。修改返回的 `LinkDef` 会影响所有读取者。
+
+<span id="label-notification-routing"></span>
+<span id="标签通知路由分发机制"></span>
+<span id="follow-one-label"></span>
+
+#### 只跟踪一个标签
+
+只显示一个来源的组件适合使用 `subscribeLabel`。链接的监听函数在采用的定义、URL 或标题变化时执行。脚注的监听函数在采用的定义、编号或引用次数变化时执行，前面的分段引起的重新编号也算在内。同一个微任务内互相抵消的变化可能不会通知。读取脚注正文、`chunkData` 或整份文档时，请使用 `subscribe`。
+
+<span id="whats-not-exposed"></span>
+<span id="哪些内容没有被暴露"></span>
+
+### 哪些内容没有公开
+
+注册表没有公开注册或修改分段的方法，也没有 Hook 能取得当前分段的 symbol。请使用 `documentId`、`metadata` 和上面的查询方法。编写框架适配器时，请看[注册契约](api/core-engine-contracts.md)。
+
+<span id="add-smooth-output-and-turns"></span>
+
+## 加入平滑输出与轮流显示
+
+把 `AIMarkdown` 换成 `AIMarkdownSmoothStream`，各分段就会依次逐步显示：
 
 ```tsx
-function StreamedMessage({ chunks, id, done }: { chunks: string[]; id: string; done: boolean }) {
+import { AIMarkdownDocuments, AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/react';
+
+type LivePart =
+  | { id: string; kind: 'text'; markdown: string; status: 'waiting' | 'streaming' | 'done' }
+  | { id: string; kind: 'tool'; summary: string };
+
+export function LiveAnswer({ id, parts }: { id: string; parts: LivePart[] }) {
   return (
     <AIMarkdownDocuments>
-      {chunks.map((chunk, i) => (
-        <AIMarkdown
-          key={i}
-          content={chunk}
-          documentId={id}
-          documentIndex={i}
-          streaming={!done && i === chunks.length - 1}
-        />
-      ))}
+      {parts.map((part) =>
+        part.kind === 'text' ? (
+          <AIMarkdownSmoothStream
+            key={part.id}
+            documentId={id}
+            content={part.markdown}
+            streaming={part.status === 'streaming'}
+            smoothWaiting={part.status === 'waiting'}
+            streamingCursor={AIMarkdownStreamingCursor}
+          />
+        ) : (
+          <aside key={part.id}>{part.summary}</aside>
+        )
+      )}
     </AIMarkdownDocuments>
   );
 }
 ```
 
-只有**最后一个** chunk 的 `streaming` 为 true。先前的 chunk 已经完成终结。
+一旦知道后面还有文字，就立即加入对应的部分，设为 `markdown: ''` 和 `status: 'waiting'`。如果某部分首次渲染时已有文字，这些文字会立即显示。这部分完成、失败或被停止时，都要把 `status` 设为 `'done'`，内容为空也不例外。否则后面的部分会一直隐藏。
+
+工具卡片加入后立即出现。如果要让它跟在前面的文字之后，请等那段文字[全部显示完](smooth-streaming.md#know-when-all-text-is-visible)再加入。
+
+引用和轮流显示使用同一个 ID，顺序却各自独立。`documentIndex` 改变脚注顺序，轮流显示则按挂载顺序进行。参见[轮流显示](smooth-streaming.md#multi-chunk-documents-turn-taking)。
+
+<span id="aimarkdowndocuments-props-配置"></span>
+
+## `<AIMarkdownDocuments>` props
+
+| prop                       | 类型        | 默认值 | 用途                                                      |
+| -------------------------- | ----------- | ------ | --------------------------------------------------------- |
+| `preserveOrphanReferences` | `boolean`   | `true` | 保留尚未被引用的脚注定义，会覆盖每个分段的同名 prop       |
+| `smoothTurnTaking`         | `boolean`   | `true` | 让同一文档的平滑分段轮流显示，设为 `false` 则各自独立显示 |
+| `children`                 | `ReactNode` | —      | 各个分段，以及放在它们之间的内容                          |
+
+<span id="nesting-aimarkdowndocuments"></span>
+<span id="嵌套-aimarkdowndocuments-容器"></span>
+<span id="nested-wrappers-throw-dev--degrade-prod"></span>
+<span id="嵌套容器开发环境抛错--生产环境降级"></span>
+
+### 不要嵌套：开发时抛错，生产环境降级
+
+`<AIMarkdownDocuments>` 内不能再放一个 `<AIMarkdownDocuments>`。开发版本会抛出错误，生产版本会在控制台报错，并使用外层的包装组件。一个包装组件可以容纳任意数量的文档，所以可以在所有消息外面放一个，也可以每条消息放一个。
+
+<span id="streaming-patterns"></span>
+<span id="流式接入模式"></span>
+<span id="choose-between-one-and-several-renderers"></span>
+
+## 选择一个还是多个渲染器
 
 <span id="approach-a-re-rendering-the-same-aimarkdown-with-growing-content"></span>
+<span id="方案-a在同一个-aimarkdown-上更新累积内容累积模式"></span>
 
-### 方案 A：在同一个 `<AIMarkdown>` 上更新累积内容（累积模式）
+**一个渲染器，内容不断增加。** 普通聊天回答使用这种方式，不需要包装组件。
 
 ```tsx
 function GrowingMessage({ content, done }: { content: string; done: boolean }) {
@@ -355,145 +388,42 @@ function GrowingMessage({ content, done }: { content: string; done: boolean }) {
 }
 ```
 
-无需任何外层容器包装——全程只有单一实例。块级缓存会自动最小化重渲染开销；整个文档视为单一逻辑 chunk。当你在数据上游能够控制内容拼接时，这是**更简单**的模式。
+<span id="approach-b-one-aimarkdown-per-logical-markdown-chunk-chunked"></span>
+<span id="方案-b每个逻辑-chunk-对应一个-aimarkdown多-chunk-模式"></span>
 
-<span id="variant-hybrid-chunked--virtualization"></span>
-
-### 进阶变体：多 chunk 结合虚拟化列表
-
-引入虚拟化滚动会改变当前实际挂载的 chunk 集合。注册表只对**当前已挂载**的分块排序，默认使用 DOM 顺序，显式指定 `documentIndex` 时按该索引排序。分块卸载时，其定义、引用和编号也会移除。因此，当承载某个定义的 chunk 随滚动离开挂载窗口时，指向它的引用可能会重新变为未解析状态，而全局汇总脚注区则归属于当前已挂载 chunk 中按注册表排序的最后一个 chunk，而非完整数据集的最末项。
-
-仅在应用生命周期契合上述特征时才使用虚拟化。请尽量保持包含关键定义的 chunk 常驻挂载，或者在全文档必须随时可被跳转导航时保持完整渲染器挂载。仅仅预留一个数字索引并不能弥补已卸载正文的缺失。
-
-如果虚拟列表的显示顺序与 DOM 顺序不同，请给每行传入它在文档中的序号。
-
-```tsx
-function DocumentRow({ id, index, markdown }: { id: string; index: number; markdown: string }) {
-  return <AIMarkdown content={markdown} documentId={id} documentIndex={index} />;
-}
-```
-
-外层的虚拟化容器负责管理滚动监听、总高度撑开占位、行绝对定位测量以及稳定的组件 key。请将单个 `<AIMarkdownDocuments>` 放置在所有已挂载行的外层。虚拟行的 React key 应当能够标识逻辑 chunk（即使它发生物理位移）；`documentIndex` 则描述其当前在文档中的位置次序。
-
-默认按分块注册时已连接的 DOM 节点顺序排列。即使虚拟列表中的行先后乱序挂载，重新挂载的行也会回到页面上的对应位置。
-
-如果各分块所在的 DOM 根节点无法比较先后、只移动带 key 的行而不重新挂载，或注册时排版节点尚不存在，请给**每个分块**设置 `documentIndex`。React 自定义排版没有把 ref 绑定到 DOM 元素（包括使用类组件的情况），或通过 portal、Vue `<Teleport>` 将内容显示在别处时，也应显式指定顺序。
-
-带索引的分块排在所有无索引的分块之前。索引相同时按注册顺序排列。
-
-平滑流式输出的轮流呈现维护自身独立的挂载顺序队列。`documentIndex` **不会**改变平滑打字动画的排队次序；详见[平滑流式输出](smooth-streaming.md#chunks-inserted-out-of-mount-order)。
+**每个分段一个渲染器。** 数据本身就有完整分段时使用。只给仍在接收文字的分段设置 `streaming`。[聊天指南](streaming-chat-example.md#approach-b-chunked-rendering-with-aimarkdowndocuments)给出了对应的服务端事件和状态处理。
 
 <span id="lifecycle-how-chunks-register-with-the-registry"></span>
+<span id="生命周期chunk-如何向注册表登记"></span>
+<span id="when-shared-references-become-available"></span>
 
-## 生命周期：chunk 如何向注册表登记
+## 共享引用何时可用
 
-chunk 的注册与贡献发布属于 Commit 阶段的 Effect。渲染阶段仅用于准备 AST 语法树与贡献数据；只有在 Effect 执行发布之后，其他渲染器才能观察到它们。
-
-1. 渲染器根据当前显式的文档 ID 获取注册表，并在注册生命周期中分配自身 chunk 的身份 Symbol。该 Symbol 与该注册表紧密绑定，因此切换文档 ID 不会将旧 Symbol 误发布到新的 Store 中。
-2. 注册阶段向外发布 chunk 自身声明的定义标签以及可选的 `documentIndex`。这些标签让其他 chunk 能够解析原本会保持未解析的引用。
-3. 贡献 Effect 发布解析后的引用明细、链接定义以及处理后的脚注正文。贡献指纹比对机制会跳过未修改的写入；父组件的重渲染不一定会修改 Store。
-4. 组件清理函数会递减该 Symbol 的引用计数。实际的删除操作会推迟至微任务队列中，并在执行时二次校验计数——这兼容了严格模式（Strict Mode）的 Effect“清理/重新执行”循环，确保复用同一个存活条目。
-5. 最后一个已注册 chunk 释放后，会触发注册表的空闲回调，将其从外层容器的映射表中彻底移除。后续重新挂载会启动全新的文档注册表。从未注册过 chunk 的推测性空外壳采用弱引用缓存，一旦没有渲染或组件引用它们就会被垃圾回收。
-
-汇总脚注区与引用占位符会订阅最终生成的 Store。标签级订阅能够避免在无关引用的 URL 或编号未变动时唤醒组件；而全文档级别的视图仍然需要全局订阅。两者的区别详见下文的通知分发机制。
+React 提交分段后，分段才在 effect 中发布自己的定义和引用。移除分段时，它们会在清理后很快撤回。严格模式重复执行设置和清理，不会丢失分段。文档的最后一个分段移除后，共享状态也会释放。
 
 <span id="server-rendering-and-the-first-client-frame"></span>
+<span id="服务端渲染与客户端首帧水合"></span>
 
-### 服务端渲染与客户端首帧水合
+### 服务端渲染与客户端首帧
 
-在服务端，React 的 Effect 不执行。因此每个 chunk 完全按照**独立模式**的语义渲染：本地定义的引用在本地解析，本地脚注标记与其局部的脚注列表保持一致。仅存在于其他 chunk 中的定义此时不可见，对应的引用在服务端输出阶段保持为未解析状态。
+服务端不执行 effect。每个分段只解析自己的定义，显示自己的脚注列表，定义在别处的引用暂不解析。首次水合渲染的结果与此完全相同，位于不同 `<Suspense>` 边界、较晚水合的分段也是如此。各分段挂载后，引用得到解析，脚注换用共享编号，各自的列表合并为一份。
 
-客户端首轮渲染从完全相同的空注册表开始，从而严格保证水合一致（Hydration Agreement）。首轮水合渲染完全不读取任何注册表状态，因此即使 chunk 分散在不同的 `<Suspense>` 边界内且某些边界在兄弟节点已完成 Commit 注册后才开始水合，一致性依然成立：晚水合的 chunk 仍然会产生与服务端相同的 HTML 字节，而不是 React 不得不重新生成的已解析引用。水合彻底完成后，Effect 开始执行注册与贡献发布，此时引用会根据文档顺序解析到权威定义，脚注获得全局统一编号，局部脚注区退让给全局汇总脚注区。在 React 纯客户端渲染中，引用文本可以立即显示。chunk 注册并提交数据后，渲染器才会生成脚注锚点 ID 和汇总脚注区。这样，即使某个 `<Activity>` 处于隐藏状态，脚注链接仍会指向可见的 chunk。如果服务端生成的 HTML 必须包含跨 chunk 完全解析后的内容，请将完整字符串传给单个渲染器，而不要寄希望于在服务端运行 Effect。
+如果服务端 HTML 必须包含全部解析好的引用，请用一个 `<AIMarkdown>` 渲染全文。参见 [React SSR](react-ssr.md#account-for-shared-references)。
 
 <span id="footguns"></span>
-
-## 避坑指南
-
-<span id="forgetting-to-share-documentid-across-chunks"></span>
-
-### 忘记在 chunk 间共享 `documentId`
-
-```tsx
-// ⚠️ 每个 chunk 自动生成各自的 id → 无法协调。
-<AIMarkdownDocuments>
-  {chunks.map((c, i) => <AIMarkdown key={i} content={c} />)}
-</AIMarkdownDocuments>
-
-// ✅ 共享同一个 id。
-<AIMarkdownDocuments>
-  {chunks.map((c, i) => <AIMarkdown key={i} content={c} documentId={messageId} />)}
-</AIMarkdownDocuments>
-```
-
-<span id="sharing-documentid-without-the-wrapper"></span>
-
-### 共享了 `documentId` 却省略了 `<AIMarkdownDocuments>` 容器
-
-```tsx
-// ⚠️ 各实例的 documentId 相同，但没有 <AIMarkdownDocuments> → 引用仍然无法协调。
-{
-  chunks.map((c, i) => <AIMarkdown key={i} content={c} documentId={messageId} />);
-}
-```
-
-外层容器是把各个 chunk 绑定在一起的关键载体。仅有 ID 只能让各实例的 id 对齐——并不会共享注册表。
-
-<span id="mutating-registry-returned-objects"></span>
-
-### 原地修改注册表返回的对象
-
-```tsx
-// ⚠️ 修改返回的 LinkDef。
-const def = registry?.resolveLinkDef('docs');
-if (def) def.url = '...'; // 所有使用方共享此对象；会破坏其他组件
-
-// ✅ 把注册表返回的数据视为只读。
-const def = registry?.resolveLinkDef('docs');
-const myUrl = def?.url; // 只读
-```
-
-TypeScript 类型层面已标记为 `readonly`，但在运行时 JavaScript 不具备强约束，请自觉遵守。
-
-<span id="expecting-registry-to-update-during-a-render"></span>
-
-### 期望 `Registry` 在渲染期间“瞬间”更新
-
-注册表是通过 chunk 挂载/渲染后的 Effect 修改的，执行时机**晚于**触发该次渲染的 Commit 阶段。如果在首次渲染期间直接调用 `registry.canonicalFootnoteFor(label)`，即便定义确实存在也可能会返回 `null`——因为承载该定义的 chunk 的 Effect 尚未执行。请通过上文介绍的 `useSyncExternalStore` 进行响应式订阅，在注册表就绪后触发更新。
-
-<span id="using-a-non-stable-documentid"></span>
-
-### 传入不稳定的 `documentId`
-
-```tsx
-// ⚠️ 每次渲染都生成新 id → 注册表不断堆积。
-<AIMarkdown content={c} documentId={`msg-${Date.now()}`} />
-
-// ✅ 每个逻辑文档使用稳定的 id。
-<AIMarkdown content={c} documentId={message.id} />
-```
-
-虽然容器能够自动清理空注册表，但每次渲染都进行创建/注销的性能开销极大，且每次递增的 `version` 会让所有订阅组件持续陷入无谓的重渲染。
-
-<span id="nesting-aimarkdowndocuments"></span>
-
-### 嵌套 `<AIMarkdownDocuments>` 容器
-
-如上所述——开发环境直接抛错，生产环境静默降级。请不要嵌套。
-
-<span id="label-notification-routing"></span>
-
-### 标签通知路由分发机制
-
-占位符采用 `subscribeLabel` 并读取标量快照，而非盲目监听注册表的每一次全局广播。链接观察者仅在其权威拥有者、目标 URL 或标题发生变更时被唤醒。脚注观察者仅在权威拥有者、编号、引用次数或 chunk 局部出现区间发生变更时被唤醒（包含因前方插入了新脚注而引发的间接重编号）。标签的规范化规则与选择器保持一致。
-
-每个微任务在派发任何回调之前，都会先将待观察的标签与当前最新的有序索引进行比对。监听相同标签的多个占位符共享此项比对计算。无净变动的更新不会派发标签回调；全局 `subscribe` 仍会监听每一个变异批次，这对于读取原始 chunk 数据、脚注正文列表以及全局汇总视图是必需的。注销最后一个监听者会同步移除该标签组。重建索引和比对被订阅标签本身仍有开销；该机制消除的是无关组件的回调广播风暴，而非消除了全文档扫描。
-
+<span id="避坑指南"></span>
 <span id="checking-a-coordinated-integration"></span>
+<span id="协调集成的验证清单"></span>
+<span id="check-your-integration"></span>
 
-## 协调集成的验证清单
+## 检查你的接入
 
-在集成测试中，请覆盖常规流程以外的边界情况：在引用标记之后才追加定义文本、动态编辑已有定义的 URL 或标题、在前方插入新的脚注、删除权威定义、以及携带原有的 `documentIndex` 重新挂载 chunk。测试共享相同标签的链接引用与图片引用（二者共用链接命名空间）。验证不同的文档 ID 之间不会发生定义泄露。
+1. 先显示引用，再加入定义。引用应当得到解析，所在分段无需重新挂载。
+2. 修改定义的 URL 和标题，再移除定义。链接应当先随之更新，然后变回原文。
+3. 在最前面插入一个带新脚注的分段。后面的脚注应当重新编号。
+4. 让链接和图片使用同一个标签。两者应当采用同一个定义。
+5. 用另一个 ID 渲染第二条回答，并使用相同的脚注标签。两条回答应当各有自己的来源和列表。
+6. 移除一个分段，再重新挂载。它的脚注应当回到原来的位置。
+7. 使用平滑输出时，让第二段等待第一段显示完，再试一次第一段以空内容结束的情况。第二段都应当正常出现。
 
-对于自定义注册表读取组件，在依赖后续贡献前务必建立订阅监听。首个 `BacklinkPanel` 示例仅展示了 URL 的查询提取；在实际业务中应配合完整侧边栏示例中的 `useRegistryVersion` 以支持实时热更新。`defaultUrlTransform` 为手动构建的链接提供了库内置的默认安全策略；但它无法自动推导任意外部使用 chunk 的自定义 schema 或转换逻辑。
-
-实现源码参考：[文档容器](../../../../packages/react/src/components/AIMarkdownDocuments.tsx)、[注册表](../../../../packages/engine/src/components/documentRegistry.ts) 与 [渲染生命周期](../../../../packages/react/src/components/MarkdownContent.tsx)。
+源码：[文档包装组件](../../../../packages/react/src/components/AIMarkdownDocuments.tsx)、[注册表](../../../../packages/engine/src/components/documentRegistry.ts)和[渲染生命周期](../../../../packages/react/src/components/MarkdownContent.tsx)。

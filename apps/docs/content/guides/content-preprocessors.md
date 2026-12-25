@@ -2,22 +2,67 @@
 
 Preprocessing runs in the shared engine. The examples use React imports; Vue exports `createRemendPreprocessor` and `AIMDContentPreprocessor` from `@ai-markdown/vue` and accepts `:content-preprocessors`. See the [Vue guide](../reference/vue.md#component-props) and [package setup](getting-started.md).
 
-A content preprocessor is a synchronous `(content: string) => string` function. It runs before Markdown parsing and is suitable for source-format cleanup: removing a known frontmatter header, translating an application marker, or normalizing a controlled dialect. It receives text, not syntax nodes or React context.
+A content preprocessor is a synchronous `(content: string) => string` function. It runs before Markdown parsing and is suitable for source-format cleanup: removing a known frontmatter header, translating an application marker, or normalizing a controlled dialect. It receives text, not syntax nodes or React context. Perform asynchronous work before supplying `content`.
+
+## Start with an unfinished answer
+
+A streamed answer often stops in the middle of a construct. The optional [tail repair](#built-in-optional-streaming-tail-repair-createremendpreprocessor) preprocessor closes it for display. Compare the same answer as it grows:
+
+| `content` so far                                                          | Without repair                                        | With repair                               |
+| ------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------- |
+| `Read **the imp`                                                          | Read \*\*the imp                                      | Read **the imp**                          |
+| `Read **the important** part and [the gui`                                | Read **the important** part and \[the gui             | Read **the important** part and the gui   |
+| `Read **the important** part and [the guide](https://exam`                | `[the guide](` as text, then a link to `https://exam` | Read **the important** part and the guide |
+| `Read **the important** part and [the guide](https://example.com/guide).` | The finished link                                     | The same finished link                    |
+
+Repair guesses which markers are unfinished, so turn it off when the answer ends. `Pass **kwargs to the function.` is finished text; repair would make everything after `**` bold.
+
+### Stream-only repair with explicit completion behavior
+
+Select between stable arrays at the call site.
+
+**React**
 
 ```tsx
-import AIMarkdown, { type AIMDContentPreprocessor } from '@ai-markdown/react';
+import AIMarkdown, { createRemendPreprocessor } from '@ai-markdown/react';
 
-const stripFrontmatter: AIMDContentPreprocessor = (content) => {
-  if (!content.startsWith('---\n')) return content;
-  const end = content.indexOf('\n---\n', 3);
-  return end < 0 ? content : content.slice(end + 5);
-};
-const PREPROCESSORS = [stripFrontmatter];
+const REPAIR = [createRemendPreprocessor()];
 
-<AIMarkdown content={raw} contentPreprocessors={PREPROCESSORS} />;
+function RepairedMessage({ content, pending }: { content: string; pending: boolean }) {
+  return <AIMarkdown content={content} streaming={pending} contentPreprocessors={pending ? REPAIR : undefined} />;
+}
 ```
 
-This example deliberately handles a narrow LF-delimited frontmatter format. It keeps incomplete headers intact and does not claim to parse YAML. Define both the function and its array once, or memoize them when they depend on application settings. The API accepts synchronous results only; fetch data or perform asynchronous normalization before supplying `content`.
+**Vue**
+
+```vue
+<script setup lang="ts">
+import AIMarkdown, { createRemendPreprocessor } from '@ai-markdown/vue';
+
+defineProps<{ content: string; pending: boolean }>();
+const REPAIR = [createRemendPreprocessor()];
+</script>
+
+<template>
+  <AIMarkdown :content="content" :streaming="pending" :content-preprocessors="pending ? REPAIR : undefined" />
+</template>
+```
+
+The final update intentionally re-evaluates the original source without synthetic closers. If that source ends in incomplete syntax, the final visual result can change. Keep repair active after completion only when completing such syntax is part of your application's contract.
+
+With smooth streaming, decide whether repair follows source completion or visible-reveal completion. Applying it after `useSmoothStream` with the returned `streaming` flag keeps intermediate revealed prefixes repaired while the backlog drains. Applying it before pacing repairs a different string and can produce different intermediate frames.
+
+## Keep the original separate from the parsed text
+
+A preprocessor changes only what the parser receives. The renderer does not modify `content` or return the processed string. Three versions of one answer can therefore differ:
+
+| Text                    | Example while streaming | Use it for                                          |
+| ----------------------- | ----------------------- | --------------------------------------------------- |
+| Your accumulated source | `Read **the imp`        | Saving, retrying and copying the answer as Markdown |
+| Text sent to the parser | `Read **the imp**`      | Rendering this frame only                           |
+| Displayed text          | Read the imp            | Reading, and what a reader copies by selecting it   |
+
+Always append the next network chunk to the source. Appending to a repaired string leaves the synthetic closer in the middle of the answer. When a message is regenerated, replace the source and pass the new string; built-in preprocessing discards its state for the old text. See [Streaming input](streaming-input.md) for completion, replacement and cancellation.
 
 ## Execution order
 
@@ -28,13 +73,21 @@ React and Vue remove leading byte order marks (U+FEFF), run LaTeX normalization 
 const result = c(b(a(latexNormalizedContent)));
 ```
 
+For example, the source `Mean: $x$ ok` reaches your callback as `Mean: $$x$$ ok`. Do not assume that it receives the original dollar spelling.
+
+### Leading byte order marks
+
 The BOM strip runs before every other stage and removes the whole run of U+FEFF characters at the start of the content, however many there are. The Markdown parser ignores one leading BOM but reports node positions as if it were not there, while the incremental parser, the block planner and the definition scanner pair those positions with the source string; stripping the characters first keeps both coordinate systems identical. Removing the whole run is a deliberate preprocessing contract rather than raw-parser equivalence: a raw parse of `\uFEFF\uFEFF# Heading` keeps the second BOM as text and yields a paragraph, whereas the pipeline treats a run of leading BOMs as an encoding artifact and renders the heading, and the result no longer depends on how many BOMs a re-encoded file or a re-prefixed stream frame carried. A U+FEFF anywhere else is ordinary text and passes through unchanged. Your preprocessors never see the leading BOMs.
+
+### Callbacks and the formula preview
 
 The [streaming formula preview](markdown-features.md#math-and-incomplete-input) runs separately. No preview marker or temporary TeX completion is passed to your callbacks. If a transform changes the context, for example by wrapping the source in a code fence, the renderer keeps the transformed result and skips the preview when the location is uncertain.
 
 Returning the input unchanged preserves the preview. The preview never restores text your callback received and removed in the current frame. While a display opened by `$$` on its own line remains unclosed, your callback receives only the normalized text before it (possibly an empty string). The preview may still show the unfinished formula, even after a rewind. For excerpts or to limit what readers can see, trim or filter the raw input before passing it as `content`.
 
-The built-in stage recognizes supported math delimiters and currency, protects code regions, normalizes bracket-delimited math, and escapes math pipes so they do not become GFM table separators. Inline `$x$` and `\(x\)` normalize to the inline `$$x$$` representation consumed by the configured `remark-math` instance (`singleDollarTextMath: false`). Display math uses line-oriented delimiters. Do not assume the caller slot receives the original dollar spelling.
+### Math normalization details
+
+The built-in stage recognizes supported math delimiters and currency, protects code regions, normalizes bracket-delimited math, and escapes math pipes so they do not become GFM table separators. Inline `$x$` and `\(x\)` normalize to the inline `$$x$$` representation consumed by the configured `remark-math` instance (`singleDollarTextMath: false`). Display math uses line-oriented delimiters.
 
 Known HTML tags are protected from math processing as well (`<span>$</span>100` keeps its dollar). A tag has to parse as one — CommonMark attribute syntax, with `>` allowed nowhere inside it — and never crosses a blank line, so `a<b` in prose does not shield the formula after it.
 
@@ -62,7 +115,7 @@ Both adapters skip preprocessing for empty input. Render an empty-message placeh
 
 ## Built-in optional: streaming tail repair (`createRemendPreprocessor`)
 
-While a response streams, the tail of the source is frequently mid-construct — `**bold` without its closer, an unterminated `` `code `` span, a half-typed `[link](url`. By default those frames render literally (asterisks and all) until the closing bytes arrive. The library ships an opt-in factory wrapping [`remend`](https://www.npmjs.com/package/remend) (the markdown-termination engine extracted from Vercel's Streamdown; zero-dependency, Apache-2.0) that repairs recognized incomplete constructs:
+The library ships an opt-in factory wrapping [`remend`](https://www.npmjs.com/package/remend) (the markdown-termination engine extracted from Vercel's Streamdown; zero-dependency, Apache-2.0) that repairs recognized incomplete constructs. The [opening example](#start-with-an-unfinished-answer) shows its effect and how to stop it at completion. To keep repair on for the whole life of a component:
 
 ```tsx
 import AIMarkdown, { createRemendPreprocessor } from '@ai-markdown/react';
@@ -75,7 +128,7 @@ const PREPROCESSORS = [createRemendPreprocessor()];
 
 The factory is opt-in at runtime. Whether unused repair code is removed from a particular application bundle depends on the published build and the consuming bundler; inspect the built bundle before claiming a size reduction.
 
-What it repairs: bold/italic/bold-italic, inline code, strikethrough, links, images, setext-heading ambiguity, stray `>`/`~` false positives. It is intended to preserve already complete Markdown, but its repair rules are dependency-version-specific. Keep representative completed and intentionally incomplete inputs in your integration checks when upgrading it.
+What it repairs: bold/italic/bold-italic, inline code, strikethrough, links, images, setext-heading ambiguity, stray `>`/`~` false positives. An unfinished HTML tag at the end is held back, so `x <div` displays as `x`. It is intended to preserve already complete Markdown, but its repair rules are dependency-version-specific. Keep representative completed and intentionally incomplete inputs in your integration checks when upgrading it.
 
 Two defaults differ from stock `remend`, one overridable and one not:
 
@@ -170,7 +223,8 @@ The marker travels as `data-status` through the sanitizer. A `sanitizeSchema` th
 
 - **Create the preprocessor once** (module scope or `useMemo`). A fresh factory call per render defeats `contentPreprocessors`' stable-value memoization and re-runs the whole pipeline every frame.
 - **Measure repair cost over the whole input.** The caller slot invokes remend with the complete string on each update. Profile long prose, code-heavy input, and incomplete inline syntax under your actual reveal cadence.
-- **Don't apply it to static content.** A document that legitimately ends inside an unterminated marker (a trailing lone `*`) gets it closed. Reserve it for streaming UIs, or swap it out when `streaming` flips false (see the streaming-state pattern below).
+- **Don't apply it to static content.** Finished text can contain an opening marker with no closer. Repair makes the end of `Pass **kwargs to the function.` bold, turns the end of `Set the _private field` italic and displays `Index a[0` as `Index a0`. Reserve it for streaming UIs, or [swap it out when the stream ends](#stream-only-repair-with-explicit-completion-behavior).
+- **Unfinished emphasis around a formula hides its preview.** For `**Mean: $\frac{a+b}{c`, repair adds `**` after the open formula. The renderer then cannot place the preview, so the TeX source appears in bold until the closing `$` arrives. A formula outside unfinished emphasis keeps its preview.
 - **Repair runs after `preprocessLaTeX`** (it lives in the caller slot). In the rare mid-stream frame where an unterminated code span contains currency (`` `$100 and… ``), the LaTeX pass may escape the `$` before the span is closed by the repair — a transient artifact on that frame only; it self-heals when the real closing backtick streams in.
 
 ---
@@ -179,13 +233,26 @@ The marker travels as `data-status` through the sanitizer. A `sanitizeSchema` th
 
 ### Strip YAML frontmatter
 
-```ts
+```tsx
+import AIMarkdown, { type AIMDContentPreprocessor } from '@ai-markdown/react';
+
 const stripFrontmatter: AIMDContentPreprocessor = (content) => {
   if (!content.startsWith('---\n')) return content;
   const end = content.indexOf('\n---\n', 3);
-  return end === -1 ? content : content.slice(end + 5);
+  return end < 0 ? content : content.slice(end + 5);
 };
+const PREPROCESSORS = [stripFrontmatter];
+
+<AIMarkdown content={raw} contentPreprocessors={PREPROCESSORS} />;
 ```
+
+| Input                            | While streaming or complete                         |
+| -------------------------------- | --------------------------------------------------- |
+| `---⏎title: Report`              | The unfinished header is shown: a rule and its text |
+| `---⏎title: Report⏎---⏎`         | Nothing; the header is complete and removed         |
+| `---⏎title: Report⏎---⏎# Result` | The heading "Result"                                |
+
+`⏎` stands for a newline. The unfinished header is visible for a few frames because the function cannot know yet whether a closing marker will arrive. If that matters, hold the header back before passing `content`, and release it as text if the stream ends without a closing marker.
 
 The opening check limits this transform to a header at offset zero, and the closing search avoids consuming a partial header. Add explicit CRLF or end-of-file closing-marker support if your source format requires it. Neither this implementation nor an arbitrary regex is a general frontmatter parser.
 
@@ -195,20 +262,17 @@ The library enables SmartyPants by default, which converts straight quotes to cu
 
 ### Auto-link bare URLs that the model emitted without `<…>`
 
-GFM already auto-links `https://…` in paragraph text, and the engine ends such a link at fullwidth punctuation (`见 https://example.com，然后` links `https://example.com` only), so CJK text needs no preprocessor for this. Some model outputs glue a URL to ASCII punctuation (`see https://example.com.`) in a way GFM splits awkwardly. A preprocessor can rewrite these into explicit autolinks:
+Most bare URLs need no preprocessor. GFM already leaves the final period out of `see https://example.com.`, and the engine ends a link at fullwidth punctuation, so `见 https://example.com，然后` links `https://example.com` only.
+
+The remaining case is Chinese text attached directly to the URL. In `见https://example.com然后`, the words after the address join the link. If your source never contains URLs with unencoded Chinese characters, rewrite the address as an explicit autolink:
 
 ```ts
-// The marks the engine ends a bare URL at. An explicit `<…>` autolink is taken as written,
-// so the rewrite has to stop at them too.
-const FULLWIDTH = '。．，、？！：；（）【】「」『』〈〉《》“”‘’';
-const BARE_URL = new RegExp(
-  `(?<![<\\(\\[\\w])(https?:\\/\\/[^\\s<>"${FULLWIDTH}]+?)(?=[.,;:?!]?(?:\\s|$)|[${FULLWIDTH}])`,
-  'g'
-);
-const explicitAutolinks: AIMDContentPreprocessor = (content) => content.replace(BARE_URL, '<$1>');
+// Matches only when Han text, or one ASCII punctuation mark and Han text, directly follows the URL.
+const GLUED_URL = /(?<![<([\w])https?:\/\/[!#-;=?-~]*[\w/](?=[.,;:!?]?\p{Script=Han})/gu;
+const separateGluedUrls: AIMDContentPreprocessor = (content) => content.replace(GLUED_URL, '<$&>');
 ```
 
-Without the fullwidth marks in both places, `见 https://example.com，然后` becomes `<https://example.com，然后>`, and the comma and the words after it join the link.
+The example becomes `见<https://example.com>然后`, and only the address is linked. URLs already inside `<…>` or a Markdown link destination are left alone. The cost is that `https://zh.wikipedia.org/wiki/数学` is cut before `数学`, and a matching URL in a code block is rewritten too.
 
 ### Convert `\n\n\n+` (too many blank lines) to standard paragraph breaks
 
@@ -225,7 +289,7 @@ const wikiLinks: AIMDContentPreprocessor = (content) =>
   content.replace(/\[\[([^\]]+)\]\]/g, (_, name) => `[${name}](/wiki/${encodeURIComponent(name)})`);
 ```
 
-A common request for assistants that produce Obsidian-style output. The preprocessor approach keeps the rest of the pipeline (sanitization, custom components, KaTeX) working unchanged.
+A common request for assistants that produce Obsidian-style output. `See [[Release notes]].` becomes a link to `/wiki/Release%20notes`, which still passes through sanitization and your custom link component. The same text inside a code fence is rewritten too; see [the limits of text transforms](#when-a-preprocessor-is-the-wrong-tool).
 
 ### Translate LLM-specific markers ("[end of stream]", citation tags, etc.)
 
@@ -272,21 +336,24 @@ A function declaration is stable only if its enclosing scope is stable. A functi
 
 ## When a preprocessor is the wrong tool
 
-Preprocessors operate on raw text. They can't see the parsed AST, can't inspect what's a code block vs a paragraph, and can't avoid affecting content inside fenced code:
+Preprocessors operate on raw text. They can't see the parsed AST or tell a code block from a paragraph. The `wikiLinks` recipe above receives this input:
 
 ````markdown
-Look at this output:
+See [[Release notes]].
 
 ```text
----
-my-frontmatter-looking-block
----
+[[Release notes]]
 ```
 ````
 
-A `stripFrontmatter` preprocessor that runs `content.replace(/^---[\s\S]*?---\n/, '')` against this input… is fine here (the `---` is not at the start). But a less careful regex might munge the fenced block. For changes to element presentation, use `customComponents`, which receives the parsed element. A true syntax transformation needs an AST-aware pipeline and a corresponding correctness contract.
+It changes both lines, so the code sample displays `[Release notes](/wiki/Release%20notes)` instead of the syntax it was meant to show. Choose the layer by what you need to change:
 
-The React adapter exposes a sealed plugin selection, not arbitrary remark/rehype injection. The boundary scanner and equivalence tests cover that selected grammar. A [React integration package](extending-via-subpackage.md) composes public slots and providers; it does not open a hidden plugin slot. Propose a new syntax feature upstream, or own a separate engine integration and its validation when a different grammar is required.
+- **Source text** in a format you control: a preprocessor.
+- **Appearance or behavior of an element**: [React custom components](custom-components.md) or [Vue mapped components and slots](vue-customization.md). They receive the parsed element and never confuse it with code text.
+- **Shipped optional syntax**: [`enginePlugins`](markdown-features.md#selectable-engine-plugins).
+- **New syntax**: an AST-aware pipeline with its own correctness tests.
+
+React and Vue expose a sealed plugin selection, not arbitrary remark/rehype injection. The boundary scanner and equivalence tests cover that selected grammar. A [React integration package](extending-via-subpackage.md) composes public slots and providers; it does not open a hidden plugin slot. Propose a new syntax feature upstream, or own a separate engine integration and its validation when a different grammar is required.
 
 ---
 
@@ -326,24 +393,6 @@ function StreamingDoc({ rawContent, isStreaming }) {
 The library re-runs the preprocessor chain whenever `content` changes — which during streaming is on every chunk. A preprocessor that does `O(n²)` work per call will be the dominant cost.
 
 For very large documents, use cheap, single-pass regex transforms; profile with React DevTools before optimizing.
-
-## Stream-only repair with explicit completion behavior
-
-Select between stable arrays at the call site when repair should stop at completion:
-
-```tsx
-import AIMarkdown, { createRemendPreprocessor } from '@ai-markdown/react';
-
-const REPAIR = [createRemendPreprocessor()];
-
-function RepairedMessage({ content, pending }: { content: string; pending: boolean }) {
-  return <AIMarkdown content={content} streaming={pending} contentPreprocessors={pending ? REPAIR : undefined} />;
-}
-```
-
-The final update intentionally re-evaluates the original source without synthetic closers. If that source ends in incomplete syntax, the final visual result can change. Keep repair active after completion only when completing such syntax is part of your application's contract.
-
-With smooth streaming, decide whether repair follows source completion or visible-reveal completion. Applying it after `useSmoothStream` with the returned `streaming` flag keeps intermediate revealed prefixes repaired while the backlog drains. Applying it before pacing repairs a different string and can produce different intermediate frames.
 
 ## Verification and source locations
 

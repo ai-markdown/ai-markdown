@@ -4,7 +4,39 @@
 
 URL 的安全处理分为两个阶段：首先由清洗规则 schema 决定哪些 HTML 标签、属性以及协议类型能够合法留存；随后在渲染阶段由 `urlTransform` 针对留存下来的每个承载 URL 的属性进行逐一审查改写。若需要放行应用程序的私有自定义协议（例如 `myapp:`），必须针对需要该协议的具体 HTML 属性同时对这两个阶段进行协同配置。
 
-这两个阶段的输出具有完全不同的表现：schema 拦截会直接在你的改写回调执行之前彻底剔除该属性；而改写回调可以返回空字符串、`null` 或 `undefined`——在 HTML 语义中这些返回值不能混为一谈。一个合法的空链接与被安全拦截的恶意链接同样存在本质区别。本指南将厘清这些技术细节，提供强类型的扩展方案，并阐述该策略在跨 chunk 协调引用中是如何保持一致生效的。
+这两个阶段的输出具有完全不同的表现：schema 拦截会直接在你的改写回调执行之前彻底剔除该属性；而改写回调可以返回空字符串、`null` 或 `undefined`——在 HTML 语义中这些返回值不能混为一谈。一个合法的空链接与被安全拦截的恶意链接同样存在本质区别。
+
+- 链接或图片消失了：[查找 URL 在哪一步丢失](#find-where-a-url-was-lost)。
+- 需要 `myapp:` 这样的应用链接：[放行自定义协议](#allowing-a-custom-scheme)。
+- 在自己的组件中渲染链接或 HTML：[查看组件需要检查什么](#what-custom-components-must-check)。
+- 准备上线：[检查策略](#check-the-policy-before-release)。
+
+<span id="what-the-default-policy-keeps"></span>
+
+## 默认策略会保留什么
+
+不设置任何策略选项，直接把下面的 Markdown 传给组件：
+
+```md
+[Docs](https://example.com/docs)
+
+![Map](https://example.com/map.png)
+
+[Open item](myapp://items/42)
+
+<b onclick="alert(1)">Bold</b> <span style="color:red">styled</span><script>alert(1)</script>
+```
+
+| 原文                                  | 页面中的 HTML                                       | 原因                           |
+| ------------------------------------- | --------------------------------------------------- | ------------------------------ |
+| `[Docs](https://example.com/docs)`    | `<a href="https://example.com/docs">Docs</a>`       | `href` 允许 `https:`           |
+| `![Map](https://example.com/map.png)` | `<img src="https://example.com/map.png" alt="Map">` | `src` 允许 `https:`            |
+| `[Open item](myapp://items/42)`       | `<a>Open item</a>`                                  | schema 中没有 `myapp:`         |
+| `<b onclick="alert(1)">Bold</b>`      | `<b>Bold</b>`                                       | 允许该标签，不允许事件处理属性 |
+| `<span style="color:red">`            | `<span>`                                            | 内联样式会被删除               |
+| `<script>alert(1)</script>`           | 无                                                  | 标签连同内容一起删除           |
+
+使用 `data:` URL 的图片也会失去 `src`。能写入 Markdown 的用户仍可以链接到任何 `https:` 网站，或从中加载图片。如果应用要限制主机，请在 `urlTransform` 中处理。
 
 <span id="the-two-gate-model"></span>
 
@@ -52,6 +84,32 @@ http  https  irc  ircs  mailto  xmpp
 ```
 
 其余所有显式协议（包括高危的 `javascript:`、`data:`、`vbscript:` 以及 `file:` 等）在默认转换器处理下均会返回空字符串。相对路径、协议相对 URL、哈希锚点（#）以及查询参数（?）同样被默认转换器合法接受。第一道关卡的 schema 针对不同的 HTML 属性维护了各自独立的协议白名单，因此上述协议列表并不保证对所有 HTML 属性均天然全量开放。
+
+<span id="find-where-a-url-was-lost"></span>
+
+## 查找 URL 在哪一步丢失
+
+在浏览器中查看最终元素。URL 缺失的方式不同，要检查的阶段也不同。
+
+| 看到的结果              | 在哪里丢失                                                        | 检查                                          |
+| ----------------------- | ----------------------------------------------------------------- | --------------------------------------------- |
+| `<a>` 没有 `href`       | schema 将其删除，或者 `urlTransform` 返回了 `null` 或 `undefined` | 先查 `protocols.href`，再查回调函数           |
+| `<a href="">`           | `urlTransform` 返回了空字符串。`[text]()` 的结果也是这样          | 回调函数要对这个 `key` 返回 URL               |
+| `<img>` 没有 `src`      | schema 将其删除，或者在 React 中回调函数返回了空值                | 先查 `protocols.src`，再查回调函数            |
+| Vue 中的 `<img src="">` | `urlTransform` 返回了空字符串                                     | 回调函数对 `src` 的处理                       |
+| 文字还在，但没有标签    | schema 不允许该标签                                               | `tagNames`                                    |
+| DOM 中的 URL 正确       | 策略已经放行                                                      | 网络、页面的内容安全策略（CSP）或点击处理函数 |
+
+要区分两个阶段，可以在回调函数开头打印参数。如果没有收到这个 URL，说明它已被 schema 删除。
+
+以 `[Open item](myapp://items/42)` 为例，不同配置的结果如下：
+
+| 配置                    | 页面中的 HTML                              |
+| ----------------------- | ------------------------------------------ |
+| 两个阶段都没有放行      | `<a>Open item</a>`                         |
+| 只设置 `sanitizeSchema` | `<a href="">Open item</a>`                 |
+| 只设置 `urlTransform`   | `<a>Open item</a>`                         |
+| 两个阶段都放行          | `<a href="myapp://items/42">Open item</a>` |
 
 ---
 
@@ -297,7 +355,7 @@ const URL_TRANSFORM = (url) => (/^myapp:/.test(url) ? url : defaultUrlTransform(
 // 没有对应的 extendSanitizeSchema → URL 会在渲染输出中悄无声息地消失。
 ```
 
-故障表象：Markdown 源码中确实书写了链接/图片，调用方自定义的 `urlTransform` 逻辑中也明确放行了该协议，但最终的 `href`/`src` 却是空的。
+故障表象：Markdown 源码中确实书写了链接/图片，调用方自定义的 `urlTransform` 逻辑中也明确放行了该协议，但最终元素上没有 `href`/`src`。
 
 ```ts
 // ⚠️ Gate 1（清洗 schema）放行了 'myapp'，但 Gate 2（urlTransform）仍会把它改写为 ''。
@@ -307,7 +365,7 @@ const SCHEMA = extendSanitizeSchema((s) => {
 // 没有覆盖 urlTransform → defaultUrlTransform 会把 'myapp:…' 改写为 ''。
 ```
 
-故障表象完全相同。请保持两道关卡步调一致地协同扩展。
+链接文字还在，但 `href` 为空。请保持两道关卡步调一致地协同扩展。
 
 <span id="reassigning-the-local-schema-parameter-inside-extendsanitizeschema"></span>
 
@@ -387,6 +445,27 @@ const SCHEMA = extendSanitizeSchema((draft) => {
 
 在原始 HTML 展开与安全清洗之间，engine 还会严格校验私有占位符标签的合法来源凭据（Provenance credential）。直接手写 `<cross-chunk-link>` 或 `<footnote-sup>` HTML 标签并非合法的跨 chunk 引用创建方式。官方渲染器内部会自动创建并校验专属凭据；常规的 React 集成代码不需要配置它。
 
+<span id="what-custom-components-must-check"></span>
+
+## 自定义组件需要检查什么
+
+自定义的 `a` 或 `img` 收到的 URL 已经通过两个阶段。被拦截的链接，`href` 会缺失或为空。下面的例子让允许的链接先经过确认页面，被拦截的链接只显示文字：
+
+```tsx
+import AIMarkdown, { type AIMarkdownCustomComponents } from '@ai-markdown/react';
+
+const COMPONENTS: AIMarkdownCustomComponents = {
+  a: ({ href, children }) =>
+    href ? <a href={`/leave?to=${encodeURIComponent(href)}`}>{children}</a> : <>{children}</>,
+};
+
+export function Answer({ content }: { content: string }) {
+  return <AIMarkdown content={content} customComponents={COMPONENTS} />;
+}
+```
+
+`/leave?to=…` 由组件生成，不会再经过策略检查。来自元数据、接口响应、`node` 或[文档注册表](#trusting-defurl-from-usedocumentregistry-without-sanitizing)的 URL，以及自行插入的 HTML，也是如此。渲染前请检查这些值。`/leave` 页面还要检查 `to` 参数，因为任何人都可以直接打开它。
+
 <span id="keep-the-policy-boundary-explicit"></span>
 
 ## 安全策略的边界
@@ -394,6 +473,10 @@ const SCHEMA = extendSanitizeSchema((draft) => {
 自定义 schema 会整体替换调用方传入的配置；React 适配器在后续处理中不会再将其与默认配置进行隐式合并。虽然 `extendSanitizeSchema` 为你提供了官方完整配置的副本作为基准，但若在回调中返回了不同的对象或删除了关键字段，依然可能会破坏库内置的不变性保障。尤其是：删除 `protocols` 限制与在该属性上禁止所有协议在语义上存在本质差异。
 
 官方默认 schema 会连同内容彻底剔除包括 `script`、`style`、`title` 以及 `iframe` 在内的若干原始纯文本标签。KaTeX 数学公式渲染发生在安全清洗之后，使用的是被放行的合法数学标记。由自定义组件或下游流程手动注入的 HTML 节点完全脱离了前置清洗器的管辖。对于这类主动引入的输出内容，请在其产生的源头建立相应的安全审查防线。
+
+<span id="check-the-policy-before-release"></span>
+
+### 上线前检查策略
 
 在编写安全策略的回归测试用例时，建议同时覆盖以下典型场景：HTTP 链接、相对路径、包含冒号的 URL 查询参数、带有命名空间前缀的哈希锚点、业务私有协议、受禁高危协议以及合法的空链接。针对链接和图片标签，分别在单 chunk 独立模式与跨 chunk 协调模式下重复执行上述校验，并在源 Markdown 文本不变的前提下动态切换安全策略进行断言。这能独立且精准地排查出回调组合错误、属性名判定失误以及因缓存失效机制异常导致的陈旧策略残留。
 

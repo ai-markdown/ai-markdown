@@ -1,6 +1,35 @@
 # API conventions and stability
 
-This page collects the contracts that hold across the guides: what stays stable under minor versions, how the shared packages relate to the adapters, how the examples are written, and how to check a guide against the implementation. Task-oriented pages are listed in the [guide directory](index.md).
+Use this page to check whether you can rely on an import, where a default is documented, and what may change in a minor version. It also compares the React and Vue APIs. For a specific task, use the [guide directory](index.md).
+
+## Check whether an import is public
+
+An import is public when its path is listed in the package's `exports` and its type declarations export the name. List the paths of an installed package with Node:
+
+```bash
+node -p "Object.keys(require('@ai-markdown/react/package.json').exports).join('\n')"
+```
+
+| Import                                | Can you rely on it?                                                                     |
+| ------------------------------------- | --------------------------------------------------------------------------------------- |
+| `@ai-markdown/react/components/table` | Yes. `./components/table` is in the list.                                               |
+| `@ai-markdown/react/dist/index.js`    | No. It is not in the list, and Node reports `ERR_PACKAGE_PATH_NOT_EXPORTED`.            |
+| A file under `packages/react/src/`    | No. Source files can move or change in any release, even when GitHub search finds them. |
+
+Adapters do not re-export everything from the shared packages. To call an engine function such as `preprocessLaTeX`, add `@ai-markdown/engine` to your own dependencies at the version of your adapter, and import it from there.
+
+## Find a default or an option
+
+| You are looking for                   | Reference                                                              |
+| ------------------------------------- | ---------------------------------------------------------------------- |
+| A React prop or its default           | [React props](api/react-props.md)                                      |
+| A React hook or provider              | [React hooks](api/react-hooks.md)                                      |
+| A Vue prop, event, slot or composable | [Vue reference](../reference/vue.md)                                   |
+| What Mantine adds or overrides        | [Mantine reference](../reference/react-mantine.md#props-api-reference) |
+| The five engine plugins               | [Markdown features](markdown-features.md#selectable-engine-plugins)    |
+| A CSS variable                        | [Design tokens](design-tokens.md)                                      |
+| A stylesheet                          | [`@ai-markdown/styles`](../../../../packages/styles/README.md)         |
+| A core or engine function             | [Core and engine contracts](api/core-engine-contracts.md)              |
 
 ## Stability policy
 
@@ -19,7 +48,43 @@ Public APIs follow semantic versioning from 3.0.0. Upgrade the release-train pac
 | Internal byte-for-byte HTML output                                                                                   | Not stable — prefer semantic assertions for application tests; use semantic queries |
 | Everything exported by `@ai-markdown/engine`                                                                         | Stable documented public contracts from 3.0.0 — see below                           |
 
-When in doubt, pin your overrides explicitly rather than relying on defaults.
+If your application depends on a default, set the value yourself.
+
+**Read the release notes before a minor upgrade too.** The table states the general policy, and some 3.x minors made exceptions. For example, [3.8.0](release-highlights.md#380), [3.9.0](release-highlights.md#390) and [3.11.0](release-highlights.md#3110) contain breaking changes. Each entry says what to change.
+
+## React and Vue differences
+
+The two adapters share parsing and most option names. The table shows where the same task is written differently.
+
+| Task                                          | React / React Mantine                                                   | Vue                                                                              |
+| --------------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Render current source                         | `content={content}`                                                     | `:content="content"`                                                             |
+| Set producer state                            | `streaming={streaming}`                                                 | `:streaming="streaming"`                                                         |
+| Select engine features                        | Catalog from `@ai-markdown/react/plugins`                               | Catalog from `@ai-markdown/vue/plugins`                                          |
+| Replace HTML element rendering                | `customComponents` map of React components                              | `customComponents` map or named element slots; slot wins                         |
+| Read metadata and stream state                | `useAIMarkdownMetadata`, `useAIMarkdownState`                           | Same composable names, plus element props and slot context                       |
+| Style the wrapper                             | Props `Typography`, `ExtraStyles`, `fontSize`, `variant`, `colorScheme` | The same names. In a template, pass the two components with `v-bind="theme"`     |
+| Show streaming cursor                         | Opt in with `streamingCursor={AIMarkdownStreamingCursor}`               | Opt in with `:streaming-cursor="AIMarkdownStreamingCursor"`                      |
+| Smooth a source                               | `AIMarkdownSmoothStream`, hooks accepting current option objects        | `AIMarkdownSmoothStream`, setup composables accepting live getters               |
+| Show UI while a smooth message waits its turn | Application-rendered; `smoothWaiting` only reserves the queue position  | Empty renderer holds its place. Render any waiting UI in the application.        |
+| Share references                              | React `AIMarkdownDocuments` with explicit `documentId`                  | Vue `AIMarkdownDocuments` with explicit `document-id`                            |
+| Retain orphan references                      | Renderer prop and document-provider policy                              | Renderer prop (default `true`) and `AIMarkdownDocuments` policy (default `true`) |
+| Know when smooth text has caught up           | `onSmoothDrained` callback on `AIMarkdownSmoothStream`                  | `@smooth-drained` event on `AIMarkdownSmoothStream`                              |
+
+The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation.
+
+Both adapters enable incremental parsing by default on the client. They share the same configuration for `enginePlugins`, `contentPreprocessors`, `sanitizeSchema` and `urlTransform`. Keep arrays and policy objects stable until configuration changes. Providing `enginePlugins` replaces the entire enabled set. Choose entries from the catalog.
+
+## Check a version difference
+
+When an example does not match what you see:
+
+1. Run `pnpm list "@ai-markdown/*"` to get the installed version.
+2. Look for the feature in the [release history](release-highlights.md). These guides follow the `main` branch, so an entry under [Unreleased](release-highlights.md#unreleased) is not on npm yet.
+3. Read the declarations of the installed package in your editor. They describe that exact version.
+4. Open the repository at the matching tag for its source and README, such as [`v3.13.2`](https://github.com/ai-markdown/ai-markdown/tree/v3.13.2).
+
+The minimum Vue version is a current example. [Choose packages and check compatibility](getting-started.md#published-release-and-main) lists what the published package accepts and what `main` requires.
 
 ## Shared packages
 

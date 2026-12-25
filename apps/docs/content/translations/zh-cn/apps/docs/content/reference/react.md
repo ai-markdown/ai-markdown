@@ -1,59 +1,54 @@
-# React 参考
+# React 组件与导入入口
 
-React 19 应用程序适配器。Vue 3.5 应用请使用 [`@ai-markdown/vue`](vue.md)。包选型、样式配置与 API 差异请参阅[快速开始](https://ai-markdown.github.io/docs/guides/getting-started/)。
+在这里查 `@ai-markdown/react` 导出了什么、从哪个路径导入，以及某个 prop 属于哪个组件。还没有显示过内容，请先看 [React 快速开始](../guides/react-quick-start.md)。Vue 3.5 有单独的[参考](vue.md)。
 
-> **自 3.0.0 起：** React 与 Vue 适配器共享公开的 `@ai-markdown/core` 与 `@ai-markdown/engine` 底层包。详见[迁移指南](https://ai-markdown.github.io/docs/guides/framework-transition/)。
+> **正在升级？** 3.0.0 之前的代码见[包名迁移](../guides/framework-transition.md)，使用 1.x `config` 对象的代码见 [v2 迁移指南](../guides/migrating-to-v2.md)。
 
-`@ai-markdown/react` 负责在 React 中渲染累积的 Markdown 字符串。它集成了 GFM、KaTeX 数学公式、CJK 分隔符处理、可选排版变换，以及针对高频追加内容经过验证的增量解析路径。你可以直接配合内置 CSS 使用，也可以传入自己的排版与元素渲染组件。
+<span id="find-an-import"></span>
 
-React 适配器负责管理 React 生命周期、Context Hooks、文档协调与元素缓存构建。其严格锁定版本的 engine 依赖负责底层的语法处理。基础的 Markdown 渲染把代码围栏保持为代码纯文本；语法高亮、JSON 美化展示与 Mermaid 图表渲染由可选的 [`@ai-markdown/react/components`](../guides/rich-components.md) 入口、Mantine 集成包或你的自定义 `pre` 组件提供。建议先完成安装与快速开始，再对照 API 列表明确各项配置。
+## 查找导入路径
 
-> **从 1.x 升级？** v2.0.0 移除了 1.x 基于对象的 `config` 通道（以及集成层默认通道），改为平铺 props、密封的引擎插件目录以及五个窄订阅 Hook。关于新旧 API 的完整映射及代码对比，请参阅[迁移指南](https://ai-markdown.github.io/docs/guides/migrating-to-v2/)。
+<span id="the-nine-import-paths"></span>
 
-<span id="features"></span>
+### 九个导入路径
 
-## 特性
+下表是这个包全部的公开 JavaScript 入口。不在表中的更深路径属于内部文件。
 
-- **GFM**：通过 `remark-gfm` 支持表格、删除线、任务列表与自动链接
-- **LaTeX 数学公式**：行内与块级数学公式均通过 KaTeX 渲染；智能预处理可妥善处理货币 `$` 符号、括号定界符（`\[...\]`、`\(...\)`）、管道符转义以及 mhchem 命令
-- **Emoji**：通过 `remark-emoji` 支持短码格式（`:smile:`）
-- **CJK 友好**：支持针对中日韩字符的强调/删除线解析、在全角标点处结束的裸 URL、可选的盘古空格以及可配置字体；源码换行符仍映射为 `<br>`
-- **扩展语法**：支持高亮（`==text==`）与定义列表
-- **排版优化**：支持 SmartyPants 弯引号/破折号优化、盘古空格插入以及 HTML 注释过滤
-- **流式感知**：内置 `streaming` 标记并通过 Context 广播，方便自定义组件获取当前生成状态
-- **平滑流式**：通过 `AIMarkdownSmoothStream` 外壳组件（以及其底层的 `useSmoothStream` Hook），将成批突发到达的 Token 平稳转化为逐字打字机展示；详见 [平滑流式指南](https://ai-markdown.github.io/docs/guides/smooth-streaming/)
-- **可定制**：可自由替换排版容器、配色方案、单个 Markdown 元素渲染器，并可插入额外的样式包装器
-- **元数据上下文**：无需逐层传递 props（prop drilling），即可向深层嵌套的自定义组件传递任意业务数据；元数据与渲染状态完全隔离，避免无谓的重渲染
-- **TypeScript 完备**：具备完备类型定义的平铺 props，并支持元数据泛型（`AIMarkdownProps<TMetadata>`）
+| 导入路径                                         | 主要导出                                                                             | 用途                                                                           | Mermaid                |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | ---------------------- |
+| `@ai-markdown/react`                             | `AIMarkdown`、`AIMarkdownSmoothStream`、`AIMarkdownDocuments`、Hooks、Provider、类型 | [显示一条回答](#quick-start)                                                   | 不导入                 |
+| `@ai-markdown/react/plugins`                     | `highlight`、`definitionList`、`smartypants`、`pangu`、`removeComments`              | [选择可选语法](#engine-plugins)                                                | 不导入                 |
+| `@ai-markdown/react/components`                  | `MarkdownCodeBlock`、`MarkdownImage`、`MarkdownTable` 及其工厂函数                   | 一次注册三种组件                                                               | 打包工具可能会解析它   |
+| `@ai-markdown/react/components/code`             | `MarkdownCodeBlock`、`createMarkdownCodeBlock`、`loadMermaid`                        | [显示代码和 Mermaid 图表](../guides/rich-components.md#react)                  | 默认引擎，按需加载     |
+| `@ai-markdown/react/components/code/plain`       | `MarkdownCodeBlock`、`createMarkdownCodeBlock`、`useCodeBlock`、`useCodeHighlight`   | [显示代码，不带图表引擎](../guides/rich-components.md#imports-without-mermaid) | 不导入                 |
+| `@ai-markdown/react/components/code/independent` | `createMarkdownCodeBlock`、`createPeleLoader`、`createOndineLoader`                  | [自行选择图表引擎](../guides/rich-components.md#no-mermaid-dependency)         | 仅当你的加载器导入它时 |
+| `@ai-markdown/react/components/image`            | `MarkdownImage`、`createMarkdownImage`                                               | [预览图片](../guides/rich-components.md#image-preview)                         | 不导入                 |
+| `@ai-markdown/react/components/table`            | `MarkdownTable`、`createMarkdownTable`                                               | [复制表格或下载 CSV](../guides/rich-components.md#table-export)                | 不导入                 |
+| `@ai-markdown/react/components/diagram`          | `useDiagram`、`DiagramViewport`                                                      | [编写自己的图表视图](../guides/rich-components.md#custom-ui-and-lifecycle)     | 不导入，由你传入加载器 |
 
-<span id="package-family"></span>
+CSS 需要另外从 [`@ai-markdown/styles`](../../../../packages/styles/README.md) 导入，JavaScript 入口不会自动引入样式。
 
-## 相关包
+<span id="look-up-a-symbol"></span>
 
-| 包名                                                                                                       | 职责                                                                                                      | 版本策略                                           |
-| ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| [`@ai-markdown/core`](https://www.npmjs.com/package/@ai-markdown/core)                                     | 框架无关的会话管理、块级规划、贡献管理与平滑协调                                                          | 统一版本发布；以精确版本依赖 engine                |
-| [`@ai-markdown/react`](https://www.npmjs.com/package/@ai-markdown/react)                                   | React 渲染器——提供 `<AIMarkdown>`、`<AIMarkdownSmoothStream>`、`<AIMarkdownDocuments>`、Hooks 与 Provider | 统一版本发布                                       |
-| [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 渲染器——提供组件、作用域插槽、SSR/水合与平滑组合式函数                                            | 统一版本发布；精确依赖 core 与 engine              |
-| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI 绑定——主题排版、代码高亮标签页、Mermaid、配色联动                                              | 统一版本发布；声明同版本 React 对等依赖            |
-| [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | 框架中立引擎——增量解析、LaTeX 预处理、插件流水线与跨 chunk 注册表                                         | 统一版本发布；被共享 core 与适配器严格锁定依赖版本 |
-| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | 框架无关的样式表——设计变量、默认排版、富组件外观；由导入它们的应用自行安装                                | 统一版本发布                                       |
-| [`@ai-markdown/rehype-katex`](https://www.npmjs.com/package/@ai-markdown/rehype-katex)                     | 使用应用安装的 KaTeX 渲染公式的 rehype 插件                                                               | 独立语义化版本                                     |
-| [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | 支持 `==mark==` 高亮语法的 remark 插件                                                                    | 独立语义化版本                                     |
-| [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | core 用它检测未标注语言的代码块，并将围栏中的语言名映射为 Shiki 或 highlight.js 的写法                    | 独立语义化版本                                     |
+### 按名称查找
 
-<span id="compatibility"></span>
+| 名称                                                        | 导入位置                       | 说明                                                                                                                                        |
+| ----------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AIMarkdown`（默认导出，也有同名导出）                      | 根入口                         | [快速开始](#quick-start) · [全部 props](../guides/api/react-props.md)                                                                       |
+| `AIMarkdownSmoothStream`、`onSmoothDrained`                 | 根入口                         | [平滑输出](#aimarkdownsmoothstream)                                                                                                         |
+| `useSmoothStream`、`useDocumentSmoothStream`、`onDrained`   | 根入口                         | [节奏控制 Hooks](../guides/api/react-hooks.md#pacing-hooks)                                                                                 |
+| `AIMarkdownStreamingCursor`                                 | 根入口                         | [流式光标](#aimarkdownstreamingcursor)                                                                                                      |
+| `AIMarkdownDocuments`、`useDocumentRegistry`                | 根入口                         | [跨 chunk 协调](#cross-chunk-coordination)                                                                                                  |
+| `useAIMarkdownState`、`useAIMarkdownTheme` 等 Context Hooks | 根入口                         | [React Hooks](../guides/api/react-hooks.md#hooks)                                                                                           |
+| `AIMarkdownBehaviorsProvider`、`AIMarkdownStateProvider`    | 根入口                         | [附加 Provider](../guides/api/react-hooks.md#additive-providers)                                                                            |
+| `defineTheme`、`defineBehaviors`、`definePipeline`          | 根入口                         | [行为控制 props](#behavior-props) · [带类型的配置片段](../guides/typescript-generics.md#check-fragments-without-widening-away-useful-types) |
+| `defaultUrlTransform`、`extendSanitizeSchema`               | 根入口                         | [URL 协议与清洗](#custom-url-schemes-and-sanitization)                                                                                      |
+| `defaultEnginePlugins`、`pangu` 等插件                      | `/plugins`                     | [引擎插件](#engine-plugins)                                                                                                                 |
+| `MarkdownTable`                                             | `/components/table`            | [富组件](#rich-components)                                                                                                                  |
+| `MarkdownImage`                                             | `/components/image`            | [图片预览](../guides/rich-components.md#image-preview)                                                                                      |
+| `MarkdownCodeBlock`                                         | `/components/code` 或 `/plain` | [代码块与图表](../guides/rich-components.md#react)                                                                                          |
 
-## 兼容性
-
-| 项目     | 规格要求                                                                                                                                                                                                                                    |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| React    | ^19.0.0（`react` 与 `react-dom` 对等依赖）                                                                                                                                                                                                  |
-| KaTeX    | `^0.16`、`^0.17`、`^0.18.2` 或 `^0.19`（必需）                                                                                                                                                                                              |
-| Node     | `>=22.12.0`（`engines.node`）                                                                                                                                                                                                               |
-| 模块格式 | 包含类型声明的 ESM 与 CJS 产物，显式声明了 `sideEffects`                                                                                                                                                                                    |
-| 运行时   | 浏览器、Node、Edge / Workers；支持通过 `renderToString` 执行服务端渲染，打包产物保留了适用于 React Server Components 应用的 `"use client"` 指令——详见[流式与性能指南](https://ai-markdown.github.io/docs/guides/streaming-and-performance/) |
-| 打包行为 | ESM/CJS 产物且声明了副作用；减少插件配置可关闭其流水线行为，但不保证其底层依赖从最终打包产物中彻底移除                                                                                                                                      |
+包括类型在内的完整名单见[导出的 API](#exported-api)。
 
 <span id="installation"></span>
 
@@ -70,7 +65,7 @@ pnpm add @ai-markdown/react @ai-markdown/styles katex
 yarn add @ai-markdown/react @ai-markdown/styles katex
 ```
 
-React 适配器将 `@ai-markdown/core` 与 `@ai-markdown/engine` 作为常规依赖声明，在发包时严格锁定在相同的统一版本号上。应用程序只需安装 `@ai-markdown/react`，包管理器会自动解析底层共享层。样式表位于 `@ai-markdown/styles`，它不是适配器的依赖，导入样式表时需自行安装；适配器把同版本的它声明为可选对等依赖。core 负责会话、规划与协调，engine 负责解析与树算法。适配器开发者可直接依赖这些共享层，但应保持其版本严格一致。精确的版本锁定能减少版本不匹配，但无法保证在任意嵌套安装中只安装一个模块实例。
+只需安装适配器，不必安装 `core` 或 `engine`，它已依赖版本匹配的这两个包。`@ai-markdown/styles` 是可选对等依赖，导入其中的 CSS 时请安装相同版本。直接使用 `core` 或 `engine` 的适配器作者应让这些版本保持一致。
 
 <span id="peer-dependencies"></span>
 
@@ -85,7 +80,7 @@ React 适配器将 `@ai-markdown/core` 与 `@ai-markdown/engine` 作为常规依
 }
 ```
 
-KaTeX 是必需的对等依赖。请在应用中直接安装 `katex`，仅在展示数学公式时引入它的样式表。`mermaid` 仍为可选依赖，使用默认富代码块时需要安装。
+KaTeX 是必需的对等依赖。请在应用中直接安装 `katex`，仅在展示数学公式时引入它的样式表。`mermaid` 是可选依赖，只有使用默认代码块入口（`/components/code` 或 `/components`）时才需要安装。
 
 <span id="css-dependencies"></span>
 
@@ -119,9 +114,13 @@ function App() {
 }
 ```
 
+页面上的 “world” 应为粗体，公式应已排版。内容中没有公式时，可以去掉 KaTeX 样式表。
+
 <span id="streaming-example"></span>
 
 ### 流式使用示例
+
+`content` 始终是到目前为止的完整回答，而不是最新的增量。文字增加时，保持同一个组件处于挂载状态。
 
 ```tsx
 function StreamingChat({ content, isStreaming }: { content: string; isStreaming: boolean }) {
@@ -129,75 +128,89 @@ function StreamingChat({ content, isStreaming }: { content: string; isStreaming:
 }
 ```
 
+<span id="features"></span>
+<span id="特性"></span>
+<span id="what-the-base-component-renders"></span>
+
+### 基础组件能显示什么
+
+- GFM 表格、删除线、任务列表和自动链接；Emoji 短码；源码中的换行显示为 `<br>`。
+- 通过 KaTeX 显示行内公式和独立公式，包括 mhchem 化学式。
+- 紧邻中日韩文字的强调标记和裸 URL。
+- 五种可选转换，默认全部开启，见[引擎插件](#engine-plugins)。
+
+代码围栏显示为纯文本。代码高亮、Mermaid、表格导出和图片预览由需要另行注册的[富组件](#rich-components)提供。各种语法的示例见 [Markdown 语法](../guides/markdown-features.md)。
+
 <span id="props-api-reference"></span>
 
 ## props API 参考
 
 ### `AIMarkdownProps<TMetadata>`
 
-所有平铺 props 的类型定义、默认值与行为说明，请参阅 [React props 参考](../guides/api/react-props.md)。封装层作者在扩展新增 props 前，应以该参考文档作为 prop 名称注册登记表。
+[React props](../guides/api/react-props.md) 列出了 `<AIMarkdown>` 的每个 prop，包括类型、默认值和生效条件。封装层作者也应把该页当作 prop 名称注册表。
 
-通过 [`accessibilityLabels`](../guides/documents-and-references.md#accessible-names) 可为脚注和没有名称的任务设置本地化文案。
+另有三个组件带有自己的 props，它们不属于 `<AIMarkdown>`：
 
-<span id="engine-plugins"></span>
+| 组件                          | 专属 props                                                                                          |
+| ----------------------------- | --------------------------------------------------------------------------------------------------- |
+| `<AIMarkdownSmoothStream>`    | [`smoothPacing`、`onSmoothDrained`、`smoothCoordination`、`smoothWaiting`](#aimarkdownsmoothstream) |
+| `<AIMarkdownStreamingCursor>` | [`indicator`](#aimarkdownstreamingcursor)                                                           |
+| `<AIMarkdownDocuments>`       | [`preserveOrphanReferences`、`smoothTurnTaking`、`children`](#aimarkdowndocuments-props)            |
 
-## 引擎插件
+脚注和没有文字的任务框可以通过 [`accessibilityLabels`](../guides/documents-and-references.md#accessible-names) 本地化。
 
-可选的流水线特性通过 `enginePlugins` prop 进行配置，该 prop 接收从 `@ai-markdown/react/plugins` 子路径导出的**密封插件单例对象**。默认情况下五个插件全部开启。
+<span id="streaming-support"></span>
 
-| 插件             | 说明                                                                                                    |
-| ---------------- | ------------------------------------------------------------------------------------------------------- |
-| `highlight`      | 支持 `==Highlight==` 语法                                                                               |
-| `definitionList` | 支持定义列表语法（遵循 [PHP Markdown Extra](https://michelf.ca/projects/php-markdown/extra/#def-list)） |
-| `removeComments` | 过滤并移除 HTML 注释                                                                                    |
-| `smartypants`    | 文本标点排版替换：弯引号、破折号（`--`）、省略号（`...`）                                               |
-| `pangu`          | 在中日韩文字与半角英文字符之间自动插入盘古空格                                                          |
+## 流式支持
 
-<span id="example-selective-plugins"></span>
+`streaming` 应跟随数据源的状态。请求成功、取消或失败后，都要把它设回 `false`。自定义组件可以通过 `useAIMarkdownState()` 读到这个标记；它还控制光标的挂载，并开启未写完公式的预览。增量解析的开关与它无关。
 
-### 示例：按需挑选插件
+一条回答使用一个渲染器。完整的客户端见 [React 流式聊天](../guides/streaming-chat-example.md)，传输部分见[读取 SSE 事件](../guides/reading-sse.md)。
 
-```tsx
-import AIMarkdown from '@ai-markdown/react';
-import { highlight, smartypants } from '@ai-markdown/react/plugins';
+### `<AIMarkdownSmoothStream>`
 
-const PLUGINS = [highlight, smartypants]; // 模块作用域——引用稳定
+网络数据成批到达、文字一跳一跳时，用它替换 `<AIMarkdown>`。它接受 `<AIMarkdown>` 的全部 props，另有四个专属 props：
 
-<AIMarkdown content={markdown} enginePlugins={PLUGINS} />;
-```
-
-传入数组将**原子级全量替换**插件配置（数组原子性语义）——上方示例仅开启了 highlight 与 smartypants，其余三个被关闭。官方推荐的“关闭单项”写法如下：
+| prop                 | 类型                                     | 默认值       | 作用                                                        |
+| -------------------- | ---------------------------------------- | ------------ | ----------------------------------------------------------- |
+| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | 在输出更平稳与更贴近数据源之间取舍                          |
+| `onSmoothDrained`    | `() => void`                             | –            | 数据源已结束，且剩余文字全部显示后调用                      |
+| `smoothCoordination` | `boolean`                                | `true`       | 设为 `false` 时，该 chunk 在共享文档中不排队，直接显示      |
+| `smoothWaiting`      | `boolean`                                | `false`      | 为共享文档中的空 chunk 保留位置，直到开始输入或以空内容结束 |
 
 ```tsx
-import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
+import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
 
-const PLUGINS = defaultEnginePlugins.filter((p) => p !== pangu);
+interface AnswerProps {
+  text: string;
+  receiving: boolean;
+  onShown: () => void;
+}
+
+export function Answer({ text, receiving, onShown }: AnswerProps) {
+  return (
+    <AIMarkdownSmoothStream
+      content={text}
+      streaming={receiving}
+      streamingCursor={AIMarkdownStreamingCursor}
+      onSmoothDrained={onShown}
+    />
+  );
+}
 ```
 
-配置规则说明：
+`onSmoothDrained` 表示显示已经追上。挂载时就有的文字、空回答，以及可见文字被整体替换时，都不会触发它。保存回答应以请求完成为准，不要等这个回调。
 
-- 省略 `enginePlugins` 即代表使用 `defaultEnginePlugins`（全部开启）。
-- 每个插件在处理流水线中的实际位置由其内部的阶段元数据决定，与传入数组的元素排列顺序无关。数组中的重复项会被自动去重并在开发环境下发出警告。
-- 插件集合是**密封的**：仅能使用 engine 内置构建的插件（增量解析引擎的边界扫描器必须明确知晓每项语法的特征；开放任意注入会破坏其验证基线）。第三方语法扩展请通过 `contentPreprocessors` 与 `customComponents` 进行定制。
-- 插件对象不可序列化。在远程下发配置场景中，应存储 `plugin.name` 字符串（类型为 `AIMarkdownEnginePluginName`），并在边缘运行时将其映射回导出的单例对象。
-- 该 prop 内部配置了深比较稳定防线，但内联数组在每次渲染中仍会消耗一次比对开销——建议在模块作用域定义数组。
+不要把它与 `useSmoothStream` 叠加使用，否则文字会被控制两次节奏。需要由其他组件渲染文字时再用 Hook。节奏、轮流显示和回调的细节见 [React 平滑输出](../guides/smooth-streaming.md)。
 
-<span id="behavior-props"></span>
+### `<AIMarkdownStreamingCursor>`
 
-## 行为控制 props
+像上例那样，把组件本身传给 `streamingCursor` prop。只有渲染器的 `streaming` 为 `true` 时它才会挂载。内容连续五秒没有变化时，内置的圆点会变成旋转的圆环。动画来自 `@ai-markdown/styles/cursor.css`，`markdown.css` 和 `@ai-markdown/react-mantine/styles.css` 都已包含它。
 
-以下配置可单独传入，也可用 `defineBehaviors` 统一管理。
+它唯一的 prop 是 `indicator`，用来传入绘制其他光标样式的组件。插槽不会传递任何 props，因此请在模块作用域用一个小组件绑定 `indicator`，见[自定义指示器](../guides/streaming-cursor.md#custom-indicators)。
 
-| prop                       | 类型                        | 默认值 | 说明                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| -------------------------- | --------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `math`                     | `boolean`                   | `true` | 开启数学和化学公式渲染，`streaming` 为真时支持[渐进排版](../guides/markdown-features.md#math-and-incomplete-input)。                                                                                                                                                                                                                                                                                                                                                   |
-| `blockMemo`                | `boolean`                   | `true` | 开启块级缓存优化：渲染器将文档拆分为独立的块级单元，并按源码比对记忆每个块的 React 子树，使未修改的块在流式生成期间跳过 `toJsxRuntime` 与 React 的 DOM 协调开销。在独立渲染模式下，其输出结果与关闭该功能完全一致。跨 chunk 协调（`<AIMarkdownDocuments>`）严格建立在该路径之上——若设置 `blockMemo={false}`，被包裹的 chunk 将按独立模式渲染（跨 chunk 引用保持字面原样）。调试独立文档时，可设置 `blockMemo={false}` 作为回退开关。                                   |
-| `incrementalParse`         | `boolean \| 'conservative'` | `true` | 用于流式输出的前缀冻结增量解析：当内容以纯追加方式增长时，渲染器在经过安全验证的边界处冻结稳定的文档前缀，仅对尾部进行重新解析（在基准测试中流水线执行耗时降低 83–94%；脚注与跨 chunk 文档同样支持拼接）。其解析输出通过每帧拼接等价测试套件严格保障与全量解析深比较完全相同。仅在 `blockMemo` 为 `true` 时生效。`'conservative'` 保留增量解析，但不使用乐观策略（引用在其定义稳定之前会阻挡冻结前缀），可在排查问题时用来排除乐观策略的影响。`false` 则每帧全量解析。 |
-| `preserveOrphanReferences` | `boolean`                   | `true` | 在没有匹配的 `[^x]` 引用时，保护孤立的 `[^x]: …` 脚注定义，避免其被 `mdast-util-to-hast` 静默丢弃。适用于流式内容，因为对应的引用标记可能稍后在后续 chunk 中到达。在 `<AIMarkdownDocuments>` 容器内部，容器的 `preserveOrphanReferences` prop 会无条件覆盖该 prop。                                                                                                                                                                                                    |
-
-```tsx
-<AIMarkdown content={markdown} blockMemo={false} incrementalParse={false} />
-```
+不要在 `content` 末尾追加光标字符。它会改动 Markdown 源文本，还可能落进代码或公式里。内容以代码、公式或图片结尾时，内置光标会隐藏。你自己的元素可以用 [`data-aimd-cursor`](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370) 声明是否允许光标进入。
 
 <span id="cross-chunk-coordination"></span>
 
@@ -215,7 +228,7 @@ import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/react';
 </AIMarkdownDocuments>;
 ```
 
-如果不使用该容器，每个 `<AIMarkdown>` 都是相互独立的——其内部的引用标记只能在其自身的内容范围内进行解析（即默认的独立渲染行为）。
+不使用该容器时，每个 `<AIMarkdown>` 只在自己的内容中解析引用。每个 chunk 本身必须是完整的 Markdown，容器不会把被切成两半的代码围栏、表格或段落重新拼起来。详见 [React 文档协调](../guides/cross-chunk-coordination.md)。
 
 <span id="chunks-that-mount-out-of-order-virtualized-lists"></span>
 
@@ -239,11 +252,11 @@ React 支持 `<Activity>`。被隐藏的分块暂时退出文档，不占用脚�
 
 ### `<AIMarkdownDocuments>` props
 
-| prop                       | 类型        | 默认值 | 说明                                                                                                                                                                                                                                                                                                 |
-| -------------------------- | ----------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `preserveOrphanReferences` | `boolean`   | `true` | 控制容器下所有 chunk 的孤立引用保护策略。无条件覆盖每个子 chunk 自身的 `preserveOrphanReferences` prop。并不直接控制跨 chunk 协调本身（协调由容器 + `documentId` 共同决定）。                                                                                                                        |
-| `smoothTurnTaking`         | `boolean`   | `true` | 容器级的平滑流式轮流呈现开关：设为 `true` 时，共享该 `documentId` 的 `<AIMarkdownSmoothStream>` chunk 会按挂载顺序依次逐个展开打字动画。设为 `false` 则各 chunk 独立展开。详见[平滑流式 → 轮流呈现](https://ai-markdown.github.io/docs/guides/smooth-streaming/#multi-chunk-documents-turn-taking)。 |
-| `children`                 | `ReactNode` | -      | 需要协调的一组 `<AIMarkdown>` 实例。禁止嵌套文档容器：开发环境抛出错误；生产环境输出错误日志，子树退化为使用外层容器。                                                                                                                                                                               |
+| prop                       | 类型        | 默认值 | 说明                                                                                                                                                                                                                                                                   |
+| -------------------------- | ----------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preserveOrphanReferences` | `boolean`   | `true` | 控制容器下所有 chunk 的孤立引用保护策略。无条件覆盖每个子 chunk 自身的 `preserveOrphanReferences` prop。并不直接控制跨 chunk 协调本身（协调由容器 + `documentId` 共同决定）。                                                                                          |
+| `smoothTurnTaking`         | `boolean`   | `true` | 容器级的平滑流式轮流呈现开关：设为 `true` 时，共享该 `documentId` 的 `<AIMarkdownSmoothStream>` chunk 会按挂载顺序依次逐个展开打字动画。设为 `false` 则各 chunk 独立展开。详见[平滑流式 → 轮流呈现](../guides/smooth-streaming.md#multi-chunk-documents-turn-taking)。 |
+| `children`                 | `ReactNode` | -      | 需要协调的一组 `<AIMarkdown>` 实例。禁止嵌套文档容器：开发环境抛出错误；生产环境输出错误日志，子树退化为使用外层容器。                                                                                                                                                 |
 
 ### `useDocumentRegistry(documentId)`
 
@@ -262,30 +275,127 @@ function MyHelper({ documentId }: { documentId: string }) {
 }
 ```
 
+<span id="rich-components"></span>
+
+## 富组件
+
+富组件通过 `customComponents` 替换某一种 HTML 元素的渲染方式，只需导入要用的那个。下例为表格加上复制和下载按钮：
+
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+import { MarkdownTable } from '@ai-markdown/react/components/table';
+import '@ai-markdown/styles/markdown.css';
+import '@ai-markdown/styles/components/table.css';
+
+const components = { table: MarkdownTable };
+const content = '| Route | Minutes |\n| --- | --- |\n| A | 15 |\n| B | 24 |';
+
+export function RouteTable() {
+  return <AIMarkdown content={content} customComponents={components} />;
+}
+```
+
+表格上会出现 “Download CSV” 按钮，下载文件的第一行是 `Route,Minutes`。没有按钮时，检查 `table` 键；按钮没有样式时，检查 CSS。
+
+`img` 对应 `MarkdownImage`，`pre` 对应 `MarkdownCodeBlock`，注册方式相同。如果确定不需要图表引擎，请使用独立工厂并明确关闭：
+
+```tsx
+import { createMarkdownCodeBlock } from '@ai-markdown/react/components/code/independent';
+
+const CodeBlock = createMarkdownCodeBlock({ mermaidEngine: false });
+const components = { pre: CodeBlock };
+```
+
+这里的 `mermaidEngine` 是必填项。`false` 表示把 Mermaid 围栏显示为代码；传入 `createPeleLoader(() => import('pele'))` 这样的加载器则会绘制图表。要编写自己的视图，可从图表入口取得状态和容器：
+
+```tsx
+import { DiagramViewport, useDiagram } from '@ai-markdown/react/components/diagram';
+```
+
+高亮、选项、文案和引擎见[代码块、图表、图片与表格](../guides/rich-components.md)。
+
+<span id="engine-plugins"></span>
+
+## 引擎插件
+
+`enginePlugins` prop 用来选择可选的语法和排版处理，只接受从 `@ai-markdown/react/plugins` 导出的插件对象。五个插件默认全部开启。
+
+| 插件             | 说明                                                                                               |
+| ---------------- | -------------------------------------------------------------------------------------------------- |
+| `highlight`      | 支持 `==Highlight==` 语法                                                                          |
+| `definitionList` | 支持定义列表语法（[PHP Markdown Extra](https://michelf.ca/projects/php-markdown/extra/#def-list)） |
+| `removeComments` | 移除 HTML 注释                                                                                     |
+| `smartypants`    | 标点替换：弯引号、破折号（`--`）、省略号（`...`）                                                  |
+| `pangu`          | 在中日韩文字与半角字符之间自动加空格                                                               |
+
+<span id="example-selective-plugins"></span>
+
+### 示例：按需挑选插件
+
+传入数组会**替换整组选择**。下例保留两个插件，关闭另外三个：
+
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+import { highlight, smartypants } from '@ai-markdown/react/plugins';
+
+const PLUGINS = [highlight, smartypants]; // 模块作用域——引用稳定
+
+<AIMarkdown content={markdown} enginePlugins={PLUGINS} />;
+```
+
+只想关闭一个插件时，从默认集合中过滤掉它：
+
+```tsx
+import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
+
+const PLUGINS = defaultEnginePlugins.filter((p) => p !== pangu);
+```
+
+- 数组顺序没有影响。重复项会被去掉，开发环境会给出警告。
+- 其他 remark 或 rehype 插件会被忽略，开发环境会给出警告，因为增量解析必须了解每一种可能被切开的语法。扩展内容请用 `contentPreprocessors` 或 `customComponents`。
+- 插件对象不能序列化。请保存 `plugin.name`（类型为 `AIMarkdownEnginePluginName`），读取配置时再映射回导出的对象。
+
+<span id="behavior-props"></span>
+
+## 行为控制 props
+
+有四个 props 控制渲染器的工作方式，默认值都是 `true`，多数应用无需改动。
+
+| prop                                                                                | 什么时候修改                                                           |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| [`math`](../guides/api/react-props.md#math)                                         | 内容中的美元符号和反斜杠定界符从不表示公式                             |
+| [`blockMemo`](../guides/api/react-props.md#blockmemo)                               | 正在排查独立文档的问题。设为 `false` 会同时关闭增量解析和跨 chunk 协调 |
+| [`incrementalParse`](../guides/api/react-props.md#incrementalparse)                 | 想确认问题是否由增量解析引起                                           |
+| [`preserveOrphanReferences`](../guides/api/react-props.md#preserveorphanreferences) | 没有被引用的定义不应显示                                               |
+
+可以直接传入，也可以用 `defineBehaviors` 放在一起：
+
+```tsx
+import AIMarkdown, { defineBehaviors } from '@ai-markdown/react';
+
+const fullParse = defineBehaviors({ blockMemo: false, incrementalParse: false });
+
+<AIMarkdown content={markdown} {...fullParse} />;
+```
+
 <span id="custom-url-schemes-and-sanitization"></span>
 
 ## 自定义 URL 协议与安全清洗
 
-默认情况下，`<AIMarkdown>` 仅渲染使用标准安全协议（`http`、`https`、`irc`、`ircs`、`mailto`、`xmpp`）的链接和图片。其他任何协议——无论是 `javascript:`、`data:` 还是自定义私有协议 `myapp://`——均会被直接过滤剥离。这能有效抵御大模型生成 Markdown 中的 XSS 攻击，但也意味着在未作配置时私有应用协议无法被正常解析展示。
+链接和图片会保留 `http`、`https`、`irc`、`ircs`、`mailto` 和 `xmpp` URL，具体属性还受 schema 限制。相对 URL 也可以使用。`javascript:`、`data:` 以及 `myapp:` 这样的私有协议会被移除。
 
 <span id="the-two-gate-model"></span>
 
 ### 两道关卡模型
 
-安全清洗由**两道相互独立的关卡**把守（纵深防御）：
+URL 要经过两次检查，私有协议必须同时获得两边放行：
 
-1. **`rehype-sanitize` 安全 schema**：在第一阶段执行（位于 rehype 插件链内部），当协议不在 schema 的各属性白名单（`protocols.href`、`protocols.src`、`protocols.cite`）中时，该 URL 会被直接丢弃。
-2. **`urlTransform` 策略函数**：在第二阶段执行（位于 hast 渲染遍历阶段），作用于所有通过了第一阶段清洗的携带 URL 的属性；默认的转换函数会针对不受信任的 URL 返回空字符串。自定义转换函数也可返回 null 或 undefined 以直接省略该属性。该函数针对每个属性被独立调用，并携带属性名（`'href'`、`'src'` 等），使策略函数能够区分处理（例如允许在 `href` 链接上使用自定义协议，但在 `src` 图片上禁止以防追踪像素）。
-
-私有自定义协议若要在页面中正常渲染，**必须同时获得这两道关卡的许可**。仅配置其中一道是极为常见的使用失误。
-
-**跨 chunk 对等性**：当 `<AIMarkdown>` chunk 包裹在 `<AIMarkdownDocuments>` 内部时，跨 chunk 解析的链接与图片引用（chunk A 定义了 `[evil]: …`，chunk B 书写了 `[click][evil]`）同样会经过这两道检查——传入 `<AIMarkdown>` 的 `urlTransform` 与 `sanitizeSchema` 同样会在渲染时生效。属性名区分（`'href'` 对比 `'src'`）同样有效：在 `<a>` 标签上允许但在 `<img>` 上禁止的属性感知策略，无论引用是在 chunk 内部还是跨 chunk，表现完全一致。`customComponents` 也是如此：`a` 或 `img` 的覆盖组件收到的跨 chunk 解析元素（带有 `node` prop 和已渲染好的链接子节点）与同 chunk 元素完全相同，因此一个 `SafeLink` / `SafeImg` 包装器即可同时覆盖两种情况。
+1. `sanitizeSchema` 先执行，移除未列出的标签、属性和协议。
+2. `urlTransform` 在渲染时执行，处理剩下的每个 URL 属性。它会收到属性名，因此可以区别对待 `href` 和 `src`。schema 已经移除的内容，它无法恢复。
 
 <span id="allowing-a-custom-scheme"></span>
 
 ### 放行自定义协议
-
-请在模块作用域定义两道配置，确保其引用在多次渲染之间保持稳定（从而保护块级缓存不被意外冲刷）：
 
 ```tsx
 import AIMarkdown, { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '@ai-markdown/react';
@@ -305,9 +415,14 @@ function App() {
 }
 ```
 
+<span id="reference-stability-and-the-cache"></span>
+<span id="引用稳定性与缓存"></span>
+
+两个值都应定义在模块作用域；如果依赖状态，请做记忆化。每次渲染都传入新的 `urlTransform` 函数会使块级缓存失效。
+
 ### `extendSanitizeSchema((draft) => Schema | void)`
 
-该辅助函数会为你提供库默认安全 schema 的深拷贝副本。你可以在其上直接进行修改（原始单例对象不会被改动），或者返回一个替换对象。库的关键内置标记——跨 chunk 协调标签（`cross-chunk-link`、`cross-chunk-image`、`footnote-sup`）、KaTeX 的 `math-inline` / `math-display` 类名白名单、以及 `<mark>` 标签放行——均会完好保留。**如果手动自建 schema 且未包含这些内置项，会静默破坏跨 chunk 协调渲染**，因此强烈推荐使用该辅助函数。
+回调会收到库默认 schema 的深拷贝。可以直接修改它，也可以返回一份完整的替代品。请使用这个函数，不要从头编写 schema，因为默认配置还放行了高亮、公式和跨 chunk 引用。
 
 ```tsx
 const SCHEMA = extendSanitizeSchema((s) => {
@@ -318,65 +433,14 @@ const SCHEMA = extendSanitizeSchema((s) => {
 });
 ```
 
-**避坑指南**（JSDoc 中亦有说明）：
-
-- 返回 `null` 等同于什么都不返回（将使用修改后的 draft 草稿对象）。
-- 重新对局部参数赋值（`s = { ... }`）并不会替换草稿——JS 仅会重新绑定局部变量。要么就地修改原对象，要么显式 `return` 新对象。
-- 在修改函数中抛出异常会直接向外冒泡。由于该函数通常在模块加载时仅执行一次，通常无需担心。
-
-<span id="reference-stability-and-the-cache"></span>
-
-### 引用稳定性与缓存
-
-`urlTransform` 与 `sanitizeSchema` 均参与块级缓存的判定，但它们的稳定机制**并不对称**：
-
-- **`urlTransform`** 纯粹依据引用相等性进行追踪。每次渲染传入新的函数引用都会清空整篇文档的块级缓存。调用方必须保证传入稳定的引用（使用模块作用域或 `useMemo`）。
-- **`sanitizeSchema`** 不仅依据引用追踪，在内部还额外配置了基于深比较的安全兜底（`useStableValue`）。内联传入但在结构上深比较相同的 schema 依然能够正常工作，只是每次渲染需要承担一次深比较计算——虽然代价低于全量清空缓存，但并非完全无开销。
-
-之所以存在这种不对称性：函数引用无法进行深比较（两个函数体相同的闭包在 JS 中永远不全等），因此对于 `urlTransform` 只能由调用点保证引用稳定。而 `sanitizeSchema` 是纯数据结构，深比较完全可行，能够作为调用方忘记模块作用域规则时的安全防护网。
-
-```tsx
-// 🚫 反模式——`urlTransform` 每次渲染都会重新创建，并丢弃
-//    整个 Markdown 缓存。若没有内部的深比较兜底，`sanitizeSchema` 也会如此，
-//    但你仍要承担深比较的开销。
-<AIMarkdown
-  urlTransform={(url, k, n) => /* … */}
-  sanitizeSchema={extendSanitizeSchema((s) => /* … */)}
-/>
-
-// ✅ 稳定——两个引用都只在模块作用域创建一次。
-const URL_TRANSFORM = (url, k, n) => /* … */;
-const SCHEMA = extendSanitizeSchema((s) => /* … */);
-<AIMarkdown urlTransform={URL_TRANSFORM} sanitizeSchema={SCHEMA} />
-```
-
-在开发环境下，若库检测到这两个 prop 发生 3 次以上的引用频繁切换，会在控制台输出 `console.warn` 告警。该告警在生产构建中会被作为 Dead Code 自动剔除。请在模块作用域定义这两个值，或者在它们依赖状态时使用 `useMemo` 包装。
-
 <span id="regex-escaping-for-------in-scheme-names"></span>
-
-### 协议名称中 `+` / `-` / `.` 的正则转义
-
-协议名称可以包含 `+`、`-` 和 `.`。在进行字面匹配时，请对 `+` 和 `.` 进行转义；连字符在字符类之外可直接作为字面量。使用 `/^web\+app:/i` 匹配 `web+app:`。未转义的 `/^web+app:/i` 会错误匹配到 `webapp:`、`webbapp:` 以及更多 `b` 的重复项。
-
 <span id="inspecting-the-default-schema"></span>
-
-### 查看默认 schema
-
-`extendSanitizeSchema` 会将库默认配置的深拷贝传递给修改函数。这使得该辅助函数本身就成为了查看默认配置的方式——无需单独导出单例：
-
-```tsx
-extendSanitizeSchema((s) => {
-  console.log('default sanitize schema:', s);
-});
-```
-
-为什么不直接导出 `sanitizeSchema`？因为显而易见的扩展模式——`{ ...sanitizeSchema, … }`——仅是浅拷贝。嵌套数组（`protocols.href`、`attributes.a`、`ancestors.*` 等）依然与单例保持引用关联；就地修改会污染共享的底层数据。engine 单例目前已被深度冻结，对此类写入会直接抛出错误。深拷贝能让每次定制都拥有专属的可变数组。`extendSanitizeSchema` 始终在深拷贝上操作，从机制上根绝了此类问题。
-
 <span id="api-stability-of-urltransform-and-sanitizeschema"></span>
+<span id="协议名称中-------的正则转义"></span>
+<span id="查看默认-schema"></span>
+<span id="urltransform-与-sanitizeschema-的-api-稳定性"></span>
 
-### `UrlTransform` 与 `SanitizeSchema` 的 API 稳定性
-
-这两个 prop 的类型均跟随其对应的上游库——`UrlTransform` 遵循 `react-markdown` 的结构，`SanitizeSchema` 遵循 `rehype-sanitize` 的定义。它们可能会随这些上游库的主版本更新而演进。通过辅助函数构建 schema（而不是从零硬写手打类型），可以自动继承上游驱动的任何结构调整。
+[链接与 HTML 安全](../guides/url-sanitization.md)介绍了[引用稳定性](../guides/url-sanitization.md#reference-stability--asymmetric-handling)、[含 `+` 或 `.` 的协议名](../guides/url-sanitization.md#regex-escaping-for-scheme-names)、[查看默认 schema](../guides/url-sanitization.md#inspecting-the-default-schema)，以及跨 chunk 解析的引用。`UrlTransform` 与 `SanitizeSchema` 类型[跟随各自的上游包](../guides/typescript-generics.md#api-stability-of-urltransform-and-sanitizeschema)。
 
 ## Hooks
 
@@ -386,7 +450,7 @@ extendSanitizeSchema((s) => {
 <span id="usestablevaluetvalue-t"></span>
 <span id="usestablerecordrecord-table"></span>
 
-关于各个 Hook 的签名、代码示例与生命周期规范，请参阅 [React Hooks 指南](../guides/api/react-hooks.md#hooks)。
+在 `<AIMarkdown>` 内部渲染的组件可以读取主题、流式状态、文档、行为和元数据。请[按需要的状态选择 Hook](../guides/api/react-hooks.md#choose-a-hook)。
 
 <span id="additive-providers"></span>
 
@@ -394,19 +458,17 @@ extendSanitizeSchema((s) => {
 
 <span id="group-key-registry"></span>
 
-关于签名、代码示例与生命周期规范，请参阅[附加 Provider](../guides/api/react-hooks.md#additive-providers)。
+`AIMarkdownBehaviorsProvider` 和 `AIMarkdownStateProvider` 用来把封装层自己的选项传给它的组件，应放在 `<AIMarkdown>` 外层，见[附加 Provider](../guides/api/react-hooks.md#additive-providers)。
 
 <span id="typography-and-styling"></span>
 
 ## 排版与样式定制
 
-`<AIMarkdown>` 组件将其内容包裹在一个排版组件中，用以控制字号、排版变体与配色方案。
-
 <span id="built-in-default-typography"></span>
 
 ### 内置默认排版组件
 
-`@ai-markdown/react` 导出 `DefaultTypography`。它根据传入的主题 props 渲染一个带有当前变体和配色方案数据属性的 `<div>`：
+`DefaultTypography` 在内容外渲染一个 `<div>`。两个属性来自 `variant` 和 `colorScheme` props，CSS 变量来自 `fontSize`：
 
 ```html
 <div
@@ -419,45 +481,30 @@ extendSanitizeSchema((s) => {
 </div>
 ```
 
-引入对应的 CSS 即可激活样式：
-
-```tsx
-import '@ai-markdown/styles/markdown.css';
-```
+对应的样式规则在 `@ai-markdown/styles/markdown.css` 中。
 
 <span id="customization-tokens"></span>
 
 #### 定制 Token 变量
 
-各变体的尺寸与字体均由声明在 `[data-aimd-variant]` 上的 CSS 自定义属性驱动。间距、字号和标题 Token **均锚定在 `--aimd-font-size-root`**（由渲染器根据 `fontSize` prop 注入），因此这些尺寸会随 `fontSize` 等比例缩放；圆角常量、边框宽度和无单位数值遵循其各自的声明。若需定制，可在你自己的样式表中重写任意 Token：
+在自己的样式表中用 CSS 变量调整间距、标题、字体和颜色：
 
 ```css
 [data-aimd-variant='default'] {
-  --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 1.5); /* 段落更宽松 */
+  --aimd-spacing-lg: calc(var(--aimd-font-size-root) * 1.5); /* 更宽松的段落 */
   --aimd-h1-font-size: calc(var(--aimd-font-size-root) * 2.5); /* 更大的 H1 */
-  --aimd-font-weight-strong: 600; /* 更细的标题与 th */
+  --aimd-font-weight-strong: 600; /* 更轻的标题和 th */
   --aimd-color-anchor: #ff6b6b; /* 红色链接 */
 }
 ```
 
-| 属性组           | 变量名                                                                                                                            | 说明                                                                                                                                            |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 间距             | `--aimd-spacing-{xs,sm,md,lg,xl}`                                                                                                 | `calc(var(--aimd-font-size-root) * k)`，其中 `k ∈ {0.625, 0.75, 1, 1.25, 1.5}`                                                                  |
-| 字体大小         | `--aimd-font-size-{xs,sm,md,lg,xl}`                                                                                               | `k ∈ {0.75, 0.875, 1, 1.125, 1.25}`                                                                                                             |
-| 标题字号         | `--aimd-h{1..6}-font-size`                                                                                                        | 倍数与 Mantine 的标题比例保持一致（`{2.125, 1.625, 1.375, 1.125, 1, 0.875}`）                                                                   |
-| 标题元数据       | `--aimd-h{1..6}-line-height`, `--aimd-h{1..6}-font-weight`                                                                        | 行高为无单位数值；字重默认继承 `var(--aimd-font-weight-strong)`                                                                                 |
-| 字重             | `--aimd-font-weight-strong`                                                                                                       | 所有标题与 `<th>` 共享；默认值为 `700`                                                                                                          |
-| KaTeX 数学       | `--aimd-katex-font-size`                                                                                                          | 默认为 `var(--aimd-font-size-root)`，确保公式大小在无论何种父级上下文（引用块、标题）下均与组件根字号保持一致。如需相对父级缩放，可重写为 `1em` |
-| 其他基础         | `--aimd-line-height`, `--aimd-radius-sm`, `--aimd-font-family-{monospace,headings}`                                               | 无单位 / rem / 字体族常量                                                                                                                       |
-| 颜色（浅色模式） | `--aimd-color-{text,dimmed,anchor,border,code-bg,code-text,surface,surface-text,blockquote-bg,blockquote-text,mark-bg,mark-text}` | 声明在每个带 `[data-aimd-color-scheme]` 的根元素上；`[data-aimd-color-scheme="dark"]` 整套替换                                                  |
-
-> **稳定性约定**：这些 Token 的**名称**与**职责**遵循语义化版本规范。随着视觉设计的迭代演进，具体的默认**数值**（倍数、色值）可能在次版本中发生微调——若需要严格锁定特定数值，请在应用层样式表中重写该 Token。
+全部变量、默认值和[稳定性约定](../guides/design-tokens.md#stability-contract)见 [CSS 变量](../guides/design-tokens.md)。
 
 <span id="custom-typography-component"></span>
 
 ### 自定义排版组件
 
-可通过传入自定义组件来替换排版包装器。`style` prop 携带了 React 渲染器注入的 CSS 自定义属性——**请将其合并到你的根元素上**，以便子代 CSS 能够正常引用这些变量：
+需要不同的根元素时，传入 `Typography`：
 
 ```tsx
 import type { AIMarkdownTypographyProps } from '@ai-markdown/react';
@@ -473,27 +520,16 @@ function MyTypography({ children, ref, fontSize, variant, colorScheme, style }: 
 <AIMarkdown content={markdown} Typography={MyTypography} />;
 ```
 
-要按 DOM 位置自动排序，请把收到的 `ref` 绑定到包住内容的元素上。fragment 根节点、类组件和开发环境警告的说明见[自定义排版指南](../guides/custom-typography.md#the-typography-contract)。
-
 <span id="injected-css-custom-properties"></span>
+<span id="注入的-css-自定义属性"></span>
 
-#### 注入的 CSS 自定义属性
-
-React 渲染器通过 Typography 的 `style` prop 注入以下 CSS 自定义属性：
-
-| 变量                    | 取值            | 用途说明                                                                                                                                               |
-| ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--aimd-font-size-root` | `fontSize` prop | 组件实例的绝对字号基准。深层嵌套的 Markdown 结构（如引用块中的代码）可通过 `var(--aimd-font-size-root)` 绕过 `em` 复合叠加计算，保持字号与根组件一致。 |
-
-**为什么需要 `--aimd-font-size-root`？** Markdown 内容经常包含嵌套使用相对 `em` 单位的元素——如引用块、列表、代码块。每一层嵌套都会复合缩放实际尺寸：一个处于 `1.125em` 引用块中的 `0.875em` 代码片段，其最终计算大小相当于父级的 `0.984em`，而非根组件的 `0.875em`。该变量提供了一个稳定的绝对参考基准，使内部 CSS 规则在需要固定尺寸时能够主动退出复合叠加。
-
-所有变体共用的刻度都使用该变量——其间距、字号和标题 Token 均由 `--aimd-font-size-root` 定义，多数为 `calc(var(--aimd-font-size-root) * k)`，因此在 `<AIMarkdown>` 上修改 `fontSize` prop 只会等比缩放锚定在根字号上的维度，而不会影响独立的 rem/px 常量。完整变量表详见上文[定制 Token 变量](#customization-tokens)。
+请把 `style` 合并到根元素上，其中的 `--aimd-font-size-root` 是共享尺寸的基准。把 `ref` 绑定到包住内容的元素，协调文档才能据此给 chunk 排序。详见[排版组件约定](../guides/custom-typography.md#the-typography-contract)。
 
 <span id="extra-styles-wrapper"></span>
 
 ### 额外样式包装器
 
-`ExtraStyles` prop 接收一个渲染在排版包装器与 Markdown 内容之间的组件。适合用于注入额外的 CSS 作用域或主题 Provider：
+`ExtraStyles` 渲染在排版根元素与内容之间，适合放置 CSS 作用域或主题 Provider：
 
 ```tsx
 import type { AIMarkdownExtraStylesProps } from '@ai-markdown/react';
@@ -509,55 +545,34 @@ function MyExtraStyles({ children }: AIMarkdownExtraStylesProps) {
 
 ## 自定义组件
 
-通过 `customComponents` prop 可以针对特定 HTML 元素覆盖其默认渲染器。该 prop 直接映射到 `react-markdown` 的 `Components` 类型：
+`customComponents` 把 HTML 元素名映射到你的组件：
 
 ```tsx
 import type { AIMarkdownCustomComponents } from '@ai-markdown/react';
 
 const components: AIMarkdownCustomComponents = {
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  ),
+  // 保留其余属性：脚注链接依赖其中的 id 和标签。
+  a: ({ node, href, children, ...props }) => {
+    const external = /^https?:\/\//i.test(href ?? '');
+    return (
+      <a {...props} href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+        {children}
+      </a>
+    );
+  },
   img: ({ src, alt }) => <img src={src} alt={alt} loading="lazy" />,
 };
 
 <AIMarkdown content={markdown} customComponents={components} />;
 ```
 
-<span id="streaming-support"></span>
-
-## 流式支持
-
-请使用完整累积的字符串更新 `content`，并根据数据源的生命周期设置 `streaming`。该标记会传递给 `useAIMarkdownState()` 的使用方并控制光标的挂载显示；它不会切换不同的 Markdown 语法分支。增量解析受行为开关以及追加/安全关卡控制。
-
-```tsx
-import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
-import '@ai-markdown/styles/markdown.css';
-
-<AIMarkdown
-  content={accumulatedMarkdown}
-  streaming={requestStatus === 'streaming'}
-  streamingCursor={AIMarkdownStreamingCursor}
-/>;
-```
-
-默认光标是闪烁的圆点。内容连续五秒没有变动时，圆点会变为旋转的圆环，内容再次变动时恢复为圆点。圆点和停顿圆环的动画由 `@ai-markdown/styles/cursor.css` 提供，未加载动画时两者仍然可见。`@ai-markdown/styles/markdown.css` 和 `@ai-markdown/react-mantine/styles.css` 都包含这些动画。
-
-光标必须独立于源文本之外。向 Markdown 源码末尾追加装饰性光标字符会破坏帧与帧之间的纯追加关系，并可能损坏代码或数学公式源码。内置光标采用 DOM 浮层定位，并在代码（行内代码或代码块）、数学公式及图片等不支持的尾部状态下主动隐去；未完成的图片与已完成的图片一样隐藏光标。自定义组件可以通过 [`data-aimd-cursor`](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370) 声明光标能否进入它的元素。
-
-如需打字机节奏的视觉呈现，可使用 `AIMarkdownSmoothStream` 替换基础渲染器，或在自定义封装层中调用 `useSmoothStream({ content, streaming })`。数据源可能会在可见文本彻底排空之前结束；在排空期间，返回的流式标记会持续保持为 true。挂载时已有内容的文本会瞬间完整呈现，文本被整体替换时会在同步 Effect 之后瞬间切换，仅有发生真实积压的生成轮次才会触发排空完成回调。当 React 的 `<Activity>` 隐藏组件时，调用 `flush()` 无效。
-
-对于常规的数据传输流，一条消息使用单个渲染器即可。对于多 chunk 文档，多个逻辑 Markdown chunk 可以在开启块级缓存的前提下，在 `AIMarkdownDocuments` 中共享显式的文档 ID。该容器负责跨 chunk 协调引用，但不会拼接在任意 Token 边界被切断的代码围栏、表格或段落。
-
-关于数据分帧、取消请求、生命周期与缓存行为，请参阅[完整聊天示例](https://ai-markdown.github.io/docs/guides/streaming-chat-example/)、[平滑流式指南](https://ai-markdown.github.io/docs/guides/smooth-streaming/)与[流式与性能指南](https://ai-markdown.github.io/docs/guides/streaming-and-performance/)。
+映射表应定义在模块作用域。更多用法见 [React 自定义组件](../guides/custom-components.md)。
 
 <span id="metadata"></span>
 
 ## 元数据上下文
 
-通过 `metadata` prop 可以向深层嵌套的自定义组件传递任意业务数据，无需逐层传递 props。元数据存储在与渲染状态**相互独立的 React Context**中，因此更新元数据不会导致仅读取渲染状态的组件（如核心的 `MarkdownContent`）产生不必要的重渲染。
+`metadata` 把消息 ID、回调等应用数据交给自定义组件，组件用 `useAIMarkdownMetadata()` 读取：
 
 ```tsx
 interface ChatMetadata {
@@ -576,45 +591,71 @@ interface ChatMetadata {
 />;
 ```
 
+如何读取、数据的作用域和实时更新见 [React 元数据](../guides/metadata-context.md)。
+
 <span id="content-preprocessors"></span>
 
 ## 内容预处理器
 
-渲染流水线默认会先运行 LaTeX 预处理器。你可以追加额外的内容预处理器，在源文本进入 remark/rehype 插件流水线之前对其进行字符串级转换：
+`contentPreprocessors` 在解析之前修改源文本。内置的 LaTeX 处理先执行，然后按数组顺序执行你的预处理器：
 
 ```tsx
 import type { AIMDContentPreprocessor } from '@ai-markdown/react';
 
 const stripFrontmatter: AIMDContentPreprocessor = (content) => content.replace(/^---[\s\S]*?---\n/, '');
+const PREPROCESSORS = [stripFrontmatter]; // 模块作用域——引用稳定
 
-<AIMarkdown content={markdown} contentPreprocessors={[stripFrontmatter]} />;
+<AIMarkdown content={markdown} contentPreprocessors={PREPROCESSORS} />;
 ```
 
-预处理器按顺序串行执行：首先运行内置的 LaTeX 预处理器，随后按照数组顺序依次运行你的自定义预处理器。
+流式修复以及对增量解析的影响见[内容预处理](../guides/content-preprocessors.md)。
 
 <span id="typescript-generics"></span>
 
 ## TypeScript 泛型
 
-组件接收一个泛型参数——用于实现类型安全元数据的 `TMetadata`：
+组件只有一个类型参数 `TMetadata`：
 
 ```tsx
-import AIMarkdown, { type AIMarkdownMetadata } from '@ai-markdown/react';
+import AIMarkdown from '@ai-markdown/react';
 
-interface MyMetadata extends AIMarkdownMetadata {
+interface MyMetadata {
   messageId: string;
 }
 
 <AIMarkdown<MyMetadata> content={markdown} metadata={{ messageId: '123' }} />;
 ```
 
-元数据 Hook 同样接收匹配的泛型定义：
+对应的 Hook、封装层和可选值见 [React TypeScript 类型](../guides/typescript-generics.md)。
 
-```tsx
-const metadata = useAIMarkdownMetadata<MyMetadata>();
-```
+<span id="package-family"></span>
 
-子包扩展的是**平铺 props 表面**而非配置泛型：例如 `@ai-markdown/react-mantine` 的 `MantineAIMarkdownProps<TMetadata> extends AIMarkdownProps<TMetadata>` 增加了 `codeBlock` prop，通过 `AIMarkdownBehaviorsProvider` 进行传输，并在其自身的窄订阅 Hook（`useMantineCodeBlockOptions()`）中对该组类型进行唯一一次校验。详见上文[附加 Provider](#additive-providers)与[通过子包进行扩展](https://ai-markdown.github.io/docs/guides/extending-via-subpackage/)。
+## 相关包
+
+| 包名                                                                                           | 职责                                                                                                      | 版本策略                                           |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| [`@ai-markdown/core`](../../../../packages/core/README.md)                                     | 框架无关的会话管理、块级规划、贡献管理与平滑协调                                                          | 统一版本发布；以精确版本依赖 engine                |
+| [`@ai-markdown/react`](react.md)                                                               | React 渲染器——提供 `<AIMarkdown>`、`<AIMarkdownSmoothStream>`、`<AIMarkdownDocuments>`、Hooks 与 Provider | 统一版本发布                                       |
+| [`@ai-markdown/vue`](vue.md)                                                                   | Vue 3.5 渲染器——提供组件、作用域插槽、SSR/水合与平滑组合式函数                                            | 统一版本发布；精确依赖 core 与 engine              |
+| [`@ai-markdown/react-mantine`](react-mantine.md)                                               | Mantine UI 绑定——主题排版、代码高亮标签页、Mermaid、配色联动                                              | 统一版本发布；声明同版本 React 对等依赖            |
+| [`@ai-markdown/engine`](../../../../packages/engine/README.md)                                 | 框架中立引擎——增量解析、LaTeX 预处理、插件流水线与跨 chunk 注册表                                         | 统一版本发布；被共享 core 与适配器严格锁定依赖版本 |
+| [`@ai-markdown/styles`](../../../../packages/styles/README.md)                                 | 框架无关的样式表——设计变量、默认排版、富组件外观；由导入它们的应用自行安装                                | 统一版本发布                                       |
+| [`@ai-markdown/rehype-katex`](../../../../packages/rehype-katex/README.md)                     | 使用应用安装的 KaTeX 渲染公式的 rehype 插件                                                               | 独立语义化版本                                     |
+| [`@ai-markdown/remark-mark-highlight`](../../../../packages/remark-mark-highlight/README.md)   | 支持 `==mark==` 高亮语法的 remark 插件                                                                    | 独立语义化版本                                     |
+| [`@ai-markdown/code-language-detector`](../../../../packages/code-language-detector/README.md) | core 用它检测未标注语言的代码块，并将围栏中的语言名映射为 Shiki 或 highlight.js 的写法                    | 独立语义化版本                                     |
+
+<span id="compatibility"></span>
+
+## 兼容性
+
+| 项目     | 规格要求                                                                                                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| React    | ^19.0.0（`react` 与 `react-dom` 对等依赖）                                                                                                                                                                    |
+| KaTeX    | `^0.16`、`^0.17`、`^0.18.2` 或 `^0.19`（必需）                                                                                                                                                                |
+| Node     | `>=22.12.0`（`engines.node`）                                                                                                                                                                                 |
+| 模块格式 | 包含类型声明的 ESM 与 CJS 产物，显式声明了 `sideEffects`                                                                                                                                                      |
+| 运行时   | 浏览器、Node、Edge / Workers；支持通过 `renderToString` 执行服务端渲染，打包产物保留了适用于 React Server Components 应用的 `"use client"` 指令——详见[流式与性能指南](../guides/streaming-and-performance.md) |
+| 打包行为 | ESM/CJS 产物且声明了副作用；减少插件配置可关闭其流水线行为，但不保证其底层依赖从最终打包产物中彻底移除                                                                                                        |
 
 <span id="architecture-overview"></span>
 
@@ -634,17 +675,19 @@ const metadata = useAIMarkdownMetadata<MyMetadata>();
 </AIMarkdown>
 ```
 
-渲染状态被刻意拆分在五个独立的系统 Context（document、metadata、state、theme、behaviors）中，因此某个系统的局部变动（如元数据回调更换、`streaming` 状态切换）只会触发该系统订阅者的定向重渲染。
+图中的两个 Provider 属于内部实现。五个 Context 各自只通知自己的订阅者，因此 `streaming` 变化时，只读取主题的组件不会因此重新渲染。
 
 <span id="exported-api"></span>
 
 ## 导出的 API
 
+除标题中写明其他路径的部分外，下列内容均从 `@ai-markdown/react` 导入。富组件入口见[九个导入路径](#the-nine-import-paths)。
+
 <span id="default-export"></span>
 
 ### 默认导出
 
-- `AIMarkdown`：主渲染组件（已做 memo 优化）
+- `AIMarkdown`：主渲染组件（已做 memo 优化），也可按名称导入
 
 <span id="components"></span>
 
@@ -654,7 +697,7 @@ const metadata = useAIMarkdownMetadata<MyMetadata>();
 - `AIMarkdownDocuments`：启用跨 chunk 文档协调的可选外层容器
 - `AIMarkdownStreamingCursor`：用于 `streamingCursor` 插槽的内置行内浮层光标
 - `CURSOR_ENTRY_ATTRIBUTE`：属性名 `data-aimd-cursor`；其取值即 `CursorEntry` 类型
-- `AIMarkdownSmoothStream`：`<AIMarkdown>` 加上打字机节奏控制（`smooth*` props）；在 `<AIMarkdownDocuments>` 下共享相同 `documentId` 的 chunk 支持按挂载顺序轮流呈现（单打字机、单光标）；详见 [平滑流式指南](https://ai-markdown.github.io/docs/guides/smooth-streaming/)
+- `AIMarkdownSmoothStream`：`<AIMarkdown>` 加上打字机节奏控制（`smooth*` props）；在 `<AIMarkdownDocuments>` 下共享相同 `documentId` 的 chunk 支持按挂载顺序轮流呈现（单打字机、单光标）；详见 [平滑流式指南](../guides/smooth-streaming.md)
 
 <span id="providers"></span>
 
@@ -718,41 +761,23 @@ const metadata = useAIMarkdownMetadata<MyMetadata>();
 - Context 载荷类型：`AIMarkdownDocumentInfo`、`AIMarkdownThemeInfo`、`AIMarkdownStateCore`、`AIMarkdownBehaviorsCore`、`AIMarkdownStateGroups`、`AIMarkdownBehaviorGroups`、`AIMarkdownExtensionGroups`、`AIMarkdownAggregate`
 - 流式光标类型：`AIMarkdownStreamingCursorProps`、`AIMarkdownStreamingIndicatorProps`、`AIMarkdownStreamingIndicatorComponent`
 - 平滑流式类型：`AIMarkdownSmoothStreamProps`、`SmoothStreamController`、`SmoothStreamOptions`、`SmoothStreamPacing`、`SmoothStreamPacingParams`、`UseSmoothStreamOptions`、`UseSmoothStreamResult`、`UseDocumentSmoothStreamOptions`
+- `AIMarkdownAccessibilityLabels`、`CursorEntry`、`IncrementalParseMode`：分别对应 `accessibilityLabels`、`data-aimd-cursor` 和 `incrementalParse` 的取值类型
 - `UrlTransform`、`SanitizeSchema`：URL 处理 props 的类型别名（对齐上游 `react-markdown` / `rehype-sanitize` 结构）
 - 跨 chunk 注册表类型：`Registry`、`ChunkData`、`FootnoteDef`、`LinkDef`、`RefRecord`、`RefKind`
 
 <span id="documentation"></span>
-
-## 相关指南文档
-
-| 指南                                                                                                                                                                                                                             | 内容说明                                                     |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| [流式与性能](https://ai-markdown.github.io/docs/guides/streaming-and-performance/)                                                                                                                                               | 块级缓存、增量（前缀冻结）解析、Token 到达期间应传入的 props |
-| [平滑流式](https://ai-markdown.github.io/docs/guides/smooth-streaming/)                                                                                                                                                          | `<AIMarkdownSmoothStream>` 打字机展开、节奏预设与轮流呈现    |
-| [流式光标](https://ai-markdown.github.io/docs/guides/streaming-cursor/)                                                                                                                                                          | 跟随流式追加尾部的定位光标                                   |
-| [跨 chunk 协调](https://ai-markdown.github.io/docs/guides/cross-chunk-coordination/)                                                                                                                                             | `<AIMarkdownDocuments>`、跨 chunk 脚注与链接引用、注册表     |
-| [URL 清洗与自定义协议](https://ai-markdown.github.io/docs/guides/url-sanitization/)                                                                                                                                              | 两道关卡模型、`urlTransform`、`extendSanitizeSchema`         |
-| [自定义组件](https://ai-markdown.github.io/docs/guides/custom-components/) · [自定义排版](https://ai-markdown.github.io/docs/guides/custom-typography/) · [设计 Token](https://ai-markdown.github.io/docs/guides/design-tokens/) | 替换渲染器、主题定制与 `--aimd-*` CSS 变量                   |
-| [中文排版](https://ai-markdown.github.io/docs/guides/cjk-typography/)                                                                                                                                                            | 换行、间距与盘古空格（pangu）                                |
-| [元数据上下文](https://ai-markdown.github.io/docs/guides/metadata-context/) · [TypeScript 泛型](https://ai-markdown.github.io/docs/guides/typescript-generics/)                                                                  | 向自定义组件传递类型安全的业务元数据                         |
-| [内容预处理器](https://ai-markdown.github.io/docs/guides/content-preprocessors/)                                                                                                                                                 | 在 Markdown 解析之前重写源文本                               |
-| [通过子包进行扩展](https://ai-markdown.github.io/docs/guides/extending-via-subpackage/)                                                                                                                                          | 构建你自己的 UI 库绑定（Mantine 包即为参考实现）             |
-| [架构设计](https://ai-markdown.github.io/docs/guides/architecture/) · [性能基准](https://ai-markdown.github.io/docs/guides/benchmark/)                                                                                           | 模块拆分设计与实测性能数据                                   |
-| [迁移到 v2](https://ai-markdown.github.io/docs/guides/migrating-to-v2/) · [版本更新亮点](https://ai-markdown.github.io/docs/guides/release-highlights/)                                                                          | 新旧 API 对应关系与各版本更新总结                            |
-
+<span id="相关指南文档"></span>
 <span id="integration-checks-and-implementation-boundaries"></span>
 
 ## 集成检查与实现边界
 
-在增加任何自定义配置之前，请先通过排版样式 CSS 和 KaTeX 样式验证基础渲染器功能。随后逐个引入自定义图层：先通过 Token 调整视觉外观，再通过 `customComponents` 定制元素行为，接着通过元数据传递应用数据，最后配置 schema 与 URL 转换实现明确的 URL 安全策略。这样能够清晰区分是样式缺失、解析异常还是清洗拦截导致的渲染问题。
+先确认基础渲染器和它的 CSS 正常，再逐项添加 CSS 变量、`customComponents`、元数据，最后才是 schema 或 URL 策略。这样很容易分清问题出在样式、解析还是清洗。
 
-在流式输出场景中，请保持组件 key 稳定，保存累积的源文本，并在成功、取消或失败等任何终态下及时关闭流式状态。已经渲染完毕的稳定块虽然会复用 React 元素，但其自身的状态、Context 及外部 Store 订阅仍然可能触发更新。缓存复用并不等于保证自定义组件永远不再被渲染。
+- **流式输出**：保持组件 key 稳定，请求成功、取消或失败后都要结束 `streaming`。已完成的块仍可能因自身的状态、Context 或 Store 订阅而重新渲染。
+- **跨 chunk 协调**：测试定义晚到和 chunk 重新挂载的情况。服务端和水合后的第一帧只解析本地定义，effect 执行后才会用上共享定义。自动生成的 ID 不会加入共享文档。
+- **URL 策略**：跨 chunk 解析的引用遵循显示它的那个 chunk 的策略。注册表返回的是未经处理的 URL，在自己的侧边栏中渲染之前，请先应用你的策略。
 
-对于跨 chunk 协调，请测试后置定义到达以及 chunk 重新挂载的场景。`documentIndex` 负责对已挂载的 chunk 进行相对排序；chunk 卸载依然会移除其贡献。服务端渲染与首轮客户端水合渲染使用本地定义，直至 Effect 执行发布共享贡献。自动生成的 ID 仅用于隔离独立输出的命名空间，不会自动加入跨 chunk 协调。
-
-默认的 schema 会在执行 `urlTransform` 之前剔除不符合白名单的标签与属性；回调函数无法恢复已被丢弃的属性。跨 chunk 引用同样会将使用该引用的 chunk 的策略应用在其最终生成的 `a` 或 `img` 上（包含其祖先约束）。注册表选择器暴露的是原始定义中的未清洗 URL，因此在自定义侧边栏等独立视图中渲染时，必须自行应用 URL 安全策略。
-
-源码参考：[`src/index.tsx`](../../../../packages/react/src/index.tsx) 负责解析公开入参，[`MarkdownContent`](../../../../packages/react/src/components/MarkdownContent.tsx) 负责管理渲染与贡献 Effect，[engine README](../../../../packages/engine/README.md) 阐述了语法解析层的实现细节。[开发指南目录](https://ai-markdown.github.io/docs/guides/)为每个自定义表面提供了详尽的实践方案。
+测量数据见[验证与实测](../guides/verification.md)和 [React 增量渲染](../guides/streaming-and-performance.md)。基于适配器开发请看[开发 React 集成](../guides/extending-via-subpackage.md)和[内部架构](../guides/architecture.md)。公开输入在 [`src/index.tsx`](../../../../packages/react/src/index.tsx) 中解析，渲染逻辑在 [`MarkdownContent`](../../../../packages/react/src/components/MarkdownContent.tsx) 中。
 
 <span id="license"></span>
 

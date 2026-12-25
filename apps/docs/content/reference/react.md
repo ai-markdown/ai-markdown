@@ -1,53 +1,48 @@
-# React reference
+# React components and entry points
 
-React 19 application adapter. For Vue 3.5, use [`@ai-markdown/vue`](vue.md). For package selection, CSS setup and API differences, see [Getting started](https://ai-markdown.github.io/docs/guides/getting-started/).
+Find what `@ai-markdown/react` exports, which path to import it from, and which component owns a prop. If you have not rendered anything yet, start with the [React quick start](../guides/react-quick-start.md). Vue 3.5 has its own [reference](vue.md).
 
-> **Since 3.0.0:** React and Vue adapters share the public `@ai-markdown/core` and `@ai-markdown/engine` packages. See the [migration guide](https://ai-markdown.github.io/docs/guides/framework-transition/).
+> **Upgrading?** For code written before 3.0.0, see [package migration](../guides/framework-transition.md). For the 1.x `config` object, see the [v2 migration guide](../guides/migrating-to-v2.md).
 
-`@ai-markdown/react` renders accumulated Markdown strings in React. It combines GFM, KaTeX math, CJK delimiter handling, optional typography transforms, and a verified incremental parsing path for append-heavy content. Use it with the built-in CSS or supply your own typography and element components.
+## Find an import
 
-The React adapter owns the React lifecycle, context hooks, document coordination, and cached element construction. Its exact-version engine dependency owns syntax processing. Base Markdown rendering leaves code fences as code text; syntax highlighting, JSON presentation, and rendered Mermaid diagrams come from the optional [`@ai-markdown/react/components`](../guides/rich-components.md) entries, the Mantine package, or your custom `pre` component. Start with the installation and quick start, then use the API tables to make each customization explicit.
+### The nine import paths
 
-> **Upgrading from 1.x?** v2.0.0 removes the 1.x object-based `config` channel (and its integrator default channel) in favor of flat props, a sealed engine-plugin catalog, and five narrow hooks. See the [migration guide](https://ai-markdown.github.io/docs/guides/migrating-to-v2/) for the complete old → new mapping with before/after code.
+These are all the public JavaScript entries of the package. A deeper path that is not in this table is internal.
 
-## Features
+| Import path                                      | Main exports                                                                           | Use it to                                                                                  | Mermaid                            |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------- |
+| `@ai-markdown/react`                             | `AIMarkdown`, `AIMarkdownSmoothStream`, `AIMarkdownDocuments`, hooks, providers, types | [Render an answer](#quick-start)                                                           | Not imported                       |
+| `@ai-markdown/react/plugins`                     | `highlight`, `definitionList`, `smartypants`, `pangu`, `removeComments`                | [Choose optional syntax](#engine-plugins)                                                  | Not imported                       |
+| `@ai-markdown/react/components`                  | `MarkdownCodeBlock`, `MarkdownImage`, `MarkdownTable` and their factories              | Register all three together                                                                | Bundlers may resolve it            |
+| `@ai-markdown/react/components/code`             | `MarkdownCodeBlock`, `createMarkdownCodeBlock`, `loadMermaid`                          | [Show code and Mermaid diagrams](../guides/rich-components.md#react)                       | Default engine, loaded on demand   |
+| `@ai-markdown/react/components/code/plain`       | `MarkdownCodeBlock`, `createMarkdownCodeBlock`, `useCodeBlock`, `useCodeHighlight`     | [Show code without a diagram engine](../guides/rich-components.md#imports-without-mermaid) | Not imported                       |
+| `@ai-markdown/react/components/code/independent` | `createMarkdownCodeBlock`, `createPeleLoader`, `createOndineLoader`                    | [Choose the diagram engine yourself](../guides/rich-components.md#no-mermaid-dependency)   | Only if your own loader imports it |
+| `@ai-markdown/react/components/image`            | `MarkdownImage`, `createMarkdownImage`                                                 | [Preview images](../guides/rich-components.md#image-preview)                               | Not imported                       |
+| `@ai-markdown/react/components/table`            | `MarkdownTable`, `createMarkdownTable`                                                 | [Copy a table or download it as CSV](../guides/rich-components.md#table-export)            | Not imported                       |
+| `@ai-markdown/react/components/diagram`          | `useDiagram`, `DiagramViewport`                                                        | [Build your own diagram view](../guides/rich-components.md#custom-ui-and-lifecycle)        | Not imported; you pass a loader    |
 
-- **GFM** -- tables, strikethrough, task lists, autolinks via `remark-gfm`
-- **LaTeX math** -- inline and display math rendered with KaTeX; smart preprocessing handles currency `$` signs, bracket delimiters (`\[...\]`, `\(...\)`), pipe escaping, and mhchem commands
-- **Emoji** -- shortcode support (`:smile:`) via `remark-emoji`
-- **CJK-friendly** -- CJK-aware emphasis/strikethrough parsing, bare URLs that end at fullwidth punctuation, optional pangu spacing, and configurable fonts; source line breaks still become `<br>`
-- **Extra syntax** -- highlight (`==text==`), definition lists
-- **Display optimizations** -- SmartyPants typography, pangu CJK spacing, HTML comment removal
-- **Streaming-aware** -- built-in `streaming` flag propagated via context for custom components
-- **Smooth streaming** -- `AIMarkdownSmoothStream` shell (and the `useSmoothStream` hook beneath it) reveals bursty token chunks as a steady grapheme-by-grapheme typewriter; see [apps/docs/content/guides/smooth-streaming.md](https://ai-markdown.github.io/docs/guides/smooth-streaming/)
-- **Customizable** -- swap typography, color scheme, individual markdown element renderers, and inject extra style wrappers
-- **Metadata context** -- pass arbitrary data to deeply nested custom components without prop drilling, isolated from render state to avoid unnecessary re-renders
-- **TypeScript** -- fully typed flat props plus a metadata generic (`AIMarkdownProps<TMetadata>`)
+CSS is separate. Import it from [`@ai-markdown/styles`](../../../../packages/styles/README.md); no JavaScript entry adds it for you.
 
-## Package family
+### Look up a symbol
 
-| Package                                                                                                    | Role                                                                                                                                   | Version policy                                            |
-| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [`@ai-markdown/core`](https://www.npmjs.com/package/@ai-markdown/core)                                     | Framework-independent sessions, block planning, contributions and smooth coordination                                                  | Release train; exact engine dependency                    |
-| [`@ai-markdown/react`](https://www.npmjs.com/package/@ai-markdown/react)                                   | The React renderer — `<AIMarkdown>`, `<AIMarkdownSmoothStream>`, `<AIMarkdownDocuments>`, hooks, providers                             | Release train                                             |
-| [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 renderer — components, scoped slots, SSR/hydration and smooth composables                                                      | Release train; exact core and engine dependencies         |
-| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI bindings — themed typography, code-highlight tabs, Mermaid, color-scheme wiring                                             | Release train; same-version React peer                    |
-| [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | Framework-agnostic engine — incremental parsing, LaTeX preprocessing, plugin pipeline, cross-chunk registry                            | Release train; pinned exactly by shared core and adapters |
-| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | Framework-independent stylesheets — design tokens, default typography, rich-component look; installed by applications that import them | Release train                                             |
-| [`@ai-markdown/rehype-katex`](https://www.npmjs.com/package/@ai-markdown/rehype-katex)                     | rehype plugin that renders math with the application's KaTeX installation                                                              | Independent semver                                        |
-| [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | remark plugin for `==mark==` highlight syntax                                                                                          | Independent semver                                        |
-| [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | Shared language detection for unlabelled code blocks and mapping of fence languages to Shiki or highlight.js names, used by core       | Independent semver                                        |
+| Symbol                                                                 | Import from                    | Where it is explained                                                                                                                      |
+| ---------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AIMarkdown` (default and named export)                                | root                           | [Quick start](#quick-start) · [all props](../guides/api/react-props.md)                                                                    |
+| `AIMarkdownSmoothStream`, `onSmoothDrained`                            | root                           | [Smooth output](#aimarkdownsmoothstream)                                                                                                   |
+| `useSmoothStream`, `useDocumentSmoothStream`, `onDrained`              | root                           | [Pacing hooks](../guides/api/react-hooks.md#pacing-hooks)                                                                                  |
+| `AIMarkdownStreamingCursor`                                            | root                           | [Streaming cursor](#aimarkdownstreamingcursor)                                                                                             |
+| `AIMarkdownDocuments`, `useDocumentRegistry`                           | root                           | [Cross-chunk coordination](#cross-chunk-coordination)                                                                                      |
+| `useAIMarkdownState`, `useAIMarkdownTheme` and the other context hooks | root                           | [React hooks](../guides/api/react-hooks.md#hooks)                                                                                          |
+| `AIMarkdownBehaviorsProvider`, `AIMarkdownStateProvider`               | root                           | [Additive providers](../guides/api/react-hooks.md#additive-providers)                                                                      |
+| `defineTheme`, `defineBehaviors`, `definePipeline`                     | root                           | [Behavior props](#behavior-props) · [typed fragments](../guides/typescript-generics.md#check-fragments-without-widening-away-useful-types) |
+| `defaultUrlTransform`, `extendSanitizeSchema`                          | root                           | [URL schemes and sanitization](#custom-url-schemes-and-sanitization)                                                                       |
+| `defaultEnginePlugins`, `pangu` and the other plugins                  | `/plugins`                     | [Engine plugins](#engine-plugins)                                                                                                          |
+| `MarkdownTable`                                                        | `/components/table`            | [Rich components](#rich-components)                                                                                                        |
+| `MarkdownImage`                                                        | `/components/image`            | [Image preview](../guides/rich-components.md#image-preview)                                                                                |
+| `MarkdownCodeBlock`                                                    | `/components/code` or `/plain` | [Code blocks and diagrams](../guides/rich-components.md#react)                                                                             |
 
-## Compatibility
-
-| Item           | Requirement                                                                                                                                                                                                                                                  |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| React          | ^19.0.0 (`react`, `react-dom` peer dependencies)                                                                                                                                                                                                             |
-| KaTeX          | `^0.16`, `^0.17`, `^0.18.2` or `^0.19` (required)                                                                                                                                                                                                            |
-| Node           | `>=22.12.0` (`engines.node`)                                                                                                                                                                                                                                 |
-| Module formats | ESM and CJS, TypeScript types for both, `sideEffects` declared                                                                                                                                                                                               |
-| Runtimes       | Browser, Node, edge/workers; server rendering via `renderToString`, and the bundle keeps its `"use client"` directive for React Server Components apps — see [Streaming & performance](https://ai-markdown.github.io/docs/guides/streaming-and-performance/) |
-| Bundling       | ESM/CJS artifacts and declared side effects; selecting fewer plugins disables their pipeline behavior, but does not guarantee their dependencies disappear from the bundle                                                                                   |
+For every name, including types, see [Exported API](#exported-api).
 
 ## Installation
 
@@ -62,7 +57,7 @@ pnpm add @ai-markdown/react @ai-markdown/styles katex
 yarn add @ai-markdown/react @ai-markdown/styles katex
 ```
 
-The React adapter declares both `@ai-markdown/core` and `@ai-markdown/engine` as ordinary dependencies, pinned to the same train version when packed. Applications install `@ai-markdown/react`; the package manager resolves the shared layers automatically. The stylesheets are in `@ai-markdown/styles`, which is not a dependency of the adapter; install it when you import them. The adapter declares it as an optional peer of its own version. Core owns sessions, planning and coordination, while engine owns parsing and tree algorithms. Adapter authors may depend on these layers directly and should keep their versions aligned. Exact pins reduce version mismatch; they do not guarantee a single module instance across arbitrary nested installations.
+Install the adapter, not `core` or `engine`: it depends on matching versions of both. `@ai-markdown/styles` is an optional peer; install the same version when you import its CSS. Adapter authors who use `core` or `engine` directly should keep all of these versions equal.
 
 ### Peer Dependencies
 
@@ -75,7 +70,7 @@ The React adapter declares both `@ai-markdown/core` and `@ai-markdown/engine` as
 }
 ```
 
-KaTeX is a required peer. Install `katex` in your application and import its stylesheet only when displaying math. Mermaid remains optional. Install it when using the default rich code block.
+KaTeX is a required peer. Install `katex` in your application and import its stylesheet only when displaying math. Mermaid is optional; install it only for the default code block entry (`/components/code` or `/components`).
 
 ### CSS Dependencies
 
@@ -105,7 +100,11 @@ function App() {
 }
 ```
 
+"world" appears in bold and the equation is typeset. Leave out the KaTeX stylesheet if your content has no math.
+
 ### Streaming Example
+
+`content` always holds the whole answer so far, not the latest delta. Keep the same component mounted while the text grows.
 
 ```tsx
 function StreamingChat({ content, isStreaming }: { content: string; isStreaming: boolean }) {
@@ -113,67 +112,83 @@ function StreamingChat({ content, isStreaming }: { content: string; isStreaming:
 }
 ```
 
+<span id="features"></span>
+
+### What the base component renders
+
+- GFM tables, strikethrough, task lists and autolinks; emoji shortcodes; source line breaks as `<br>`.
+- Inline and display math through KaTeX, including mhchem.
+- Emphasis and bare URLs next to Chinese, Japanese and Korean text.
+- Five optional transforms, all on by default: [engine plugins](#engine-plugins).
+
+Fenced code stays plain text. Highlighting, Mermaid, table export and image previews are [rich components](#rich-components) that you register. See [Markdown syntax](../guides/markdown-features.md) for examples of each construct.
+
 ## Props API Reference
 
 ### `AIMarkdownProps<TMetadata>`
 
-See the [React props reference](../guides/api/react-props.md) for types, defaults and behavior of all flat props. Wrapper authors should use it as the prop-name registry before adding configuration.
+[React props](../guides/api/react-props.md) lists every prop of `<AIMarkdown>` with its type, default and conditions. Wrapper authors should also use that page as the prop-name registry.
+
+Three other components have props of their own. These are not `<AIMarkdown>` props:
+
+| Component                     | Own props                                                                                           |
+| ----------------------------- | --------------------------------------------------------------------------------------------------- |
+| `<AIMarkdownSmoothStream>`    | [`smoothPacing`, `onSmoothDrained`, `smoothCoordination`, `smoothWaiting`](#aimarkdownsmoothstream) |
+| `<AIMarkdownStreamingCursor>` | [`indicator`](#aimarkdownstreamingcursor)                                                           |
+| `<AIMarkdownDocuments>`       | [`preserveOrphanReferences`, `smoothTurnTaking`, `children`](#aimarkdowndocuments-props)            |
 
 To localize footnotes and unnamed tasks, pass [`accessibilityLabels`](../guides/documents-and-references.md#accessible-names).
 
-## Engine Plugins
+## Streaming Support
 
-Optional pipeline features are selected through the `enginePlugins` prop, which accepts **sealed plugin objects** exported from the `@ai-markdown/react/plugins` subpath. All five are enabled by default.
+Set `streaming` from the state of the source, and set it back to `false` on success, cancellation and failure. The flag reaches custom components through `useAIMarkdownState()`, mounts the cursor and enables previews of unfinished math. It does not switch incremental parsing on or off.
 
-| Plugin           | Description                                                                                             |
-| ---------------- | ------------------------------------------------------------------------------------------------------- |
-| `highlight`      | `==Highlight==` syntax support                                                                          |
-| `definitionList` | Definition list syntax ([PHP Markdown Extra](https://michelf.ca/projects/php-markdown/extra/#def-list)) |
-| `removeComments` | Strip HTML comments                                                                                     |
-| `smartypants`    | Typographic substitutions: curly quotes, em-dashes (`--`), ellipses (`...`)                             |
-| `pangu`          | Auto-insert spaces between CJK and half-width characters                                                |
+Use one renderer per answer. For a complete client, read [React streaming chat](../guides/streaming-chat-example.md); for the transport, read [Read SSE events](../guides/reading-sse.md).
 
-### Example: Selective Plugins
+### `<AIMarkdownSmoothStream>`
 
-```tsx
-import AIMarkdown from '@ai-markdown/react';
-import { highlight, smartypants } from '@ai-markdown/react/plugins';
+Replace `<AIMarkdown>` with this component when network bursts make the text jump. It takes every `<AIMarkdown>` prop, plus four of its own:
 
-const PLUGINS = [highlight, smartypants]; // module scope — stable reference
-
-<AIMarkdown content={markdown} enginePlugins={PLUGINS} />;
-```
-
-Passing an array **replaces the selection wholesale** (array-atomic semantics) — the example above enables only highlight and smartypants, disabling the other three. The recommended "turn one off" idiom:
+| Prop                 | Type                                     | Default      | Effect                                                                                              |
+| -------------------- | ---------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------- |
+| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | Trades steadier output against staying closer to the source                                         |
+| `onSmoothDrained`    | `() => void`                             | –            | Called when the source has ended and the remaining text has been revealed                           |
+| `smoothCoordination` | `boolean`                                | `true`       | `false` lets this chunk reveal without waiting for its turn in a shared document                    |
+| `smoothWaiting`      | `boolean`                                | `false`      | Holds the place of an empty chunk in a shared document until its input starts or it completes empty |
 
 ```tsx
-import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
+import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
 
-const PLUGINS = defaultEnginePlugins.filter((p) => p !== pangu);
+interface AnswerProps {
+  text: string;
+  receiving: boolean;
+  onShown: () => void;
+}
+
+export function Answer({ text, receiving, onShown }: AnswerProps) {
+  return (
+    <AIMarkdownSmoothStream
+      content={text}
+      streaming={receiving}
+      streamingCursor={AIMarkdownStreamingCursor}
+      onSmoothDrained={onShown}
+    />
+  );
+}
 ```
 
-Rules worth knowing:
+`onSmoothDrained` tells you that the display has caught up. It does not run for text that was already there on mount, for an empty answer or when the visible text is replaced. Save the answer when the request completes, not when this callback runs.
 
-- Omitting `enginePlugins` means `defaultEnginePlugins` (all five).
-- Each plugin's position in the produced chain comes from its internal stage metadata; the order of your array is irrelevant. Duplicates are deduplicated with a dev warning.
-- The set is **sealed**: only engine constructs plugins (the incremental engine's boundary scanner must know every construct's syntax; open injection would void its verification record). Third-party content extension stays open through `contentPreprocessors` + `customComponents`.
-- Plugin objects are not serializable. For remote-config scenarios, store `plugin.name` strings (typed as `AIMarkdownEnginePluginName`) and map them back to the exported singletons at the edge.
-- The prop is deep-equal-stabilized as a backstop, but an inline array still pays one comparison per render — define the array at module scope.
+Do not combine this component with `useSmoothStream`: that would pace the text twice. Use the hook when another component has to render the text. [React smooth streaming](../guides/smooth-streaming.md) explains pacing, turn-taking and the callback in detail.
 
-## Behavior Props
+### `<AIMarkdownStreamingCursor>`
 
-Use these props directly or group them with `defineBehaviors`.
+Pass the component itself to the `streamingCursor` prop, as above. It mounts only while the renderer's `streaming` is `true`. The built-in dot turns into a spinning ring after five seconds without a content change. The animation comes from `@ai-markdown/styles/cursor.css`, which `markdown.css` and `@ai-markdown/react-mantine/styles.css` already include.
 
-| Prop                       | Type                        | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| -------------------------- | --------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `math`                     | `boolean`                   | `true`  | Enables LaTeX and mhchem, including [progressive layout](../guides/markdown-features.md#math-and-incomplete-input) when `streaming` is true.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `blockMemo`                | `boolean`                   | `true`  | Enables block-level memoization: the renderer splits each document into per-block units and memoizes each block's React subtree by source identity, so unchanged blocks skip `toJsxRuntime` and React reconcile work during streaming. Output is byte-identical to the disabled path in standalone rendering. Cross-chunk coordination (`<AIMarkdownDocuments>`) is wired through this path only — with `blockMemo={false}` a wrapped chunk renders as if standalone (cross-chunk references stay literal). Set `blockMemo={false}` as an escape hatch for debugging standalone documents.                                                                                                   |
-| `incrementalParse`         | `boolean \| 'conservative'` | `true`  | Prefix-freeze incremental parsing for streaming: when content grows by appends, the renderer freezes the stable document prefix at a verified-safe boundary and re-parses only the tail (83–94% less pipeline stage time on the benchmark payloads; footnotes and cross-chunk documents splice too). Output is deep-equal to a full parse — enforced by a per-frame splice-equivalence test suite. Effective only while `blockMemo` is `true`. `'conservative'` keeps incremental parsing but drops the optimistic strategies (a reference then holds the frozen prefix until its definition settles); use it to rule one out when diagnosing a problem. `false` parses every frame in full. |
-| `preserveOrphanReferences` | `boolean`                   | `true`  | Protects orphan `[^x]: …` footnote definitions from being silently dropped by `mdast-util-to-hast` when no matching `[^x]` reference exists. Useful for streamed content where the reference may arrive in a later chunk. Inside `<AIMarkdownDocuments>`, the wrapper's `preserveOrphanReferences` prop overrides this prop unconditionally.                                                                                                                                                                                                                                                                                                                                                 |
+Its only prop is `indicator`, a component that draws a different mark. The slot passes no props, so bind `indicator` in a small component at module scope; see [custom indicators](../guides/streaming-cursor.md#custom-indicators).
 
-```tsx
-<AIMarkdown content={markdown} blockMemo={false} incrementalParse={false} />
-```
+Do not append a cursor character to `content`: it changes the Markdown source and can end up inside code or math. The built-in cursor hides after code, math and images. Your own elements can opt in or out with [`data-aimd-cursor`](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370).
 
 ## Cross-chunk Coordination
 
@@ -193,9 +208,7 @@ import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/react';
 </AIMarkdownDocuments>;
 ```
 
-Without the wrapper, each `<AIMarkdown>` is independent — its
-references resolve only within its own content (current standalone
-behavior).
+Without the wrapper, each `<AIMarkdown>` resolves references only within its own content. Each chunk must be complete Markdown on its own: the wrapper does not rejoin a fence, table or paragraph that was cut in two. See [React document coordination](../guides/cross-chunk-coordination.md).
 
 ### Chunks that mount out of order (virtualized lists)
 
@@ -217,11 +230,11 @@ React supports `<Activity>`. A hidden chunk leaves the document, giving up its f
 
 ### `<AIMarkdownDocuments>` Props
 
-| Prop                       | Type        | Default | Description                                                                                                                                                                                                                                                                                                                                       |
-| -------------------------- | ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `preserveOrphanReferences` | `boolean`   | `true`  | Controls orphan-reference protection for every chunk under this wrapper. Unconditionally overrides each chunk's `preserveOrphanReferences` prop. Does not gate cross-chunk coordination itself (that's gated by wrapper + `documentId`).                                                                                                          |
-| `smoothTurnTaking`         | `boolean`   | `true`  | Wrapper-level switch for smooth-stream turn-taking: when `true`, `<AIMarkdownSmoothStream>` chunks sharing this `documentId` type one at a time in mount order. `false` lets every chunk pace independently. See [smooth streaming → turn-taking](https://ai-markdown.github.io/docs/guides/smooth-streaming/#multi-chunk-documents-turn-taking). |
-| `children`                 | `ReactNode` | -       | The `<AIMarkdown>` instances to coordinate. Do not nest document wrappers: development throws; production logs an error and renders children using the outer wrapper.                                                                                                                                                                             |
+| Prop                       | Type        | Default | Description                                                                                                                                                                                                                                                                                                         |
+| -------------------------- | ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preserveOrphanReferences` | `boolean`   | `true`  | Controls orphan-reference protection for every chunk under this wrapper. Unconditionally overrides each chunk's `preserveOrphanReferences` prop. Does not gate cross-chunk coordination itself (that's gated by wrapper + `documentId`).                                                                            |
+| `smoothTurnTaking`         | `boolean`   | `true`  | Wrapper-level switch for smooth-stream turn-taking: when `true`, `<AIMarkdownSmoothStream>` chunks sharing this `documentId` type one at a time in mount order. `false` lets every chunk pace independently. See [smooth streaming → turn-taking](../guides/smooth-streaming.md#multi-chunk-documents-turn-taking). |
+| `children`                 | `ReactNode` | -       | The `<AIMarkdown>` instances to coordinate. Do not nest document wrappers: development throws; production logs an error and renders children using the outer wrapper.                                                                                                                                               |
 
 ### `useDocumentRegistry(documentId)`
 
@@ -240,24 +253,113 @@ function MyHelper({ documentId }: { documentId: string }) {
 }
 ```
 
+## Rich components
+
+Rich components replace the renderer of one HTML element through `customComponents`. Import only the one you need. This adds copy and download buttons to tables:
+
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+import { MarkdownTable } from '@ai-markdown/react/components/table';
+import '@ai-markdown/styles/markdown.css';
+import '@ai-markdown/styles/components/table.css';
+
+const components = { table: MarkdownTable };
+const content = '| Route | Minutes |\n| --- | --- |\n| A | 15 |\n| B | 24 |';
+
+export function RouteTable() {
+  return <AIMarkdown content={content} customComponents={components} />;
+}
+```
+
+The table gets a "Download CSV" button; the file starts with `Route,Minutes`. If the table shows no buttons, check the `table` key. If the buttons look unstyled, check the CSS.
+
+`img` takes `MarkdownImage` and `pre` takes `MarkdownCodeBlock` in the same way. To rule out a diagram engine altogether, use the independent factory and say so:
+
+```tsx
+import { createMarkdownCodeBlock } from '@ai-markdown/react/components/code/independent';
+
+const CodeBlock = createMarkdownCodeBlock({ mermaidEngine: false });
+const components = { pre: CodeBlock };
+```
+
+`mermaidEngine` is required here. `false` shows Mermaid fences as code; a loader such as `createPeleLoader(() => import('pele'))` draws them. For a view of your own, the diagram entry supplies the state and the container:
+
+```tsx
+import { DiagramViewport, useDiagram } from '@ai-markdown/react/components/diagram';
+```
+
+[Code blocks, diagrams, images and tables](../guides/rich-components.md) covers highlighting, options, labels and engines.
+
+## Engine Plugins
+
+Optional syntax and typography steps are selected with the `enginePlugins` prop. It accepts only the plugin objects exported from `@ai-markdown/react/plugins`. All five are on by default.
+
+| Plugin           | Description                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `highlight`      | `==Highlight==` syntax support                                                                          |
+| `definitionList` | Definition list syntax ([PHP Markdown Extra](https://michelf.ca/projects/php-markdown/extra/#def-list)) |
+| `removeComments` | Strip HTML comments                                                                                     |
+| `smartypants`    | Typographic substitutions: curly quotes, em-dashes (`--`), ellipses (`...`)                             |
+| `pangu`          | Auto-insert spaces between CJK and half-width characters                                                |
+
+### Example: Selective Plugins
+
+An array **replaces the whole selection**. This one keeps two plugins and turns the other three off:
+
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+import { highlight, smartypants } from '@ai-markdown/react/plugins';
+
+const PLUGINS = [highlight, smartypants]; // module scope — stable reference
+
+<AIMarkdown content={markdown} enginePlugins={PLUGINS} />;
+```
+
+To turn off a single plugin, filter the default set:
+
+```tsx
+import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
+
+const PLUGINS = defaultEnginePlugins.filter((p) => p !== pangu);
+```
+
+- The order of the array has no effect. Duplicates are dropped, with a warning in development.
+- Other remark or rehype plugins are ignored, with a warning in development: incremental parsing has to know every syntax it may cut. Use `contentPreprocessors` or `customComponents` to extend content.
+- Plugin objects cannot be serialized. Store `plugin.name` (typed as `AIMarkdownEnginePluginName`) and map it back to the exported object when you load the configuration.
+
+## Behavior Props
+
+Four props control how the renderer works. All default to `true`; most applications leave them alone.
+
+| Prop                                                                                | Change it when                                                                                       |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [`math`](../guides/api/react-props.md#math)                                         | Dollar signs and backslash delimiters in your content are never math                                 |
+| [`blockMemo`](../guides/api/react-props.md#blockmemo)                               | You are debugging a standalone document. `false` also turns off incremental parsing and coordination |
+| [`incrementalParse`](../guides/api/react-props.md#incrementalparse)                 | You want to know whether incremental parsing causes a problem                                        |
+| [`preserveOrphanReferences`](../guides/api/react-props.md#preserveorphanreferences) | Definitions that nothing refers to should disappear                                                  |
+
+Pass them directly or keep them together with `defineBehaviors`:
+
+```tsx
+import AIMarkdown, { defineBehaviors } from '@ai-markdown/react';
+
+const fullParse = defineBehaviors({ blockMemo: false, incrementalParse: false });
+
+<AIMarkdown content={markdown} {...fullParse} />;
+```
+
 ## Custom URL Schemes and Sanitization
 
-By default `<AIMarkdown>` only renders links and images whose URLs use the standard set of safe protocols (`http`, `https`, `irc`, `ircs`, `mailto`, `xmpp`). Anything else — `javascript:`, `data:`, or your own `myapp://` — is stripped. This protects against XSS in LLM-generated markdown but also means private application schemes are unreachable without configuration.
+Links and images keep `http`, `https`, `irc`, `ircs`, `mailto` and `xmpp` URLs, within the limits the schema sets for each attribute. Relative URLs work too. `javascript:`, `data:` and private schemes such as `myapp:` are removed.
 
 ### The Two-Gate Model
 
-Sanitization runs in **two independent gates** (defense in depth):
+A URL passes two checks, and a private scheme needs both to allow it:
 
-1. **`rehype-sanitize` schema** — runs first, inside the rehype plugin chain, and drops the URL when the protocol is not in the schema's per-attribute allowlist (`protocols.href`, `protocols.src`, `protocols.cite`).
-2. **`urlTransform`** — runs second, at render time during the hast traversal, on every URL-bearing attribute, that survived the schema; the default transform returns an empty string for a disallowed URL. A custom transform may also return null or undefined to omit the attribute. Called per-attribute with the attribute name (`'href'` / `'src'` / …) so key-aware transforms can discriminate (e.g. allow a scheme on `href` but not on `src` to block tracker pixels).
-
-For a private scheme to render, **both gates must permit it**. Allowing only one is the most common pitfall.
-
-**Cross-chunk symmetry.** When `<AIMarkdown>` instances are wrapped in `<AIMarkdownDocuments>`, link/image references resolved across chunks (chunk A defines `[evil]: …`, chunk B writes `[click][evil]`) go through both gates as well — the same `urlTransform` and `sanitizeSchema` you pass to `<AIMarkdown>` apply at render time. The per-attribute key (`'href'` vs `'src'`) is honored: a key-aware policy that permits a scheme on `<a>` but not `<img>` will produce identical behavior whether the reference is in-chunk or cross-chunk. The same holds for `customComponents`: an `a` or `img` override receives the resolved cross-chunk element (with its `node` prop and the already-rendered link children) exactly as it receives a same-chunk one, so a `SafeLink` / `SafeImg` wrapper covers both.
+1. `sanitizeSchema` runs first and removes tags, attributes and protocols that are not listed.
+2. `urlTransform` runs at render time on every URL attribute that is left. It receives the attribute name, so it can treat `href` and `src` differently. It cannot bring back what the schema removed.
 
 ### Allowing a Custom Scheme
-
-Define both gates at module scope so their reference identity is stable across renders (this keeps the per-block memo cache warm):
 
 ```tsx
 import AIMarkdown, { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '@ai-markdown/react';
@@ -277,9 +379,13 @@ function App() {
 }
 ```
 
+<span id="reference-stability-and-the-cache"></span>
+
+Keep both values at module scope, or memoize them if they depend on state. A new `urlTransform` function on every render discards the block cache.
+
 ### `extendSanitizeSchema((draft) => Schema | void)`
 
-Hands you a deep clone of the library's default sanitize schema. Mutate it freely (the original singleton is never touched) or return a replacement object. Library invariants — cross-chunk coordination tags (`cross-chunk-link`, `cross-chunk-image`, `footnote-sup`), the KaTeX `math-inline` / `math-display` className allowlist, the `<mark>` allowance — survive untouched. **Hand-rolling a schema that doesn't spread these invariants silently breaks coordinated rendering**, which is why the helper is the recommended path.
+The callback receives a deep copy of the library's schema. Change it in place, or return a complete replacement. Use this helper instead of writing a schema from scratch: the default also lets highlights, math and cross-chunk references through.
 
 ```tsx
 const SCHEMA = extendSanitizeSchema((s) => {
@@ -290,57 +396,11 @@ const SCHEMA = extendSanitizeSchema((s) => {
 });
 ```
 
-**Footguns** (also documented in JSDoc):
+<span id="regex-escaping-for-------in-scheme-names"></span>
+<span id="inspecting-the-default-schema"></span>
+<span id="api-stability-of-urltransform-and-sanitizeschema"></span>
 
-- Returning `null` is treated like returning nothing (the mutated draft is used).
-- Reassigning the local parameter (`s = { ... }`) does NOT replace the draft — JS only rebinds the local. Either mutate the original or `return` an explicit value.
-- Throwing inside the modifier propagates uncaught. Usually fine because the helper is called once at module load.
-
-### Reference Stability and the Cache
-
-Both `urlTransform` and `sanitizeSchema` participate in the per-block memo cache, but they are stabilized **asymmetrically**:
-
-- **`urlTransform`** is tracked by identity only. A new function reference every render flushes the whole document's memo cache. Callers MUST supply a stable reference (module scope or `useMemo`).
-- **`sanitizeSchema`** is tracked by identity AND additionally stabilized internally via a deep-equal safety net (`useStableValue`). An inline-but-deep-equal schema still works, just with a one-time deep compare on each render — cheaper than a cache flush but not free.
-
-Why the asymmetry: function identity can't be deep-compared (two closures with identical bodies are always non-equal), so for `urlTransform` only the call-site can produce a stable reference. `sanitizeSchema` is plain data, so a deep compare is meaningful and serves as a guardrail for callers who forget the module-scope rule.
-
-```tsx
-// 🚫 Anti-pattern — `urlTransform` is recreated every render and discards
-//    the entire markdown cache. `sanitizeSchema` would too without the
-//    internal deep-equal safety net, but you still pay the deep-compare cost.
-<AIMarkdown
-  urlTransform={(url, k, n) => /* … */}
-  sanitizeSchema={extendSanitizeSchema((s) => /* … */)}
-/>
-
-// ✅ Stable — both refs are minted once at module scope.
-const URL_TRANSFORM = (url, k, n) => /* … */;
-const SCHEMA = extendSanitizeSchema((s) => /* … */);
-<AIMarkdown urlTransform={URL_TRANSFORM} sanitizeSchema={SCHEMA} />
-```
-
-In development the library will `console.warn` after detecting 3+ identity flips on either prop. The warning is dead-code-eliminated in production builds. Define both values at module scope, or memoize with `useMemo` if they depend on state.
-
-### Regex Escaping for `+` / `-` / `.` in Scheme Names
-
-Scheme names can contain `+`, `-`, and `.`. Escape `+` and `.` when matching them literally; a hyphen is literal outside a character class. Use `/^web\+app:/i` for `web+app:`. The unescaped `/^web+app:/i` instead matches `webapp:`, `webbapp:`, and further repetitions of `b`.
-
-### Inspecting the Default Schema
-
-`extendSanitizeSchema` hands the modifier a deep clone of the library default. That makes the helper itself the cleanest introspection path — no separate export of the singleton is needed:
-
-```tsx
-extendSanitizeSchema((s) => {
-  console.log('default sanitize schema:', s);
-});
-```
-
-Why no direct `sanitizeSchema` export? Because the obvious extension pattern — `{ ...sanitizeSchema, … }` — is a shallow spread. Nested arrays (`protocols.href`, `attributes.a`, `ancestors.*`, …) stay aliased to the singleton; a mutation would target shared nested data. The engine singleton is now deeply frozen, so such writes can throw instead of extending it. A deep clone gives each customization its own mutable arrays. `extendSanitizeSchema` always works on a deep clone, so this class of bug is impossible by construction.
-
-### API Stability of `UrlTransform` and `SanitizeSchema`
-
-Both prop types track their respective upstream packages — `UrlTransform` follows `react-markdown`'s shape and `SanitizeSchema` follows `rehype-sanitize`'s. They may evolve with those packages' major versions. Hand-construct schemas via the helpers (rather than typing your own from scratch) and you'll inherit any upstream-driven changes automatically.
+[Links and HTML safety](../guides/url-sanitization.md) covers [reference stability](../guides/url-sanitization.md#reference-stability--asymmetric-handling), [scheme names with `+` or `.`](../guides/url-sanitization.md#regex-escaping-for-scheme-names), [inspecting the default schema](../guides/url-sanitization.md#inspecting-the-default-schema) and references resolved across chunks. The `UrlTransform` and `SanitizeSchema` types [follow their upstream packages](../guides/typescript-generics.md#api-stability-of-urltransform-and-sanitizeschema).
 
 ## Hooks
 
@@ -350,21 +410,19 @@ Both prop types track their respective upstream packages — `UrlTransform` foll
 <span id="usestablevaluetvalue-t"></span>
 <span id="usestablerecordrecord-table"></span>
 
-See [React hooks](../guides/api/react-hooks.md#hooks) for signatures, examples and lifecycle contracts.
+Components rendered inside `<AIMarkdown>` can read its theme, streaming state, document, behaviors and metadata. [Choose a hook by the state you need](../guides/api/react-hooks.md#choose-a-hook).
 
 ## Additive Providers
 
 <span id="group-key-registry"></span>
 
-See [additive providers](../guides/api/react-hooks.md#additive-providers) for signatures, examples and lifecycle contracts.
+`AIMarkdownBehaviorsProvider` and `AIMarkdownStateProvider` carry a wrapper's own options to its components. Place them outside `<AIMarkdown>`; see [additive providers](../guides/api/react-hooks.md#additive-providers).
 
 ## Typography and Styling
 
-The `<AIMarkdown>` component wraps its content in a typography component that controls font size, variant, and color scheme.
-
 ### Built-in Default Typography
 
-`@ai-markdown/react` exports `DefaultTypography`. It uses its theme props to render a `<div>` with data attributes for the active variant and color scheme:
+`DefaultTypography` renders one `<div>` around the content. The attributes follow the `variant` and `colorScheme` props, and the variable follows `fontSize`:
 
 ```html
 <div
@@ -377,15 +435,11 @@ The `<AIMarkdown>` component wraps its content in a typography component that co
 </div>
 ```
 
-Import the corresponding CSS to activate styles:
-
-```tsx
-import '@ai-markdown/styles/markdown.css';
-```
+The rules for this markup are in `@ai-markdown/styles/markdown.css`.
 
 #### Customization tokens
 
-The default sizes and fonts are driven by CSS custom properties declared on `[data-aimd-variant]`. Spacing, font-size, and heading tokens are **anchored to `--aimd-font-size-root`** (injected by the renderer from the `fontSize` prop), so those dimensions scale with `fontSize`; radius constants, border widths, and unitless values follow their own declarations. To customize, override any token in your own stylesheet:
+Change spacing, headings, fonts and colors with CSS variables in your own stylesheet:
 
 ```css
 [data-aimd-variant='default'] {
@@ -396,22 +450,11 @@ The default sizes and fonts are driven by CSS custom properties declared on `[da
 }
 ```
 
-| Group         | Tokens                                                                                                                            | Notes                                                                                                                                                                                    |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Spacing       | `--aimd-spacing-{xs,sm,md,lg,xl}`                                                                                                 | `calc(var(--aimd-font-size-root) * k)` where `k ∈ {0.625, 0.75, 1, 1.25, 1.5}`                                                                                                           |
-| Font size     | `--aimd-font-size-{xs,sm,md,lg,xl}`                                                                                               | `k ∈ {0.75, 0.875, 1, 1.125, 1.25}`                                                                                                                                                      |
-| Heading sizes | `--aimd-h{1..6}-font-size`                                                                                                        | Multipliers mirror Mantine's heading scale (`{2.125, 1.625, 1.375, 1.125, 1, 0.875}`)                                                                                                    |
-| Heading meta  | `--aimd-h{1..6}-line-height`, `--aimd-h{1..6}-font-weight`                                                                        | line-heights are unitless; weights default to `var(--aimd-font-weight-strong)`                                                                                                           |
-| Weight        | `--aimd-font-weight-strong`                                                                                                       | Shared by all headings and `<th>`. Default `700`.                                                                                                                                        |
-| KaTeX         | `--aimd-katex-font-size`                                                                                                          | Defaults to `var(--aimd-font-size-root)`, so formulas stay at the component-root size regardless of parent context (blockquote, heading). Override to `1em` if you want parent-relative. |
-| Misc          | `--aimd-line-height`, `--aimd-radius-sm`, `--aimd-font-family-{monospace,headings}`                                               | Unitless / rem / font-stack constants.                                                                                                                                                   |
-| Color (light) | `--aimd-color-{text,dimmed,anchor,border,code-bg,code-text,surface,surface-text,blockquote-bg,blockquote-text,mark-bg,mark-text}` | Declared on every `[data-aimd-color-scheme]` root; `[data-aimd-color-scheme="dark"]` replaces them.                                                                                      |
-
-> **Stability contract:** the _names_ and _roles_ of these tokens follow semver. The exact default _values_ (multipliers, colors) may shift under minor bumps as the visual design evolves — override the token if you need a specific value to be locked.
+[CSS design tokens](../guides/design-tokens.md) lists every variable, its default and the [stability contract](../guides/design-tokens.md#stability-contract).
 
 ### Custom Typography Component
 
-Replace the typography wrapper by passing a custom component. The `style` prop carries CSS custom properties injected by the React renderer — **merge it onto your root element** so that descendant CSS can reference these variables:
+Pass `Typography` when you need a different root element:
 
 ```tsx
 import type { AIMarkdownTypographyProps } from '@ai-markdown/react';
@@ -427,23 +470,13 @@ function MyTypography({ children, ref, fontSize, variant, colorScheme, style }: 
 <AIMarkdown content={markdown} Typography={MyTypography} />;
 ```
 
-For automatic document ordering, attach the supplied `ref` to the element wrapping the content. The [typography guide](../guides/custom-typography.md#the-typography-contract) covers fragment roots, class components and the development warning.
+<span id="injected-css-custom-properties"></span>
 
-#### Injected CSS Custom Properties
-
-The React renderer injects the following CSS custom properties via the Typography `style` prop:
-
-| Variable                | Value           | Purpose                                                                                                                                                                                              |
-| ----------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--aimd-font-size-root` | `fontSize` prop | Absolute font-size anchor for the component instance. Inner CSS can use `var(--aimd-font-size-root)` to bypass `em` compounding in deeply nested markdown structures (e.g. code inside blockquotes). |
-
-**Why `--aimd-font-size-root`?** Markdown content frequently nests elements that use relative `em` units — blockquotes, lists, code blocks. Each nesting level compounds the effective size: a `0.875em` code span inside a `1.125em` blockquote resolves to `0.984em` of the parent, not `0.875em` of the root. This variable provides a stable, absolute reference that inner CSS rules can use to opt out of compounding when a fixed size is needed.
-
-The shared scale of every variant consumes this variable — its spacing, font-size, and heading tokens are defined from `--aimd-font-size-root`, most as `calc(var(--aimd-font-size-root) * k)`, so changing the `fontSize` prop on `<AIMarkdown>` scales the root-anchored dimensions, without changing independent rem/px constants. See [Customization tokens](#customization-tokens) above for the full surface.
+Merge `style` onto the root: it carries `--aimd-font-size-root`, which the shared sizes are based on. Attach `ref` to the element around the content so that a coordinated document can order its chunks. See [the typography contract](../guides/custom-typography.md#the-typography-contract).
 
 ### Extra Styles Wrapper
 
-The `ExtraStyles` prop accepts a component rendered between the typography wrapper and the markdown content. Useful for injecting additional CSS scope or theme providers:
+`ExtraStyles` renders between the typography root and the content. Use it for a CSS scope or a theme provider:
 
 ```tsx
 import type { AIMarkdownExtraStylesProps } from '@ai-markdown/react';
@@ -457,51 +490,32 @@ function MyExtraStyles({ children }: AIMarkdownExtraStylesProps) {
 
 ## Custom Components
 
-Override the default renderers for specific HTML elements using the `customComponents` prop. This maps directly to `react-markdown`'s `Components` type:
+`customComponents` maps an HTML element name to your component:
 
 ```tsx
 import type { AIMarkdownCustomComponents } from '@ai-markdown/react';
 
 const components: AIMarkdownCustomComponents = {
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  ),
+  // Keep the other attributes: footnote links need their id and labels.
+  a: ({ node, href, children, ...props }) => {
+    const external = /^https?:\/\//i.test(href ?? '');
+    return (
+      <a {...props} href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+        {children}
+      </a>
+    );
+  },
   img: ({ src, alt }) => <img src={src} alt={alt} loading="lazy" />,
 };
 
 <AIMarkdown content={markdown} customComponents={components} />;
 ```
 
-## Streaming Support
-
-Update `content` with the full accumulated string and set `streaming` from the source lifecycle. The flag reaches `useAIMarkdownState()` consumers and controls cursor mounting; it does not select a separate Markdown grammar. Incremental parsing is governed by the behavior switches and the append/safety gates.
-
-```tsx
-import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
-import '@ai-markdown/styles/markdown.css';
-
-<AIMarkdown
-  content={accumulatedMarkdown}
-  streaming={requestStatus === 'streaming'}
-  streamingCursor={AIMarkdownStreamingCursor}
-/>;
-```
-
-The default cursor blinks as a dot. After five seconds without content mutations it becomes a spinning ring, then returns to a dot when content changes. The dot and stalled ring use `@ai-markdown/styles/cursor.css` for motion and remain visible without it. Both `@ai-markdown/styles/markdown.css` and `@ai-markdown/react-mantine/styles.css` include the animation.
-
-A cursor belongs outside the source string. Appending a decorative character to Markdown breaks the append-only relationship between frames and can corrupt code or math text. The built-in cursor uses a DOM overlay and hides for unsupported tails such as code, math, and images; an unfinished image hides it like a finished one. A custom component declares whether the cursor may enter its element with [`data-aimd-cursor`](../guides/streaming-cursor.md#cursor-entry-for-your-own-elements-370).
-
-For paced presentation, replace the renderer with `AIMarkdownSmoothStream`, or pass `useSmoothStream({ content, streaming })` into a custom wrapper. The source may finish before the visible text has drained; the returned streaming flag remains true during that drain. Existing text snaps on mount, replacements snap after the sync effect, and only real backlog rounds produce drain callbacks. Calling `flush()` while a React `<Activity>` hides the component has no effect.
-
-Use one renderer for a normal transport stream. Multiple logical Markdown chunks can share an explicit document id under `AIMarkdownDocuments`, with block memoization enabled. The wrapper coordinates references; it does not reconnect fences, tables, or paragraphs split at arbitrary token boundaries.
-
-See [the full chat example](https://ai-markdown.github.io/docs/guides/streaming-chat-example/), [smooth streaming](https://ai-markdown.github.io/docs/guides/smooth-streaming/), and [streaming performance](https://ai-markdown.github.io/docs/guides/streaming-and-performance/) for framing, cancellation, lifecycle, and cache behavior.
+Define the map at module scope. More recipes are in [React custom components](../guides/custom-components.md).
 
 ## Metadata
 
-The `metadata` prop lets you pass arbitrary data to deeply nested custom components without prop drilling. Metadata is stored in a **separate React context** from the render state, so updating metadata does not cause re-renders in components that only read render state (like the core `MarkdownContent`).
+`metadata` hands application data, such as a message id or a callback, to custom components. They read it with `useAIMarkdownMetadata()`:
 
 ```tsx
 interface ChatMetadata {
@@ -520,41 +534,63 @@ interface ChatMetadata {
 />;
 ```
 
+[React metadata](../guides/metadata-context.md) shows the reading side, the scope of a value and live updates.
+
 ## Content Preprocessors
 
-The rendering pipeline runs a LaTeX preprocessor by default. You can append additional preprocessors that transform the raw markdown string before it enters the remark/rehype pipeline:
+`contentPreprocessors` changes the source text before it is parsed. The built-in LaTeX step runs first, then yours in array order:
 
 ```tsx
 import type { AIMDContentPreprocessor } from '@ai-markdown/react';
 
 const stripFrontmatter: AIMDContentPreprocessor = (content) => content.replace(/^---[\s\S]*?---\n/, '');
+const PREPROCESSORS = [stripFrontmatter]; // module scope — stable reference
 
-<AIMarkdown content={markdown} contentPreprocessors={[stripFrontmatter]} />;
+<AIMarkdown content={markdown} contentPreprocessors={PREPROCESSORS} />;
 ```
 
-Preprocessors run in sequence: built-in LaTeX preprocessor first, then your custom ones in array order.
+See [content preprocessing](../guides/content-preprocessors.md) for streaming repair and the effect on incremental parsing.
 
 ## TypeScript Generics
 
-The component takes one generic type parameter — `TMetadata` for type-safe metadata:
+`TMetadata` is the only type parameter of the components:
 
 ```tsx
-import AIMarkdown, { type AIMarkdownMetadata } from '@ai-markdown/react';
+import AIMarkdown from '@ai-markdown/react';
 
-interface MyMetadata extends AIMarkdownMetadata {
+interface MyMetadata {
   messageId: string;
 }
 
 <AIMarkdown<MyMetadata> content={markdown} metadata={{ messageId: '123' }} />;
 ```
 
-The metadata hook accepts the matching generic:
+[React TypeScript types](../guides/typescript-generics.md) covers the matching hook, wrappers and optional values.
 
-```tsx
-const metadata = useAIMarkdownMetadata<MyMetadata>();
-```
+## Package family
 
-Sub-packages extend the **flat prop surface** instead of a config generic: `@ai-markdown/react-mantine`'s `MantineAIMarkdownProps<TMetadata> extends AIMarkdownProps<TMetadata>` adds a `codeBlock` prop, transports it through `AIMarkdownBehaviorsProvider`, and asserts the group type exactly once inside its own narrow hook (`useMantineCodeBlockOptions()`). See [Additive Providers](#additive-providers) above and [Extending via a sub-package](https://ai-markdown.github.io/docs/guides/extending-via-subpackage/).
+| Package                                                                                        | Role                                                                                                                                   | Version policy                                            |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [`@ai-markdown/core`](../../../../packages/core/README.md)                                     | Framework-independent sessions, block planning, contributions and smooth coordination                                                  | Release train; exact engine dependency                    |
+| [`@ai-markdown/react`](react.md)                                                               | The React renderer — `<AIMarkdown>`, `<AIMarkdownSmoothStream>`, `<AIMarkdownDocuments>`, hooks, providers                             | Release train                                             |
+| [`@ai-markdown/vue`](vue.md)                                                                   | Vue 3.5 renderer — components, scoped slots, SSR/hydration and smooth composables                                                      | Release train; exact core and engine dependencies         |
+| [`@ai-markdown/react-mantine`](react-mantine.md)                                               | Mantine UI bindings — themed typography, code-highlight tabs, Mermaid, color-scheme wiring                                             | Release train; same-version React peer                    |
+| [`@ai-markdown/engine`](../../../../packages/engine/README.md)                                 | Framework-agnostic engine — incremental parsing, LaTeX preprocessing, plugin pipeline, cross-chunk registry                            | Release train; pinned exactly by shared core and adapters |
+| [`@ai-markdown/styles`](../../../../packages/styles/README.md)                                 | Framework-independent stylesheets — design tokens, default typography, rich-component look; installed by applications that import them | Release train                                             |
+| [`@ai-markdown/rehype-katex`](../../../../packages/rehype-katex/README.md)                     | rehype plugin that renders math with the application's KaTeX installation                                                              | Independent semver                                        |
+| [`@ai-markdown/remark-mark-highlight`](../../../../packages/remark-mark-highlight/README.md)   | remark plugin for `==mark==` highlight syntax                                                                                          | Independent semver                                        |
+| [`@ai-markdown/code-language-detector`](../../../../packages/code-language-detector/README.md) | Shared language detection for unlabelled code blocks and mapping of fence languages to Shiki or highlight.js names, used by core       | Independent semver                                        |
+
+## Compatibility
+
+| Item           | Requirement                                                                                                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| React          | ^19.0.0 (`react`, `react-dom` peer dependencies)                                                                                                                                                                               |
+| KaTeX          | `^0.16`, `^0.17`, `^0.18.2` or `^0.19` (required)                                                                                                                                                                              |
+| Node           | `>=22.12.0` (`engines.node`)                                                                                                                                                                                                   |
+| Module formats | ESM and CJS, TypeScript types for both, `sideEffects` declared                                                                                                                                                                 |
+| Runtimes       | Browser, Node, edge/workers; server rendering via `renderToString`, and the bundle keeps its `"use client"` directive for React Server Components apps — see [Streaming & performance](../guides/streaming-and-performance.md) |
+| Bundling       | ESM/CJS artifacts and declared side effects; selecting fewer plugins disables their pipeline behavior, but does not guarantee their dependencies disappear from the bundle                                                     |
 
 ## Architecture Overview
 
@@ -572,13 +608,15 @@ Sub-packages extend the **flat prop surface** instead of a config generic: `@ai-
 </AIMarkdown>
 ```
 
-State is deliberately split across five per-system contexts (document, metadata, state, theme, behaviors) so a change in one system — a metadata callback swap, a `streaming` flip — only re-renders that system's subscribers.
+The two providers in this tree are internal. Each of the five contexts notifies only its own subscribers, so a change of `streaming` does not re-render a component that reads only the theme.
 
 ## Exported API
 
+Everything in this list comes from `@ai-markdown/react` unless a heading names another path. For the rich component entries, see [the nine import paths](#the-nine-import-paths).
+
 ### Default Export
 
-- `AIMarkdown` -- the main component (memoized)
+- `AIMarkdown` -- the main component (memoized); also available as a named export
 
 ### Components
 
@@ -586,7 +624,7 @@ State is deliberately split across five per-system contexts (document, metadata,
 - `AIMarkdownDocuments` -- optional outer wrapper enabling cross-chunk coordination
 - `AIMarkdownStreamingCursor` -- built-in inline cursor for the `streamingCursor` slot
 - `CURSOR_ENTRY_ATTRIBUTE` -- the `data-aimd-cursor` attribute name; its values are the `CursorEntry` type
-- `AIMarkdownSmoothStream` -- `<AIMarkdown>` plus typewriter pacing (`smooth*` props); chunks sharing a `documentId` under `<AIMarkdownDocuments>` reveal turn-by-turn (one typewriter, one cursor); see [apps/docs/content/guides/smooth-streaming.md](https://ai-markdown.github.io/docs/guides/smooth-streaming/)
+- `AIMarkdownSmoothStream` -- `<AIMarkdown>` plus typewriter pacing (`smooth*` props); chunks sharing a `documentId` under `<AIMarkdownDocuments>` reveal turn-by-turn (one typewriter, one cursor); see [smooth streaming](../guides/smooth-streaming.md)
 
 ### Providers
 
@@ -640,37 +678,21 @@ State is deliberately split across five per-system contexts (document, metadata,
 - Context payload types: `AIMarkdownDocumentInfo`, `AIMarkdownThemeInfo`, `AIMarkdownStateCore`, `AIMarkdownBehaviorsCore`, `AIMarkdownStateGroups`, `AIMarkdownBehaviorGroups`, `AIMarkdownExtensionGroups`, `AIMarkdownAggregate`
 - Streaming cursor types: `AIMarkdownStreamingCursorProps`, `AIMarkdownStreamingIndicatorProps`, `AIMarkdownStreamingIndicatorComponent`
 - Smooth streaming types: `AIMarkdownSmoothStreamProps`, `SmoothStreamController`, `SmoothStreamOptions`, `SmoothStreamPacing`, `SmoothStreamPacingParams`, `UseSmoothStreamOptions`, `UseSmoothStreamResult`, `UseDocumentSmoothStreamOptions`
+- `AIMarkdownAccessibilityLabels`, `CursorEntry`, `IncrementalParseMode` -- value types of `accessibilityLabels`, `data-aimd-cursor` and `incrementalParse`
 - `UrlTransform`, `SanitizeSchema` -- prop-type aliases for the URL handling props (track upstream `react-markdown` / `rehype-sanitize` shapes)
 - Cross-chunk registry types: `Registry`, `ChunkData`, `FootnoteDef`, `LinkDef`, `RefRecord`, `RefKind`
 
-## Documentation
-
-| Guide                                                                                                                                                                                                                                             | What it covers                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| [Streaming & performance](https://ai-markdown.github.io/docs/guides/streaming-and-performance/)                                                                                                                                                   | Block memoization, incremental (prefix-freeze) parsing, what to pass while tokens arrive |
-| [Smooth streaming](https://ai-markdown.github.io/docs/guides/smooth-streaming/)                                                                                                                                                                   | `<AIMarkdownSmoothStream>` typewriter reveal, pacing presets, document turn-taking       |
-| [Streaming cursor](https://ai-markdown.github.io/docs/guides/streaming-cursor/)                                                                                                                                                                   | The overlay cursor that tracks the streaming tail                                        |
-| [Cross-chunk coordination](https://ai-markdown.github.io/docs/guides/cross-chunk-coordination/)                                                                                                                                                   | `<AIMarkdownDocuments>`, footnotes and link references across chunks, the registry       |
-| [URL sanitization & custom schemes](https://ai-markdown.github.io/docs/guides/url-sanitization/)                                                                                                                                                  | The two-gate model, `urlTransform`, `extendSanitizeSchema`                               |
-| [Custom components](https://ai-markdown.github.io/docs/guides/custom-components/) · [Custom typography](https://ai-markdown.github.io/docs/guides/custom-typography/) · [Design tokens](https://ai-markdown.github.io/docs/guides/design-tokens/) | Swapping renderers, theming, the `--aimd-*` variables                                    |
-| [CJK typography](https://ai-markdown.github.io/docs/guides/cjk-typography/)                                                                                                                                                                       | Line breaking, spacing, pangu                                                            |
-| [Metadata context](https://ai-markdown.github.io/docs/guides/metadata-context/) · [TypeScript generics](https://ai-markdown.github.io/docs/guides/typescript-generics/)                                                                           | Passing typed metadata to custom components                                              |
-| [Content preprocessors](https://ai-markdown.github.io/docs/guides/content-preprocessors/)                                                                                                                                                         | Rewriting the source before it parses                                                    |
-| [Extending via subpackage](https://ai-markdown.github.io/docs/guides/extending-via-subpackage/)                                                                                                                                                   | Building your own UI-kit binding (the mantine package is the reference)                  |
-| [Architecture](https://ai-markdown.github.io/docs/guides/architecture/) · [Benchmark](https://ai-markdown.github.io/docs/guides/benchmark/)                                                                                                       | How the packages fit together, measured numbers                                          |
-| [Migrating to v2](https://ai-markdown.github.io/docs/guides/migrating-to-v2/) · [Release highlights](https://ai-markdown.github.io/docs/guides/release-highlights/)                                                                               | Old → new API mapping, what changed per version                                          |
+<span id="documentation"></span>
 
 ## Integration checks and implementation boundaries
 
-Before adding customization, verify the basic renderer with its typography CSS and KaTeX CSS. Then add one surface at a time: tokens for appearance, `customComponents` for element behavior, metadata for application data, and a schema/URL transform for an explicitly chosen URL policy. This makes a missing style distinguishable from a parser or sanitizer result.
+Check the plain renderer with its CSS first. Then add one thing at a time: tokens, `customComponents`, metadata, and last a schema or URL policy. A missing style is then easy to tell from a parsing or sanitizing result.
 
-For streaming, keep component keys stable, preserve the accumulated source, and end the source state on success, cancellation, and failure. Completed blocks may reuse React elements, but their state, context, and external-store subscriptions can still update them. Cache reuse is not a promise that a custom component will never render again.
+- **Streaming.** Keep component keys stable and end `streaming` on success, cancellation and failure. A finished block can still re-render through its own state, context or store subscriptions.
+- **Coordination.** Test a definition that arrives late and a chunk that remounts. The server and the first hydrated frame resolve only local definitions; shared ones follow once effects have run. An auto-generated id never joins a shared document.
+- **URL policy.** A reference resolved across chunks follows the policy of the chunk that shows it. The registry returns raw URLs, so apply your policy before rendering them in a sidebar of your own.
 
-For coordination, test a late definition and a chunk remount. `documentIndex` orders the mounted entries; unmounting still removes their contributions. Server rendering and the first hydration frame use local definitions until effects publish shared contributions. Auto-generated ids namespace standalone output and do not opt into coordination.
-
-The default schema removes disallowed tags and attributes before `urlTransform`; the callback cannot restore an attribute already removed. Cross-chunk references apply the consuming chunk's policy to their final `a` or `img`, including ancestor constraints. Registry selectors expose raw definition URLs, so a custom sidebar must apply its own URL policy before rendering them.
-
-Source owners: [`src/index.tsx`](../../../../packages/react/src/index.tsx) resolves public inputs, [`MarkdownContent`](../../../../packages/react/src/components/MarkdownContent.tsx) owns rendering and contribution effects, and the [engine README](../../../../packages/engine/README.md) describes the syntax layer. The [development guide index](https://ai-markdown.github.io/docs/guides/) connects every customization surface to a detailed recipe.
+For measurements, see [verification](../guides/verification.md) and [React incremental rendering](../guides/streaming-and-performance.md). To build on the adapter, see [React integrations](../guides/extending-via-subpackage.md) and the [architecture](../guides/architecture.md). The public inputs are resolved in [`src/index.tsx`](../../../../packages/react/src/index.tsx); rendering lives in [`MarkdownContent`](../../../../packages/react/src/components/MarkdownContent.tsx).
 
 ## License
 

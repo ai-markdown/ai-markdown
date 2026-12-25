@@ -1,192 +1,159 @@
 # React documents and references
 
-The examples and registry hook below use React. Vue supplies its own `AIMarkdownDocuments` and `AIMarkdown` with the same explicit document ID model and the same wrapper-level `preserveOrphanReferences` (both adapters resolve the wrapper value first), but no React registry hook. See the [Vue guide](../reference/vue.md#multiple-chunks-in-one-document) and [package setup](getting-started.md).
+Use this guide when one answer is shown by several `<AIMarkdown>` components, for example around a tool card, and the parts share footnotes, links or images. If you are deciding whether to split at all, read [Documents and references](documents-and-references.md) first. For Vue, see [Vue document coordination](vue-documents.md).
 
-A logical document can be displayed by several `<AIMarkdown>` instances: for example, independently updated answer sections with references to a shared citation list. Each instance parses its own Markdown. `<AIMarkdownDocuments>` connects their reference definitions and footnote numbering when they share an explicit, non-empty `documentId`.
+<span id="when-to-use"></span>
 
-This is a reference-coordination layer, not a parser for arbitrarily split transport data. Accumulate SSE/token deltas into one string for the usual chat interface. Use multiple renderers only when each chunk is a meaningful Markdown unit: a fence, paragraph, table, or emphasis span cannot begin in one renderer and finish in another.
+## Wrap the sections of one answer
+
+Put the sections in `<AIMarkdownDocuments>` and give each one the answer's ID. This example shows two pieces of text with a tool card between them. The button adds and removes the section that holds the sources.
 
 ```tsx
+import { useState } from 'react';
 import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
 
-interface Message {
-  id: string;
-  chunks: { id: string; markdown: string }[];
-}
+type Part = { id: string; kind: 'text'; markdown: string } | { id: string; kind: 'tool'; summary: string };
 
-function StreamedMessage({ message }: { message: Message }) {
+function AnswerView({ id, parts }: { id: string; parts: Part[] }) {
   return (
     <AIMarkdownDocuments>
-      {message.chunks.map((chunk) => (
-        <AIMarkdown key={chunk.id} content={chunk.markdown} documentId={message.id} />
-      ))}
+      {parts.map((part) =>
+        part.kind === 'text' ? (
+          <AIMarkdown key={part.id} content={part.markdown} documentId={id} />
+        ) : (
+          <aside key={part.id}>{part.summary}</aside>
+        )
+      )}
     </AIMarkdownDocuments>
   );
 }
-```
 
-The wrapper allows a footnote reference in one chunk to find a later definition, and lets link and image references resolve a definition supplied elsewhere. Without it, unresolved reference syntax follows standalone Markdown behavior, generally remaining literal text; it does not inherently become an empty link or disappear.
+const body: Part[] = [
+  { id: 'before', kind: 'text', markdown: 'Errors began at 14:05.[^log] Follow the [runbook][rb].' },
+  { id: 'search', kind: 'tool', summary: '3 log entries found' },
+  { id: 'after', kind: 'text', markdown: 'Service recovered at 14:20.[^log]' },
+];
+const sources: Part = {
+  id: 'sources',
+  kind: 'text',
+  markdown: '[^log]: Gateway log, 14:05 to 14:20 UTC.\n\n[rb]: https://example.com/runbook',
+};
 
-Keep `blockMemo` enabled (the default). Coordination belongs to that rendering path; `blockMemo={false}` selects the legacy standalone path and loses shared numbering, reference resolution, and the aggregate footer.
-
-## When to use
-
-| Scenario                                                                                      | Use `<AIMarkdownDocuments>`?                                                                  |
-| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Single `<AIMarkdown>` per logical document (most non-streaming apps)                          | **No** — overhead with no benefit                                                             |
-| One `<AIMarkdown>` per chat message, references stay within the message                       | **No**                                                                                        |
-| Streamed message split into multiple `<AIMarkdown>` instances (each a complete Markdown unit) | **Yes** — same `documentId` across chunks                                                     |
-| Multiple distinct messages on the same page, each with its own internal references            | **No** — but auto-generated `documentId` namespaces still prevent cross-message id collisions |
-| One conceptual document split visually (collapsible sections, virtualized list rows)          | **Yes** if references span the splits                                                         |
-
----
-
-## The `documentId` rule
-
-`documentId` is the **id namespace** for clobberable attributes (`id="…"`, `href="#…"`). Two semantics:
-
-1. **Within a single document**, the prefix ensures footnote backrefs and anchor links navigate correctly.
-2. **Between documents on the same page**, distinct prefixes prevent `<a href="#fn-1">` from one message hijacking the `<li id="fn-1">` in another.
-
-When you wrap chunks in `<AIMarkdownDocuments>` and pass the same `documentId`, the wrapper allocates a shared `Registry` keyed by that id, and the chunks see each other's contributions.
-
-### Long ids are auto-hashed
-
-If you pass UUIDs / nanoids (>16 chars), the library hashes them via MurmurHash3 → Base62 so the rendered HTML stays compact:
-
-```text
-documentId="550e8400-e29b-41d4-a716-446655440000"
-  → state.documentId is the raw value
-  → state.clobberPrefix becomes "Abc123-user-content-" (≤6-char hash)
-  → registry keying uses the raw value
-```
-
-The shortening is purely a **rendered-HTML** concern. `useDocumentRegistry(documentId)` and `state.documentId` see the raw value, so deep linking and registry interop are unaffected.
-
-### Auto-generated ids
-
-Omit `documentId` and the library calls `useId()` to generate one. SSR-safe, stable across re-renders of the same instance. Different `<AIMarkdown>` instances get different ids — which is what you want for standalone mode, and exactly what you **don't** want for chunked-streaming mode.
-
-> **The single most common mistake**: wrapping chunks in `<AIMarkdownDocuments>` but forgetting to pass a shared `documentId`. Auto-generated ids namespace standalone HTML, but omitted `documentId` opts the renderer out of the shared registry. Pass the same explicit id to join it; an empty string or null also opts out.
-
----
-
-## What gets coordinated
-
-Three forms of reference are coordinated through two namespaces. Footnotes have their own labels; links and images share the same Markdown link-definition namespace:
-
-| Kind      | Markdown syntax                           | Coordinated across chunks?                                |
-| --------- | ----------------------------------------- | --------------------------------------------------------- |
-| Footnote  | `[^label]` + `[^label]: text`             | ✅ Numbering, anchor href, backref href, aggregate footer |
-| Link ref  | `[click][label]` + `[label]: url "title"` | ✅ URL + title resolution                                 |
-| Image ref | `![alt][label]` + `[label]: url "title"`  | ✅ URL + title resolution                                 |
-
-**Inline links** (`[click](https://…)`) and **inline images** (`![alt](https://…)`) need no coordination — they carry their URL inline. The registry only matters for reference-style markup.
-
-The footnote section is rendered **once** at the end of the document's last chunk, aggregating definitions from all chunks. There's no per-chunk footnote footer — the wrapper's `AggregateFootnotesIfLast` component detects when its chunk is the last one and emits the full footnote list. If chunk order changes (chunks unmount/remount during streaming), the footer follows the new "last" chunk automatically.
-
-Definitions are document-wide wherever they are written. A link definition or footnote definition placed inside a footnote body (`[^a]: see [x]` followed by an indented `[x]: /url`) is claimed and contributed like a top-level one, so a sibling chunk's `[x]` resolves against it. Footnote bodies are harvested from the chunk's rendered output and keyed by the same encoded id fragment the footer's `<li id>` carries, so labels with non-ASCII characters or percent-escapes (`[^中文]`, `[^a%41]`) keep their bodies in the aggregate footer. Only the synthesized footer is harvested: a raw `<section data-footnotes>` an author writes in Markdown is content and never supplies a body.
-
-Footnotes cited only inside other footnotes are numbered after all references in the main text, in the order their marks appear in the aggregate footer. `getRefsForLabel` counts only marks in the main text. The footer then assigns each visible nested mark its own ID and backlink, continuing the occurrence count for that label. See the [repeated reference example](documents-and-references.md#late-definitions-and-footnotes).
-
----
-
-## `<AIMarkdownDocuments>` props
-
-| Prop                       | Type        | Default | Purpose                                                                                                                                                                                                                                                                                                                                        |
-| -------------------------- | ----------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `preserveOrphanReferences` | `boolean`   | `true`  | **Unconditionally** overrides each chunk's own `preserveOrphanReferences` prop. When `true`, orphan `[^label]: …` definitions (no matching `[^label]`) are protected from being silently dropped by `mdast-util-to-hast`. Crucial for streaming — references may arrive in a later chunk.                                                      |
-| `smoothTurnTaking`         | `boolean`   | `true`  | Wrapper-level switch for smooth-stream turn-taking: `<AIMarkdownSmoothStream>` chunks sharing this `documentId` type one at a time in mount order. `false` disables the gate wholesale (every chunk paces independently). Details and escape hatches: [smooth streaming → turn-taking](smooth-streaming.md#multi-chunk-documents-turn-taking). |
-| `children`                 | `ReactNode` | —       | The `<AIMarkdown>` instances to coordinate                                                                                                                                                                                                                                                                                                     |
-
-```tsx
-<AIMarkdownDocuments preserveOrphanReferences={true}>{children}</AIMarkdownDocuments>
-```
-
-Note that `preserveOrphanReferences` on the wrapper **wins over** the same prop on each chunk. This is by design: the wrapper-level policy is usually what you want consistent across chunks.
-
-### Nested wrappers throw (dev) / degrade (prod)
-
-```tsx
-// Dev: throws an error immediately.
-// Prod: console.errors, renders children, inner wrapper is a no-op.
-<AIMarkdownDocuments>
-  <AIMarkdownDocuments>{children}</AIMarkdownDocuments>
-</AIMarkdownDocuments>
-```
-
-The split is intentional — surfacing the bug in dev, surviving in prod. Don't nest wrappers; if you have nested coordinated scopes (rare), the outer wrapper is always the canonical one for everything under it.
-
----
-
-## Reading the registry: `useDocumentRegistry`
-
-```ts
-function useDocumentRegistry(documentId: string | undefined): Registry | null;
-```
-
-Returns:
-
-- The shared `Registry` if both (a) called inside `<AIMarkdownDocuments>` and (b) `documentId` is non-empty.
-- `null` otherwise — treat as "run the standalone path; no coordination."
-
-> ℹ️ **The hook can allocate a scope, but does not register or publish.** Calling `useDocumentRegistry(documentId)` can create an empty registry during render. The wrapper caches a `WeakRef` so concurrent renders and mounted consumers holding the object share its identity, while a discarded render cannot leave the object strongly retained by the wrapper. Garbage collection can reclaim an unused shell; a finalizer removes its stale cache key without deleting a newer scope for that id. Registered chunks still use explicit, microtask-deferred release for prompt eviction. GC timing is not part of reference resolution or registration correctness.
-
-```tsx
-import { useDocumentRegistry, defaultUrlTransform } from '@ai-markdown/react';
-
-function BacklinkPanel({ documentId, label }: { documentId: string; label: string }) {
-  const registry = useDocumentRegistry(documentId);
-  if (!registry) return null;
-
-  const def = registry.resolveLinkDef(label);
-  if (!def) return <span>(unresolved: {label})</span>;
-
-  // ⚠️ def.url is the RAW destination from the contributing chunk — the
-  // registry does not sanitize. Run your own policy (here the library's
-  // default allowlist) before rendering it as an attribute; a chunk can
-  // define `[evil]: javascript:alert(1)`.
-  const href = defaultUrlTransform(def.url, 'href', { type: 'element', tagName: 'a', properties: {}, children: [] });
+export default function IncidentAnswer() {
+  const [hasSources, setHasSources] = useState(false);
   return (
-    <a href={href || undefined} title={def.title}>
-      {label}
-    </a>
+    <>
+      <button type="button" onClick={() => setHasSources((value) => !value)}>
+        {hasSources ? 'Remove sources' : 'Add sources'}
+      </button>
+      <AnswerView id="answer-1" parts={hasSources ? [...body, sources] : body} />
+    </>
   );
 }
 ```
 
-### `Registry` surface (read-only)
+Before you add the sources, `[^log]` and `[runbook][rb]` appear as typed. Afterwards both citations show 1, the runbook is a link, and one footnote list appears at the end. Remove the sources and the original text returns.
 
-| Field/Method                                        | Returns                                        | Purpose                                                                                                                                                                                                                                            |
-| --------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chunkOrder`                                        | `readonly symbol[]`                            | Chunk identifiers in connected DOM order at registration, or ascending `documentIndex` when supplied.                                                                                                                                              |
-| `chunkData`                                         | `ReadonlyMap<symbol, ChunkData>`               | Per-chunk refs/defs/linkDefs                                                                                                                                                                                                                       |
-| `labelSet`                                          | `{ footnoteLabels, linkLabels }` (ReadonlySet) | Union of own-def labels across chunks                                                                                                                                                                                                              |
-| `version`                                           | `number`                                       | Monotonic counter; bumped on every mutation                                                                                                                                                                                                        |
-| `subscribe(cb)`                                     | unsubscribe function                           | Wake-up on registry mutations                                                                                                                                                                                                                      |
-| `subscribeLabel(kind, label, cb)`                   | unsubscribe function                           | Observe one normalized `link` or `footnote` label's indexed selectors; links and images share the link channel                                                                                                                                     |
-| `canonicalFootnoteFor(label)`                       | `symbol \| null`                               | Which chunk owns the canonical def for this footnote                                                                                                                                                                                               |
-| `canonicalLinkFor(label)`                           | `symbol \| null`                               | Same, for link defs                                                                                                                                                                                                                                |
-| `globalNumber(label)`                               | `number \| null`                               | Document-wide footnote number for a label                                                                                                                                                                                                          |
-| `resolveLinkDef(label)`                             | `LinkDef \| null`                              | Cross-chunk link definition lookup                                                                                                                                                                                                                 |
-| `getRefsForLabel(label)`                            | `number`                                       | Count of **footnote** marks pointing at this label in flow text. A reference inside another footnote's body (`RefRecord.nestedIn`) is numbered but not counted; link/image refs aren't counted either — there's no equivalent counter API for them |
-| `globalOccurrenceForRef(chunkSym, label, localIdx)` | `number \| null`                               | Map a chunk-local ref occurrence to its document-wide index                                                                                                                                                                                        |
+Each section must be [complete Markdown on its own](documents-and-references.md#check-that-each-section-can-stand-alone). For ordinary chat text, accumulate the chunks and update one component.
 
-Mutator methods (`registerChunk`, `allocateSymbol`, etc.) are intentionally **not** on the public `Registry` type. The renderer drives those internally; exposing them would let consumer code corrupt refcounts, version bumps, or numbering invariants.
+<span id="the-documentid-rule"></span>
 
-### What's NOT exposed
+## Give sections stable keys and one `documentId`
 
-A few internals are deliberately kept off the public surface — useful to know so you don't go looking for them:
+The React key identifies a section. The `documentId` identifies the answer it belongs to. Use values from your data for both, and use a different `documentId` for each answer so that two answers can both use `[^1]`.
 
-- **Per-chunk `Symbol`** — every chunk allocates a unique `Symbol` to identify itself inside the registry. There's no hook to read your own chunk's symbol from a custom component. If you need chunk-scoped behavior, derive it from `useAIMarkdownDocument().documentId` (shared across chunks) plus your own scoping logic.
-- **Per-chunk URL policy / cross-chunk URL sanitization context** — the cross-chunk placeholders run their own per-attribute `urlTransform` pass using each consuming chunk's `urlTransform` + `sanitizeSchema`. The mechanism is internal; you control behavior by passing those props to each `<AIMarkdown>`, not by hooking into the cross-chunk machinery.
-- **Mutator methods on `Registry`** — see the note above. Only selectors, `subscribe` and `subscribeLabel` are public.
+| In your code                                            | Result                                                  |
+| ------------------------------------------------------- | ------------------------------------------------------- |
+| Same non-empty ID, inside the wrapper                   | Sections share references                               |
+| No ID, an empty string or `null`                        | The component stays independent                         |
+| Same ID, no wrapper                                     | Nothing is shared, and footnote HTML IDs can collide    |
+| Different IDs in one wrapper                            | Separate documents                                      |
+| A new ID on every render, such as one with `Date.now()` | Registrations are torn down and rebuilt on every render |
 
-If you find yourself wanting one of these, the supported path is usually to drive the same behavior from the public surfaces (`documentId`, `metadata`, `urlTransform`, `sanitizeSchema`, the public `Registry` selectors). If that's genuinely insufficient, open an issue describing the use case.
+<span id="forgetting-to-share-documentid-across-chunks"></span>
+<span id="sharing-documentid-without-the-wrapper"></span>
+<span id="using-a-non-stable-documentid"></span>
 
-### Reactively reading the registry
+```tsx
+// ⚠️ No shared ID: the sections stay independent.
+<AIMarkdownDocuments>
+  {chunks.map((chunk) => <AIMarkdown key={chunk.id} content={chunk.markdown} />)}
+</AIMarkdownDocuments>
 
-`Registry` is mutated outside React's render flow. To re-render a component when it changes, subscribe via `useSyncExternalStore`:
+// ✅ One stable ID for the answer.
+<AIMarkdownDocuments>
+  {chunks.map((chunk) => <AIMarkdown key={chunk.id} content={chunk.markdown} documentId={message.id} />)}
+</AIMarkdownDocuments>
+```
+
+Keep `blockMemo` on (the default). With `blockMemo={false}` the component renders independently.
+
+<span id="auto-generated-ids"></span>
+
+An independent component gets its ID from React's `useId()`. That keeps footnote anchors of different messages apart and is stable across server rendering.
+
+### Long ids are auto-hashed
+
+An ID longer than 16 characters is shortened for the HTML `id` and `href` attributes. `useAIMarkdownDocument()` returns the ID you passed as `documentId` and the actual attribute prefix as `clobberPrefix`. The registry uses your original ID.
+
+<span id="what-gets-coordinated"></span>
+
+## Let earlier sections read later sources
+
+| Markdown                                   | What the sections share                                 |
+| ------------------------------------------ | ------------------------------------------------------- |
+| `[^label]` and `[^label]: text`            | Number, links in both directions, and one footnote list |
+| `[text][label]` and `[label]: url "title"` | URL and title                                           |
+| `![alt][label]` and `[label]: url "title"` | URL and title                                           |
+
+Links and images use the same labels. Footnote labels are separate from them. Inline links such as `[text](https://example.com)` need no coordination.
+
+- **A definition arrives later.** Citations in earlier sections resolve once its section has mounted.
+- **A definition changes or disappears.** Its citations follow. If another section defines the same label, that definition takes over.
+- **A label is defined twice.** The first definition in document order is used.
+- **The footnote list.** The last section shows one list for the whole document. It moves when a different section becomes last.
+
+Definitions can be written anywhere, including inside a footnote. A footnote cited only by other footnotes is numbered after those cited in the main text. See the [repeated citation example](documents-and-references.md#late-definitions-and-footnotes).
+
+Each section applies its own `urlTransform` and `sanitizeSchema` to the links and images it shows, even when the definition came from another section. Pass the same policy to every section unless you intend a difference. See [cross-chunk URL policy](url-sanitization.md#cross-chunk-symmetry).
+
+<span id="variant-hybrid-chunked--virtualization"></span>
+
+## Reorder and remove sections
+
+Sections take their place in page order when they mount. For a list that grows at the end, inserts sections or mounts them again, you need nothing more.
+
+React does not mount a keyed section again when it only moves. If your list can be reordered, or a virtualizer positions rows out of DOM order, pass `documentIndex` to every section:
+
+```tsx
+function DocumentRow({ id, index, markdown }: { id: string; index: number; markdown: string }) {
+  return <AIMarkdown content={markdown} documentId={id} documentIndex={index} />;
+}
+```
+
+Sections with an index come before those without one. Equal indices keep the order in which they registered. The [full list of cases that need an index](documents-and-references.md#identity-order-and-isolation) includes portals and some custom typography components.
+
+Only mounted sections contribute. When a virtualized list removes the only definition of a label, citations return to plain text, and the footnote list belongs to the last section still mounted. Keep the sections with definitions mounted, or use one component if the whole answer must stay navigable. Put `<AIMarkdownDocuments>` above the virtualized rows, so that scrolling does not remove it.
+
+<span id="reading-the-registry-usedocumentregistry"></span>
+
+## Read shared references in your own component
+
+```ts
+function useDocumentRegistry(documentId: string | undefined, documentIdExplicit?: boolean): Registry | null;
+```
+
+Use this hook to build a source panel or a citation count. It returns the document's registry inside `<AIMarkdownDocuments>`, or `null` outside it and for an empty ID. `documentIdExplicit` defaults to `true`. In a component rendered inside `<AIMarkdown>`, pass both values from `useAIMarkdownDocument()`, so that an independent component gets `null`.
+
+Reading the registry does not add a section to the document.
+
+<span id="reactively-reading-the-registry"></span>
+<span id="expecting-registry-to-update-during-a-render"></span>
+
+### Subscribe to changes
+
+The registry changes after sections commit, outside React state. A component that reads it once can miss definitions that arrive later. Subscribe to `version`:
 
 ```tsx
 import { useSyncExternalStore } from 'react';
@@ -207,12 +174,13 @@ function FootnoteCount({ documentId }: { documentId: string }) {
 }
 ```
 
-### Recipe: backlink panel via `resolveLinkDef`
+<span id="recipe-backlink-panel-via-resolvelinkdef"></span>
 
-Renders a sidebar listing every cross-chunk link reference and its resolved URL — useful for "where do my citations point" inspection or building an attribution panel.
+### List the link sources
+
+This panel shows where each label points. Place it inside the same `<AIMarkdownDocuments>`. It uses `useRegistryVersion` from above.
 
 ```tsx
-import { useSyncExternalStore } from 'react';
 import { useDocumentRegistry, defaultUrlTransform } from '@ai-markdown/react';
 
 // urlTransform's third argument is the hast node; a minimal stand-in is fine.
@@ -223,7 +191,7 @@ const A_NODE: Parameters<typeof defaultUrlTransform>[2] = {
   children: [],
 };
 
-function BacklinkPanel({ documentId, labels }: { documentId: string; labels: string[] }) {
+function SourcePanel({ documentId, labels }: { documentId: string; labels: string[] }) {
   const registry = useDocumentRegistry(documentId);
   useRegistryVersion(registry);
 
@@ -236,10 +204,8 @@ function BacklinkPanel({ documentId, labels }: { documentId: string; labels: str
         {labels.map((label) => {
           const def = registry.resolveLinkDef(label);
           if (!def) return <li key={label}>{label} — unresolved</li>;
-          // ⚠️ def.url is RAW — the registry stores destinations unsanitized
-          // and the library's placeholders sanitize at render time. Do the
-          // same here (correct key for the attribute you render) — see the
-          // url-sanitization docs.
+          // def.url is the address as written, for example javascript:alert(1).
+          // Apply a URL policy before using it as an attribute.
           const href = defaultUrlTransform(def.url, 'href', A_NODE);
           return (
             <li key={label}>
@@ -255,65 +221,122 @@ function BacklinkPanel({ documentId, labels }: { documentId: string; labels: str
 }
 ```
 
-### Recipe: per-label footnote-number badge
+`defaultUrlTransform` is the library's default policy. If your sections use a custom one, apply that here too. See [URL sanitization](url-sanitization.md#trusting-defurl-from-usedocumentregistry-without-sanitizing).
 
-Renders the document-wide footnote number for a given label (e.g. show `[3]` next to a citation tooltip).
+<span id="recipe-per-label-footnote-number-badge"></span>
+<span id="recipe-counting-refs-per-label"></span>
 
-```tsx
-function FootnoteBadge({ documentId, label }: { documentId: string; label: string }) {
-  const registry = useDocumentRegistry(documentId);
-  useRegistryVersion(registry);
-  const n = registry?.globalNumber(label) ?? null;
-  return n === null ? null : <sup>[{n}]</sup>;
-}
-```
-
-`globalNumber` resolves the document-wide ordinal across all chunks — so this badge stays consistent even if the same label is referenced multiple times in different chunks.
-
-### Recipe: counting refs per label
-
-`getRefsForLabel(label)` returns the **footnote** mark count across the document's flow text (references written inside another footnote's body are excluded). Useful for a "this footnote is cited N times" indicator.
+### Show a footnote number or count
 
 ```tsx
 function FootnoteUsage({ documentId, label }: { documentId: string; label: string }) {
   const registry = useDocumentRegistry(documentId);
   useRegistryVersion(registry);
-  const n = registry?.getRefsForLabel(label) ?? 0;
-  return <span>{n === 0 ? 'unused' : `cited ${n}×`}</span>;
+  const number = registry?.globalNumber(label) ?? null;
+  const count = registry?.getRefsForLabel(label) ?? 0;
+  return number === null ? null : (
+    <span>
+      [{number}] cited {count}×
+    </span>
+  );
 }
 ```
 
-Link/image refs have no equivalent counter API — derive that yourself from `registry.chunkData` if you need it.
+`getRefsForLabel` counts footnote citations in the main text. Citations inside other footnotes are numbered but not counted. For links and images, count the entries in `registry.chunkData` yourself.
 
----
+### Registry surface (read-only)
 
-## Streaming patterns
+| Field or method                                     | Returns                                        | Purpose                                                                                      |
+| --------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `chunkOrder`                                        | `readonly symbol[]`                            | Mounted sections in document order                                                           |
+| `chunkData`                                         | `ReadonlyMap<symbol, ChunkData>`               | References and definitions of each section                                                   |
+| `labelSet`                                          | `{ footnoteLabels, linkLabels }` (ReadonlySet) | All labels defined in the document                                                           |
+| `version`                                           | `number`                                       | Increases on every change                                                                    |
+| `subscribe(cb)`                                     | `() => void`                                   | Calls `cb` after changes; returns unsubscribe                                                |
+| `subscribeLabel(kind, label, cb)`                   | `() => void`                                   | Follows one `'link'` or `'footnote'` label; images use `'link'`                              |
+| `canonicalFootnoteFor(label)`                       | `symbol \| null`                               | The section whose footnote definition is used                                                |
+| `canonicalLinkFor(label)`                           | `symbol \| null`                               | The section whose link definition is used                                                    |
+| `globalNumber(label)`                               | `number \| null`                               | Footnote number in the document                                                              |
+| `resolveLinkDef(label)`                             | `LinkDef \| null`                              | `identifier`, unsanitized `url` and optional `title`                                         |
+| `getRefsForLabel(label)`                            | `number`                                       | Footnote citations in the main text                                                          |
+| `globalOccurrenceForRef(chunkSym, label, localIdx)` | `number \| null`                               | Position of one section's citation among all citations of that label; `localIdx` starts at 1 |
 
-The two cross-document patterns are also named in [Streaming chat: end-to-end](streaming-chat-example.md) and [Streaming & performance](streaming-and-performance.md) — same `Approach A` / `Approach B`, in the same direction (A = growing, B = chunked). The cross-chunk doc leads with B because that's the pattern that actually needs coordination.
+`Registry`, `ChunkData`, `FootnoteDef`, `LinkDef`, `RefRecord` and `RefKind` are exported as types from `@ai-markdown/react`.
 
-### Approach B: one `<AIMarkdown>` per logical Markdown chunk (chunked)
+<span id="mutating-registry-returned-objects"></span>
+
+Treat everything the registry returns as read-only. Changing a returned `LinkDef` changes it for every reader.
+
+<span id="label-notification-routing"></span>
+
+#### Follow one label
+
+`subscribeLabel` suits a component that shows a single source. A link listener runs when the definition in use, its URL or its title changes. A footnote listener runs when the definition in use, the number or the citation counts change, including renumbering caused by an earlier section. Changes that cancel out within the same microtask may not notify. Use `subscribe` for footnote text, `chunkData` or a view of the whole document.
+
+### What's NOT exposed
+
+The registry has no public methods to register or change sections, and no hook returns the symbol of the current section. Work with `documentId`, `metadata` and the selectors above. If you are writing a framework adapter, use the [registration contract](api/core-engine-contracts.md).
+
+## Add smooth output and turns
+
+Replace `AIMarkdown` with `AIMarkdownSmoothStream` to reveal the sections one after another:
 
 ```tsx
-function StreamedMessage({ chunks, id, done }: { chunks: string[]; id: string; done: boolean }) {
+import { AIMarkdownDocuments, AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/react';
+
+type LivePart =
+  | { id: string; kind: 'text'; markdown: string; status: 'waiting' | 'streaming' | 'done' }
+  | { id: string; kind: 'tool'; summary: string };
+
+export function LiveAnswer({ id, parts }: { id: string; parts: LivePart[] }) {
   return (
     <AIMarkdownDocuments>
-      {chunks.map((chunk, i) => (
-        <AIMarkdown
-          key={i}
-          content={chunk}
-          documentId={id}
-          documentIndex={i}
-          streaming={!done && i === chunks.length - 1}
-        />
-      ))}
+      {parts.map((part) =>
+        part.kind === 'text' ? (
+          <AIMarkdownSmoothStream
+            key={part.id}
+            documentId={id}
+            content={part.markdown}
+            streaming={part.status === 'streaming'}
+            smoothWaiting={part.status === 'waiting'}
+            streamingCursor={AIMarkdownStreamingCursor}
+          />
+        ) : (
+          <aside key={part.id}>{part.summary}</aside>
+        )
+      )}
     </AIMarkdownDocuments>
   );
 }
 ```
 
-Only the **last** chunk's `streaming` is true. Earlier chunks are finalized.
+Add a later text part as soon as you know it is coming, with `markdown: ''` and `status: 'waiting'`. A part that first renders with text shows that text immediately. Set `status` to `'done'` when the part completes, fails or is stopped, even if it is empty. Otherwise the parts after it stay hidden.
 
-### Approach A: re-rendering the same `<AIMarkdown>` with growing content
+The tool card appears as soon as you add it. If it should follow the text before it, wait for that text to be [fully visible](smooth-streaming.md#know-when-all-text-is-visible).
+
+References and turns use the same ID but separate orders. `documentIndex` changes footnote order. Turns follow mount order. See [turn-taking](smooth-streaming.md#multi-chunk-documents-turn-taking).
+
+## `<AIMarkdownDocuments>` props
+
+| Prop                       | Type        | Default | Purpose                                                                                     |
+| -------------------------- | ----------- | ------- | ------------------------------------------------------------------------------------------- |
+| `preserveOrphanReferences` | `boolean`   | `true`  | Keeps footnote definitions that nothing cites yet. Overrides the same prop on every section |
+| `smoothTurnTaking`         | `boolean`   | `true`  | Lets smooth sections of one document take turns. `false` reveals them independently         |
+| `children`                 | `ReactNode` | —       | Sections and anything placed between them                                                   |
+
+<span id="nesting-aimarkdowndocuments"></span>
+
+### Nested wrappers throw (dev) / degrade (prod)
+
+`<AIMarkdownDocuments>` cannot contain another one. Development builds throw. Production builds log an error and use the outer wrapper. One wrapper can hold any number of documents, so place it once above the messages or once per message.
+
+<span id="streaming-patterns"></span>
+
+## Choose between one and several renderers
+
+<span id="approach-a-re-rendering-the-same-aimarkdown-with-growing-content"></span>
+
+**Growing text in one renderer.** Use this for a normal chat answer. No wrapper is needed.
 
 ```tsx
 function GrowingMessage({ content, done }: { content: string; done: boolean }) {
@@ -321,121 +344,33 @@ function GrowingMessage({ content, done }: { content: string; done: boolean }) {
 }
 ```
 
-No wrapper needed — there's only one instance. Block-level memoization minimizes re-render work; the entire document is one logical chunk. This is the **simpler** pattern when you control content assembly upstream.
+<span id="approach-b-one-aimarkdown-per-logical-markdown-chunk-chunked"></span>
 
-### Variant: hybrid (chunked + virtualization)
+**One renderer per section.** Use this when your data already has complete sections. Set `streaming` only on sections that are still receiving text. The [chat guide](streaming-chat-example.md#approach-b-chunked-rendering-with-aimarkdowndocuments) shows the matching server events and state.
 
-Virtualization changes which contributions exist. The registry orders only **mounted** chunks, using DOM order by default or `documentIndex` when supplied. Unmounting a chunk removes its definitions, references, and numbering. Consequently, a reference can become unresolved when its definition scrolls out of the mounted window, and the aggregate footer belongs to the last mounted chunk in registry order rather than necessarily the final chunk in your full data set.
+<span id="lifecycle-how-chunks-register-with-the-registry"></span>
 
-Use a virtualizer only when these lifetime semantics fit the application. Keep required definition-bearing chunks mounted, or keep a complete renderer mounted if the whole document must remain navigable. Reserving an ordinal alone cannot supply missing content.
+## When shared references become available
 
-If the virtualizer positions rows in a different order from the DOM, pass each row’s logical position explicitly.
-
-```tsx
-function DocumentRow({ id, index, markdown }: { id: string; index: number; markdown: string }) {
-  return <AIMarkdown content={markdown} documentId={id} documentIndex={index} />;
-}
-```
-
-The surrounding virtualizer owns its scroll container, total-height spacer, absolute row positioning, measurements, and stable keys. Place one `<AIMarkdownDocuments>` above the mounted rows. The row's React key should identify the logical chunk even when it moves; `documentIndex` describes its current document position.
-
-By default, a chunk takes its place among the connected DOM nodes when it registers. This puts a remounted row back in page order, even in a virtualized list.
-
-Set `documentIndex` on **every chunk** when their DOM roots cannot be compared, when keyed rows move without remounting, or when the typography node is missing at registration. Also supply indices if React custom typography does not attach its ref to a DOM element (including class components), or if a portal or Vue `<Teleport>` displays the content elsewhere.
-
-Indexed chunks sort before unindexed chunks. Equal indices keep registration order.
-
-Smooth-stream turn-taking has its own mount-ordered queue. `documentIndex` does not reorder that queue; see [smooth streaming](smooth-streaming.md#chunks-inserted-out-of-mount-order).
-
-## Lifecycle: how chunks register with the registry
-
-Registration and contribution are commit-time effects. A render prepares trees and contribution data; other renderers observe them only after effects publish them.
-
-1. The renderer obtains the registry for the current explicit document id and allocates its chunk identity through the registration lifecycle. Identity is paired with that registry so switching documents cannot publish an old symbol into a different store.
-2. Registration publishes the chunk's own definition labels and optional `documentIndex`. These labels let other chunks parse references that would otherwise remain unresolved.
-3. Contribution effects publish parsed reference information, link definitions, and processed footnote bodies. A contribution fingerprint skips unchanged writes; a parent render does not necessarily mutate the store.
-4. Cleanup releases the symbol's reference count. Deletion is deferred to a microtask and rechecks the count, allowing Strict Mode's effect cleanup/setup cycle to retain the same live entry.
-5. Releasing the last registered chunk invokes the registry's empty callback and removes it from the wrapper map. A later mount starts a fresh document registry. Speculative shells that never registered a chunk are weakly cached and can be garbage-collected once no render or consumer holds them.
-
-The aggregate footer and reference placeholders subscribe to the resulting store. Label subscriptions avoid waking an unrelated reference when its selected URL or numbering did not change; document-wide views still need global subscriptions. See the notification-routing section below for the distinction.
+Sections publish their definitions and citations in effects, after React commits them. Removing a section withdraws them shortly after its cleanup. Strict Mode's repeated setup and cleanup does not lose the section. When the last section of a document is removed, its shared state is released.
 
 ### Server rendering and the first client frame
 
-On the server, contribution effects do not run. Each chunk therefore renders with standalone semantics: local definitions resolve locally and local footnote marks agree with their local footer. A definition located only in another chunk is unavailable, so its reference remains unresolved during this phase.
+Effects do not run on the server. Each section renders its own definitions and its own footnote list, and citations defined elsewhere stay unresolved. The first hydration render repeats exactly that, including for sections in separate `<Suspense>` boundaries that hydrate later. Once the sections have mounted, references resolve, footnotes get shared numbers, and one list replaces the separate ones.
 
-The first client render starts from the same empty registry, preserving hydration agreement. A hydration render also reads no registry state at all, so the agreement holds when chunks sit in separate `<Suspense>` boundaries and one boundary hydrates after its siblings have already committed and registered their labels: the late chunk still produces the server's bytes rather than a resolved reference that React would have to regenerate. After hydration completes and effects register and contribute, references resolve against the canonical definitions in document order, footnotes receive shared numbers, and local footers give way to the aggregate footer. In a client-only React render, reference text can appear immediately. Registration and contribution publish the footnote anchor IDs and aggregate footer. This keeps links pointed at visible chunks while an `<Activity>` is hidden. If cross-chunk resolution must be present in server HTML, render one complete Markdown string instead of expecting effects to run on the server.
+If the server HTML must contain every resolved reference, render the complete text in one `<AIMarkdown>`. See [React SSR](react-ssr.md#account-for-shared-references).
 
-## Footguns
+<span id="footguns"></span>
+<span id="checking-a-coordinated-integration"></span>
 
-### Forgetting to share `documentId` across chunks
+## Check your integration
 
-```tsx
-// ⚠️ Each chunk auto-generates its own id → no coordination.
-<AIMarkdownDocuments>
-  {chunks.map((c, i) => <AIMarkdown key={i} content={c} />)}
-</AIMarkdownDocuments>
+1. Add a definition after its citation. The citation should resolve without remounting its section.
+2. Change the definition's URL and title, then remove it. The link should follow and then return to plain text.
+3. Insert a section with a new footnote at the top. Later footnotes should be renumbered.
+4. Use the same label for a link and an image. Both should use the same definition.
+5. Render a second answer that uses the same footnote label under another ID. Each answer should keep its own source and list.
+6. Remove a section and mount it again. Its footnotes should return to their place.
+7. If you use smooth output, let the first section finish while the second waits, and finish a section with no text. The second should still appear.
 
-// ✅ Share the id.
-<AIMarkdownDocuments>
-  {chunks.map((c, i) => <AIMarkdown key={i} content={c} documentId={messageId} />)}
-</AIMarkdownDocuments>
-```
-
-### Sharing `documentId` _without_ the wrapper
-
-```tsx
-// ⚠️ Same documentId across instances, but no <AIMarkdownDocuments> → references still don't coordinate.
-{
-  chunks.map((c, i) => <AIMarkdown key={i} content={c} documentId={messageId} />);
-}
-```
-
-The wrapper is what binds chunks together. The id alone only aligns ids — it doesn't share a registry.
-
-### Mutating registry-returned objects
-
-```tsx
-// ⚠️ Mutating a returned LinkDef.
-const def = registry?.resolveLinkDef('docs');
-if (def) def.url = '...'; // shared across all consumers; corrupts other components
-
-// ✅ Treat registry-returned data as read-only.
-const def = registry?.resolveLinkDef('docs');
-const myUrl = def?.url; // read only
-```
-
-The TypeScript types are `readonly` where it matters, but JavaScript doesn't enforce that at runtime.
-
-### Expecting `Registry` to update _during_ a render
-
-The registry is mutated by chunk mount/render effects, which happen **after** the render that triggered them commits. A component that reads `registry.canonicalFootnoteFor(label)` during its first render may see `null` even though the def exists — because the def-contributing chunk's effect hasn't fired yet. Subscribe via `useSyncExternalStore` (as shown above) to re-render when the registry settles.
-
-### Using a non-stable `documentId`
-
-```tsx
-// ⚠️ A new id every render → registries pile up.
-<AIMarkdown content={c} documentId={`msg-${Date.now()}`} />
-
-// ✅ Stable id per logical document.
-<AIMarkdown content={c} documentId={message.id} />
-```
-
-The wrapper does evict empty registries, but the perf cost of allocate/teardown on every render is real and the `version` bumps would saturate any subscribed component.
-
-### Nesting `<AIMarkdownDocuments>`
-
-Already covered above — dev throws, prod degrades. Don't.
-
-### Label notification routing
-
-Placeholders use `subscribeLabel` and a scalar snapshot instead of receiving every registry notification. Link observers wake when their canonical owner, URL or title changes. Footnote observers wake when the canonical owner, number, reference count or per-chunk occurrence range changes, including indirect renumbering after another label is inserted earlier in document order. Labels are normalized by the same identifier rules as the selectors.
-
-Each microtask compares the observed labels against the current ordered index before invoking any callbacks. Multiple same-label placeholders share that comparison. Net-zero changes can produce no label callback; global `subscribe` still observes every mutation batch and is required for raw chunk data, footnote bodies and aggregate views. Unsubscribing the last listener removes the label group. Index rebuilding and comparison across subscribed labels still cost work; this removes unrelated callback fanout, not every document-wide scan.
-
-## Checking a coordinated integration
-
-Verify more than the happy path: add a definition after its reference, edit its URL/title, insert an earlier footnote, remove the canonical definition, and remount a chunk with its original `documentIndex`. Test link and image references using the same label, since both select from the link namespace. Check that separate document ids never exchange definitions.
-
-For a custom registry reader, always subscribe before relying on later contributions. The first `BacklinkPanel` example demonstrates URL selection only; combine it with `useRegistryVersion` for live updates, as in the full sidebar recipe. `defaultUrlTransform` supplies the library's default URL policy for your manually constructed link; it does not reproduce an arbitrary consuming chunk's custom schema or transform.
-
-Implementation references: [document wrapper](../../../../packages/react/src/components/AIMarkdownDocuments.tsx), [registry](../../../../packages/engine/src/components/documentRegistry.ts), and [render lifecycle](../../../../packages/react/src/components/MarkdownContent.tsx).
+Source: [document wrapper](../../../../packages/react/src/components/AIMarkdownDocuments.tsx), [registry](../../../../packages/engine/src/components/documentRegistry.ts) and [render lifecycle](../../../../packages/react/src/components/MarkdownContent.tsx).

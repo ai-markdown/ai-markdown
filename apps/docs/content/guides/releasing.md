@@ -1,6 +1,15 @@
 # Releasing
 
-This guide describes the current release workflow. For the original stable promotion and its narrowly scoped review exception, see the [3.0 acceptance record](releasing-3.0.md). Historical exceptions do not authorize future releases.
+This is the current procedure for maintainers who publish packages. The [3.0 acceptance record](releasing-3.0.md) is an archive; its review exception does not authorize later releases.
+
+Two kinds of tags publish packages:
+
+| Tag                                               | Publishes                                                                                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `vX.Y.Z`                                          | The release train at one version: styles, engine, core, react, react-mantine and vue, plus any independent package with a new version |
+| `<package>-vX.Y.Z`, such as `rehype-katex-v1.0.0` | One independently versioned package: `rehype-katex`, `remark-mark-highlight` or `code-language-detector`                              |
+
+[`scripts/release-packages.mjs`](../../../../scripts/release-packages.mjs) is the source of both lists.
 
 ## Prepare a version
 
@@ -25,6 +34,25 @@ Use a new version and tag for every release. Update the package train, lockfile 
 6. Require post-publication registry and consumer verification. The workflow archives its report before creating the GitHub release; the read-only verification workflow can check an existing release again.
 
 A local green run does not replace remote CI, published-artifact verification or required human review. Record actual run URLs and evidence identifiers after they exist.
+
+### Keep one record per candidate
+
+Write down what was checked, for which commit, and what was not. A reviewer should be able to accept or reject the candidate from this record alone:
+
+```text
+Version and tag:
+Commit (full SHA):
+Packages and versions published by this tag:
+Preflight: date, Node version, result
+CI run URL:
+Soak: suites and legs required by check:soak-impact, run IDs, tested commit, result
+Applications tried: framework versions, SSR/hydration, streaming, result
+Known problems and accepted exceptions, with the person who accepted them:
+Decision: release, or replace with a new candidate
+After publication: release run URL, published-release-verification result
+```
+
+Leave a line marked "not run" when a check was skipped. If the commit changes after a check, record which results still apply; [soak coverage](soak-coverage.md#when-a-release-needs-soak) defines this for soak evidence.
 
 ## Promote a candidate
 
@@ -72,3 +100,7 @@ When recovering an incomplete upload, run the release workflow from the release 
 new provenance records that tag; never move a tag or overwrite an npm version.
 Historical audits require the expected channel to still point at that version; once a
 newer release advances the channel, the older audit intentionally fails its channel check.
+
+## Update the documentation
+
+`pnpm version-packages` already updated the version statement and install snippets in both languages. Before tagging, review the release notes in English and Chinese, and any guide whose behavior changed. After publication, [verify the public documentation deployment](documentation-site.md#verify-the-public-deployment). Leave old measurements and release records at their original versions.

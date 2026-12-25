@@ -1,6 +1,8 @@
-# Interactive examples
+# Storybook development
 
-AI Markdown has one Storybook catalog per rendering framework and a composition entry that presents them together. React and Mantine share the React renderer. Vue runs independently with its own preview and browser tests. Engine and core contracts remain in their package documentation and independent test suites.
+This page is for people who add or change interactive examples. To try the examples, open the [hosted catalog](https://ai-markdown.github.io/examples/). If an example link brought you here instead, this copy of the site was built without a hosted catalog: [run it locally](#run-locally) and open the same title there.
+
+There is one Storybook catalog per rendering framework, and a composition entry that shows them together. React and Mantine share the React catalog; Vue has its own. Engine and core have no catalog; their behavior is covered by [core tests](core-testing.md) and package documentation.
 
 ## Run locally
 
@@ -16,6 +18,22 @@ The composition entry opens at `http://localhost:6006`, React at `http://localho
 Development commands resolve the engine, core, highlight, React, Mantine and Vue entry points used by the catalogs directly to workspace source; the stylesheets imported from `@ai-markdown/styles` are workspace source files too. No initial package build or separate build watcher is required. Saving those sources triggers Vite updates or a preview reload; a reload can reset the current example state. Static builds retain public package export resolution and build the packages first, so published entry points and generated styles are still exercised.
 
 The React catalog contains Playground, Basics, Customization, Streaming, Documents, Integrations/Mantine, Performance Lab and QA. Vue uses the same capability categories where supported. Vue does not provide Mantine widgets or React render-count instrumentation. Composition groups are navigation boundaries: controls, theme state and replay clocks are not synchronized across frameworks.
+
+## Add or change a story
+
+1. **Find the chapter.** Use the [shared chapter list](#chapter-structure-and-renderer-comparison). A capability that both frameworks support needs a story in both catalogs, under the same title.
+2. **Choose the input.** Reuse an export from `tooling/storybook-kit/common` before writing new Markdown; see [Choose a sample](#choose-a-sample).
+3. **Expose only controls that change something.** Hide the others, so a reader does not turn a switch and wonder why nothing happened.
+4. **Assert the visible result** in the story's `play` function. Wait for the output, then check the DOM.
+5. **Link to the guide** that explains the feature, and add the example to that guide if readers would look for it there. React stories take the URL from `docsLink` in `tooling/storybook-kit/common/docsLinks.ts`.
+6. **Test both catalogs**, then [export the static site](#build-a-portable-static-site) if you changed a title, a preview setting or shared kit code.
+
+**Basics/Math → Math And Chemistry** is a complete example. Both catalogs pass the same `MATH_PREVIEW_DOC` to the renderer. It holds five finished formulas and one that is still open. Turn off `math`, and every formula becomes source text. The `play` function in `Math.stories.tsx` and `Math.stories.ts` asserts exactly that count, so a broken control fails the browser suite:
+
+```bash
+pnpm test:storybook:react packages/react/stories/features/Math.stories.tsx
+pnpm test:storybook:vue packages/vue/stories/features/Math.stories.ts
+```
 
 ## Chapter structure and renderer comparison
 
@@ -145,3 +163,5 @@ Stories stay in `packages/react/stories`, `packages/react-mantine/stories` and `
 React's former `Core/...` sidebar names now describe capabilities directly; the composition entry supplies the React group. Mantine moved under `Integrations/Mantine`. Old story URLs containing `core-` or `mantine-` must be updated; isolated iframe references in this repository use the new IDs. Story IDs are derived from titles and export names, so renaming either requires checking embedded links and browser regressions.
 
 Installation, public API, architecture and migration guidance belong in the documentation and package READMEs. Storybook supplies interactive examples and short explanations with links to those guides. Shared documentation links are centralized in the private kit and target the public documentation site.
+
+For the remaining checks before a pull request, see [development commands](development-commands.md#storybook-validation-and-export). To change the page that embeds the catalog, see [documentation site](documentation-site.md).

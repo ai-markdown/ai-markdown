@@ -1,27 +1,44 @@
-# 架构设计全景（Architecture Overview）
+# 内部架构
 
-<span id="interactive-architecture-snapshots"></span>
+本指南写给修改这个仓库的人。它从一条输入出发，说明内容如何经过各个包，以及每一步由哪些源文件负责。应用开发不需要阅读本页；要使用公开接口，请看 [core 与 engine 契约](api/core-engine-contracts.md)。
 
-## 交互式架构快照
+| 问题                             | 前往                                                          |
+| -------------------------------- | ------------------------------------------------------------- |
+| 某个行为由哪个包负责？           | [一条脚注经过的各层](#one-footnote-through-every-layer)       |
+| 从新文本到页面，中间发生了什么？ | [渲染流水线](#the-render-pipeline)                            |
+| React 和 Vue 有什么不同？        | [共享 core 与框架适配器](#shared-core-and-framework-adapters) |
+| 某个块为什么被复用，或没有复用？ | [块缓存的约束](#block-memoization-invariants)                 |
+| 输出有误，先看哪个文件和测试？   | [定位缺陷](#where-to-investigate-a-defect)                    |
 
-以下两张图于 2026 年 9 月 21 日使用 [Birdview](https://github.com/Qiuner/birdview) 0.2.1 生成，地图由 agent 整理，并依据源码提交 `b3473a473236ac643e26656897e0a12e5badb6e6` 核对。它们是文档快照，不是实时依赖分析，也不构成开发流程要求。
+仓库把 Markdown 计算与 React、Vue 渲染分开。`@ai-markdown/engine` 负责规范化、解析、树转换、增量状态和文档注册表。共享的 `@ai-markdown/core` 提供解析会话、块规划、贡献发布、汇总脚注 HAST 和平滑显示协调。`@ai-markdown/react` 是 React 适配器，使用这些结果并提供 Context、插槽和渲染缓存。`@ai-markdown/react-mantine` 组合 React 适配器的公开 API，提供 Mantine 排版以及代码和图表界面。
 
-- [产品运行时架构](../../public/architecture/birdview/runtime.html)：七个产品模块及运行时依赖。
-- [开发与交付](../../public/architecture/birdview/development.html)：示例、文档、基准、语料和发布工具，产品包仅作为一个引用节点。
+请区分四件事：输入变化、语法树重新计算、块规划重建，以及 React 使用方渲染。它们各有不同的依赖。Context 更新不一定需要重新解析 Markdown；增量解析成功，也不代表剩余工作都只与最新 token 成正比。
 
-两张图均支持中文和英文，可离线打开；使用图中的语言选择器即可切换图表内容。HTML 旁边保留了[源数据和生成说明](../../public/architecture/birdview/README.md)；查看图或构建文档不需要安装 Birdview。快照过时时，以源码和下方持续维护的架构说明为准。
+<span id="one-footnote-through-every-layer"></span>
 
-本代码库将底层的 Markdown 计算处理与上层的 React / Vue UI 渲染彻底解耦。`@ai-markdown/engine` 负责文本规范化、语法解析、抽象语法树转换、增量解析状态以及跨 chunk 文档注册表（Document registries）。共享的 `@ai-markdown/core` 提供了流水线解析会话、块级规划（Block planning）、贡献数据发布、汇总脚注 HAST 树生成以及打字机平滑呈现调度。`@ai-markdown/react` 作为 React 适配器使用上述核心成果，提供 Context、各类插槽以及渲染缓存。`@ai-markdown/react-mantine` 则通过组合 React 适配器的公开 API，提供针对 Mantine 设计系统的专属排版与代码/图表组件。
+## 一条脚注经过的各层
 
-在排查渲染缺陷、调整性能优化策略或开发新集成时，请通读本指南。最核心的关键认知在于清晰区分以下四个完全独立的离散事件：输入源文本变动、语法树重新计算、块级规划重新生成、以及 React 使用方组件重新渲染。这些事件具有完全不同的触发条件与依赖项。订阅 Context 的更新本身不要求重新解析 Markdown，而增量解析的成功命中也并不意味着后续的所有处理开销都能绝对与最新到达的单个 Token 成正比。
+一条回答分成同一文档的两个分块。分块 A 的内容是 `It costs 20[^cost].`，分块 B 稍后到达，内容是 `[^cost]: Price list, May.`
+
+| 步骤       | 发生了什么                                                                      | 源文件                                                                                                                                  |
+| ---------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 只有 A     | 没有分块定义 `cost`，解析器把 `[^cost]` 保留为文本                              | engine：`pluginChain.ts`、`incrementalParse/`                                                                                           |
+| 扫描 B     | 标签扫描器在 B 自己的文本中找到 `cost`                                          | engine：`collectDefLabels.ts`                                                                                                           |
+| B 提交     | B 的适配器注册分块及其标签，再发布定义正文，并通知订阅者                        | 适配器生命周期：`useRegistryContribution.ts`（React）、`useMarkdownChunk.ts`（Vue）。共享部分：`contribution.ts`、`documentRegistry.ts` |
+| A 重新准备 | `cost` 成为缺失目标。幻影定义让解析器识别这个引用，并产生 `footnote-sup` 占位符 | core：`coordinationPreparation.ts`、`pipelineSession.ts`。engine：`customMdastHandlers.ts`                                              |
+| A 渲染标记 | 占位符从注册表读取编号                                                          | core：`documentRendering.ts`。适配器：`crossChunkPlaceholders.tsx`、`MarkdownReference.ts`                                              |
+| 显示脚注区 | 文档的最后一个分块渲染汇总后的全部脚注                                          | core：`aggregateFootnotes.ts`                                                                                                           |
+| B 卸载     | 微任务移除它的定义。A 恢复为普通文本，脚注区消失                                | 适配器的清理代码与 `documentRegistry.ts`                                                                                                |
+
+A 的源文本始终没有变化，但它的树变了。因此，即使某个分块没有收到新内容，其他分块的定义也可能让它重新解析。
 
 <span id="shared-core-and-framework-adapters"></span>
 
 ## 共享 core 与框架适配器
 
-在历史版本 v2.14.1 中，代码库完成了私有运行时的架构拆分。在 3.0.0 正式稳定版中，该共享实现已提升为独立的公共包 `@ai-markdown/core`，而 React 专属实现则对应为 `@ai-markdown/react`。core 依赖 engine；各个适配器均将 core 和 engine 声明为严格锁定相同版本的外部依赖。Mantine 则是建立在 React 之上的对等集成包（Peer-based integration）。[迁移指南](framework-transition.md) 详细列出了使用方端的包名引入变更与样式表更新路径。
+旧版 v2.14.1 拆分出了私有运行时。从 3.0.0 起，这部分成为公开的 `@ai-markdown/core`，React 实现则是 `@ai-markdown/react`。core 依赖 engine；适配器把 core 和 engine 声明为版本完全相同的外部依赖。Mantine 以对等依赖的方式建立在 React 之上。导入路径和样式表的变化见[迁移指南](framework-transition.md)。
 
-共享 core 管理的是纯粹的计算会话，而非 React 的框架生命周期。`MarkdownContent` 为每个渲染实例独立维护一个流水线会话与规划器实例，在渲染策略失效时重置已保留的状态，并安全委托解析，而绝不把注册动作提前到渲染期执行。`useRegistryContribution` 仅在组件挂载提交（Commit）后才调用共享发布器。React 依然牢牢把控着缓存的节点、Context 订阅、SSR 服务端水合一致性（水合渲染阶段绝不读取注册表动态状态，因此处于 Suspense 边界内晚于兄弟节点完成水合的 chunk 依然能与服务端输出完美吻合）以及光标在物理 DOM 中的几何测量。[core 模块架构图](../../../../packages/core/README.md#responsibility-and-dependency-direction) 是深入该层的权威源码索引。
+共享 core 负责计算会话，不管理 React 生命周期。`MarkdownContent` 为每个实例保留一个解析会话和规划器，渲染策略失效时重置保留状态，并委托 core 解析；注册不会发生在渲染阶段。`useRegistryContribution` 只在提交后调用共享发布器。React 仍负责节点缓存、Context 订阅、SSR 与水合，以及光标的 DOM 测量。水合渲染不读取注册表状态，因此 Suspense 边界晚于相邻分块水合时，仍能与服务端输出一致。这一层的源文件索引见 [core 模块表](../../../../packages/core/README.md#responsibility-and-dependency-direction)。
 
 <span id="vue-adapter"></span>
 
@@ -36,8 +53,9 @@ React 和 Vue 共用流水线会话、分块贡献准备和文档渲染规则。
 Vue 后代组件可以直接读取文档、元数据、状态、主题和行为组，无需导入文档容器。这样，单独使用富组件时就不会引入解析器。参见[共享配置](../reference/vue.md#application-state-and-shared-configuration)和 [Core API 契约](api/core-engine-contracts.md)。
 
 <span id="the-react-component-tree"></span>
+<span id="react-组件树分层架构"></span>
 
-## React 组件树分层架构
+## React 组件树
 
 ```text
 <AIMarkdown>
@@ -56,16 +74,16 @@ Vue 后代组件可以直接读取文档、元数据、状态、主题和行为�
 </AIMarkdown>
 ```
 
-每一层均承担单一且有严密规范的独立职责：
+各层职责如下：
 
-| 架构分层                       | 核心职责                                                                                                                                        |
-| :----------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<AIMarkdown>`                 | 单点平铺 props（Flat-prop）解析，合并官方默认配置；调度内容预处理流水线；维系稳定性防火墙（Stability firewall）                                 |
-| `<AIMarkdownMetadataProvider>` | 将用户自定义的不透明业务数据与渲染层 Context 彻底物理隔离                                                                                       |
-| `<AIMarkdownProvider>`         | 承载已解析的 document / state / theme / behaviors 数据载荷（四个独立 Context；state 与 behaviors 支持向上合并外层累加式 Provider 分组）         |
-| `<Typography>`                 | 默认容器 `div.aimd-typography-root` 设置 `data-aimd-variant`、`data-aimd-color-scheme`，并以行内样式设置 `font-size` 和 `--aimd-font-size-root` |
-| `<ExtraStyles>`                | 可选的局部 CSS 作用域包装器（Mantine 集成借助此层注入基于 em 的变量覆盖）                                                                       |
-| `<AIMarkdownContent>`          | 深度定制的内置 react-markdown 流水线 + 块级缓存 + 跨 chunk 占位符动态解析                                                                       |
+| 架构分层                       | 核心职责                                                                                                                                      |
+| :----------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<AIMarkdown>`                 | 统一解析平铺 props 与默认值，调度内容预处理，稳定 props 引用                                                                                  |
+| `<AIMarkdownMetadataProvider>` | 把用户数据与渲染用的 Context 分开                                                                                                             |
+| `<AIMarkdownProvider>`         | 保存解析后的 document、state、theme、behaviors（四个 Context；state 与 behaviors 会合并外层 Provider 的分组）                                 |
+| `<Typography>`                 | 默认的 `div.aimd-typography-root` 设置 `data-aimd-variant`、`data-aimd-color-scheme`，并以行内样式设置 `font-size` 和 `--aimd-font-size-root` |
+| `<ExtraStyles>`                | 可选的 CSS 作用域容器（Mantine 集成用它覆盖基于 em 的变量）                                                                                   |
+| `<AIMarkdownContent>`          | 内置的 react-markdown 分叉、块缓存与跨 chunk 引用解析                                                                                         |
 
 ---
 
@@ -73,21 +91,22 @@ Vue 后代组件可以直接读取文档、元数据、状态、主题和行为�
 
 ## 为什么拆分为五个 Context？
 
-解析出的全部状态被细致解耦到五个按职责划分的专属 Context 中——document、metadata、state、theme、behaviors——各自配套提供专属的窄粒度 Hook（`useAIMarkdownDocument()`、`useAIMarkdownMetadata()`、`useAIMarkdownState()`、`useAIMarkdownTheme()`、`useAIMarkdownBehaviors()`），同时提供了一次性订阅全部五个 Context 的聚合型 Hook `useAIMarkdown()`。
+解析后的值分为五个 Context：document、metadata、state、theme、behaviors。每个都有对应的细粒度 Hook：`useAIMarkdownDocument()`、`useAIMarkdownMetadata()`、`useAIMarkdownState()`、`useAIMarkdownTheme()`、`useAIMarkdownBehaviors()`。`useAIMarkdown()` 则会订阅全部五个。
 
-这种拆分完全对应了各状态在运行时的**变动频率差异**。**元数据 Metadata**（业务回调、消息 ID、业务状态）通常在父组件重渲染时频繁重新分配——在 React 中编写 `metadata={{ onCopy, messageId }}` 是普遍的常规写法——因此它被完全独立隔离，Markdown 渲染主体绝对不订阅它。**`streaming` 流式标记**是整套库中翻转最频繁的状态字段，因此它位于专属的 state Context 中，状态翻转仅会精准唤醒 `useAIMarkdownState()` 的订阅者。而主题配置、行为开关以及文档身份标识极少发生改变，不会被前两者的高频波动所殃及。
+划分依据是更新频率。**metadata**（用户回调、ID、应用数据）往往每次渲染都会重建，`metadata={{ onCopy, messageId }}` 是常见的 React 写法，因此它单独存放，Markdown 正文不订阅它。**`streaming`** 是库中变化最频繁的字段，放在 state Context 中，变化时只唤醒 `useAIMarkdownState()` 的订阅者。主题、行为开关和文档身份很少变化，不受前两者影响。
 
-如果像旧版 v1.x 一样将所有状态混在单个全局 Context 中，任何一次元数据微调或 `streaming` 标记切换都会无差别强制重渲染所有子组件。通过拆分，组件仅在其真正关心的局部系统发生变化时才会重渲染，从而为块级缓存提供了坚实的生效前提。
+如果像 v1.x 那样只用一个 Context，metadata 或 `streaming` 的每次变化都会让所有使用方重新渲染。拆分后，组件只在自己订阅的部分变化时更新，块缓存才能持续有效。
 
-详细的业务影响与使用建议请参阅 [元数据 Context](metadata-context.md)。
+使用方需要注意的事项见[元数据 Context](metadata-context.md)。
 
 ---
 
 <span id="the-render-pipeline"></span>
+<span id="核心渲染流水线render-pipeline"></span>
 
-## 核心渲染流水线（Render Pipeline）
+## 渲染流水线
 
-官方标准流水线由**渲染阶段（Render phase）**与**提交阶段（Commit phase）**交替驱动。解析与块规划负责计算出当前帧的渲染输出。挂载后的 Effect 负责将已提交的引用与定义发布到跨 chunk 注册表中，这可能会触发新一轮渲染以解析刚就绪的新定义。
+流水线分为渲染阶段和提交阶段。解析与规划计算当前输出；Effect 把已提交的贡献发布到跨 chunk 注册表，新定义可用后可能引起下一次渲染。
 
 ```text
 Raw accumulated content
@@ -119,62 +138,69 @@ React commit
 ```
 
 <span id="stage-a-content-preprocessing"></span>
+<span id="阶段-a内容预处理content-preprocessing"></span>
 
-### 阶段 A：内容预处理（Content preprocessing）
+### 阶段 A：内容预处理
 
 开启 `math` 后，React 和 Vue 为每个渲染器维护独立的增量 LaTeX 预处理器。`preprocessAIMDFrame` 返回正式正文，流式期间还可附带活动公式的信息。Core 的 `createMathPreviewSession` 同步保护金额和解析器自动闭合的围栏，挂载后在显示副本中渐进排版。块规划器和共享引用注册表仅接收正式语法树。关闭 `math` 会跳过公式规范化、语法解析和 KaTeX，并同步更新扫描器的语法。
 
-调用方自定义的预处理器按数组顺序依次接收已规范化的完整字符串。它们有权改动源码位置以及连续两次解析输入之间的末尾追加关系。如果预处理器改写了前文已有的文本或剥除了末尾的人工修补字符，即使原始源文本是纯末尾追加，送入解析器的输入也不再构成严格的末尾追加。详见 [内容预处理器](content-preprocessors.md)。
+调用方的预处理器按顺序接收规范化后的完整字符串。它们可能改变源码位置，也可能改变前后两次解析输入之间的追加关系。如果预处理器改写了前面的文字，或移除了自己补上的结束标记，即使源文本只是追加，解析器收到的输入也不再是单纯追加。详见[内容预处理器](content-preprocessors.md)。
 
 <span id="stage-b-parse-and-transform"></span>
+<span id="阶段-b语法解析与转换parse-and-transform"></span>
 
-### 阶段 B：语法解析与转换（Parse and transform）
+### 阶段 B：解析与转换
 
-`buildCoreRemarkPlugins` 严格定义了插件的标准执行顺序：GFM 与数学语法；选定的高亮与定义列表语法；换行、Emoji、段落压缩以及两个 CJK 解析扩展；随后执行注释过滤、SmartyPants 智能标点（在此之前优先执行 engine 专属的 CJK 引号配对预处理，确保紧邻中文的直引号在 SmartyPants 接管前已向正确方向弯曲）以及盘古混排空格。调用方传入的 `enginePlugins` 仅控制插件的启用与否，绝不允许篡改既定顺序。
+`buildCoreRemarkPlugins` 决定插件顺序：先是 GFM 与数学；然后是选用的高亮和定义列表语法；接着是换行、emoji、段落空白压缩和两个 CJK 解析扩展；最后是选用的注释移除、SmartyPants 和 pangu。SmartyPants 之前会先运行 engine 的 CJK 引号配对，使紧邻中文的直引号朝向正确。`enginePlugins` 只决定启用哪些插件，不决定顺序。
 
-`remark-rehype` 将 Markdown 语法树节点转换为 HTML 语法树节点。自定义处理器在调用方要求时保留孤立脚注的主体内容，并在注册表存在时输出跨 chunk 协调占位符。幻影定义（Phantom definitions）允许 Markdown 解析器能够合法识别那些当前由文档其他 chunk 所定义的跨 chunk 引用。它们属于流水线内部的辅助解析输入，绝非调用方书写的实际正文。
+`remark-rehype` 把 Markdown 节点转换为 HTML 节点。自定义处理器按需保留孤立脚注的正文，并在有注册表时输出协调引用的占位符。幻影定义让解析器识别由其他分块提供定义的引用。它们只是辅助输入，不是作者写的内容。
 
-rehype 插件链负责展开原始 HTML、校验 engine 占位符的合法来源凭据（Provenance）、执行安全清洗、规范化脚注展示、重定址哈希锚点、解包仅包含单张图片的孤立段落、并调用 KaTeX 渲染数学公式。安全清洗严格发生在 KaTeX 之前：清洗 schema 仅放行 KaTeX 所使用的数学标记类名，而非对 KaTeX 生成的深层公式 HTML 进行全盘盲目放行。
+rehype 链依次展开原始 HTML、检查 engine 占位符的来源、清洗、规范化脚注、为哈希链接重定基准、移除只含图片的段落外壳，再渲染 KaTeX。清洗在 KaTeX 之前进行：schema 保留 KaTeX 需要的数学标记类名，并不放行生成后的全部公式标记。
 
-当开启增量解析时，`advanceIncrementalParse` 统揽语法解析与转换全过程。它会验证并复用已确认安全的冻结前缀，仅对末尾的新增尾部重跑上述阶段。一旦前置关卡未通过或遇到不支持的语法接缝，它会自动平滑退回全量解析。输出的严格契约包含每个语法树节点的行列与偏移量位置，以供下游缓存 key 与自定义组件精准使用。
+启用增量解析时，由 `advanceIncrementalParse` 同时负责解析和转换。它可能保留经过验证的前缀，只对尾部运行上述阶段。检查不通过或遇到不支持的衔接位置时，返回全量解析结果。输出契约包含节点位置，因为后续的缓存键和自定义组件会读取它们。
 
 <span id="stage-c-cross-chunk-contributions"></span>
+<span id="阶段-c跨-chunk-贡献管理cross-chunk-contributions"></span>
 
-### 阶段 C：跨 chunk 贡献管理（Cross-chunk contributions）
+### 阶段 C：跨 chunk 贡献
 
-定义标签扫描仅在跨 chunk 协调模式下激活，且具备追加感知能力。注册与发布严格在 React Effect 中执行，绝不在计算语法树的渲染阶段偷跑。注册 Effect 会为当前 chunk 分配唯一的 Symbol 凭据，并记录其在文档中的顺序和自身拥有的定义标签。随后的提交帧才能在该 Symbol 凭据下将解析出的引用和定义主体安全发布。
+定义扫描只在协调模式下运行，并能利用文本追加的特点。注册和发布都在 Effect 中进行，不在计算语法树时进行。注册 Effect 分配分块的 Symbol，记录顺序和自身标签。之后提交的渲染才能在该 Symbol 下发布引用和定义正文。
 
-`useRegistryContribution` 通过运行时的贡献会话提交数据，该会话会对引用列表、定义内容、标签集合以及幻影目标，连同解析策略依赖元组一起计算特征指纹。内容完全一致的贡献不会重复广播。脚注主体直接从经过完整流水线处理后的 HAST 树中提取，因此数学公式、原始 HTML 以及定义列表格式在最终汇总呈现时均能保留。超链接的目标地址以未经清洗的原始形式存入注册表；由最终使用该链接的渲染器严格执行属于它自己的最终元素安全策略。
+`useRegistryContribution` 通过贡献会话提交。会话比较引用、定义、标签和幻影目标的指纹，以及解析策略的依赖元组；相同的贡献不会重复发布。脚注正文取自完整流水线之后的 HAST，因此公式、原始 HTML 和定义列表格式在汇总时得以保留。链接目标以原始形式存入注册表，由使用它的渲染器应用自己的策略。
 
 <span id="stage-d-block-planning"></span>
+<span id="阶段-d块级规划block-planning"></span>
 
-### 阶段 D：块级规划（Block planning）
+### 阶段 D：块规划
 
-`buildBlocks` 利用顶层的 HAST 树与 MDAST 归属关联构建渲染项列表。它会精确追踪源文本切片、行列位置、重复出现序号、外部引用依赖、以及特殊的页脚/行内输出。没有有效源位置信息的合成节点不能简单丢弃；原始 HTML 同样可能导致一个 Markdown 源码块衍生出多个 HTML 兄弟元素，或者将后续的源码块意外包裹吞没。
+`buildBlocks` 根据顶层 HAST 和 MDAST 的对应关系生成渲染项，记录源文本、位置、重复序号、引用依赖，以及特殊的脚注区和行内输出。没有源位置的生成节点不能直接丢弃；原始 HTML 还可能让一个源码块对应多个 HTML 兄弟节点，或吞掉后面的内容。
 
-`createBlockPlanner` 仅在保留的 mdast 与 hast 节点引用能够证明前缀完全兼容时才复用规划结果。包含引用的前缀可以被安全复用，但其尾部规划会接收全文档级的引用上下文，以确保全局编号与引用序号严格准确。原始 HTML 区域与定义声明区域则采取保守的全量规划策略。顶层遍历开销与块数量成正比。引用上下文取自规划器跨帧保留的逐节点列表（记录每个顶层节点内的引用与定义节点），因此每帧只遍历新出现的顶层节点；上下文计算的开销取决于块数量与引用节点数量，而非文档大小。
+`createBlockPlanner` 只在保留的 mdast 和 hast 节点引用能证明前缀兼容时复用规划。含引用的前缀可以复用，但规划尾部时要提供全文的引用上下文，编号和出现次数才会正确。原始 HTML 和定义区域使用保守的完整规划。顶层遍历仍与块数成正比。引用上下文来自规划器跨帧保留的逐节点列表，因此每帧只遍历新的顶层节点；这部分成本取决于块数和引用节点数，与文档长度无关。
 
 <span id="stage-e-per-block-render--memoization"></span>
+<span id="阶段-e逐块渲染与块级缓存per-block-render--memoization"></span>
 
-### 阶段 E：逐块渲染与块级缓存（Per-block render + memoization）
+### 阶段 E：逐块渲染与缓存
 
-每个渲染实例内部的私有缓存根据源码引用、物理位置以及关联的上下文特征来索引已渲染的 React 子树。渲染器在构建当前活跃缓存的同时比对上一帧缓存，从而确保在新规划中被删除的旧块不会在内存中无限期滞留。当输出策略发生变化时，会在读取缓存之前**同步彻底清空缓存**；如果等待 Effect 异步清理，会导致页面闪现一帧陈旧过期的渲染输出。
+每个实例的缓存按源码、位置和相关上下文索引渲染后的子树。渲染器一边查询上一份缓存，一边建立新的缓存，因此新规划中已删除的块不会一直保留。输出策略变化时，会在读取缓存之前同步清空；如果等到 Effect，就会提交一帧过期内容。
 
-缓存命中会直接返回先前已构建的 React 元素节点。这省去了对未变动块的 JSX 转换开销，但其下层子孙依然是普通的 React 组件：其内部的局部 state、Context 订阅或外部 Store 变更依然能够正常驱动它们独立更新。块级缓存的是语法树到 JSX 的转换计算，而非将该子树未来的所有交互行为全盘冻结。
+命中时直接返回先前的 React 节点，省去未变化块的 JSX 转换。其后代仍是普通的 React 组件，自身状态、Context 或外部 store 的变化仍会让它们渲染。块缓存只省去转换工作，不会冻结子树的后续行为。
 
 <span id="stage-f-per-attribute-url-transform"></span>
+<span id="阶段-f逐属性-url-转换per-attribute-url-transform"></span>
 
-### 阶段 F：逐属性 URL 转换（Per-attribute URL transform）
+### 阶段 F：逐属性转换 URL
 
-URL 转换回调在发生缓存未命中时、语法树遍历转换为 JSX 的过程中即时执行，早于最终生成的 React 元素真实挂载渲染。它绝不是在 React 渲染整篇文档之后的二次单独遍历。第一道关卡 Gate 1 已通过 `rehype-sanitize` 过滤了整棵树；第二道关卡 Gate 2 接收通过过滤的 URL 属性并对其进行业务改写。
+缓存未命中时，URL 回调在转换遍历中执行，早于对应的 React 元素渲染，并不是整篇文档渲染后的另一次遍历。第一道检查由 `rehype-sanitize` 过滤整棵树；第二道检查接收保留下来的 URL 属性，并可以改写它。
 
-跨 chunk 链接/图片占位符在主树完成 rehype 各阶段后才进行最终动态解析，因此其最终生成的 `a` 或 `img` 会在解析时完整复现等价的 schema 与 URL 策略校验。这包括目标标签名合法性、属性白名单、祖先节点约束以及哈希锚点重定址。注册表仅共享数据，绝不共享安全授权策略；每个使用引用的 chunk 始终严格使用自身的组件 props 进行安全把关。
+协调模式下的链接和图片占位符在主树的 rehype 阶段之后才解析，因此最终的 `a` 或 `img` 会在解析时再次执行等价的 schema 和 URL 检查，包括标签、属性、祖先约束和哈希重定基准。注册表共享的是数据，不是权限；每个分块使用自己的 props 检查。
 
 <span id="documentid-and-clobber-prefix"></span>
+<span id="documentid-与-dom-污染隔离前缀clobber-prefix"></span>
 
-## `documentId` 与 DOM 污染隔离前缀（Clobber prefix）
+## `documentId` 与 clobber 前缀
 
-Markdown 脚注与哈希锚点在生成 HTML 时会输出带有自动化 ID 的 `<li id="…">` 与 `<a href="#…">`。如果没有命名空间隔离，同一个页面上并存的两个 `<AIMarkdown>` 实例必定会发生严重的 DOM ID 碰撞：
+Markdown 脚注和哈希链接会生成带自动 ID 的 `<li id="…">` 与 `<a href="#…">`。如果没有命名空间，同一页面上的两个 `<AIMarkdown>` 会互相冲突：
 
 ```html
 <!-- 消息 1 -->
@@ -187,115 +213,133 @@ Markdown 脚注与哈希锚点在生成 HTML 时会输出带有自动化 ID 的 
 <li id="user-content-fn-1">…definition B…</li>
 ```
 
-解决方案：为每一个可能遭受污染的 HTML 属性自动添加基于当前文档的专属命名空间前缀。`<AIMarkdown>` 接收调用方传入的 `documentId`（或通过 `useId()` 自动生成），并由此派生出 `clobberPrefix`：
+因此，每个可能冲突的属性都会加上文档前缀。`<AIMarkdown>` 接收 `documentId`，未传时由 `useId()` 生成，再得出 `clobberPrefix`：
 
 ```ts
 clobberPrefix = `${encodeURIComponent(shortenDocumentId(documentId))}-user-content-`;
 ```
 
-长度超过 16 字符的超长 ID 会在编码前通过 MurmurHash3 哈希并转为 Base62 编码，确保调用方传入 UUID 或 nanoid 时生成的最终 HTML 依然精简紧凑。这种哈希缩短仅影响最终渲染到 DOM 上的属性前缀——通过 `useAIMarkdownDocument().documentId` 读取到的依然是未经修改的原始字符串，确保注册表键名与调用方业务代码读取到的始终是真实 ID。针对格式畸形的 UTF-16 字符串（存在未配对的孤立代理对，例如上游截断 emoji 导致的半截字符），无论长度如何均会无条件强制哈希——基于其原始 UTF-16 码元并在独立种子下运算——从而派生出合法的有效前缀，彻底避免抛出 `URIError` 异常，同时确保不同的损坏字符串依然能对应互不冲突的独立前缀（上限与长 ID 一直以来的 2^32 哈希空间相同）。`useAIMarkdownDocument().documentId` 中的原始值同样保持不变，开发构建会输出警告，指出上游数据已损坏。
+超过 16 个字符的 ID 会先经 MurmurHash3 哈希并转为 Base62，使传入 UUID 或 nanoid 时的 HTML 保持简短。缩短只影响渲染用的前缀；`useAIMarkdownDocument().documentId` 仍是原值，注册表也以原值为键。含未配对代理项的 UTF-16 ID（例如上游在 emoji 中间截断）无论长短都会哈希：以原始 UTF-16 码元和独立的种子计算，既不会抛出 `URIError`，不同的损坏 ID 也能得到不同前缀，冲突上限与长 ID 同为 2^32。开发构建会输出警告，提示上游数据已损坏。
 
-**属于同一逻辑文档的多个 chunk 共享相同的 `documentId`**，因此它们的属性前缀完全对齐。这正是串联 [`<AIMarkdownDocuments>`](cross-chunk-coordination.md) 与跨 chunk 锚点平滑导航的底层核心纽带。
+**同一逻辑文档的分块使用相同的 `documentId`**，因此前缀一致。[`<AIMarkdownDocuments>`](cross-chunk-coordination.md) 的跨 chunk 锚点跳转就依赖这一点。
 
 ---
 
 <span id="the-cross-chunk-registry"></span>
+<span id="跨-chunk-注册表架构机制"></span>
 
-## 跨 chunk 注册表架构机制
+## 跨 chunk 注册表
 
-底层实现位于 `packages/engine/src/components/documentRegistry.ts`（纯框架无关实现；React 适配器仅重新导出了其只读公共类型）。核心不变性保证：
+实现位于 `packages/engine/src/components/documentRegistry.ts`，与框架无关；React 只重新导出它的只读类型。主要约束如下：
 
-1. **按 `documentId` 严格分区隔离**。外层容器维护一个 `Map<documentId, Registry>`。每个唯一的文档 ID 拥有完全独立的专属注册表。
-2. **基于 Symbol 凭据的贡献归属**。每个 chunk 在挂载时分配一个唯一的 `Symbol(reactId)`，并在该 Symbol 下向注册表提交数据。该 Symbol 是该 chunk 在注册表生命周期内的唯一身份标识。
-3. **引用计数与微任务延迟清理**。`releaseSymbol` 会递减引用计数并通过 `queueMicrotask` 调度清理。这确保了在 React 19 的 Strict Mode 严格模式下（单帧内快速触发 mount → unmount → mount），chunk 的注册状态与身份标识能够平滑存续而不丢失。
-4. **单调递增的版本计数器**。任何产生实际状态变动的写入均会递增 `version`；全局订阅者通过微任务合并广播被统一唤醒。针对特定标签的细粒度订阅者则通过比对索引选择器快照，仅在关心的标签确实受到影响时才被精准唤醒。
-5. **动态汇总 labelSet**。`labelSet.{footnoteLabels, linkLabels}` 是当前所有存活 chunk 自身拥有定义的并集。供阶段 B 的幻影定义注入流程使用，精确判定哪些孤立引用需要建立保护。
-6. **尾部 chunk 卸载与内存回收**。当最后一个存活 chunk 释放其 Symbol 且注册表彻底变空时，会触发 `onEmpty` 回调，将该注册表从外层的全局 Map 中干净移除。下一次使用相同 ID 挂载时会分配全新的干净注册表。注册表与平滑协调器缓存均采用弱引用机制（Weak references），因此由已放弃的中间渲染帧引发的临时分配不会被外层持久强引用。挂载存活的使用方保留活跃作用域；垃圾回收后的空键由带有身份校验的终结器安全清理。
+1. **按 `documentId` 分开**。包装组件持有 `Map<documentId, Registry>`，每个 ID 对应一个注册表。
+2. **以 Symbol 标识贡献**。每个分块挂载时分配 `Symbol(reactId)`，并在该 Symbol 下提交贡献。在注册表的生命周期内，它就是分块的身份。
+3. **引用计数与微任务清理**。`releaseSymbol` 减少引用计数，并用 `queueMicrotask` 安排删除。React 19 Strict Mode 在同一帧内挂载、卸载、再挂载时，分块身份不会丢失。
+4. **版本号只增不减**。需要通知的修改会增加 `version`，全局订阅者由合并后的微任务唤醒。按标签订阅的使用方比较索引快照，只在相关标签受影响时唤醒。
+5. **推导 labelSet**。`labelSet.{footnoteLabels, linkLabels}` 是所有存活分块自身定义的并集。阶段 B 用它判断哪些引用需要幻影定义。
+6. **最后一个分块离开时回收**。注册表清空后触发 `onEmpty`，包装组件从 Map 中移除它；下次用相同 ID 挂载会得到新的注册表。注册表与平滑协调器的缓存使用弱引用，因此放弃的渲染不会长期占用内存。已挂载的使用方保留有效作用域，终结器清理键之前会核对身份。
 
-对外公开的 `Registry` 接口**仅暴露只读查询方法与选择器**。所有写操作方法（`registerChunk`、`allocateSymbol`、`releaseSymbol`、`contributeLabels`、`contributeChunkData`）均收敛在内部的 `RegistryInternal` 接口中，**严禁**从包入口中导出。外部业务代码不可能绕过渲染器直接篡改注册表内部状态。
+`useDocumentRegistry` 等应用 Hook 返回只读的 `Registry` 接口。写入方法（`registerChunk`、`allocateSymbol`、`releaseSymbol`、`contributeLabels`、`contributeChunkData`）属于 `RegistryController`，由 engine 的 `createRegistry()` 返回给适配器作者。引用计数和订阅者容器位于 `RegistryInternal`，没有任何包导出它。详见[注册表契约](api/core-engine-contracts.md#engine-registry-readwrite-boundaries)。
 
 ---
 
 <span id="block-memoization-invariants"></span>
+<span id="块级缓存核心不变性规范"></span>
 
-## 块级缓存核心不变性规范
+## 块缓存的约束
 
-共享的块规划与特征指纹位于 `packages/core/src/blockPlan.ts` 与 `blockPlanner.ts`，复用判断位于 `blockReuse.ts`，由 `packages/react/src/components/blockMemo.ts` 和 `packages/vue/src/useMarkdownBlocks.ts` 调用。规划项采用框架中立的 `key`。核心不变性规范：
+共享的块规划与特征指纹位于 `packages/core/src/blockPlan.ts` 与 `blockPlanner.ts`，复用判断位于 `blockReuse.ts`，由 `packages/react/src/components/blockMemo.ts` 和 `packages/vue/src/useMarkdownBlocks.ts` 调用。规划项使用与框架无关的 `key`。约束如下：
 
-1. **规划以 HAST 为核心，兼顾 MDAST 归属映射。** 只有真正能在 HTML 侧产生视觉输出的节点才会成为渲染项。源位置、范围、合成节点以及原始 HTML 的归属关系决定了输出如何映射回源码；切勿假定每个 mdast 节点必定能严格对应生成单个 HTML 元素。
-2. **两级偏移量检索（Two-tier offset lookup）。** 源码位置元数据（`startOffset`、`startLine`）会被直接纳入缓存 key 的计算，确保在不同位置出现的相同文本内容不会发生错误的缓存碰撞。
-3. **换入并丢弃语义（Swap-and-discard）。** 规划在每一帧重新生成；先通过 key 检索上一帧的活跃缓存，随后将已不在新规划中的弃用块彻底清理释放。
-4. **同步依赖失效清理。** 主 G3 检查会比对 12 项渲染策略依赖；独立的孤立引用策略检查同样会精准清空受影响的缓存输出。关键在于时序：必须在当前渲染帧读取任何缓存节点**之前同步完成失效清理**。
-5. **`globalCtx` 为所有引用/定义贡献者的全局并集。** 受到全局上下文污染的敏感块会将该并集特征纳入自身的缓存 key，但有两种更窄的键：协调渲染使用块的注册表指纹；单独渲染时，只依赖引用的块（不含定义或原始 HTML）使用其所引用链接定义的 url 与 title；若块中有脚注引用，再加上它之前的全部脚注引用与脚注定义（`referenceCtx`）。因此参考文献流式写出时，只有引用了正在写出的那条定义的块会重新渲染；脚注定义正文的变化只会让脚注区重新渲染。
+1. **规划以 HAST 为准，用 MDAST 确定归属。** 只有真正输出的 HTML 才会成为渲染项。位置、范围、生成节点和原始 HTML 的归属决定输出对应哪段源码；不要假定每个 mdast 子节点恰好产生一个元素。
+2. **两级偏移查找。** 位置信息（`startOffset`、`startLine`）属于缓存键，因此不同位置的相同内容不会误用缓存。
+3. **替换后丢弃。** 每次渲染都重建规划，按键查询上一份缓存，再丢弃已移除的块。
+4. **同步失效。** 主 G3 检查比较 12 项渲染策略依赖，另一项孤立引用策略检查也会清空受影响的缓存。关键是时机：必须在本次渲染读取缓存之前失效。
+5. **`globalCtx` 是所有引用和定义的并集。** 受影响的块把它纳入缓存键，但有两种范围更小的键：协调渲染使用块的注册表指纹；单独渲染时，只依赖引用的块（不含定义或原始 HTML）使用其所引用链接定义的 url 与 title；若块中有脚注引用，再加上它之前的全部脚注引用与脚注定义（`referenceCtx`）。因此参考文献流式写出时，只有引用了正在写出的那条定义的块会重新渲染；脚注定义正文的变化只会让脚注区重新渲染。
 6. **每个块还按其输出形状键控。** parse5 和 mdast 对一个块的处理结果不只取决于它的源码，还取决于前面的原始 HTML、parse5 跨块复制的格式化元素、以文本形式折入的生成内容，以及由方括号标签展平而来的图片 alt 文本。`foreignCtx`（`hastShape`）记录块的 hast，去掉节点 `data`，URL 取渲染器 URL 转换之前的原值，并在所有模式下参与比较。规划器在首次读取时计算并缓存每个元素的形状。复用同一条不可变的块记录时，React 可以跳过形状比较。交给规划器的树此后不得被原地修改（URL 转换除外）。
 
-上述不变性由完备的自动化测试体系强力保障（`byteEquivalence.test.tsx` 是一套严密的测试工具，针对每一种插件组合在开启/关闭 `blockMemo` 的情况下断言逐字节绝对等价）。
+这些约束由测试检查。`byteEquivalence.test.tsx` 对每种插件组合，比较开启和关闭 `blockMemo` 时的输出是否逐字节相同。
 
-在对块规划或渲染逻辑进行任何改动之前，请参阅 [core 共享契约文档](../../../../packages/core/README.md#planning-and-rendering-contracts)。其中详尽规范了缓存身份、归属权与提交时序；无需依赖任何未纳入版本管理的本地临时文档。
+修改规划或渲染之前，请阅读 [core 共享契约](../../../../packages/core/README.md#planning-and-rendering-contracts)，其中说明了缓存身份、归属和提交时机。
 
 ---
 
 <span id="sanitization-architecture"></span>
+<span id="安全清洗架构设计"></span>
 
-## 安全清洗架构设计
+## 清洗
 
-官方默认 schema 是基于 `rehype-sanitize` 原生 `defaultSchema` 扩展并全局深层冻结的单例。其包含的渲染器专属规则包括：
+默认 schema 在 `rehype-sanitize` 的 `defaultSchema` 上深克隆、扩展并冻结。新增的规则包括：
 
-- 放行用于 `==highlight==` 的 `<mark>` 标签。
-- 放行 `<code>` 标签上的 `math-inline` 与 `math-display` 数学类名（供 `remark-math` 标记，以便后续 `@ai-markdown/rehype-katex` 安全使用）。KaTeX 自身生成的深层类名（`katex`、`katex-html` 等）无需在此声明——它们能安全存活是因为 `@ai-markdown/rehype-katex` 运行在 `rehype-sanitize` 之后。
-- 放行跨 chunk 协调专用标签：`cross-chunk-link`、`cross-chunk-image` 与 `footnote-sup`。
+- 用于 `==highlight==` 的 `<mark>` 标签。
+- `<code>` 上的 `math-inline` 与 `math-display` 类名，它们由 `remark-math` 输出，供 `@ai-markdown/rehype-katex` 使用。KaTeX 自己输出的类名（`katex`、`katex-html` 等）不在白名单中；它们得以保留，是因为 `@ai-markdown/rehype-katex` 在 `rehype-sanitize` 之后运行。
+- 跨 chunk 协调标签：`cross-chunk-link`、`cross-chunk-image`、`footnote-sup`。
 
-若通过 `{ ...defaultSchema, … }` 手工硬编码 schema，上述重要规则会被全部静默抹杀。`extendSanitizeSchema` 始终在**本库专属的**默认配置的深克隆副本上操作，确保扩展时内置规则无一遗漏。
+用 `{ ...defaultSchema, … }` 手写 schema 会悄悄丢掉这些规则。`extendSanitizeSchema` 始终在**本库**默认值（不是 `rehype-sanitize` 的默认值）的深克隆上工作，因此新增规则会保留。
 
-官方默认 schema **不会**直接作为静态常量从 `@ai-markdown/react` 根模块导出——仅导出扩展辅助函数。这在架构设计上彻底杜绝了浅拷贝（Shallow-spread）的隐患：因为使用端压根找不到可以被浅拷贝的原始对象变量。（`@ai-markdown/engine` 导出了该深层冻结的单例供 core 构建核心流水线；外部需通过扩展函数获取独立的可变草稿副本。）
+`@ai-markdown/react` **不导出**默认 schema 的值，只导出辅助函数，这样使用方就没有可供浅拷贝的常量。`@ai-markdown/engine` 导出这个单例，供适配器构建流水线；它已深度冻结，需要可修改的副本时请使用扩展函数。
 
-完整的两道关卡设计原理请参阅 [URL 清洗与自定义协议](url-sanitization.md)。
+两道检查的说明见 [URL 清洗与自定义协议](url-sanitization.md)。
 
 ---
 
 <span id="the-mantine-integration"></span>
+<span id="mantine-官方扩展包的集成架构"></span>
 
-## Mantine 官方扩展包的集成架构
+## Mantine 集成
 
-`@ai-markdown/react-mantine` 是一个轻量封装层，它：
+`@ai-markdown/react-mantine` 是一个较薄的封装层：
 
-1. 提供 `codeBlock` 专属行为配置分组（`defaultExpanded`、`autoDetectUnknownLanguage`、`languageFormat`、`formatJson`、`expandNestedJson`、`highlightIntervalMs`、`mermaidIntervalMs`、`mermaidTheme`、`mermaidLook`）——通过累加式 `AIMarkdownBehaviorsProvider` 注入，调用 `useMantineCodeBlockOptions()` 进行读取。
-2. 提供 `MantineAIMarkdownTypography`（内部封装了 Mantine 官方的 `<Typography>` 组件）。
-3. 提供 `MantineAIMDefaultExtraStyles`（用于承载基于 em 的 Mantine CSS 变量局部作用域覆盖）。
-4. 将 `customComponents.pre` 覆盖为 `MantineAIMPreCode`（集成 CodeHighlight 语法高亮、Mermaid 图表以及 JSON 美化）；开启 `autoDetectUnknownLanguage` 时，它借助 `@ai-markdown/code-language-detector` 识别未标注语言的代码块。
-5. 从 Mantine 的 Provider（`useMantineColorScheme`）读取配色方案，`auto` 时借助 `useSyncExternalStore` 对系统查询求值，使客户端首帧即为正确配色。
+1. 提供 `codeBlock` 行为分组（`defaultExpanded`、`autoDetectUnknownLanguage`、`languageFormat`、`formatJson`、`expandNestedJson`、`highlightIntervalMs`、`mermaidIntervalMs`、`mermaidTheme`、`mermaidLook`），通过 `AIMarkdownBehaviorsProvider` 传入，由 `useMantineCodeBlockOptions()` 读取。
+2. 提供 `MantineAIMarkdownTypography`，内部使用 Mantine 的 `<Typography>`。
+3. 提供 `MantineAIMDefaultExtraStyles`，为基于 em 的 Mantine 变量覆盖限定作用域。
+4. 用自己的 `MarkdownCodeBlock` 覆盖 `customComponents.pre`。它通过 `MantineAIMPreCode` 渲染（CodeHighlight、Mermaid 与 JSON 美化）；开启 `autoDetectUnknownLanguage` 时，借助 `@ai-markdown/code-language-detector` 识别未标注语言的代码块。
+5. 从 Mantine 的 Provider（`useMantineColorScheme`）读取配色方案；为 `auto` 时用 `useSyncExternalStore` 读取系统设置，使客户端首帧的配色正确。
 
-上述每一项扩展均完全基于 core 导出的**官方公开扩展点**构建。未借助任何内部未公开私有后门。完整实现模板请参阅 [通过子包进行功能扩展](extending-via-subpackage.md)。
+默认入口按需加载 Mermaid。`@ai-markdown/react-mantine/independent` 通过 `createMantineMarkdown.tsx` 构建同样的封装层，但由调用方选择图表引擎。两者都使用 React 适配器的公开扩展点，模板见[开发 React 集成](extending-via-subpackage.md)。
 
 ---
 
 <span id="react-19-specifics"></span>
+<span id="react-19-专属适配细节"></span>
 
-## React 19 专属适配细节
+## React 19 相关行为
 
-- `useId()` 用于生成自动化的 `documentId`——具备 SSR 安全性，在多次重渲染间保持稳定，且在不同组件实例间天然严格唯一。
-- 兼容 React 19 Strict Mode 严格模式下的双重挂载行为，通过 `documentRegistry` 中的微任务延迟清理机制实现平滑过渡（releaseSymbol → microtask → 身份一致性校验 → 决策是否物理销毁）。
-- 明确将 React 19 声明为对等依赖要求。内部使用 `useSyncExternalStore` 订阅注册表和控制器；代码中存在早期 Hook 并不能作为支持旧版本 React 主版本的依据。
+- `useId()` 生成默认的 `documentId`，支持 SSR，重新渲染时保持稳定，不同组件实例互不相同。
+- `documentRegistry` 的微任务清理用于处理 Strict Mode 的重复挂载：先 releaseSymbol，在微任务中核对身份，再决定是否删除。
+- React 19 是声明的对等依赖要求。实现中也用 `useSyncExternalStore` 订阅注册表和控制器；代码里有较早版本的 Hook，不表示支持更早的 React 主版本。
 
 ---
 
 <span id="why-a-vendored-react-markdown"></span>
+<span id="为什么采用内置分叉vendored的-react-markdown"></span>
 
-## 为什么采用内置分叉（Vendored）的 `react-markdown`？
+## 为什么内置 `react-markdown` 的分叉？
 
-本库将 `react-markdown` 深度改造为内部模块引入，并沿着 engine 边界清晰拆分为两半：纯流水线的一半（processor、transform、parse/transform 各阶段）位于 `packages/engine/src/components/markdown/`；React UI 渲染的一半（`renderHastSubtree`、`<Markdown>` 组件）位于 `packages/react/src/components/markdown/`。这是一个内置分叉：源码随本库一起打包，并按本库的需要做了调整，仓库中保留了署名信息：
+本库把 `react-markdown` 作为内部模块，并按 engine 边界拆成两部分。纯流水线部分（processor、transform、解析与转换阶段）位于 `packages/engine/src/components/markdown/`，React 部分（`renderHastSubtree`、`<Markdown>` 组件）位于 `packages/react/src/components/markdown/`。源码按本库需要修改后一起打包，并保留署名：
 
-- 块级缓存必须能够深度介入底层语法树到 JSX 的转换阶段（`toJsxRuntime`），而上游原版将该逻辑严密封装在组件内部无法干预。
-- 流水线必须解耦为**三个完全独立的离散阶段**（解析 parse、规划 plan、渲染 render），使得块级缓存能够在各阶段缝隙间实现精准拦截与缓存。
-- 跨 chunk 协调占位符标签需要深度介入 mdast → hast 的转换逻辑，并在底层挂载上游原版所不支持的自定义处理器。
+- 块缓存需要控制 `toJsxRuntime` 转换阶段，而上游组件把它封装在内部。
+- 流水线需要分成解析、规划、渲染**三个独立阶段**，块缓存才能在中间介入。
+- 跨 chunk 占位元素需要自定义 mdast → hast 处理器，上游组件不支持。
 
-这个分叉是有意为之的，涉及的接口面很小。终端开发者完全无需自行安装 `react-markdown`——引入本库即可开箱即用。
+分叉的范围很小。使用方不需要自行安装 `react-markdown`。
 
 ---
 
-<span id="module-layout"></span>
+<span id="interactive-architecture-snapshots"></span>
 
-## 代码库模块目录物理拓扑
+## 交互式架构快照
+
+以下两张图于 2026 年 9 月 21 日使用 [Birdview](https://github.com/Qiuner/birdview) 0.2.1 生成，地图由 agent 整理，并依据源码提交 `b3473a473236ac643e26656897e0a12e5badb6e6` 核对。它们记录当时的模块划分，不是实时依赖分析。
+
+- [产品运行时架构](../../public/architecture/birdview/runtime.html)：七个产品模块及运行时依赖。
+- [开发与交付](../../public/architecture/birdview/development.html)：示例、文档、基准、语料和发布工具，产品包仅作为一个引用节点。
+
+两张图均支持中文和英文，可离线打开；使用图中的语言选择器即可切换图表内容。HTML 旁边保留了[源数据和生成说明](../../public/architecture/birdview/README.md)；查看图或构建文档不需要安装 Birdview。快照过时时，以源码和下方持续维护的架构说明为准。
+
+<span id="module-layout"></span>
+<span id="代码库模块目录物理拓扑"></span>
+
+## 模块目录
 
 ```text
 packages/engine/src/                ← @ai-markdown/engine（框架无关）
@@ -347,7 +391,9 @@ packages/core/src/                 ← @ai-markdown/core（框架无关）
 ├── cloneHastForRender.ts           ← 渲染专用的结构克隆
 ├── smoothCoordinator.ts           ← 文档呈现队列
 ├── cursorAnchor.ts                ← 流式光标的位置查找
-└── tailSignal.ts                  ← 源文本尾部分类
+├── mathPreview.ts                 ← 尚未闭合公式的预览
+├── tailSignal.ts                  ← 源文本尾部分类
+└── components/                    ← 富组件中与框架无关的部分（`/components` 入口）
 
 packages/vue/src/                  ← @ai-markdown/vue（Vue 3.5）
 ├── index.ts                       ← 组件、组合式函数与共享辅助函数
@@ -391,6 +437,7 @@ packages/react/src/                  ← @ai-markdown/react（React）
 │   ├── crossChunkPlaceholders.tsx ← 占位符元素渲染器
 │   ├── streamingCursor/        ← 流式光标功能
 │   └── smoothStream/           ← useSmoothStream / useDocumentSmoothStream / 协调器
+├── rich/                       ← 可选富组件（`components` 系列入口）
 └── typings/                    ← 全局类型垫片
 ```
 
@@ -399,14 +446,19 @@ packages/react-mantine/src/
 ├── index.tsx                   ← 汇总导出入口
 ├── defs.tsx                    ← codeBlock 分组类型 + 内置默认值、metadata 类型
 ├── define.ts                   ← defineMantineBehaviors（放宽类型的工厂函数）
-├── MantineAIMarkdown.tsx       ← 封装层组件（防火墙 + behaviors Provider）
+├── createMantineMarkdown.tsx   ← 封装层工厂（稳定 props + behaviors Provider）
+├── MantineAIMarkdown.tsx       ← 默认组件，带 Mermaid 加载器
+├── independent.tsx             ← `/independent` 入口，由调用方选择引擎
+├── components.tsx              ← `/components` 入口
+├── rich/                       ← 代码块与图片组件及其工厂
 ├── components/
 │   ├── typography/
 │   │   └── MantineTypography.tsx
 │   ├── extra-styles/
-│   │   └── DefaultExtraStyles.tsx
+│   │   └── DefaultExtraStyles/
 │   └── customized/
-│       └── PreCode.tsx          ← CodeHighlight + Mermaid + JSON
+│       ├── PreCode.tsx          ← CodeHighlight + JSON
+│       └── MermaidCode/         ← 图表视图与控件
 └── hooks/
     ├── useMantineCodeBlockOptions.ts
     └── useMantineAIMarkdownMetadata.ts
@@ -420,31 +472,44 @@ packages/react-mantine/src/
 - `packages/remark-mark-highlight` 为 engine 的 remark 流水线提供 `==mark==` 语法。
 - `packages/code-language-detector` 为 core、React、Vue 和 Mantine 的代码组件提供零依赖的语言检测和高亮器语言名称映射。
 
-Storybook 应用位于 `apps/storybook-{hub,react,vue}`，共享工具位于 `tooling/storybook-kit`。这些工作区、核心测试语料库、性能基准套件以及归档的原型代码均属于私有维护资产。关于按包过滤构建与测试的命令，请参阅 [开发命令速查](development-commands.md)。
+Storybook 应用位于 `apps/storybook-{hub,react,vue}`，共享工具位于 `tooling/storybook-kit`。这些工作区，以及语料库、基准测试和归档原型，都是私有的。按包构建和测试的命令见[开发命令](development-commands.md)。
 
 <span id="package-boundary-and-verification-ownership"></span>
+<span id="包边界隔离与验证归属"></span>
 
-## 包边界隔离与验证归属
+## 包边界与验证归属
 
-engine 与 core 均对外暴露了完备且有严格文档记录的适配器公共契约，自 3.0.0 起严格遵循语义化版本规范。core 将 engine 的依赖精确锁定在相同的统一版本号上。React 设计系统封装层应当使用 React 适配器的稳定 props、Hook 与导出的辅助函数。引入 engine 原语构建非 React 适配器的开发者，负责自身处理流水线的组装与质量验证。
+engine 与 core 公开适配器契约，自 3.0.0 起遵循语义化版本；core 依赖同一统一版本的 engine。React 设计系统封装层应使用 React 适配器的稳定 props、Hook 和辅助函数。直接使用 engine 开发其他适配器的人，需要自行组装并验证流水线。
 
-不同维度的自动化验证层回答了完全不同的技术问题：
+各层验证回答不同的问题：
 
-| 验证分层                             | 核心解答的关键技术命题                                                                               |
-| :----------------------------------- | :--------------------------------------------------------------------------------------------------- |
-| core 逐字节等价性测试                | 经过块级缓存优化的渲染输出，是否与未经优化的原生路径保持绝对完全一致？                               |
-| engine 语法树拼接等价性              | 增量解析生成的 mdast/hast 语法树（包含每个节点的行列坐标），是否与单次全新全量解析完全一致？         |
-| 边界移动方向与语法一致性             | 一个已被冻结判定的安全前缀，在后续遇到危险语法时是否会发生错误的越权篡改？                           |
-| 敏感度与非空洞性校验（Anti-vacuity） | 人工植入的语法缺陷能否被测试套件精准捕获？各项性能优化逻辑在实际测试中是否确实被真正执行了？         |
-| 浏览器 Storybook 端到端用例          | Context 状态流转、光标精确定位、队列调度与真实 DOM 渲染，在真实的 React 挂载生命周期中能否完美运转？ |
-| 浏览器性能基准测试                   | 在特定压力负载场景下，系统实际的开销与交互响应处于何种水平？                                         |
+| 验证                 | 回答的问题                                                        |
+| -------------------- | ----------------------------------------------------------------- |
+| React 逐字节等价测试 | 独立渲染时，使用块缓存与不用块缓存的输出是否相同？                |
+| engine 拼接等价测试  | 增量得到的 mdast/hast（包括位置）是否与重新全量解析一致？         |
+| 边界方向与语法一致性 | 已接受的前缀会不会因后续危险内容而改变？                          |
+| 敏感度与防空转检查   | 植入的错误能否被发现？优化是否真的运行了？                        |
+| 浏览器 Stories       | Context、光标位置、队列和 DOM 输出在真实的 React 提交中是否正常？ |
+| 浏览器基准测试       | 特定负载的开销和响应速度如何？                                    |
 
-性能测试数据不能作为逻辑等价性的数学证明，而全绿的等价性测试同样不能给出延迟的上界。当前正式发布的验证机制在 [soak 测试覆盖指南](soak-coverage.md) 中有详细说明；历史实验报告仅代表其特定测试环境下的基准数据与局限性。
+性能测量不能证明输出等价，等价测试通过也不能说明延迟上限。当前的发布验证见 [soak 测试覆盖](soak-coverage.md)；历史实验只适用于当时的测量条件。
 
 <span id="where-to-investigate-a-defect"></span>
+<span id="常见缺陷的排查定位路径"></span>
 
-## 常见缺陷的排查定位路径
+## 定位缺陷
 
-如果字符发生了变化，先排查解析器之前的预处理阶段。如果节点结构不同，在进入 React 转换之前比对全量解析与增量解析的输出。如果策略更新或定义更新之后页面残留陈旧元素，检查块级上下文 key、同步失效清理以及贡献指纹。如果语法树正确但 UI 不符合预期，检查自定义组件及其订阅的 Context。
+先找出第一个输出错误的阶段，后面的阶段只是沿用了这个错误。
 
-在向官方反馈流式问题时，请完整提供原始的累积文本帧序列。最终文本完全相同的两个数据流，在中间传输过程中可能会形成完全不同的切片边界；仅凭最终完成的一份文档往往无法复现接缝拼接缺陷。反馈时请附带：插件配置、schema 配置、自定义预处理器列表、`documentId`、chunk 到达顺序、以及在传入 `incrementalParse={false}` 时该现象是否依然存在。在测试跨 chunk 协调输出是否等价时，切勿手动关闭 `blockMemo`：因为关闭它会直接改变协调机制内部的执行路径。
+| 现象                               | 对比或检查                                   | 先看这些测试                                                                                         |
+| ---------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 字符缺失或改变                     | 预处理后的文本与源文本                       | `packages/engine/src/preprocessors/*.test.ts`                                                        |
+| 流式期间元素结构错误               | 框架转换之前，增量与全量解析的输出           | `packages/engine/src/components/incrementalParse/spliceEquivalence.test.ts`                          |
+| 策略或定义变化后，某个块仍是旧内容 | 块的上下文键、同步失效、贡献指纹             | `packages/core/src/blockReuse.test.ts`、`packages/core/src/contribution.test.ts`                     |
+| 其他分块中的引用或脚注错误         | 注册表标签、分块顺序，以及注册与释放是否成对 | `packages/engine/src/components/documentRegistry.test.ts`、两个适配器的 `documents*.dom.test.*` 文件 |
+| 树正确，页面不正确                 | 自定义组件，以及它读取的 Context 或插槽      | `packages/react/src/components/updateScope.dom.test.tsx`、`packages/vue/src/updateScope.dom.test.ts` |
+| 输出正确，但页面更新范围过大       | 哪些块没有变化却被重绘                       | 同样是 `updateScope` 测试                                                                            |
+
+[core 测试](core-testing.md#locate-a-failure)用一个失败的操作序列演示了定位过程。修复后运行哪些检查，见[开发命令](development-commands.md#start-from-your-change)。
+
+报告流式缺陷时，请保留原始的累积帧序列。最终文本相同的两个流，中间边界可能不同，只有最终文档未必能复现衔接错误。请附上插件选择、schema、预处理器、`documentId`、分块顺序，以及设置 `incrementalParse={false}` 后问题是否仍然存在。检查协调输出是否等价时，不要关闭 `blockMemo`，因为这会改变协调路径本身。

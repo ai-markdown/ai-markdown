@@ -2,25 +2,63 @@
 
 React uses `customComponents` and React children. Vue uses `customComponents` or named element slots with `MarkdownElementContext`. See the [Vue guide](../reference/vue.md#custom-vue-components-and-slots) and [package setup](getting-started.md).
 
-`customComponents` lets you replace the React renderer for an HTML element produced by the Markdown pipeline. Use it for links, images, tables, headings, task controls, and code blocks that need application behavior. The parser still owns Markdown syntax; your component receives the resulting element's attributes, React children, and an optional hast `node`.
+`customComponents` lets you replace the React renderer for an HTML element produced by the Markdown pipeline. The parser still owns Markdown syntax; your component receives the resulting element's attributes, React children, and an optional hast `node`.
+
+## Replace one element and check the result
+
+This component adds a class to every second-level heading:
 
 ```tsx
 import AIMarkdown, { type AIMarkdownCustomComponents } from '@ai-markdown/react';
 
 const COMPONENTS = {
-  a: ({ node, children, ...props }) => (
-    <a {...props} target="_blank" rel="noopener noreferrer">
+  h2: ({ node, children, className, ...props }) => (
+    <h2 {...props} className={['answer-heading', className].filter(Boolean).join(' ')}>
       {children}
-    </a>
+    </h2>
   ),
 } satisfies AIMarkdownCustomComponents;
 
-<AIMarkdown content="Read [the guide](/guide)." customComponents={COMPONENTS} />;
+const answer = `[Jump to setup](#setup)
+
+<h2 id="setup">Setup</h2>
+
+Run \`npm install\`.`;
+
+export function Answer() {
+  return <AIMarkdown content={answer} documentId="guide" customComponents={COMPONENTS} />;
+}
 ```
 
-This first example opens every link in a new tab. The external-link recipe below makes that policy conditional. In either case, destructure `node` before forwarding DOM props: it is syntax-tree metadata, not an HTML attribute. Preserve attributes such as `id`, `title`, and `data-footnote-ref` when your replacement should retain ordinary link behavior.
+The content of the answer renders as:
 
-The type aliases the local, vendored Markdown wrapper's `Components` type. Typical keys include `a`, `img`, `p`, `pre`, `code`, `blockquote`, `h1`–`h6`, lists, and table elements. GFM adds `del` and task-list `input`; optional syntax adds `mark`, `dl`, `dt`, and `dd`. Generated KaTeX markup also passes through element rendering, so a broad `span` override must tolerate math output.
+```html
+<p><a href="#guide-user-content-setup">Jump to setup</a></p>
+<h2 id="guide-user-content-setup" class="answer-heading">Setup</h2>
+<p>Run <code>npm install</code>.</p>
+```
+
+Check three things. Selecting "Jump to setup" still moves to the heading, because the component forwards `id`. The heading has the new class. The link, paragraph and inline code have the same markup as without `customComponents`.
+
+Change the component to `({ children }) => <h2 className="answer-heading">{children}</h2>` and the heading looks the same, but its `id` is gone and the link has no target. For most replacements:
+
+- Take `node` out before forwarding DOM props. It is syntax-tree metadata, not an HTML attribute.
+- Forward the remaining props, and merge `className` instead of overwriting it.
+- Render `children` as they are. They can contain emphasis, code, links and formulas.
+
+## Choose the element
+
+| To change                              | Key                      | Keep in mind                                                                                                                      |
+| -------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Links                                  | `a`                      | Footnote references and their return links are also `a`; keep `id`, `href`, `aria-label` and the `data-footnote-*` attributes     |
+| Headings                               | `h1`–`h6`                | Keep `id` so links into the answer still work                                                                                     |
+| Fenced code blocks                     | `pre`                    | The child is a `<code>` element, not a string; see the [copy button recipe](#custom-code-block-with-copy-button-react-no-mantine) |
+| Inline code                            | `code`                   | The default React renderer also uses this key inside a fenced block                                                               |
+| Images                                 | `img`                    | With tail repair, an unfinished image has no `src`; see [streaming images](content-preprocessors.md#streaming-images)             |
+| Task checkboxes                        | `input`                  | They arrive with `disabled` set                                                                                                   |
+| `==marked text==` and definition lists | `mark`, `dl`, `dt`, `dd` | Produced only while the matching [engine plugin](markdown-features.md#selectable-engine-plugins) is selected                      |
+
+Other keys include `p`, `blockquote`, `del`, lists and table elements. Generated KaTeX markup also passes through element rendering, so a broad `span` override must tolerate math output. For ready-made code, image and table controls, see [rich components](rich-components.md).
 
 A custom renderer runs after the normal HTML and URL policy. URLs you introduce yourself inside that renderer do not travel back through the pipeline. Keep application-generated destinations under your own policy; see [URL sanitization](url-sanitization.md).
 
@@ -30,11 +68,11 @@ A custom renderer runs after the normal HTML and URL policy. URLs you introduce 
 
 ```tsx
 const components: AIMarkdownCustomComponents = {
-  img: ({ src, alt, title }) => <img src={src} alt={alt ?? ''} title={title} loading="lazy" decoding="async" />,
+  img: ({ node, alt, ...props }) => <img {...props} alt={alt ?? ''} loading="lazy" decoding="async" />,
 };
 ```
 
-The `alt` prop can be undefined for unlabeled images — coerce to `''` for accessibility.
+The `alt` prop can be undefined for unlabeled images — coerce to `''` for accessibility. This component also replaces the built-in **Generating…** indicator. If you use tail repair, handle the [unfinished state](content-preprocessors.md#streaming-images) too.
 
 ### Open external links in a new tab, keep internal links in-tab
 
@@ -59,12 +97,18 @@ Fragment links stay in the current tab. Forwarding the remaining attributes pres
 
 ```tsx
 const components: AIMarkdownCustomComponents = {
-  table: ({ children }) => (
+  table: ({ node, children, ...props }) => (
     <div className="table-scroll-wrapper">
-      <table>{children}</table>
+      <table {...props}>{children}</table>
     </div>
   ),
 };
+```
+
+```css
+.table-scroll-wrapper {
+  overflow-x: auto;
+}
 ```
 
 ### Render task-list checkboxes as toggleable controls
@@ -151,8 +195,8 @@ The toolbar sits outside `<pre>`, so whitespace rules do not format the button a
 
 ```tsx
 const components: AIMarkdownCustomComponents = {
-  h2: ({ children, id }) => (
-    <h2 id={id}>
+  h2: ({ node, children, id, ...props }) => (
+    <h2 {...props} id={id}>
       {id && (
         <a href={`#${id}`} className="heading-anchor">
           #
@@ -213,7 +257,7 @@ If you supply `pre` yourself, you fully replace Mantine's code-block pipeline:
 
 That's sometimes what you want (you have your own highlighter) — just be aware of the consequence.
 
-The reverse holds too: because Mantine's `pre` renders the fenced block through its own `CodeHighlight` / Mermaid / JSON pipeline, it does **not** mount the `code` element inside — so a `customComponents.code` override only reaches **inline** code (`` `like this` ``), never fenced blocks. To customize fenced-block rendering under `@ai-markdown/react-mantine`, override `pre` (and take over highlighting), or use the `codeBlock` group prop (`defaultExpanded`, `autoDetectUnknownLanguage`) documented in the package README.
+The reverse holds too: because Mantine's `pre` renders the fenced block through its own `CodeHighlight` / Mermaid / JSON pipeline, it does **not** mount the `code` element inside — so a `customComponents.code` override only reaches **inline** code (`` `like this` ``), never fenced blocks. To customize fenced-block rendering under `@ai-markdown/react-mantine`, override `pre` (and take over highlighting), or use the `codeBlock` group prop (`defaultExpanded`, `autoDetectUnknownLanguage`) documented in the [Mantine reference](../reference/react-mantine.md#configuration).
 
 ---
 
@@ -288,7 +332,7 @@ The [streaming cursor](streaming-cursor.md) follows text only into prose contain
 
 ### Call Hooks before conditional returns
 
-Custom components are called by `react-markdown` per node. They can use Hooks like any React component — but every code path must reach the same number of Hook calls in the same order. The usual rules-of-Hooks apply:
+React renders a custom component for each matching element. It can use Hooks like any React component — but every code path must reach the same number of Hook calls in the same order. The usual rules-of-Hooks apply:
 
 ```tsx
 // ⚠️ Calling a Hook conditionally breaks rules-of-Hooks.

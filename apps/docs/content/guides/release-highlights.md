@@ -6,6 +6,39 @@ Read an entry as a statement about that version. Older configuration names, depe
 
 Verification counts are historical results reported for the corresponding candidate. They are not newly executed checks for this documentation revision. Likewise, a clean fuzz or soak campaign establishes the result for its input families and configuration; later entries explain where expanding those families exposed additional defects.
 
+## Check before you upgrade
+
+1. Find your installed version:
+
+   ```sh
+   pnpm list @ai-markdown/react @ai-markdown/vue @ai-markdown/react-mantine
+   ```
+
+2. Read every entry above your version, up to and including your target version.
+3. Start with the releases below that match your application. The table lists changes that commonly need work. The entries themselves are complete.
+
+| Release                                                                          | Act if you                                                    | What to do                                                                                     |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [3.13.0](#3130--progressive-math-while-streaming)                                | Doubled backslashes before chemistry commands                 | Remove the workaround and check your KaTeX macros                                              |
+| [3.12.0](#3120--accessible-labels-and-streaming-fixes)                           | Style `.aimd-image-trigger img`                               | Update the selector                                                                            |
+| [3.11.0](#3110--vue-api-changes-and-streaming-fixes)                             | Use Vue, or saved links to footnotes whose label ends in `-2` | Follow the [Vue migration](framework-transition.md#vue-adapter-migration) and update the links |
+| [3.10.0](#3100--render-math-with-the-applications-katex)                         | Use any adapter                                               | Install `katex` in the application, even without math                                          |
+| [3.9.0](#390--mermaid-12-page-ordered-documents-and-vue-on-reacts-contracts)     | Use Vue or Mermaid                                            | Read the [Vue](#vue-upgrade-notes) and [Mermaid 12](#mermaid-12-upgrade-notes) notes           |
+| [3.8.0](#380--one-style-system-for-react-and-vue)                                | Import stylesheets, override `--aim-*` variables or use Vue   | Install `@ai-markdown/styles` and rename the selectors                                         |
+| [3.6.1](#361--node-2212-floor-and-per-block-smartypants)                         | Run a Node version before 22.12 on the server or in the build | Upgrade Node                                                                                   |
+| [3.5.0](#350--shared-highlighting-and-optional-diagram-engines)                  | Show Mermaid diagrams with Mantine                            | Install `mermaid` in the application                                                           |
+| [3.4.0](#340--shared-code-pipeline-headless-image-preview-and-configurable-text) | Customize the image preview or build on the component tools   | Read the breaking changes in that entry                                                        |
+| [3.0.0](#300--stable-release-and-final-candidate)                                | Import from `@ai-react-markdown/*`                            | [Change the package names](framework-transition.md)                                            |
+| [2.0.0](#200--propsconfig-api-v2-flat-props-sealed-engine-plugins-five-contexts) | Use 1.x                                                       | [Upgrade from 1.x](migrating-to-v2.md)                                                         |
+
+For older 2.x lines, use the [overview of 1.x and 2.x releases](#find-the-release-line-relevant-to-your-upgrade).
+
+**Unreleased changes** are merged in the repository but are not part of any published version. For example, `@ai-markdown/vue@3.13.2` accepts Vue `^3.5.0`. If an unreleased entry raises that minimum, your 3.13.2 installation is not affected, but the version that includes the entry will be. To see what a published version requires, ask the registry:
+
+```sh
+pnpm view @ai-markdown/vue@3.13.2 peerDependencies
+```
+
 ## Unreleased
 
 **Changes for Vue applications.** Vue now follows React's rules for updating finished blocks, so an append no longer converts the whole message when you use a slot or a custom `urlTransform`. Check these when you upgrade:

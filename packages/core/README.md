@@ -13,13 +13,26 @@ KaTeX is a required peer. Install `katex` in your application and import its sty
 
 This package was the private runtime in the legacy v2.14.1 release. It is now a real external dependency of both framework adapters, with an explicit public export list. The old `@ai-react-markdown/core` React package maps to `@ai-markdown/react`, not this package. See the [migration guide](https://ai-markdown.github.io/docs/guides/framework-transition/). Public contracts follow semantic versioning from 3.0.0; keep the shared packages at the same exact train version.
 
+## Install and choose an entry
+
+```bash
+npm install @ai-markdown/core @ai-markdown/engine katex
+```
+
+| Import from                    | Use it to                                                                                                              |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `@ai-markdown/core`            | [Parse one chunk](#a-pipeline-session-is-local-to-one-consumer), plan its blocks and coordinate several chunks         |
+| `@ai-markdown/core/components` | [Reuse the logic](#component-helpers) behind the supplied code blocks, tables, images and diagrams without a framework |
+
+To write a complete adapter, follow [Build a framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/). To process Markdown without sessions or shared documents, [`@ai-markdown/engine`](https://ai-markdown.github.io/docs/engine/) is enough.
+
 ## Responsibility and dependency direction
 
 ```text
-@ai-markdown/react-mantine → @ai-markdown/react (peer)
+@ai-markdown/react-mantine → @ai-markdown/react (peer) + @ai-markdown/core + @ai-markdown/engine
 @ai-markdown/react         → @ai-markdown/core + @ai-markdown/engine
 @ai-markdown/vue           → @ai-markdown/core + @ai-markdown/engine
-@ai-markdown/core          → @ai-markdown/engine
+@ai-markdown/core          → @ai-markdown/engine + @ai-markdown/code-language-detector
 ```
 
 The adapter may also consume engine primitives directly. Shared core does not duplicate the engine's public barrel or wrap every engine function merely to rename it. It owns reusable orchestration that would otherwise have to be copied into another framework adapter.
@@ -100,11 +113,21 @@ The published [Vue adapter](https://ai-markdown.github.io/docs/vue/) uses these 
 
 ## Preparation and commit have different effects
 
+One update of a coordinated chunk goes through these steps:
+
+1. The host takes the complete text so far and preprocesses it.
+2. It derives the phantom targets and the coordination policy, parses with its session and plans the blocks.
+3. It renders the plan.
+4. After that render is committed, it registers the chunk if needed and commits the contribution.
+5. On unmount, it releases the registration and the smooth coordinator slot.
+
+If the host discards an update before step 4, the registry, the contributions already published and the other chunks stay as they were. Only the session and planner of this chunk may have moved on, and they check the next input against what they retained.
+
 Parsing, planning and constructing a contribution session do not register chunks or publish document facts. The host registers a chunk in its commit/lifecycle phase, receives a symbol, and calls `createContributionSession().commit(options)` only for a committed render whose symbol belongs to the current registry.
 
 In React, `useRegistryContribution` owns one session and invokes `commit` from an effect. The registration symbol is paired with its registry; switching documents cannot briefly publish a frame under an old document's symbol. SSR does not run that effect, so it retains local footnote semantics. Other adapters must supply the equivalent lifecycle guarantees themselves.
 
-The contribution fingerprint covers ordered refs, definition source, raw link destinations, owned label sets, phantom target sets and the identity tuple of parse policy. Equal source with changed plugins is not an equal contribution. Equal source with a resolved phantom inside a definition body is not an equal contribution either. Only a changed fingerprint/policy triggers the more expensive body harvest from post-pipeline HAST.
+The contribution fingerprint covers ordered refs, definition source, raw link destinations, owned label sets, phantom target sets and the identity tuple of parse policy. Equal source with changed plugins is not an equal contribution. Equal source with a resolved phantom inside a definition body is not an equal contribution either. The definition bodies harvested from post-pipeline HAST are part of the fingerprint. The session publishes to the registry only when the fingerprint or the policy changed.
 
 The publisher does not sanitize link URLs at contribution time: each consuming element applies its own final URL policy. Harvested footnote bodies retain plugin output. `buildAggregateTree` clones structural containers before appending backrefs, so assembly does not mutate registry-owned bodies. The clone copies `data` and its `originalUrls` container while sharing `position`, other nested plugin data and individual property values; it is not an unrestricted deep clone for arbitrary consumer mutation.
 
@@ -114,7 +137,7 @@ Cleanup is also the host's responsibility. Release its registry registration and
 
 The plan follows HAST children, because transformations can drop or regroup source nodes. Each item has a neutral `key` and a kind: `block`, `inline` or `synthetic`. Blocks carry source ranges, line/column positions, dependency labels and an optional swallowed-HTML digest. The planner's keys are sibling identities; they are not enough to validate cached output.
 
-A renderer must also compare occurrence within equal-source buckets, dependency fingerprint, position, HTML digest, `foreignCtx` (the block's output shape from `hastShape`: every node, position and property, without `data` and with urls as they were before the renderer's url transform; what parse5 and mdast make of a block also depends on earlier raw HTML, formatting elements copied in from an earlier block and alt text flattened from bracketed labels) and the decision to strip a swallowed local footnote section. The dependency fingerprint is the registry fingerprint in coordinated mode; standalone, `referenceCtx` covers blocks whose only dependencies are references (the cited link definitions' url and title, from the plan's `linkDefinitions`, and the block's `footnotePrefix`: the footnote references and definitions before it) and `globalCtx` covers the rest. Compute it per frame: an incremental planner carries block information over, but definitions can change. Key a standalone synthetic footnote section by `globalCtx` and its `hastShape`. A planner from `createBlockPlanner` computes and memoizes each element's shape on first read. React skips the shape comparison when the planner reuses the same immutable block record. Trees passed to the planner must stay unchanged apart from the renderer's URL transform. Use `buildBlocks` to snapshot shapes for mutable caller-owned trees. `reuseBlocks` makes these comparisons. It takes the previous cache, the plan and the registry facts, calls `render` for each block that changed, and returns the previous value for the others. The value is the adapter's own: React stores nodes, Vue stores a record for a block component. The returned cache replaces the previous one, so removed blocks release their values. The caller must start with `createBlockCache()` again when an input that the plan does not show changes, such as plugins or the registry.
+A renderer must also compare occurrence within equal-source buckets, dependency fingerprint, position, HTML digest, `foreignCtx` (the block's output shape from `hastShape`: every node, position and property, without `data` and with urls as they were before the renderer's url transform; what parse5 and mdast make of a block also depends on earlier raw HTML, formatting elements copied in from an earlier block and alt text flattened from bracketed labels) and the decision to strip a swallowed local footnote section. The dependency fingerprint is the registry fingerprint in coordinated mode; standalone, `referenceCtx` covers blocks whose only dependencies are references (the cited link definitions' url and title, from the plan's `linkDefinitions`, and the block's `footnotePrefix`: the footnote references and definitions before it) and `globalCtx` covers the rest. Compute it per frame: an incremental planner carries block information over, but definitions can change. Key a standalone synthetic footnote section by `globalCtx` and its `hastShape`. A planner from `createBlockPlanner` computes and memoizes each element's shape on first read. React skips the shape comparison when the planner reuses the same immutable block record. Trees passed to the planner must stay unchanged apart from the renderer's URL transform. Use `buildBlocks` to snapshot shapes for mutable caller-owned trees. `reuseBlocks` makes these comparisons (3.13.2 and earlier do not export it or `createBlockCache`). It takes the previous cache, the plan and the registry facts, calls `render` for each block that changed, and returns the previous value for the others. The value is the adapter's own: React stores nodes, Vue stores a record for a block component. The returned cache replaces the previous one, so removed blocks release their values. The caller must start with `createBlockCache()` again when an input that the plan does not show changes, such as plugins or the registry.
 
 The retained-prefix planner reuses only identity-proven eligible nodes. It retains full planning around raw HTML and definitions, and whole-document reference context when planning a tail that follows reference-bearing retained blocks. This is not a promise that every append costs only the number of appended characters: top-level traversal and reference-context work can still scale with the document.
 
@@ -123,6 +146,24 @@ The retained-prefix planner reuses only identity-proven eligible nodes. It retai
 Call `scopeLocalFootnotes(tree, clobberPrefix, chunkId, accessibilityLabels?)` when sibling chunks share a document prefix but still render their local footers, including server rendering and initial hydration. Use a unique, hydration-stable ID for each chunk. Pass the same optional labels to all chunks.
 
 Render the returned `tree` with its returned `prefix`. The helper scopes generated footnote IDs, links and backlinks together. If no local targets exist it returns the original tree and prefix. Keep the original tree for registration. Once the document owns the shared footer, use the document prefix for that footer.
+
+## Component helpers
+
+`@ai-markdown/core/components` works on HAST nodes and plain values, without framework or DOM types. For example, this function turns a table from the parsed tree into CSV:
+
+```ts
+import type { Element } from 'hast';
+import { projectTable, serializeTable } from '@ai-markdown/core/components';
+
+export function tableToCsv(table: Element): string | undefined {
+  const { rows } = projectTable(table);
+  return rows && serializeTable(rows);
+}
+```
+
+A table with a header `Route`, `Time` and a row `A`, `15` becomes `Route,Time` and `A,15`, separated by CRLF. `projectTable` returns a `reason` instead of `rows` when it cannot represent the table, for example because cells are merged. `serializeTable` quotes cells where needed and adds a leading apostrophe to text that a spreadsheet would run as a formula.
+
+[Build a renderer or an adapter](https://ai-markdown.github.io/docs/guides/rich-components/#build-a-renderer-or-an-adapter) lists the other exports by task, with examples for code blocks, diagrams and image previews.
 
 ## Build and validation
 

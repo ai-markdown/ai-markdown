@@ -1,6 +1,10 @@
-# Vue streaming
+# Vue chat over SSE and smooth streaming
 
-Use reactive application state for the complete Markdown source and producer status. Complete the [Vue setup](getting-started.md#vue-35) first. For transport terminology and cancellation semantics, see [Streaming input](streaming-input.md). Pass the complete `content` for plain updates; use `AIMarkdownSmoothStream` when you want paced output.
+Start with the [Vue quick start](vue-quick-start.md). Keep the complete Markdown and the request status in separate refs. Pass the full text to `content` on every update.
+
+- For an SSE endpoint, jump to [ChatMessage.vue](#stream-a-chat-response-over-sse) for cancellation, retries and errors.
+- If your SDK already returns text, [check for deltas or snapshots](streaming-input.md#tell-deltas-from-snapshots), then follow the next section.
+- If the text appears too quickly, [pace the output](#smooth-the-visible-output) without changing the request.
 
 ## Render incoming text
 
@@ -39,9 +43,15 @@ function finish() {
 
 ## Stream a chat response over SSE
 
-Start with the [Vue quick start](vue-quick-start.md). Save the shared [event parser](streaming-chat-example.md#transport-contract-json-inside-sse) as `chat-protocol.ts` and the [SSE reader](streaming-chat-example.md#a-reader-that-survives-network-boundaries) as `read-sse.ts` beside `ChatMessage.vue`. These two files only use TypeScript and browser APIs. The [example route](streaming-chat-example.md#streaming-api-route) accepts a JSON prompt and sends `delta` events followed by `done` or `error`.
+Start with the [Vue quick start](vue-quick-start.md), then place three files together:
 
-Pass a new `id` for each answer, even if you repeat a prompt. This component waits for mount before sending a request. Changing either prop cancels the previous request. The Stop button keeps the text already received.
+1. Copy [`chat-protocol.ts`](reading-sse.md#chat-protocol). It checks the response and each event.
+2. Copy [`read-sse.ts`](reading-sse.md#read-sse-data). It reads complete events from the response bytes.
+3. Save the component below as `ChatMessage.vue`.
+
+The component sends `{ "prompt": "…" }` to `POST /api/chat` and expects `delta` events followed by `done` or `error`. See the [full request and response](reading-sse.md#request-and-events). If you have no endpoint yet, use the [mock server and Vite proxy](reading-sse.md#try-the-component-without-a-model).
+
+Pass a new `id` for each answer, including when you retry the same prompt. This component waits for mount before sending a request. Changing either prop cancels the previous request. The Stop button keeps the text already received.
 
 ```vue
 <script setup lang="ts">
@@ -49,7 +59,7 @@ import { onMounted, ref, watch } from 'vue';
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
 import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
-import { parseChatEvent } from './chat-protocol';
+import { parseChatEvent, requireEventStream } from './chat-protocol';
 import { readSseData } from './read-sse';
 
 const props = defineProps<{ id: string; prompt: string }>();
@@ -82,8 +92,7 @@ onMounted(() => {
           body: JSON.stringify({ prompt }),
           signal,
         });
-        if (!response.ok || !response.body) throw new Error('Chat request failed (' + response.status + ')');
-        for await (const data of readSseData(response.body)) {
+        for await (const data of readSseData(requireEventStream(response))) {
           if (signal.aborted) return;
           const event = parseChatEvent(data);
           if (event.type === 'done') return;
@@ -114,7 +123,17 @@ onMounted(() => {
 </template>
 ```
 
-The watcher also aborts on unmount. Checking the signal prevents late text from reaching a new answer. The identity check in `finally` keeps a previous request from clearing the new answer’s loading state. A connection that closes without `done` reports an error.
+The watcher also aborts on unmount. Checking the signal prevents late text from reaching a new answer. The identity check in `finally` keeps a previous request from clearing the new answer’s loading state. A failed request, a response that isn’t SSE, or a connection that closes without `done` reports an error and keeps any text already received.
+
+Render it with a new `id` for each request:
+
+```vue
+<ChatMessage :id="requestId" :prompt="prompt" />
+```
+
+Use the [component checks](reading-sse.md#check-the-component) to try Stop, a changed prompt and an incomplete answer. To pace this answer, replace `AIMarkdown` in the component with the smooth version below and leave the request code unchanged.
+
+To download a table in the answer as CSV, [register the Vue table component](rich-components.md#table-in-vue). For server rendering, [check hydration and request timing](vue-ssr.md).
 
 ## Smooth the visible output
 
@@ -143,11 +162,11 @@ const streaming = ref(true);
 
 Pacing accepts `smooth`, `balanced` (the component default), or `responsive`. Initial content is shown completely, including SSR and remounts. Future appends animate while streaming; replacements snap. When the source finishes, displayed streaming state remains active until the visible output drains.
 
-The component emits `smoothDrained` (`@smooth-drained` in a template) once when a reveal backlog drains. Both smooth composables accept the `onDrained` callback.
+The component emits [`smoothDrained`](../reference/vue.md#smoothdrained) (`@smooth-drained` in a template) once when a reveal backlog drains. Both smooth composables accept the `onDrained` callback.
 
 ## Build a custom wrapper with a live getter
 
-Call composables during setup. A plain object supplies fixed inputs. To follow updates, pass a reactive object, a ref or a getter. This wrapper reads the latest values from props on each run.
+Call composables during setup. A plain object supplies fixed inputs. To follow updates, pass a reactive object, a ref or a getter. This wrapper reads the latest values from the refs on each run.
 
 ```vue
 <script setup lang="ts">

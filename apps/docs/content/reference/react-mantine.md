@@ -17,25 +17,39 @@ Parsing, URL policy, metadata, and cross-chunk references remain engine/React ad
 
 All React adapter features (GFM, LaTeX math, CJK support, streaming, metadata context, content preprocessors, custom components, cross-chunk coordination via `<AIMarkdownDocuments>`) are inherited unchanged from `@ai-markdown/react`. See the [React reference](react.md) for the base API.
 
+## Import paths
+
+| Import path                                              | Main exports                                                                    | Imports Mermaid |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------- | --------------- |
+| `@ai-markdown/react-mantine`                             | `MantineAIMarkdown` (default), typography, hooks, option types and defaults     | Yes             |
+| `@ai-markdown/react-mantine/styles.css`                  | Styles for the typography, diagrams, streaming cursor and generating-image chip | No              |
+| `@ai-markdown/react-mantine/components`                  | `MarkdownCodeBlock`, `MarkdownImage`, `MarkdownTable` and their factories       | Yes             |
+| `@ai-markdown/react-mantine/independent`                 | `createMantineAIMarkdown`, `createMarkdownCodeBlock`, engine loaders            | No              |
+| `@ai-markdown/react-mantine/components/code/independent` | `createMarkdownCodeBlock`, engine loaders                                       | No              |
+
+The two independent paths need an explicit `mermaidEngine`: a loader, or `false` to show `mermaid` fences as source code. [Choose an entry](../guides/mantine-code-blocks.md#choose-an-entry) has a complete example of each. The import paths under `@ai-markdown/react` remain available, for example [`components/table`](../guides/rich-components.md#mantine-and-styling).
+
 ## Package family
 
-| Package                                                                                                    | Role                                                                                                                                                          | Version policy                                            |
-| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [`@ai-markdown/core`](https://www.npmjs.com/package/@ai-markdown/core)                                     | Framework-independent sessions, block planning, contributions and smooth coordination                                                                         | Release train; exact engine dependency                    |
-| [`@ai-markdown/react`](https://www.npmjs.com/package/@ai-markdown/react)                                   | The React renderer — `<AIMarkdown>`, `<AIMarkdownSmoothStream>`, `<AIMarkdownDocuments>`, hooks, providers                                                    | Release train                                             |
-| [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 renderer — components, scoped slots, SSR/hydration and smooth composables                                                                             | Release train; exact core and engine dependencies         |
-| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI bindings — themed typography, code-highlight tabs, Mermaid, color-scheme wiring                                                                    | Release train; same-version React peer                    |
-| [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | Framework-agnostic engine — incremental parsing, LaTeX preprocessing, plugin pipeline, cross-chunk registry                                                   | Release train; pinned exactly by shared core and adapters |
-| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | Framework-independent stylesheets — design tokens, default typography, rich-component look; installed by applications that import them                        | Release train                                             |
-| [`@ai-markdown/rehype-katex`](https://www.npmjs.com/package/@ai-markdown/rehype-katex)                     | rehype plugin that renders math with the application's KaTeX installation                                                                                     | Independent semver                                        |
-| [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | remark plugin for `==mark==` highlight syntax                                                                                                                 | Independent semver                                        |
-| [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | Heuristic language detection for unlabelled code blocks, and fence language names mapped to Shiki or highlight.js names; a regular dependency of this package | Independent semver                                        |
+| Package                                                                                                    | Role                                                                                                                                          | Version policy                                            |
+| ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [`@ai-markdown/core`](https://www.npmjs.com/package/@ai-markdown/core)                                     | Framework-independent sessions, block planning, contributions and smooth coordination                                                         | Release train; exact engine dependency                    |
+| [`@ai-markdown/react`](https://www.npmjs.com/package/@ai-markdown/react)                                   | The React renderer — `<AIMarkdown>`, `<AIMarkdownSmoothStream>`, `<AIMarkdownDocuments>`, hooks, providers                                    | Release train                                             |
+| [`@ai-markdown/vue`](https://www.npmjs.com/package/@ai-markdown/vue)                                       | Vue 3.5 renderer — components, scoped slots, SSR/hydration and smooth composables                                                             | Release train; exact core and engine dependencies         |
+| [`@ai-markdown/react-mantine`](https://www.npmjs.com/package/@ai-markdown/react-mantine)                   | Mantine UI bindings — themed typography, code-highlight tabs, Mermaid, color-scheme wiring                                                    | Release train; same-version React peer                    |
+| [`@ai-markdown/engine`](https://www.npmjs.com/package/@ai-markdown/engine)                                 | Framework-agnostic engine — incremental parsing, LaTeX preprocessing, plugin pipeline, cross-chunk registry                                   | Release train; pinned exactly by shared core and adapters |
+| [`@ai-markdown/styles`](https://www.npmjs.com/package/@ai-markdown/styles)                                 | Framework-independent stylesheets — design tokens, default typography, rich-component look; installed by applications that import them        | Release train                                             |
+| [`@ai-markdown/rehype-katex`](https://www.npmjs.com/package/@ai-markdown/rehype-katex)                     | rehype plugin that renders math with the application's KaTeX installation                                                                     | Independent semver                                        |
+| [`@ai-markdown/remark-mark-highlight`](https://www.npmjs.com/package/@ai-markdown/remark-mark-highlight)   | remark plugin for `==mark==` highlight syntax                                                                                                 | Independent semver                                        |
+| [`@ai-markdown/code-language-detector`](https://www.npmjs.com/package/@ai-markdown/code-language-detector) | Heuristic language detection for unlabelled code blocks, and fence language names mapped to Shiki or highlight.js names; a dependency of core | Independent semver                                        |
 
 ## Compatibility
 
 | Item           | Requirement                                                                                              |
 | -------------- | -------------------------------------------------------------------------------------------------------- |
 | Mantine        | `@mantine/core` ^9 and `@mantine/code-highlight` ^9 (peer dependencies)                                  |
+| KaTeX          | `^0.16.0`, `^0.17.0`, `^0.18.2` or `^0.19.0` (required peer; its stylesheet is needed only to show math) |
+| Mermaid        | `^12.4.1` (optional peer; needed by the root and `components` entries)                                   |
 | highlight.js   | ^11.11.2 (optional peer; never imported by the package — needed only for Mantine's highlight.js adapter) |
 | React          | ^19.0.0                                                                                                  |
 | Node           | `>=22.12.0` (`engines.node`)                                                                             |
@@ -55,7 +69,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react
 yarn add @ai-markdown/react-mantine @ai-markdown/react
 ```
 
-The commands above add the integration and its React peer. For a new React application, also install the UI peers and KaTeX for the math example:
+The commands above add the integration and its React peer. For a new React application, also install the other peers. KaTeX is required even if you show no math:
 
 ```bash
 pnpm add react@^19 react-dom@^19 @mantine/core@^9 @mantine/code-highlight@^9 highlight.js@^11.11.2 katex mermaid@^12.4.1
@@ -72,18 +86,22 @@ Mantine builds on the React adapter, which stays a peer. It depends directly on 
   "@ai-markdown/react": "3.13.2",
   "@mantine/core": "^9.0.0",
   "@mantine/code-highlight": "^9.0.0",
+  "katex": "^0.16.0 || ^0.17.0 || ^0.18.2 || ^0.19.0",
   "highlight.js": "^11.11.2",
   "mermaid": "^12.4.1"
 }
 ```
 
-`mermaid` is declared optional (`peerDependenciesMeta`): install it when you use the default entry or the Mermaid fallback, and omit it when you use only the independent entry with another engine. `highlight.js` is declared optional as well: the package contains no import of it, so a build without it succeeds; install it only for Mantine's highlight.js adapter. Language auto-detection does not use it: it runs on `@ai-markdown/code-language-detector`, which is a regular dependency and installs with the package.
+`mermaid` is declared optional (`peerDependenciesMeta`): install it when you use the default entry, `components` or the Mermaid fallback, and omit it when you use only the independent entries with another engine or `false`. `highlight.js` is declared optional as well: the package contains no import of it, so a build without it succeeds; install it only for Mantine's highlight.js adapter. Language auto-detection does not use it: it runs on `@ai-markdown/code-language-detector`, a dependency of `@ai-markdown/core` that installs along with it.
 
 ### CSS Dependencies
 
-Import the required stylesheets in your application entry point:
+Import the stylesheets in your application entry point, in this order:
 
 ```tsx
+// highlight.js theme (code colors; not needed with Shiki)
+import 'highlight.js/styles/github.css';
+
 // Mantine core styles (required)
 import '@mantine/core/styles.css';
 
@@ -97,9 +115,13 @@ import '@ai-markdown/react-mantine/styles.css';
 import 'katex/dist/katex.min.css';
 ```
 
-When you register the rich components from `@ai-markdown/react-mantine/components`, also install `@ai-markdown/styles` and import `@ai-markdown/styles/components.css` for the neutral look of the image and table; see [rich components](../guides/rich-components.md#mantine-and-styling).
+The highlight.js theme comes first so that Mantine keeps control of the code block's background and spacing. Without a theme, the code is marked up but has no colors. `github.css` is a light theme; load a dark one as well if your application has a dark mode.
+
+When you register the image or table component, or a custom language renderer, also install `@ai-markdown/styles` at the same version and import `@ai-markdown/styles/components.css` for their neutral look; see [rich components](../guides/rich-components.md#mantine-and-styling).
 
 ## Quick Start
+
+With the [stylesheets](#css-dependencies) loaded:
 
 ```tsx
 import { MantineProvider } from '@mantine/core';
@@ -156,19 +178,22 @@ During streaming, a failed render keeps the last successful preview. When stream
 
 ### `codeBlock` (`OptionalInput<MantineCodeBlockOptions>`)
 
-| Field                       | Type                                   | Default                             | Behavior                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| --------------------------- | -------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `defaultExpanded`           | `boolean`                              | `true`                              | Initial expanded state; false starts long blocks collapsed with an expand action                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `autoDetectUnknownLanguage` | `boolean`                              | `true`                              | Identify an unannotated block's language with `@ai-markdown/code-language-detector`, synchronously during render (server rendering included). A block the detector abstains on stays plaintext labelled "unknown"; the detector never overrides an explicit fence language                                                                                                                                                                                                                             |
-| `languageFormat`            | `MantineLanguageFormat`                | `MantineLanguageFormat.HighlightJs` | The names languages are handed to the highlighter in; match it to the adapter in your `CodeHighlightAdapterProvider` (`HighlightJs` or `Shiki`). Applies to a language written on the fence and to a detected one: under highlight.js ` ```objc ` is highlighted as `objectivec` and ` ```txt ` as `plaintext`, and under Shiki ` ```Makefile ` as `make`. The tab label keeps the name as written (lower-cased), or the detected language's own name. An unrecognised value falls back to the default |
-| `formatJson`                | `boolean`                              | `true`                              | Format valid JSON for display while preserving numeric tokens, duplicate keys, and order                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `expandNestedJson`          | `boolean`                              | `true`                              | While formatting, expand string values that contain JSON objects or arrays                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `highlightIntervalMs`       | `number`                               | `50`                                | Coalesce appended code display updates during streaming; zero displays every update                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `mermaidIntervalMs`         | `number`                               | `300`                               | Shortest time between two mermaid render attempts of one block while its source is appended; a rewrite and the end of the stream are not delayed, and the final source renders unless the diagram on screen came from it; zero attempts every update                                                                                                                                                                                                                                                   |
-| `mermaidTheme`              | `MermaidTheme`                         | `undefined`                         | Mermaid theme: a family (`redux-color`, `redux`, `neo`, `base`) that follows the color scheme, or `{ light, dark }` with a theme name or `{ theme, themeVariables }` per side. Unset keeps Mermaid's per-type themes, paired with dark ones in dark mode. Themes set through `mermaid.initialize` are not used. See [Mermaid theme and look](../guides/rich-components.md#mermaid-theme-and-look)                                                                                                      |
-| `mermaidLook`               | `MermaidLook`                          | `undefined`                         | Mermaid look: `classic`, `handDrawn` or `neo`. Unset keeps Mermaid's per-type looks. Looks set through `mermaid.initialize` are not used                                                                                                                                                                                                                                                                                                                                                               |
-| `labels`                    | `LabelsOption<MantineCodeBlockLabels>` | English                             | Text of the code block: a partial object, or a function returning one that is called on every render. See [text and translation](../guides/mantine-code-blocks.md#text-and-translation)                                                                                                                                                                                                                                                                                                                |
-| `mermaidLabels`             | `LabelsOption<MantineMermaidLabels>`   | English                             | Text of the Mermaid block, in the same form                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Field                       | Type                                   | Default                             | Behavior                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------- | -------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defaultExpanded`           | `boolean`                              | `true`                              | Initial expanded state; false starts long blocks collapsed with an expand action                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `autoDetectUnknownLanguage` | `boolean`                              | `true`                              | Identify an unannotated block's language with `@ai-markdown/code-language-detector`, synchronously during render (server rendering included). A block the detector abstains on stays plaintext labelled "unknown"; the detector never overrides an explicit fence language                                                                                                                                                                                                                                                                                     |
+| `languageFormat`            | `CodeLanguageResolver`                 | `MantineLanguageFormat.HighlightJs` | The names languages are handed to the highlighter in; match it to the adapter in your `CodeHighlightAdapterProvider` (`HighlightJs` or `Shiki`), or pass a function from language name to language name. Applies to a language written on the fence and to a detected one: under highlight.js ` ```objc ` is highlighted as `objectivec` and ` ```txt ` as `plaintext`, and under Shiki ` ```Makefile ` as `make`. The tab label keeps the name as written (lower-cased), or the detected language's own name. An unrecognised value falls back to the default |
+| `formatJson`                | `boolean`                              | `true`                              | Format valid JSON for display while preserving numeric tokens, duplicate keys, and order                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `expandNestedJson`          | `boolean`                              | `true`                              | While formatting, expand string values that contain JSON objects or arrays                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `highlightIntervalMs`       | `number`                               | `50`                                | Coalesce appended code display updates during streaming; zero displays every update                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `mermaidIntervalMs`         | `number`                               | `300`                               | Shortest time between two mermaid render attempts of one block while its source is appended; a rewrite and the end of the stream are not delayed, and the final source renders unless the diagram on screen came from it; zero attempts every update                                                                                                                                                                                                                                                                                                           |
+| `highlighter`               | `CodeHighlightAdapter`                 | `undefined`                         | A neutral highlighter adapter used in place of the one in `CodeHighlightAdapterProvider`. It brings its own language names, so `languageFormat` does not apply. See [shared code highlighting](../guides/rich-components.md#shared-code-highlighting)                                                                                                                                                                                                                                                                                                          |
+| `mermaidEngine`             | `DiagramEngineLoader \| false`         | Mermaid                             | The engine for `mermaid` fences. `false` shows them as source. Required by the independent factories, where there is no default. See [Choose an entry](../guides/mantine-code-blocks.md#choose-an-entry)                                                                                                                                                                                                                                                                                                                                                       |
+| `mermaidFallback`           | `boolean`                              | `true`                              | On the default entry, let Mermaid draw a diagram type that the chosen engine recognizes but does not support. No effect on independent entries                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `mermaidTheme`              | `MermaidTheme`                         | `undefined`                         | Mermaid theme: a family (`redux-color`, `redux`, `neo`, `base`) that follows the color scheme, or `{ light, dark }` with a theme name or `{ theme, themeVariables }` per side. Unset keeps Mermaid's per-type themes, paired with dark ones in dark mode. Themes set through `mermaid.initialize` are not used. See [Mermaid theme and look](../guides/rich-components.md#mermaid-theme-and-look)                                                                                                                                                              |
+| `mermaidLook`               | `MermaidLook`                          | `undefined`                         | Mermaid look: `classic`, `handDrawn` or `neo`. Unset keeps Mermaid's per-type looks. Looks set through `mermaid.initialize` are not used                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `labels`                    | `LabelsOption<MantineCodeBlockLabels>` | English                             | Text of the code block: a partial object, or a function returning one that is called on every render. See [text and translation](../guides/mantine-code-blocks.md#text-and-translation)                                                                                                                                                                                                                                                                                                                                                                        |
+| `mermaidLabels`             | `LabelsOption<MantineMermaidLabels>`   | English                             | Text of the Mermaid block, in the same form                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 Explicit undefined fields retain their shipped defaults. Both intervals must be finite and non-negative; invalid values fall back to the defaults (50 ms and 300 ms). Do not assume that null is a supported value for individual fields merely because null at the group boundary counts as absent: no individual field accepts `null`. The `MermaidTheme` and `MermaidLook` types are exported from `@ai-markdown/react-mantine`, `@ai-markdown/react-mantine/components` and `@ai-markdown/core/components`.
 
@@ -272,7 +297,7 @@ See [Mermaid Diagrams](../guides/mantine-code-blocks.md#mermaid-diagrams) for th
 `MantineAIMarkdown` resolves its color scheme in this order:
 
 1. Explicit non-null `colorScheme` prop
-   (undefined uses the wrapper default; runtime null reaches the React adapter’s fallback)
+   (`undefined` and `null` both follow the provider)
 2. The active `MantineProvider`'s scheme: `light` or `dark` as set, or under `auto` the system `prefers-color-scheme` query, read on the first client frame through `useSyncExternalStore` (server output is light; hydration re-renders to the client value without a mismatch). Mantine's own `useComputedColorScheme` is not used because it seeds `auto` with its default and reads the query in an effect, which committed a light frame first on dark systems.
 
 ```tsx
@@ -287,7 +312,6 @@ The resolved color scheme is forwarded to:
 
 - The core `<AIMarkdown>` for typography theming
 - Mermaid diagram rendering (the light or dark side of the Mermaid theme)
-- The extra-styles wrapper for color-aware CSS
 
 ## Custom Components
 
@@ -298,18 +322,22 @@ import MantineAIMarkdown from '@ai-markdown/react-mantine';
 import type { AIMarkdownCustomComponents } from '@ai-markdown/react';
 
 const customComponents: AIMarkdownCustomComponents = {
-  a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  ),
+  // Keep the other attributes: footnote links need their id and labels.
+  a: ({ node, href, children, ...props }) => {
+    const external = /^https?:\/\//i.test(href ?? '');
+    return (
+      <a {...props} href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+        {children}
+      </a>
+    );
+  },
   img: ({ src, alt }) => <img src={src} alt={alt} loading="lazy" />,
 };
 
 <MantineAIMarkdown content={markdown} customComponents={customComponents} />;
 ```
 
-To override the default `<pre>` handler (and lose built-in code highlighting, Mermaid, and JSON pretty-print support), include `pre` in your custom components.
+To override the default `<pre>` handler (and lose built-in code highlighting, Mermaid, and JSON pretty-print support), include `pre` in your custom components. See [Replace `pre` or restore it](../guides/mantine-code-blocks.md#replace-pre-or-restore-it) for the way back and for adding a single language.
 
 ## Cross-Chunk Coordination
 
@@ -370,6 +398,8 @@ Caller-provided `Typography`, `ExtraStyles`, and `customComponents` props overri
 
 ## Exported API
 
+The root entry exports everything below unless another path is named.
+
 ### Default Export
 
 - `MantineAIMarkdown` -- the main component (memoized)
@@ -387,6 +417,9 @@ Caller-provided `Typography`, `ExtraStyles`, and `customComponents` props overri
 - `ResolvedMantineCodeBlockOptions` -- what `useMantineCodeBlockOptions()` returns
 - `MantineCodeBlockLabels`, `MantineMermaidLabels` -- text of the code block and of the Mermaid block
 - `MantineBehaviorProps` -- input type of `defineMantineBehaviors`
+- `MermaidTheme`, `MermaidThemeName`, `MermaidThemeSide`, `MermaidLook` -- types of the `mermaidTheme` and `mermaidLook` options
+- `MantineMarkdownCodeBlockOptions` -- options of `createMarkdownCodeBlock`, from `components` and both independent entries
+- `DiagramEngineLoader` -- type of a `mermaidEngine` loader, from `components/code/independent`
 
 ### Constants
 
@@ -399,10 +432,14 @@ Caller-provided `Typography`, `ExtraStyles`, and `customComponents` props overri
 
 ### Asset helpers
 
-- `preloadMantineCodeAssets(): Promise<void>` — starts the lazy Mermaid import; takes no arguments; idempotent, with renderer fallback if loading fails
+- `preloadMantineCodeAssets(load?): Promise<void>` -- starts the lazy Mermaid import, or the loader you pass; idempotent, with renderer fallback if loading fails
+- `preloadDiagramEngine(load): Promise<void>`, from both independent entries -- loads the given engine; rejects if loading fails
 
 ### Factories
 
+- `createMantineAIMarkdown(options)`, from the `independent` entry -- returns a renderer with the props of `MantineAIMarkdown`. `options.mermaidEngine` is required: a loader or `false`
+- `createMarkdownCodeBlock(options)` -- returns a `pre` component. Optional options and Mermaid by default from `components`; `mermaidEngine` required from `independent` and `components/code/independent`
+- `createPeleLoader(load, options?)`, `createOndineLoader(load, options?)` -- engine loaders for `mermaidEngine`, from both independent entries
 - `defineMantineBehaviors()` -- widened behaviors factory (core behavior fields + `codeBlock`); identity + types + `Object.freeze`, zero logic
 
 ### Hooks
@@ -443,7 +480,7 @@ Check light and dark schemes, a known language, an unannotated block, JSON with 
 
 For custom wrappers, test an outer behavior provider both with an absent `codeBlock` prop and a present partial group. For multiple logical chunks, use the same React `AIMarkdownDocuments` wrapper and explicit document ids; no Mantine-specific registry exists. Smooth presentation composes through the React adapter's hooks, whose returned streaming state includes the reveal drain.
 
-See [`src/MantineAIMarkdown.tsx`](../../../../packages/react-mantine/src/MantineAIMarkdown.tsx) for wrapper precedence and [`src/defs.tsx`](../../../../packages/react-mantine/src/defs.tsx) for the authoritative group defaults. This reference describes the presentation layer; the [React reference](react.md) remains the reference for inherited parsing and coordination behavior.
+See [`src/createMantineMarkdown.tsx`](../../../../packages/react-mantine/src/createMantineMarkdown.tsx) for wrapper precedence and [`src/defs.tsx`](../../../../packages/react-mantine/src/defs.tsx) for the authoritative group defaults. This reference describes the presentation layer; the [React reference](react.md) remains the reference for inherited parsing and coordination behavior.
 
 ## License
 

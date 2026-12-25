@@ -2,6 +2,8 @@
 
 使用应用安装的 KaTeX，在 [rehype](https://github.com/rehypejs/rehype) 语法树中渲染行内与块级数学公式。任何 unified 项目均可独立使用本插件，无需安装 ai-markdown 或框架适配器。
 
+ai-markdown 的 React、Vue 和 Mantine 渲染器已内置本插件。使用其中任何一个时，请直接看[数学与不完整的输入](../../apps/docs/content/guides/markdown-features.md#math-and-incomplete-input)。
+
 <span id="install"></span>
 
 ## 安装
@@ -15,6 +17,8 @@ npm install @ai-markdown/rehype-katex katex@^0.19
 ```js
 import 'katex/dist/katex.min.css';
 ```
+
+这份样式表来自 KaTeX。缺少它时，公式可能出现两遍，一遍是 MathML，一遍是没有样式的文字。
 
 <span id="render-markdown"></span>
 
@@ -30,16 +34,24 @@ import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
 
+const markdown = String.raw`Take $x \in \RR$.
+
+$$
+\int_0^1 x^2\,dx = \frac{1}{3}
+$$`;
+
 const file = unified()
   .use(remarkParse)
   .use(remarkMath)
   .use(remarkRehype)
   .use(rehypeKatex, { macros: { '\\RR': '\\mathbb{R}' } })
   .use(rehypeStringify)
-  .processSync('Take $x \\in \\RR$.');
+  .processSync(markdown);
 
 console.log(String(file));
 ```
+
+第一个公式在段落内生成 `span.katex`，第二个单独成行，生成 `span.katex-display`。
 
 ## API
 

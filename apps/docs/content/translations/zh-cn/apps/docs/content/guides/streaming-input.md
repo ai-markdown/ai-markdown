@@ -16,11 +16,36 @@ React 与 Vue 适配器在每次更新时都接收当前完整的 Markdown 字�
 | Markdown 渲染单元（Markdown unit） | 单个独立解析渲染的组件实例；通常对应整条消息         |
 | 逻辑文档（Logical document）       | 有意共享引用定义的一个或多个 Markdown 渲染单元       |
 
-渲染器本身不包含 Fetch 请求、SSE 分帧、UTF-8 字符解码、请求取消或网络重试。特别需要注意，Fetch 读取器每次产出的一段字节（chunk）不一定是完整的 SSE 事件。传输分帧与取消处理的完整示例见 [React 聊天示例](streaming-chat-example.md)。
+渲染器本身不包含 Fetch 请求、SSE 分帧、UTF-8 字符解码、请求取消或网络重试。特别需要注意，Fetch 读取器每次产出的一段字节（chunk）不一定是完整的 SSE 事件。[读取 SSE 事件](reading-sse.md)提供了两个框架都能使用的读取器。
+
+如果回答的各部分可以独立解析，并且需要单独的控件，拆分前请先阅读[文档与引用](documents-and-references.md)。
+
+<span id="tell-deltas-from-snapshots"></span>
+
+## 区分增量与快照
+
+先确认 SDK 或传输层给出的是哪一种。打印同一条回答的连续两次更新：
+
+| 数据形式 | 第一次更新 | 第二次更新 | 更新方式         |
+| -------- | ---------- | ---------- | ---------------- |
+| 增量     | 今天       | 下雨       | 追加每次更新     |
+| 快照     | 今天       | 今天下雨   | 替换之前的字符串 |
+
+```ts
+// 每次更新只包含新增文本。
+content += update;
+
+// 每次更新都是截至目前的完整回答。
+content = update;
+```
+
+两种形式最后都得到「今天下雨」。把快照当作增量追加，会得到「今天今天下雨」；用增量替换全文，则只剩「下雨」。无论哪种形式，传给渲染器的始终是当前全文。
 
 <span id="separate-producer-state-from-displayed-state"></span>
 
-## 区分生产端状态与展示端状态
+<span id="区分生产端状态与展示端状态"></span>
+
+## 区分生成端状态与展示端状态
 
 `streaming` 描述生成端是否还在输出。增量解析由独立的 `incrementalParse` 控制，两个适配器在客户端默认均设为 `true`。
 
@@ -34,14 +59,16 @@ React 与 Vue 适配器在每次更新时都接收当前完整的 Markdown 字�
 
 生成正常结束时，将传入的 `streaming` 设为 `false`。若操作被取消，请中止网络请求并停止更新文本，随后清除 `streaming` 状态。此时已接收到的文本仍会通过平滑渲染器自然显示完毕。应用可以根据业务需求决定取消时是保留还是丢弃已接收文本。
 
-支持直接替换 `content`。若新消息需要开启新的跨 chunk 协调轮次，请分配新的组件注册；协调器的完成状态在当前注册的生命周期内保持不变，不会重置。详见[文档与引用](documents-and-references.md)。
+支持直接替换 `content`。如果新消息要重新参与协调，请让组件重新挂载，例如换一个 `key`。协调器一旦把某次注册标记为完成，在它注销之前不会恢复。详见[文档与引用](documents-and-references.md)。
 
 <span id="choose-the-framework-recipe"></span>
 
 ## 选择框架集成方案
 
-- **React：** [端到端聊天示例](streaming-chat-example.md)、[平滑渲染](smooth-streaming.md)、[流式光标](streaming-cursor.md)。
-- **Vue** 的 [SSE 聊天](vue-streaming.md#stream-a-chat-response-over-sse)、[平滑输出](vue-streaming.md#smooth-the-visible-output)与[流式光标](streaming-cursor.md)。
-- **Mantine：** [平滑流式输出](../reference/react-mantine.md#smooth-streaming)与[代码展示节奏](../reference/react-mantine.md#streaming-code-source-display-and-asynchronous-work)。
+如果拿到的是原始 SSE 字节，先复制[共享的协议与读取器](reading-sse.md)。
+
+- **React：** [SSE 聊天](streaming-chat-example.md)、[平滑渲染](smooth-streaming.md)、[流式光标](streaming-cursor.md)。
+- **Vue：** [SSE 聊天](vue-streaming.md#stream-a-chat-response-over-sse)、[平滑输出](vue-streaming.md#smooth-the-visible-output)、[流式光标](streaming-cursor.md)。
+- **Mantine：** [SSE 聊天](streaming-chat-example.md#render-with-mantine)、[平滑流式输出](../reference/react-mantine.md#smooth-streaming)、[代码展示节奏](../reference/react-mantine.md#streaming-code-source-display-and-asynchronous-work)。
 
 使用专用的光标组件或插槽，不要将光标字符拼入 Markdown 源文本中。这样光标就不会进入解析、复制和保存的内容。

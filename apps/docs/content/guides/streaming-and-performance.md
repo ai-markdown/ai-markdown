@@ -2,9 +2,21 @@
 
 React and Vue both enable `blockMemo` by default. Both decide which blocks to reuse by the same rules. The hooks and profiling examples below use React. See the [Vue reference](../reference/vue.md#component-props) and [package setup](getting-started.md).
 
-Streaming repeatedly renders a growing Markdown document. Engine provides append-aware preprocessing and verified incremental parsing; React uses the shared core block planner and caches rendered React nodes. The `streaming` prop describes lifecycle state; it does not enable those optimizations. `blockMemo` and `incrementalParse` are both on by default.
+Streaming repeatedly renders a growing Markdown document. Engine provides append-aware preprocessing and verified incremental parsing; React uses the shared core block planner and caches rendered React nodes.
 
-This guide explains which work each mechanism saves and which changes invalidate it. It also covers cross-chunk costs, stable prop references, profiling, and the Mantine code-display cadence. The goal is to identify the expensive stage in your workload rather than infer performance from a flag or from a single historical benchmark.
+## Find the expensive stage
+
+Record one slow update, then start with the row that matches:
+
+| What you see                                           | Likely cause                                         | Go to                                                                |
+| ------------------------------------------------------ | ---------------------------------------------------- | -------------------------------------------------------------------- |
+| Finished paragraphs render again on every update       | A prop gets a new identity on each render            | [Reference stability](#reference-stability-across-props)             |
+| `parse` and `transform` grow with the whole message    | Updates are not pure appends, or no boundary is safe | [Automatic fallback](#automatic-fallback-when-the-flag-does-nothing) |
+| Only a long table or an unbroken paragraph is slow     | One growing block is parsed again                    | [A giant single block](#building-a-giant-single-block-document)      |
+| Markdown stages are short, but the page still stutters | Highlighting, diagrams, your components or layout    | [Measure the whole page](rendering-and-performance.md)               |
+| Only Mantine code blocks lag                           | The display interval or the highlighter              | [Mantine code display cadence](#mantine-code-display-cadence)        |
+
+[Stage timing](#built-in-stage-timing-dev-builds-only) shows how to see `parse`, `transform` and the other stages. Three props are easy to confuse: `streaming` reports that the answer is still being produced, `incrementalParse` reuses parsed text, and `blockMemo` reuses rendered blocks. Turning `streaming` on does not enable the other two, which are already on.
 
 ## The streaming flag
 
@@ -12,7 +24,7 @@ This guide explains which work each mechanism saves and which changes invalidate
 <AIMarkdown content={chunk} streaming={!done} />
 ```
 
-`streaming` is a plain boolean exposed via the `useAIMarkdownState()` narrow hook. The React adapter uses the flag to mount the cursor slot and expose a source-tail signal; custom components can also read it. Mantine uses it for code-display scheduling and diagram/language-detection behavior. The parser optimization gates are separate.
+`streaming` is a plain boolean exposed via the `useAIMarkdownState()` narrow hook. The React adapter uses the flag to mount the cursor slot, expose a source-tail signal, typeset unfinished formulas and, with [tail repair](content-preprocessors.md#streaming-images), show the "Generating…" state of an unfinished image; custom components can also read it. Mantine uses it for code-display scheduling and diagram/language-detection behavior. The parser optimization gates are separate.
 
 Since the v2 context split, a `streaming` flip wakes **only `useAIMarkdownState()` subscribers** — components that read other narrow hooks (`useAIMarkdownTheme()`, `useAIMarkdownBehaviors()`, …) no longer re-render on stream start/end. The aggregate `useAIMarkdown()` subscribes to all five contexts and _does_ re-render on every flip; keep it out of per-block components.
 
@@ -43,7 +55,7 @@ function CodeWithCopy({ children, onCopy }: { children?: React.ReactNode; onCopy
 
 ### What `streaming` does NOT do
 
-It does **not** alter the parsing pipeline. The same remark/rehype plugins run; the same sanitization applies. Block-memoization is on whether or not `streaming === true`. It does not select a different Markdown grammar. Lifecycle-driven UI, including the cursor and Mantine code handling, can still change when the flag changes.
+It does **not** switch the parsing pipeline. The one difference in the output is the preview: while the flag is true, unfinished formulas are typeset and, with [tail repair](content-preprocessors.md#streaming-images), unfinished images show a placeholder. The same remark/rehype plugins run; the same sanitization applies. Block-memoization is on whether or not `streaming === true`. It does not select a different Markdown grammar. Lifecycle-driven UI, including the cursor and Mantine code handling, can still change when the flag changes.
 
 ---
 
@@ -85,9 +97,11 @@ Set `blockMemo={false}` to opt out:
 
 Output is **structurally** unchanged for standalone use. Performance regresses to a full pipeline pass on every render. Useful for:
 
-- Debugging — if you suspect a custom remark/rehype plugin interacts badly with the plan abstraction (rare), this is the escape hatch to confirm.
+- Debugging — if you suspect a custom component interacts badly with the plan abstraction (rare), this is the escape hatch to confirm.
 - Environments where the `useRef`-backed cache is undesirable.
 - A/B comparing cost.
+
+Compare more than time when you turn it off. In standalone use the final HTML must stay the same, but custom components in every block render on each update. In the [comparison below](#compare-stable-and-inline-component-maps), that is 100 `Link` renders per append instead of 0. Inside `AIMarkdownDocuments`, references to other sections also stop resolving. Set `blockMemo` back to `true` after the diagnosis and check these references again.
 
 In production for streaming workloads: **leave it on**.
 
@@ -184,6 +198,55 @@ function MyApp() {
 
 Development builds emit a rate-limited `console.warn` after 3+ identity flips on a `WARN_ONLY` prop (and after 3+ deep-equal _restores_ on a `DEEP_EQUAL` prop — the caller is inlining objects and paying one comparison per frame). The warnings are dead-code-eliminated in production.
 
+### Compare stable and inline component maps
+
+This component renders 100 paragraphs, each with one link, and counts how often `Link` renders:
+
+```tsx
+import { useEffect, useState } from 'react';
+import AIMarkdown, { type AIMarkdownCustomComponents } from '@ai-markdown/react';
+
+let linkRenders = 0;
+
+function Link({ href, children }: { href?: string; children?: React.ReactNode }) {
+  linkRenders += 1;
+  return <a href={href}>{children}</a>;
+}
+
+const STABLE: AIMarkdownCustomComponents = { a: Link };
+const LONG_MESSAGE = Array.from({ length: 100 }, (_, i) => `Paragraph ${i} has a [link](/page/${i}).`).join('\n\n');
+
+export function CompareComponentMaps({ inline }: { inline: boolean }) {
+  const [content, setContent] = useState(LONG_MESSAGE);
+  const components: AIMarkdownCustomComponents = inline ? { a: (props) => <Link {...props} /> } : STABLE;
+
+  useEffect(() => {
+    console.log(inline ? 'inline' : 'stable', linkRenders);
+    linkRenders = 0;
+  });
+
+  return (
+    <>
+      <button type="button" onClick={() => setContent((text) => text + '\n\nOne more paragraph.')}>
+        Append
+      </button>
+      <AIMarkdown content={content} streaming customComponents={components} />
+    </>
+  );
+}
+```
+
+Render it once with `inline={false}` and once with `inline`, outside Strict Mode. Press Append a few times. After the first render, which logs 100 in both cases, each append gives:
+
+| Component map           | `Link` renders per append | Existing link elements |
+| ----------------------- | ------------------------- | ---------------------- |
+| `STABLE`, module scope  | 0                         | Kept                   |
+| Created on every render | 100                       | Replaced               |
+
+Both versions produce the same HTML, so comparing the output alone does not reveal the extra work. An inline component is also a new component type each time. React mounts all links again, and any local state or focus inside them is lost. An inline map that contains the module-level `Link`, such as `{ a: Link }`, keeps the blocks but costs one comparison per render.
+
+To check your own page, count renders in your most common custom component in the same way. Also compare the final text and links before and after the fix.
+
 ---
 
 ## The `useStableValue` hook
@@ -212,29 +275,12 @@ Cost: an `isEqual` on every render. Cheap for small objects; not cheap for arbit
 
 ## Streaming patterns
 
-Two main approaches, named consistently with [Streaming chat: end-to-end](streaming-chat-example.md):
+<span id="approach-a--single-aimarkdown-with-growing-content"></span>
+<span id="approach-b--chunked-with-aimarkdowndocuments"></span>
 
-### Approach A — single `<AIMarkdown>` with growing content
+Use one `<AIMarkdown>` per message and pass it the growing full text. It has one cache and needs no wrapper, and it is usually faster. The [React chat example](streaming-chat-example.md#approach-a-single-aimarkdown-with-growing-content) shows the complete component.
 
-```tsx
-function GrowingMessage({ content, done }: { content: string; done: boolean }) {
-  return <AIMarkdown content={content} streaming={!done} />;
-}
-```
-
-Simpler and usually faster — one instance, one cache, no wrapper. Use this when you control content assembly upstream of `<AIMarkdown>` and don't need to virtualize chunks. **Start here unless you have a concrete reason to chunk.**
-
-### Approach B — chunked, with `<AIMarkdownDocuments>`
-
-```tsx
-<AIMarkdownDocuments>
-  {chunks.map((chunk, i) => (
-    <AIMarkdown key={i} content={chunk} documentId={messageId} streaming={!done && i === chunks.length - 1} />
-  ))}
-</AIMarkdownDocuments>
-```
-
-Each chunk has its own block-memo cache. Cross-chunk references coordinate via [`<AIMarkdownDocuments>`](cross-chunk-coordination.md). Use when virtualizing, when the server emits logical chunks, or when each chunk needs its own metadata.
+Split a message only when its sections can be parsed independently and need their own metadata, controls or virtualization. Each section then has its own block cache, and [`<AIMarkdownDocuments>`](cross-chunk-coordination.md) coordinates references between them. See the [sectioned example](streaming-chat-example.md#approach-b-chunked-rendering-with-aimarkdowndocuments).
 
 ### Variant: streaming cursor
 

@@ -1,12 +1,23 @@
-# Historical benchmark: July 2026
+# 1.x performance record: July 2026
 
-This page preserves the in-browser comparison study for block memoization and incremental prefix-freeze parsing. It separates pipeline stage time from React commit time and keeps the measured payload sizes, run counts, and noise bands so the reported savings can be interpreted and reproduced.
+**Archive.** These measurements were taken on 2026-07-15 with **1.x development builds** of the React package. Do not use them to estimate the speed of a current version. To choose or upgrade a version, read [Validation and measurements](verification.md). To measure your own change, use [Run benchmarks](benchmarking.md).
 
-The tables are a **2026-07-15 snapshot on 1.x development builds**. At that time the switches were `config.blockMemoEnabled` and `config.incrementalParseEnabled`; their current names are `blockMemo` and `incrementalParse`, both enabled by default. The “v2 regimes” label below refers to the second iteration of the incremental engine in that study, not a claim that package 2.0 was benchmarked on that date.
+The study compared block memoization and incremental parsing with the implementation before them. The switches were called `config.blockMemoEnabled` and `config.incrementalParseEnabled`; they are now `blockMemo` and `incrementalParse`, both on by default. “v2 regimes” below means the second iteration of the incremental engine in this study, not package 2.0. Preprocessing, boundary detection, planning, registry subscriptions and code presentation have all changed since. [Streaming and performance](streaming-and-performance.md) describes the current implementation.
 
-Current releases have changed preprocessing, boundary detection, planning, registry subscriptions, and code presentation. The old measurements remain evidence for the tested implementations, not current latency promises. Read [streaming and performance](streaming-and-performance.md) for the implementation now in the repository.
+## Read one result before quoting it
 
-There are three measurement tools with different scopes: Storybook comparison stories generated the manual tables here; `pnpm bench:unit` runs the Vitest LaTeX microbenchmark; and [`benchmarks/`](../../../../benchmarks/README.md) contains the production browser harness invoked by `pnpm bench:web`. None automatically regenerates another tool's historical tables.
+Take the row “353 ms vs 2,174 ms → 84% saved” in the 4× table:
+
+| Question            | Answer                                                                                                                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What was compared?  | Incremental and full parsing in the same 1.x build, both with block memoization                                                                                                              |
+| What does it count? | Scan, parse and transform time added up over about 560 frames. React commits, layout and paint are not included                                                                              |
+| Which input?        | One 2,968-character document arriving in 2–8 character pieces                                                                                                                                |
+| How often?          | Three runs at 4×. The 16× and v2 tables come from single runs                                                                                                                                |
+| Was output checked? | Yes, the DOM of both sides matched on every frame                                                                                                                                            |
+| What can't it say?  | How fast a production build, another device, Vue, or a current version is. Replacing the old implementation with both optimizations saved 43% of React commit time under the same conditions |
+
+Three tools measure different things. Storybook comparison stories generated the manual tables here; `pnpm bench:unit` runs the Vitest LaTeX microbenchmark; and [`benchmarks/`](../../../../benchmarks/README.md) contains the production browser harness invoked by `pnpm bench:web`. None of them regenerates these historical tables.
 
 ## Methodology
 
@@ -152,7 +163,7 @@ memo-enabled baseline).
 
 ## Reproducing
 
-Manual (the comparison stories drive the real renderer in a browser):
+The comparison stories still exist, but they now run the current renderer. They show how the study was done; they do not reproduce these numbers. For that, check out the 1.x commits described under [Methodology](#methodology) and use the same environment.
 
 ```sh
 pnpm storybook   # → http://localhost:6006

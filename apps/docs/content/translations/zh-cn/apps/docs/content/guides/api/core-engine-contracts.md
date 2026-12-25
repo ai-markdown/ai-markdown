@@ -1,16 +1,47 @@
 # core 与 engine 公开 API 接口契约
 
-本指南明确了跨框架适配器所依赖的底层共享契约。本文档记录的所有公开 API 均严格遵循语义化版本规范（Semantic Versioning，从 3.0.0 起）；任何破坏性变更（Breaking Changes）均必须升级主版本号（Major Version）。上层应用程序开发者通常直接使用对应的框架适配包；而适配器作者则可以直接使用此处定义的 engine 与 core 接口。关于安装说明请参阅各包的 README 文件，关于运行时行为验证请参阅 [core 测试指南](../core-testing.md)。
+本页写给框架适配器的作者，说明每个会话、语法树和注册表归谁所有，以及何时可以读取、发布和释放。应用通常直接使用 React 或 Vue 包，不需要这些接口。
+
+想先看可运行的例子，请从[开发框架适配器](../building-an-adapter.md)开始。函数签名与安装说明见 [core](../../../../../packages/core/README.md) 和 [engine](../../../../../packages/engine/README.md) 参考。本文记录的公开 API 从 3.0.0 起遵循语义化版本，破坏性变更需要升级主版本。
 
 <span id="layers-and-consumers"></span>
 
 ## 架构分层与使用方
 
-engine 提供了语法解析、抽象语法树（AST）转换、增量解析算法、跨 chunk 引用注册表（Reference Registries）以及流式控制器。core 则提供了可复用的解析会话、块级规划（Block planning）、贡献数据准备与发布、脚注汇总（Aggregate footnotes）以及轮流呈现协调（Turn-taking coordination）。React 和 Vue 适配器显式依赖 core 与 engine；具体的 UI 集成则直接依赖对应的上层框架适配器。
+engine 提供语法、树转换、增量算法、引用注册表和流式控制器。core 提供可复用的会话、块规划、贡献的准备与发布、汇总脚注，以及轮流显示的协调。React 和 Vue 适配器显式依赖 core 与 engine，UI 集成则依赖对应的框架适配器。
 
-core 不会重新导出 engine 的全部 API，也不处理 ReactNode、VNode、DOM 元素或框架自身的生命周期。框架适配器负责将语法树转换为具体组件、控制订阅与卸载时机、SSR 服务端水合、插槽/Context 传递、以及光标物理尺寸测量。具体的实现与使用细节请参阅 [Vue 参考文档](../../reference/vue.md)。
+core 不会重新导出 engine 的全部 API，也不接受 ReactNode、VNode、DOM 元素或框架生命周期。适配器负责把树转换为组件，并处理订阅与卸载时机、SSR 水合、插槽或 Context，以及光标测量。具体实现与用法见 [Vue 参考文档](../../reference/vue.md)。
 
-`@ai-markdown/core/components` 的 `cursorPlacement(character, wrapper, layout)` 只处理数值和方向。前两个参数是末字和容器相对视口的矩形，`layout` 提供 `offsetWidth`、`clientWidth` 和 `rtl`。它会换算等比缩放、限制水平偏移，返回局部坐标和尺寸 `{ x, y, width, height }`。字符高度无效时返回 `null`。
+<span id="one-frame-from-preparation-to-release"></span>
+
+## 从准备一帧到释放
+
+```text
+准备    扫描自身标签 → 推导缺失目标与策略 → 解析 → 规划块
+        可以重复执行。不触碰共享状态，因此被放弃的渲染无需清理。
+
+提交    registerChunk → 订阅 → 提交贡献
+        只处理宿主确实已挂载的帧。
+
+通知    注册表版本变化 → 受影响的分块重新准备
+        通知可能合并，应读取当前快照。
+
+撤销    更新标签，并提交不含该定义的一帧
+        引用改用文档中的下一个定义；没有时恢复为普通文本。
+
+释放    取消订阅 → releaseSymbol → 微任务清理 → onEmpty
+        在微任务之前用相同 ID 重新注册，会保留原来的位置。
+```
+
+| 对象                       | 归属         | 规则                                                           |
+| -------------------------- | ------------ | -------------------------------------------------------------- |
+| 解析会话、规划器与贡献会话 | 单个分块     | 不能在分块之间或服务端请求之间共享                             |
+| 解析得到的树               | 解析会话     | 只读；修改前先克隆                                             |
+| 注册表                     | 一份逻辑文档 | 通过 `Registry` 读取，通过成对的 `RegistryController` 方法写入 |
+| 汇总脚注与脚注标记         | 调用方       | 每次调用都返回新的树                                           |
+| 框架节点、订阅与 DOM 测量  | 适配器       | 不属于 core 和 engine                                          |
+
+没有从包入口导出的内容都是实现细节，即使它出现在仓库源码或[内部架构](../architecture.md)指南中。例如，`RegistryInternal` 不属于公开契约。
 
 <span id="core-factories-and-lifecycles"></span>
 
@@ -31,45 +62,47 @@ core 不会重新导出 engine 的全部 API，也不处理 ReactNode、VNode、
 | `createSmoothCoordinator`            | 可选的 onEmpty 回调 → `SmoothCoordinator` 实例                  | register 与 release 必须成对调用；清理操作延迟到微任务中执行；done 完成状态在注册生命周期内具有粘性      |
 | `deriveTailSignal`                   | MDAST 与预处理后的真实源文本长度 → 源码尾部状态事实             | 不读取物理 DOM；由具体的适配器自主决定测量与视觉呈现方式                                                 |
 
+`@ai-markdown/core/components` 的 `cursorPlacement(character, wrapper, layout)` 只处理数值和方向。前两个参数是末字和容器相对视口的矩形，`layout` 提供 `offsetWidth`、`clientWidth` 和 `rtl`。它会换算等比缩放、限制水平偏移，返回局部坐标和尺寸 `{ x, y, width, height }`。字符高度无效时返回 `null`。
+
 代码组件可从 `@ai-markdown/core/components` 导入 `resolveCodeBlockPolicy` 和 `resolveDiagramOptions`。先选最近的行为组，再解析各字段。图表被禁用时，跳过图表渲染器。启用时，将工厂选项、行为组和可选的默认引擎传给 `resolveDiagramOptions`，即可得到加载器、回退引擎、间隔、主题和外观。独立入口省略默认加载器，需显式提供引擎。
 
-请将解析与准备阶段生成的结果视为**借用出来的只读数据**（Borrowed readonly values），即便底层的 HAST 类型定义中包含了可变数组。在对语法树或节点属性进行任何修改前，必须先行克隆。共享层既不对每个节点执行全量深度冻结（Deep-freeze），也不保证每次都返回全新引用的对象；适配器之间**绝不允许通过直接修改快照对象来传递状态**。
+请把解析和准备阶段的结果视为借来的只读数据，即使底层 HAST 类型包含可变数组。修改树或属性之前先克隆。共享层不会深度冻结每个节点，也不保证每个对象都是新引用；适配器不能通过修改快照来传递状态。
 
-当增量解析路径遭遇失败时，会自动清空已保留的解析状态并退回全量解析进行重试。整条流水线抛出的大多数异常均会同步向外抛出传播，包括由应用程序自定义插件或处理器抛出的运行时错误。受保护的原始 HTML 嵌套深度超限（报出 `EngineRawHtmlDepthError`）是唯一被特殊处理的例外：解析会话会将该帧降级渲染为经过转义的纯文本段落、清空保留状态，并在下一帧内容到达时重新尝试正常解析。普通的 `RangeError` 并不会触发这一回退。传入 `incrementalParse=false` 同样会清空保留状态，适用于一次性的服务端渲染（SSR）。服务端无需依赖对浏览器的环境探测即可做出此项决策。
+增量路径失败时，会话会清空保留的解析状态，再用全量解析重试。全量流水线的大多数错误会同步抛出，包括应用插件或处理器抛出的错误。唯一的例外是原始 HTML 嵌套过深时报告的 `EngineRawHtmlDepthError`：会话把该帧渲染为转义后的纯文本，清空保留状态，并在下一帧尝试正常解析。普通的 `RangeError` 不会触发这一回退。`incrementalParse=false` 同样会清空保留状态，适合一次性的 SSR。服务端无需检测浏览器环境即可作出选择。
 
-块级 key 严格对齐其逻辑位置；但**单个 key 的稳定并不等同于缓存依然有效**。URL 安全策略、注册表数据、组件配置或语法树引用的变动，依然可能需要重新执行组件树转换。部分扫描与规划工作的时间复杂度仍为 O(blocks) 或 O(document)；更新开销并不承诺绝对与新增追加的字符数量严格成正比。
+块的 key 对应逻辑位置，不保证缓存有效。URL 策略、注册表、组件或树的引用发生变化时，仍可能需要重新转换。部分扫描和规划的开销仍是 O(blocks) 或 O(document)，更新成本不保证只与新追加的字符数成正比。
 
 <span id="definition-label-scanning"></span>
 
 ## 定义标签扫描
 
-定义扫描器需要与渲染流水线使用相同的数学语法。React 和 Vue 使用 `createDefLabelScanner({ math: true })`，对应内置 `remark-math` 的 `singleDollarTextMath: false` 配置。这样既能识别显示公式后紧接的链接定义，也不会把公式内部形似定义的文本当成真实定义。
+定义扫描器需要与渲染流水线使用相同的语法。React 和 Vue 调用 `createDefLabelScanner({ math, definitionList })`，传入当前的数学开关，以及是否启用定义列表插件。`math: true` 对应内置 `remark-math` 的 `singleDollarTextMath: false` 配置，既能识别显示公式后紧接的链接定义，也不会把公式内部形似定义的文本当成真实定义。
 
-自定义适配器可以用 `collectDefLabels(source, { math: true })` 执行相同语法的全量扫描。不传选项或传入 `{ math: false }` 时，保留原有的 CommonMark + GFM 语法，不启用数学解析。每个 chunk 应持有自己的扫描器；语法改变时需要新建扫描器。原有的 `createDefLabelScanner(parse)` 回调形式仍受支持，自定义解析函数需要与扫描器选择的语法一致。
+自定义适配器可以用 `collectDefLabels(source, { math, definitionList })` 执行相同语法的全量扫描。两个选项默认都是 `false`，即保留 CommonMark + GFM 语法。每个 chunk 应持有自己的扫描器；语法改变时需要新建扫描器。原有的 `createDefLabelScanner(parse)` 回调形式仍受支持，自定义解析函数需要与扫描器选择的语法一致。
 
 <span id="engine-registry-readwrite-boundaries"></span>
 
 ## engine 注册表读写边界
 
-调用 `createRegistry()` 会返回一个 `RegistryController` 控制器。其只读查询面 `Registry` 暴露了版本号、只读索引快照、全局及针对特定标签的订阅方法、以及引用解析选择器。其写入面则提供了必须成对调用的注册/释放机制与贡献提交方法。内部的引用计数器、订阅者集合容器以及广播通知函数均不会出现在对外暴露的公共返回类型中。
+`createRegistry()` 返回 `RegistryController`。它的读取面 `Registry` 提供版本号、只读索引快照、全局与按标签的订阅，以及引用解析选择器。写入面提供成对的注册与释放，以及贡献方法。内部的引用计数、订阅者容器和通知函数不会出现在公开返回类型中。
 
 `registerChunk` 和 `allocateSymbol` 均在 `documentIndex` 之后接受可选的 `anchor: () => ChunkAnchor | null | undefined`。engine 导出的 `ChunkAnchor` 接口要求实现 `isConnected` 和 `compareDocumentPosition(other)`。注册表在放置分块时读取 getter。显式索引优先，未指定索引的分块按已连接锚点的页面位置排列；没有可用锚点时则按注册顺序放置。
 
-每一次调用 `registerChunk(chunkId, ...)`，都必须严格配对一次 `releaseSymbol(chunkId)`。某个 chunk 在延迟清理触发之前可以再次注册，但配对调用的原则依旧不可破坏。`onEmpty` 回调会在最终释放的微任务队列中执行。持有注册表的外层映射容器在删除某个注册表前，必须检查其当前条目是否依然指向该注册表实例，以避免误删更新创建的同名新实例。
+每次 `registerChunk(chunkId, ...)` 都需要对应一次 `releaseSymbol(chunkId)`。分块可以在延迟清理之前再次注册，但仍须成对调用。`onEmpty` 在最后一次释放的微任务中执行。外层 Map 删除注册表之前，必须确认当前条目仍指向这个注册表，以免误删较新的实例。
 
-调用依赖接收者上下文的方法时，请使用标准对象调用形式 `registry.method()`；在作为回调函数传递时请显式绑定上下文（bind）或使用箭头函数包裹。组件卸载时必须主动取消订阅。通知广播可能会将多次无净变动的更新进行合并，因此使用方应当始终直接读取当前的快照数据，而不能依赖回调被触发的绝对次数来推断业务语义。单靠一个 URL 解析选择器无法完整观测到所有汇总脚注主体的变更。
+依赖接收者的方法要以 `registry.method()` 的形式调用；作为回调传递时，请包一层函数或绑定。卸载时必须取消订阅。没有净变化的通知可能被合并，因此使用方应读取当前快照，不能根据回调次数推断含义。只订阅 URL 选择器，无法观察到汇总脚注正文的所有变化。
 
-`ContributionRegistry` 刻意仅对外暴露了 `contributeChunkData` 这一项能力；底层共享发布器不会僭越接管宿主框架的生命周期管理。请将语法树（AST）、注册表（Registry）以及协调器（Coordinator）保存在 Vue 的浅层引用中。深层响应式代理（Deep reactive proxy）生成的 Proxy 引用并不等同于 engine 底层的原始节点引用。
+`ContributionRegistry` 只提供 `contributeChunkData`，共享发布器因此无法接管宿主的生命周期。AST、注册表和协调器应放在 Vue 的浅层引用中。深层响应式代理的引用与 engine 的原始节点引用不同。
 
 <span id="urls-placeholders-and-extensions"></span>
 
 ## URL、占位符与扩展机制
 
-适配器需为每个会话分配一个独立的来源凭据（Provenance credential），并将其同时传递给 rehype 校验阶段与跨 chunk 处理器。从 Markdown 源文本中伪造的恶意 engine 占位符标签，绝不允许被直接解释为内部框架组件。
+适配器为每个会话创建一个 provenance 值，同时传给 rehype 校验和跨 chunk 处理器。Markdown 中伪造的 engine 标签不能直接当作内部框架组件。
 
-在转换为具体框架组件之前，必须将 `buildTransform` 的最终 URL 校验策略应用于普通的 HAST 语法树。跨 chunk 引用的真实目标地址是在后续阶段动态解析获得的，因此必须经过 `resolveCrossChunkReference` 进行二次清洗、哈希锚点重定址以及逐属性的 urlTransform。仅仅把注册表里的原始 URL 直接挂载上去是不够的。`keepChildren` 机制能够清晰区分“清洗器仅解包外层标签”与“将元素及其子节点全量剔除”这两种不同的安全动作。
+转换为框架组件之前，先对普通 HAST 应用 `buildTransform` 的最终 URL 策略。跨 chunk 引用较晚才得到目标地址，必须经过 `resolveCrossChunkReference`，完成清洗、哈希链接重定基准和逐属性的 urlTransform。直接使用注册表中的原始 URL 是不够的。`keepChildren` 用来区分清洗器只移除外层标签，还是连同子节点一起移除。
 
-`sanitizeSchema` 是一个全局共享的只读默认单例；`extendSanitizeSchema` 会生成一份独立的草稿。全新的对象或函数引用会向适配器传递配置变更的信号。在运行过程中就地修改正在使用的 schema 对象是明确不受支持的违规行为。自定义框架组件依然被视为受信任的应用程序代码：Markdown 安全清洗器不会对其最终输出的 JSX/VNode 结果进行二次审查。
+`sanitizeSchema` 是共享的只读默认值，`extendSanitizeSchema` 会创建独立草稿。适配器通过新的对象或函数引用识别配置变化，不支持就地修改正在使用的 schema。自定义框架组件属于应用代码，Markdown 清洗器不会再次检查它们的输出。
 
 `extendSanitizeSchema` 会合并 `attributes.img` 中多条 `dataStatus` 规则的允许值。追加裸字符串 `'dataStatus'` 会允许任何值。整体替换图片白名单时，只采用替换后保留的规则。
 
@@ -79,27 +112,29 @@ core 不会重新导出 engine 的全部 API，也不处理 ReactNode、VNode、
 
 ## 平滑流式控制器
 
-engine 控制器负责驱动单个文本源的可见前缀渐进显现；而 core 协调器则负责裁决何时轮到具体的某一个 chunk 进行展示呈现。
+engine 控制器管理单个来源的可见前缀，core 协调器决定何时轮到某个分块显示。
 
-- 初始帧与整段替换操作会立即瞬时呈现（Snap）；经确认的增量追加则按字素（Grapheme）逐步显现。
-- Finish 动作会确认最终的完整字素并排空缓冲积压；后续到达的新更新能够重新激活流式播放。
-- Flush 刷新操作依然会严格尊重活跃流的字素保留边界。
-- 控制器的配置选项对象被刻意设计为实时活跃配置。适配器可以在保留原有对象引用的同时动态调整节奏步长。
-- 自定义调度器（Schedulers）必须以异步方式执行回调，且必须返回对应的取消清理函数。同步执行回调属于严重违反接口契约。
-- Dispose 会取消当前尚未执行的动画帧并清空所有订阅，但后续的调用仍能重新激活该控制器。在组件真正卸载后请切勿继续调用。
-- 协调器的完成状态（Done）具有粘性。当后续有全新消息需要重新排队时，请使用全新的注册身份标识。
+- 初始帧和来源替换会立即显示；已确认的追加内容按字素逐步显示。
+- Finish 会确认最后一个字素并显示完积压内容；之后的更新可以恢复流式显示。
+- 流仍在进行时，Flush 依然保留尚未确认的末尾字素。
+- 控制器的选项对象是实时配置。适配器更新节奏时应保留对象引用。
+- 调度器必须异步执行回调，并返回取消函数。同步执行回调违反契约。
+- Dispose 会取消帧并清空订阅，但之后的调用仍能重新激活控制器。真正卸载后不要再调用它。
+- 协调器的完成状态会一直保持。后续消息需要重新排队时，请使用新的注册身份。
 
 <span id="declaration-and-consumer-guards"></span>
 
 ## 类型声明与使用方防护门禁
 
-在完成代码构建后，请执行 `pnpm check:public-api`。该脚本会将剔除注释后的完整类型声明文件，与保存在代码库中的 [engine](../../../../../tooling/api-reports/engine.api.txt)、[core](../../../../../tooling/api-reports/core.api.txt)、[React](../../../../../tooling/api-reports/react.api.txt)、[React plugins](../../../../../tooling/api-reports/react-plugins.api.txt)、[Mantine](../../../../../tooling/api-reports/react-mantine.api.txt) 以及 [Vue](../../../../../tooling/api-reports/vue.api.txt) API 契约快照进行逐字比对。该门禁会检查私有 registry/coordinator 类型泄漏、本地 node_modules 物理路径残留、以及共享底层违规反向引入 UI 框架依赖等问题，并确保各根入口不出现通配星号导出。在运行 `node scripts/check-public-api.mjs --update` 更新快照之前，请人工仔细审查函数签名的每一次变动。
+构建后运行 `pnpm check:public-api`。脚本去除注释，将完整类型声明与 [engine](../../../../../tooling/api-reports/engine.api.txt)、[core](../../../../../tooling/api-reports/core.api.txt)、[React](../../../../../tooling/api-reports/react.api.txt)、[React plugins](../../../../../tooling/api-reports/react-plugins.api.txt)、[Mantine](../../../../../tooling/api-reports/react-mantine.api.txt) 和 [Vue](../../../../../tooling/api-reports/vue.api.txt) 的快照对比。它会拒绝私有的注册表与协调器类型、本地 node_modules 路径，以及共享层中的框架依赖，并检查根入口没有星号导出。先审查签名变化，再运行 `node scripts/check-public-api.mjs --update`。
 
-快照比对并不能替代语义维度的行为测试。单元测试全面覆盖了生命周期与不可变性契约；真实浏览器环境则完整覆盖了 Vue 适配器的三条端到端渲染路径。打包后的独立使用测试会在工作区外部安装打包生成的 tarball，并针对 ESM/CJS、开发环境/生产环境、SSR 服务端渲染以及 TypeScript 类型推导进行独立端到端验证。任何对 engine 产生实质影响的发布，均必须提供经过严格验证的本地 soak 测试证据与人工发布审批记录；具体的发布影响策略与证据复用规范请参阅 [soak 测试覆盖映射](../soak-coverage.md)。严禁将 engine 的 soak 测试结果误当成 core 或上层适配器的完整生命周期覆盖。
+快照不能证明语义正确。单元测试覆盖生命周期与不可变性契约，真实浏览器测试覆盖 Vue 的三条完整适配器路径。打包使用端在工作区外安装 tarball，分别检查 ESM/CJS、开发与生产环境、SSR 和 TypeScript。影响 engine 的发布需要经过验证的本地 soak 证据与人工批准，影响判定和证据复用规则见 [soak 测试覆盖](../soak-coverage.md)。engine 的测试分支不覆盖 core 或适配器的生命周期，它们有各自的分支和测试。
 
 <span id="api-differences-from-beta1"></span>
 
 ## 相比 beta.1 的 API 差异
+
+本节是历史记录，供仍在使用 `3.0.0-beta.1` 的代码升级时查阅。其他读者读完上文的契约即可。
 
 | 接口表面                                                                   | 架构决策                                                   | 演进原因                                                                   |
 | :------------------------------------------------------------------------- | :--------------------------------------------------------- | :------------------------------------------------------------------------- |
@@ -116,4 +151,4 @@ engine 控制器负责驱动单个文本源的可见前缀渐进显现；而 cor
 | 块级摘要（Digest）与指纹（Fingerprint）辅助函数                            | 作为高级 API 继续予以保留                                  | React 内部缓存机制依赖这些计算；其有效性仍严格取决于语法树与引用上下文策略 |
 | `computeFreezeBoundary` 与阶段耗时统计函数                                 | 作为高级诊断工具继续予以保留                               | 供开发者分析工具使用；并不承诺对外提供绝对固定的性能指标或格式化日志输出   |
 
-上述变更在预发布系列中完成，属于 3.0.0 正式稳定版 API 的一部分。在从 beta.1 进行版本升级时，请始终引入官方文档中明确记录的公共入口，切勿直接依赖内部私有的 dist 物理文件路径。React 组件、Hooks、插件以及 CSS 的公共引用路径均保持原有形态。插件对象内部的品牌标识字符串（Brand string）同样保持完全不变，以确保仅仅是组织（organization）更名不会改变已部署配置的语义。
+上述变化已包含在 3.0.0 稳定版 API 中。从 beta.1 升级时，请使用文档列出的公开入口，不要引用私有 dist 路径。React 组件、Hook、插件和 CSS 的公开路径保持不变。插件对象内部的品牌字符串也没有修改，因此组织更名本身不会改变已部署配置的语义。

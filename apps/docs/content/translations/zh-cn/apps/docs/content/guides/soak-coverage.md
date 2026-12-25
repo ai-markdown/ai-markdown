@@ -1,8 +1,18 @@
 # soak 测试覆盖映射
 
-发布 soak 测试将有状态的增量实现与更简单的无状态 oracle（参考实现）进行比对。仅当优化路径确实被执行时，相等的断言才具有实际意义。因此，每个条目都同时记录了 oracle 以及反虚无条件（anti-vacuity condition）——即受测路径确实参与计算的可测量要求。
+发布 soak 用大量随机会话运行优化后的代码，并在每一步与不保留状态的简单实现对比。本页写给修改这些优化的贡献者，以及审批发布的维护者。这些检查对应用意味着什么，见[验证与实测](verification.md#update-correctness)。
 
-机器可读的配置源文件是 [`scripts/soak/coverage-map.json`](../../../../scripts/soak/coverage-map.json)。其验证脚本 [`assert-coverage-map.mjs`](../../../../scripts/soak/assert-coverage-map.mjs) 会检查引用的源码与测试用例是否存在，并确保每个发布测试分支都有明确的归属。
+| 你想                      | 前往                                                   |
+| ------------------------- | ------------------------------------------------------ |
+| 判断某项改动是否需要 soak | [何时发布需要 soak 测试](#when-a-release-needs-soak)   |
+| 快速试跑，或重放一次失败  | [试跑、重放与发布运行](#smoke-replay-and-release-runs) |
+| 判断别人给出的报告        | [读懂一份通过报告](#read-a-passing-report)             |
+| 为新的优化补充覆盖        | [新增或修改条目](#adding-or-changing-an-entry)         |
+| 审批发布                  | [人工发布批准](#manual-release-approval)               |
+
+如果优化路径根本没有运行，输出相同也说明不了什么。因此，下表的每个条目都写明两件事：与哪个简单实现对比（即 oracle），以及用什么可测量的指标证明优化确实生效（即反虚无条件）。
+
+机器可读的配置源文件是 [`scripts/soak/coverage-map.json`](../../../../scripts/soak/coverage-map.json)。验证脚本 [`assert-coverage-map.mjs`](../../../../scripts/soak/assert-coverage-map.mjs) 检查引用的源码与测试是否存在，以及每个发布测试分支是否都有归属。
 
 <span id="coverage-by-optimization"></span>
 
@@ -32,6 +42,43 @@
 `math-preview` 每个分片运行两项属性检查，种子为基础种子加 500 再加分片编号。`FUZZ5` 控制每项的样本数，正式发布要求至少 4,000，smoke 采用 1,000。缺少任何一个分支的报告，两套配置都不接受。回放时保留基础种子、分片数和样本数，设置 `SOAK_PROFILE=smoke RUN_KIND=replay LEGS=math-preview`。失败记录包含输入、分块和首个异常前缀，fast-check 报告另含缩减路径。
 
 复现单条失败时，在仓库根目录执行错误中附带的命令，使用该分片运行记录里的原始 `FUZZ_SEED` 和 `FUZZ_RUNS`。负例会用 `FUZZ_SEED ^ 0x3344` 计算 fast-check 内部种子，直接传入这个内部种子会重复转换。每个 `math-preview-<shard>.log` 记录实测检查点、渲染次数、冻结前缀和样本差异。重复检查同一位置可能看到相同的排版。
+
+<span id="smoke-replay-and-release-runs"></span>
+
+## 试跑、重放与发布运行
+
+| 运行方式 | 用途                               | 命令                                                                                                       | 能否用于发布     |
+| -------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------- |
+| 试跑     | 检查所有分支能否启动并正确报告     | `pnpm test:soak-smoke`                                                                                     | 不能             |
+| 重放     | 用原来的基础种子和预算重现一次失败 | `SOAK_PROFILE=smoke RUN_KIND=replay LEGS=<leg> pnpm --filter @ai-markdown/engine soak <seed-base> <label>` | 不能             |
+| 发布运行 | 用从未使用过的基础种子寻找问题     | `LEGS=<legs> pnpm --filter @ai-markdown/engine soak <seed-base> <label>`，工作区须干净，并使用默认预算     | 能，仅限所列分支 |
+
+分支包含 `core`、`react` 或 `vue` 时，先运行 `pnpm build`。省略 `LEGS` 会运行全部分支。重放时，从失败运行的 `manifest.json` 中照抄基础种子、分片数（`SHARDS`）和改动过的预算，任何差异都会生成不同的会话。失败分片的日志 `.soak-logs/<run-id>/<leg>-<shard>.log` 包含失败的断言和缩减后的步骤。请把这些步骤写成固定的回归测试，放在所修复代码的旁边。
+
+<span id="read-a-passing-report"></span>
+
+## 读懂一份通过报告
+
+只运行 `react` 分支时，`soak-aggregate.mjs --legs react <run-dir>` 最后会输出类似下面的摘要，其中的数值仅作示意：
+
+```text
+Release soak: PASS
+Commit: 4f1c…
+Seed base: 202700000
+Profile: release
+Runs: 1
+Legs: react (not a complete campaign)
+Shards: 14/14 passed
+```
+
+它说明 `react` 分支在该提交上，用全新种子和发布预算通过了测试。它**没有**说明解析器、core 或 Vue 的情况，因为这些分支没有运行。采用报告之前，检查四件事：
+
+1. **提交。** `manifest.json` 中的 `repository.commit` 是候选版本，或者是其祖先，而且此后相关源码没有变化。
+2. **范围。** `Legs` 包含 `pnpm check:soak-impact` 要求的全部分支。每个分支比较什么，见上文的表格。
+3. **类型。** `runKind` 为 `fresh`，`profile` 为 `release`。重放和试跑不能使用。
+4. **剩余缺口。** 水合、服务端入口、富组件、Mantine 和浏览器行为不在任何分支中，需要各自的 CI 结果。
+
+对于已提交的候选版本，`pnpm check:release-soak` 会完成前三项检查。第四项是否与你的改动有关，需要自己判断。
 
 <span id="adding-or-changing-an-entry"></span>
 

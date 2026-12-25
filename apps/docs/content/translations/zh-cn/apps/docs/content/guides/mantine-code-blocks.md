@@ -1,6 +1,89 @@
 # Mantine 代码块与图表
 
-请先完成 [Mantine 快速开始](react-mantine-quick-start.md)：语法高亮代码展示需要正确配置双层 Provider 并引入对应的样式表。本指南介绍内置的 `pre` 元素渲染器。如果你自定义替换了该组件，则需要由你自己的代码承担这些职责。props 默认值请参阅 [Mantine 参考](../reference/react-mantine.md#props-api-reference)。
+请先完成 [Mantine 快速开始](react-mantine-quick-start.md)：语法高亮代码展示需要正确配置双层 Provider 并引入对应的样式表。本指南介绍内置的 `pre` 元素渲染器。props 默认值请参阅 [Mantine 参考](../reference/react-mantine.md#props-api-reference)。
+
+<span id="choose-an-entry"></span>
+
+## 选择入口
+
+应用可以带上 Mermaid 时，用默认入口即可。要换用其他图表引擎，或者在没有 `mermaid` 包的情况下构建，请选择独立入口。
+
+| 需求                                      | 导入路径                                                 | `mermaid` 包           |
+| ----------------------------------------- | -------------------------------------------------------- | ---------------------- |
+| 代码高亮和 Mermaid 图表                   | `@ai-markdown/react-mantine`                             | 需要安装               |
+| 同样的渲染器，自选图表引擎                | `@ai-markdown/react-mantine/independent`                 | 仅当加载器导入它时需要 |
+| 只在 `<AIMarkdown>` 里使用 Mantine 代码块 | `@ai-markdown/react-mantine/components/code/independent` | 仅当加载器导入它时需要 |
+
+选择引擎只影响图表。三种情况下，高亮都来自 `CodeHighlightAdapterProvider`，所以两层 Provider、highlight.js 主题和 Mantine 样式表都要保留。
+
+<span id="highlight-code-without-diagrams"></span>
+
+### 只要代码高亮，不要图表
+
+两个独立工厂都必须传入 `mermaidEngine`。传 `false` 时，`mermaid` 围栏显示为源码：
+
+````tsx
+import { MantineProvider } from '@mantine/core';
+import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
+import { createMantineAIMarkdown } from '@ai-markdown/react-mantine/independent';
+import hljs from 'highlight.js/lib/core';
+import javascript from 'highlight.js/lib/languages/javascript';
+import 'highlight.js/styles/github.css';
+import '@mantine/core/styles.css';
+import '@mantine/code-highlight/styles.css';
+import '@ai-markdown/react-mantine/styles.css';
+
+hljs.registerLanguage('javascript', javascript);
+const adapter = createHighlightJsAdapter(hljs);
+const Markdown = createMantineAIMarkdown({ mermaidEngine: false });
+
+export function Answer() {
+  return (
+    <MantineProvider>
+      <CodeHighlightAdapterProvider adapter={adapter}>
+        <Markdown content={'```js\nconst answer = 42;\n```'} />
+      </CodeHighlightAdapterProvider>
+    </MantineProvider>
+  );
+}
+````
+
+`const` 应当显示为关键字的颜色，与默认入口一致。工厂函数在模块顶层调用一次。返回的组件在其他方面与 `MantineAIMarkdown` 相同，包括它的 props。
+
+在默认入口上设置 `codeBlock={{ mermaidEngine: false }}` 也能关闭图表。但它是运行时设置，入口里仍有对 Mermaid 的 import，所以这个包还得装着。
+
+<span id="draw-with-another-engine"></span>
+
+### 换用其他图表引擎
+
+把 `false` 换成加载器：
+
+```tsx
+import { createMantineAIMarkdown, createPeleLoader } from '@ai-markdown/react-mantine/independent';
+
+const Markdown = createMantineAIMarkdown({
+  mermaidEngine: createPeleLoader(() => import('pele')),
+});
+```
+
+独立入口绝不会回退到 Mermaid。各种加载器的写法和默认入口的回退规则见[选择引擎](rich-components.md#choose-an-engine)。
+
+<span id="use-only-the-code-block"></span>
+
+### 只使用代码块
+
+想在 `<AIMarkdown>` 外保留自己的排版，只取用 Mantine 的代码展示时，自行注册代码块：
+
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+import { createMarkdownCodeBlock } from '@ai-markdown/react-mantine/components/code/independent';
+
+const components = { pre: createMarkdownCodeBlock({ mermaidEngine: false }) };
+
+<AIMarkdown content={content} colorScheme={colorScheme} customComponents={components} />;
+```
+
+外层仍需要两层 Provider。`colorScheme` 也要自己传，`<AIMarkdown>` 不会从 Mantine 读取它。根入口和 `@ai-markdown/react-mantine/components` 都会导入 Mermaid，所以在不含 Mermaid 的构建中，`CodeLanguageFormat` 这类共用名称请从 `@ai-markdown/react/components/code/plain` 导入。
 
 <span id="code-block-rendering"></span>
 
@@ -30,6 +113,7 @@ Mantine 集成包安装了一个默认的 `<pre>` 渲染器（`MantineAIMPreCode
 import type { ReactNode } from 'react';
 import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
 import hljs from 'highlight.js';
+import 'highlight.js/styles/github.css';
 
 const highlightJsAdapter = createHighlightJsAdapter(hljs);
 
@@ -38,7 +122,9 @@ function CodeProvider({ children }: { children: ReactNode }) {
 }
 ```
 
-使用 Mantine 的 Shiki 适配器时，还需要把 `codeBlock.languageFormat` 设为 `MantineLanguageFormat.Shiki`，详见[高亮器语言名称](#highlighter-language-names)。
+适配器只负责标记代码，颜色来自 `github.css` 这样的 highlight.js 主题。请在 Mantine 样式表之前导入它，让 Mantine 继续控制代码块的背景和间距。`github.css` 是浅色主题，应用有深色模式时，还要为它加载深色的 highlight.js 主题。
+
+Shiki 的输出自带颜色，不需要 highlight.js 主题。使用 Mantine 的 Shiki 适配器时，还需要把 `codeBlock.languageFormat` 设为 `MantineLanguageFormat.Shiki`，详见[高亮器语言名称](#highlighter-language-names)。
 
 <span id="highlighter-language-names"></span>
 
@@ -95,7 +181,7 @@ import { preloadMantineCodeAssets } from '@ai-markdown/react-mantine';
 void preloadMantineCodeAssets(); // mermaid；幂等；失败会被静默吞掉，渲染器回退为惰性加载
 ```
 
-该函数不接受参数。语言检测是同步的，且随包一起提供，因此无需为它预加载任何资源。
+不传参数时，该函数加载 Mermaid。如果设置了其他 `mermaidEngine`，请把同一个加载器传给它。使用独立入口的应用改用该入口导出的 `preloadDiagramEngine(loader)`，并处理它的 Promise 拒绝。语言检测是同步的，随 core 一起安装，因此无需为它预加载任何资源。
 
 应用中的静态导入如果与渲染器的动态导入解析到同一个模块，同样可以预加载 mermaid。如果希望加载本集成的资源而不依赖应用的模块解析方式，请使用该辅助函数。
 
@@ -121,9 +207,20 @@ graph TD
 - 提供针对 Mermaid 源码的一键复制按钮
 - 顶部操作栏支持在新窗口中打开生成的 SVG；图表本身保留矢量图形语义
 - 标题栏清晰展示当前图表类型标识
-- 遇到解析错误时平滑回退为源码展示；在流式生成期间遇到短暂的解析失败时，仍能保留最近一次成功渲染的图表
+- 流式生成期间渲染失败时，保留最近一次成功的图表；还没有成功过时显示源码
 
-`mermaid` 是本包的可选对等依赖。使用默认入口或 Mermaid 回退时，请安装 `mermaid@^12.4.1`；只使用独立入口并搭配其他引擎的应用可以不安装。
+<span id="when-a-diagram-fails"></span>
+
+### 图表失败时
+
+- **最终源码无法解析。** 代码块显示源码，标签页标题为“Mermaid Render Error”，下方给出原因和重试按钮。
+- **引擎下载失败。** 组件每隔 1.5 秒重试一次，最多三次，之后显示源码、“Diagram engine could not load.”和重试按钮。请在网络面板里检查引擎 chunk 的请求。
+
+<span id="installation-and-appearance"></span>
+
+### 安装与外观
+
+`mermaid` 是本包的可选对等依赖。使用默认入口或 Mermaid 回退时，请安装 `mermaid@^12.4.1`；只使用独立入口、搭配其他引擎或传入 `false` 的应用可以不安装。
 
 `codeBlock` 的 `mermaidTheme` 和 `mermaidLook` 选项决定这些图表的主题和画法，与 React、Vue 代码块相同。通过 `mermaid.initialize` 设置的主题和画法不作用于 Markdown 中的图表，其他 Mermaid 配置仍然生效。取值和优先级见 [Mermaid 主题与画法](rich-components.md#mermaid-theme-and-look)。
 
@@ -153,7 +250,7 @@ const codeBlock = {
 ```
 
 - `labels` 是部分的 `MantineCodeBlockLabels`。Mantine 代码块使用 `copy`、`copied`、`copyTooltip`、`copiedTooltip`、`expand` 和 `collapse`。这个类型扩展了中性的 `CodeBlockLabels`，其余条目（`actions`、`plainText`、`copyFailed`、`showSource`、`showPreview`、`previewFailed`）用于包在自定义语言渲染器外面的源码和复制外框。
-- `mermaidLabels` 是部分的 `MantineMermaidLabels`。按钮的提示文字和无障碍名称是两个条目，例如 `showCodeTooltip` 和 `showCode`；`expand` 和 `collapse` 是源码视图展开控件的名称。`renderFailed` 和 `tooLarge(length, limit)` 是库自己写的两种错误文字；解析错误是 Mermaid 自己的信息。
+- `mermaidLabels` 是部分的 `MantineMermaidLabels`。按钮的提示文字和无障碍名称是两个条目，例如 `showCodeTooltip` 和 `showCode`；`expand` 和 `collapse` 是源码视图展开控件的名称。`renderFailed`、`loadFailed` 和 `tooLarge(length, limit)` 是库自己写的错误文字，`retry` 是出错时重试按钮的文字，加载、渲染或解析失败都会显示这个按钮；解析错误的文字是 Mermaid 自己的信息。源码视图的复制按钮不使用 `copy` 和 `copied`，请在 Mantine 主题中为 `CodeHighlight` 设置默认属性 `copyLabel` 和 `copiedLabel`。
 - 两个选项都可以是返回部分对象的函数。它在每次渲染的固定位置被调用，所以可以调用 Hook，例如你的 i18n 库提供的 Hook。
 - `defaultMantineCodeBlockLabels` 和 `defaultMantineMermaidLabels` 从 `@ai-markdown/react-mantine` 导出。
 
@@ -169,4 +266,28 @@ const codeBlock = {
 
 Mermaid 拥有完全独立的异步生命周期。初始化、语法解析与渲染操作按序串行化执行，每个实例仅保留最新的挂起请求。流式期间渲染尝试还会按 `codeBlock.mermaidIntervalMs` 节流（默认 300 毫秒，设为 0 则每次更新都尝试）：Mermaid 渲染会同步完成图表布局，仅靠队列在快速流式输入下仍会让主线程连续忙碌。间隔内追加的源码只替换同一个挂起帧而不推迟其截止时间；流结束与整段替换会立即放行，因此最终校正渲染看到的一定是最终源码，源码视图与复制按钮也始终显示最新文本。在未闭合的流式生成过程中，遇到偶发失败时会持续保持展示最近一个有效的合法图表；在产生第一个合法图表之前，则以源码作为回退展示。生成彻底结束后会触发最终的校正渲染。超过 Mermaid `maxTextSize`（站点配置，默认 50 000 字符）的源码会在解析前被拒绝，并以纯文本形式给出包含长度的错误信息，而不是 Mermaid 原本替换进去的占位图表。渲染器强制执行了严格的 Mermaid 安全配置，并独立于常规代码的高亮合并机制进行图表绘制。
 
-只有标准的 pre/code 结构才会被自动替换：即单个承载文本内容的 code 子节点、pre 上无自定义属性、code 上除了语言 class 之外无多余属性。包含嵌套标记、兄弟元素或额外属性的原始 HTML 会保持原生 pre 元素输出，从而完整保留高亮器本会丢弃的结构信息。如果调用方传入了自定义 `pre` 组件覆盖，将接管整条决策链路；仅单独覆盖 `code` 组件无法拦截已经被 Mantine pre 渲染器使用的代码围栏。
+只有标准的 pre/code 结构才会被自动替换：即单个承载文本内容的 code 子节点、pre 上无自定义属性、code 上除了语言 class 之外无多余属性。包含嵌套标记、兄弟元素或额外属性的原始 HTML 会保持原生 pre 元素输出，从而完整保留高亮器本会丢弃的结构信息。
+
+<span id="replace-pre-or-restore-it"></span>
+
+## 替换 `pre` 与恢复默认
+
+在 `customComponents` 里写入 `pre`，会替换整个 Mantine 代码块：高亮、复制、JSON 格式化、语言检测和图表都由你的组件负责。只覆盖 `code` 不会影响代码围栏，因为 `pre` 渲染器会先处理它们。
+
+要恢复 Mantine 代码块，去掉这一项或把它设为 `undefined` 即可。
+
+如果只想为某一种语言使用自己的组件，扩展代码块就够了，不必整个替换：
+
+```tsx
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+import { createMarkdownCodeBlock, type CodeRendererInput } from '@ai-markdown/react-mantine/components';
+
+function StatusPreview({ code, active }: CodeRendererInput) {
+  return <output hidden={!active}>{code}</output>;
+}
+const components = { pre: createMarkdownCodeBlock({ renderers: { status: StatusPreview } }) };
+
+<MantineAIMarkdown content={content} customComponents={components} />;
+```
+
+现在 ` ```status ` 围栏由 `StatusPreview` 显示，外面带有源码和复制工具栏，其他围栏仍是 Mantine 的样子。导入 `@ai-markdown/styles/components/code.css` 可以为这条工具栏加上样式。不含 Mermaid 的应用请改用 `@ai-markdown/react-mantine/components/code/independent` 的工厂，并加上 `mermaidEngine: false`。

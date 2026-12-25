@@ -1,6 +1,81 @@
 # Mantine code blocks and diagrams
 
-Complete the [Mantine quick start](react-mantine-quick-start.md) first: both providers and the stylesheets are required for its highlighted code presentation. This guide describes the built-in `pre` renderer. Replacing that component transfers these responsibilities to your own code. See the [Mantine reference](../reference/react-mantine.md#props-api-reference) for prop defaults.
+Complete the [Mantine quick start](react-mantine-quick-start.md) first: both providers and the stylesheets are required for its highlighted code presentation. This guide describes the built-in `pre` renderer. See the [Mantine reference](../reference/react-mantine.md#props-api-reference) for prop defaults.
+
+## Choose an entry
+
+Stay on the default entry if Mermaid diagrams are welcome in your application. Choose an independent entry to draw with another engine, or to build without the `mermaid` package.
+
+| What you want                                  | Import from                                              | `mermaid` package              |
+| ---------------------------------------------- | -------------------------------------------------------- | ------------------------------ |
+| Highlighted code and Mermaid diagrams          | `@ai-markdown/react-mantine`                             | Install it                     |
+| The same renderer with your choice of engine   | `@ai-markdown/react-mantine/independent`                 | Only if your loader imports it |
+| Only the Mantine code block, in `<AIMarkdown>` | `@ai-markdown/react-mantine/components/code/independent` | Only if your loader imports it |
+
+The engine choice affects diagrams only. Highlighting comes from `CodeHighlightAdapterProvider` in all three cases, so both providers, the highlight.js theme and the Mantine stylesheets stay.
+
+### Highlight code without diagrams
+
+Both independent factories require `mermaidEngine`. Pass `false` to show `mermaid` fences as source code:
+
+````tsx
+import { MantineProvider } from '@mantine/core';
+import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
+import { createMantineAIMarkdown } from '@ai-markdown/react-mantine/independent';
+import hljs from 'highlight.js/lib/core';
+import javascript from 'highlight.js/lib/languages/javascript';
+import 'highlight.js/styles/github.css';
+import '@mantine/core/styles.css';
+import '@mantine/code-highlight/styles.css';
+import '@ai-markdown/react-mantine/styles.css';
+
+hljs.registerLanguage('javascript', javascript);
+const adapter = createHighlightJsAdapter(hljs);
+const Markdown = createMantineAIMarkdown({ mermaidEngine: false });
+
+export function Answer() {
+  return (
+    <MantineProvider>
+      <CodeHighlightAdapterProvider adapter={adapter}>
+        <Markdown content={'```js\nconst answer = 42;\n```'} />
+      </CodeHighlightAdapterProvider>
+    </MantineProvider>
+  );
+}
+````
+
+`const` takes the keyword color, exactly as with the default entry. Call the factory once at module level. Everything else about the component matches `MantineAIMarkdown`, including its props.
+
+With the default entry, `codeBlock={{ mermaidEngine: false }}` also turns diagrams off. That is a run-time setting: the entry still contains the Mermaid import, so the package has to stay installed.
+
+### Draw with another engine
+
+Pass a loader in place of `false`:
+
+```tsx
+import { createMantineAIMarkdown, createPeleLoader } from '@ai-markdown/react-mantine/independent';
+
+const Markdown = createMantineAIMarkdown({
+  mermaidEngine: createPeleLoader(() => import('pele')),
+});
+```
+
+An independent entry never falls back to Mermaid. For the loaders and the fallback rules of the default entry, see [Choose an engine](rich-components.md#choose-an-engine).
+
+### Use only the code block
+
+To keep your own typography around `<AIMarkdown>` and take just the code presentation from Mantine, register the block yourself:
+
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+import { createMarkdownCodeBlock } from '@ai-markdown/react-mantine/components/code/independent';
+
+const components = { pre: createMarkdownCodeBlock({ mermaidEngine: false }) };
+
+<AIMarkdown content={content} colorScheme={colorScheme} customComponents={components} />;
+```
+
+Keep both providers around it, and pass `colorScheme` yourself: `<AIMarkdown>` does not read it from Mantine. The root entry and `@ai-markdown/react-mantine/components` both import Mermaid, so in a build without it take shared names such as `CodeLanguageFormat` from `@ai-markdown/react/components/code/plain`.
 
 ## Code Block Rendering
 
@@ -26,6 +101,7 @@ Code highlighting requires a `CodeHighlightAdapterProvider` wrapping the compone
 import type { ReactNode } from 'react';
 import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
 import hljs from 'highlight.js';
+import 'highlight.js/styles/github.css';
 
 const highlightJsAdapter = createHighlightJsAdapter(hljs);
 
@@ -34,7 +110,9 @@ function CodeProvider({ children }: { children: ReactNode }) {
 }
 ```
 
-With Mantine's Shiki adapter, also set `codeBlock.languageFormat` to `MantineLanguageFormat.Shiki`; see [Highlighter Language Names](#highlighter-language-names).
+The adapter marks up the code; the colors come from a highlight.js theme such as `github.css`. Import it before the Mantine stylesheets, so that Mantine keeps control of the block's background and spacing. `github.css` is a light theme: if your application has a dark mode, load a dark highlight.js theme for it as well.
+
+Shiki puts the colors in its output and needs no highlight.js theme. With Mantine's Shiki adapter, also set `codeBlock.languageFormat` to `MantineLanguageFormat.Shiki`; see [Highlighter Language Names](#highlighter-language-names).
 
 ### Highlighter Language Names
 
@@ -85,7 +163,7 @@ import { preloadMantineCodeAssets } from '@ai-markdown/react-mantine';
 void preloadMantineCodeAssets(); // mermaid; idempotent; failures are swallowed and the renderer falls back to lazy loading
 ```
 
-The helper takes no arguments. Language detection is synchronous and ships with the package, so there is nothing to preload for it.
+Without an argument the helper loads Mermaid. If you set another `mermaidEngine`, pass the same loader to it. An application on an independent entry uses `preloadDiagramEngine(loader)` from that entry instead, and handles its rejected promise. Language detection is synchronous and installed with core, so there is nothing to preload for it.
 
 An eager app import can also preload mermaid when it resolves to the same module as the renderer's dynamic import. Use the helper when you want to load the integration's assets without depending on your application's module-resolution choices.
 
@@ -109,9 +187,16 @@ Features:
 - Copy button for the Mermaid source
 - Use the header action to open the SVG in a new window; the diagram itself retains its graphics semantics
 - Chart type label displayed in the header
-- Graceful fallback to source-code display on parse errors; the last successful render is preserved across transient parse failures during streaming
+- While streaming, a failed attempt keeps the last successful diagram, or the source before the first one
 
-`mermaid` is an optional peer of this package. Install `mermaid@^12.4.1` when you use the default entry or the Mermaid fallback; an application that uses only the independent entry with another engine can omit it.
+### When a diagram fails
+
+- **The final source does not parse.** The block shows the source under the tab title "Mermaid Render Error", the reason below it, and a Retry button.
+- **The engine cannot be downloaded.** The component retries three times, 1.5 seconds apart, then shows the source with "Diagram engine could not load." and a Retry button. Check the request for the engine's chunk in the network panel.
+
+### Installation and appearance
+
+`mermaid` is an optional peer of this package. Install `mermaid@^12.4.1` when you use the default entry or the Mermaid fallback; an application that uses only independent entries, with another engine or `false`, can omit it.
 
 The `codeBlock` options `mermaidTheme` and `mermaidLook` set the theme and look of these diagrams, as they do for the React and Vue code blocks. Themes and looks set through `mermaid.initialize` do not apply to Markdown diagrams; other Mermaid configuration still does. See [Mermaid theme and look](rich-components.md#mermaid-theme-and-look) for the values and their precedence.
 
@@ -139,7 +224,7 @@ const codeBlock = {
 ```
 
 - `labels` is a partial `MantineCodeBlockLabels`. The Mantine block uses `copy`, `copied`, `copyTooltip`, `copiedTooltip`, `expand` and `collapse`. The type extends the neutral `CodeBlockLabels`, and the remaining entries (`actions`, `plainText`, `copyFailed`, `showSource`, `showPreview`, `previewFailed`) label the source and copy shell that surrounds a custom language renderer.
-- `mermaidLabels` is a partial `MantineMermaidLabels`. A button's tooltip and its accessible name are separate entries, for example `showCodeTooltip` and `showCode`; `expand` and `collapse` name the expand control of the source view. `renderFailed` and `tooLarge(length, limit)` are the two error texts the library writes; a parse error is mermaid's own message.
+- `mermaidLabels` is a partial `MantineMermaidLabels`. A button's tooltip and its accessible name are separate entries, for example `showCodeTooltip` and `showCode`; `expand` and `collapse` name the expand control of the source view. `renderFailed`, `loadFailed` and `tooLarge(length, limit)` are the error texts the library writes, and `retry` names the button shown with any error, including a parse error. The text of a parse error is mermaid's own message. The copy button in the source view does not use `copy` and `copied`. Set its text through `copyLabel` and `copiedLabel` in your Mantine theme's `CodeHighlight` default props.
 - Either option can be a function that returns the partial object. It is called during every render at a fixed place, so it may call hooks such as your i18n library's.
 - `defaultMantineCodeBlockLabels` and `defaultMantineMermaidLabels` are exported from `@ai-markdown/react-mantine`.
 
@@ -153,4 +238,26 @@ The highlighter retains only its latest result for the same code, language, colo
 
 Mermaid has a separate asynchronous lifecycle. Initialization, parsing, and rendering are serialized, with only the latest pending request retained per instance. While streaming, render attempts are additionally throttled by `codeBlock.mermaidIntervalMs` (default 300 ms; 0 means attempt every update): a mermaid render lays the diagram out synchronously, so the queue alone still kept the main thread busy back to back during a fast stream. Appended source within the interval replaces one pending frame without moving its deadline; completion and replacement pass through at once, so the final corrective render always sees the final source, and the source view and copy button always show the latest text. During an incomplete stream, the last valid diagram remains visible after transient failures; before a valid diagram exists, source provides the fallback. Completion triggers the final corrective render. Source longer than mermaid's `maxTextSize` (site config, default 50 000 characters) is refused before parsing and shown as an error with the size in plain text, instead of the placeholder diagram mermaid would otherwise substitute. The renderer enforces strict Mermaid security configuration and handles diagram generation independently of ordinary highlight coalescing.
 
-Only a plain pre/code shape is eligible for replacement: one positioned code child containing text, no pre attributes, and no code attributes beyond language classes. Raw HTML with nested markup, siblings, or extra attributes remains a normal pre element, preserving information a highlighter would otherwise discard. A caller-provided `pre` override replaces this entire decision path; a `code` override alone does not intercept fences consumed by Mantine's pre renderer.
+Only a plain pre/code shape is eligible for replacement: one positioned code child containing text, no pre attributes, and no code attributes beyond language classes. Raw HTML with nested markup, siblings, or extra attributes remains a normal pre element, preserving information a highlighter would otherwise discard.
+
+## Replace `pre` or restore it
+
+A `pre` entry in `customComponents` replaces the whole Mantine code block: highlighting, copying, JSON formatting, language detection and diagrams become your component's job. A `code` override does not intercept fences, since the `pre` renderer consumes them first.
+
+To get the Mantine block back, remove the entry or set it to `undefined`; both restore the default.
+
+If you only want a component of your own for one language, extend the block and leave `pre` otherwise as it is:
+
+```tsx
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+import { createMarkdownCodeBlock, type CodeRendererInput } from '@ai-markdown/react-mantine/components';
+
+function StatusPreview({ code, active }: CodeRendererInput) {
+  return <output hidden={!active}>{code}</output>;
+}
+const components = { pre: createMarkdownCodeBlock({ renderers: { status: StatusPreview } }) };
+
+<MantineAIMarkdown content={content} customComponents={components} />;
+```
+
+A ` ```status ` fence now uses `StatusPreview` inside a source and copy toolbar, and every other fence keeps the Mantine presentation. Import `@ai-markdown/styles/components/code.css` to style that toolbar. In an application without Mermaid, use the factory from `@ai-markdown/react-mantine/components/code/independent` and add `mermaidEngine: false`.

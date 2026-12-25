@@ -4,7 +4,37 @@ The two-stage policy is shared by React and Vue. Examples use React imports; Vue
 
 URL handling has two stages. The sanitize schema first decides which HTML elements, attributes, and protocols survive. The render-time `urlTransform` then evaluates each surviving URL-bearing attribute. To allow a private protocol such as `myapp:`, configure both stages for the particular attribute that needs it.
 
-These stages have different outputs. A schema rejection can remove an attribute before your callback runs. A callback can return an empty string, `null`, or `undefined`; these values should not be described as interchangeable HTML. A legal empty destination is also different from a blocked destination. This guide explains that distinction, shows a typed extension recipe, and describes how the same policy applies to coordinated references.
+These stages have different outputs. A schema rejection can remove an attribute before your callback runs. A callback can return an empty string, `null`, or `undefined`; these values should not be described as interchangeable HTML. A legal empty destination is also different from a blocked destination.
+
+- A link or image has disappeared: [find where the URL was lost](#find-where-a-url-was-lost).
+- You need an application link such as `myapp:`: [allow a custom scheme](#allowing-a-custom-scheme).
+- You render links or HTML in your own component: [see what it must check](#what-custom-components-must-check).
+- You are about to release: [run the policy checks](#check-the-policy-before-release).
+
+## What the default policy keeps
+
+Pass this Markdown to the component without any policy options:
+
+```md
+[Docs](https://example.com/docs)
+
+![Map](https://example.com/map.png)
+
+[Open item](myapp://items/42)
+
+<b onclick="alert(1)">Bold</b> <span style="color:red">styled</span><script>alert(1)</script>
+```
+
+| Source                                | HTML in the page                                    | Why                                          |
+| ------------------------------------- | --------------------------------------------------- | -------------------------------------------- |
+| `[Docs](https://example.com/docs)`    | `<a href="https://example.com/docs">Docs</a>`       | `https:` is allowed on `href`                |
+| `![Map](https://example.com/map.png)` | `<img src="https://example.com/map.png" alt="Map">` | `https:` is allowed on `src`                 |
+| `[Open item](myapp://items/42)`       | `<a>Open item</a>`                                  | The schema does not list `myapp:`            |
+| `<b onclick="alert(1)">Bold</b>`      | `<b>Bold</b>`                                       | The tag is allowed, the event handler is not |
+| `<span style="color:red">`            | `<span>`                                            | Inline styles are removed                    |
+| `<script>alert(1)</script>`           | Nothing                                             | The tag is removed together with its content |
+
+Images with a `data:` URL lose their `src` as well. A user who can write Markdown can still link to any `https:` site or load an image from it. If your application needs to restrict hosts, do that in `urlTransform`.
 
 ## The two-gate model
 
@@ -48,6 +78,30 @@ http  https  irc  ircs  mailto  xmpp
 ```
 
 Other explicit schemes, including `javascript:`, `data:`, `vbscript:`, and `file:`, return an empty string from the default transform. Relative paths, protocol-relative URLs, fragments, and query strings are also accepted by that transform. Gate 1 has separate per-attribute protocol lists, so this list is not a promise that every scheme is valid for every HTML attribute.
+
+## Find where a URL was lost
+
+Inspect the final element in the browser. The way the URL is missing tells you which stage to check.
+
+| What you see                          | Where it was lost                                                         | Check                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `<a>` without `href`                  | The schema removed it, or `urlTransform` returned `null` or `undefined`   | `protocols.href` first, then the callback                             |
+| `<a href="">`                         | `urlTransform` returned an empty string. `[text]()` gives the same result | The callback, which must return the URL for this `key`                |
+| `<img>` without `src`                 | The schema removed it, or in React the callback returned an empty value   | `protocols.src` first, then the callback                              |
+| `<img src="">` in Vue                 | `urlTransform` returned an empty string                                   | The callback for the `src` key                                        |
+| The text remains, but there is no tag | The schema does not allow the tag                                         | `tagNames`                                                            |
+| The URL is correct in the DOM         | The policy allowed it                                                     | The network, the page's Content Security Policy or your click handler |
+
+To separate the two stages, log the arguments at the start of your callback. If the URL never arrives, the schema removed it.
+
+For `[Open item](myapp://items/42)`, each configuration gives a different result:
+
+| Configuration           | HTML in the page                           |
+| ----------------------- | ------------------------------------------ |
+| Neither stage allows it | `<a>Open item</a>`                         |
+| Only `sanitizeSchema`   | `<a href="">Open item</a>`                 |
+| Only `urlTransform`     | `<a>Open item</a>`                         |
+| Both stages allow it    | `<a href="myapp://items/42">Open item</a>` |
 
 ---
 
@@ -265,7 +319,7 @@ const URL_TRANSFORM = (url) => (/^myapp:/.test(url) ? url : defaultUrlTransform(
 // No matching extendSanitizeSchema → URL silently disappears in the rendered output.
 ```
 
-Symptom: the link/image is in your markdown, the consumer's URL transform clearly allows it, but the final `href`/`src` is empty.
+Symptom: the link/image is in your markdown, the consumer's URL transform clearly allows it, but the final element has no `href`/`src`.
 
 ```ts
 // ⚠️ Gate 1 (sanitize schema) permits 'myapp', but Gate 2 (urlTransform) still rewrites to ''.
@@ -275,7 +329,7 @@ const SCHEMA = extendSanitizeSchema((s) => {
 // No urlTransform override → defaultUrlTransform rewrites 'myapp:…' to ''.
 ```
 
-Same symptom. Always extend both gates in lockstep.
+The link keeps its text but has an empty `href`. Always extend both gates in lockstep.
 
 ### Reassigning the local schema parameter inside `extendSanitizeSchema`
 
@@ -345,11 +399,32 @@ Consequently, `urlTransform` may never see a URL that Gate 1 removed. It cannot 
 
 The engine's private placeholder tags are also checked for provenance between raw-HTML expansion and sanitization. Authored `<cross-chunk-link>` or `<footnote-sup>` HTML is not a supported way to create a coordinated reference. The shipped renderer creates and verifies its own credential; ordinary React integrations do not configure it.
 
+## What custom components must check
+
+A custom `a` or `img` receives a URL that has passed both stages. A blocked link arrives with a missing or empty `href`. This example sends allowed links through a confirmation page and shows blocked links as plain text:
+
+```tsx
+import AIMarkdown, { type AIMarkdownCustomComponents } from '@ai-markdown/react';
+
+const COMPONENTS: AIMarkdownCustomComponents = {
+  a: ({ href, children }) =>
+    href ? <a href={`/leave?to=${encodeURIComponent(href)}`}>{children}</a> : <>{children}</>,
+};
+
+export function Answer({ content }: { content: string }) {
+  return <AIMarkdown content={content} customComponents={COMPONENTS} />;
+}
+```
+
+The policy does not see `/leave?to=…`, because your component created it. The same applies to URLs from metadata, an API response, `node` or the [document registry](#trusting-defurl-from-usedocumentregistry-without-sanitizing), and to HTML that you insert yourself. Check those values before you render them. The page behind `/leave` must check its `to` parameter too, since anyone can open it directly.
+
 ## Keep the policy boundary explicit
 
 Schema customization replaces the supplied schema; the React adapter does not merge it with defaults afterward. `extendSanitizeSchema` starts you from the complete library schema, but returning a different object or deleting material can still remove its invariants. In particular, removing a `protocols` restriction is not the same operation as blocking all protocols on that attribute.
 
 The default schema strips certain raw-text elements together with their content, including `script`, `style`, `title`, and `iframe`. KaTeX renders after sanitization, using the admitted math markers. A custom component or downstream HTML injection creates output outside that earlier sanitize pass. Assess such output at the point you introduce it.
+
+### Check the policy before release
 
 For a policy regression check, cover an HTTP link, a relative path, a query containing a colon, a namespaced hash, your private scheme, a blocked scheme, and a legal empty destination. Repeat link and image cases in standalone and coordinated mode, and verify policy changes without changing Markdown source. This catches callback composition, attribute-key, and stale-cache errors independently.
 

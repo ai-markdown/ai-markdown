@@ -1,6 +1,8 @@
 # Core contracts and state-sequence validation
 
-`@ai-markdown/core` is an independent, framework-neutral package, and its tests belong with the implementation. The soak's engine legs validate parsing algorithms. Its `core` leg replays random sessions of several chunks against a session without any cache; the tests here pin the individual contracts for state, caches, publication, and cleanup. This gate also does not establish the correctness of React/Vue DOM behavior, hydration, or host lifecycles. Those still require adapter tests.
+Use this page after changing `@ai-markdown/core`, or when a failure appears only after several updates. These tests check shared sessions, caches, publication and cleanup without React or Vue.
+
+They do not check a framework's DOM, hydration or lifecycle; the adapters have their own tests for that. The parser's incremental algorithm and long random sessions are covered by [soak](soak-coverage.md).
 
 ## Running the gate
 
@@ -14,6 +16,24 @@ pnpm test:core-contracts
 The command builds core and its workspace dependencies, checks core's types, and runs every core test. It does not require prebuilt React/Vue packages or load the root Storybook project. Tests also exercise the actual ESM/CJS development/production entries without UI frameworks or browser globals.
 
 The standalone gate runs in the dedicated `core-contracts` CI task. Root `preflight` and the Release workflow cover the same checks through the shared package build, workspace typecheck and `test:unit` steps, without repeating core builds or tests. The aggregate unit command also protects the sequence settings. Any nonzero exit fails validation. See [development commands](development-commands.md) for the complete command map.
+
+## Locate a failure
+
+Suppose a page shows an answer in one chunk and its link definition in another. The definition arrives, the link works, then the definition is removed, and the old link stays. Replay these steps and check each stage in order:
+
+| Step                  | Text of the definition chunk | Expected in the answer     |
+| --------------------- | ---------------------------- | -------------------------- |
+| 1. Mount both chunks  | Empty                        | `[the bus][route]` as text |
+| 2. Add the definition | `[route]: /route-a`          | A link to `/route-a`       |
+| 3. Remove it          | Empty                        | Text again                 |
+
+| Check after step 3                                                                          | If it is wrong, the fault is in                                                           | Tests to run or extend                                                                                       |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Does a fresh full parse of the definition chunk contain no `route` label?                   | **Parsing:** the engine's scanner or incremental parse                                    | `packages/engine/src/components/collectDefLabels.test.ts`                                                    |
+| Is `registry.resolveLinkDef('route')` `null`, and is `route` gone from `registry.labelSet`? | **Shared state:** the contribution or registry                                            | `packages/core/src/contribution.test.ts`, `packages/core/src/stateSequences.test.ts`                         |
+| Are both correct, but the page still shows a link?                                          | **Host commit:** a missed subscription, a skipped publication, or a block that was reused | `packages/react/src/components/documentsCoordination.dom.test.tsx`, `packages/vue/src/documents.dom.test.ts` |
+
+You can run the first two checks without a page by using the [framework-free driver](building-an-adapter.md#try-the-lifecycle-without-a-framework). Add a regression test at the stage where the result first goes wrong; a test only at the page level would not say which stage failed.
 
 ## Coverage ownership
 

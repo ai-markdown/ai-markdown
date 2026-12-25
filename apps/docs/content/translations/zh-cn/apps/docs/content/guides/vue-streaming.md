@@ -1,6 +1,10 @@
-# Vue 流式渲染
+# Vue 接入 SSE 聊天与平滑输出
 
-使用响应式状态保存完整 Markdown 源文本和生产端状态。先完成 [Vue 接入](getting-started.md#vue-35)，传输术语和取消语义见[流式输入](streaming-input.md)。普通更新传入完整的 `content`；需要平滑动画时使用 `AIMarkdownSmoothStream`。
+在 [Vue 快速开始](vue-quick-start.md)的基础上，用响应式状态分别保存完整 Markdown 和请求是否仍在进行。每次更新都把完整文本传给 `content`。
+
+- 接口返回 SSE 时，从 [ChatMessage.vue](#stream-a-chat-response-over-sse) 开始，接入停止、重试和错误提示。
+- SDK 已经返回文本时，先[区分增量和快照](streaming-input.md#tell-deltas-from-snapshots)，再按下一节更新。
+- 文字出现得太快时，保留请求逻辑，改用[平滑输出](#smooth-the-visible-output)。
 
 <span id="render-incoming-text"></span>
 
@@ -43,9 +47,15 @@ function finish() {
 
 ## 用 SSE 接收流式聊天回答
 
-先完成 [Vue 快速开始](vue-quick-start.md)。把共享的[事件解析函数](streaming-chat-example.md#transport-contract-json-inside-sse)保存为 `chat-protocol.ts`，把 [SSE 读取函数](streaming-chat-example.md#a-reader-that-survives-network-boundaries)保存为 `read-sse.ts`，与 `ChatMessage.vue` 放在同一目录。这两个文件只用到 TypeScript 和浏览器 API。[示例接口](streaming-chat-example.md#streaming-api-route)接收 JSON 格式的提问，逐次发送 `delta` 事件，以 `done` 或 `error` 结束。
+先完成 [Vue 快速开始](vue-quick-start.md)，再把三份文件放在同一目录：
 
-即使重复提问，每次回答也要传入新的 `id`。组件挂载后才发起请求。`id` 或 `prompt` 变化时，组件会取消上一次请求。点击停止按钮会保留已收到的内容。
+1. 复制 [`chat-protocol.ts`](reading-sse.md#chat-protocol)，用于检查响应和每个事件。
+2. 复制 [`read-sse.ts`](reading-sse.md#read-sse-data)，用于从响应字节中读出完整事件。
+3. 将下面的组件保存为 `ChatMessage.vue`。
+
+组件向 `POST /api/chat` 发送 `{ "prompt": "…" }`，接收若干 `delta` 事件，以 `done` 或 `error` 结束。格式见[完整的请求与响应](reading-sse.md#request-and-events)。还没有接口时，可以使用[模拟服务器和 Vite 代理](reading-sse.md#try-the-component-without-a-model)。
+
+每次回答都要传入新的 `id`，用同一个问题重试时也一样。组件挂载后才发起请求。`id` 或 `prompt` 变化时，组件会取消上一次请求。点击停止按钮会保留已收到的内容。
 
 ```vue
 <script setup lang="ts">
@@ -53,7 +63,7 @@ import { onMounted, ref, watch } from 'vue';
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
 import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
-import { parseChatEvent } from './chat-protocol';
+import { parseChatEvent, requireEventStream } from './chat-protocol';
 import { readSseData } from './read-sse';
 
 const props = defineProps<{ id: string; prompt: string }>();
@@ -86,8 +96,7 @@ onMounted(() => {
           body: JSON.stringify({ prompt }),
           signal,
         });
-        if (!response.ok || !response.body) throw new Error('Chat request failed (' + response.status + ')');
-        for await (const data of readSseData(response.body)) {
+        for await (const data of readSseData(requireEventStream(response))) {
           if (signal.aborted) return;
           const event = parseChatEvent(data);
           if (event.type === 'done') return;
@@ -118,7 +127,17 @@ onMounted(() => {
 </template>
 ```
 
-组件卸载时，侦听器也会取消请求。检查 `signal` 可以阻止旧请求的文本进入新回答。`finally` 中的身份检查可以防止旧请求提前结束新回答的加载状态。若连接在收到 `done` 之前断开，组件会提示错误。
+组件卸载时，侦听器也会取消请求。检查 `signal` 可以阻止旧请求的文本进入新回答。`finally` 中的身份检查可以防止旧请求提前结束新回答的加载状态。请求失败、响应不是 SSE，或连接在收到 `done` 之前断开时，组件会提示错误，并保留已收到的文本。
+
+每次请求都传入新的 `id`：
+
+```vue
+<ChatMessage :id="requestId" :prompt="prompt" />
+```
+
+按[组件检查表](reading-sse.md#check-the-component)试一试停止、更换提问和回答中断。要让这条回答平滑显示，把组件中的 `AIMarkdown` 换成下文的平滑版本即可，请求代码保持不变。
+
+回答中含有表格时，可以[接入 Vue 表格组件](rich-components.md#table-in-vue)并下载 CSV。使用服务端渲染时，按 [Vue SSR 指南](vue-ssr.md)检查水合和请求的启动时机。
 
 <span id="smooth-the-visible-output"></span>
 
@@ -147,15 +166,15 @@ const streaming = ref(true);
 </template>
 ```
 
-节奏（pacing）接受 `smooth`、`balanced`（组件默认值）或 `responsive`。初始内容直接显示，包括 SSR 与重新挂载；后续追加可以逐步显示，替换则直接切换到新内容。生产端结束后可能仍有积压文本；显示状态的 `streaming` 在积压排空后才结束。
+节奏（pacing）接受 `smooth`、`balanced`（组件默认值）或 `responsive`。初始内容直接显示，包括 SSR 与重新挂载；后续追加可以逐步显示，替换则直接切换到新内容。生成端结束后可能仍有积压文本；显示状态的 `streaming` 在积压排空后才结束。
 
-每次积压的文本显示完毕时，组件发出一次 `smoothDrained` 事件（模板中写作 `@smooth-drained`）。两个平滑流式组合式函数都接受 `onDrained` 回调。
+每次积压的文本显示完毕时，组件发出一次 [`smoothDrained`](../reference/vue.md#smoothdrained) 事件（模板中写作 `@smooth-drained`）。两个平滑流式组合式函数都接受 `onDrained` 回调。
 
 <span id="build-a-custom-wrapper-with-a-live-getter"></span>
 
 ## 自定义封装层
 
-在 setup 中调用组合式函数。普通对象可用于固定输入。要跟踪更新，请传入响应式对象、ref 或 getter。下面的封装组件每次都从 props 中读取最新值。
+在 setup 中调用组合式函数。普通对象可用于固定输入。要跟踪更新，请传入响应式对象、ref 或 getter。下面的封装组件每次都从 ref 中读取最新值。
 
 ```vue
 <script setup lang="ts">
@@ -186,7 +205,7 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 
 ## 结束、替换与卸载
 
-`flush()` 显示当前可释放的内容，但活跃流最后一个未确认字素仍可能保留；它不会中止传输。初始内容与 SSR 不从空字符串回放。替换源文本会直接切换内容；卸载释放控制器、观察和协调成员关系。文档身份或协调资格变化会释放旧订阅。
+`flush()` 显示当前可释放的内容，但活跃流最后一个未确认字素仍可能保留；它不会中止传输。初始内容和 SSR 输出会直接显示，不会从空字符串重新播放。替换源文本会直接切换内容。组件卸载时会释放控制器和侦听器，并退出文档协调。文档 ID 改变，或不再满足协调条件时，会取消原来的订阅。
 
 组合式函数的输入和返回值详见 [Vue 参考](../reference/vue.md#composable-reference)。
 
@@ -194,7 +213,7 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 
 ## 定制光标
 
-React 和 Vue 的流式光标都需要显式启用。在 Vue 中传入 `:streaming-cursor="AIMarkdownStreamingCursor"`，即可在流式渲染期间显示默认指示器。即使不导入 `@ai-markdown/styles/markdown.css` 或 `@ai-markdown/styles/cursor.css`，圆点和停顿时的圆环也会静态显示。导入任一样式表即可启用动画。默认动画遵循减少动态效果的系统偏好。代码、数学、图片以及不受支持的尾部会隐藏测量光标，不会将它放到前面的段落上；未完成的图片与已完成的图片一样隐藏光标。你自己的组件可以[声明光标能否进入它](../reference/vue.md#cursor-behavior)。
+React 和 Vue 的流式光标都需要显式启用。在 Vue 中传入 `:streaming-cursor="AIMarkdownStreamingCursor"`，即可在流式渲染期间显示默认指示器。即使不导入 `@ai-markdown/styles/markdown.css` 或 `@ai-markdown/styles/cursor.css`，圆点和停顿时的圆环也会静态显示。导入任一样式表即可启用动画。默认动画遵循减少动态效果的系统偏好。末尾是代码、公式、图片或不受支持的内容时，光标会隐藏，不会退回前面的段落；未完成的图片与已完成的图片一样隐藏光标。你自己的组件可以[声明光标能否进入它](../reference/vue.md#cursor-behavior)。
 
 要替换外观，可将自己的指示器传给定位组件的 `indicator` prop，再通过 `streamingCursor` 传入绑定好的组件。参见[自定义指示器](streaming-cursor.md#custom-indicators)。
 

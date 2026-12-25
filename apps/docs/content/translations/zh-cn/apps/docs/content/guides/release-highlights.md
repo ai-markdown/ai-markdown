@@ -6,6 +6,41 @@
 
 验证测试数量属于对应候选版本报告的历史数据，并非针对本次文档修订重新执行的测试。同样，零缺陷的模糊测试（fuzz）或 soak 测试轮次仅能证明其受测输入族与配置下的表现；后续条目将说明在扩展这些输入族时发现的其他缺陷。
 
+<span id="check-before-you-upgrade"></span>
+
+## 升级前先检查
+
+1. 查看已安装的版本：
+
+   ```sh
+   pnpm list @ai-markdown/react @ai-markdown/vue @ai-markdown/react-mantine
+   ```
+
+2. 阅读当前版本之后、直到目标版本的每一条记录。
+3. 先看下表中与应用相关的版本。表中列出常见的、需要修改应用的变化，完整内容以各版本的记录为准。
+
+| 版本                                                                             | 适用情况                                       | 操作                                                                                 |
+| -------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [3.13.0](#3130--progressive-math-while-streaming)                                | 曾在化学公式命令前写双反斜杠                   | 移除这种写法，并检查 KaTeX 宏                                                        |
+| [3.12.0](#3120--accessible-labels-and-streaming-fixes)                           | 为 `.aimd-image-trigger img` 写过样式          | 更新选择器                                                                           |
+| [3.11.0](#3110--vue-api-changes-and-streaming-fixes)                             | 使用 Vue，或保存过标签以 `-2` 等结尾的脚注链接 | 按 [Vue 迁移](framework-transition.md#vue-adapter-migration)修改，并更新链接         |
+| [3.10.0](#3100--render-math-with-the-applications-katex)                         | 使用任一适配器                                 | 在应用中安装 `katex`，不显示公式也需要                                               |
+| [3.9.0](#390--mermaid-12-page-ordered-documents-and-vue-on-reacts-contracts)     | 使用 Vue 或 Mermaid                            | 阅读 [Vue](#vue-upgrade-notes) 和 [Mermaid 12](#mermaid-12-upgrade-notes) 的升级说明 |
+| [3.8.0](#380--one-style-system-for-react-and-vue)                                | 导入样式表、覆盖 `--aim-*` 变量，或使用 Vue    | 安装 `@ai-markdown/styles`，并更新选择器名称                                         |
+| [3.6.1](#361--node-2212-floor-and-per-block-smartypants)                         | 服务端或构建环境的 Node 低于 22.12             | 升级 Node                                                                            |
+| [3.5.0](#350--shared-highlighting-and-optional-diagram-engines)                  | 使用 Mantine 显示 Mermaid 图表                 | 在应用中安装 `mermaid`                                                               |
+| [3.4.0](#340--shared-code-pipeline-headless-image-preview-and-configurable-text) | 自定义图片预览，或基于组件工具开发             | 阅读该版本的不兼容变更                                                               |
+| [3.0.0](#300--stable-release-and-final-candidate)                                | 从 `@ai-react-markdown/*` 导入                 | [更换包名](framework-transition.md)                                                  |
+| [2.0.0](#200--propsconfig-api-v2-flat-props-sealed-engine-plugins-five-contexts) | 使用 1.x                                       | [从 1.x 升级](migrating-to-v2.md)                                                    |
+
+更早的 2.x 版本见 [1.x 和 2.x 版本概览](#find-the-release-line-relevant-to-your-upgrade)。
+
+**尚未发布的变化**已经合并到仓库，但不包含在任何已发布的版本中。例如，`@ai-markdown/vue@3.13.2` 接受 Vue `^3.5.0`。如果某条尚未发布的记录提高了这个最低版本，已安装的 3.13.2 不受影响，但升级到包含该记录的版本时需要满足新要求。要查看某个已发布版本的要求，可以查询 npm：
+
+```sh
+pnpm view @ai-markdown/vue@3.13.2 peerDependencies
+```
+
 <span id="unreleased"></span>
 
 ## 尚未发布

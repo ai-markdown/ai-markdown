@@ -6,6 +6,28 @@ CJK 渲染涉及三个互相独立的关注点：识别中日韩标点符号旁�
 
 本指南明确划分了这些职责归属，避免把标点符号无法成对的问题误当成 CSS 样式问题，或把折行行为归咎于错误的插件。同时本文也明确指出了 `==highlight==` 的边界——它并未采用 CJK 强调扩展的分隔符放宽规则。
 
+<span id="see-what-changes-in-one-message"></span>
+
+## 用一条消息对照排版变化
+
+这段原文混合了中文、拉丁字母、数字、引号、代码和注音：
+
+```markdown
+他说"用React19重构",运行`npm run build`。
+注音：<ruby>漢<rt>kan</rt></ruby>字，**「重点」**已完成。
+```
+
+更改 `enginePlugins` 只影响第一行：
+
+| 插件选择           | 第一行的渲染结果                              |
+| ------------------ | --------------------------------------------- |
+| 默认               | 他说 “用 React19 重构”, 运行`npm run build`。 |
+| 去掉 `pangu`       | 他说“用React19重构”,运行`npm run build`。     |
+| 去掉 `smartypants` | 他说 "用 React19 重构", 运行`npm run build`。 |
+| 两个都去掉         | 他说"用React19重构",运行`npm run build`。     |
+
+四种情况下，行内代码中的文字都不变，原文换行变成 `<br>`，注音保留，`**「重点」**` 正常加粗。这两个插件都不会把半角逗号改成全角。如果排版规范有此要求，请调整原文或提示词。
+
 <span id="what-works-out-of-the-box"></span>
 
 ## 开箱即用特性
@@ -163,7 +185,7 @@ CJK 扩展的关键作用体现在如 `前面**「重点」**后面` 以及对�
 }
 ```
 
-完整的 CSS 设计 Token 列表请参阅 [设计 Token](design-tokens.md)。
+字号、间距和颜色的默认值见 [CSS 设计变量](design-tokens.md)。
 
 ---
 
@@ -193,18 +215,20 @@ CJK 扩展的关键作用体现在如 `前面**「重点」**后面` 以及对�
 <ruby>漢<rt>kan</rt></ruby>字
 ```
 
-默认的清洗规则中也定义了通用的属性规则；标签支持与属性支持属于独立的决策。如果你需要允许特定属性（例如为屏幕朗读器在 `<rt>` 上添加 `lang` 属性，或为样式添加 `class` 属性），请显式扩展清洗 schema：
+标签和属性是否放行需要分别判断。默认 schema 会保留 `lang` 等通用属性，因此 `<rt lang="ja">` 无需配置；`class` 则会被移除。如果要按类名设置注音样式，请扩展 schema：
 
 ```ts
-import { extendSanitizeSchema } from '@ai-markdown/react';
+import { extendSanitizeSchema } from '@ai-markdown/react'; // 或 '@ai-markdown/vue'
 
 const SCHEMA = extendSanitizeSchema((s) => {
   s.attributes ??= {};
   for (const tag of ['ruby', 'rt', 'rp']) {
-    s.attributes[tag] = [...(s.attributes[tag] ?? []), 'lang', 'className'];
+    s.attributes[tag] = [...(s.attributes[tag] ?? []), 'className'];
   }
 });
 ```
+
+在 React 中传入 `sanitizeSchema={SCHEMA}`，在 Vue 中传入 `:sanitize-schema="SCHEMA"`。这样 `<rt lang="ja" class="reading">` 的两个属性都会保留。
 
 > 对于极少数不支持 ruby 布局的陈旧浏览器，会自动优雅回退为渲染 `<rp>` 内的内容（即 `(` / `)` 括号）。这是 HTML 官方规范推荐的标准降级路径——本库不会对此进行任何干扰。
 
@@ -229,7 +253,9 @@ const SCHEMA = extendSanitizeSchema((s) => {
 
 ## 快速实践：中文优先布局方案
 
-以下是专为中文网站打造的完整配置方案，采用了品牌定制字体并适当放宽了行高：
+下面是一套中文网站的完整配置，使用品牌字体并略微放宽行高。两个框架共用同一份覆盖样式。
+
+**React**
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
@@ -239,6 +265,22 @@ import './my-cjk-overrides.css'; // 包含下方的 CSS
 function Article({ content }: { content: string }) {
   return <AIMarkdown content={content} fontSize="1rem" />;
 }
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
+import './my-cjk-overrides.css';
+
+defineProps<{ content: string }>();
+</script>
+
+<template>
+  <AIMarkdown :content="content" font-size="1rem" />
+</template>
 ```
 
 ```css
@@ -264,7 +306,7 @@ function Article({ content }: { content: string }) {
 
 ### 在文本已完成预加空格时关闭 pangu
 
-部分内容生产流水线会在上游直接完成中西文/半角字符间的空格插入。在此类内容上运行 pangu **并不会造成双重空格**（该操作具有幂等性，已有空格处绝不追加第二层空格）——但它依然需要深度遍历 AST 语法树，在每次渲染中造成不必要的计算开销。如果你的上游内容已经绝对可靠地完成了空格排版，可以在 `enginePlugins` 中过滤移除 `pangu` 以完全跳过语法树遍历。但只要你的数据源中混入了未处理的内容，这一优化前提便不复存在。
+部分内容生产流水线会在上游直接完成中西文/半角字符间的空格插入。在此类内容上运行 pangu **并不会造成双重空格**（该操作具有幂等性，已有空格处绝不追加第二层空格）——但每次转换这段文本时，它仍会遍历语法树。如果上游内容都已可靠地加好空格，可以从 `enginePlugins` 中去掉 `pangu`，省去这次遍历。数据源中一旦混入未处理的内容，就不适合这样做。
 
 <span id="asserting-on-exact-byte-content-in-tests"></span>
 

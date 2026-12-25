@@ -1,10 +1,10 @@
-# React streaming chat
+# React chat over SSE
 
-This recipe pairs a React client with a Next.js route. For Vue, follow the [Vue chat example](vue-streaming.md#stream-a-chat-response-over-sse). It uses the same event parser, SSE reader and route shown here. See [package setup](getting-started.md) for dependencies.
+This recipe pairs a React client with a Next.js route. For Vue, follow the [Vue chat example](vue-streaming.md#stream-a-chat-response-over-sse). Both clients use the two transport files from [Read SSE events](reading-sse.md). See [package setup](getting-started.md) for dependencies.
 
-A streaming chat integration needs three contracts: how the server frames a response, how the client accumulates and terminates it, and what the Markdown renderer receives. This example makes those contracts explicit. The renderer receives the full accumulated string; the transport owns deltas, cancellation, errors, and completion.
+The transport turns bytes into text deltas and handles cancellation, errors and completion. The component accumulates those deltas and passes the full string to the renderer.
 
-Start with one `<AIMarkdown>` per assistant message. Use separate renderers only for independently parseable logical sections that need their own UI or metadata. An HTTP read boundary is not a Markdown boundary: a read can end inside a UTF-8 character, an SSE event, a code fence, or a formula.
+Start with one `<AIMarkdown>` per assistant message. Use separate renderers only for independently parseable logical sections that need their own UI or metadata. A network read can end inside a character, an SSE event, a code fence or a formula, so it is not a Markdown boundary.
 
 The examples use React 19, browser Fetch/Streams APIs, and a Next.js-compatible route handler. Install the React adapter, `@ai-markdown/styles` for the typography stylesheet, and KaTeX explicitly when importing its stylesheet:
 
@@ -16,113 +16,36 @@ pnpm add @ai-markdown/react @ai-markdown/styles katex
 
 The complete single-message path below provides:
 
-- `POST /api/chat` with a JSON request body.
-- SSE events whose `data` is JSON, preserving newlines, backslashes, and whitespace inside Markdown deltas.
-- An incremental event reader that handles network fragmentation, LF/CRLF/CR line endings, comments, and multiple `data:` lines.
-- An explicit `done` event; an unexpected end of connection is an error rather than successful completion.
+- `POST /api/chat` with a JSON request body and an SSE response.
+- Shared response checks and an SSE reader. A connection that closes without `done` is an error.
 - A React effect that cancels old requests, ignores stale updates, clears state for a new turn, and retains partial text after an error.
 - A waiting indicator before the first visible text, a streaming cursor, and a stop button.
+
+Place these files together:
+
+| File               | Where to get it                                                           |
+| ------------------ | ------------------------------------------------------------------------- |
+| `chat-protocol.ts` | [Check the response and its events](reading-sse.md#chat-protocol)         |
+| `read-sse.ts`      | [Read complete events from the bytes](reading-sse.md#read-sse-data)       |
+| `ChatMessage.tsx`  | [The component below](#approach-a-single-aimarkdown-with-growing-content) |
+
+The route goes in [`app/api/chat/route.ts`](#streaming-api-route).
 
 The endpoint uses a deterministic echo generator so the example runs without an LLM account. Replace only that generator with your provider's delta iterator. Authentication, conversation persistence, and model selection belong to your application.
 
 ## Transport contract: JSON inside SSE
 
-Each event contains one JSON object. A delta carries text; completion is a separate message:
-
-```text
-data: {"type":"delta","text":"# Answer\n\n"}
-
-data: {"type":"delta","text":"Hello **world**."}
-
-data: {"type":"done"}
-
-```
-
-The newlines inside `text` are JSON escapes. The blank line after each `data:` line terminates the SSE event. Sending raw Markdown directly after `data:` loses framing when a delta contains a newline; JSON encoding keeps the content distinct from the protocol.
-
-```ts
-// chat-protocol.ts
-export type ChatEvent = { type: 'delta'; text: string } | { type: 'done' } | { type: 'error'; message: string };
-
-export function parseChatEvent(data: string): ChatEvent {
-  const value: unknown = JSON.parse(data);
-  if (!value || typeof value !== 'object') throw new Error('Invalid chat event');
-  const event = value as Record<string, unknown>;
-  if (event.type === 'delta' && typeof event.text === 'string') {
-    return { type: 'delta', text: event.text };
-  }
-  if (event.type === 'done') return { type: 'done' };
-  if (event.type === 'error' && typeof event.message === 'string') {
-    return { type: 'error', message: event.message };
-  }
-  throw new Error('Unknown chat event');
-}
-```
-
-This validates the application event rather than asserting that `JSON.parse` returned the expected interface. The reader below extracts SSE data; `parseChatEvent` validates what that data means.
+Each event carries one JSON object: `delta` with new text, then `done`, or `error` with a message. JSON keeps newlines and backslashes in the Markdown separate from SSE line endings. The [shared SSE guide](reading-sse.md#request-and-events) shows a full request and response, and provides [`chat-protocol.ts`](reading-sse.md#chat-protocol).
 
 ## A reader that survives network boundaries
 
-A streaming `TextDecoder` preserves UTF-8 characters split between reads. The line parser waits for a complete line, treats CRLF as one terminator even when split between reads, and dispatches data only at a blank line. Multiple `data:` lines are joined with a newline.
+`readSseData` joins characters, lines and events that were split between network reads, then yields each complete `data` value. Copy [`read-sse.ts`](reading-sse.md#read-sse-data) from the shared guide. It also explains the reader's limits and includes [tests](reading-sse.md#client-checks).
 
-```ts
-// read-sse.ts
-export async function* readSseData(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  let data: string[] = [];
-  let reachedEof = false;
-
-  function* takeLines(final: boolean): Generator<string> {
-    while (true) {
-      const at = buffer.search(/[\r\n]/);
-      if (at < 0) break;
-      // A final CR in a network read may be the first half of CRLF.
-      if (buffer[at] === '\r' && at === buffer.length - 1 && !final) break;
-      const width = buffer[at] === '\r' && buffer[at + 1] === '\n' ? 2 : 1;
-      const line = buffer.slice(0, at);
-      buffer = buffer.slice(at + width);
-      if (line === '') {
-        if (data.length > 0) yield data.join('\n');
-        data = [];
-        continue;
-      }
-      if (line.startsWith(':')) continue; // SSE comment / heartbeat
-      const colon = line.indexOf(':');
-      const field = colon < 0 ? line : line.slice(0, colon);
-      let value = colon < 0 ? '' : line.slice(colon + 1);
-      if (value.startsWith(' ')) value = value.slice(1);
-      if (field === 'data') data.push(value);
-      // event/id/retry are intentionally unused by this POST protocol.
-    }
-  }
-
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) {
-        reachedEof = true;
-        buffer += decoder.decode();
-        yield* takeLines(true);
-        return; // An unterminated event is not dispatched at EOF.
-      }
-      buffer += decoder.decode(value, { stream: true });
-      yield* takeLines(false);
-    }
-  } finally {
-    // Leaving after `done` or an application error stops the body too.
-    if (!reachedEof) await reader.cancel().catch(() => {});
-    reader.releaseLock();
-  }
-}
-```
-
-This is a reader for the documented POST protocol, not an EventSource reconnection client. It does not interpret event IDs, retry hints, or reconnect a request. If you use a transport library, keep its established framing and reconnect behavior rather than running two parsers over the same stream.
+If your SDK already decodes the stream, use its text output and skip both files.
 
 ## Approach A: single `<AIMarkdown>` with growing content
 
-The component starts a new request when `id` or `prompt` changes. The effect's `active` flag prevents an older request from writing into a newer message. Cleanup aborts the request, which also makes development Strict Mode effect replay safe on the client side.
+The component starts a new request when `id` or `prompt` changes. Cleanup aborts the previous request, and every update checks that request's signal first. A late response therefore cannot change the new message. The same cleanup makes development Strict Mode effect replay safe on the client side.
 
 ```tsx
 // ChatMessage.tsx
@@ -131,7 +54,7 @@ The component starts a new request when `id` or `prompt` changes. The effect's `
 import { useEffect, useRef, useState } from 'react';
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/react';
 import { readSseData } from './read-sse';
-import { parseChatEvent } from './chat-protocol';
+import { parseChatEvent, requireEventStream } from './chat-protocol';
 
 interface ChatMessageProps {
   id: string;
@@ -149,7 +72,6 @@ export function ChatMessage({ id, prompt }: ChatMessageProps) {
   useEffect(() => {
     const controller = new AbortController();
     abortRef.current = controller;
-    let active = true;
     setContent('');
     setError(null);
     setStatus('waiting');
@@ -162,14 +84,8 @@ export function ChatMessage({ id, prompt }: ChatMessageProps) {
           body: JSON.stringify({ prompt }),
           signal: controller.signal,
         });
-        if (!response.ok) throw new Error(`Chat request failed (${response.status})`);
-        if (!response.body) throw new Error('Chat response has no body');
-        if (!response.headers.get('content-type')?.includes('text/event-stream')) {
-          throw new Error('Expected an SSE response');
-        }
-
-        for await (const data of readSseData(response.body)) {
-          if (!active || controller.signal.aborted) return;
+        for await (const data of readSseData(requireEventStream(response))) {
+          if (controller.signal.aborted) return;
           const event = parseChatEvent(data);
           if (event.type === 'error') throw new Error(event.message);
           if (event.type === 'done') {
@@ -179,25 +95,23 @@ export function ChatMessage({ id, prompt }: ChatMessageProps) {
           setContent((previous) => previous + event.text);
           setStatus('streaming');
         }
-        throw new Error('Connection ended before completion');
+        throw new Error('Stream ended before the done event');
       } catch (cause) {
-        if (!active) return;
-        if (controller.signal.aborted) {
-          setStatus('stopped');
-          return;
-        }
+        // Stop, a new prompt and unmounting all abort this request.
+        if (controller.signal.aborted) return;
         setError(cause instanceof Error ? cause.message : 'Chat request failed');
         setStatus('error');
       }
     }
 
     void run();
-    return () => {
-      active = false;
-      controller.abort();
-      if (abortRef.current === controller) abortRef.current = null;
-    };
+    return () => controller.abort();
   }, [id, prompt]);
+
+  function stop() {
+    abortRef.current?.abort();
+    setStatus('stopped');
+  }
 
   const pending = status === 'waiting' || status === 'streaming';
   return (
@@ -205,7 +119,7 @@ export function ChatMessage({ id, prompt }: ChatMessageProps) {
       {pending && content === '' && <p role="status">Waiting for a response…</p>}
       <AIMarkdown content={content} documentId={id} streaming={pending} streamingCursor={AIMarkdownStreamingCursor} />
       {pending && (
-        <button type="button" onClick={() => abortRef.current?.abort()}>
+        <button type="button" onClick={stop}>
           Stop
         </button>
       )}
@@ -223,6 +137,43 @@ Use a stable message key at the call site. For a new independent request or rege
 ```
 
 Aborting a client request does not guarantee that a provider has stopped billable work. Pass the server request signal to your provider when its API supports cancellation. Strict Mode can start and abort a request during effect replay; a backend that performs persistent side effects should use its own request identity and idempotency policy.
+
+### Render with Mantine
+
+Keep the request code above. After the [Mantine quick start](react-mantine-quick-start.md), change the renderer inside `ChatMessage.tsx`:
+
+```tsx
+import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+
+<MantineAIMarkdown content={content} documentId={id} streaming={pending} streamingCursor={AIMarkdownStreamingCursor} />;
+```
+
+Then wrap the message in the providers:
+
+```tsx
+// MantineChat.tsx
+'use client';
+
+import { MantineProvider } from '@mantine/core';
+import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
+import hljs from 'highlight.js';
+import { ChatMessage } from './ChatMessage';
+
+const adapter = createHighlightJsAdapter(hljs);
+
+export function MantineChat({ id, prompt }: { id: string; prompt: string }) {
+  return (
+    <MantineProvider>
+      <CodeHighlightAdapterProvider adapter={adapter}>
+        <ChatMessage key={id} id={id} prompt={prompt} />
+      </CodeHighlightAdapterProvider>
+    </MantineProvider>
+  );
+}
+```
+
+Load the stylesheets from the quick start instead of `@ai-markdown/styles/markdown.css`. If your app already has these providers, render `ChatMessage` inside them.
 
 ### Why this works
 
@@ -256,7 +207,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 }
 ```
 
-This is an organizational choice for the example, not a claim that all component-level stylesheet imports are forbidden. A Mantine integration also needs its provider/adapter setup and the three Mantine-related stylesheets shown in the [package reference](../reference/react-mantine.md#css-dependencies).
+You can also import styles in a component. For the Mantine example above, configure the providers and adapter, then follow the [stylesheet order](../reference/react-mantine.md#css-dependencies). Import the highlight.js theme before the Mantine stylesheets.
 
 ### Streaming API route
 
@@ -427,8 +378,8 @@ Mount with empty content if new arrivals should animate. Non-empty mounts snap t
 
 ## Integration checks
 
-Test a response containing actual newlines, a Chinese character or emoji split across byte reads, an SSE boundary split across reads, and a delta followed immediately by `done`. The final text must match the concatenated delta strings exactly.
+Run the [reader tests](reading-sse.md#client-checks) first. They cover split characters and events, malformed data, wrong response types and a missing `done`. The same section includes a mock server for trying the component.
 
-Also test HTTP failure, malformed JSON, EOF without `done`, cancellation, rapid prompt replacement, and an empty completed result. Old requests must not append into new turns; every terminal state must clear `streaming`. For chunks, verify late definitions, out-of-order arrivals, duplicate completion, and a section that never receives text.
+In the component, press Stop, replace the prompt while text is arriving, and complete an answer with no text. Old requests must not append into new turns; every terminal state must clear `streaming`. For chunks, verify late definitions, out-of-order arrivals, duplicate completion, and a section that never receives text.
 
 Keep component and policy references stable, and never append a cursor glyph to the Markdown source. If updates overwhelm the page, bounded upstream batching is a legitimate latency/performance trade-off; measure it and flush the final value. Block caching reduces repeated work but does not eliminate the cost of every update.

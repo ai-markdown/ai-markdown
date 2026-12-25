@@ -7,7 +7,9 @@
 [![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/remark-mark-highlight)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/packages/remark-mark-highlight/LICENSE)
 
-用于文本高亮语法的 [remark](https://github.com/remarkjs/remark) 插件。`==text==` 会转换为 MDAST 的 `mark` 节点，其 `data.hName` 告知 remark-rehype 生成 `<mark>text</mark>`。该相关包同时注册了解析扩展与 Markdown 序列化扩展；它不提供 CSS 样式或 HTML 安全清洗器。
+用于文本高亮语法的 [remark](https://github.com/remarkjs/remark) 插件。`==text==` 会转换为 MDAST 的 `mark` 节点，其 `data.hName` 告知 remark-rehype 生成 `<mark>text</mark>`。该包同时注册了解析扩展与 Markdown 序列化扩展；它不提供 CSS 样式或 HTML 安全清洗器。
+
+这个语法用来标记正文中的文字。要为围栏中的源代码着色，请看[共享的代码高亮](../../apps/docs/content/guides/rich-components.md#shared-code-highlighting)。
 
 在 unified 中使用命名的 `remarkMarkHighlight` 导出。别名 `remarkMark` 保留了上游导出名称，更底层的 micromark/mdast 扩展可用于自定义流水线。两个框架适配器默认通过 engine 的密封 `highlight` 插件启用此功能，因此 React 和 Vue 应用程序无需单独安装或注册本包。
 
@@ -39,7 +41,7 @@ const tree = processor.runSync(processor.parse('==hi=='));
 // tree 中包含：{ type: 'mark', data: { hName: 'mark' }, children: [...] }
 ```
 
-若要渲染 HTML，请添加转换与序列化阶段（将对应包与 unified 及 remark-parse 一同安装）：
+若要渲染 HTML，请添加转换与序列化阶段。先运行 `npm install unified remark-parse remark-rehype rehype-stringify` 安装所需的包：
 
 ```ts
 import { unified } from 'unified';
@@ -99,7 +101,7 @@ console.log(String(html));
 
 为了保留嵌套结构，写回时可以更换强调定界符。例如 `_==*x*==_` 的默认输出是 `*==_x_==*`。如果内外都用星号，星号会跨越高亮边界配对，导致高亮丢失。
 
-当高亮与强调或加粗组合时，插件会用当前解析器检查写回结果，保留链接文本的括号、引用定义、GFM 删除线和表格单元格的转义规则。插件依据当前语法树选择定界符和转义方式，无需原始位置。`markHighlightToMarkdown` 和仅配置写回的处理器使用独立的高亮解析器。渲染 HTML 时不运行这项检查。
+当高亮与强调或加粗组合时，插件会用当前解析器检查写回结果，保留链接文本的括号、引用定义、GFM 删除线和表格单元格的转义规则。高亮边界两侧出现同类强调时，插件优先使用下划线。如果检查发现结构改变，会改试其他定界符和文本转义，包括 `___==***a**e*==___` 这样的混合序列。插件依据当前语法树工作，无需原始位置。`markHighlightToMarkdown` 和仅配置写回的处理器使用独立的高亮解析器。渲染 HTML 时不运行这项检查。
 
 插件最多独立调整十个定界符，超过时会按嵌套路径分组。重试次数和文本长度均有上限。长段落先分段验证，再验证整体。超过预算、遇到不支持的节点或自定义处理器限制可用定界符时，会保留常规写回结果。编辑器保存任意修改后的语法树时，仍应使用自身的完整解析配置验证。
 
@@ -136,7 +138,7 @@ console.log(String(html));
 
 固定的 50 用例等价性语料库将带位置信息的 mdast 和 hast 与 `remark-mark-highlight@0.1.1` 进行对比。它覆盖了本插件的独立行为；与其他强调扩展（如 GFM）的交互不包含在该等价性声明中。若依赖特定嵌套规则，请对完整的插件组合进行测试。
 
-参与代码仓库开发时，运行 `pnpm --filter @ai-markdown/remark-mark-highlight test` 与相关包构建。在修改语法或序列化逻辑时，请同时包含解析树示例与往返测试示例：转义每个短语等号是既有的序列化器契约，即便源文本不是高亮跨度也是如此。本包采用独立的语义化版本，因此其行为变更不受 React 适配器版本号的约束。
+参与代码仓库开发时，运行 `pnpm --filter @ai-markdown/remark-mark-highlight test` 与包构建。在修改语法或序列化逻辑时，请同时包含解析树示例与往返测试示例：转义每个短语等号是既有的序列化器契约，即便源文本不是高亮跨度也是如此。本包采用独立的语义化版本，因此其行为变更不受 React 适配器版本号的约束。
 
 构建后，在仓库根目录运行 `node packages/remark-mark-highlight/scripts/audit-serialization.mjs` 可复现 CI 检查。它生成 16,000 个固定种子的输入、52,500 种相邻和嵌套定界符组合，以及 1,728 个涉及链接、GFM 删除线和表格的输入。凡能解析出高亮的样例都会用四种写回偏好复验，再解析后结构变化即失败。将旧版构建的 ESM 入口作为第一个参数传入，可在同一解析器下对比两个版本。
 

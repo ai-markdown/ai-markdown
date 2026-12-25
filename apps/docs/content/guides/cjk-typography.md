@@ -6,6 +6,26 @@ CJK rendering combines three separate concerns: recognizing Markdown delimiters 
 
 This guide distinguishes those responsibilities so that a punctuation problem is not treated as a CSS problem, and a line-break policy is not attributed to the wrong plugin. It also documents the limits of `==highlight==`, which does not use the CJK emphasis extension's delimiter rules.
 
+## See what changes in one message
+
+This source mixes Chinese, Latin letters, digits, quotes, code and a ruby annotation:
+
+```markdown
+他说"用React19重构",运行`npm run build`。
+注音：<ruby>漢<rt>kan</rt></ruby>字，**「重点」**已完成。
+```
+
+`enginePlugins` changes the first line only:
+
+| Selection             | First line as rendered                        |
+| --------------------- | --------------------------------------------- |
+| Default               | 他说 “用 React19 重构”, 运行`npm run build`。 |
+| Without `pangu`       | 他说“用React19重构”,运行`npm run build`。     |
+| Without `smartypants` | 他说 "用 React19 重构", 运行`npm run build`。 |
+| Without both          | 他说"用React19重构",运行`npm run build`。     |
+
+In all four cases the text inside the code span is unchanged, the source line ending becomes `<br>`, the ruby annotation is kept and `**「重点」**` is bold. Neither plugin turns the ASCII comma into a fullwidth one. If your style guide requires that, change the source or the prompt.
+
 ## What works out of the box
 
 | Feature                                                             | Plugin                                                 | Default                      |
@@ -175,18 +195,20 @@ This is a personal/brand decision; there's no "correct" value.
 <ruby>漢<rt>kan</rt></ruby>字
 ```
 
-The default schema also has shared attribute rules; tag support and attribute support are separate decisions. If you need attributes (e.g. `lang` on `<rt>` for screen readers, `class` for styling), extend the schema explicitly:
+Tag support and attribute support are separate decisions. The default schema keeps shared attributes such as `lang`, so `<rt lang="ja">` needs no configuration. It removes `class`. To style annotations by class, extend the schema:
 
 ```ts
-import { extendSanitizeSchema } from '@ai-markdown/react';
+import { extendSanitizeSchema } from '@ai-markdown/react'; // or '@ai-markdown/vue'
 
 const SCHEMA = extendSanitizeSchema((s) => {
   s.attributes ??= {};
   for (const tag of ['ruby', 'rt', 'rp']) {
-    s.attributes[tag] = [...(s.attributes[tag] ?? []), 'lang', 'className'];
+    s.attributes[tag] = [...(s.attributes[tag] ?? []), 'className'];
   }
 });
 ```
+
+Pass it as `sanitizeSchema={SCHEMA}` in React or `:sanitize-schema="SCHEMA"` in Vue. With it, `<rt lang="ja" class="reading">` keeps both attributes.
 
 > Browsers without ruby layout support (rare) fall back to the `<rp>` content (`(` / `)` parentheses). This is the HTML spec's intended degradation path — the library doesn't override it.
 
@@ -207,7 +229,9 @@ If you have a concrete CJK rendering need that's not covered here, opening an is
 
 ## Quick recipe: Chinese-first layout
 
-A complete config for a Chinese-language site, using brand fonts and slightly looser line-height:
+A complete config for a Chinese-language site, using brand fonts and slightly looser line-height. Both frameworks use the same override stylesheet.
+
+**React**
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
@@ -217,6 +241,22 @@ import './my-cjk-overrides.css'; // contains the CSS below
 function Article({ content }: { content: string }) {
   return <AIMarkdown content={content} fontSize="1rem" />;
 }
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
+import './my-cjk-overrides.css';
+
+defineProps<{ content: string }>();
+</script>
+
+<template>
+  <AIMarkdown :content="content" font-size="1rem" />
+</template>
 ```
 
 ```css
@@ -238,7 +278,7 @@ That's the whole setup. The parser extensions, `remark-breaks`, SmartyPants (wit
 
 ### Disabling pangu when content is already pre-spaced
 
-Some content pipelines insert their own CJK/Latin spacing upstream. Running pangu on that content **doesn't double-space** (it's idempotent and won't insert a second space where one already exists) — but it still walks the tree, which is wasted work on every render. If your content is reliably pre-spaced, filter `pangu` out of `enginePlugins` to skip the walk entirely. The optimization disappears once you mix in any un-pre-spaced source.
+Some content pipelines insert their own CJK/Latin spacing upstream. Running pangu on that content **doesn't double-space** (it's idempotent and won't insert a second space where one already exists) — but it still walks the tree whenever that text is transformed. If your content is reliably pre-spaced, filter `pangu` out of `enginePlugins` to skip the walk. The optimization disappears once you mix in any un-pre-spaced source.
 
 ### Asserting on exact byte content in tests
 

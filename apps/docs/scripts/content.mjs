@@ -36,7 +36,7 @@ export function pages() {
       aliases: [`packages/${name}/README.md`],
       slug: `docs/${name === 'react-mantine' ? 'react/mantine' : name}`,
     })),
-    ...['core', 'engine', 'rehype-katex', 'remark-mark-highlight', 'code-language-detector'].map((name) => ({
+    ...['styles', 'core', 'engine', 'rehype-katex', 'remark-mark-highlight', 'code-language-detector'].map((name) => ({
       source: `packages/${name}/README.md`,
       slug: `docs/${{ 'rehype-katex': 'plugins/rehype-katex', 'remark-mark-highlight': 'plugins/highlight', 'code-language-detector': 'plugins/code-language-detector' }[name] ?? name}`,
     })),
@@ -54,7 +54,7 @@ export function pages() {
   return [...english, ...translated];
 }
 
-export function syncContent() {
+export function syncContent(output = generated) {
   const entries = pages();
   const expected = new Set();
   for (const { source, slug, locale } of entries) {
@@ -66,7 +66,7 @@ export function syncContent() {
       .map(([key, value]) => `${key}: ${JSON.stringify(value)}\n`)
       .join('');
     const text = `---\ntitle: ${JSON.stringify(title)}\n${navigation}slug: ${JSON.stringify(slug)}\neditUrl: ${JSON.stringify(`${repo}/edit/main/${source}`)}\n---\n${raw.slice(heading[0].length)}`;
-    const target = resolve(generated, `${slug || 'index'}.md`);
+    const target = resolve(output, `${slug || 'index'}.md`);
     expected.add(target);
     mkdirSync(dirname(target), { recursive: true });
     if (!existsSync(target) || readFileSync(target, 'utf8') !== text) writeFileSync(target, text);
@@ -78,7 +78,7 @@ export function syncContent() {
       else if (!expected.has(path)) rmSync(path);
     }
   }
-  prune(generated);
+  prune(output);
 }
 
 export function contentIntegration() {

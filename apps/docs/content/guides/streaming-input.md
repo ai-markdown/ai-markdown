@@ -14,7 +14,28 @@ For an ordinary chat answer, start with an empty string and append decoded text 
 | Markdown unit      | One independently parsed renderer; usually the entire message       |
 | Logical document   | One or more Markdown units that intentionally share references      |
 
-The renderer does not implement Fetch, SSE framing, UTF-8 decoding, cancellation or retries. In particular, a Fetch reader's byte chunks are not necessarily complete SSE events. The [React chat recipe](streaming-chat-example.md) includes transport framing and cancellation.
+The renderer does not implement Fetch, SSE framing, UTF-8 decoding, cancellation or retries. In particular, a Fetch reader's byte chunks are not necessarily complete SSE events. [Read SSE events](reading-sse.md) provides a reader that both frameworks can use.
+
+If parts of an answer need separate controls and can each be parsed alone, see [documents and references](documents-and-references.md) before splitting the message.
+
+## Tell deltas from snapshots
+
+Check what your SDK or transport gives you. Log two consecutive updates for the same answer:
+
+| Source sends | First update | Second update | Update rule                 |
+| ------------ | ------------ | ------------- | --------------------------- |
+| Deltas       | 今天         | 下雨          | Append each update          |
+| Snapshots    | 今天         | 今天下雨      | Replace the previous string |
+
+```ts
+// Each update contains only new text.
+content += update;
+
+// Each update contains the full answer so far.
+content = update;
+```
+
+Both sources end with 今天下雨. Appending snapshots produces 今天今天下雨, while replacing with deltas leaves only 下雨. In either case, pass the full current string to the renderer.
 
 ## Separate producer state from displayed state
 
@@ -32,8 +53,10 @@ Replacing `content` is supported. When a new message also needs a fresh coordina
 
 ## Choose the framework recipe
 
-- **React:** [end-to-end chat](streaming-chat-example.md), [smooth rendering](smooth-streaming.md), [cursor](streaming-cursor.md).
-- **Vue** — [chat over SSE](vue-streaming.md#stream-a-chat-response-over-sse), [smooth rendering](vue-streaming.md#smooth-the-visible-output), [cursor](streaming-cursor.md).
-- **Mantine:** [smooth streaming](../reference/react-mantine.md#smooth-streaming) and [code display cadence](../reference/react-mantine.md#streaming-code-source-display-and-asynchronous-work).
+If you receive raw SSE bytes, copy the [shared protocol and reader](reading-sse.md) first.
+
+- **React:** [chat over SSE](streaming-chat-example.md), [smooth rendering](smooth-streaming.md), [cursor](streaming-cursor.md).
+- **Vue:** [chat over SSE](vue-streaming.md#stream-a-chat-response-over-sse), [smooth rendering](vue-streaming.md#smooth-the-visible-output), [cursor](streaming-cursor.md).
+- **Mantine:** [chat over SSE](streaming-chat-example.md#render-with-mantine), [smooth streaming](../reference/react-mantine.md#smooth-streaming), [code display cadence](../reference/react-mantine.md#streaming-code-source-display-and-asynchronous-work).
 
 Use a cursor component or slot instead of appending a cursor character to the Markdown source. This keeps the indicator out of parsing, copying and saved content.

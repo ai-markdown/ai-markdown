@@ -2,25 +2,67 @@
 
 React 适配器使用 `customComponents` 与 React children 子组件树。Vue 适配器使用 `customComponents` 或带有 `MarkdownElementContext` 上下文的具名元素插槽。参见 [Vue 指南](../reference/vue.md#custom-vue-components-and-slots) 与 [安装配置](getting-started.md)。
 
-`customComponents` 允许你替换由 Markdown 流水线生成的特定 HTML 标签对应的 React 渲染组件。常用于链接、图片、表格、各级标题、任务清单勾选框以及需要承载复杂业务逻辑的代码块。Markdown 核心语法解析依旧由底层流水线接管；你的自定义组件仅负责接收转换后的 HTML 元素属性、已解析的 React children，以及可选的底层 hast 语法树 `node` 节点。
+`customComponents` 用来替换 Markdown 管线生成的 HTML 元素所对应的 React 渲染组件。Markdown 语法仍由解析器处理，你的组件接收转换后的元素属性、React children 和可选的 hast `node`。
+
+<span id="replace-one-element-and-check-the-result"></span>
+
+## 替换一个元素并检查结果
+
+这个组件给所有二级标题加上一个类名：
 
 ```tsx
 import AIMarkdown, { type AIMarkdownCustomComponents } from '@ai-markdown/react';
 
 const COMPONENTS = {
-  a: ({ node, children, ...props }) => (
-    <a {...props} target="_blank" rel="noopener noreferrer">
+  h2: ({ node, children, className, ...props }) => (
+    <h2 {...props} className={['answer-heading', className].filter(Boolean).join(' ')}>
       {children}
-    </a>
+    </h2>
   ),
 } satisfies AIMarkdownCustomComponents;
 
-<AIMarkdown content="Read [the guide](/guide)." customComponents={COMPONENTS} />;
+const answer = `[Jump to setup](#setup)
+
+<h2 id="setup">Setup</h2>
+
+Run \`npm install\`.`;
+
+export function Answer() {
+  return <AIMarkdown content={answer} documentId="guide" customComponents={COMPONENTS} />;
+}
 ```
 
-上述首个示例将所有链接均在新标签页中打开。下方的外部链接实战则展示了如何实现条件判断。无论采用哪种策略，在向原生 DOM 元素透传 props 之前，**请解构移除 `node` prop**：它是语法树层面的元数据，并非合法的 HTML DOM 属性。若希望自定义组件保留默认的链接行为，请妥善保留 `id`、`title` 以及 `data-footnote-ref` 等语义属性。
+回答的内容渲染为：
 
-该 prop 的类型对齐了底层封装的 Markdown 渲染组件的 `Components` 类型定义。常用的键名包括 `a`、`img`、`p`、`pre`、`code`、`blockquote`、`h1`–`h6`、列表标签以及各类表格标签。GFM 扩展追加了 `del` 与任务列表的 `input`；可选语法扩展则支持 `mark`、`dl`、`dt` 与 `dd`。生成的 KaTeX 数学公式节点同样会流经元素渲染，因此若覆盖了全局范围的 `span` 渲染器，必须确保其能兼容处理数学公式的节点输出。
+```html
+<p><a href="#guide-user-content-setup">Jump to setup</a></p>
+<h2 id="guide-user-content-setup" class="answer-heading">Setup</h2>
+<p>Run <code>npm install</code>.</p>
+```
+
+检查三点。点击“Jump to setup”仍能到达标题，因为组件传递了 `id`。标题带有新的类名。链接、段落和行内代码的标记与不使用 `customComponents` 时相同。
+
+把组件改成 `({ children }) => <h2 className="answer-heading">{children}</h2>`，标题看起来一样，但 `id` 没有了，链接也就失去了目标。替换多数元素时，请注意：
+
+- 传递 DOM 属性前先取出 `node`。它是语法树信息，不是 HTML 属性。
+- 传递其余 props，并合并 `className`，不要直接覆盖。
+- 原样渲染 `children`，其中可能有强调、代码、链接和公式。
+
+<span id="choose-the-element"></span>
+
+## 选择要替换的元素
+
+| 想修改什么                   | 键名                     | 注意事项                                                                                                 |
+| ---------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------- |
+| 链接                         | `a`                      | 脚注引用和返回链接也是 `a`，请保留 `id`、`href`、`aria-label` 和 `data-footnote-*` 属性                  |
+| 标题                         | `h1`–`h6`                | 保留 `id`，否则回答内的跳转会失效                                                                        |
+| 围栏代码块                   | `pre`                    | 子节点是 `<code>` 元素而非字符串，见[复制按钮示例](#custom-code-block-with-copy-button-react-no-mantine) |
+| 行内代码                     | `code`                   | React 默认渲染器在围栏代码块内部也使用这个键                                                             |
+| 图片                         | `img`                    | 使用尾部修复时，未完成的图片没有 `src`，见[流式图片](content-preprocessors.md#streaming-images)          |
+| 任务复选框                   | `input`                  | 默认带有 `disabled`                                                                                      |
+| `==marked text==` 和定义列表 | `mark`、`dl`、`dt`、`dd` | 只在选用对应的[引擎插件](markdown-features.md#selectable-engine-plugins)时生成                           |
+
+其他键名包括 `p`、`blockquote`、`del`、列表和表格元素。KaTeX 生成的标记也会经过元素渲染，所以覆盖 `span` 时必须兼容公式输出。需要现成的代码、图片和表格控件时，参见[富组件](rich-components.md)。
 
 自定义渲染器运行在标准 HTML 与 URL 清洗策略之后。由你在自定义渲染器内部自行拼装或注入的新 URL 不会倒流回 Markdown 流水线进行再次清洗。由应用程序自行生成的跳转目的地，需由应用自身负责安全把关；详见 [URL 清洗规范](url-sanitization.md)。
 
@@ -34,11 +76,11 @@ const COMPONENTS = {
 
 ```tsx
 const components: AIMarkdownCustomComponents = {
-  img: ({ src, alt, title }) => <img src={src} alt={alt ?? ''} title={title} loading="lazy" decoding="async" />,
+  img: ({ node, alt, ...props }) => <img {...props} alt={alt ?? ''} loading="lazy" decoding="async" />,
 };
 ```
 
-对于未声明替代文本的 Markdown 图片，`alt` prop 可能为 `undefined`——将其强制回退为 `''`（空字符串）以满足 Web 无障碍（a11y）标准。
+对于未声明替代文本的 Markdown 图片，`alt` prop 可能为 `undefined`——请回退为空字符串，以便辅助技术将其视为装饰图片。这个组件也会取代内置的 **Generating…** 提示。如果使用尾部修复，还需处理[未完成状态](content-preprocessors.md#streaming-images)。
 
 <span id="open-external-links-in-a-new-tab-keep-internal-links-in-tab"></span>
 
@@ -67,12 +109,18 @@ const COMPONENTS = {
 
 ```tsx
 const components: AIMarkdownCustomComponents = {
-  table: ({ children }) => (
+  table: ({ node, children, ...props }) => (
     <div className="table-scroll-wrapper">
-      <table>{children}</table>
+      <table {...props}>{children}</table>
     </div>
   ),
 };
+```
+
+```css
+.table-scroll-wrapper {
+  overflow-x: auto;
+}
 ```
 
 <span id="render-task-list-checkboxes-as-toggleable-controls"></span>
@@ -166,8 +214,8 @@ const COMPONENTS = { pre: CopyablePre } satisfies AIMarkdownCustomComponents;
 
 ```tsx
 const components: AIMarkdownCustomComponents = {
-  h2: ({ children, id }) => (
-    <h2 id={id}>
+  h2: ({ node, children, id, ...props }) => (
+    <h2 {...props} id={id}>
       {id && (
         <a href={`#${id}`} className="heading-anchor">
           #
@@ -232,7 +280,7 @@ function Parent({ content }) {
 
 有时候这正是你的业务诉求（例如你想使用自己专属的代码高亮方案）——但务必清楚这样做的连锁影响。
 
-反之亦然：由于 Mantine 的 `pre` 渲染器通过其内部的 `CodeHighlight` / Mermaid / JSON 流水线来渲染围栏代码块，它在内部**不会**挂载底层的 `code` 标签——因此覆盖 `customComponents.code` 仅会影响**行内代码**（`` `like this` ``），不会触及围栏代码块。如果需要在 `@ai-markdown/react-mantine` 下定制围栏代码块的呈现，请直接覆盖 `pre`（并自行接管高亮），或者使用该包 README 中记录的 `codeBlock` 分组 prop（`defaultExpanded`、`autoDetectUnknownLanguage`）。
+反之亦然：由于 Mantine 的 `pre` 渲染器通过其内部的 `CodeHighlight` / Mermaid / JSON 流水线来渲染围栏代码块，它在内部**不会**挂载底层的 `code` 标签——因此覆盖 `customComponents.code` 仅会影响**行内代码**（`` `like this` ``），不会触及围栏代码块。如果需要在 `@ai-markdown/react-mantine` 下定制围栏代码块的呈现，请直接覆盖 `pre`（并自行接管高亮），或者使用 `codeBlock` 分组 prop（`defaultExpanded`、`autoDetectUnknownLanguage`），见 [Mantine 参考](../reference/react-mantine.md#configuration)。
 
 ---
 
@@ -317,7 +365,7 @@ const components: AIMarkdownCustomComponents = {
 
 ### 必须在条件分支返回之前调用 React Hook
 
-自定义组件是由 `react-markdown` 针对每个语法树节点逐一调用的。它们与常规 React 组件一样可以使用各类 Hook——但每一条代码执行路径上，Hook 的调用次数与调用顺序必须完全一致。React 官方的 Hook 规则在此处完全适用：
+React 会为每个匹配的元素渲染自定义组件。它们与常规 React 组件一样可以使用 Hook——但每一条代码执行路径上，Hook 的调用次数与调用顺序必须完全一致。React 官方的 Hook 规则在此处完全适用：
 
 ```tsx
 // ⚠️ 有条件地调用 Hook 违反了 Hook 规则。

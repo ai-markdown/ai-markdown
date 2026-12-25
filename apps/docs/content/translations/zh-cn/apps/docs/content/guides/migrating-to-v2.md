@@ -1,6 +1,20 @@
 # 从 1.x 迁移到 2.0
 
-这是 React 1.x → 2.x 的历史 API 迁移指南。若要采用当前的 3.0 稳定版相关包，还请一并遵循[从 ai-react-markdown 迁移到 ai-markdown](framework-transition.md)；旧版 React core 包现已更名为 `@ai-markdown/react`，而 `@ai-markdown/core` 则是与框架无关的独立包。
+**归档**　本页只说明 `@ai-react-markdown` 包中 React 1.x → 2.x 的 API 变化。如果代码中没有 `config` 或 `defaultConfig` prop，也没有用到[已移除的名称](#removed-symbols-complete-list)，可以跳过本页。
+
+要升级到当前版本，请分两次修改：
+
+1. 按本页修改，先让应用在 `@ai-react-markdown/core@2.14.1` 上正常运行。这是旧包名下的最后一个版本。使用 Mantine 时，把 `@ai-react-markdown/mantine` 升级到相同版本。
+2. [更换包名](framework-transition.md)，再阅读到目标版本为止的[升级说明](release-highlights.md#check-before-you-upgrade)。旧版 React core 包现已更名为 `@ai-markdown/react`，而 `@ai-markdown/core` 是与框架无关的独立包。
+
+| 1.x 代码中的写法                      | 查看                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------ |
+| 组件上的 `config`                     | [字段映射](#field-mapping-exhaustive)                                                |
+| `extraSyntaxSupported` 或其他枚举选项 | [引擎插件](#enums--sealed-engine-plugins)                                            |
+| `useAIMarkdownRenderState`            | [Hook 替代方案](#hook-replacement-useaimarkdownrenderstate-is-deleted)               |
+| 自定义封装中的 `defaultConfig`        | [封装的默认值](#integrator-channel-defaultconfig--destructuring-defaults--factories) |
+| 两个类型参数 `<MyConfig, MyMetadata>` | [泛型签名](#generic-signature-mapping-ts-users)                                      |
+| 其他已移除的名称                      | [完整清单](#removed-symbols-complete-list)                                           |
 
 2.0 版本的迁移将原有的 `config` 和 `defaultConfig` 替换为组件平铺 props（flat props）、密封的引擎插件选择机制，以及分别用于文档标识、元数据、状态、主题与行为的独立 Context。原有的配置类型与渲染状态 Hook 已被彻底移除；升级过程需要更新导入路径与调用处代码，无法通过简单的兼容性开关过渡。
 
@@ -305,7 +319,7 @@ MantineAIMarkdownProps<MyMetadata>;
 - **切勿在读取处重复应用分组默认值。** 封装层分组仅在封装层的窄粒度 Hook 内部应用一次默认值；在多处读取位置随意使用 `??` 回退会导致逻辑发散。
 - **`enginePlugins` 数组应置于模块作用域。** 该 prop 配置了深层比较稳定化作为兜底，但内联数组在每次渲染时仍需要进行一次比较计算（开发构建在频繁恢复时会发出警告）。
 - **全量替换 `sanitizeSchema` 时未重新包含库的基础规则**会静默禁用依赖这些规则的功能特性（如跨 chunk 占位符、KaTeX 类名）。请使用 `extendSanitizeSchema` 构建 schema——与 1.x 保持一致。
-- **平铺 props 在 core 与封装层之间共享同一命名空间。** 封装层作者在新增字段之前必须查阅 prop 名称注册表（参见 [React 参考文档](../reference/react.md#props-api-reference) 中的 props 表格）；命名冲突对于 TypeScript 用户会导致编译错误，但对于纯 JavaScript 用户可能会造成静默覆盖。
+- **平铺 props 在 core 与封装层之间共享同一命名空间。** 封装层作者在新增字段之前必须查阅 prop 名称注册表（即 [React props 表](api/react-props.md)）；命名冲突对于 TypeScript 用户会导致编译错误，但对于纯 JavaScript 用户可能会造成静默覆盖。
 
 <span id="a-practical-migration-sequence"></span>
 
@@ -317,6 +331,18 @@ MantineAIMarkdownProps<MyMetadata>;
 4. 将生命周期、主题与行为属性的读取逻辑迁移至对应的窄粒度 Hook。保留 metadata 作为独立的泛型参数。在自定义渲染器中保持所有 Hook 的无条件调用。
 5. 使用 prop 默认值与类型化行为分组替换封装层的配置快照。验证未传入的分组能够继承外层 Provider，已传入的分组能够进行原子化替换。在单一 Hook 内部应用分组默认值，并对显式的 undefined 字段声明明确的策略。
 6. 检查独立与协调模式下的渲染输出、自定义 URL 协议、数学公式、代码复制以及流式完成状态。对比语义结构与功能表现；自动生成的命名空间与后续的正确性修复可能会导致字面 HTML 产生变化。
+
+<span id="check-the-2x-version-before-you-continue"></span>
+
+### 继续升级前检查 2.x 版本
+
+搜索旧名称。除了与本库无关的 `config=` 和 `defaultConfig`，下面的命令不应有其他输出：
+
+```sh
+grep -rnE 'defaultConfig|useAIMarkdownRenderState|useMantineAIMarkdownRenderState|extraSyntaxSupported|displayOptimizeAbilities|blockMemoEnabled|incrementalParseEnabled|AIMarkdownRender|PartialDeep|config=' src
+```
+
+如果应用自己也使用了 `defaultConfig` 这个名称，可以忽略相应结果。接着运行类型检查，用一条包含表格、代码、公式和自定义链接的长回答，对比升级前后的显示。提交这个版本后，再单独[更换包名](framework-transition.md)。
 
 如果编译通过但性能发生变化，首先检查 `incrementalParse`：省略字段的行为已从 1.x 的可能关闭转变为 2.x 的默认开启。随后检查 `urlTransform`、预处理器和插槽的函数引用稳定性。工厂函数是可选的；稳定的模块常量或正确记忆化的动态值表达的是完全相同的配置意图。
 

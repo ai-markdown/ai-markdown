@@ -29,20 +29,27 @@ async function files(dir) {
 }
 const html = (await files(dist)).filter((file) => file.endsWith('.html'));
 const documents = new Map();
+const failures = [];
 for (const file of html) {
   const tree = fromHtml(await readFile(file, 'utf8'));
   const ids = new Set();
+  const headings = [];
   const links = [];
   visit(tree, 'element', (node) => {
-    if (node.properties.id) ids.add(node.properties.id);
+    const id = node.properties.id;
+    if (id) {
+      // A translated heading can generate the same fragment as a compatibility anchor.
+      if (ids.has(id)) failures.push(`${relative(dist, file)}: duplicate id #${id}`);
+      ids.add(id);
+      if (/^h[2-6]$/.test(node.tagName)) headings.push(id);
+    }
     // Astro gives the generated 404 a virtual /404/ canonical, not a routable page.
     if (file === resolve(dist, '404.html') && node.tagName === 'link' && node.properties.rel?.includes('canonical'))
       return;
     for (const key of ['href', 'src']) if (typeof node.properties[key] === 'string') links.push(node.properties[key]);
   });
-  documents.set(file, { ids, links, tree });
+  documents.set(file, { ids, headings, links, tree });
 }
-const failures = [];
 const notFound = documents.get(resolve(dist, '404.html'));
 assert(notFound, 'Missing static 404 page');
 let noindex = false;
@@ -114,8 +121,20 @@ for (const [locale, config] of Object.entries(locales)) {
     }
   }
 }
-for (const { slug } of pages())
-  if (!documents.has(resolve(dist, slug, 'index.html'))) failures.push(`Missing page: ${slug || '/'}`);
+for (const { slug, locale } of pages()) {
+  const document = documents.get(resolve(dist, slug, 'index.html'));
+  if (!document) {
+    failures.push(`Missing page: ${slug}`);
+    continue;
+  }
+  // Starlight keeps the current fragment when changing languages.
+  if (locale) {
+    const english = documents.get(resolve(dist, slug.slice(locale.length + 1), 'index.html'));
+    for (const id of english?.headings ?? []) {
+      if (!document.ids.has(id)) failures.push(`${slug}: missing English section anchor #${id}`);
+    }
+  }
+}
 for (const [file, { links }] of documents) {
   const pathname = `${base}${relative(dist, file)
     .replaceAll('\\', '/')
