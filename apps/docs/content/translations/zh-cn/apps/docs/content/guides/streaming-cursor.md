@@ -162,10 +162,8 @@ export const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStream
 <span id="cursor-position"></span>
 <span id="where-the-cursor-stops"></span>
 <span id="when-the-cursor-hides"></span>
-<span id="hide-conditions"></span>
 <span id="光标停在哪里"></span>
 <span id="光标何时会隐藏"></span>
-<span id="隐藏条件"></span>
 
 ## 光标位置
 
@@ -189,9 +187,7 @@ export const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStream
 
 <span id="custom-elements"></span>
 <span id="cursor-entry-for-your-own-elements-370"></span>
-<span id="control-cursor-entry-370"></span>
 <span id="让自己的元素决定光标能否进入370"></span>
-<span id="控制光标进入元素370"></span>
 
 ### 自定义元素
 
@@ -228,14 +224,12 @@ const components: AIMarkdownCustomComponents = {
 
 <span id="limitations"></span>
 <span id="check-your-layout"></span>
-<span id="layout-checks"></span>
 <span id="known-boundaries"></span>
 <span id="behavior-details"></span>
 <span id="integrating-a-custom-typography-wrapper"></span>
 <span id="细节行为说明"></span>
 <span id="配合自定义排版包装器使用"></span>
 <span id="在自己的布局中检查"></span>
-<span id="布局检查"></span>
 <span id="已知边界限制"></span>
 
 ## 限制
@@ -247,7 +241,6 @@ const components: AIMarkdownCustomComponents = {
 
 <span id="faq"></span>
 <span id="footguns"></span>
-<span id="common-mistakes"></span>
 <span id="how-it-works"></span>
 <span id="运行机制"></span>
 <span id="工作原理"></span>

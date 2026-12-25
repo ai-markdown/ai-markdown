@@ -1,12 +1,18 @@
 # Tables
 
-Let readers copy a table or download it as a CSV file. Without any setup, tables are plain HTML.
+`MarkdownTable` adds buttons to Markdown tables for copying and downloading as CSV. Without it, tables are plain HTML.
+
+- **Copy table** - paste the result into a spreadsheet.
+- **Download CSV** - saves the table as `table.csv`.
+- **Scrolling** - wide tables scroll sideways, also with the keyboard.
 
 <span id="table-export"></span>
 <span id="table-in-react"></span>
 <span id="table-in-vue"></span>
 
 ## Copy and download
+
+Register the component under `table`:
 
 <!-- framework-tabs -->
 
@@ -61,7 +67,7 @@ export function Routes() {
 
 <!-- /framework-tabs -->
 
-Install `@ai-markdown/styles` at the same version as your framework package. Two buttons appear above the table, **Copy table** and **Download CSV**. The downloaded `table.csv` contains:
+Install `@ai-markdown/styles` at the same version as the framework package. The downloaded file contains:
 
 ```text
 Route,Minutes
@@ -69,37 +75,74 @@ A,15
 B,24
 ```
 
-A copied table can be pasted into a spreadsheet. Wide tables scroll sideways, also with the keyboard.
-
 <span id="what-is-exported"></span>
 
 ## Export format
 
-- **Text, not markup.** Links give their label, images their `alt` text, inline code its text, and formulas their TeX source.
-- **The table as it is now.** If the answer is still arriving, the export contains the rows shown when the reader presses the button.
-- **Nothing you added.** Buttons and other content from your own `td` or `th` component are left out.
-- **Safe text for spreadsheets.** Text that looks like a formula gets an apostrophe in front, so that a spreadsheet does not run it. Negative numbers stay numbers.
-- **CSV in UTF-8 with a BOM,** so that spreadsheet programs read non-English text correctly. Copying uses tabs between the columns.
+- **Text only** - links export their label, images their `alt` text, and formulas their TeX source.
+- **Current rows** - while content is streaming, the export contains the rows received so far.
+- **No added content** - buttons and other elements from custom `th` and `td` components are left out.
+- **Formulas for spreadsheets** - text such as `=1+1` gets an apostrophe in front, so that a spreadsheet does not run it. Negative numbers stay numbers.
+- **Encoding** - CSV files are UTF-8 with a BOM. Copied tables use tabs between columns.
 
 ### Disabled buttons
 
-Only a rectangular table without merged cells can be exported. Other tables stay readable, and the disabled buttons give the reason. This happens mostly with tables written in raw HTML.
+Tables with merged cells or rows of different lengths cannot be exported. The buttons are disabled and state the reason. This mostly affects tables written in HTML.
 
 ## Customize the table
 
-- **Button text:** pass [`labels`](interface-text.md) to `createMarkdownTable`.
-- **Cells:** register your own [`th` or `td`](custom-components.md). They work inside this component.
-- **Look:** change the [colors and spacing](optional-components.md#import-the-styles).
+### Button labels
 
-The component does not sort, filter, edit or page through data. To do that, register your own `table` component. To reuse only the export, use `projectTable` and `serializeTable` from the [component toolkit](component-toolkit.md).
+Create the component with `labels`:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import { createMarkdownTable } from '@ai-markdown/react/components/table';
+
+const components = { table: createMarkdownTable({ labels: { copy: 'Copier', download: 'Télécharger' } }) };
+```
+
+**Vue**
+
+```ts
+import { createMarkdownTable } from '@ai-markdown/vue/components/table';
+
+export const AppTable = createMarkdownTable({ labels: { copy: 'Copier', download: 'Télécharger' } });
+```
+
+**React + Mantine**
+
+Use the React example.
+
+<!-- /framework-tabs -->
+
+See [Localization](interface-text.md) for all labels.
+
+### Cells and styles
+
+- Custom [`th` and `td` components](custom-components.md) work inside `MarkdownTable`.
+- Colors and spacing follow the [CSS variables](optional-components.md#import-the-styles).
+- For sorting or filtering, register your own `table` component. `projectTable` and `serializeTable` from the [component toolkit](component-toolkit.md) provide the export.
 
 <span id="fix-common-problems"></span>
 
-## Common problems
+## FAQ
 
-| What you see                     | What to check                                                                       |
-| -------------------------------- | ----------------------------------------------------------------------------------- |
-| No buttons                       | The component is registered under `table`. A stylesheet alone adds no buttons       |
-| Buttons without styling          | `@ai-markdown/styles/components/table.css` is imported                              |
-| The table itself appears as text | The row with dashes is missing, or the answer has not reached it yet                |
-| "Copy failed"                    | The page uses HTTPS or `localhost`. Browsers block the clipboard on other addresses |
+### No buttons appear
+
+Register the component under `table`. Importing the stylesheet alone adds no buttons.
+
+### The buttons have no styling
+
+Import `@ai-markdown/styles/components/table.css`.
+
+### The table appears as text
+
+The row with dashes below the header is missing or has not arrived yet.
+
+### Copying fails
+
+Browsers allow clipboard access only on HTTPS pages and `localhost`.

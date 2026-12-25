@@ -1,22 +1,17 @@
 # Streaming chat
 
-Show a chat answer while it is being generated. The reader can stop it, try again, and sees an error when the connection fails.
-
-Start from a page that already renders Markdown with the [quick start](quick-start.md). If your SDK gives you text instead of an HTTP stream, go to [text from an SDK](#use-an-sdk).
+A chat message component that shows the response while it is generated, with stop, retry and error handling.
 
 <span id="stream-a-chat-response-over-sse"></span>
 <span id="approach-a-single-aimarkdown-with-growing-content"></span>
 <span id="what-youll-build"></span>
 <span id="transport-contract-json-inside-sse"></span>
 <span id="a-reader-that-survives-network-boundaries"></span>
+<span id="render-with-mantine"></span>
 
 ## Chat message component
 
-Place three files together:
-
-1. [`chat-protocol.ts`](reading-sse.md#chat-protocol) checks the response and each event.
-2. [`read-sse.ts`](reading-sse.md#read-sse-data) reads complete events from the network.
-3. The message component below sends the request and displays the answer.
+The component uses two helpers from [Read SSE](reading-sse.md). Copy [`chat-protocol.ts`](reading-sse.md#chat-protocol) and [`read-sse.ts`](reading-sse.md#read-sse-data) next to it.
 
 <!-- framework-tabs -->
 
@@ -94,7 +89,7 @@ export function ChatMessage({ id, prompt }: { id: string; prompt: string }) {
 }
 ```
 
-Use a new `id` for every answer:
+Use a new `id` for every message:
 
 ```tsx
 <ChatMessage key={answerId} id={answerId} prompt={prompt} />
@@ -176,7 +171,7 @@ onMounted(() => {
 </template>
 ```
 
-Use a new `id` for every answer:
+Use a new `id` for every message:
 
 ```vue
 <ChatMessage :key="answerId" :id="answerId" :prompt="prompt" />
@@ -184,9 +179,7 @@ Use a new `id` for every answer:
 
 **React + Mantine**
 
-<span id="render-with-mantine"></span>
-
-Take `ChatMessage.tsx` from the React tab. Remove its two stylesheets and change the renderer:
+Use `ChatMessage.tsx` from the React tab. Remove its two stylesheets and replace the renderer:
 
 ```tsx
 import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
@@ -195,7 +188,7 @@ import MantineAIMarkdown from '@ai-markdown/react-mantine';
 <MantineAIMarkdown content={content} documentId={id} streaming={pending} streamingCursor={AIMarkdownStreamingCursor} />;
 ```
 
-Then put the message inside the Mantine providers. If your app already has them, render `ChatMessage` there.
+Render it inside the Mantine providers:
 
 ```tsx
 // MantineChat.tsx
@@ -219,35 +212,35 @@ export function MantineChat({ id, prompt }: { id: string; prompt: string }) {
 }
 ```
 
-Load the stylesheets from the [quick start](quick-start.md?framework=mantine#render-markdown).
+Import the stylesheets from the [quick start](quick-start.md?framework=mantine#render-markdown).
 
 <!-- /framework-tabs -->
 
-The component sends `{ "prompt": "…" }` to `POST /api/chat`. It expects `delta` events with text, then `done` or `error`. See the [request and response format](reading-sse.md#request-and-events). No endpoint yet? Use the [mock server](reading-sse.md#try-the-component-without-a-model) or the [route below](#server-route).
+- It sends `{ "prompt": "…" }` to `POST /api/chat` and expects `delta` events, then `done` or `error`. See the [event format](reading-sse.md#request-and-events).
+- Without an endpoint, use the [mock server](reading-sse.md#try-the-component-without-a-model) or the [route below](#server-route).
 
 <span id="why-this-works"></span>
 
 ## Stop, retry and error handling
 
-| What happens                                   | What the reader sees                       | What the component does                          |
-| ---------------------------------------------- | ------------------------------------------ | ------------------------------------------------ |
-| The reader presses Stop                        | The received text stays, the cursor leaves | Aborts the request and sets `pending` to `false` |
-| You pass a new `id`, even with the same prompt | An empty answer that fills again           | Aborts the old request and starts a new one      |
-| The server sends `error`                       | The received text and the error message    | Ends the answer                                  |
-| The connection closes before `done`            | The received text and an error message     | Treats the answer as incomplete                  |
-| The component is removed                       | Nothing                                    | Aborts the request                               |
+| Event                           | Display                                     | Component                                        |
+| ------------------------------- | ------------------------------------------- | ------------------------------------------------ |
+| Stop button                     | Keeps the received text, removes the cursor | Aborts the request and sets `pending` to `false` |
+| New `id`, same or new prompt    | Clears the message and starts again         | Aborts the old request and sends a new one       |
+| `error` event                   | Received text and the error message         | Ends the message                                 |
+| Connection closed before `done` | Received text and an error message          | Treats the message as incomplete                 |
+| Component unmounted             | None                                        | Aborts the request                               |
 
-To retry, change `id` and keep the same `prompt`.
-
-Late text cannot reach a newer answer, because each request checks its own abort signal. `streaming` follows `pending`, so it turns `false` after Stop, an error or a broken connection. The library does not set `aria-busy`; the example sets it on the message.
-
-Aborting a request in the browser does not always stop the model. Pass the server's request signal to your provider if its API supports cancellation. In development, React Strict Mode starts each request twice and aborts the first.
+- **Retry**: change `id` and keep the same `prompt`.
+- **Late text**: each request checks its own abort signal, so it cannot reach a newer message.
+- **Cancel on the server**: aborting in the browser does not always stop the model. Pass the request signal to your provider if it supports cancellation.
+- **Strict Mode**: in development, React starts each request twice and aborts the first.
 
 <span id="render-incoming-text"></span>
 
 ## Use an SDK
 
-If your SDK already decodes the stream, keep the full text in state and add each piece. Here `subscribe` stands for your SDK's call. It returns a function that cancels.
+If the SDK already decodes the stream, append its text to state. `subscribe` stands for the SDK call and returns a cancel function:
 
 <!-- framework-tabs -->
 
@@ -277,7 +270,7 @@ export function SdkAnswer({ subscribe }: { subscribe: Subscribe }) {
 }
 ```
 
-Keep `subscribe` stable, for example with `useCallback`. A new function starts a new answer.
+Keep `subscribe` stable, for example with `useCallback`. A new function starts a new message.
 
 **Vue**
 
@@ -308,17 +301,17 @@ onBeforeUnmount(() => cancel?.());
 </template>
 ```
 
-Give the component a new `key` for a new answer.
+Use a new `key` for a new message.
 
 <!-- /framework-tabs -->
 
-This assumes that each callback delivers new text only. Some SDKs deliver the whole answer every time; [tell them apart](streaming-input.md#tell-deltas-from-snapshots) before you append.
+Some SDKs return the full text every time. In that case, assign it instead of appending. See [Deltas and snapshots](streaming-input.md#tell-deltas-from-snapshots).
 
 <span id="streaming-api-route"></span>
 
 ## Server route
 
-This route works in Next.js and in any server that uses the Web `Request` and `Response` types. It echoes the prompt, so you can run it without a model. Replace only `generate` with your provider's text stream.
+This route works in Next.js and in servers that use the Web `Request` and `Response` types. It echoes the prompt. Replace `generate` with the text stream of your provider:
 
 ```ts
 // app/api/chat/route.ts
@@ -387,14 +380,14 @@ export async function POST(request: Request) {
 }
 ```
 
-Each `pull` sends one event, so the route produces text only as fast as the client reads it. `x-accel-buffering` asks compatible proxies not to hold the text back. If text still arrives in large bursts after you deploy, look for a proxy that buffers it.
+If text arrives in large bursts after deployment, check for a proxy that buffers the response. `x-accel-buffering` disables this in compatible proxies.
 
 <span id="nextjs-app-router-specifics"></span>
 <span id="css-imports-go-in-layouttsx"></span>
 
 ### Next.js
 
-Put the message component in a file that starts with `'use client'`. Define custom components, preprocessors and URL callbacks there too, because functions cannot be passed from a server component. Import the stylesheets in the root layout for a predictable order:
+Start the message component with `'use client'`, and define custom components and callbacks in client files. Import the stylesheets in the root layout:
 
 ```tsx
 // app/layout.tsx
@@ -417,9 +410,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 
 ## Split rendering
 
-Use this only when the server knows where a complete section ends, for example around a tool card. A network read is not such a boundary. Read [when to split an answer](documents-and-references.md) first.
+Use one component per section when other UI, such as a tool card, separates parts of a message. See [Split rendering](documents-and-references.md) for the requirements.
 
-Send the index of the section with each piece, such as `{ "type": "section", "index": 0, "text": "…", "done": false }`, and send the overall `done` after all sections. This function adds an event to the list, also when sections arrive out of order:
+Send the section index with each piece, for example `{ "type": "section", "index": 0, "text": "…", "done": false }`, and the overall `done` at the end. This function collects the sections, in any order:
 
 ```ts
 // sections.ts
@@ -438,7 +431,7 @@ export function applySection(previous: Section[], event: Section): Section[] {
 }
 ```
 
-Render the list:
+Render the sections in one `AIMarkdownDocuments`:
 
 <!-- framework-tabs -->
 
@@ -493,31 +486,25 @@ defineProps<{ id: string; sections: Section[]; pending: boolean }>();
 
 <!-- /framework-tabs -->
 
-Keep the request, Stop and error handling from the chat message. When the request ends in any way, `pending` becomes `false` and no section stays in the generating state.
-
-Several sections can be active at once, and each then shows a cursor. To reveal them one after another, use [smooth sections](documents-and-references.md#reveal-sections-one-after-another).
-
-<span id="add-smooth-reveal-without-changing-the-protocol"></span>
-<span id="customize-the-cursor"></span>
-
-## Next steps
-
-| You want to                   | Read                                                      |
-| ----------------------------- | --------------------------------------------------------- |
-| Reveal text at a steady pace  | [Smooth output](smooth-streaming.md)                      |
-| Change the cursor             | [Streaming cursor](streaming-cursor.md#custom-indicators) |
-| Highlight code and copy it    | [Code blocks](code-blocks.md)                             |
-| Download a table as CSV       | [Tables](tables.md)                                       |
-| Render the page on the server | [React SSR](react-ssr.md) · [Vue SSR](vue-ssr.md)         |
-
-The request code stays the same in all of these.
+- When the request ends for any reason, set `pending` to `false`.
+- Each active section shows its own cursor. To reveal sections one at a time, see [smooth sections](documents-and-references.md#reveal-sections-one-after-another).
 
 <span id="integration-checks"></span>
 <span id="check-your-integration"></span>
 
 ## Verification
 
-- Go through the [component checks](reading-sse.md#check-the-component) with your own endpoint, in particular Stop and a connection that breaks halfway.
-- Change the prompt while text is arriving. The old answer must not add to the new one.
-- Complete an answer without any text. The waiting message and the Stop button should disappear.
-- With sections, try a definition that arrives last, sections out of order and one that never receives text.
+- Run the [component checks](reading-sse.md#check-the-component) against your endpoint, including stop and a broken connection.
+- Change the prompt while text is arriving. Old text must not appear in the new message.
+- Complete a message without text. The waiting message and the stop button disappear.
+- With sections, test late definitions, sections out of order and an empty section.
+
+<span id="add-smooth-reveal-without-changing-the-protocol"></span>
+<span id="customize-the-cursor"></span>
+
+## Next steps
+
+- [Smooth output](smooth-streaming.md)
+- [Custom cursor](streaming-cursor.md#custom-indicator)
+- [Code blocks](code-blocks.md) and [tables](tables.md)
+- [React server rendering](react-ssr.md) and [Vue server rendering](vue-ssr.md)

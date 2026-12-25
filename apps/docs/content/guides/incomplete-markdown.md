@@ -1,42 +1,15 @@
 # Incomplete Markdown
 
-While an answer is being written, its last part is often incomplete: a formula without its closing `$`, a table without rows, half a link. This page shows what the reader sees at that moment and what you can change.
+While content is streaming, its end is often incomplete: a formula without its closing `$`, or half a link. Formulas are previewed automatically. `createRemendPreprocessor` closes other syntax for display.
 
-<span id="what-the-reader-sees"></span>
+- **Formulas** - typeset while they are being written. On by default.
+- **Bold, links and code** - closed for display with the preprocessor. Off by default.
+- **Images** - shown as a placeholder with the preprocessor.
+- **Source unchanged** - your `content` is never modified.
 
-## Default display
+## Usage
 
-| Unfinished part                          | What appears                                                                 | What you can do                        |
-| ---------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------- |
-| Paragraph, heading or list               | The text so far                                                              | Nothing to set up                      |
-| Code block                               | A code block that grows line by line                                         | [Code blocks](code-blocks.md)          |
-| Formula                                  | A [typeset preview](#formulas) while `streaming` is true                     | On by default with `math`              |
-| Bold, italic, inline code, strikethrough | The markers as text, such as `**the imp`                                     | [Close it for display](#syntax-repair) |
-| Link                                     | The source text, such as `[the gui`                                          | [Close it for display](#syntax-repair) |
-| Image                                    | The source text                                                              | [Show a placeholder](#images)          |
-| Table                                    | Plain text until the line below the header is complete, then a growing table | [Tables](tables.md)                    |
-| Diagram                                  | Its source, then the last drawing that worked                                | [Diagrams](diagrams.md)                |
-
-Pass `streaming` while text is still arriving, and set it to false on completion, error and stop. The previews depend on it.
-
-## Formulas
-
-The preview needs no setup. It starts after the component is mounted.
-
-| `content` so far        | `streaming` | What the reader sees                                        |
-| ----------------------- | ----------- | ----------------------------------------------------------- |
-| `Mean: $\frac{a`        | `true`      | Mean: and the numerator a                                   |
-| `Mean: $\frac{a+b}{c`   | `true`      | Mean: and the typeset fraction, still a visual preview      |
-| `Mean: $\frac{a+b}{c}$` | `true`      | The complete formula with its accessible MathML             |
-| `Mean: $\frac{a+b}{c`   | `false`     | The source text `$\frac{a+b}{c`, because the answer stopped |
-
-Prices such as `$5` and partial commands such as `\fra` wait for the next text.
-
-If an answer stops inside a formula, the result depends on how the formula was opened. An inline formula returns to source text. A display opened by `$$` on its own line disappears, while the text before it stays. A `math` code fence is typeset as it stands and can show a KaTeX error. Keep the original text available for copying and retrying.
-
-## Syntax repair
-
-`createRemendPreprocessor` adds the missing markers for display. Use it only while the answer is being written:
+Pass the preprocessor while content is streaming, and remove it at the end:
 
 <!-- framework-tabs -->
 
@@ -84,34 +57,67 @@ export function RepairedMessage({ content, pending }: { content: string; pending
 
 <!-- /framework-tabs -->
 
-| `content` so far                                           | Without it                                            | With it                                   |
-| ---------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------- |
-| `Read **the imp`                                           | Read \*\*the imp                                      | Read **the imp**                          |
-| `Read **the important** part and [the gui`                 | Read **the important** part and \[the gui             | Read **the important** part and the gui   |
-| `Read **the important** part and [the guide](https://exam` | `[the guide](` as text, then a link to `https://exam` | Read **the important** part and the guide |
-
-Your own `content` stays unchanged. Save and copy that text, and add the next piece to it.
+Create the list once, outside render. With [smooth output](smooth-streaming.md), use the `streaming` value returned by the hook as `pending`.
 
 ### Turn repair off at the end
 
-The function guesses which markers are unfinished. Finished text can contain a single marker on purpose: `Pass **kwargs to the function.` would become bold after `**`, and `Index a[0` would lose its bracket. That is why the example passes it only while the answer is pending. When it is removed, the last part is shown exactly as written.
+Complete text can contain a single marker on purpose. Repair would make the end of `Pass **kwargs to the function.` bold, and show `Index a[0` as Index a0.
 
-With [smooth output](smooth-streaming.md), use the `streaming` value returned by the hook for this decision, so that text stays closed until the last character is visible.
+<span id="what-the-reader-sees"></span>
 
-### Options
+## Supported syntax
 
-The function wraps [`remend`](https://www.npmjs.com/package/remend) and accepts its options, with two differences:
+| Source                         | Without repair                                          | With repair                      |
+| ------------------------------ | ------------------------------------------------------- | -------------------------------- |
+| `Read **the imp`               | Read \*\*the imp                                        | Read **the imp**                 |
+| `Read *the imp`                | Read \*the imp                                          | Read _the imp_                   |
+| ``Run `pnpm bu``               | Run \`pnpm bu                                           | Run `pnpm bu`                    |
+| `A ~~wrong`                    | A \~~wrong                                              | A ~~wrong~~                      |
+| `See [the gui`                 | See \[the gui                                           | See the gui                      |
+| `See [the guide](https://exam` | See \[the guide\]( followed by a link to `https://exam` | See the guide                    |
+| `![A lake](https://exam`       | The source text                                         | The [image placeholder](#images) |
+| `x <div`                       | x \<div                                                 | x                                |
 
-- **Links** show their text only (`linkMode: 'text-only'`). With `linkMode: 'protocol'`, an unfinished link gets the address `streamdown:incomplete-link`. You then have to [allow that protocol](url-sanitization.md#allowing-a-custom-scheme) and render it yourself.
-- **Formulas** are left to the preview above. The options `katex` and `inlineKatex` are not available.
+These need no repair:
 
-An unfinished HTML tag at the very end is hidden, so `x <div` shows `x`. A formula inside unfinished bold or italic text shows its source until it closes, because the added marker comes after it.
+| Content                        | Display while streaming                                                |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| Paragraphs, headings and lists | The text so far                                                        |
+| [Code blocks](code-blocks.md)  | A block that grows line by line                                        |
+| [Tables](tables.md)            | Text until the line below the header is complete, then a growing table |
+| [Diagrams](diagrams.md)        | The source, then the last drawing that worked                          |
+
+## Formulas
+
+Formulas are previewed while `streaming` is `true`:
+
+| Source                  | `streaming` | Display                                      |
+| ----------------------- | ----------- | -------------------------------------------- |
+| `Mean: $\frac{a`        | `true`      | The numerator                                |
+| `Mean: $\frac{a+b}{c`   | `true`      | The typeset fraction                         |
+| `Mean: $\frac{a+b}{c}$` | `true`      | The complete formula, with accessible MathML |
+| `Mean: $\frac{a+b}{c`   | `false`     | The source text                              |
+
+- Prices such as `$5` and partial commands such as `\fra` wait for more text.
+- The preview starts after the component is mounted.
+- Inside unfinished bold or italic text, repair hides the preview until the formula closes.
+
+When streaming stops inside a formula:
+
+| Opened with          | Display                                    |
+| -------------------- | ------------------------------------------ |
+| `$` in a line        | The source text                            |
+| `$$` on its own line | Nothing. The text before it stays          |
+| A `math` code fence  | The formula as it stands, or a KaTeX error |
 
 ## Images
 
-An image address is unusable until it is complete. With the function above, the reader sees a small **Generating…** label in its place. The download starts when the address is complete. If the answer ends first and you turn the function off as above, the source text appears again.
+With repair, an image without its complete address shows a **Generating…** label. The download starts when the address is complete.
 
-The label is part of `markdown.css` and of the Mantine stylesheet. To translate it, or to show a frame while loading and on errors, use the [image component](images.md). To draw your own, check `data-status`:
+- The label styles are part of `@ai-markdown/styles/markdown.css` and the Mantine stylesheet.
+- To translate the label or add loading and error states, use the [image component](images.md).
+
+For a placeholder of your own, check `data-status`:
 
 <!-- framework-tabs -->
 
@@ -144,12 +150,20 @@ defineOptions({ inheritAttrs: false });
 
 <!-- /framework-tabs -->
 
-If you keep the function on after the answer ends, `data-status` stays on an image that never got its address. Check `streaming` as well, and show it as failed.
+- If repair stays on after streaming ends, an unfinished image keeps `data-status`. Check `streaming` as well.
+- A `sanitizeSchema` written from scratch must allow `data-status` on `img`. `extendSanitizeSchema` keeps it.
 
-If you write a complete `sanitizeSchema` yourself, allow `data-status` on `img`, or build it with `extendSanitizeSchema`, which keeps it.
+## Options
+
+`createRemendPreprocessor` accepts the options of [`remend`](https://www.npmjs.com/package/remend). For example, turn off image placeholders:
+
+```ts
+const REPAIR = [createRemendPreprocessor({ images: false })];
+```
+
+- `linkMode` is `'text-only'` by default. With `'protocol'`, an unfinished link gets the address `streamdown:incomplete-link`. [Allow that protocol](url-sanitization.md#allowing-a-custom-scheme) and render it yourself.
+- `katex` and `inlineKatex` are not available, because formulas have their own preview.
 
 ## Performance
 
-An added marker is not part of your text, so the next update no longer only extends the previous one. Those updates parse the whole message again. Incremental parsing resumes when the marker really arrives. Usually this affects a small share of the updates.
-
-Create the list of functions once, outside render, as in the example. See [Performance](rendering-and-performance.md#keep-options-stable).
+An update with an added marker parses the whole message instead of the new part. [Incremental parsing](rendering-and-performance.md) resumes when the real marker arrives.

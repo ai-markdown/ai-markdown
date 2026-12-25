@@ -1,48 +1,264 @@
 # Configuration
 
-Every option is a prop of the Markdown component. This page shows which one to use, how to share a setup between several answers, and what is already on. If nothing is on the page yet, start with the [quick start](quick-start.md).
+All options are props of the Markdown component. Only `content` is required.
 
+- **Same names in every framework** - Vue templates use kebab case, such as `font-size`.
+- **Mantine** accepts all of them and adds `codeBlock`.
+- **`undefined` and `null`** both use the default.
+
+## Usage
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+
+export function Answer({ content, done }: { content: string; done: boolean }) {
+  return <AIMarkdown content={content} streaming={!done} fontSize={16} colorScheme="dark" />;
+}
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+
+defineProps<{ content: string; done: boolean }>();
+</script>
+
+<template>
+  <AIMarkdown :content="content" :streaming="!done" :font-size="16" color-scheme="dark" />
+</template>
+```
+
+**React + Mantine**
+
+```tsx
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+
+export function Answer({ content, done }: { content: string; done: boolean }) {
+  return <MantineAIMarkdown content={content} streaming={!done} fontSize={16} codeBlock={{ defaultExpanded: false }} />;
+}
+```
+
+<!-- /framework-tabs -->
+
+<span id="look-up-exact-options"></span>
+<span id="know-what-is-enabled"></span>
 <span id="choose-what-to-change"></span>
+<span id="compare-three-requests-on-one-answer"></span>
+<span id="check-the-scope-before-overriding"></span>
 
 ## Option overview
 
-| Goal                                         | Option                                                                       | Guide                                                               |
-| -------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Show text while it arrives                   | `content` with the complete text so far, and `streaming`                     | [Input, stop and completion](streaming-input.md)                    |
-| Make text appear evenly                      | The smooth component or hook                                                 | [Smooth output](smooth-streaming.md)                                |
-| Replace a link, code block or other element  | `customComponents`, or a named slot in Vue                                   | [Custom components](custom-components.md)                           |
-| Give those components data about the message | `metadata`                                                                   | [Message data](metadata-context.md)                                 |
-| Change fonts, sizes, spacing or colors       | `fontSize`, `colorScheme`, `variant` and CSS variables, or the Mantine theme | [Themes and styles](custom-typography.md)                           |
-| Turn formulas off                            | `math`                                                                       | [Formulas](markdown-features.md#math-and-incomplete-input)          |
-| Choose optional syntax, such as `==marks==`  | `enginePlugins`                                                              | [Markdown and math](markdown-features.md#selectable-engine-plugins) |
-| Change the text before it is parsed          | `contentPreprocessors`                                                       | [Text before parsing](content-preprocessors.md)                     |
-| Decide which links and HTML to allow         | `sanitizeSchema` and `urlTransform`                                          | [Links and HTML safety](url-sanitization.md)                        |
-| Share footnotes and links between sections   | `documentId`, inside `AIMarkdownDocuments`                                   | [Split answers](documents-and-references.md)                        |
+| Option                                         | Default           | Description                                                                 |
+| ---------------------------------------------- | ----------------- | --------------------------------------------------------------------------- |
+| [`content`](#content-and-streaming)            | Required          | The complete Markdown so far                                                |
+| [`streaming`](#content-and-streaming)          | `false`           | Whether content is still arriving                                           |
+| [`streamingCursor`](#content-and-streaming)    | None              | Component shown at the end while streaming                                  |
+| [`math`](#parsing)                             | `true`            | Formulas                                                                    |
+| [`enginePlugins`](#parsing)                    | All five          | Optional syntax and typography plugins                                      |
+| [`contentPreprocessors`](#parsing)             | None              | Functions that change the text before parsing                               |
+| [`customComponents`](#components-and-data)     | None              | Components that replace elements                                            |
+| [`metadata`](#components-and-data)             | None              | Data for custom components                                                  |
+| [`fontSize`](#styling)                         | `0.9375rem`       | Base size. Headings and spacing scale with it                               |
+| [`variant`](#styling)                          | `default`         | Name of a style variant                                                     |
+| [`colorScheme`](#styling)                      | `light`           | `light`, `dark` or your own name. Mantine follows its provider              |
+| [`Typography`](#styling)                       | Default wrapper   | Component around the content                                                |
+| [`ExtraStyles`](#styling)                      | None              | Extra element inside `Typography`                                           |
+| [`sanitizeSchema`](#safety)                    | Built-in schema   | Allowed HTML and protocols                                                  |
+| [`urlTransform`](#safety)                      | Built-in function | Checks or rewrites each URL                                                 |
+| [`documentId`](#split-rendering)               | Generated         | Same ID for the sections of one document                                    |
+| [`documentIndex`](#split-rendering)            | Page order        | Position of a section                                                       |
+| [`preserveOrphanReferences`](#split-rendering) | `true`            | Keep footnotes that nothing refers to yet                                   |
+| [`accessibilityLabels`](#styling)              | English           | Screen reader names. See [localization](interface-text.md#accessible-names) |
+| [`blockMemo`](#performance)                    | `true`            | Reuse finished blocks                                                       |
+| [`incrementalParse`](#performance)             | `true`            | Parse only the new end                                                      |
 
-<span id="compare-three-requests-on-one-answer"></span>
+Complete types are in the references for [React](api/react-props.md), [Vue](../reference/vue.md#component-props) and [Mantine](../reference/react-mantine.md#configuration).
 
-## Choose the right option
+## Content and streaming
 
-Requests that sound alike can need different options. Take this source:
+Pass the complete text on every update, and set `streaming` to `false` on completion, errors and stop:
 
-```markdown
-Read ==this== in [the guide](/guide).
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+<AIMarkdown content={content} streaming={!done} streamingCursor={AIMarkdownStreamingCursor} />
 ```
 
-| Request                      | What to set                         | What changes                                                            |
-| ---------------------------- | ----------------------------------- | ----------------------------------------------------------------------- |
-| Add an arrow after each link | A component for `a`                 | `the guide` becomes `the guide →`. The address and the marked text stay |
-| Show `==` as typed           | `enginePlugins` without `highlight` | `<mark>this</mark>` becomes the text `==this==`. The link stays         |
-| Make the text larger         | `fontSize`                          | The size of the whole answer. The elements stay the same                |
+**Vue**
 
-If the text or its structure is wrong, look at syntax and preprocessing. If the element is right but should do something else, replace it. If only the look is wrong, change the style.
+```vue
+<AIMarkdown :content="content" :streaming="!done" :streaming-cursor="AIMarkdownStreamingCursor" />
+```
+
+<!-- /framework-tabs -->
+
+See [Streaming input](streaming-input.md), [Streaming cursor](streaming-cursor.md) and [Smooth output](smooth-streaming.md).
+
+## Parsing
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+// Turn off formulas, and keep every optional plugin except pangu.
+<AIMarkdown content={content} math={false} enginePlugins={withoutPangu} />
+```
+
+**Vue**
+
+```vue
+<!-- Turn off formulas, and keep every optional plugin except pangu. -->
+<AIMarkdown :content="content" :math="false" :engine-plugins="withoutPangu" />
+```
+
+<!-- /framework-tabs -->
+
+```ts
+// Vue: '@ai-markdown/vue/plugins'
+import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
+
+const withoutPangu = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
+```
+
+- **Always on** - tables, task lists, footnotes, emoji, line breaks and CJK emphasis.
+- **`math`** - formulas also need the KaTeX stylesheet.
+- **`enginePlugins`** - replaces the default list, so an empty list turns off all five. Only the [included plugins](markdown-features.md#selectable-engine-plugins) are accepted, not other remark or rehype plugins.
+- **`contentPreprocessors`** - see [Content preprocessing](content-preprocessors.md).
+
+`highlight` in the plugin list is the `==marked text==` syntax. Code colors come from the [code block component](code-blocks.md).
+
+## Components and data
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+<AIMarkdown content={content} customComponents={components} metadata={metadata} />
+```
+
+**Vue**
+
+```vue
+<AIMarkdown :content="content" :custom-components="components" :metadata="metadata" />
+```
+
+<!-- /framework-tabs -->
+
+- **`customComponents`** - replaces [links, headings and other elements](custom-components.md).
+- **`metadata`** - passes [message data](metadata-context.md) to these components.
+
+Code highlighting, diagrams and buttons for tables and images are [optional components](optional-components.md) in React and Vue. Mantine includes highlighting and diagrams.
+
+## Styling
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+<AIMarkdown content={content} fontSize={14} variant="compact" colorScheme="dark" />
+```
+
+**Vue**
+
+```vue
+<AIMarkdown :content="content" :font-size="14" variant="compact" color-scheme="dark" />
+```
+
+**React + Mantine**
+
+```tsx
+<MantineAIMarkdown content={content} fontSize={14} />
+```
+
+<!-- /framework-tabs -->
+
+React and Vue do not follow the system color scheme. Pass the current one. See [Styling](custom-typography.md) and [Design tokens](design-tokens.md).
+
+## Safety
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+<AIMarkdown content={content} sanitizeSchema={schema} urlTransform={urlTransform} />
+```
+
+**Vue**
+
+```vue
+<AIMarkdown :content="content" :sanitize-schema="schema" :url-transform="urlTransform" />
+```
+
+<!-- /framework-tabs -->
+
+Raw HTML is cleaned and dangerous URLs are removed by default. See [Links and HTML safety](url-sanitization.md).
+
+## Split rendering
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+<AIMarkdownDocuments>
+  <AIMarkdown documentId="answer-1" content={before} />
+  <AIMarkdown documentId="answer-1" content={after} />
+</AIMarkdownDocuments>
+```
+
+**Vue**
+
+```vue
+<AIMarkdownDocuments>
+  <AIMarkdown document-id="answer-1" :content="before" />
+  <AIMarkdown document-id="answer-1" :content="after" />
+</AIMarkdownDocuments>
+```
+
+<!-- /framework-tabs -->
+
+Sections with the same `documentId` share footnotes and link definitions. See [Split rendering](documents-and-references.md).
+
+## Performance
+
+Keep both options on. Turn one off only to find the cause of a problem:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+<AIMarkdown content={content} incrementalParse={false} />
+```
+
+**Vue**
+
+```vue
+<AIMarkdown :content="content" :incremental-parse="false" />
+```
+
+<!-- /framework-tabs -->
+
+Turning off `blockMemo` also turns off incremental parsing and shared references. See [Performance](rendering-and-performance.md).
 
 <span id="configure-one-answer-or-share-a-setup"></span>
 <span id="keep-configuration-stable"></span>
 
 ## Shared configuration
 
-For one answer, pass the options directly. To use the same setup in several places, define it once in a module. This example makes all three changes:
+Define options once and spread them into every component. This example sets the font size, shows `==` as typed and adds an arrow to links:
 
 <!-- framework-tabs -->
 
@@ -134,33 +350,6 @@ export function Answer({ text }: { text: string }) {
 
 <!-- /framework-tabs -->
 
-`defineTheme`, `definePipeline` and `defineBehaviors` let TypeScript report options that do not exist, and freeze the object. They change nothing for other answers and add no defaults.
-
-An option written after the shared object wins. It replaces the whole value: a second `customComponents` drops the shared link, unless you spread the shared map into the new one.
-
-Define the setup outside render, as here. [Performance](rendering-and-performance.md#keep-options-stable) explains why.
-
-<span id="know-what-is-enabled"></span>
-<span id="check-the-scope-before-overriding"></span>
-
-## Defaults
-
-| Part                                                                                        | Default                                                      | How to change it                                                                |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| Tables, task lists, footnotes, emoji, line breaks and Chinese, Japanese and Korean emphasis | On                                                           | Always on                                                                       |
-| Raw HTML                                                                                    | Allowed after cleaning                                       | `sanitizeSchema`                                                                |
-| Formulas                                                                                    | On. You import the KaTeX stylesheet yourself                 | `math={false}` in React, `:math="false"` in Vue                                 |
-| The five [optional plugins](markdown-features.md#selectable-engine-plugins)                 | All on                                                       | `enginePlugins` with the ones you want. An empty list turns off only these five |
-| Reuse of finished text                                                                      | On                                                           | [Leave it on](rendering-and-performance.md#append-only)                         |
-| `streaming`                                                                                 | `false`                                                      | True while text is still arriving                                               |
-| Cursor                                                                                      | Off                                                          | [`streamingCursor`](streaming-cursor.md)                                        |
-| Code colors, diagrams, table and image buttons                                              | Off in React and Vue, code colors and diagrams on in Mantine | [Optional components](optional-components.md)                                   |
-| Color scheme                                                                                | `light` in React and Vue, the provider's scheme in Mantine   | `colorScheme`                                                                   |
-
-`highlight` in the plugin list means `==marked text==`, not code colors. `enginePlugins` accepts only the plugins that ship with the library, not other remark or rehype plugins.
-
-<span id="look-up-exact-options"></span>
-
-## Full reference
-
-Types, defaults and precedence are in the references for [React](api/react-props.md), [Vue](../reference/vue.md#component-props) and [Mantine](../reference/react-mantine.md#configuration). If a result surprises you, see [Troubleshooting](troubleshooting.md).
+- `defineTheme`, `definePipeline`, `defineBehaviors` and `defineMantineBehaviors` check the option names and freeze the object. They have no global effect.
+- A later prop replaces the whole value. To add to `customComponents`, spread the shared map into the new one.
+- Define the object [outside render](rendering-and-performance.md#keep-options-stable).

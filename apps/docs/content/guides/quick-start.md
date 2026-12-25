@@ -1,6 +1,8 @@
 # Quick start
 
-Install the package, show one Markdown answer, then update it as more text arrives. Pick your framework once, and the tabs on other pages follow it.
+Install a package, render a message and update it as text arrives. The framework selected in a tab applies to all pages.
+
+<span id="set-up-without-diagrams"></span>
 
 ## Installation
 
@@ -12,7 +14,7 @@ Install the package, show one Markdown answer, then update it as more text arriv
 pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 ```
 
-Use React and React DOM 19.
+Requires React and React DOM 19.
 
 **Vue**
 
@@ -20,9 +22,9 @@ Use React and React DOM 19.
 pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 ```
 
-Use Vue 3.5.13 or a later Vue 3 release. `@ai-markdown/vue@3.13.2` still accepts `^3.5.0`, so your package manager may not warn about an older patch. On those older patches, unmounting the smooth streaming component can throw an error.
+Requires Vue 3.5.13 or a later Vue 3 release. `@ai-markdown/vue@3.13.2` also accepts older 3.5 patches, but unmounting the smooth streaming component can throw there.
 
-Upgrading from `3.10.0` or earlier? Follow the [Vue migration guide](framework-transition.md#vue-adapter-migration), because plugin imports and theme props changed in `3.11.0`.
+For an upgrade from `3.10.0` or earlier, see the [Vue migration](framework-transition.md#vue-adapter-migration).
 
 **React + Mantine**
 
@@ -32,19 +34,19 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
   highlight.js@^11.11.2 katex mermaid@^12.4.1
 ```
 
-Use React and React DOM 19 with Mantine 9. Keep `@ai-markdown/react-mantine` and `@ai-markdown/react` on the same version. In an existing Mantine app, add only the packages you don't have.
-
-<span id="set-up-without-diagrams"></span>
-
-Bundlers need `mermaid` even if your answers contain no diagrams, because the default component can draw them. To leave it out, use the [setup without diagrams](diagrams.md?framework=mantine#leave-mermaid-out).
+- Requires React 19 and Mantine 9. In an existing Mantine app, add only the missing packages.
+- Keep `@ai-markdown/react-mantine` and `@ai-markdown/react` on the same version.
+- `mermaid` is needed at build time even without diagrams. To leave it out, use the [setup without Mermaid](diagrams.md?framework=mantine#leave-mermaid-out).
 
 <!-- /framework-tabs -->
 
-With npm, run `npm install` with the same package list. KaTeX is a required peer dependency. Servers and build tools that load the packages need Node `>=22.12.0`.
+- KaTeX is a required peer dependency.
+- Servers and build tools need Node `>=22.12.0`.
+- With npm, pass the same package list to `npm install`.
+
+<span id="what-each-stylesheet-does"></span>
 
 ## Render Markdown
-
-Save this file and render `<Answer />` on a page:
 
 <!-- framework-tabs -->
 
@@ -62,7 +64,7 @@ export function Answer() {
 }
 ```
 
-In Next.js or another React Server Components app, start the file with `'use client'` and import the stylesheets where your framework allows global CSS. See [React SSR](react-ssr.md#use-a-client-boundary-in-rsc-applications).
+In a React Server Components app such as Next.js, start the file with `'use client'`. See [React SSR](react-ssr.md#use-a-client-boundary-in-rsc-applications).
 
 **Vue**
 
@@ -109,26 +111,26 @@ export function Answer() {
 }
 ```
 
-You also get a code block labelled `js`, with colors. If your app already has a `MantineProvider`, keep that one and add `CodeHighlightAdapterProvider` inside it. Create the adapter outside the component.
-
-<span id="what-each-stylesheet-does"></span>
+If the app already has a `MantineProvider`, add only `CodeHighlightAdapterProvider` inside it.
 
 Keep the stylesheets in this order:
 
-| Stylesheet                              | What it provides                                                                                                                               |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `highlight.js/styles/github.css`        | Code colors for a light page. Import it first, so that Mantine controls the background and spacing. For a dark mode, load a dark theme as well |
-| `@mantine/core/styles.css`              | Mantine's base styles                                                                                                                          |
-| `@mantine/code-highlight/styles.css`    | The code block's layout and controls                                                                                                           |
-| `@ai-markdown/react-mantine/styles.css` | Markdown spacing, diagrams and the streaming cursor. It replaces `@ai-markdown/styles`                                                         |
+| Stylesheet                              | Contents                                                              |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| `highlight.js/styles/github.css`        | Code colors for light pages. Add a dark theme for dark mode           |
+| `@mantine/core/styles.css`              | Mantine base styles                                                   |
+| `@mantine/code-highlight/styles.css`    | Code block layout and controls                                        |
+| `@ai-markdown/react-mantine/styles.css` | Markdown spacing, diagrams and cursor. Replaces `@ai-markdown/styles` |
 
 <!-- /framework-tabs -->
 
-You should see a bold **world** and a typeset formula. The KaTeX stylesheet lays out the formula, so you can leave it out if you never show math.
+The page shows a bold **world** and a typeset formula. The KaTeX stylesheet is needed only for formulas.
 
-## Update the answer
+<span id="update-the-answer"></span>
 
-Keep the complete text in state and add each new piece to it. This version receives an answer in two parts:
+## Streaming updates
+
+Keep the complete text in state and append each new piece:
 
 <!-- framework-tabs -->
 
@@ -207,11 +209,11 @@ export function Answer() {
 
 <!-- /framework-tabs -->
 
-At first you see `Rain **to`, because the bold phrase is unfinished. Select **Receive the rest** and the same paragraph becomes "Rain **today**." followed by a formula. Both parts belong to one answer, so they stay in one component.
+`Rain **to` becomes "Rain **today**." in the same paragraph after the click.
 
-If your SDK sends the full text every time, assign it instead of adding it.
-
-In a real chat, also set the `streaming` prop to `true` while the answer is being generated and to `false` when it ends. The cursor, formula previews and diagrams use it to know that more text may come. The page updates whenever `content` changes, with or without it.
+- Use one component per message, however many pieces arrive.
+- If the SDK sends the full text every time, assign it instead of appending.
+- Set `streaming` to `true` while text is arriving and to `false` when it ends. The [cursor](streaming-cursor.md), [formula preview](incomplete-markdown.md) and diagrams use it.
 
 <span id="choose-your-next-task"></span>
 <span id="next-steps-in-react"></span>
@@ -220,15 +222,10 @@ In a real chat, also set the `streaming` prop to `true` while the answer is bein
 
 ## Next steps
 
-| You want to                                    | Read                                                                                                         |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Connect a chat endpoint, with stop and errors  | [Streaming chat](chat.md)                                                                                    |
-| Smooth the text or show a cursor               | [Smooth output](smooth-streaming.md) · [streaming cursor](streaming-cursor.md)                               |
-| Highlight code and let readers copy it         | [Code blocks](code-blocks.md)                                                                                |
-| Add table download, diagrams or image previews | [Diagrams, images and tables](optional-components.md) · [Mantine diagrams](code-blocks.md?framework=mantine) |
-| Change how an element looks or works           | [Custom components](custom-components.md)                                                                    |
-| Follow your Mantine color scheme               | [Color scheme integration](../reference/react-mantine.md#color-scheme-integration)                           |
-| Render on the server                           | [React](react-ssr.md) · [Vue, with `<KeepAlive>` and `<Suspense>`](vue-ssr.md)                               |
-| Look up a prop or import                       | [React](../reference/react.md) · [Vue](../reference/vue.md) · [Mantine](../reference/react-mantine.md)       |
-
-In React and Vue, tables have no buttons and fenced code stays plain until you add those components.
+- [Streaming chat](chat.md): connect an endpoint, with stop, retry and errors.
+- [Smooth output](smooth-streaming.md) and [streaming cursor](streaming-cursor.md)
+- [Code blocks](code-blocks.md), [diagrams](diagrams.md), [tables](tables.md) and [images](images.md): highlighting, copy buttons, CSV download and previews.
+- [Styling](custom-typography.md) and [custom components](custom-components.md)
+- [Mantine color scheme](../reference/react-mantine.md#color-scheme-integration)
+- Server rendering: [React](react-ssr.md) or [Vue](vue-ssr.md)
+- API: [React](../reference/react.md), [Vue](../reference/vue.md) or [Mantine](../reference/react-mantine.md)

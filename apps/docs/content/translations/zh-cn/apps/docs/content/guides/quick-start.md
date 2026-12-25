@@ -1,8 +1,10 @@
 # 快速开始
 
-安装依赖，显示一条 Markdown 回答，再随着新文本到达更新它。选一次框架，其他页面的标签也会跟着切换。
+安装依赖，渲染一条消息，并在文本到达时更新它。在标签中选择的框架对所有页面生效。
 
 <span id="installation"></span>
+<span id="set-up-without-diagrams"></span>
+<span id="不带图表的配置"></span>
 
 ## 安装
 
@@ -22,9 +24,9 @@ pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 ```
 
-请使用 Vue 3.5.13 或更高的 Vue 3 版本。`@ai-markdown/vue@3.13.2` 仍接受 `^3.5.0`，所以 Vue 补丁版本较旧时，包管理器可能不会提示。在这些旧版本中，卸载平滑流式组件时可能报错。
+需要 Vue 3.5.13 或更高的 Vue 3 版本。`@ai-markdown/vue@3.13.2` 也接受更早的 3.5 补丁版本，但卸载平滑输出组件时可能报错。
 
-正在从 `3.10.0` 或更早版本升级？`3.11.0` 改变了插件导入路径和主题属性，请按 [Vue 迁移指南](framework-transition.md#vue-adapter-migration)操作。
+从 `3.10.0` 或更早版本升级，见 [Vue 迁移](framework-transition.md#vue-adapter-migration)。
 
 **React + Mantine**
 
@@ -34,22 +36,21 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
   highlight.js@^11.11.2 katex mermaid@^12.4.1
 ```
 
-需要 React 和 React DOM 19，以及 Mantine 9。`@ai-markdown/react-mantine` 与 `@ai-markdown/react` 要使用相同版本。已有 Mantine 应用只需补上缺少的包。
-
-<span id="set-up-without-diagrams"></span>
-<span id="不带图表的配置"></span>
-
-默认组件能显示图表，所以即使回答中没有图表，构建工具也要求安装 `mermaid`。不想安装它时，使用[不带图表的配置](diagrams.md?framework=mantine#leave-mermaid-out)。
+- 需要 React 19 和 Mantine 9。已有 Mantine 的应用只需安装缺少的包。
+- `@ai-markdown/react-mantine` 与 `@ai-markdown/react` 必须使用相同版本。
+- 即使没有图表，构建时也需要 `mermaid`。不想安装时，使用[不含 Mermaid 的配置](diagrams.md?framework=mantine#leave-mermaid-out)。
 
 <!-- /framework-tabs -->
 
-使用 npm 时，把同一组包名交给 `npm install`。KaTeX 是必需的对等依赖。加载这些包的服务端和构建工具需要 Node `>=22.12.0`。
+- KaTeX 是必需的对等依赖。
+- 服务端和构建工具需要 Node `>=22.12.0`。
+- 使用 npm 时，把同样的包名传给 `npm install`。
 
 <span id="render-markdown"></span>
+<span id="what-each-stylesheet-does"></span>
+<span id="每份样式的作用"></span>
 
 ## 渲染 Markdown
-
-保存下面的文件，在页面中渲染 `<Answer />`：
 
 <!-- framework-tabs -->
 
@@ -67,7 +68,7 @@ export function Answer() {
 }
 ```
 
-在 Next.js 等使用 React Server Components 的应用里，文件要以 `'use client'` 开头，并在框架允许的位置导入全局 CSS。参见 [React SSR](react-ssr.md#use-a-client-boundary-in-rsc-applications)。
+在 Next.js 等 React Server Components 应用中，文件要以 `'use client'` 开头。参见 [React 服务端渲染](react-ssr.md#use-a-client-boundary-in-rsc-applications)。
 
 **Vue**
 
@@ -114,29 +115,28 @@ export function Answer() {
 }
 ```
 
-页面上还会出现标着 `js`、带颜色的代码块。如果应用里已有 `MantineProvider`，沿用它，再把 `CodeHighlightAdapterProvider` 放在里面。适配器要在组件外创建。
+应用中已有 `MantineProvider` 时，只需在其中加入 `CodeHighlightAdapterProvider`。
 
-<span id="what-each-stylesheet-does"></span>
-<span id="每份样式的作用"></span>
+样式表保持以下顺序：
 
-样式表请保持这个顺序：
-
-| 样式表                                  | 提供什么                                                                                        |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `highlight.js/styles/github.css`        | 浅色页面的代码颜色。最先导入，让 Mantine 控制背景和间距。应用有深色模式时，还要加载一个深色主题 |
-| `@mantine/core/styles.css`              | Mantine 基础样式                                                                                |
-| `@mantine/code-highlight/styles.css`    | 代码块的布局和控件                                                                              |
-| `@ai-markdown/react-mantine/styles.css` | Markdown 间距、图表和流式光标，代替 `@ai-markdown/styles`                                       |
+| 样式表                                  | 内容                                                  |
+| --------------------------------------- | ----------------------------------------------------- |
+| `highlight.js/styles/github.css`        | 浅色页面的代码颜色。支持深色模式时，另外加载深色主题  |
+| `@mantine/core/styles.css`              | Mantine 基础样式                                      |
+| `@mantine/code-highlight/styles.css`    | 代码块的布局和控件                                    |
+| `@ai-markdown/react-mantine/styles.css` | Markdown 间距、图表和光标，代替 `@ai-markdown/styles` |
 
 <!-- /framework-tabs -->
 
-页面上应当出现加粗的 **world** 和排好版的公式。KaTeX 样式表负责公式排版，从不显示公式的应用可以不引入。
+页面显示加粗的 **world** 和排版后的公式。KaTeX 样式表只在显示公式时需要。
 
+<span id="streaming-updates"></span>
 <span id="update-the-answer"></span>
+<span id="更新回答"></span>
 
-## 更新回答
+## 流式更新
 
-把完整文本保存在状态里，每收到一段就接在后面。下面的版本会分两次收到一条回答：
+把完整文本保存在状态中，每收到一段就追加：
 
 <!-- framework-tabs -->
 
@@ -191,7 +191,7 @@ const content = ref(first);
 
 **React + Mantine**
 
-在 `Answer.tsx` 中加入 `import { useState } from 'react';`，再把 `const content` 及之后的内容换成：
+在 `Answer.tsx` 中加入 `import { useState } from 'react';`，并把 `const content` 及之后的内容替换为：
 
 ```tsx
 const first = 'Rain **to';
@@ -215,11 +215,11 @@ export function Answer() {
 
 <!-- /framework-tabs -->
 
-一开始显示 `Rain **to`，因为粗体还没写完。点击 **Receive the rest** 后，同一个段落变成“Rain **today**.”，后面跟着一条公式。两部分属于同一条回答，所以始终只用一个组件。
+点击按钮后，同一个段落中的 `Rain **to` 变为“Rain **today**.”。
 
-如果 SDK 每次给出的是全文，就直接赋值，不要追加。
-
-在真实的聊天中，还要在回答生成期间把 `streaming` 设为 `true`，结束时设为 `false`。光标、公式预览和图表据此判断后面是否还有文字。无论是否传入它，`content` 变化时页面都会更新。
+- 无论分多少段到达，每条消息只使用一个组件。
+- 如果 SDK 每次返回全文，直接赋值，不要追加。
+- 文本到达期间把 `streaming` 设为 `true`，结束时设为 `false`。[光标](streaming-cursor.md)、[公式预览](incomplete-markdown.md)和图表依赖这个值。
 
 <span id="next-steps"></span>
 <span id="choose-your-next-task"></span>
@@ -234,15 +234,10 @@ export function Answer() {
 
 ## 后续步骤
 
-| 想做什么                     | 看哪里                                                                                                 |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------ |
-| 接入聊天接口，处理停止和错误 | [流式聊天](chat.md)                                                                                    |
-| 平滑显示文字或显示光标       | [平滑输出](smooth-streaming.md) · [流式光标](streaming-cursor.md)                                      |
-| 高亮代码，让读者复制         | [代码块](code-blocks.md)                                                                               |
-| 添加表格下载、图表或图片预览 | [图表、图片与表格](optional-components.md) · [Mantine 图表](code-blocks.md?framework=mantine)          |
-| 改变某个元素的外观或行为     | [自定义组件](custom-components.md)                                                                     |
-| 跟随 Mantine 应用的配色      | [配色方案集成](../reference/react-mantine.md#color-scheme-integration)                                 |
-| 在服务端渲染                 | [React](react-ssr.md) · [Vue，含 `<KeepAlive>` 和 `<Suspense>`](vue-ssr.md)                            |
-| 查询属性或导入路径           | [React](../reference/react.md) · [Vue](../reference/vue.md) · [Mantine](../reference/react-mantine.md) |
-
-在 React 和 Vue 中，不添加相应组件时，表格没有按钮，代码围栏显示为普通文本。
+- [流式聊天](chat.md)：接入接口，包含停止、重试和错误处理。
+- [平滑输出](smooth-streaming.md)和[流式光标](streaming-cursor.md)
+- [代码块](code-blocks.md)、[图表](diagrams.md)、[表格](tables.md)和[图片](images.md)：代码高亮、复制按钮、CSV 下载和预览。
+- [样式](custom-typography.md)和[自定义组件](custom-components.md)
+- [Mantine 配色方案](../reference/react-mantine.md#color-scheme-integration)
+- 服务端渲染：[React](react-ssr.md) 或 [Vue](vue-ssr.md)
+- API：[React](../reference/react.md)、[Vue](../reference/vue.md) 或 [Mantine](../reference/react-mantine.md)

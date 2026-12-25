@@ -1,14 +1,14 @@
 # 本地化与无障碍
 
-翻译组件添加的按钮、提示和读屏名称。默认是英文，库不内置其他语言。
+翻译组件添加的按钮、提示和屏幕阅读器名称。默认文字为英文，库中不附带译文。
 
+<span id="button-and-message-text"></span>
 <span id="text-and-translation"></span>
 <span id="文案与翻译"></span>
-<span id="button-and-message-text"></span>
 
 ## 按钮与提示文字
 
-每个组件都有自己的文字选项，只传需要改的条目。
+只传入需要修改的条目，其余保持默认：
 
 <!-- framework-tabs -->
 
@@ -59,30 +59,32 @@ const codeBlock = {
 <MantineAIMarkdown content={content} codeBlock={codeBlock} />;
 ```
 
-图片和表格使用 React 组件，各有自己的 `labels`。
+图片和表格使用 React 组件及其自己的 `labels`。
 
 <!-- /framework-tabs -->
 
-下面的对象列出了全部条目和默认文字，可以从 `@ai-markdown/core/components` 导入，或在编辑器中查看：
+下列对象包含全部条目及其默认文字：
 
-| 文字                | 选项                      | 全部条目                                                           |
-| ------------------- | ------------------------- | ------------------------------------------------------------------ |
-| 代码块              | `labels`                  | `defaultCodeBlockLabels`                                           |
-| React 与 Vue 的图表 | `diagramLabels`           | `defaultDiagramLabels`                                             |
-| 图片                | `labels`                  | `defaultImageLabels`                                               |
-| 表格                | `labels`                  | `defaultTableLabels`                                               |
-| Mantine 的代码块    | `codeBlock.labels`        | `defaultMantineCodeBlockLabels`，来自 `@ai-markdown/react-mantine` |
-| Mantine 的图表      | `codeBlock.mermaidLabels` | `defaultMantineMermaidLabels`，来自 `@ai-markdown/react-mantine`   |
+| 文字                | 选项                      | 全部条目                        |
+| ------------------- | ------------------------- | ------------------------------- |
+| 代码块              | `labels`                  | `defaultCodeBlockLabels`        |
+| React 和 Vue 的图表 | `diagramLabels`           | `defaultDiagramLabels`          |
+| 图片                | `labels`                  | `defaultImageLabels`            |
+| 表格                | `labels`                  | `defaultTableLabels`            |
+| Mantine 的代码块    | `codeBlock.labels`        | `defaultMantineCodeBlockLabels` |
+| Mantine 的图表      | `codeBlock.mermaidLabels` | `defaultMantineMermaidLabels`   |
 
-有两种文字不是选项：图表的语法错误是 Mermaid 自己的信息，工具栏里的语言是围栏上写的名称。
+最后两个从 `@ai-markdown/react-mantine` 导入，其余从 `@ai-markdown/core/components` 导入。
 
-在 Mantine 中，悬浮提示是单独的条目，例如 `copyTooltip`。图表源码视图里的复制按钮，文字取自 Mantine 主题中 `CodeHighlight` 的默认属性。
+- 图表的错误详情来自 Mermaid，不会翻译。
+- 代码块工具栏显示的语言是围栏上写的名称。
+- 在 Mantine 中，工具提示是单独的条目，例如 `copyTooltip`。图表源码视图中的复制按钮，文字取自主题中 `CodeHighlight` 的默认 props。
 
 <span id="switch-languages-at-runtime"></span>
 
 ## 运行时切换语言
 
-传入一个函数。它在每次渲染时执行，文字就会跟随你的翻译库：
+向 `labels` 传入函数，每次渲染都会调用：
 
 <!-- framework-tabs -->
 
@@ -97,7 +99,7 @@ function useCodeLabels() {
 const CodeBlock = createMarkdownCodeBlock({ labels: useCodeLabels });
 ```
 
-这个函数可以调用 Hook。
+函数中可以调用 Hook。
 
 **Vue**
 
@@ -120,7 +122,7 @@ function useCodeLabels() {
 const codeBlock = { labels: useCodeLabels };
 ```
 
-这个函数可以调用 Hook。
+函数中可以调用 Hook。
 
 <!-- /framework-tabs -->
 
@@ -128,7 +130,7 @@ const codeBlock = { labels: useCodeLabels };
 
 ## 无障碍名称
 
-读屏软件会读出脚注、返回链接和没有文字的任务框。用 `accessibilityLabels` 翻译这些名称：
+`accessibilityLabels` 翻译脚注、脚注返回链接和无文字任务框的名称：
 
 ```ts
 const labels = {
@@ -161,6 +163,12 @@ const labels = {
 
 <!-- /framework-tabs -->
 
-服务端和浏览器要使用相同的配置，[同一条回答的各个分段](documents-and-references.md)也要一致。
+| 条目                             | 默认值                | 用于                                             |
+| -------------------------------- | --------------------- | ------------------------------------------------ |
+| `footnotes`                      | `Footnotes`           | 脚注列表                                         |
+| `footnote(n)`                    | `Footnote 1`          | 脚注标记                                         |
+| `footnoteBackref(n, occurrence)` | `Back to reference 1` | 返回链接。`occurrence` 从 1 开始，表示第几次引用 |
+| `task`                           | `Task`                | 没有文字或图片描述的任务                         |
 
-脚注编号和引用次数都从 1 开始。脚注被引用两次时，第二个返回链接会读作第 2 处引用。`task` 只在任务项没有文字和图片说明时使用。作者写明的名称优先。
+- 服务端和浏览器、同一文档的[各个分段](documents-and-references.md)都要使用相同的名称。
+- 作者写明的名称优先。

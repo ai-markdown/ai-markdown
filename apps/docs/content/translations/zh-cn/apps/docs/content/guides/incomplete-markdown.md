@@ -1,48 +1,17 @@
 # 不完整的 Markdown
 
-回答还在生成时，末尾往往是不完整的：公式缺少结尾的 `$`，表格还没有行，链接只有一半。本页说明这时读者会看到什么，以及你可以调整什么。
+流式输出时，内容末尾往往是不完整的，例如公式缺少结尾的 `$`，或链接只有一半。公式会自动预览，其他语法可以用 `createRemendPreprocessor` 在显示时补全。
 
-<span id="what-the-reader-sees"></span>
-<span id="default-display"></span>
-<span id="读者会看到什么"></span>
+- **公式**：边输出边排版，默认开启。
+- **粗体、链接和代码**：使用预处理器在显示时补全，默认关闭。
+- **图片**：使用预处理器时显示占位。
+- **不修改源码**：传入的 `content` 始终不变。
 
-## 默认显示效果
+<span id="usage"></span>
 
-| 没写完的部分                 | 显示效果                                               | 可以怎么做                   |
-| ---------------------------- | ------------------------------------------------------ | ---------------------------- |
-| 段落、标题、列表             | 目前已有的文字                                         | 不需要设置                   |
-| 代码块                       | 逐行变长的代码块                                       | [代码块](code-blocks.md)     |
-| 公式                         | `streaming` 为 true 时显示[排版预览](#formulas)        | 随 `math` 默认开启           |
-| 粗体、斜体、行内代码、删除线 | 标记原样显示，例如 `**the imp`                         | [显示时补全](#syntax-repair) |
-| 链接                         | 原文，例如 `[the gui`                                  | [显示时补全](#syntax-repair) |
-| 图片                         | 原文                                                   | [显示占位](#images)          |
-| 表格                         | 表头下面那一行写完之前是普通文字，之后是逐行变长的表格 | [表格](tables.md)            |
-| 图表                         | 先显示源码，之后显示最近一次成功绘制的图               | [图表](diagrams.md)          |
+## 用法
 
-文字还在到达时传入 `streaming`，在完成、出错和停止时都设为 false。这些预览都取决于它。
-
-<span id="formulas"></span>
-
-## 公式
-
-预览不需要设置，在组件挂载之后开始。
-
-| 目前的 `content`        | `streaming` | 读者看到                               |
-| ----------------------- | ----------- | -------------------------------------- |
-| `Mean: $\frac{a`        | `true`      | Mean: 和分子 a                         |
-| `Mean: $\frac{a+b}{c`   | `true`      | Mean: 和排好版的分式，此时只是视觉预览 |
-| `Mean: $\frac{a+b}{c}$` | `true`      | 完整的公式，带有无障碍 MathML          |
-| `Mean: $\frac{a+b}{c`   | `false`     | 原文 `$\frac{a+b}{c`，因为回答已经停止 |
-
-`$5` 这样的价格和 `\fra` 这样没写完的命令，会等后面的文字到达再处理。
-
-如果回答停在公式中间，结果取决于公式的开头写法。行内公式恢复为原文。单独一行 `$$` 开头的公式会消失，前面的文字保留。`math` 代码围栏会按现有内容排版，可能显示 KaTeX 错误。请保留原文，供复制和重试使用。
-
-<span id="syntax-repair"></span>
-
-## 语法补全
-
-`createRemendPreprocessor` 会为显示补上缺少的标记。只在回答生成期间使用：
+在流式输出期间传入预处理器，结束时移除：
 
 <!-- framework-tabs -->
 
@@ -90,40 +59,75 @@ export function RepairedMessage({ content, pending }: { content: string; pending
 
 <!-- /framework-tabs -->
 
-| 目前的 `content`                                           | 不使用                                                      | 使用                                      |
-| ---------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------- |
-| `Read **the imp`                                           | Read \*\*the imp                                            | Read **the imp**                          |
-| `Read **the important** part and [the gui`                 | Read **the important** part and \[the gui                   | Read **the important** part and the gui   |
-| `Read **the important** part and [the guide](https://exam` | `[the guide](` 显示为文字，后面是指向 `https://exam` 的链接 | Read **the important** part and the guide |
-
-你自己的 `content` 不会改变。保存和复制都使用它，下一段文字也追加到它后面。
+列表要在渲染之外创建一次。使用[平滑输出](smooth-streaming.md)时，把 Hook 或组合式函数返回的 `streaming` 作为 `pending`。
 
 <span id="turn-repair-off-at-the-end"></span>
 
 ### 输出结束时关闭补全
 
-这个函数靠猜测判断哪些标记没写完，而写完的文字也可能有意只含一个标记：`Pass **kwargs to the function.` 会从 `**` 之后变成粗体，`Index a[0` 会丢掉方括号。所以示例只在回答生成期间传入它。移除之后，末尾会按原样显示。
+完整的文本可能有意只包含一个标记。补全会把 `Pass **kwargs to the function.` 的后半句变成粗体，并把 `Index a[0` 显示为 Index a0。
 
-使用[平滑输出](smooth-streaming.md)时，请用 Hook 或组合式函数返回的 `streaming` 来判断，这样直到最后一个字出现之前，文字都是补全的。
+<span id="supported-syntax"></span>
+<span id="what-the-reader-sees"></span>
+<span id="读者会看到什么"></span>
 
-<span id="options"></span>
+## 支持的语法
 
-### 选项
+| 源码                           | 未补全                                            | 补全后              |
+| ------------------------------ | ------------------------------------------------- | ------------------- |
+| `Read **the imp`               | Read \*\*the imp                                  | Read **the imp**    |
+| `Read *the imp`                | Read \*the imp                                    | Read _the imp_      |
+| ``Run `pnpm bu``               | Run \`pnpm bu                                     | Run `pnpm bu`       |
+| `A ~~wrong`                    | A \~~wrong                                        | A ~~wrong~~         |
+| `See [the gui`                 | See \[the gui                                     | See the gui         |
+| `See [the guide](https://exam` | See \[the guide\]( 加上指向 `https://exam` 的链接 | See the guide       |
+| `![A lake](https://exam`       | 源码文字                                          | [图片占位](#images) |
+| `x <div`                       | x \<div                                           | x                   |
 
-这个函数封装了 [`remend`](https://www.npmjs.com/package/remend)，接受它的选项，但有两点不同：
+以下内容不需要补全：
 
-- **链接**只显示文字（`linkMode: 'text-only'`）。改用 `linkMode: 'protocol'` 时，没写完的链接地址是 `streamdown:incomplete-link`，你需要[放行这个协议](url-sanitization.md#allowing-a-custom-scheme)并自己渲染。
-- **公式**交给上面的预览处理，不提供 `katex` 和 `inlineKatex` 选项。
+| 内容                     | 流式输出时的显示                                   |
+| ------------------------ | -------------------------------------------------- |
+| 段落、标题和列表         | 目前已有的文字                                     |
+| [代码块](code-blocks.md) | 逐行增长的代码块                                   |
+| [表格](tables.md)        | 表头下一行完整之前显示文字，之后显示逐行增长的表格 |
+| [图表](diagrams.md)      | 先显示源码，之后显示最近一次绘制成功的图           |
 
-末尾没写完的 HTML 标签会隐藏，例如 `x <div` 显示为 `x`。公式如果位于没写完的粗体或斜体中，在它闭合之前显示的是原文，因为补上的标记在公式后面。
+<span id="formulas"></span>
+
+## 公式
+
+`streaming` 为 `true` 时预览公式：
+
+| 源码                    | `streaming` | 显示                      |
+| ----------------------- | ----------- | ------------------------- |
+| `Mean: $\frac{a`        | `true`      | 分子                      |
+| `Mean: $\frac{a+b}{c`   | `true`      | 排版后的分式              |
+| `Mean: $\frac{a+b}{c}$` | `true`      | 完整公式，带无障碍 MathML |
+| `Mean: $\frac{a+b}{c`   | `false`     | 源码文字                  |
+
+- `$5` 这样的价格和 `\fra` 这样不完整的命令，会等待后续文字。
+- 预览在组件挂载后开始。
+- 公式位于不完整的粗体或斜体中时，补全会使预览推迟到公式闭合之后。
+
+在公式中间停止输出时：
+
+| 开头写法        | 显示                              |
+| --------------- | --------------------------------- |
+| 行内 `$`        | 源码文字                          |
+| 单独一行 `$$`   | 不显示公式，前面的文字保留        |
+| `math` 代码围栏 | 按现有内容排版，或显示 KaTeX 错误 |
 
 <span id="images"></span>
 
 ## 图片
 
-图片地址写完之前无法使用。用了上面的函数，读者会在图片的位置看到一个小的 **Generating…** 标签，地址完整后开始下载。如果回答先结束了，而你按上面的做法关闭了补全，就会重新显示原文。
+启用补全后，地址不完整的图片显示为 **Generating…** 标签。地址完整后开始下载。
 
-标签样式包含在 `markdown.css` 和 Mantine 的样式表中。要翻译文字，或者在加载中和出错时显示图片框，请使用[图片组件](images.md)。要自己绘制，请检查 `data-status`：
+- 标签样式包含在 `@ai-markdown/styles/markdown.css` 和 Mantine 样式表中。
+- 翻译标签文字，或添加加载和错误状态，使用[图片组件](images.md)。
+
+自定义占位时，检查 `data-status`：
 
 <!-- framework-tabs -->
 
@@ -156,14 +160,24 @@ defineOptions({ inheritAttrs: false });
 
 <!-- /framework-tabs -->
 
-如果回答结束后仍保留补全，没等到地址的图片会一直带有 `data-status`。这时还要检查 `streaming`，把它显示为失败。
+- 如果输出结束后仍保留补全，不完整的图片会一直带有 `data-status`，此时还要检查 `streaming`。
+- 完全自行编写的 `sanitizeSchema` 需要在 `img` 上放行 `data-status`。`extendSanitizeSchema` 会保留它。
 
-如果 `sanitizeSchema` 是你完整写出来的，请在 `img` 上放行 `data-status`，或者改用会保留它的 `extendSanitizeSchema`。
+<span id="options"></span>
+
+## 选项
+
+`createRemendPreprocessor` 接受 [`remend`](https://www.npmjs.com/package/remend) 的选项。例如关闭图片占位：
+
+```ts
+const REPAIR = [createRemendPreprocessor({ images: false })];
+```
+
+- `linkMode` 默认为 `'text-only'`。设为 `'protocol'` 时，不完整的链接地址为 `streamdown:incomplete-link`，需要[放行该协议](url-sanitization.md#allowing-a-custom-scheme)并自行渲染。
+- 不提供 `katex` 和 `inlineKatex`，公式由单独的预览处理。
 
 <span id="performance"></span>
 
 ## 性能
 
-补上的标记不属于你的原文，所以下一次更新就不再只是在上一次的末尾追加，这些更新会重新解析整条消息。真正的标记到达后，增量解析就会恢复。通常只有一小部分更新受影响。
-
-函数列表要像示例那样，在渲染之外创建一次。参见[性能](rendering-and-performance.md#keep-options-stable)。
+带有补全标记的更新会解析整条消息，而不只是新增部分。真正的标记到达后，[增量解析](rendering-and-performance.md)恢复。

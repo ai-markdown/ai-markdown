@@ -1,16 +1,22 @@
 # Code blocks
 
-Show fenced code with highlighting, a copy button and a collapse control. Without any setup, a code block is plain text that readers can select.
+`createMarkdownCodeBlock` adds highlighting, a copy button and a collapse control to fenced code. Without it, code is plain text. Mantine includes it.
+
+- **Any highlighter** - highlight.js, Shiki, Pierre or your own.
+- **Language detection** - labels fences that name no language.
+- **JSON formatting** - indents complete JSON for display.
+- **Copies the source** - formatting and highlighting never change the copied text.
 
 <span id="code-in-react"></span>
 <span id="code-in-vue"></span>
 <span id="shared-code-highlighting"></span>
 <span id="code-highlight-adapter"></span>
 <span id="code-block-rendering"></span>
+<span id="code-blocks"></span>
 
 ## Highlighting and copying
 
-Highlighting needs a highlighter that you install. This example uses highlight.js.
+Install a highlighter and register the component under `pre`. This example uses highlight.js:
 
 <!-- framework-tabs -->
 
@@ -117,15 +123,13 @@ export function CodeAnswer() {
 
 <!-- /framework-tabs -->
 
-The block is labelled `js`, and `const` has a different color from the rest. The copy button copies the source.
-
-`github.css` is a light theme. If your page has a dark mode, load a dark highlight.js theme for it as well.
+`github.css` is a light theme. For a dark mode, load a dark highlight.js theme as well.
 
 <span id="defaults-and-shared-options"></span>
 
 ## Options
 
-Create the component once, outside render or setup, and pass options to it. Mantine takes the same options through the `codeBlock` prop.
+Pass options when creating the component. Mantine takes them in the `codeBlock` prop:
 
 <!-- framework-tabs -->
 
@@ -151,31 +155,29 @@ const codeBlock = { defaultExpanded: false, formatJson: false };
 
 <!-- /framework-tabs -->
 
-| Option                      | React and Vue | Mantine | Effect                                               |
-| --------------------------- | ------------- | ------- | ---------------------------------------------------- |
-| `defaultExpanded`           | `true`        | `true`  | Whether a block starts expanded                      |
-| `autoDetectUnknownLanguage` | `true`        | `true`  | Label and highlight a block that names no language   |
-| `formatJson`                | `false`       | `true`  | Indent a complete JSON block                         |
-| `expandNestedJson`          | `false`       | `true`  | Also expand JSON that is stored inside a string      |
-| `highlightIntervalMs`       | `50`          | `50`    | Shortest time between display updates while appended |
-| `labels`                    | English       | English | Text of the buttons, see [below](#translate-buttons) |
+| Option                      | Default | Mantine           | Description                                   |
+| --------------------------- | ------- | ----------------- | --------------------------------------------- |
+| `highlighter`               | None    | From the provider | [Highlighter](#highlighters) for the code     |
+| `defaultExpanded`           | `true`  | `true`            | Start expanded                                |
+| `autoDetectUnknownLanguage` | `true`  | `true`            | Detect the language of fences without one     |
+| `formatJson`                | `false` | `true`            | Indent complete JSON                          |
+| `expandNestedJson`          | `false` | `true`            | Also expand JSON stored inside a string       |
+| `highlightIntervalMs`       | `50`    | `50`              | Shortest time between updates while streaming |
+| `labels`                    | English | English           | [Button labels](#button-labels)               |
 
-To share options across an application, put them in the `codeBlock` group of `AIMarkdownBehaviorsProvider`. An option set on the component wins over the group. In Mantine, a `codeBlock` prop replaces the whole group.
+To share options across an application, set the `codeBlock` group of `AIMarkdownBehaviorsProvider`. Options on the component take precedence. In Mantine, the `codeBlock` prop replaces the whole group.
 
 ## Highlighters
 
-| Highlighter  | Choose it when                                            | Colors come from                  |
-| ------------ | --------------------------------------------------------- | --------------------------------- |
-| highlight.js | You want the smallest setup                               | A highlight.js theme stylesheet   |
-| Shiki        | You already use Shiki, or want editor themes              | The theme you load into Shiki     |
-| Pierre       | Long code streams in and should be highlighted as it does | The light and dark theme you pass |
-| None         | Plain text is enough                                      | Your own styles                   |
+Replace the `highlighter` object to change the highlighter. In Mantine, pass it as `codeBlock.highlighter`. Vue has the same exports under `@ai-markdown/vue/components/code/plain`.
 
-To leave highlighting out in React or Vue, register the ready-made `MarkdownCodeBlock` from the same import path. The toolbar stays.
+| Highlighter  | Suited to          | Colors from                       |
+| ------------ | ------------------ | --------------------------------- |
+| highlight.js | Small setup        | A theme stylesheet                |
+| Shiki        | Editor themes      | The loaded theme                  |
+| Pierre       | Long streamed code | The light and dark theme you pass |
 
-The `highlighter` object is the only part that changes. In React and Vue, pass it to `createMarkdownCodeBlock`. In Mantine, pass it as `codeBlock.highlighter`, where it replaces the highlighter in the provider. The examples import from the React package; Vue has the same names under `@ai-markdown/vue/components/code/plain`.
-
-A highlighter that returns HTML must escape the source, as highlight.js does. Never return the Markdown source as HTML.
+To show a toolbar without colors, register the ready-made `MarkdownCodeBlock` from the same path.
 
 ### Shiki
 
@@ -204,9 +206,9 @@ const highlighter: CodeHighlightAdapter = {
 };
 ```
 
-Load the languages you expect. Others appear as plain text.
+Languages that are not loaded appear as plain text.
 
-Mantine also has its own Shiki adapter for the provider. If you use that one, tell the renderer that Shiki receives the language names:
+Mantine's own Shiki adapter works in the provider. Set `languageFormat` so that it receives Shiki's language names:
 
 ```tsx
 import MantineAIMarkdown, { MantineLanguageFormat } from '@ai-markdown/react-mantine';
@@ -222,7 +224,7 @@ const CODE_BLOCK = {
 
 ### Pierre
 
-Pierre highlights long code while it is being written, and works again only on the part that is new.
+Pierre highlights only the new part of code that is still growing.
 
 ```bash
 pnpm add @pierre/highlights
@@ -244,48 +246,97 @@ const highlighter = createPierreHighlightAdapter({
 });
 ```
 
-It loads in the browser, so the server renders plain code. Set `streaming` to `false` when the answer ends, so that it can release its memory. An answer with many code blocks uses less memory with `incremental: false`.
+- It loads in the browser. The server renders plain code.
+- Set `streaming` to `false` when the content ends, so that memory is released.
+- For content with many code blocks, `incremental: false` uses less memory.
+
+### Custom highlighter
+
+Implement `CodeHighlightAdapter`, as in the [first example](#highlighting-and-copying). `highlight` returns `html` or `tokens`. HTML must be escaped, because it is inserted as it is. See the [highlighter contract](component-toolkit.md#preparation-and-lifecycle).
 
 <span id="highlighter-language-names"></span>
 
 ### Language names
 
-Highlighters spell some languages differently. `languageFormat` translates the name on the fence, or the detected one, for your highlighter: `objc` becomes `objectivec` for highlight.js and `objective-c` for Shiki. The toolbar keeps the name as written.
+`languageFormat` translates a fence name for the highlighter. `objc` becomes `objectivec` for highlight.js and `objective-c` for Shiki. The toolbar keeps the original name.
 
-| Highlighter  | `languageFormat`                                  |
-| ------------ | ------------------------------------------------- |
-| highlight.js | `CodeLanguageFormat.HighlightJs`, the default     |
-| Shiki        | `CodeLanguageFormat.Shiki`                        |
-| Pierre       | Set by its adapter                                |
-| Another one  | A function that receives a name and returns yours |
-
-To connect a different highlighter, see the [highlighter contract](component-toolkit.md#preparation-and-lifecycle).
+| Highlighter  | `languageFormat`                           |
+| ------------ | ------------------------------------------ |
+| highlight.js | `CodeLanguageFormat.HighlightJs` (default) |
+| Shiki        | `CodeLanguageFormat.Shiki`                 |
+| Pierre       | Set by its adapter                         |
+| Custom       | A function that returns the name           |
 
 ## JSON
 
-A complete JSON block can be indented for display, with exact numbers. The copy button still copies the original. Mantine does this by default; in React and Vue, set `formatJson: true`.
+`formatJson` indents a complete JSON block and keeps numbers exactly as written. `expandNestedJson` also opens objects and arrays stored inside a string:
 
-`expandNestedJson` also opens an object or array that is stored inside a string. Turn it off if your readers need to see that it was a string.
+<!-- framework-tabs -->
 
-<span id="copying-and-language-detection"></span>
-<span id="language-auto-detection"></span>
-<span id="streaming-code-source-display-and-asynchronous-work"></span>
+**React**
 
-## Behavior while streaming
+```tsx
+const components = { pre: createMarkdownCodeBlock({ highlighter, formatJson: true, expandNestedJson: true }) };
+```
 
-- **Copying** always takes the latest source, even if the display is a moment behind.
-- **Highlighting** updates at most once every 50 ms. The end of the answer and a rewrite show at once.
-- **A block without a language** gets a label once the detector is sure. If its text has not changed for 300 ms, it is judged as complete. When the evidence is weak, the block stays plain.
-- **Rewritten code** starts over: a "Copied" message disappears and detection runs again.
+**Vue**
 
-Set `streaming` to `false` when the answer ends. The language you write after the fence always wins over detection, so [ask your model to name it](verification.md#language-detection).
+```ts
+export const AppCodeBlock = createMarkdownCodeBlock({ highlighter, formatJson: true, expandNestedJson: true });
+```
+
+**React + Mantine**
+
+```tsx
+const codeBlock = { formatJson: true, expandNestedJson: false };
+
+<MantineAIMarkdown content={content} codeBlock={codeBlock} />;
+```
+
+<!-- /framework-tabs -->
+
+<span id="translate-buttons"></span>
+
+## Button labels
+
+Pass the labels to change. The others stay in English:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+const components = {
+  pre: createMarkdownCodeBlock({ labels: { copy: 'Copier', copied: 'Copié', expand: 'Déplier', collapse: 'Replier' } }),
+};
+```
+
+**Vue**
+
+```ts
+export const AppCodeBlock = createMarkdownCodeBlock({
+  labels: { copy: 'Copier', copied: 'Copié', expand: 'Déplier', collapse: 'Replier' },
+});
+```
+
+**React + Mantine**
+
+```tsx
+const codeBlock = { labels: { copy: 'Copier', copied: 'Copié', copyTooltip: 'Copier', copiedTooltip: 'Copié' } };
+
+<MantineAIMarkdown content={content} codeBlock={codeBlock} />;
+```
+
+<!-- /framework-tabs -->
+
+To switch languages at runtime, pass a function. See [Localization](interface-text.md).
 
 <span id="extend-a-code-language"></span>
 <span id="replace-pre-or-restore-it"></span>
 
 ## Custom rendering for a language
 
-Give a fence language its own preview. This one handles a `status` fence:
+`renderers` maps a fence language to a component. This one renders `status` fences:
 
 <!-- framework-tabs -->
 
@@ -328,19 +379,31 @@ const components = { pre: createMarkdownCodeBlock({ renderers: { status: StatusP
 
 <!-- /framework-tabs -->
 
-Your component appears inside the same toolbar, where the reader can switch back to the source. It receives `code`, `language`, `streaming`, `colorScheme`, `active` and `resetKey`. Stop timers and requests when `active` becomes false or `resetKey` changes.
+- The component appears inside the toolbar, which can switch back to the source.
+- It receives `code`, `language`, `streaming`, `colorScheme`, `active` and `resetKey`.
+- Stop timers and requests when `active` becomes `false` or `resetKey` changes.
+- Only a language written on the fence selects it. A detected language does not.
 
-A detected language never selects your component. Only a language written on the fence does.
+For diagrams, use the built-in [diagram renderer](diagrams.md). To replace the whole code block, see [Custom code block](custom-components.md#custom-code-block).
 
-For diagrams, use the [diagram renderer](diagrams.md) that is already supplied.
+<span id="copying-and-language-detection"></span>
+<span id="language-auto-detection"></span>
+<span id="streaming-code-source-display-and-asynchronous-work"></span>
 
-A `pre` component of your own replaces the whole code block instead. See [custom components](custom-components.md#custom-code-block).
+## Behavior while streaming
+
+- **Copy** always uses the latest source.
+- **Highlighting** updates at most once every 50 ms. The final content appears at once.
+- **Language detection** labels a block once the result is certain, or after 300 ms without new text. Uncertain code stays plain.
+- **Replaced content** resets the detection and the copied state.
+
+Set `streaming` to `false` when the content ends. A language on the fence takes precedence over detection, which has [limited accuracy](verification.md#language-detection).
 
 <span id="use-only-the-code-block"></span>
 
 ## Mantine code block on its own
 
-To keep your own typography around `AIMarkdown` and take just the code block from Mantine, register it yourself:
+Use the Mantine code block with the base React component and your own typography:
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
@@ -351,54 +414,32 @@ const components = { pre: createMarkdownCodeBlock({ mermaidEngine: false }) };
 <AIMarkdown content={content} colorScheme={colorScheme} customComponents={components} />;
 ```
 
-Keep both Mantine providers around it, and pass `colorScheme` yourself, because `AIMarkdown` does not read it from Mantine.
-
-<span id="translate-buttons"></span>
-
-## Button labels
-
-Pass only the text you want to change. The rest stays English.
-
-<!-- framework-tabs -->
-
-**React**
-
-```tsx
-const components = {
-  pre: createMarkdownCodeBlock({ labels: { copy: 'Copier', copied: 'Copié', expand: 'Déplier', collapse: 'Replier' } }),
-};
-```
-
-**Vue**
-
-```ts
-export const AppCodeBlock = createMarkdownCodeBlock({
-  labels: { copy: 'Copier', copied: 'Copié', expand: 'Déplier', collapse: 'Replier' },
-});
-```
-
-**React + Mantine**
-
-```tsx
-const codeBlock = { labels: { copy: 'Copier', copied: 'Copié', copyTooltip: 'Copier', copiedTooltip: 'Copié' } };
-
-<MantineAIMarkdown content={content} codeBlock={codeBlock} />;
-```
-
-<!-- /framework-tabs -->
-
-If the language can change while the page is open, pass a function instead of an object. See [interface text](interface-text.md).
+Keep both Mantine providers around it and pass `colorScheme`, because `AIMarkdown` does not read it from Mantine.
 
 <span id="fix-common-problems"></span>
 
-## Common problems
+## FAQ
 
-| What you see                            | What to check                                                                                                               |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| No toolbar                              | The component is registered under `pre`. A stylesheet alone adds no buttons                                                 |
-| Buttons without styling                 | `@ai-markdown/styles/components/code.css` is imported (React and Vue)                                                       |
-| No colors                               | A highlighter is set and knows the language, and its theme is loaded                                                        |
-| Blocks lose their state on every update | The component is created once, outside render or `<script setup>`                                                           |
-| The build cannot find `mermaid`         | Import from `components/code/plain`. Mantine has a [setup without Mermaid](diagrams.md?framework=mantine#leave-mermaid-out) |
-| Your `code` component ignores fences    | `pre` handles fenced code. A `code` component still applies to inline code                                                  |
-| Raw HTML in `<pre>` has no toolbar      | Only a plain fenced block is enhanced. A `<pre>` with other markup inside keeps it                                          |
+### The toolbar is missing
+
+Register the component under `pre`. HTML `<pre>` elements with other markup inside are not enhanced.
+
+### The buttons have no styling
+
+Import `@ai-markdown/styles/components/code.css` in React and Vue.
+
+### Code has no colors
+
+Set a highlighter that supports the language, and load its theme.
+
+### Blocks lose their state on every update
+
+The component is created during render or in `<script setup>`. Create it once in a module.
+
+### The build cannot find `mermaid`
+
+Import from `components/code/plain`. For Mantine, see [Leave Mermaid out](diagrams.md?framework=mantine#leave-mermaid-out).
+
+### A custom `code` component is ignored
+
+`pre` handles fenced code. A `code` component applies to inline code only.

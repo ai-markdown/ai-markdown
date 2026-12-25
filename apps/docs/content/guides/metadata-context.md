@@ -1,25 +1,17 @@
 # Metadata
 
-Give the custom components inside an answer the data of their message, such as its ID, its source or a callback. Pass it as `metadata`. The library passes it on unchanged and does not read it.
+`metadata` passes application data, such as a message ID or a callback, to the [custom components](custom-components.md) inside the content.
 
-<span id="metadata-vs-render-facing-props-vs-prop-drilling"></span>
-<span id="what-belongs-in-metadata"></span>
-
-## Suitable data
-
-| Data                                                             | Where to put it                                                                                                                                                                     |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A message ID, a source or a callback that custom components need | `metadata`                                                                                                                                                                          |
-| Theme, font size, streaming state or document ID                 | Props of the Markdown component. Custom components read them with the [React hooks](api/react-hooks.md#choose-a-hook) or [Vue composables](../reference/vue.md#context-composables) |
-| State that already lives in a store of your application          | Read that store in the custom component                                                                                                                                             |
-| A value that changes on every token                              | A [live value](#frequently-changing-values) inside `metadata`                                                                                                                       |
+- **Any object** - passed on unchanged and never read by the library.
+- **One value for each component** - messages on the same page do not share it.
+- **No new parsing** - a change updates only the components that read it.
 
 <span id="forgetting-that-metadata-can-be-undefined"></span>
 <span id="pass-metadata-and-read-it"></span>
 
-## Pass and read metadata
+## Usage
 
-This component shows the source of an answer below every quote:
+This component shows the source of a message below every quote:
 
 <!-- framework-tabs -->
 
@@ -105,9 +97,21 @@ Use the React example with `MantineAIMarkdown` in place of `AIMarkdown`. The hoo
 
 <!-- /framework-tabs -->
 
-Define the component map once and let the data come in through `metadata`. If you build the map from message data instead, its elements are created anew whenever that data changes.
+- Without `metadata`, the value is `undefined`.
+- Define the component map once. Do not build it from message data, or its elements are created again on every change.
 
-Without a `metadata` prop, the value is `undefined`, so check for it.
+<span id="metadata-vs-render-facing-props-vs-prop-drilling"></span>
+<span id="what-belongs-in-metadata"></span>
+
+## Suitable data
+
+| Data                                           | Where to put it                                                                                                                                          |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Message ID, source, callbacks                  | `metadata`                                                                                                                                               |
+| Theme, font size, streaming state, document ID | Props of the Markdown component, read with [React hooks](api/react-hooks.md#choose-a-hook) or [Vue composables](../reference/vue.md#context-composables) |
+| State in an application store                  | The store itself, read in the custom component                                                                                                           |
+| A value that changes on every token            | A [store or ref](#frequently-changing-values) inside `metadata`                                                                                          |
+| A whole transcript                             | Your store. Pass only an ID                                                                                                                              |
 
 <span id="scope-one-answer-one-value"></span>
 <span id="provider-boundaries-and-safe-application-data"></span>
@@ -115,7 +119,7 @@ Without a `metadata` prop, the value is `undefined`, so check for it.
 
 ## Scope
 
-A custom component reads the metadata of the nearest Markdown component above it. Two answers on one page therefore keep their own values:
+A custom component reads the metadata of the nearest Markdown component above it:
 
 <!-- framework-tabs -->
 
@@ -167,11 +171,9 @@ const openSource = (id: string) => emit('openSource', id);
 
 <!-- /framework-tabs -->
 
-To check this, render two messages with the text `> Rain today` and the sources "Weather station" and "Radar". Each button reports the ID of its own message. Then change only the second source. Its label changes, and everything else stays as it is.
-
-- A component next to the Markdown component cannot read the value. The call throws there. Use your own state instead.
-- [Sections of one answer](documents-and-references.md) share references, not metadata. Pass it to every section.
-- A Markdown component inside a custom component has a scope of its own.
+- Outside a Markdown component, the hook or composable throws.
+- [Sections of one document](documents-and-references.md) do not share metadata. Pass it to each section.
+- A Markdown component inside a custom component has its own scope.
 
 <span id="why-a-separate-context"></span>
 <span id="stabilizing-metadata-when-you-dont-need-to"></span>
@@ -179,14 +181,18 @@ To check this, render two messages with the text `> Rain today` and the sources 
 
 ## Update behavior
 
-A new `metadata` object updates every component that reads it. The Markdown is not parsed again, and finished blocks stay as they are. In React, keep the object stable with `useMemo` if the readers are expensive or the parent renders often.
+A new object updates every component that reads metadata. Content is not parsed again, and finished blocks stay as they are. In React, memoize the object when the parent renders often:
+
+```tsx
+const metadata = useMemo(() => ({ messageId, sourceName, onOpenSource }), [messageId, sourceName, onOpenSource]);
+```
 
 <span id="stable-containers-and-live-subscriptions"></span>
 <span id="storing-huge-state-trees-in-metadata"></span>
 
 ## Frequently changing values
 
-For a value that changes many times a second, keep the `metadata` object the same and put something in it that components can follow. Only those components then update:
+Keep the object the same and put a store or a ref in it. Only the components that follow it update:
 
 <!-- framework-tabs -->
 
@@ -239,7 +245,13 @@ export function ProgressLabel() {
 }
 ```
 
-Pass `metadata={{ progress: store }}` with a stable object, and call `store.set(40)` as work proceeds. The label shows `40%`. Changing a field in place without a subscription updates nothing, because React is not told about it.
+```tsx
+const store = createProgressStore();
+const metadata = { progress: store };
+
+<AIMarkdown content={content} metadata={metadata} customComponents={components} />;
+store.set(40); // The label shows 40%.
+```
 
 **Vue**
 
@@ -257,18 +269,32 @@ const meta = useAIMarkdownMetadata<{ progress: Ref<number> }>();
 </template>
 ```
 
-Create the object in the script, `const metadata = { progress }`, where `progress` is a `ref`, and pass `:metadata="metadata"`. Set `progress.value = 40` as work proceeds, and the label shows `40%`. Don't write `{ progress }` in the template: Vue would pass the current number instead of the ref.
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import AIMarkdown from '@ai-markdown/vue';
+import ProgressLabel from './ProgressLabel.vue';
+
+const progress = ref(0);
+// Create the object here. In the template, `{ progress }` would pass the number instead of the ref.
+const metadata = { progress };
+const components = { strong: ProgressLabel };
+</script>
+
+<template>
+  <AIMarkdown content="**Loading**" :metadata="metadata" :custom-components="components" />
+  <button type="button" @click="progress = 40">Continue</button>
+</template>
+```
 
 <!-- /framework-tabs -->
-
-The same approach suits large state. Pass an ID and select the message from your store instead of passing a whole transcript.
 
 <span id="typing-the-metadata-generic"></span>
 <span id="add-types"></span>
 
 ## Types
 
-The type you give to `useAIMarkdownMetadata` states what you expect. It is not checked against the component above, so keep the type and the call in one file:
+The type argument is not checked against the component above. Keep the type and the call in one file:
 
 <!-- framework-tabs -->
 
@@ -287,7 +313,7 @@ export interface AnswerMeta {
 export const useAnswerMeta = () => useAIMarkdownMetadata<AnswerMeta>();
 ```
 
-Write `<AIMarkdown<AnswerMeta> … />` to have missing fields reported where you pass the data. See [React types](typescript-generics.md).
+Write `<AIMarkdown<AnswerMeta> … />` to check the object where it is passed. See [React types](typescript-generics.md).
 
 **Vue**
 
@@ -315,7 +341,7 @@ export const useAnswerMeta = () => useAIMarkdownMetadata<AnswerMeta>();
 
 ## Example: resolve citations
 
-The model writes `[1](cite://42)`, and the component looks up the real address:
+The content contains `[1](cite://42)`, and the component looks up the URL:
 
 <!-- framework-tabs -->
 
@@ -366,6 +392,5 @@ const citation = computed(() =>
 
 <!-- /framework-tabs -->
 
-Allow `cite:` in [both URL checks](url-sanitization.md#allowing-a-custom-scheme) first; otherwise the address never reaches this component. Those checks have already run when you insert the real address, so validate it yourself.
-
-The same pattern serves other actions: call `metadata.onRegenerate()` from a button in your own [code block](custom-components.md#custom-code-block), or report a clicked link with the message ID.
+- Allow the `cite:` protocol in [both URL checks](url-sanitization.md#allowing-a-custom-scheme) first.
+- Validate the final URL yourself. The checks have already run.

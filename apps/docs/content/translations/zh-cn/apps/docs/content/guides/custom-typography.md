@@ -1,10 +1,15 @@
-# 主题与样式
+# 样式
 
-先使用默认样式表，再修改其中的变量。只有需要不同的标记结构时，才替换包住回答的元素。
+先导入默认样式表，再修改其中的 CSS 变量。只有需要不同的标记结构时，才替换外壳组件。
 
+- **CSS 变量**：字体、字号、间距和颜色来自同一套[设计变量](design-tokens.md)。
+- **样式变体**：同一页面可以同时使用多种样式。
+- **互不影响**：默认样式只在 Markdown 组件内部生效。
+- **Mantine**：字体和颜色改由 Mantine 主题提供。
+
+<span id="import-the-default-styles"></span>
 <span id="choose-where-to-make-the-change"></span>
 <span id="先确定在哪里修改"></span>
-<span id="import-the-default-styles"></span>
 
 ## 导入默认样式
 
@@ -51,20 +56,20 @@ export function Answer({ text }: { text: string }) {
 }
 ```
 
-Mantine 组件的字体和颜色来自你的 Mantine 主题，配色也跟随它。本页的变量对它的正文不起作用，各项在哪里修改见 [Mantine 的样式](../../../../packages/styles/README.md#mantine-css)。
+字体和颜色在 Mantine 主题中修改，本页的 CSS 变量对它的正文不起作用。参见 [Mantine 的样式](../../../../packages/styles/README.md#mantine-css)。
 
 <!-- /framework-tabs -->
 
-- `fontSize` 设置正文字号，标题和间距随之缩放。数字表示像素。请使用 `px` 或 `rem`，不要用 `em`，因为 `em` 会在每个元素里重新计算。
-- `colorScheme` 默认为 `light`，深色要传入 `dark`。React 和 Vue 不会自动跟随系统设置。
+- `fontSize` 设置正文字号，标题和间距随之缩放。数字表示像素，字符串请使用 `px` 或 `rem`，不要使用 `em`。
+- `colorScheme` 默认是 `light`。React 和 Vue 不会跟随系统配色。
 
-样式没有生效时，见 [Styles](../../../../packages/styles/README.md#missing-styles)。代码着色以及表格、图片的按钮属于[可选组件](optional-components.md)。
+样式缺失时，参见 [Styles](../../../../packages/styles/README.md#missing-styles)。
 
 <span id="sizes-spacing-and-colors"></span>
 
 ## 字号、间距与颜色
 
-渲染器会在元素上写入两个属性，变量就设置在它们上面：尺寸、间距和字体用 `data-aimd-variant`，颜色用 `data-aimd-color-scheme`。
+字号、间距和字体变量写在 `data-aimd-variant` 上，颜色变量写在 `data-aimd-color-scheme` 上：
 
 ```css
 /* answer.css */
@@ -80,16 +85,16 @@ Mantine 组件的字体和颜色来自你的 Mantine 主题，配色也跟随它
 }
 ```
 
-新的值也会作用于回答中的代码块、表格和图片。写在 `:root` 或外层元素上不起作用，因为每条回答都声明了自己的值。全部变量见[设计变量](design-tokens.md)。
+内容中的代码块、表格和图片同样使用这些值。写在 `:root` 或父元素上不起作用，因为每个组件都会声明自己的变量。
 
+<span id="style-variants"></span>
 <span id="multiple-variants-via-attributes"></span>
 <span id="multiple-variants-via-class-names"></span>
 <span id="通过属性实现多套排版变体"></span>
-<span id="style-variants"></span>
 
 ## 样式变体
 
-给每个位置起一个 `variant` 名称。例如用紧凑的聊天消息和宽版报告显示同一条回答：
+为每个位置设置各自的 `variant` 名称：
 
 <!-- framework-tabs -->
 
@@ -139,17 +144,16 @@ defineProps<{ answer: string }>();
 }
 ```
 
-名称可以任意取。新名称从默认值开始，不会带上你对 `default` 的修改。宽度规则写明了包装元素的类名，因为回答中的代码块和表格也带有同样的属性。
+- 名称可以任意取。新名称从默认值开始，不包含你对 `default` 的修改。
+- `max-width` 这类针对外壳的规则，要加上类名 `aimd-typography-root`，因为代码块和表格也带有同样的属性。
 
+<span id="chat-bubbles"></span>
 <span id="wrapping-inside-a-chat-bubble"></span>
 <span id="在聊天气泡中换行"></span>
-<span id="chat-bubbles"></span>
 
 ## 聊天气泡
 
-聊天气泡常为纯文本设置换行规则，例如 `white-space: pre-wrap`。默认的包装元素会重置它们，所以回答里不会多出空行，单词也不会被拆开。过长的网址会自动换行。
-
-较宽的表格仍可能撑宽弹性布局的气泡。请允许这一列收缩：
+从外层继承的 `white-space: pre-wrap` 等规则会被重置，长网址会自动换行。要避免宽表格撑开气泡，请允许所在的列收缩：
 
 ```css
 .message-row {
@@ -158,8 +162,10 @@ defineProps<{ answer: string }>();
 }
 ```
 
-在 flex 布局中，给气泡设置 `min-width: 0`。韩文如果只想在词与词之间换行，请在样式表之后加上 `.aimd-typography-root { word-break: keep-all; }`。
+- 在 flex 行中，为气泡设置 `min-width: 0`。
+- 韩文需要只在词间换行时，在样式表之后添加 `.aimd-typography-root { word-break: keep-all; }`。
 
+<span id="custom-typography-component"></span>
 <span id="the-typography-contract"></span>
 <span id="reusing-the-default-stylesheet-with-a-custom-wrapper"></span>
 <span id="mantine-extending-vs-replacing"></span>
@@ -168,11 +174,10 @@ defineProps<{ answer: string }>();
 <span id="mantine扩展与替换"></span>
 <span id="在自定义包装器中复用官方默认样式表"></span>
 <span id="在自定义包装器中复用默认样式表"></span>
-<span id="custom-typography-component"></span>
 
 ## 自定义排版组件
 
-整条回答位于一个包装元素中。要换成别的元素、添加属性，或者为内部组件提供 Context，可以通过 `Typography` 替换它。下面的包装元素是带有朗读名称的 `<article>`，并保留默认外观：
+`Typography` 替换内容外层的元素。下面使用带无障碍名称的 `<article>`，并保留默认外观：
 
 <!-- framework-tabs -->
 
@@ -256,6 +261,7 @@ export function Answer({ text }: { text: string }) {
 
 <!-- /framework-tabs -->
 
+<span id="component-requirements"></span>
 <span id="footguns"></span>
 <span id="recipes"></span>
 <span id="forgetting-to-spread-style"></span>
@@ -276,44 +282,43 @@ export function Answer({ text }: { text: string }) {
 <span id="每次渲染都重新创建排版组件"></span>
 <span id="如果同时覆盖了-children不要将-props-盲目展开到根元素上"></span>
 <span id="不要把-props-整个展开到根元素上"></span>
-<span id="component-requirements"></span>
 
 ### 组件要求
 
-- **原样渲染全部子内容。** 除了文字，里面还可能有隐藏的标记和光标。
-- **传递样式。** 标题和间距所用的字号就在其中。React 中要展开 `style`。Vue 会自动加到单个根元素上；有多个根元素或设置了 `inheritAttrs: false` 时，请把 `$attrs` 绑定到包住插槽的元素。
-- **使用默认样式表时，保留类名和两个属性。** 没有这个类名，所有元素规则都不会生效，包括聊天气泡的换行规则。
-- **组件只定义一次**，放在渲染之外。每次都新建组件会让整条回答重新创建，内部状态也会丢失。
-- **不要把所有 props 都放到元素上。** `fontSize`、`variant` 和 `colorScheme` 不是 HTML 属性。
+- 原样渲染全部 `children`，其中包含光标和一个隐藏标记。
+- 应用带有字号的样式。React 中展开 `style`。Vue 会自动加到唯一的根元素上，有多个根元素或设置了 `inheritAttrs: false` 时，需要自行绑定 `$attrs`。
+- 使用默认样式表时，保留类名 `aimd-typography-root` 和两个 `data-aimd-*` 属性。
+- 组件在渲染之外定义一次，否则每次更新都会重新创建内容。
+- `fontSize`、`variant` 和 `colorScheme` 不是 HTML 属性，不要展开到元素上。
 
-包装组件就是普通组件，可以读取设计系统的主题，也可以提供 Context。与消息有关的数据请使用 [`metadata`](metadata-context.md)。
+组件中可以使用 Hook、读取主题或提供 Context。消息数据请使用 [`metadata`](metadata-context.md)。
 
 <span id="use-with-split-rendering"></span>
 
 ### 与分段渲染配合
 
-[同一条回答的各个分段](documents-and-references.md)按页面上的位置排序。React 通过包装组件收到的 `ref` 找到这个位置。请把它绑定到包住内容的元素上，并让该元素一直保持挂载。组件自己也需要 ref 时，把两个合并。某个分段没有对应元素时，React 会在开发环境给出警告。Vue 会自己找到元素。
+- **React**：把 `ref` 绑定到内容外层的元素，它决定[各分段](documents-and-references.md)的顺序。组件自己也需要 ref 时，请合并两者。缺少时开发版本会给出警告。
+- **Vue**：自动找到该元素。
+- 使用 portal 或 `<Teleport>` 时，在每个分段上设置 `documentIndex`。
 
-如果包装组件用 portal 或 `<Teleport>` 把内容移到别处，请给每个分段设置 `documentIndex`。
-
+<span id="use-with-the-streaming-cursor"></span>
 <span id="children-dom-structure-and-cursor-placement"></span>
 <span id="add-a-display-contents-wrapper-for-grid-layout"></span>
 <span id="用于-grid-网格布局的-display-contents-包装器"></span>
 <span id="在网格布局中使用-display-contents-包装器"></span>
 <span id="子节点dom-结构与光标定位"></span>
-<span id="use-with-the-streaming-cursor"></span>
 
 ### 与流式光标配合
 
-[流式光标](streaming-cursor.md)根据直接包含各个块的元素来定位。请让这些块和光标留在同一个普通元素中。`display: contents` 的元素没有自己的布局盒，光标无法在其中定位。
+内容和[光标](streaming-cursor.md)要放在同一个普通元素中。使用 Fragment 或 `display: contents` 会导致光标位置错误。
 
+<span id="extra-styles-component"></span>
 <span id="the-extrastyles-slot"></span>
 <span id="extrastyles-插槽"></span>
-<span id="extra-styles-component"></span>
 
 ## 附加样式组件
 
-`ExtraStyles` 在包装元素和内容之间再加一个元素。如果某个 CSS 作用域在更换包装元素后仍要保留，就放在这里：
+`ExtraStyles` 在外壳和内容之间增加一层元素，例如用来限定 CSS 作用域：
 
 <!-- framework-tabs -->
 
@@ -340,8 +345,8 @@ export function Quote({ text }: { text: string }) {
 
 **React + Mantine**
 
-Mantine 组件在这里使用 `MantineAIMDefaultExtraStyles`，它的元素规则都在其中。传入自己的组件时，请把它包在里面，否则这些规则会失效。
+Mantine 在这里使用 `MantineAIMDefaultExtraStyles`，其中包含元素样式。请在自己的组件中包装它，以保留这些样式。
 
 <!-- /framework-tabs -->
 
-它只接收内容，变量通过 CSS 继承传进来。
+它只接收 `children`。

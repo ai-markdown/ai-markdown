@@ -1,27 +1,21 @@
 # Custom components
 
-Replace the component that renders an element, such as every link or heading. The parser still handles the Markdown. Your component receives the finished element with its attributes and content.
+`customComponents` replaces the component that renders an element, such as every link or heading.
+
+- **By tag name** - each key is an HTML tag, and other elements keep their default.
+- **Finished elements** - the component receives attributes and rendered content, not Markdown.
+- **Hooks and state** - components can read [metadata](metadata-context.md) and the streaming state.
+
+For fonts, spacing and colors, see [Styling](custom-typography.md). Code blocks, tables and images with buttons are ready-made [optional components](optional-components.md).
 
 <span id="start-with-the-wrapper"></span>
-
-## Choose an approach
-
-| What you want to change                                | Use                                                                                      |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| Font size, spacing or colors                           | [Themes and styles](custom-typography.md)                                                |
-| The element around the whole answer                    | A [`Typography` component](custom-typography.md)                                         |
-| Code blocks, images or tables with ready-made controls | [Code blocks](code-blocks.md) or the [other optional components](optional-components.md) |
-| One kind of element, such as every link                | A component in `customComponents`, on this page                                          |
-| One element in one Vue template, in a few lines        | A [Vue slot](#vue-slots)                                                                 |
-| Markdown syntax                                        | [Engine plugins](markdown-features.md#selectable-engine-plugins)                         |
-
 <span id="replace-one-element-and-check-the-result"></span>
 <span id="map-an-element-to-a-vue-component"></span>
 <span id="open-external-links-in-a-new-tab-keep-internal-links-in-tab"></span>
 
 ## Replace an element
 
-This component opens external links in a new tab. Other links stay in the current one.
+This component opens external links in a new tab:
 
 <!-- framework-tabs -->
 
@@ -80,11 +74,11 @@ const content = '[**Read** more](https://example.com) or [go back](/chats).';
 
 **React + Mantine**
 
-Use the React example with `MantineAIMarkdown` in place of `AIMarkdown`. Your components are added to the ones Mantine supplies. See [with Mantine](#use-with-mantine-code-blocks).
+Use the React example with `MantineAIMarkdown` in place of `AIMarkdown`. Your components are added to the ones Mantine supplies.
 
 <!-- /framework-tabs -->
 
-The answer renders as:
+Output:
 
 ```html
 <p>
@@ -93,35 +87,32 @@ The answer renders as:
 </p>
 ```
 
-Three rules keep the rest of the answer working:
-
-- **Pass on the attributes.** Links into the answer need the `id`, and footnotes need `id`, `href`, `aria-label` and `data-footnote-*`. Merge `class` or `className` instead of overwriting it.
-- **Render the content as it is.** It may hold emphasis, code, links or math. Don't turn it into a string.
-- **Leave `node` out of the DOM.** It describes the element in the syntax tree. In React, take it out before you spread the props, as above. In Vue, you receive `node`, `streaming` and `metadata` only if you declare them as props.
+- **Pass on all attributes.** In-page links need `id`, and footnotes need `id`, `href`, `aria-label` and `data-footnote-*`. Merge `class` or `className`.
+- **Render the content as it is.** It can contain emphasis, code, links or formulas.
+- **Keep `node` out of the DOM.** It is the syntax tree element. In React, take it out of the props. In Vue, `node`, `streaming` and `metadata` arrive only when declared as props.
 
 <span id="choose-the-element"></span>
 
 ## Replaceable elements
 
-| To change                              | Key                      | Keep in mind                                                                                        |
-| -------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------- |
-| Links                                  | `a`                      | Footnote marks and their return links are also `a`                                                  |
-| Headings                               | `h1`–`h6`                | Keep `id`, so that links into the answer still work                                                 |
-| Fenced code blocks                     | `pre`                    | It contains a `code` element, not a string. See [your own code block](#custom-code-block)           |
-| Inline code                            | `code`                   | By default, this key also applies inside a fenced block                                             |
-| Images                                 | `img`                    | An unfinished image can arrive without `src`. See [streaming images](incomplete-markdown.md#images) |
-| Task checkboxes                        | `input`                  | They arrive with `disabled` set                                                                     |
-| `==marked text==` and definition lists | `mark`, `dl`, `dt`, `dd` | Only while the matching [plugin](markdown-features.md#selectable-engine-plugins) is on              |
+| Element                          | Key                                                   | Notes                                                                                 |
+| -------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Links                            | `a`                                                   | Includes footnote marks and return links                                              |
+| Headings                         | `h1`–`h6`                                             | Keep `id` for in-page links                                                           |
+| Fenced code blocks               | `pre`                                                 | Contains a `code` element. See [custom code block](#custom-code-block)                |
+| Inline code                      | `code`                                                | Also applies inside a default `pre`                                                   |
+| Images                           | `img`                                                 | Can arrive without `src` while streaming. See [images](incomplete-markdown.md#images) |
+| Task checkboxes                  | `input`                                               | Arrive with `disabled` set                                                            |
+| `==marks==` and definition lists | `mark`, `dl`, `dt`, `dd`                              | Require the matching [plugin](markdown-features.md#selectable-engine-plugins)         |
+| Others                           | `p`, `blockquote`, `del`, `ul`, `ol`, `li`, `table` … | Formulas also use `span`                                                              |
 
-Other keys include `p`, `blockquote`, `del`, lists and table elements. Math also uses `span`, so a component for every `span` must handle math too.
-
-An entry set to `undefined`, as in `{ a: enabled ? AnswerLink : undefined }`, keeps the default. In Vue, an entry can also be the name of another tag, or `Fragment` to keep only the content.
+An entry set to `undefined` keeps the default. In Vue, an entry can also be another tag name, or `Fragment` to keep only the content.
 
 <span id="override-an-element-with-a-scoped-slot"></span>
 
 ## Vue slots
 
-In Vue, a slot named after the tag does the same without a separate file:
+A slot named after the tag replaces the element without a separate file:
 
 ```vue
 <script setup lang="ts">
@@ -142,26 +133,26 @@ Children.props = ['nodes'];
 </template>
 ```
 
-`children` is an array of rendered nodes, so the small `Children` component outputs it. In a render function, pass `children` to `h()`.
+`children` is an array of rendered nodes. The small `Children` component outputs it.
 
 <span id="choose-between-a-component-and-a-slot"></span>
 
 ### Components and slots compared
 
-|                                 | Component                       | Slot                                                                      |
-| ------------------------------- | ------------------------------- | ------------------------------------------------------------------------- |
-| Own state and composables       | Yes                             | No. Render a component inside the slot                                    |
-| `node`, `streaming`, `metadata` | When declared as props          | Always in the slot props                                                  |
-| Reuse                           | Anywhere                        | One template                                                              |
-| Finished blocks render again    | When you pass another component | When Vue passes a new slot, for example one with `v-if` or a dynamic name |
+|                                 | Component                        | Slot                                                                  |
+| ------------------------------- | -------------------------------- | --------------------------------------------------------------------- |
+| State and composables           | Yes                              | No. Render a component inside the slot                                |
+| `node`, `streaming`, `metadata` | When declared as props           | Always in the slot props                                              |
+| Reuse                           | Anywhere                         | One template                                                          |
+| Finished blocks update          | When another component is passed | When Vue passes a new slot, for example with `v-if` or a dynamic name |
 
-If both exist for a tag, the slot wins. In long answers, prefer a component when the slot would need `v-if` or a dynamic name. See [what updates finished blocks](../reference/vue.md#finished-blocks).
+If both exist for a tag, the slot wins. See [what updates finished blocks](../reference/vue.md#finished-blocks).
 
 <span id="read-context-in-a-child-component"></span>
 
 ## Pass data
 
-Pass data from your application, such as a message ID or a callback, through the `metadata` prop. Any component inside the renderer can read it, along with the state of the answer:
+Pass application data through `metadata`. Every component inside the renderer can read it, along with the streaming state:
 
 <!-- framework-tabs -->
 
@@ -181,8 +172,6 @@ export function SaveLink() {
 }
 ```
 
-When `metadata` changes, only the components that read it update. See [Message data](metadata-context.md).
-
 **Vue**
 
 ```vue
@@ -198,9 +187,11 @@ const state = useAIMarkdownState();
 </template>
 ```
 
-Read `state.streaming` where you need it. Destructuring it in `setup` copies the current value. See [all context composables](../reference/vue.md#context-composables).
+Read `state.streaming` where you need it. Destructuring in `setup` copies the current value.
 
 <!-- /framework-tabs -->
+
+See [Metadata](metadata-context.md).
 
 <span id="recipes"></span>
 
@@ -234,7 +225,7 @@ withDefaults(defineProps<{ alt?: string }>(), { alt: '' });
 
 <!-- /framework-tabs -->
 
-An empty `alt` tells screen readers to skip an image without a description. This component also replaces the built-in "Generating…" indicator, so handle [unfinished images](incomplete-markdown.md#images) if you use tail repair. For a preview and gallery, use the [image component](optional-components.md).
+This also replaces the built-in "Generating…" label of [unfinished images](incomplete-markdown.md#images).
 
 <span id="wrap-tables-for-horizontal-scroll-on-mobile"></span>
 
@@ -326,7 +317,7 @@ watch(
 
 <!-- /framework-tabs -->
 
-This changes the checkbox on the page, not the Markdown. To save it, call your application through `metadata` and identify the task with an ID from your own data. A position in the source changes with every edit.
+This changes the checkbox on the page, not the Markdown. To save the state, call your application through `metadata` and identify tasks by your own IDs.
 
 <span id="copy-button-on-code-blocks"></span>
 <span id="custom-code-block-with-copy-button-react-no-mantine"></span>
@@ -334,7 +325,7 @@ This changes the checkbox on the page, not the Markdown. To save it, call your a
 
 ### Custom code block
 
-The ready-made [code block](code-blocks.md) has highlighting, copying and translation. Build your own only if you need different markup. Both this example and the next one read the text of an element with a small helper:
+Build one only for different markup. The ready-made [code block](code-blocks.md) includes highlighting and copying. This helper reads the text of an element:
 
 ```ts
 // text-of.ts
@@ -419,14 +410,12 @@ async function copy() {
 
 <!-- /framework-tabs -->
 
-The button sits outside `pre`, so it is not formatted or copied as code. The text keeps its final line break.
-
 <span id="add-anchor-links-to-headings"></span>
 <span id="generating-ids-that-share-the-document-namespace"></span>
 
 ### Heading anchors
 
-Markdown headings have no `id` by default. This component derives one from the text:
+Headings have no `id` by default. This component derives one from the text:
 
 <!-- framework-tabs -->
 
@@ -480,7 +469,22 @@ const headingId = computed(() => {
 
 <!-- /framework-tabs -->
 
-`clobberPrefix` keeps the IDs of different answers apart. Always read it from the document context, because long IDs are shortened. Two headings with the same text still get the same ID. For permanent links, use IDs from your own data.
+- `clobberPrefix` keeps the IDs of different messages apart. Read it from the document context, because long IDs are shortened.
+- Headings with the same text get the same ID. For permanent links, use IDs from your own data.
+
+<span id="interaction-with-mantine-defaults"></span>
+
+## Use with Mantine code blocks
+
+Your components are added to the Mantine defaults:
+
+| Key                  | Result                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| `a`, `h2` and others | Code blocks stay as they are                                                        |
+| `pre`                | Replaces the whole Mantine code block, including highlighting, diagrams and copying |
+| `code`               | Applies to inline code only                                                         |
+
+To adjust the Mantine code block, use its [`codeBlock` options](code-blocks.md?framework=mantine#options).
 
 <span id="reference-stability-matters"></span>
 <span id="reuse-styles-and-shared-configuration"></span>
@@ -489,7 +493,7 @@ const headingId = computed(() => {
 
 ## Keep component references stable
 
-Create the components and the map outside render or setup:
+Define components and the map outside render or setup:
 
 ```tsx
 // ⚠️ A new component on every render: its state is lost and blocks render again.
@@ -502,23 +506,9 @@ function Parent({ content }: { content: string }) {
 const components = { a: AnswerLink };
 ```
 
-A map with the same components is recognized even if it is a new object, but comparing it costs time on every update.
-
-Your component still renders again when its own state or a context value changes. If it does heavy work, cache the result by its input, with `useMemo` or `computed`.
-
-To extend the map of a UI package, copy it and override only the tags you change. To share a map across pages, see [configuration](configuration.md).
-
-<span id="interaction-with-mantine-defaults"></span>
-
-## Use with Mantine code blocks
-
-`MantineAIMarkdown` supplies its own `pre` with highlighting, diagrams and JSON formatting. Your components are added on top:
-
-- A component for `a` or `h2` leaves code blocks alone.
-- A component for `pre` replaces the whole code block. You then handle highlighting, diagrams and copying.
-- A component for `code` reaches only inline code.
-
-To adjust the code block instead of replacing it, use the [`codeBlock` options](code-blocks.md?framework=mantine#options).
+- A new map with the same components is recognized, but compared on every update.
+- For expensive work inside a component, use `useMemo` or `computed`.
+- To share a map, see [Shared configuration](configuration.md#shared-configuration).
 
 <span id="keep-output-policy-explicit"></span>
 <span id="footguns"></span>
@@ -527,14 +517,12 @@ To adjust the code block instead of replacing it, use the [`codeBlock` options](
 
 ## Safety and the cursor
 
-- **You are responsible for your own output.** The URL and HTML policy runs before your component. Addresses and HTML that you add yourself are not checked. Never pass source text to `dangerouslySetInnerHTML` or `v-html` without escaping it. See [URL and HTML safety](url-sanitization.md).
-- **Treat `node` as read-only.** Finished blocks are cached and share it.
-- **Tell the cursor about your containers.** If you render answer text inside a `div`, `section` or custom element, add `data-aimd-cursor="allow"` to it. Otherwise the cursor hides there. Use `"deny"` for text that is not part of the answer, such as a badge. See [cursor entry](streaming-cursor.md#cursor-entry-for-your-own-elements-370).
+- **Output is not checked again.** URL and HTML checks run before your component. Validate URLs that you add, and never pass source text to `dangerouslySetInnerHTML` or `v-html` unescaped. See [Links and HTML safety](url-sanitization.md).
+- **`node` is read-only.** Finished blocks share it.
+- **Containers need `data-aimd-cursor="allow"`.** Otherwise the [streaming cursor](streaming-cursor.md#cursor-entry-for-your-own-elements-370) hides inside a `div`, `section` or custom element. Use `"deny"` for labels that are not content.
 
 <span id="heading-identity-and-component-verification"></span>
 
 ## Verification
 
-Try an ordinary link, a link into the answer, a footnote cited twice, a fenced block, inline code and raw `<pre>` HTML. The text should be complete, links should reach their targets, and every control should work with the keyboard.
-
-Upgrading older Vue components? The [migration guide](framework-transition.md#vue-adapter-migration) lists the changed props and types.
+Test an external link, an in-page link, a footnote referenced twice, a code block, inline code and raw `<pre>` HTML. For older Vue components, see the [migration guide](framework-transition.md#vue-adapter-migration).

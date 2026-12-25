@@ -6,7 +6,7 @@ Translate the buttons, messages and screen reader names that the components add.
 
 ## Button and message text
 
-Each component has its own text option. Pass only the entries you want to change.
+Pass the entries you want to change. The others keep their default:
 
 <!-- framework-tabs -->
 
@@ -57,28 +57,30 @@ const codeBlock = {
 <MantineAIMarkdown content={content} codeBlock={codeBlock} />;
 ```
 
-Images and tables use the React components, with their own `labels`.
+Images and tables use the React components with their own `labels`.
 
 <!-- /framework-tabs -->
 
-These objects list every entry with its default text. Import them from `@ai-markdown/core/components`, or look them up in your editor:
+These objects contain every entry and its default text:
 
-| Text                     | Option                    | Entries                                                            |
-| ------------------------ | ------------------------- | ------------------------------------------------------------------ |
-| Code block               | `labels`                  | `defaultCodeBlockLabels`                                           |
-| Diagram in React and Vue | `diagramLabels`           | `defaultDiagramLabels`                                             |
-| Image                    | `labels`                  | `defaultImageLabels`                                               |
-| Table                    | `labels`                  | `defaultTableLabels`                                               |
-| Code block in Mantine    | `codeBlock.labels`        | `defaultMantineCodeBlockLabels`, from `@ai-markdown/react-mantine` |
-| Diagram in Mantine       | `codeBlock.mermaidLabels` | `defaultMantineMermaidLabels`, from `@ai-markdown/react-mantine`   |
+| Text                     | Option                    | Entries                         |
+| ------------------------ | ------------------------- | ------------------------------- |
+| Code block               | `labels`                  | `defaultCodeBlockLabels`        |
+| Diagram in React and Vue | `diagramLabels`           | `defaultDiagramLabels`          |
+| Image                    | `labels`                  | `defaultImageLabels`            |
+| Table                    | `labels`                  | `defaultTableLabels`            |
+| Code block in Mantine    | `codeBlock.labels`        | `defaultMantineCodeBlockLabels` |
+| Diagram in Mantine       | `codeBlock.mermaidLabels` | `defaultMantineMermaidLabels`   |
 
-Two kinds of text are not options. An error in a diagram is Mermaid's own message, and the language in the toolbar is the name written on the fence.
+The last two come from `@ai-markdown/react-mantine`, the others from `@ai-markdown/core/components`.
 
-In Mantine, tooltips are separate entries, such as `copyTooltip`. The copy button inside the source view of a diagram takes its text from the `CodeHighlight` default props of your Mantine theme.
+- Diagram error details come from Mermaid and are not translated.
+- The language in the code block toolbar is the name written on the fence.
+- In Mantine, tooltips are separate entries, such as `copyTooltip`. The copy button in the source view of a diagram takes its text from the `CodeHighlight` default props of your theme.
 
 ## Switch languages at runtime
 
-Pass a function. It runs on every render, so the text follows your translation library:
+Pass a function to `labels`. It runs on every render:
 
 <!-- framework-tabs -->
 
@@ -103,7 +105,7 @@ export const CodeBlock = createMarkdownCodeBlock({
 });
 ```
 
-The text updates when a reactive value that the function reads changes.
+The text updates when a reactive value read by the function changes.
 
 **React + Mantine**
 
@@ -122,7 +124,7 @@ The function may call hooks.
 
 ## Accessible names
 
-Screen readers announce footnotes, their return links and task checkboxes without text. Translate these names with `accessibilityLabels`:
+`accessibilityLabels` translates the names of footnotes, their return links and task checkboxes without text:
 
 ```ts
 const labels = {
@@ -155,6 +157,12 @@ const labels = {
 
 <!-- /framework-tabs -->
 
-Use the same labels on the server and in the browser, and for every [section of one answer](documents-and-references.md).
+| Entry                            | Default               | Used for                                                      |
+| -------------------------------- | --------------------- | ------------------------------------------------------------- |
+| `footnotes`                      | `Footnotes`           | The footnote list                                             |
+| `footnote(n)`                    | `Footnote 1`          | A footnote mark                                               |
+| `footnoteBackref(n, occurrence)` | `Back to reference 1` | A return link. `occurrence` counts repeated references from 1 |
+| `task`                           | `Task`                | A task without text or an image description                   |
 
-Footnote numbers and occurrences start at 1. If a footnote is cited twice, the second return link is announced as occurrence 2. `task` is used only when a task has no text or image description. Names written by the author take precedence.
+- Use the same labels on the server and in the browser, and in every [section of a document](documents-and-references.md).
+- Names written by the author take precedence.

@@ -1,7 +1,13 @@
 # 图表
 
-把标着 `mermaid` 的围栏画成图表。读者可以切换到源码，也可以复制。
+代码块组件把 `mermaid` 围栏绘制成图表。Mantine 已经内置。
 
+- **按需加载**：第一张图表出现时，才在浏览器中下载 Mermaid。
+- **流式输出**：源码不完整时，保留最近一次有效的图表。
+- **查看源码**：用户可以显示和复制源码。
+- **其他引擎**：支持 Pele 和 Ondine。
+
+<span id="render-a-mermaid-diagram"></span>
 <span id="mermaid-pele-and-ondine"></span>
 <span id="storybook-coverage"></span>
 <span id="diagram-in-react"></span>
@@ -15,7 +21,6 @@
 <span id="vue-图表"></span>
 <span id="mermaid-图表"></span>
 <span id="安装与外观"></span>
-<span id="render-a-mermaid-diagram"></span>
 
 ## 渲染 Mermaid 图表
 
@@ -79,39 +84,7 @@ export function DiagramAnswer() {
 
 <!-- /framework-tabs -->
 
-回答中会出现两个相连的方框。这个代码块同样能显示普通代码。在 React 和 Vue 中，把[高亮器](code-blocks.md#highlighting-and-copying)传给同一路径下的 `createMarkdownCodeBlock`，代码就会有颜色。
-
-第一张图表出现时，浏览器才加载 Mermaid。服务端输出的是源码。
-
-<span id="how-a-diagram-updates"></span>
-<span id="图表如何更新"></span>
-<span id="behavior-while-streaming"></span>
-
-## 流式输出时的行为
-
-只写了一半的图表通常画不出来。组件会等待，不显示中途的错误：
-
-| 时刻                   | 读者看到什么                                                                      |
-| ---------------------- | --------------------------------------------------------------------------------- |
-| 还没有任何内容能画出来 | “Waiting for diagram…”，Mantine 显示源码                                          |
-| 新到的部分暂时画不出来 | 上一次画成功的图表                                                                |
-| 回答结束，源码正确     | 最终的图表                                                                        |
-| 回答结束，源码有误     | 错误信息和重试按钮。Mantine 同时显示源码；在 React 和 Vue 中点击“Show source”查看 |
-
-回答结束时，请把 `streaming` 设为 `false`。在那之前错误不会显示，“Waiting for diagram…”也可能一直留在页面上。组件最多每 300 毫秒尝试一次，可以用 `mermaidIntervalMs` 修改。
-
-<span id="when-a-diagram-fails"></span>
-<span id="图表失败时"></span>
-<span id="error-handling"></span>
-
-## 错误处理
-
-| 看到的现象                       | 怎么处理                                                                           |
-| -------------------------------- | ---------------------------------------------------------------------------------- |
-| Mermaid 指出某一行有误           | 源码不正确。修改它，或把错误信息交给模型修复                                       |
-| “Diagram engine could not load.” | 下载失败，每隔 1.5 秒重试一次，三次后仍未成功。在 Network 面板检查请求，再点击重试 |
-| 提到 `maxTextSize` 的信息        | 源码超过 Mermaid 的 50,000 字符上限。用 `mermaid.initialize` 调高 `maxTextSize`    |
-| 构建时找不到 `mermaid`           | 安装它，或者[不安装 Mermaid](#leave-mermaid-out)                                   |
+这个组件也用于普通代码。需要颜色时，用同一路径下的 `createMarkdownCodeBlock` 创建组件，并传入[高亮器](code-blocks.md#highlighting-and-copying)。
 
 <span id="theme-and-look"></span>
 <span id="mermaid-theme-and-look"></span>
@@ -143,16 +116,22 @@ const codeBlock = { mermaidTheme: 'neo', mermaidLook: 'classic' } as const;
 
 <!-- /framework-tabs -->
 
-`mermaidTheme` 决定颜色。写主题系列时，会跟随回答的配色：
+`mermaidTheme` 可以传入主题系列，颜色随配色方案切换：
 
-| `mermaidTheme` | 浅色          | 深色               |
-| -------------- | ------------- | ------------------ |
-| `redux-color`  | `redux-color` | `redux-dark-color` |
-| `redux`        | `redux`       | `redux-dark`       |
-| `neo`          | `neo`         | `neo-dark`         |
-| `base`         | `base`        | `dark`             |
+| 系列          | 浅色          | 深色               |
+| ------------- | ------------- | ------------------ |
+| `redux-color` | `redux-color` | `redux-dark-color` |
+| `redux`       | `redux`       | `redux-dark`       |
+| `neo`         | `neo`         | `neo-dark`         |
+| `base`        | `base`        | `dark`             |
 
-要用自己的颜色，请分别为浅色和深色指定主题和变量：
+`mermaidLook` 可以是 `classic`、`handDrawn` 或 `neo`。
+
+<span id="custom-colors"></span>
+
+### 自定义颜色
+
+为两种配色分别指定主题和变量：
 
 ```ts
 const mermaidTheme = {
@@ -161,11 +140,33 @@ const mermaidTheme = {
 } as const;
 ```
 
-深色一边使用 `base` 时，要设置 `darkMode: true`，否则文字颜色太深，看不清。
+深色配色使用 `base` 时，需要设置 `darkMode: true`，否则文字仍是深色。
 
-`mermaidLook` 决定画法：`classic`、`handDrawn` 或 `neo`。
+<span id="precedence"></span>
 
-两个都不设置时，各类图表保持 Mermaid 的默认外观。写在图表里的设置（frontmatter 或 `%%{init}%%`）优先于这两个选项。用 `mermaid.initialize` 设置的主题在这里不起作用，其他设置是否有效见 [Mermaid 配置](component-toolkit.md#mermaid-configuration)。
+### 优先级
+
+1. 图表中的设置，即 frontmatter 或 `%%{init}%%`
+2. `mermaidTheme` 和 `mermaidLook`
+3. 图表类型的默认值
+
+用 `mermaid.initialize` 设置的主题不会生效。其他设置见 [Mermaid 配置](component-toolkit.md#mermaid-configuration)。
+
+<span id="behavior-while-streaming"></span>
+<span id="how-a-diagram-updates"></span>
+<span id="图表如何更新"></span>
+
+## 流式输出时的行为
+
+| 状态               | 显示                                     |
+| ------------------ | ---------------------------------------- |
+| 还无法绘制         | “Waiting for diagram…”，Mantine 显示源码 |
+| 新增部分不完整     | 最近一次有效的图表                       |
+| 输出结束，源码有效 | 最终的图表                               |
+| 输出结束，源码无效 | 错误信息和重试按钮，Mantine 同时显示源码 |
+
+- 内容结束时，把 `streaming` 设为 `false`。在此之前不会显示错误。
+- 图表最多每 300 毫秒重绘一次，可用 `mermaidIntervalMs` 修改。
 
 <span id="use-another-engine"></span>
 <span id="choose-an-engine"></span>
@@ -179,7 +180,7 @@ const mermaidTheme = {
 
 ## 使用其他引擎
 
-[Pele](https://www.npmjs.com/package/pele) 和 [Ondine](https://www.npmjs.com/package/ondine) 也能画 `mermaid` 围栏。安装所选的引擎，再从 independent 路径导入代码块，构建就不再需要 `mermaid`。
+[Pele](https://www.npmjs.com/package/pele) 和 [Ondine](https://www.npmjs.com/package/ondine) 可以绘制同样的围栏。安装引擎并从 `independent` 路径导入，不需要 `mermaid` 包。
 
 <!-- framework-tabs -->
 
@@ -217,9 +218,11 @@ const Markdown = createMantineAIMarkdown({
 
 <!-- /framework-tabs -->
 
-加载函数在渲染之外创建一次。各引擎的布局、颜色和支持的语法不同，请先用自己的图表试一试。
+加载函数在渲染之外创建一次。各引擎的布局、颜色和支持的语法不同。
 
-Ondine 以 WebAssembly 运行，由应用决定怎样加载：
+### Ondine
+
+Ondine 以 WebAssembly 运行。传入创建它的加载函数：
 
 ```ts
 const ondine = createOndineLoader(async () => {
@@ -235,7 +238,46 @@ const ondine = createOndineLoader(async () => {
 
 ### 回退到 Mermaid
 
-如果希望所选引擎不支持的图表类型由 Mermaid 来画，请把同一个加载函数传给默认路径：`components/code`，在 Mantine 中是 `codeBlock={{ mermaidEngine }}`，并保留 `mermaid` 依赖。只有图表类型不受支持时才会这样做，语法错误和下载失败不会。设置 `mermaidFallback: false` 可以关闭。
+把加载函数传给默认路径，引擎不支持的图表类型就由 Mermaid 绘制：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import { createMarkdownCodeBlock, createPeleLoader } from '@ai-markdown/react/components/code';
+
+const components = {
+  pre: createMarkdownCodeBlock({ mermaidEngine: createPeleLoader(() => import('pele')) }),
+};
+```
+
+**Vue**
+
+```ts
+import { createMarkdownCodeBlock, createPeleLoader } from '@ai-markdown/vue/components/code';
+
+export const AppCodeBlock = createMarkdownCodeBlock({
+  mermaidEngine: createPeleLoader(() => import('pele')),
+});
+```
+
+**React + Mantine**
+
+```tsx
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+import { createPeleLoader } from '@ai-markdown/react-mantine/independent';
+
+const codeBlock = { mermaidEngine: createPeleLoader(() => import('pele')) };
+
+<MantineAIMarkdown content={content} codeBlock={codeBlock} />;
+```
+
+<!-- /framework-tabs -->
+
+- 需要安装 `mermaid`。
+- 语法错误和下载失败不会触发回退。
+- 设置 `mermaidFallback: false` 可以关闭。
 
 <span id="leave-mermaid-out"></span>
 <span id="highlight-code-without-diagrams"></span>
@@ -243,7 +285,7 @@ const ondine = createOndineLoader(async () => {
 
 ## 不安装 Mermaid
 
-如果 `mermaid` 围栏显示成源码就可以，请选择不包含 Mermaid 的导入路径，构建时就不需要这个包：
+使用不含 Mermaid 的导入路径，`mermaid` 围栏显示为源码，构建时也不需要这个包：
 
 <!-- framework-tabs -->
 
@@ -295,15 +337,15 @@ export function Answer() {
 
 <!-- /framework-tabs -->
 
-在默认路径上设置 `mermaidEngine: false` 也能关闭图表，但仍要安装这个包。参见[全部导入路径](optional-components.md#import-without-mermaid)。
+在默认路径上设置 `mermaidEngine: false` 可以关闭图表，但仍要安装这个包。参见[不安装 Mermaid 时的导入方式](optional-components.md#import-without-mermaid)。
 
+<span id="preload-mermaid"></span>
 <span id="preloading-the-on-demand-assets"></span>
 <span id="预加载按需资源"></span>
-<span id="preload-mermaid"></span>
 
 ## 预加载 Mermaid
 
-首屏就有图表时，可以在应用启动时开始下载：
+在第一张图表出现之前开始下载：
 
 <!-- framework-tabs -->
 
@@ -333,7 +375,7 @@ void preloadMantineCodeAssets();
 
 <!-- /framework-tabs -->
 
-使用其他引擎时，请调用 independent 路径中的 `preloadDiagramEngine(loader)`。
+使用其他引擎时，调用 `independent` 路径中的 `preloadDiagramEngine(loader)`。
 
 <span id="security-and-limits"></span>
 <span id="theme-and-support-boundaries"></span>
@@ -341,7 +383,34 @@ void preloadMantineCodeAssets();
 
 ## 安全与限制
 
-- 图表使用 Mermaid 的 `strict` 安全级别，也可以设为 `sandbox`。图表中的点击回调不会执行。
-- 图表只在浏览器中绘制。
-- 修改按钮文字和提示，见[界面文字](interface-text.md)。
-- 要为图表编写自己的控件，见[自定义图表界面](component-toolkit.md#custom-ui-and-lifecycle)。
+- 图表使用 Mermaid 的 `strict` 安全级别，也支持 `sandbox`。图表中的点击回调不会执行。
+- 图表在浏览器中绘制，服务端输出源码。
+- 界面文字见[本地化](interface-text.md)，自定义控件见[组件开发工具](component-toolkit.md#custom-ui-and-lifecycle)。
+
+<span id="error-handling"></span>
+<span id="when-a-diagram-fails"></span>
+<span id="图表失败时"></span>
+
+## 错误处理
+
+<span id="mermaid-reports-an-error-in-a-line"></span>
+
+### Mermaid 提示某一行有错误
+
+源码无效。修改源码，或把错误信息交给模型修复。
+
+### “Diagram engine could not load.”
+
+下载失败，每隔 1.5 秒重试一次，三次后仍未成功。在 Network 面板中检查请求，再点击重试按钮。
+
+<span id="the-source-exceeds-maxtextsize"></span>
+
+### 源码超过 `maxTextSize`
+
+Mermaid 默认最多接受 50,000 个字符。用 `mermaid.initialize({ maxTextSize })` 提高上限。
+
+<span id="the-build-cannot-find-mermaid"></span>
+
+### 构建时找不到 `mermaid`
+
+安装它，或[不安装 Mermaid](#leave-mermaid-out)。

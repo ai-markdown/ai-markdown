@@ -1,127 +1,325 @@
 # Markdown 语法与公式
 
-本页列出 React、Vue 和 Mantine 都支持的 Markdown 语法。三者使用同一个解析器，相同的原文会得到相同的结构。还没有显示过回答，请先看[快速开始](quick-start.md)。
+React、Vue 和 Mantine 组件使用同一个解析器，支持的语法完全相同。
+
+- **GitHub Flavored Markdown**：表格、任务列表、删除线、自动链接和脚注。
+- **公式**：KaTeX 数学公式和化学方程式。
+- **可选插件**：标记、定义列表、移除注释、标点美化和中英文间距。
+- **HTML**：经过[清洗](url-sanitization.md)后渲染。
+
+本页的语法默认全部开启。`enginePlugins` 只影响其中的五个插件。
 
 <span id="built-in-syntax-and-normalization"></span>
-<span id="built-in-syntax"></span>
 <span id="内置语法与规范化"></span>
 
-## 内置语法
+## GitHub Flavored Markdown
 
-| 功能                  | 行为                                                       | 试一试                                                      |
-| --------------------- | ---------------------------------------------------------- | ----------------------------------------------------------- |
-| Markdown 块与行内格式 | 标题、段落、列表、引用、链接、图片、强调与代码             | `**bold**` → **bold**                                       |
-| GFM                   | 表格、任务列表、删除线、自动链接和脚注                     | `- [x] done` → done 前有一个已勾选、不可操作的复选框        |
-| 数学                  | 先做 LaTeX 规范化，再由 KaTeX 渲染；应用需要导入 KaTeX CSS | `$E=mc^2$` → 排版后的公式                                   |
-| Emoji                 | `:smile:` 这样的短代码由 emoji 转换处理                    | `:smile:` → 😄                                              |
-| 段内换行              | 源文本的换行变成硬换行；这与把软换行连成一行的渲染器不同   | 同一段的两行原文 → 以 `<br>` 分开的两行                     |
-| 中日韩（CJK）分隔符   | 强调和删除线的解析能识别 CJK 文字；排版仍由框架或应用负责  | `前面**「重点」**后面` → 「重点」加粗                       |
-| CJK 自动链接          | 裸 URL 在全角标点处结束；见 [CJK 排版](cjk-typography.md)  | `见 https://example.com，然后` → 链接在 `，` 之前结束       |
-| 原始 HTML             | 经过带保护的 HTML 路径解析，清洗之后才交给框架渲染         | `<ruby>漢<rt>kan</rt></ruby>` → <ruby>漢<rt>kan</rt></ruby> |
+<span id="tables"></span>
 
-`enginePlugins` 为空数组时，这些阶段仍然生效。这个 prop 选择的是下面的可选插件目录，不会关闭基础流水线或清洗。
+### 表格
 
-<span id="selectable-engine-plugins"></span>
-<span id="optional-plugins"></span>
-<span id="可选引擎插件"></span>
-
-## 可选插件
-
-随包提供的五个插件默认全部开启。传入数组会替换启用的集合。无论数组里的顺序如何，引擎都按自己固定的顺序执行。
-
-| 导出             | 用途                                                   | 原文                                  | 启用后的结果             |
-| ---------------- | ------------------------------------------------------ | ------------------------------------- | ------------------------ |
-| `highlight`      | `==marked text==` 语法；这是文本标记，不是代码语法高亮 | `==key point==`                       | `<mark>key point</mark>` |
-| `definitionList` | 定义列表语法                                           | `Token`，下一行写 `: A unit of text.` | 含术语和定义的 `<dl>`    |
-| `removeComments` | 通过注释剥离转换去除 HTML 注释                         | `<!-- hidden -->`                     | 不输出内容               |
-| `smartypants`    | 排版引号和标点，并带一遍识别 CJK 的引号处理            | `It's "fine" -- ok...`                | It’s “fine” — ok…        |
-| `pangu`          | CJK 与半角字符之间的间距                               | `用React19重构`                       | 用 React19 重构          |
-
-从 `@ai-markdown/react/plugins` 或 `@ai-markdown/vue/plugins` 导入插件清单。使用 Vue 适配器 `3.10.0` 时，请参阅[不同版本的导入示例](framework-transition.md#vue-adapter-migration)。例如，用 `defaultEnginePlugins.filter((plugin) => plugin !== pangu)` 可以保留其余默认插件。配置变化之前请保持这个数组稳定。
-
-这里只接受随包提供的目录对象。`enginePlugins` 不是任意 remark/rehype 插件的扩展入口。应用层支持的配置方式见 [React 插件参考](../reference/react.md#engine-plugins)和[内容预处理器](content-preprocessors.md)。
-
-<span id="marks-code-and-formulas-side-by-side"></span>
-<span id="对照标记代码和公式"></span>
-
-## 标记、代码高亮与公式的区别
-
-这三项常被笼统地叫作“高亮”或“预览”，开关却各不相同。在默认配置下渲染这段原文：
-
-````markdown
-The ==median== is $\frac{a+b}{2}$.
-
-```js
-const median = (a + b) / 2;
+```markdown
+| Route | Minutes |
+| :---- | ------: |
+| A     |      15 |
+| B     |      24 |
 ```
-````
 
-| 部分         | 默认输出                                                     | 如何调整                                                        |
-| ------------ | ------------------------------------------------------------ | --------------------------------------------------------------- |
-| `==median==` | `<mark>median</mark>`                                        | `highlight` 引擎插件                                            |
-| `js` 围栏    | 带 `language-js` 类名的纯代码文本，没有词法着色              | 注册带高亮器的[代码块组件](code-blocks.md)，或使用 Mantine      |
-| 公式         | 由 KaTeX 排版；`streaming` 开启时，可在闭合的 `$` 到达前显示 | `math` 选项，见[数学与不完整的输入](#math-and-incomplete-input) |
+渲染结果：
 
-去掉 `highlight` 不影响代码着色，添加代码高亮器也不影响 `==`。`mermaid` 围栏同样显示为代码文本，注册能绘制图表的组件后才会成图。
+| Route | Minutes |
+| :---- | ------: |
+| A     |      15 |
+| B     |      24 |
 
+第二行的冒号决定该列左对齐、居中或右对齐。复制和下载 CSV 的按钮见[表格](tables.md)。
+
+<span id="task-lists"></span>
+
+### 任务列表
+
+```markdown
+- [x] Install
+- [ ] Deploy
+```
+
+渲染结果：
+
+- [x] Install
+- [ ] Deploy
+
+复选框处于禁用状态。需要可以勾选时，见[可交互的任务列表](custom-components.md#interactive-task-lists)。
+
+<span id="strikethrough"></span>
+
+### 删除线
+
+```markdown
+~~old price~~
+```
+
+渲染结果：~~old price~~
+
+<span id="autolinks"></span>
+
+### 自动链接
+
+```markdown
+https://example.com, www.example.com and me@example.com
+```
+
+以 `http://`、`https://` 或 `www.` 开头的网址和邮箱地址会变为链接。网址在中日韩[标点](cjk-typography.md#url-boundaries)之前结束。
+
+<span id="footnotes"></span>
+
+### 脚注
+
+```markdown
+Rain today.[^1]
+
+[^1]: Weather station.
+```
+
+引用处显示带编号的链接，注释列在内容末尾。在多个组件之间共享脚注，见[分段渲染](documents-and-references.md)。
+
+<span id="line-breaks"></span>
+
+## 换行
+
+段落内的换行会保留：
+
+```markdown
+Line one
+Line two
+```
+
+渲染结果：
+
+Line one<br>Line two
+
+许多 Markdown 渲染器会把这两行合并成一行。
+
+## Emoji
+
+```markdown
+:tada: Released
+```
+
+渲染结果：🎉 Released
+
+## HTML
+
+```markdown
+Press <kbd>Ctrl</kbd> + <kbd>C</kbd>. H<sub>2</sub>O, <ruby>漢<rt>kan</rt></ruby>字
+```
+
+渲染结果：Press <kbd>Ctrl</kbd> + <kbd>C</kbd>. H<sub>2</sub>O, <ruby>漢<rt>kan</rt></ruby>字
+
+脚本、事件处理属性、内联样式和 `<iframe>` 会被移除。参见[链接与 HTML 安全](url-sanitization.md)。
+
+<span id="code"></span>
 <span id="code-blocks-and-diagrams"></span>
+<span id="代码块与图表"></span>
 
-## 代码块与图表
+## 代码
 
-代码围栏显示的是文字，不会执行 JavaScript、编译 Vue 模板或求值 MDX。
+代码围栏只显示文字，不会执行。不做其他设置时没有颜色。
 
-| 要增加什么                        | 查看                     | Mantine 是否自带 |
-| --------------------------------- | ------------------------ | ---------------- |
-| 复制按钮、代码高亮和格式化的 JSON | [代码块](code-blocks.md) | 是               |
-| Mermaid 图表                      | [图表](diagrams.md)      | 是               |
-| 表格的复制和 CSV 下载             | [表格](tables.md)        | 否               |
-| 图片的加载状态和全屏预览          | [图片](images.md)        | 否               |
+| 功能                            | 页面                     | Mantine 自带 |
+| ------------------------------- | ------------------------ | ------------ |
+| 代码高亮、复制按钮、格式化 JSON | [代码块](code-blocks.md) | 是           |
+| Mermaid 图表                    | [图表](diagrams.md)      | 是           |
 
-<span id="math-and-incomplete-input"></span>
 <span id="math"></span>
+<span id="math-and-incomplete-input"></span>
 <span id="数学与不完整的输入"></span>
 
 ## 数学公式
 
-默认开启公式渲染。请在应用中安装必需的对等依赖 `katex`，并引入 `import 'katex/dist/katex.min.css'`。缺少这份样式时，同一个公式可能出现两次，一次是 MathML，一次是没有样式的文本。
+安装 `katex` 并导入它的样式表：
 
-<span id="write-inline-and-display-formulas"></span>
+```ts
+import 'katex/dist/katex.min.css';
+```
+
 <span id="inline-and-display-formulas"></span>
+<span id="write-inline-and-display-formulas"></span>
 <span id="书写行内和块级公式"></span>
 
 ### 行内公式与块级公式
 
-行内公式可以写成 `$x_i$` 或 `\(x_i\)`。块级公式的起止符 `$$` 或 `\[` 和 `\]` 各占一行，也可使用标记为 `math` 的代码围栏。紧跟起始 `$$` 写的公式内容（如 `$$\frac{a}{b}` 后面还有其他行）仍属于公式；写在该位置的普通文字是元数据。
+```markdown
+The mass is $m$ and the energy is \(E\):
 
-内置的 mhchem 支持化学反应式 `$\ce{2H2 + O2 -> 2H2O}$` 和物理单位 `$\pu{285.8 kJ//mol}$`。文本或化学命令的参数里还可以再写公式，例如 `$\text{if $x > 0$}$` 和 `$\ce{Fe_{$x$}O}$`；这样的参数请写在同一行内。3.13.2 及更早版本会把这两个例子显示为 KaTeX 错误。
+$$
+E = mc^2
+$$
+```
 
-在 JavaScript 字符串中，请写 `\\frac` 或使用 `String.raw`。`'$\frac{a}{b}$'` 里的单个反斜杠会先被 JavaScript 处理掉，渲染器收不到它。
+渲染结果：
 
-<span id="what-appears-before-a-formula-closes"></span>
-<span id="keep-one-renderer-for-incomplete-input"></span>
-<span id="用同一个渲染器处理未完成的输入"></span>
+The mass is <math><mi>m</mi></math> and the energy is <math><mi>E</mi></math>:
+
+<math display="block"><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></math>
+
+- **行内公式**：`$x$` 或 `\(x\)`。
+- **块级公式**：独占一行的 `$$`、`\[` 和 `\]`，或者标着 `math` 的代码围栏。
+- **金额**：`It costs $5 and $10` 保持为普通文字。
+- **JavaScript 字符串**：写 `\\frac` 或使用 `String.raw`，因为单个反斜杠会被 JavaScript 处理掉。
+
+<span id="chemistry"></span>
+
+### 化学方程式
+
+内置 mhchem 扩展：
+
+```markdown
+$\ce{2H2 + O2 -> 2H2O}$ releases $\pu{285.8 kJ//mol}$.
+```
+
+文字或化学式参数中可以嵌套公式，例如 `$\text{if $x > 0$}$` 和 `$\ce{Fe_{$x$}O}$`，参数需要写在同一行。3.13.2 及更早的版本会对这两种写法报错。
+
 <span id="streaming-preview"></span>
+<span id="keep-one-renderer-for-incomplete-input"></span>
+<span id="what-appears-before-a-formula-closes"></span>
+<span id="用同一个渲染器处理未完成的输入"></span>
 <span id="公式闭合前会显示什么"></span>
 
 ### 流式预览
 
-`streaming` 为 true 时，没写完的公式会以预览的形式排版。请始终把全文交给同一个组件，不要把一个公式、代码块或表格行拆给两个组件。各个阶段的显示效果，以及回答停在公式中间时的结果，见[还没写完的内容](incomplete-markdown.md#formulas)。
+`streaming` 为 `true` 时，不完整的公式也会排版。请把完整内容传给同一个组件。参见[不完整的 Markdown](incomplete-markdown.md#formulas)。
 
 <span id="turn-math-off"></span>
 <span id="关闭公式处理"></span>
 
 ### 关闭公式
 
-在 React 或 Vue 中用 `const plain = defineBehaviors({ math: false })` 配置开关。在 React 中展开 `{...plain}`，在 Vue 中使用 `v-bind="plain"`。Mantine 支持 `defineMantineBehaviors({ math: false })`。关闭后同时跳过公式规范化、解析、预览和排版，转义和强调仍遵循普通 Markdown 规则，`math` 围栏成为普通代码块。把 `enginePlugins` 设为 `[]` 不会影响公式开关。
+<!-- framework-tabs -->
 
-**升级说明。** 如果应用曾为补偿旧版行为而在公式起始美元符之后把 `\ce` 或 `\pu` 的反斜杠写两次，请移除这层补偿，保留 JavaScript 字符串的正常转义。引擎在共享的每个 KaTeX 模块实例中注册一次 mhchem。若已有同名宏，请核对 `\ce`、`\pu` 和 `\tripledash` 的行为。关闭单个组件的公式处理不会注销宏或减小打包体积。独立的 `@ai-markdown/rehype-katex` 插件保留原有注册方式。
+**React**
 
-<span id="output-policy-and-references"></span>
+```tsx
+<AIMarkdown content={content} math={false} />
+```
+
+**Vue**
+
+```vue
+<AIMarkdown :content="content" :math="false" />
+```
+
+**React + Mantine**
+
+```tsx
+<MantineAIMarkdown content={content} math={false} />
+```
+
+<!-- /framework-tabs -->
+
+关闭后，美元符号原样显示，`math` 围栏成为普通代码块。
+
+<span id="optional-plugins"></span>
+<span id="selectable-engine-plugins"></span>
+<span id="可选引擎插件"></span>
+
+## 可选插件
+
+| 插件             | 源码                                | 渲染结果               |
+| ---------------- | ----------------------------------- | ---------------------- |
+| `highlight`      | `==key point==`                     | <mark>key point</mark> |
+| `definitionList` | `Token`，下一行 `: A unit of text.` | 术语及其定义           |
+| `removeComments` | `<!-- hidden -->`                   | 无                     |
+| `smartypants`    | `It's "fine" -- ok...`              | It’s “fine” — ok…      |
+| `pangu`          | `用React19重构`                     | 用 React19 重构        |
+
+<span id="select-plugins"></span>
+
+### 选择插件
+
+`enginePlugins` 会替换默认列表。过滤列表可以关闭其中一个：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+import { defaultEnginePlugins, smartypants } from '@ai-markdown/react/plugins';
+
+const plugins = defaultEnginePlugins.filter((plugin) => plugin !== smartypants);
+
+export function Answer({ content }: { content: string }) {
+  return <AIMarkdown content={content} enginePlugins={plugins} />;
+}
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+import { defaultEnginePlugins, smartypants } from '@ai-markdown/vue/plugins';
+
+defineProps<{ content: string }>();
+const plugins = defaultEnginePlugins.filter((plugin) => plugin !== smartypants);
+</script>
+
+<template>
+  <AIMarkdown :content="content" :engine-plugins="plugins" />
+</template>
+```
+
+**React + Mantine**
+
+```tsx
+import { defaultEnginePlugins, smartypants } from '@ai-markdown/react/plugins';
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+
+const plugins = defaultEnginePlugins.filter((plugin) => plugin !== smartypants);
+
+export function Answer({ content }: { content: string }) {
+  return <MantineAIMarkdown content={content} enginePlugins={plugins} />;
+}
+```
+
+<!-- /framework-tabs -->
+
+- 空数组只关闭这五个插件，其他语法和清洗保持开启。
+- 只接受这五个插件，不能传入其他 remark 或 rehype 插件。
+- 数组的顺序没有影响。
+
+<span id="definition-lists"></span>
+
+### 定义列表
+
+```markdown
+Token
+: A unit of text.
+```
+
+渲染结果：
+
+<dl><dt>Token</dt><dd>A unit of text.</dd></dl>
+
+<span id="marks-code-and-formulas-side-by-side"></span>
+<span id="对照标记代码和公式"></span>
+
+## 标记、代码高亮与公式的区别
+
+“高亮”可以指两件事，各有各的开关：
+
+| 源码            | 由什么控制                            |
+| --------------- | ------------------------------------- |
+| `==key point==` | `highlight` 插件                      |
+| 代码块中的颜色  | [高亮器](code-blocks.md#highlighters) |
+| `$x^2$`         | `math` prop                           |
+
 <span id="safety-and-references"></span>
+<span id="output-policy-and-references"></span>
 <span id="输出策略与引用"></span>
 
 ## 安全与引用
 
-清洗和最终的 URL 转换是两个独立的阶段。自定义组件对自己的输出负责。放宽其中任何一项策略之前，请先阅读 [URL 与原始 HTML](url-sanitization.md)。
-
-一篇逻辑上的文档分布在多个独立挂载的分段中时，请使用[文档协调](documents-and-references.md)。它共享定义和脚注编号，但不会跨渲染器边界拼接语法。
+- [链接与 HTML 安全](url-sanitization.md)：允许的 HTML 和 URL。
+- [分段渲染](documents-and-references.md)：在组件之间共享脚注和链接定义。
+- [内容预处理](content-preprocessors.md)：在解析之前改写文本。

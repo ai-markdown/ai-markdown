@@ -1,6 +1,11 @@
 # Images
 
-Show loading and error states, and let readers open an image in a fullscreen preview with zoom and rotation. Without any setup, images are plain HTML.
+`MarkdownImage` adds loading and error states and a fullscreen preview to images. Without it, images are plain HTML.
+
+- **Preview** - zoom, rotate, flip and drag, with mouse, touch or keyboard.
+- **Gallery** - all images of one message, in page order.
+- **States** - placeholder while loading, message with the `alt` text on errors.
+- **Server rendering** - images are visible before JavaScript loads.
 
 <span id="image-preview"></span>
 <span id="image-in-react"></span>
@@ -8,6 +13,8 @@ Show loading and error states, and let readers open an image in a fullscreen pre
 <span id="preview-behavior"></span>
 
 ## Add a fullscreen preview
+
+Register the component under `img`:
 
 <!-- framework-tabs -->
 
@@ -62,39 +69,26 @@ export function Photos() {
 
 <!-- /framework-tabs -->
 
-Install `@ai-markdown/styles` at the same version as your framework package, and point the two addresses at images that your application serves. Open the first image, then press the right arrow key to reach the second.
+Install `@ai-markdown/styles` at the same version as the framework package.
 
-The preview takes over the page until the reader closes it with Escape or the Close button. The toolbar zooms, rotates and flips. The wheel, a pinch and a double click also zoom, and dragging moves the image. The arrow keys change the image.
+| Action       | Mouse and touch              | Keyboard   |
+| ------------ | ---------------------------- | ---------- |
+| Zoom         | Wheel, pinch or double click | -          |
+| Move         | Drag                         | -          |
+| Change image | Toolbar                      | Arrow keys |
+| Close        | Close button                 | Escape     |
 
-## Loading and error states
-
-| State                                       | What the reader sees                                                             |
-| ------------------------------------------- | -------------------------------------------------------------------------------- |
-| The address is still being generated        | A "Generating…" indicator, if [tail repair](incomplete-markdown.md#images) is on |
-| The answer ended without a complete address | The source text, or an error message if tail repair stays on                     |
-| The image is loading                        | A placeholder                                                                    |
-| The image failed to load                    | An error message with the `alt` text                                             |
-| The image is ready                          | The image, which opens the preview                                               |
-
-Images rendered on the server are visible before JavaScript loads. The preview becomes available after hydration.
-
-<span id="image-icons-and-galleries"></span>
-
-## Image groups
-
-All loaded images of one answer form a gallery, in page order. So do the images of [several sections](documents-and-references.md) that share a `documentId`. Different answers stay separate. An image inside a link or a button keeps that behavior and does not open the preview.
-
-Change the grouping with the `group` option:
-
-| `group`                                    | Result                                                                                 |
-| ------------------------------------------ | -------------------------------------------------------------------------------------- |
-| Not set                                    | One gallery for each answer                                                            |
-| `false`                                    | Every image opens on its own                                                           |
-| A selector, such as `'[data-photo-album]'` | One gallery for each closest parent that matches. Images without one open on their own |
+Images inside a link or button keep their own behavior and do not open the preview.
 
 ## Options
 
-Create the component once with the options you want, and register it under `img`:
+Create the component once with `createMarkdownImage`, outside render.
+
+<span id="image-icons-and-galleries"></span>
+
+### Image groups
+
+By default, the images of one message form a gallery, including [sections](documents-and-references.md) with the same `documentId`. Change this with `group`:
 
 <!-- framework-tabs -->
 
@@ -103,74 +97,142 @@ Create the component once with the options you want, and register it under `img`
 ```tsx
 import { createMarkdownImage } from '@ai-markdown/react/components/image';
 
-const AppImage = createMarkdownImage({
-  group: '[data-photo-album]',
-  preview: { maxScale: 8 },
-  icons: { error: <span>Unavailable</span>, preview: null },
-});
-const components = { img: AppImage };
+const components = { img: createMarkdownImage({ group: '[data-photo-album]' }) };
+```
+
+**Vue**
+
+```ts
+import { createMarkdownImage } from '@ai-markdown/vue/components/image';
+
+export const AppImage = createMarkdownImage({ group: '[data-photo-album]' });
+```
+
+**React + Mantine**
+
+Use the React example. Import `createMarkdownImage` from `@ai-markdown/react/components/image`.
+
+<!-- /framework-tabs -->
+
+| `group`    | Result                                                                        |
+| ---------- | ----------------------------------------------------------------------------- |
+| Not set    | One gallery per message                                                       |
+| `false`    | Every image opens on its own                                                  |
+| A selector | One gallery per closest matching parent. Images without one open on their own |
+
+### Preview
+
+Set `preview: false` to keep only the loading and error states, or pass an object:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+const components = { img: createMarkdownImage({ preview: { maxScale: 8, wheel: false } }) };
+```
+
+**Vue**
+
+```ts
+export const AppImage = createMarkdownImage({ preview: { maxScale: 8, wheel: false } });
+```
+
+**React + Mantine**
+
+Use the React example. Import `createMarkdownImage` from `@ai-markdown/react/components/image`.
+
+<!-- /framework-tabs -->
+
+| Option                                  | Default   | Description                                                   |
+| --------------------------------------- | --------- | ------------------------------------------------------------- |
+| `scaleStep`                             | `0.5`     | Each step multiplies or divides the size by 1 plus this value |
+| `minScale`, `maxScale`                  | `1`, `50` | Smallest and largest zoom                                     |
+| `movable`                               | `true`    | Allow dragging and pinching                                   |
+| `wheel`                                 | `true`    | Zoom with the wheel or a trackpad pinch                       |
+| `onOpenChange(open, { current, item })` | -         | The preview starts to open or close                           |
+| `afterOpenChange(open)`                 | -         | Opening or closing has finished                               |
+| `onChange(current, previous)`           | -         | Another image is shown                                        |
+| `onTransform({ transform, action })`    | -         | The image is zoomed, rotated, flipped or moved                |
+
+Removing the image while the preview is open closes it without calling `onOpenChange` or `afterOpenChange`.
+
+### Icons
+
+Replace an icon by name, or hide it with `null`:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+const components = {
+  img: createMarkdownImage({ icons: { error: <span>Unavailable</span>, preview: null } }),
+};
 ```
 
 **Vue**
 
 ```ts
 import { h } from 'vue';
-import { createMarkdownImage } from '@ai-markdown/vue/components/image';
 
-export const AppImage = createMarkdownImage({
-  group: '[data-photo-album]',
-  preview: { maxScale: 8 },
-  icons: { error: h('span', 'Unavailable'), preview: null },
-});
+export const AppImage = createMarkdownImage({ icons: { error: h('span', 'Unavailable'), preview: null } });
 ```
 
 **React + Mantine**
 
-Import `createMarkdownImage` from `@ai-markdown/react/components/image` as in React. The preview is the same.
+Use the React example. Import `createMarkdownImage` from `@ai-markdown/react/components/image`.
 
 <!-- /framework-tabs -->
 
-`preview: false` keeps the loading and error states and removes the preview. An object adjusts it:
+- **Thumbnail** - `placeholder`, `error`, `preview`, `gallery`
+- **Toolbar** - `close`, `prev`, `next`, `flipX`, `flipY`, `rotateLeft`, `rotateRight`, `zoomIn`, `zoomOut`
 
-| `preview` option                        | Default   | Effect                                                            |
-| --------------------------------------- | --------- | ----------------------------------------------------------------- |
-| `scaleStep`                             | `0.5`     | One zoom step multiplies or divides the size by 1 plus this value |
-| `minScale`, `maxScale`                  | `1`, `50` | Smallest and largest zoom                                         |
-| `movable`                               | `true`    | Allow dragging and pinching                                       |
-| `wheel`                                 | `true`    | Zoom with the wheel or a trackpad pinch                           |
-| `onOpenChange(open, { current, item })` | None      | Runs when the preview starts to open or close                     |
-| `afterOpenChange(open)`                 | None      | Runs when opening or closing has finished                         |
-| `onChange(current, previous)`           | None      | Runs when the reader moves to another image                       |
-| `onTransform({ transform, action })`    | None      | Runs on every zoom, rotation, flip and move                       |
+React accepts a component or an element, Vue a component or a VNode. Icons are decorative and must not contain buttons. For the text, see [Localization](interface-text.md).
 
-If the image or its page is removed while the preview is open, the preview disappears without calling `onOpenChange` or `afterOpenChange`.
+## Loading and error states
 
-`icons` replaces an icon by name, and `null` hides it. The thumbnail uses `placeholder`, `error`, `preview` and `gallery`. The toolbar uses `close`, `prev`, `next`, `flipX`, `flipY`, `rotateLeft`, `rotateRight`, `zoomIn` and `zoomOut`. React accepts a component or an element, and Vue a component or a VNode. Icons are decoration, so don't put buttons in them.
-
-To change the text, pass [`labels`](interface-text.md).
+| State                          | Display                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------- |
+| The address is still streaming | The source text, or "Generating…" with [syntax repair](incomplete-markdown.md#images) |
+| Loading                        | A placeholder                                                                         |
+| Failed                         | An error message with the `alt` text                                                  |
+| Ready                          | The image, which opens the preview                                                    |
 
 ## Styles
 
-`components/image.css` styles the preview. If you write your own CSS instead, style `.aimd-image-preview-*`, or the preview will not fill the screen. The image itself uses these classes:
+| Selector                                | Element                                                              |
+| --------------------------------------- | -------------------------------------------------------------------- |
+| `.aimd-image`                           | Image and its states. `data-status` is `loading`, `ready` or `error` |
+| `.aimd-image-cover`, `.aimd-image-icon` | Layer and icon shown on hover                                        |
+| `.aimd-image-feedback`                  | Loading or error message                                             |
+| `.aimd-image-generating`                | "Generating…" indicator, styled by `markdown.css`                    |
+| `.aimd-image-preview-*`                 | Fullscreen preview                                                   |
 
-| Selector                                | Element                                                                   |
-| --------------------------------------- | ------------------------------------------------------------------------- |
-| `.aimd-image`                           | The image with its states. `data-status` is `loading`, `ready` or `error` |
-| `.aimd-image-cover`, `.aimd-image-icon` | The layer and icon shown when the reader points at the image              |
-| `.aimd-image-feedback`                  | The loading or error message                                              |
-| `.aimd-image-generating`                | The "Generating…" indicator. Its styles are part of `markdown.css`        |
-
-The preview animates for 0.3 seconds, and not at all for readers who prefer reduced motion. It shows the address that the browser selected, so responsive images keep working. It has no separate high-resolution address.
+- Without `components/image.css`, style `.aimd-image-preview-*` yourself. Otherwise the preview does not fill the screen.
+- The animation takes 0.3 seconds and is off with reduced motion.
+- The preview shows the address chosen by the browser, so responsive images work. A separate high-resolution address is not supported.
 
 <span id="fix-common-problems"></span>
 
-## Common problems
+## FAQ
 
-| What you see                          | What to check                                                                      |
-| ------------------------------------- | ---------------------------------------------------------------------------------- |
-| The image does not open               | It has loaded, it is not inside a link or button, and `preview` is not `false`     |
-| The preview is not fullscreen         | `@ai-markdown/styles/components/image.css` is imported                             |
-| An image is missing from the gallery  | It has loaded, and it belongs to the same answer or group                          |
-| An error message instead of the image | The address works on its own, and your [URL policy](url-sanitization.md) allows it |
+### An image does not open
 
-To build your own preview on the same logic, see the [component toolkit](component-toolkit.md#an-image-preview).
+It has not loaded, it is inside a link or button, or `preview` is `false`.
+
+### The preview is not fullscreen
+
+Import `@ai-markdown/styles/components/image.css`.
+
+### An image is missing from the gallery
+
+Only loaded images of the same message or group are included.
+
+### An error message appears instead of the image
+
+Open the address on its own, and check whether the [URL rules](url-sanitization.md) allow it.
+
+### Build a custom preview
+
+Use the preview logic in the [component toolkit](component-toolkit.md#an-image-preview).

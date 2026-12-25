@@ -1,27 +1,27 @@
 # 可选组件
 
-表格、图片和围栏代码默认渲染成普通 HTML。这些组件为它们加上交互，只需注册用得到的几个，不用增加 Provider。
+表格、图片和代码块默认渲染为普通 HTML。注册可选组件后，可以增加按钮、预览、高亮和图表。
 
-<span id="choose-by-effect"></span>
+- **包含在框架包中**：不需要额外的 Provider。
+- **每个组件有单独的导入路径**：只有用到的组件会进入产物。
+- **Mantine**：代码高亮和图表已经内置。
+
 <span id="component-list"></span>
+<span id="choose-by-effect"></span>
 <span id="按效果选择"></span>
 
 ## 组件列表
 
-| 想要的效果                                         | 元素     | 导入路径                      | 另外安装                   |
-| -------------------------------------------------- | -------- | ----------------------------- | -------------------------- |
-| [复制表格或下载 CSV](tables.md)                    | `table`  | `components/table`            | 无                         |
-| [全屏预览图片](images.md)                          | `img`    | `components/image`            | 无                         |
-| [复制、折叠并高亮代码](code-blocks.md)             | `pre`    | `components/code/plain`       | 需要颜色时，自选一个高亮器 |
-| [画出 Mermaid 图表](diagrams.md)                   | `pre`    | `components/code`             | `mermaid`                  |
-| [换用其他图表引擎](diagrams.md#use-another-engine) | `pre`    | `components/code/independent` | 所选的引擎                 |
-| [全部启用](#register-all-components)               | 三者都要 | `components`                  | `mermaid`                  |
+| 功能                                               | 元素     | 导入路径                      | 另需安装             |
+| -------------------------------------------------- | -------- | ----------------------------- | -------------------- |
+| [复制表格、下载 CSV](tables.md)                    | `table`  | `components/table`            | -                    |
+| [图片预览](images.md)                              | `img`    | `components/image`            | -                    |
+| [代码复制、折叠和高亮](code-blocks.md)             | `pre`    | `components/code/plain`       | 高亮器（需要颜色时） |
+| [Mermaid 图表](diagrams.md)                        | `pre`    | `components/code`             | `mermaid`            |
+| [使用其他图表引擎](diagrams.md#use-another-engine) | `pre`    | `components/code/independent` | 对应的引擎           |
+| [全部组件](#register-all-components)               | 以上三个 | `components`                  | `mermaid`            |
 
-路径写在包名之后，例如 `@ai-markdown/react/components/table` 或 `@ai-markdown/vue/components/table`。
-
-使用 `@ai-markdown/react-mantine` 时，代码高亮和图表已经接好，表格和图片从 React 包加入。
-
-高亮和图表是两个独立的选择。导入路径决定代码块是否自带图表引擎，颜色来自你传入的高亮器。
+路径前加上包名，例如 `@ai-markdown/react/components/table` 或 `@ai-markdown/vue/components/table`。Mantine 项目使用 `@ai-markdown/react` 中的表格和图片组件。
 
 <span id="register-all-components"></span>
 <span id="react"></span>
@@ -88,24 +88,7 @@ Mantine 保留自己的 `pre`，代码和图表不用在这里注册。
 
 <!-- /framework-tabs -->
 
-映射表在渲染函数之外创建一次。在 Vue 中，带选项的组件要在单独的模块里创建，因为 `<script setup>` 会为每个实例运行一次。
-
-<span id="import-without-mermaid"></span>
-<span id="imports-without-mermaid"></span>
-<span id="不安装-mermaid"></span>
-
-## 不安装 Mermaid 时的导入方式
-
-`mermaidEngine: false` 这样的选项能让图表不再绘制，但打包时仍然要能找到 `mermaid` 包。如果不想安装它，请选择导入路径：
-
-| 导入路径                                            | 是否需要 `mermaid`                 |
-| --------------------------------------------------- | ---------------------------------- |
-| `components`、`components/code`                     | 需要                               |
-| `components/code/plain`                             | 不需要，`mermaid` 围栏显示为源码   |
-| `components/code/independent`、`components/diagram` | 只有你自己的加载函数导入它时才需要 |
-| `components/image`、`components/table`              | 不需要                             |
-
-Mantine 的做法见[不安装 Mermaid](diagrams.md?framework=mantine#leave-mermaid-out)。
+组件映射表在渲染之外创建一次。在 Vue 中，带选项的组件要放在单独的模块里创建，因为 `<script setup>` 会为每个实例执行一次。
 
 <span id="import-the-styles"></span>
 <span id="mantine-and-styling"></span>
@@ -113,30 +96,71 @@ Mantine 的做法见[不安装 Mermaid](diagrams.md?framework=mantine#leave-merm
 
 ## 导入样式
 
-组件本身不会导入 CSS。`@ai-markdown/styles/components.css` 包含全部组件的样式，每个组件也有单独的样式表：
+组件不会自动导入 CSS。`@ai-markdown/styles/components.css` 包含全部组件的样式，每个组件也有自己的样式表：
 
-| 样式表                                       | 包含的样式                       |
-| -------------------------------------------- | -------------------------------- |
-| `@ai-markdown/styles/components/table.css`   | 表格和按钮                       |
-| `@ai-markdown/styles/components/image.css`   | 图片、加载与出错状态、全屏预览   |
-| `@ai-markdown/styles/components/code.css`    | 代码块、工具栏和图表             |
-| `@ai-markdown/styles/components/diagram.css` | 只有图表，供你自己的图表界面使用 |
+| 样式表                                       | 内容                       |
+| -------------------------------------------- | -------------------------- |
+| `@ai-markdown/styles/components/table.css`   | 表格及其按钮               |
+| `@ai-markdown/styles/components/image.css`   | 图片状态和全屏预览         |
+| `@ai-markdown/styles/components/code.css`    | 代码块、工具栏和图表       |
+| `@ai-markdown/styles/components/diagram.css` | 仅图表，用于自定义图表界面 |
 
-修改 `--aimd-color-border`、`--aimd-color-surface` 和 `--aimd-color-surface-text` 可以更换面板颜色。尺寸和间距跟随回答的[设计变量](design-tokens.md)。全部样式表见 [styles 包](../../../../packages/styles/README.md)。
+覆盖以下变量可以修改面板颜色：
 
-<span id="fix-common-problems"></span>
+```css
+[data-aimd-variant] {
+  --aimd-color-border: #d0d7de;
+  --aimd-color-surface: #f6f8fa;
+  --aimd-color-surface-text: #1f2328;
+}
+```
+
+尺寸和间距由[设计变量](design-tokens.md)控制。
+
+<span id="import-without-mermaid"></span>
+<span id="imports-without-mermaid"></span>
+<span id="不安装-mermaid"></span>
+
+## 不安装 Mermaid 时的导入方式
+
+构建是否需要 `mermaid` 包，由导入路径决定。`mermaidEngine: false` 只停止绘制，不会去掉依赖。
+
+| 导入路径                                            | 是否需要 `mermaid`               |
+| --------------------------------------------------- | -------------------------------- |
+| `components`、`components/code`                     | 需要                             |
+| `components/code/plain`                             | 不需要，`mermaid` 围栏显示为源码 |
+| `components/code/independent`、`components/diagram` | 仅当传入的加载函数导入它时需要   |
+| `components/image`、`components/table`              | 不需要                           |
+
+Mantine 的做法见[不安装 Mermaid](diagrams.md?framework=mantine#leave-mermaid-out)。
+
+<span id="faq"></span>
 <span id="check-the-result"></span>
+<span id="fix-common-problems"></span>
 <span id="检查结果"></span>
-<span id="common-problems"></span>
 
 ## 常见问题
 
-| 看到的现象                       | 检查什么                                                            |
-| -------------------------------- | ------------------------------------------------------------------- |
-| 没有按钮或工具栏                 | 组件是否注册在 `table`、`img` 或 `pre` 下。只导入样式表不会出现按钮 |
-| 按钮没有样式，或预览没有铺满屏幕 | 是否导入了对应组件的样式表                                          |
-| 构建时找不到 `mermaid`           | 安装它，或换用[其他导入路径](#import-without-mermaid)               |
-| 代码没有颜色                     | 是否设置了高亮器、它是否支持这种语言、主题是否已加载                |
-| 每次更新后组件的状态都丢失       | 组件是否只创建一次，并且在渲染函数和 `<script setup>` 之外          |
+<span id="no-buttons-or-toolbar-appear"></span>
 
-修改按钮文字见[界面文字](interface-text.md)。要在同一套逻辑上编写自己的组件，见[组件开发工具](component-toolkit.md)。
+### 没有显示按钮或工具栏
+
+需要把组件注册到 `table`、`img` 或 `pre`。只导入样式表不会添加控件。
+
+<span id="buttons-have-no-styling-or-the-preview-is-not-fullscreen"></span>
+
+### 按钮没有样式，或预览没有铺满屏幕
+
+导入对应组件的样式表。
+
+<span id="the-build-cannot-find-mermaid"></span>
+
+### 构建时找不到 `mermaid`
+
+安装它，或使用[不含 Mermaid 的导入路径](#import-without-mermaid)。
+
+<span id="components-lose-their-state-on-every-update"></span>
+
+### 每次更新后组件状态丢失
+
+组件或映射表是在渲染过程中创建的。请在模块顶层定义一次。

@@ -7,37 +7,25 @@
 [![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/remark-mark-highlight)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/packages/remark-mark-highlight/LICENSE)
 
-A [remark](https://github.com/remarkjs/remark) syntax plugin for highlighted text. `==text==` becomes an mdast `mark` node whose `data.hName` tells remark-rehype to produce `<mark>text</mark>`. The package registers both parsing and Markdown serialization extensions; it does not provide CSS or an HTML sanitizer.
+A [remark](https://github.com/remarkjs/remark) plugin for highlighted text: `==text==` renders as `<mark>text</mark>`.
 
-This syntax marks words in the text. To color source code inside a fence, see [shared code highlighting](https://ai-markdown.github.io/docs/guides/code-blocks/#highlighters).
+- **Both directions** - parses Markdown and writes it back with remark-stringify.
+- **No handler needed** - works with remark-rehype as it is.
+- **Drop-in** - a maintained continuation of [`remark-mark-highlight`](https://www.npmjs.com/package/remark-mark-highlight), with CommonJS support.
 
-Use the named `remarkMarkHighlight` export with unified. The alias `remarkMark` retains the upstream export name, and lower-level micromark/mdast extensions are available for custom pipelines. Both framework adapters enable this capability through the engine’s sealed `highlight` plugin by default, so React and Vue applications do not need to install or register this package separately.
-
-First-party continuation of the unmaintained [`remark-mark-highlight`](https://www.npmjs.com/package/remark-mark-highlight), used internally by [`@ai-markdown/react`](https://github.com/ai-markdown/ai-markdown/blob/main/packages/react)'s sealed `highlight` engine plugin — published standalone because it is useful outside this repo, and because the upstream's ESM-only exports map broke bare-Node CJS `require()` consumers.
+React and Vue applications already have it as the [`highlight` plugin](https://ai-markdown.github.io/docs/guides/markdown-features/#selectable-engine-plugins). To color source code instead, see [code blocks](https://ai-markdown.github.io/docs/guides/code-blocks/#highlighters).
 
 ## Install
 
 ```bash
-npm install @ai-markdown/remark-mark-highlight
+pnpm add @ai-markdown/remark-mark-highlight
 ```
 
-Dual ESM/CJS build: both `import` and `require` work, types included for both.
+<span id="use"></span>
 
-## Use
+## Usage
 
-A parse-only processor produces an mdast tree. Call `parse` and `run` rather than `process`, since there is no compiler in this first pipeline:
-
-```ts
-import { unified } from 'unified';
-import remarkParse from 'remark-parse';
-import { remarkMarkHighlight } from '@ai-markdown/remark-mark-highlight';
-
-const processor = unified().use(remarkParse).use(remarkMarkHighlight);
-const tree = processor.runSync(processor.parse('==hi=='));
-// tree contains: { type: 'mark', data: { hName: 'mark' }, children: [...] }
-```
-
-To render HTML, add the conversion and serialization stages. Install them with `npm install unified remark-parse remark-rehype rehype-stringify`:
+The example also needs `npm install unified remark-parse remark-rehype rehype-stringify`:
 
 ```ts
 import { unified } from 'unified';
@@ -57,70 +45,84 @@ console.log(String(html));
 // <p><mark><strong>bold</strong> inside</mark></p>
 ```
 
-No custom mdast-to-hast handler is required. If your full application pipeline uses rehype-sanitize, include `mark` in its allowed tags; the React adapter's default schema already does. For Markdown output, replace the HTML stages with remark-stringify. The plugin supplies the corresponding `==` serialization rules, including the escaping behavior described below.
+- The package contains no CSS. Browsers show `<mark>` with a yellow background.
+- With rehype-sanitize, add `mark` to the allowed tags.
 
-## Syntax at a glance
+### Syntax tree only
 
-| Markdown                    | mdast                                                        | HTML                                        |
-| --------------------------- | ------------------------------------------------------------ | ------------------------------------------- |
-| `==text==`                  | `{ type: 'mark', children: [text] }`                         | `<mark>text</mark>`                         |
-| `==**bold** inside==`       | `mark` → `strong` → `text` (nesting follows attention rules) | `<mark><strong>bold</strong> inside</mark>` |
-| `\==not a mark==`           | plain text                                                   | `==not a mark==`                            |
-| `` `==code==` ``            | `inlineCode` (code spans win)                                | `<code>==code==</code>`                     |
-| `=single=` / `===triple===` | plain text (exactly two `=` open/close)                      | unchanged                                   |
+Call `parse` and `run` when there is no compiler:
 
-Works with `remark-rehype` out of the box (`data.hName = 'mark'`); no custom handler needed. If you sanitize with `rehype-sanitize`, allow the `mark` tag (the `@ai-markdown/react` default schema already does).
+```ts
+const processor = unified().use(remarkParse).use(remarkMarkHighlight);
+const tree = processor.runSync(processor.parse('==hi=='));
+// tree contains: { type: 'mark', data: { hName: 'mark' }, children: [...] }
+```
 
-## Compatibility
+<span id="writing-markdown"></span>
+<span id="footguns"></span>
 
-|                  |                                                                                                                                         |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| unified / remark | remark 15+ (micromark 4, mdast-util-from-markdown 2, mdast-util-to-markdown 2)                                                          |
-| Node             | `>=22.12.0`                                                                                                                             |
-| Module formats   | ESM and CJS with types for both — the upstream's ESM-only exports map broke bare-Node `require()`, which is one reason this fork exists |
-| Types            | `Mark` is registered in mdast's `PhrasingContentMap` and `RootContentMap`, so `mark` nodes type-check inside paragraphs                 |
+### Markdown output
 
-## Behavior contract
+Replace the HTML stages with [remark-stringify](https://github.com/remarkjs/remark/tree/main/packages/remark-stringify):
 
-- Attention-style tokenizer (same family as GFM strikethrough): exactly two `=`, standard flanking rules, nesting with emphasis/strong, escapes and code spans respected, spans may contain line endings. Interplay with other attention extensions (e.g. GFM strikethrough) follows micromark's shared attention machinery but is not part of the pinned corpus, which runs the plugin without GFM.
-- **Parsing and HTML compatibility with `remark-mark-highlight@0.1.1`** — a 50-case parity corpus (mdast with positions + hast), generated against the upstream before this package replaced it, runs in CI. Behavior changes require a major version of this package.
+```ts
+const markdown = unified().use(remarkParse).use(remarkMarkHighlight).use(remarkStringify).processSync('==hi== a = b');
 
-## Writing Markdown
+console.log(String(markdown));
+// ==hi== a \= b
+```
 
-The Markdown writer can change delimiters to preserve nesting. For example, `_==*x*==_` parses as emphasis → mark → emphasis. Writing `*==*x*==*` would pair the stars across the mark boundary and lose the highlight. The default output for this example is `*==_x_==*`.
+- Every `=` in running text is escaped as `\=`, so that highlights survive a round trip. Rendering is not affected.
+- The writer can change `*` to `_` around a highlight to keep the nesting. `_==*x*==_` is written as `*==_x_==*`.
+- For large, deeply nested trees that your own code has edited, parse the result again and compare it. The search for a safe spelling is limited.
 
-For inline content that combines highlights with emphasis or strong, the plugin prefers underscores when the same kind of emphasis occurs on both sides of a highlight boundary. It checks the result with the active Markdown parser, including link labels, reference definitions, GFM strikethrough and table cell escaping. If the structure changes, it tries alternative delimiters and text escapes, including for mixed runs such as `___==***a**e*==___`. It uses the current tree, so editor-created nodes need no source positions. The raw `markHighlightToMarkdown` extension and stringify-only processors use the standalone highlight parser. Parsing Markdown for HTML does not run these checks.
+<span id="syntax-at-a-glance"></span>
+<span id="behavior-contract"></span>
 
-The search varies up to ten marker choices and groups repeated runs by nesting path in larger spans. It limits retries by both count and text length. Long paragraphs are checked span by span and then as a whole. If no spelling passes within the search budget, an unsupported node is present, or a custom handler restricts the available markers, the plugin keeps the ordinary writer output. Applications saving arbitrary edited trees should verify the result with their complete parser configuration.
+## Syntax
 
-## Footguns
+| Markdown                   | HTML                                        |
+| -------------------------- | ------------------------------------------- |
+| `==text==`                 | `<mark>text</mark>`                         |
+| `==**bold** inside==`      | `<mark><strong>bold</strong> inside</mark>` |
+| `\==not a mark==`          | `==not a mark==`                            |
+| `` `==code==` ``           | `<code>==code==</code>`                     |
+| `=single=`, `===triple===` | Unchanged. Exactly two `=` are required     |
 
-- **Loading the plugin changes how `remark-stringify` escapes `=`.** The serializer registers `=` as unsafe in phrasing content (so `==` spans survive round-trips), which escapes _every_ phrasing `=` — `let a = b` serializes as `let a \= b`. This matches the upstream's behavior and only affects stringify output, never parsing or rendering.
+- The same rules as for `**` decide what can open and close a highlight.
+- A highlight can contain line breaks.
+- For Chinese, Japanese and Korean text next to punctuation, use the React or Vue renderer, or add a CJK plugin for the delimiter rules.
 
 ## API
 
-| Export                                                  | What                                                                                   |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `remarkMarkHighlight`                                   | The remark plugin (also aliased as `remarkMark`, the upstream's export name)           |
-| `markHighlight()`                                       | The raw micromark extension                                                            |
-| `markHighlightFromMarkdown` / `markHighlightToMarkdown` | The mdast from/to-markdown extensions                                                  |
-| `Mark` (type)                                           | The mdast node interface (`type: 'mark'`), registered in mdast's phrasing-content maps |
+| Export                      | Description                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------ |
+| `remarkMarkHighlight`       | The remark plugin. `remarkMark` is an alias with the original name             |
+| `markHighlight()`           | The micromark syntax extension                                                 |
+| `markHighlightFromMarkdown` | The mdast extension for parsing                                                |
+| `markHighlightToMarkdown`   | The mdast extension for writing                                                |
+| `Mark` (type)               | The node type, registered in mdast's `PhrasingContentMap` and `RootContentMap` |
+
+A `mark` node has children, like `strong`. Keep its `data.hName`, which tells remark-rehype which element to create.
+
+## Compatibility
+
+- remark 15 or later (micromark 4)
+- Node.js `>=22.12.0`
+- ESM and CommonJS with TypeScript declarations
+- Parsing and HTML match `remark-mark-highlight@0.1.1`. A change to that behavior is a major version.
+
+<span id="integration-boundaries-and-verification"></span>
+
+## Development
+
+- `pnpm --filter @ai-markdown/remark-mark-highlight test` compares 50 cases with the original package, without GFM. Test your own combination if you rely on a nesting rule with other plugins.
+- `node packages/remark-mark-highlight/scripts/audit-serialization.mjs` checks the writer on generated input. Build the package first.
+- Add a parsing example and a round-trip example to every syntax change.
 
 ## Versioning
 
-This package versions independently of the `@ai-markdown/react` release train — `@ai-markdown/engine` depends on it through a normal semver range. Shared core and the React/Vue adapters receive it transitively.
-
-## Integration boundaries and verification
-
-The delimiter must be exactly two equals signs with valid attention-style flanking. A single or triple run remains text; code spans and escapes take precedence, and nested strong/emphasis can appear inside a mark. This package does not itself relax delimiter flanking for CJK text or replace the separate CJK plugins used by engine.
-
-Importing the plugin's types registers `Mark` in mdast's content maps. The resulting node is phrasing content with children, so a tree visitor should recurse rather than assume a single text child. `data.hName` carries the HTML element mapping; removing that data in an intervening transform changes how the next stage renders the node.
-
-The pinned 50-case parity corpus compares positional mdast and hast with `remark-mark-highlight@0.1.1`. It covers this plugin's standalone behavior; interactions with additional attention extensions such as GFM are not implied by that parity claim. Test your complete plugin combination if you depend on a particular nesting rule.
-
-For repository work, run `pnpm --filter @ai-markdown/remark-mark-highlight test` and the package build. When changing syntax or serialization, include both a parsed-tree example and a round-trip example: escaping every phrasing equals sign is an existing serializer contract, even where the source is not a highlight span. This package has independent semver, so its behavior changes are not automatically governed by the React adapter's version number.
-
-CI checks the built package. To repeat the check locally, build the package and run `node packages/remark-mark-highlight/scripts/audit-serialization.mjs` from the repository root. The check generates 16,000 seeded inputs, 52,500 combinations of adjacent and nested delimiters and 1,728 inputs combining link labels, GFM strikethrough and tables. It tests every input that parses with highlights under four writer preferences. Any structural difference after reparsing fails the check. Pass a previous build's ESM entry as the first argument to compare both writers using the same parser.
+This package has its own version number. `@ai-markdown/engine` depends on it, so React and Vue applications receive it automatically.
 
 ## License
 

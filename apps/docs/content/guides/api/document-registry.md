@@ -1,6 +1,10 @@
-# Read shared references
+# Shared references
 
-Build a source panel or a citation count from the footnotes and links that the [sections of one answer](../documents-and-references.md) share.
+`useDocumentRegistry` reads the footnotes and links that the sections of a [split document](../documents-and-references.md) share. Use it for a source panel or a citation count.
+
+- **Read-only** - it returns definitions, numbers and counts, and cannot change them.
+- **Updated after mounting** - empty on the server and during hydration.
+- **Unsanitized addresses** - links are returned as written. Apply a URL policy before using them.
 
 <span id="reading-the-registry-usedocumentregistry"></span>
 <span id="read-shared-references-in-your-own-component"></span>
@@ -26,9 +30,7 @@ function useDocumentRegistry(
 
 <!-- /framework-tabs -->
 
-Call it inside `AIMarkdownDocuments` with the answer's `documentId`. It returns the registry of that document, or `null` outside the wrapper and for an empty ID. Reading does not add a section to the document.
-
-In a component rendered inside `AIMarkdown`, take both arguments from `useAIMarkdownDocument()`. An independent component then gets `null`.
+Call it inside `AIMarkdownDocuments` with the `documentId` of the sections. It returns `null` outside the wrapper and for an empty ID. In a component inside `AIMarkdown`, pass both values from `useAIMarkdownDocument()`.
 
 <span id="reactively-reading-the-registry"></span>
 <span id="expecting-registry-to-update-during-a-render"></span>
@@ -36,7 +38,7 @@ In a component rendered inside `AIMarkdown`, take both arguments from `useAIMark
 
 ## Subscribe to updates
 
-The registry changes after sections mount, outside your framework's state. A component that reads it only once misses definitions that arrive later. This helper reads a value again after every change. Save it as `useRegistryValue`:
+The registry changes outside the state of the framework. This helper reads a value again after every change:
 
 <!-- framework-tabs -->
 
@@ -91,8 +93,6 @@ export function useRegistryValue<T>(
 
 <!-- /framework-tabs -->
 
-The registry is empty on the server and during hydration.
-
 <span id="recipe-per-label-footnote-number-badge"></span>
 <span id="recipe-counting-refs-per-label"></span>
 <span id="show-a-footnote-number-or-count"></span>
@@ -138,7 +138,7 @@ const usage = useRegistryValue(
 
 <!-- /framework-tabs -->
 
-`getRefsForLabel` counts footnote citations in the main text. Citations inside other footnotes are numbered but not counted. For links and images, count the entries in `chunkData` yourself.
+`getRefsForLabel` counts citations in the main text. Citations inside other footnotes are not counted. For links and images, count the entries in `chunkData`.
 
 <span id="recipe-backlink-panel-via-resolvelinkdef"></span>
 <span id="list-the-link-sources"></span>
@@ -221,14 +221,14 @@ const sources = useRegistryValue(
 
 <!-- /framework-tabs -->
 
-`resolveLinkDef` returns the address as written, for example `javascript:alert(1)`. Always apply a URL policy before using it. `defaultUrlTransform` is the library's default. If your sections use a custom one, apply that here too. See [URL sanitization](../url-sanitization.md#trusting-defurl-from-usedocumentregistry-without-sanitizing).
+`resolveLinkDef` returns the address as written, for example `javascript:alert(1)`. Pass it through `defaultUrlTransform` or your own [`urlTransform`](../url-sanitization.md#urls-in-the-document-registry).
 
 <span id="registry-surface-read-only"></span>
 <span id="mutating-registry-returned-objects"></span>
 
 ## Registry fields and methods
 
-| Field or method                                     | Returns                          | Purpose                                                                                      |
+| Field or method                                     | Returns                          | Description                                                                                  |
 | --------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------- |
 | `chunkOrder`                                        | `readonly symbol[]`              | Mounted sections in document order                                                           |
 | `chunkData`                                         | `ReadonlyMap<symbol, ChunkData>` | References and definitions of each section                                                   |
@@ -243,7 +243,7 @@ const sources = useRegistryValue(
 | `getRefsForLabel(label)`                            | `number`                         | Footnote citations in the main text                                                          |
 | `globalOccurrenceForRef(chunkSym, label, localIdx)` | `number \| null`                 | Position of one section's citation among all citations of that label; `localIdx` starts at 1 |
 
-Treat everything the registry returns as read-only. Changing a returned `LinkDef` changes it for every reader. The types `Registry`, `ChunkData`, `FootnoteDef`, `LinkDef`, `RefRecord` and `RefKind` are exported from both framework packages.
+Do not change returned objects, because all readers share them. Both framework packages export the types `Registry`, `ChunkData`, `FootnoteDef`, `LinkDef`, `RefRecord` and `RefKind`.
 
 <span id="label-notification-routing"></span>
 <span id="follow-one-label"></span>
@@ -252,14 +252,15 @@ Treat everything the registry returns as read-only. Changing a returned `LinkDef
 
 `subscribeLabel` suits a component that shows a single source.
 
-- A link listener runs when the definition in use, its URL or its title changes.
-- A footnote listener runs when the definition in use, the number or the citation counts change. This includes renumbering caused by an earlier section.
-- Changes that cancel out within the same microtask may not notify.
+| Kind         | Runs when                                                     |
+| ------------ | ------------------------------------------------------------- |
+| `'link'`     | The definition in use, its URL or its title changes           |
+| `'footnote'` | The definition in use, its number or a citation count changes |
 
-Use `subscribe` for footnote text, `chunkData` or a view of the whole document.
+Use `subscribe` for footnote text and `chunkData`.
 
 <span id="whats-not-exposed"></span>
 
 ### Internal data
 
-The registry has no public methods to register or change sections, and nothing returns the symbol of the current section. If you are writing a framework adapter, use the [registration contract](core-engine-contracts.md).
+There are no public methods to register or change sections. Framework adapters use the [registration contract](core-engine-contracts.md).

@@ -1,33 +1,69 @@
 # Streaming input
 
-React and Vue accept the complete current Markdown string on every update. Your application receives and decodes transport data, accumulates the source, and tells the renderer whether the producer is still running.
+Pass all text received so far as `content` on every update, and set `streaming` to `true` while more is coming.
 
-## Use one renderer per message
+- **One component per message** - a network packet is not a new component. It can end inside a word, a code block or a formula.
+- **Complete text** - `content` is always the whole message, not the latest piece.
+- **Any source** - Fetch, an SDK or a WebSocket. Requests, decoding, cancellation and retries stay in your application.
 
-For an ordinary chat answer, start with an empty string and append decoded text to application state. Pass that accumulated string as `content`. A network packet can end inside a word, code fence or formula; it is not a new Markdown component.
+<span id="use-one-renderer-per-message"></span>
 
-| Term               | Meaning                                                             |
-| ------------------ | ------------------------------------------------------------------- |
-| Transport delta    | Newly received text after your transport has decoded and framed it  |
-| Accumulated source | All text received for the current message; the renderer's `content` |
-| Visible prefix     | The portion currently displayed when smooth reveal is enabled       |
-| Markdown unit      | One independently parsed renderer; usually the entire message       |
-| Logical document   | One or more Markdown units that intentionally share references      |
+## Usage
 
-The renderer does not implement Fetch, SSE framing, UTF-8 decoding, cancellation or retries. In particular, a Fetch reader's byte chunks are not necessarily complete SSE events. [Read SSE events](reading-sse.md) provides a reader that both frameworks can use.
+<!-- framework-tabs -->
 
-If parts of an answer need separate controls and can each be parsed alone, read [when to split an answer](documents-and-references.md) first.
+**React**
+
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+import '@ai-markdown/styles/markdown.css';
+
+export function Message({ content, streaming }: { content: string; streaming: boolean }) {
+  return <AIMarkdown content={content} streaming={streaming} />;
+}
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+import AIMarkdown from '@ai-markdown/vue';
+import '@ai-markdown/styles/markdown.css';
+
+defineProps<{ content: string; streaming: boolean }>();
+</script>
+
+<template>
+  <AIMarkdown :content="content" :streaming="streaming" />
+</template>
+```
+
+**React + Mantine**
+
+```tsx
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+import '@ai-markdown/react-mantine/styles.css';
+
+export function Message({ content, streaming }: { content: string; streaming: boolean }) {
+  return <MantineAIMarkdown content={content} streaming={streaming} />;
+}
+```
+
+<!-- /framework-tabs -->
+
+- Start with an empty string and append decoded text to it.
+- For a complete component with a request, see [Streaming chat](chat.md). To decode a response yourself, see [Read SSE](reading-sse.md).
 
 <span id="tell-deltas-from-snapshots"></span>
 
 ## Deltas and snapshots
 
-Check what your SDK or transport gives you. Log two consecutive updates for the same answer:
+SDKs send updates in one of two forms. Log two consecutive updates to see which one you have:
 
-| Source sends | First update | Second update | Update rule                 |
-| ------------ | ------------ | ------------- | --------------------------- |
-| Deltas       | 今天         | 下雨          | Append each update          |
-| Snapshots    | 今天         | 今天下雨      | Replace the previous string |
+| Form     | First update | Second update | How to update |
+| -------- | ------------ | ------------- | ------------- |
+| Delta    | 今天         | 下雨          | Append        |
+| Snapshot | 今天         | 今天下雨      | Replace       |
 
 ```ts
 // Each update contains only new text.
@@ -37,32 +73,36 @@ content += update;
 content = update;
 ```
 
-Both sources end with 今天下雨. Appending snapshots produces 今天今天下雨, while replacing with deltas leaves only 下雨. In either case, pass the full current string to the renderer.
+Appending snapshots repeats text: 今天今天下雨. Replacing with deltas loses text: 下雨.
+
+## Finish, cancel and start again
+
+| Event       | `content`                                      | `streaming` |
+| ----------- | ---------------------------------------------- | ----------- |
+| Completed   | Keep                                           | `false`     |
+| Failed      | Keep the text received so far                  | `false`     |
+| Stopped     | Abort the request, then keep or clear the text | `false`     |
+| Regenerated | Set to an empty string                         | `true`      |
+
+- Ignore updates from an aborted request.
+- `content` can be replaced at any time. The new text is shown at once.
+- In [split rendering](documents-and-references.md#reveal-sections-one-after-another), give the sections of a new message new keys.
 
 <span id="separate-producer-state-from-displayed-state"></span>
 
 ## Producer state and displayed state
 
-`streaming` describes whether the producer is active. Incremental parsing is controlled separately by `incrementalParse`, which defaults to `true` in both adapters on the client.
+`streaming` describes the source. With [smooth output](smooth-streaming.md), text can still be appearing after the source has ended.
 
-The base renderer displays the current source directly. A smooth renderer can still have text to reveal after the producer finishes. Its rendered streaming state remains active until that backlog drains. Drive your transport's completion state from the transport; drive a custom reveal UI from the smooth hook or composable's returned state.
-
-Smooth rendering shows initial content immediately, including server output and remounts. Later appends can animate; replacements snap to the new source. Mount a new message empty if its future appends should reveal progressively. Do not expect mounting an already completed answer to replay it.
-
-## Finish, cancel and start again
-
-On completion, set the input `streaming` state to `false`. On cancellation, abort your transport and stop further updates, then clear that state. Already received text can still drain through a smooth renderer. Decide in application code whether cancellation should retain or discard that text.
-
-Replacing `content` is supported. When a new message also needs a fresh coordinated turn, give it a new component registration; a coordinator's completion is sticky within the current registration lifetime. See [revealing sections one after another](documents-and-references.md#reveal-sections-one-after-another).
+- Use your request state to save the message or allow the next request.
+- Use the `streaming` value returned by the smooth hook or composable for controls that wait for the last visible text.
+- `streaming` does not switch incremental parsing. That is [`incrementalParse`](api/react-props.md), on by default.
 
 <span id="choose-the-framework-recipe"></span>
 
 ## Related pages
 
-If you receive raw SSE bytes, copy the [shared protocol and reader](reading-sse.md) first.
-
-- **React:** [chat over SSE](chat.md?framework=react), [smooth rendering](smooth-streaming.md), [cursor](streaming-cursor.md).
-- **Vue:** [chat over SSE](chat.md?framework=vue#chat-message-component), [smooth rendering](smooth-streaming.md?framework=vue), [cursor](streaming-cursor.md).
-- **Mantine:** [chat over SSE](chat.md?framework=mantine#chat-message-component), [smooth streaming](../reference/react-mantine.md#smooth-streaming), [code display cadence](../reference/react-mantine.md#streaming-code-source-display-and-asynchronous-work).
-
-Use a cursor component or slot instead of appending a cursor character to the Markdown source. This keeps the indicator out of parsing, copying and saved content.
+- [Smooth output](smooth-streaming.md)
+- [Streaming cursor](streaming-cursor.md)
+- [Incomplete Markdown](incomplete-markdown.md)
+- [Mantine code blocks while streaming](../reference/react-mantine.md#streaming-code-source-display-and-asynchronous-work)

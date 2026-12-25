@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pages } from './content.mjs';
+import { pages, withoutReadmeHeader } from './content.mjs';
 import { markdownFiles, pageMarkdown, summary } from './markdown-pages.mjs';
 
 test('page Markdown drops site-only markup and keeps code', () => {
@@ -47,9 +47,10 @@ test('page Markdown drops site-only markup and keeps code', () => {
 test('summaries use the first sentence as plain text', () => {
   assert.equal(summary('# A\n\nUse [this](x) for `v3.1`. Then more.'), 'Use this for `v3.1`.');
   assert.equal(summary('# 甲\n\n先看[这里](x)。再看别处。'), '先看这里。');
+  assert.equal(summary('# A\n\n**Archive.** **One** thing: this. Two.'), 'One thing: this.');
   assert.equal(
-    summary('# A\n\n[![npm](x)](y)\n\n[Docs](x) · [Site](y)\n\n**Archive.** **One** thing: this. Two.'),
-    'One thing: this.'
+    withoutReadmeHeader('\n[Docs](x) · [Site](y)\n\n[![npm](x)](y)\n[![b](x)](y)\n\nText.\n\n[a](b)'),
+    'Text.\n\n[a](b)'
   );
   assert.equal(summary('# A\n\n```ts\nx\n```\n\nText.'), 'Text.');
 });

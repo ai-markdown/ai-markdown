@@ -1,27 +1,30 @@
 # Performance
 
-A long answer grows many times a second. The renderer therefore keeps finished blocks as they are and parses mainly the new end. Both are on by default. This page helps you find what is slow in your own page and keep those savings.
+While content grows, `AIMarkdown` keeps finished blocks and parses mainly the new end. Both are on by default in React and Vue.
+
+- **Block reuse** (`blockMemo`) - a finished block is not rendered again.
+- **Incremental parsing** (`incrementalParse`) - only text that can still change is parsed.
+- **Independent of `streaming`** - both also apply to other appended text.
+- **Stable options required** - a new function or component on every render discards the savings.
 
 <span id="find-the-expensive-stage"></span>
 
 ## Diagnose performance problems
 
-Record one slow update in the browser's Performance panel, then start with the row that matches:
-
-| What you see                                       | Likely cause                                          | What to do                                                                     |
-| -------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Finished paragraphs render again on every update   | An option is a new object or function each time       | [Keep options stable](#keep-options-stable)                                    |
-| Only a long table or an unbroken paragraph is slow | One growing block is parsed again and again           | [Limit very long blocks](#avoid-very-long-blocks)                              |
-| Work grows with the whole message                  | The text is changed before its end, not only extended | [Append only](#append-only)                                                    |
-| Markdown is fast, but the page still stutters      | Highlighting, diagrams, layout or your own components | [Measure one message](#measure-one-real-message) and remove one part at a time |
-| The page updates far more often than it can paint  | Many small network packets                            | [Update less often](#batch-updates)                                            |
+| Symptom                                    | Cause                                             | Solution                                          |
+| ------------------------------------------ | ------------------------------------------------- | ------------------------------------------------- |
+| Finished paragraphs render on every update | An option is created during render                | [Keep options stable](#keep-options-stable)       |
+| Work grows with the whole message          | Earlier text changes, not only the end            | [Append only](#append-only)                       |
+| A long table or paragraph is slow          | One growing block is parsed again                 | [Avoid very long blocks](#avoid-very-long-blocks) |
+| More updates than the browser can paint    | Many small network packets                        | [Batch updates](#batch-updates)                   |
+| Markdown is fast, the page is slow         | Highlighting, diagrams, layout or your components | [Measure performance](#measure-performance)       |
 
 <span id="per-render-closure-as-prop"></span>
 <span id="footguns-1"></span>
 
 ## Keep options stable
 
-Finished blocks are reused only while the options stay the same. Create component maps, plugin lists and functions once, outside render:
+Create component maps, plugin lists and functions once, outside render:
 
 <!-- framework-tabs -->
 
@@ -68,22 +71,28 @@ const allowAppLinks: UrlTransform = (url, key, node) =>
 
 <!-- /framework-tabs -->
 
-| Option                                             | If you create it on every render                                                             |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `urlTransform`                                     | All finished blocks render again, because functions cannot be compared                       |
-| `contentPreprocessors`                             | Your functions run again over the whole text. Finished blocks stay if the result is the same |
-| `customComponents` with the same components        | Recognized as equal, but compared on every update                                            |
-| `customComponents` with a component defined inline | Every element is created anew, and state and focus inside it are lost                        |
-| `sanitizeSchema`, `enginePlugins`                  | Recognized as equal, but compared on every update                                            |
-| `metadata`                                         | Updates only the [components that read it](metadata-context.md)                              |
+| Option created on every render        | Effect                                                         |
+| ------------------------------------- | -------------------------------------------------------------- |
+| `urlTransform`                        | All finished blocks render again                               |
+| `contentPreprocessors`                | The functions run again. Blocks stay if the result is equal    |
+| `customComponents`, same components   | Compared on every update, blocks stay                          |
+| `customComponents`, inline components | Elements are created again and lose their state and focus      |
+| `sanitizeSchema`, `enginePlugins`     | Compared on every update, blocks stay                          |
+| `metadata`                            | Only the [components that read it](metadata-context.md) update |
 
-Development builds print a warning when an option keeps changing. If you cannot keep a value stable in the parent, `useStableValue` returns the previous one while the content is equal.
+Development builds warn when an option keeps changing. If a value cannot be created outside render, keep it stable with `useStableValue`:
+
+```tsx
+import { useStableValue } from '@ai-markdown/react';
+
+const metadata = useStableValue({ id: message.id, source: message.source });
+```
 
 <span id="compare-stable-and-inline-component-maps"></span>
 
 ### Comparison
 
-This React component renders 100 paragraphs with one link each, and counts how often a link renders:
+This component renders 100 links and logs how many render again:
 
 ```tsx
 import { useEffect, useState } from 'react';
@@ -119,31 +128,32 @@ export function CompareComponentMaps({ inline }: { inline: boolean }) {
 }
 ```
 
-Press Append in both versions, outside Strict Mode:
+| Component map           | Link renders per append | Existing links |
+| ----------------------- | ----------------------- | -------------- |
+| Created once            | 0                       | Kept           |
+| Created on every render | 100                     | Replaced       |
 
-| Component map           | Link renders for each append | Existing links |
-| ----------------------- | ---------------------------- | -------------- |
-| Created once            | 0                            | Kept           |
-| Created on every render | 100                          | Replaced       |
-
-The HTML is the same in both, so comparing the output does not reveal the extra work.
+The HTML is the same in both cases. Run it outside Strict Mode.
 
 <span id="disabling-block-memo-as-a-perf-fix"></span>
 
 ## Append only
 
-Pass the complete text so far, and only add to its end. A change near the start, such as a preprocessor that rewrites the whole text, means that the whole message is parsed again. Text that is not finished, such as an open code fence, also stays in the part that is parsed again. Never add a cursor character to `content`; use the [streaming cursor](streaming-cursor.md).
+Pass the complete text so far and add only to its end.
 
-Keep `blockMemo` and `incrementalParse` on. Turning off `blockMemo` also turns off incremental parsing and [shared references](documents-and-references.md). It is a tool for finding a bug, not a way to speed up a page.
+- A preprocessor that changes earlier text makes the whole message parse again.
+- An open code fence or list stays in the part that is parsed again.
+- Do not append a cursor character. Use the [streaming cursor](streaming-cursor.md).
+- Keep `blockMemo` and `incrementalParse` on. Turning off `blockMemo` also turns off incremental parsing and [shared references](documents-and-references.md).
 
 <span id="building-a-giant-single-block-document"></span>
 
 ## Avoid very long blocks
 
-A block that is still growing cannot be reused. Two cases matter:
+A growing block is parsed again on every update.
 
-- **Long tables.** The time to parse a table grows with the square of its rows. In a test with the underlying parser alone, 500 rows took 69 ms, 1,000 rows 151 ms and 2,000 rows 533 ms, and that repeats for every new row. Ask your model for shorter tables, or [split the answer](documents-and-references.md) between tables.
-- **Text without blank lines.** A single paragraph of many thousand words is one block. Ask for paragraphs.
+- **Long tables** - the time grows with the square of the row count. The parser alone took 69 ms for 500 rows, 151 ms for 1,000 and 533 ms for 2,000. Ask the model for shorter tables, or use [split rendering](documents-and-references.md).
+- **Text without blank lines** - several thousand words in one paragraph are one block. Ask the model for paragraphs.
 
 <span id="mistaking-streaming-for-an-in-progress-signal-that-pauses-rendering"></span>
 <span id="streaming-patterns"></span>
@@ -153,9 +163,30 @@ A block that is still growing cannot be reused. Two cases matter:
 
 ## Batch updates
 
-If text arrives in many tiny pieces, collect them for a short, fixed time, such as 50 ms, and always pass on the last piece at once when the answer ends. Don't use a debounce that restarts with every piece, or a steady stream shows nothing. To make text appear evenly instead, use [smooth output](smooth-streaming.md).
+Collect small pieces for a fixed time, and show the last one at once:
 
-Code blocks already do this for highlighting, with `highlightIntervalMs`, and diagrams with `mermaidIntervalMs`.
+```ts
+let latest = '';
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+export function push(content: string, done: boolean, show: (content: string) => void) {
+  latest = content;
+  if (done) {
+    clearTimeout(timer);
+    timer = undefined;
+    show(latest);
+  } else {
+    timer ??= setTimeout(() => {
+      timer = undefined;
+      show(latest);
+    }, 50);
+  }
+}
+```
+
+- Do not use a debounce that restarts with every piece. A steady stream would show nothing.
+- For text that appears evenly, use [smooth output](smooth-streaming.md) instead.
+- Code highlighting and diagrams are already batched, with `highlightIntervalMs` and `mermaidIntervalMs`.
 
 <span id="measure-your-app"></span>
 <span id="measure-one-real-message"></span>
@@ -164,7 +195,7 @@ Code blocks already do this for highlighting, with `highlightIntervalMs`, and di
 
 ### 1. Replay the same input
 
-Save the accumulated text and arrival time of each update from a real answer. Then feed them back at the same pace. Changing the pace changes how many updates the browser handles, so two runs with different pacing cannot be compared.
+Save the text and arrival time of each update from a real answer, and replay them at the same pace:
 
 ```ts
 export interface Frame {
@@ -182,42 +213,40 @@ export async function replay(frames: Frame[], show: (content: string) => void) {
 }
 ```
 
-In `show`, set the state that you pass to `content`. Keep `streaming` on during the replay and turn it off after `replay` resolves, as your app does. If you use smooth output, also wait for the text to finish appearing.
+In `show`, update the state passed to `content`. Set `streaming` to `false` when `replay` resolves.
 
 ### 2. Keep everything else fixed
 
-Use a production build, the same device and browser, and the same enabled features. Include your real CSS, custom components, highlighter and providers. Change one thing at a time, such as the adapter version. Discard a warm-up run, then repeat several times.
+- Use a production build, the same device and the same browser.
+- Include your CSS, custom components and highlighter.
+- Change one thing at a time. Discard the first run and repeat several times.
 
 <span id="3-find-where-the-time-goes"></span>
 
 ### 3. Analyze the timing
 
-Record the replay in the browser's Performance panel. The `answer-update-*` marks show where each update starts, and the panel separates scripting from layout and paint. Then change one factor and replay:
+Record the replay in the browser's Performance panel. The `answer-update-*` marks show where each update starts. Then change one factor:
 
-| Question                               | Change only this                              | What the difference shows                                                         |
-| -------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------- |
-| Does reusing earlier parsing help?     | Set `incrementalParse` to `false`             | The cost of parsing the whole message on each update                              |
-| Is highlighting the slow part?         | Remove your highlighter                       | The highlighter and the extra elements it creates                                 |
-| Are diagrams the slow part?            | Replay the message without its diagram fences | Diagram loading, drawing and layout                                               |
-| Are your own components the slow part? | Remove `customComponents`                     | Your components, and any repeated work from passing a new mapping on every render |
+| To measure          | Change                                     |
+| ------------------- | ------------------------------------------ |
+| Incremental parsing | `incrementalParse={false}`                 |
+| Highlighting        | Remove the highlighter                     |
+| Diagrams            | Remove the diagram fences from the content |
+| Your components     | Remove `customComponents`                  |
 
-Do not start by turning off `blockMemo`. That also disables incremental parsing and shared references, so it changes several things at once. In React development builds, [stage timing](incremental-rendering.md#built-in-stage-timing-dev-builds-only) splits parsing from planning and rendering. Use it to locate a cost, not as a production time.
+Do not start with `blockMemo={false}`, because it changes several things at once. In React development builds, [stage timing](incremental-rendering.md#built-in-stage-timing-dev-builds-only) separates parsing from rendering.
 
 ### 4. Check the output, then record the times
 
-First confirm that the final text, links, footnotes and code are the same. If they differ, the two runs did different work and their times cannot be compared.
+Compare the final text, links, footnotes and code first. Different output means that the times cannot be compared. Then record:
 
-| Record                           | Before | After |
-| -------------------------------- | ------ | ----- |
-| Adapter version and features     |        |       |
-| Device, browser and build        |        |       |
-| Final output matches expectation |        |       |
-| First visible result             |        |       |
-| Later updates, median and P95    |        |       |
-| Longest blocking task            |        |       |
-| Number of runs and their spread  |        |       |
+- adapter version, features, device, browser and build
+- time to the first visible result
+- later updates, median and P95
+- longest blocking task
+- number of runs and their spread
 
-If the difference is smaller than the spread between repeated runs, treat the result as undecided and collect more runs.
+A difference smaller than the spread between runs is not a result.
 
 <span id="what-incremental-parsing-saves"></span>
 <span id="what-the-adapters-share"></span>
@@ -227,6 +256,6 @@ If the difference is smaller than the spread between repeated runs, treat the re
 
 ## Related pages
 
-- [Validation and measurements](verification.md): what the project has measured, with conditions and limits.
-- [Incremental rendering](incremental-rendering.md): how reuse works, when it falls back, and stage timing.
-- [Run benchmarks](benchmarking.md): compare two builds with the repository's tools.
+- [Validation and measurements](verification.md)
+- [Incremental rendering](incremental-rendering.md)
+- [Run benchmarks](benchmarking.md)

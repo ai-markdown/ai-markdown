@@ -150,7 +150,6 @@ The indicator receives three props:
 
 <span id="where-the-cursor-stops"></span>
 <span id="when-the-cursor-hides"></span>
-<span id="hide-conditions"></span>
 
 ## Cursor position
 
@@ -171,7 +170,6 @@ It does not move back to an earlier paragraph. Before the first character arrive
 While a footnote such as `[^1]: text` is streaming, the cursor follows it into the footnote list. In [split rendering](documents-and-references.md), it hides if another section shows that list.
 
 <span id="cursor-entry-for-your-own-elements-370"></span>
-<span id="control-cursor-entry-370"></span>
 
 ### Custom elements
 
@@ -207,7 +205,6 @@ const components: AIMarkdownCustomComponents = {
 - `CURSOR_ENTRY_ATTRIBUTE` and the `CursorEntry` type are exported from `@ai-markdown/react` and `@ai-markdown/vue`.
 
 <span id="check-your-layout"></span>
-<span id="layout-checks"></span>
 <span id="known-boundaries"></span>
 <span id="behavior-details"></span>
 <span id="integrating-a-custom-typography-wrapper"></span>
@@ -220,7 +217,6 @@ const components: AIMarkdownCustomComponents = {
 - With server rendering, the indicator appears after the first measurement in the browser.
 
 <span id="footguns"></span>
-<span id="common-mistakes"></span>
 <span id="how-it-works"></span>
 
 ## FAQ

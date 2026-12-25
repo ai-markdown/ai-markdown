@@ -1,36 +1,30 @@
-# Chinese, Japanese and Korean text
+# CJK typography
 
-The Markdown component adds spaces between Chinese and Latin text, turns straight quotes into curly ones, and recognizes `**「重点」**` as bold. This works without setup. You choose the font, the line height and the language of the page.
+Chinese, Japanese and Korean text is supported without setup in React, Vue and Mantine.
+
+- **Spacing** - adds a space between CJK and Latin text.
+- **Quotes** - turns straight quotes into curly quotes and pairs them.
+- **Emphasis** - recognizes bold, italic and strikethrough next to CJK punctuation.
+- **URLs** - end before CJK punctuation.
+
+Fonts, line height and the page language are set in the application.
 
 <span id="see-what-changes-in-one-message"></span>
+<span id="what-works-out-of-the-box"></span>
 
 ## Default behavior
 
 ```markdown
 他说"用React19重构",运行`npm run build`。
-注音：<ruby>漢<rt>kan</rt></ruby>字，**「重点」**已完成。
 ```
 
-| Setting               | First line in the page                        |
+| Setting               | Result                                        |
 | --------------------- | --------------------------------------------- |
 | Default               | 他说 “用 React19 重构”, 运行`npm run build`。 |
 | Without `pangu`       | 他说“用React19重构”,运行`npm run build`。     |
 | Without `smartypants` | 他说 "用 React19 重构", 运行`npm run build`。 |
-| Without both          | 他说"用React19重构",运行`npm run build`。     |
 
-Code is never changed. The ASCII comma stays an ASCII comma. If your style guide asks for `，`, change it in the prompt.
-
-<span id="what-works-out-of-the-box"></span>
-
-### Default features
-
-| Feature                                                                     | Can be turned off  |
-| --------------------------------------------------------------------------- | ------------------ |
-| Spaces between CJK characters and Latin letters or digits                   | Yes, `pangu`       |
-| Curly quotes, dashes and ellipses                                           | Yes, `smartypants` |
-| Bold, italic and strikethrough beside CJK punctuation                       | No                 |
-| A web address without brackets ends at CJK punctuation such as `，` or `。` | No                 |
-| A line break in the source is a line break in the page                      | No                 |
+Code is never changed. Punctuation is not converted, so an ASCII comma stays an ASCII comma.
 
 <span id="fonts-and-css"></span>
 <span id="line-height-for-cjk"></span>
@@ -39,7 +33,7 @@ Code is never changed. The ASCII comma stays an ASCII comma. If your style guide
 
 ## Font and line height
 
-The text uses the font of your page, or the font of your Mantine theme. Chinese is easier to read with more space between the lines than the default of 1.55. `lang` tells the browser which language it is, which affects the font it picks and how a screen reader speaks. Use `zh-Hans`, `zh-Hant`, `ja` or `ko`.
+The text uses the font of the page, or of the Mantine theme. Set `lang` to `zh-Hans`, `zh-Hant`, `ja` or `ko`, so that browsers and screen readers use the right language:
 
 <!-- framework-tabs -->
 
@@ -124,16 +118,20 @@ export function Answer({ text }: { text: string }) {
 
 <!-- /framework-tabs -->
 
-Loading a web font is up to your application. Headings use the same font as the text. To give them another, set `--aimd-font-family-headings`, or `headings.fontFamily` in the Mantine theme. See [Design tokens](design-tokens.md) for all variables.
-
-If a character looks different from its neighbors, the first font has no such character and the browser used another one. The browser's inspector shows the font that was really used.
+- Web fonts must be loaded by the application.
+- Headings use the same font. To change it, set `--aimd-font-family-headings`, or `headings.fontFamily` in the Mantine theme.
+- For other variables, see [Design tokens](design-tokens.md).
 
 <span id="what-pangu-spacing-does"></span>
 <span id="hair-space-vs-ascii-space-confusion"></span>
 
 ## Spacing between CJK and Latin text
 
-`今天我用React19重构了项目` is shown as `今天我用 React19 重构了项目`. The space is a normal space (`U+0020`) in the text, so readers also copy it. Where there is already a space, no second one is added.
+The `pangu` plugin adds a normal space (`U+0020`), which is also copied. Existing spaces are not doubled.
+
+| Source                      | Result                      |
+| --------------------------- | --------------------------- |
+| `今天我用React19重构了项目` | 今天我用 React19 重构了项目 |
 
 <span id="turning-pangu-off"></span>
 <span id="when-to-keep-pangu-off"></span>
@@ -142,7 +140,7 @@ If a character looks different from its neighbors, the first font has no such ch
 
 ### Turn off automatic spacing
 
-Do this if your style guide does not use them, as in many Japanese and Korean texts, or if your text is already spaced:
+Filter `pangu` out of the default plugins:
 
 <!-- framework-tabs -->
 
@@ -190,58 +188,64 @@ export function Answer({ text }: { text: string }) {
 
 <!-- /framework-tabs -->
 
-`enginePlugins` replaces the whole list. An empty list would also turn off `==marks==`, definition lists and curly quotes.
+`enginePlugins` replaces the whole list, so an empty array also turns off [the other plugins](markdown-features.md#optional-plugins).
 
 <span id="quotes-beside-cjk-text"></span>
 
 ## Quotes
 
-Straight quotes beside CJK text are paired:
+The `smartypants` plugin converts quotes, dashes and ellipses:
 
-| Source                 | In the page              |
-| ---------------------- | ------------------------ |
-| `中文"引号"中文`       | `中文 “引号” 中文`       |
-| `中文'引号'中文`       | `中文‘引号’中文`         |
-| `他说："你好。"`       | `他说：“你好。”`         |
-| `中文"多"个"引号"了`   | `中文 “多” 个 “引号” 了` |
-| `English "quote" 中文` | `English “quote” 中文`   |
-| `台北's population`    | `台北’s population`      |
-| `'90s的音乐`           | `’90s 的音乐`            |
+| Source                 | Result               |
+| ---------------------- | -------------------- |
+| `中文"引号"中文`       | 中文 “引号” 中文     |
+| `他说："你好。"`       | 他说：“你好。”       |
+| `English "quote" 中文` | English “quote” 中文 |
+| `台北's population`    | 台北’s population    |
+| `'90s的音乐`           | ’90s 的音乐          |
+| `--`, `...`            | —, …                 |
 
-Code, formulas and raw HTML tags keep their straight quotes. While an answer is being written, a quote without its partner is shown as an opening quote. `用's` first shows an apostrophe and changes to an opening quote when the rest of `用's'表示` arrives.
+Code, formulas and HTML tags are not changed. While content is streaming, a quote without its partner appears as an opening quote. Put commands such as `--verbose` in code, or filter the plugin out:
 
-With `smartypants`, `--` becomes a dash and `...` becomes an ellipsis. Put commands such as `--verbose` in code, or filter `smartypants` out of the list in the same way as `pangu`.
+```ts
+const plugins = defaultEnginePlugins.filter((plugin) => plugin !== smartypants);
+```
 
 ## Bold, strikethrough and marks
 
-`前面**「重点」**后面` is bold, and `~~「旧」~~` is struck through. Standard Markdown would show the markers, because there is punctuation on the inside and a character on the outside.
+| Source                 | Result                            |
+| ---------------------- | --------------------------------- |
+| `前面**「重点」**后面` | 前面<strong>「重点」</strong>后面 |
+| `前面~~「旧」~~后面`   | 前面<del>「旧」</del>后面         |
+| `前面==「重点」==后面` | 前面 ==「重点」== 后面            |
+| `前面「==重点==」后面` | 前面「<mark>重点</mark>」后面     |
 
-`==marks==` follow the standard rule, so that they look the same as in other tools. `前面==「重点」==后面` shows the equal signs. Put the punctuation outside, as in `前面「==重点==」后面`, or put a space on both sides.
+Marks follow the standard Markdown rule. Put the punctuation outside the marks, or add a space on both sides.
 
 ### URL boundaries
 
-`见 https://example.com，然后` links `https://example.com` only. Any of `。．，、？！：；（）【】「」『』〈〉《》“”‘’` ends the address. In `<https://example.com，然后>` and `[text](https://example.com，然后)`, the address is taken as written. If Chinese text follows without punctuation, see [Chinese text directly after a URL](content-preprocessors.md#separate-urls-from-chinese-text).
+A bare URL ends before `。．，、？！：；（）【】「」『』〈〉《》“”‘’`:
+
+| Source                              | Link                   |
+| ----------------------------------- | ---------------------- |
+| `见 https://example.com，然后`      | `https://example.com`  |
+| `[text](https://example.com，然后)` | The address as written |
+
+For text attached without punctuation, see [Separate URLs from Chinese text](content-preprocessors.md#separate-urls-from-chinese-text).
 
 <span id="line-breaking-semantics"></span>
 
 ## Line breaks
 
-A line break inside a paragraph is kept:
+A line break in the source is kept. If the source wraps lines at a fixed width, join them [before parsing](content-preprocessors.md).
 
-| Source                       | In the page                         |
-| ---------------------------- | ----------------------------------- |
-| `这是一段\n中文内容`         | Two lines, with `<br>` between them |
-| `English with\na soft break` | Two lines, with `<br>` between them |
-
-`\n` stands for a line break. If your source breaks lines only to keep them short, join them [before parsing](content-preprocessors.md), but leave code blocks, tables and lists alone.
-
-Long lines wrap where the browser allows it. For Korean, `word-break: keep-all` keeps words together. See [Wrapping inside a chat bubble](custom-typography.md#wrapping-inside-a-chat-bubble).
+Korean words stay together with `word-break: keep-all`. See [Wrapping inside a chat bubble](custom-typography.md#wrapping-inside-a-chat-bubble).
 
 <span id="ruby-annotations-furigana--zhuyin"></span>
 
 ## Ruby text
 
-`<ruby>漢<rt>kan</rt></ruby>字` works without setup, and `<rt lang="ja">` keeps its language. A class is removed, like on all elements. To style readings by class, allow it:
+`<ruby>漢<rt>kan</rt></ruby>字` renders as <ruby>漢<rt>kan</rt></ruby>字. Classes are removed by default. To keep one on `<rt>`, extend the schema and pass it as `sanitizeSchema`:
 
 ```ts
 import { extendSanitizeSchema } from '@ai-markdown/react'; // or '@ai-markdown/vue'
@@ -251,36 +255,43 @@ export const schema = extendSanitizeSchema((draft) => {
 });
 ```
 
-Pass it as `sanitizeSchema`. `<rt lang="ja" class="reading">` then keeps both. See [Allow more HTML](url-sanitization.md#extend-the-html-allowlist).
+See [Extend the HTML allowlist](url-sanitization.md#extend-the-html-allowlist).
 
 <span id="whats-intentionally-not-done"></span>
 
 ## Unsupported features
 
-- **Vertical text.** Set `writing-mode: vertical-rl` on a parent element in your own CSS.
-- **Conversion of punctuation**, for example from `,` to `，`.
-- **Line breaking rules** beyond those of the browser.
+- **Vertical text** - set `writing-mode: vertical-rl` on a parent element.
+- **Punctuation conversion** - for example, from `,` to `，`.
+- **Line breaking rules** - beyond those of the browser.
+
+## Quote pairing rules
+
+- A quote opens at the start of a block, after a space or after an opening bracket.
+- It closes at the end of a block, before a space or closing punctuation, or after a Latin letter or digit.
+- In other positions, opening and closing quotes alternate.
+- Pairs can span bold text and links, but not paragraphs or table cells.
+- A single quote between a CJK character and a Latin letter is an apostrophe, unless a closing quote follows in the same block.
 
 <span id="footguns"></span>
 <span id="asserting-on-exact-byte-content-in-tests"></span>
 <span id="diagnosing-multilingual-output"></span>
 <span id="fix-common-problems"></span>
 
-## Common problems
+## FAQ
 
-| What you see                       | Reason                                                 | What to do                                                      |
-| ---------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------- |
-| Additional spaces                  | `pangu`                                                | [Turn the spaces off](#turn-off-automatic-spacing)              |
-| Changed quotes or dashes           | `smartypants`                                          | Put the text in code, or filter the plugin out                  |
-| `==` as text                       | Punctuation just inside the marks                      | [Move it outside](#bold-strikethrough-and-marks)                |
-| Lines end too early                | Line breaks in the source                              | [Join the lines](#line-breaks)                                  |
-| Only headings have the new font    | `--aimd-font-family-headings` applies to headings only | [Set `font-family`](#font-and-line-height) around the component |
-| A test does not find `今天用React` | The page contains `今天用 React`                       | Expect the displayed text, or turn both plugins off in the test |
+### Unwanted spaces appear
 
-## Quote pairing rules
+They come from the `pangu` plugin. See [Turn off automatic spacing](#turn-off-automatic-spacing).
 
-A quote opens at the start of a block, after a space or after an opening bracket. It closes at the end of a block, before a space or closing punctuation, or after a letter or digit that is not CJK. Elsewhere, opening and closing quotes alternate. Pairs can span bold text and links, but not two paragraphs or table cells.
+### Only headings use the new font
 
-A single quote between a CJK character and a Latin letter can also be an apostrophe. It opens a quotation only if none is open and a closing quote follows in the same block.
+`--aimd-font-family-headings` applies to headings only. Set [`font-family`](#font-and-line-height) on a parent element.
 
-Source: [`remarkCjkQuotes.ts`](../../../../packages/engine/src/components/remarkCjkQuotes.ts), [`remarkCjkAutolinkBoundary.ts`](../../../../packages/engine/src/components/remarkCjkAutolinkBoundary.ts), [`pluginChain.ts`](../../../../packages/engine/src/components/pluginChain.ts) and [`typography.css`](../../../../packages/styles/typography.css).
+### Some characters look different
+
+The first font does not contain them, so the browser uses the next one. The element inspector shows the font in use.
+
+### A test does not find the text
+
+`今天用React` is rendered as `今天用 React`. Compare with the rendered text, or turn off `pangu` and `smartypants` in the test.

@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
 import { locales } from '../src/i18n/config.mjs';
-import { pages, root } from './content.mjs';
+import { pages, root, withoutReadmeHeader } from './content.mjs';
 import { localizedEntries, rewriteUrl } from './links.mjs';
 import { guides, maintenance } from './navigation.mjs';
 
@@ -66,20 +66,21 @@ export function pageMarkdown(markdown, resolveLink) {
 
 /** The first sentence of the first paragraph, as plain text. */
 export function summary(markdown) {
-  const plain = markdown
+  const paragraph = markdown
     .split(/\n{2,}/)
     .slice(1)
-    .filter((block) => !/^(?:[#<|>]|\[?!\[|```|[-*+] |\d+\. )/.test(block))
+    .find((block) => !/^(?:[#<|>]|\[?!\[|```|[-*+] |\d+\. )/.test(block));
+  const plain = paragraph
     // A note such as "**Archive.**" introduces the first sentence.
-    .map((block) =>
-      block
-        .replace(/^\*\*[^*]+(?:\.\*\*\s|\*\*\u3000)/, '')
-        .replaceAll('\n', ' ')
-        .replace(/!?\[([^\]]*)\]\([^)]*\)|\*\*/g, '$1')
-    )
-    // A README starts with a row of links, separated by dots.
-    .find((block) => !/^[^.]+ · [^.]+$/.test(block));
+    ?.replace(/^\*\*[^*]+(?:\.\*\*\s|\*\*\u3000)/, '')
+    .replaceAll('\n', ' ')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)|\*\*/g, '$1');
   return plain?.match(/^.*?(?:[.!?](?=\s|$)|[。！？])/)?.[0] ?? plain ?? '';
+}
+
+function pageSource({ source }) {
+  const [title, ...body] = readFileSync(resolve(root, source), 'utf8').split('\n');
+  return `${title}\n\n${withoutReadmeHeader(body.join('\n'))}`;
 }
 
 export function markdownFiles(site, base) {
@@ -93,7 +94,7 @@ export function markdownFiles(site, base) {
       url.startsWith('#')
         ? absolute(`${base}${page.slug}/${url}`)
         : absolute(rewriteUrl(url, source, candidates, base, page.locale || ''));
-    files.set(`${page.slug}.md`, pageMarkdown(readFileSync(resolve(root, page.source), 'utf8'), link));
+    files.set(`${page.slug}.md`, pageMarkdown(pageSource(page), link));
   }
   for (const locale of Object.keys(locales)) {
     const prefix = locale === 'root' ? '' : `${locale}/`;

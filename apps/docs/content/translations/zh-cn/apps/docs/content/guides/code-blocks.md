@@ -1,23 +1,29 @@
 # 代码块
 
-为围栏代码加上高亮、复制和折叠。不做任何设置时，代码块是可以选中的纯文本。
+`createMarkdownCodeBlock` 为围栏代码添加高亮、复制按钮和折叠功能。不使用它时，代码是普通文字。Mantine 已经内置。
 
-<span id="code-blocks"></span>
+- **任选高亮器**：highlight.js、Shiki、Pierre 或自定义。
+- **语言检测**：为没有标注语言的围栏补上语言。
+- **JSON 格式化**：为完整的 JSON 添加缩进。
+- **复制源码**：格式化和高亮不会改变复制的内容。
+
+<span id="highlighting-and-copying"></span>
 <span id="code-in-react"></span>
 <span id="code-in-vue"></span>
 <span id="shared-code-highlighting"></span>
 <span id="code-highlight-adapter"></span>
 <span id="code-block-rendering"></span>
+<span id="code-blocks"></span>
 <span id="react-代码"></span>
 <span id="vue-代码"></span>
 <span id="共享的代码高亮"></span>
 <span id="代码块渲染"></span>
 <span id="代码高亮适配器"></span>
-<span id="highlighting-and-copying"></span>
+<span id="代码块"></span>
 
 ## 代码高亮与复制
 
-高亮需要你自己安装一个高亮器。下面用 highlight.js。
+安装高亮器，并把组件注册到 `pre`。以下示例使用 highlight.js：
 
 <!-- framework-tabs -->
 
@@ -124,9 +130,7 @@ export function CodeAnswer() {
 
 <!-- /framework-tabs -->
 
-代码块左上角显示 `js`，`const` 的颜色与其他文字不同。点复制按钮会复制源码。
-
-`github.css` 是浅色主题。页面支持深色模式时，还要加载一个深色的 highlight.js 主题。
+`github.css` 是浅色主题。支持深色模式时，还需要加载 highlight.js 的深色主题。
 
 <span id="options"></span>
 <span id="defaults-and-shared-options"></span>
@@ -134,7 +138,7 @@ export function CodeAnswer() {
 
 ## 选项
 
-在渲染函数或 setup 之外创建一次组件，并把选项传给它。Mantine 通过 `codeBlock` 属性接收同样的选项。
+创建组件时传入选项。Mantine 通过 `codeBlock` prop 传入：
 
 <!-- framework-tabs -->
 
@@ -160,33 +164,31 @@ const codeBlock = { defaultExpanded: false, formatJson: false };
 
 <!-- /framework-tabs -->
 
-| 选项                        | React 与 Vue | Mantine | 作用                                   |
-| --------------------------- | ------------ | ------- | -------------------------------------- |
-| `defaultExpanded`           | `true`       | `true`  | 代码块一开始是否展开                   |
-| `autoDetectUnknownLanguage` | `true`       | `true`  | 为没写语言的代码块判断语言并高亮       |
-| `formatJson`                | `false`      | `true`  | 为完整的 JSON 代码块排好缩进           |
-| `expandNestedJson`          | `false`      | `true`  | 把存放在字符串里的 JSON 也展开         |
-| `highlightIntervalMs`       | `50`         | `50`    | 代码增长时，两次显示更新的最短间隔     |
-| `labels`                    | 英文         | 英文    | 按钮文字，见[下文](#translate-buttons) |
+| 选项                        | 默认值  | Mantine       | 说明                              |
+| --------------------------- | ------- | ------------- | --------------------------------- |
+| `highlighter`               | 无      | 来自 Provider | 代码使用的[高亮器](#highlighters) |
+| `defaultExpanded`           | `true`  | `true`        | 默认展开                          |
+| `autoDetectUnknownLanguage` | `true`  | `true`        | 检测未标注的语言                  |
+| `formatJson`                | `false` | `true`        | 为完整的 JSON 添加缩进            |
+| `expandNestedJson`          | `false` | `true`        | 同时展开字符串中的 JSON           |
+| `highlightIntervalMs`       | `50`    | `50`          | 流式输出时两次更新的最短间隔      |
+| `labels`                    | 英文    | 英文          | [按钮文字](#button-labels)        |
 
-要在整个应用里共用选项，请放进 `AIMarkdownBehaviorsProvider` 的 `codeBlock` 分组。直接设在组件上的选项优先于分组。在 Mantine 中，`codeBlock` prop 会替换整个分组。
+要在整个应用中共用选项，设置 `AIMarkdownBehaviorsProvider` 的 `codeBlock` 分组。组件上的选项优先。在 Mantine 中，`codeBlock` prop 会替换整个分组。
 
 <span id="highlighters"></span>
 
 ## 高亮器
 
-| 高亮器       | 适合的情况                           | 颜色来自                  |
-| ------------ | ------------------------------------ | ------------------------- |
-| highlight.js | 希望设置最少                         | highlight.js 的主题样式表 |
-| Shiki        | 已经在用 Shiki，或想用编辑器主题     | 加载到 Shiki 里的主题     |
-| Pierre       | 较长的代码边生成边显示，希望同步高亮 | 你传入的浅色和深色主题    |
-| 不用         | 纯文本就够了                         | 你自己的样式              |
+更换 `highlighter` 对象即可更换高亮器。在 Mantine 中通过 `codeBlock.highlighter` 传入。Vue 从 `@ai-markdown/vue/components/code/plain` 导入同名内容。
 
-React 或 Vue 不需要高亮时，直接注册同一路径下现成的 `MarkdownCodeBlock`，工具栏照常可用。
+| 高亮器       | 适用场景         | 颜色来源             |
+| ------------ | ---------------- | -------------------- |
+| highlight.js | 简单的配置       | 主题样式表           |
+| Shiki        | 编辑器主题       | 加载的主题           |
+| Pierre       | 流式输出的长代码 | 传入的浅色和深色主题 |
 
-更换高亮器时，只需要更换 `highlighter` 对象。在 React 和 Vue 中，把它传给 `createMarkdownCodeBlock`。在 Mantine 中，把它传给 `codeBlock.highlighter`，它会取代 Provider 里的高亮器。示例从 React 包导入，Vue 的同名导出在 `@ai-markdown/vue/components/code/plain`。
-
-返回 HTML 的高亮器必须像 highlight.js 那样先转义源码。不要把 Markdown 原文当作 HTML 返回。
+只需要工具栏而不需要颜色时，注册同一路径下现成的 `MarkdownCodeBlock`。
 
 <span id="使用-shiki"></span>
 
@@ -217,9 +219,9 @@ const highlighter: CodeHighlightAdapter = {
 };
 ```
 
-请加载你预计会用到的语言，其他语言显示为纯文本。
+没有加载的语言显示为普通文字。
 
-Mantine 也有自己的 Shiki 适配器，可以放在 Provider 里。使用它时，要告诉渲染器语言名称是交给 Shiki 的：
+Mantine 自带的 Shiki 适配器可以用在 Provider 中。设置 `languageFormat`，让它收到 Shiki 的语言名称：
 
 ```tsx
 import MantineAIMarkdown, { MantineLanguageFormat } from '@ai-markdown/react-mantine';
@@ -235,7 +237,7 @@ const CODE_BLOCK = {
 
 ### Pierre
 
-Pierre 可以在长代码生成的同时高亮，并且只处理新增的部分。
+代码增长时，Pierre 只高亮新增的部分。
 
 ```bash
 pnpm add @pierre/highlights
@@ -257,7 +259,15 @@ const highlighter = createPierreHighlightAdapter({
 });
 ```
 
-它在浏览器中加载，所以服务端输出纯代码。回答结束时要把 `streaming` 设为 `false`，它才能释放内存。一条回答里有很多代码块时，设置 `incremental: false` 可以少用内存。
+- 在浏览器中加载，服务端输出普通代码。
+- 内容结束时把 `streaming` 设为 `false`，以便释放内存。
+- 代码块很多时，设置 `incremental: false` 可以减少内存占用。
+
+<span id="custom-highlighter"></span>
+
+### 自定义高亮器
+
+实现 `CodeHighlightAdapter`，写法参考[第一个示例](#highlighting-and-copying)。`highlight` 返回 `html` 或 `tokens`。HTML 会原样插入页面，因此必须先转义。参见[高亮器契约](component-toolkit.md#preparation-and-lifecycle)。
 
 <span id="language-names"></span>
 <span id="highlighter-language-names"></span>
@@ -265,49 +275,89 @@ const highlighter = createPierreHighlightAdapter({
 
 ### 语言名称
 
-不同高亮器对同一种语言的叫法不同。`languageFormat` 会把围栏上写的或检测出的名称，转换成高亮器认识的名称：`objc` 对 highlight.js 是 `objectivec`，对 Shiki 是 `objective-c`。工具栏仍显示原来的写法。
+`languageFormat` 把围栏上的名称转换为高亮器使用的名称。`objc` 在 highlight.js 中是 `objectivec`，在 Shiki 中是 `objective-c`。工具栏显示原来的名称。
 
 | 高亮器       | `languageFormat`                         |
 | ------------ | ---------------------------------------- |
-| highlight.js | `CodeLanguageFormat.HighlightJs`，默认值 |
+| highlight.js | `CodeLanguageFormat.HighlightJs`（默认） |
 | Shiki        | `CodeLanguageFormat.Shiki`               |
-| Pierre       | 由它的适配器设置                         |
-| 其他高亮器   | 一个函数，接收名称并返回你的名称         |
-
-要接入别的高亮器，请看[高亮器接口约定](component-toolkit.md#preparation-and-lifecycle)。
+| Pierre       | 由适配器设置                             |
+| 自定义       | 返回名称的函数                           |
 
 ## JSON
 
-完整的 JSON 代码块可以排好缩进再显示，数字保持原样，复制按钮仍复制原文。Mantine 默认开启，React 和 Vue 需要设置 `formatJson: true`。
+`formatJson` 为完整的 JSON 添加缩进，数字保持原样。`expandNestedJson` 还会展开字符串中的对象和数组：
 
-`expandNestedJson` 还会展开存放在字符串里的对象或数组。如果读者需要看出它原本是字符串，请关闭这个选项。
+<!-- framework-tabs -->
 
-<span id="copying-and-language-detection"></span>
-<span id="language-auto-detection"></span>
-<span id="streaming-code-source-display-and-asynchronous-work"></span>
-<span id="复制与语言检测"></span>
-<span id="语言自动检测"></span>
-<span id="流式代码源码展示与异步任务"></span>
-<span id="behavior-while-streaming"></span>
+**React**
 
-## 流式输出时的行为
+```tsx
+const components = { pre: createMarkdownCodeBlock({ highlighter, formatJson: true, expandNestedJson: true }) };
+```
 
-- **复制**　始终复制最新的源码，即使画面稍微落后。
-- **高亮**　最多每 50 毫秒更新一次。回答结束或代码被改写时立即更新。
-- **没写语言的代码块**　检测器有把握时才显示语言。文字 300 毫秒没有变化，就按完整代码判断。依据不足时保持纯文本。
-- **被改写的代码**　重新开始：“已复制”提示会消失，语言也会重新判断。
+**Vue**
 
-回答结束时，请把 `streaming` 设为 `false`。围栏上写明的语言始终优先于检测结果，所以最好[让模型写上语言](verification.md#language-detection)。
+```ts
+export const AppCodeBlock = createMarkdownCodeBlock({ highlighter, formatJson: true, expandNestedJson: true });
+```
 
+**React + Mantine**
+
+```tsx
+const codeBlock = { formatJson: true, expandNestedJson: false };
+
+<MantineAIMarkdown content={content} codeBlock={codeBlock} />;
+```
+
+<!-- /framework-tabs -->
+
+<span id="button-labels"></span>
+<span id="translate-buttons"></span>
+
+## 按钮文字
+
+只传入需要修改的文字，其余保持英文：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+const components = {
+  pre: createMarkdownCodeBlock({ labels: { copy: '复制代码', copied: '已复制', expand: '展开', collapse: '收起' } }),
+};
+```
+
+**Vue**
+
+```ts
+export const AppCodeBlock = createMarkdownCodeBlock({
+  labels: { copy: '复制代码', copied: '已复制', expand: '展开', collapse: '收起' },
+});
+```
+
+**React + Mantine**
+
+```tsx
+const codeBlock = { labels: { copy: '复制代码', copied: '已复制', copyTooltip: '复制', copiedTooltip: '已复制' } };
+
+<MantineAIMarkdown content={content} codeBlock={codeBlock} />;
+```
+
+<!-- /framework-tabs -->
+
+需要在运行时切换语言时，传入函数。参见[本地化](interface-text.md)。
+
+<span id="custom-rendering-for-a-language"></span>
 <span id="extend-a-code-language"></span>
 <span id="replace-pre-or-restore-it"></span>
 <span id="扩展代码语言"></span>
 <span id="替换-pre-与恢复默认"></span>
-<span id="custom-rendering-for-a-language"></span>
 
 ## 自定义某种语言的渲染
 
-可以为一种围栏语言提供自己的预览。下面处理 `status` 围栏：
+`renderers` 为围栏语言指定组件。以下示例渲染 `status` 围栏：
 
 <!-- framework-tabs -->
 
@@ -350,21 +400,37 @@ const components = { pre: createMarkdownCodeBlock({ renderers: { status: StatusP
 
 <!-- /framework-tabs -->
 
-你的组件显示在同一个工具栏下，读者可以切换回源码。它会收到 `code`、`language`、`streaming`、`colorScheme`、`active` 和 `resetKey`。`active` 变为 false 或 `resetKey` 变化时，请停止计时器和请求。
+- 组件显示在工具栏内，用户可以切换回源码。
+- 接收 `code`、`language`、`streaming`、`colorScheme`、`active` 和 `resetKey`。
+- `active` 变为 `false` 或 `resetKey` 变化时，停止定时器和请求。
+- 只有围栏上写明的语言会使用它，检测出的语言不会。
 
-只有写在围栏上的语言才会使用你的组件，检测出的语言不会。
+图表使用内置的[图表渲染器](diagrams.md)。要替换整个代码块，见[自定义代码块](custom-components.md#custom-code-block)。
 
-要显示图表，请使用现成的[图表渲染器](diagrams.md)。
+<span id="behavior-while-streaming"></span>
+<span id="copying-and-language-detection"></span>
+<span id="language-auto-detection"></span>
+<span id="streaming-code-source-display-and-asynchronous-work"></span>
+<span id="复制与语言检测"></span>
+<span id="语言自动检测"></span>
+<span id="流式代码源码展示与异步任务"></span>
 
-如果改为注册自己的 `pre` 组件，它会取代整个代码块，见[自定义组件](custom-components.md#custom-code-block)。
+## 流式输出时的行为
 
+- **复制**：始终使用最新的源码。
+- **高亮**：最多每 50 毫秒更新一次，最终内容立即显示。
+- **语言检测**：结果确定后，或 300 毫秒没有新内容时标注语言。无法确定时保持普通文字。
+- **内容被替换**：重新检测语言，并清除“已复制”状态。
+
+内容结束时，把 `streaming` 设为 `false`。围栏上写明的语言优先于检测，检测的[准确率有限](verification.md#language-detection)。
+
+<span id="mantine-code-block-on-its-own"></span>
 <span id="use-only-the-code-block"></span>
 <span id="只使用代码块"></span>
-<span id="mantine-code-block-on-its-own"></span>
 
 ## 单独使用 Mantine 代码块
 
-想在 `AIMarkdown` 外保留自己的排版，只用 Mantine 的代码块时，请自行注册：
+在 React 基础组件和自己的排版中使用 Mantine 代码块：
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
@@ -375,56 +441,45 @@ const components = { pre: createMarkdownCodeBlock({ mermaidEngine: false }) };
 <AIMarkdown content={content} colorScheme={colorScheme} customComponents={components} />;
 ```
 
-外层仍要保留两个 Mantine Provider，并自行传入 `colorScheme`，因为 `AIMarkdown` 不会从 Mantine 读取它。
+外层需要保留两个 Mantine Provider，并传入 `colorScheme`，因为 `AIMarkdown` 不会从 Mantine 读取配色。
 
-<span id="translate-buttons"></span>
-<span id="button-labels"></span>
-
-## 按钮文字
-
-只传需要改的文字，其余保持英文。
-
-<!-- framework-tabs -->
-
-**React**
-
-```tsx
-const components = {
-  pre: createMarkdownCodeBlock({ labels: { copy: '复制代码', copied: '已复制', expand: '展开', collapse: '收起' } }),
-};
-```
-
-**Vue**
-
-```ts
-export const AppCodeBlock = createMarkdownCodeBlock({
-  labels: { copy: '复制代码', copied: '已复制', expand: '展开', collapse: '收起' },
-});
-```
-
-**React + Mantine**
-
-```tsx
-const codeBlock = { labels: { copy: '复制代码', copied: '已复制', copyTooltip: '复制', copiedTooltip: '已复制' } };
-
-<MantineAIMarkdown content={content} codeBlock={codeBlock} />;
-```
-
-<!-- /framework-tabs -->
-
-页面打开期间可能切换语言时，请传函数而不是对象，见[界面文字](interface-text.md)。
-
+<span id="faq"></span>
 <span id="fix-common-problems"></span>
-<span id="common-problems"></span>
 
 ## 常见问题
 
-| 看到的现象                      | 检查什么                                                                                                       |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 没有工具栏                      | 组件是否注册在 `pre` 下。只导入样式表不会出现按钮                                                              |
-| 按钮没有样式                    | React 与 Vue 是否导入了 `@ai-markdown/styles/components/code.css`                                              |
-| 没有颜色                        | 是否设置了高亮器、它是否支持这种语言、主题是否已加载                                                           |
-| 每次更新后代码块又恢复初始状态  | 组件是否只创建一次，并且在渲染函数和 `<script setup>` 之外                                                     |
-| 构建时找不到 `mermaid`          | 改从 `components/code/plain` 导入。Mantine 见[不安装 Mermaid](diagrams.md?framework=mantine#leave-mermaid-out) |
-| 自定义的 `code` 组件对围栏无效  | 围栏代码由 `pre` 处理，`code` 组件只作用于行内代码                                                             |
-| 原始 HTML 的 `<pre>` 没有工具栏 | 只有普通围栏代码块会增强。含有其他标记的 `<pre>` 保持原样                                                      |
+<span id="the-toolbar-is-missing"></span>
+
+### 没有工具栏
+
+需要把组件注册到 `pre`。内部含有其他标签的 HTML `<pre>` 不会增强。
+
+<span id="the-buttons-have-no-styling"></span>
+
+### 按钮没有样式
+
+在 React 和 Vue 中导入 `@ai-markdown/styles/components/code.css`。
+
+<span id="code-has-no-colors"></span>
+
+### 代码没有颜色
+
+设置支持该语言的高亮器，并加载它的主题。
+
+<span id="blocks-lose-their-state-on-every-update"></span>
+
+### 每次更新后代码块状态丢失
+
+组件是在渲染过程或 `<script setup>` 中创建的。请在模块中创建一次。
+
+<span id="the-build-cannot-find-mermaid"></span>
+
+### 构建时找不到 `mermaid`
+
+从 `components/code/plain` 导入。Mantine 的做法见[不安装 Mermaid](diagrams.md?framework=mantine#leave-mermaid-out)。
+
+<span id="a-custom-code-component-is-ignored"></span>
+
+### 自定义的 `code` 组件不生效
+
+围栏代码由 `pre` 处理，`code` 组件只作用于行内代码。

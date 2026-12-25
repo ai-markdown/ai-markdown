@@ -1,59 +1,22 @@
-# Split rendering and shared references
+# Split rendering
 
-An answer usually needs one Markdown component, however many network packets it arrives in. Split it only when something else has to sit between two parts of the text, such as a tool card. The parts can then share links, images and footnotes.
+`AIMarkdownDocuments` lets several Markdown components act as one document. They share link definitions, image definitions and footnotes. Use it when a tool card or another component sits between two parts of a message.
 
-<span id="when-to-use"></span>
-<span id="streaming-patterns"></span>
-<span id="choose-between-one-and-several-renderers"></span>
-<span id="approach-a-re-rendering-the-same-aimarkdown-with-growing-content"></span>
-<span id="approach-b-one-aimarkdown-per-logical-markdown-chunk-chunked"></span>
-<span id="choose-the-boundary-deliberately"></span>
+- **Shared references** - a source in the last section resolves citations in the first.
+- **One footnote list** - numbered across all sections and shown at the end.
+- **Separate messages** - each `documentId` is its own document.
+- **Reveal in order** - [smooth sections](#reveal-sections-one-after-another) can take turns.
 
-## When to split
+Most messages need only one component, however many network packets they arrive in. Accumulate the text as described in [Streaming input](streaming-input.md).
 
-| What you have                                                              | How to render it                                                                       |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| One message arriving in many packets                                       | One component. [Accumulate the text](streaming-input.md) and update `content`          |
-| Several chat messages, each with its own citations                         | One component per message, with no shared ID                                           |
-| One answer with a tool card or collapsible panel between complete sections | One component per section inside `AIMarkdownDocuments`, all with the same `documentId` |
-| Server HTML that must contain every resolved reference                     | One component with the complete text                                                   |
-
-Sharing references adds work on each update. It has no benefit when all the text is in one component. The [chat guide](chat.md?framework=react#split-rendering) shows server events for an answer in sections.
-
-<span id="check-that-each-section-can-stand-alone"></span>
-
-### Requirements
-
-Each component parses its own text. A code fence, table, list, formula or emphasis that starts in one component cannot end in another. This split is broken in both parts:
-
-````md
-Run the build:
-
-```sh
-pnpm install
-```
-````
-
-````md
-pnpm build
-
-```
-
-Then deploy.
-```
-````
-
-Shared references can supply a missing definition. They cannot close the fence. Split between complete blocks, or keep the text in one component.
-
-<span id="wrap-the-sections-of-one-answer"></span>
-<span id="share-definitions-across-sections"></span>
+<span id="split-around-a-tool-card"></span>
 <span id="add-and-withdraw-a-late-source"></span>
 <span id="implement-it-in-your-framework"></span>
-<span id="split-around-a-tool-card"></span>
+<span id="share-definitions-across-sections"></span>
 
-## Insert a tool card
+## Usage
 
-This answer pauses while a tool looks up the logs, and its sources arrive last. Put the sections in one `AIMarkdownDocuments` and give each one the answer's ID. The button adds and removes the section with the sources.
+Wrap the sections in one `AIMarkdownDocuments`, and give each the same `documentId`. In this example, the button adds and removes the section with the sources:
 
 <!-- framework-tabs -->
 
@@ -100,8 +63,6 @@ export default function IncidentAnswer() {
 }
 ```
 
-With Mantine, use `MantineAIMarkdown` for the sections. `AIMarkdownDocuments` still comes from `@ai-markdown/react`.
-
 **Vue**
 
 ```vue
@@ -139,88 +100,154 @@ const parts = computed(() => (hasSources.value ? [...body, sources] : body));
 </template>
 ```
 
+**React + Mantine**
+
+```tsx
+import { useState } from 'react';
+import { AIMarkdownDocuments } from '@ai-markdown/react';
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+import '@ai-markdown/react-mantine/styles.css';
+
+type Part = { id: string; kind: 'text'; markdown: string } | { id: string; kind: 'tool'; summary: string };
+
+const body: Part[] = [
+  { id: 'before', kind: 'text', markdown: 'Errors began at 14:05.[^log] Follow the [runbook][rb].' },
+  { id: 'search', kind: 'tool', summary: '3 log entries found' },
+  { id: 'after', kind: 'text', markdown: 'Service recovered at 14:20.[^log]' },
+];
+const sources: Part = {
+  id: 'sources',
+  kind: 'text',
+  markdown: '[^log]: Gateway log, 14:05 to 14:20 UTC.\n\n[rb]: https://example.com/runbook',
+};
+
+export default function IncidentAnswer() {
+  const [hasSources, setHasSources] = useState(false);
+  const parts = hasSources ? [...body, sources] : body;
+
+  return (
+    <>
+      <button type="button" onClick={() => setHasSources((value) => !value)}>
+        {hasSources ? 'Remove sources' : 'Add sources'}
+      </button>
+      <AIMarkdownDocuments>
+        {parts.map((part) =>
+          part.kind === 'text' ? (
+            <MantineAIMarkdown key={part.id} content={part.markdown} documentId="answer-1" />
+          ) : (
+            <aside key={part.id}>{part.summary}</aside>
+          )
+        )}
+      </AIMarkdownDocuments>
+    </>
+  );
+}
+```
+
 <!-- /framework-tabs -->
 
-| Change                                                           | What the reader sees                                                                                                |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| The sources have not arrived                                     | `[^log]` and `[runbook][rb]` appear as typed                                                                        |
-| The sources arrive                                               | Both citations become 1, the runbook becomes a link, and one footnote list with two return links appears at the end |
-| The link definition is edited                                    | The link in the first section uses the new address                                                                  |
-| The source section is removed                                    | The citations and link return to plain text, and the footnote list disappears                                       |
-| A second answer, `answer-2`, cites `[^log]` without a definition | Its citation stays plain text. It does not use the first answer's source                                            |
-| `answer-2` adds `[^log]: Billing export.`                        | It shows its own footnote 1 with its own list                                                                       |
+- Without the sources, `[^log]` and `[runbook][rb]` stay as text.
+- With them, both citations become 1, the runbook becomes a link, and one footnote list appears at the end.
+- Removing the section returns the citations and the link to text.
+
+<span id="when-to-use"></span>
+<span id="approach-a-re-rendering-the-same-aimarkdown-with-growing-content"></span>
+<span id="approach-b-one-aimarkdown-per-logical-markdown-chunk-chunked"></span>
+<span id="choose-between-one-and-several-renderers"></span>
+<span id="choose-the-boundary-deliberately"></span>
+<span id="streaming-patterns"></span>
+<span id="wrap-the-sections-of-one-answer"></span>
+
+## When to split
+
+| Content                                   | Rendering                                             |
+| ----------------------------------------- | ----------------------------------------------------- |
+| One message in many packets               | One component                                         |
+| Several messages with their own citations | One component per message, without a shared ID        |
+| A tool card between complete sections     | One component per section, with the same `documentId` |
+| Server HTML with every reference resolved | One component with the complete text                  |
+
+For server events that describe sections, see [Streaming chat](chat.md#split-rendering).
+
+<span id="check-that-each-section-can-stand-alone"></span>
+
+### Requirements
+
+Each section must be complete Markdown on its own. A code block, table, list, formula or emphasis cannot continue in the next section. This split breaks both parts:
+
+````md
+Run the build:
+
+```sh
+pnpm install
+```
+````
+
+````md
+pnpm build
+
+```
+
+Then deploy.
+```
+````
 
 <span id="the-documentid-rule"></span>
 <span id="forgetting-to-share-documentid-across-chunks"></span>
-<span id="sharing-documentid-without-the-wrapper"></span>
-<span id="using-a-non-stable-documentid"></span>
-<span id="identity-order-and-isolation"></span>
 <span id="give-each-section-a-stable-identity"></span>
 <span id="give-sections-stable-keys-and-one-documentid"></span>
+<span id="identity-order-and-isolation"></span>
+<span id="sharing-documentid-without-the-wrapper"></span>
+<span id="using-a-non-stable-documentid"></span>
 
 ## Keys and `documentId`
 
-The key identifies a section. The `documentId` identifies the answer it belongs to. Take both from your data, such as a database ID. Models often reuse labels such as `[^1]`, so give each answer its own `documentId`.
+Take both from your data. The key identifies the section, and `documentId` identifies the message.
 
-| In your code                                            | Result                                                 |
-| ------------------------------------------------------- | ------------------------------------------------------ |
-| Same non-empty ID, inside one wrapper                   | Sections share references                              |
-| No ID or an empty ID, even inside the wrapper           | The component stays independent                        |
-| Same ID, no wrapper                                     | Nothing is shared, and footnote HTML IDs can collide   |
-| Different IDs in one wrapper, or separate wrappers      | Separate documents                                     |
-| A section's ID changes                                  | Its definitions and citations move to the new document |
-| A new ID on every render, such as one with `Date.now()` | Registrations are torn down and rebuilt every time     |
+| Setup                               | Result                                               |
+| ----------------------------------- | ---------------------------------------------------- |
+| Same ID in one wrapper              | References are shared                                |
+| No ID or an empty ID                | The section is independent                           |
+| Same ID without a wrapper           | Nothing is shared, and footnote HTML IDs can collide |
+| Different IDs, or separate wrappers | Separate documents                                   |
+| A new ID on every render            | Shared references are rebuilt every time             |
 
-Keep `blockMemo` on (the default). Without it, the component renders independently.
+Models often reuse labels such as `[^1]`, so give each message its own `documentId`. Keep `blockMemo` on, which is the default. Without it, a section is independent.
 
 <span id="long-ids-are-auto-hashed"></span>
 <span id="auto-generated-ids"></span>
 
 ### Long IDs
 
-An ID longer than 16 characters is shortened for the HTML `id` and `href` attributes. `useAIMarkdownDocument()` returns the ID you passed as `documentId` and the actual attribute prefix as `clobberPrefix`. A component without an ID gets one from the framework, which keeps the footnotes of different messages apart and is stable across server rendering.
+An ID of more than 16 characters is shortened in HTML `id` and `href` attributes. `useAIMarkdownDocument()` returns the original as `documentId` and the attribute prefix as `clobberPrefix`. A component without an ID gets a stable one from the framework.
 
 <span id="what-gets-coordinated"></span>
-<span id="let-earlier-sections-read-later-sources"></span>
 <span id="late-definitions-and-footnotes"></span>
+<span id="let-earlier-sections-read-later-sources"></span>
 
 ## What is shared
 
-| Markdown                                   | What the sections share                                 |
-| ------------------------------------------ | ------------------------------------------------------- |
-| `[^label]` and `[^label]: text`            | Number, links in both directions, and one footnote list |
-| `[text][label]` and `[label]: url "title"` | URL and title                                           |
-| `![alt][label]` and `[label]: url "title"` | URL and title                                           |
+| Markdown                                   | Shared                                     |
+| ------------------------------------------ | ------------------------------------------ |
+| `[^label]` and `[^label]: text`            | Number, return links and the footnote list |
+| `[text][label]` and `[label]: url "title"` | Address and title                          |
+| `![alt][label]` and `[label]: url "title"` | Address and title                          |
 
-- **A definition arrives later.** Citations in earlier sections resolve once its section has mounted.
-- **A definition changes or disappears.** Its citations follow. If another section defines the same label, that definition takes over.
-- **A label is defined twice.** The first definition in document order is used. Links and images use the same labels. Footnote labels are separate.
-- **The footnote list.** The last section shows one list for the whole document.
+- Citations resolve when the section with the definition is mounted, and follow later changes.
+- If a label is defined twice, the first definition in document order is used.
+- A footnote cited several times has one number and one return link per citation.
+- Footnotes can cite each other. Those cited only by other footnotes are numbered last.
+- Each section applies its own `urlTransform` and `sanitizeSchema`, also to definitions from other sections. Pass the same policy to all of them. See [URL policy](url-sanitization.md#cross-chunk-symmetry).
+- The [image component](images.md) opens the images of all sections in one gallery.
 
-Footnotes can cite each other. In this text, the main text cites `b` once and footnote `a` cites it twice more:
-
-```md
-First[^a] and second[^b].
-
-[^a]: See [^b] and [^b] again.
-
-[^b]: Details.
-```
-
-The list contains `a` and `b` once each. All three citations of `b` show the same number. The three return links on `b` lead to the main text first, then to the two citations in `a`. A footnote cited only by other footnotes is numbered after those cited in the main text.
-
-Each section applies its own `urlTransform` and `sanitizeSchema`, even to a definition from another section. Pass the same policy to every section unless you intend a difference. See [cross-chunk URL policy](url-sanitization.md#cross-chunk-symmetry).
-
-The optional image component opens the images of all sections in one gallery. Your own components can group sections the same way with `useAIMarkdownDocument().scope`, an object shared by the sections of one document. In Vue, `scope` is a computed ref. To build a source panel or a citation count, [read the shared references](api/document-registry.md).
+To build a source panel or a citation count, see [Shared references](api/document-registry.md).
 
 <span id="variant-hybrid-chunked--virtualization"></span>
 <span id="cache-and-restore-a-section"></span>
 
 ## Reorder and remove sections
 
-Sections take their place in page order when they mount. This order decides the footnote numbers, which definition wins and which section shows the list. You need nothing more for a list that grows at the end, inserts sections or mounts them again.
-
-Pass `documentIndex` to **every** section when page order is not enough:
+Sections follow their order on the page. Pass `documentIndex` to every section when that is not enough:
 
 <!-- framework-tabs -->
 
@@ -248,23 +275,23 @@ Pass `documentIndex` to **every** section when page order is not enough:
 
 <!-- /framework-tabs -->
 
-- Keyed sections move without mounting again.
-- A portal or Vue `<Teleport>` displays the content somewhere else, or a virtualized list positions rows in a different order from the DOM.
-- The sections are in DOM roots that cannot be compared.
-- A custom typography component does not give its ref to a DOM element (React), or its element is missing when the section registers.
+Use it when:
 
-Sections with an index come before those without one. Equal indices keep the order in which they registered. Without an index, a section that has no comparable DOM element goes to the end, and one that is deactivated and quickly reactivated can keep its old position.
+- keyed sections move without mounting again
+- a portal, `<Teleport>` or a virtualized list places sections elsewhere in the DOM
+- a [custom typography component](custom-typography.md) does not pass its ref to a DOM element
 
-**Only mounted sections count.** When a virtualized list removes the only definition of a label, its citations become plain text again. Keep sections with definitions mounted, or use one component. Put `AIMarkdownDocuments` above the virtualized rows, so that scrolling does not remove it.
+Only mounted sections count:
 
-**A section cached by Vue `<KeepAlive>` leaves the document.** The remaining footnotes are renumbered, and the next smooth section can take its turn. When the section returns, it goes back to its place on the page, and a partly revealed one continues where it stopped. Try the [KeepAlive example](vue-ssr.md#keepalive).
+- In a virtualized list, keep sections with definitions mounted, and put `AIMarkdownDocuments` above the rows.
+- A section cached by Vue `<KeepAlive>` leaves the document and returns to its place later. See [KeepAlive](vue-ssr.md#keepalive).
 
 <span id="add-smooth-output-and-turns"></span>
 <span id="coordinate-smooth-sections"></span>
 
 ## Reveal sections one after another
 
-Use `AIMarkdownSmoothStream` for the sections. Each one waits until the sections before it have ended and are fully visible:
+Use `AIMarkdownSmoothStream` for the sections. Each waits until the ones before it have ended and are fully visible:
 
 <!-- framework-tabs -->
 
@@ -329,63 +356,69 @@ defineProps<{ id: string; parts: LivePart[] }>();
 </template>
 ```
 
-Sections that mount or are reactivated in the same update take their turns in page order. Those without a connected DOM element come last.
-
 <!-- /framework-tabs -->
 
-- Add a later text part as soon as you know it is coming, with `markdown: ''` and `status: 'waiting'`. A part that first renders with text shows that text immediately.
-- Set `status` to `'done'` when a part completes, fails or is stopped, even if it is empty. Otherwise the parts after it stay hidden.
-- The tool card appears as soon as you add it. If it should follow the text before it, wait for that text to be [fully visible](smooth-streaming.md#know-when-all-text-is-visible).
-- Turns follow mount order. `documentIndex` changes the order of references only.
-- A finished section does not queue again. For a new sequence, use new keys.
+- Add a later section with `markdown: ''` and `status: 'waiting'` as soon as it is known. A section that mounts with text shows it at once.
+- Set `status` to `'done'` when a section completes, fails or is stopped, even if it is empty.
+- Tool cards appear as soon as they are added.
+- `documentIndex` does not change turns. For a new sequence, use new keys.
 
-[Turn-taking](smooth-streaming.md#multi-chunk-documents-turn-taking) covers opting out and custom wrappers.
+For independent sections and custom components, see [Smooth output](smooth-streaming.md#multi-chunk-documents-turn-taking).
 
 <span id="vue-specific-behavior"></span>
 
 ## `<AIMarkdownDocuments>` props
 
-In a Vue template, write the names with hyphens, such as `:smooth-turn-taking="false"`.
-
-| Prop                       | Type      | Default | Purpose                                                                                     |
-| -------------------------- | --------- | ------- | ------------------------------------------------------------------------------------------- |
-| `preserveOrphanReferences` | `boolean` | `true`  | Keeps footnote definitions that nothing cites yet. Overrides the same prop on every section |
-| `smoothTurnTaking`         | `boolean` | `true`  | Lets smooth sections of one document take turns. `false` reveals them independently         |
+| Prop                       | Type      | Default | Description                                                                                |
+| -------------------------- | --------- | ------- | ------------------------------------------------------------------------------------------ |
+| `preserveOrphanReferences` | `boolean` | `true`  | Keeps footnote definitions that nothing cites yet. Overrides the same prop on the sections |
+| `smoothTurnTaking`         | `boolean` | `true`  | Reveals smooth sections of one document in order                                           |
 
 <span id="nesting-aimarkdowndocuments"></span>
 <span id="nested-wrappers-throw-dev--degrade-prod"></span>
 
 ### Nesting
 
-`AIMarkdownDocuments` cannot contain another one. Development builds throw. Production builds log an error and use the outer wrapper. One wrapper can hold any number of documents, so place it once above the messages or once per message.
+`AIMarkdownDocuments` cannot contain another one. Development builds throw. Production builds log an error and use the outer wrapper. One wrapper can hold any number of documents.
 
 <span id="lifecycle-how-chunks-register-with-the-registry"></span>
-<span id="when-shared-references-become-available"></span>
+<span id="account-for-server-rendering"></span>
 <span id="server-rendering-and-the-first-client-frame"></span>
 <span id="what-the-server-html-contains"></span>
-<span id="account-for-server-rendering"></span>
+<span id="when-shared-references-become-available"></span>
 
 ## Server rendering
 
-Sections publish their definitions and citations after they mount. The server and the first hydration render therefore use only the text of each section: citations defined elsewhere stay unresolved, and each section has its own footnote list. After mounting, the sections switch to shared numbers and one list.
+References are shared after the sections mount. In server HTML and the first client render, citations defined in another section stay as text, and each section has its own footnote list.
 
-Footnote IDs change at that point, so do not save the earlier ones as permanent links. If the server HTML must be complete, render the whole text in one component. See [React SSR](react-ssr.md#account-for-shared-references) or the [first two frames in Vue](vue-ssr.md#first-two-frames).
+- Do not save footnote IDs from the server HTML as permanent links.
+- If the server HTML must be complete, use one component.
+- For details, see [React server rendering](react-ssr.md) and [Vue server rendering](vue-ssr.md).
 
 ## Accessible names
 
-Screen readers announce footnotes and their return links. To [translate these names](interface-text.md#accessible-names), pass the same `accessibilityLabels` to every section, on both the server and the client.
+Pass the same [`accessibilityLabels`](interface-text.md#accessible-names) to every section, on the server and the client.
 
+<span id="verification"></span>
 <span id="footguns"></span>
-<span id="checking-a-coordinated-integration"></span>
 <span id="check-your-integration"></span>
+<span id="checking-a-coordinated-integration"></span>
 
-## Verification
+## FAQ
 
-1. Add a definition after its citation. The citation should resolve without remounting its section.
-2. Change the definition's URL and title, then remove it. The link should follow and then return to plain text.
-3. Insert a section with a new footnote at the top. Later footnotes should be renumbered.
-4. Render a second answer that uses the same footnote label under another ID. Each answer should keep its own source and list.
-5. Remove a section and mount it again. Its footnotes should return to their place.
-6. If you use smooth output, let the first section finish while the second waits, and finish a section with no text. The second should still appear.
+### Citations stay as text
 
-Adapter authors can read the [registration contract](api/core-engine-contracts.md).
+Check that:
+
+- all sections are inside one `AIMarkdownDocuments`
+- all sections have the same non-empty `documentId`
+- `blockMemo` is not turned off
+- the section with the definition is mounted
+
+### Footnotes of two messages are mixed
+
+The messages share a `documentId`. Use the message ID.
+
+### A later section never appears
+
+An earlier smooth section still has `streaming` set to `true`. End every section, including empty and failed ones.

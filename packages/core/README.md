@@ -7,58 +7,32 @@
 [![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/core)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE)
 
-Framework-independent orchestration for ai-markdown adapters, on the same release train as the React and Vue adapters. It supplies pipeline sessions, block planning, cross-chunk contributions, aggregate footnote trees and streaming coordination. Applications install `@ai-markdown/react` or `@ai-markdown/vue`; adapter authors can install `@ai-markdown/core` and `@ai-markdown/engine` directly.
+Framework-independent rendering logic for ai-markdown adapters.
 
-KaTeX is a required peer. Install `katex` in your application and import its stylesheet only when displaying math.
+- **Sessions** - parse a growing text and keep the state of one chunk.
+- **Block planning** - stable keys, and reuse of blocks that did not change.
+- **Split content** - shared footnotes, references and reveal order across several chunks.
+- **Component logic** - code blocks, tables, images and diagrams without a framework.
 
-This package was the private runtime in the legacy v2.14.1 release. It is now a real external dependency of both framework adapters, with an explicit public export list. The old `@ai-react-markdown/core` React package maps to `@ai-markdown/react`, not this package. See the [migration guide](https://ai-markdown.github.io/docs/guides/framework-transition/). Public contracts follow semantic versioning from 3.0.0; keep the shared packages at the same exact train version.
+Applications install `@ai-markdown/react` or `@ai-markdown/vue`, which include this package. Install it directly only to [build a framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/). To process Markdown without sessions, [`@ai-markdown/engine`](https://ai-markdown.github.io/docs/engine/) is enough.
 
-## Install and choose an entry
+<span id="install-and-choose-an-entry"></span>
+
+## Install
 
 ```bash
-npm install @ai-markdown/core @ai-markdown/engine katex
+pnpm add @ai-markdown/core @ai-markdown/engine katex
 ```
 
-| Import from                    | Use it to                                                                                                              |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| `@ai-markdown/core`            | [Parse one chunk](#a-pipeline-session-is-local-to-one-consumer), plan its blocks and coordinate several chunks         |
-| `@ai-markdown/core/components` | [Reuse the logic](#component-helpers) behind the supplied code blocks, tables, images and diagrams without a framework |
+- Keep core and engine at the same version.
+- KaTeX is a required peer dependency. Import its stylesheet only when you show math.
+- `@ai-react-markdown/core` is a different, older package. Its replacement is `@ai-markdown/react`. See the [migration guide](https://ai-markdown.github.io/docs/guides/framework-transition/).
 
-To write a complete adapter, follow [Build a framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/). To process Markdown without sessions or shared documents, [`@ai-markdown/engine`](https://ai-markdown.github.io/docs/engine/) is enough.
+<span id="a-pipeline-session-is-local-to-one-consumer"></span>
 
-## Responsibility and dependency direction
+## Usage
 
-```text
-@ai-markdown/react-mantine → @ai-markdown/react (peer) + @ai-markdown/core + @ai-markdown/engine
-@ai-markdown/react         → @ai-markdown/core + @ai-markdown/engine
-@ai-markdown/vue           → @ai-markdown/core + @ai-markdown/engine
-@ai-markdown/core          → @ai-markdown/engine + @ai-markdown/code-language-detector
-```
-
-The adapter may also consume engine primitives directly. Shared core does not duplicate the engine's public barrel or wrap every engine function merely to rename it. It owns reusable orchestration that would otherwise have to be copied into another framework adapter.
-
-| Module                       | Responsibility                                                                                                                                                                                                          | State owner                                                |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `coordinationPreparation.ts` | Derive phantom targets, select coordinated/orphan handlers and harvesting policy, build contribution invalidation tuples                                                                                                | Pure decisions; previous snapshots belong to the caller    |
-| `pipelineSession.ts`         | Merge coordinated parse options, append protected phantom suffixes, select full/incremental parsing, invalidate failed state, fall back to a full parse or, on the engine's raw-depth error only, to a plain-text frame | One session per rendered chunk                             |
-| `blockPlan.ts`               | Associate transformed HAST with source MDAST, produce stable keys, classify reference dependencies and swallowed HTML, compute registry fingerprints                                                                    | Pure functions over the supplied trees and registry        |
-| `blockPlanner.ts`            | Reuse eligible retained prefix plans while preserving whole-document reference context                                                                                                                                  | One planner per rendered chunk                             |
-| `blockReuse.ts`              | Decide which blocks keep their rendered value between two frames                                                                                                                                                        | One cache per rendered chunk                               |
-| `contribution.ts`            | Compare source and policy fingerprints, harvest transformed definition bodies, publish changed committed contributions                                                                                                  | One publisher per mounted chunk                            |
-| `aggregateFootnotes.ts`      | Assemble a document's ordered footnotes and occurrence backrefs as HAST                                                                                                                                                 | Returned tree belongs to the caller                        |
-| `documentRendering.ts`       | Resolve footnote marks and link or image references against the current document                                                                                                                                        | Convert the returned element directly after URL resolution |
-| `cloneHastForRender.ts`      | Clone node/children/properties/data and original-URL containers before render-time mutation                                                                                                                             | Returned clone belongs to the caller                       |
-| `smoothCoordinator.ts`       | Order chunk reveal, maintain sticky completion, defer cleanup and coalesce notifications                                                                                                                                | One coordinator per logical document                       |
-| `tailSignal.ts`              | Classify a source tail that renders inside a footnote or as an invisible link definition                                                                                                                                | Pure function over MDAST                                   |
-| `cursorAnchor.ts`            | Find the text node that the streaming cursor follows                                                                                                                                                                    | Reads a few DOM fields; no browser globals                 |
-
-The engine remains responsible for grammar, preprocessing, plugin chains, scanners, incremental parsing algorithms, registry storage/indexing, reference resolution and URL policy primitives. Shared core uses those algorithms to implement reusable rendering decisions.
-
-Framework adapters retain component construction and lifecycle integration. React retains `ReactNode` caching, contexts, effects, `useSyncExternalStore`, registration lifetimes, provenance credential allocation, final element conversion and DOM cursor measurement. The `@ai-markdown/core/components` entry shares the cursor geometry, stall deadline and state calculation between adapters. Shared core's root has no React, Vue, Svelte or DOM dependency. Its production source is typechecked without the DOM libraries. Node types supply declarations for cross-host primitives such as `queueMicrotask`; they do not add a Node runtime dependency.
-
-## A pipeline session is local to one consumer
-
-Create a session once for one logical rendered chunk. Pass preprocessed accumulated content, stable plugin arrays and the current coordination facts to `parse`. The result contains MDAST and HAST; it contains no framework nodes.
+Create one session and one planner per chunk. Pass the complete text so far on every update:
 
 ```ts
 import { createBlockPlanner, createPipelineSession } from '@ai-markdown/core';
@@ -90,66 +64,115 @@ const trees = pipeline.parse({
   defListEnabled: false,
 });
 const blocks = planBlocks(trees.mdast, trees.hast, content);
-// Convert blocks.plan using the host renderer; use item.key for sibling identity.
+// blocks.plan lists the blocks to render. Use item.key as the sibling key.
 ```
 
-This is a standalone example using the public package entries. A coordinated adapter must obtain a per-instance provenance credential, pass the same credential to the engine's verifier and coordinated handlers, derive actual phantom targets, and preserve definition bodies while registered. A constant credential from an example is not suitable for that path.
+The result contains the MDAST and HAST trees and a block plan, but no framework nodes.
 
-The host chooses `incrementalParse: false` for a one-shot server render. Shared core does not inspect `window` to infer the host. A later incremental frame starts from fresh state after a non-incremental frame. Call `reset()` when the host invalidates retained parse state because render policy changed. Parse-input identities are also checked by the engine's dependency key; phantom suffix changes remain always-tail input rather than invalidating all retained source.
+- A shared document needs its own `provenance` value per chunk. Pass the same value to the engine's tag verifier and handlers.
+- Do not change the returned trees. Call `cloneHastForRender` first if you need to.
+- Do not share a session or planner between chunks or server requests.
 
-An incremental failure clears the retained state before retrying the full pipeline. The full pipeline has one degraded outcome: when the engine's raw-HTML step reports `EngineRawHtmlDepthError` (element nesting deeper than the engine's bound, `RAW_HTML_MAX_DEPTH`, which hundreds of nested raw `<div>` tags exceed), the session logs the error in development builds and returns the frame as one plain-text paragraph whose positions cover the whole source, so one hostile message cannot take the host surface down; the next frame parses normally. That last resort renders escaped text, not a stale frame. Every other exception from the full pipeline propagates to the host, including a `RangeError` that is not that overflow and any throw from a remark or rehype plugin or handler the host supplied: those are bugs to surface, not frames to render as text, and the fallback is not a substitute for an error boundary around adapter code. Each session and planner is mutable local computation state: do not share one across independent chunks or concurrently executing consumers.
+## Import paths
 
-## Shared preparation decisions
+| Import path                    | Contents                                                     |
+| ------------------------------ | ------------------------------------------------------------ |
+| `@ai-markdown/core`            | Sessions, block planning and coordination                    |
+| `@ai-markdown/core/components` | Logic of the code block, table, image and diagram components |
 
-`coordinationPreparation.ts` contains the rules used by both the React adapter and the [Vue adapter](https://ai-markdown.github.io/docs/vue/):
+## `parse` options
 
-- `derivePhantomTargets({ content, ownLabels, labels }, previous?)` excludes locally owned definitions, then matches normalized source against external labels. Footnote and link namespaces remain separate. If no candidate exists, it skips source normalization; if the result sets match `previous`, it returns that same object. The matching remains the legacy substring over-approximation, not a new Markdown reference parser.
-- `deriveCoordinationPolicy({ coordinated, registered, preserveOrphanReferences }, previous?)` selects all coordinated handlers, only the orphan-footnote handler, or normal standalone behavior. Registration enables body harvesting even when visible orphan rendering is disabled. A harvesting-only change preserves handler identity. The host resolves any wrapper override before calling this function.
-- `buildContributionChain(inputs)` names the policy dependencies explicitly: remark/rehype arrays, remark-rehype options, handlers, body-harvest policy, clobber prefix, document id and provenance. Source, phantom sets, registry and symbol remain the publisher's own fingerprint inputs.
+| Option                                                  | Type                                                           | Description                                                                                                           |
+| ------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `content`                                               | `string`                                                       | The complete preprocessed text                                                                                        |
+| `targetPhantoms`                                        | `{ missingFootnotes: Set<string>; missingLinks: Set<string> }` | Labels defined in other chunks                                                                                        |
+| `remarkPlugins`, `rehypePlugins`, `remarkRehypeOptions` | -                                                              | The pipeline. Keep the same objects between updates                                                                   |
+| `handlers`                                              | -                                                              | Handlers for cross-chunk references                                                                                   |
+| `preserveForBodyHarvest`                                | `boolean`                                                      | Keep footnote definitions so that they can be published                                                               |
+| `documentId`                                            | `string`                                                       | ID of the document                                                                                                    |
+| `provenance`                                            | `string`                                                       | Marks the placeholders created by this session                                                                        |
+| `incrementalParse`                                      | `boolean \| 'conservative'`                                    | Reuse the previous parse. Use `false` for a one-time server render                                                    |
+| `defListEnabled`                                        | `boolean`                                                      | Whether the definition list plugin is active                                                                          |
+| `gfmTaskListItems`, `mathFlow`                          | `boolean`                                                      | Syntax of the pipeline. See the [engine options](https://ai-markdown.github.io/docs/engine/#owning-incremental-state) |
+| `measure`                                               | -                                                              | Stage timing callback                                                                                                 |
 
-These functions do not register, subscribe, publish or mutate their supplied snapshots. Treat label sets and returned objects as immutable; pass a previous result only from the same logical consumer. React retains the previous snapshots in refs and uses memoization; Vue uses local variables behind computed values. The engine and planner still own correctness when a source is replaced or a retained render is discarded.
+### Reset and errors
 
-The published [Vue adapter](https://ai-markdown.github.io/docs/vue/) uses these decisions in its component lifecycle while keeping AST/registry objects out of deep reactive proxies. It has SSR, hydration, slots, shared typography and cursor support, with functional adapter checks in Chromium, Firefox and WebKit, and forced-GC lifecycle checks in Chromium. The earlier private prototype is archived under `prototypes/` and is not the application entry point.
+Call `pipeline.reset()` when the plugins or other rendering settings change.
 
-## Preparation and commit have different effects
+- **Incremental failure** - the session clears its state and parses the full text.
+- **Raw HTML nested too deeply** - the session shows that update as one plain-text paragraph. The next update parses normally.
+- **Any other error** - thrown to the caller, including errors from your plugins.
 
-One update of a coordinated chunk goes through these steps:
+<span id="planning-and-rendering-contracts"></span>
 
-1. The host takes the complete text so far and preprocesses it.
-2. It derives the phantom targets and the coordination policy, parses with its session and plans the blocks.
-3. It renders the plan.
-4. After that render is committed, it registers the chunk if needed and commits the contribution.
-5. On unmount, it releases the registration and the smooth coordinator slot.
+## Reuse rendered blocks
 
-If the host discards an update before step 4, the registry, the contributions already published and the other chunks stay as they were. Only the session and planner of this chunk may have moved on, and they check the next input against what they retained.
+`reuseBlocks` calls `render` only for blocks that changed. Continuing the example above:
 
-Parsing, planning and constructing a contribution session do not register chunks or publish document facts. The host registers a chunk in its commit/lifecycle phase, receives a symbol, and calls `createContributionSession().commit(options)` only for a committed render whose symbol belongs to the current registry.
+```ts
+import { createBlockCache, reuseBlocks } from '@ai-markdown/core';
+import { toHtml } from 'hast-util-to-html';
 
-In React, `useRegistryContribution` owns one session and invokes `commit` from an effect. The registration symbol is paired with its registry; switching documents cannot briefly publish a frame under an old document's symbol. SSR does not run that effect, so it retains local footnote semantics. Other adapters must supply the equivalent lifecycle guarantees themselves.
+let cache = createBlockCache<string>();
 
-The contribution fingerprint covers ordered refs, definition source, raw link destinations, owned label sets, phantom target sets and the identity tuple of parse policy. Equal source with changed plugins is not an equal contribution. Equal source with a resolved phantom inside a definition body is not an equal contribution either. The definition bodies harvested from post-pipeline HAST are part of the fingerprint. The session publishes to the registry only when the fingerprint or the policy changed.
+const result = reuseBlocks(cache, blocks, null, (node) => toHtml(node));
+cache = result.cache;
+// result.rendered → [{ key, node: '<p>A <strong>framework-neutral</strong> frame.</p>' }]
+```
 
-The publisher does not sanitize link URLs at contribution time: each consuming element applies its own final URL policy. Harvested footnote bodies retain plugin output. `buildAggregateTree` clones structural containers before appending backrefs, so assembly does not mutate registry-owned bodies. The clone copies `data` and its `originalUrls` container while sharing `position`, other nested plugin data and individual property values; it is not an unrestricted deep clone for arbitrary consumer mutation.
+- The third argument is the shared document, or `null` for standalone rendering.
+- Replace the previous cache with the returned one, so that removed blocks are released.
+- Start with a new cache when the plugins, the registry or the chunk's symbol change.
+- Keys identify siblings. An equal key does not mean equal output.
 
-Cleanup is also the host's responsibility. Release its registry registration and smooth coordinator slot when the chunk unmounts. The coordinator defers removal to a microtask so an immediate cleanup/re-register pair can revive the same slot without reordering it. Completion is sticky while registered; progress heartbeats do not notify every subscriber on each reveal frame.
+Raw HTML and definitions are planned again in full, so the cost of an update can still grow with the document. See [incremental rendering](https://ai-markdown.github.io/docs/guides/incremental-rendering/#what-invalidates-a-block).
 
-## Planning and rendering contracts
+<span id="preparation-and-commit-have-different-effects"></span>
 
-The plan follows HAST children, because transformations can drop or regroup source nodes. Each item has a neutral `key` and a kind: `block`, `inline` or `synthetic`. Blocks carry source ranges, line/column positions, dependency labels and an optional swallowed-HTML digest. The planner's keys are sibling identities; they are not enough to validate cached output.
+## Shared documents
 
-A renderer must also compare occurrence within equal-source buckets, dependency fingerprint, position, HTML digest, `foreignCtx` (the block's output shape from `hastShape`: every node, position and property, without `data` and with urls as they were before the renderer's url transform; what parse5 and mdast make of a block also depends on earlier raw HTML, formatting elements copied in from an earlier block and alt text flattened from bracketed labels) and the decision to strip a swallowed local footnote section. The dependency fingerprint is the registry fingerprint in coordinated mode; standalone, `referenceCtx` covers blocks whose only dependencies are references (the cited link definitions' url and title, from the plan's `linkDefinitions`, and the block's `footnotePrefix`: the footnote references and definitions before it) and `globalCtx` covers the rest. Compute it per frame: an incremental planner carries block information over, but definitions can change. Key a standalone synthetic footnote section by `globalCtx` and its `hastShape`. A planner from `createBlockPlanner` computes and memoizes each element's shape on first read. React skips the shape comparison when the planner reuses the same immutable block record. Trees passed to the planner must stay unchanged apart from the renderer's URL transform. Use `buildBlocks` to snapshot shapes for mutable caller-owned trees. `reuseBlocks` makes these comparisons (3.13.2 and earlier do not export it or `createBlockCache`). It takes the previous cache, the plan and the registry facts, calls `render` for each block that changed, and returns the previous value for the others. The value is the adapter's own: React stores nodes, Vue stores a record for a block component. The returned cache replaces the previous one, so removed blocks release their values. The caller must start with `createBlockCache()` again when an input that the plan does not show changes, such as plugins or the registry.
+Each update of a chunk follows these steps:
 
-The retained-prefix planner reuses only identity-proven eligible nodes. It retains full planning around raw HTML and definitions, and whole-document reference context when planning a tail that follows reference-bearing retained blocks. This is not a promise that every append costs only the number of appended characters: top-level traversal and reference-context work can still scale with the document.
+1. **Prepare** - preprocess the text, derive the missing labels and the policy, then parse and plan.
+2. **Render** - convert the plan to framework nodes.
+3. **Commit** - after the render is mounted, register the chunk and call `createContributionSession().commit()`.
+4. **Release** - on unmount, release the registration and the reveal slot.
 
-## Footnotes before document registration
+Steps 1 and 2 change no shared state, so an abandoned render needs no cleanup. On the server, stop after step 2. See [framework adapters](https://ai-markdown.github.io/docs/guides/building-an-adapter/#add-coordination-at-the-host-lifecycle-boundary) for a complete example.
 
-Call `scopeLocalFootnotes(tree, clobberPrefix, chunkId, accessibilityLabels?)` when sibling chunks share a document prefix but still render their local footers, including server rendering and initial hydration. Use a unique, hydration-stable ID for each chunk. Pass the same optional labels to all chunks.
+<span id="shared-preparation-decisions"></span>
 
-Render the returned `tree` with its returned `prefix`. The helper scopes generated footnote IDs, links and backlinks together. If no local targets exist it returns the original tree and prefix. Keep the original tree for registration. Once the document owns the shared footer, use the document prefix for that footer.
+### Preparation
+
+| Function                     | Result                                                              |
+| ---------------------------- | ------------------------------------------------------------------- |
+| `derivePhantomTargets()`     | Labels that this text may use and another chunk defines             |
+| `deriveCoordinationPolicy()` | `coordinated`, `orphan` or `standalone`, with the matching handlers |
+| `buildContributionChain()`   | The settings that decide whether published data is still valid      |
+
+- They register and publish nothing.
+- Pass the previous result of the same chunk as the second argument to the first two. An unchanged result keeps its identity.
+
+<span id="footnotes-before-document-registration"></span>
+
+### Footnotes before registration
+
+Server rendering and the first hydration render show one footer per chunk. Give each chunk its own footnote IDs:
+
+```ts
+import { scopeLocalFootnotes } from '@ai-markdown/core';
+
+const { tree, prefix } = scopeLocalFootnotes(trees.hast, 'example-', 'chunk-1');
+```
+
+- Render `tree` with `prefix`. Keep the original tree for registration.
+- The chunk ID must be unique and the same on the server and in the browser.
+- An optional fourth argument sets the [accessible names](https://ai-markdown.github.io/docs/guides/interface-text/#accessible-names).
 
 ## Component helpers
 
-`@ai-markdown/core/components` works on HAST nodes and plain values, without framework or DOM types. For example, this function turns a table from the parsed tree into CSV:
+`@ai-markdown/core/components` works on HAST nodes and plain values. This function converts a table to CSV:
 
 ```ts
 import type { Element } from 'hast';
@@ -161,11 +184,64 @@ export function tableToCsv(table: Element): string | undefined {
 }
 ```
 
-A table with a header `Route`, `Time` and a row `A`, `15` becomes `Route,Time` and `A,15`, separated by CRLF. `projectTable` returns a `reason` instead of `rows` when it cannot represent the table, for example because cells are merged. `serializeTable` quotes cells where needed and adds a leading apostrophe to text that a spreadsheet would run as a formula.
+- `projectTable` returns a `reason` instead of `rows` for a table it cannot represent, for example with merged cells.
+- `serializeTable` adds an apostrophe to text that a spreadsheet would run as a formula.
 
-[Build a renderer or an adapter](https://ai-markdown.github.io/docs/guides/component-toolkit/#build-a-renderer-or-an-adapter) lists the other exports by task, with examples for code blocks, diagrams and image previews.
+See the [component toolkit](https://ai-markdown.github.io/docs/guides/component-toolkit/#build-a-renderer-or-an-adapter) for all exports and more examples.
 
-## Build and validation
+<span id="public-api-and-write-capabilities"></span>
+
+## API
+
+### Parsing and blocks
+
+| Export                                                                                                               | Description                                                  |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `createPipelineSession`                                                                                              | Parses the text of one chunk and keeps its state             |
+| `createMathPreviewSession`                                                                                           | Shows an unfinished formula without changing the parsed tree |
+| `createBlockPlanner`                                                                                                 | Plans blocks and reuses the previous plan                    |
+| `buildBlocks`                                                                                                        | Plans blocks once, without state                             |
+| `createBlockCache`, `reuseBlocks`                                                                                    | Keep the rendered value of unchanged blocks                  |
+| `displayPlan`, `scopedFormalTree`                                                                                    | Combine the plan with a math preview and scoped footnotes    |
+| `cloneHastForRender`                                                                                                 | Copies a HAST node before you change it                      |
+| `computeBlockFingerprint`, `referenceCtx`, `hastShape`, `computeHtmlBlockDigest`, `computeHtmlBlockDigestWithExtent` | Cache keys for a custom block cache                          |
+| `hasMdastSource`, `isFootnoteSection`                                                                                | Node checks                                                  |
+
+### Documents
+
+| Export                                                                       | Description                                                        |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `derivePhantomTargets`, `deriveCoordinationPolicy`, `buildContributionChain` | [Preparation](#preparation)                                        |
+| `createContributionSession`                                                  | Publishes the definitions of a mounted chunk                       |
+| `buildAggregateTree`                                                         | Builds the shared footnote section                                 |
+| `buildFootnoteMark`                                                          | Builds one footnote reference                                      |
+| `resolveDocumentReference`                                                   | Resolves a link or image reference                                 |
+| `scopeLocalFootnotes`                                                        | [Footnote IDs before registration](#footnotes-before-registration) |
+
+### Streaming
+
+| Export                    | Description                                                 |
+| ------------------------- | ----------------------------------------------------------- |
+| `createSmoothCoordinator` | Reveals chunks one after another                            |
+| `evaluateGateWarn`        | Detects a chunk that blocks the ones after it               |
+| `deriveTailSignal`        | Finds text that ends inside a footnote or a link definition |
+| `detectAnchorTextNode`    | Finds the text node the cursor follows                      |
+
+- The registry comes from `createRegistry()` in `@ai-markdown/engine`. Every registration needs one release.
+- Fields that start with `_` and mutation of returned objects are not supported.
+- [Core and engine contracts](https://ai-markdown.github.io/docs/guides/api/core-engine-contracts/) lists the owner and lifecycle of every object.
+
+## Compatibility
+
+- ESM and CommonJS with TypeScript declarations
+- No React, Vue or DOM dependency
+- Same version as engine, styles, react, vue and react-mantine
+- Public exports follow semantic versioning from 3.0.0
+
+<span id="build-and-validation"></span>
+<span id="responsibility-and-dependency-direction"></span>
+
+## Development
 
 ```bash
 pnpm install --frozen-lockfile
@@ -173,21 +249,24 @@ pnpm build
 pnpm --filter @ai-markdown/core typecheck
 pnpm --filter @ai-markdown/core test
 pnpm test:core-contracts
-pnpm preflight
 ```
 
-Build before running distribution tests: they load the actual ESM/CJS production and development files in separate Node processes, reject UI framework resolution transitively and parse without browser globals. Other tests compare session output with an independent full engine pipeline, exercise resets/fallback, prove explicit contribution timing and check aggregate body immutability. Existing React tests still exercise the adapter's delegation, memoization, byte equivalence, coordination and browser behavior.
+Build before you test, because the distribution tests load the built files.
 
-The dedicated `test:core-contracts` gate builds core and its workspace dependencies, typechecks it, and runs all core tests independently of React/Vue. It runs in preflight, a dedicated CI task and the release workflow. Pure planner, coordinator, tail-signal and block-plan tests live with core; React retains renderer/cache integration tests. Fixed-seed sequences compare retained pipeline/planning and contribution state against full reconstruction, and coordinator lifecycles against a separate model. See [core testing](https://ai-markdown.github.io/docs/guides/core-testing/) for the module map, fixed budgets, replay commands and limitations.
+| Source file                                                        | Responsibility                               |
+| ------------------------------------------------------------------ | -------------------------------------------- |
+| `pipelineSession.ts`                                               | Full, incremental and plain-text parsing     |
+| `coordinationPreparation.ts`                                       | Missing labels and policy                    |
+| `blockPlan.ts`, `blockPlanner.ts`, `blockReuse.ts`                 | Block plan and cache                         |
+| `contribution.ts`, `aggregateFootnotes.ts`, `documentRendering.ts` | Shared definitions, footnotes and references |
+| `smoothCoordinator.ts`, `tailSignal.ts`, `cursorAnchor.ts`         | Reveal order and cursor                      |
 
-`assert-boundary.mjs` checks public-package identity, allowed production dependencies, source import direction and folded environment gates. The React distribution guard requires external core and engine imports. Core's declarations must not expose `RegistryInternal`, `SmoothCoordinatorInternal` or private refcount/subscriber containers.
+- **Dependencies** - core depends on engine and code-language-detector. The adapters depend on core and engine. `assert-boundary.mjs` checks the direction.
+- **Adapters own** - component creation, lifecycle, subscriptions, hydration and DOM measurement.
+- **Published data** - republished only when the definitions, references, labels or parse settings changed. Link URLs are sanitized by the chunk that shows them.
+- **Reveal order** - a completed chunk stays completed until it unregisters. Removal waits for a microtask, so an immediate new registration keeps its place.
+- **Tests** - see [core testing](https://ai-markdown.github.io/docs/guides/core-testing/).
 
-The release train is styles/engine/core/react/react-mantine/vue at the same version. Vue consumes the same shared contracts; see the [API contracts](https://ai-markdown.github.io/docs/guides/api/core-engine-contracts/) for stable signatures and migration from beta.1. Core depends on engine through `workspace:*`, which becomes the exact train version in the published manifest. Both ESM and CJS have production and development entries; every build folds environment gates separately. Core has no `use client` directive and does not inline a second engine implementation.
+## License
 
-## Public API and write capabilities
-
-The root entry explicitly lists supported stable exports. Session creation, parsing, planning, pure coordination preparation, contribution commit, aggregate construction, structural cloning and source-tail classification are adapter contracts. The existing block digest and fingerprint functions remain available because React consumes them; their source/ownership assumptions above still apply.
-
-`createSmoothCoordinator` returns the read-only state and documented methods of `SmoothCoordinator`, excluding internal refcounts and notification containers. `ContributionOptions.registry` accepts only a `ContributionRegistry` write capability with `contributeChunkData`; it does not require an implementation registry. Create a registry through engine's `createRegistry`, whose `RegistryController` adds registration and publication to the read-only `Registry` contract. Pair every registration with release in the owning adapter.
-
-These are type-level API boundaries, not object freezing or arbitrary deep cloning. Mutating returned sets, tree data or undocumented implementation fields is unsupported. Public contracts and checked signatures are recorded in the [API contract document](https://ai-markdown.github.io/docs/guides/api/core-engine-contracts/).
+MIT

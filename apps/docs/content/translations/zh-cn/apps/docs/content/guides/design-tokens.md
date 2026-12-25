@@ -1,6 +1,11 @@
 # 设计变量
 
-React 和 Vue 的默认排版与可选组件，从同一套 CSS 变量中读取尺寸、间距、字体和颜色。本页列出全部变量。加载样式请先看[主题与样式](custom-typography.md)。Mantine 有自己的排版，见 [Mantine 的样式](../../../../packages/styles/README.md#mantine-css)。
+React 和 Vue 的默认排版与可选组件使用同一套 CSS 变量。加载样式的方法见[样式](custom-typography.md)。
+
+- **字号、间距和字体**属于 `data-aimd-variant`。
+- **颜色**属于 `data-aimd-color-scheme`。
+- **相对值**：大多数尺寸是 `--aimd-font-size-root` 的倍数。
+- **Mantine** 改用自己的主题，参见 [Mantine 的样式](../../../../packages/styles/README.md#mantine-css)。
 
 <span id="override-a-variable"></span>
 <span id="match-the-element-that-owns-a-token"></span>
@@ -8,7 +13,7 @@ React 和 Vue 的默认排版与可选组件，从同一套 CSS 变量中读取�
 
 ## 覆盖变量
 
-用变量所属的属性作选择器：
+以变量所属的属性作为选择器：
 
 ```css
 [data-aimd-variant='default'] {
@@ -21,16 +26,10 @@ React 和 Vue 的默认排版与可选组件，从同一套 CSS 变量中读取�
 }
 ```
 
-| 变量             | 属性                     | 默认值适用于                    |
-| ---------------- | ------------------------ | ------------------------------- |
-| 尺寸、间距和字体 | `data-aimd-variant`      | 所有变体                        |
-| 颜色             | `data-aimd-color-scheme` | 所有配色，`dark` 会替换整套颜色 |
-
-默认值的权重为零，所以不论哪个样式表先加载都能覆盖。以下三种写法不起作用或不完整：
-
-- **写在 `:root` 或外层元素上。** 回答的包装元素和其中每个可选组件都声明了自己的值。
-- **写在 `.aimd-typography-root` 上。** 正文会变，可选组件不会。
-- **写在 `@layer` 里。** 包的规则不在任何层中，优先级更高。请写在层外，或者把包导入到更靠前的层。
+- 默认值没有优先级，因此样式表的先后顺序不影响结果。
+- 写在 `:root` 或父元素上不起作用，每个组件都会声明自己的变量。
+- 写在 `.aimd-typography-root` 上只影响正文，不影响可选组件。
+- 库的规则不在任何级联层中，会胜过 `@layer` 里的规则。请把修改写在层外，或者把库导入到更早的层。
 
 <span id="scale-everything---aimd-font-size-root"></span>
 <span id="token-anchor---aimd-font-size-root"></span>
@@ -40,7 +39,7 @@ React 和 Vue 的默认排版与可选组件，从同一套 CSS 变量中读取�
 
 ## 整体缩放：`--aimd-font-size-root`
 
-`fontSize` prop 为一条回答设置这个变量。标题、间距和代码的尺寸都是它的倍数，会一起缩放。边框、圆角和行内代码的内边距不会。
+`fontSize` 为单个组件设置这个变量。默认值是 `0.9375rem`，数字表示像素：
 
 <!-- framework-tabs -->
 
@@ -62,11 +61,10 @@ React 和 Vue 的默认排版与可选组件，从同一套 CSS 变量中读取�
 <MantineAIMarkdown content={text} fontSize={14} />
 ```
 
-Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文不起作用。
-
 <!-- /framework-tabs -->
 
-默认值是 `0.9375rem`，数字表示像素。不要在 CSS 中设置这个变量，组件以行内样式写入它，优先级更高。只有想改变比例时，才需要单独覆盖其他变量。
+- 标题、间距和代码随之缩放，边框、圆角和行内代码的内边距不变。
+- 不要在 CSS 中设置这个变量。组件会把它写成行内样式，优先级更高。
 
 <span id="complete-token-reference"></span>
 
@@ -74,8 +72,8 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 
 默认值来自 [`tokens.css`](../../../../packages/styles/tokens.css)。
 
-<span id="间距阶梯spacing-scale"></span>
 <span id="spacing-scale"></span>
+<span id="间距阶梯spacing-scale"></span>
 
 ### 间距
 
@@ -87,8 +85,8 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 | `--aimd-spacing-lg` | `calc(var(--aimd-font-size-root) * 1.25)`  | 段落下边距、引用块水平内边距                                  |
 | `--aimd-spacing-xl` | `calc(var(--aimd-font-size-root) * 1.5)`   | 标题上外边距、列表缩进                                        |
 
-<span id="字号阶梯行内字号"></span>
 <span id="font-sizes-inline-scale"></span>
+<span id="字号阶梯行内字号"></span>
 
 ### 字号
 
@@ -100,10 +98,10 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 | `--aimd-font-size-lg` | `calc(var(--aimd-font-size-root) * 1.125)` | 引用块文本                           |
 | `--aimd-font-size-xl` | `calc(var(--aimd-font-size-root) * 1.25)`  | 供你自己的规则使用，默认样式没有用到 |
 
-正文没有单独的变量，字号由 `fontSize` 决定。
+正文直接使用 `fontSize`，没有单独的变量。
 
-<span id="标题字号阶梯"></span>
 <span id="heading-sizes"></span>
+<span id="标题字号阶梯"></span>
 
 ### 标题字号
 
@@ -116,10 +114,8 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 | `--aimd-h5-font-size` | `var(--aimd-font-size-root)`               |
 | `--aimd-h6-font-size` | `calc(var(--aimd-font-size-root) * 0.875)` |
 
-系数（`2.125`、`1.625` 等）与 Mantine 的标题比例一致。如需不等比调整，可单独覆盖某一级标题。
-
-<span id="标题排版元数据"></span>
 <span id="heading-metadata"></span>
+<span id="标题排版元数据"></span>
 
 ### 标题行高与字重
 
@@ -128,8 +124,8 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 | `--aimd-h{1..6}-line-height` | `1.3, 1.35, 1.4, 1.45, 1.5, 1.5` | 无单位数值，按 h1 至 h6 顺序排列 |
 | `--aimd-h{1..6}-font-weight` | `var(--aimd-font-weight-strong)` | 默认所有标题级别均共享此粗细     |
 
-<span id="共享字重权重"></span>
 <span id="shared-weight"></span>
+<span id="共享字重权重"></span>
 
 ### 共享字重
 
@@ -137,10 +133,8 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 | :-------------------------- | :------- | :------------------------------------------------------ |
 | `--aimd-font-weight-strong` | `700`    | 所有标题和 `<th>` 表头。`<strong>` 保留浏览器的默认粗体 |
 
-调低到 `500` 或 `600`，标题会显得更轻。
-
-<span id="katex-数学公式"></span>
 <span id="katex"></span>
+<span id="katex-数学公式"></span>
 
 ### KaTeX 公式
 
@@ -148,8 +142,8 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 | :----------------------- | :--------------------------- | :-------------------------------------------------------------------- |
 | `--aimd-katex-font-size` | `var(--aimd-font-size-root)` | 公式字号。在引用块和标题中也保持正文大小，设为 `1em` 则跟随所在元素。 |
 
-<span id="其它杂项样式"></span>
 <span id="misc"></span>
+<span id="其它杂项样式"></span>
 
 ### 其他
 
@@ -160,11 +154,11 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 | `--aimd-font-family-monospace` | 系统等宽字体栈              | `<code>`、`<pre>`、`<kbd>`                 |
 | `--aimd-font-family-headings`  | `initial`（使用继承的字体） | 所有标题（覆盖此项可使标题字体区别于正文） |
 
-<span id="默认颜色值"></span>
-<span id="default-color-values"></span>
-<span id="浅色模式色彩light"></span>
-<span id="colors-light"></span>
 <span id="color-values"></span>
+<span id="default-color-values"></span>
+<span id="colors-light"></span>
+<span id="默认颜色值"></span>
+<span id="浅色模式色彩light"></span>
 
 ### 颜色默认值
 
@@ -183,15 +177,15 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 | `--aimd-color-surface`         | 组件面板背景             | `#f6f8fa` | `#161b22`   |
 | `--aimd-color-surface-text`    | 组件面板文字             | `#1f2328` | `#c9d1d9`   |
 
-浅色的 `--aimd-color-text` 是 `initial`，因此正文沿用外层页面的文字颜色。代码、标记、引用块和面板的文字颜色与各自的背景配对，不受外层影响。
+`initial` 表示正文沿用外层页面的文字颜色。
 
-<span id="深色模式色彩dark"></span>
-<span id="colors-dark"></span>
 <span id="dark-and-custom-schemes"></span>
+<span id="colors-dark"></span>
+<span id="深色模式色彩dark"></span>
 
 ### 深色与自定义配色
 
-`dark` 会替换全部颜色。其他名称从浅色的值开始，只需设置不同的颜色：
+`dark` 替换全部颜色，其他名称从浅色的值开始：
 
 ```css
 [data-aimd-color-scheme='sepia'] {
@@ -200,9 +194,8 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 }
 ```
 
-配色自带背景时，还要设置 `--aimd-color-text`，否则正文会沿用外层页面的颜色。
-
-代码高亮、图表和自定义代码渲染器只区分深色和浅色：配色名恰好是 `dark` 时收到 `dark`，其他名称都收到 `light`。如果你的设计是深色的，请保留 `colorScheme="dark"`，再用 `variant` 名称限定自己的颜色。
+- 配色自带背景时，还要设置 `--aimd-color-text`。
+- 只有配色名恰好是 `dark` 时，代码高亮和图表才会收到 `dark`。自己设计深色配色时，请保留 `colorScheme="dark"`，并针对 `variant` 名称设置颜色。
 
 <span id="examples"></span>
 <span id="common-recipes"></span>
@@ -211,10 +204,10 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 
 ## 示例
 
+<span id="larger-spacing-for-articles"></span>
 <span id="roomier-reading-layout"></span>
 <span id="宽松舒朗的长文阅读排版"></span>
 <span id="宽松的长文排版"></span>
-<span id="larger-spacing-for-articles"></span>
 
 ### 增大长文间距
 
@@ -226,10 +219,10 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 }
 ```
 
+<span id="compact-spacing-for-chat"></span>
 <span id="compact-chat-layout-less-vertical-space"></span>
 <span id="紧凑型聊天界面布局压缩垂直空间"></span>
 <span id="紧凑的聊天布局减少纵向空间"></span>
-<span id="compact-spacing-for-chat"></span>
 
 ### 减小聊天间距
 
@@ -243,12 +236,12 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 }
 ```
 
+<span id="h1-weight"></span>
 <span id="heavier-h1-lighter-other-headings"></span>
 <span id="heavier-headings-lighter-body-strong"></span>
 <span id="强化标题字重弱化正文粗体"></span>
 <span id="加重标题减轻其他粗体"></span>
 <span id="加重一级标题减轻其余标题"></span>
-<span id="h1-weight"></span>
 
 ### 一级标题字重
 
@@ -260,9 +253,9 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 }
 ```
 
+<span id="link-color"></span>
 <span id="brand-accent-link-color"></span>
 <span id="品牌强调色链接样式"></span>
-<span id="link-color"></span>
 <span id="品牌色链接"></span>
 
 ### 链接颜色
@@ -276,9 +269,9 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 }
 ```
 
+<span id="heading-font"></span>
 <span id="different-font-for-headings"></span>
 <span id="为标题指定独立字体系列"></span>
-<span id="heading-font"></span>
 <span id="标题使用另一种字体"></span>
 
 ### 标题字体
@@ -289,14 +282,14 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 }
 ```
 
+<span id="styles-for-one-instance"></span>
 <span id="scope-to-a-single-component-instance"></span>
 <span id="限定作用域于单一组件实例"></span>
 <span id="只作用于一个实例"></span>
-<span id="styles-for-one-instance"></span>
 
 ### 单个实例的样式
 
-给这条回答起一个自己的 `variant` 名称：
+设置 `variant` 名称。它从默认值开始，不包含你对 `default` 的修改：
 
 <!-- framework-tabs -->
 
@@ -320,7 +313,7 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 }
 ```
 
-新名称从默认值开始，不会带上你对 `default` 的修改。如果想改页面某个区域里的所有回答，并保留那些修改，请改用外层类名：
+要保留这些修改并只调整页面的某个区域，请加上父级类名：
 
 ```css
 .chat-message [data-aimd-variant='default'] {
@@ -328,6 +321,7 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 }
 ```
 
+<span id="changes-without-effect"></span>
 <span id="footguns"></span>
 <span id="specificity-wars-with-downstream-resets"></span>
 <span id="a-predictable-override-workflow"></span>
@@ -336,13 +330,10 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 <span id="避免与下游-css-reset-产生特异性冲突"></span>
 <span id="与应用的-css-重置冲突"></span>
 <span id="样式覆盖步骤"></span>
-<span id="changes-without-effect"></span>
 
 ## 修改未生效
 
-在浏览器开发者工具中查看实际生效的规则。层、`!important`、权重和先后顺序是不同的原因。
-
-没有合适的变量时，可以直接为元素写规则。默认规则的权重相当于一个类名，例如 `.aimd-typography-root :where(h1)`。CSS 重置中单独的 `h1` 盖不过它，下面这样可以：
+在浏览器开发者工具中查看最终生效的规则。默认元素规则的优先级相当于一个类名，单独的 `h1` 规则无法覆盖它们：
 
 ```css
 .chat-message .aimd-typography-root h1 {
@@ -350,22 +341,20 @@ Mantine 的尺寸也随 `fontSize` 缩放。本页的其他变量对它的正文
 }
 ```
 
-改动较大时，请在两种配色下检查标题、表格、行内代码，以及引用块中的公式。
-
+<span id="version-compatibility"></span>
 <span id="stability-contract"></span>
 <span id="接口稳定性契约"></span>
 <span id="稳定性约定"></span>
-<span id="version-compatibility"></span>
 
 ## 版本兼容性
 
-变量的名称和用途在同一个主版本内保持不变，默认值可能随次版本调整。如果布局依赖某个值，请自己设置它。
+变量名及其作用在同一主版本内保持不变，默认值可能在次版本中调整。布局依赖某个值时，请自行设置。
 
+<span id="stylesheets"></span>
 <span id="where-these-tokens-live-in-the-build"></span>
 <span id="构建产物文件分布"></span>
-<span id="stylesheets"></span>
 <span id="变量在哪个样式表中"></span>
 
 ## 变量所在的样式表
 
-`@ai-markdown/styles/markdown.css` 包含这些变量，每个组件样式表也包含它们。只想加载变量时，见[各入口包含什么](../../../../packages/styles/README.md#css-entries)。元素规则在 [`typography.css`](../../../../packages/styles/typography.css) 中。
+`@ai-markdown/styles/markdown.css` 和每个组件样式表都包含这些变量。单独加载的方法见[各入口的内容](../../../../packages/styles/README.md#css-entries)。元素规则在 [`typography.css`](../../../../packages/styles/typography.css) 中。

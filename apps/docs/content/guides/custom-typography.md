@@ -1,6 +1,11 @@
-# Themes and styles
+# Styling
 
-Start with the default stylesheet, then change its variables. Replace the element around the answer only when you need other markup.
+Load the default stylesheet, then change its CSS variables. Replace the wrapper component only for different markup.
+
+- **CSS variables** - fonts, sizes, spacing and colors come from one set of [design tokens](design-tokens.md).
+- **Variants** - several styles can exist on one page.
+- **Isolated** - the default styles apply only inside the Markdown component.
+- **Mantine** - fonts and colors come from the Mantine theme instead.
 
 <span id="choose-where-to-make-the-change"></span>
 
@@ -49,18 +54,18 @@ export function Answer({ text }: { text: string }) {
 }
 ```
 
-The Mantine component takes fonts and colors from your Mantine theme and follows its color scheme. The variables on this page do not apply to its text. See [styles with Mantine](../../../../packages/styles/README.md#mantine-css) for what to change where.
+Change fonts and colors in the Mantine theme. The CSS variables on this page do not apply to its text. See [styles with Mantine](../../../../packages/styles/README.md#mantine-css).
 
 <!-- /framework-tabs -->
 
-- `fontSize` sets the body size and scales headings and spacing with it. A number means pixels. Use `px` or `rem`, not `em`, because an `em` value is calculated again inside every element.
-- `colorScheme` is `light` unless you pass `dark`. React and Vue do not follow the system on their own.
+- `fontSize` sets the body size. Headings and spacing scale with it. A number means pixels. Use `px` or `rem` in a string, not `em`.
+- `colorScheme` is `light` by default. React and Vue do not follow the system.
 
-Missing styles are covered in [Styles](../../../../packages/styles/README.md#missing-styles). Colors and buttons for code, tables and images come with the [optional components](optional-components.md).
+If styles are missing, see [Styles](../../../../packages/styles/README.md#missing-styles).
 
 ## Sizes, spacing and colors
 
-Set the variables on the attributes that the renderer writes: `data-aimd-variant` for sizes, spacing and fonts, and `data-aimd-color-scheme` for colors.
+Set variables on `data-aimd-variant` for sizes, spacing and fonts, and on `data-aimd-color-scheme` for colors:
 
 ```css
 /* answer.css */
@@ -76,14 +81,14 @@ Set the variables on the attributes that the renderer writes: `data-aimd-variant
 }
 ```
 
-The new values also reach code blocks, tables and images inside the answer. Values on `:root` or on a parent element have no effect, because every answer declares its own. [Design tokens](design-tokens.md) lists all variables.
+They also apply to code blocks, tables and images in the content. Values on `:root` or a parent element have no effect, because each component declares its own.
 
 <span id="multiple-variants-via-attributes"></span>
 <span id="multiple-variants-via-class-names"></span>
 
 ## Style variants
 
-Give each place its own `variant` name. For example, a compact chat message and a wide report can show the same answer:
+Give each place its own `variant` name:
 
 <!-- framework-tabs -->
 
@@ -133,15 +138,14 @@ defineProps<{ answer: string }>();
 }
 ```
 
-Any name works. It starts from the default values, not from your changes to `default`. The width rule names the class of the wrapper, because code blocks and tables inside the answer carry the same attribute.
+- Any name works. A new name starts from the default values, not from your changes to `default`.
+- For rules on the wrapper, such as `max-width`, add the class `aimd-typography-root`. Code blocks and tables carry the same attribute.
 
 <span id="wrapping-inside-a-chat-bubble"></span>
 
 ## Chat bubbles
 
-Chat bubbles often set line-break rules for plain text, such as `white-space: pre-wrap`. The default wrapper resets them, so the answer does not inherit extra blank lines or broken words. Long addresses wrap.
-
-A wide table can still push a flexible bubble wider. Let the column shrink:
+Inherited rules such as `white-space: pre-wrap` are reset, and long URLs wrap. To keep a wide table from stretching the bubble, let its column shrink:
 
 ```css
 .message-row {
@@ -150,7 +154,8 @@ A wide table can still push a flexible bubble wider. Let the column shrink:
 }
 ```
 
-In a flex row, use `min-width: 0` on the bubble. For Korean text that should break only between words, add `.aimd-typography-root { word-break: keep-all; }` after the stylesheet.
+- In a flex row, set `min-width: 0` on the bubble.
+- For Korean text that breaks only between words, add `.aimd-typography-root { word-break: keep-all; }` after the stylesheet.
 
 <span id="the-typography-contract"></span>
 <span id="reusing-the-default-stylesheet-with-a-custom-wrapper"></span>
@@ -158,7 +163,7 @@ In a flex row, use `min-width: 0` on the bubble. For Korean text that should bre
 
 ## Custom typography component
 
-The answer sits in one wrapper element. Replace it through `Typography` to use another element, add attributes, or provide context to everything inside. This wrapper is an `<article>` with a name for screen readers, and keeps the default look:
+`Typography` replaces the element around the content. This one is an `<article>` with an accessible name and the default look:
 
 <!-- framework-tabs -->
 
@@ -253,32 +258,32 @@ export function Answer({ text }: { text: string }) {
 
 ### Component requirements
 
-- **Render all children unchanged.** They can include a hidden marker and the cursor besides the text.
-- **Pass on the style.** It carries the font size that headings and spacing use. In React, spread `style`. Vue adds it to a single root element by itself; with several roots or `inheritAttrs: false`, bind `$attrs` to the element around the slot.
-- **Keep the class and both attributes** if you use the default stylesheet. Without the class, none of its element rules apply, including the line-break rules for chat bubbles.
-- **Define the component once**, outside render. A new component each time creates the whole answer anew, and state inside it is lost.
-- **Do not put all props on the element.** `fontSize`, `variant` and `colorScheme` are not HTML attributes.
+- Render all `children` unchanged. They include the cursor and a hidden marker.
+- Apply the style with the font size. In React, spread `style`. Vue adds it to a single root element. With several roots or `inheritAttrs: false`, bind `$attrs` yourself.
+- Keep the class `aimd-typography-root` and both `data-aimd-*` attributes to use the default stylesheet.
+- Define the component once, outside render. Otherwise the content is created again on every update.
+- `fontSize`, `variant` and `colorScheme` are not HTML attributes. Do not spread them onto the element.
 
-The wrapper is an ordinary component. It can read the theme of your design system or provide a context. For data about the message, use [`metadata`](metadata-context.md).
+The component can use hooks, read a theme or provide a context. For message data, use [`metadata`](metadata-context.md).
 
 ### Use with split rendering
 
-[Sections of one answer](documents-and-references.md) are ordered by their position on the page. React finds that position through the `ref` your wrapper receives. Attach it to the element around the content, and keep that element mounted. If your component needs a ref as well, merge the two. React prints a warning in development when a section has no element. Vue finds the element itself.
-
-If the wrapper moves the content elsewhere, with a portal or `<Teleport>`, set `documentIndex` on every section.
+- **React** - attach `ref` to the element around the content. It determines the order of the [sections](documents-and-references.md). Merge it with your own ref if you need one. Development builds warn when it is missing.
+- **Vue** - the element is found automatically.
+- With a portal or `<Teleport>`, set `documentIndex` on every section.
 
 <span id="children-dom-structure-and-cursor-placement"></span>
 <span id="add-a-display-contents-wrapper-for-grid-layout"></span>
 
 ### Use with the streaming cursor
 
-The [streaming cursor](streaming-cursor.md) is placed relative to the element that directly contains the blocks. Keep the blocks and the cursor together in one normal element. An element with `display: contents` has no box of its own, so the cursor cannot be placed in it.
+Keep the content and the [cursor](streaming-cursor.md) in one normal element. A fragment or `display: contents` breaks the position of the cursor.
 
 <span id="the-extrastyles-slot"></span>
 
 ## Extra styles component
 
-`ExtraStyles` adds a second element between the wrapper and the content. Use it for a CSS scope that should stay when the wrapper changes:
+`ExtraStyles` adds an element between the wrapper and the content, for example for a CSS scope:
 
 <!-- framework-tabs -->
 
@@ -305,8 +310,8 @@ export function Quote({ text }: { text: string }) {
 
 **React + Mantine**
 
-The Mantine component uses this place for `MantineAIMDefaultExtraStyles`, which holds its element rules. If you pass your own, wrap that component to keep them.
+Mantine uses `ExtraStyles` for `MantineAIMDefaultExtraStyles`, which holds its element rules. Wrap that component in your own to keep them.
 
 <!-- /framework-tabs -->
 
-It receives only the content. Variables reach it through CSS inheritance.
+It receives only `children`.

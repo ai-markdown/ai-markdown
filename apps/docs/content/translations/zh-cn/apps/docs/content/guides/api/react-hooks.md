@@ -1,119 +1,187 @@
-# React Hooks 与 Provider
+# React Hooks
 
-在自定义组件中读取渲染器状态、控制文字显示的节奏，或向下传递封装层自己的选项。本页的 Hooks 都从 `@ai-markdown/react` 导出。组件 props 见 [React props](react-props.md)，Vue 有自己的[组合式函数](../../reference/vue.md#composable-reference)。
+用于自定义组件和封装组件的 Hook，从 `@ai-markdown/react` 导出。Vue 请使用[组合式函数](../../reference/vue.md#composable-reference)。
 
 <span id="choose-a-hook"></span>
 
 ## 选择 Hook
 
-| 需要什么                       | 使用                                                                              | 调用位置                     |
-| ------------------------------ | --------------------------------------------------------------------------------- | ---------------------------- |
-| 回答是否仍在接收               | [`useAIMarkdownState()`](#the-five-narrow-hooks)                                  | `<AIMarkdown>` 内部          |
-| 字号、变体或配色               | [`useAIMarkdownTheme()`](#the-five-narrow-hooks)                                  | `<AIMarkdown>` 内部          |
-| 消息 ID、回调等应用数据        | [`useAIMarkdownMetadata()`](#useaimarkdownmetadatatmetadata)                      | `<AIMarkdown>` 内部          |
-| 文档 ID 或锚点前缀             | [`useAIMarkdownDocument()`](#the-five-narrow-hooks)                               | `<AIMarkdown>` 内部          |
-| 渲染开关或封装层的选项         | [`useAIMarkdownBehaviors()`](#the-five-narrow-hooks)                              | `<AIMarkdown>` 内部          |
-| 在自己的渲染组件中平稳显示文字 | [`useSmoothStream()`](#pacing-hooks)                                              | 渲染 Markdown 的组件         |
-| 同上，并让多个 chunk 轮流显示  | [`useDocumentSmoothStream()`](#pacing-hooks)                                      | `<AIMarkdownDocuments>` 内部 |
-| chunk 之间共享的定义和脚注编号 | [`useDocumentRegistry()`](../../reference/react.md#usedocumentregistrydocumentid) | `<AIMarkdownDocuments>` 内部 |
-| 值相等时保持同一引用           | [`useStableValue()`](#usestablevaluetvalue-t)                                     | 任意组件                     |
+| Hook                                                           | 返回内容                 | 调用位置                     |
+| -------------------------------------------------------------- | ------------------------ | ---------------------------- |
+| [`useAIMarkdownState()`](#useaimarkdownstate)                  | 内容是否仍在到达         | `<AIMarkdown>` 内部          |
+| [`useAIMarkdownTheme()`](#useaimarkdowntheme)                  | 字号、样式变体和配色     | `<AIMarkdown>` 内部          |
+| [`useAIMarkdownMetadata()`](#useaimarkdownmetadatatmetadata)   | `metadata` prop          | `<AIMarkdown>` 内部          |
+| [`useAIMarkdownDocument()`](#useaimarkdowndocument)            | 文档 ID 和锚点前缀       | `<AIMarkdown>` 内部          |
+| [`useAIMarkdownBehaviors()`](#useaimarkdownbehaviors)          | 渲染选项和封装组件的分组 | `<AIMarkdown>` 内部          |
+| [`useSmoothStream()`](#usesmoothstreamoptions)                 | 匀速出现的内容           | 任意组件                     |
+| [`useDocumentSmoothStream()`](#usedocumentsmoothstreamoptions) | 各分段依次匀速出现的内容 | `<AIMarkdownDocuments>` 内部 |
+| [`useDocumentRegistry()`](document-registry.md)                | 分段之间共享的引用       | `<AIMarkdownDocuments>` 内部 |
+| [`useStableValue()`](#usestablevaluetvalue-t)                  | 值相等时返回之前的引用   | 任意组件                     |
 
-“`<AIMarkdown>` 内部”指由它渲染的组件，包括 `customComponents` 的条目、`Typography`、`ExtraStyles`、光标，以及它们的子组件。与 `<AIMarkdown>` 并列的组件不能使用这些 Hooks，调用时会抛出错误。
+“`<AIMarkdown>` 内部”指由它渲染的组件，例如 `customComponents` 的条目、`Typography` 或光标。在其他位置调用会抛出错误。
 
-## Hooks
-
-<span id="the-five-narrow-hooks"></span>
 <span id="context-hooks"></span>
+<span id="the-five-narrow-hooks"></span>
+<span id="hooks"></span>
 <span id="五个窄订阅-hook"></span>
 
-### 按 Context 订阅的 Hook
+## 按 Context 订阅的 Hook
 
-每个 Hook 只订阅一个 Context，其他 Context 变化时不会收到通知。不过，父组件渲染时仍可能带动你的组件重新渲染。
+每个 Hook 只在自己的值变化时更新组件。
 
-| Hook                                 | 返回内容                                                                           |
-| ------------------------------------ | ---------------------------------------------------------------------------------- |
-| `useAIMarkdownState()`               | `{ streaming, …extension state groups }`                                           |
-| `useAIMarkdownTheme()`               | `{ fontSize, variant, colorScheme }`                                               |
-| `useAIMarkdownDocument()`            | `{ documentId, documentIdExplicit, clobberPrefix, scope }`                         |
-| `useAIMarkdownBehaviors()`           | `{ math, blockMemo, incrementalParse, preserveOrphanReferences, …wrapper groups }` |
-| `useAIMarkdownMetadata<TMetadata>()` | `TMetadata \| undefined`                                                           |
-
-下面的代码块读取其中两个：
+### `useAIMarkdownState()`
 
 ```tsx
-import type { PropsWithChildren } from 'react';
-import { useAIMarkdownState, useAIMarkdownTheme } from '@ai-markdown/react';
-
-function CustomCodeBlock({ children }: PropsWithChildren) {
+function CodeActions({ onCopy }: { onCopy: () => void }) {
   const { streaming } = useAIMarkdownState();
-  const { colorScheme } = useAIMarkdownTheme();
-
-  if (streaming) {
-    return <pre className={`streaming ${colorScheme}`}>{children}</pre>;
-  }
-  return <pre className={colorScheme}>{children}</pre>;
+  return streaming ? null : (
+    <button type="button" onClick={onCopy}>
+      Copy
+    </button>
+  );
 }
 ```
 
-读取消息数据的示例见[消息数据](../metadata-context.md#pass-metadata-and-read-it)。
+| 字段        | 类型      | 说明             |
+| ----------- | --------- | ---------------- |
+| `streaming` | `boolean` | 内容是否仍在到达 |
 
-字段说明：
+返回值也包含 [`AIMarkdownStateProvider`](#additive-providers) 添加的分组。
 
-| 字段                                            | 来源 Hook                  | 类型                        | 说明                                                                                                                                                               |
-| ----------------------------------------------- | -------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `streaming`                                     | `useAIMarkdownState()`     | `boolean`                   | 内容是否仍在到达，取自传给渲染器的值。                                                                                                                             |
-| `fontSize`                                      | `useAIMarkdownTheme()`     | `string`                    | 解析后的 CSS 长度，数字 prop 已转换为像素。                                                                                                                        |
-| `variant`                                       | `useAIMarkdownTheme()`     | `AIMarkdownVariant`         | 当前排版变体。                                                                                                                                                     |
-| `colorScheme`                                   | `useAIMarkdownTheme()`     | `AIMarkdownColorScheme`     | 当前配色方案。                                                                                                                                                     |
-| `documentId`                                    | `useAIMarkdownDocument()`  | `string`                    | 你传入的 ID，或由 `useId()` 生成的 ID。                                                                                                                            |
-| `documentIdExplicit`                            | `useAIMarkdownDocument()`  | `boolean`                   | ID 是否由你传入。自动生成的 ID 不会加入共享文档。                                                                                                                  |
-| `clobberPrefix`                                 | `useAIMarkdownDocument()`  | `string`                    | 本文档中 id 与 `#` 链接的前缀。组件要创建锚点时请使用它。具体形式可能随版本变化，不要自行拼接。                                                                    |
-| `scope`                                         | `useAIMarkdownDocument()`  | `object`                    | 用于保存整个文档共有状态的身份对象，例如作为 `WeakMap` 的键。在 `<AIMarkdownDocuments>` 内共用显式 `documentId` 的渲染器共享同一个对象，其他渲染器各有自己的对象。 |
-| `math`、`blockMemo`、`preserveOrphanReferences` | `useAIMarkdownBehaviors()` | `boolean`                   | 应用默认值之后实际生效的值，名称与 props 相同。                                                                                                                    |
-| `incrementalParse`                              | `useAIMarkdownBehaviors()` | `boolean \| 'conservative'` | 应用默认值之后实际生效的值。                                                                                                                                       |
+### `useAIMarkdownTheme()`
+
+```tsx
+function Chart() {
+  const { colorScheme } = useAIMarkdownTheme();
+  return <div className={colorScheme === 'dark' ? 'chart-dark' : 'chart'} />;
+}
+```
+
+| 字段          | 类型                    | 说明             |
+| ------------- | ----------------------- | ---------------- |
+| `fontSize`    | `string`                | 带单位的基准字号 |
+| `variant`     | `AIMarkdownVariant`     | 样式变体         |
+| `colorScheme` | `AIMarkdownColorScheme` | 配色             |
+
+### `useAIMarkdownMetadata<TMetadata>()`
+
+```tsx
+function Source() {
+  const meta = useAIMarkdownMetadata<{ sourceName: string }>();
+  return meta ? <cite>{meta.sourceName}</cite> : null;
+}
+```
+
+返回最近的 `<AIMarkdown>` 的 `metadata`，未设置时返回 `undefined`。类型参数不会在运行时检查。参见[元数据](../metadata-context.md)和 [React 类型](../typescript-generics.md#typed-hook)。
+
+### `useAIMarkdownDocument()`
+
+```tsx
+function Heading({ id, children }: { id: string; children: React.ReactNode }) {
+  const { clobberPrefix } = useAIMarkdownDocument();
+  return <h2 id={`${clobberPrefix}${id}`}>{children}</h2>;
+}
+```
+
+| 字段                 | 类型      | 说明                                                                  |
+| -------------------- | --------- | --------------------------------------------------------------------- |
+| `documentId`         | `string`  | 传入的 ID 或自动生成的 ID                                             |
+| `documentIdExplicit` | `boolean` | 是否传入了 ID。自动生成的 ID 不会共享引用                             |
+| `clobberPrefix`      | `string`  | 文档中所有 ID 和 `#` 链接的前缀。格式可能变化，不要自行拼接           |
+| `scope`              | `object`  | 文档的身份标识，例如用作 `WeakMap` 的键。共享引用的分段使用同一个对象 |
+
+### `useAIMarkdownBehaviors()`
+
+```tsx
+function FormulaHint() {
+  const { math } = useAIMarkdownBehaviors();
+  return math ? <p>Formulas are supported.</p> : null;
+}
+```
+
+| 字段                       | 类型                        | 说明                                                                         |
+| -------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
+| `math`                     | `boolean`                   | 生效的 [`math`](react-props.md#math)                                         |
+| `blockMemo`                | `boolean`                   | 生效的 [`blockMemo`](react-props.md#blockmemo)                               |
+| `incrementalParse`         | `boolean \| 'conservative'` | 生效的 [`incrementalParse`](react-props.md#incrementalparse)                 |
+| `preserveOrphanReferences` | `boolean`                   | 生效的 [`preserveOrphanReferences`](react-props.md#preserveorphanreferences) |
+
+返回值也包含 [`AIMarkdownBehaviorsProvider`](#additive-providers) 添加的分组。
 
 <span id="useaimarkdown--the-aggregate"></span>
 
 ### `useAIMarkdown()` — 聚合 Hook
 
-一次返回全部五项：
+一次返回以上五项：
 
 ```tsx
 const { document, metadata, state, theme, behaviors } = useAIMarkdown();
 ```
 
-它会订阅**全部五个 Context**，任何一个变化都会重新渲染，包括每次 `streaming` 变化。对于出现次数多或渲染开销大的组件，请使用窄订阅 Hook。
+任何一项变化都会更新组件。出现次数较多的组件请使用单独的 Hook。
 
-### `useAIMarkdownMetadata<TMetadata>()`
-
-返回最近的 `<AIMarkdown>` 收到的 `metadata`，没有传入时返回 `undefined`。类型参数是你的断言，运行时不会检查。作用域、更新和经常变化的值见[消息数据](../metadata-context.md)，怎样把断言集中在一处见 [React 类型](../typescript-generics.md#read-it-through-one-hook)。
-
-<span id="pacing-hooks"></span>
 <span id="smooth-output-hooks"></span>
+<span id="pacing-hooks"></span>
 <span id="节奏控制-hooks"></span>
 
 ## 平滑输出 Hook
 
-需要由自己的组件渲染 Markdown 时使用。其他情况下，[`<AIMarkdownSmoothStream>`](../../reference/react.md#aimarkdownsmoothstream) 用更少的代码就能做到。不要对同一段文字同时使用两者。
+由自己的组件渲染 Markdown 时使用。其他情况请使用 [`<AIMarkdownSmoothStream>`](../smooth-streaming.md)。
 
-| Hook                               | 接受                                                             | 返回                            |
-| ---------------------------------- | ---------------------------------------------------------------- | ------------------------------- |
-| `useSmoothStream(options)`         | `content`、`streaming`、`pacing`、`onDrained`、`now`、`schedule` | `{ content, streaming, flush }` |
-| `useDocumentSmoothStream(options)` | 同上，另有 `documentId` 和 `waiting`                             | 同上                            |
+### `useSmoothStream(options)`
 
-渲染时使用返回的 `content` 和 `streaming`，不要用源数据的值。使用 `useDocumentSmoothStream` 时，Hook 和渲染器要传入同一个 `documentId`。
+```tsx
+function PacedAnswer({ text, producing }: { text: string; producing: boolean }) {
+  const { flush, ...smooth } = useSmoothStream({ content: text, streaming: producing });
+  return (
+    <>
+      <AIMarkdown {...smooth} />
+      {smooth.streaming && (
+        <button type="button" onClick={flush}>
+          Show now
+        </button>
+      )}
+    </>
+  );
+}
+```
 
-[平滑输出](../smooth-streaming.md#stop-show-now-or-replace)中有带「停止」和「立即显示」按钮的完整组件，并说明了 [`onDrained` 何时触发](../smooth-streaming.md#know-when-all-text-is-visible)，以及[每个选项和默认值](../smooth-streaming.md#api-reference)。
+| 选项        | 类型                                     | 默认值       | 说明                       |
+| ----------- | ---------------------------------------- | ------------ | -------------------------- |
+| `content`   | `string`                                 | 必填         | 到目前为止的全文           |
+| `streaming` | `boolean`                                | `false`      | 内容是否仍在到达           |
+| `pacing`    | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | 节奏预设                   |
+| `onDrained` | `() => void`                             | 无           | 未显示的文字全部出现后执行 |
+| `now`       | `() => number`                           | 系统时钟     | 测试用的时钟               |
+| `schedule`  | `(callback) => () => void`               | 动画帧       | 测试用的帧调度器           |
+
+返回 `{ content, streaming, flush }`：可见的文字、文字是否仍在出现，以及立即显示剩余文字的函数。参见[平滑输出](../smooth-streaming.md#api-reference)。
+
+### `useDocumentSmoothStream(options)`
+
+让同一文档的分段依次显示。Hook 和渲染器要传入相同的 `documentId`：
+
+```tsx
+function PacedSection({ id, text, producing }: { id: string; text: string; producing: boolean }) {
+  const { flush, ...smooth } = useDocumentSmoothStream({ documentId: id, content: text, streaming: producing });
+  return <AIMarkdown {...smooth} documentId={id} />;
+}
+```
+
+除以上选项外，还接受：
+
+| 选项         | 类型      | 默认值  | 说明                               |
+| ------------ | --------- | ------- | ---------------------------------- |
+| `documentId` | `string`  | 无      | 共享的文档。未设置时，分段独立显示 |
+| `waiting`    | `boolean` | `false` | 为空分段保留位置                   |
 
 <span id="stability-helpers"></span>
 
 ## 引用稳定性工具
 
-以下 Hooks 可用于任意 React 组件，主要在编写封装层时用到。
-
 ### `useStableValue<T>(value: T)`
 
-把新值与上次提交的值做深比较，相等时返回旧引用，这样就能放进 `useMemo` 和 `useEffect` 的依赖。每次渲染都会比较，因此不要用于大型对象，也不要修改返回的对象。
+新值与之前的值深度相等时，返回之前的引用：
 
 ```tsx
 import { useStableValue } from '@ai-markdown/react';
@@ -123,15 +191,11 @@ export function useStableConfig(config: { compact: boolean }) {
 }
 ```
 
+每次渲染都会比较，不适合较大的对象。不要修改返回的对象。
+
 ### `useStableRecord(record, table)`
 
-为一组 props 中的每个键指定处理方式：
-
-- `DEEP_EQUAL`：深比较相等时返回之前的引用，用于纯数据。
-- `WARN_ONLY`：原样传递，引用反复变化时在开发环境给出警告，用于函数和组件。
-- `PASS_THROUGH`：不做处理，`metadata` 就采用这种方式。
-
-表中没有列出的键不会出现在结果里。策略表应定义在模块作用域，并且只包含封装层自己处理的 props。转发给 `<AIMarkdown>` 的 props 已由它处理。
+对一组 props 逐个应用策略：
 
 ```tsx
 import { useStableRecord, AIMarkdownStabilityPolicy, type AIMarkdownStabilityTable } from '@ai-markdown/react';
@@ -149,11 +213,19 @@ export function usePanelOptions(panel: Partial<PanelOptions> | undefined) {
 }
 ```
 
+| 策略           | 行为                                       | 适用于       |
+| -------------- | ------------------------------------------ | ------------ |
+| `DEEP_EQUAL`   | 值深度相等时保留之前的引用                 | 普通数据     |
+| `WARN_ONLY`    | 直接传递，引用反复变化时在开发环境给出警告 | 函数和组件   |
+| `PASS_THROUGH` | 直接传递                                   | 不透明的数据 |
+
+策略表要在渲染之外定义，不在表中的键会被丢弃。`<AIMarkdown>` 已经对自己的 props 做了这项处理。
+
 <span id="additive-providers"></span>
 
 ## 附加 Provider
 
-`AIMarkdownBehaviorsProvider` 和 `AIMarkdownStateProvider` 会把你自己的分组加入 `useAIMarkdownBehaviors()` 和 `useAIMarkdownState()` 的返回值。前者用于封装层组件的选项，后者用于“已中止”“推理中”等消息阶段。Provider 要放在 `<AIMarkdown>` **外层**：
+`AIMarkdownBehaviorsProvider` 和 `AIMarkdownStateProvider` 可以向 `useAIMarkdownBehaviors()` 和 `useAIMarkdownState()` 添加分组，适合传递封装组件的选项或自定义的消息状态。把它们放在 `<AIMarkdown>` 外层：
 
 ```tsx
 import { useMemo } from 'react';
@@ -168,8 +240,8 @@ type MyMarkdownProps = AIMarkdownProps & { panel?: { compact: boolean } };
 const NO_GROUPS: AIMarkdownBehaviorGroups = Object.freeze({});
 
 function MyMarkdown({ panel, ...rest }: MyMarkdownProps) {
-  // 未传该 prop → 不提供任何分组（外层应用级 Provider 的
-  // `panel` 分组因此仍然可见）；传入的 prop 按内层优先规则生效。
+  // Absent prop → contribute NO group (an outer app-level Provider's
+  // `panel` group then stays visible); present prop wins via inner-wins.
   const groups = useMemo<AIMarkdownBehaviorGroups>(() => (panel != null ? { panel } : NO_GROUPS), [panel]);
   return (
     <AIMarkdownBehaviorsProvider value={groups}>
@@ -179,22 +251,22 @@ function MyMarkdown({ panel, ...rest }: MyMarkdownProps) {
 }
 ```
 
-- **内置键已保留。** `streaming` 和四个行为 props 只能由 `<AIMarkdown>` 提供。把它们传给 Provider 会产生类型错误，运行时也不起作用。
-- **以内层 Provider 为准**，前提是两层使用了相同的分组键。
-- **保持 `value` 稳定**，如上例的 `useMemo`。新对象会通知这个 Context 的所有读取者。
-- **不要用 Provider 传递逐 token 变化的数据**，否则每个 token 都会让所有读取者重新渲染。请使用[元数据中可以跟踪的值](../metadata-context.md#frequently-changing-values)。
-- **只在一处应用默认值。** 用自己的 Hook 读取分组并补上默认值，`useMantineCodeBlockOptions()` 就是这样做的。参见[为行为分组声明类型](../typescript-generics.md#behavior-groups)。
+- `streaming` 和四个行为 props 是保留名称。传入它们会产生类型错误，运行时不起作用。
+- 两个 Provider 使用相同的键时，内层生效。
+- `value` 要保持稳定。新对象会更新所有读取该 Context 的组件。
+- 不要传递随每个 token 变化的数据，请使用[元数据](../metadata-context.md#frequently-changing-values)。
+- 通过[一个带类型的 Hook](../typescript-generics.md#behavior-groups) 读取分组，并在其中填入默认值。
 
-<span id="group-key-registry"></span>
 <span id="group-key-registration"></span>
+<span id="group-key-registry"></span>
 <span id="组键注册表"></span>
 
 ### 分组键注册
 
-在每个 Context 中，所有封装层和应用共用一个命名空间，重复的键会被**静默**覆盖。封装包发布前，请通过 PR 在这里登记自己的键。应用应使用自己的名称，例如用 `chatPanel` 而不是 `panel`。
+分组键共用一个命名空间，重名时会被直接覆盖，没有警告。发布的封装包通过 PR 在这里登记自己的键。应用请使用 `chatPanel` 这类具体的名称。
 
-| 组键        | 所属 Context | 维护方                       |
-| ----------- | ------------ | ---------------------------- |
-| `codeBlock` | behaviors    | `@ai-markdown/react-mantine` |
+| 分组键      | Context   | 所有者                       |
+| ----------- | --------- | ---------------------------- |
+| `codeBlock` | behaviors | `@ai-markdown/react-mantine` |
 
-**预留策略**：在同一个稳定主版本内，已登记的键不会变成内置键，否则会破坏使用它的封装层。预发布阶段的 API 仍可能变化。
+已登记的键在同一主版本内不会成为内置键。

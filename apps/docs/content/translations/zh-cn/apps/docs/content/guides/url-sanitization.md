@@ -1,60 +1,56 @@
 # 链接与 HTML 安全
 
-模型输出的内容不可信，里面可能有链接、图片和原始 HTML。Markdown 组件不需要任何设置，就会去掉脚本、事件处理属性和危险的地址。本页说明默认保留什么，以及怎样放宽或收紧。
+`AIMarkdown` 会清洗内容中的链接、图片和原始 HTML。清洗始终开启，不需要设置。
 
+- **没有脚本**：移除 `<script>`、事件处理属性和内联样式。
+- **协议白名单**：链接和图片只接受已知的协议。
+- **两道检查**：`sanitizeSchema` 检查标签、属性和协议，`urlTransform` 检查每个地址。
+- **不限制 `https:` 域名**：内容可以链接任何网站，也可以加载任何网站的图片。有风险时请[限制图片域名](#restrict-image-hosts)。
+
+<span id="default-rules"></span>
 <span id="what-the-default-policy-keeps"></span>
 <span id="默认策略会保留什么"></span>
-<span id="default-rules"></span>
 
 ## 默认规则
 
-```md
-[Docs](https://example.com/docs)
+| 源码                                  | 渲染后的 HTML                                       |
+| ------------------------------------- | --------------------------------------------------- |
+| `[Docs](https://example.com/docs)`    | `<a href="https://example.com/docs">Docs</a>`       |
+| `![Map](https://example.com/map.png)` | `<img src="https://example.com/map.png" alt="Map">` |
+| `[Open item](myapp://items/42)`       | `<a>Open item</a>`                                  |
+| `<b onclick="alert(1)">Bold</b>`      | `<b>Bold</b>`                                       |
+| `<span style="color:red">`            | `<span>`                                            |
+| `<script>alert(1)</script>`           | 无                                                  |
 
-![Map](https://example.com/map.png)
-
-[Open item](myapp://items/42)
-
-<b onclick="alert(1)">Bold</b> <span style="color:red">styled</span><script>alert(1)</script>
-```
-
-| 原文                                  | 页面中的 HTML                                       | 原因                             |
-| ------------------------------------- | --------------------------------------------------- | -------------------------------- |
-| `[Docs](https://example.com/docs)`    | `<a href="https://example.com/docs">Docs</a>`       | 链接允许 `https:`                |
-| `![Map](https://example.com/map.png)` | `<img src="https://example.com/map.png" alt="Map">` | 图片允许 `https:`                |
-| `[Open item](myapp://items/42)`       | `<a>Open item</a>`                                  | `myapp:` 不在允许的协议中        |
-| `<b onclick="alert(1)">Bold</b>`      | `<b>Bold</b>`                                       | 允许这个标签，不允许事件处理属性 |
-| `<span style="color:red">`            | `<span>`                                            | 内联样式会被去掉                 |
-| `<script>alert(1)</script>`           | 无                                                  | 连同内容一起去掉                 |
-
+<span id="allowed-protocols"></span>
 <span id="default-allowlist"></span>
 <span id="默认允许的协议"></span>
-<span id="allowed-protocols"></span>
 
 ### 允许的协议
 
-| 位置                   | 协议                                             |
-| ---------------------- | ------------------------------------------------ |
-| 链接（`href`）         | `http`、`https`、`mailto`、`irc`、`ircs`、`xmpp` |
-| 图片（`src`）和 `cite` | `http`、`https`                                  |
+| 属性            | 协议                                             |
+| --------------- | ------------------------------------------------ |
+| `href`          | `http`、`https`、`mailto`、`irc`、`ircs`、`xmpp` |
+| `src` 和 `cite` | `http`、`https`                                  |
 
-`/docs`、`?page=2`、`#part` 这样的相对地址在哪里都允许。`javascript:`、`data:` 和 `file:` 不允许。协议名必须小写，`HTTPS://example.com` 会失去地址。
+- `/docs`、`?page=2`、`#part` 等相对地址始终允许。
+- `javascript:`、`data:` 和 `file:` 会被移除。
+- 协议必须小写。`HTTPS://example.com` 会丢失地址。
 
-所有 `https:` 网站都是允许的，所以回答可以链接到任何网站，也可以从那里加载图片。要改变这一点，请[只允许自己服务器上的图片](#restrict-image-hosts)。
-
+<span id="how-urls-are-checked"></span>
 <span id="the-two-gate-model"></span>
 <span id="两道关卡模型"></span>
-<span id="how-urls-are-checked"></span>
 
 ## 检查流程
 
-每个地址依次经过两道检查。要放行新的内容，两处都要改：
+| 顺序 | 检查             | 范围               | 不通过时             |
+| ---- | ---------------- | ------------------ | -------------------- |
+| 1    | `sanitizeSchema` | 标签、属性和协议   | 移除标签、属性或地址 |
+| 2    | `urlTransform`   | 每个属性的完整地址 | 移除、清空或改写地址 |
 
-| 顺序 | 检查             | 看什么                                       | 不通过时               |
-| ---- | ---------------- | -------------------------------------------- | ---------------------- |
-| 1    | `sanitizeSchema` | 标签、属性和协议                             | 去掉标签、属性或地址   |
-| 2    | `urlTransform`   | 每个属性中的完整地址。它也可以返回另一个地址 | 去掉地址，或留下空地址 |
+新增协议需要同时通过两道检查。
 
+<span id="custom-protocols"></span>
 <span id="allowing-a-custom-scheme"></span>
 <span id="allowing-only-one-gate"></span>
 <span id="key-aware-policies"></span>
@@ -63,11 +59,10 @@
 <span id="区分属性名的安全策略"></span>
 <span id="引用稳定性非对称处理机制"></span>
 <span id="仅配置了一道关卡"></span>
-<span id="custom-protocols"></span>
 
 ## 自定义协议
 
-下面的例子允许链接使用 `myapp:` 地址，图片仍然不允许：
+允许链接使用 `myapp:`，图片仍不允许：
 
 <!-- framework-tabs -->
 
@@ -125,17 +120,18 @@ export function Answer({ content }: { content: string }) {
 
 <!-- /framework-tabs -->
 
-`[Open item](myapp://items/42)` 现在会变成 `<a href="myapp://items/42">Open item</a>`。这个例子只检查协议，地址的其余部分请在打开它的代码里检查。
+`[Open item](myapp://items/42)` 渲染为 `<a href="myapp://items/42">Open item</a>`。
 
-这两个值都要在渲染之外创建一次。内联写的 `urlTransform` 每次渲染都是新函数，会让[所有已完成的块重新渲染](rendering-and-performance.md#keep-options-stable)。如果规则取决于某项设置，请在设置变化时重新创建。
+- 这里只检查协议。请在打开地址的代码中验证其余部分。
+- 两个值都要在渲染之外创建。内联的 `urlTransform` 会让[所有已完成的块重新渲染](rendering-and-performance.md#keep-options-stable)。
 
+<span id="allow-several-protocols"></span>
 <span id="regex-escaping-for-scheme-names"></span>
 <span id="协议名称中的正则表达式字符转义"></span>
-<span id="allow-several-protocols"></span>
 
 ### 允许多个协议
 
-请直接比较名称，不要写正则表达式。在 `/^web+share:/` 中，`+` 的意思是“一个或多个 b”：
+直接比较名称，不要用正则表达式，因为 `web+share` 中的 `+` 有特殊含义：
 
 ```ts
 const SCHEMES = new Set(['myapp', 'web+share']);
@@ -146,13 +142,13 @@ const urlTransform: UrlTransform = (url, key, node) => {
 };
 ```
 
-同样的名称也要加入 `draft.protocols!.href!`。
+`draft.protocols!.href!` 中也要加入相同的名称。
 
 <span id="restrict-image-hosts"></span>
 
 ## 限制图片域名
 
-图片一出现就会加载。回答可以借图片地址得知自己被阅读，或者把对话中的文字发送出去。下面只允许自己的服务器：
+图片一出现就会加载，它的地址可能把对话内容带出去。只允许自己的服务器：
 
 <!-- framework-tabs -->
 
@@ -192,8 +188,13 @@ export const urlTransform: UrlTransform = (url, key, node) =>
 
 <!-- /framework-tabs -->
 
-把两个值分别作为 `sanitizeSchema` 和 `urlTransform` 传入。`/logo.png` 这样的相对图片地址也会被拦下。地址末尾的斜杠要保留，否则 `https://images.example.com.evil.test` 也能通过。再加上带 `img-src` 的[内容安全策略（CSP）](https://developer.mozilla.org/docs/Web/HTTP/Guides/CSP)，就多了一层保障。
+把两个值分别传给 `sanitizeSchema` 和 `urlTransform`。
 
+- `/logo.png` 等相对图片地址也会被拦截。
+- 保留地址末尾的斜杠，否则 `https://images.example.com.evil.test` 也能通过。
+- 建议再用[内容安全策略](https://developer.mozilla.org/docs/Web/HTTP/Guides/CSP)的 `img-src` 加一道限制。
+
+<span id="extend-the-html-allowlist"></span>
 <span id="sanitizeschema-gate-1-via-extendsanitizeschema"></span>
 <span id="why-use-the-helper-instead-of-building-a-schema-from-scratch"></span>
 <span id="why-isnt-the-default-schema-exported-as-a-value"></span>
@@ -205,11 +206,10 @@ export const urlTransform: UrlTransform = (url, key, node) =>
 <span id="为什么推荐辅助函数而不是直接导入默认-schema"></span>
 <span id="在-extendsanitizeschema-内部重新赋值局部形参"></span>
 <span id="安全策略的边界"></span>
-<span id="extend-the-html-allowlist"></span>
 
 ## 扩展 HTML 白名单
 
-`extendSanitizeSchema` 会给你一份默认规则的副本，供你修改。下面的例子让 `<span class="badge">New</span>` 保留 class：
+`extendSanitizeSchema` 把默认规则的副本传给你的函数。允许某个标签使用指定的类名：
 
 ```ts
 const schema = extendSanitizeSchema((draft) => {
@@ -217,31 +217,42 @@ const schema = extendSanitizeSchema((draft) => {
 });
 ```
 
-| 要放行         | 修改                                                                     |
-| -------------- | ------------------------------------------------------------------------ |
-| 标签           | `draft.tagNames`                                                         |
-| 某个标签的属性 | `draft.attributes.<标签>`：写属性名，或用 `[属性名, 值, …]` 只允许某些值 |
-| 协议           | `draft.protocols.href`、`.src` 或 `.cite`，以及 `urlTransform`           |
+允许新的标签：
 
-- **放行得越少越好。** 加入 `tagNames` 的标签会带着它的全部能力通过。对模型输出，不要加入 `script`、`iframe`、`style`、`object`、`form` 或 `base`。
-- **要修改 `draft` 本身。** 给参数重新赋值（`draft = { … }`）不起作用。如果返回一个对象，它会完全取代原有规则，不会合并。例如返回的 `protocols: { href: ['myapp'] }` 会让 `src` 失去限制。
-- **从这个函数开始改**，不要用 `rehype-sanitize` 的默认规则。`==标记==`、公式、图片占位和共享引用所需的内容，只有库的规则里才有。
+```ts
+const schema = extendSanitizeSchema((draft) => {
+  draft.tagNames!.push('video');
+  draft.attributes!.video = ['src', 'controls'];
+});
+```
 
+| 要允许的内容 | 修改位置                                                           |
+| ------------ | ------------------------------------------------------------------ |
+| 标签         | `draft.tagNames`                                                   |
+| 属性         | `draft.attributes.<tag>`：属性名，或用 `[name, value, …]` 限定取值 |
+| 协议         | `draft.protocols.href`、`.src` 或 `.cite`，以及 `urlTransform`     |
+
+- 不要为模型输出放行 `script`、`iframe`、`style`、`object`、`form` 或 `base`。
+- 直接修改 draft。`draft = { … }` 不起作用，返回一个对象则会替换全部规则，不会合并。
+- 不要以 `rehype-sanitize` 的默认规则为起点，其中缺少 `==标记==`、公式、图片占位和共享引用所需的条目。
+
+<span id="default-sanitize-schema"></span>
 <span id="inspecting-the-default-schema"></span>
 <span id="throwing-inside-the-extendsanitizeschema-modifier"></span>
 <span id="assuming-every-schema-field-is-present"></span>
 <span id="检查官方默认-schema-的内部结构"></span>
 <span id="在-extendsanitizeschema-回调函数中抛出未捕获异常"></span>
 <span id="假定-schema-的每个字段都存在"></span>
-<span id="default-sanitize-schema"></span>
 
 ### 默认清洗规则
+
+输出默认规则：
 
 ```ts
 extendSanitizeSchema((draft) => console.log(draft));
 ```
 
-从类型上看，每个字段都可能不存在。但在你收到的 `draft` 中，上面这些列表始终都有，所以可以放心使用 `!`。函数中抛出的错误不会被捕获。
+draft 中始终有 `tagNames`、`attributes` 和 `protocols`，可以放心使用 `!`。函数中抛出的错误不会被捕获。
 
 <span id="urltransform-gate-2"></span>
 <span id="urltransform第二道关卡"></span>
@@ -252,61 +263,35 @@ extendSanitizeSchema((draft) => console.log(draft));
 type UrlTransform = (url: string, key: string, node: Readonly<Element>) => string | null | undefined;
 ```
 
-| 参数   | 含义                                             |
-| ------ | ------------------------------------------------ |
-| `url`  | 经过第一道检查的地址                             |
-| `key`  | 属性名：`href`、`src` 或 `cite`                  |
-| `node` | 所在的元素。可以读取标签名和其他属性，不要修改它 |
+| 参数   | 说明                               |
+| ------ | ---------------------------------- |
+| `url`  | 通过第一道检查后的地址             |
+| `key`  | 属性名：`href`、`src` 或 `cite`    |
+| `node` | 元素，可读取标签名和其他属性。只读 |
 
-| 返回值                | 结果                                                 |
-| --------------------- | ---------------------------------------------------- |
-| 地址                  | 原样使用                                             |
-| `null` 或 `undefined` | 不输出这个属性                                       |
-| 空字符串              | 输出空属性，例如 `href=""`。React 不会输出空的 `src` |
+| 返回值                | 结果                                         |
+| --------------------- | -------------------------------------------- |
+| 地址                  | 直接使用                                     |
+| `null` 或 `undefined` | 不输出该属性                                 |
+| 空字符串              | 输出空属性 `href=""`。React 不输出空的 `src` |
 
+<span id="reuse-the-default-transform"></span>
 <span id="composing-with-defaulturltransform"></span>
 <span id="setting-urltransformnull"></span>
 <span id="与-defaulturltransform-组合使用"></span>
 <span id="设置-urltransformnull"></span>
-<span id="reuse-the-default-transform"></span>
 
 ### 复用默认规则
 
-自己不处理的地址，都交给 `defaultUrlTransform`。它是库自带的检查，会被你的函数取代。把 `urlTransform` 设为 `null` 会恢复默认检查，这道检查无法关闭。
+你的函数会替换默认函数。自己不处理的地址，都交给 `defaultUrlTransform(url, key, node)`。`urlTransform={null}` 会恢复默认，这道检查无法关闭。
 
-<span id="find-where-a-url-was-lost"></span>
-<span id="footguns"></span>
-<span id="查找-url-在哪一步丢失"></span>
-<span id="避坑指南"></span>
-<span id="debug-a-missing-url"></span>
-
-## 排查地址丢失
-
-在浏览器的检查器中查看这个元素：
-
-| 看到的结果                               | 原因                                                     | 修改哪里                              |
-| ---------------------------------------- | -------------------------------------------------------- | ------------------------------------- |
-| `<a>` 没有 `href`，或 `<img>` 没有 `src` | 被第一道检查去掉，或你的函数返回了 `null`                | 先看 `protocols`，再看 `urlTransform` |
-| `<a href="">`                            | `urlTransform` 返回了空字符串。`[text]()` 的结果也是这样 | `urlTransform`                        |
-| Vue 中的 `<img src="">`                  | `urlTransform` 返回了空字符串                            | `urlTransform`                        |
-| 文字还在，标签没有了                     | 不允许这个标签                                           | `tagNames`                            |
-| 地址还在                                 | 两道检查都通过了                                         | 网络、内容安全策略或点击处理函数      |
-
-如果只设置其中一处，`[Open item](myapp://items/42)` 仍然没有地址：
-
-| 配置                                | 页面中的 HTML                              |
-| ----------------------------------- | ------------------------------------------ |
-| 都没有设置，或只设置 `urlTransform` | `<a>Open item</a>`                         |
-| 只设置 `sanitizeSchema`             | `<a href="">Open item</a>`                 |
-| 两处都设置                          | `<a href="myapp://items/42">Open item</a>` |
-
+<span id="urls-in-custom-components"></span>
 <span id="what-custom-components-must-check"></span>
 <span id="自定义组件需要检查什么"></span>
-<span id="urls-in-custom-components"></span>
 
 ## 自定义组件中的 URL
 
-[自定义组件](custom-components.md)收到的地址已经通过两道检查。被拦下的链接没有地址，或者地址为空。下面的例子让读者先经过一个确认页面，被拦下的链接则显示为文字：
+[自定义组件](custom-components.md)收到的地址已经通过两道检查。被拦截的地址不存在或为空。让链接先经过确认页，并把被拦截的链接显示为文字：
 
 <!-- framework-tabs -->
 
@@ -342,40 +327,73 @@ defineProps<{ href?: string }>();
 
 <!-- /framework-tabs -->
 
-新地址 `/leave?to=…` 是你的组件生成的，没有经过任何检查。来自[消息数据](metadata-context.md)或接口的地址，以及你自己插入的 HTML，也是这样。请先检查再使用。`/leave` 页面也要检查 `to`，因为任何人都可以直接打开它。
+- 组件自己拼接的地址，或从[元数据](metadata-context.md)读取的地址不会经过检查，请先验证。
+- `/leave` 页面也要检查 `to`。
 
+<span id="split-rendering"></span>
 <span id="cross-chunk-symmetry"></span>
 <span id="跨-chunk-引用的过滤规则"></span>
-<span id="split-rendering"></span>
 
 ## 分段渲染
 
-[同一条回答的各个分段](documents-and-references.md)可以使用彼此的链接定义。由显示链接的分段应用自己的 `sanitizeSchema` 和 `urlTransform`。某一段规则宽松，不会影响其他分段。
+使用[分段渲染](documents-and-references.md)时，由显示链接的分段应用自己的规则，与定义地址的分段使用什么规则无关。
 
+<span id="urls-in-the-document-registry"></span>
 <span id="trusting-defurl-from-usedocumentregistry-without-sanitizing"></span>
 <span id="盲目信任并直接使用来自-usedocumentregistry-的-defurl"></span>
-<span id="urls-in-the-document-registry"></span>
 
 ### 文档注册表中的 URL
 
-[文档注册表](api/document-registry.md)的 `resolveLinkDef(label)` 返回原文中的地址，可能是 `javascript:alert(1)`。用作链接之前，请先交给 `defaultUrlTransform` 或你自己的函数处理。
+[文档注册表](api/document-registry.md)的 `resolveLinkDef(label)` 返回未经处理的地址，可能是 `javascript:alert(1)`。使用前请交给 `defaultUrlTransform` 处理。
 
+<span id="debug-a-missing-url"></span>
+<span id="find-where-a-url-was-lost"></span>
+<span id="footguns"></span>
+<span id="查找-url-在哪一步丢失"></span>
+<span id="避坑指南"></span>
+
+## 排查地址丢失
+
+在浏览器中检查元素：
+
+| 元素                                      | 原因                                             | 需要修改                              |
+| ----------------------------------------- | ------------------------------------------------ | ------------------------------------- |
+| `<a>` 没有 `href`，`<img>` 没有 `src`     | 被 schema 移除，或函数返回了 `null`              | 先改 `protocols`，再改 `urlTransform` |
+| `<a href="">`，或 Vue 中的 `<img src="">` | `urlTransform` 返回空字符串，或源码是 `[text]()` | `urlTransform`                        |
+| 只有文字，没有标签                        | 标签不在白名单中                                 | `tagNames`                            |
+| 地址存在                                  | 两道检查都已通过                                 | 网络、CSP 或点击处理函数              |
+
+`[Open item](myapp://items/42)` 只设置其中一项时：
+
+| 设置                          | 渲染后的 HTML                              |
+| ----------------------------- | ------------------------------------------ |
+| 都没有，或只有 `urlTransform` | `<a>Open item</a>`                         |
+| 只有 `sanitizeSchema`         | `<a href="">Open item</a>`                 |
+| 两项都有                      | `<a href="myapp://items/42">Open item</a>` |
+
+<span id="security-checklist"></span>
 <span id="check-the-policy-before-release"></span>
 <span id="上线前检查策略"></span>
-<span id="security-checklist"></span>
 
 ## 安全检查清单
 
-请用自己的规则检查这些情况：`https:` 链接和图片、相对地址、`?time=10:30`、`#part`、自己的协议、`javascript:`，以及空地址 `[text]()`。如果回答分成多段，再用另一段中定义的链接检查一遍。
+用以下内容测试自己的规则：
 
+- `https:` 链接和图片
+- 相对地址、`?time=10:30` 和 `#part`
+- 自己的协议
+- `javascript:alert(1)` 和空链接 `[text]()`
+- 使用分段渲染时，由其他分段定义的链接
+
+<span id="implementation"></span>
 <span id="final-element-policy-for-cross-chunk-references"></span>
 <span id="跨-chunk-引用的最终元素安全策略"></span>
-<span id="implementation"></span>
 
 ## 实现原理
 
-第一道检查是 [`rehype-sanitize`](https://github.com/rehypejs/rehype-sanitize)，在转换 Markdown 时执行。第二道在渲染元素时执行。KaTeX 和自定义组件的输出在第一道检查之后加入。公式这一步插入的内容都由 KaTeX 生成，不是从回答中原样复制的。
-
-来自其他分段的链接，会以最终的 `a` 或 `img` 元素经过同样的两道检查，包括对标签、属性和父元素的规则。库会为这类链接使用自己的占位标签，并做上标记。回答中手写的同名标签会被忽略。
+- 第一道检查是 [`rehype-sanitize`](https://github.com/rehypejs/rehype-sanitize)，在转换过程中执行。第二道在渲染元素时执行。
+- KaTeX 和自定义组件的输出在第一道检查之后加入。公式的标记由 KaTeX 生成，不是从内容中复制的。
+- 由其他分段定义的链接，会以完整元素的形式再经过两道检查。
+- 内容中出现的库内部占位标签会被忽略。
 
 源码：[`pluginChain.ts`](../../../../packages/engine/src/components/pluginChain.ts)、[`sanitizeSchema.ts`](../../../../packages/engine/src/components/sanitizeSchema.ts)、[`resolveCrossChunkReference.ts`](../../../../packages/engine/src/components/resolveCrossChunkReference.ts) 和 [`markdown/transform.ts`](../../../../packages/engine/src/components/markdown/transform.ts)。

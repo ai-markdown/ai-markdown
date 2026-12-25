@@ -176,7 +176,9 @@ test('translations keep the code of every page with framework tabs', () => {
     ['configuration', () => true],
     ['custom-typography', () => true],
     ['design-tokens', () => true],
-    ['smooth-streaming', (code) => !/content=/.test(code) || code.includes('import ')],
+    ['smooth-streaming', () => true],
+    ['streaming-input', () => true],
+    ['streaming-cursor', () => true],
     ['diagrams', () => true],
   ]) {
     const source = `apps/docs/content/guides/${name}.md`;

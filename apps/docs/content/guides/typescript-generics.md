@@ -1,6 +1,6 @@
-# React TypeScript types
+# React types
 
-`AIMarkdown` has one type parameter, `TMetadata`: the type of the `metadata` prop. `AIMarkdownSmoothStream` has the same one. All other props have fixed types. For Vue, see its [context and types](../reference/vue.md).
+`AIMarkdown` and `AIMarkdownSmoothStream` have one type parameter, `TMetadata`: the type of the `metadata` prop. All other props have fixed types. For Vue, see its [reference](../reference/vue.md).
 
 ```ts
 function AIMarkdown<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata>(
@@ -9,12 +9,11 @@ function AIMarkdown<TMetadata extends AIMarkdownMetadata = AIMarkdownMetadata>(
 ```
 
 <span id="derive-metadata-from-a-message-type"></span>
+<span id="extending-metadata"></span>
 
 ## Metadata types
 
-<span id="extending-metadata"></span>
-
-Start from the message type that your application already has, and pick the fields that custom components need:
+Pick the fields that custom components need from your own message type:
 
 ```tsx
 import AIMarkdown, { useAIMarkdownMetadata } from '@ai-markdown/react';
@@ -53,16 +52,16 @@ export function BrokenAnswer({ message }: { message: Message }) {
 }
 ```
 
-Write `<AIMarkdown<AnswerMeta>` with the type argument. Without it, TypeScript infers the type from the object you pass, so a missing field is not reported.
-
-Use a plain `type` or `interface` for your metadata. Do not extend `AIMarkdownMetadata`: it is a `Record<string, any>`, so a misspelled field would then compile as `any`.
+- Write `<AIMarkdown<AnswerMeta>` with the type argument. Without it, the type is inferred from the object, and a missing field is not reported.
+- Use a plain `type` or `interface`. `AIMarkdownMetadata` is a `Record<string, any>`, so a type that extends it accepts misspelled fields.
 
 <span id="read-it-through-one-hook"></span>
+<span id="the-assertion-problem-and-where-it-lives-now"></span>
+<span id="asserting-a-wider-tmetadata-than-the-provider-supplies"></span>
 
 ## Typed hook
 
-<span id="the-assertion-problem-and-where-it-lives-now"></span>
-<span id="asserting-a-wider-tmetadata-than-the-provider-supplies"></span>
+Read the data through the hook exported above:
 
 ```tsx
 function SourceLabel() {
@@ -72,15 +71,17 @@ function SourceLabel() {
 }
 ```
 
-The type argument of `useAIMarkdownMetadata` is an assertion. TypeScript cannot see which `<AIMarkdown>` a component ends up in, so reading `onOpenSource` still compiles when the renderer left it out, and the value is `undefined` at runtime. Export one hook, `useAnswerMeta` above, next to the component that passes the data. A mismatch is then easy to find.
+- The type argument of `useAIMarkdownMetadata` is an assertion. TypeScript does not know which `<AIMarkdown>` surrounds a component.
+- Keep the assertion in one hook, next to the component that passes the data.
+- Handle `undefined`. The renderer may have received no metadata.
 
-Handle `undefined` even so: the renderer may have received no metadata. See [Message data](metadata-context.md) for scope and updates.
+See [Metadata](metadata-context.md) for scope and updates.
 
 <span id="preserve-inference-in-wrappers"></span>
 
 ## Generic wrapper components
 
-Pass the type parameter on. `memo` drops it, so restore the signature when you export the component:
+Pass the type parameter on, and restore it after `memo`, which drops it:
 
 ```tsx
 import { memo } from 'react';
@@ -104,11 +105,13 @@ function MessageMarkdownImpl<T extends AIMarkdownMetadata = AIMarkdownMetadata>(
 export const MessageMarkdown = memo(MessageMarkdownImpl) as typeof MessageMarkdownImpl;
 ```
 
-`<MessageMarkdown<AnswerMeta> … />` now checks `metadata` like the original. The assertion restores only the signature; it checks nothing at runtime.
+`<MessageMarkdown<AnswerMeta> … />` now checks `metadata` like the original.
+
+<span id="scattering-as-assertions-at-read-sites"></span>
 
 ## Behavior groups
 
-A wrapper's own options travel through [`AIMarkdownBehaviorsProvider`](api/react-hooks.md#additive-providers). `useAIMarkdownBehaviors()` has no type parameter and returns such a group as `object | undefined`. Assert the type and apply the defaults in one hook:
+`useAIMarkdownBehaviors()` returns the group of an [additive provider](api/react-hooks.md#additive-providers) as `object | undefined`. Assert the type and apply the defaults in one hook:
 
 ```ts
 import { useMemo } from 'react';
@@ -131,36 +134,31 @@ export function usePanelGroup(): ResolvedPanelGroup {
 }
 ```
 
-<span id="scattering-as-assertions-at-read-sites"></span>
-
-Read the group only through this hook. If `behaviors.panel as PanelGroup` appears in several files, their defaults will drift apart.
-
-List the fields of the result yourself, as above. `Required<PanelGroup>` keeps `undefined` under `exactOptionalPropertyTypes`, and `{ ...defaults, ...group }` lets an explicit `undefined` replace a default. [React integrations](extending-via-subpackage.md) builds a complete wrapper.
-
-## Available type imports
+- List the fields of the result as above. `{ ...defaults, ...group }` lets an explicit `undefined` replace a default.
+- See [React integrations](extending-via-subpackage.md) for a complete wrapper.
 
 <span id="other-typed-streaming-surfaces"></span>
 
+## Available type imports
+
 Import these from `@ai-markdown/react`:
 
-| What you are typing                                              | Type                                                                                                                        |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Props of a component you wrap                                    | `AIMarkdownProps<T>`, `AIMarkdownSmoothStreamProps<T>`, `AIMarkdownDocumentsProps`                                          |
-| Groups for `defineTheme`, `defineBehaviors` and `definePipeline` | `AIMarkdownThemeProps`, `AIMarkdownBehaviorProps`, `AIMarkdownPipelineProps`                                                |
-| A map of element components                                      | `AIMarkdownCustomComponents`                                                                                                |
-| A typography or extra-styles component                           | `AIMarkdownTypographyComponent`, `AIMarkdownExtraStylesComponent`                                                           |
-| A custom cursor indicator                                        | `AIMarkdownStreamingIndicatorComponent`, `AIMarkdownStreamingIndicatorProps`                                                |
-| A preprocessor                                                   | `AIMDContentPreprocessor`                                                                                                   |
-| A URL or HTML policy                                             | `UrlTransform`, `SanitizeSchema`                                                                                            |
-| Plugin objects and their stored names                            | `AIMarkdownEnginePlugin`, `AIMarkdownEnginePluginName`                                                                      |
-| Footnote and task labels                                         | `AIMarkdownAccessibilityLabels`                                                                                             |
-| Values from the context hooks                                    | `AIMarkdownThemeInfo`, `AIMarkdownDocumentInfo`, `AIMarkdownStateCore`, `AIMarkdownBehaviorsCore`, `AIMarkdownAggregate<T>` |
-| Groups for an additive provider                                  | `AIMarkdownBehaviorGroups`, `AIMarkdownStateGroups`                                                                         |
-| Options and results of the pacing hooks                          | `UseSmoothStreamOptions`, `UseDocumentSmoothStreamOptions`, `UseSmoothStreamResult`                                         |
+| Purpose                                            | Type                                                                                                                        |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Component props                                    | `AIMarkdownProps<T>`, `AIMarkdownSmoothStreamProps<T>`, `AIMarkdownDocumentsProps`                                          |
+| `defineTheme`, `defineBehaviors`, `definePipeline` | `AIMarkdownThemeProps`, `AIMarkdownBehaviorProps`, `AIMarkdownPipelineProps`                                                |
+| Component map                                      | `AIMarkdownCustomComponents`                                                                                                |
+| Typography and extra styles                        | `AIMarkdownTypographyComponent`, `AIMarkdownExtraStylesComponent`                                                           |
+| Cursor indicator                                   | `AIMarkdownStreamingIndicatorComponent`, `AIMarkdownStreamingIndicatorProps`                                                |
+| Preprocessor                                       | `AIMDContentPreprocessor`                                                                                                   |
+| URL and HTML rules                                 | `UrlTransform`, `SanitizeSchema`                                                                                            |
+| Plugins                                            | `AIMarkdownEnginePlugin`, `AIMarkdownEnginePluginName`                                                                      |
+| Accessible names                                   | `AIMarkdownAccessibilityLabels`                                                                                             |
+| Context hooks                                      | `AIMarkdownThemeInfo`, `AIMarkdownDocumentInfo`, `AIMarkdownStateCore`, `AIMarkdownBehaviorsCore`, `AIMarkdownAggregate<T>` |
+| Additive providers                                 | `AIMarkdownBehaviorGroups`, `AIMarkdownStateGroups`                                                                         |
+| Smooth output hooks                                | `UseSmoothStreamOptions`, `UseDocumentSmoothStreamOptions`, `UseSmoothStreamResult`                                         |
 
-[Exported API](../reference/react.md#types) has the complete list. Types of the code, table, image and diagram components come from [their own entries](../reference/react.md#the-nine-import-paths).
-
-The Mantine package has its own prop and option types, [listed in its reference](../reference/react-mantine.md):
+The [exported API](../reference/react.md#types) has the complete list. Code, table, image and diagram types come from [their own entries](../reference/react.md#the-nine-import-paths). Mantine has its own [prop and option types](../reference/react-mantine.md):
 
 ```ts
 import type { MantineAIMarkdownProps, MantineCodeBlockOptions } from '@ai-markdown/react-mantine';
@@ -168,7 +166,7 @@ import type { MantineAIMarkdownProps, MantineCodeBlockOptions } from '@ai-markdo
 
 ## Optional inputs and `exactOptionalPropertyTypes`
 
-For props and options, `undefined` means the same as leaving them out, and the types allow it. A wrapper can forward a value that may be missing, even with `exactOptionalPropertyTypes` on:
+`undefined` means the same as leaving a prop out, and the types allow it:
 
 ```tsx
 function Message({ text, documentId }: { text: string; documentId?: string | undefined }) {
@@ -176,19 +174,19 @@ function Message({ text, documentId }: { text: string; documentId?: string | und
 }
 ```
 
-The same holds inside maps. `customComponents={{ pre: enabled ? MyPre : undefined }}` keeps the default `pre`, and a label set to `undefined` keeps its default text. For the `renderers` of a code block, `undefined` keeps the built-in renderer and `false` turns it off.
+The same holds inside maps. This keeps the default `pre` when `enabled` is `false`:
 
-Because the types include `undefined`, narrow them by value:
+```tsx
+<AIMarkdown content={content} customComponents={{ pre: enabled ? MyPre : undefined }} />
+```
 
-- `if (props.documentId !== undefined)` proves that the value is there. `if ('documentId' in props)` does not.
-- With `exactOptionalPropertyTypes`, `Required<Pick<AIMarkdownProps, 'variant'>>` still includes `undefined`. Use `{ [K in 'variant']-?: Exclude<AIMarkdownProps[K], undefined> }`.
-- An entry read back from a `renderers` map can be `undefined`; check it before use.
-
-Values the library returns, such as the result of `useMantineCodeBlockOptions()`, list guaranteed members without `undefined`.
+- For the `renderers` of a code block, `undefined` keeps the built-in renderer and `false` turns it off.
+- Narrow by value: `props.documentId !== undefined`. `'documentId' in props` proves nothing.
+- `Required<Pick<AIMarkdownProps, 'variant'>>` still includes `undefined`. Use `{ [K in 'variant']-?: Exclude<AIMarkdownProps[K], undefined> }`.
 
 ## Check fragments without widening away useful types
 
-`satisfies` checks the element names and props of a component map and keeps its exact shape. Annotate a URL callback with `UrlTransform`, so that `node` has the type `defaultUrlTransform` expects:
+Use `satisfies` for component maps, and annotate URL callbacks with `UrlTransform`:
 
 ```tsx
 import {
@@ -209,11 +207,11 @@ export const pipeline = definePipeline({ customComponents: components, urlTransf
 // Use it as <AIMarkdown content={text} {...pipeline} />.
 ```
 
-`defineTheme`, `defineBehaviors` and `definePipeline` check the fields and freeze the object, but not the objects nested in it. They do not merge defaults or validate JSON. Validate stored settings yourself, and map stored plugin names back to the exported plugin objects.
+`defineTheme`, `defineBehaviors` and `definePipeline` check the fields and freeze the object. They do not merge defaults or validate JSON.
 
 ## API stability of `UrlTransform` and `SanitizeSchema`
 
-`UrlTransform` follows `react-markdown`, and `SanitizeSchema` follows the default schema type of `rehype-sanitize`. A new major version of those packages can change them. Build a schema with [`extendSanitizeSchema`](url-sanitization.md#sanitizeschema-gate-1-via-extendsanitizeschema) rather than by hand, and most of these changes will not reach your code.
+`UrlTransform` follows `react-markdown`, and `SanitizeSchema` follows `rehype-sanitize`. New major versions of those packages can change them. Build schemas with [`extendSanitizeSchema`](url-sanitization.md#extend-the-html-allowlist) to stay independent of most changes.
 
 <span id="footguns"></span>
 <span id="passing-v1x-style-generic-arguments"></span>
@@ -221,13 +219,11 @@ export const pipeline = definePipeline({ customComponents: components, urlTransf
 
 ## Migrate from two type arguments
 
-Version 1.x had a configuration type as the first argument. Remove it:
+Version 1.x took a configuration type first. Remove it:
 
 ```tsx
 <AIMarkdown<MyConfig, ChatMeta> … /> // ✗ compile error since v2 — one parameter only
 <AIMarkdown<ChatMeta> … />           // ✓
 ```
 
-The same applies to `AIMarkdownProps` and `MantineAIMarkdownProps`. The [migration guide](migrating-to-v2.md#generic-signature-mapping-ts-users) maps every signature.
-
-The exported names are defined in [`react/src/index.tsx`](../../../../packages/react/src/index.tsx) and the context types in [`context.tsx`](../../../../packages/react/src/context.tsx).
+The same applies to `AIMarkdownProps` and `MantineAIMarkdownProps`. See [Upgrading from 1.x](migrating-to-v2.md#generic-signature-mapping-ts-users).

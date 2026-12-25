@@ -1,16 +1,22 @@
 # 表格
 
-让读者复制表格，或下载成 CSV 文件。不做任何设置时，表格是普通 HTML。
+`MarkdownTable` 为 Markdown 表格添加复制和下载 CSV 的按钮。不使用它时，表格是普通 HTML。
 
+- **复制表格**：可以直接粘贴到电子表格中。
+- **下载 CSV**：保存为 `table.csv`。
+- **滚动**：较宽的表格可以横向滚动，也支持键盘操作。
+
+<span id="copy-and-download"></span>
 <span id="table-export"></span>
 <span id="table-in-react"></span>
 <span id="table-in-vue"></span>
 <span id="表格导出"></span>
 <span id="react-表格"></span>
 <span id="vue-表格"></span>
-<span id="copy-and-download"></span>
 
 ## 复制与下载
+
+把组件注册到 `table`：
 
 <!-- framework-tabs -->
 
@@ -65,7 +71,7 @@ export function Routes() {
 
 <!-- /framework-tabs -->
 
-`@ai-markdown/styles` 要安装与框架包相同的版本。表格上方会出现 **Copy table**（复制表格）和 **Download CSV**（下载 CSV）两个按钮。下载得到的 `table.csv` 内容是：
+`@ai-markdown/styles` 的版本要与框架包相同。下载的文件内容为：
 
 ```text
 Route,Minutes
@@ -73,44 +79,93 @@ A,15
 B,24
 ```
 
-复制的表格可以直接粘贴到电子表格中。较宽的表格可以横向滚动，也能用键盘操作。
-
-<span id="what-is-exported"></span>
 <span id="export-format"></span>
+<span id="what-is-exported"></span>
 <span id="导出的内容"></span>
 
 ## 导出格式
 
-- **导出文字，不含标记。** 链接取文字，图片取 `alt`，行内代码取原文，公式取 TeX 源码。
-- **导出当前的表格。** 回答还在生成时，导出的是点击按钮那一刻已有的行。
-- **不含你添加的内容。** 自己的 `td` 或 `th` 组件里的按钮等内容不会导出。
-- **可以安全地放进电子表格。** 看起来像公式的文字前面会加一个单引号，避免被电子表格执行。负数仍是数字。
-- **CSV 使用带 BOM 的 UTF-8，** 电子表格软件能正确显示中文。复制时，各列用制表符分隔。
+- **只导出文字**：链接导出文字，图片导出 `alt`，公式导出 TeX 源码。
+- **当前的行**：流式输出期间，导出已经收到的行。
+- **不含附加内容**：自定义 `th` 和 `td` 组件中的按钮等元素不会导出。
+- **电子表格公式**：`=1+1` 这样的文字前会加上单引号，避免被电子表格执行。负数仍为数字。
+- **编码**：CSV 为带 BOM 的 UTF-8。复制的表格以制表符分列。
 
 <span id="disabled-buttons"></span>
 
 ### 按钮禁用条件
 
-只有没有合并单元格的矩形表格才能导出。其他表格仍可正常阅读，按钮会停用并说明原因。这多半出现在用原始 HTML 写的表格上。
+含有合并单元格或各行长度不同的表格无法导出，按钮会禁用并说明原因。这种情况多见于用 HTML 写的表格。
 
 <span id="customize-the-table"></span>
 
 ## 自定义表格
 
-- **按钮文字：**把 [`labels`](interface-text.md) 传给 `createMarkdownTable`。
-- **单元格：**注册自己的 [`th` 或 `td`](custom-components.md)，它们可以在这个组件里使用。
-- **外观：**修改[颜色和间距](optional-components.md#import-the-styles)。
+<span id="button-labels"></span>
 
-这个组件不提供排序、筛选、编辑和分页。需要这些功能时，请注册自己的 `table` 组件。如果只想复用导出功能，可以使用[组件开发工具](component-toolkit.md)中的 `projectTable` 和 `serializeTable`。
+### 按钮文字
 
+创建组件时传入 `labels`：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import { createMarkdownTable } from '@ai-markdown/react/components/table';
+
+const components = { table: createMarkdownTable({ labels: { copy: 'Copier', download: 'Télécharger' } }) };
+```
+
+**Vue**
+
+```ts
+import { createMarkdownTable } from '@ai-markdown/vue/components/table';
+
+export const AppTable = createMarkdownTable({ labels: { copy: 'Copier', download: 'Télécharger' } });
+```
+
+**React + Mantine**
+
+使用 React 的示例。
+
+<!-- /framework-tabs -->
+
+全部文字见[本地化](interface-text.md)。
+
+<span id="cells-and-styles"></span>
+
+### 单元格与样式
+
+- 自定义的 [`th` 和 `td` 组件](custom-components.md)可以在 `MarkdownTable` 中使用。
+- 颜色和间距由 [CSS 变量](optional-components.md#import-the-styles)控制。
+- 需要排序或筛选时，注册自己的 `table` 组件。[组件开发工具](component-toolkit.md)中的 `projectTable` 和 `serializeTable` 提供导出功能。
+
+<span id="faq"></span>
 <span id="fix-common-problems"></span>
-<span id="common-problems"></span>
 
 ## 常见问题
 
-| 看到的现象         | 检查什么                                                              |
-| ------------------ | --------------------------------------------------------------------- |
-| 没有按钮           | 组件是否注册在 `table` 下。只导入样式表不会出现按钮                   |
-| 按钮没有样式       | 是否导入了 `@ai-markdown/styles/components/table.css`                 |
-| 表格本身显示成文字 | 是否缺少带短横线的分隔行，或者回答还没生成到那里                      |
-| 显示“Copy failed”  | 页面是否使用 HTTPS 或 `localhost`。其他地址下，浏览器会禁止访问剪贴板 |
+<span id="no-buttons-appear"></span>
+
+### 没有显示按钮
+
+需要把组件注册到 `table`。只导入样式表不会添加按钮。
+
+<span id="the-buttons-have-no-styling"></span>
+
+### 按钮没有样式
+
+导入 `@ai-markdown/styles/components/table.css`。
+
+<span id="the-table-appears-as-text"></span>
+
+### 表格显示为文字
+
+表头下面的分隔行缺失，或者还没有到达。
+
+<span id="copying-fails"></span>
+
+### 复制失败
+
+浏览器只允许 HTTPS 页面和 `localhost` 访问剪贴板。

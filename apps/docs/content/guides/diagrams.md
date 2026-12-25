@@ -1,6 +1,11 @@
 # Diagrams
 
-Draw a fence marked `mermaid` as a diagram. Readers can switch to the source and copy it.
+The code block component draws `mermaid` fences as diagrams. Mantine includes it.
+
+- **Loaded on demand** - Mermaid is downloaded in the browser when the first diagram appears.
+- **Streaming** - keeps the last valid diagram while the source is incomplete.
+- **Source view** - readers can show and copy the source.
+- **Other engines** - works with Pele and Ondine.
 
 <span id="mermaid-pele-and-ondine"></span>
 <span id="storybook-coverage"></span>
@@ -71,35 +76,7 @@ export function DiagramAnswer() {
 
 <!-- /framework-tabs -->
 
-The answer shows two connected boxes. This code block also shows ordinary code. In React and Vue, pass a [highlighter](code-blocks.md#highlighting-and-copying) to `createMarkdownCodeBlock` from the same import path to add colors.
-
-Mermaid is loaded in the browser when the first diagram appears. The server renders the source.
-
-<span id="how-a-diagram-updates"></span>
-
-## Behavior while streaming
-
-Half a diagram usually cannot be drawn. The component waits and hides the errors in between:
-
-| Moment                                      | What the reader sees                                                                             |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Nothing could be drawn yet                  | "Waiting for diagram…". Mantine shows the source                                                 |
-| A new part cannot be drawn yet              | The last good diagram                                                                            |
-| The answer ends and the source is valid     | The final diagram                                                                                |
-| The answer ends and the source is not valid | An error with a Retry button. Mantine also shows the source; in React and Vue, press Show source |
-
-Set `streaming` to `false` when the answer ends. Until then, errors stay hidden and "Waiting for diagram…" can stay on screen. The component tries at most once every 300 ms; change this with `mermaidIntervalMs`.
-
-<span id="when-a-diagram-fails"></span>
-
-## Error handling
-
-| What you see                     | What to do                                                                                                        |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Mermaid's message about a line   | The source is not valid. Fix it, or ask your model to repair it with the message                                  |
-| "Diagram engine could not load." | The download failed three more times, 1.5 seconds apart. Check the request in the Network panel, then press Retry |
-| A message about `maxTextSize`    | The source is longer than Mermaid's limit of 50,000 characters. Raise `maxTextSize` with `mermaid.initialize`     |
-| The build cannot find `mermaid`  | Install it, or [leave Mermaid out](#leave-mermaid-out)                                                            |
+The same component renders ordinary code. To add colors, create it with `createMarkdownCodeBlock` from the same path and pass a [highlighter](code-blocks.md#highlighting-and-copying).
 
 <span id="mermaid-theme-and-look"></span>
 
@@ -129,16 +106,20 @@ const codeBlock = { mermaidTheme: 'neo', mermaidLook: 'classic' } as const;
 
 <!-- /framework-tabs -->
 
-`mermaidTheme` sets the colors. A family follows the color scheme of the answer:
+`mermaidTheme` accepts a theme family that follows the color scheme:
 
-| `mermaidTheme` | Light         | Dark               |
-| -------------- | ------------- | ------------------ |
-| `redux-color`  | `redux-color` | `redux-dark-color` |
-| `redux`        | `redux`       | `redux-dark`       |
-| `neo`          | `neo`         | `neo-dark`         |
-| `base`         | `base`        | `dark`             |
+| Family        | Light         | Dark               |
+| ------------- | ------------- | ------------------ |
+| `redux-color` | `redux-color` | `redux-dark-color` |
+| `redux`       | `redux`       | `redux-dark`       |
+| `neo`         | `neo`         | `neo-dark`         |
+| `base`        | `base`        | `dark`             |
 
-For your own colors, give each side a theme and its variables:
+`mermaidLook` accepts `classic`, `handDrawn` or `neo`.
+
+### Custom colors
+
+Pass a theme and its variables for each color scheme:
 
 ```ts
 const mermaidTheme = {
@@ -147,11 +128,29 @@ const mermaidTheme = {
 } as const;
 ```
 
-With `base` on the dark side, set `darkMode: true`. Otherwise the text is too dark to read.
+With `base` in the dark scheme, set `darkMode: true`. Otherwise the text stays dark.
 
-`mermaidLook` sets the drawing style: `classic`, `handDrawn` or `neo`.
+### Precedence
 
-If you set neither, each diagram type keeps Mermaid's own default. Settings inside a diagram, in its frontmatter or an `%%{init}%%` line, win over both options. A theme set with `mermaid.initialize` has no effect here. [Mermaid configuration](component-toolkit.md#mermaid-configuration) explains which other settings apply.
+1. Settings in the diagram, as frontmatter or `%%{init}%%`
+2. `mermaidTheme` and `mermaidLook`
+3. The default of the diagram type
+
+A theme set with `mermaid.initialize` is ignored. For other settings, see [Mermaid configuration](component-toolkit.md#mermaid-configuration).
+
+<span id="how-a-diagram-updates"></span>
+
+## Behavior while streaming
+
+| State                           | Display                                                    |
+| ------------------------------- | ---------------------------------------------------------- |
+| Nothing can be drawn yet        | "Waiting for diagram…". Mantine shows the source           |
+| The new part is incomplete      | The last valid diagram                                     |
+| Streaming ended, source valid   | The final diagram                                          |
+| Streaming ended, source invalid | An error and a Retry button. Mantine also shows the source |
+
+- Set `streaming` to `false` when the content ends. Errors stay hidden until then.
+- Diagrams are redrawn at most once every 300 ms. Change this with `mermaidIntervalMs`.
 
 <span id="choose-an-engine"></span>
 <span id="no-mermaid-dependency"></span>
@@ -160,7 +159,7 @@ If you set neither, each diagram type keeps Mermaid's own default. Settings insi
 
 ## Use another engine
 
-[Pele](https://www.npmjs.com/package/pele) and [Ondine](https://www.npmjs.com/package/ondine) draw the same `mermaid` fences. Install the engine, then import the code block from the independent path. Your build then needs no `mermaid`.
+[Pele](https://www.npmjs.com/package/pele) and [Ondine](https://www.npmjs.com/package/ondine) draw the same fences. Install the engine and import from the `independent` path. The `mermaid` package is not needed.
 
 <!-- framework-tabs -->
 
@@ -198,9 +197,11 @@ Use `Markdown` in place of `MantineAIMarkdown`, inside the same providers.
 
 <!-- /framework-tabs -->
 
-Create the loader once, outside render. Layout, colors and supported syntax differ between engines, so try your own diagrams first.
+Create the loader once, outside render. Layout, colors and supported syntax differ between engines.
 
-Ondine runs as WebAssembly, and your application decides how to load it:
+### Ondine
+
+Ondine runs as WebAssembly. Pass a loader that creates it:
 
 ```ts
 const ondine = createOndineLoader(async () => {
@@ -214,13 +215,52 @@ const ondine = createOndineLoader(async () => {
 
 ### Fall back to Mermaid
 
-To let Mermaid draw the types that your engine does not support, pass the same loader to the default path instead: `components/code`, or `codeBlock={{ mermaidEngine }}` in Mantine. Keep `mermaid` installed. The fallback runs only for an unsupported diagram type, not for syntax errors or failed downloads. Turn it off with `mermaidFallback: false`.
+Pass the loader to the default path to let Mermaid draw diagram types that the engine does not support:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import { createMarkdownCodeBlock, createPeleLoader } from '@ai-markdown/react/components/code';
+
+const components = {
+  pre: createMarkdownCodeBlock({ mermaidEngine: createPeleLoader(() => import('pele')) }),
+};
+```
+
+**Vue**
+
+```ts
+import { createMarkdownCodeBlock, createPeleLoader } from '@ai-markdown/vue/components/code';
+
+export const AppCodeBlock = createMarkdownCodeBlock({
+  mermaidEngine: createPeleLoader(() => import('pele')),
+});
+```
+
+**React + Mantine**
+
+```tsx
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
+import { createPeleLoader } from '@ai-markdown/react-mantine/independent';
+
+const codeBlock = { mermaidEngine: createPeleLoader(() => import('pele')) };
+
+<MantineAIMarkdown content={content} codeBlock={codeBlock} />;
+```
+
+<!-- /framework-tabs -->
+
+- `mermaid` must be installed.
+- Syntax errors and failed downloads do not trigger the fallback.
+- `mermaidFallback: false` turns it off.
 
 <span id="highlight-code-without-diagrams"></span>
 
 ## Leave Mermaid out
 
-To show `mermaid` fences as source code and build without the package, choose an import path that does not contain it:
+Use an import path without Mermaid to show `mermaid` fences as source code and build without the package:
 
 <!-- framework-tabs -->
 
@@ -272,13 +312,13 @@ In this build, don't import from `@ai-markdown/react-mantine` or its `components
 
 <!-- /framework-tabs -->
 
-`mermaidEngine: false` on the default path also turns diagrams off, but the package has to stay installed. See [all import paths](optional-components.md#import-without-mermaid).
+`mermaidEngine: false` on the default path turns diagrams off, but the package must stay installed. See [Import without Mermaid](optional-components.md#import-without-mermaid).
 
 <span id="preloading-the-on-demand-assets"></span>
 
 ## Preload Mermaid
 
-If the first screen contains a diagram, start the download when your application starts:
+Start the download before the first diagram appears:
 
 <!-- framework-tabs -->
 
@@ -308,13 +348,32 @@ void preloadMantineCodeAssets();
 
 <!-- /framework-tabs -->
 
-With another engine, use `preloadDiagramEngine(loader)` from the independent path.
+For other engines, call `preloadDiagramEngine(loader)` from the `independent` path.
 
 <span id="theme-and-support-boundaries"></span>
 
 ## Security and limits
 
-- Diagrams are drawn with Mermaid's `strict` security level, or `sandbox` if you set it. Click handlers in a diagram do not run.
-- Diagrams are drawn in the browser only.
-- To change the button text and messages, see [interface text](interface-text.md).
-- To build your own controls around a diagram, see [custom diagram UI](component-toolkit.md#custom-ui-and-lifecycle).
+- Diagrams use Mermaid's `strict` security level. `sandbox` is also supported. Click handlers do not run.
+- Diagrams are drawn in the browser. The server renders the source.
+- Labels are covered in [Localization](interface-text.md), and custom controls in the [component toolkit](component-toolkit.md#custom-ui-and-lifecycle).
+
+<span id="when-a-diagram-fails"></span>
+
+## Error handling
+
+### Mermaid reports an error in a line
+
+The source is invalid. Fix it, or send the message back to the model.
+
+### "Diagram engine could not load."
+
+The download failed after three retries, 1.5 seconds apart. Check the request in the Network panel, then press Retry.
+
+### The source exceeds `maxTextSize`
+
+Mermaid accepts 50,000 characters by default. Raise the limit with `mermaid.initialize({ maxTextSize })`.
+
+### The build cannot find `mermaid`
+
+Install it, or [leave Mermaid out](#leave-mermaid-out).

@@ -1,25 +1,25 @@
 # Optional components
 
-Tables, images and fenced code render as ordinary HTML. These components add interaction to them. Register only the ones you need. They need no extra provider.
+Tables, images and code blocks render as plain HTML by default. Register optional components to add buttons, previews, highlighting and diagrams.
+
+- **Included in the framework package** - no provider is needed.
+- **One import path per component** - only the components in use reach the bundle.
+- **Mantine** - code highlighting and diagrams are already set up.
 
 <span id="choose-by-effect"></span>
 
 ## Component list
 
-| What you want                                              | Element   | Import path                   | What else to install              |
-| ---------------------------------------------------------- | --------- | ----------------------------- | --------------------------------- |
-| [Copy a table or download it as CSV](tables.md)            | `table`   | `components/table`            | Nothing                           |
-| [Preview images fullscreen](images.md)                     | `img`     | `components/image`            | Nothing                           |
-| [Copy, collapse and highlight code](code-blocks.md)        | `pre`     | `components/code/plain`       | A highlighter, if you want colors |
-| [Draw Mermaid diagrams](diagrams.md)                       | `pre`     | `components/code`             | `mermaid`                         |
-| [Draw with another engine](diagrams.md#use-another-engine) | `pre`     | `components/code/independent` | The engine you choose             |
-| [Everything together](#register-all-components)            | All three | `components`                  | `mermaid`                         |
+| Feature                                                        | Element   | Import path                   | Also install              |
+| -------------------------------------------------------------- | --------- | ----------------------------- | ------------------------- |
+| [Table copy and CSV download](tables.md)                       | `table`   | `components/table`            | -                         |
+| [Image preview](images.md)                                     | `img`     | `components/image`            | -                         |
+| [Code copy, collapse and highlighting](code-blocks.md)         | `pre`     | `components/code/plain`       | A highlighter, for colors |
+| [Mermaid diagrams](diagrams.md)                                | `pre`     | `components/code`             | `mermaid`                 |
+| [Diagrams with another engine](diagrams.md#use-another-engine) | `pre`     | `components/code/independent` | The engine                |
+| [All of them](#register-all-components)                        | All three | `components`                  | `mermaid`                 |
 
-The paths follow the name of your package, for example `@ai-markdown/react/components/table` or `@ai-markdown/vue/components/table`.
-
-With `@ai-markdown/react-mantine`, highlighted code and diagrams are already set up. Add the table and the image from the React package.
-
-Highlighting and diagrams are separate choices. The import path decides whether a diagram engine comes with the code block. Colors come from the highlighter that you pass.
+Add the package name in front, such as `@ai-markdown/react/components/table` or `@ai-markdown/vue/components/table`. Mantine projects use the table and image from `@ai-markdown/react`.
 
 <span id="react"></span>
 <span id="vue"></span>
@@ -85,49 +85,65 @@ Mantine keeps its own `pre`, so code and diagrams need no entry here.
 
 <!-- /framework-tabs -->
 
-Create the map once, outside render. In Vue, create components with options in their own module, because `<script setup>` runs for every instance.
-
-<span id="imports-without-mermaid"></span>
-
-## Import without Mermaid
-
-An option such as `mermaidEngine: false` stops diagrams from being drawn, but your bundler still has to find the `mermaid` package. To build without the package, choose the import path:
-
-| Import path                                         | Needs `mermaid`                            |
-| --------------------------------------------------- | ------------------------------------------ |
-| `components`, `components/code`                     | Yes                                        |
-| `components/code/plain`                             | No. `mermaid` fences appear as source code |
-| `components/code/independent`, `components/diagram` | Only if your own loader imports it         |
-| `components/image`, `components/table`              | No                                         |
-
-For Mantine, see [leave Mermaid out](diagrams.md?framework=mantine#leave-mermaid-out).
+Create the map once, outside render. In Vue, create components with options in a separate module, because `<script setup>` runs for every instance.
 
 <span id="mantine-and-styling"></span>
 
 ## Import the styles
 
-The components never import CSS themselves. `@ai-markdown/styles/components.css` contains the look of all of them, and each one also has its own stylesheet:
+The components do not import CSS. `@ai-markdown/styles/components.css` covers all of them. Each component also has its own stylesheet:
 
-| Stylesheet                                   | Styles                                              |
-| -------------------------------------------- | --------------------------------------------------- |
-| `@ai-markdown/styles/components/table.css`   | Table and its buttons                               |
-| `@ai-markdown/styles/components/image.css`   | Image, loading and error states, fullscreen preview |
-| `@ai-markdown/styles/components/code.css`    | Code block, toolbar and diagrams                    |
-| `@ai-markdown/styles/components/diagram.css` | Diagrams alone, for your own diagram view           |
+| Stylesheet                                   | Contents                                 |
+| -------------------------------------------- | ---------------------------------------- |
+| `@ai-markdown/styles/components/table.css`   | Table and its buttons                    |
+| `@ai-markdown/styles/components/image.css`   | Image states and fullscreen preview      |
+| `@ai-markdown/styles/components/code.css`    | Code block, toolbar and diagrams         |
+| `@ai-markdown/styles/components/diagram.css` | Diagrams only, for a custom diagram view |
 
-Change `--aimd-color-border`, `--aimd-color-surface` and `--aimd-color-surface-text` to recolor the panels. Sizes and spacing follow the [design tokens](design-tokens.md) of the answer. The [styles package](../../../../packages/styles/README.md) lists every stylesheet.
+Override these variables to change the panel colors:
+
+```css
+[data-aimd-variant] {
+  --aimd-color-border: #d0d7de;
+  --aimd-color-surface: #f6f8fa;
+  --aimd-color-surface-text: #1f2328;
+}
+```
+
+Sizes and spacing follow the [design tokens](design-tokens.md).
+
+<span id="imports-without-mermaid"></span>
+
+## Import without Mermaid
+
+The import path decides whether the build needs the `mermaid` package. `mermaidEngine: false` stops the drawing, but does not remove the dependency.
+
+| Import path                                         | Needs `mermaid`                            |
+| --------------------------------------------------- | ------------------------------------------ |
+| `components`, `components/code`                     | Yes                                        |
+| `components/code/plain`                             | No. `mermaid` fences appear as source code |
+| `components/code/independent`, `components/diagram` | Only if the loader you pass imports it     |
+| `components/image`, `components/table`              | No                                         |
+
+For Mantine, see [Leave Mermaid out](diagrams.md?framework=mantine#leave-mermaid-out).
 
 <span id="check-the-result"></span>
 <span id="fix-common-problems"></span>
 
-## Common problems
+## FAQ
 
-| What you see                                                 | What to check                                                                                  |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| No buttons or toolbar                                        | The component is registered under `table`, `img` or `pre`. A stylesheet alone adds no controls |
-| Buttons without styling, or a preview that is not fullscreen | The component's stylesheet is imported                                                         |
-| The build cannot find `mermaid`                              | Install it, or choose [another import path](#import-without-mermaid)                           |
-| Code without colors                                          | A highlighter is set, it knows that language, and its theme is loaded                          |
-| Components lose their state on every update                  | They are created once, outside render and `<script setup>`                                     |
+### No buttons or toolbar appear
 
-To change the text of the buttons, see [interface text](interface-text.md). To build your own components on the same logic, see the [component toolkit](component-toolkit.md).
+Register the component under `table`, `img` or `pre`. Importing the stylesheet alone adds no controls.
+
+### Buttons have no styling, or the preview is not fullscreen
+
+Import the stylesheet of the component.
+
+### The build cannot find `mermaid`
+
+Install it, or use an [import path without Mermaid](#import-without-mermaid).
+
+### Components lose their state on every update
+
+The component or the map is created during render. Define it once at module level.

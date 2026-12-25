@@ -50,6 +50,14 @@ export function pages() {
   return [...english, ...translated];
 }
 
+/** npm needs these rows of links and badges at the top of a README; the site already has a header. */
+export function withoutReadmeHeader(body) {
+  const blocks = body.trimStart().split('\n\n');
+  const header = /^(?:\s*\[!\[.*\)\s*)+$|^\[[^\]]+\]\([^)]+\)(?: · \[[^\]]+\]\([^)]+\))+$/;
+  while (header.test(blocks[0])) blocks.shift();
+  return blocks.join('\n\n');
+}
+
 export function syncContent(output = generated) {
   const entries = pages();
   const expected = new Set();
@@ -61,7 +69,9 @@ export function syncContent(output = generated) {
     const navigation = Object.entries(readingNavigation(slug, locale, normalizeBase(env.DOCS_BASE)))
       .map(([key, value]) => `${key}: ${JSON.stringify(value)}\n`)
       .join('');
-    const text = `---\ntitle: ${JSON.stringify(title)}\n${navigation}slug: ${JSON.stringify(slug)}\neditUrl: ${JSON.stringify(`${repo}/edit/main/${source}`)}\n---\n${raw.slice(heading[0].length)}`;
+    const readme = /(?:^|\/)packages\/[\w-]+\/README\.md$/.test(source);
+    const body = readme ? withoutReadmeHeader(raw.slice(heading[0].length)) : raw.slice(heading[0].length);
+    const text = `---\ntitle: ${JSON.stringify(title)}\n${navigation}slug: ${JSON.stringify(slug)}\neditUrl: ${JSON.stringify(`${repo}/edit/main/${source}`)}\n---\n${body}`;
     const target = resolve(output, `${slug || 'index'}.md`);
     expected.add(target);
     mkdirSync(dirname(target), { recursive: true });

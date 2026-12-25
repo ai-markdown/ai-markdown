@@ -1,24 +1,17 @@
-# React SSR and hydration
+# React server rendering
 
-The React adapter supports server rendering and client hydration. Use the [React quick start](quick-start.md?framework=react) for installation and CSS. Server/build consumers require Node `>=22.12.0`.
+`AIMarkdown` renders on the server and hydrates in the browser. No option is needed.
 
-If your page already works, go to the [release check](#check-the-first-frames-before-release). It compares the server HTML, the hydrated page and the first update.
-
-<span id="render-a-stable-initial-document"></span>
-
-## Initial render
-
-Pass the same initial `content`, document identity and rendering configuration on the server and first client render. Start applying transport updates after your application has established its client lifecycle. Do not derive the initial Markdown from browser-only values when the server rendered a different string.
-
-For example, if the server renders `It is **raining**.`, the first client render must receive the same string. If it receives `It is **sunny**.`, React reports a hydration error, discards the server's elements and renders them again.
-
-Server rendering uses the full pipeline. Incremental parsing is a client optimization and is effective only with `blockMemo` enabled. Smooth components display initial content immediately, including server output; future appends can animate. Mounting an already completed answer does not replay it.
+- **Full output** - the server parses the complete content and returns finished HTML.
+- **No replay** - existing content appears at once, also with [smooth output](smooth-streaming.md). Only later additions animate.
+- **Client component** - the package entry carries `'use client'`.
+- **Node** - `>=22.12.0` on servers and in builds.
 
 <span id="use-a-client-boundary-in-rsc-applications"></span>
 
 ## React Server Components
 
-The package's React entry retains its `use client` directive. In a React Server Components application, keep application hooks and function-valued renderer configuration inside a client component. Pass serializable source data across the server/client boundary.
+Wrap the renderer in a client component. It is still part of the server HTML:
 
 ```tsx
 'use client';
@@ -30,25 +23,39 @@ export function MarkdownAnswer({ content }: { content: string }) {
 }
 ```
 
-A client component can still participate in server-generated initial HTML; the directive identifies the component boundary, not a request to disable SSR.
+- Pass serializable data, such as `content`, from server components.
+- Keep callbacks, component maps and preprocessors inside the client component.
 
-Keep callbacks, custom component maps and preprocessor functions on the client side of that boundary. The [streaming chat recipe](chat.md?framework=react) separates the application transport from the renderer and includes a server route example.
+<span id="render-a-stable-initial-document"></span>
+
+## Initial render
+
+Use the same `content`, `documentId` and options on the server and in the first client render. A different string causes a hydration error, and React renders the content again.
+
+- Do not compute the initial content from browser-only values.
+- Read layout and browser storage in an effect, also in custom components.
 
 <span id="load-styles-and-choose-the-first-theme"></span>
 
 ## Styles and initial theme
 
-Import global typography and KaTeX styles from the location permitted by your application framework, so that they load with the server HTML. In the Next.js App Router, this is usually the [root layout](chat.md?framework=react#nextjs).
+Import the stylesheets where your framework allows global CSS, so that they load with the server HTML. In the Next.js App Router, this is usually the [root layout](chat.md?framework=react#nextjs).
 
-Pass the same `colorScheme`, `variant` and `fontSize` on the server and in the first client render. A different value causes an attribute warning in development, and React keeps the server's value on the element. The page can then stay light although the client asked for `dark`.
+Pass the same `colorScheme`, `variant` and `fontSize` on both sides:
 
-If the choice is stored in a cookie, read it on the server and pass it down as a prop. If only the browser knows it, render the default first and change the prop in an effect. The first screen then uses the default theme for a moment.
+```tsx
+<AIMarkdown content={content} colorScheme={schemeFromCookie} />
+```
+
+- **Theme in a cookie** - read it on the server and pass it as a prop.
+- **Theme known only to the browser** - render the default, then change the prop in an effect.
+- **Different values** - React keeps the value of the server, so the page can stay light although the client asked for `dark`.
 
 <span id="start-requests-after-mounting"></span>
 
 ## Start requests
 
-Render the saved text first, then continue the answer from an effect. Effects do not run on the server, so the request starts once in the browser.
+Render the saved text first, then continue the answer in an effect. Effects do not run on the server:
 
 ```tsx
 // Answer.tsx
@@ -94,57 +101,53 @@ export function Answer({ id, initialContent, complete }: AnswerProps) {
 }
 ```
 
-`resumeAnswer` belongs to your application. Here it continues the answer with this `id`, calls the third argument with the full text so far, and resolves when the answer is complete. It must also pass `signal` to its request. If your source sends only new text, [append it](streaming-input.md#tell-deltas-from-snapshots) and make sure it continues exactly where `initialContent` ends.
+`resumeAnswer` is a function of your application. It calls the third argument with the full text so far, resolves at the end and passes `signal` to its request.
 
-Render the component with a key, so that another answer starts with its own state:
+Use a `key`, so that another answer starts with its own state:
 
 ```tsx
 <Answer key={answer.id} id={answer.id} initialContent={answer.text} complete={answer.complete} />
 ```
 
-In development, Strict Mode starts the effect twice and cancels the first run. The server should accept a repeated resume request.
+- If the source sends only new text, [append it](streaming-input.md#tell-deltas-from-snapshots) to `initialContent`.
+- Strict Mode starts the effect twice in development. The server has to accept a repeated request.
 
 <span id="account-for-shared-references"></span>
 
 ## Shared references
 
-For coordinated sections, the server and hydration render use local reference semantics. Definitions supplied only by other mounted chunks become available after contribution effects commit. A late-hydrating boundary must initially match the server snapshot even if another boundary has already contributed.
+With [split rendering](documents-and-references.md), references to another section resolve after mounting. Section 1 contains `See [route][r].` and section 2 defines `[r]: /route-a`:
 
-Suppose two sections share a `documentId`. The first contains `See [route][r].` and the second defines `[r]: /route-a`:
+| Moment              | Section 1 shows                 |
+| ------------------- | ------------------------------- |
+| Server HTML         | `See [route][r].` as text       |
+| First client render | The same text                   |
+| After mounting      | “route” as a link to `/route-a` |
 
-| Moment             | First section shows             |
-| ------------------ | ------------------------------- |
-| Server HTML        | `See [route][r].` as text       |
-| First client frame | The same text                   |
-| After mounting     | “route” as a link to `/route-a` |
-
-If server-only output must resolve all references, pass the complete document to one renderer. Use [document coordination](documents-and-references.md) when independently mounted sections are a layout requirement, and keep React's `blockMemo` enabled for that path.
+To resolve every reference in the server HTML, pass the complete content to one component.
 
 <span id="own-mutable-state-per-consumer"></span>
 
 ## State isolation
 
-Keep application-owned sessions and document state scoped to the request or component that owns them. Custom components must produce compatible initial markup on the server and client. Prefer effects for browser measurements instead of reading layout during render.
-
-The adapter's registry registration and contribution work follows committed React effects. Its server snapshot deliberately hides live cross-chunk registry data during hydration. Custom wrappers should preserve that lifecycle rather than publishing registry changes from render.
-
-See the [React reference](../reference/react.md#integration-checks-and-implementation-boundaries) for integration checks and the [core contracts](api/core-engine-contracts.md) for lower-level ownership rules. The standalone SSR example does not by itself establish every host framework's routing, bundling or deployment configuration.
+- Keep answer state in the request or component that owns it. A module variable on the server is shared by all visitors.
+- Do not publish registry changes from render in your own wrappers. See [core contracts](api/core-engine-contracts.md).
 
 <span id="check-the-first-frames-before-release"></span>
 
 ## Verification
 
-Use an answer that is still being generated, and a production build for every step except hydration. Suppose its saved text is `It is **raining**.`, and the first update adds a second paragraph, `Bring a coat.`
+Test with an answer that is still being generated. Use a production build, except for step 2:
 
-| Step                | How to check                                                                                                        | Expected result                                                   |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 1. Server HTML      | Open the page source, or request the page with `curl`                                                               | It contains `<p>It is <strong>raining</strong>.</p>`              |
-| 2. Hydration        | Load the page in a development build with the console open                                                          | No hydration warning, and the text and theme do not change        |
-| 3. First update     | Select the first paragraph in the Elements panel before the update. Afterwards, run `$0.isConnected` in the console | The second paragraph appears once, and the command returns `true` |
-| 4. Completed answer | Reload the page after completion                                                                                    | The full answer is in the server HTML and does not animate again  |
-| 5. Leaving the page | Navigate away while the answer is running                                                                           | The request is cancelled and no other answer changes              |
+| Step                | Check                                                                                   | Expected result                                     |
+| ------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| 1. Server HTML      | Open the page source                                                                    | It contains the rendered text                       |
+| 2. Hydration        | Open the console in a development build                                                 | No warning, no change of text or theme              |
+| 3. First update     | Select the first paragraph in the Elements panel, run `$0.isConnected` after the update | `true`, and the new text appears once               |
+| 4. Completed answer | Reload the page                                                                         | The full answer is in the HTML and does not animate |
+| 5. Leaving the page | Navigate away during the answer                                                         | The request is cancelled                            |
 
-Then request two different answers at the same time and search each response for text that belongs to the other:
+To check isolation, request two answers at the same time and search one for text of the other:
 
 ```sh
 curl -s http://localhost:3000/answers/a > a.html &
@@ -153,6 +156,4 @@ wait
 grep -c 'text that only answer B contains' a.html
 ```
 
-Replace the URLs and the text with your own. The last command should print `0`. If it does not, look for answer state stored in a module variable on the server.
-
-If one of the steps fails, start with [hydration problems](troubleshooting.md#server-html-and-hydration-differ).
+The last command prints `0`. For failures, see [hydration problems](troubleshooting.md#server-html-and-hydration-differ).

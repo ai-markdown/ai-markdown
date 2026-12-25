@@ -1,6 +1,11 @@
 # 图片
 
-显示加载和出错状态，并让读者全屏预览图片，支持缩放和旋转。不做任何设置时，图片是普通 HTML。
+`MarkdownImage` 为图片添加加载和错误状态，以及全屏预览。不使用它时，图片是普通 HTML。
+
+- **预览**：缩放、旋转、翻转和拖动，支持鼠标、触摸和键盘。
+- **图片组**：同一条消息的图片按页面顺序排列。
+- **状态**：加载时显示占位，出错时显示提示和 `alt` 文字。
+- **服务端渲染**：JavaScript 加载之前即可看到图片。
 
 <span id="add-a-fullscreen-preview"></span>
 <span id="image-preview"></span>
@@ -15,6 +20,8 @@
 <span id="an-image-preview"></span>
 
 ## 添加全屏预览
+
+把组件注册到 `img`：
 
 <!-- framework-tabs -->
 
@@ -69,45 +76,30 @@ export function Photos() {
 
 <!-- /framework-tabs -->
 
-`@ai-markdown/styles` 要安装与框架包相同的版本。把两个地址换成应用里真实可访问的图片，打开第一张，再按右方向键，应当切换到第二张。
+`@ai-markdown/styles` 的版本要与框架包相同。
 
-预览会占满页面，按 Escape 或点关闭按钮退出。工具栏可以缩放、旋转和翻转。滚轮、双指捏合和双击也能缩放，拖动可以移动图片，方向键切换图片。
+| 操作     | 鼠标和触摸           | 键盘   |
+| -------- | -------------------- | ------ |
+| 缩放     | 滚轮、双指捏合或双击 | -      |
+| 移动     | 拖动                 | -      |
+| 切换图片 | 工具栏               | 方向键 |
+| 关闭     | 关闭按钮             | Escape |
 
-<span id="loading-and-error-states"></span>
-
-## 加载与错误状态
-
-| 状态                   | 读者看到什么                                                         |
-| ---------------------- | -------------------------------------------------------------------- |
-| 地址还在生成           | “Generating…”提示，需要开启[尾部修复](incomplete-markdown.md#images) |
-| 回答结束，但地址不完整 | 原文。如果仍开启尾部修复，则是错误提示                               |
-| 图片正在加载           | 占位图标                                                             |
-| 图片加载失败           | 错误提示和 `alt` 文字                                                |
-| 图片已就绪             | 图片，点击打开预览                                                   |
-
-服务端渲染的图片在 JavaScript 加载之前就能看到，水合之后才可以预览。
-
-<span id="image-icons-and-galleries"></span>
-<span id="图片图标与分组预览"></span>
-<span id="image-groups"></span>
-
-## 图片分组
-
-同一条回答里已加载的图片组成一个画廊，按页面顺序排列。共用同一个 `documentId` 的[多个分段](documents-and-references.md)也是如此。不同回答互不影响。链接或按钮里的图片保留原来的行为，不会打开预览。
-
-用 `group` 选项改变分组：
-
-| `group`                             | 结果                                                 |
-| ----------------------------------- | ---------------------------------------------------- |
-| 不设置                              | 每条回答一个画廊                                     |
-| `false`                             | 每张图片单独打开                                     |
-| 选择器，例如 `'[data-photo-album]'` | 按最近的匹配父元素分组，没有匹配父元素的图片单独打开 |
+链接或按钮中的图片保留原有行为，不会打开预览。
 
 <span id="options"></span>
 
 ## 选项
 
-用需要的选项创建一次组件，再注册到 `img` 下：
+在渲染之外用 `createMarkdownImage` 创建一次组件。
+
+<span id="image-groups"></span>
+<span id="image-icons-and-galleries"></span>
+<span id="图片图标与分组预览"></span>
+
+### 图片分组
+
+默认情况下，同一条消息的图片为一组，包括 `documentId` 相同的[分段](documents-and-references.md)。用 `group` 修改：
 
 <!-- framework-tabs -->
 
@@ -116,77 +108,161 @@ export function Photos() {
 ```tsx
 import { createMarkdownImage } from '@ai-markdown/react/components/image';
 
-const AppImage = createMarkdownImage({
-  group: '[data-photo-album]',
-  preview: { maxScale: 8 },
-  icons: { error: <span>Unavailable</span>, preview: null },
-});
-const components = { img: AppImage };
+const components = { img: createMarkdownImage({ group: '[data-photo-album]' }) };
+```
+
+**Vue**
+
+```ts
+import { createMarkdownImage } from '@ai-markdown/vue/components/image';
+
+export const AppImage = createMarkdownImage({ group: '[data-photo-album]' });
+```
+
+**React + Mantine**
+
+使用 React 的示例，从 `@ai-markdown/react/components/image` 导入 `createMarkdownImage`。
+
+<!-- /framework-tabs -->
+
+| `group` | 结果                                           |
+| ------- | ---------------------------------------------- |
+| 不设置  | 每条消息一组                                   |
+| `false` | 每张图片单独打开                               |
+| 选择器  | 按最近的匹配父元素分组，没有匹配的图片单独打开 |
+
+<span id="preview"></span>
+
+### 预览
+
+设置 `preview: false` 只保留加载和错误状态，也可以传入对象：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+const components = { img: createMarkdownImage({ preview: { maxScale: 8, wheel: false } }) };
+```
+
+**Vue**
+
+```ts
+export const AppImage = createMarkdownImage({ preview: { maxScale: 8, wheel: false } });
+```
+
+**React + Mantine**
+
+使用 React 的示例，从 `@ai-markdown/react/components/image` 导入 `createMarkdownImage`。
+
+<!-- /framework-tabs -->
+
+| 选项                                    | 默认值    | 说明                              |
+| --------------------------------------- | --------- | --------------------------------- |
+| `scaleStep`                             | `0.5`     | 每一步将尺寸乘以或除以 1 加上该值 |
+| `minScale`、`maxScale`                  | `1`、`50` | 最小和最大倍数                    |
+| `movable`                               | `true`    | 允许拖动和捏合                    |
+| `wheel`                                 | `true`    | 允许滚轮或触控板捏合缩放          |
+| `onOpenChange(open, { current, item })` | -         | 预览开始打开或关闭                |
+| `afterOpenChange(open)`                 | -         | 打开或关闭完成                    |
+| `onChange(current, previous)`           | -         | 切换到其他图片                    |
+| `onTransform({ transform, action })`    | -         | 缩放、旋转、翻转或移动            |
+
+预览打开时移除图片，预览会直接关闭，不调用 `onOpenChange` 和 `afterOpenChange`。
+
+<span id="icons"></span>
+
+### 图标
+
+按名称替换图标，传入 `null` 则隐藏：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+const components = {
+  img: createMarkdownImage({ icons: { error: <span>Unavailable</span>, preview: null } }),
+};
 ```
 
 **Vue**
 
 ```ts
 import { h } from 'vue';
-import { createMarkdownImage } from '@ai-markdown/vue/components/image';
 
-export const AppImage = createMarkdownImage({
-  group: '[data-photo-album]',
-  preview: { maxScale: 8 },
-  icons: { error: h('span', 'Unavailable'), preview: null },
-});
+export const AppImage = createMarkdownImage({ icons: { error: h('span', 'Unavailable'), preview: null } });
 ```
 
 **React + Mantine**
 
-与 React 相同，从 `@ai-markdown/react/components/image` 导入 `createMarkdownImage`。预览的效果一样。
+使用 React 的示例，从 `@ai-markdown/react/components/image` 导入 `createMarkdownImage`。
 
 <!-- /framework-tabs -->
 
-`preview: false` 保留加载和出错状态，去掉预览。传入对象可以调整预览：
+- **缩略图**：`placeholder`、`error`、`preview`、`gallery`
+- **工具栏**：`close`、`prev`、`next`、`flipX`、`flipY`、`rotateLeft`、`rotateRight`、`zoomIn`、`zoomOut`
 
-| `preview` 选项                          | 默认值    | 作用                                    |
-| --------------------------------------- | --------- | --------------------------------------- |
-| `scaleStep`                             | `0.5`     | 每缩放一步，尺寸乘以或除以 1 加上这个值 |
-| `minScale`、`maxScale`                  | `1`、`50` | 最小和最大倍数                          |
-| `movable`                               | `true`    | 允许拖动和捏合                          |
-| `wheel`                                 | `true`    | 允许用滚轮或触控板捏合缩放              |
-| `onOpenChange(open, { current, item })` | 无        | 预览开始打开或关闭时调用                |
-| `afterOpenChange(open)`                 | 无        | 打开或关闭完成后调用                    |
-| `onChange(current, previous)`           | 无        | 读者切换图片时调用                      |
-| `onTransform({ transform, action })`    | 无        | 每次缩放、旋转、翻转或移动时调用        |
+React 接受组件或元素，Vue 接受组件或 VNode。图标仅作装饰，不能包含按钮。修改文字见[本地化](interface-text.md)。
 
-预览打开期间，如果图片或所在页面被移除，预览会直接消失，不调用 `onOpenChange` 和 `afterOpenChange`。
+<span id="loading-and-error-states"></span>
 
-`icons` 按名称替换图标，设为 `null` 则隐藏。缩略图使用 `placeholder`、`error`、`preview` 和 `gallery`。工具栏使用 `close`、`prev`、`next`、`flipX`、`flipY`、`rotateLeft`、`rotateRight`、`zoomIn` 和 `zoomOut`。React 接受组件或元素，Vue 接受组件或 VNode。图标只是装饰，不要在里面放按钮。
+## 加载与错误状态
 
-修改文字请传入 [`labels`](interface-text.md)。
+| 状态         | 显示                                                                   |
+| ------------ | ---------------------------------------------------------------------- |
+| 地址仍在输出 | 源码。启用[语法补全](incomplete-markdown.md#images)时显示“Generating…” |
+| 正在加载     | 占位图标                                                               |
+| 加载失败     | 错误提示和 `alt` 文字                                                  |
+| 加载完成     | 图片，点击打开预览                                                     |
 
 <span id="styles"></span>
 
 ## 样式
 
-`components/image.css` 提供预览的样式。如果自己写 CSS，请为 `.aimd-image-preview-*` 提供样式，否则预览不会铺满屏幕。图片本身使用这些类名：
-
 | 选择器                                  | 元素                                                         |
 | --------------------------------------- | ------------------------------------------------------------ |
 | `.aimd-image`                           | 图片及其状态，`data-status` 为 `loading`、`ready` 或 `error` |
-| `.aimd-image-cover`、`.aimd-image-icon` | 指针移到图片上时显示的遮罩和图标                             |
-| `.aimd-image-feedback`                  | 加载或出错提示                                               |
-| `.aimd-image-generating`                | “Generating…”提示，样式包含在 `markdown.css` 中              |
+| `.aimd-image-cover`、`.aimd-image-icon` | 悬停时的遮罩和图标                                           |
+| `.aimd-image-feedback`                  | 加载或错误提示                                               |
+| `.aimd-image-generating`                | “Generating…”提示，样式来自 `markdown.css`                   |
+| `.aimd-image-preview-*`                 | 全屏预览                                                     |
 
-预览的动画持续 0.3 秒，读者选择减少动态效果时没有动画。预览显示浏览器实际选用的地址，所以响应式图片照常工作，但不能另外指定高清地址。
+- 不导入 `components/image.css` 时，需要自行编写 `.aimd-image-preview-*` 的样式，否则预览不会铺满屏幕。
+- 动画持续 0.3 秒，系统开启“减少动态效果”时关闭。
+- 预览使用浏览器选中的地址，因此支持响应式图片，但不能另外指定高清地址。
 
+<span id="faq"></span>
 <span id="fix-common-problems"></span>
-<span id="common-problems"></span>
 
 ## 常见问题
 
-| 看到的现象             | 检查什么                                                     |
-| ---------------------- | ------------------------------------------------------------ |
-| 图片打不开             | 是否已加载完成、是否在链接或按钮里、`preview` 是否为 `false` |
-| 预览没有铺满屏幕       | 是否导入了 `@ai-markdown/styles/components/image.css`        |
-| 画廊里少了一张图片     | 它是否已加载完成，是否属于同一条回答或同一组                 |
-| 显示错误提示而不是图片 | 地址单独能否打开，[URL 策略](url-sanitization.md)是否允许    |
+<span id="an-image-does-not-open"></span>
 
-要在同一套逻辑上编写自己的预览，见[组件开发工具](component-toolkit.md#an-image-preview)。
+### 图片无法打开
+
+图片尚未加载完成、位于链接或按钮中，或者 `preview` 为 `false`。
+
+<span id="the-preview-is-not-fullscreen"></span>
+
+### 预览没有铺满屏幕
+
+导入 `@ai-markdown/styles/components/image.css`。
+
+<span id="an-image-is-missing-from-the-gallery"></span>
+
+### 图片组中缺少图片
+
+只包含同一条消息或同一组中已加载的图片。
+
+<span id="an-error-message-appears-instead-of-the-image"></span>
+
+### 显示错误提示而不是图片
+
+单独打开图片地址，并检查 [URL 规则](url-sanitization.md)是否允许。
+
+<span id="build-a-custom-preview"></span>
+
+### 编写自定义预览
+
+使用[组件开发工具](component-toolkit.md#an-image-preview)中的预览逻辑。

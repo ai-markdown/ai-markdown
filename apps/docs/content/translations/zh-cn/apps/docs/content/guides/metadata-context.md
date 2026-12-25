@@ -1,24 +1,14 @@
 # 元数据
 
-把消息 ID、来源或回调等数据交给回答内部的自定义组件。数据通过 `metadata` 传入，库原样传递，不读取其中的内容。
+`metadata` 把消息 ID、回调等应用数据交给内容中的[自定义组件](custom-components.md)。
 
-<span id="what-belongs-in-metadata"></span>
-<span id="metadata-vs-render-facing-props-vs-prop-drilling"></span>
-<span id="什么信息适合放进元数据"></span>
-<span id="metadata-与渲染-props-及-prop-逐层透传的选型比对"></span>
-<span id="suitable-data"></span>
+- **任意对象**：原样传递，库不会读取其中的内容。
+- **各组件独立**：同一页面上的消息互不共享。
+- **不会重新解析**：变化时只更新读取它的组件。
 
-## 适用的数据
-
-| 数据                                | 放在哪里                                                                                                                                            |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 自定义组件需要的消息 ID、来源或回调 | `metadata`                                                                                                                                          |
-| 主题、字号、流式状态或文档 ID       | Markdown 组件的 props。自定义组件用 [React Hook](api/react-hooks.md#choose-a-hook) 或 [Vue 组合式函数](../reference/vue.md#context-composables)读取 |
-| 应用的 Store 中已有的状态           | 在自定义组件中直接读取该 Store                                                                                                                      |
-| 随每个 token 变化的值               | 在 `metadata` 中放入[可以跟踪的值](#frequently-changing-values)                                                                                     |
-
-<span id="pass-metadata-and-read-it"></span>
+<span id="usage"></span>
 <span id="forgetting-that-metadata-can-be-undefined"></span>
+<span id="pass-metadata-and-read-it"></span>
 <span id="footguns"></span>
 <span id="calling-useaimarkdownmetadata-outside-a-custom-component"></span>
 <span id="recipes"></span>
@@ -26,12 +16,11 @@
 <span id="遗漏处理-metadata-可能为-undefined-的边界情况"></span>
 <span id="在自定义组件外部错误调用-useaimarkdownmetadata"></span>
 <span id="常见用法"></span>
-<span id="pass-and-read-metadata"></span>
 <span id="传入并读取元数据"></span>
 
-## 传入与读取
+## 用法
 
-下面的组件会在每个引用块下方显示回答的来源：
+下面的组件在每个引用块下方显示消息来源：
 
 <!-- framework-tabs -->
 
@@ -117,19 +106,34 @@ const components = { blockquote: SourceQuote };
 
 <!-- /framework-tabs -->
 
-组件映射表只定义一次，数据通过 `metadata` 传入。如果用消息数据来构建映射表，数据一变，对应元素就会重新创建。
+- 没有传入 `metadata` 时，值为 `undefined`。
+- 组件映射表只定义一次。不要用消息数据构建它，否则每次变化都会重新创建元素。
 
-没有传入 `metadata` 时，读到的是 `undefined`，因此要先判断。
+<span id="suitable-data"></span>
+<span id="metadata-vs-render-facing-props-vs-prop-drilling"></span>
+<span id="what-belongs-in-metadata"></span>
+<span id="什么信息适合放进元数据"></span>
+<span id="metadata-与渲染-props-及-prop-逐层透传的选型比对"></span>
 
+## 适用的数据
+
+| 数据                          | 存放位置                                                                                                                                  |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 消息 ID、来源、回调           | `metadata`                                                                                                                                |
+| 主题、字号、流式状态、文档 ID | Markdown 组件的 props，用 [React Hook](api/react-hooks.md#choose-a-hook) 或 [Vue 组合式函数](../reference/vue.md#context-composables)读取 |
+| 应用 Store 中的状态           | Store 本身，在自定义组件中读取                                                                                                            |
+| 随每个 token 变化的值         | `metadata` 中的 [Store 或 ref](#frequently-changing-values)                                                                               |
+| 完整的对话记录                | 应用的 Store，只传入 ID                                                                                                                   |
+
+<span id="scope"></span>
 <span id="scope-one-answer-one-value"></span>
 <span id="provider-boundaries-and-safe-application-data"></span>
 <span id="作用域每条回答各用各的值"></span>
 <span id="provider-作用域边界与应用级安全数据流"></span>
-<span id="scope"></span>
 
 ## 作用域
 
-自定义组件读取的是上层最近的 Markdown 组件的元数据，因此同一页上的两条回答互不影响：
+自定义组件读取上层最近的 Markdown 组件的元数据：
 
 <!-- framework-tabs -->
 
@@ -181,34 +185,36 @@ const openSource = (id: string) => emit('openSource', id);
 
 <!-- /framework-tabs -->
 
-可以这样检查：渲染两条正文为 `> Rain today` 的消息，来源分别是 “Weather station” 和 “Radar”。每个按钮都应报告自己那条消息的 ID。然后只修改第二条的来源，只有它的标签会改变。
+- 在 Markdown 组件之外调用 Hook 或组合式函数会抛出错误。
+- [同一文档的各分段](documents-and-references.md)不共享元数据，需要分别传入。
+- 自定义组件中嵌套的 Markdown 组件有自己的作用域。
 
-- 与 Markdown 组件并列的组件读不到这个值，在那里调用会抛出错误。请使用自己的状态。
-- [同一条回答的各个分段](documents-and-references.md)共享引用，但不共享元数据。请给每个分段都传入。
-- 自定义组件中再渲染的 Markdown 组件有自己的作用域。
-
-<span id="what-a-change-updates"></span>
+<span id="update-behavior"></span>
 <span id="why-a-separate-context"></span>
 <span id="stabilizing-metadata-when-you-dont-need-to"></span>
+<span id="what-a-change-updates"></span>
 <span id="为什么采用独立的-context"></span>
 <span id="在不需要时稳定元数据"></span>
-<span id="update-behavior"></span>
 <span id="元数据变化会更新什么"></span>
 
 ## 更新行为
 
-传入新的 `metadata` 对象时，所有读取它的组件都会更新。Markdown 不会重新解析，已完成的块保持不变。在 React 中，如果读取者开销较大或父组件经常渲染，请用 `useMemo` 让对象保持稳定。
+传入新对象时，读取元数据的组件都会更新。内容不会重新解析，已完成的块保持不变。在 React 中，父组件经常渲染时请缓存该对象：
 
+```tsx
+const metadata = useMemo(() => ({ messageId, sourceName, onOpenSource }), [messageId, sourceName, onOpenSource]);
+```
+
+<span id="frequently-changing-values"></span>
 <span id="stable-containers-and-live-subscriptions"></span>
 <span id="storing-huge-state-trees-in-metadata"></span>
 <span id="稳定容器句柄与实时响应式订阅"></span>
 <span id="稳定的-store-与实时订阅"></span>
 <span id="避免在-metadata-中挂载巨型状态树"></span>
-<span id="frequently-changing-values"></span>
 
 ## 高频更新的值
 
-如果一个值每秒变化很多次，请保持 `metadata` 对象不变，并在其中放入组件可以跟踪的内容，这样只有相关组件会更新：
+保持对象不变，并在其中放入 Store 或 ref，只有跟踪它的组件会更新：
 
 <!-- framework-tabs -->
 
@@ -261,7 +267,13 @@ export function ProgressLabel() {
 }
 ```
 
-用稳定的对象传入 `metadata={{ progress: store }}`，工作推进时调用 `store.set(40)`，标签会显示 `40%`。没有订阅而直接修改字段不会有任何更新，因为 React 不知道发生了变化。
+```tsx
+const store = createProgressStore();
+const metadata = { progress: store };
+
+<AIMarkdown content={content} metadata={metadata} customComponents={components} />;
+store.set(40); // The label shows 40%.
+```
 
 **Vue**
 
@@ -279,21 +291,35 @@ const meta = useAIMarkdownMetadata<{ progress: Ref<number> }>();
 </template>
 ```
 
-在脚本中创建对象 `const metadata = { progress }`，其中 `progress` 是一个 `ref`，再传入 `:metadata="metadata"`。工作推进时设置 `progress.value = 40`，标签会显示 `40%`。不要在模板里直接写 `{ progress }`，那样 Vue 传入的是当前数值，而不是 ref。
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import AIMarkdown from '@ai-markdown/vue';
+import ProgressLabel from './ProgressLabel.vue';
+
+const progress = ref(0);
+// Create the object here. In the template, `{ progress }` would pass the number instead of the ref.
+const metadata = { progress };
+const components = { strong: ProgressLabel };
+</script>
+
+<template>
+  <AIMarkdown content="**Loading**" :metadata="metadata" :custom-components="components" />
+  <button type="button" @click="progress = 40">Continue</button>
+</template>
+```
 
 <!-- /framework-tabs -->
 
-大型状态也适合这样处理。只传 ID，再从 Store 中选取对应消息，不要传入整个对话记录。
-
-<span id="add-types"></span>
-<span id="typing-the-metadata-generic"></span>
-<span id="为元数据泛型声明类型"></span>
 <span id="types"></span>
+<span id="typing-the-metadata-generic"></span>
+<span id="add-types"></span>
+<span id="为元数据泛型声明类型"></span>
 <span id="补上类型"></span>
 
 ## 类型
 
-写在 `useAIMarkdownMetadata` 上的类型只是你的预期，不会与上层组件核对。请把类型和调用放在同一个文件里：
+类型参数不会与上层组件核对。请把类型和调用放在同一个文件中：
 
 <!-- framework-tabs -->
 
@@ -312,7 +338,7 @@ export interface AnswerMeta {
 export const useAnswerMeta = () => useAIMarkdownMetadata<AnswerMeta>();
 ```
 
-在传入数据的地方写 `<AIMarkdown<AnswerMeta> … />`，缺少字段时就会报错。参见 [React 类型](typescript-generics.md)。
+在传入的位置写 `<AIMarkdown<AnswerMeta> … />`，可以检查对象的类型。参见 [React 类型](typescript-generics.md)。
 
 **Vue**
 
@@ -343,7 +369,7 @@ export const useAnswerMeta = () => useAIMarkdownMetadata<AnswerMeta>();
 
 ## 示例：解析引文
 
-模型输出 `[1](cite://42)`，由组件查找真实地址：
+内容中包含 `[1](cite://42)`，由组件查找对应的 URL：
 
 <!-- framework-tabs -->
 
@@ -394,6 +420,5 @@ const citation = computed(() =>
 
 <!-- /framework-tabs -->
 
-请先在[两道 URL 检查](url-sanitization.md#allowing-a-custom-scheme)中放行 `cite:`，否则地址到不了这个组件。填入真实地址时，这些检查已经执行完毕，因此你需要自行验证。
-
-其他操作也可以这样做：在自己的[代码块](custom-components.md#custom-code-block)按钮里调用 `metadata.onRegenerate()`，或者在点击链接时连同消息 ID 一起上报。
+- 先在[两道 URL 检查](url-sanitization.md#allowing-a-custom-scheme)中允许 `cite:` 协议。
+- 最终的 URL 需要自行验证，此时检查已经执行完毕。

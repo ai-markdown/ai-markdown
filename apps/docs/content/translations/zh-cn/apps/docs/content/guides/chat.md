@@ -1,28 +1,24 @@
 # 流式聊天
 
-边生成边显示聊天回答。读者可以停止和重试，连接失败时会看到错误提示。
+聊天消息组件，在生成期间显示响应内容，包含停止、重试和错误处理。
 
-请先按[快速开始](quick-start.md)显示出一段 Markdown。如果 SDK 直接给你文本，不需要自己读取 HTTP 流，请看[SDK 返回文本时](#use-an-sdk)。
-
+<span id="chat-message-component"></span>
 <span id="stream-a-chat-response-over-sse"></span>
 <span id="approach-a-single-aimarkdown-with-growing-content"></span>
 <span id="what-youll-build"></span>
 <span id="transport-contract-json-inside-sse"></span>
 <span id="a-reader-that-survives-network-boundaries"></span>
+<span id="render-with-mantine"></span>
 <span id="你将构建的内容"></span>
 <span id="传输契约sse-内嵌-json"></span>
 <span id="抵御网络断包的读取器"></span>
 <span id="能处理网络拆分的读取器"></span>
 <span id="方案-a单-aimarkdown-持续累积内容"></span>
-<span id="chat-message-component"></span>
+<span id="用-mantine-渲染"></span>
 
 ## 聊天消息组件
 
-把三个文件放在一起：
-
-1. [`chat-protocol.ts`](reading-sse.md#chat-protocol) 检查响应和每个事件。
-2. [`read-sse.ts`](reading-sse.md#read-sse-data) 从网络数据中读出完整事件。
-3. 下面的消息组件发送请求并显示回答。
+组件使用[读取 SSE](reading-sse.md) 中的两个辅助文件。把 [`chat-protocol.ts`](reading-sse.md#chat-protocol) 和 [`read-sse.ts`](reading-sse.md#read-sse-data) 复制到同一目录。
 
 <!-- framework-tabs -->
 
@@ -100,7 +96,7 @@ export function ChatMessage({ id, prompt }: { id: string; prompt: string }) {
 }
 ```
 
-每次回答都使用新的 `id`：
+每条消息使用新的 `id`：
 
 ```tsx
 <ChatMessage key={answerId} id={answerId} prompt={prompt} />
@@ -182,7 +178,7 @@ onMounted(() => {
 </template>
 ```
 
-每次回答都使用新的 `id`：
+每条消息使用新的 `id`：
 
 ```vue
 <ChatMessage :key="answerId" :id="answerId" :prompt="prompt" />
@@ -190,10 +186,7 @@ onMounted(() => {
 
 **React + Mantine**
 
-<span id="render-with-mantine"></span>
-<span id="用-mantine-渲染"></span>
-
-使用 React 标签中的 `ChatMessage.tsx`，去掉其中两份样式表，并更换渲染器：
+使用 React 标签中的 `ChatMessage.tsx`，移除其中两个样式表，并替换渲染器：
 
 ```tsx
 import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
@@ -202,7 +195,7 @@ import MantineAIMarkdown from '@ai-markdown/react-mantine';
 <MantineAIMarkdown content={content} documentId={id} streaming={pending} streamingCursor={AIMarkdownStreamingCursor} />;
 ```
 
-再把消息放进 Mantine 的 Provider。应用里已经有这些 Provider 时，直接在其中渲染 `ChatMessage`。
+在 Mantine 的 Provider 中渲染：
 
 ```tsx
 // MantineChat.tsx
@@ -230,34 +223,34 @@ export function MantineChat({ id, prompt }: { id: string; prompt: string }) {
 
 <!-- /framework-tabs -->
 
-组件向 `POST /api/chat` 发送 `{ "prompt": "…" }`，接收带文字的 `delta` 事件，最后收到 `done` 或 `error`。参见[请求与响应格式](reading-sse.md#request-and-events)。还没有接口时，可以用[模拟服务器](reading-sse.md#try-the-component-without-a-model)或[下面的路由](#server-route)。
+- 组件向 `POST /api/chat` 发送 `{ "prompt": "…" }`，接收 `delta` 事件，最后是 `done` 或 `error`。参见[事件格式](reading-sse.md#request-and-events)。
+- 没有接口时，使用[模拟服务器](reading-sse.md#try-the-component-without-a-model)或[下面的路由](#server-route)。
 
+<span id="stop-retry-and-error-handling"></span>
 <span id="why-this-works"></span>
 <span id="为什么该方案效果良好"></span>
-<span id="stop-retry-and-error-handling"></span>
 
 ## 停止、重试与错误处理
 
-| 发生了什么                  | 读者看到                   | 组件做了什么                        |
-| --------------------------- | -------------------------- | ----------------------------------- |
-| 读者点击停止                | 已收到的文字保留，光标消失 | 取消请求，把 `pending` 设为 `false` |
-| 传入新的 `id`，问题可以不变 | 回答清空，重新开始显示     | 取消旧请求，发起新请求              |
-| 服务器发来 `error`          | 已收到的文字和错误信息     | 结束这条回答                        |
-| 连接在 `done` 之前断开      | 已收到的文字和错误提示     | 按未完成的回答处理                  |
-| 组件被移除                  | 无                         | 取消请求                            |
+| 事件                      | 显示效果                   | 组件行为                            |
+| ------------------------- | -------------------------- | ----------------------------------- |
+| 点击停止                  | 保留已收到的文本，移除光标 | 取消请求，把 `pending` 设为 `false` |
+| 新的 `id`，问题相同或不同 | 清空消息并重新开始         | 取消旧请求，发送新请求              |
+| `error` 事件              | 已收到的文本和错误信息     | 结束消息                            |
+| 连接在 `done` 之前关闭    | 已收到的文本和错误信息     | 视为不完整的消息                    |
+| 组件卸载                  | 无                         | 取消请求                            |
 
-要重试，请保持 `prompt` 不变，换一个 `id`。
+- **重试**：更换 `id`，保持 `prompt` 不变。
+- **迟到的文本**：每个请求检查自己的取消信号，不会写入新的消息。
+- **服务端取消**：在浏览器中取消请求不一定会停止模型。服务商支持取消时，把请求信号传给它。
+- **严格模式**：开发环境中，React 会把每个请求发起两次，并取消第一次。
 
-每个请求都会检查自己的取消信号，所以迟到的文字不会混进新的回答。`streaming` 跟随 `pending`，停止、出错或断开后都会变为 `false`。库不会设置 `aria-busy`，示例把它设在消息容器上。
-
-在浏览器中取消请求，不一定能让模型停下。模型服务的接口支持取消时，请把服务端的请求信号传给它。在开发环境中，React 严格模式会把每个请求发起两次，并取消第一次。
-
-<span id="render-incoming-text"></span>
 <span id="use-an-sdk"></span>
+<span id="render-incoming-text"></span>
 
 ## 接入 SDK
 
-SDK 已经解码好数据流时，把完整文本保存在状态里，每收到一段就接上。下面的 `subscribe` 代表你的 SDK 调用，它返回一个用来取消的函数。
+SDK 已经解码数据流时，把文本追加到状态中。`subscribe` 代表 SDK 的调用，返回取消函数：
 
 <!-- framework-tabs -->
 
@@ -287,7 +280,7 @@ export function SdkAnswer({ subscribe }: { subscribe: Subscribe }) {
 }
 ```
 
-请让 `subscribe` 保持不变，例如使用 `useCallback`。换成新函数就会开始一条新回答。
+保持 `subscribe` 引用稳定，例如使用 `useCallback`。传入新函数会开始新的消息。
 
 **Vue**
 
@@ -318,19 +311,19 @@ onBeforeUnmount(() => cancel?.());
 </template>
 ```
 
-显示新的回答时，请给组件换一个 `key`。
+显示新消息时，使用新的 `key`。
 
 <!-- /framework-tabs -->
 
-这里假定每次回调只给出新增的文字。有些 SDK 每次都给出整条回答，追加之前请先[区分这两种情况](streaming-input.md#tell-deltas-from-snapshots)。
+有些 SDK 每次返回全文，这时应直接赋值，不要追加。参见[增量与快照](streaming-input.md#tell-deltas-from-snapshots)。
 
+<span id="server-route"></span>
 <span id="streaming-api-route"></span>
 <span id="流式-api-路由"></span>
-<span id="server-route"></span>
 
 ## 服务端路由
 
-这个路由可以用在 Next.js，以及任何使用 Web 标准 `Request` 和 `Response` 的服务端。它会原样返回提问，所以没有模型也能运行。接入时只需把 `generate` 换成模型服务的文本流。
+此路由适用于 Next.js，以及使用 Web 标准 `Request` 和 `Response` 的服务端。它原样返回提问，接入时把 `generate` 替换为服务商的文本流：
 
 ```ts
 // app/api/chat/route.ts
@@ -399,7 +392,7 @@ export async function POST(request: Request) {
 }
 ```
 
-每次 `pull` 只发送一个事件，客户端读多快，路由就产出多快。`x-accel-buffering` 请求兼容的代理不要攒着文字。如果部署后文字仍然成批到达，请检查链路中是否有代理在缓冲。
+部署后如果文本成批到达，检查是否有代理在缓冲响应。`x-accel-buffering` 可以在兼容的代理中关闭缓冲。
 
 <span id="nextjs-app-router-specifics"></span>
 <span id="css-imports-go-in-layouttsx"></span>
@@ -408,7 +401,7 @@ export async function POST(request: Request) {
 
 ### Next.js
 
-消息组件要放在以 `'use client'` 开头的文件中。自定义组件、预处理器和 URL 回调也要在那里定义，因为函数不能从服务端组件传过来。请在根布局中导入样式表，这样顺序是确定的：
+消息组件以 `'use client'` 开头，自定义组件和回调也在客户端文件中定义。样式表在根布局中导入：
 
 ```tsx
 // app/layout.tsx
@@ -426,17 +419,17 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 }
 ```
 
+<span id="split-rendering"></span>
 <span id="approach-b-chunked-rendering-with-aimarkdowndocuments"></span>
 <span id="choosing-between-a-and-b"></span>
 <span id="方案-b使用-aimarkdowndocuments-按-chunk-渲染"></span>
 <span id="方案-a-与方案-b-的权衡选择"></span>
-<span id="split-rendering"></span>
 
 ## 分段渲染
 
-只有服务端知道一段完整内容在哪里结束时才这样做，例如中间夹着工具卡片。一次网络读取不是这样的边界。请先看[什么时候拆分回答](documents-and-references.md)。
+工具卡片等其他界面把一条消息隔开时，每个分段使用一个组件。要求见[分段渲染](documents-and-references.md)。
 
-每次发送文字时带上分段的序号，例如 `{ "type": "section", "index": 0, "text": "…", "done": false }`，所有分段完成后再发送整体的 `done`。下面的函数把一个事件并入列表，分段乱序到达时也能处理：
+每段文本附带分段序号，例如 `{ "type": "section", "index": 0, "text": "…", "done": false }`，最后发送整体的 `done`。下面的函数收集各个分段，不要求按顺序到达：
 
 ```ts
 // sections.ts
@@ -455,7 +448,7 @@ export function applySection(previous: Section[], event: Section): Section[] {
 }
 ```
 
-渲染这个列表：
+在同一个 `AIMarkdownDocuments` 中渲染这些分段：
 
 <!-- framework-tabs -->
 
@@ -510,10 +503,23 @@ defineProps<{ id: string; sections: Section[]; pending: boolean }>();
 
 <!-- /framework-tabs -->
 
-请求、停止和错误处理沿用聊天消息组件的写法。无论请求怎样结束，`pending` 都会变为 `false`，不会有分段一直停在生成状态。
+- 请求以任何方式结束时，都要把 `pending` 设为 `false`。
+- 每个正在输出的分段都显示自己的光标。依次显示分段的方法见[平滑分段](documents-and-references.md#reveal-sections-one-after-another)。
 
-多个分段可以同时生成，这时每段都会显示光标。要让它们依次显示，请使用[平滑分段](documents-and-references.md#reveal-sections-one-after-another)。
+<span id="verification"></span>
+<span id="integration-checks"></span>
+<span id="check-your-integration"></span>
+<span id="集成验证核对清单"></span>
+<span id="检查你的接入"></span>
 
+## 验证
+
+- 使用自己的接口执行[组件检查](reading-sse.md#check-the-component)，包括停止和连接中断。
+- 文本到达期间更换提问，旧文本不能出现在新消息中。
+- 正常完成一条没有文本的消息，等待提示和停止按钮应当消失。
+- 使用分段时，测试迟到的定义、乱序的分段和空分段。
+
+<span id="next-steps"></span>
 <span id="add-smooth-reveal-without-changing-the-protocol"></span>
 <span id="customize-the-cursor"></span>
 <span id="在不修改协议的前提下增加平滑流式输出"></span>
@@ -526,29 +532,10 @@ defineProps<{ id: string; sections: Section[]; pending: boolean }>();
 <span id="自定义封装层"></span>
 <span id="结束替换与卸载"></span>
 <span id="定制光标"></span>
-<span id="next-steps"></span>
 
 ## 后续步骤
 
-| 想要的效果       | 看哪里                                            |
-| ---------------- | ------------------------------------------------- |
-| 让文字匀速出现   | [平滑输出](smooth-streaming.md)                   |
-| 更换光标         | [流式光标](streaming-cursor.md#custom-indicators) |
-| 高亮并复制代码   | [代码块](code-blocks.md)                          |
-| 把表格下载为 CSV | [表格](tables.md)                                 |
-| 在服务端渲染页面 | [React SSR](react-ssr.md) · [Vue SSR](vue-ssr.md) |
-
-以上改动都不影响请求代码。
-
-<span id="check-your-integration"></span>
-<span id="integration-checks"></span>
-<span id="集成验证核对清单"></span>
-<span id="verification"></span>
-<span id="检查你的接入"></span>
-
-## 验证
-
-- 接上自己的接口后，按[组件检查表](reading-sse.md#check-the-component)试一遍，重点试停止和中途断开。
-- 文字到达期间更换提问。旧回答不能再往新回答里添加内容。
-- 试一次没有任何文字的正常完成。等待提示和停止按钮都应当消失。
-- 使用分段时，试一试定义最后才到、分段乱序到达，以及某一段始终没有文字。
+- [平滑输出](smooth-streaming.md)
+- [自定义光标](streaming-cursor.md#custom-indicator)
+- [代码块](code-blocks.md)和[表格](tables.md)
+- [React 服务端渲染](react-ssr.md)和 [Vue 服务端渲染](vue-ssr.md)
