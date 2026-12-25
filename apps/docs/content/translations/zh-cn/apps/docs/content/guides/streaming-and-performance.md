@@ -362,15 +362,13 @@ function StreamingMessage({ content, done }: { content: string; done: boolean })
 
 在开发环境下，块级缓存渲染路径在每次内容更新时均会针对流水线的各个阶段输出 [`performance.measure`](https://developer.mozilla.org/docs/Web/API/Performance/measure) 指标：
 
-```
-ai-markdown:stage:scan       # 增量解析边界探测（仅当
-                             # incrementalParse 经由引擎处理时）
-ai-markdown:stage:parse      # unified.parse：整篇文档；本帧增量拼接成功时
-                             # 仅解析末尾
-ai-markdown:stage:transform  # remark/rehype 转换器运行（同样区分整篇/末尾）
-ai-markdown:stage:build      # 构建块规划
-ai-markdown:stage:render     # 逐块渲染并查询缓存
-```
+| 指标名称                      | 覆盖的工作                                                   |
+| ----------------------------- | ------------------------------------------------------------ |
+| `ai-markdown:stage:scan`      | 增量解析边界探测，仅当 `incrementalParse` 经由引擎处理时出现 |
+| `ai-markdown:stage:parse`     | `unified.parse`：整篇文档；本帧增量拼接成功时仅解析末尾      |
+| `ai-markdown:stage:transform` | remark/rehype 转换器运行，同样区分整篇和末尾                 |
+| `ai-markdown:stage:build`     | 构建块规划                                                   |
+| `ai-markdown:stage:render`    | 逐块渲染并查询缓存                                           |
 
 这样无需猜测就能回答“哪个阶段吃掉了预算”——这些数字与上文的（1）/（2）/（3）划分一一对应。两种受支持的查看方式：
 

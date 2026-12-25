@@ -179,13 +179,14 @@ Result objects are shared between callers (the unknown result is frozen); treat 
 
 ## How it works
 
-```
-code → blank fenced code → rules score every language ─ high confidence ────────────→ language
-                                                     └ close relatives tie,
-                                                       the family is clear ──────────→ language at 0.8
-                                                     └ ambiguous ───────────────────→ language: null, candidates: [2–4 languages]
-                                                     └ no evidence ─────────────────→ language: null, candidates: []
-```
+The detector blanks out nested fenced code, then the rules score every language:
+
+| Scores                                       | Result                                 |
+| -------------------------------------------- | -------------------------------------- |
+| High confidence                              | The language                           |
+| Close relatives tie, but the family is clear | The language at 0.8                    |
+| Ambiguous                                    | `language: null` with 2–4 `candidates` |
+| No evidence                                  | `language: null` with no `candidates`  |
 
 JSON is special-cased: an object or array that `JSON.parse` accepts is `json` at 0.98. Everything else is scored by the rules. Input over 20,000 characters is inspected by its first and last 10,000.
 

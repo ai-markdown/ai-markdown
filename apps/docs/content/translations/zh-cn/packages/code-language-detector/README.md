@@ -197,13 +197,14 @@ normalizeCodeLanguage('haskell'); // null：不在这 42 种之内
 
 ## 工作原理
 
-```
-code → blank fenced code → rules score every language ─ high confidence ────────────→ language
-                                                     └ close relatives tie,
-                                                       the family is clear ──────────→ language at 0.8
-                                                     └ ambiguous ───────────────────→ language: null, candidates: [2–4 languages]
-                                                     └ no evidence ─────────────────→ language: null, candidates: []
-```
+检测器先把内嵌的围栏代码替换为空白，再由规则为每种语言打分：
+
+| 得分情况                     | 结果                                     |
+| ---------------------------- | ---------------------------------------- |
+| 置信度高                     | 该语言                                   |
+| 近亲语言得分相同，但家族明确 | 该语言，置信度 0.8                       |
+| 有歧义                       | `language: null`，附 2–4 个 `candidates` |
+| 没有依据                     | `language: null`，`candidates` 为空      |
 
 JSON 单独处理：能被 `JSON.parse` 接受的对象或数组直接判定为 `json`，置信度 0.98。其他内容都由规则打分。超过 20,000 个字符的输入只检查开头和结尾各 10,000 个字符。
 

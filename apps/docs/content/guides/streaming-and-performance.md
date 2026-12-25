@@ -322,15 +322,13 @@ In development builds, the block-memo render path emits one
 [`performance.measure`](https://developer.mozilla.org/docs/Web/API/Performance/measure)
 entry per pipeline stage per content change, named:
 
-```
-ai-markdown:stage:scan       # incremental-parse boundary detector (only when
-                             # incrementalParse routes through the engine)
-ai-markdown:stage:parse      # unified.parse — full document, or TAIL-ONLY when
-                             # incremental parsing spliced this frame
-ai-markdown:stage:transform  # remark/rehype transformer run (same full/tail split)
-ai-markdown:stage:build      # block-plan construction
-ai-markdown:stage:render     # per-block render with cache lookup
-```
+| Measure name                  | What it covers                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------ |
+| `ai-markdown:stage:scan`      | Incremental-parse boundary detector, only when `incrementalParse` routes through the engine      |
+| `ai-markdown:stage:parse`     | `unified.parse`: the full document, or only the tail when incremental parsing spliced this frame |
+| `ai-markdown:stage:transform` | remark/rehype transformers, with the same full or tail split                                     |
+| `ai-markdown:stage:build`     | Block-plan construction                                                                          |
+| `ai-markdown:stage:render`    | Per-block render with cache lookup                                                               |
 
 This is how to answer "which stage eats the budget" without guessing —
 the numbers map 1:1 onto the (1)/(2)/(3) split above. Two supported ways

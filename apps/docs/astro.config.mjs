@@ -40,6 +40,8 @@ export default defineConfig({
       description: 'Markdown rendering for React and Vue: installation, streaming, customization and adapter APIs.',
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/ai-markdown/ai-markdown' }],
       customCss: ['./src/styles/custom.css'],
+      // Long lines wrap with their indentation, so no code block needs a horizontal scrollbar.
+      expressiveCode: { defaultProps: { wrap: true } },
       routeMiddleware: './src/route-data.ts',
       sidebar,
     }),
