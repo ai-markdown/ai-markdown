@@ -50,31 +50,15 @@ There are ten public entries: two collections, and the stylesheets they are made
 
 ### Typography
 
-```text
-markdown.css
-├── image-generating.css    placeholder for an image still being generated
-├── tokens.css              sizes, spacing, fonts and colors
-├── typography.css          headings, lists, tables, code and other elements
-└── cursor.css              cursor animation
-```
-
 | Import path                                | Contents                                                                                        | Import it on its own when                                |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `@ai-markdown/styles/markdown.css`         | The default typography: the four files above                                                    | You want the default look                                |
+| `@ai-markdown/styles/markdown.css`         | The default typography: the four files below                                                    | You want the default look                                |
 | `@ai-markdown/styles/tokens.css`           | The CSS variables, declared on elements with `data-aimd-variant` and `data-aimd-color-scheme`   | You write the element rules and want to reuse the values |
 | `@ai-markdown/styles/typography.css`       | The element rules inside `.aimd-typography-root`. They read the variables and declare none      | You supply the variables                                 |
 | `@ai-markdown/styles/image-generating.css` | The `.aimd-image-generating` placeholder shown while an image is still being written            | Your own typography should keep the styled placeholder   |
 | `@ai-markdown/styles/cursor.css`           | Blinking, spinning and transitions for the React and Vue cursor, and their reduced-motion rules | Your own typography uses the built-in cursor             |
 
 ### Components
-
-```text
-components.css
-├── components/code.css     also imports the diagram styles
-├── components/table.css
-├── components/diagram.css
-└── components/image.css    also imports the generating placeholder
-```
 
 | Import path                                  | Contents                                                                        | Component entries, under `@ai-markdown/react` or `@ai-markdown/vue`       |
 | -------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |

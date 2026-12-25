@@ -102,7 +102,7 @@
 
 类型：`TMetadata`。默认值：`undefined`。
 
-交给自定义组件的应用数据，用 `useAIMarkdownMetadata()` 读取。修改它不会重新解析内容，但引用变化时，所有读取它的组件都会重新渲染。库不会比较这个值，也不会稳定它的引用。详见 [React 元数据](../metadata-context.md)。
+交给自定义组件的应用数据，用 `useAIMarkdownMetadata()` 读取。修改它不会重新解析内容，但引用变化时，所有读取它的组件都会重新渲染。库不会比较这个值，也不会稳定它的引用。详见 [消息数据](../metadata-context.md)。
 
 ### `Typography`
 
@@ -183,7 +183,7 @@ chunk 在协调文档中的位置。默认按页面上的顺序排列，重新�
 - `'conservative'` 只冻结无需事后校验的内容，可用来判断问题是否出在提前冻结这一步。
 - `false` 每次更新都解析整个文档。
 
-能节省多少开销以及如何测量，见 [React 增量渲染](../rendering-and-performance.md)。
+能节省多少开销以及如何测量，见 [性能](../rendering-and-performance.md)。
 
 <span id="props-of-other-components"></span>
 

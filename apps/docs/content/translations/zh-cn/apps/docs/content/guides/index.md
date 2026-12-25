@@ -37,7 +37,7 @@
 | 任务                       | React                                                                                                    | Vue                                                        |
 | -------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | 通过 SSE 制作聊天消息      | [React 聊天](chat.md?framework=react) · [搭配 Mantine](chat.md?framework=mantine#build-the-chat-message) | [Vue 聊天](chat.md?framework=vue#build-the-chat-message)   |
-| 让成批到达的文字平滑出现   | [React 平滑输出](smooth-streaming.md) · [搭配 Mantine](../reference/react-mantine.md#smooth-streaming)   | [Vue 平滑组件](smooth-streaming.md#in-vue)                 |
+| 让成批到达的文字平滑出现   | [React 平滑输出](smooth-streaming.md) · [搭配 Mantine](../reference/react-mantine.md#smooth-streaming)   | [Vue 平滑组件](smooth-streaming.md?framework=vue)          |
 | 在文字末尾显示光标         | [流式光标](streaming-cursor.md)                                                                          | [在 Vue 中定制光标](streaming-cursor.md#custom-indicators) |
 | 在多个段落间共享脚注和链接 | [React 分段](documents-and-references.md?framework=react)                                                | [Vue 分段](documents-and-references.md?framework=vue)      |
 
@@ -54,15 +54,15 @@
 
 ## 我想改变显示效果
 
-| 任务                       | 指南                                                                                                        |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| 确认该改哪项设置           | [配置渲染](configuration.md)                                                                                |
-| 替换链接、标题或其他元素   | [自定义组件](custom-components.md)                                                                          |
-| 修改间距、颜色或字体       | [CSS 变量](design-tokens.md)                                                                                |
-| 使用自己的排版外壳         | [自定义排版](custom-typography.md)                                                                          |
-| 选择需要导入的样式表       | [Styles](../../../../packages/styles/README.md)                                                             |
-| 把消息的数据传给自定义组件 | [React 元数据](metadata-context.md) · [Vue 组件与插槽](../reference/vue.md#custom-vue-components-and-slots) |
-| 翻译读屏软件读出的名称     | [无障碍名称](interface-text.md#accessible-names)                                                            |
+| 任务                       | 指南                                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 确认该改哪项设置           | [配置渲染](configuration.md)                                                                            |
+| 替换链接、标题或其他元素   | [自定义组件](custom-components.md)                                                                      |
+| 修改间距、颜色或字体       | [CSS 变量](design-tokens.md)                                                                            |
+| 使用自己的排版外壳         | [自定义排版](custom-typography.md)                                                                      |
+| 选择需要导入的样式表       | [Styles](../../../../packages/styles/README.md)                                                         |
+| 把消息的数据传给自定义组件 | [消息数据](metadata-context.md) · [Vue 组件与插槽](../reference/vue.md#custom-vue-components-and-slots) |
+| 翻译读屏软件读出的名称     | [无障碍名称](interface-text.md#accessible-names)                                                        |
 
 <span id="integrations-and-performance"></span>
 <span id="集成与性能"></span>
@@ -75,7 +75,7 @@
 | 在服务端渲染并完成水合            | [React SSR](react-ssr.md) · [Vue SSR 与生命周期](vue-ssr.md) |
 | 决定允许哪些链接、图片和 HTML     | [URL 与 HTML 策略](url-sanitization.md)                      |
 | 找出更新开销来自哪里              | [渲染与性能](rendering-and-performance.md)                   |
-| 减少 React 在文字到达时的重复工作 | [React 增量渲染](rendering-and-performance.md)               |
+| 减少 React 在文字到达时的重复工作 | [性能](rendering-and-performance.md)                         |
 | 查看测试过什么，以及测试条件      | [验证与实测](verification.md)                                |
 
 <span id="troubleshooting-and-upgrades"></span>

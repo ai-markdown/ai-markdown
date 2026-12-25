@@ -385,14 +385,14 @@ See [apps/docs/content/guides/smooth-streaming.md](https://ai-markdown.github.io
 
 ## Architecture Overview
 
-```text
-<MantineAIMarkdown>
-  └─ wraps <AIMarkdown> with Mantine defaults:
-       Typography          = MantineAIMarkdownTypography      (Mantine <Typography>)
-       ExtraStyles         = MantineAIMDefaultExtraStyles     (aimd-mantine-extra-styles scope)
-       customComponents.pre = MantineAIMPreCode               (CodeHighlight + Mermaid + JSON pretty-print)
-       colorScheme         = provider scheme / system query    (when not overridden)
-```
+`<MantineAIMarkdown>` wraps `<AIMarkdown>` with these defaults:
+
+| Prop                   | Value                                                                    |
+| ---------------------- | ------------------------------------------------------------------------ |
+| `Typography`           | `MantineAIMarkdownTypography`, around Mantine's `<Typography>`           |
+| `ExtraStyles`          | `MantineAIMDefaultExtraStyles`, which scopes the CSS for em-based tokens |
+| `customComponents.pre` | `MarkdownCodeBlock`: highlighting, Mermaid and formatted JSON            |
+| `colorScheme`          | The scheme of the Mantine provider or the system, unless you set one     |
 
 Caller-provided `Typography`, `ExtraStyles`, and `customComponents` props override the Mantine defaults at their respective slots. Inside the wrapped `<AIMarkdown>`, the rest of the render pipeline (the five per-system contexts, content preprocessors, remark/rehype plugin chain) is identical to the standalone React adapter -- see the [React architecture overview](react.md#architecture-overview).
 

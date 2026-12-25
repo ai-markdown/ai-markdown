@@ -43,29 +43,24 @@ The sealed `enginePlugins` set is a deliberate boundary: the incremental engine'
 
 ## The Mantine model
 
-```text
-@ai-markdown/react-mantine
-├── MantineAIMarkdown (wrapper component)
-│   ├── Typography = MantineAIMarkdownTypography     ← Mantine <Typography> wrapper
-│   ├── ExtraStyles = MantineAIMDefaultExtraStyles   ← CSS scoping for em-based tokens
-│   ├── customComponents.pre = MarkdownCodeBlock     ← CodeHighlight + Mermaid + JSON pretty-print
-│   ├── codeBlock prop → AIMarkdownBehaviorsProvider ← the wrapper's behavior group
-│   └── colorScheme = Mantine provider scheme / system query (when not overridden)
-│
-├── independent.tsx
-│   └── createMantineAIMarkdown (same wrapper; the caller chooses the diagram engine)
-│
-├── defs.tsx
-│   ├── MantineCodeBlockOptions + defaultMantineCodeBlockOptions
-│   └── MantineAIMarkdownMetadata (extends AIMarkdownMetadata)
-│
-├── define.ts
-│   └── defineMantineBehaviors (widened factory: built-in behavior fields + codeBlock)
-│
-└── hooks/
-    ├── useMantineCodeBlockOptions   (THE single assertion + defaults site for the group)
-    └── useMantineAIMarkdownMetadata
-```
+| File                                                 | What it holds                                                                                                                        |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `createMantineMarkdown.tsx`, `MantineAIMarkdown.tsx` | The wrapper component                                                                                                                |
+| `independent.tsx`                                    | `createMantineAIMarkdown`: the same wrapper, but the caller chooses the diagram engine                                               |
+| `defs.tsx`                                           | `MantineCodeBlockOptions` with its defaults, and `MantineAIMarkdownMetadata`                                                         |
+| `define.ts`                                          | `defineMantineBehaviors`: the built-in behavior fields plus `codeBlock`                                                              |
+| `hooks/`                                             | `useMantineCodeBlockOptions`, the only place that asserts the group's type and fills in defaults, and `useMantineAIMarkdownMetadata` |
+
+The wrapper passes these values to `<AIMarkdown>`:
+
+| Prop                   | Value                                                                    |
+| ---------------------- | ------------------------------------------------------------------------ |
+| `Typography`           | `MantineAIMarkdownTypography`, around Mantine's `<Typography>`           |
+| `ExtraStyles`          | `MantineAIMDefaultExtraStyles`, which scopes the CSS for em-based tokens |
+| `customComponents.pre` | `MarkdownCodeBlock`: highlighting, Mermaid and formatted JSON            |
+| `colorScheme`          | The scheme of the Mantine provider or the system, unless you set one     |
+
+Its own `codeBlock` prop goes to `AIMarkdownBehaviorsProvider` as the wrapper's behavior group.
 
 Every piece composes existing React adapter APIs — there's no special "extension API." Your sub-package can follow the same shape, swapping Mantine for your design system.
 

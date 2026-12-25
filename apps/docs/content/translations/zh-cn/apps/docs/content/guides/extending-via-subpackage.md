@@ -49,29 +49,24 @@
 
 ## Mantine 官方包的架构模型
 
-```text
-@ai-markdown/react-mantine
-├── MantineAIMarkdown (封装层组件)
-│   ├── Typography = MantineAIMarkdownTypography     ← Mantine <Typography> 包装器
-│   ├── ExtraStyles = MantineAIMDefaultExtraStyles   ← 为基于 em 的 Token 限定 CSS 作用域
-│   ├── customComponents.pre = MarkdownCodeBlock     ← CodeHighlight + Mermaid + JSON 美化输出
-│   ├── codeBlock prop → AIMarkdownBehaviorsProvider ← 封装层的行为分组
-│   └── colorScheme = Mantine provider scheme / system query (未被覆盖时)
-│
-├── independent.tsx
-│   └── createMantineAIMarkdown (同一封装层，由调用方选择图表引擎)
-│
-├── defs.tsx
-│   ├── MantineCodeBlockOptions + defaultMantineCodeBlockOptions
-│   └── MantineAIMarkdownMetadata (extends AIMarkdownMetadata)
-│
-├── define.ts
-│   └── defineMantineBehaviors (宽化工厂：内置行为字段 + codeBlock)
-│
-└── hooks/
-    ├── useMantineCodeBlockOptions   (该分组唯一的断言与默认值所在处)
-    └── useMantineAIMarkdownMetadata
-```
+| 文件                                                 | 内容                                                                                                     |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `createMantineMarkdown.tsx`、`MantineAIMarkdown.tsx` | 封装组件                                                                                                 |
+| `independent.tsx`                                    | `createMantineAIMarkdown`：同一个封装，但由调用方选择图表引擎                                            |
+| `defs.tsx`                                           | `MantineCodeBlockOptions` 及其默认值，以及 `MantineAIMarkdownMetadata`                                   |
+| `define.ts`                                          | `defineMantineBehaviors`：内置的行为字段加上 `codeBlock`                                                 |
+| `hooks/`                                             | `useMantineCodeBlockOptions` 是唯一断言该分组类型并填入默认值的地方，另有 `useMantineAIMarkdownMetadata` |
+
+封装组件会把这些值传给 `<AIMarkdown>`：
+
+| prop                   | 值                                                              |
+| ---------------------- | --------------------------------------------------------------- |
+| `Typography`           | `MantineAIMarkdownTypography`，包装 Mantine 的 `<Typography>`   |
+| `ExtraStyles`          | `MantineAIMDefaultExtraStyles`，为基于 em 的变量限定 CSS 作用域 |
+| `customComponents.pre` | `MarkdownCodeBlock`：高亮、Mermaid 和格式化的 JSON              |
+| `colorScheme`          | Mantine Provider 或系统的配色，除非你自己设置                   |
+
+它自己的 `codeBlock` prop 作为封装层的行为分组，交给 `AIMarkdownBehaviorsProvider`。
 
 每个部分都使用 React 适配器现有的公开 API，没有专供集成使用的私有接口。你的包可以采用同样的结构，把 Mantine 换成自己的设计系统。
 

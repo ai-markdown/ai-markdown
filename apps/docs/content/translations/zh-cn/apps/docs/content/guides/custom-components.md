@@ -192,7 +192,7 @@ export function SaveLink() {
 }
 ```
 
-`metadata` 变化时，只有读取它的组件会更新。参见 [React 元数据](metadata-context.md)。
+`metadata` 变化时，只有读取它的组件会更新。参见 [消息数据](metadata-context.md)。
 
 **Vue**
 

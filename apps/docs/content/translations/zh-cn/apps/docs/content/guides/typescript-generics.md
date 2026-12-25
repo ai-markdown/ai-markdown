@@ -77,7 +77,7 @@ function SourceLabel() {
 
 `useAIMarkdownMetadata` 的类型参数是一种断言。TypeScript 不知道组件最终位于哪个 `<AIMarkdown>` 中，所以即使渲染器漏传了 `onOpenSource`，读取它仍能通过编译，运行时得到的却是 `undefined`。请像上面的 `useAnswerMeta` 那样，在传入数据的组件旁导出一个 Hook，两边不一致时就容易发现。
 
-即便如此也要处理 `undefined`，因为渲染器可能根本没有收到元数据。作用域和更新见 [React 元数据](metadata-context.md)。
+即便如此也要处理 `undefined`，因为渲染器可能根本没有收到元数据。作用域和更新见 [消息数据](metadata-context.md)。
 
 <span id="preserve-inference-in-wrappers"></span>
 

@@ -111,7 +111,7 @@ It subscribes to **all five contexts** and renders again when any of them change
 
 Returns the `metadata` of the nearest `<AIMarkdown>`, or `undefined` if it received none. The type argument is your assertion; nothing checks it at runtime.
 
-The value is passed through as it is. Reuse the object while its values stay the same, and pass a new object when they change. Mutating a ref or an object in place does not notify React. [React metadata](../metadata-context.md) has complete examples with callbacks, two messages and a live store.
+The value is passed through as it is. Reuse the object while its values stay the same, and pass a new object when they change. Mutating a ref or an object in place does not notify React. [Message data](../metadata-context.md) has complete examples with callbacks, two messages and a live store.
 
 ## Pacing hooks
 

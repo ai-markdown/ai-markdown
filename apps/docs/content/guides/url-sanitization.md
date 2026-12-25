@@ -38,32 +38,10 @@ Images with a `data:` URL lose their `src` as well. A user who can write Markdow
 
 ## The two-gate model
 
-```text
-LLM-emitted URL string
-        │
-        ▼
-┌─────────────────────────────────────┐
-│ Gate 1: rehype-sanitize schema      │  Per-protocol allowlist
-│  • protocols.href / .src / .cite    │
-│  • runs FIRST (in the rehype chain, │
-│    during transformStage)           │
-│  • drops the URL if its protocol    │
-│    isn't on the allowlist           │
-└─────────────────────────────────────┘
-        │
-        ▼
-┌─────────────────────────────────────┐
-│ Gate 2: urlTransform                │  Per-attribute rewriter
-│  • receives (url, key, node)        │
-│  • runs SECOND (at render time, in  │
-│    buildTransform)                  │
-│  • returns the rewritten URL, or    │
-│    '' / null / undefined to drop    │
-└─────────────────────────────────────┘
-        │
-        ▼
-  Rendered <a>/<img>/etc.
-```
+| Order | Check            | What it looks at                                                                     | If it says no                                              |
+| ----- | ---------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| 1     | `sanitizeSchema` | The protocol, such as `https:`, listed separately for `href`, `src` and `cite`       | The address is removed                                     |
+| 2     | `urlTransform`   | The whole address, the attribute and the element. It can also return another address | An empty string, `null` or `undefined` removes the address |
 
 **Both** gates must permit a URL for it to render. Allowing only one is the most common mistake — see [Footguns](#footguns).
 

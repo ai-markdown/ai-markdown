@@ -70,7 +70,7 @@ function SourceLabel() {
 
 The type argument of `useAIMarkdownMetadata` is an assertion. TypeScript cannot see which `<AIMarkdown>` a component ends up in, so reading `onOpenSource` still compiles when the renderer left it out, and the value is `undefined` at runtime. Export one hook, `useAnswerMeta` above, next to the component that passes the data. A mismatch is then easy to find.
 
-Handle `undefined` even so: the renderer may have received no metadata. See [React metadata](metadata-context.md) for scope and updates.
+Handle `undefined` even so: the renderer may have received no metadata. See [Message data](metadata-context.md) for scope and updates.
 
 ## Preserve inference in wrappers
 

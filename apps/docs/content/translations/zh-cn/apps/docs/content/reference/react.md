@@ -591,7 +591,7 @@ interface ChatMetadata {
 />;
 ```
 
-如何读取、数据的作用域和实时更新见 [React 元数据](../guides/metadata-context.md)。
+如何读取、数据的作用域和实时更新见 [消息数据](../guides/metadata-context.md)。
 
 <span id="content-preprocessors"></span>
 
@@ -777,7 +777,7 @@ interface MyMetadata {
 - **跨 chunk 协调**：测试定义晚到和 chunk 重新挂载的情况。服务端和水合后的第一帧只解析本地定义，effect 执行后才会用上共享定义。自动生成的 ID 不会加入共享文档。
 - **URL 策略**：跨 chunk 解析的引用遵循显示它的那个 chunk 的策略。注册表返回的是未经处理的 URL，在自己的侧边栏中渲染之前，请先应用你的策略。
 
-测量数据见[验证与实测](../guides/verification.md)和 [React 增量渲染](../guides/rendering-and-performance.md)。基于适配器开发请看[开发 React 集成](../guides/extending-via-subpackage.md)和[内部架构](../guides/architecture.md)。公开输入在 [`src/index.tsx`](../../../../packages/react/src/index.tsx) 中解析，渲染逻辑在 [`MarkdownContent`](../../../../packages/react/src/components/MarkdownContent.tsx) 中。
+测量数据见[验证与实测](../guides/verification.md)和 [性能](../guides/rendering-and-performance.md)。基于适配器开发请看[开发 React 集成](../guides/extending-via-subpackage.md)和[内部架构](../guides/architecture.md)。公开输入在 [`src/index.tsx`](../../../../packages/react/src/index.tsx) 中解析，渲染逻辑在 [`MarkdownContent`](../../../../packages/react/src/components/MarkdownContent.tsx) 中。
 
 <span id="license"></span>
 

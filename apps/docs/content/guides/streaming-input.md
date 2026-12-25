@@ -56,7 +56,7 @@ Replacing `content` is supported. When a new message also needs a fresh coordina
 If you receive raw SSE bytes, copy the [shared protocol and reader](reading-sse.md) first.
 
 - **React:** [chat over SSE](chat.md?framework=react), [smooth rendering](smooth-streaming.md), [cursor](streaming-cursor.md).
-- **Vue:** [chat over SSE](chat.md?framework=vue#build-the-chat-message), [smooth rendering](smooth-streaming.md#in-vue), [cursor](streaming-cursor.md).
+- **Vue:** [chat over SSE](chat.md?framework=vue#build-the-chat-message), [smooth rendering](smooth-streaming.md?framework=vue), [cursor](streaming-cursor.md).
 - **Mantine:** [chat over SSE](chat.md?framework=mantine#build-the-chat-message), [smooth streaming](../reference/react-mantine.md#smooth-streaming), [code display cadence](../reference/react-mantine.md#streaming-code-source-display-and-asynchronous-work).
 
 Use a cursor component or slot instead of appending a cursor character to the Markdown source. This keeps the indicator out of parsing, copying and saved content.

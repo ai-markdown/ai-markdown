@@ -117,7 +117,7 @@ const { document, metadata, state, theme, behaviors } = useAIMarkdown();
 
 返回最近的 `<AIMarkdown>` 收到的 `metadata`，没有传入时返回 `undefined`。类型参数是你的断言，运行时不会检查。
 
-这个值会原样传递。内容不变时请复用同一个对象，内容变化时传入新对象。就地修改 ref 或对象不会通知 React。包含回调、两条消息和实时 Store 的完整示例见 [React 元数据](../metadata-context.md)。
+这个值会原样传递。内容不变时请复用同一个对象，内容变化时传入新对象。就地修改 ref 或对象不会通知 React。包含回调、两条消息和实时 Store 的完整示例见 [消息数据](../metadata-context.md)。
 
 <span id="pacing-hooks"></span>
 

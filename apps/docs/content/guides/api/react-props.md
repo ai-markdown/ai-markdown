@@ -94,7 +94,7 @@ Maps HTML element names to React components, for example `{ a: SafeLink }`. Each
 
 Type: `TMetadata`. Default: `undefined`.
 
-Application data for custom components, read with `useAIMarkdownMetadata()`. Changing it does not parse the content again, but every component that reads it renders again when the reference changes. The library never compares or stabilizes the value. See [React metadata](../metadata-context.md).
+Application data for custom components, read with `useAIMarkdownMetadata()`. Changing it does not parse the content again, but every component that reads it renders again when the reference changes. The library never compares or stabilizes the value. See [Message data](../metadata-context.md).
 
 ### `Typography`
 
@@ -171,7 +171,7 @@ When text is appended, parses only the part that can still change. It applies wh
 - `'conservative'` freezes only what needs no later check. Use it to find out whether that early step causes a problem.
 - `false` parses the whole document on every update.
 
-See [React incremental rendering](../rendering-and-performance.md) for what this saves and how to measure it.
+See [Performance](../rendering-and-performance.md) for what this saves and how to measure it.
 
 ## Props of other components
 

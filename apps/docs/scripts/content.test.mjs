@@ -73,8 +73,8 @@ test('public package lists match the release manifest in every language', () => 
   for (const { source, canonicalSource = source } of pages()) {
     if (tables.includes(canonicalSource)) check(source, tableRow);
     if (canonicalSource === 'apps/docs/content/guides/architecture.md') {
-      // The module layout uses both source trees and inline package directory names.
-      check(source, /(?:^|`)packages\/([\w-]+)(?:\/src\/\s|`)/gm);
+      // The module layout names each package in a heading or in the list below.
+      check(source, /`packages\/([\w-]+)(?:\/src)?`/g);
     }
     if (canonicalSource === 'apps/docs/content/guides/index.md') {
       const index = read(source);

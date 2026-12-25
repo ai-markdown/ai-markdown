@@ -108,34 +108,12 @@ Vue 后代组件可以直接读取文档、元数据、状态、主题和行为�
 
 流水线分为渲染阶段和提交阶段。解析与规划计算当前输出；Effect 把已提交的贡献发布到跨 chunk 注册表，新定义可用后可能引起下一次渲染。
 
-```text
-Raw accumulated content
-  │
-  ├─ built-in append-aware LaTeX normalization
-  └─ caller string preprocessors, in order
-  │
-Preprocessed source
-  │
-  ├─ coordinated mode: scan own definition labels
-  ├─ read currently registered labels / determine phantom suffix
-  │
-  ├─ full parse, or verified prefix + parsed/transformed tail
-  │    remark parse → remark transforms → remark-rehype
-  │    → raw HTML expansion → engine-tag provenance check
-  │    → sanitize schema → footer adornment → hash rebasing
-  │    → image unwrapping → KaTeX
-  │
-Full-document mdast + hast
-  │
-  ├─ plan blocks (reuse eligible retained prefix plans)
-  ├─ render cache hits / convert misses to React elements
-  │    URL transform runs during hast traversal for conversion
-  └─ render local or aggregate footnotes and source-tail signal
-  │
-React commit
-  └─ effects register the chunk and publish changed refs/defs
-       → registry notifications → affected consumers render again
-```
+1. **预处理。**先运行内置的 LaTeX 规范化，它能识别只在末尾追加的文本。然后按顺序运行你的字符串预处理器。
+2. **查询共享标签。**协调模式下，扫描本 chunk 的定义标签，读取目前已注册的标签，确定要附加的幻影定义。
+3. **解析与转换。**处理全文，或者复用已验证的前缀、只解析尾部。顺序为 remark 解析、remark 转换、remark-rehype、展开原始 HTML、检查引擎标签来源、清洗、脚注区处理、调整页内链接、拆出图片、KaTeX。结果是整份文档的 mdast 和 hast。
+4. **规划块。**尽可能复用保留前缀的规划。
+5. **渲染。**已缓存的块原样返回，其余转换为 React 元素，`urlTransform` 在转换过程中执行。随后输出本地或汇总的脚注，以及源码尾部信号。
+6. **提交。**Effect 注册本 chunk，发布有变化的引用和定义。注册表通知受影响的使用方，它们会再次渲染。
 
 <span id="stage-a-content-preprocessing"></span>
 <span id="阶段-a内容预处理content-preprocessing"></span>
@@ -341,128 +319,122 @@ clobberPrefix = `${encodeURIComponent(shortenDocumentId(documentId))}-user-conte
 
 ## 模块目录
 
-```text
-packages/engine/src/                ← @ai-markdown/engine（框架无关）
-├── index.ts                    ← 面向 core 和适配器的显式公开算法导出
-├── plugins/
-│   ├── catalog.ts              ← 五个密封的 engine 插件 + defaultEnginePlugins
-│   └── defs.ts                 ← AIMarkdownEnginePlugin 类型 + 密封标记
-├── preprocessors/
-│   ├── index.ts                ← 预处理流水线编排器
-│   ├── defs.ts                 ← AIMDContentPreprocessor 类型
-│   ├── latex.ts                ← 内置 LaTeX 规范化器
-│   └── remend.ts               ← remend 流式修补预处理器
-├── fixtures/                   ← 共享的流式载荷测试夹具（测试 + stories）
-├── experiments/prefixFreeze/   ← 冻结边界测量研究
-└── components/
-    ├── incrementalParse/       ← 拼接引擎 + 仲裁测试工具 + 模糊测试集
-    │   ├── computeFreezeBoundary.ts ← 恢复编排与边界选择
-    │   ├── freezeScanState.ts / freezeLineSyntax.ts / freezeLineTransition.ts
-    │   ├── spliceParse.ts       ← 拼接编排与回退顺序
-    │   └── prefixInjection.ts / spliceCoordinates.ts / spliceHtmlGuards.ts / prefixAlignment.ts
-    ├── markdown/               ← 内置分叉 react-markdown 中纯流水线的一半
-    │                             （processor、transform、parse/transform 各阶段）
-    ├── smoothStream/controller.ts ← 框架无关的节奏控制器
-    ├── pluginChain.ts          ← remark/rehype 插件链组装
-    ├── collectDefLabels.ts     ← 定义标签扫描器
-    ├── extractDefBodiesFromHast.ts / extractContributions.ts
-    ├── documentRegistry.ts     ← 跨 chunk 共享状态（纯数据结构）
-    ├── sanitizeSchema.ts       ← 本库默认 schema
-    ├── extendSanitizeSchema.ts ← 公开的 schema 扩展辅助函数
-    ├── crossChunkUrlSanitize.ts ← 跨 chunk URL 清洗
-    ├── customMdastHandlers.ts  ← mdast → hast 处理器（幻影定义、脚注 sup 等）
-    ├── rehypeRebaseHashLinks.ts / rehypeFooterAdorn.ts
-    ├── remarkInjectPhantomDefs.ts
-    ├── hastPredicates.ts       ← 共享的 hast 检测辅助函数
-    ├── normalizeId.ts / shortenDocumentId.ts / devStageTimings.ts
-    └── …
-```
+### `packages/engine/src`
 
-```text
-packages/core/src/                 ← @ai-markdown/core（框架无关）
-├── index.ts                       ← 显式的公开编排导出
-├── coordinationPreparation.ts     ← 幻影目标与共享策略决策
-├── pipelineSession.ts             ← 单个使用方的解析会话
-├── blockPlan.ts / blockPlanner.ts ← 框架中立的规划与保留规划的复用
-├── contribution.ts                ← 提交后发布
-├── aggregateFootnotes.ts          ← 汇总脚注区 HAST
-├── blockReuse.ts                  ← 判断相邻两帧间可复用的块
-├── documentRendering.ts           ← 脚注标记和引用解析结果
-├── cloneHastForRender.ts           ← 渲染专用的结构克隆
-├── smoothCoordinator.ts           ← 文档呈现队列
-├── cursorAnchor.ts                ← 流式光标的位置查找
-├── mathPreview.ts                 ← 尚未闭合公式的预览
-├── tailSignal.ts                  ← 源文本尾部分类
-└── components/                    ← 富组件中与框架无关的部分（`/components` 入口）
+| 文件                                                                                                                  | 作用                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `index.ts`                                                                                                            | 面向 core 和适配器的显式公开算法导出                                                      |
+| `plugins/catalog.ts`                                                                                                  | 五个密封的 engine 插件 + defaultEnginePlugins                                             |
+| `plugins/defs.ts`                                                                                                     | AIMarkdownEnginePlugin 类型 + 密封标记                                                    |
+| `preprocessors/index.ts`                                                                                              | 预处理流水线编排器                                                                        |
+| `preprocessors/defs.ts`                                                                                               | AIMDContentPreprocessor 类型                                                              |
+| `preprocessors/latex.ts`                                                                                              | 内置 LaTeX 规范化器                                                                       |
+| `preprocessors/remend.ts`                                                                                             | remend 流式修补预处理器                                                                   |
+| `fixtures/`                                                                                                           | 共享的流式载荷测试夹具（测试 + stories）                                                  |
+| `experiments/prefixFreeze/`                                                                                           | 冻结边界测量研究                                                                          |
+| `components/incrementalParse/`                                                                                        | 拼接引擎 + 仲裁测试工具 + 模糊测试集                                                      |
+| `components/incrementalParse/computeFreezeBoundary.ts`                                                                | 恢复编排与边界选择                                                                        |
+| `components/incrementalParse/freezeScanState.ts`, `freezeLineSyntax.ts`, `freezeLineTransition.ts`                    | 为冻结边界逐行扫描                                                                        |
+| `components/incrementalParse/spliceParse.ts`                                                                          | 拼接编排与回退顺序                                                                        |
+| `components/incrementalParse/prefixInjection.ts`, `spliceCoordinates.ts`, `spliceHtmlGuards.ts`, `prefixAlignment.ts` | 带入尾部的定义、位置换算和拼接保护                                                        |
+| `components/markdown/`                                                                                                | 内置分叉 react-markdown 中纯流水线的一半 （processor、transform、parse/transform 各阶段） |
+| `components/smoothStream/controller.ts`                                                                               | 框架无关的节奏控制器                                                                      |
+| `components/pluginChain.ts`                                                                                           | remark/rehype 插件链组装                                                                  |
+| `components/collectDefLabels.ts`                                                                                      | 定义标签扫描器                                                                            |
+| `components/extractDefBodiesFromHast.ts`, `extractContributions.ts`                                                   | 一个 chunk 向文档贡献的内容                                                               |
+| `components/documentRegistry.ts`                                                                                      | 跨 chunk 共享状态（纯数据结构）                                                           |
+| `components/sanitizeSchema.ts`                                                                                        | 本库默认 schema                                                                           |
+| `components/extendSanitizeSchema.ts`                                                                                  | 公开的 schema 扩展辅助函数                                                                |
+| `components/crossChunkUrlSanitize.ts`                                                                                 | 跨 chunk URL 清洗                                                                         |
+| `components/customMdastHandlers.ts`                                                                                   | mdast → hast 处理器（幻影定义、脚注 sup 等）                                              |
+| `components/rehypeRebaseHashLinks.ts`, `rehypeFooterAdorn.ts`                                                         | 页内链接和脚注区                                                                          |
+| `components/remarkInjectPhantomDefs.ts`                                                                               | 加入其他 chunk 提供的定义                                                                 |
+| `components/hastPredicates.ts`                                                                                        | 共享的 hast 检测辅助函数                                                                  |
+| `components/normalizeId.ts`, `shortenDocumentId.ts`, `devStageTimings.ts`                                             | ID 处理，以及开发构建的阶段计时                                                           |
 
-packages/vue/src/                  ← @ai-markdown/vue（Vue 3.5）
-├── index.ts                       ← 组件、组合式函数与共享辅助函数
-├── AIMarkdown.ts                  ← props 与 Vue 生命周期
-├── useMarkdownChunk.ts            ← 分块解析与注册表贡献
-├── documents.ts                   ← Provider 与文档作用域
-├── useMarkdownBlocks.ts           ← 块规划与复用
-├── MarkdownBlock.ts               ← 转换单个块
-├── MarkdownReference.ts           ← 跟随注册表中的单个标签
-├── render.ts                      ← HAST 转 VNode、组件与插槽
-├── markdownComponents.ts          ← 默认元素和文档占位符
-├── smooth.ts                      ← 平滑组件与组合式函数
-├── context.ts                     ← 文档、元数据、状态、主题和行为组
-├── define.ts                      ← 配置工厂
-├── plugins/                       ← 插件目录入口
-├── typography.ts                  ← DefaultTypography 外壳
-├── cursor.ts                      ← DOM 光标与观察器生命周期
-├── rich/                          ← 可选富组件（`components` 入口）
-└── types.ts                       ← 公开 props 与元素上下文
-```
+### `packages/core/src`
 
-```text
-packages/react/src/                  ← @ai-markdown/react（React）
-├── index.tsx                   ← <AIMarkdown> + 公开 API 重新导出
-├── defs.ts                     ← props 载荷类型、变体/配色方案类型
-├── resolveFlatProps.ts         ← 对照内置默认值的单点平铺 props 解析
-├── context.tsx                 ← 五个 Context + 窄粒度 Hook + 累加式 Provider
-├── define.ts                   ← defineTheme / defineBehaviors / definePipeline 工厂函数
-├── plugins/index.ts            ← /plugins 子路径（重新导出 engine 插件目录）
-├── hooks/
-│   ├── useStableRecord.ts      ← 稳定性防火墙（表驱动，每个 prop 一条策略）
-│   ├── useStableValue.ts       ← 基于深度相等的引用稳定器
-│   └── useReferenceFlipWarning.ts ← 仅开发环境的引用翻转检测器
-├── components/
-│   ├── MarkdownContent.tsx     ← 实际的 Markdown 渲染器
-│   ├── markdown/               ← 内置分叉 react-markdown 中 React 的一半
-│   │                             (renderHastSubtree, <Markdown>)
-│   ├── typography/             ← DefaultTypography 外壳
-│   ├── blockMemo.ts            ← 块级缓存
-│   ├── AIMarkdownDocuments.tsx ← 跨 chunk 容器（注册表外层的 React 外壳）
-│   ├── crossChunkPlaceholders.tsx ← 占位符元素渲染器
-│   ├── streamingCursor/        ← 流式光标功能
-│   └── smoothStream/           ← useSmoothStream / useDocumentSmoothStream / 协调器
-├── rich/                       ← 可选富组件（`components` 系列入口）
-└── typings/                    ← 全局类型垫片
-```
+| 文件                              | 作用                                           |
+| --------------------------------- | ---------------------------------------------- |
+| `index.ts`                        | 显式的公开编排导出                             |
+| `coordinationPreparation.ts`      | 幻影目标与共享策略决策                         |
+| `pipelineSession.ts`              | 单个使用方的解析会话                           |
+| `blockPlan.ts`, `blockPlanner.ts` | 框架中立的规划与保留规划的复用                 |
+| `contribution.ts`                 | 提交后发布                                     |
+| `aggregateFootnotes.ts`           | 汇总脚注区 HAST                                |
+| `blockReuse.ts`                   | 判断相邻两帧间可复用的块                       |
+| `documentRendering.ts`            | 脚注标记和引用解析结果                         |
+| `cloneHastForRender.ts`           | 渲染专用的结构克隆                             |
+| `smoothCoordinator.ts`            | 文档呈现队列                                   |
+| `cursorAnchor.ts`                 | 流式光标的位置查找                             |
+| `mathPreview.ts`                  | 尚未闭合公式的预览                             |
+| `tailSignal.ts`                   | 源文本尾部分类                                 |
+| `components/`                     | 富组件中与框架无关的部分（`/components` 入口） |
 
-```text
-packages/react-mantine/src/
-├── index.tsx                   ← 汇总导出入口
-├── defs.tsx                    ← codeBlock 分组类型 + 内置默认值、metadata 类型
-├── define.ts                   ← defineMantineBehaviors（放宽类型的工厂函数）
-├── createMantineMarkdown.tsx   ← 封装层工厂（稳定 props + behaviors Provider）
-├── MantineAIMarkdown.tsx       ← 默认组件，带 Mermaid 加载器
-├── independent.tsx             ← `/independent` 入口，由调用方选择引擎
-├── components.tsx              ← `/components` 入口
-├── rich/                       ← 代码块与图片组件及其工厂
-├── components/
-│   ├── typography/
-│   │   └── MantineTypography.tsx
-│   ├── extra-styles/
-│   │   └── DefaultExtraStyles/
-│   └── customized/
-│       ├── PreCode.tsx          ← CodeHighlight + JSON
-│       └── MermaidCode/         ← 图表视图与控件
-└── hooks/
-    ├── useMantineCodeBlockOptions.ts
-    └── useMantineAIMarkdownMetadata.ts
-```
+### `packages/vue/src`
+
+| 文件                    | 作用                             |
+| ----------------------- | -------------------------------- |
+| `index.ts`              | 组件、组合式函数与共享辅助函数   |
+| `AIMarkdown.ts`         | props 与 Vue 生命周期            |
+| `useMarkdownChunk.ts`   | 分块解析与注册表贡献             |
+| `documents.ts`          | Provider 与文档作用域            |
+| `useMarkdownBlocks.ts`  | 块规划与复用                     |
+| `MarkdownBlock.ts`      | 转换单个块                       |
+| `MarkdownReference.ts`  | 跟随注册表中的单个标签           |
+| `render.ts`             | HAST 转 VNode、组件与插槽        |
+| `markdownComponents.ts` | 默认元素和文档占位符             |
+| `smooth.ts`             | 平滑组件与组合式函数             |
+| `context.ts`            | 文档、元数据、状态、主题和行为组 |
+| `define.ts`             | 配置工厂                         |
+| `plugins/`              | 插件目录入口                     |
+| `typography.ts`         | DefaultTypography 外壳           |
+| `cursor.ts`             | DOM 光标与观察器生命周期         |
+| `rich/`                 | 可选富组件（`components` 入口）  |
+| `types.ts`              | 公开 props 与元素上下文          |
+
+### `packages/react/src`
+
+| 文件                                    | 作用                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------- |
+| `index.tsx`                             | `<AIMarkdown>` + 公开 API 重新导出                                        |
+| `defs.ts`                               | props 载荷类型、变体/配色方案类型                                         |
+| `resolveFlatProps.ts`                   | 对照内置默认值的单点平铺 props 解析                                       |
+| `context.tsx`                           | 五个 Context + 窄粒度 Hook + 累加式 Provider                              |
+| `define.ts`                             | defineTheme / defineBehaviors / definePipeline 工厂函数                   |
+| `plugins/index.ts`                      | /plugins 子路径（重新导出 engine 插件目录）                               |
+| `hooks/useStableRecord.ts`              | 稳定性防火墙（表驱动，每个 prop 一条策略）                                |
+| `hooks/useStableValue.ts`               | 基于深度相等的引用稳定器                                                  |
+| `hooks/useReferenceFlipWarning.ts`      | 仅开发环境的引用翻转检测器                                                |
+| `components/MarkdownContent.tsx`        | 实际的 Markdown 渲染器                                                    |
+| `components/markdown/`                  | 内置分叉 react-markdown 中 React 的一半 (renderHastSubtree, `<Markdown>`) |
+| `components/typography/`                | DefaultTypography 外壳                                                    |
+| `components/blockMemo.ts`               | 块级缓存                                                                  |
+| `components/AIMarkdownDocuments.tsx`    | 跨 chunk 容器（注册表外层的 React 外壳）                                  |
+| `components/crossChunkPlaceholders.tsx` | 占位符元素渲染器                                                          |
+| `components/streamingCursor/`           | 流式光标功能                                                              |
+| `components/smoothStream/`              | useSmoothStream / useDocumentSmoothStream / 协调器                        |
+| `rich/`                                 | 可选富组件（`components` 系列入口）                                       |
+| `typings/`                              | 全局类型垫片                                                              |
+
+### `packages/react-mantine/src`
+
+| 文件                                          | 作用                                           |
+| --------------------------------------------- | ---------------------------------------------- |
+| `index.tsx`                                   | 汇总导出入口                                   |
+| `defs.tsx`                                    | codeBlock 分组类型 + 内置默认值、metadata 类型 |
+| `define.ts`                                   | defineMantineBehaviors（放宽类型的工厂函数）   |
+| `createMantineMarkdown.tsx`                   | 封装层工厂（稳定 props + behaviors Provider）  |
+| `MantineAIMarkdown.tsx`                       | 默认组件，带 Mermaid 加载器                    |
+| `independent.tsx`                             | `/independent` 入口，由调用方选择引擎          |
+| `components.tsx`                              | `/components` 入口                             |
+| `rich/`                                       | 代码块与图片组件及其工厂                       |
+| `components/typography/MantineTypography.tsx` | 基于 Mantine 的排版外壳                        |
+| `components/extra-styles/DefaultExtraStyles/` | 基于 em 的变量所用的样式作用域                 |
+| `components/customized/PreCode.tsx`           | CodeHighlight + JSON                           |
+| `components/customized/MermaidCode/`          | 图表视图与控件                                 |
+| `hooks/useMantineCodeBlockOptions.ts`         | 读取代码块选项并填入默认值                     |
+| `hooks/useMantineAIMarkdownMetadata.ts`       | 带类型的元数据读取                             |
 
 上面的包与 `packages/styles` 统一版本发布。应用直接从这个纯 CSS 包中导入样式表。`@ai-markdown/react/plugins` 是 React 适配器的导出子路径。
 

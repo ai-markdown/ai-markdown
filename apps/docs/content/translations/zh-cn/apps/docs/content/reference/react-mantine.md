@@ -424,14 +424,14 @@ function ChatChunk({ id, markdown, pending }: { id: string; markdown: string; pe
 
 ## 架构概览
 
-```text
-<MantineAIMarkdown>
-  └─ wraps <AIMarkdown> with Mantine defaults:
-       Typography          = MantineAIMarkdownTypography      (Mantine <Typography>)
-       ExtraStyles         = MantineAIMDefaultExtraStyles     (aimd-mantine-extra-styles scope)
-       customComponents.pre = MantineAIMPreCode               (CodeHighlight + Mermaid + JSON pretty-print)
-       colorScheme         = provider scheme / system query    (when not overridden)
-```
+`<MantineAIMarkdown>` 包装 `<AIMarkdown>`，并设置这些默认值：
+
+| prop                   | 值                                                              |
+| ---------------------- | --------------------------------------------------------------- |
+| `Typography`           | `MantineAIMarkdownTypography`，包装 Mantine 的 `<Typography>`   |
+| `ExtraStyles`          | `MantineAIMDefaultExtraStyles`，为基于 em 的变量限定 CSS 作用域 |
+| `customComponents.pre` | `MarkdownCodeBlock`：高亮、Mermaid 和格式化的 JSON              |
+| `colorScheme`          | Mantine Provider 或系统的配色，除非你自己设置                   |
 
 调用方传入的 `Typography`、`ExtraStyles` 与 `customComponents` props 会在对应的插槽处覆盖 Mantine 默认组件。在被包裹的 `<AIMarkdown>` 内部，其余渲染流水线（五个系统 Context、内容预处理器、remark/rehype 插件链）与独立的 React 适配器完全一致——详见 [React 架构概览](react.md#architecture-overview)。
 

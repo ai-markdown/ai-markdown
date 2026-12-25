@@ -400,13 +400,11 @@ const Explicit: AIMarkdownTypographyComponent = ({ children, ref, fontSize, vari
 
 实际结构如下：
 
-```text
-Typography root
-└─ ExtraStyles root, when supplied
-   ├─ rendered Markdown blocks
-   ├─ hidden source-tail signal, when needed
-   └─ streamingCursor, while streaming is true
-```
+- `Typography` 根元素
+  - `ExtraStyles` 根元素（传入时才有）
+    - 渲染后的 Markdown 块
+    - 隐藏的源码尾部信号（需要时）
+    - `streamingCursor`（`streaming` 为 true 时）
 
 `ExtraStyles` 只接收 children，不会收到排版组件的 `style` 对象。需要主题数据时，可以调用只读取主题的 Hook。CSS 变量会从排版根元素继承下来。
 

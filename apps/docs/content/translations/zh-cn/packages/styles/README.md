@@ -56,17 +56,9 @@ pnpm list @ai-markdown/react @ai-markdown/vue @ai-markdown/styles
 
 ### 排版
 
-```text
-markdown.css
-├── image-generating.css    图片生成中的占位提示
-├── tokens.css              尺寸、间距、字体和颜色
-├── typography.css          标题、列表、表格、代码等元素
-└── cursor.css              光标动画
-```
-
 | 导入路径                                   | 内容                                                                          | 何时单独导入                   |
 | ------------------------------------------ | ----------------------------------------------------------------------------- | ------------------------------ |
-| `@ai-markdown/styles/markdown.css`         | 默认排版，即上面四个文件                                                      | 想要默认外观                   |
+| `@ai-markdown/styles/markdown.css`         | 默认排版，即下面四个文件                                                      | 想要默认外观                   |
 | `@ai-markdown/styles/tokens.css`           | CSS 变量，声明在带有 `data-aimd-variant` 和 `data-aimd-color-scheme` 的元素上 | 元素规则自己写，只复用这些数值 |
 | `@ai-markdown/styles/typography.css`       | `.aimd-typography-root` 内的元素规则，只读取变量，不声明变量                  | 变量由自己提供                 |
 | `@ai-markdown/styles/image-generating.css` | `.aimd-image-generating` 占位提示，在图片语法尚未写完时显示                   | 自定义排版想保留占位提示的样式 |
@@ -75,14 +67,6 @@ markdown.css
 <span id="components"></span>
 
 ### 组件
-
-```text
-components.css
-├── components/code.css     同时导入图表样式
-├── components/table.css
-├── components/diagram.css
-└── components/image.css    同时导入图片生成中的占位提示
-```
 
 | 导入路径                                     | 内容                                     | 组件入口（位于 `@ai-markdown/react` 或 `@ai-markdown/vue` 下）            |
 | -------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------- |

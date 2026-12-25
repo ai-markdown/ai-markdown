@@ -534,7 +534,7 @@ interface ChatMetadata {
 />;
 ```
 
-[React metadata](../guides/metadata-context.md) shows the reading side, the scope of a value and live updates.
+[Message data](../guides/metadata-context.md) shows the reading side, the scope of a value and live updates.
 
 ## Content Preprocessors
 
@@ -692,7 +692,7 @@ Check the plain renderer with its CSS first. Then add one thing at a time: token
 - **Coordination.** Test a definition that arrives late and a chunk that remounts. The server and the first hydrated frame resolve only local definitions; shared ones follow once effects have run. An auto-generated id never joins a shared document.
 - **URL policy.** A reference resolved across chunks follows the policy of the chunk that shows it. The registry returns raw URLs, so apply your policy before rendering them in a sidebar of your own.
 
-For measurements, see [verification](../guides/verification.md) and [React incremental rendering](../guides/rendering-and-performance.md). To build on the adapter, see [React integrations](../guides/extending-via-subpackage.md) and the [architecture](../guides/architecture.md). The public inputs are resolved in [`src/index.tsx`](../../../../packages/react/src/index.tsx); rendering lives in [`MarkdownContent`](../../../../packages/react/src/components/MarkdownContent.tsx).
+For measurements, see [verification](../guides/verification.md) and [Performance](../guides/rendering-and-performance.md). To build on the adapter, see [React integrations](../guides/extending-via-subpackage.md) and the [architecture](../guides/architecture.md). The public inputs are resolved in [`src/index.tsx`](../../../../packages/react/src/index.tsx); rendering lives in [`MarkdownContent`](../../../../packages/react/src/components/MarkdownContent.tsx).
 
 ## License
 

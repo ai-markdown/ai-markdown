@@ -42,36 +42,14 @@ URL 的安全处理分为两个阶段：首先由清洗规则 schema 决定哪�
 
 ## 两道关卡模型
 
-```text
-LLM-emitted URL string
-        │
-        ▼
-┌─────────────────────────────────────┐
-│ Gate 1: rehype-sanitize schema      │  按协议的白名单
-│  • protocols.href / .src / .cite    │
-│  • runs FIRST (in the rehype chain, │
-│    during transformStage)           │
-│  • drops the URL if its protocol    │
-│    isn't on the allowlist           │
-└─────────────────────────────────────┘
-        │
-        ▼
-┌─────────────────────────────────────┐
-│ Gate 2: urlTransform                │  按属性的改写器
-│  • receives (url, key, node)        │
-│  • runs SECOND (at render time, in  │
-│    buildTransform)                  │
-│  • returns the rewritten URL, or    │
-│    '' / null / undefined to drop    │
-└─────────────────────────────────────┘
-        │
-        ▼
-  Rendered <a>/<img>/etc.
-```
+| 顺序 | 检查             | 看什么                                                   | 不通过时                                       |
+| ---- | ---------------- | -------------------------------------------------------- | ---------------------------------------------- |
+| 1    | `sanitizeSchema` | 协议，例如 `https:`，按 `href`、`src` 和 `cite` 分别列出 | 去掉这个地址                                   |
+| 2    | `urlTransform`   | 完整地址、属性名和元素。它也可以返回另一个地址           | 返回空字符串、`null` 或 `undefined` 时去掉地址 |
 
 一个 URL 必须**同时通过这两个关卡**才能最终被渲染到 DOM 中。仅配置其中一个关卡是开发者最常踩的坑——详见 [避坑指南](#footguns)。
 
-> 上图所展示的执行顺序就是流水线内部的**真实物理执行顺序**：`rehype-sanitize` 作为 rehype 插件链的一部分运行（engine 的 `pluginChain.ts`），在 `transformStage` 执行该插件链时生效。`urlTransform` 则在之后的渲染阶段，由 engine 的 `buildTransform` 树遍历器（`markdown/transform.ts`）执行。React 在 `renderHastSubtree` 中调用该遍历器；Vue 在其渲染步骤（`render.ts`）中调用。这里的编号代表了 URL 在运行时实际流经的先后次序，而不仅仅是概念上的抽象分层。
+> 上表的顺序就是流水线内部的**真实物理执行顺序**：`rehype-sanitize` 作为 rehype 插件链的一部分运行（engine 的 `pluginChain.ts`），在 `transformStage` 执行该插件链时生效。`urlTransform` 则在之后的渲染阶段，由 engine 的 `buildTransform` 树遍历器（`markdown/transform.ts`）执行。React 在 `renderHastSubtree` 中调用该遍历器；Vue 在其渲染步骤（`render.ts`）中调用。这里的编号代表了 URL 在运行时实际流经的先后次序，而不仅仅是概念上的抽象分层。
 
 <span id="default-allowlist"></span>
 

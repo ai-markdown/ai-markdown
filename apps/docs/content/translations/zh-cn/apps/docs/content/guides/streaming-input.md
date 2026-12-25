@@ -68,7 +68,7 @@ content = update;
 如果拿到的是原始 SSE 字节，先复制[共享的协议与读取器](reading-sse.md)。
 
 - **React：** [SSE 聊天](chat.md?framework=react)、[平滑渲染](smooth-streaming.md)、[流式光标](streaming-cursor.md)。
-- **Vue：** [SSE 聊天](chat.md?framework=vue#build-the-chat-message)、[平滑输出](smooth-streaming.md#in-vue)、[流式光标](streaming-cursor.md)。
+- **Vue：** [SSE 聊天](chat.md?framework=vue#build-the-chat-message)、[平滑输出](smooth-streaming.md?framework=vue)、[流式光标](streaming-cursor.md)。
 - **Mantine：** [SSE 聊天](chat.md?framework=mantine#build-the-chat-message)、[平滑流式输出](../reference/react-mantine.md#smooth-streaming)、[代码展示节奏](../reference/react-mantine.md#streaming-code-source-display-and-asynchronous-work)。
 
 使用专用的光标组件或插槽，不要将光标字符拼入 Markdown 源文本中。这样光标就不会进入解析、复制和保存的内容。

@@ -177,7 +177,7 @@ export function SaveLink() {
 }
 ```
 
-When `metadata` changes, only the components that read it update. See [React metadata](metadata-context.md).
+When `metadata` changes, only the components that read it update. See [Message data](metadata-context.md).
 
 **Vue**
 

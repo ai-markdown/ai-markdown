@@ -364,13 +364,11 @@ The built-in cursor finds its content root through its DOM parent. Keep the curs
 
 The actual structure is:
 
-```text
-Typography root
-└─ ExtraStyles root, when supplied
-   ├─ rendered Markdown blocks
-   ├─ hidden source-tail signal, when needed
-   └─ streamingCursor, while streaming is true
-```
+- `Typography` root
+  - `ExtraStyles` root, when supplied
+    - The rendered Markdown blocks
+    - A hidden source-tail signal, when needed
+    - `streamingCursor`, while `streaming` is true
 
 `ExtraStyles` receives children only. It can read the narrow theme hook if it needs theme data; it does not receive the typography `style` object as a prop. CSS variables reach it through inheritance from the typography root.
 
