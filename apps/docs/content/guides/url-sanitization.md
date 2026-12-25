@@ -176,6 +176,7 @@ Use the React example, and pass both values to `MantineAIMarkdown`.
 Pass both values as `sanitizeSchema` and `urlTransform`.
 
 - Relative image addresses such as `/logo.png` are blocked too.
+- With `MarkdownImage`, a blocked image stays in the loading state. Show the [alternative text](images.md#blocked-images) instead.
 - Keep the slash at the end of the address. Without it, `https://images.example.com.evil.test` passes.
 - To allow one directory, compare the resolved address. With `startsWith`, `https://images.example.com/public/../private.png` passes. `URL.canParse(url) && new URL(url).href.startsWith(IMAGES)` resolves `..` first.
 - Add a [Content Security Policy](https://developer.mozilla.org/docs/Web/HTTP/Guides/CSP) with `img-src` as a second barrier.

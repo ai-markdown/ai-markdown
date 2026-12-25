@@ -397,7 +397,7 @@ export function MantineChat() {
 **React**
 
 ```bash
-pnpm add ai @ai-sdk/react
+pnpm add ai @ai-sdk/react zod
 ```
 
 ```tsx
@@ -415,6 +415,8 @@ export default function Page() {
   const { messages, status, error, sendMessage, stop, regenerate } = useChat();
   const [input, setInput] = useState('');
   const busy = status === 'submitted' || status === 'streaming';
+  const last = messages.at(-1);
+  const hasText = last?.role === 'assistant' && last.parts.some((part) => part.type === 'text' && part.text);
 
   return (
     <main>
@@ -438,9 +440,11 @@ export default function Page() {
                 );
               }
               if (isToolUIPart(part)) {
+                // A tool that was stopped never receives an output state.
+                const stopped = !isStreaming && !part.state.startsWith('output-');
                 return (
                   <aside key={partIndex}>
-                    {getToolName(part)}: {part.state}
+                    {getToolName(part)}: {stopped ? 'cancelled' : part.state}
                   </aside>
                 );
               }
@@ -450,6 +454,7 @@ export default function Page() {
         );
       })}
 
+      {busy && !hasText && <p role="status">Waiting for the answer…</p>}
       {error && <p role="alert">{error.message}</p>}
       {busy && (
         <button type="button" onClick={() => stop()}>
@@ -482,7 +487,7 @@ export default function Page() {
 **Vue**
 
 ```bash
-pnpm add ai @ai-sdk/vue
+pnpm add ai @ai-sdk/vue zod
 ```
 
 ```vue
@@ -498,6 +503,12 @@ import 'katex/dist/katex.min.css';
 const { messages, status, error, sendMessage, stop, regenerate } = useChat();
 const input = ref('');
 const busy = computed(() => status.value === 'submitted' || status.value === 'streaming');
+const hasText = computed(() => {
+  const last = messages.value.at(-1);
+  return last?.role === 'assistant' && last.parts.some((part) => part.type === 'text' && part.text);
+});
+
+const isStreaming = (index: number) => status.value === 'streaming' && index === messages.value.length - 1;
 
 function send() {
   if (busy.value || !input.value.trim()) return;
@@ -518,14 +529,19 @@ function send() {
             v-if="part.type === 'text'"
             :content="part.text"
             :document-id="message.id"
-            :streaming="status === 'streaming' && index === messages.length - 1 && part.state !== 'done'"
+            :streaming="isStreaming(index) && part.state !== 'done'"
             :streaming-cursor="AIMarkdownStreamingCursor"
           />
-          <aside v-else-if="isToolUIPart(part)">{{ getToolName(part) }}: {{ part.state }}</aside>
+          <!-- A tool that was stopped never receives an output state. -->
+          <aside v-else-if="isToolUIPart(part)">
+            {{ getToolName(part) }}:
+            {{ isStreaming(index) || part.state.startsWith('output-') ? part.state : 'cancelled' }}
+          </aside>
         </template>
       </AIMarkdownDocuments>
     </template>
 
+    <p v-if="busy && !hasText" role="status">Waiting for the answer…</p>
     <p v-if="error" role="alert">{{ error.message }}</p>
     <button v-if="busy" type="button" @click="stop()">Stop</button>
     <button v-else-if="messages.length > 0" type="button" @click="regenerate()">Retry</button>
@@ -543,24 +559,41 @@ function send() {
 - **`streaming`**：只在 `status` 为 `streaming` 时，对最后一条消息开启。
 - **工具部分**：`message.parts` 按顺序保存文本和工具。每个文本部分对应[分段渲染](documents-and-references.md)的一个分段，工具部分是分段之间的卡片。
 - **`documentId`**：同一条消息的各部分共用 `message.id`，因此也共用脚注和链接定义。
+- **停止的工具**：被停止的工具调用不会再有结果，因此页面显示为已取消。
 
-下面是对应的路由。示例中的模型名称通过 AI Gateway 调用，需要 `AI_GATEWAY_API_KEY`。使用其他服务商时，传入它的模型对象：
+<span id="route-with-a-tool"></span>
+
+### 带工具的路由
+
+示例中的模型名称通过 AI Gateway 调用，需要 `AI_GATEWAY_API_KEY`。使用其他服务商时，传入它的模型对象。
 
 ```ts
 // app/api/chat/route.ts
 import {
   convertToModelMessages,
   createUIMessageStreamResponse,
+  isStepCount,
   streamText,
+  tool,
   toUIMessageStream,
   type UIMessage,
 } from 'ai';
+import { z } from 'zod';
+
+const forecast = tool({
+  description: 'Get the rain forecast for a city',
+  inputSchema: z.object({ city: z.string() }),
+  execute: async ({ city }) => `${city}: 12 mm of rain`, // Call your weather service here.
+});
 
 export async function POST(request: Request) {
   const { messages }: { messages: UIMessage[] } = await request.json();
   const result = streamText({
     model: 'anthropic/claude-sonnet-5.6',
-    messages: await convertToModelMessages(messages),
+    // A stopped tool call has no result. Without this option, the next request fails.
+    messages: await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true }),
+    tools: { forecast },
+    stopWhen: isStepCount(3), // Lets the model answer after a tool call.
     abortSignal: request.signal,
   });
   return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) });
@@ -568,8 +601,109 @@ export async function POST(request: Request) {
 ```
 
 - 示例使用 `ai` 的第 7 版。
-- 不使用 Next.js 时，用下面的 [Node.js](#nodejs) 服务运行这个路由。
 - 不要把这个路由与 `ChatMessage` 一起使用，两者的事件格式不同。
+
+<span id="try-it-without-an-api-key"></span>
+
+### 没有 API 密钥时试用
+
+这个模型先调用工具，再输出后续内容，其中包含第一个分段引用的脚注：
+
+```ts
+// mock-model.ts
+import { simulateReadableStream } from 'ai';
+import { MockLanguageModelV4 } from 'ai/test';
+
+type Stream = Awaited<ReturnType<MockLanguageModelV4['doStream']>>['stream'];
+type Chunk = Stream extends ReadableStream<infer T> ? T : never;
+
+const usage = {
+  inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 1, text: 1, reasoning: 0 },
+};
+
+function text(id: string, value: string): Chunk[] {
+  const pieces = value.match(/[^]{1,8}/g) ?? [];
+  return [
+    { type: 'text-start', id },
+    ...pieces.map((delta) => ({ type: 'text-delta' as const, id, delta })),
+    { type: 'text-end', id },
+  ];
+}
+
+// First it calls the tool, then it answers with the result.
+export const mockModel = new MockLanguageModelV4({
+  doStream: async ({ prompt }) => ({
+    stream: simulateReadableStream<Chunk>({
+      initialDelayInMs: 500,
+      chunkDelayInMs: 60,
+      chunks:
+        prompt.at(-1)?.role === 'tool'
+          ? [
+              ...text('answer', 'Take an **umbrella with you**.\n\n[^1]: Weather service'),
+              { type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage },
+            ]
+          : [
+              ...text('intro', 'Checking the **forecast for Oslo**.[^1]'),
+              { type: 'tool-call', toolCallId: crypto.randomUUID(), toolName: 'forecast', input: '{"city":"Oslo"}' },
+              { type: 'finish', finishReason: { unified: 'tool-calls', raw: undefined }, usage },
+            ],
+    }),
+  }),
+});
+```
+
+在路由中导入 `mockModel`，并作为 `model` 传入。不使用 Next.js 时：
+
+1. 把路由保存为项目根目录的 `route.ts`，与 `mock-model.ts` 和 [`server.mjs`](#nodejs) 放在一起。导入模型时要带扩展名，即 `'./mock-model.ts'`。
+2. 在 `vite.config.ts` 中加入 `server: { proxy: { '/api': 'http://127.0.0.1:8787' } }`。
+3. 运行 `node server.mjs`，再在另一个终端启动 Vite 开发服务器。
+
+<span id="smooth-sections"></span>
+
+### 平滑显示各分段
+
+要让一条消息的各个分段依次匀速显示，把 [`TextPart`](smooth-streaming.md#sections-in-your-own-component) 保存到页面旁边，用它渲染文本部分：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+const [savedIds] = useState(() => new Set(messages.map((message) => message.id)));
+
+// In place of <AIMarkdown>:
+<TextPart
+  key={partIndex}
+  documentId={message.id}
+  text={part.text}
+  live={!savedIds.has(message.id)}
+  streaming={isStreaming && part.state !== 'done'}
+/>;
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+const savedIds = new Set(messages.value.map((message) => message.id));
+</script>
+
+<template>
+  <!-- In place of <AIMarkdown>: -->
+  <TextPart
+    v-if="part.type === 'text'"
+    :document-id="message.id"
+    :text="part.text"
+    :live="!savedIds.has(message.id)"
+    :streaming="isStreaming(index) && part.state !== 'done'"
+  />
+</template>
+```
+
+<!-- /framework-tabs -->
+
+`savedIds` 记录打开页面时已有的消息，它们会直接完整显示。
 
 <span id="other-sdks"></span>
 <span id="use-an-sdk"></span>

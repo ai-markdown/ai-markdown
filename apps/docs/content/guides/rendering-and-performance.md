@@ -152,7 +152,7 @@ Pass the complete text so far and add only to its end.
 
 A growing block is parsed again on every update.
 
-- **Long tables** - the time grows with the square of the row count. The parser alone took 69 ms for 500 rows, 151 ms for 1,000 and 533 ms for 2,000. Ask the model for shorter tables, or for several tables that each have a header.
+- **Long tables** - every new row parses the whole table again, and the time for one parse grows with the square of the row count. The parser alone took 69 ms for one parse of 500 rows, 151 ms for 1,000 and 533 ms for 2,000. Ask the model for shorter tables, or for several tables that each have a header.
 - **Text without blank lines** - several thousand words in one paragraph are one block. Ask the model for paragraphs.
 
 <span id="mistaking-streaming-for-an-in-progress-signal-that-pauses-rendering"></span>

@@ -436,6 +436,7 @@ Await `receive` for each event before you handle the next one.
 - Send `end` when the message completes, fails or is stopped. It ends every section, including empty ones.
 - If your server has no start event, call `receive` with a `text-start` event yourself before the first text of a new section.
 - With the events in [Streaming chat](chat.md#split-rendering), the first `section` event with an empty `text` is the start event.
+- With `useChat`, use the [`TextPart`](chat.md#smooth-sections) component. It renders each new section empty first.
 
 For independent sections and custom components, see [Smooth output](smooth-streaming.md#multi-chunk-documents-turn-taking).
 

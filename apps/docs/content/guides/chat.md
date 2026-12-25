@@ -384,7 +384,7 @@ After **Stop**, text that was already received finishes appearing. See [Smooth o
 **React**
 
 ```bash
-pnpm add ai @ai-sdk/react
+pnpm add ai @ai-sdk/react zod
 ```
 
 ```tsx
@@ -402,6 +402,8 @@ export default function Page() {
   const { messages, status, error, sendMessage, stop, regenerate } = useChat();
   const [input, setInput] = useState('');
   const busy = status === 'submitted' || status === 'streaming';
+  const last = messages.at(-1);
+  const hasText = last?.role === 'assistant' && last.parts.some((part) => part.type === 'text' && part.text);
 
   return (
     <main>
@@ -425,9 +427,11 @@ export default function Page() {
                 );
               }
               if (isToolUIPart(part)) {
+                // A tool that was stopped never receives an output state.
+                const stopped = !isStreaming && !part.state.startsWith('output-');
                 return (
                   <aside key={partIndex}>
-                    {getToolName(part)}: {part.state}
+                    {getToolName(part)}: {stopped ? 'cancelled' : part.state}
                   </aside>
                 );
               }
@@ -437,6 +441,7 @@ export default function Page() {
         );
       })}
 
+      {busy && !hasText && <p role="status">Waiting for the answer…</p>}
       {error && <p role="alert">{error.message}</p>}
       {busy && (
         <button type="button" onClick={() => stop()}>
@@ -469,7 +474,7 @@ export default function Page() {
 **Vue**
 
 ```bash
-pnpm add ai @ai-sdk/vue
+pnpm add ai @ai-sdk/vue zod
 ```
 
 ```vue
@@ -485,6 +490,12 @@ import 'katex/dist/katex.min.css';
 const { messages, status, error, sendMessage, stop, regenerate } = useChat();
 const input = ref('');
 const busy = computed(() => status.value === 'submitted' || status.value === 'streaming');
+const hasText = computed(() => {
+  const last = messages.value.at(-1);
+  return last?.role === 'assistant' && last.parts.some((part) => part.type === 'text' && part.text);
+});
+
+const isStreaming = (index: number) => status.value === 'streaming' && index === messages.value.length - 1;
 
 function send() {
   if (busy.value || !input.value.trim()) return;
@@ -505,14 +516,19 @@ function send() {
             v-if="part.type === 'text'"
             :content="part.text"
             :document-id="message.id"
-            :streaming="status === 'streaming' && index === messages.length - 1 && part.state !== 'done'"
+            :streaming="isStreaming(index) && part.state !== 'done'"
             :streaming-cursor="AIMarkdownStreamingCursor"
           />
-          <aside v-else-if="isToolUIPart(part)">{{ getToolName(part) }}: {{ part.state }}</aside>
+          <!-- A tool that was stopped never receives an output state. -->
+          <aside v-else-if="isToolUIPart(part)">
+            {{ getToolName(part) }}:
+            {{ isStreaming(index) || part.state.startsWith('output-') ? part.state : 'cancelled' }}
+          </aside>
         </template>
       </AIMarkdownDocuments>
     </template>
 
+    <p v-if="busy && !hasText" role="status">Waiting for the answer…</p>
     <p v-if="error" role="alert">{{ error.message }}</p>
     <button v-if="busy" type="button" @click="stop()">Stop</button>
     <button v-else-if="messages.length > 0" type="button" @click="regenerate()">Retry</button>
@@ -530,24 +546,39 @@ function send() {
 - **`streaming`** - turn it on only for the last message while `status` is `streaming`.
 - **Tool parts** - `message.parts` keeps text and tools in order. Each text part is one section of [Split rendering](documents-and-references.md), and a tool part is a card between two sections.
 - **`documentId`** - the parts of a message share `message.id`, so they also share footnotes and link definitions.
+- **Stopped tools** - a tool call that is stopped never gets a result, so the page shows it as cancelled.
 
-This is the matching route. A model name like this one uses the AI Gateway and needs `AI_GATEWAY_API_KEY`. For another provider, pass its model object:
+### Route with a tool
+
+The model name in this route uses the AI Gateway and needs `AI_GATEWAY_API_KEY`. For another provider, pass its model object.
 
 ```ts
 // app/api/chat/route.ts
 import {
   convertToModelMessages,
   createUIMessageStreamResponse,
+  isStepCount,
   streamText,
+  tool,
   toUIMessageStream,
   type UIMessage,
 } from 'ai';
+import { z } from 'zod';
+
+const forecast = tool({
+  description: 'Get the rain forecast for a city',
+  inputSchema: z.object({ city: z.string() }),
+  execute: async ({ city }) => `${city}: 12 mm of rain`, // Call your weather service here.
+});
 
 export async function POST(request: Request) {
   const { messages }: { messages: UIMessage[] } = await request.json();
   const result = streamText({
     model: 'anthropic/claude-sonnet-5.6',
-    messages: await convertToModelMessages(messages),
+    // A stopped tool call has no result. Without this option, the next request fails.
+    messages: await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true }),
+    tools: { forecast },
+    stopWhen: isStepCount(3), // Lets the model answer after a tool call.
     abortSignal: request.signal,
   });
   return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) });
@@ -555,8 +586,105 @@ export async function POST(request: Request) {
 ```
 
 - The example uses version 7 of `ai`.
-- Outside Next.js, serve the route as described in [Node.js](#nodejs).
 - Do not combine this route with `ChatMessage`. The two use different event formats.
+
+### Try it without an API key
+
+This model calls the tool, then answers with a footnote that belongs to the first section:
+
+```ts
+// mock-model.ts
+import { simulateReadableStream } from 'ai';
+import { MockLanguageModelV4 } from 'ai/test';
+
+type Stream = Awaited<ReturnType<MockLanguageModelV4['doStream']>>['stream'];
+type Chunk = Stream extends ReadableStream<infer T> ? T : never;
+
+const usage = {
+  inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 1, text: 1, reasoning: 0 },
+};
+
+function text(id: string, value: string): Chunk[] {
+  const pieces = value.match(/[^]{1,8}/g) ?? [];
+  return [
+    { type: 'text-start', id },
+    ...pieces.map((delta) => ({ type: 'text-delta' as const, id, delta })),
+    { type: 'text-end', id },
+  ];
+}
+
+// First it calls the tool, then it answers with the result.
+export const mockModel = new MockLanguageModelV4({
+  doStream: async ({ prompt }) => ({
+    stream: simulateReadableStream<Chunk>({
+      initialDelayInMs: 500,
+      chunkDelayInMs: 60,
+      chunks:
+        prompt.at(-1)?.role === 'tool'
+          ? [
+              ...text('answer', 'Take an **umbrella with you**.\n\n[^1]: Weather service'),
+              { type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage },
+            ]
+          : [
+              ...text('intro', 'Checking the **forecast for Oslo**.[^1]'),
+              { type: 'tool-call', toolCallId: crypto.randomUUID(), toolName: 'forecast', input: '{"city":"Oslo"}' },
+              { type: 'finish', finishReason: { unified: 'tool-calls', raw: undefined }, usage },
+            ],
+    }),
+  }),
+});
+```
+
+Import `mockModel` in the route and pass it as `model`. Outside Next.js:
+
+1. Save the route as `route.ts` in the project root, next to `mock-model.ts` and [`server.mjs`](#nodejs). Import the model from `'./mock-model.ts'`, with the extension.
+2. Add `server: { proxy: { '/api': 'http://127.0.0.1:8787' } }` to `vite.config.ts`.
+3. Run `node server.mjs`, and start the Vite dev server in a second terminal.
+
+### Smooth sections
+
+To reveal the sections of a message at an even pace and in order, save [`TextPart`](smooth-streaming.md#sections-in-your-own-component) next to the page and use it for the text parts:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+const [savedIds] = useState(() => new Set(messages.map((message) => message.id)));
+
+// In place of <AIMarkdown>:
+<TextPart
+  key={partIndex}
+  documentId={message.id}
+  text={part.text}
+  live={!savedIds.has(message.id)}
+  streaming={isStreaming && part.state !== 'done'}
+/>;
+```
+
+**Vue**
+
+```vue
+<script setup lang="ts">
+const savedIds = new Set(messages.value.map((message) => message.id));
+</script>
+
+<template>
+  <!-- In place of <AIMarkdown>: -->
+  <TextPart
+    v-if="part.type === 'text'"
+    :document-id="message.id"
+    :text="part.text"
+    :live="!savedIds.has(message.id)"
+    :streaming="isStreaming(index) && part.state !== 'done'"
+  />
+</template>
+```
+
+<!-- /framework-tabs -->
+
+`savedIds` holds the messages that were there when the page opened. They appear at once.
 
 <span id="use-an-sdk"></span>
 <span id="render-incoming-text"></span>

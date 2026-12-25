@@ -152,15 +152,41 @@ highlight.js 的所有主题使用相同的选择器，同一时间只能启用�
 
 **React**
 
+```ts
+// use-color-scheme.ts
+import { useSyncExternalStore } from 'react';
+
+const media = () => window.matchMedia('(prefers-color-scheme: dark)');
+
+function subscribe(notify: () => void) {
+  const query = media();
+  query.addEventListener('change', notify);
+  return () => query.removeEventListener('change', notify);
+}
+
+// The server renders the light scheme.
+export function useColorScheme(): 'light' | 'dark' {
+  return useSyncExternalStore(
+    subscribe,
+    () => (media().matches ? 'dark' : 'light'),
+    () => 'light'
+  );
+}
+```
+
 ```tsx
 import dark from 'highlight.js/styles/github-dark.css?inline';
 import light from 'highlight.js/styles/github.css?inline';
+import { useColorScheme } from './use-color-scheme';
 
-export function Answer({ content, colorScheme }: { content: string; colorScheme: 'light' | 'dark' }) {
+export function Chat({ messages }: { messages: { id: string; text: string }[] }) {
+  const colorScheme = useColorScheme();
   return (
     <>
       <style>{colorScheme === 'dark' ? dark : light}</style>
-      <AIMarkdown content={content} colorScheme={colorScheme} customComponents={components} />
+      {messages.map(({ id, text }) => (
+        <AIMarkdown key={id} content={text} colorScheme={colorScheme} customComponents={components} />
+      ))}
     </>
   );
 }
@@ -168,22 +194,51 @@ export function Answer({ content, colorScheme }: { content: string; colorScheme:
 
 **Vue**
 
+```ts
+// use-color-scheme.ts
+import { onMounted, onUnmounted, ref } from 'vue';
+
+// The server renders the light scheme.
+export function useColorScheme() {
+  const colorScheme = ref<'light' | 'dark'>('light');
+  let query: MediaQueryList | undefined;
+  const update = () => {
+    colorScheme.value = query?.matches ? 'dark' : 'light';
+  };
+  onMounted(() => {
+    query = window.matchMedia('(prefers-color-scheme: dark)');
+    query.addEventListener('change', update);
+    update();
+  });
+  onUnmounted(() => query?.removeEventListener('change', update));
+  return colorScheme;
+}
+```
+
 ```vue
 <script setup lang="ts">
 import { AIMarkdown } from '@ai-markdown/vue';
 import { AppCodeBlock } from './markdown-code';
+import { useColorScheme } from './use-color-scheme';
 import dark from 'highlight.js/styles/github-dark.css?inline';
 import light from 'highlight.js/styles/github.css?inline';
 import '@ai-markdown/styles/markdown.css';
 import '@ai-markdown/styles/components/code.css';
 
-defineProps<{ content: string; colorScheme: 'light' | 'dark' }>();
+defineProps<{ messages: { id: string; text: string }[] }>();
+const colorScheme = useColorScheme();
 const components = { pre: AppCodeBlock };
 </script>
 
 <template>
   <component is="style">{{ colorScheme === 'dark' ? dark : light }}</component>
-  <AIMarkdown :content="content" :color-scheme="colorScheme" :custom-components="components" />
+  <AIMarkdown
+    v-for="message in messages"
+    :key="message.id"
+    :content="message.text"
+    :color-scheme="colorScheme"
+    :custom-components="components"
+  />
 </template>
 ```
 
@@ -221,7 +276,9 @@ export function Providers({ children }: { children: ReactNode }) {
 
 <!-- /framework-tabs -->
 
+- 主题样式每个页面只输出一次，不要每条消息都输出。
 - 在 React 和 Vue 中，两种做法都要传入当前的 `colorScheme`，它决定代码块的背景。
+- `useColorScheme` 跟随系统设置。页面有自己的切换开关时，请改用开关的值。
 - [Shiki](#shiki) 和 [Pierre](#pierre) 跟随 `colorScheme`，不需要主题样式表。
 
 <span id="options"></span>
@@ -875,4 +932,4 @@ const components = { pre: createMarkdownCodeBlock({ mermaidEngine: false }) };
 
 ### 自定义的 `code` 组件不生效
 
-代码块由 `pre` 处理，`code` 组件只作用于行内代码。
+注册代码块组件后，代码块由 `pre` 处理，`code` 组件只作用于行内代码。

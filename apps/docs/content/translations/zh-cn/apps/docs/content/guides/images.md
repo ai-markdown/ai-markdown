@@ -228,6 +228,53 @@ React 接受组件或元素，Vue 接受组件或 VNode。图标仅作装饰，�
 | 加载失败     | 错误提示和 `alt` 文字                                                  |
 | 加载完成     | 图片，点击打开预览                                                     |
 
+<span id="blocked-images"></span>
+
+### 被拦截的图片
+
+没有地址的图片不会发出请求，例如地址被[图片域名限制](url-sanitization.md#restrict-image-hosts)移除的图片，但 `MarkdownImage` 会一直显示“Loading image…”。改为显示 `alt` 文字：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+// AppImage.tsx
+import type { ComponentProps } from 'react';
+import { MarkdownImage } from '@ai-markdown/react/components/image';
+
+export function AppImage(props: ComponentProps<typeof MarkdownImage>) {
+  // While its address is still streaming, an image has no `src` either.
+  const blocked = !props.src && props['data-status'] !== 'generating';
+  return blocked ? <span>{props.alt}</span> : <MarkdownImage {...props} />;
+}
+```
+
+**Vue**
+
+```vue
+<!-- AppImage.vue -->
+<script setup lang="ts">
+import { MarkdownImage } from '@ai-markdown/vue/components/image';
+
+defineOptions({ inheritAttrs: false });
+</script>
+
+<template>
+  <!-- While its address is still streaming, an image has no `src` either. -->
+  <span v-if="!$attrs.src && $attrs['data-status'] !== 'generating'">{{ $attrs.alt }}</span>
+  <MarkdownImage v-else v-bind="$attrs" />
+</template>
+```
+
+**React + Mantine**
+
+使用 React 的示例。
+
+<!-- /framework-tabs -->
+
+把 `AppImage` 注册到 `img`，代替 `MarkdownImage`。
+
 <span id="styles"></span>
 
 ## 样式
@@ -266,6 +313,12 @@ React 接受组件或元素，Vue 接受组件或 VNode。图标仅作装饰，�
 ### 图片组中缺少图片
 
 只包含同一条消息或同一组中已加载的图片。
+
+<span id="an-image-keeps-loading"></span>
+
+### 图片一直显示加载中
+
+地址被拦截。见[被拦截的图片](#blocked-images)。
 
 <span id="an-error-message-appears-instead-of-the-image"></span>
 

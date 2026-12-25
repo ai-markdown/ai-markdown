@@ -80,29 +80,30 @@ const codeBlock = {
 // markdown-zh.ts
 import { createMarkdownCodeBlock, createMarkdownImage, createMarkdownTable } from '@ai-markdown/react/components';
 
+export const codeLabels = {
+  actions: '代码块操作',
+  plainText: '文本',
+  copy: '复制代码',
+  copied: '已复制',
+  copyFailed: '复制失败',
+  showSource: '显示源码',
+  showPreview: '显示预览',
+  expand: '展开',
+  collapse: '收起',
+  previewFailed: '预览失败，源码显示在下方。',
+};
+
+export const diagramLabels = {
+  waiting: '等待图表…',
+  rendering: '正在绘制图表…',
+  loadFailed: '图表引擎加载失败。',
+  retry: '重试',
+  renderFailed: 'Mermaid 无法绘制这张图表。',
+  tooLarge: (length: number, limit: number) => `图表源码有 ${length} 个字符，超过 Mermaid 的上限 ${limit}。`,
+};
+
 export const components = {
-  pre: createMarkdownCodeBlock({
-    labels: {
-      actions: '代码块操作',
-      plainText: '文本',
-      copy: '复制代码',
-      copied: '已复制',
-      copyFailed: '复制失败',
-      showSource: '显示源码',
-      showPreview: '显示预览',
-      expand: '展开',
-      collapse: '收起',
-      previewFailed: '预览失败，源码显示在下方。',
-    },
-    diagramLabels: {
-      waiting: '等待图表…',
-      rendering: '正在绘制图表…',
-      loadFailed: '图表引擎加载失败。',
-      retry: '重试',
-      renderFailed: 'Mermaid 无法绘制这张图表。',
-      tooLarge: (length, limit) => `图表源码有 ${length} 个字符，超过 Mermaid 的上限 ${limit}。`,
-    },
-  }),
+  pre: createMarkdownCodeBlock({ labels: codeLabels, diagramLabels }),
   img: createMarkdownImage({
     labels: {
       close: '关闭预览',
@@ -165,29 +166,30 @@ export function Answer({ content }: { content: string }) {
 // markdown-zh.ts
 import { createMarkdownCodeBlock, createMarkdownImage, createMarkdownTable } from '@ai-markdown/vue/components';
 
+export const codeLabels = {
+  actions: '代码块操作',
+  plainText: '文本',
+  copy: '复制代码',
+  copied: '已复制',
+  copyFailed: '复制失败',
+  showSource: '显示源码',
+  showPreview: '显示预览',
+  expand: '展开',
+  collapse: '收起',
+  previewFailed: '预览失败，源码显示在下方。',
+};
+
+export const diagramLabels = {
+  waiting: '等待图表…',
+  rendering: '正在绘制图表…',
+  loadFailed: '图表引擎加载失败。',
+  retry: '重试',
+  renderFailed: 'Mermaid 无法绘制这张图表。',
+  tooLarge: (length: number, limit: number) => `图表源码有 ${length} 个字符，超过 Mermaid 的上限 ${limit}。`,
+};
+
 export const components = {
-  pre: createMarkdownCodeBlock({
-    labels: {
-      actions: '代码块操作',
-      plainText: '文本',
-      copy: '复制代码',
-      copied: '已复制',
-      copyFailed: '复制失败',
-      showSource: '显示源码',
-      showPreview: '显示预览',
-      expand: '展开',
-      collapse: '收起',
-      previewFailed: '预览失败，源码显示在下方。',
-    },
-    diagramLabels: {
-      waiting: '等待图表…',
-      rendering: '正在绘制图表…',
-      loadFailed: '图表引擎加载失败。',
-      retry: '重试',
-      renderFailed: 'Mermaid 无法绘制这张图表。',
-      tooLarge: (length, limit) => `图表源码有 ${length} 个字符，超过 Mermaid 的上限 ${limit}。`,
-    },
-  }),
+  pre: createMarkdownCodeBlock({ labels: codeLabels, diagramLabels }),
   img: createMarkdownImage({
     labels: {
       close: '关闭预览',
@@ -369,6 +371,72 @@ export function Answer({ content }: { content: string }) {
 <!-- /framework-tabs -->
 
 React 和 Vue 的 `components` 路径需要安装 `mermaid`。不安装时，见[不安装 Mermaid 时的导入方式](optional-components.md#import-without-mermaid)。
+
+<span id="combine-with-a-highlighter"></span>
+
+### 与代码高亮合用
+
+用自己的[高亮器](code-blocks.md#highlighting-and-copying)和相同的文字重新创建代码块组件，图片和表格保持不变：
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+import AIMarkdown from '@ai-markdown/react';
+import {
+  CodeLanguageFormat,
+  createMarkdownCodeBlock,
+  type CodeHighlightAdapter,
+} from '@ai-markdown/react/components/code';
+import hljs from 'highlight.js/lib/common';
+import { accessibilityLabels, codeLabels, components, diagramLabels } from './markdown-zh';
+
+const highlighter: CodeHighlightAdapter = {
+  languageFormat: CodeLanguageFormat.HighlightJs,
+  supports: (language) => Boolean(hljs.getLanguage(language)),
+  highlight: ({ code, language }) => ({ html: hljs.highlight(code, { language }).value }),
+};
+const appComponents = {
+  ...components, // Images and tables. Add your own elements here, for example `a`.
+  pre: createMarkdownCodeBlock({ highlighter, labels: codeLabels, diagramLabels }),
+};
+
+export function Answer({ content }: { content: string }) {
+  return <AIMarkdown content={content} customComponents={appComponents} accessibilityLabels={accessibilityLabels} />;
+}
+```
+
+**Vue**
+
+```ts
+// markdown-components.ts
+import {
+  CodeLanguageFormat,
+  createMarkdownCodeBlock,
+  type CodeHighlightAdapter,
+} from '@ai-markdown/vue/components/code';
+import hljs from 'highlight.js/lib/common';
+import { codeLabels, components, diagramLabels } from './markdown-zh';
+
+const highlighter: CodeHighlightAdapter = {
+  languageFormat: CodeLanguageFormat.HighlightJs,
+  supports: (language) => Boolean(hljs.getLanguage(language)),
+  highlight: ({ code, language }) => ({ html: hljs.highlight(code, { language }).value }),
+};
+export const appComponents = {
+  ...components, // Images and tables. Add your own elements here, for example `a`.
+  pre: createMarkdownCodeBlock({ highlighter, labels: codeLabels, diagramLabels }),
+};
+```
+
+把 `appComponents` 传给 `customComponents`。
+
+**React + Mantine**
+
+高亮器来自 `CodeHighlightAdapterProvider`，上面的配置不需要修改。
+
+<!-- /framework-tabs -->
 
 <span id="all-entries"></span>
 

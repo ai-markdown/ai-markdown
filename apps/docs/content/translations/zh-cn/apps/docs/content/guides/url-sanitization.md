@@ -191,6 +191,7 @@ export const urlTransform: UrlTransform = (url, key, node) =>
 把两个值分别传给 `sanitizeSchema` 和 `urlTransform`。
 
 - `/logo.png` 等相对图片地址也会被拦截。
+- 使用 `MarkdownImage` 时，被拦截的图片会一直显示加载中，请改为显示[替代文字](images.md#blocked-images)。
 - 保留地址末尾的斜杠，否则 `https://images.example.com.evil.test` 也能通过。
 - 只允许某个目录时，请比较解析后的地址。直接使用 `startsWith`，`https://images.example.com/public/../private.png` 也能通过。`URL.canParse(url) && new URL(url).href.startsWith(IMAGES)` 会先解析 `..`。
 - 建议再用[内容安全策略](https://developer.mozilla.org/docs/Web/HTTP/Guides/CSP)的 `img-src` 加一道限制。

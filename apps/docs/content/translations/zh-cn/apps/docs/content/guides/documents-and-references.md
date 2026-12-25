@@ -478,6 +478,7 @@ export function useLiveParts() {
 - 消息完成、出错或停止时，发送 `end`。它会结束所有分段，包括空的分段。
 - 服务端没有开始事件时，在新分段的第一段文字之前，自行用 `text-start` 事件调用 `receive`。
 - 使用[流式聊天](chat.md#split-rendering)中的事件格式时，第一个 `text` 为空的 `section` 事件就是开始事件。
+- 使用 `useChat` 时，改用 [`TextPart`](chat.md#smooth-sections) 组件，它会先渲染空的分段。
 
 独立显示的分段和自定义组件，见[平滑输出](smooth-streaming.md#multi-chunk-documents-turn-taking)。
 

@@ -67,23 +67,73 @@ const vite = await createVite({ server: { middlewareMode: true }, appType: 'cust
 
 createServer((request, response) => {
   vite.middlewares(request, response, async () => {
-    const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
-    const { render } = await vite.ssrLoadModule('/src/entry-server.tsx');
-    const html = await render(content);
-    const template = await vite.transformIndexHtml(request.url, await readFile('index.html', 'utf8'));
-    response.setHeader('content-type', 'text/html; charset=utf-8');
-    response.end(
-      template
-        .replace('<!--app-->', () => html)
-        .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
-    );
+    try {
+      const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
+      const { render } = await vite.ssrLoadModule('/src/entry-server.tsx');
+      const html = await render(content);
+      const template = await vite.transformIndexHtml(request.url, await readFile('index.html', 'utf8'));
+      response.setHeader('content-type', 'text/html; charset=utf-8');
+      response.end(
+        template
+          .replace('<!--app-->', () => html)
+          .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
+      );
+    } catch (error) {
+      vite.ssrFixStacktrace(error);
+      console.error(error);
+      response.statusCode = 500;
+      response.end('The page could not be rendered.');
+    }
   });
 }).listen(3000);
 ```
 
 - **Styles** - import them in the client entry, so that the bundler handles them. Node cannot load CSS: an import in a file that runs without a bundler fails with `ERR_UNKNOWN_FILE_EXTENSION`.
 - **Content in the page** - replace `<`, so that a message containing `</script>` cannot end the element.
-- **Production** - this server is for development. See [Vite SSR](https://vite.dev/guide/ssr#building-for-production) for the build.
+- **Development only** - Vite adds the styles with JavaScript here, so the page is unstyled for a moment.
+
+### Production build
+
+Build the browser and the server entry, then start `server.prod.js` with `node`:
+
+```bash
+pnpm add sirv
+pnpm vite build --outDir dist/client
+pnpm vite build --outDir dist/server --ssr src/entry-server.tsx
+```
+
+```js
+// server.prod.js
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import sirv from 'sirv';
+import { render } from './dist/server/entry-server.js';
+
+const template = await readFile('dist/client/index.html', 'utf8');
+const assets = sirv('dist/client', { extensions: [] });
+
+createServer((request, response) => {
+  assets(request, response, async () => {
+    try {
+      const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
+      const html = await render(content);
+      response.setHeader('content-type', 'text/html; charset=utf-8');
+      response.end(
+        template
+          .replace('<!--app-->', () => html)
+          .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
+      );
+    } catch (error) {
+      console.error(error);
+      response.statusCode = 500;
+      response.end('The page could not be rendered.');
+    }
+  });
+}).listen(3000);
+```
+
+- **Styles** - the built `dist/client/index.html` links the stylesheet, so the first screen is styled without JavaScript.
+- **More options** - see [Vite SSR](https://vite.dev/guide/ssr#building-for-production).
 
 <span id="react-server-components"></span>
 <span id="use-a-client-boundary-in-rsc-applications"></span>
@@ -123,7 +173,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 `getMessage` is a function of your application that loads a saved message.
 
 - **Only strings and other serializable props** - use `AIMarkdown` in a server component, as above.
-- **State, callbacks or custom components** - start the file with `'use client'`, and pass it serializable data such as `content`. It is still part of the server HTML. See [Start requests](#start-requests).
+- **State, callbacks or custom components** - start the file with `'use client'`, and pass it serializable data such as `content`. It is still part of the server HTML. See [Continue an unfinished message](#continue-an-unfinished-message).
 - **Your own CSS** - import a file such as `globals.css` after the package styles.
 
 <span id="render-a-stable-initial-document"></span>
@@ -139,7 +189,7 @@ Use the same `content`, `documentId` and options on the server and in the first 
 
 ## Styles and initial theme
 
-Load the stylesheets with the server HTML, so that the first screen is styled. Pass the same `colorScheme`, `variant` and `fontSize` on both sides:
+Link the stylesheets in the server HTML, as the [production build](#production-build) does, so that the first screen is styled. Pass the same `colorScheme`, `variant` and `fontSize` on both sides:
 
 ```tsx
 <AIMarkdown content={content} colorScheme={schemeFromCookie} />
@@ -150,8 +200,9 @@ Load the stylesheets with the server HTML, so that the first screen is styled. P
 - **Different values** - React keeps the value of the server, so the page can stay light although the client asked for `dark`.
 
 <span id="start-requests-after-mounting"></span>
+<span id="start-requests"></span>
 
-## Start requests
+## Continue an unfinished message
 
 Render the saved text first, then continue the message in an effect. Effects do not run on the server:
 
@@ -229,7 +280,6 @@ To resolve every reference in the server HTML, pass the complete content to one 
 ## State isolation
 
 - Keep message state in the request or component that owns it. A module variable on the server is shared by all visitors.
-- Do not publish registry changes from render in your own wrapper components. See [core contracts](api/core-engine-contracts.md).
 
 <span id="check-the-first-frames-before-release"></span>
 

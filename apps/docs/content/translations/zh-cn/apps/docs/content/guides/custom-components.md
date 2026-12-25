@@ -3,7 +3,7 @@
 `customComponents` 替换渲染某种元素的组件，例如所有链接或标题。
 
 - **按标签名替换**：每个键是一个 HTML 标签名，其他元素保持默认。
-- **接收完成的元素**：组件收到属性和渲染后的内容，而不是 Markdown。
+- **接收渲染结果**：组件收到属性和渲染后的内容，而不是 Markdown。
 - **状态与数据**：组件可以保存状态，也可以读取[元数据](metadata-context.md)和流式状态。
 
 修改字体、间距和颜色见[样式](custom-typography.md)。带按钮的代码块、表格和图片有现成的[可选组件](optional-components.md)。
@@ -289,7 +289,7 @@ const state = useAIMarkdownState();
 ```
 
 - 站内链接和脚注没有 `target`，不会显示图标。
-- `/` 后面的文字供屏幕阅读器使用。不支持这种写法的浏览器使用第一行。
+- `/` 后面的文字供屏幕阅读器使用，请翻译成页面的语言，例如“（在新标签页中打开）”。不支持这种写法的浏览器使用第一行。
 
 <span id="lazy-loaded-images"></span>
 <span id="lazy-load-images"></span>

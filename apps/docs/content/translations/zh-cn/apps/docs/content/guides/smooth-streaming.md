@@ -215,7 +215,7 @@ export function StreamingMessage({ markdown, producing, onStop }: StreamingMessa
 | `responsive`       | 约 0.45 个                 | 0.8 秒             | 需要紧跟数据源时 |
 
 - 控制器测量最近的到达间隔，出现两次较慢的间隔后即会适应。
-- 片段之间的间隔超过这个时间时，文字会停顿。请让服务端更频繁地发送较小的片段。
+- 片段之间的间隔超过表中的最多落后时间时，文字会停顿。请让服务端更频繁地发送较小的片段。
 - 标签页在后台或主线程繁忙时，某一帧可能延迟，下一帧会补上。
 
 <span id="stop-show-now-or-replace"></span>
@@ -479,30 +479,107 @@ const scrollToEnd = () => nextTick(() => end.value?.scrollIntoView({ block: 'end
 
 ### 自定义组件中的分段
 
-使用 `useDocumentSmoothStream`，并把相同的 ID 传给 Hook 和渲染组件：
+`useDocumentSmoothStream` 让自定义组件加入队列。下面的组件还包含[语法补全](incomplete-markdown.md)、光标和“立即显示”按钮，也适用于一次送达多个分段的数据源，例如 [`useChat`](chat.md#smooth-sections)：
 
 <!-- framework-tabs -->
 
 **React**
 
 ```tsx
-const smooth = useDocumentSmoothStream({ documentId: id, content, streaming });
-return <MantineAIMarkdown {...smooth} documentId={id} />;
+// TextPart.tsx
+import { useEffect, useState } from 'react';
+import AIMarkdown, {
+  AIMarkdownStreamingCursor,
+  createRemendPreprocessor,
+  useDocumentSmoothStream,
+} from '@ai-markdown/react';
+
+const REPAIR = [createRemendPreprocessor()];
+
+interface TextPartProps {
+  documentId: string;
+  text: string;
+  live: boolean; // the message arrived after the page was opened
+  streaming: boolean; // this part still receives text
+}
+
+export function TextPart({ documentId, text, live, streaming }: TextPartProps) {
+  // A live section mounts empty and joins the queue. A saved one shows its text at once.
+  const [ready, setReady] = useState(!live);
+  useEffect(() => setReady(true), []);
+
+  const { flush, ...smooth } = useDocumentSmoothStream({
+    documentId,
+    content: ready ? text : '',
+    streaming: streaming || !ready,
+  });
+
+  return (
+    <>
+      <AIMarkdown
+        {...smooth}
+        documentId={documentId}
+        contentPreprocessors={smooth.streaming ? REPAIR : undefined}
+        streamingCursor={AIMarkdownStreamingCursor}
+      />
+      {smooth.streaming && smooth.content && (
+        <button type="button" onClick={flush}>
+          Show now
+        </button>
+      )}
+    </>
+  );
+}
 ```
 
 **Vue**
 
-```ts
-const { content, streaming } = useDocumentSmoothStream(() => ({
-  documentId: props.id,
-  content: props.markdown,
-  streaming: props.producing,
+```vue
+<!-- TextPart.vue -->
+<script setup lang="ts">
+import { onMounted, ref } from 'vue';
+import AIMarkdown, {
+  AIMarkdownStreamingCursor,
+  createRemendPreprocessor,
+  useDocumentSmoothStream,
+} from '@ai-markdown/vue';
+
+const REPAIR = [createRemendPreprocessor()];
+
+const props = defineProps<{
+  documentId: string;
+  text: string;
+  live: boolean; // the message arrived after the page was opened
+  streaming: boolean; // this part still receives text
+}>();
+
+// A live section mounts empty and joins the queue. A saved one shows its text at once.
+const ready = ref(!props.live);
+onMounted(() => (ready.value = true));
+
+const { content, streaming, flush } = useDocumentSmoothStream(() => ({
+  documentId: props.documentId,
+  content: ready.value ? props.text : '',
+  streaming: props.streaming || !ready.value,
 }));
+</script>
+
+<template>
+  <AIMarkdown
+    :content="content"
+    :document-id="documentId"
+    :streaming="streaming"
+    :content-preprocessors="streaming ? REPAIR : undefined"
+    :streaming-cursor="AIMarkdownStreamingCursor"
+  />
+  <button v-if="streaming && content" type="button" @click="flush">Show now</button>
+</template>
 ```
 
-把相同的 ID 传给 `AIMarkdown`。
-
 <!-- /framework-tabs -->
+
+- Hook 或组合式函数与渲染组件要使用相同的 ID。使用 Mantine 时，把 `AIMarkdown` 换成 `MantineAIMarkdown`。
+- 前面的分段还在显示时，`content` 保持为空，调用 `flush` 也不起作用，因此按钮不显示。
 
 <span id="api-reference"></span>
 
@@ -517,12 +594,12 @@ Vue 模板使用短横线形式的名称，例如 `smooth-pacing`，以及 `@smo
 
 接受 `AIMarkdown` 的全部 props，另外还有：
 
-| 名称                 | 类型                                     | 默认值       | 说明                           |
-| -------------------- | ---------------------------------------- | ------------ | ------------------------------ |
-| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | 节奏预设                       |
-| `onSmoothDrained`    | `() => void`                             | —            | 未显示的文字全部显示后执行一次 |
-| `smoothWaiting`      | `boolean`                                | `false`      | 为空分段保留队列位置           |
-| `smoothCoordination` | `boolean`                                | `true`       | 与文档的其他分段依次显示       |
+| 名称                 | 类型                                     | 默认值       | 说明                                     |
+| -------------------- | ---------------------------------------- | ------------ | ---------------------------------------- |
+| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | 节奏预设                                 |
+| `onSmoothDrained`    | `() => void`                             | —            | 文字全部放出后执行一次，此时页面尚未更新 |
+| `smoothWaiting`      | `boolean`                                | `false`      | 为空分段保留队列位置                     |
+| `smoothCoordination` | `boolean`                                | `true`       | 与文档的其他分段依次显示                 |
 
 ### `useSmoothStream(options)`
 

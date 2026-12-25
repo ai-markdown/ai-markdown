@@ -445,30 +445,107 @@ To turn the queue off for all sections, set `smoothTurnTaking` to `false` on `AI
 
 ### Sections in your own component
 
-Use `useDocumentSmoothStream`, and pass the same ID to the hook and the renderer:
+`useDocumentSmoothStream` puts your own component in the queue. This one also adds [syntax repair](incomplete-markdown.md), a cursor and a Show now button. It works with sources that deliver several sections at once, such as [`useChat`](chat.md#smooth-sections):
 
 <!-- framework-tabs -->
 
 **React**
 
 ```tsx
-const smooth = useDocumentSmoothStream({ documentId: id, content, streaming });
-return <MantineAIMarkdown {...smooth} documentId={id} />;
+// TextPart.tsx
+import { useEffect, useState } from 'react';
+import AIMarkdown, {
+  AIMarkdownStreamingCursor,
+  createRemendPreprocessor,
+  useDocumentSmoothStream,
+} from '@ai-markdown/react';
+
+const REPAIR = [createRemendPreprocessor()];
+
+interface TextPartProps {
+  documentId: string;
+  text: string;
+  live: boolean; // the message arrived after the page was opened
+  streaming: boolean; // this part still receives text
+}
+
+export function TextPart({ documentId, text, live, streaming }: TextPartProps) {
+  // A live section mounts empty and joins the queue. A saved one shows its text at once.
+  const [ready, setReady] = useState(!live);
+  useEffect(() => setReady(true), []);
+
+  const { flush, ...smooth } = useDocumentSmoothStream({
+    documentId,
+    content: ready ? text : '',
+    streaming: streaming || !ready,
+  });
+
+  return (
+    <>
+      <AIMarkdown
+        {...smooth}
+        documentId={documentId}
+        contentPreprocessors={smooth.streaming ? REPAIR : undefined}
+        streamingCursor={AIMarkdownStreamingCursor}
+      />
+      {smooth.streaming && smooth.content && (
+        <button type="button" onClick={flush}>
+          Show now
+        </button>
+      )}
+    </>
+  );
+}
 ```
 
 **Vue**
 
-```ts
-const { content, streaming } = useDocumentSmoothStream(() => ({
-  documentId: props.id,
-  content: props.markdown,
-  streaming: props.producing,
+```vue
+<!-- TextPart.vue -->
+<script setup lang="ts">
+import { onMounted, ref } from 'vue';
+import AIMarkdown, {
+  AIMarkdownStreamingCursor,
+  createRemendPreprocessor,
+  useDocumentSmoothStream,
+} from '@ai-markdown/vue';
+
+const REPAIR = [createRemendPreprocessor()];
+
+const props = defineProps<{
+  documentId: string;
+  text: string;
+  live: boolean; // the message arrived after the page was opened
+  streaming: boolean; // this part still receives text
+}>();
+
+// A live section mounts empty and joins the queue. A saved one shows its text at once.
+const ready = ref(!props.live);
+onMounted(() => (ready.value = true));
+
+const { content, streaming, flush } = useDocumentSmoothStream(() => ({
+  documentId: props.documentId,
+  content: ready.value ? props.text : '',
+  streaming: props.streaming || !ready.value,
 }));
+</script>
+
+<template>
+  <AIMarkdown
+    :content="content"
+    :document-id="documentId"
+    :streaming="streaming"
+    :content-preprocessors="streaming ? REPAIR : undefined"
+    :streaming-cursor="AIMarkdownStreamingCursor"
+  />
+  <button v-if="streaming && content" type="button" @click="flush">Show now</button>
+</template>
 ```
 
-Pass the same ID to `AIMarkdown`.
-
 <!-- /framework-tabs -->
+
+- Pass the same ID to the hook and the renderer. With Mantine, render `MantineAIMarkdown` instead of `AIMarkdown`.
+- `content` stays empty while earlier sections are appearing, and `flush` has no effect during that time. The button is therefore hidden.
 
 ## API reference
 
@@ -480,12 +557,12 @@ Vue templates use the kebab-case names, such as `smooth-pacing`, and the `@smoot
 
 It accepts all `AIMarkdown` props and:
 
-| Prop                 | Type                                     | Default      | Description                                       |
-| -------------------- | ---------------------------------------- | ------------ | ------------------------------------------------- |
-| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | Pacing preset                                     |
-| `onSmoothDrained`    | `() => void`                             | —            | Runs once when hidden text has finished appearing |
-| `smoothWaiting`      | `boolean`                                | `false`      | Keeps the place of an empty section in the queue  |
-| `smoothCoordination` | `boolean`                                | `true`       | Takes turns with other sections of the document   |
+| Prop                 | Type                                     | Default      | Description                                         |
+| -------------------- | ---------------------------------------- | ------------ | --------------------------------------------------- |
+| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | Pacing preset                                       |
+| `onSmoothDrained`    | `() => void`                             | —            | Runs once, just before the last text is on the page |
+| `smoothWaiting`      | `boolean`                                | `false`      | Keeps the place of an empty section in the queue    |
+| `smoothCoordination` | `boolean`                                | `true`       | Takes turns with other sections of the document     |
 
 ### `useSmoothStream(options)`
 

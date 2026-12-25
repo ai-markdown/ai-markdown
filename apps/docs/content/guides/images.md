@@ -211,6 +211,51 @@ React accepts a component or an element, Vue a component or a VNode. Icons are d
 | Failed                         | An error message with the `alt` text                                                  |
 | Ready                          | The image, which opens the preview                                                    |
 
+### Blocked images
+
+An image without an address, for example one removed by an [image host limit](url-sanitization.md#restrict-image-hosts), is not requested, but `MarkdownImage` keeps showing "Loading image…". Show its `alt` text instead:
+
+<!-- framework-tabs -->
+
+**React**
+
+```tsx
+// AppImage.tsx
+import type { ComponentProps } from 'react';
+import { MarkdownImage } from '@ai-markdown/react/components/image';
+
+export function AppImage(props: ComponentProps<typeof MarkdownImage>) {
+  // While its address is still streaming, an image has no `src` either.
+  const blocked = !props.src && props['data-status'] !== 'generating';
+  return blocked ? <span>{props.alt}</span> : <MarkdownImage {...props} />;
+}
+```
+
+**Vue**
+
+```vue
+<!-- AppImage.vue -->
+<script setup lang="ts">
+import { MarkdownImage } from '@ai-markdown/vue/components/image';
+
+defineOptions({ inheritAttrs: false });
+</script>
+
+<template>
+  <!-- While its address is still streaming, an image has no `src` either. -->
+  <span v-if="!$attrs.src && $attrs['data-status'] !== 'generating'">{{ $attrs.alt }}</span>
+  <MarkdownImage v-else v-bind="$attrs" />
+</template>
+```
+
+**React + Mantine**
+
+Use the React example.
+
+<!-- /framework-tabs -->
+
+Register `AppImage` under `img` in place of `MarkdownImage`.
+
 ## Styles
 
 | Selector                                | Element                                                              |
@@ -240,6 +285,10 @@ Import `@ai-markdown/styles/components/image.css`.
 ### An image is missing from the gallery
 
 Only loaded images of the same message or group are included.
+
+### An image keeps loading
+
+Its address was blocked. See [Blocked images](#blocked-images).
 
 ### An error message appears instead of the image
 

@@ -143,15 +143,41 @@ If users can switch the color scheme, remove the import of `github.css`, load bo
 
 **React**
 
+```ts
+// use-color-scheme.ts
+import { useSyncExternalStore } from 'react';
+
+const media = () => window.matchMedia('(prefers-color-scheme: dark)');
+
+function subscribe(notify: () => void) {
+  const query = media();
+  query.addEventListener('change', notify);
+  return () => query.removeEventListener('change', notify);
+}
+
+// The server renders the light scheme.
+export function useColorScheme(): 'light' | 'dark' {
+  return useSyncExternalStore(
+    subscribe,
+    () => (media().matches ? 'dark' : 'light'),
+    () => 'light'
+  );
+}
+```
+
 ```tsx
 import dark from 'highlight.js/styles/github-dark.css?inline';
 import light from 'highlight.js/styles/github.css?inline';
+import { useColorScheme } from './use-color-scheme';
 
-export function Answer({ content, colorScheme }: { content: string; colorScheme: 'light' | 'dark' }) {
+export function Chat({ messages }: { messages: { id: string; text: string }[] }) {
+  const colorScheme = useColorScheme();
   return (
     <>
       <style>{colorScheme === 'dark' ? dark : light}</style>
-      <AIMarkdown content={content} colorScheme={colorScheme} customComponents={components} />
+      {messages.map(({ id, text }) => (
+        <AIMarkdown key={id} content={text} colorScheme={colorScheme} customComponents={components} />
+      ))}
     </>
   );
 }
@@ -159,22 +185,51 @@ export function Answer({ content, colorScheme }: { content: string; colorScheme:
 
 **Vue**
 
+```ts
+// use-color-scheme.ts
+import { onMounted, onUnmounted, ref } from 'vue';
+
+// The server renders the light scheme.
+export function useColorScheme() {
+  const colorScheme = ref<'light' | 'dark'>('light');
+  let query: MediaQueryList | undefined;
+  const update = () => {
+    colorScheme.value = query?.matches ? 'dark' : 'light';
+  };
+  onMounted(() => {
+    query = window.matchMedia('(prefers-color-scheme: dark)');
+    query.addEventListener('change', update);
+    update();
+  });
+  onUnmounted(() => query?.removeEventListener('change', update));
+  return colorScheme;
+}
+```
+
 ```vue
 <script setup lang="ts">
 import { AIMarkdown } from '@ai-markdown/vue';
 import { AppCodeBlock } from './markdown-code';
+import { useColorScheme } from './use-color-scheme';
 import dark from 'highlight.js/styles/github-dark.css?inline';
 import light from 'highlight.js/styles/github.css?inline';
 import '@ai-markdown/styles/markdown.css';
 import '@ai-markdown/styles/components/code.css';
 
-defineProps<{ content: string; colorScheme: 'light' | 'dark' }>();
+defineProps<{ messages: { id: string; text: string }[] }>();
+const colorScheme = useColorScheme();
 const components = { pre: AppCodeBlock };
 </script>
 
 <template>
   <component is="style">{{ colorScheme === 'dark' ? dark : light }}</component>
-  <AIMarkdown :content="content" :color-scheme="colorScheme" :custom-components="components" />
+  <AIMarkdown
+    v-for="message in messages"
+    :key="message.id"
+    :content="message.text"
+    :color-scheme="colorScheme"
+    :custom-components="components"
+  />
 </template>
 ```
 
@@ -212,7 +267,9 @@ Place the Markdown component inside `Providers`. The colors change together with
 
 <!-- /framework-tabs -->
 
+- Output the theme once per page, not once per message.
 - In React and Vue, pass the current `colorScheme` in both cases. It sets the background of the code block.
+- `useColorScheme` follows the system setting. If your page has its own switch, use that value instead.
 - [Shiki](#shiki) and [Pierre](#pierre) follow `colorScheme` and need no theme stylesheet.
 
 <span id="defaults-and-shared-options"></span>
@@ -829,4 +886,4 @@ Import from `components/code/plain`. For Mantine, see [Leave Mermaid out](diagra
 
 ### A custom `code` component is ignored
 
-`pre` handles fenced code. A `code` component applies to inline code only.
+Once a code block component is registered, `pre` handles fenced code. A `code` component then applies to inline code only.

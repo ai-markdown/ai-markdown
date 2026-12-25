@@ -74,23 +74,75 @@ const vite = await createVite({ server: { middlewareMode: true }, appType: 'cust
 
 createServer((request, response) => {
   vite.middlewares(request, response, async () => {
-    const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
-    const { render } = await vite.ssrLoadModule('/src/entry-server.ts');
-    const html = await render(content);
-    const template = await vite.transformIndexHtml(request.url, await readFile('index.html', 'utf8'));
-    response.setHeader('content-type', 'text/html; charset=utf-8');
-    response.end(
-      template
-        .replace('<!--app-->', () => html)
-        .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
-    );
+    try {
+      const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
+      const { render } = await vite.ssrLoadModule('/src/entry-server.ts');
+      const html = await render(content);
+      const template = await vite.transformIndexHtml(request.url, await readFile('index.html', 'utf8'));
+      response.setHeader('content-type', 'text/html; charset=utf-8');
+      response.end(
+        template
+          .replace('<!--app-->', () => html)
+          .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
+      );
+    } catch (error) {
+      vite.ssrFixStacktrace(error);
+      console.error(error);
+      response.statusCode = 500;
+      response.end('The page could not be rendered.');
+    }
   });
 }).listen(3000);
 ```
 
 - **样式**：在客户端入口中导入，由打包工具处理。Node 不能加载 CSS，不经打包直接运行的文件导入 CSS 时，会报 `ERR_UNKNOWN_FILE_EXTENSION`。
 - **页面中的内容**：需要替换 `<`，否则消息中的 `</script>` 会提前结束该元素。
-- **生产环境**：这个服务器只用于开发，构建方式参见 [Vite SSR](https://vite.dev/guide/ssr#building-for-production)。
+- **仅用于开发**：Vite 在这里用 JavaScript 添加样式，页面会短暂显示无样式的内容。
+
+<span id="production-build"></span>
+
+### 生产构建
+
+分别构建浏览器入口和服务端入口，再用 `node` 启动 `server.prod.js`：
+
+```bash
+pnpm add sirv
+pnpm vite build --outDir dist/client
+pnpm vite build --outDir dist/server --ssr src/entry-server.ts
+```
+
+```js
+// server.prod.js
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import sirv from 'sirv';
+import { render } from './dist/server/entry-server.js';
+
+const template = await readFile('dist/client/index.html', 'utf8');
+const assets = sirv('dist/client', { extensions: [] });
+
+createServer((request, response) => {
+  assets(request, response, async () => {
+    try {
+      const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
+      const html = await render(content);
+      response.setHeader('content-type', 'text/html; charset=utf-8');
+      response.end(
+        template
+          .replace('<!--app-->', () => html)
+          .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
+      );
+    } catch (error) {
+      console.error(error);
+      response.statusCode = 500;
+      response.end('The page could not be rendered.');
+    }
+  });
+}).listen(3000);
+```
+
+- **样式**：构建后的 `dist/client/index.html` 会链接样式表，不依赖 JavaScript，首屏就有样式。
+- **更多选项**：参见 [Vite SSR](https://vite.dev/guide/ssr#building-for-production)。
 
 ## Nuxt
 

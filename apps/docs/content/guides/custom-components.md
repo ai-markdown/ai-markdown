@@ -3,7 +3,7 @@
 `customComponents` replaces the component that renders an element, such as every link or heading.
 
 - **By tag name** - each key is an HTML tag, and other elements keep their default.
-- **Finished elements** - the component receives attributes and rendered content, not Markdown.
+- **Rendered elements** - the component receives attributes and rendered content, not Markdown.
 - **State and data** - components can keep state and read [metadata](metadata-context.md) and the streaming state.
 
 For fonts, spacing and colors, see [Styling](custom-typography.md). Code blocks, tables and images with buttons are ready-made [optional components](optional-components.md).
@@ -262,7 +262,7 @@ Use the `a` component from [Replace an element](#replace-an-element), and add th
 ```
 
 - Internal links and footnotes have no `target`, so they get no icon.
-- The text after `/` is for screen readers. Browsers without support for it use the first line.
+- The text after `/` is for screen readers. Write it in the language of your page. Browsers without support for it use the first line.
 
 <span id="lazy-load-images"></span>
 

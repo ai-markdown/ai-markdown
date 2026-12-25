@@ -114,7 +114,7 @@ Tables, and code blocks in React and Vue, have no buttons by default. Register t
 Render the complete message in one component to find the cause:
 
 - **It works in one component** - the definition is in another section. Put all sections in one `AIMarkdownDocuments`, with the same `documentId`, stable keys and `blockMemo` enabled. See [Split rendering](documents-and-references.md).
-- **It still fails** - a definition such as `[r]: /route-a` needs its own line outside a code block. Check that the labels match.
+- **It still fails** - a definition such as `[r]: /route-a` must be its own paragraph, outside a code block. Leave a blank line before it. Directly below a footnote such as `[^1]: …`, it becomes part of the footnote. Check that the labels match too.
 
 A code fence or other syntax cannot be split between components. In server HTML, a reference to another section can appear as text until the page has loaded.
 

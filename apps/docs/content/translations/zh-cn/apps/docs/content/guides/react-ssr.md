@@ -69,23 +69,75 @@ const vite = await createVite({ server: { middlewareMode: true }, appType: 'cust
 
 createServer((request, response) => {
   vite.middlewares(request, response, async () => {
-    const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
-    const { render } = await vite.ssrLoadModule('/src/entry-server.tsx');
-    const html = await render(content);
-    const template = await vite.transformIndexHtml(request.url, await readFile('index.html', 'utf8'));
-    response.setHeader('content-type', 'text/html; charset=utf-8');
-    response.end(
-      template
-        .replace('<!--app-->', () => html)
-        .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
-    );
+    try {
+      const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
+      const { render } = await vite.ssrLoadModule('/src/entry-server.tsx');
+      const html = await render(content);
+      const template = await vite.transformIndexHtml(request.url, await readFile('index.html', 'utf8'));
+      response.setHeader('content-type', 'text/html; charset=utf-8');
+      response.end(
+        template
+          .replace('<!--app-->', () => html)
+          .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
+      );
+    } catch (error) {
+      vite.ssrFixStacktrace(error);
+      console.error(error);
+      response.statusCode = 500;
+      response.end('The page could not be rendered.');
+    }
   });
 }).listen(3000);
 ```
 
 - **样式**：在客户端入口中导入，由打包工具处理。Node 不能加载 CSS，不经打包直接运行的文件导入 CSS 时，会报 `ERR_UNKNOWN_FILE_EXTENSION`。
 - **页面中的内容**：需要替换 `<`，否则消息中的 `</script>` 会提前结束该元素。
-- **生产环境**：这个服务器只用于开发，构建方式参见 [Vite SSR](https://vite.dev/guide/ssr#building-for-production)。
+- **仅用于开发**：Vite 在这里用 JavaScript 添加样式，页面会短暂显示无样式的内容。
+
+<span id="production-build"></span>
+
+### 生产构建
+
+分别构建浏览器入口和服务端入口，再用 `node` 启动 `server.prod.js`：
+
+```bash
+pnpm add sirv
+pnpm vite build --outDir dist/client
+pnpm vite build --outDir dist/server --ssr src/entry-server.tsx
+```
+
+```js
+// server.prod.js
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import sirv from 'sirv';
+import { render } from './dist/server/entry-server.js';
+
+const template = await readFile('dist/client/index.html', 'utf8');
+const assets = sirv('dist/client', { extensions: [] });
+
+createServer((request, response) => {
+  assets(request, response, async () => {
+    try {
+      const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
+      const html = await render(content);
+      response.setHeader('content-type', 'text/html; charset=utf-8');
+      response.end(
+        template
+          .replace('<!--app-->', () => html)
+          .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
+      );
+    } catch (error) {
+      console.error(error);
+      response.statusCode = 500;
+      response.end('The page could not be rendered.');
+    }
+  });
+}).listen(3000);
+```
+
+- **样式**：构建后的 `dist/client/index.html` 会链接样式表，不依赖 JavaScript，首屏就有样式。
+- **更多选项**：参见 [Vite SSR](https://vite.dev/guide/ssr#building-for-production)。
 
 <span id="react-server-components"></span>
 <span id="use-a-client-boundary-in-rsc-applications"></span>
@@ -126,7 +178,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 `getMessage` 由你的应用提供，用于读取已保存的消息。
 
 - **只传字符串等可序列化的 props**：像上面那样，直接在服务端组件中使用。
-- **用到 state、回调或自定义组件**：文件要以 `'use client'` 开头，并向它传入 `content` 等可序列化的数据。它的内容仍会出现在服务端 HTML 中。参见[发起请求](#start-requests)。
+- **用到 state、回调或自定义组件**：文件要以 `'use client'` 开头，并向它传入 `content` 等可序列化的数据。它的内容仍会出现在服务端 HTML 中。参见[继续未完成的消息](#continue-an-unfinished-message)。
 - **自己的 CSS**：`globals.css` 等文件放在包的样式之后导入。
 
 <span id="initial-render"></span>
@@ -146,7 +198,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
 ## 样式与首屏主题
 
-样式表要随服务端 HTML 一起加载，首屏才有样式。两端传入相同的 `colorScheme`、`variant` 和 `fontSize`：
+在服务端 HTML 中链接样式表，首屏才有样式，[生产构建](#production-build)会自动完成。两端传入相同的 `colorScheme`、`variant` 和 `fontSize`：
 
 ```tsx
 <AIMarkdown content={content} colorScheme={schemeFromCookie} />
@@ -156,11 +208,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 - **只有浏览器知道主题**：先渲染默认主题，再在 effect 中修改 prop。
 - **两端的值不同**：React 保留服务端的值，客户端要求 `dark` 时页面可能仍是浅色。
 
+<span id="continue-an-unfinished-message"></span>
 <span id="start-requests"></span>
 <span id="start-requests-after-mounting"></span>
 <span id="挂载后再开始请求"></span>
 
-## 发起请求
+## 继续未完成的消息
 
 先渲染已保存的文字，再在 effect 中继续输出。effect 不会在服务端运行：
 
@@ -242,7 +295,6 @@ export function SavedMessage({ id, initialContent, complete }: SavedMessageProps
 ## 状态隔离
 
 - 消息状态要放在所属的请求或组件中。服务端的模块变量会被所有访问者共用。
-- 自己编写封装组件时，不要在渲染过程中发布注册表变更。参见 [Core 契约](api/core-engine-contracts.md)。
 
 <span id="verification"></span>
 <span id="check-the-first-frames-before-release"></span>

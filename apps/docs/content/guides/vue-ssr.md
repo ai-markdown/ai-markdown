@@ -72,23 +72,73 @@ const vite = await createVite({ server: { middlewareMode: true }, appType: 'cust
 
 createServer((request, response) => {
   vite.middlewares(request, response, async () => {
-    const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
-    const { render } = await vite.ssrLoadModule('/src/entry-server.ts');
-    const html = await render(content);
-    const template = await vite.transformIndexHtml(request.url, await readFile('index.html', 'utf8'));
-    response.setHeader('content-type', 'text/html; charset=utf-8');
-    response.end(
-      template
-        .replace('<!--app-->', () => html)
-        .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
-    );
+    try {
+      const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
+      const { render } = await vite.ssrLoadModule('/src/entry-server.ts');
+      const html = await render(content);
+      const template = await vite.transformIndexHtml(request.url, await readFile('index.html', 'utf8'));
+      response.setHeader('content-type', 'text/html; charset=utf-8');
+      response.end(
+        template
+          .replace('<!--app-->', () => html)
+          .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
+      );
+    } catch (error) {
+      vite.ssrFixStacktrace(error);
+      console.error(error);
+      response.statusCode = 500;
+      response.end('The page could not be rendered.');
+    }
   });
 }).listen(3000);
 ```
 
 - **Styles** - import them in the client entry, so that the bundler handles them. Node cannot load CSS: an import in a file that runs without a bundler fails with `ERR_UNKNOWN_FILE_EXTENSION`.
 - **Content in the page** - replace `<`, so that a message containing `</script>` cannot end the element.
-- **Production** - this server is for development. See [Vite SSR](https://vite.dev/guide/ssr#building-for-production) for the build.
+- **Development only** - Vite adds the styles with JavaScript here, so the page is unstyled for a moment.
+
+### Production build
+
+Build the browser and the server entry, then start `server.prod.js` with `node`:
+
+```bash
+pnpm add sirv
+pnpm vite build --outDir dist/client
+pnpm vite build --outDir dist/server --ssr src/entry-server.ts
+```
+
+```js
+// server.prod.js
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import sirv from 'sirv';
+import { render } from './dist/server/entry-server.js';
+
+const template = await readFile('dist/client/index.html', 'utf8');
+const assets = sirv('dist/client', { extensions: [] });
+
+createServer((request, response) => {
+  assets(request, response, async () => {
+    try {
+      const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
+      const html = await render(content);
+      response.setHeader('content-type', 'text/html; charset=utf-8');
+      response.end(
+        template
+          .replace('<!--app-->', () => html)
+          .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
+      );
+    } catch (error) {
+      console.error(error);
+      response.statusCode = 500;
+      response.end('The page could not be rendered.');
+    }
+  });
+}).listen(3000);
+```
+
+- **Styles** - the built `dist/client/index.html` links the stylesheet, so the first screen is styled without JavaScript.
+- **More options** - see [Vite SSR](https://vite.dev/guide/ssr#building-for-production).
 
 ## Nuxt
 
