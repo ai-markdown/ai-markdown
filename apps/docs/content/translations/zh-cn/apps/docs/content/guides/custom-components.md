@@ -116,7 +116,7 @@ const content = '[**Read** more](https://example.com) or [go back](/chats).';
 | 标题                      | `h1`–`h6`                | 保留 `id`，跳到回答内部的链接才有效                                                  |
 | 围栏代码块                | `pre`                    | 里面是一个 `code` 元素，不是字符串。见[编写自己的代码块](#build-your-own-code-block) |
 | 行内代码                  | `code`                   | 默认情况下，这个键也作用于围栏代码块内部                                             |
-| 图片                      | `img`                    | 没写完的图片可能没有 `src`。见[流式图片](content-preprocessors.md#streaming-images)  |
+| 图片                      | `img`                    | 没写完的图片可能没有 `src`。见[流式图片](unfinished-content.md#images)               |
 | 任务框                    | `input`                  | 默认带有 `disabled`                                                                  |
 | `==高亮文字==` 和定义列表 | `mark`、`dl`、`dt`、`dd` | 开启对应[插件](markdown-features.md#selectable-engine-plugins)时才有                 |
 
@@ -248,7 +248,7 @@ withDefaults(defineProps<{ alt?: string }>(), { alt: '' });
 
 <!-- /framework-tabs -->
 
-空的 `alt` 会让读屏软件跳过没有说明的图片。这个组件也会取代内置的“Generating…”提示，使用尾部修复时请自行处理[没写完的图片](content-preprocessors.md#streaming-images)。需要预览和画廊时，请使用[图片组件](optional-components.md)。
+空的 `alt` 会让读屏软件跳过没有说明的图片。这个组件也会取代内置的“Generating…”提示，使用尾部修复时请自行处理[没写完的图片](unfinished-content.md#images)。需要预览和画廊时，请使用[图片组件](optional-components.md)。
 
 <span id="let-wide-tables-scroll"></span>
 <span id="wrap-tables-for-horizontal-scroll-on-mobile"></span>

@@ -101,15 +101,15 @@ Three rules keep the rest of the answer working:
 
 ## Choose the element
 
-| To change                              | Key                      | Keep in mind                                                                                                    |
-| -------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Links                                  | `a`                      | Footnote marks and their return links are also `a`                                                              |
-| Headings                               | `h1`–`h6`                | Keep `id`, so that links into the answer still work                                                             |
-| Fenced code blocks                     | `pre`                    | It contains a `code` element, not a string. See [your own code block](#build-your-own-code-block)               |
-| Inline code                            | `code`                   | By default, this key also applies inside a fenced block                                                         |
-| Images                                 | `img`                    | An unfinished image can arrive without `src`. See [streaming images](content-preprocessors.md#streaming-images) |
-| Task checkboxes                        | `input`                  | They arrive with `disabled` set                                                                                 |
-| `==marked text==` and definition lists | `mark`, `dl`, `dt`, `dd` | Only while the matching [plugin](markdown-features.md#selectable-engine-plugins) is on                          |
+| To change                              | Key                      | Keep in mind                                                                                       |
+| -------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------- |
+| Links                                  | `a`                      | Footnote marks and their return links are also `a`                                                 |
+| Headings                               | `h1`–`h6`                | Keep `id`, so that links into the answer still work                                                |
+| Fenced code blocks                     | `pre`                    | It contains a `code` element, not a string. See [your own code block](#build-your-own-code-block)  |
+| Inline code                            | `code`                   | By default, this key also applies inside a fenced block                                            |
+| Images                                 | `img`                    | An unfinished image can arrive without `src`. See [streaming images](unfinished-content.md#images) |
+| Task checkboxes                        | `input`                  | They arrive with `disabled` set                                                                    |
+| `==marked text==` and definition lists | `mark`, `dl`, `dt`, `dd` | Only while the matching [plugin](markdown-features.md#selectable-engine-plugins) is on             |
 
 Other keys include `p`, `blockquote`, `del`, lists and table elements. Math also uses `span`, so a component for every `span` must handle math too.
 
@@ -230,7 +230,7 @@ withDefaults(defineProps<{ alt?: string }>(), { alt: '' });
 
 <!-- /framework-tabs -->
 
-An empty `alt` tells screen readers to skip an image without a description. This component also replaces the built-in "Generating…" indicator, so handle [unfinished images](content-preprocessors.md#streaming-images) if you use tail repair. For a preview and gallery, use the [image component](optional-components.md).
+An empty `alt` tells screen readers to skip an image without a description. This component also replaces the built-in "Generating…" indicator, so handle [unfinished images](unfinished-content.md#images) if you use tail repair. For a preview and gallery, use the [image component](optional-components.md).
 
 <span id="wrap-tables-for-horizontal-scroll-on-mobile"></span>
 

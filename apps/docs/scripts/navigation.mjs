@@ -32,7 +32,7 @@ export const guides = [
       guide('reading-sse', 'Read SSE', '读取 SSE'),
       guide('smooth-streaming', 'Smooth output', '平滑输出'),
       guide('streaming-cursor', 'Streaming cursor', '流式光标'),
-      guide('content-preprocessors', 'Unfinished content', '还没写完的内容'),
+      guide('unfinished-content', 'Unfinished content', '还没写完的内容'),
       guide('documents-and-references', 'Split answers & shared references', '多段回答与共享引用'),
     ],
     false
@@ -54,6 +54,7 @@ export const guides = [
   group('Appearance & behavior', '外观与行为', [
     guide('configuration', 'Configuration', '配置与复用'),
     guide('metadata-context', 'Message data', '消息数据'),
+    guide('content-preprocessors', 'Text before parsing', '解析前改写文本'),
     guide('custom-typography', 'Themes & styles', '主题与样式'),
     guide('design-tokens', 'Design tokens', '设计变量'),
     guide('custom-components', 'Custom components', '自定义组件'),

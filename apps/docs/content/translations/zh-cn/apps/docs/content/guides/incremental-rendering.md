@@ -247,7 +247,7 @@ function MyChat({ rawMeta }: { rawMeta: ChatMeta }) {
 <AIMarkdown content={chunk} streaming={!done} />
 ```
 
-`streaming` 是一个纯布尔值，通过 `useAIMarkdownState()` 细粒度 Hook 对外暴露。React 适配器利用该标记来挂载光标插槽、暴露源码尾部标记信号、排版未写完的公式，并在启用[尾部修复](content-preprocessors.md#streaming-images)时为未完成的图片显示“Generating…”状态；自定义组件同样可以读取该状态。Mantine 利用它来调度代码块高亮展示节奏并控制图表渲染与语言自动检测。解析器的性能优化关卡则是完全独立的系统。
+`streaming` 是一个纯布尔值，通过 `useAIMarkdownState()` 细粒度 Hook 对外暴露。React 适配器利用该标记来挂载光标插槽、暴露源码尾部标记信号、排版未写完的公式，并在启用[尾部修复](unfinished-content.md#images)时为未完成的图片显示“Generating…”状态；自定义组件同样可以读取该状态。Mantine 利用它来调度代码块高亮展示节奏并控制图表渲染与语言自动检测。解析器的性能优化关卡则是完全独立的系统。
 
 自 v2 版本拆分 Context 以来，`streaming` 的状态翻转**仅会唤醒 `useAIMarkdownState()` 的订阅者**——读取其他细粒度 Hook（`useAIMarkdownTheme()`、`useAIMarkdownBehaviors()` 等）的组件在流式开始或结束时不会发生重渲染。聚合型的 `useAIMarkdown()` 由于同时订阅了全部五个 Context，在每次翻转时均会触发重渲染；请避免在细粒度的逐块组件中调用它。
 
@@ -282,7 +282,7 @@ function CodeWithCopy({ children, onCopy }: { children?: React.ReactNode; onCopy
 
 ### `streaming` 明确不负责的事情
 
-它**不会切换**底层语法解析流水线。输出上唯一的区别是预览：该标记为 true 时，未写完的公式会先行排版；启用[尾部修复](content-preprocessors.md#streaming-images)时，未完成的图片会显示占位。相同的 remark/rehype 插件链依然运行，安全清洗规则完全一致。无论是否 `streaming === true`，块级缓存均处于激活状态。它不会切换为不同的 Markdown 语法集。受生命周期驱动的 UI（包括光标呈现以及 Mantine 代码块调度）在该标记变动时会相应更新。
+它**不会切换**底层语法解析流水线。输出上唯一的区别是预览：该标记为 true 时，未写完的公式会先行排版；启用[尾部修复](unfinished-content.md#images)时，未完成的图片会显示占位。相同的 remark/rehype 插件链依然运行，安全清洗规则完全一致。无论是否 `streaming === true`，块级缓存均处于激活状态。它不会切换为不同的 Markdown 语法集。受生命周期驱动的 UI（包括光标呈现以及 Mantine 代码块调度）在该标记变动时会相应更新。
 
 <span id="mantine-code-display-cadence"></span>
 

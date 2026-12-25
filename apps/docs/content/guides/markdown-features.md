@@ -71,30 +71,17 @@ The same renderer understands mhchem, including `$\ce{2H2 + O2 -> 2H2O}$` and `$
 
 In a JavaScript string, write `\\frac` or use `String.raw`. A single backslash in `'$\frac{a}{b}$'` is consumed by JavaScript before the renderer sees it.
 
+<span id="keep-one-renderer-for-incomplete-input"></span>
+
 ### What appears before a formula closes
 
-Keep passing the accumulated source to one component with `streaming` enabled. Preview starts after mount.
-
-| `content` so far        | `streaming` | What the reader sees                                        |
-| ----------------------- | ----------- | ----------------------------------------------------------- |
-| `Mean: $\frac{a`        | `true`      | Mean: and the numerator a                                   |
-| `Mean: $\frac{a+b}{c`   | `true`      | Mean: and the typeset fraction, still a visual preview      |
-| `Mean: $\frac{a+b}{c}$` | `true`      | The complete formula with its accessible MathML             |
-| `Mean: $\frac{a+b}{c`   | `false`     | The source text `$\frac{a+b}{c`, because the answer stopped |
-
-Stopping early restores static rendering, and the result depends on how the formula was opened. An unclosed inline formula returns to source text. An unclosed display opened by `$$` on its own line disappears, while the text before it stays. An unclosed `math` fence is typeset as it stands, so incomplete TeX shows KaTeX's error output. If readers may stop an answer inside a formula, keep the raw text available for copying or retrying.
-
-Ambiguous prices such as `$5` and partial command names such as `\fra` can wait for the next token. Smooth streaming continues to preview until the visible text catches up. [Tail repair](content-preprocessors.md#built-in-optional-streaming-tail-repair-createremendpreprocessor) can suppress the preview of a formula inside unfinished bold or italic text.
+While `streaming` is true, an unfinished formula is typeset as a preview. Keep passing the whole text to one component; do not split a formula, code block or table row between two. [Unfinished content](unfinished-content.md#formulas) shows each step and what happens when an answer stops inside a formula.
 
 ### Turn math off
 
 Use `const plain = defineBehaviors({ math: false })` with the React or Vue adapter. Spread `{...plain}` in React or use `v-bind="plain"` in Vue. Mantine accepts `defineMantineBehaviors({ math: false })`. This switches off math normalization, parsing, preview and typesetting together. Ordinary Markdown still applies to escapes and emphasis. A `math` fence becomes a regular code block. Setting `enginePlugins` to `[]` leaves the math setting unchanged.
 
 **Upgrading existing applications.** Remove any workaround that doubles the backslash before `\ce` or `\pu` after an opening dollar; keep normal JavaScript escaping. The engine loads mhchem once per shared KaTeX module instance, so check any custom `\ce`, `\pu` or `\tripledash` definitions. Disabling math for one component leaves those registrations and the bundle size unchanged. The independent `@ai-markdown/rehype-katex` plugin keeps its own registration policy.
-
-### Keep one renderer for incomplete input
-
-Do not split formulas, fences or table rows into separate renderers as network data arrives. Accumulate the source and let one renderer process it. Optional content repair can change what is displayed; configure it deliberately through [content preprocessors](content-preprocessors.md).
 
 ## Output policy and references
 

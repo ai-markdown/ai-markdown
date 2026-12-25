@@ -68,13 +68,13 @@ The preview takes over the page until the reader closes it with Escape or the Cl
 
 ## While images are arriving
 
-| State                                       | What the reader sees                                                                         |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| The address is still being generated        | A "Generating…" indicator, if [tail repair](content-preprocessors.md#streaming-images) is on |
-| The answer ended without a complete address | An error message                                                                             |
-| The image is loading                        | A placeholder                                                                                |
-| The image failed to load                    | An error message with the `alt` text                                                         |
-| The image is ready                          | The image, which opens the preview                                                           |
+| State                                       | What the reader sees                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------------------- |
+| The address is still being generated        | A "Generating…" indicator, if [tail repair](unfinished-content.md#images) is on |
+| The answer ended without a complete address | An error message                                                                |
+| The image is loading                        | A placeholder                                                                   |
+| The image failed to load                    | An error message with the `alt` text                                            |
+| The image is ready                          | The image, which opens the preview                                              |
 
 Images rendered on the server are visible before JavaScript loads. The preview becomes available after hydration.
 

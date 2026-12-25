@@ -231,7 +231,7 @@ If you suspect `blockMemo` enabled is producing different output than disabled, 
 <AIMarkdown content={chunk} streaming={!done} />
 ```
 
-`streaming` is a plain boolean exposed via the `useAIMarkdownState()` narrow hook. The React adapter uses the flag to mount the cursor slot, expose a source-tail signal, typeset unfinished formulas and, with [tail repair](content-preprocessors.md#streaming-images), show the "Generating…" state of an unfinished image; custom components can also read it. Mantine uses it for code-display scheduling and diagram/language-detection behavior. The parser optimization gates are separate.
+`streaming` is a plain boolean exposed via the `useAIMarkdownState()` narrow hook. The React adapter uses the flag to mount the cursor slot, expose a source-tail signal, typeset unfinished formulas and, with [tail repair](unfinished-content.md#images), show the "Generating…" state of an unfinished image; custom components can also read it. Mantine uses it for code-display scheduling and diagram/language-detection behavior. The parser optimization gates are separate.
 
 Since the v2 context split, a `streaming` flip wakes **only `useAIMarkdownState()` subscribers** — components that read other narrow hooks (`useAIMarkdownTheme()`, `useAIMarkdownBehaviors()`, …) no longer re-render on stream start/end. The aggregate `useAIMarkdown()` subscribes to all five contexts and _does_ re-render on every flip; keep it out of per-block components.
 
@@ -262,7 +262,7 @@ function CodeWithCopy({ children, onCopy }: { children?: React.ReactNode; onCopy
 
 ### What `streaming` does NOT do
 
-It does **not** switch the parsing pipeline. The one difference in the output is the preview: while the flag is true, unfinished formulas are typeset and, with [tail repair](content-preprocessors.md#streaming-images), unfinished images show a placeholder. The same remark/rehype plugins run; the same sanitization applies. Block-memoization is on whether or not `streaming === true`. It does not select a different Markdown grammar. Lifecycle-driven UI, including the cursor and Mantine code handling, can still change when the flag changes.
+It does **not** switch the parsing pipeline. The one difference in the output is the preview: while the flag is true, unfinished formulas are typeset and, with [tail repair](unfinished-content.md#images), unfinished images show a placeholder. The same remark/rehype plugins run; the same sanitization applies. Block-memoization is on whether or not `streaming === true`. It does not select a different Markdown grammar. Lifecycle-driven UI, including the cursor and Mantine code handling, can still change when the flag changes.
 
 ## Mantine code display cadence
 

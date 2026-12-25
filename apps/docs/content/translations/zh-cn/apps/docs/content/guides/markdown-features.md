@@ -84,21 +84,12 @@ Mantine 为 React 添加代码高亮、JSON 显示格式化、复制控件和 Me
 在 JavaScript 字符串中，请写 `\\frac` 或使用 `String.raw`。`'$\frac{a}{b}$'` 里的单个反斜杠会先被 JavaScript 处理掉，渲染器收不到它。
 
 <span id="what-appears-before-a-formula-closes"></span>
+<span id="keep-one-renderer-for-incomplete-input"></span>
+<span id="用同一个渲染器处理未完成的输入"></span>
 
 ### 公式闭合前会显示什么
 
-开启 `streaming`，将累积的完整原文交给同一组件。组件挂载后开始预览。
-
-| 目前的 `content`        | `streaming` | 读者看到的内容                         |
-| ----------------------- | ----------- | -------------------------------------- |
-| `Mean: $\frac{a`        | `true`      | Mean: 和分子 a                         |
-| `Mean: $\frac{a+b}{c`   | `true`      | Mean: 和排版后的分式，此时仅为视觉预览 |
-| `Mean: $\frac{a+b}{c}$` | `true`      | 完整公式，并提供无障碍 MathML          |
-| `Mean: $\frac{a+b}{c`   | `false`     | 回答已停止，显示原文 `$\frac{a+b}{c`   |
-
-提前停止会恢复静态处理，结果取决于公式的写法。未闭合的行内公式恢复为原文。以独占一行的 `$$` 开始的块级公式会消失，前面的正文保留。未闭合的 `math` 围栏会按现有内容排版，TeX 不完整时显示 KaTeX 的错误输出。如果读者可能在公式中途停止回答，请保留原文供复制或重试。
-
-`$5` 这样的金额和 `\fra` 这样还未输入完整的命令可能需要等待更多字符。平滑流组件会持续预览，直到展示完剩余内容。公式位于尚未闭合的粗体或斜体中时，[尾部修复](content-preprocessors.md#built-in-optional-streaming-tail-repair-createremendpreprocessor)可能使预览不显示。
+`streaming` 为 true 时，没写完的公式会以预览的形式排版。请始终把全文交给同一个组件，不要把一个公式、代码块或表格行拆给两个组件。各个阶段的显示效果，以及回答停在公式中间时的结果，见[还没写完的内容](unfinished-content.md#formulas)。
 
 <span id="turn-math-off"></span>
 
@@ -107,12 +98,6 @@ Mantine 为 React 添加代码高亮、JSON 显示格式化、复制控件和 Me
 在 React 或 Vue 中用 `const plain = defineBehaviors({ math: false })` 配置开关。在 React 中展开 `{...plain}`，在 Vue 中使用 `v-bind="plain"`。Mantine 支持 `defineMantineBehaviors({ math: false })`。关闭后同时跳过公式规范化、解析、预览和排版，转义和强调仍遵循普通 Markdown 规则，`math` 围栏成为普通代码块。把 `enginePlugins` 设为 `[]` 不会影响公式开关。
 
 **升级说明。** 如果应用曾为补偿旧版行为而在公式起始美元符之后把 `\ce` 或 `\pu` 的反斜杠写两次，请移除这层补偿，保留 JavaScript 字符串的正常转义。引擎在共享的每个 KaTeX 模块实例中注册一次 mhchem。若已有同名宏，请核对 `\ce`、`\pu` 和 `\tripledash` 的行为。关闭单个组件的公式处理不会注销宏或减小打包体积。独立的 `@ai-markdown/rehype-katex` 插件保留原有注册方式。
-
-<span id="keep-one-renderer-for-incomplete-input"></span>
-
-### 用同一个渲染器处理未完成的输入
-
-不要随着网络数据到达，把公式、围栏或表格行拆给不同的渲染器。请累积源文本，交给同一个渲染器处理。可选的内容修复会改变显示的内容；请通过[内容预处理器](content-preprocessors.md)有意识地配置它。
 
 <span id="output-policy-and-references"></span>
 
