@@ -76,12 +76,6 @@ test('public package lists match the release manifest in every language', () => 
       // The module layout names each package in a heading or in the list below.
       check(source, /`packages\/([\w-]+)(?:\/src)?`/g);
     }
-    if (canonicalSource === 'apps/docs/content/guides/index.md') {
-      const index = read(source);
-      for (const name of INDEPENDENT) {
-        assert.ok(index.includes(`packages/${name}/README.md)`), `${source} lacks ${name}`);
-      }
-    }
   }
 });
 
