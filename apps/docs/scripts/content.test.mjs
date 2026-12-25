@@ -177,6 +177,8 @@ test('translations keep the code of every page with framework tabs', () => {
     ['images', () => true],
     ['metadata-context', () => true],
     ['unfinished-content', () => true],
+    ['url-sanitization', () => true],
+    ['cjk-typography', () => true],
     ['smooth-streaming', (code) => !/content=/.test(code) || code.includes('import ')],
     ['diagrams', () => true],
   ]) {
