@@ -73,7 +73,7 @@
  *
  * The release settings live in scripts/soak/profiles/release.json: fragment
  * K=4, name K>=3, stride 1 in both bands, all configs crossed, at least 14
- * logical shards. Run scripts/soak/soak.sh to collect validated evidence;
+ * logical shards. Run pnpm soak run to collect validated evidence;
  * a manual Vitest slice is diagnostic only. Each shard gets its own process
  * because Vitest cannot parallelize the loop inside a census test.
  * `EXHAUSTIVE_CONFIG_MODE=cross` prevents the gate from inheriting CI's
@@ -86,6 +86,7 @@
  */
 
 import { describe, expect, test } from 'vitest';
+import { inputDigest, recordCoverage, recordFailure, soakTimeout } from './soakTelemetry';
 
 import { computeFreezeBoundary, type FreezeScanCheckpoint } from './computeFreezeBoundary';
 import { SCANNER_NAME_LISTS } from './scannerNameLists';
@@ -455,7 +456,7 @@ const CONFIGS = (() => {
  * gate. `EXHAUSTIVE_RAW_FROZEN=0` turns it off.
  *
  * "The gate runs at stride 1" was FALSE for one release and this comment did
- * not notice, which is the only interesting thing about it: `soak.sh`
+ * not notice, which is the only interesting thing about it: `pnpm soak run`
  * defaulted `CENSUS_STRIDE` to 3 between 2026-08-28 and 2026-08-29 while
  * three sentences here went on describing full-stride as a gate property. A
  * cost argument that names a setting has to be checked against the script
@@ -480,7 +481,7 @@ const RAW_FROZEN = (testEnv('EXHAUSTIVE_RAW_FROZEN') ?? '1') !== '0';
  * up to 12 — deliberately, since a shard that hangs should still be killed
  * by something.
  */
-const TIMEOUT_MS = Math.max(3_600_000, 900_000 * 24 ** Math.max(0, MAX_K - 3));
+const TIMEOUT_MS = soakTimeout(Math.max(3_600_000, 900_000 * 24 ** Math.max(0, MAX_K - 3)));
 
 /**
  * The NAME band's own depth. It defaults to 2, not 3, and the reason is
@@ -493,7 +494,7 @@ const TIMEOUT_MS = Math.max(3_600_000, 900_000 * 24 ** Math.max(0, MAX_K - 3));
 const NAME_K = Number(testEnv('EXHAUSTIVE_NAME_K') ?? 2);
 /** The name band's own cut stride. The DEFAULT thins to every third cut at
  *  K>=3 because that is CI's budget; the release gate passes 1 explicitly
- *  (`CENSUS_NAME_STRIDE` in `soak.sh`) and has since 2026-08-29. Measured
+ *  (`CENSUS_NAME_STRIDE` in `pnpm soak run`) and has since 2026-08-29. Measured
  *  on one shard at K=3 cross: 397 s at stride 3 against 1077 s at stride 1,
  *  for 936k against 2.62M cut schedules.
  *
@@ -506,7 +507,7 @@ const NAME_STRIDE = Number(testEnv('EXHAUSTIVE_NAME_STRIDE') ?? (NAME_K >= 3 ? 3
 /** Same doctrine as `TIMEOUT_MS`, from this band's own measurements: 161 s
  *  at K=2 and 2919 s at K=3 (contended, unsharded). 1800 s at K=2 is ~11×
  *  the measurement; the ×40 step per K is the alphabet growth. */
-const NAME_TIMEOUT_MS = Math.max(1_800_000, 900_000 * 40 ** Math.max(0, NAME_K - 2));
+const NAME_TIMEOUT_MS = soakTimeout(Math.max(1_800_000, 900_000 * 40 ** Math.max(0, NAME_K - 2)));
 
 /**
  * The census readout, on the real stream.
@@ -665,6 +666,7 @@ function driveRawFrozen(doc: string, config: CatalogConfig, stats: RawFrozenStat
       `inc=${engine.usedIncremental} — ${snap.detail}` +
       (engine.disagreement === null ? '' : `\n    ENGINE: ${engine.disagreement}`);
     if (engine.disagreement !== null) {
+      if (!stats.defects) recordFailure('census', line, { sample: doc, config: config.label, probe: probe.id });
       stats.defects += 1;
       if (stats.defectSamples.length < MAX_SAMPLES) stats.defectSamples.push(line);
       continue;
@@ -825,6 +827,8 @@ function sweep(band: string, tokens: readonly string[], maxK: number, stride: nu
   let planned = 0;
   for (let k = 1; k <= maxK; k++) planned += tokens.length ** k;
   const beat = soakBeat(band, planned);
+  const inputs = inputDigest();
+  let p3DocConfigs = 0;
   const out: SweepStats = {
     docs: 0,
     schedules: 0,
@@ -867,6 +871,7 @@ function sweep(band: string, tokens: readonly string[], maxK: number, stride: nu
         continue;
       }
       const doc = idx.map((i) => tokens[i]).join('');
+      inputs.append([out.docs, doc]);
       // Rotation picks the config by a HASH of the document counter, not by
       // `docs % CONFIGS.length`, for the reason the shard comment above
       // gives and one worse: the counter advances in step with the LAST
@@ -898,7 +903,15 @@ function sweep(band: string, tokens: readonly string[], maxK: number, stride: nu
       for (const [configIndex, config] of configs.entries()) {
         // P3 first: it is per-document, not per-schedule, and it does not
         // care whether anything below engages.
-        if (RAW_FROZEN) driveRawFrozen(doc, config, out.rawFrozen);
+        if (RAW_FROZEN) {
+          p3DocConfigs++;
+          try {
+            driveRawFrozen(doc, config, out.rawFrozen);
+          } catch (error) {
+            recordFailure(band, String(error), { ordinal: out.docs, config: config.label, sample: doc, stage: 'P3' });
+            throw error;
+          }
+        }
         // P2 sees only scannerProfile, not the rendering plugins. Cross
         // mode currently has six P1 configs but two scanner profiles;
         // rotate still checks the one profile this document actually runs.
@@ -912,14 +925,19 @@ function sweep(band: string, tokens: readonly string[], maxK: number, stride: nu
         // docs rather than the same residue class every time), followed by
         // the deterministic thirds sample for a mid-stream resume.
         for (const schedule of schedules) {
-          const s = drive(doc, schedule, config);
-          out.frames += s.frames;
-          out.incrementalFrames += s.incrementalFrames;
-          out.schedules += 1;
-          if (checkProfile) {
-            out.scannerResume.frames += checkScannerResume(doc, schedule.snapshots, profiles[configIndex]);
-            out.scannerResume.lineages += 1;
-            out.scannerResume.profiles.add(profileKey);
+          try {
+            const s = drive(doc, schedule, config);
+            out.frames += s.frames;
+            out.incrementalFrames += s.incrementalFrames;
+            out.schedules += 1;
+            if (checkProfile) {
+              out.scannerResume.frames += checkScannerResume(doc, schedule.snapshots, profiles[configIndex]);
+              out.scannerResume.lineages += 1;
+              out.scannerResume.profiles.add(profileKey);
+            }
+          } catch (error) {
+            recordFailure(band, String(error), { ordinal: out.docs, config: config.label, sample: doc, schedule });
+            throw error;
           }
         }
       }
@@ -933,6 +951,43 @@ function sweep(band: string, tokens: readonly string[], maxK: number, stride: nu
     }
   }
   beat.finish();
+  const { digest, driven } = inputs.finish();
+  const {
+    boundaries,
+    probes,
+    positions,
+    documentsProbed,
+    fullyBlindDocs,
+    nodesCompared,
+    fired,
+    firedEngaged,
+    defects,
+  } = out.rawFrozen;
+  recordCoverage({
+    group: band,
+    digest,
+    metrics: {
+      docs: out.docs,
+      ownedDocs: driven,
+      schedules: out.schedules,
+      frames: out.frames,
+      incrementalFrames: out.incrementalFrames,
+      catalog: CONFIGS.map((c) => c.label),
+      profiles: [...out.scannerResume.profiles],
+      p2Lineages: out.scannerResume.lineages,
+      p2Frames: out.scannerResume.frames,
+      p3DocConfigs,
+      boundaries,
+      probes,
+      positions,
+      documentsProbed,
+      fullyBlindDocs,
+      nodesCompared,
+      fired,
+      firedEngaged,
+      defects,
+    },
+  });
   return out;
 }
 
@@ -1229,9 +1284,11 @@ const BFS_TOKENS: readonly string[] = [...FRAGMENT_TOKENS, ...NAME_CLASS_TOKENS]
  * reported them with the same confidence as an exhaustive pass.
  */
 const BFS_MAX_FRONTIER = Number(testEnv('EXHAUSTIVE_BFS_MAX_FRONTIER') ?? 120_000);
-const BFS_TIMEOUT_MS = Math.max(600_000, 300_000 * Math.max(1, BFS_DEPTH - 3));
+const BFS_TIMEOUT_MS = soakTimeout(Math.max(600_000, 300_000 * Math.max(1, BFS_DEPTH - 3)));
 
 interface BfsResult {
+  /** Root followed by the retained frontier after each complete depth. */
+  widths: number[];
   /** Distinct abstract signatures reached. */
   states: number;
   /** Prefixes actually expanded (representatives), not the space walked. */
@@ -1256,6 +1313,7 @@ interface BfsResult {
 
 function bfs(defListEnabled: boolean, depth: number): BfsResult {
   const out: BfsResult = {
+    widths: [1],
     states: 0,
     expanded: 0,
     visited: 0,
@@ -1349,6 +1407,7 @@ function bfs(defListEnabled: boolean, depth: number): BfsResult {
         if (out.representatives.length < 400) out.representatives.push(doc);
       }
     }
+    out.widths.push(next.length);
     frontier = next;
     if (frontier.length === 0) break;
   }
@@ -1390,6 +1449,23 @@ function bfsReport(label: string, r: BfsResult): void {
     }
   }
   const seenValueCount = declaredValues - missingValues.length;
+  recordCoverage({
+    group: 'bfs-' + label,
+    metrics: {
+      widths: r.widths,
+      alphabet: BFS_TOKENS.length,
+      keep: BFS_KEEP,
+      maxFrontier: BFS_MAX_FRONTIER,
+      visited: r.visited,
+      expanded: r.expanded,
+      states: r.states,
+      clamped: r.clamped,
+      undeclared: r.undeclared.length,
+      seenValueCount,
+      pairs: r.seenPairs.size,
+      reached: F20_CHAIN.slice(0, 2).filter((s) => r.chainWitness.has(s.id)).length,
+    },
+  });
   emit(
     `\n[bfs:${label}] depth=${BFS_DEPTH} keep=${BFS_KEEP} alphabet=${BFS_TOKENS.length} ` +
       `visited=${r.visited} expanded=${r.expanded} states=${r.states}` +

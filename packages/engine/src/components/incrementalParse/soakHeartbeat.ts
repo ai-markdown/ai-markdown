@@ -16,13 +16,13 @@
  *
  * THE TIMESTAMP IS THE POINT. A percentage tells you the run is slow; a
  * timestamp tells you the difference between slow and DEAD, which is the
- * question actually being asked at hour three. `scripts/soak/soak-watch.sh`
+ * question actually being asked at hour three. `pnpm soak status --watch`
  * reads `epoch=` and flags a shard whose last beat has aged out. Treat the
  * percentage as the nice-to-have and the staleness as the feature.
  *
  * OFF BY DEFAULT. `tick()` returns on a boolean when `SOAK_HEARTBEAT` is
  * unset, so CI, `pnpm preflight` and a bare `vitest run` are byte-identical
- * to before. `soak.sh` exports the interval; nothing else does.
+ * to before. `pnpm soak run` exports the interval; nothing else does.
  *
  * The line is written to stderr rather than through `console.*` because
  * vitest drops console output from passing tests unless a reporter is

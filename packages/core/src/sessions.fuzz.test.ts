@@ -25,6 +25,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import fc from 'fast-check';
+import { soakParams, soakTimeout } from '../../engine/src/components/incrementalParse/soakTelemetry';
 import type { Element, Root as HastRoot, RootContent } from 'hast';
 import type { Nodes as MdastNodes, Root as MdastRoot } from 'mdast';
 import {
@@ -90,7 +91,7 @@ import {
 
 const RUNS = Number(process.env.FUZZ_RUNS ?? 40);
 const SEED = Number(process.env.FUZZ_SEED ?? 20261223);
-const TIMEOUT_MS = Math.max(300_000, RUNS * 10_000);
+const TIMEOUT_MS = soakTimeout(Math.max(300_000, RUNS * 10_000));
 
 const ENGINE_PLUGINS = { highlight, definitionList, removeComments, smartypants, pangu };
 const PROVENANCE = 'sessions';
@@ -1004,7 +1005,7 @@ describe(`whole sessions (runs=${RUNS} seed=${SEED})`, () => {
         expect(page.registries.size, 'registries left without chunks').toBe(0);
         reached.emptied += documents;
       }),
-      { numRuns: RUNS, seed: SEED }
+      soakParams('sessions', { numRuns: RUNS, seed: SEED }, () => reached)
     );
     beat.finish();
     process.stdout.write(`[sessions] runs=${RUNS} ${JSON.stringify(reached)}\n`);

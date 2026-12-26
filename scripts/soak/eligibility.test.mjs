@@ -1,0 +1,229 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, URL } from 'node:url';
+
+import { assessEligibility, assessProof, repairScope } from './eligibility.mjs';
+import { requirements } from './evidence.mjs';
+import { makePlan } from './planning.mjs';
+import { SUITES, TASK_FILES } from './soak-contract.mjs';
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+function fixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(), 'soak-approval-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=Test', '-c', 'user.email=fixture@example.org', '-c', 'commit.gpgsign=false', ...args],
+      { cwd, encoding: 'utf8' }
+    ).trim();
+  git('init', '-q');
+  const write = (name, body) => {
+    mkdirSync(join(cwd, name, '..'), { recursive: true });
+    writeFileSync(join(cwd, name), body);
+  };
+  for (const pkg of [...SUITES, 'code-language-detector']) write('packages/' + pkg + '/package.json', '{}');
+  const change = (path, body) => {
+    write(path, body);
+    git('add', '.');
+    git('commit', '-qm', 'fixture');
+    return git('rev-parse', 'HEAD');
+  };
+  const source = (suite) => 'packages/' + suite + '/src/component.ts';
+  const base = change('README.md', 'fixture');
+  const required = requirements(root, 'a'.repeat(64));
+  const plan = (suite, commit) =>
+    makePlan(
+      { batchId: 'test', base, repository: { commit, tree: git('rev-parse', commit + '^{tree}'), dirty: false } },
+      suite,
+      'release',
+      required
+    );
+  const issue = { kind: 'failed', failureId: 'first', runId: 'original', suite: 'react', commit: base };
+  const repair = (commit, suites) => ({
+    failureId: issue.failureId,
+    commit,
+    rootCause: 'shared dependency',
+    acceptance: 'regression test',
+    reasons: Object.fromEntries(suites.map((s) => [s, 'affected by fix'])),
+    suites,
+  });
+  const assess = (overrides) =>
+    assessEligibility({ candidate: base, required: [], plans: [], issues: [issue], repairs: [], cwd, ...overrides });
+  return { cwd, base, issue, plan, change, source, repair, assess };
+}
+
+for (const [changed, suites] of [
+  ['react', ['react']],
+  ['core', ['core', 'react', 'vue']],
+  ['engine', SUITES],
+]) {
+  test('a React failure requires all suites affected by a ' + changed + ' repair', (t) => {
+    const f = fixture(t);
+    const fix = f.change(f.source(changed), 'export const value=1;');
+    const repair = f.repair(fix, suites);
+    const check = (overrides = {}) => repairScope(f.issue, { ...repair, ...overrides }, f.cwd);
+    assert.deepEqual(check().suites, suites);
+    assert.throws(() => check({ suites: suites.slice(1) }), /omits/);
+    assert.throws(() => check({ replay: { verified: false } }), /replay/);
+    if (changed === 'react') assert.throws(() => check({ rootSuites: ['vue'] }), /omits vue/);
+    const plans = suites.map((name) => f.plan(name, fix));
+    const input = { candidate: fix, repairs: [repair], plans };
+    const partial = f.assess({ ...input, plans: plans.slice(1) });
+    assert.equal(partial.eligible, false);
+    assert.deepEqual(partial.missing, [suites[0]]);
+    assert.deepEqual(f.assess(input).resolved, ['first']);
+    if (changed === 'react') {
+      const comment = f.change(f.source(changed), '// Documentation\nexport const value=1;');
+      assert.equal(f.assess({ ...input, candidate: comment }).eligible, true);
+    }
+    const reverted = f.change(f.source(changed), 'export const value=0;');
+    assert.match(f.assess({ ...input, candidate: reverted }).blocked[0].reason, /changed again/);
+  });
+}
+
+test('new seeds, docs, replay or tooling cannot clear a known failure', (t) => {
+  const f = fixture(t);
+  const plans = [f.plan('react', f.base)];
+  const review = f.assess({ plans });
+  assert.equal(review.eligible, false);
+  assert.deepEqual(review.missing, []);
+  assert.deepEqual(f.assess({ targets: ['code-language-detector'] }).ignored, ['first']);
+  assert.equal(f.assess({ targets: ['unknown-package'] }).eligible, false);
+  const doc = f.change('README.md', 'updated');
+  const tool = f.change('scripts/soak/smoke.mjs', 'export const test=1');
+  for (const commit of [doc, tool]) {
+    const fix = f.repair(commit, ['react']);
+    assert.throws(() => repairScope(f.issue, fix, f.cwd), /implementation/);
+  }
+  const proposal = f.assess({ candidate: tool, plans, required: ['react'], issues: [] });
+  assert.equal(proposal.smokeRequired, true);
+  assert.equal(proposal.selected.react, plans[0].runId);
+  assert.equal(assessProof({ ...plans[0], profile: 'smoke' }, tool, f.cwd).eligible, false);
+  f.change(TASK_FILES.react, 'export const runs=2;');
+  const unrelated = f.change(f.source('vue'), 'export const component=1;');
+  assert.throws(() => repairScope(f.issue, f.repair(unrelated, SUITES), f.cwd), /implementation/);
+});
+
+test('the named repair changes running code even when earlier commits also changed the failing suite', (t) => {
+  const f = fixture(t);
+  f.change(f.source('core'), 'export const value=1;');
+  const irrelevant = f.change('README.md', 'only documents an earlier change');
+  const suites = ['core', 'react', 'vue'];
+  const check = (commit) => repairScope(f.issue, f.repair(commit, suites), f.cwd);
+  assert.throws(() => check(irrelevant), /implementation/);
+  const testOnly = f.change(TASK_FILES.react, "import '../component'; export const runs=2;");
+  assert.throws(() => check(testOnly), /implementation/);
+  const fixed = f.change(f.source('react'), 'export const adapter=1;');
+  assert.deepEqual(check(fixed).suites, suites);
+  assert.throws(() => repairScope(f.issue, f.repair(fixed, ['react']), f.cwd), /omits/);
+  const release = f.change('README.md', 'later notes');
+  assert.equal(
+    f.assess({ candidate: release, repairs: [f.repair(fixed, suites)], plans: suites.map((s) => f.plan(s, fixed)) })
+      .eligible,
+    true
+  );
+});
+
+test('changing a verification helper or the pinned corpus is not an implementation repair', (t) => {
+  const f = fixture(t);
+  for (const file of [
+    'components/incrementalParse/pinnedCorpus.ts',
+    'components/incrementalParse/conformanceOracles.ts',
+    'components/incrementalParse/checkpointAbstraction.ts',
+    'preprocessors/mathPreviewProbe.ts',
+  ]) {
+    const commit = f.change('packages/engine/src/' + file, 'export const changed=true;');
+    assert.throws(
+      () => repairScope({ ...f.issue, suite: 'engine' }, f.repair(commit, SUITES), f.cwd),
+      /implementation/
+    );
+  }
+});
+
+test('a verification-only dependency upgrade cannot satisfy the repair requirement', (t) => {
+  const f = fixture(t);
+  const lock = (version) =>
+    JSON.stringify({
+      importers: { 'packages/engine': { devDependencies: { 'fast-check': { version } } } },
+      packages: { ['fast-check@' + version]: {} },
+      snapshots: { ['fast-check@' + version]: {} },
+    });
+  const issue = { ...f.issue, suite: 'engine', commit: f.change('pnpm-lock.yaml', lock('4.10.0')) };
+  const manifest = f.change(
+    'packages/engine/package.json',
+    JSON.stringify({ devDependencies: { 'fast-check': '4.11.1' } })
+  );
+  for (const commit of [manifest, f.change('pnpm-lock.yaml', lock('4.11.1'))])
+    assert.throws(() => repairScope(issue, f.repair(commit, SUITES), f.cwd), /implementation/);
+});
+
+test('independent release scope follows the actual dependency closure', (t) => {
+  const f = fixture(t);
+  const candidate = f.change(
+    'packages/code-language-detector/package.json',
+    JSON.stringify({ dependencies: { '@ai-markdown/react': '*' } })
+  );
+  const check = f.assess({ candidate, targets: ['code-language-detector'] });
+  assert.equal(check.eligible, false);
+  assert.deepEqual(check.ignored, []);
+});
+
+test('a retry limit or invalid evidence requires a new plan after disposition', (t) => {
+  const f = fixture(t);
+  const before = f.plan('react', f.base);
+  const after = f.plan('react', f.base);
+  const repair = { ...f.repair(f.base, ['react']), priorRunIds: [f.issue.runId, before.runId] };
+  for (const kind of ['timeout', 'oom', 'invalid']) {
+    const issues = [{ ...f.issue, kind }];
+    const check = (plans, record = repair) => f.assess({ issues, repairs: [record], plans });
+    assert.equal(check([after], { ...repair, priorRunIds: [] }).eligible, false);
+    assert.equal(check([before]).eligible, false);
+    assert.equal(check([before, after]).eligible, true);
+  }
+});
+
+test('one complete proof per suite with a matching tree, independent of completion order', (t) => {
+  const f = fixture(t);
+  const candidate = f.change(f.source('react'), 'export const value=1;');
+  const original = f.plan('core', f.base);
+  const fresh = f.plan('react', candidate);
+  const check = (plans) =>
+    f.assess({ candidate, plans, required: ['core', 'react'], repairs: [f.repair(candidate, ['react'])] });
+  const a = check([original, fresh]);
+  assert.equal(a.eligible, true);
+  assert.deepEqual(a, check([fresh, original]));
+  assert.deepEqual(check([original, f.plan('react', f.base)]).missing, ['react']);
+  assert.equal(assessProof(fresh, f.base, f.cwd).eligible, false);
+  const mismatched = { ...fresh, repository: { ...fresh.repository, tree: '0'.repeat(40) } };
+  assert.equal(check([original, mismatched]).eligible, false);
+  const half = { ...fresh, tasks: fresh.tasks.slice(0, 7) };
+  assert.deepEqual(check([original, half, { ...half, tasks: fresh.tasks.slice(7) }]).missing, ['react']);
+});
+
+test('lost execution requires review, exact replay and a new complete plan', (t) => {
+  const f = fixture(t);
+  const attempts = ['attempt-1', 'attempt-2'];
+  const issues = [{ ...f.issue, kind: 'unresolved', attempts }];
+  const old = f.plan('react', f.base);
+  const next = f.plan('react', f.base);
+  const check = (repair, plans = [next]) => f.assess({ issues, repairs: [repair], plans });
+  const repair = {
+    ...f.repair(f.base, ['react']),
+    priorRunIds: [f.issue.runId, old.runId],
+    disposition: { decommissioned: 'retired machine', missing: 'task final receipts', acceptedRisk: true, attempts },
+    replay: { verified: true, attempts },
+  };
+  assert.equal(check({ ...repair, disposition: undefined }).eligible, false);
+  assert.equal(check({ ...repair, replay: { verified: true, attempts: attempts.slice(1) } }).eligible, false);
+  assert.equal(check(repair, [old]).eligible, false);
+  assert.equal(check(repair).eligible, true);
+  assert.equal(
+    f.assess({ issues: [...issues, { ...f.issue, failureId: 'late' }], repairs: [repair], plans: [next] }).eligible,
+    false
+  );
+});

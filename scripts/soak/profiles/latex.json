@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "short": [
+    { "budget": 400, "defaults": 1, "forced": 40, "pluginOff": 20, "mathFlow": 4, "disqualified": 8, "rewinds": 20 },
+    {
+      "budget": 1000,
+      "defaults": 5,
+      "forced": 100,
+      "pluginOff": 50,
+      "mathFlow": 10,
+      "disqualified": 20,
+      "rewinds": 50
+    },
+    {
+      "budget": 40000,
+      "defaults": 400,
+      "forced": 4000,
+      "pluginOff": 2000,
+      "mathFlow": 400,
+      "disqualified": 800,
+      "rewinds": 2000
+    }
+  ]
+}

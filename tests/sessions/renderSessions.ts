@@ -14,6 +14,7 @@
  */
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import fc from 'fast-check';
+import { soakParams, soakTimeout } from '../../packages/engine/src/components/incrementalParse/soakTelemetry';
 import type { Node } from 'unist';
 import { extendSanitizeSchema } from '../../packages/engine/src/components/extendSanitizeSchema';
 import { soakBeat } from '../../packages/engine/src/components/incrementalParse/soakHeartbeat';
@@ -76,7 +77,7 @@ export const LABELS = {
 const { env, stdout } = process as unknown as NodeJS.Process;
 const RUNS = Number(env.FUZZ_RUNS ?? 15);
 const SEED = Number(env.FUZZ_SEED ?? 20261223);
-const TIMEOUT_MS = Math.max(300_000, RUNS * 30_000);
+const TIMEOUT_MS = soakTimeout(Math.max(300_000, RUNS * 30_000));
 
 /** Steps that reach a chunk's text or its neighbours, not its settings. */
 const TEXT_STEPS: readonly StepKind[] = [
@@ -255,7 +256,7 @@ export function renderSessionTests(mount: (options: SessionPageOptions) => Sessi
             page.unmount();
           }
         }),
-        { numRuns: RUNS, seed: SEED }
+        soakParams('sessions', { numRuns: RUNS, seed: SEED }, () => reached)
       );
       beat.finish();
       stdout.write(`[render-sessions] runs=${RUNS} ${JSON.stringify(reached)}\n`);

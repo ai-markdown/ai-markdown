@@ -1,30 +1,59 @@
 /* global process */
-import { writeFileSync } from 'node:fs';
-import { afterAll } from 'vitest';
+import { realpathSync, readFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
+import { afterAll, expect } from 'vitest';
 
-const task = JSON.parse(process.env.SOAK_TASK);
-const expected = task.environment;
-const environment = {};
-for (const key of Object.keys(expected)) {
-  environment[key] = process.env[key];
-  if (environment[key] !== expected[key]) throw new Error(`soak effective environment mismatch: ${key}`);
+import { buildDigest } from './build.mjs';
+import { failureRecorder, readEnvironment, writeRecord } from './reporter.mjs';
+
+const context = JSON.parse(process.env.SOAK_TASK);
+const { identity, dir, task } = context;
+const cwd = realpathSync(process.cwd());
+const root = resolve(cwd, '../..');
+const suite = basename(cwd);
+const environment = readEnvironment(context.environment);
+const build = buildDigest(root);
+if (context.buildDigest !== build) throw new Error('soak build changed before the task');
+
+const coverage = [];
+globalThis.__aimdSoak = {
+  coverage(record) {
+    coverage.push(record);
+  },
+  failure: failureRecorder(dir, identity),
+};
+
+if (context.replay) {
+  if (!identity.runId.startsWith('replay-')) throw Error('Diagnostic input outside a replay');
+  const input = JSON.parse(readFileSync(resolve(dir, 'input.json'), 'utf8'));
+  globalThis.__aimdSoak.replay = {
+    ...input,
+    record(passed) {
+      writeRecord(dir, 'assertion.json', { identity, group: input.group, index: input.index, passed });
+    },
+  };
 }
-for (const key of Object.keys(process.env)) {
-  if (/^(EXHAUSTIVE_|FUZZ_|ORACLE_|INCREMENTAL_|MATH_PREVIEW_|FALLBACK_ORACLE_SAMPLE$)/.test(key) && !(key in expected))
-    throw new Error(`undeclared soak environment: ${key}`);
-}
+
 const started = process.resourceUsage();
 afterAll(() => {
   const usage = process.resourceUsage();
-  writeFileSync(
-    task.output,
-    JSON.stringify({
-      runId: task.runId,
-      id: task.id,
-      environment,
-      userCpuMicros: usage.userCPUTime - started.userCPUTime,
-      systemCpuMicros: usage.systemCPUTime - started.systemCPUTime,
-      maxRssKiB: usage.maxRSS,
-    }) + '\n'
-  );
+  readEnvironment(environment);
+  if (buildDigest(root) !== build) throw new Error('soak build changed during the task');
+  writeRecord(dir, 'runtime.json', {
+    identity,
+    task,
+    suite,
+    environment,
+    coverage,
+    root,
+    file: realpathSync(expect.getState().testPath),
+    buildDigest: build,
+    node: process.version,
+    pnpm: context.pnpm,
+    platform: process.platform,
+    arch: process.arch,
+    userCpuMicros: usage.userCPUTime - started.userCPUTime,
+    systemCpuMicros: usage.systemCPUTime - started.systemCPUTime,
+    maxRssKiB: usage.maxRSS,
+  });
 });

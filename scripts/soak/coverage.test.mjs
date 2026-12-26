@@ -1,0 +1,500 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
+import { expectedGroupCount } from './coverage.mjs';
+import { importedSeeds, initializeSeeds } from './seeds.mjs';
+import {
+  LEGS,
+  SUITES,
+  CoverageFailure,
+  checkLatexStreams,
+  expandTasks,
+  expectedTests,
+  familySeedKeys,
+  legSuite,
+  profileParameters,
+  seedKeys,
+  taskEnvironment,
+  validateCoverage,
+  validatePlan,
+  validateTaskCoverage,
+} from './soak-contract.mjs';
+
+function fixture(profile = 'release', suite = 'engine') {
+  const p = {
+    schemaVersion: 3,
+    batchId: 'batch',
+    runId: 'run',
+    suite,
+    profile,
+    runKind: profile === 'release' ? 'fresh' : 'replay',
+    repository: { commit: 'head', tree: 'tree', dirty: profile !== 'release' },
+    requirements: { fixture: true },
+    seedBase: 9210500,
+    shortSeedBase: 9212500,
+    shards: { release: 14, smoke: 2, probe: 1 }[profile],
+    legs: LEGS.filter((leg) => legSuite(leg) === suite),
+    parameters: profileParameters(profile),
+  };
+  p.tasks = expandTasks(p);
+  validatePlan(p);
+  return p;
+}
+
+test('release, standard smoke and host probes expand into complete suite plans', () => {
+  const plans = SUITES.map((suite) => fixture('release', suite));
+  const [engine] = plans;
+  assert.deepEqual(
+    plans.map((p) => p.tasks.length),
+    [154, 14, 14, 14]
+  );
+  const tests = plans.flatMap((plan) => plan.tasks.flatMap((t) => expectedTests(plan, t.leg, t.shard, t.segment)));
+  assert.equal(tests.length, 952);
+  const counts = {
+    fuzz: 3,
+    dir: 1,
+    scanner: 2,
+    census: 4,
+    oracle: 2,
+    latex: 3,
+    'math-preview': 2,
+    state: 2,
+    core: 1,
+    react: 1,
+    vue: 1,
+  };
+  let samples = 0;
+  for (const plan of plans)
+    for (const { leg, shard, segment } of plan.tasks) {
+      const env = taskEnvironment(plan, leg, shard, segment);
+      assert.equal(expectedGroupCount(leg, env), counts[leg]);
+      const n = Number(env.FUZZ_RUNS);
+      if (leg === 'census') continue;
+      if (leg === 'oracle') samples += 2 * Number(env.ORACLE_RUNS);
+      else if (leg === 'latex') samples += (2 * n + Number(env.SOAK_SHORT_RUNS)) / Number(env.SOAK_SEGMENTS);
+      else if (leg === 'fuzz') samples += 2 * n + Math.floor(n / 4);
+      else if (leg === 'scanner') samples += n + Math.floor(n / 2);
+      else samples += n * counts[leg];
+    }
+  assert.equal(samples, 3529750);
+  assert.equal(expectedTests(engine, 'oracle', 0).length, 39);
+  assert.equal(engine.tasks.filter((t) => t.leg === 'latex').length, 56);
+  assert.equal(engine.tasks.filter((t) => t.leg === 'census').length, 14);
+  const oracle = taskEnvironment(engine, 'oracle', 13);
+  assert.equal(oracle.ORACLE_RUNS, '20000');
+  assert.equal(oracle.ORACLE_RAW, '1');
+  const latex = taskEnvironment(engine, 'latex', 8, 3);
+  assert.equal(latex.FUZZ_RUNS, '40000');
+  assert.equal(latex.SOAK_SHORT_RUNS, '40000');
+  assert.equal(latex.SOAK_SUPERVISED, '1');
+  assert.equal(latex.SOAK_SEGMENT, '3');
+  assert.equal(latex.SOAK_SEGMENTS, '4');
+  assert.equal(latex.FUZZ_SEED, String(engine.seedBase + 408));
+  assert.equal(latex.SOAK_SHORT_SEED, String(engine.shortSeedBase + 8));
+  for (const profile of ['probe', 'smoke']) {
+    const list = SUITES.map((s) => fixture(profile, s));
+    assert.equal(list.flatMap((p) => p.tasks).length, profile === 'probe' ? 11 : 22);
+    const env = taskEnvironment(list[0], 'census', 0);
+    assert.equal(env.EXHAUSTIVE_K, '2');
+    assert.equal(env.EXHAUSTIVE_NAME_K, '2');
+    assert.equal(env.EXHAUSTIVE_RAW_FROZEN, '1');
+    assert.equal(env.SOAK_SUPERVISED, undefined);
+    assert.throws(() => taskEnvironment(list[0], 'latex', 0, 1));
+  }
+});
+
+test('calibration streams are reserved at both ends and existing registries upgrade without reopening old reports', (t) => {
+  const known = importedSeeds([]);
+  for (const family of ['soup', 'seam'])
+    for (const n of [1, 60, 3000000, 3000059]) assert.ok(known.has(family + '/' + n));
+  for (const key of [
+    'seam/3100005',
+    'seam/3100006',
+    'hazard/2000000',
+    'hazard/2000299',
+    'benign/20401211',
+    'hazard/20401212',
+  ])
+    assert.ok(known.has(key), key);
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  db.exec(
+    "CREATE TABLE meta(key TEXT PRIMARY KEY,value TEXT NOT NULL); CREATE TABLE seeds(key TEXT PRIMARY KEY); INSERT INTO meta VALUES('seedImport','1'); INSERT INTO seeds VALUES('soup/42-old');"
+  );
+  const ledger = { db, transaction: (work) => work() };
+  const noHistory = {
+    [Symbol.iterator]() {
+      throw Error('legacy reports reread');
+    },
+  };
+  initializeSeeds(ledger, noHistory);
+  initializeSeeds(ledger, noHistory);
+  const migrated = new Set(
+    db
+      .prepare('SELECT key FROM seeds')
+      .all()
+      .map((r) => r.key)
+  );
+  assert.deepEqual(migrated, new Set([...known, 'soup/42-old']));
+});
+
+test('weakened budget, malformed identity, shuffled or partial task inventories cannot qualify', () => {
+  for (const mutate of [
+    (p) => (p.repository.dirty = true),
+    (p) => (p.shards = 56),
+    (p) => (p.runKind = 'replay'),
+    (p) => p.tasks.splice(1, 1),
+    (p) => p.tasks.reverse(),
+    (p) => (p.tasks[1] = p.tasks[0]),
+    (p) => p.legs.pop(),
+    (p) => (p.parameters.oracle = 5000),
+    (p) => (p.parameters.fuzz4Short = 39999),
+    (p) => delete p.parameters.fuzz4Short,
+    (p) => (p.parameters.fuzz4 = '40000'),
+    (p) => (p.parameters.censusStride = 2),
+    (p) => (p.parameters.references = 'conservative'),
+    (p) => (p.parameters.fallbackOracleSample = 21),
+    (p) => (p.parameters.censusK = 3),
+    (p) => (p.parameters.extra = true),
+  ]) {
+    const p = fixture();
+    mutate(p);
+    assert.throws(() => validatePlan(p));
+  }
+});
+
+test('seed reservations use actual generator families without charging cross-chunk or segments twice', () => {
+  const p = fixture();
+  const { seedBase: b, shortSeedBase: t } = p;
+  const keys = seedKeys(p);
+  assert.equal(keys.length, 14 * (2 + 1 + 2 + 2 + 3 + 2 + 2));
+  assert.equal(keys.filter((k) => k === 'benign/' + b).length, 1);
+  assert.deepEqual(familySeedKeys('census', b, 14), []);
+  assert.deepEqual(familySeedKeys('oracle', 0, 2), ['benign/300', 'hazard/301', 'benign/301', 'hazard/302']);
+  assert.deepEqual(familySeedKeys('math-preview', b, 1), ['positive/' + (b + 500), 'negative/' + ((b + 500) ^ 0x3344)]);
+  assert.deepEqual(familySeedKeys('latex', b, 1), ['soup/' + (b + 400), 'seam/' + (b + 400)]);
+  assert.deepEqual(familySeedKeys('latex', b, 1, t), ['soup/' + (b + 400), 'seam/' + (b + 400), 'seam/' + t]);
+  for (const [leg, base] of [
+    ['core', 300],
+    ['react', 200],
+    ['vue', 100],
+  ])
+    assert.deepEqual(familySeedKeys(leg, base, 1), ['session/1000']);
+  assert.equal(familySeedKeys('vue', 2147482648, 100).at(-1), 'session/2147483647');
+  for (const seedBase of [-1, 1.5, 2147482649, 4294967296, 20260824, 20260824 - 300, 20260824 - 200])
+    assert.throws(() => seedKeys({ ...p, seedBase }));
+  for (const shortSeedBase of [-1, 2147483635, b + 387, b + 413])
+    assert.throws(() => seedKeys({ ...p, shortSeedBase }));
+  seedKeys({ ...p, shortSeedBase: 2147483634 });
+});
+
+function sample(group, seed, start, n, metrics) {
+  return {
+    group,
+    seed,
+    start,
+    numRuns: n,
+    driven: n,
+    numSkips: 0,
+    failed: false,
+    interrupted: false,
+    fastCheck: '4.11.1',
+    randomType: 'xorshift128plus',
+    unbiased: false,
+    digest: 'a'.repeat(64),
+    metrics,
+  };
+}
+
+test('missing evidence and measured failures are distinct, including skips on a green property', () => {
+  const plan = fixture('probe', 'react');
+  const [task] = plan.tasks;
+  const row = sample('sessions', 9211300, 0, 15, {
+    states: 130,
+    blocks: 393,
+    kept: 325,
+    wasted: 10,
+    footers: 25,
+    borrowed: 2,
+    previews: 17,
+  });
+  const record = { task, runtime: { coverage: [row] } };
+  validateCoverage(plan, [record]);
+  assert.throws(() => validateCoverage(plan, []), /missing/);
+  assert.throws(() => validateCoverage(plan, [record, record]), /duplicate/);
+  for (const corrupt of [
+    { seed: 9211301 },
+    { digest: 'x' },
+    { numRuns: 14 },
+    { driven: 14 },
+    { start: 1 },
+    { fastCheck: '4.10.0' },
+    { randomType: 'mersenne' },
+    { unbiased: true },
+    { group: 'other' },
+    { interrupted: true },
+    { metrics: {} },
+  ]) {
+    assert.throws(
+      () => validateTaskCoverage(plan, task, { coverage: [{ ...row, ...corrupt }] }),
+      /invalid soak coverage/
+    );
+  }
+  for (const corrupt of [{ failed: true }, { numSkips: 1 }, { metrics: { ...row.metrics, kept: 0 } }])
+    assert.throws(() => validateTaskCoverage(plan, task, { coverage: [{ ...row, ...corrupt }] }), CoverageFailure);
+});
+
+function latexRecords(p, shard) {
+  return p.tasks
+    .filter((t) => t.leg === 'latex' && t.shard === shard)
+    .map((task) => {
+      const parts = p.profile === 'release' ? 4 : 1;
+      const coverage = ['soup', 'seam', 'short'].map((group) => {
+        const short = group === 'short';
+        const budget = short ? p.parameters.fuzz4Short : p.parameters.fuzz4;
+        const seed = (short ? p.shortSeedBase : p.seedBase + 400) + shard;
+        const start = Math.floor((task.segment * budget) / parts);
+        const n = Math.floor(((task.segment + 1) * budget) / parts) - start;
+        // Segment zero deliberately reaches no branch. Every floor is a
+        // property of one logical stream, not a fragment of it.
+        const hits = parts === 4 && task.segment === 0 ? 0 : Math.floor(n / 5);
+        const row = sample(group, seed, start, n, {
+          samples: n,
+          frames: 2 * n,
+          rewinds: hits,
+          frozeSamples: { defaults: hits, 'threshold-0/backoff-off': hits, 'threshold-0/backoff-on': hits },
+          frozeWithoutDefinitionList: hits,
+          seamSamples: { mathFlow: hits, disqualified: hits },
+        });
+        row.digest = String(task.segment).repeat(64);
+        return row;
+      });
+      return { task, runtime: { coverage } };
+    });
+}
+
+test('uneven LaTeX intervals never truncate the remainder and cannot cover for a missing group or stream', () => {
+  const plan = fixture();
+  plan.parameters.fuzz4 = 40003;
+  plan.parameters.fuzz4Short = 40001;
+  validatePlan(plan);
+  const rows = latexRecords(plan, 3).reverse();
+  for (const { task, runtime } of rows) validateTaskCoverage(plan, task, runtime);
+  checkLatexStreams(plan, rows);
+  assert.throws(() => checkLatexStreams(plan, []), /missing latex/);
+  assert.throws(() => checkLatexStreams(plan, rows.slice(1)), /incomplete/);
+  assert.throws(() => checkLatexStreams(plan, [...rows, rows[1]]), /duplicate/);
+  const { task, runtime } = rows[0];
+  const short = runtime.coverage[2];
+  const digest = short.digest;
+  short.digest = rows[1].runtime.coverage[2].digest;
+  assert.throws(() => checkLatexStreams(plan, rows), /repeated interval/);
+  short.digest = digest;
+  const empty = rows.at(-1);
+  delete empty.runtime.coverage[0].metrics.frozeSamples.defaults;
+  assert.throws(() => validateTaskCoverage(plan, empty.task, empty.runtime), /missing or invalid defaults/);
+  short.start--;
+  assert.throws(() => validateTaskCoverage(plan, task, runtime), /input/);
+  assert.throws(() => checkLatexStreams(plan, rows), /interval/);
+  short.start++;
+  runtime.coverage.pop();
+  assert.throws(() => validateTaskCoverage(plan, task, runtime), /group count/);
+});
+
+test('an unreachable branch fails its own logical stream at all three calibrated budgets', () => {
+  for (const profile of ['release', 'smoke', 'probe']) {
+    const p = fixture(profile);
+    for (const disable of [
+      (m) => (m.frozeSamples.defaults = 0),
+      (m) => (m.frozeSamples['threshold-0/backoff-on'] = 0),
+      (m) => (m.frozeSamples['threshold-0/backoff-off'] = 0),
+      (m) => (m.frozeWithoutDefinitionList = 0),
+      (m) => (m.seamSamples.mathFlow = 0),
+      (m) => (m.seamSamples.disqualified = 0),
+      (m) => (m.rewinds = 0),
+    ]) {
+      const rows = latexRecords(p, 0);
+      if (p.shards > 1) rows.push(...latexRecords(p, 1));
+      checkLatexStreams(p, rows);
+      for (const { task, runtime } of rows) if (task.shard === 0) disable(runtime.coverage[2].metrics);
+      assert.throws(() => checkLatexStreams(p, rows), CoverageFailure);
+    }
+  }
+});
+
+test('oracle validates both actual seeds, independent totals, and strict blind, snapshot and splice floors', () => {
+  const plan = fixture();
+  const task = plan.tasks.find((t) => t.leg === 'oracle');
+  const metrics = {
+    probesRun: 114000,
+    spliceableProbes: 100000,
+    incrementalProbes: 75000,
+    definitionChangingProbes: 10000,
+    spliceFloorBase: 90000,
+    snapshotNodesCompared: 150000,
+    snapshotPositions: 100000,
+    documentsProbed: 5000,
+    fullyBlindDocs: 599,
+    defects: 0,
+    snapshotFirings: 0,
+    infoFindings: 12,
+  };
+  const benign = sample('benign', plan.seedBase + 300, 0, 20000, metrics);
+  const hazard = sample('hazard', plan.seedBase + 301, 0, 20000, metrics);
+  const attempt = (other) => validateTaskCoverage(plan, task, { coverage: [benign, other] });
+  attempt(hazard);
+  assert.throws(() => attempt({ ...hazard, seed: benign.seed }), /input/);
+  assert.throws(() => attempt({ ...hazard, driven: 5000 }), /incomplete/);
+  for (const change of [
+    { probesRun: 113999 },
+    { probesRun: 102000 },
+    { documentsProbed: 0 },
+    { incrementalProbes: 100001 },
+    { snapshotPositions: 100001 },
+  ])
+    assert.throws(() => attempt({ ...hazard, metrics: { ...metrics, ...change } }), /invalid soak coverage/);
+  for (const change of [
+    { defects: 1 },
+    { snapshotFirings: 1 },
+    { fullyBlindDocs: 600 },
+    { snapshotNodesCompared: 100000 },
+    { incrementalProbes: 45000 },
+    { snapshotPositions: 50000 },
+  ])
+    assert.throws(() => attempt({ ...hazard, metrics: { ...metrics, ...change } }), CoverageFailure);
+});
+
+test('census reconstructs owned ordinals, schedules and P2/P3 work for each band before accepting BFS', () => {
+  const plan = fixture('probe');
+  const task = plan.tasks.find((t) => t.leg === 'census');
+  // From the K=2 probe. docs happens to equal ownedDocs for one owner only.
+  const coverage = [
+    {
+      group: 'fragment',
+      digest: 'c3b35f85fbfb15e185acb4e1efdfb9b96bf662e6a2a684ff8916d88f83676bc2',
+      metrics: {
+        docs: 1122,
+        ownedDocs: 1122,
+        schedules: 54090,
+        frames: 114732,
+        incrementalFrames: 1077,
+        catalog: ['baseline', 'defaults-all-on', 'def-list-only', 'display-only', 'no-orphan', 'defaults-no-orphan'],
+        profiles: [
+          '{"defListEnabled":false,"gfmTaskListItems":true,"mathFlow":true}',
+          '{"defListEnabled":true,"gfmTaskListItems":true,"mathFlow":true}',
+        ],
+        p2Lineages: 18030,
+        p2Frames: 38244,
+        p3DocConfigs: 6732,
+        boundaries: 675,
+        probes: 8787,
+        positions: 591,
+        documentsProbed: 675,
+        fullyBlindDocs: 630,
+        nodesCompared: 1107,
+        fired: 0,
+        firedEngaged: 0,
+        defects: 0,
+      },
+    },
+    {
+      group: 'name',
+      digest: '9e58d87b65d4370018fdd9b00ba97e10827db12a1dfeb3479a33dd73f2fbe931',
+      metrics: {
+        docs: 4556,
+        ownedDocs: 4556,
+        schedules: 504612,
+        frames: 1036542,
+        incrementalFrames: 1581,
+        catalog: ['baseline', 'defaults-all-on', 'def-list-only', 'display-only', 'no-orphan', 'defaults-no-orphan'],
+        profiles: [
+          '{"defListEnabled":false,"gfmTaskListItems":true,"mathFlow":true}',
+          '{"defListEnabled":true,"gfmTaskListItems":true,"mathFlow":true}',
+        ],
+        p2Lineages: 168204,
+        p2Frames: 345514,
+        p3DocConfigs: 27336,
+        boundaries: 420,
+        probes: 5517,
+        positions: 708,
+        documentsProbed: 420,
+        fullyBlindDocs: 369,
+        nodesCompared: 1455,
+        fired: 0,
+        firedEngaged: 0,
+        defects: 0,
+      },
+    },
+    {
+      group: 'bfs-baseline',
+      metrics: {
+        widths: [1, 76, 3260],
+        alphabet: 100,
+        keep: 3,
+        maxFrontier: 120000,
+        visited: 7700,
+        expanded: 3336,
+        states: 2005,
+        clamped: 0,
+        undeclared: 0,
+        seenValueCount: 108,
+        pairs: 4204,
+        reached: 2,
+      },
+    },
+    {
+      group: 'bfs-defList',
+      metrics: {
+        widths: [1, 76, 3242],
+        alphabet: 100,
+        keep: 3,
+        maxFrontier: 120000,
+        visited: 7700,
+        expanded: 3318,
+        states: 1996,
+        clamped: 0,
+        undeclared: 0,
+        seenValueCount: 108,
+        pairs: 4198,
+        reached: 2,
+      },
+    },
+  ];
+  validateTaskCoverage(plan, task, { coverage });
+  for (const field of ['ownedDocs', 'docs', 'frames', 'p2Frames', 'p2Lineages', 'p3DocConfigs', 'schedules']) {
+    const changed = coverage.map((row) => ({ ...row, metrics: { ...row.metrics } }));
+    changed[1].metrics[field]--;
+    assert.throws(() => validateTaskCoverage(plan, task, { coverage: changed }), /invalid soak coverage/);
+  }
+  const [fragment, name, bfs, defList] = coverage;
+  for (const [band, change] of [
+    [0, { boundaries: 0 }],
+    [0, { probes: 675 }],
+    [1, { positions: 0 }],
+    [1, { fired: 6000 }],
+    [2, { visited: 7600 }],
+    [2, { widths: [1, 76] }],
+    [3, { keep: 2 }],
+    [3, { maxFrontier: 100 }],
+    [3, { expanded: 4000 }],
+  ]) {
+    const changed = coverage.map((r, i) => (i === band ? { ...r, metrics: { ...r.metrics, ...change } } : r));
+    assert.throws(() => validateTaskCoverage(plan, task, { coverage: changed }), /invalid soak coverage/);
+  }
+  assert.throws(() => validateTaskCoverage(plan, task, { coverage: [name, fragment, bfs, defList] }), /groups/);
+  assert.throws(() => validateTaskCoverage(plan, task, { coverage: [fragment, name, defList] }), /groups/);
+  assert.throws(
+    () => validateTaskCoverage(plan, task, { coverage: [{ ...fragment, digest: name.digest }, name, bfs, defList] }),
+    /domain/
+  );
+  for (const [band, change] of [
+    [0, { incrementalFrames: 0 }],
+    [1, { defects: 1 }],
+    [1, { fullyBlindDocs: name.metrics.documentsProbed }],
+    [2, { reached: 1 }],
+    [3, { clamped: 1 }],
+  ]) {
+    const changed = coverage.map((r, i) => (i === band ? { ...r, metrics: { ...r.metrics, ...change } } : r));
+    assert.throws(() => validateTaskCoverage(plan, task, { coverage: changed }), CoverageFailure);
+  }
+});

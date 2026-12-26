@@ -35,50 +35,60 @@
 
 这些测试分支名称是测试运行器的标识符，并非可互换的测试分类。例如，恢复扫描器同时由随机拼接流与有界穷尽普查进行测试；定义扫描器拥有独立的测试分支，因为其配置与输出契约与渲染解析器不同。
 
-`state` 分支覆盖只追加的数据流到达不了的部分：缓存状态何时必须丢弃。其他随机分支都是在同一套配置下输入一份不断变长的文档（`latex` 还会重放较早的快照）。`state` 的每个会话则混合追加、改写回答、修改中间内容、撤回空行、切换配置、丢弃已有语法树，以及其他分块的标签到来和消失。每一步之后，解析器、标签扫描器和虚拟定义收尾的结果都必须与重新计算一致。另一项属性检查在同一个 LaTeX 预处理器里用一份流替换另一份流。每个分片的种子为基础种子加 600 再加分片编号。`FUZZ6` 控制每项的样本数，正式发布至少 4,000，smoke 为 300。回放时保留基础种子、分片数和样本数，设置 `SOAK_PROFILE=smoke RUN_KIND=replay LEGS=state`。
+`state` 会话混合追加、改写回答、修改中间内容、撤回空行、切换配置、丢弃语法树，以及增减其他分块的标签。每一步都将解析器、标签扫描器和虚拟定义收尾的结果与重新计算的结果对比。另一项属性检查会在同一 LaTeX 预处理器中用一份流替换另一份流。
 
-`core`、`react`、`vue` 三个分支覆盖解析之后的部分，共用同一套会话模型 `tests/sessions/sessions.ts`：一到两份文档的多个分块在互相引用定义的同时，流式增长、被改写、新增、移除、换序、隐藏，并切换配置。`core` 用一个最小宿主驱动与框架无关的会话，检查引用解析结果、块规划、每个块画出的内容，以及哪些块被重绘。`react` 和 `vue` 在真实挂载的组件上运行同一套用例 `tests/sessions/renderSessions.ts`：每一步之后，页面必须与用相同 props 重新挂载的结果一致。每个分片的种子为基础种子分别加 700、800、900，再加分片编号。`FUZZ7`、`FUZZ8`、`FUZZ9` 控制每个分片的会话数，正式发布至少 4,000、1,000、1,000，smoke 为 100、40、40。这三个分支加载工作区各包构建后的 `dist`，因此要先构建；构建产物比源码旧时运行器会拒绝启动。回放失败时设置 `SOAK_PROFILE=smoke RUN_KIND=replay LEGS=react`。
-
-`math-preview` 每个分片运行两项属性检查，种子为基础种子加 500 再加分片编号。`FUZZ5` 控制每项的样本数，正式发布要求至少 4,000，smoke 采用 1,000。缺少任何一个分支的报告，两套配置都不接受。回放时保留基础种子、分片数和样本数，设置 `SOAK_PROFILE=smoke RUN_KIND=replay LEGS=math-preview`。失败记录包含输入、分块和首个异常前缀，fast-check 报告另含缩减路径。
-
-复现单条失败时，在仓库根目录执行错误中附带的命令，使用该分片运行记录里的原始 `FUZZ_SEED` 和 `FUZZ_RUNS`。负例会用 `FUZZ_SEED ^ 0x3344` 计算 fast-check 内部种子，直接传入这个内部种子会重复转换。每个 `math-preview-<shard>.log` 记录实测检查点、渲染次数、冻结前缀和样本差异。重复检查同一位置可能看到相同的排版。
+`core`、`react`、`vue` 共用 `tests/sessions/sessions.ts`。一到两份文档的多个分块在相互引用的同时，流式增长、改写、新增、移除、换序、隐藏或切换配置。`core` 用最小宿主检查引用解析、块规划和重绘。两个适配器用 `tests/sessions/renderSessions.ts` 在每一步对比已挂载组件和使用相同 props 重新挂载的结果。`math-preview` 对每个种子运行正反两项属性检查，失败报告会给出首个出错的前缀、原始输入和分块大小。
 
 <span id="smoke-replay-and-release-runs"></span>
 
 ## 试跑、重放与发布运行
 
-| 运行方式 | 用途                               | 命令                                                                                                       | 能否用于发布     |
-| -------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------- |
-| 试跑     | 检查所有分支能否启动并正确报告     | `pnpm test:soak-smoke`                                                                                     | 不能             |
-| 重放     | 用原来的基础种子和预算重现一次失败 | `SOAK_PROFILE=smoke RUN_KIND=replay LEGS=<leg> pnpm --filter @ai-markdown/engine soak <seed-base> <label>` | 不能             |
-| 发布运行 | 用从未使用过的基础种子寻找问题     | `LEGS=<legs> pnpm --filter @ai-markdown/engine soak <seed-base> <label>`，工作区须干净，并使用默认预算     | 能，仅限所列分支 |
+要在固定输入上试跑全部 11 个分支，请先构建各包，再从仓库根目录运行 `pnpm test:soak-smoke`。验证发布候选时，先提交改动，再依次执行以下命令。
 
-分支包含 `core`、`react` 或 `vue` 时，先运行 `pnpm build`。省略 `LEGS` 会运行全部分支。重放时，从失败运行的 `manifest.json` 中照抄基础种子、分片数（`SHARDS`）和改动过的预算，任何差异都会生成不同的会话。失败分片的日志 `.soak-logs/<run-id>/<leg>-<shard>.log` 包含失败的断言和缩减后的步骤。请把这些步骤写成固定的回归测试，放在所修复代码的旁边。
+```sh
+pnpm soak plan
+pnpm soak run
+pnpm soak status --watch
+```
+
+`plan` 只读本地历史，单列尚未提交的改动，不预约种子，也不连接其他机器。`run` 要求工作区干净。主控在项目锁内检查已有工作，在独立目录检出提交，按锁文件安装依赖、构建并检查执行环境，然后才启动新计划。默认只用本机。可加 `--workers 8` 限制本机并发，或加 `--detach` 在后台运行。在另一终端用 `status` 查看批次、各包的运行 ID、已核验任务数和机器状态。退出观察命令不会停止主控。
+
+**执行机工具版本。** 本机和远端都优先使用受测提交 `.nvmrc` 指定的精确 Node 版本（若已安装）。Engine 和 Core 接受同时满足构建和测试工具要求的 `^22.18.0 || ^24.11.0 || >=26.0.0`。React 和 Vue 的渲染会话使用 jsdom 30.1.3，因此要求 `^22.22.2 || ^24.15.0 || >=26.0.0`。全局 pnpm 版本不限，项目实际使用的版本必须与受测提交的 `packageManager` 字段一致。每台机器都须独立构建并通过固定的行为探针，才能领取任务。
+
+**按需加入 SSH 机器。** 仅选择受信任、可接收仓库历史并运行候选代码的机器。SSH 别名应支持非交互登录，机器上需具备 Git、Node 和 pnpm。主控通过 Git bundle 将提交传入独立目录，并比对各机的构建和探针结果。以下命令用 `infra` 举例。
+
+在干净的 checkout 中运行 `node scripts/soak/compare.mjs probe --host infra`，让两台机器各用同一批固定输入，按探测预算跑完四包 11 类任务。命令会记录双方的运行时版本，核对构建、输入、覆盖和用例结果。结果仅用于诊断。日常多机执行时，主控将队列中的任务分给各自兼容的机器。
+
+```sh
+pnpm soak run --workers 8 --host infra:6
+pnpm soak host limit infra 4 --batch BATCH_ID
+pnpm soak host remove infra --batch BATCH_ID
+pnpm soak host add infra --batch BATCH_ID
+```
+
+并发数是上限，用 `auto` 可恢复自动调节。移除机器默认等待在途任务完成，加 `--now` 可请求立即停止。错过一次 15 秒心跳就暂停向该机派发新任务。60 秒租约到期会请求停止。失联本身无法证明任务已停止或通过。
+
+**暂停和续跑。** `pnpm soak pause --batch BATCH_ID` 停止派发新任务，等待在途任务结束。加 `--now` 或在前台主控按 Ctrl-C 可请求立即中断。用 `pnpm soak resume --batch BATCH_ID` 复核原任务的回执，再按原提交续跑。远端需重新用 `--host` 指定，尤其是仍有待确认任务的机器。只处理一个包时，用 `RUN_ID` 替换 `--batch BATCH_ID`。确认中断后才可重试，缺少结果的任务仍标为未决。`pnpm soak cancel RUN_ID` 在对账后永久放弃一个未完成的包计划。其成功结果不能复用，种子仍被占用，失败、无效结果和未决项仍保留在历史中。
+
+**调查失败。** 确认失败会停止整批运行。使用 `status` 返回的 ID 查找原始输入和已有的缩减反例。
+
+```sh
+pnpm soak failure FAILURE_ID
+pnpm soak replay --failure FAILURE_ID
+pnpm soak replay --failure FAILURE_ID --target worktree
+pnpm soak replay RUN_ID TASK_ID --attempt ATTEMPT_ID
+pnpm soak repair --file repair.json
+```
+
+先在原提交上重放，再用工作区或指定修复提交验证改动，把触发失败的输入转为回归测试。修复记录要填写 `failureId`、`rootCause`、完整的修复提交 `commit`、`acceptance`、涉及的 `suites` 以及逐包的 `reasons`。有已验证的重放记录时可附上 `replay` ID。主控会根据 Git 复核影响范围。机器永久丢失时，须逐一处置缺少回执的任务并验证原始输入的重放。记录修复后，用 `plan` 查看哪些包需要新的发布证据。
 
 <span id="read-a-passing-report"></span>
 
 ## 读懂一份通过报告
 
-只运行 `react` 分支时，`soak-aggregate.mjs --legs react <run-dir>` 最后会输出类似下面的摘要，其中的数值仅作示意：
+`pnpm soak verify RUN_ID` 可离线独立核验单包归档。请确认受测提交、包名、任务数、`release` 配置和 `fresh` 运行类型。例如，核验通过的 14 个 React 任务覆盖 React 测试组。水合、服务端入口、富组件、Mantine 和浏览器行为还要看各自的 CI 结果。
 
-```text
-Release soak: PASS
-Commit: 4f1c…
-Seed base: 202700000
-Profile: release
-Runs: 1
-Legs: react (not a complete campaign)
-Shards: 14/14 passed
-```
-
-它说明 `react` 分支在该提交上，用全新种子和发布预算通过了测试。它**没有**说明解析器、core 或 Vue 的情况，因为这些分支没有运行。采用报告之前，检查四件事：
-
-1. **提交。** `manifest.json` 中的 `repository.commit` 是候选版本，或者是其祖先，而且此后相关源码没有变化。
-2. **范围。** `Legs` 包含 `pnpm check:soak-impact` 要求的全部分支。每个分支比较什么，见上文的表格。
-3. **类型。** `runKind` 为 `fresh`，`profile` 为 `release`。重放和试跑不能使用。
-4. **剩余缺口。** 水合、服务端入口、富组件、Mantine 和浏览器行为不在任何分支中，需要各自的 CI 结果。
-
-对于已提交的候选版本，`pnpm check:release-soak` 会完成前三项检查。第四项是否与你的改动有关，需要自己判断。
+单份归档无法证明项目历史完整。审批前用[发布验证](#manual-release-approval)一并检查所有受影响包、未解决的失败、必要的 smoke 和实际候选提交。
 
 <span id="adding-or-changing-an-entry"></span>
 
@@ -92,18 +102,13 @@ Shards: 14/14 passed
 
 ## 运行配置与测试证据
 
-开发环境运行使用 `SOAK_PROFILE=smoke`。使用先前发现的种子进行诊断重跑时，额外设置 `RUN_KIND=replay`。这些运行有助于排查故障；切勿将其作为全新的正式发布测试轮次提交。
+每批可以包含多个包，每个受影响包有独立计划。完整运行四个包时，每个分支有 14 个逻辑分片。仅 `latex` 把每个分片拆为四个任务。每个任务分别包含 `soup`、`seam`、`short` 三组各 10,000 个样本，每组每分片合计 40,000 个样本。新增的 `short` 使用独立种子，接缝前填充 1–3 行。各检查点仍与无状态实现对照。`oracle` 每个分片分别运行 20,000 个正常样本和 20,000 个风险样本。每个 `census` 分片完整运行。engine 共 154 个任务，core、React、Vue 各 14 个，共 196 个。
 
-增量相关的各条 leg 每轮只运行一种引用规则，由 `REFERENCES` 选择（默认 `optimistic`，也可设为 `l4`），并作为 `references` 参数记录在 manifest 中。每个任务通过 `INCREMENTAL_REFERENCES` 接收该值。发布 profile 要求 `optimistic`，即流水线会话实际发布的规则；L4 规则仍由 CI 中的 engine 测试套件覆盖。
+全部预算见[发布配置](../../../../scripts/soak/profiles/release.json)。例如，每个分片中 `core` 运行 4,000 个会话，`react` 和 `vue` 各 1,000 个。增量测试采用 `optimistic` 引用规则，CI 另外覆盖 L4。探针、smoke 和重放用于诊断或兼容性检查。
 
-只有发布配置才能生成发布合格（PASS）结论；未覆盖全部分支时，报告会列出实际覆盖的分支。运行器会输出 `.soak-logs/<run-id>/manifest.json` 与 `result.json`，其中记录了聚合器所需的运行标识与测试结果。在代码库根目录下检查完整或拆分后的测试结果：
+项目状态默认保存在 `~/.local/state/ai-markdown-soak/<project>/`，同一仓库的关联 worktree 共享。`runs/<runId>/` 下的 `plan.json` 记录输入，`evidence.json` 索引已核验的尝试和覆盖情况。每次尝试的 `attempts/<taskId>/<attemptId>/` 保存回执 `attempt.json`、有序事件 `events.jsonl` 和 `task.log`。通过的尝试还需 `runtime.json` 与 `vitest.json`。请保留这些原件供审批时查阅。`~/.cache/ai-markdown-soak/<project>/` 下的性能缓存可重新生成。
 
-```sh
-node scripts/soak/soak-aggregate.mjs \
-  .soak-logs/<main-run-id> .soak-logs/<census-run-id>
-```
-
-请将占位符目录替换为实际的运行目录。切勿根据部分通过的日志就推断发布合格：聚合器会跨所有必需的测试分支与拆分运行综合检查测试证据。针对单个失败种子进行诊断的重放测试不能替代使用全新随机种子的完整发布配置测试。
+**迁移主控。** 先停止派发，等在途任务结束并处理所有待确认项。主控停止后，用 `pnpm soak backup DESTINATION` 为 `ledger.db` 建立快照，并记录 `runs/`、`checks/` 和 `replays/` 下文件的校验值。复制备份，另行同步所需的 Git 提交与标签。在新机器创建项目状态之前运行 `pnpm soak restore SOURCE`。目标已存在或文件被修改时恢复会拒绝执行。请只保留一份活跃的主控历史，恢复后用 `pnpm soak status` 和 `pnpm soak plan` 核对。
 
 <span id="related-records"></span>
 
@@ -124,7 +129,7 @@ node scripts/soak/soak-aggregate.mjs \
 | core 的规划、复用与会话代码                  | `core`、`react`、`vue` |
 | React 或 Vue 的渲染                          | `react` 或 `vue`       |
 
-报告会列出涉及的测试组和需要运行的分支，用 `LEGS=…` 选择。适配器的 `rich` 入口、服务端入口、浏览器行为、水合、Mantine、文档和包版本元数据不由任何分支覆盖，使用各自的 CI 门禁。
+报告会列出涉及的测试组和需要运行的分支，由 `pnpm soak plan` 自动选择。适配器的 `rich` 入口、服务端入口、浏览器行为、水合、Mantine、文档和包版本元数据不由任何分支覆盖，使用各自的 CI 门禁。
 
 `rehype-katex-v1.0.0` 等独立包标签不发布 engine。发布 CI 通过 `--release-tag` 识别这类标签，跳过完整 engine soak 及其审批，保留常规发布检查和按需运行的有界 smoke。下一次联合发布仍从上一个联合发布标签起累计评估所有改动，包括已独立发布的改动。
 
@@ -133,13 +138,13 @@ node scripts/soak/soak-aggregate.mjs \
 | 变更                                                                                                                        | 所需验证                                           |
 | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
 | 测试分支会加载的 engine、插件、core、React、Vue 源码，以及生成器与 oracle；语料、构建配置与依赖、采样预算或发布契约         | 本地完整 release-profile soak 与发布审批           |
-| 任一入口测试文件的可执行代码、`soak.sh`、`soak-contract.mjs` 或 `test-inventory.json`                                       | 同时运行 smoke 和完整发布测试                      |
+| 任一入口测试文件的可执行代码、`coverage.mjs`、`soak-contract.mjs` 或 `test-inventory.json`                                  | 同时运行 smoke 和完整发布测试                      |
 | Vitest 及其执行依赖、包管理器/安装机制、验证任务的 Node 版本、执行器/报告工具，或字面量缓存/并发/超时设置                   | 自动运行全部分支的 smoke（`pnpm test:soak-smoke`） |
 | 没有测试分支加载的源码、Mantine、样式、文档、普通单测、基准测试、独立 evidence、Stryker 工具、影响判定/审批规则及其控制测试 | 对应的常规 CI 检查                                 |
 
 某个源文件被哪几组加载，是计算出来的，不靠人工清单。判定会从各组的入口测试文件出发，沿运行时导入遍历变更前后的工作区源码。导入其他包的入口时，会走到该入口加载的全部模块，因为构建后的包会把它们全部执行。适配器的 `rich` 入口与任何一组都无关；它们与普通组件共用的部分位于 `@ai-markdown/core/components`，两个适配器的测试组都会加载。任何一组都到达不了的文件，不会改变 soak 能观察到的结果，由 CI 中各自的测试覆盖。如果某一组的导入关系无法完整解析，它可能加载的包一有变更就要求运行该组。
 
-单独升级测试框架不会使 engine 的大规模随机/穷举覆盖失效，但必须证明新工具能正确执行全部测试分支。smoke 使用两个分片、两个 worker、固定重放种子、每项 fuzz 1,000 个样本（`state` 为 300 个，`core` 为 100 个会话，`react` 和 `vue` 各 40 个）、oracle 100 个样本，以及 K=2 的 census/name 范围。它保留原有断言与防空转阈值，并校验测试数量、实际环境和结构化报告，不能替代完整的新种子发布测试。CI 和发布验证均按判定自动执行 smoke，失败会阻止验证通过。若同时存在两类变更，CI 跑 smoke，完整发布门禁也仍然生效。
+单独升级测试框架不会使 engine 的大规模随机/穷举覆盖失效，但必须证明新工具能正确执行全部测试分支。smoke 使用两个分片共 22 个任务、固定重放种子、每项 fuzz 1,000 个样本（`state` 为 300 个，`core` 为 100 个会话，`react` 和 `vue` 各 40 个）、oracle 100 个样本，以及 K=2 的 census/name 范围。它保留原有断言与防空转阈值，并校验测试数量、实际环境和结构化报告，不能替代完整的新种子发布测试。CI 和发布验证均按判定自动执行 smoke，失败会阻止验证通过。若同时存在两类变更，CI 跑 smoke，完整发布门禁也仍然生效。
 
 依赖影响沿历史 lockfile 的传递依赖和本地工作区依赖追踪。运行时与生成器依赖优先，即使测试工具也使用它们。完整依赖图只排除已知开发测试工具与 `@types/*`；未知的 engine 开发依赖仍视为有影响。仅影响 Stryker 的补丁与无关 override 不触发 soak；影响 engine/构建图的补丁需要完整 soak，影响执行工具的补丁需要 smoke。解析策略以 frozen lockfile 的实际依赖图为准。对 `core`、`react`、`vue`，只计算各自分支实际导入的包及其解析到的全部依赖。排除 engine 工作区或无法解析依赖影响时保守要求完整 soak。engine 引用的生成器即使在 `packages/engine` 之外，其源码变化也会被追踪。`corpus/documents` 属于验证输入，不是普通文档。
 
@@ -147,24 +152,23 @@ node scripts/soak/soak-aggregate.mjs \
 
 CI 和发布验证均运行 `pnpm check:soak-coverage`，即使本次变更无需启动 smoke 或完整测试。每项 `@soak-entry` 标记必须位于清单指定的源码文件中，清单还须列出各分支实际执行的测试文件。
 
-判定规则和控制测试由 `pnpm test:soak-control` 验证；算法 soak 本身不会执行这些规则。执行器、元数据和聚合工具变化另需 smoke。采样脚本、共享 soak 契约、release profile 和未知 soak 脚本仍触发完整测试。Node 固定版本按 engine 验证任务（含 matrix）比较，无关文档任务不触发 smoke；删除或更名验证任务需要兼容性验证。
+判定规则和控制测试由 `pnpm test:soak-control` 验证；算法 soak 本身不会执行这些规则。执行器、元数据和核验工具变化另需 smoke。采样脚本、共享 soak 契约、release profile 和未知 soak 脚本仍触发完整测试。Node 固定版本按 engine 验证任务（含 matrix）比较，无关文档任务不触发 smoke；删除或更名验证任务需要兼容性验证。
 
 CI 分别显示 **FULL required before release**、**SMOKE verified** 或 **NOT REQUIRED**。判定或 smoke 失败会使检查失败。成功的判定不代表完整 soak 已通过。没有前序发布标签时需要初次完整验证，非法 Git 区间会使检查失败。仅完整 soak 要求会触发现有的人工发布审批。
-
-验证已提交的发布候选版本和本地完整测试证据：
-
-```sh
-pnpm check:release-soak --evidence .soak-logs/<run-id>
-```
-
-发布验证始终使用干净检出的 `HEAD` 及其前序统一版本发布标签；它不接受自定义的基准或候选版本覆盖参数。探索性的区间比对请使用 `check:soak-impact`。对于拆分运行的测试轮次，可在 `--evidence` 后指定多个目录。该命令会检查发布配置，并要求每个受测提交都必须是候选版本的祖先提交。证据按测试组计算：受测提交之后，只要该组加载的内容没有变化，其分支的结果就一直有效。例如修复 React 之后，在修复后的提交上补跑 `react` 分支，即可补齐此前已通过的测试轮次。只要有一个分支失败，该次运行的其他分支也一律不计入证据。文档或仅工具变化可复用全部证据；工具变化还必须通过有界 smoke。分类器判定需要时，本地发布验证器也会运行 smoke。请妥善保存测试清单与报告以供发布审查人员查验。它们是生成的测试证据，不是需要提交到代码库的源文档。
 
 <span id="manual-release-approval"></span>
 
 ## 人工发布批准
 
-发布工作流首先完成其自动化质量检查，并在工作流摘要中报告对比基准、候选提交 SHA 以及 soak 测试触发原因。如果需要 soak 测试，一个独立的任务会等待 GitHub 环境 `soak-approval` 的人工审批。发布取决于自动化验证的通过，并在需要时取决于人工审批的通过。被拒绝、取消或缺失的审批均无法完成发布。对于不影响任何测试组的发布，会自动跳过该审批任务。
+在干净的工作区检出实际候选提交。若已有本地发布标签，候选提交须与标签一致。手动恢复发布工作流时，检出实际工作流提交，并在两条命令中都加上 `--workflow-sha SHA`。将 `CHECK_ID` 换成首次核验通过后返回的 ID。
 
-在批准之前，审查人员必须确认候选版本已通过 `pnpm check:release-soak` 校验，且全新种子的运行已通过所有必需的测试分支。在审批评论中注明受测的提交 SHA、测试运行标识符以及报告位置或结果摘要。批准即代表对测试证据进行了核验；CI 不会主动去检查仅保存在开发者本地机器上的文件。如果测试证据未通过，请拒绝该任务，并在修复候选版本后重新启动发布流程。
+```sh
+pnpm check:release-soak --tag "$RELEASE_TAG"
+pnpm check:release-soak --tag "$RELEASE_TAG" --check CHECK_ID
+```
+
+首次检查核验完整计划、未解决的问题和必要的 smoke。若某包加载的输入从受测祖先提交到候选提交都未受影响，可复用该包的通过记录。例如仅修复 React 时，未受影响的 engine 计划仍可能有效。同一包不能跨计划拼接部分结果，重放成功也不能抹去失败。批准前执行第二次检查，过期的摘要会被拒绝。
+
+当发布工作流请求 `soak-approval` 时，请将摘要中的候选提交、基线、所需测试组与本地核验结果逐项比对。批准备注应包含受测 SHA、核验 ID、运行 ID 和证据位置或摘要。请由审查人员核验本地证据，CI 无法读取主控上的文件。核验失败时拒绝审批。必需的审批缺失、被拒绝或取消均会阻止发布。
 
 代码仓库管理员必须配置 **Settings → Environments → soak-approval → Required reviewers**。仅仅在 YAML 中引用该环境并不会开启必需的人工审查。当前的维护模式允许发布发起人自行审批其运行；管理员绕过机制已被禁用。审批任务与 npm 发布任务相互独立，因此不会为现有的 npm Trusted Publisher 配置增加环境要求。手动执行发布恢复同样遵循该门禁。

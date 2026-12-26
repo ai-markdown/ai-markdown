@@ -3772,7 +3772,7 @@ const TEXT_CONSTRUCT = new RegExp(
 //   only while the lines are one paragraph. A description line (`: text`)
 //   right after it, or after one blank line, makes each line a term.
 // Constructs before `segments` were settled when they were frozen.
-function hasUnsettledText(segments: readonly Segment[], afterTableRow: boolean): boolean {
+function hasUnsettledText(segments: readonly Segment[], afterTableRow: boolean, hasContainer: boolean): boolean {
   const raw = segments.map(({ text }) => text).join('');
   // Only code blocks are settled: the transform pairs backticks its own way.
   const isBlock = (text: string, before: string | undefined): boolean =>
@@ -3803,7 +3803,7 @@ function hasUnsettledText(segments: readonly Segment[], afterTableRow: boolean):
   settle(start, source.length);
   return (
     paragraphs.some(({ start, end }) => hidesLink(source.slice(start, end), raw.slice(start, end), false)) ||
-    hidesLink(source.slice(start), raw.slice(start), true)
+    hidesLink(source.slice(start), raw.slice(start), true, hasContainer)
   );
 }
 
@@ -3837,7 +3837,10 @@ const MAY_INTERRUPT = new RegExp(
   'i'
 );
 
-function hidesLink(paragraph: string, raw: string, unfinished: boolean): boolean {
+// An indented line can continue a list even across a blank line or a cut.
+const CONTAINER_LINE = /^\uFEFF?[ \t]*(?:[-+*>]|\d{1,9}[.)]|\[\^|:(?=\s))/m;
+
+function hidesLink(paragraph: string, raw: string, unfinished: boolean, hasContainer = false): boolean {
   TEXT_CONSTRUCT.lastIndex = 0;
   for (let match = TEXT_CONSTRUCT.exec(paragraph); match; match = TEXT_CONSTRUCT.exec(paragraph)) {
     if (match[2] !== undefined) return unfinished;
@@ -3852,10 +3855,24 @@ function hidesLink(paragraph: string, raw: string, unfinished: boolean): boolean
         continue;
       }
       TEXT_CONSTRUCT.lastIndex = closer.lastIndex;
-      // Runs on both sides of such a line are no pair: the second is still open.
-      if (unfinished && MAY_INTERRUPT.test(paragraph.slice(match.index, closer.lastIndex))) return true;
+      // The opener itself may start a flow in a container, or continue
+      // one from an earlier line. Dedent ends that flow without a closer.
+      // The apparent closer can then open text math across the next link.
+      if (unfinished && /[\r\n]/.test(paragraph.slice(match.index, closer.lastIndex))) {
+        let from = match.index;
+        while (from && paragraph[from - 1] !== '\n' && paragraph[from - 1] !== '\r') from--;
+        if (
+          (hasContainer && (paragraph[from] === ' ' || paragraph[from] === '\t')) ||
+          MAY_INTERRUPT.test('\n' + paragraph.slice(from, closer.lastIndex))
+        )
+          return true;
+      }
     }
     const construct = raw.slice(match.index, TEXT_CONSTRUCT.lastIndex);
+    // A block interrupt inside a quoted attribute ends the tag's paragraph.
+    // The new block can start its own open tag or math run, even when the
+    // apparent outer tag ends before the next link.
+    if (unfinished && construct.startsWith('<') && MAY_INTERRUPT.test(construct)) return true;
     if (/[\r\n]/.test(construct) && possibleDestination(construct)) return true;
   }
   return false;
@@ -3976,6 +3993,7 @@ export function createIncrementalLatexPreprocessor(options?: {
   let checked = 0;
   let frozenOut = '';
   let frozenHardEnd = 0;
+  let hasContainer = false;
   const frozenTable = { columns: 0, atLineStart: true };
   let triggered = false;
   // Failure backoff (2026-08-19 review P2-3): a candidate that is not
@@ -4036,6 +4054,7 @@ export function createIncrementalLatexPreprocessor(options?: {
       frozenSrcEnd = 0;
       frozenOut = '';
       frozenHardEnd = 0;
+      hasContainer = false;
       frozenTable.columns = 0;
       frozenTable.atLineStart = true;
       triggered = false;
@@ -4126,13 +4145,16 @@ export function createIncrementalLatexPreprocessor(options?: {
           onAttempt?.({ activeLength, frozenBytes: 0 });
           return degrade(source, candidate.degradedReason);
         }
+        // Only complete lines reach the probe. A marker stays present on
+        // append even if this particular freeze attempt fails.
+        hasContainer ||= CONTAINER_LINE.test(prefix);
         // The indent scan sees dollars inside paired HTML scopes that the
         // transform masks. A tentative closer can still move a code boundary
         // in this prefix even when the transformed run has no open delimiter.
         if (
           candidate.quiescent &&
           !indentCache.tentativeIndent &&
-          !hasUnsettledText(prefixSegments, frozenTable.columns > 0) &&
+          !hasUnsettledText(prefixSegments, frozenTable.columns > 0, hasContainer) &&
           sameProtectedPrefix(scanned, prefixSegments) &&
           preservesListContext(prefix, candidate.out)
         )

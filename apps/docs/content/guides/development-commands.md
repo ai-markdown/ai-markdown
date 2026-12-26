@@ -118,20 +118,26 @@ Preflight requires installed Chromium, Firefox and WebKit, free Storybook ports,
 
 ## Soak
 
-| Command                                            | Purpose                                                                                                             |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `pnpm check:soak-coverage`                         | Validate the soak coverage map.                                                                                     |
-| `pnpm test:soak-smoke`                             | Run every leg with small fixed budgets. Checks the tools; it is not release evidence.                               |
-| `pnpm check:soak-impact`                           | Report whether changes since the preceding train tag require soak; accepts `--base` and `--head` for custom audits. |
-| `pnpm check:release-soak --evidence <run-dir>...`  | Validate the clean release candidate and, when required, local release-profile evidence.                            |
-| `pnpm check:reused-versions [ref]`                 | Fail when an independently versioned package changed since the version already on npm; `ref` defaults to `HEAD`.    |
-| `pnpm check:reused-versions:candidate [ref]`       | The same check, run by preflight, only when `ref`'s train version is not on npm yet; skipped otherwise.             |
-| `pnpm --filter @ai-markdown/engine soak`           | Start the engine soak runner.                                                                                       |
-| `pnpm --filter @ai-markdown/engine soak:watch`     | Read soak progress.                                                                                                 |
-| `pnpm --filter @ai-markdown/engine soak:aggregate` | Aggregate and validate run results.                                                                                 |
-| `pnpm --filter @ai-markdown/engine fuzz:splice`    | Run the focused splice fuzz test.                                                                                   |
+Run these from the repository root. Substitute the IDs printed by `run` or `status`.
 
-Use [soak coverage](soak-coverage.md) for profiles and evidence requirements. Engine's `soak:coverage` is a package-local entry for the coverage-map check.
+| Command                                         | Purpose                                                                                                                                           |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check:soak-coverage`                      | Validate the coverage map.                                                                                                                        |
+| `pnpm test:soak-smoke`                          | Check all 11 legs with fixed inputs after building the packages.                                                                                  |
+| `pnpm check:soak-impact`                        | Explain changes since the previous train tag. Use `--base` and `--head` for a custom audit.                                                       |
+| `pnpm soak plan`                                | Preview affected suites, reusable evidence and blockers offline.                                                                                  |
+| `pnpm soak run`                                 | Prepare an isolated checkout and run the required plans. Add `--workers 8` to cap local workers or `--host infra:6` to opt in a trusted SSH host. |
+| `pnpm soak status --watch`                      | Observe this project's batches across worktrees. Use `--json` with `pnpm --silent` for scripts.                                                   |
+| `pnpm soak pause --batch BATCH_ID`              | Stop new dispatches and drain active work. Add `--now` to interrupt those tasks.                                                                  |
+| `pnpm soak resume --batch BATCH_ID`             | Reconcile attempts and continue the original work. Specify any SSH hosts again.                                                                   |
+| `pnpm soak verify RUN_ID`                       | Check one package's archive offline.                                                                                                              |
+| `pnpm soak replay --failure FAILURE_ID`         | Reproduce a recorded failure.                                                                                                                     |
+| `pnpm check:release-soak --tag TAG`             | Check release evidence and outstanding issues. Repeat with `--check CHECK_ID` before approval.                                                    |
+| `pnpm check:reused-versions [ref]`              | Check independently versioned packages against npm. The default reference is `HEAD`.                                                              |
+| `pnpm check:reused-versions:candidate [ref]`    | Run the reuse check when the train version has not yet been published.                                                                            |
+| `pnpm --filter @ai-markdown/engine fuzz:splice` | Run the focused splice fuzz test.                                                                                                                 |
+
+See [soak coverage](soak-coverage.md) for budgets, failure handling, remote workers, backups and approval.
 
 ## Performance and versions
 

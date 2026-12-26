@@ -32,9 +32,9 @@ pnpm install
 
 1. 在最终源码上运行 `pnpm preflight`。它覆盖了构建、Lint、代码格式化、类型声明、单元与控制测试、tarball 打包、使用端集成、Storybook 以及浏览器/生命周期检查。
 2. 确保 CI 通过，包括在多个 Node 版本上安装打包产物的测试和 core 契约测试。CI 和发布验证都会运行 `pnpm check:soak-coverage`，并按需运行 `pnpm test:soak-smoke`。
-3. 运行 `pnpm check:soak-impact --release-tag "$RELEASE_TAG"`。单包标签跳过完整 soak 和人工审批，仍按需运行 smoke 测试。统一发布需要 [soak 测试](soak-coverage.md) 时，运行报告所列测试组的全部分支，每个分支至少 14 个分片，再用 `pnpm check:release-soak --evidence .soak-logs/<run-id>` 验证测试证据。
+3. 运行 `pnpm check:soak-impact --release-tag "$RELEASE_TAG"`。统一发布需要 [soak 测试](soak-coverage.md) 时，用 `pnpm soak plan` 预览受影响的包，再运行 `pnpm soak run`。用 `pnpm check:release-soak --tag "$RELEASE_TAG"` 复核发布候选。单包标签跳过完整 soak 和人工审批，仍按需运行 smoke。
 4. 统一发布时，对已提交的 `HEAD` 运行 `pnpm check:reused-versions`。独立包自上次发布后，只要包根目录的 `README.md` 和清单中的 `devDependencies` 之外有改动，就要升级版本。预检会检查尚未发布的统一版本，工作流会在上传前检查标签涵盖的独立包。
-5. 给验证通过的提交打标签并推送标签。工作流必须通过自动化验证，并按需通过人工 `soak-approval` 审查。保留已审查的测试证据。
+5. 给验证通过的提交打标签并推送标签。工作流必须通过自动化验证，并按需通过人工 `soak-approval` 审查。批准前给本地校验命令加 `--check CHECK_ID` 复核。手动恢复发布时还要用 `--workflow-sha SHA` 指定实际工作流提交。保留审查过的证据和校验 ID。
 6. 对 npm 上已有的包使用 Trusted Publishing。稳定版使用 `latest`，Beta 和 RC 版分别使用 `beta` 和 `rc`。统一发布时，先按各自渠道发布独立包的新版本。
 7. 发布后须通过 npm 产物验证和安装测试。工作流会在创建 GitHub Release 前归档报告。只读验证工作流可以复查已发布的版本。
 
@@ -54,7 +54,7 @@ pnpm install
 该标签发布的包及版本：
 预检：日期、Node 版本、结果
 CI 运行地址：
-soak：check:soak-impact 要求的测试组与分支、运行 ID、受测提交、结果
+soak：受影响的包、运行 ID、受测提交、校验 ID、历史快照、结果
 试用的应用：框架版本、SSR/水合、流式输出、结果
 已知问题与接受的例外，以及由谁接受：
 决定：发布，或换成新的候选版本

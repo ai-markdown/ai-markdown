@@ -256,6 +256,8 @@ See [Packages](https://ai-markdown.github.io/docs/guides/getting-started/) for t
 
 ## Development
 
+From the repository root, run `pnpm --filter @ai-markdown/engine fuzz:splice` for a focused splice check and `pnpm soak plan` to preview release coverage. The [soak guide](https://ai-markdown.github.io/docs/guides/soak-coverage/) covers the engine, core and both adapters.
+
 See [Development commands](https://ai-markdown.github.io/docs/guides/development-commands/).
 
 ## License

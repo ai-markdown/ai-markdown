@@ -1,0 +1,317 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { git, repository } from './prepare.mjs';
+import { inspect, forRelease } from './impact.mjs';
+import { RELEASE_TAG_PATTERN, releaseDirectories } from '../release-packages.mjs';
+import { assessEligibility, repairScope } from './eligibility.mjs';
+import { verifyArchive, makePlan } from './planning.mjs';
+import { pending } from './controller.mjs';
+import { id, attemptDirectory, runDirectory, readJSON } from './ledger.mjs';
+import { digest } from './evidence.mjs';
+import { indexFile } from './worker-attempt.mjs';
+import { SUITES, seedKeys } from './soak-contract.mjs';
+
+// An archive demonstrates one run. Approval additionally needs the original
+// dispatch journal and seed reservations retained by the project writer.
+function journal(ledger, run, plan) {
+  const reserved = ledger.db.prepare('SELECT 1 FROM seeds WHERE key=?');
+  if (plan.runKind === 'fresh' && seedKeys(plan).some((key) => !reserved.get(key)))
+    throw Error('Missing seed reservation');
+  const events = ledger.db.prepare('SELECT payload FROM events WHERE attempt=? ORDER BY seq');
+  for (const { identity, lastSeq } of run.attempts) {
+    const original = readFileSync(join(attemptDirectory(ledger.stateDir, identity), 'events.jsonl'), 'utf8')
+      .trimEnd()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    const received = events.all(identity.attemptId).map((row) => JSON.parse(row.payload));
+    if (received.length !== lastSeq || digest(received) !== digest(original))
+      throw Error('Incomplete or conflicting controller journal');
+  }
+}
+
+function verifyReplayFiles(ledger, replay) {
+  const registered = ledger.history('replays');
+  for (const key of [replay.replayId, replay.baseline].filter(Boolean)) {
+    const item = registered.find((r) => r.replayId === key && r.failureId === replay.failureId);
+    if (
+      !item ||
+      !/^replay-[a-f0-9-]+$/.test(key) ||
+      !item.records.length ||
+      (key === replay.replayId ? digest(item) !== digest(replay) : !item.reproduced)
+    )
+      throw Error('Missing replay evidence');
+    const dir = join(ledger.stateDir, 'replays', key);
+    if (digest(readJSON(join(dir, 'replay.json'))) !== digest(item)) throw Error('Replay manifest changed');
+    for (const row of item.records) {
+      if (!/^[a-z0-9-]+$/.test(row.dir) || !row.files.length) throw Error('Incomplete replay index');
+      const folder = join(dir, row.dir);
+      for (const file of row.files) {
+        if (!/^[a-z0-9-]+[.](jsonl?|log)$/.test(file.path) || digest(indexFile(folder, file.path)) !== digest(file))
+          throw Error('Replay original differs from the ledger');
+      }
+    }
+  }
+}
+
+export function histories(ledger) {
+  const batches = ledger.batches();
+  const plans = [],
+    issues = [],
+    ignoredProofs = [],
+    active = [];
+  for (const batch of batches) {
+    if (batch.profile !== 'release' && batch.profile !== 'smoke') continue;
+    issues.push(...batch.issues);
+    for (const run of batch.runs) {
+      if ((run.status === 'failed' || run.status === 'blocked') && !batch.issues.some((i) => i.runId === run.runId))
+        throw Error('Missing issue for blocked plan ' + run.runId);
+    }
+    for (const run of batch.runs) {
+      for (const a of run.attempts.filter(pending)) {
+        const { attemptId, taskId } = a.identity;
+        if (!issues.some((i) => i.attemptId === attemptId && i.kind === 'unresolved'))
+          issues.push({
+            failureId: 'pending-' + attemptId,
+            suite: run.suite,
+            commit: batch.repository.commit,
+            runId: run.runId,
+            kind: 'unresolved',
+            attemptId,
+            taskId,
+            attempts: [attemptId],
+          });
+        active.push(attemptId);
+      }
+      if (run.status !== 'passed' || run.cancelled || run.superseded) continue;
+      try {
+        const plan = ledger.plan(run.runId);
+        if (digest(plan) !== run.planDigest) throw Error('Journal plan identity mismatch');
+        // A retired successful archive cannot supply evidence. Keep issues
+        // and reservations in the ledger even after the directory is gone.
+        if (!existsSync(runDirectory(ledger.stateDir, run.runId))) {
+          ignoredProofs.push({ runId: run.runId, reason: 'Successful archive no longer available' });
+          continue;
+        }
+        if (
+          plan.batchId !== batch.batchId ||
+          plan.profile !== batch.profile ||
+          plan.suite !== run.suite ||
+          plan.base !== batch.base ||
+          digest(plan.repository) !== digest(batch.repository) ||
+          plan.requirements.buildDigest !== batch.buildDigest ||
+          run.verified !== plan.tasks.length ||
+          run.total !== plan.tasks.length
+        )
+          throw Error('Successful plan differs from its batch or completed run');
+        verifyArchive(ledger.stateDir, run.runId, run);
+        journal(ledger, run, plan);
+        plans.push(plan);
+      } catch (error) {
+        ignoredProofs.push({ runId: run.runId, reason: error.message });
+        if (error.name === 'StaleRequirements') continue;
+        issues.push({
+          failureId: 'archive-' + run.runId,
+          suite: run.suite,
+          commit: batch.repository.commit,
+          runId: run.runId,
+          kind: 'invalid',
+          message: error.message,
+        });
+      }
+    }
+  }
+  const repairs = ledger.history('repairs');
+  for (const repair of repairs)
+    if (repair.replay) {
+      try {
+        verifyReplayFiles(ledger, repair.replay);
+      } catch (error) {
+        repair.replay = { verified: false, error: error.message };
+      }
+    }
+  return { batches, plans, issues, active, ignoredProofs, repairs };
+}
+
+function ref(root, tag) {
+  if (!RELEASE_TAG_PATTERN.test(tag)) throw Error('Invalid release tag');
+  const name = 'refs/tags/' + tag;
+  const exists = git(root, 'tag', '--list', tag) === tag;
+  return repository(root, exists ? name : 'HEAD');
+}
+export function review(root, ledger, options = {}) {
+  const { tag, workflowSha } = options;
+  const candidate = tag ? ref(root, tag) : repository(root);
+  const worktree = repository(root);
+  const targets = tag ? releaseDirectories(tag) : undefined;
+  const changes = inspect(undefined, candidate.commit, root);
+  const impact = tag ? forRelease(changes, tag) : changes;
+  const required = new Set(impact.required ? impact.suites : []);
+  let workflow;
+  if (workflowSha && workflowSha !== candidate.commit) {
+    if (!tag || !/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(workflowSha))
+      throw Error('Expected a release tag and full workflow SHA');
+    const changed = git(
+      root,
+      'diff',
+      '--name-only',
+      '--no-renames',
+      '-z',
+      candidate.commit,
+      workflowSha,
+      '--',
+      'packages',
+      'tsconfig.base.json',
+      'pnpm-lock.yaml',
+      'package.json',
+      'pnpm-workspace.yaml',
+      'patches'
+    );
+    if (changed) throw Error('Release inputs diverge from the tag');
+    workflow = forRelease(inspect(undefined, workflowSha, root), tag);
+    if (workflow.required) for (const suite of workflow.suites) required.add(suite);
+  }
+  const history = histories(ledger);
+  const effective = workflow?.head ?? candidate.commit;
+  const scope = assessEligibility({
+    candidate: effective,
+    targets,
+    required: [...required],
+    plans: history.plans.filter((p) => p.profile === 'release'),
+    issues: history.issues,
+    repairs: history.repairs,
+    cwd: root,
+  });
+  const smokeRequired = !!(impact.smokeRequired || workflow?.smokeRequired || scope.smokeRequired);
+  const effectiveTree = workflow ? repository(root, effective).tree : candidate.tree;
+  const smokeRuns = history.batches.find(
+    (b) =>
+      b.profile === 'smoke' &&
+      b.phase === 'passed' &&
+      b.repository.commit === effective &&
+      b.repository.tree === effectiveTree &&
+      b.repository.dirty === false &&
+      SUITES.every((s) => history.plans.some((p) => p.batchId === b.batchId && p.suite === s && p.profile === 'smoke'))
+  );
+  const needsSmoke = smokeRequired && !smokeRuns;
+  const budgets = scope.missing.map((suite) => {
+    const plan = makePlan({ batchId: 'preview', repository: candidate, base: impact.base }, suite, 'release', {});
+    return { suite, tasks: plan.tasks.length, parameters: plan.parameters };
+  });
+  const evidence = history.batches
+    .flatMap((b) => b.runs)
+    .filter(
+      (r) =>
+        Object.values(scope.selected).includes(r.runId) ||
+        (smokeRequired && smokeRuns?.runs.some((item) => item.runId === r.runId))
+    )
+    .map((r) => ({
+      runId: r.runId,
+      planDigest: r.planDigest,
+      evidenceDigest: r.evidenceDigest,
+      verified: r.verified,
+      total: r.total,
+      repository: ledger.plan(r.runId).repository,
+      parameters: ledger.plan(r.runId).parameters,
+      location: join(ledger.stateDir, 'runs', r.runId, 'evidence.json'),
+    }));
+  return {
+    ...scope,
+    eligible: scope.eligible && !needsSmoke,
+    tag,
+    targets,
+    impact,
+    workflow,
+    candidate: { ...candidate, dirty: false },
+    worktree,
+    smokeRequired,
+    needsSmoke,
+    smokeBatch: smokeRuns?.batchId,
+    ignoredProofs: history.ignoredProofs,
+    evidence,
+    approvalRequired: !!(impact.required || workflow?.required),
+    budgets,
+    total: budgets.reduce((n, item) => n + item.tasks, 0),
+  };
+}
+
+export function failure(ledger, failureId) {
+  const history = histories(ledger);
+  const issue = history.issues.find((i) => i.failureId === failureId);
+  if (!issue) throw Object.assign(Error('Unknown failure ' + failureId), { exitCode: 2 });
+  const run = history.batches.flatMap((b) => b.runs).find((r) => r.runId === issue.runId);
+  const a = run.attempts.find((a) => a.identity.attemptId === issue.attemptId);
+  const originals = {};
+  if (a)
+    for (const name of ['failure.json', 'reporter-failure.json', 'counterexample.json']) {
+      const path = join(attemptDirectory(ledger.stateDir, a.identity), name);
+      if (existsSync(path)) {
+        const record = readJSON(path);
+        if (digest(record.identity) !== digest(a.identity)) throw Error('Conflicting failure identity');
+        originals[name] = record;
+      }
+    }
+  return { issue, attempt: a, originals, repairs: history.repairs.filter((r) => r.failureId === failureId) };
+}
+
+export function repair(root, ledger, records) {
+  const history = histories(ledger);
+  return ledger.transaction(() =>
+    [records].flat().map((record) => {
+      const issue = history.issues.find((i) => i.failureId === record.failureId);
+      if (!issue || issue.failureId.startsWith('pending-'))
+        throw Error('Reconcile the failure before recording a repair');
+      const item = { ...record, repairId: id('repair'), at: Date.now() };
+      delete item.priorRunIds;
+      if (issue.kind !== 'failed') item.priorRunIds = history.batches.flatMap((b) => b.runs.map((r) => r.runId));
+      if (item.replay != null) {
+        const replay = ledger
+          .history('replays')
+          .find(
+            (row) =>
+              row.replayId === item.replay &&
+              row.failureId === issue.failureId &&
+              row.verified &&
+              (issue.kind === 'unresolved' ? row.commit === issue.commit : row.commit === item.commit)
+          );
+        if (!replay) throw Error('No matching verified replay');
+        verifyReplayFiles(ledger, replay);
+        item.replay = replay;
+      }
+      const { suites, impact } = repairScope(issue, item, root);
+      if (issue.kind === 'unresolved') {
+        const batch = history.batches.find((b) => b.runs.some((r) => r.runId === issue.runId));
+        if (batch.issues.some((other) => other.attemptId === issue.attemptId && other.kind === 'failed'))
+          throw Error('Risk acceptance cannot cover a known failure');
+        const run = batch.runs.find((r) => r.runId === issue.runId);
+        // Permanent loss authorizes a new plan only. The original attempt
+        // remains unknown and may still deliver a late failure.
+        run.superseded = true;
+        ledger.save(batch);
+      }
+      ledger.append('repairs', item.repairId, item);
+      const decisions = Object.fromEntries(
+        SUITES.map((name) => [
+          name,
+          suites.includes(name)
+            ? 'new evidence required'
+            : history.plans.some((p) => p.suite === name && p.runId !== issue.runId && p.profile === 'release')
+              ? 'check for reuse'
+              : 'may resume unaffected plan',
+        ])
+      );
+      return { failureId: item.failureId, repairId: item.repairId, decisions, impact };
+    })
+  );
+}
+
+export function approvedSuites(root, ledger, batch) {
+  if (!batch.stopped) return undefined;
+  const allowed = new Set(batch.suites);
+  const repairs = histories(ledger).repairs;
+  for (const issue of batch.issues) {
+    const record = repairs.findLast((r) => r.failureId === issue.failureId);
+    if (!record) return [];
+    for (const suite of repairScope(issue, record, root).suites) allowed.delete(suite);
+  }
+  return [...allowed];
+}

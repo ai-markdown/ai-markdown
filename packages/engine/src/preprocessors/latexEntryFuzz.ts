@@ -267,47 +267,53 @@ export const soupDocArb: fc.Arbitrary<Sample> = fc
  * reason the seam correction is applied at compose time rather than to the
  * frozen output (B3).
  */
-export const seamDocArb: fc.Arbitrary<Sample> = fc
-  .record({
-    padLines: fc.integer({ min: 1, max: 40 }),
-    seamIndent: fc.constantFrom(...INDENTS),
-    opener: fc.oneof(
-      // Weighted toward `$$`: it is the only opener whose truncation arms
-      // the seam flag, and therefore the only one the divergence class needs.
-      { weight: 5, arbitrary: fc.constantFrom('$$', '$$ x^2', '$$\\int_0^1') },
-      { weight: 2, arbitrary: fc.constantFrom('$', '\\[', '\\text{open') },
-      { weight: 1, arbitrary: fc.constantFrom('`', '<span title="a', '<pre>$p', '```') }
-    ),
-    tailLines: fc.array(fc.tuple(fc.constantFrom(...INDENTS), fc.constantFrom(...BODIES)), {
-      minLength: 1,
-      maxLength: 12,
-    }),
-    closes: fc.boolean(),
-    crlf: fc.boolean(),
-    sizes: sizesArb,
-    configIndex: configIndexArb,
-    alsoWithoutDefinitionList: withoutDefinitionListArb,
-    rewindAt: rewindArb,
-  })
-  .map(
-    ({
-      padLines,
-      seamIndent,
-      opener,
-      tailLines,
-      closes,
-      crlf,
-      sizes,
-      configIndex,
-      alsoWithoutDefinitionList,
-      rewindAt,
-    }) => {
-      const eol = crlf ? '\r\n' : '\n';
-      const tail = tailLines.map(([indent, text]) => indent + text).join(eol);
-      const doc = padding(padLines, eol) + seamIndent + opener + eol + tail + eol + (closes ? '$$' + eol : '');
-      return { doc, sizes, configIndex, alsoWithoutDefinitionList, rewindAt };
-    }
-  );
+function seamArbitrary(maxPadding: number): fc.Arbitrary<Sample> {
+  return fc
+    .record({
+      padLines: fc.integer({ min: 1, max: maxPadding }),
+      seamIndent: fc.constantFrom(...INDENTS),
+      opener: fc.oneof(
+        // Weighted toward `$$`: it is the only opener whose truncation arms
+        // the seam flag, and therefore the only one the divergence class needs.
+        { weight: 5, arbitrary: fc.constantFrom('$$', '$$ x^2', '$$\\int_0^1') },
+        { weight: 2, arbitrary: fc.constantFrom('$', '\\[', '\\text{open') },
+        { weight: 1, arbitrary: fc.constantFrom('`', '<span title="a', '<pre>$p', '```') }
+      ),
+      tailLines: fc.array(fc.tuple(fc.constantFrom(...INDENTS), fc.constantFrom(...BODIES)), {
+        minLength: 1,
+        maxLength: 12,
+      }),
+      closes: fc.boolean(),
+      crlf: fc.boolean(),
+      sizes: sizesArb,
+      configIndex: configIndexArb,
+      alsoWithoutDefinitionList: withoutDefinitionListArb,
+      rewindAt: rewindArb,
+    })
+    .map(
+      ({
+        padLines,
+        seamIndent,
+        opener,
+        tailLines,
+        closes,
+        crlf,
+        sizes,
+        configIndex,
+        alsoWithoutDefinitionList,
+        rewindAt,
+      }) => {
+        const eol = crlf ? '\r\n' : '\n';
+        const tail = tailLines.map(([indent, text]) => indent + text).join(eol);
+        const doc = padding(padLines, eol) + seamIndent + opener + eol + tail + eol + (closes ? '$$' + eol : '');
+        return { doc, sizes, configIndex, alsoWithoutDefinitionList, rewindAt };
+      }
+    );
+}
+
+export const seamDocArb = seamArbitrary(40);
+// Independent stream. Do not shorten or replace existing long witnesses.
+export const shortSeamDocArb = seamArbitrary(3);
 
 /* ------------------------------------------------------------------ *
  * Meters
@@ -371,16 +377,19 @@ export class EntryDivergence extends Error {}
  * Replay one sample, asserting byte-equality at every call, and record what
  * the sample reached. Returns nothing; `meters` is the output.
  */
-export function drive(sample: Sample, tag: string, meters: Meters): void {
-  driveGrammar(sample, tag, meters, undefined);
-  if (sample.alsoWithoutDefinitionList) driveGrammar(sample, tag, meters, NO_DEFINITION_LIST);
+// Optional tracing is reserved for the segmented-vs-unsegmented equivalence test.
+type Trace = (frame: unknown) => void;
+export function drive(sample: Sample, tag: string, meters: Meters, trace?: Trace): void {
+  driveGrammar(sample, tag, meters, undefined, trace);
+  if (sample.alsoWithoutDefinitionList) driveGrammar(sample, tag, meters, NO_DEFINITION_LIST, trace);
 }
 
 function driveGrammar(
   sample: Sample,
   tag: string,
   meters: Meters,
-  enginePlugins: readonly AIMarkdownEnginePlugin[] | undefined
+  enginePlugins: readonly AIMarkdownEnginePlugin[] | undefined,
+  trace?: Trace
 ): void {
   const config = CATALOG[sample.configIndex % CATALOG.length];
   // Only `onAttempt` is always passed; it is a test hook that cannot change
@@ -412,9 +421,19 @@ function driveGrammar(
         ? {}
         : { latexPreprocessor: createIncrementalLatexPreprocessor({ enginePlugins, freezeThreshold: Infinity }) }),
     });
+    trace?.([
+      config.label,
+      enginePlugins === undefined,
+      snapshot,
+      note,
+      got,
+      want,
+      incrementalFrame.tail,
+      fullFrame.tail,
+    ]);
     if (JSON.stringify(incrementalFrame.tail) !== JSON.stringify(fullFrame.tail)) {
       throw new EntryDivergence(
-        `${tag} [${config.label}]${note} tail divergence at len=${snapshot.length}\n` +
+        `${tag} [${config.label}]${enginePlugins === undefined ? '' : ' [definition-list off]'}${note} tail divergence at len=${snapshot.length}\n` +
           `  snapshot:    ${JSON.stringify(snapshot)}\n` +
           `  stateless:   ${JSON.stringify(fullFrame.tail)}\n` +
           `  incremental: ${JSON.stringify(incrementalFrame.tail)}`
@@ -422,7 +441,7 @@ function driveGrammar(
     }
     if (got !== want) {
       throw new EntryDivergence(
-        `${tag} [${config.label}]${note} byte divergence at len=${snapshot.length}\n` +
+        `${tag} [${config.label}]${enginePlugins === undefined ? '' : ' [definition-list off]'}${note} byte divergence at len=${snapshot.length}\n` +
           `  doc:         ${JSON.stringify(sample.doc)}\n` +
           `  sizes:       ${JSON.stringify(sample.sizes)}\n` +
           `  snapshot:    ${JSON.stringify(snapshot)}\n` +

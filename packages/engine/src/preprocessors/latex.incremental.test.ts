@@ -314,6 +314,25 @@ describe('createIncrementalLatexPreprocessor — pinned counterexamples', () => 
     stable(paired + row + end);
   });
 
+  test.each([
+    ['- <i title="> [l](/$a$)"', 'e>'],
+    ['- $$">[l](/$a$)', '\\(x'],
+  ])('a list can interrupt a quoted HTML attribute (seed 3000011, %j)', (item, append) => {
+    for (const nl of ['\n', '\r\n']) {
+      const pad = 'a'.repeat(512) + nl;
+      const start = '<span title="multi' + nl + item + nl;
+      const stage = createIncrementalLatexPreprocessor();
+      for (const input of [pad + start, pad + start + append]) {
+        const streamed = preprocessAIMDFrame(input, { streaming: true, latexPreprocessor: stage });
+        const full = preprocessAIMDFrame(input, { streaming: true });
+        expect(streamed.text).toBe(full.text);
+        expect(streamed.tail?.source).toBe(full.tail?.source);
+      }
+      replay([start, append]);
+      replaySized(start + append, 1);
+    }
+  });
+
   test.each(['\n', '\r\n'])('an inline span changes the protected split across a cut (seed 1331600405, %j)', (nl) => {
     const line = 'settled prose with $x^2$ and \\(y\\) inline, nothing open.';
     const doc = [line, '$$', '\t$$', ' \t`', '$$ E = mc^2', '`', '', ''].join(nl);
@@ -1196,6 +1215,51 @@ describe('an indented $$ opener bounded by its container: both entry points agre
 });
 
 describe('text the tokenizer can still read in two ways stays out of the frozen prefix', () => {
+  test.each(['\n', '\r\n'])('a container can end before an apparent math closer (seed 9210900, %j)', (nl) => {
+    // The definition's flow ends on dedent. The second $$ can open text
+    // math that swallows a link when a preview or a real closer arrives.
+    const line = 'settled prose with $x^2$ and \\(y\\) inline, nothing open.' + nl;
+    const head = line.repeat(10);
+    const prefix = head + [':   $$', '\\text{a_b}', '\t$$', '[l](/u?$a$b) and $y$', ''].join(nl);
+    const doc = prefix + '$\\ce{Fe_{$x$}O}$ and $\\text{if $n$ is even}$' + nl.repeat(2);
+    for (const backoff of [false, true]) {
+      const latexPreprocessor = createIncrementalLatexPreprocessor({ freezeThreshold: 0, backoff });
+      for (const snapshot of scheduleSnapshots(doc, [2, 2, 25, 2])) {
+        expect(preprocessAIMDFrame(snapshot, { streaming: true, latexPreprocessor })).toEqual(
+          preprocessAIMDFrame(snapshot, { streaming: true })
+        );
+      }
+    }
+
+    // Exercise the production threshold as well as a cut before the opener.
+    for (const marker of [': ', '- ', '1. ', '> ', ': term' + nl + '  ', '- item' + nl.repeat(2) + '\t']) {
+      const start = head + marker + '$$' + nl + 'x$$[]($)$' + nl;
+      const stage = createIncrementalLatexPreprocessor();
+      for (const source of [start, start + '$', start + '$$z$$']) {
+        expect(preprocessAIMDFrame(source, { streaming: true, latexPreprocessor: stage })).toEqual(
+          preprocessAIMDFrame(source, { streaming: true })
+        );
+      }
+      replay([head, start.slice(head.length), '$$z$$']);
+      if (marker.includes(nl)) {
+        const cut = head.length + marker.lastIndexOf(nl) + nl.length;
+        replay([start.slice(0, cut), start.slice(cut), '$$z$$']);
+      }
+    }
+
+    let frozen = 0;
+    const stage = createIncrementalLatexPreprocessor({
+      freezeThreshold: 0,
+      backoff: false,
+      onAttempt: ({ frozenBytes }) => (frozen += frozenBytes),
+    });
+    stage(prefix);
+    expect(frozen).toBeLessThan(prefix.length);
+    const settled = prefix + nl + 'after $x$' + nl;
+    expect(stage(settled)).toBe(preprocessLaTeX(settled));
+    expect(frozen).toBe(settled.length);
+  });
+
   test.each([
     ['a masked $$ in a paired tag, closed by a later $$', '<b>$$x</b>\n[l](/u?$a$b) and $y$\n$$\\int$$\n'],
     ['the same with CRLF', '<b>$$x</b>\r\n[l](/u?$a$b) and $y$\r\n$$\\int$$\r\n'],

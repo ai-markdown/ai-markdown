@@ -21,6 +21,7 @@
 
 import { describe, expect, test } from 'vitest';
 import fc from 'fast-check';
+import { soakParams, soakTimeout } from './incrementalParse/soakTelemetry';
 
 import {
   collectDefLabels,
@@ -34,7 +35,7 @@ import { soakBeat } from './incrementalParse/soakHeartbeat';
 
 const RUNS = Number(testEnv('FUZZ_RUNS') ?? 100);
 const SEED = Number(testEnv('FUZZ_SEED') ?? 20260805);
-const TIMEOUT_MS = Math.max(120_000, RUNS * 600);
+const TIMEOUT_MS = soakTimeout(Math.max(120_000, RUNS * 600));
 
 const FC_PARAMS = { numRuns: RUNS, seed: SEED } as const;
 
@@ -122,7 +123,7 @@ describe('def-label scanner — fuzz equivalence under the scanner boundary prof
           beat.tick();
           driveSample(fuzz, paths);
         }),
-        FC_PARAMS
+        soakParams('hazard', FC_PARAMS, () => paths)
       );
       beat.finish();
       assertShortcutsRan('hazard', RUNS, paths);
@@ -141,7 +142,7 @@ describe('def-label scanner — fuzz equivalence under the scanner boundary prof
           beat.tick();
           driveSample(fuzz, paths);
         }),
-        { ...FC_PARAMS, numRuns: runs }
+        soakParams('benign', { ...FC_PARAMS, numRuns: runs }, () => paths)
       );
       beat.finish();
       assertShortcutsRan('benign', runs, paths);
