@@ -11,11 +11,13 @@ Mantine typography, code blocks and diagrams for the [React package](react.md).
 
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
-  react@^19 react-dom@^19 @mantine/core@^9 @mantine/code-highlight@^9 \
-  highlight.js@^11.11.2 mermaid@^12.4.1 katex
+  react@^19.2.0 react-dom@^19.2.0 \
+  @mantine/core@^9 @mantine/hooks@^9 @mantine/code-highlight@^9 \
+  highlight.js@^11.11.2 katex mermaid@^12.4.1
 ```
 
-- Add `@ai-markdown/styles`, at the same version, to use the [table and image components](#custom-components).
+- Keep all three Mantine packages at the same version and check their React requirements. For example, Mantine 9.9.1 requires React and React DOM `^19.2.0`.
+- For [tables and images](#custom-components) or a [custom language renderer](../guides/code-blocks.md?framework=mantine#custom-rendering-for-a-language), add `@ai-markdown/styles` at the same version as `@ai-markdown/react`.
 
 ### Peer dependencies
 
@@ -33,7 +35,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 ```
 
 - **`highlight.js`** - optional, for Mantine's highlight.js adapter only.
-- **`mermaid`** - optional if you import only the two independent paths. With any other path, Vite builds the application without it, but a diagram shows "Diagram engine could not load." Other bundlers may fail the build.
+- **`mermaid`** - install it for the default or `components` entry. Without it, some bundlers fail at build time and Vite can fail at diagram load time. To omit the package, use an [independent entry](../guides/diagrams.md?framework=mantine#leave-mermaid-out).
 - **`katex`** - required even without math in the content.
 
 ### CSS dependencies
@@ -48,7 +50,7 @@ import '@ai-markdown/react-mantine/styles.css';
 import 'katex/dist/katex.min.css'; // Only for math
 ```
 
-The highlight.js theme comes first so that Mantine controls the background and spacing. `github.css` is a light theme; add a dark one for dark mode.
+The highlight.js theme comes first so that Mantine controls the background and spacing. `github.css` is a light theme. For dark mode, see [Light and dark themes](../guides/code-blocks.md?framework=mantine#light-and-dark-themes).
 
 <span id="quick-start"></span>
 <span id="streaming-example"></span>
@@ -56,6 +58,8 @@ The highlight.js theme comes first so that Mantine controls the background and s
 ## Usage
 
 ```tsx
+'use client';
+
 import { MantineProvider } from '@mantine/core';
 import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
 import hljs from 'highlight.js';
@@ -74,7 +78,7 @@ export function Answer({ content, isStreaming }: { content: string; isStreaming:
 }
 ```
 
-Place both providers once near the root of the application. Without a highlighter adapter, code has no colors.
+Place both providers once near the root of the application. If the app already uses `MantineProvider`, add only `CodeHighlightAdapterProvider` inside it.
 
 ## Import paths
 
@@ -118,7 +122,7 @@ For the code block:
 | `highlighter`               | `CodeHighlightAdapter`                 | `undefined`                         | A [shared highlighter](../guides/code-blocks.md#highlighters) instead of the Mantine adapter  |
 | `formatJson`                | `boolean`                              | `true`                              | Indent valid JSON                                                                             |
 | `expandNestedJson`          | `boolean`                              | `true`                              | Also expand strings that contain JSON                                                         |
-| `highlightIntervalMs`       | `number`                               | `50`                                | Shortest time between two updates of streaming code                                           |
+| `highlightIntervalMs`       | `number`                               | `50`                                | Interval for displaying appended code while streaming                                         |
 | `labels`                    | `LabelsOption<MantineCodeBlockLabels>` | English                             | [Text](../guides/interface-text.md?framework=mantine) of the code block                       |
 
 For the [diagrams](../guides/diagrams.md?framework=mantine) in it:
@@ -127,22 +131,22 @@ For the [diagrams](../guides/diagrams.md?framework=mantine) in it:
 | ------------------- | ------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------- |
 | `mermaidEngine`     | `DiagramEngineLoader \| false`       | Mermaid     | [Diagram engine](../guides/diagrams.md?framework=mantine#choose-an-engine). `false` shows the source |
 | `mermaidFallback`   | `boolean`                            | `true`      | Let Mermaid draw types that the chosen engine does not support                                       |
-| `mermaidTheme`      | `MermaidTheme`                       | `undefined` | [Theme](../guides/diagrams.md#theme-and-look), or `{ light, dark }`                                  |
+| `mermaidTheme`      | `MermaidTheme`                       | `undefined` | [Theme](../guides/diagrams.md?framework=mantine#theme-and-look), or `{ light, dark }`                |
 | `mermaidLook`       | `MermaidLook`                        | `undefined` | `classic`, `handDrawn` or `neo`                                                                      |
-| `mermaidIntervalMs` | `number`                             | `300`       | Shortest time between two renders of a streaming diagram                                             |
+| `mermaidIntervalMs` | `number`                             | `300`       | Interval for drawing appended source while streaming                                                 |
 | `mermaidLabels`     | `LabelsOption<MantineMermaidLabels>` | English     | Text of the diagram                                                                                  |
 
 - **Collapsed blocks** - at most 320 pixels high, with a button that expands them. Short blocks get the button too.
 - **JSON** - numbers, duplicate keys and order are kept.
-- **Intervals** - `0` updates every time. The final diagram is not delayed. Invalid values use the defaults.
+- **Intervals** - `0` attempts every update. Replacing the source or ending the stream bypasses the interval. Invalid values use the defaults.
 - **Independent entries** - the factories require `mermaidEngine` and ignore `mermaidFallback`.
 - **`highlighter`** - turns `languageFormat` off.
 
 How the values are combined:
 
-- Omitted and `undefined` fields use the defaults. No field accepts `null`.
-- A `codeBlock` prop replaces the group of an outer `AIMarkdownBehaviorsProvider` as a whole. Omit it or pass `null` to use the outer group.
-- Options passed to `createMantineAIMarkdown` take precedence over both.
+- Omit `codeBlock` or pass `undefined` to inherit the group from an outer `AIMarkdownBehaviorsProvider`.
+- A `codeBlock` object replaces the entire group. Missing or `undefined` fields use the defaults, so `{}` resets the group to its defaults.
+- Each option set in `createMantineAIMarkdown` takes precedence over the corresponding field in the selected group.
 
 <span id="example-collapsed-code-blocks"></span>
 
@@ -158,7 +162,7 @@ const BEHAVIORS = defineMantineBehaviors({
 <MantineAIMarkdown content={markdown} {...BEHAVIORS} />;
 ```
 
-The copy button always copies the original code, also for formatted JSON.
+Ordinary code blocks copy the original source, even for formatted JSON. In the diagram source view, the copy button trims leading and trailing whitespace by default.
 
 <span id="hooks"></span>
 <span id="usemantinecodeblockoptions"></span>
@@ -182,7 +186,7 @@ These exports come from the package root. Use the [React hooks](../guides/api/re
 | `preloadMantineCodeAssets(load?)`                                                                | Loads Mermaid, or the given engine, in advance                                  |
 | `MantineAIMarkdownTypography`                                                                    | Mantine's `<Typography>` with the resolved font size. The default `Typography`  |
 | `MantineAIMDefaultExtraStyles`                                                                   | Scopes the spacing and heading styles of the package. The default `ExtraStyles` |
-| `MantineLanguageFormat`                                                                          | `HighlightJs` (`'highlight-js'`) and `Shiki` (`'shiki'`)                        |
+| `MantineLanguageFormat`                                                                          | `HighlightJs` (`'highlight-js'`), `Shiki` (`'shiki'`), `Pierre` (`'pierre'`)    |
 | `defaultMantineCodeBlockOptions`, `defaultMantineCodeBlockLabels`, `defaultMantineMermaidLabels` | Frozen default options and text                                                 |
 
 ```tsx

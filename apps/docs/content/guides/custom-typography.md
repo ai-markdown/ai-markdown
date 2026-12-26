@@ -44,22 +44,27 @@ defineProps<{ text: string; dark: boolean }>();
 **React + Mantine**
 
 ```tsx
+import { MantineProvider } from '@mantine/core';
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
 import '@mantine/core/styles.css';
 import '@mantine/code-highlight/styles.css';
 import '@ai-markdown/react-mantine/styles.css';
 
 export function Answer({ text }: { text: string }) {
-  return <MantineAIMarkdown content={text} fontSize={16} />;
+  return (
+    <MantineProvider>
+      <MantineAIMarkdown content={text} fontSize={16} />
+    </MantineProvider>
+  );
 }
 ```
 
-Change fonts and colors in the Mantine theme. The CSS variables on this page do not apply to its text. See [styles with Mantine](../../../../packages/styles/README.md#mantine-css).
+If your app already has a `MantineProvider`, reuse it. Set fonts and colors in the [Mantine theme](../../../../packages/styles/README.md#mantine-css). For code highlighting, keep the setup from [Quick start](quick-start.md?framework=mantine#render-markdown).
 
 <!-- /framework-tabs -->
 
 - `fontSize` sets the body size. Headings and spacing scale with it. A number means pixels. Use `px` or `rem` in a string, not `em`.
-- `colorScheme` is `light` by default. React and Vue do not follow the system. See [Dark mode](#dark-mode).
+- React and Vue default to `colorScheme="light"` even on a dark system theme. Mantine follows its provider. See [Dark mode](#dark-mode).
 
 If styles are missing, see [`@ai-markdown/styles`](../../../../packages/styles/README.md#missing-styles).
 
@@ -81,7 +86,7 @@ Set variables on `data-aimd-variant` for sizes, spacing and fonts, and on `data-
 }
 ```
 
-They also apply to code blocks, tables and images in the content. Values on `:root` or a parent element have no effect, because each component declares its own.
+These selectors also match optional components. Each component declares its own variables, so values on `:root` or a parent element have no effect. See [Design tokens](design-tokens.md#spacing-scale) for differences in spacing.
 
 ## Body font
 
@@ -197,7 +202,7 @@ To give one variant its own dark colors, combine both attributes:
 }
 ```
 
-Keep the name `dark`. Code highlighting and diagrams use dark colors only for this name.
+Keep the name `dark` so highlighters and diagrams receive the dark color scheme. For highlight.js, switch the stylesheet separately. See [Light and dark themes](code-blocks.md#light-and-dark-themes).
 
 <span id="wrapping-inside-a-chat-bubble"></span>
 
@@ -289,6 +294,7 @@ const theme = defineTheme({ Typography: ArticleTypography });
 **React + Mantine**
 
 ```tsx
+import { MantineProvider } from '@mantine/core';
 import type { AIMarkdownTypographyComponent } from '@ai-markdown/react';
 import MantineAIMarkdown, { MantineAIMarkdownTypography } from '@ai-markdown/react-mantine';
 
@@ -299,7 +305,11 @@ const ArticleTypography: AIMarkdownTypographyComponent = (props) => (
 );
 
 export function Answer({ text }: { text: string }) {
-  return <MantineAIMarkdown content={text} Typography={ArticleTypography} />;
+  return (
+    <MantineProvider>
+      <MantineAIMarkdown content={text} Typography={ArticleTypography} />
+    </MantineProvider>
+  );
 }
 ```
 

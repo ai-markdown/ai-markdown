@@ -84,9 +84,10 @@ Index the component map with the tag name. The props of the element and `node` a
 ```tsx
 import type { AIMarkdownCustomComponents } from '@ai-markdown/react';
 
-export const ExternalLink: NonNullable<AIMarkdownCustomComponents['a']> = ({ node, ...props }) => (
-  <a {...props} target="_blank" rel="noreferrer" />
-);
+export const ExternalLink: NonNullable<AIMarkdownCustomComponents['a']> = ({ node, ...props }) => {
+  const newTab = /^https?:\/\//i.test(props.href ?? '');
+  return <a {...props} {...(newTab && { target: '_blank', rel: 'noopener noreferrer' })} />;
+};
 ```
 
 `NonNullable` removes the `undefined` that the map allows for every entry. See [Custom components](custom-components.md).

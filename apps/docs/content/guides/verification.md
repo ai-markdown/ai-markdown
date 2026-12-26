@@ -19,15 +19,15 @@ A test method does not state that a version passed. The [July 2026 benchmark](be
 
 ## Output consistency
 
-Kept blocks must never leave old text or links on the page. The tests render the same input in two ways and compare the result after every step:
+React and Vue session tests render the same input in two ways. After each step, they compare the visible output, including text, link targets and footnotes.
 
-| Render         | Input                                                            |
-| -------------- | ---------------------------------------------------------------- |
-| Kept mounted   | Every step: appends, rewrites, added, removed and moved sections |
-| Mounted afresh | Only the current input, with a full parse and no block cache     |
+| Render         | Input                                                                     |
+| -------------- | ------------------------------------------------------------------------- |
+| Kept mounted   | Every step: appends, rewrites, added, removed and moved sections          |
+| Mounted afresh | Current input only, with `incrementalParse` off and no cache carried over |
 
-- Text, link targets and footnotes must be equal.
-- A comparison counts only if the kept page reused blocks or parsed incrementally.
+- The fresh render disables `blockMemo` only for standalone messages. Inside `AIMarkdownDocuments` it stays on so sections can share definitions and footnotes.
+- The suite also checks the share of blocks reused across all sessions.
 - Both renders share code, so they can share a mistake. Some expected results are written by hand.
 - Mantine, server rendering and hydration have separate tests.
 
@@ -55,7 +55,7 @@ Leave a blank line before each definition.
 
 ## Performance between versions
 
-The performance check builds an old and a new revision and runs both on one machine in the same Chromium.
+`pnpm bench:sentinel` compares two builds on the same machine in the same Chromium instance.
 
 <span id="run-both-versions-under-the-same-conditions"></span>
 
@@ -63,18 +63,19 @@ The performance check builds an old and a new revision and runs both on one mach
 
 - Both receive the same content in the same 64 updates and must produce the same text.
 - The content is medium prose, long prose, a fenced code block, and references defined in another section.
-- React commits each update with `flushSync`, Vue waits for `nextTick`.
-- Network timing, smooth output, frame rate and input delay are not included.
+- React commits each update with `flushSync` and Vue waits for `nextTick`. Timing includes pending effects and layout.
+- After a warm-up, the check compares median total time across six runs per build. The spread is the larger of the two sample ranges.
+- Network timing, smooth output, frame rate and input delay are excluded.
 
 <span id="what-the-result-can-tell-you"></span>
 
 ### Interpretation
 
-| Result       | Meaning                                                                  | Next step                                  |
-| ------------ | ------------------------------------------------------------------------ | ------------------------------------------ |
-| Pass         | No large slowdown in these four cases                                    | Measure your longest message               |
-| Regression   | Over 30% and 30 ms slower, and more than twice the spread of the samples | Find the affected content before upgrading |
-| Inconclusive | Over the limit, but the samples vary too much                            | Run again on an idle machine               |
+| Result       | Meaning                                          | Next step                                  |
+| ------------ | ------------------------------------------------ | ------------------------------------------ |
+| Pass         | No large slowdown in these four cases            | Measure your longest message               |
+| Regression   | Slowdown exceeds 30%, 30 ms and twice the spread | Find the affected content before upgrading |
+| Inconclusive | Over the limit, but the samples vary too much    | Run again on an idle machine               |
 
 The numbers do not compare React with Vue. See the [method](../../../../benchmarks/sentinel/README.md) and [Run benchmarks](benchmarking.md).
 
@@ -82,14 +83,14 @@ The numbers do not compare React with Vue. See the [method](../../../../benchmar
 
 ## Block reuse and incremental parsing
 
-One growing message with the default settings, and with `blockMemo={false}`, which also turns off incremental parsing. Measured on 2026-12-25.
+On 2026-12-25 a local test replayed one growing message with the defaults and with `blockMemo={false}`, which also disables incremental parsing. The exact input and runner are not in the repository, so the benchmark commands cannot reproduce this table.
 
-| Framework | Setting         | All updates | Range of 3 runs | Median  | P95     |
-| --------- | --------------- | ----------- | --------------- | ------- | ------- |
-| React     | Default         | 763 ms      | 753–774 ms      | 1.7 ms  | 6.1 ms  |
-| React     | `blockMemo` off | 3,576 ms    | 3,549–3,679 ms  | 10.5 ms | 20.0 ms |
-| Vue       | Default         | 794 ms      | 719–819 ms      | 1.6 ms  | 5.9 ms  |
-| Vue       | `blockMemo` off | 3,637 ms    | 3,504–3,673 ms  | 11.0 ms | 19.8 ms |
+| Framework | Setting         | All updates | Range of 3 runs | Median per update | P95 per update |
+| --------- | --------------- | ----------- | --------------- | ----------------- | -------------- |
+| React     | Default         | 763 ms      | 753–774 ms      | 1.7 ms            | 6.1 ms         |
+| React     | `blockMemo` off | 3,576 ms    | 3,549–3,679 ms  | 10.5 ms           | 20.0 ms        |
+| Vue       | Default         | 794 ms      | 719–819 ms      | 1.6 ms            | 5.9 ms         |
+| Vue       | `blockMemo` off | 3,637 ms    | 3,504–3,673 ms  | 11.0 ms           | 19.8 ms        |
 
 - **Content** - 20,000 characters with headings, paragraphs, lists, formulas, code blocks, tables and footnotes, added 60 characters at a time in 334 updates.
 - **Time** - from the state change until the DOM is updated, with `flushSync` in React and `nextTick` in Vue. Network, layout, paint, highlighting and diagrams are not included.
@@ -201,7 +202,7 @@ About 66% of all snippets got the exact language. A related language is, for exa
 
 ## Verify with your own content
 
-Replay one real message with the same updates, once for each version, and record:
+Replay one real message with the same updates several times on each version. Discard the warm-up and record the results.
 
 ```text
 Framework, adapter version and enabled features:

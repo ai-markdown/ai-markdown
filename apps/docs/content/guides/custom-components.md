@@ -15,7 +15,7 @@ For fonts, spacing and colors, see [Styling](custom-typography.md). Code blocks,
 
 ## Replace an element
 
-This component opens external links in a new tab:
+This example opens links starting with `http://` or `https://` in a new tab. This includes links to the same site. To identify external links, compare the destination's `origin` with your site's `origin`.
 
 <!-- framework-tabs -->
 
@@ -89,7 +89,7 @@ Output:
 
 - **Pass on all attributes.** In-page links need `id`, and footnotes need `id`, `href`, `aria-label` and `data-footnote-*`. Merge `class` or `className`.
 - **Render the content as it is.** It can contain emphasis, code, links or formulas.
-- **Keep `node` out of the DOM, and do not change it.** It is the syntax tree element, shared by finished blocks. In React, take it out of the props. In Vue, `node`, `streaming` and `metadata` arrive only when declared as props. A functional component without a `props` list gets all three as attributes.
+- **Keep `node` out of the DOM, and do not change it.** It is the HAST element for this tag. In React, take it out of the props. In Vue, `node`, `streaming` and `metadata` arrive only when declared as props. A functional component without a `props` list gets all three as attributes.
 
 <span id="reference-stability-matters"></span>
 <span id="reuse-styles-and-shared-configuration"></span>
@@ -158,7 +158,7 @@ URL and HTML checks run before your component. Validate URLs that you add, and n
 | `==highlighted text==` and definition lists | `mark`, `dl`, `dt`, `dd`                              | Require the matching [plugin](markdown-features.md#selectable-engine-plugins)         |
 | Others                                      | `p`, `blockquote`, `del`, `ul`, `ol`, `li`, `table` … | Formulas also use `span`                                                              |
 
-An entry set to `undefined` keeps the default. In Vue, an entry can also be another tag name, or `Fragment` to keep only the content.
+An entry set to `undefined` keeps the default. Both React and Vue accept a tag name, such as `{ h1: 'h2' }`. Vue also accepts `Fragment` to keep only the content.
 
 <span id="override-an-element-with-a-scoped-slot"></span>
 
@@ -192,12 +192,12 @@ Children.props = ['nodes'];
 
 ### Components and slots compared
 
-|                                 | Component                        | Slot                                                                  |
-| ------------------------------- | -------------------------------- | --------------------------------------------------------------------- |
-| State and composables           | Yes                              | No. Render a component inside the slot                                |
-| `node`, `streaming`, `metadata` | When declared as props           | Always in the slot props                                              |
-| Reuse                           | Anywhere                         | One template                                                          |
-| Finished blocks update          | When another component is passed | When Vue passes a new slot, for example with `v-if` or a dynamic name |
+|                                 | Component                        | Slot                                                        |
+| ------------------------------- | -------------------------------- | ----------------------------------------------------------- |
+| State and composables           | Yes                              | No. Render a component inside the slot                      |
+| `node`, `streaming`, `metadata` | When declared as props           | Always in the slot props                                    |
+| Reuse                           | Anywhere                         | One template                                                |
+| Finished blocks update          | When another component is passed | When the slot function or a reactive value it reads changes |
 
 If both exist for a tag, the slot wins. See [what updates finished blocks](../reference/vue.md#finished-blocks).
 
@@ -261,7 +261,7 @@ Use the `a` component from [Replace an element](#replace-an-element), and add th
 }
 ```
 
-- Internal links and footnotes have no `target`, so they get no icon.
+- Relative links and footnotes have no `target`, so they get no icon.
 - The text after `/` is for screen readers. Write it in the language of your page. Browsers without support for it use the first line.
 
 <span id="lazy-load-images"></span>
@@ -356,9 +356,9 @@ function TaskInput({ checked, disabled, type, ...props }: ComponentPropsWithoutR
   );
 }
 
-export const taskComponents = {
+export const taskComponents: AIMarkdownCustomComponents = {
   input: ({ node, ...props }) => <TaskInput {...props} />,
-} satisfies AIMarkdownCustomComponents;
+};
 ```
 
 **Vue**
@@ -392,7 +392,9 @@ This changes the checkbox on the page, not the Markdown. To save the state, call
 
 ### Custom code block
 
-Build one only to change the HTML structure. The ready-made [code block](code-blocks.md) includes highlighting and copying. This helper reads the text of an element:
+Build one only to change the HTML structure. The ready-made [code block](code-blocks.md) includes highlighting and copying.
+
+The helper below reads the text of a HAST element. For its position in the [preprocessed Markdown](content-preprocessors.md), use `node?.position?.start.offset`. Generated elements such as footnote return links may have no source position.
 
 ```ts
 // text-of.ts
@@ -440,7 +442,7 @@ const CodeBlock: NonNullable<AIMarkdownCustomComponents['pre']> = ({ node, child
   );
 };
 
-export const codeComponents = { pre: CodeBlock } satisfies AIMarkdownCustomComponents;
+export const codeComponents: AIMarkdownCustomComponents = { pre: CodeBlock };
 ```
 
 **Vue**
@@ -482,7 +484,7 @@ async function copy() {
 
 ### Heading anchors
 
-Headings have no `id` by default. This component derives one from the text, for every level:
+Headings have no `id` by default. This component uses [`textOf`](#custom-code-block) to derive one from the heading text. A separate `#` link avoids nesting anchors when the heading contains links or footnotes.
 
 <!-- framework-tabs -->
 
@@ -495,25 +497,27 @@ import { textOf } from './text-of';
 const Heading: NonNullable<AIMarkdownCustomComponents['h1']> = ({ node, children, ...props }) => {
   const { clobberPrefix } = useAIMarkdownDocument();
   const Tag = (node?.tagName ?? 'h2') as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
-  const slug = textOf(node)
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-');
+  const text = textOf(node);
+  const slug = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-');
   const id = props.id ?? `${clobberPrefix}heading-${slug}`;
   return (
     <Tag {...props} id={id}>
-      <a href={`#${id}`}>{children}</a>
+      <a href={`#${id}`} aria-label={`Link to ${text || 'this heading'}`}>
+        #
+      </a>{' '}
+      {children}
     </Tag>
   );
 };
 
-export const headingComponents = {
+export const headingComponents: AIMarkdownCustomComponents = {
   h1: Heading,
   h2: Heading,
   h3: Heading,
   h4: Heading,
   h5: Heading,
   h6: Heading,
-} satisfies AIMarkdownCustomComponents;
+};
 ```
 
 **Vue**
@@ -527,17 +531,16 @@ import { textOf } from './text-of';
 
 const props = defineProps<{ id?: string; node?: MarkdownElementContext['node'] }>();
 const { clobberPrefix } = useAIMarkdownDocument();
+const text = computed(() => textOf(props.node));
 const headingId = computed(() => {
-  const slug = textOf(props.node)
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-');
+  const slug = text.value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-');
   return props.id ?? `${clobberPrefix.value}heading-${slug}`;
 });
 </script>
 
 <template>
   <component :is="node?.tagName ?? 'h2'" :id="headingId">
-    <a :href="`#${headingId}`"><slot /></a>
+    <a :href="`#${headingId}`" :aria-label="`Link to ${text || 'this heading'}`">#</a> <slot />
   </component>
 </template>
 ```

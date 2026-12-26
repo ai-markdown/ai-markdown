@@ -155,40 +155,47 @@ test('every published English document has a Chinese source and canonical route'
   }
 });
 
-test('translations keep the code of every page with framework tabs', () => {
-  const examples = (file) =>
-    readFileSync(resolve(root, file), 'utf8').match(/^```(?:bash|tsx?|vue)\n[\s\S]*?^```/gm) ?? [];
-  for (const [name, selects] of [
-    ['quick-start', () => true],
-    ['documents-and-references', () => true],
-    ['api/document-registry', () => true],
-    ['chat', () => true],
-    ['custom-components', () => true],
-    ['optional-components', () => true],
-    ['tables', () => true],
-    ['images', () => true],
-    ['metadata-context', () => true],
-    ['incomplete-markdown', () => true],
-    ['url-sanitization', () => true],
-    ['cjk-typography', () => true],
-    ['configuration', () => true],
-    ['custom-typography', () => true],
-    ['design-tokens', () => true],
-    ['smooth-streaming', () => true],
-    ['streaming-input', () => true],
-    ['streaming-cursor', () => true],
-    ['diagrams', () => true],
-    ['code-blocks', () => true],
-    ['interface-text', () => true],
-    ['markdown-features', () => true],
-    ['rendering-and-performance', () => true],
-    ['react-ssr', () => true],
-    ['vue-ssr', () => true],
-  ]) {
-    const source = `apps/docs/content/guides/${name}.md`;
-    const english = examples(source).filter(selects);
-    assert.ok(english.length, source);
-    assert.deepEqual(examples(`apps/docs/content/translations/zh-cn/${source}`).filter(selects), english, source);
+test('translations keep the examples on framework tabs and server-rendering pages', () => {
+  // Four-backtick examples can contain a Markdown fence, including in a diff.
+  const examples = (markdown) => markdown.match(/^(`{3,})(?:bash|tsx?|vue|js|mjs|diff)\n[\s\S]*?^\1$/gm) ?? [];
+  for (const { source, canonicalSource, locale } of pages()) {
+    if (locale !== 'zh-cn') continue;
+    const english = readFileSync(resolve(root, canonicalSource), 'utf8');
+    const chinese = readFileSync(resolve(root, source), 'utf8');
+    const markers = (markdown) => markdown.match(/<!-- framework-tabs -->/g)?.length ?? 0;
+    assert.equal(markers(chinese), markers(english), source);
+    if (!markers(english) && !canonicalSource.endsWith('-ssr.md')) continue;
+    assert.ok(examples(english).length, canonicalSource);
+    assert.deepEqual(examples(chinese), examples(english), source);
+  }
+});
+
+test('standalone examples include all direct dependencies and match across languages', () => {
+  const guide = 'apps/docs/content/guides/engine-and-core.md';
+  const markdown = readFileSync(resolve(root, guide), 'utf8');
+  const translation = pages().find((page) => page.locale === 'zh-cn' && page.canonicalSource === guide);
+  assert.ok(translation);
+  const blocks = (text) => text.match(/^```(?:bash|js|html|text)\n[\s\S]*?^```$/gm);
+  assert.deepEqual(blocks(readFileSync(resolve(root, translation.source), 'utf8')), blocks(markdown));
+
+  // Readers can jump to a section and run only its install command.
+  const parse = markdown.match(/^```js\n(\/\/ parse\.mjs\n[\s\S]*?)^```$/m)?.[1];
+  assert.ok(parse, 'Missing parse.mjs');
+  for (const section of markdown.split(/^## /m).slice(1)) {
+    const title = section.split('\n')[0];
+    const installed = section.match(/^pnpm add (.+)$/m)?.[1].split(' ');
+    assert.ok(installed?.includes('katex'), title + ' needs katex');
+    const snippet = section.match(/^```js\n([\s\S]*?)^```$/m)?.[1];
+    assert.ok(snippet, title);
+    const code = section.includes('`parse.mjs`') && snippet !== parse ? parse + snippet : snippet;
+    const { importedFiles } = ts.preProcessFile(code);
+    assert.ok(importedFiles.length, title);
+    for (const { fileName } of importedFiles) {
+      assert.ok(
+        installed.some((pkg) => fileName === pkg || fileName.startsWith(pkg + '/')),
+        title + ' needs ' + fileName
+      );
+    }
   }
 });
 

@@ -2,10 +2,10 @@
 
 React、Vue 和 Mantine 都支持中文、日文和韩文，不需要设置。
 
-- **间距**：在中日韩文字与西文之间添加空格。
+- **间距**：汉字或假名与拉丁字母、数字相邻时，自动添加空格。
 - **引号**：把直引号转换为配对的弯引号。
 - **强调**：能识别中日韩标点旁的粗体、斜体和删除线。
-- **URL**：在中日韩标点之前结束。
+- **自动链接**：直接写在文中的网址在中日韩标点之前结束。
 
 字体、行高和页面语言由应用设置。
 
@@ -27,7 +27,7 @@ React、Vue 和 Mantine 都支持中文、日文和韩文，不需要设置。
 | 关闭 `pangu`       | 他说“用React19重构”,运行`npm run build`。     |
 | 关闭 `smartypants` | 他说 "用 React19 重构", 运行`npm run build`。 |
 
-代码不会改变。标点也不会转换，英文逗号仍是英文逗号。
+行内代码保持原样。上例中，引号后的逗号保持半角，但 `pangu` 会把 `中文,英文` 转成 `中文，英文`。要保留半角逗号，请[关闭自动间距](#turn-off-automatic-spacing)。
 
 <span id="font-and-line-height"></span>
 <span id="fonts-and-css"></span>
@@ -103,9 +103,13 @@ defineProps<{ text: string }>();
 
 **React + Mantine**
 
+已有 `MantineProvider` 时，直接把 `theme` 传给它。需要代码高亮或公式时，请保留[渲染 Markdown](quick-start.md?framework=mantine#render-markdown) 中的 Provider 和样式表。
+
 ```tsx
 import { createTheme, MantineProvider } from '@mantine/core';
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
+import '@mantine/core/styles.css';
+import '@ai-markdown/react-mantine/styles.css';
 
 const theme = createTheme({
   fontFamily: "'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif",
@@ -143,6 +147,8 @@ export function Answer({ text }: { text: string }) {
 | 源码                        | 渲染结果                    |
 | --------------------------- | --------------------------- |
 | `今天我用React19重构了项目` | 今天我用 React19 重构了项目 |
+| `今日はReact19です`         | 今日は React19 です         |
+| `한국어React19입니다`       | 한국어React19입니다         |
 
 <span id="turn-off-automatic-spacing"></span>
 <span id="turning-pangu-off"></span>
@@ -191,6 +197,8 @@ const withoutPangu = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
 
 **React + Mantine**
 
+在[字体与行高](#font-and-line-height) 示例的 `MantineProvider` 内渲染下面的 `Answer`。
+
 ```tsx
 import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
@@ -223,11 +231,16 @@ export function Answer({ text }: { text: string }) {
 | `'90s的音乐`           | ’90s 的音乐          |
 | `--`、`...`            | —、…                 |
 
-代码、公式和 HTML 标签不会改变。流式输出时，尚未配对的引号显示为前引号。`--verbose` 这类命令请写在代码中，或者过滤掉这个插件：
+流式输出时，后续文字可能改变引号的方向，也可能让撇号变成前引号。
 
-```ts
-const plugins = defaultEnginePlugins.filter((plugin) => plugin !== smartypants);
-```
+| 目前收到的内容 | 渲染结果   |
+| -------------- | ---------- |
+| `他说"`        | 他说”      |
+| `他说"你好`    | 他说 “你好 |
+| `用's`         | 用’s       |
+| `用's'表示`    | 用‘s’表示  |
+
+代码、公式和 HTML 标签不会改变。`--verbose` 这类参数请写成行内代码。要关闭 `smartypants`，参见[选择插件](markdown-features.md#select-plugins)。
 
 <span id="bold-strikethrough-and-highlighted-text"></span>
 <span id="bold-strikethrough-and-marks"></span>
@@ -235,25 +248,28 @@ const plugins = defaultEnginePlugins.filter((plugin) => plugin !== smartypants);
 
 ## 粗体、删除线和文本高亮
 
-| 源码                   | 渲染结果                          |
-| ---------------------- | --------------------------------- |
-| `前面**「重点」**后面` | 前面<strong>「重点」</strong>后面 |
-| `前面~~「旧」~~后面`   | 前面<del>「旧」</del>后面         |
-| `前面==「重点」==后面` | 前面 ==「重点」== 后面            |
-| `前面「==重点==」后面` | 前面「<mark>重点</mark>」后面     |
+| 源码                     | 渲染结果                          |
+| ------------------------ | --------------------------------- |
+| `前面**「重点」**后面`   | 前面<strong>「重点」</strong>后面 |
+| `前面~~「旧」~~后面`     | 前面<del>「旧」</del>后面         |
+| `前面==「重点」==后面`   | 前面 ==「重点」== 后面            |
+| `前面「==重点==」后面`   | 前面「<mark>重点</mark>」后面     |
+| `前面 ==「重点」== 后面` | 前面 <mark>「重点」</mark> 后面   |
 
-`==` 一侧是文字、另一侧是中日韩标点时，例如 `前面==「`，不会识别为文本高亮。请把标点放在 `==` 外，或在两侧加上空格。
+`**` 和 `~~` 的中日韩标点规则不适用于 `==`。请把标点放在高亮范围外，或在开头的 `==` 前和结尾的 `==` 后各加一个空格。
 
 <span id="url-boundaries"></span>
 
 ## URL 边界
 
-没有括号的网址在 `。．，、？！：；（）【】「」『』〈〉《》“”‘’` 之前结束：
+直接写在文中的网址遇到 `。．，、？！：；（）【】「」『』〈〉《》“”‘’` 就结束。用尖括号或 Markdown 链接标明范围时，保留完整地址。
 
-| 源码                                | 链接地址              |
-| ----------------------------------- | --------------------- |
-| `见 https://example.com，然后`      | `https://example.com` |
-| `[text](https://example.com，然后)` | 与书写的地址相同      |
+| 源码                                | 链接地址                    |
+| ----------------------------------- | --------------------------- |
+| `见 https://example.com，然后`      | `https://example.com`       |
+| `https://example.com/a(b)，然后`    | `https://example.com/a(b)`  |
+| `<https://example.com，然后>`       | `https://example.com，然后` |
+| `[text](https://example.com，然后)` | `https://example.com，然后` |
 
 网址后直接连着文字、没有标点时，见[分隔 URL 与中文](content-preprocessors.md#separate-urls-from-chinese-text)。
 
@@ -292,7 +308,6 @@ export const schema = extendSanitizeSchema((draft) => {
 ## 不支持的功能
 
 - **竖排文字**：没有内置选项，可在父元素上设置 `writing-mode: vertical-rl`。
-- **标点转换**：例如把 `,` 转换为 `，`。
 - **断行规则**：只使用浏览器自带的规则。
 
 <span id="quote-pairing-rules"></span>
@@ -303,7 +318,7 @@ export const schema = extendSanitizeSchema((draft) => {
 - 位于块的末尾、空格或右侧标点之前，或者西文字母、数字之后时，为后引号。
 - 其他位置前后引号交替出现。
 - 配对可以跨越粗体和链接，不能跨越段落和单元格。
-- 中日韩文字与西文字母之间的单引号视为撇号，除非同一块中后面有配对的引号。
+- 中日韩文字后、拉丁字母前的单引号通常是撇号。只有当前没有待闭合的单引号，且同一块的后文有配对的后引号时，它才是前引号。
 
 <span id="faq"></span>
 <span id="footguns"></span>

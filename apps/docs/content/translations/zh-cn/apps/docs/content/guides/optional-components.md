@@ -24,14 +24,14 @@
 路径前加上包名，例如 `@ai-markdown/react/components/table` 或 `@ai-markdown/vue/components/table`。Mantine 项目从 `@ai-markdown/react` 导入表格和图片组件，并安装 `@ai-markdown/styles` 以使用它们的样式表。
 
 <span id="register-all-components"></span>
-<span id="react"></span>
-<span id="vue"></span>
 
 ## 一次注册全部组件
 
 <!-- framework-tabs -->
 
 **React**
+
+<span id="react"></span>
 
 ```bash
 pnpm add @ai-markdown/styles mermaid@^12.4.1
@@ -51,6 +51,8 @@ export function Answer({ content, streaming }: { content: string; streaming: boo
 ```
 
 **Vue**
+
+<span id="vue"></span>
 
 ```bash
 pnpm add @ai-markdown/styles mermaid@^12.4.1
@@ -73,6 +75,8 @@ const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: Markdown
 ```
 
 **React + Mantine**
+
+保留[渲染 Markdown](quick-start.md?framework=mantine#render-markdown)中的样式表，把 `Answer` 放在 `MantineProvider` 和 `CodeHighlightAdapterProvider` 内。
 
 ```bash
 pnpm add @ai-markdown/styles
@@ -113,10 +117,10 @@ Mantine 保留自己的 `pre`，代码和图表不需要在这里注册。
 | `@ai-markdown/styles/components/code.css`    | 代码块、工具栏和图表       |
 | `@ai-markdown/styles/components/diagram.css` | 仅图表，用于自定义图表界面 |
 
-覆盖以下变量可以修改面板颜色：
+要修改浅色模式下的面板颜色，覆盖以下变量：
 
 ```css
-[data-aimd-variant] {
+[data-aimd-color-scheme='light'] {
   --aimd-color-border: #d0d7de;
   --aimd-color-surface: #f6f8fa;
   --aimd-color-surface-text: #1f2328;
@@ -171,4 +175,4 @@ Mantine 的做法见[不安装 Mermaid](diagrams.md?framework=mantine#leave-merm
 
 ### 每次更新后组件状态丢失
 
-组件或映射表是在渲染过程中创建的。请在模块顶层定义一次。
+每次更新都调用 `createMarkdownTable()` 会创建新组件，导致状态重置。请在模块顶层调用一次。只更换映射表、沿用同一个组件时，状态会保留。

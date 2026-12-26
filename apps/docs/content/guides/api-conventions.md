@@ -35,6 +35,7 @@ The framework packages do not re-export everything. To call an engine function s
 | Stylesheets                           | [`@ai-markdown/styles`](../../../../packages/styles/README.md)                    |
 | Core and engine functions             | [Core and Engine contracts](api/core-engine-contracts.md)                         |
 
+<span id="moved-sections"></span>
 <span id="a-note-on-stability"></span>
 
 ## Stability policy

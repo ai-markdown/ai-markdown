@@ -1,6 +1,6 @@
 # 流式聊天
 
-实现完整的聊天界面：边接收边显示消息，支持停止和重试，并处理出错和断线。
+流式聊天会边接收边显示消息。下面的组件支持停止和重试，也会处理请求失败和连接中断。
 
 - **使用自己的接口**：从[聊天消息组件](#chat-message-component)开始。
 - **使用 Vercel AI SDK**：直接看 [Vercel AI SDK](#vercel-ai-sdk)。
@@ -8,6 +8,7 @@
 
 <span id="chat-message-component"></span>
 <span id="stream-a-chat-response-over-sse"></span>
+<span id="用-sse-接收流式聊天回答"></span>
 <span id="approach-a-single-aimarkdown-with-growing-content"></span>
 <span id="what-youll-build"></span>
 <span id="transport-contract-json-inside-sse"></span>
@@ -48,19 +49,21 @@
 
 import { useEffect, useRef, useState } from 'react';
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/react';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 import { parseChatEvent, requireEventStream } from './chat-protocol';
 import { readSseData } from './read-sse';
 
 export function ChatMessage({ id, prompt, onRetry }: { id: string; prompt: string; onRetry: () => void }) {
   const [content, setContent] = useState('');
   const [pending, setPending] = useState(true);
+  const [stopped, setStopped] = useState(false);
   const [error, setError] = useState('');
   const controllerRef = useRef<AbortController | null>(null);
 
   function stop() {
     controllerRef.current?.abort();
+    setStopped(true);
     setPending(false);
   }
 
@@ -70,6 +73,7 @@ export function ChatMessage({ id, prompt, onRetry }: { id: string; prompt: strin
     const { signal } = controller;
     setContent('');
     setError('');
+    setStopped(false);
     setPending(true);
 
     async function run() {
@@ -89,7 +93,7 @@ export function ChatMessage({ id, prompt, onRetry }: { id: string; prompt: strin
         }
         throw new Error('Stream ended before the done event');
       } catch (cause) {
-        if (!signal.aborted) setError(cause instanceof Error ? cause.message : 'Chat request failed');
+        if (!signal.aborted) setError(cause instanceof Error && cause.message ? cause.message : 'Chat request failed');
       } finally {
         if (!signal.aborted) setPending(false);
       }
@@ -103,6 +107,7 @@ export function ChatMessage({ id, prompt, onRetry }: { id: string; prompt: strin
     <article aria-busy={pending}>
       {pending && !content && <p role="status">Waiting for a response…</p>}
       <AIMarkdown content={content} documentId={id} streaming={pending} streamingCursor={AIMarkdownStreamingCursor} />
+      {stopped && <p role="status">Response stopped.</p>}
       {error && <p role="alert">{error}</p>}
       <button type="button" onClick={pending ? stop : onRetry}>
         {pending ? 'Stop' : 'Retry'}
@@ -165,8 +170,8 @@ export function Chat() {
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue';
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 import { parseChatEvent, requireEventStream } from './chat-protocol';
 import { readSseData } from './read-sse';
 
@@ -174,11 +179,13 @@ const props = defineProps<{ id: string; prompt: string }>();
 const emit = defineEmits<{ retry: [] }>();
 const content = ref('');
 const pending = ref(true);
+const stopped = ref(false);
 const error = ref('');
 let activeController: AbortController | undefined;
 
 function stop() {
   activeController?.abort();
+  stopped.value = true;
   pending.value = false;
 }
 
@@ -192,6 +199,7 @@ onMounted(() => {
       onCleanup(() => controller.abort());
       content.value = '';
       error.value = '';
+      stopped.value = false;
       pending.value = true;
 
       try {
@@ -210,7 +218,8 @@ onMounted(() => {
         }
         throw new Error('Stream ended before the done event');
       } catch (cause) {
-        if (!signal.aborted) error.value = cause instanceof Error ? cause.message : 'Chat request failed';
+        if (!signal.aborted)
+          error.value = cause instanceof Error && cause.message ? cause.message : 'Chat request failed';
       } finally {
         if (!signal.aborted) pending.value = false;
       }
@@ -229,6 +238,7 @@ onMounted(() => {
       :streaming="pending"
       :streaming-cursor="AIMarkdownStreamingCursor"
     />
+    <p v-if="stopped" role="status">Response stopped.</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <button v-if="pending" type="button" @click="stop">Stop</button>
     <button v-else type="button" @click="emit('retry')">Retry</button>
@@ -320,23 +330,24 @@ export function MantineChat() {
 
 ## 停止、重试与错误处理
 
-| 事件                        | 显示效果                   | 组件行为                            |
-| --------------------------- | -------------------------- | ----------------------------------- |
-| 点击停止                    | 保留已收到的文本，移除光标 | 取消请求，把 `pending` 设为 `false` |
-| 新的 `id`，提问不变或已更改 | 清空消息并重新开始         | 取消旧请求，发送新请求              |
-| `error` 事件                | 已收到的文本和错误信息     | 结束消息                            |
-| 连接在 `done` 之前关闭      | 已收到的文本和错误信息     | 视为不完整的消息                    |
-| 组件卸载                    | 无                         | 取消请求                            |
+| 事件                   | 显示效果                           | 组件行为                            |
+| ---------------------- | ---------------------------------- | ----------------------------------- |
+| Send                   | 新增一条消息                       | 其他消息继续接收文本                |
+| `done` 事件            | 保留文本，移除光标                 | 把 `pending` 设为 `false`           |
+| Stop                   | 保留文本，显示 `Response stopped.` | 取消请求，把 `pending` 设为 `false` |
+| Retry                  | 只清空这条消息                     | 更换 `id`，重新发送同一提问         |
+| `error` 事件           | 已收到的文本和错误信息             | 结束消息                            |
+| 连接在 `done` 之前关闭 | 已收到的文本和错误信息             | 视为不完整的消息                    |
+| 组件卸载               | 无                                 | 取消请求                            |
 
-- **迟到的文本**：每个请求检查自己的取消信号，不会写入新的消息。
+- **替换消息**：更改 `id` 或 `prompt` 会取消原请求。每个请求在更新消息前检查自己的取消信号，避免旧文本混入新消息。
 - **服务端取消**：在浏览器中取消请求不一定会停止模型。服务商支持取消时，把请求信号传给它。
-- **严格模式**：开发环境中，React 会把每个请求发起两次，并取消第一次。
+- **严格模式**：在开发环境中，React 可能会发起两次请求，并取消第一次。
+- **保存消息**：如果服务端会保存消息，把消息的 `id` 放进请求体，服务端据此去重。点击 **Retry** 会生成新的 ID。
 
 <span id="smooth-output"></span>
 <span id="add-smooth-reveal-without-changing-the-protocol"></span>
 <span id="在不修改协议的前提下增加平滑流式输出"></span>
-<span id="smooth-the-visible-output"></span>
-<span id="启用平滑呈现"></span>
 
 ### 平滑输出
 
@@ -354,9 +365,13 @@ export function MantineChat() {
    const controllerRef = useRef<AbortController | null>(null);
 +  const { flush, ...smooth } = useSmoothStream({ content, streaming: pending });
 
+-    <article aria-busy={pending}>
+-      {pending && !content && <p role="status">Waiting for a response…</p>}
 -      <AIMarkdown content={content} documentId={id} streaming={pending} streamingCursor={AIMarkdownStreamingCursor} />
++    <article aria-busy={smooth.streaming}>
++      {pending && !smooth.content && <p role="status">Waiting for a response…</p>}
 +      <AIMarkdown {...smooth} documentId={id} streamingCursor={AIMarkdownStreamingCursor} />
-+      {smooth.streaming && (
++      {smooth.streaming && smooth.content && (
 +        <button type="button" onClick={flush}>
 +          Show now
 +        </button>
@@ -374,6 +389,11 @@ export function MantineChat() {
 +const smooth = useSmoothStream(() => ({ content: content.value, streaming: pending.value }));
 +const { content: visibleContent, streaming: visibleStreaming, flush } = smooth;
 
+-  <article :aria-busy="pending">
+-    <p v-if="pending && !content" role="status">Waiting for a response…</p>
++  <article :aria-busy="visibleStreaming">
++    <p v-if="pending && !visibleContent" role="status">Waiting for a response…</p>
+     <AIMarkdown
 -      :content="content"
 +      :content="visibleContent"
 
@@ -381,23 +401,23 @@ export function MantineChat() {
 +      :streaming="visibleStreaming"
 
      <p v-if="error" role="alert">{{ error }}</p>
-+    <button v-if="visibleStreaming" type="button" @click="flush">Show now</button>
++    <button v-if="visibleStreaming && visibleContent" type="button" @click="flush">Show now</button>
 ```
 
 <!-- /framework-tabs -->
 
-点击停止后，已收到的文字会继续显示完。其他处理方式见[平滑输出](smooth-streaming.md)。
+点击 **Stop** 后，请求立即结束。已收到的文字会继续显示，全部显示完后 `aria-busy` 才变为 `false`。其他处理方式见[平滑输出](smooth-streaming.md)。
 
 ## Vercel AI SDK
 
-`useChat` 负责请求、消息列表、停止和重试。消息中的文本部分用 `AIMarkdown` 渲染。
+`useChat` 负责请求、消息列表、停止和重试。按[安装](quick-start.md#installation)一节添加依赖，再安装以下 SDK 包。示例使用 `ai` 第 7 版。
 
 <!-- framework-tabs -->
 
 **React**
 
 ```bash
-pnpm add ai @ai-sdk/react zod
+pnpm add ai@7 @ai-sdk/react zod
 ```
 
 ```tsx
@@ -408,8 +428,8 @@ import { useState } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { getToolName, isToolUIPart } from 'ai';
 import AIMarkdown, { AIMarkdownDocuments, AIMarkdownStreamingCursor } from '@ai-markdown/react';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
 export default function Page() {
   const { messages, status, error, sendMessage, stop, regenerate } = useChat();
@@ -440,11 +460,10 @@ export default function Page() {
                 );
               }
               if (isToolUIPart(part)) {
-                // A tool that was stopped never receives an output state.
-                const stopped = !isStreaming && !part.state.startsWith('output-');
+                const incomplete = !isStreaming && !part.state.startsWith('output-');
                 return (
                   <aside key={partIndex}>
-                    {getToolName(part)}: {stopped ? 'cancelled' : part.state}
+                    {getToolName(part)}: {incomplete ? 'incomplete' : part.state}
                   </aside>
                 );
               }
@@ -487,7 +506,7 @@ export default function Page() {
 **Vue**
 
 ```bash
-pnpm add ai @ai-sdk/vue zod
+pnpm add ai@7 @ai-sdk/vue zod
 ```
 
 ```vue
@@ -497,8 +516,8 @@ import { computed, ref } from 'vue';
 import { useChat } from '@ai-sdk/vue';
 import { getToolName, isToolUIPart } from 'ai';
 import AIMarkdown, { AIMarkdownDocuments, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
 const { messages, status, error, sendMessage, stop, regenerate } = useChat();
 const input = ref('');
@@ -532,10 +551,9 @@ function send() {
             :streaming="isStreaming(index) && part.state !== 'done'"
             :streaming-cursor="AIMarkdownStreamingCursor"
           />
-          <!-- A tool that was stopped never receives an output state. -->
           <aside v-else-if="isToolUIPart(part)">
             {{ getToolName(part) }}:
-            {{ isStreaming(index) || part.state.startsWith('output-') ? part.state : 'cancelled' }}
+            {{ isStreaming(index) || part.state.startsWith('output-') ? part.state : 'incomplete' }}
           </aside>
         </template>
       </AIMarkdownDocuments>
@@ -555,11 +573,11 @@ function send() {
 
 <!-- /framework-tabs -->
 
-- **`content`**：直接传入 `part.text`。它是目前收到的全文，不要追加。
+- **`content`**：直接传入 `part.text`，它包含这个文本部分目前收到的全文。如果相邻的文本部分属于同一个 Markdown 块，先按顺序拼接。
 - **`streaming`**：只在 `status` 为 `streaming` 时，对最后一条消息开启。
-- **工具部分**：`message.parts` 按顺序保存文本和工具。每个文本部分对应[分段渲染](documents-and-references.md)的一个分段，工具部分是分段之间的卡片。
+- **工具卡片**：按 `message.parts` 的顺序显示文本和工具卡片。只有卡片两侧的 Markdown 各自能独立解析时才分段渲染，见[拆分要求](documents-and-references.md#requirements)。
 - **`documentId`**：同一条消息的各部分共用 `message.id`，因此也共用脚注和链接定义。
-- **停止的工具**：被停止的工具调用不会再有结果，因此页面显示为已取消。
+- **未完成的工具调用**：如果数据流在工具返回结果前结束，卡片显示 `incomplete`。主动停止、出错或断线都可能导致这种情况。
 
 <span id="route-with-a-tool"></span>
 
@@ -590,7 +608,7 @@ export async function POST(request: Request) {
   const { messages }: { messages: UIMessage[] } = await request.json();
   const result = streamText({
     model: 'anthropic/claude-sonnet-5.6',
-    // A stopped tool call has no result. Without this option, the next request fails.
+    // Omit tool calls that ended without a result from the next request.
     messages: await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true }),
     tools: { forecast },
     stopWhen: isStepCount(3), // Lets the model answer after a tool call.
@@ -600,8 +618,7 @@ export async function POST(request: Request) {
 }
 ```
 
-- 示例使用 `ai` 的第 7 版。
-- 不要把这个路由与 `ChatMessage` 一起使用，两者的事件格式不同。
+不要把这个路由与 `ChatMessage` 一起使用，两者的事件格式不同。
 
 <span id="try-it-without-an-api-key"></span>
 
@@ -657,19 +674,23 @@ export const mockModel = new MockLanguageModelV4({
 
 1. 把路由保存为项目根目录的 `route.ts`，与 `mock-model.ts` 和 [`server.mjs`](#nodejs) 放在一起。导入模型时要带扩展名，即 `'./mock-model.ts'`。
 2. 在 `vite.config.ts` 中加入 `server: { proxy: { '/api': 'http://127.0.0.1:8787' } }`。
-3. 运行 `node server.mjs`，再在另一个终端启动 Vite 开发服务器。
+3. 在 `App` 中渲染 React 的 `Page` 或 Vue 的 `AiChat`。运行 `node server.mjs`，再在另一个终端启动 Vite。
 
 <span id="smooth-sections"></span>
 
 ### 平滑显示各分段
 
-要让一条消息的各个分段依次匀速显示，把 [`TextPart`](smooth-streaming.md#sections-in-your-own-component) 保存到页面旁边，用它渲染文本部分：
+要让各分段依次匀速显示，把 [`TextPart`](smooth-streaming.md#sections-in-your-own-component) 保存到页面组件所在的目录。替换页面中导入 `AIMarkdown` 的那一行，在 `useChat()` 之后定义 `savedIds`，用 `TextPart` 渲染文本部分。
 
 <!-- framework-tabs -->
 
 **React**
 
 ```tsx
+import { AIMarkdownDocuments } from '@ai-markdown/react';
+import { TextPart } from './TextPart';
+
+// Inside Page, after useChat():
 const [savedIds] = useState(() => new Set(messages.map((message) => message.id)));
 
 // In place of <AIMarkdown>:
@@ -686,6 +707,10 @@ const [savedIds] = useState(() => new Set(messages.map((message) => message.id))
 
 ```vue
 <script setup lang="ts">
+import { AIMarkdownDocuments } from '@ai-markdown/vue';
+import TextPart from './TextPart.vue';
+
+// After useChat():
 const savedIds = new Set(messages.value.map((message) => message.id));
 </script>
 
@@ -708,11 +733,12 @@ const savedIds = new Set(messages.value.map((message) => message.id));
 <span id="other-sdks"></span>
 <span id="use-an-sdk"></span>
 <span id="render-incoming-text"></span>
+<span id="基础流式更新"></span>
 <span id="接入-sdk"></span>
 
 ## 其他 SDK
 
-SDK 已经解码数据流时，把文本追加到状态中。`subscribe` 代表 SDK 的调用，返回取消函数：
+如果 SDK 返回文本增量，就把每次收到的增量追加到状态中。`subscribe` 代表 SDK 的调用，返回取消函数：
 
 <!-- framework-tabs -->
 
@@ -738,14 +764,24 @@ export function SdkAnswer({ subscribe }: { subscribe: (events: Events) => () => 
     setContent('');
     setError('');
     setStreaming(true);
-    return subscribe({
-      onText: (text) => setContent((previous) => previous + text),
-      onEnd: () => setStreaming(false),
+    let active = true;
+    const cancel = subscribe({
+      onText: (text) => {
+        if (active) setContent((previous) => previous + text);
+      },
+      onEnd: () => {
+        if (active) setStreaming(false);
+      },
       onError: (message) => {
+        if (!active) return;
         setError(message);
         setStreaming(false);
       },
     });
+    return () => {
+      active = false;
+      cancel();
+    };
   }, [subscribe]);
 
   return (
@@ -888,7 +924,7 @@ export async function POST(request: Request) {
 
 ### Next.js
 
-路由保存为 `app/api/chat/route.ts`，组件文件放在 `app/` 中。页面本身可以是服务端组件：
+将路由保存为 `app/api/chat/route.ts`。把 `Chat.tsx`、`ChatMessage.tsx`、`chat-protocol.ts` 和 `read-sse.ts` 一起放在 `app/` 中。页面本身可以是服务端组件：
 
 ```tsx
 // app/page.tsx
@@ -899,7 +935,7 @@ export default function Page() {
 }
 ```
 
-样式表在根布局中导入。`globals.css` 是应用自己的文件，没有时删除这一行：
+把 `ChatMessage.tsx` 中的样式表导入移到根布局。`globals.css` 是应用自己的文件，没有时删除这一行：
 
 ```tsx
 // app/layout.tsx
@@ -956,7 +992,7 @@ createServer(async (incoming, outgoing) => {
 ```
 
 - 使用 Node 22.18 或更高版本运行 `node server.mjs`。端口与模拟服务相同，Vite 的代理配置不用修改。
-- 浏览器断开连接时，模型请求随之取消。
+- 浏览器断开连接时，服务端会通过 `request.signal` 通知取消。将它传给支持取消的模型服务商，即可停止生成。
 - 使用 Nuxt 时，配置和路由见 [Nuxt](vue-ssr.md#nuxt)。
 
 <span id="split-rendering"></span>
@@ -967,9 +1003,9 @@ createServer(async (incoming, outgoing) => {
 
 ## 分段渲染
 
-工具卡片把一条消息隔开时，每个分段使用一个组件。要求见[分段渲染](documents-and-references.md)。
+工具卡片把一条消息隔开时，每个分段使用一个组件。以下修改以最初的[聊天消息组件](#chat-message-component)为基础。分段边界见[拆分要求](documents-and-references.md#requirements)。
 
-每个事件都带有所属部分的序号。工具事件发送两次，第一次还没有结果：
+每个 `section` 或 `tool` 事件都带有序号 `index`。工具事件发送两次，第一次还没有结果：
 
 ```text
 data: {"type":"section","index":0,"text":"Checking the **forecast**.[^1]","done":true}
@@ -986,7 +1022,7 @@ data: {"type":"done"}
 
 ```
 
-下面的文件校验事件并收集各个部分，不要求按顺序到达：
+不同序号的分段和工具可以乱序到达。同一序号的事件须按生成顺序发送。所有分段和工具结束后再发送 `done`。
 
 ```ts
 // message-parts.ts
@@ -1056,7 +1092,7 @@ export function MessageParts({ id, parts, pending }: { id: string; parts: Messag
           />
         ) : (
           <aside key={part.index}>
-            {part.name}: {part.result ?? 'Running…'}
+            {part.name}: {part.result ?? (pending ? 'Running…' : 'No result')}
           </aside>
         )
       )}
@@ -1091,7 +1127,9 @@ export function MessageParts({ id, parts, pending }: { id: string; parts: Messag
 
 -      {pending && !content && <p role="status">Waiting for a response…</p>}
 -      <AIMarkdown content={content} documentId={id} streaming={pending} streamingCursor={AIMarkdownStreamingCursor} />
-+      {pending && parts.length === 0 && <p role="status">Waiting for a response…</p>}
++      {pending && parts.every((part) => part.kind === 'text' && !part.markdown) && (
++        <p role="status">Waiting for a response…</p>
++      )}
 +      <MessageParts id={id} parts={parts} pending={pending} />
 ```
 
@@ -1117,7 +1155,7 @@ defineProps<{ id: string; parts: MessagePart[]; pending: boolean }>();
         :streaming="pending && !part.done"
         :streaming-cursor="AIMarkdownStreamingCursor"
       />
-      <aside v-else>{{ part.name }}: {{ part.result ?? 'Running…' }}</aside>
+      <aside v-else>{{ part.name }}: {{ part.result ?? (pending ? 'Running…' : 'No result') }}</aside>
     </template>
   </AIMarkdownDocuments>
 </template>
@@ -1152,15 +1190,15 @@ defineProps<{ id: string; parts: MessagePart[]; pending: boolean }>();
 -      :streaming="pending"
 -      :streaming-cursor="AIMarkdownStreamingCursor"
 -    />
-+    <p v-if="pending && parts.length === 0" role="status">Waiting for a response…</p>
++    <p v-if="pending && parts.every((part) => part.kind === 'text' && !part.markdown)" role="status">Waiting for a response…</p>
 +    <MessageParts :id="id" :parts="parts" :pending="pending" />
 ```
 
 <!-- /framework-tabs -->
 
 - 试用时，启动[使用模拟数据](reading-sse.md#try-the-component-without-a-model)一节的服务，并发送 `tool`。修改后的组件只接受 `section` 和 `tool` 事件，不接受 `delta`。
-- 请求以任何方式结束时，`pending` 都会变为 `false`，所有光标消失。
-- 需要逐段显示时，参见[依次显示分段](documents-and-references.md#reveal-sections-one-after-another)。
+- 请求结束时，`pending` 变为 `false`。未启用平滑输出时，所有光标立即消失。
+- 需要逐段显示时，保留 `applyPart`，按顺序挂载空分段。参见[依次显示分段](documents-and-references.md#reveal-sections-one-after-another)。
 
 <span id="verification"></span>
 <span id="integration-checks"></span>
@@ -1170,19 +1208,14 @@ defineProps<{ id: string; parts: MessagePart[]; pending: boolean }>();
 
 ## 验证
 
-- 使用自己的接口执行[测试组件](reading-sse.md#check-the-component)中的检查，包括停止和连接中断。
-- 文本到达期间重试，旧文本不能出现在新消息中。
+- 使用模拟服务执行[测试组件](reading-sse.md#check-the-component)中的检查。使用自己的接口时，模拟相应的响应和断线。
+- 流式输出时点击 **Stop**，随即点击 **Retry**。旧请求的文本不应混入新消息。
 - 正常完成一条没有文本的消息，等待提示应当消失，停止按钮变为重试按钮。
-- 使用分段时，测试迟到的定义、乱序的分段和空分段。
+- 测试迟到的定义和乱序的分段。首个分段为空时，等待提示应保留到收到文本、出现工具卡片或请求结束。
+- 在工具返回结果前点击 **Stop**，卡片应显示 **No result**。
 
 <span id="next-steps"></span>
 <span id="customize-the-cursor"></span>
-<span id="build-a-custom-wrapper-with-a-live-getter"></span>
-<span id="finish-replace-and-unmount"></span>
-<span id="基础流式更新"></span>
-<span id="用-sse-接收流式聊天回答"></span>
-<span id="自定义封装层"></span>
-<span id="结束替换与卸载"></span>
 <span id="定制光标"></span>
 
 ## 后续步骤

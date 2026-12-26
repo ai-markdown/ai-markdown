@@ -29,7 +29,7 @@ pnpm add @ai-markdown/remark-mark-highlight
 
 ## 用法
 
-示例还需要运行 `npm install unified remark-parse remark-rehype rehype-stringify`：
+示例还需要运行 `pnpm add unified remark-parse remark-rehype rehype-stringify`：
 
 ```ts
 import { unified } from 'unified';
@@ -72,9 +72,11 @@ const tree = processor.runSync(processor.parse('==hi=='));
 
 ### 输出 Markdown
 
-把 HTML 阶段换成 [remark-stringify](https://github.com/remarkjs/remark/tree/main/packages/remark-stringify)：
+运行 `pnpm add remark-stringify`，把 HTML 示例中的 `remarkRehype` 和 `rehypeStringify` 换成 [remark-stringify](https://github.com/remarkjs/remark/tree/main/packages/remark-stringify)。
 
 ```ts
+import remarkStringify from 'remark-stringify';
+
 const markdown = unified().use(remarkParse).use(remarkMarkHighlight).use(remarkStringify).processSync('==hi== a = b');
 
 console.log(String(markdown));
@@ -101,9 +103,9 @@ console.log(String(markdown));
 | `` `==code==` ``           | `<code>==code==</code>`                     |
 | `=single=`、`===triple===` | 保持不变，必须恰好是两个 `=`                |
 
-- 开始和结束的判定规则与 `**` 相同。
+- 两侧的 `==` 要紧贴需要高亮的文字。
 - 高亮内可以换行。
-- 中日韩文字紧邻标点时，请使用 React 或 Vue 渲染器，或添加处理分隔符规则的 CJK 插件。
+- `前面==「重点」==后面` 在 React 和 Vue 中也只会显示为普通文字。请把标点移到高亮范围外，写成 `前面「==重点==」后面`。参见[中日韩排版](https://ai-markdown.github.io/docs/guides/cjk-typography/#bold-strikethrough-and-highlighted-text)。
 
 <span id="api-列表"></span>
 

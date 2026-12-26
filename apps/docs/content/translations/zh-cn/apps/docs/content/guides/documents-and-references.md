@@ -108,6 +108,8 @@ const parts = computed(() => (hasSources.value ? [...body, sources] : body));
 
 **React + Mantine**
 
+把 `IncidentAnswer` 放在[渲染 Markdown](quick-start.md?framework=mantine#render-markdown) 示例的 Provider 内。
+
 ```tsx
 import { useState } from 'react';
 import { AIMarkdownDocuments } from '@ai-markdown/react';
@@ -192,21 +194,19 @@ export default function IncidentAnswer() {
 
 每个分段本身必须是完整的 Markdown。代码块、表格、列表、公式和强调不能延续到下一个分段。下面的拆分会破坏两个部分：
 
-````md
+````text
 Run the build:
 
 ```sh
 pnpm install
-```
 ````
 
-````md
+````text
 pnpm build
 
 ```
 
 Then deploy.
-```
 ````
 
 <span id="keys-and-documentid"></span>
@@ -229,15 +229,16 @@ Then deploy.
 
 两者都取自业务数据。key 标识分段，`documentId` 标识消息。
 
-| 设置                          | 结果                            |
-| ----------------------------- | ------------------------------- |
-| 同一个文档容器中使用相同的 ID | 共享引用                        |
-| 没有 ID 或 ID 为空            | 分段独立                        |
-| ID 相同但没有文档容器         | 不共享，脚注的 HTML ID 可能冲突 |
-| ID 不同，或使用不同的文档容器 | 各自独立的文档                  |
-| 每次渲染都生成新的 ID         | 每次都重建共享引用              |
+| 设置                          | 结果                              |
+| ----------------------------- | --------------------------------- |
+| 同一个文档容器中使用相同的 ID | 共享引用                          |
+| 没有 ID 或 ID 为空            | 分段独立                          |
+| ID 相同但没有文档容器         | 不共享，脚注的 HTML ID 可能冲突   |
+| ID 不同                       | 各自独立的文档                    |
+| 不同文档容器中使用相同的 ID   | 不共享，脚注的 HTML ID 仍可能冲突 |
+| 每次渲染都生成新的 ID         | 每次都重建共享引用                |
 
-模型经常重复使用 `[^1]` 这样的标签，因此每条消息要使用各自的 `documentId`。保持 `blockMemo` 开启（默认），关闭后分段会独立渲染。
+同一页面上的每条消息都要用不同的 `documentId`，以免 `[^1]` 跳到其他消息的脚注。共享引用需要保持 `blockMemo` 开启（默认）。
 
 <span id="long-ids"></span>
 <span id="long-ids-are-auto-hashed"></span>
@@ -284,7 +285,7 @@ Then deploy.
 
 ## 调整顺序与移除分段
 
-分段按页面中的顺序排列。需要指定顺序时，为每个分段传入 `documentIndex`：
+分段挂载时默认按 DOM 顺序排列。要指定引用和脚注的顺序，请为每个分段传入 `documentIndex`。
 
 <!-- framework-tabs -->
 
@@ -318,10 +319,20 @@ Then deploy.
 - Portal、`<Teleport>` 或虚拟列表把分段放到 DOM 的其他位置
 - [自定义排版组件](custom-typography.md)没有把 ref 传给 DOM 元素
 
-只有已挂载的分段才会计入：
+带 `documentIndex` 的分段排在未指定的分段之前。序号相同时，先注册的排在前面。
 
-- 在虚拟列表中，保持包含定义的分段挂载，并把 `AIMarkdownDocuments` 放在列表行的外层。
-- 被 Vue `<KeepAlive>` 缓存的分段会离开文档，恢复后回到原来的位置。参见 [KeepAlive](vue-ssr.md#keepalive)。
+<span id="unmount-and-remount"></span>
+<span id="lifecycle-how-chunks-register-with-the-registry"></span>
+<span id="生命周期chunk-如何向注册表登记"></span>
+
+### 卸载与重新挂载
+
+只有已挂载的分段提供引用和定义。脚注列表显示在文档顺序中的最后一个已挂载分段。
+
+- 卸载分段或更改其 `documentId` 后，该分段会离开原文档。脚注重新编号，引用改用下一个可用定义，没有定义时恢复为文字。
+- 在虚拟列表中，把 `AIMarkdownDocuments` 放在列表行外层，并保持包含定义的分段挂载。只保留序号无法保留定义。
+- React [Activity](../reference/react.md#section-order) 隐藏的分段和 Vue [KeepAlive](vue-ssr.md#keepalive) 缓存的分段会暂时离开文档，重新显示时再加入。
+- 最后一个分段释放后，再次挂载会使用新的注册表。参见[从准备一帧到释放](api/core-engine-contracts.md#one-frame-from-preparation-to-release)。
 
 <span id="reveal-sections-one-after-another"></span>
 <span id="add-smooth-output-and-turns"></span>
@@ -331,156 +342,97 @@ Then deploy.
 
 ## 依次显示分段
 
-分段使用 `AIMarkdownSmoothStream`。前面的分段结束并全部显示后，后一个分段才开始：
+挂载时内容为空的 `AIMarkdownSmoothStream` 会等前面的分段结束并全部显示后再开始。挂载时已有的文字会立即显示。
+
+在流式聊天的[分段渲染](chat.md#split-rendering)示例中，替换 `MessageParts` 里的渲染器，保留原有 props，包括 `streaming` 的条件 `pending && !part.done`。
 
 <!-- framework-tabs -->
 
 **React**
 
-```tsx
-import { AIMarkdownDocuments, AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/react';
-import type { LivePart } from './parts';
+```diff
+ // MessageParts.tsx
+-import AIMarkdown, { AIMarkdownDocuments, AIMarkdownStreamingCursor } from '@ai-markdown/react';
++import { AIMarkdownDocuments, AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/react';
 
-export function LiveAnswer({ id, parts }: { id: string; parts: LivePart[] }) {
-  return (
-    <AIMarkdownDocuments>
-      {parts.map((part) =>
-        part.kind === 'text' ? (
-          <AIMarkdownSmoothStream
-            key={part.id}
-            documentId={id}
-            content={part.markdown}
-            streaming={part.status === 'streaming'}
-            smoothWaiting={part.status === 'waiting'}
-            streamingCursor={AIMarkdownStreamingCursor}
-          />
-        ) : (
-          <aside key={part.id}>{part.summary}</aside>
-        )
-      )}
-    </AIMarkdownDocuments>
-  );
-}
+-          <AIMarkdown
++          <AIMarkdownSmoothStream
 ```
 
 **Vue**
 
-```vue
-<script setup lang="ts">
-import { AIMarkdownDocuments, AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
-import type { LivePart } from './parts';
+```diff
+ <!-- MessageParts.vue -->
+-import AIMarkdown, { AIMarkdownDocuments, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
++import { AIMarkdownDocuments, AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
 
-defineProps<{ id: string; parts: LivePart[] }>();
-</script>
-
-<template>
-  <AIMarkdownDocuments>
-    <template v-for="part in parts" :key="part.id">
-      <AIMarkdownSmoothStream
-        v-if="part.kind === 'text'"
-        :document-id="id"
-        :content="part.markdown"
-        :streaming="part.status === 'streaming'"
-        :smooth-waiting="part.status === 'waiting'"
-        :streaming-cursor="AIMarkdownStreamingCursor"
-      />
-      <aside v-else>{{ part.summary }}</aside>
-    </template>
-  </AIMarkdownDocuments>
-</template>
+-      <AIMarkdown
++      <AIMarkdownSmoothStream
 ```
 
 <!-- /framework-tabs -->
 
-- 先后以挂载顺序为准，与脚注使用的页面顺序和 `documentIndex` 无关。需要重新排队时，使用新的 key。
-- 工具卡片添加后立即显示。
+- 分段挂载时加入队列。Vue 中同一批挂载或重新激活的分段按 DOM 顺序入队，后续批次排在队尾。
+- `documentIndex` 不改变队列顺序。如果文字可能乱序到达，先按显示顺序为每个分段发送一个 `section` 事件，设置 `text: ''` 和 `done: false`。
+- 分段挂载期间保持 `documentId` 不变。新消息或重试时，给消息换一个 key，让各分段重新挂载。
+- 工具卡片立即显示，不参与排队。
 
 <span id="from-events-to-sections"></span>
 
 ### 从事件到分段
 
-服务端在每个分段的第一段文字之前，先发送一个空的开始事件。下面的函数把事件转换为 `parts`：
-
-```ts
-// parts.ts
-export type LivePart =
-  | { id: string; kind: 'text'; markdown: string; status: 'waiting' | 'streaming' | 'done' }
-  | { id: string; kind: 'tool'; summary: string };
-
-export type PartEvent =
-  | { type: 'text-start'; id: string }
-  | { type: 'text'; id: string; text: string }
-  | { type: 'text-end'; id: string }
-  | { type: 'tool'; id: string; summary: string }
-  | { type: 'end' };
-
-export function applyEvent(parts: LivePart[], event: PartEvent): LivePart[] {
-  switch (event.type) {
-    case 'text-start':
-      return [...parts, { id: event.id, kind: 'text', markdown: '', status: 'waiting' }];
-    case 'tool':
-      return [...parts, { id: event.id, kind: 'tool', summary: event.summary }];
-    case 'text':
-      return parts.map((part) =>
-        part.kind === 'text' && part.id === event.id
-          ? { ...part, markdown: part.markdown + event.text, status: 'streaming' }
-          : part
-      );
-    case 'text-end':
-      return parts.map((part) => (part.kind === 'text' && part.id === event.id ? { ...part, status: 'done' } : part));
-    case 'end':
-      return parts.map((part) => (part.kind === 'text' ? { ...part, status: 'done' } : part));
-  }
-}
-```
-
-分段必须在内容为空时就出现在页面中。挂载时已有文字的分段会立即显示这些文字，即使前面的分段还没有显示完。因此要先渲染开始事件，再处理后面的文字：
+在 `ChatMessage` 中，先挂载空分段，再处理该分段的第一个事件，即使它已经包含全部文字。所有分段和工具事件仍由 `applyPart` 处理，工具结果按序号更新已有卡片。
 
 <!-- framework-tabs -->
 
 **React**
 
-```tsx
-import { useReducer } from 'react';
-import { flushSync } from 'react-dom';
-import { applyEvent, type PartEvent } from './parts';
+```diff
+ // ChatMessage.tsx
+ import { useEffect, useRef, useState } from 'react';
++import { flushSync } from 'react-dom';
 
-export function useLiveParts() {
-  const [parts, dispatch] = useReducer(applyEvent, []);
-  const receive = (event: PartEvent) => {
-    if (event.type === 'text-start') flushSync(() => dispatch(event));
-    else dispatch(event);
-  };
-  return { parts, receive };
-}
+           if (event.type === 'error') throw new Error(event.message);
++          const isNewSection = event.type === 'section' && !received.some((part) => part.index === event.index);
++          if (isNewSection) {
++            received = applyPart(received, { ...event, text: '', done: false });
++            flushSync(() => setParts(received));
++          }
+           received = applyPart(received, event);
+-          setParts(received);
++          // Commit a complete first event before the queue releases the section.
++          if (isNewSection && event.done) flushSync(() => setParts(received));
++          else setParts(received);
+
+-    <article aria-busy={pending}>
++    <article>
 ```
 
 **Vue**
 
-```ts
-import { nextTick, ref } from 'vue';
-import { applyEvent, type LivePart, type PartEvent } from './parts';
+```diff
+ <!-- ChatMessage.vue -->
+-import { onMounted, ref, watch } from 'vue';
++import { nextTick, onMounted, ref, watch } from 'vue';
 
-export function useLiveParts() {
-  const parts = ref<LivePart[]>([]);
-  async function receive(event: PartEvent) {
-    parts.value = applyEvent(parts.value, event);
-    if (event.type === 'text-start') await nextTick();
-  }
-  return { parts, receive };
-}
+           if (event.type === 'error') throw new Error(event.message);
++          if (event.type === 'section' && !parts.value.some((part) => part.index === event.index)) {
++            parts.value = applyPart(parts.value, { ...event, text: '', done: false });
++            await nextTick();
++            if (signal.aborted) return;
++          }
+           parts.value = applyPart(parts.value, event);
+
+-  <article :aria-busy="pending">
++  <article>
 ```
-
-逐个 `await receive(event)`，再处理下一个事件。
 
 <!-- /framework-tabs -->
 
-- 消息完成、出错或停止时，发送 `end`。它会结束所有分段，包括空的分段。
-- 服务端没有开始事件时，在新分段的第一段文字之前，自行用 `text-start` 事件调用 `receive`。
-- 使用[流式聊天](chat.md#split-rendering)中的事件格式时，第一个 `text` 为空的 `section` 事件就是开始事件。
-- 使用 `useChat` 时，改用 [`TextPart`](chat.md#smooth-sections) 组件，它会先渲染空的分段。
-
-独立显示的分段和自定义组件，见[平滑输出](smooth-streaming.md#multi-chunk-documents-turn-taking)。
+- 发送 `tool` 试用。首段的引用会保留，天气卡片更新为 `12 mm`，最后一段提供脚注定义。
+- `streaming` 开启时，空分段会保留队列位置。关闭时也要保留位置，可以把 `smoothWaiting` 设为 `true`。收到首个文字片段或分段结束时设回 `false`，空响应、出错和停止时也一样。参见[空分段](smooth-streaming.md#empty-chunks-awaiting-their-first-input)。
+- `pending` 只跟踪请求状态。请求结束后，排队的分段可能还没显示完，因此示例移除了消息上的 `aria-busy`。需要等全部分段显示完再执行的操作，见[完成状态](smooth-streaming.md#completion-state)。
+- 使用 `useChat` 时，参见[平滑显示各分段](chat.md#smooth-sections)。独立显示的分段和自定义组件见[平滑输出](smooth-streaming.md#multi-chunk-documents-turn-taking)。
 
 <span id="vue-specific-behavior"></span>
 <span id="aimarkdowndocuments-props-配置"></span>
@@ -505,13 +457,11 @@ export function useLiveParts() {
 文档容器不能嵌套。开发环境会抛出错误，生产环境会记录错误并使用外层的文档容器。一个文档容器可以包含任意数量的文档。
 
 <span id="server-rendering"></span>
-<span id="lifecycle-how-chunks-register-with-the-registry"></span>
 <span id="when-shared-references-become-available"></span>
 <span id="server-rendering-and-the-first-client-frame"></span>
 <span id="what-the-server-html-contains"></span>
 <span id="account-for-server-rendering"></span>
 <span id="服务端-html-包含什么"></span>
-<span id="生命周期chunk-如何向注册表登记"></span>
 <span id="共享引用何时可用"></span>
 <span id="服务端渲染与客户端首帧水合"></span>
 <span id="服务端渲染与客户端首帧"></span>
@@ -519,10 +469,11 @@ export function useLiveParts() {
 
 ## 服务端渲染
 
-分段挂载后才会共享引用。在服务端 HTML 和客户端首次渲染中，定义在其他分段的引用保持为文字，每个分段有各自的脚注列表。
+在服务端 HTML 和水合期间，每个分段有各自的脚注列表。如果定义在其他分段，引用会先显示为文字，等分段挂载后再解析。
 
+- 来源面板开始水合时，其他分段可能已经注册。面板挂载前请使用空快照，参见[订阅更新](api/document-registry.md#subscribe-to-updates)。
 - 不要把服务端 HTML 中的脚注 ID 保存为永久链接。
-- 服务端 HTML 需要完整时，使用一个组件。
+- 如果服务端 HTML 中的引用都需要解析好，用一个组件渲染完整内容。
 - 详见 [React 服务端渲染](react-ssr.md)和 [Vue 服务端渲染](vue-ssr.md)。
 
 <span id="accessible-names"></span>
@@ -564,4 +515,4 @@ export function useLiveParts() {
 
 ### 后面的分段一直不显示
 
-前面某个平滑分段的 `streaming` 仍为 `true`。每个分段都要结束，包括空的和出错的分段。
+检查前面的分段是否仍将 `streaming` 或 `smoothWaiting` 设为 `true`。分段结束、出错或停止时，两者都要设为 `false`，即使没有收到文字。

@@ -7,18 +7,20 @@
 [![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/core)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE)
 
-Framework-independent rendering logic for ai-markdown adapters.
+Parsing sessions, block planning and component helpers for ai-markdown. Core works without a UI framework.
 
 - **Sessions** - parse a growing text and keep the state of one section.
 - **Block planning** - stable keys, and reuse of blocks that did not change.
 - **Split rendering** - shared footnotes, references and reveal order across several sections.
 - **Component logic** - code blocks, tables, images and diagrams without a framework.
 
-Applications install `@ai-markdown/react` or `@ai-markdown/vue`, which include this package. Install it directly only to [build a framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/). To process Markdown without sessions, [`@ai-markdown/engine`](https://ai-markdown.github.io/docs/engine/) is enough.
+Both `@ai-markdown/react` and `@ai-markdown/vue` depend on this package. Install `@ai-markdown/core` directly when you [build a framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/) or import helpers from `@ai-markdown/core/components`. To process Markdown without sessions, [`@ai-markdown/engine`](https://ai-markdown.github.io/docs/engine/) is enough.
 
 <span id="install-and-choose-an-entry"></span>
 
 ## Install
+
+To use [component helpers such as CSV export](https://ai-markdown.github.io/docs/guides/engine-and-core/#export-csv), install `@ai-markdown/core` and `katex`. The [streaming example](https://ai-markdown.github.io/docs/guides/engine-and-core/#stream-a-message) also imports Engine, so install all three packages for that example.
 
 ```bash
 pnpm add @ai-markdown/core @ai-markdown/engine katex
@@ -40,16 +42,18 @@ import {
   buildCoreRemarkPlugins,
   buildCoreRehypePlugins,
   buildCoreRemarkRehypeOptions,
+  defaultEnginePlugins,
+  preprocessAIMDContent,
   sanitizeSchema,
 } from '@ai-markdown/engine';
 
 const pipeline = createPipelineSession();
 const planBlocks = createBlockPlanner();
-const remarkPlugins = buildCoreRemarkPlugins([]);
+const remarkPlugins = buildCoreRemarkPlugins(defaultEnginePlugins);
 const rehypePlugins = buildCoreRehypePlugins(sanitizeSchema, 'example-');
-const remarkRehypeOptions = buildCoreRemarkRehypeOptions(false);
+const remarkRehypeOptions = buildCoreRemarkRehypeOptions(true);
 const targetPhantoms = { missingFootnotes: new Set<string>(), missingLinks: new Set<string>() };
-const content = 'A **framework-neutral** frame.';
+const content = preprocessAIMDContent('A **framework-neutral** frame.');
 
 const trees = pipeline.parse({
   content,
@@ -60,8 +64,10 @@ const trees = pipeline.parse({
   preserveForBodyHarvest: false,
   documentId: 'example',
   provenance: 'standalone-example',
-  incrementalParse: false,
-  defListEnabled: false,
+  incrementalParse: true,
+  defListEnabled: true,
+  gfmTaskListItems: true,
+  mathFlow: true,
 });
 const blocks = planBlocks(trees.mdast, trees.hast, content);
 // blocks.plan lists the blocks to render. Use item.key as the sibling key.
@@ -70,7 +76,8 @@ const blocks = planBlocks(trees.mdast, trees.hast, content);
 The result contains the MDAST and HAST trees and a block plan, but no framework nodes.
 
 - A shared document needs its own `provenance` value per section. Pass the same value to the engine's tag verifier and handlers.
-- Do not change the returned trees. Call `cloneHastForRender` first if you need to.
+- Keep the session's trees read-only. Use `cloneHastForRender` before changing HAST.
+- `createBlockPlanner` reuses plans for unchanged trees. If you modify your own trees in place, call `buildBlocks` on each update.
 - Do not share a session or planner between sections or server requests.
 
 ## Import paths
@@ -82,19 +89,19 @@ The result contains the MDAST and HAST trees and a block plan, but no framework 
 
 ## `parse` options
 
-| Option                                                  | Type                                                           | Description                                                                                                           |
-| ------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `content`                                               | `string`                                                       | The complete preprocessed text                                                                                        |
-| `targetPhantoms`                                        | `{ missingFootnotes: Set<string>; missingLinks: Set<string> }` | Labels defined in other sections                                                                                      |
-| `remarkPlugins`, `rehypePlugins`, `remarkRehypeOptions` | -                                                              | The pipeline. Keep the same objects between updates                                                                   |
-| `handlers`                                              | -                                                              | Handlers for references between sections                                                                              |
-| `preserveForBodyHarvest`                                | `boolean`                                                      | Keep footnote definitions so that they can be published                                                               |
-| `documentId`                                            | `string`                                                       | ID of the document                                                                                                    |
-| `provenance`                                            | `string`                                                       | Marks the placeholders created by this session                                                                        |
-| `incrementalParse`                                      | `boolean \| 'conservative'`                                    | Reuse the previous parse. Use `false` for a one-time server render                                                    |
-| `defListEnabled`                                        | `boolean`                                                      | Whether the definition list plugin is active                                                                          |
-| `gfmTaskListItems`, `mathFlow`                          | `boolean`                                                      | Syntax of the pipeline. See the [engine options](https://ai-markdown.github.io/docs/engine/#owning-incremental-state) |
-| `measure`                                               | -                                                              | Stage timing callback                                                                                                 |
+| Option                                                  | Type                                                           | Description                                                                                                              |
+| ------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `content`                                               | `string`                                                       | The complete preprocessed text                                                                                           |
+| `targetPhantoms`                                        | `{ missingFootnotes: Set<string>; missingLinks: Set<string> }` | Labels this section may use that are defined only in other sections                                                      |
+| `remarkPlugins`, `rehypePlugins`, `remarkRehypeOptions` | -                                                              | The pipeline. Keep the same objects between updates                                                                      |
+| `handlers`                                              | -                                                              | Handlers for references between sections                                                                                 |
+| `preserveForBodyHarvest`                                | `boolean`                                                      | Keep footnote definitions so that they can be published                                                                  |
+| `documentId`                                            | `string`                                                       | ID of the document                                                                                                       |
+| `provenance`                                            | `string`                                                       | Marks the placeholders created by this session                                                                           |
+| `incrementalParse`                                      | `boolean \| 'conservative'`                                    | `true` can reuse text past unresolved references. `'conservative'` stops before them. Use `false` for a full parse (SSR) |
+| `defListEnabled`                                        | `boolean`                                                      | Whether the definition list plugin is active                                                                             |
+| `gfmTaskListItems`, `mathFlow`                          | `boolean`                                                      | Syntax of the pipeline. See the [engine options](https://ai-markdown.github.io/docs/engine/#owning-incremental-state)    |
+| `measure`                                               | `(stage, run) => result`                                       | Optional timing wrapper. Call `run()` and return its result                                                              |
 
 ### Reset and errors
 
@@ -108,7 +115,15 @@ Call `pipeline.reset()` when the plugins or other rendering settings change.
 
 ## Reuse rendered blocks
 
-`reuseBlocks` calls `render` only for blocks that changed. Continuing the example above:
+`reuseBlocks` reuses unchanged `block` items. It renders `inline` items such as whitespace on every update and caches the local `synthetic` footnote section separately.
+
+This example continues [Usage](#usage) with an HTML serializer.
+
+```bash
+pnpm add hast-util-to-html
+```
+
+Versions through 3.13.2 lack `createBlockCache` and `reuseBlocks`. On those versions, import only `toHtml` below and use `blocks.plan.map(({ key, el }) => ({ key, node: toHtml(el) }))` without caching.
 
 ```ts
 import { createBlockCache, reuseBlocks } from '@ai-markdown/core';
@@ -121,10 +136,11 @@ cache = result.cache;
 // result.rendered → [{ key, node: '<p>A <strong>framework-neutral</strong> frame.</p>' }]
 ```
 
-- The third argument is the shared document, or `null` for standalone rendering.
+- The third argument is `{ registry, sym, clobberPrefix }` for a live shared document. Pass `null` for standalone rendering, SSR and initial hydration.
 - Replace the previous cache with the returned one, so that removed blocks are released.
-- Start with a new cache when the plugins, the registry or the section's symbol change.
+- Start with a new cache when the plugins, registry, section symbol, orphan policy or rendering options such as the URL policy change.
 - Keys identify siblings. An equal key does not mean equal output.
+- For content with URLs, [apply `buildTransform` to a copy](https://ai-markdown.github.io/docs/guides/building-an-adapter/#begin-with-a-standalone-parse-session) before converting to HTML.
 
 Raw HTML and definitions are planned again in full, so the cost of an update can still grow with the document. See [Incremental rendering](https://ai-markdown.github.io/docs/guides/incremental-rendering/#what-invalidates-a-block).
 
@@ -132,14 +148,13 @@ Raw HTML and definitions are planned again in full, so the cost of an update can
 
 ## Shared documents
 
-Each update of a section follows these steps:
+On each render, preprocess the text, derive missing labels and policy, parse, plan and convert to framework nodes. This changes no shared state. Stop here on the server or if the host abandons the render.
 
-1. **Prepare** - preprocess the text, derive the missing labels and the policy, then parse and plan.
-2. **Render** - convert the plan to framework nodes.
-3. **Commit** - after the render is mounted, register the section and call `createContributionSession().commit()`.
-4. **Release** - on unmount, release the registration and the place in the queue.
+1. **Mount** - call `registerChunk` once, keep its `sym`, subscribe to the registry and create one publisher with `createContributionSession()`.
+2. **Commit** - call `publisher.commit` with the same `sym` for each committed render. If labels changed, call `registry.contributeLabels` first.
+3. **Unmount or switch documents** - unsubscribe, call `releaseSymbol(chunkId)` and release any place in the queue.
 
-Steps 1 and 2 change no shared state, so an abandoned render needs no cleanup. On the server, stop after step 2. See [Build a framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/#add-coordination-at-the-host-lifecycle-boundary) for a complete example.
+See [Build a framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/#add-coordination-at-the-host-lifecycle-boundary) for a complete example.
 
 <span id="shared-preparation-decisions"></span>
 
@@ -172,7 +187,11 @@ const { tree, prefix } = scopeLocalFootnotes(trees.hast, 'example-', 'chunk-1');
 
 ## Component helpers
 
-`@ai-markdown/core/components` works on HAST nodes and plain values. This function converts a table to CSV:
+`@ai-markdown/core/components` works on HAST nodes and plain values. The CSV example uses the HAST `Element` type.
+
+```bash
+pnpm add -D @types/hast
+```
 
 ```ts
 import type { Element } from 'hast';
@@ -187,11 +206,13 @@ export function tableToCsv(table: Element): string | undefined {
 - `projectTable` returns a `reason` instead of `rows` for a table it cannot represent, for example with merged cells.
 - `serializeTable` adds an apostrophe to text that a spreadsheet would run as a formula.
 
-See [Component toolkit](https://ai-markdown.github.io/docs/guides/component-toolkit/#build-a-renderer-or-an-adapter) for all exports and more examples.
+See [Component toolkit](https://ai-markdown.github.io/docs/guides/component-toolkit/#build-a-renderer-or-an-adapter) for more examples.
 
 <span id="public-api-and-write-capabilities"></span>
 
 ## API
+
+Versions through 3.13.2 do not export `createBlockCache`, `reuseBlocks`, `displayPlan`, `scopedFormalTree` or `detectAnchorTextNode`.
 
 ### Parsing and blocks
 

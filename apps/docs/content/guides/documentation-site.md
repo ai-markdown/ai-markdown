@@ -63,7 +63,7 @@ The build creates the rest. Do not create or edit these files:
 
 ## Translations and anchors
 
-Edit both languages in the same change. Code must be the same in both, apart from comments in shell examples. Keep relative links exactly as they are in the English source: they are resolved from the English file's location, then lead to the page in the reader's language.
+Edit both languages in the same change. Keep code identical across translations, including shell comments on pages with framework tabs. Keep relative links unchanged so they resolve from the English file's location and lead to the page in the reader's language.
 
 The language switcher keeps the URL fragment. `pnpm test:docs` checks that every English section heading also has a target on the translated page. If the translated heading generates a different fragment, put the English anchor above it:
 
@@ -79,21 +79,18 @@ Use the `english:` link prefix only when a Chinese page must point to the Englis
 
 ## Navigation and reading paths
 
-`apps/docs/scripts/navigation.mjs` owns the sidebar and the previous/next links for both languages. Its seven groups hold 63 topics, each listed once:
+Add each topic once in `apps/docs/scripts/navigation.mjs`, with labels in both languages. Each area has its own sidebar.
 
-| Group                      | What belongs there                                                                        |
-| -------------------------- | ----------------------------------------------------------------------------------------- |
-| Start here                 | The first answer, quick starts, examples and evidence for choosing the library            |
-| Stream an answer           | Input, transport, chat, reveal pacing and shared references                               |
-| Content & styling          | Syntax, components, typography and CSS variables                                          |
-| Production                 | Content safety, server rendering and performance in an application                        |
-| Packages & API             | Package choice, compatibility and one reference per package                               |
-| Troubleshooting & upgrades | Symptoms, migrations and release history                                                  |
-| Extensions & contributions | Building an integration, maintaining the repository, running checks, and archived records |
+| Area          | Groups                                                                              |
+| ------------- | ----------------------------------------------------------------------------------- |
+| `guides`      | Getting started, Packages, Streaming, Content, Customization, Production, Reference |
+| `maintenance` | Build an integration, Maintain the repository, Archives                             |
 
-Name the framework in the label when a page covers only one. Keep maintenance work and archived measurements out of the first six groups; a guide there can still link to them.
+Keep shared React and Vue examples on one page with framework tabs, as in [Quick start](quick-start.md). Name the framework in the label when the page covers only one.
 
-Previous/next links follow short sequences defined with `readingPath`, such as the Vue quick start, Vue chat, then Vue components. They do not follow sidebar order. A page outside every sequence has no previous/next links, so end it with links to the likely next steps. `navigation.test.mjs` checks that every topic appears exactly once and that each link has a return link in the same language and deployment.
+`readingPath` sets the previous and next links independently of sidebar order. For example, both frameworks follow Quick start → Streaming chat → Streaming input. Pages outside a sequence have no previous or next links, so link to the likely next steps in the text.
+
+`navigation.test.mjs` checks that every topic appears once and each pagination link has a return link in the same language and deployment.
 
 ## Keep current versions accurate
 
@@ -141,7 +138,9 @@ The shared header provides Docs navigation, search, a language menu and Starligh
 
 Language configuration lives in `apps/docs/src/i18n/config.mjs`. English is the `root` locale, so English URLs have no `/en/` prefix. Custom navigation translations live in `apps/docs/src/content/i18n/`; Starlight supplies the standard UI translations.
 
-To add another documentation language, add its locale configuration and translated guides under `apps/docs/content/translations/<locale>/`, mirroring the canonical repository paths (for example `fr/apps/docs/content/guides/getting-started.md` or `fr/apps/docs/content/reference/vue.md`). Follow the same [link and anchor rules](#translations-and-anchors) as the Chinese pages. Generated pages use `/<locale>/docs/...`; missing translations use Starlight's English fallback. Add equivalent homepage and Examples routes before publishing the locale. Storybook catalogs keep their English controls and story names.
+For a new language, register the locale in `config.mjs` and translate every page under `apps/docs/content/translations/<locale>/`, mirroring the [source paths and anchors](#translations-and-anchors). The Markdown export requires a complete set of translations and an `introduction` entry for `llms.txt` in `apps/docs/scripts/markdown-pages.mjs`. Update `apps/docs/scripts/reference-tables.mjs` to strip each registered locale prefix before matching page slugs for responsive tables.
+
+Add the translated sidebar and pagination labels in `apps/docs/scripts/navigation.mjs` and the links between areas in `apps/docs/src/route-data.ts`. Add homepage and Examples routes alongside `/<locale>/docs/...`. Storybook controls and story names stay in English.
 
 ## GitHub Pages
 
@@ -149,7 +148,7 @@ To add another documentation language, add its locale configuration and translat
 
 Enable **Settings → Pages → Build and deployment → GitHub Actions**. `actions/configure-pages` supplies the actual origin and base path, including a configured custom domain. The build takes its address from these settings.
 
-Reproduce the combined build from the repository root:
+Run the combined build from the repository root. The Storybook check requires Chromium, so run `pnpm exec playwright install chromium` first if needed.
 
 ```bash
 export DOCS_SITE_URL=https://ai-markdown.github.io
@@ -167,9 +166,11 @@ DOCS_DIST=_site pnpm test:docs
 
 ## Organization root website
 
-The public homepage is **`https://ai-markdown.github.io/`**. Its publishing repository is `ai-markdown/ai-markdown.github.io`, as required for GitHub organization sites. That repository calls this repository's reusable Pages workflow and checks out application source from `ai-markdown/ai-markdown`. It checks for source changes approximately every 15 minutes (scheduled runs may be delayed); manual dispatch publishes immediately. Each push to `main` also dispatches it through `SITE_PUBLISH_TOKEN`, enabling it first: GitHub disables a scheduled workflow after 60 days without activity in its repository, and the schedule then stops silently. No cross-repository content write credential is stored.
+The public homepage is **`https://ai-markdown.github.io/`**. The publishing repository, `ai-markdown/ai-markdown.github.io`, calls the reusable Pages workflow and checks out the source from `ai-markdown/ai-markdown`. It checks for changes about every 15 minutes, though scheduled runs can be delayed.
 
-The organization deployment uses `/` as its base: `/docs/` contains documentation, `/examples/` embeds the full Storybook UI with framework switches, and `/storybook/` remains available for direct links and standalone use. Old URLs under `/ai-markdown/` only redirect to the same path on the organization site. A push to `main` in this repository deploys that redirect page and starts the organization workflow.
+A push to `main` in this repository deploys redirects from `/ai-markdown/` to the same paths on the organization site. With `SITE_PUBLISH_TOKEN` configured, the push also enables and starts the organization workflow. Otherwise, wait for the schedule or start it manually.
+
+The organization site serves documentation at `/docs/`, embeds Storybook at `/examples/` and keeps `/storybook/` available for direct links.
 
 <span id="verify-both-public-deployments"></span>
 
@@ -177,10 +178,10 @@ The organization deployment uses `/` as its base: `/docs/` contains documentatio
 
 The Pages run in this repository only deploys the redirect. Its success does not mean that the website has received the new source.
 
-After merging a documentation update, let the organization publishing schedule run or dispatch it explicitly:
+GitHub can disable the schedule after 60 days of inactivity in the publishing repository. If the workflow is disabled, enable it before starting a manual run.
 
 ```bash
-gh workflow enable publish.yml --repo ai-markdown/ai-markdown.github.io  # if GitHub disabled it
+gh workflow enable publish.yml --repo ai-markdown/ai-markdown.github.io
 gh workflow run publish.yml --repo ai-markdown/ai-markdown.github.io --ref main
 gh run list --repo ai-markdown/ai-markdown.github.io --workflow publish.yml --limit 3
 ```

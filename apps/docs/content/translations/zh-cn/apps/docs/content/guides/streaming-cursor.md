@@ -1,11 +1,11 @@
 # 流式光标
 
-流式输出时，`AIMarkdownStreamingCursor` 在最后一个字后面显示光标。默认关闭。
+流式光标跟随消息中最后一个可见字符。默认关闭，通过 `AIMarkdownStreamingCursor` 启用。
 
 - **自动定位**：跟随最后的可见文字，包括标题、列表和表格单元格。
 - **不属于内容**：绘制在页面上层，选中和复制文字时不会带上它。
 - **仅在流式输出时显示**：`streaming` 变为 `false` 后移除。
-- **停顿状态**：五秒没有新内容时，圆点变为圆环。
+- **停顿状态**：内容区连续五秒没有变化时，圆点变为圆环。
 
 <span id="usage"></span>
 <span id="enable-the-cursor"></span>
@@ -56,6 +56,8 @@ defineProps<{ content: string; done: boolean }>();
 
 **React + Mantine**
 
+先按[渲染 Markdown](quick-start.md?framework=mantine#render-markdown)配置 Mantine 的 Provider 和样式。
+
 ```tsx
 import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
@@ -92,6 +94,10 @@ export function StreamingMessage({ content, done }: { content: string; done: boo
 | `@ai-markdown/react-mantine/styles.css` | Mantine 样式和光标动画 |
 
 没有导入其中任何一个时，圆点和圆环仍会显示，但没有动画。系统开启“减少动态效果”后，闪烁和旋转会停止。
+
+指示符出现时开始计时。内容区的文字或子节点变化会重新计时，例如图表重绘或脚注更新。光标自身的变化、滚动和调整窗口大小都不会重置计时。
+
+判断请求是否中断，请看请求状态。
 
 <span id="custom-indicator"></span>
 <span id="custom-indicators"></span>
@@ -149,11 +155,11 @@ export const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStream
 
 指示符接收三个 props：
 
-| 名称             | 类型     | 说明                                        |
-| ---------------- | -------- | ------------------------------------------- |
-| `height`         | `number` | 最后一个字的高度，单位为像素                |
-| `width`          | `number` | 最后一个字的宽度，单位为像素                |
-| `lastMutationAt` | `number` | 内容最后一次变化的 `performance.now()` 时间 |
+| 名称             | 类型     | 说明                                            |
+| ---------------- | -------- | ----------------------------------------------- |
+| `height`         | `number` | 最后一个字的高度，单位为像素                    |
+| `width`          | `number` | 最后一个字的宽度，单位为像素                    |
+| `lastMutationAt` | `number` | 指示符开始或重新计时时的 `performance.now()` 值 |
 
 - 指示符与文字顶部对齐。尺寸较小时需要自行居中，例如 `marginTop: (height - size) / 2`。
 - 大小与一个字相当即可。页面不会为它预留空间，过大会盖住其他文字。
@@ -172,7 +178,8 @@ export const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStream
 - 还没有内容
 - 代码、公式和图表
 - 图片和图片占位
-- 分隔线和换行
+- 分隔线和渲染出的 `<br>`。文本末尾的普通换行不会隐藏光标。
+- 链接引用定义，例如 `[ref]: /link`
 - [表格](tables.md)和[代码块](code-blocks.md)组件。普通 Markdown 表格中，光标会留在单元格里。
 
 光标不会退回前面的段落。第一个字到达之前，请显示自己的等待提示，参见[流式聊天](chat.md)。
@@ -218,7 +225,7 @@ const components: AIMarkdownCustomComponents = {
 | `allow` | 光标可以进入该元素           |
 | `deny`  | 内容以该元素结尾时，光标隐藏 |
 
-- 只对该元素本身生效，子元素单独判断。
+- `allow` 只对该元素生效，子元素单独判断。`deny` 会让光标停止查找，内部的 `allow` 无效。
 - 内容中的原始 HTML 无法设置它，因为默认的清洗规则会移除 `data-*` 属性。
 - `@ai-markdown/react` 和 `@ai-markdown/vue` 导出 `CURSOR_ENTRY_ATTRIBUTE` 和 `CursorEntry` 类型。
 
@@ -236,7 +243,7 @@ const components: AIMarkdownCustomComponents = {
 
 - [自定义排版组件](custom-typography.md#use-with-the-streaming-cursor)必须把内容和光标放在同一个真实元素中。使用 Fragment 或 `display: contents` 会导致位置错误。
 - 样式变化移动了文字但没有改变内容尺寸时，光标在下一次更新时才会移动。
-- 支持缩放的祖先元素，不支持旋转、倾斜和竖排文字。
+- 支持祖先元素等比缩放，不支持旋转、倾斜和竖排文字。
 - 服务端渲染时，浏览器完成首次测量后才显示指示符。
 
 <span id="faq"></span>

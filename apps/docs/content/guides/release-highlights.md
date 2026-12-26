@@ -17,19 +17,20 @@ Verification counts are historical results reported for the corresponding candid
 2. Read every entry above your version, up to and including your target version.
 3. Start with the releases below that match your application. The table lists changes that commonly need work. The entries themselves are complete.
 
-| Release                                                                          | Act if you                                                    | What to do                                                                                     |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| [3.13.0](#3130--progressive-math-while-streaming)                                | Doubled backslashes before chemistry commands                 | Remove the workaround and check your KaTeX macros                                              |
-| [3.12.0](#3120--accessible-labels-and-streaming-fixes)                           | Style `.aimd-image-trigger img`                               | Update the selector                                                                            |
-| [3.11.0](#3110--vue-api-changes-and-streaming-fixes)                             | Use Vue, or saved links to footnotes whose label ends in `-2` | Follow the [Vue migration](framework-transition.md#vue-adapter-migration) and update the links |
-| [3.10.0](#3100--render-math-with-the-applications-katex)                         | Use any adapter                                               | Install `katex` in the application, even without math                                          |
-| [3.9.0](#390--mermaid-12-page-ordered-documents-and-vue-on-reacts-contracts)     | Use Vue or Mermaid                                            | Read the [Vue](#vue-upgrade-notes) and [Mermaid 12](#mermaid-12-upgrade-notes) notes           |
-| [3.8.0](#380--one-style-system-for-react-and-vue)                                | Import stylesheets, override `--aim-*` variables or use Vue   | Install `@ai-markdown/styles` and rename the selectors                                         |
-| [3.6.1](#361--node-2212-floor-and-per-block-smartypants)                         | Run a Node version before 22.12 on the server or in the build | Upgrade Node                                                                                   |
-| [3.5.0](#350--shared-highlighting-and-optional-diagram-engines)                  | Show Mermaid diagrams with Mantine                            | Install `mermaid` in the application                                                           |
-| [3.4.0](#340--shared-code-pipeline-headless-image-preview-and-configurable-text) | Customize the image preview or build on the component tools   | Read the breaking changes in that entry                                                        |
-| [3.0.0](#300--stable-release-and-final-candidate)                                | Import from `@ai-react-markdown/*`                            | [Change the package names](framework-transition.md)                                            |
-| [2.0.0](#200--propsconfig-api-v2-flat-props-sealed-engine-plugins-five-contexts) | Use 1.x                                                       | [Upgrade from 1.x](migrating-to-v2.md)                                                         |
+| Release                                                                          | Act if you                                                    | What to do                                                                                                                        |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| [3.13.0](#3130--progressive-math-while-streaming)                                | Doubled backslashes before chemistry commands                 | Remove the workaround and check your KaTeX macros                                                                                 |
+| [3.12.0](#3120--accessible-labels-and-streaming-fixes)                           | Style `.aimd-image-trigger img`                               | Update the selector                                                                                                               |
+| [3.11.0](#3110--vue-api-changes-and-streaming-fixes)                             | Use Vue or have saved footnote links                          | Check [Vue migration](framework-transition.md#vue-adapter-migration) and [Footnote links](framework-transition.md#footnote-links) |
+| [3.10.0](#3100--render-math-with-the-applications-katex)                         | Use any adapter                                               | Install `katex` in the application, even without math                                                                             |
+| [3.9.0](#390--mermaid-12-page-ordered-documents-and-vue-on-reacts-contracts)     | Use Vue or Mermaid                                            | Read the [Vue](#vue-upgrade-notes) and [Mermaid 12](#mermaid-12-upgrade-notes) notes                                              |
+| [3.8.0](#380--one-style-system-for-react-and-vue)                                | Import stylesheets, override `--aim-*` variables or use Vue   | Install `@ai-markdown/styles` and rename the selectors                                                                            |
+| [3.6.1](#361--node-2212-floor-and-per-block-smartypants)                         | Run a Node version before 22.12 on the server or in the build | Upgrade Node                                                                                                                      |
+| [3.5.0](#350--shared-highlighting-and-optional-diagram-engines)                  | Show Mermaid diagrams with Mantine                            | Install `mermaid` in the application                                                                                              |
+| [3.4.0](#340--shared-code-pipeline-headless-image-preview-and-configurable-text) | Customize the image preview or build on the component tools   | Read the breaking changes in that entry                                                                                           |
+| [3.2.0](#320)                                                                    | Use Mantine’s `codeBlock.highlightJs`                         | Remove `highlightJs` and check calls to `preloadMantineCodeAssets`                                                                |
+| [3.0.0](#300--stable-release-and-final-candidate)                                | Import from `@ai-react-markdown/*`                            | [Change the package names](framework-transition.md)                                                                               |
+| [2.0.0](#200--propsconfig-api-v2-flat-props-sealed-engine-plugins-five-contexts) | Use 1.x                                                       | [Upgrade from 1.x](migrating-to-v2.md)                                                                                            |
 
 For older 2.x lines, use the [overview of 1.x and 2.x releases](#find-the-release-line-relevant-to-your-upgrade).
 
@@ -125,7 +126,7 @@ The styles, engine, core, React, Vue and React Mantine packages share version `3
 **Rendering fixes in both adapters**
 
 - Reopening a streamed answer preserves display math, the following text and indented code, even when a LaTeX `\verb` contains `$$`. Appending indented lines reuses prior block parsing.
-- Repeated and nested footnotes have distinct reference IDs and matching backlinks across chunks. Update hand-written links for labels ending in a repeat suffix such as `-2`. For example, the definition ID for `[^note-2]` now ends in `fn-note%2d2`.
+- Repeated and nested footnotes have distinct reference IDs and matching backlinks across chunks. Check hand-written [footnote links](framework-transition.md#footnote-links) for labels ending in a repeat suffix such as `-2` or containing percent escapes. For example, the definition ID for `[^note-2]` now ends in `fn-note%2d2`.
 - Code blocks recover evicted highlighting resources without a text edit. If your custom adapter implements `isReady`, make sure it returns `true` for the request when `prepare` resolves. Otherwise the block reports a preparation error until you retry or change the target.
 - An open image preview follows the selected image when its gallery changes order.
 
@@ -275,7 +276,7 @@ This minor aligns six packages at `3.8.0`: the new CSS-only `@ai-markdown/styles
   | `.aimd-vue` (Vue's fixed root)                                                         | `.aimd-typography-root` (Vue's default shell)                                               |
   | `.aimd-vue-cursor`, `.aimd-vue-waiting`                                                | removed                                                                                     |
 
-  The token names after the prefix are otherwise unchanged; `tokens.css` adds `--aimd-color-surface`, `--aimd-color-surface-text` and `--aimd-color-blockquote-text`. Apply these replacements in order to stylesheets, templates and components. They are Perl-compatible regular expressions:
+  The token names after the prefix are otherwise unchanged; `tokens.css` adds `--aimd-color-surface`, `--aimd-color-surface-text` and `--aimd-color-blockquote-text`. The table records the 3.8.0 Perl replacement rules for reference.
 
   | #   | Find                                                 | Replace with                                         |
   | --- | ---------------------------------------------------- | ---------------------------------------------------- |
@@ -290,19 +291,10 @@ This minor aligns six packages at `3.8.0`: the new CSS-only `@ai-markdown/styles
   | 9   | `\.aimd-image\[data-status=(['"])generating\1\]`     | `.aimd-image-generating`                             |
   | 10  | `\.aimd-vue(?![\w-])`                                | `.aimd-typography-root`                              |
 
+  **Known limitation** - The original `perl -pi` command can break single-quoted JavaScript strings and miss part of a compound selector. Search tracked files and edit the matches individually. For instance, change `.aim-typography-root.default.dark` to `.aimd-typography-root[data-aimd-variant=default][data-aimd-color-scheme=dark]`.
+
   ```sh
-  perl -pi -e '
-    s/--aimd-border(?![\w-])/--aimd-color-border/g;
-    s/--aimd-surface(?![\w-])/--aimd-color-surface/g;
-    s/--aimd-text(?![\w-])/--aimd-color-surface-text/g;
-    s/--aim-/--aimd-/g;
-    s/\.aim-typography-root\.default(?![\w-])/.aimd-typography-root[data-aimd-variant=\x27default\x27]/g;
-    s/\.aim-typography-root\.(light|dark)(?![\w-])/.aimd-typography-root[data-aimd-color-scheme=\x27$1\x27]/g;
-    s/(?<![\w-])aim-(typography-root|mantine-)/aimd-$1/g;
-    s/(\.aimd-(?:code|table|image))\[data-color-scheme/$1\[data-aimd-color-scheme/g;
-    s/\.aimd-image\[data-status=([\x27"])generating\1\]/.aimd-image-generating/g;
-    s/\.aimd-vue(?![\w-])/.aimd-typography-root/g;
-  ' $(git ls-files '*.css' '*.scss' '*.less' '*.vue' '*.ts' '*.tsx' '*.js' '*.jsx')
+  git grep -nE 'aim-|--aimd-(border|surface|text)|aimd-vue|data-color-scheme|data-status' -- '*.css' '*.scss' '*.less' '*.vue' '*.ts' '*.tsx' '*.js' '*.jsx'
   ```
 
   Rules 5 and 6 keep the old selectors' scope and specificity. Because `tokens.css` declares every token at zero specificity, an override no longer depends on load order, and a bare `[data-aimd-color-scheme='dark']` reaches the typography and the rich components at once. Check by hand what the expressions cannot see: a typography class written before `aim-typography-root` (`.dark.aim-typography-root`), a custom variant or scheme class such as `.aim-typography-root.compact`, and a custom typography shell that built the class string from `variant` and `colorScheme`. Such a shell now renders `className="aimd-typography-root"` with `data-aimd-variant={variant}` and `data-aimd-color-scheme={colorScheme}`; see [reusing the default stylesheet with a custom wrapper](custom-typography.md#reusing-the-default-stylesheet-with-a-custom-wrapper). Rule 10 applies only if you keep Vue's default shell.
@@ -650,10 +642,10 @@ This release aligns engine, core, React, Vue and Mantine at `3.5.0`. The indepen
 Mantine now declares Mermaid as an optional peer instead of installing it as a runtime dependency. Applications using the default diagram renderer, or Mermaid fallback from another renderer, must install `mermaid` explicitly. Upgrade `@ai-markdown/react` and `@ai-markdown/react-mantine` together; Mantine requires React adapter `^3.5.0`.
 
 ```sh
-pnpm add @ai-markdown/react@3.5.0 @ai-markdown/react-mantine@3.5.0 mermaid
+pnpm add --save-exact @ai-markdown/react@3.5.0 @ai-markdown/react-mantine@3.5.0 mermaid@^11.17.2
 ```
 
-Applications that intentionally omit Mermaid can use the documented independent entries with an explicit alternative engine loader or `mermaidEngine: false`. See the [diagram setup and independent-entry examples](optional-components.md) before changing imports.
+Applications that intentionally omit Mermaid can use the documented independent entries with an explicit alternative engine loader or `mermaidEngine: false`. See [Leave Mermaid out](diagrams.md?framework=mantine#leave-mermaid-out). For 3.9.0 and later, see [Mermaid 12 upgrade notes](#mermaid-12-upgrade-notes).
 
 #### Highlighting
 

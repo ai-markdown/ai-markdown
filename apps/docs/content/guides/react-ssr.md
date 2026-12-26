@@ -9,7 +9,7 @@
 
 ## Usage
 
-This example uses a Vite project with `@vitejs/plugin-react`. Both entries render the same component with the same content:
+[Install the packages](quick-start.md?framework=react#installation) in a Vite project with `@vitejs/plugin-react`. Both entries render the same component with the same content:
 
 ```tsx
 // src/App.tsx
@@ -31,8 +31,8 @@ export const render = (content: string) => renderToString(<App content={content}
 ```tsx
 // src/entry-client.tsx
 import { hydrateRoot } from 'react-dom/client';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 import { App } from './App';
 
 const content: string = JSON.parse(document.getElementById('content')!.textContent!);
@@ -112,23 +112,22 @@ import { render } from './dist/server/entry-server.js';
 const template = await readFile('dist/client/index.html', 'utf8');
 const assets = sirv('dist/client', { extensions: [] });
 
-createServer((request, response) => {
-  assets(request, response, async () => {
-    try {
-      const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
-      const html = await render(content);
-      response.setHeader('content-type', 'text/html; charset=utf-8');
-      response.end(
-        template
-          .replace('<!--app-->', () => html)
-          .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
-      );
-    } catch (error) {
-      console.error(error);
-      response.statusCode = 500;
-      response.end('The page could not be rendered.');
-    }
-  });
+createServer(async (request, response) => {
+  if (request.url?.startsWith('/assets/')) return assets(request, response);
+  try {
+    const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
+    const html = await render(content);
+    response.setHeader('content-type', 'text/html; charset=utf-8');
+    response.end(
+      template
+        .replace('<!--app-->', () => html)
+        .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
+    );
+  } catch (error) {
+    console.error(error);
+    response.statusCode = 500;
+    response.end('The page could not be rendered.');
+  }
 }).listen(3000);
 ```
 
@@ -180,7 +179,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
 ## Initial render
 
-Use the same `content`, `documentId` and options on the server and in the first client render. A different string causes a hydration error, and React renders the content again.
+Use the same `content`, `documentId` and options on the server and in the first client render. If the rendered text differs, React reports a hydration error and renders the content again.
 
 - Do not compute the initial content from browser-only values.
 - Read layout and browser storage in an effect, also in custom components.
@@ -259,7 +258,7 @@ Use a `key`, so that another message starts with its own state:
 ```
 
 - If the source sends only new text, [append it](streaming-input.md#tell-deltas-from-snapshots) to `initialContent`.
-- Strict Mode starts the effect twice in development. The server has to accept a repeated request.
+- Strict Mode can start the effect twice in development. If the request saves the message, use a stable request ID to deduplicate writes on the server.
 
 <span id="account-for-shared-references"></span>
 
@@ -273,7 +272,8 @@ With [split rendering](documents-and-references.md), references to another secti
 | First client render | The same text                   |
 | After mounting      | “route” as a link to `/route-a` |
 
-To resolve every reference in the server HTML, pass the complete content to one component.
+- Keep `blockMemo` enabled for shared references. To resolve every reference in the server HTML, pass the complete content to one component.
+- A section inside `Suspense` starts with its own references even if other sections have already mounted. For a custom source panel, see [Subscribe to updates](api/document-registry.md?framework=react#subscribe-to-updates).
 
 <span id="own-mutable-state-per-consumer"></span>
 
@@ -295,13 +295,17 @@ Test with a message that is still being generated. Use a production build, excep
 | 4. Completed message | Reload the page                                                                         | The full message is in the HTML and does not animate |
 | 5. Leaving the page  | Navigate away while the message is streaming                                            | The request is cancelled                             |
 
-To check isolation, request two messages at the same time and search one for text of the other:
+Test isolation on a route that loads messages by ID. The Vite example returns the same content for every URL. Save `PurpleKite` as message `a` and `GreenMoon` as message `b`, then request both together.
 
 ```sh
-curl -s http://localhost:3000/messages/a > a.html &
-curl -s http://localhost:3000/messages/b > b.html &
-wait
-grep -c 'text that only message B contains' a.html
+curl -fsS http://localhost:3000/messages/a > a.html &
+a=$!
+curl -fsS http://localhost:3000/messages/b > b.html &
+b=$!
+wait "$a" && wait "$b" &&
+  grep -Fq 'PurpleKite' a.html && ! grep -Fq 'GreenMoon' a.html &&
+  grep -Fq 'GreenMoon' b.html && ! grep -Fq 'PurpleKite' b.html &&
+  echo 'Passed'
 ```
 
-The last command prints `0`. For failures, see [hydration problems](troubleshooting.md#server-html-and-hydration-differ).
+The check prints `Passed` only if each response contains its own message and excludes the other. For failures, see [hydration problems](troubleshooting.md#server-html-and-hydration-differ).

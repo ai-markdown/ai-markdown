@@ -71,7 +71,7 @@ pnpm preview:docs  # 在本地预览生产构建
 
 ## 翻译与锚点
 
-在同一次改动中更新两种语言。除 shell 示例的注释外，两边的代码必须相同。相对链接照抄英文源文件：它们按英文文件的位置解析，再指向读者当前语言的页面。
+在同一次改动中更新两种语言，保持代码一致。用标签切换框架示例的页面还要保持 shell 注释一致。相对链接照抄英文源文件，这些链接按英文文件的位置解析，再指向读者当前语言的页面。
 
 切换语言时，网址中的锚点会保留。`pnpm test:docs` 会逐个检查英文小节的锚点在译文中能否定位。如果中文标题生成的锚点不同，就在标题上方补上英文锚点。
 
@@ -89,21 +89,18 @@ pnpm preview:docs  # 在本地预览生产构建
 
 ## 导航与阅读路径
 
-`apps/docs/scripts/navigation.mjs` 统一管理两种语言的侧边栏和上一页、下一页链接。七个分组共 63 个主题，每个主题只出现一次：
+在 `apps/docs/scripts/navigation.mjs` 中为每个主题添加一项，写好中英文名称。两个区域各有自己的侧边栏。
 
-| 分组       | 收录内容                                     |
-| ---------- | -------------------------------------------- |
-| 开始       | 第一条回答、快速开始、交互示例，以及选型依据 |
-| 流式回答   | 输入、传输、聊天、显示节奏与共享引用         |
-| 内容与样式 | 语法、组件、排版与 CSS 变量                  |
-| 上线       | 应用中的内容安全、服务端渲染与性能           |
-| 包与 API   | 选包、兼容性，以及每个包的参考               |
-| 排查与升级 | 按现象排查、迁移与发布历史                   |
-| 扩展与贡献 | 开发新集成、维护仓库、运行验证，以及历史档案 |
+| 区域          | 分组                                         |
+| ------------- | -------------------------------------------- |
+| `guides`      | 入门、包、流式输出、内容、自定义、部署、参考 |
+| `maintenance` | 构建集成、维护仓库、归档                     |
 
-只适用于某个框架的页面，要在名称里写明框架。维护流程和历史测量不放进前六组，需要时从那里的指南链接过来。
+React 和 Vue 共用的主题放在同一页，用标签切换示例，参见[快速开始](quick-start.md)。只适用于一个框架的页面，在名称里写明框架。
 
-上一页和下一页由 `readingPath` 定义的短序列决定，例如 Vue 快速开始、Vue 聊天、Vue 组件，不跟随侧边栏顺序。不在任何序列中的页面没有上一页和下一页，因此要在文末给出可能的下一步。`navigation.test.mjs` 检查每个主题恰好出现一次，并且每个链接在同一语言、同一部署中都能返回。
+`readingPath` 单独指定上一页和下一页，不受侧边栏顺序影响。例如，两个框架都按“快速开始 → 流式聊天 → 流式输入”的顺序翻页。不在任何序列中的页面没有上一页和下一页，可在正文中链接到下一步。
+
+`navigation.test.mjs` 检查每个主题只出现一次，并检查每条翻页链接能否在同一语言、同一部署中返回。
 
 <span id="keep-current-versions-accurate"></span>
 
@@ -159,7 +156,9 @@ API 类型声明快照保存在 `tooling/api-reports/` 目录下，并通过 `pn
 
 语言配置位于 `apps/docs/src/i18n/config.mjs` 中。英文为 `root` 语言环境，因此英文 URL 没有 `/en/` 前缀。自定义导航翻译位于 `apps/docs/src/content/i18n/`；Starlight 提供标准的界面翻译。
 
-若需添加其他文档语言，请在 `apps/docs/content/translations/<locale>/` 下添加对应的区域配置和翻译指南，严格镜像代码库的规范路径（例如 `fr/apps/docs/content/guides/getting-started.md` 或 `fr/apps/docs/content/reference/vue.md`）。[链接与锚点规则](#translations-and-anchors)与中文页面相同。生成的页面使用 `/<locale>/docs/...`；缺失翻译的页面会使用 Starlight 的英文回退。发布新语言之前，请先添加对应的首页与示例路由。Storybook 目录保留英文控件与 Story 名称。
+新增语言时，在 `config.mjs` 中注册语言，在 `apps/docs/content/translations/<locale>/` 下按[源文件路径和锚点规则](#translations-and-anchors)翻译每一页。导出 Markdown 需要完整的译文，还要在 `apps/docs/scripts/markdown-pages.mjs` 的 `introduction` 中为 `llms.txt` 补上该语言的介绍。修改 `apps/docs/scripts/reference-tables.mjs`，让它在匹配需要响应式表格的页面前，先去掉已注册的语言前缀。
+
+在 `apps/docs/scripts/navigation.mjs` 中翻译侧边栏和翻页链接，在 `apps/docs/src/route-data.ts` 中翻译两个区域之间的链接。除了 `/<locale>/docs/...` 下的文档，还要添加对应的首页和示例路由。Storybook 的控件和示例名称保留英文。
 
 ## GitHub Pages
 
@@ -167,7 +166,7 @@ API 类型声明快照保存在 `tooling/api-reports/` 目录下，并通过 `pn
 
 在代码仓库中启用 **Settings → Pages → Build and deployment → GitHub Actions**。`actions/configure-pages` 会提供实际的源地址与基本路径，包括已配置的自定义域名。构建所用的地址取自这些设置。
 
-在代码库根目录下复现组合构建：
+在代码库根目录下复现组合构建。Storybook 检查需要 Chromium，如果尚未安装，先运行 `pnpm exec playwright install chromium`。
 
 ```bash
 export DOCS_SITE_URL=https://ai-markdown.github.io
@@ -187,9 +186,11 @@ DOCS_DIST=_site pnpm test:docs
 
 ## 组织根域名网站
 
-公开首页地址为 **`https://ai-markdown.github.io/`**。其发布仓库为 `ai-markdown/ai-markdown.github.io`，符合 GitHub 组织站点的要求。该仓库调用本仓库的可复用 Pages 工作流，并从 `ai-markdown/ai-markdown` 检出应用源码。它大约每 15 分钟检查一次源码变动（定时运行可能存在延迟）；手动调度则会立即触发发布。每次推送到 `main` 时，本仓库也会通过 `SITE_PUBLISH_TOKEN` 先启用该工作流再调度它：仓库 60 天没有活动时，GitHub 会停用其中的定时工作流，定时发布随之无声停止。未存储跨仓库的内容写凭据。
+公开首页是 **`https://ai-markdown.github.io/`**。发布仓库 `ai-markdown/ai-markdown.github.io` 调用可复用的 Pages 工作流，从 `ai-markdown/ai-markdown` 检出源码。它大约每 15 分钟检查一次变更，定时任务可能延迟。
 
-组织部署使用 `/` 作为根路径：`/docs/` 包含文档，`/examples/` 嵌入带有框架切换功能的完整 Storybook 界面，`/storybook/` 仍可用于直接链接与独立使用。`/ai-markdown/` 下的旧地址只会跳转到组织站点的相同路径。推送到本仓库的 `main` 时，会部署这个跳转页，并启动组织站点的工作流。
+推送到本仓库的 `main` 时，会部署跳转页，将 `/ai-markdown/` 下的旧地址转到组织站点的对应路径。配置了 `SITE_PUBLISH_TOKEN` 时，推送还会启用并启动组织站点的工作流。未配置时，等待定时任务或手动启动工作流。
+
+组织站点的文档位于 `/docs/`，`/examples/` 嵌入 Storybook，也可以直接访问 `/storybook/`。
 
 <span id="verify-both-public-deployments"></span>
 <span id="验证两处公开部署"></span>
@@ -199,10 +200,10 @@ DOCS_DIST=_site pnpm test:docs
 
 本仓库的 Pages 运行只部署跳转页，它成功并不代表网站已经用上新的源码。
 
-合并文档更新后，等待组织发布定时任务运行或显式触发调度：
+发布仓库连续 60 天没有活动时，GitHub 可能会停用定时工作流。如果工作流已停用，先启用它，再手动运行。
 
 ```bash
-gh workflow enable publish.yml --repo ai-markdown/ai-markdown.github.io  # 若 GitHub 已停用该工作流
+gh workflow enable publish.yml --repo ai-markdown/ai-markdown.github.io
 gh workflow run publish.yml --repo ai-markdown/ai-markdown.github.io --ref main
 gh run list --repo ai-markdown/ai-markdown.github.io --workflow publish.yml --limit 3
 ```

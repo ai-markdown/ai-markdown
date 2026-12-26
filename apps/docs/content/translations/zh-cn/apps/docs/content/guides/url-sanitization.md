@@ -279,15 +279,13 @@ draft 中始终有 `tagNames`、`attributes` 和 `protocols`，可以放心使�
 
 ## `urlTransform`
 
-```ts
-type UrlTransform = (url: string, key: string, node: Readonly<Element>) => string | null | undefined;
-```
+从 `@ai-markdown/react` 或 `@ai-markdown/vue` 导入 `UrlTransform` 类型，写法见[自定义协议](#custom-protocols)。回调的返回类型为 `string | null | undefined`。
 
-| 参数   | 说明                               |
-| ------ | ---------------------------------- |
-| `url`  | 通过第一道检查后的地址             |
-| `key`  | 属性名：`href`、`src` 或 `cite`    |
-| `node` | 元素，可读取标签名和其他属性。只读 |
+| 参数   | 类型                | 说明                                             |
+| ------ | ------------------- | ------------------------------------------------ |
+| `url`  | `string`            | 通过第一道检查后的地址                           |
+| `key`  | `string`            | 属性名，如 `href`、`src` 或 `cite`               |
+| `node` | `Readonly<Element>` | `Element` 来自 `hast`。只读取标签名和非 URL 属性 |
 
 | 返回值                | 结果                                         |
 | --------------------- | -------------------------------------------- |
@@ -378,7 +376,7 @@ const target = computed(() => {
 
 ### 文档注册表中的 URL
 
-[文档注册表](api/document-registry.md)的 `resolveLinkDef(label)` 返回未经处理的地址，可能是 `javascript:alert(1)`。使用前请交给 `defaultUrlTransform` 处理。
+`resolveLinkDef(label)` 返回链接定义或 `null`。找到定义后，用 `defaultUrlTransform(def.url, 'href', link)` 处理原始地址。完整示例见[链接来源列表](api/document-registry.md#link-source-list)。
 
 <span id="debug-a-missing-url"></span>
 <span id="find-where-a-url-was-lost"></span>

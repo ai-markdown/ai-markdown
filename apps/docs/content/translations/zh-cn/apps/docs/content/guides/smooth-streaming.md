@@ -8,6 +8,8 @@
 - **渲染方式不变**：插件、自定义组件和共享引用照常使用。
 
 <span id="usage"></span>
+<span id="smooth-the-visible-output"></span>
+<span id="启用平滑呈现"></span>
 <span id="decide-whether-to-smooth"></span>
 <span id="判断要不要平滑显示"></span>
 
@@ -45,6 +47,8 @@ defineProps<{ markdown: string; producing: boolean }>();
 
 **React + Mantine**
 
+先按[渲染 Markdown](quick-start.md?framework=mantine#render-markdown)配置 Mantine 的 Provider 和样式。
+
 ```tsx
 import { AIMarkdownStreamingCursor, useSmoothStream } from '@ai-markdown/react';
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
@@ -55,13 +59,14 @@ export function PacedMessage({ markdown, producing }: { markdown: string; produc
 }
 ```
 
-使用 Mantine 时，调用 `useSmoothStream` 并把结果传给 `MantineAIMarkdown`。
-
 <!-- /framework-tabs -->
 
 - 传入目前收到的全文。数据源完成、出错或停止之前，`streaming` 保持开启。
 - 历史消息，以及 SDK 已经逐词放出的文本，使用 `AIMarkdown`。
 
+<span id="build-a-custom-wrapper-with-a-live-getter"></span>
+<span id="in-vue"></span>
+<span id="自定义封装层"></span>
 <span id="complete-example"></span>
 
 ## 完整示例
@@ -141,6 +146,8 @@ const { content, streaming, flush } = useSmoothStream(() => ({
 
 **React + Mantine**
 
+先按[渲染 Markdown](quick-start.md?framework=mantine#render-markdown)配置 Mantine 的 Provider 和样式。
+
 ```tsx
 import { AIMarkdownStreamingCursor, createRemendPreprocessor, useSmoothStream } from '@ai-markdown/react';
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
@@ -208,14 +215,15 @@ export function StreamingMessage({ markdown, producing, onStop }: StreamingMessa
 
 <!-- /framework-tabs -->
 
-| 预设               | 预留的缓冲（以到达间隔计） | 最多落后数据源多久 | 适用于           |
-| ------------------ | -------------------------- | ------------------ | ---------------- |
-| `balanced`（默认） | 约 1 个                    | 2.5 秒             | 大多数消息       |
-| `smooth`           | 约 1.7 个                  | 3.5 秒             | 片段间隔较长时   |
-| `responsive`       | 约 0.45 个                 | 0.8 秒             | 需要紧跟数据源时 |
+| 预设               | 预留的缓冲（以到达间隔计） | 调度窗口上限 | 适用于           |
+| ------------------ | -------------------------- | ------------ | ---------------- |
+| `balanced`（默认） | 约 1 个                    | 2.5 秒       | 大多数消息       |
+| `smooth`           | 约 1.7 个                  | 3.5 秒       | 片段间隔较长时   |
+| `responsive`       | 约 0.45 个                 | 0.8 秒       | 需要紧跟数据源时 |
 
 - 控制器测量最近的到达间隔，出现两次较慢的间隔后即会适应。
-- 片段之间的间隔超过表中的最多落后时间时，文字会停顿。请让服务端更频繁地发送较小的片段。
+- 表中时间是调度目标。最后一个字要等到下一段文字或数据源结束才会显示。
+- 如果片段间隔超过调度窗口，文字会停顿。请让服务端更频繁地发送较小的片段。
 - 标签页在后台或主线程繁忙时，某一帧可能延迟，下一帧会补上。
 
 <span id="stop-show-now-or-replace"></span>
@@ -224,13 +232,13 @@ export function StreamingMessage({ markdown, producing, onStop }: StreamingMessa
 
 停止时，取消请求并把 `producing` 设为 `false`。已收到但尚未显示的文字有三种处理方式：
 
-| 结果       | 做法                                    |
-| ---------- | --------------------------------------- |
-| 继续显示完 | 不需要其他操作                          |
-| 立即显示   | 调用 `flush()`                          |
-| 丢弃       | 用 Hook 返回的 `content` 替换原来的文本 |
+| 结果       | 做法                                               |
+| ---------- | -------------------------------------------------- |
+| 继续显示完 | 不需要其他操作                                     |
+| 立即显示   | 等 Hook 收到 `streaming: false` 后再调用 `flush()` |
+| 丢弃       | 用 Hook 返回的 `content` 替换原来的文本            |
 
-[完整示例](#complete-example)通过 `onStop` 或 `@stop` 传出已显示的文字。下面的处理函数会丢弃其余文字。需要保留时，去掉使用 `visible` 的那一行：
+[完整示例](#complete-example)通过 `onStop` 或 `@stop` 传出已显示的文字。下面的处理函数会丢弃其余文字。需要保留时，去掉使用 `visible` 的那一行。
 
 <!-- framework-tabs -->
 
@@ -262,8 +270,10 @@ function stop(visible: string) {
 
 <!-- /framework-tabs -->
 
-- `flush()` 不会停止请求。
-- 数据源尚未结束时，`flush()` 会留下最后一个字，因为它可能只是半个 emoji。
+`flush()` 不会停止请求。数据源仍在输出时，它会保留最后一个字，以免显示半个 emoji。要在停止时显示全文，等 `StreamingMessage` 处理完 `producing` 的变化后再调用 `flush()`。
+
+- **React**：点击停止时用 ref 记下这次操作。在 `useSmoothStream` 之后声明 `useEffect`，当 `producing` 变为 `false` 且标记存在时，清除标记并调用 `flush()`。
+- **Vue**：父组件在 `@stop` 中同步把 `producing` 设为 `false`。子组件发出事件后，先 `await nextTick()`，再调用 `flush()`。
 
 <span id="completion-callback"></span>
 <span id="know-when-all-text-is-visible"></span>
@@ -271,7 +281,7 @@ function stop(visible: string) {
 
 ## 完成回调
 
-收到的文字全部放出后，`onSmoothDrained` 执行一次。此时最后几个字还没有写入页面。需要滚动、测量或读取消息时，先等待这次更新：React 使用 `requestAnimationFrame`，Vue 使用 `nextTick`。
+数据源结束时若还有文字待显示，组件会在最后几个字写入页面前调用一次 `onSmoothDrained`。滚动或测量前，React 用 `requestAnimationFrame` 等到下一帧，Vue 用 `nextTick` 等待更新。
 
 <!-- framework-tabs -->
 
@@ -314,9 +324,9 @@ const scrollToEnd = () => nextTick(() => end.value?.scrollIntoView({ block: 'end
 <!-- /framework-tabs -->
 
 - 在 Hook 和组合式函数中，对应的选项是 `onDrained`。
-- 没有未显示的文字时不执行：空消息、挂载时已有的文字、被替换的文字。
-- 停止或出错时，如果仍有已收到但未显示的文字，显示完后也会执行。它不表示请求成功。
-- 需要可靠判断文字是否显示完毕时，使用 Hook 返回的 `streaming`，不要依赖回调。
+- 空消息、挂载时已有的文字和直接替换的文字都不会触发回调。
+- 排队期间替换了文字，轮到该分段时就从空字符串开始显示最终版本。只要有文字要显示，显示完时仍会触发回调。
+- 停止或出错后，保留的剩余文字显示完也会触发回调。请求是否成功请看请求状态。
 
 <span id="completion-state"></span>
 <span id="the-streaming-prop-shifts-one-step"></span>
@@ -326,16 +336,20 @@ const scrollToEnd = () => nextTick(() => end.value?.scrollIntoView({ block: 'end
 
 ### 完成状态
 
-| 时刻         | 传入的 `streaming` | 渲染器的 `streaming` | 适合的操作             |
-| ------------ | ------------------ | -------------------- | ---------------------- |
-| 数据源结束   | `false`            | `true`               | 保存消息，允许新的请求 |
-| 文字全部显示 | `false`            | `false`              | 显示消息操作，移动焦点 |
+| 时刻                       | 传入的 `streaming` | 渲染器的 `streaming` | 适合的操作                                         |
+| -------------------------- | ------------------ | -------------------- | -------------------------------------------------- |
+| 分段正在排队               | `true` 或 `false`  | `false`              | 暂不移动焦点。可见文字为空，无光标，`flush()` 无效 |
+| 数据源结束，仍有文字在显示 | `false`            | `true`               | 保存消息，允许新的请求                             |
+| 文字全部显示               | `false`            | `false`              | 显示消息操作，移动焦点                             |
 
+- 判断非空消息是否显示完，要确认数据源已结束，且 Hook 返回的 `content` 与收到的全文相同。空结果以请求状态为准。
 - [流式光标](streaming-cursor.md)和 `useAIMarkdownState().streaming` 以渲染器的值为准。
-- 剩余文字在一段收尾时间内显示完：`smooth` 至少 320 毫秒，`balanced` 至少 240 毫秒，`responsive` 至少 150 毫秒，最长为各自的三倍。
+- 收尾时间的基准值为 `smooth` 320 毫秒、`balanced` 240 毫秒、`responsive` 150 毫秒。控制器把目标时长设为基准值的 1 到 3 倍，实际显示时间受帧调度影响。
 - 组件被 React `<Activity>` 或 Vue `<KeepAlive>` 隐藏时，文字暂停显示，恢复后继续。
 
 <span id="reveal-rules"></span>
+<span id="finish-replace-and-unmount"></span>
+<span id="结束替换与卸载"></span>
 <span id="choose-the-lifecycle-deliberately"></span>
 <span id="what-animates-and-what-appears-at-once"></span>
 <span id="明确选择生命周期表现"></span>
@@ -343,37 +357,30 @@ const scrollToEnd = () => nextTick(() => end.value?.scrollIntoView({ block: 'end
 
 ## 显示规则
 
-| 变化                              | 显示                                     | 回调 |
-| --------------------------------- | ---------------------------------------- | ---- |
-| 挂载时已有文字                    | 立即全部显示                             | 否   |
-| `streaming` 为 `true` 时追加      | 按节奏显示，最后一个字等待后续文字或结束 | 否   |
-| `streaming` 变为 `false`          | 在收尾时间内显示剩余文字                 | 一次 |
-| 替换或缩短 `content`              | 立即显示新文字                           | 否   |
-| 结束后再次追加                    | 从当前文字继续显示                       | 一次 |
-| `streaming` 一直为 `false` 时追加 | 立即显示新文字                           | 否   |
+| 变化                                     | 显示                                     | 回调             |
+| ---------------------------------------- | ---------------------------------------- | ---------------- |
+| 挂载时已有文字                           | 立即全部显示                             | 否               |
+| `streaming` 为 `true` 时追加             | 按节奏显示，最后一个字等待后续文字或结束 | 否               |
+| `streaming` 变为 `false`，还有文字待显示 | 逐步显示剩余文字                         | 显示完时一次     |
+| 已开始显示后替换或缩短 `content`         | 同步输入后直接显示新文字                 | 否               |
+| 重新开启 `streaming` 后追加              | 从当前文字继续显示                       | 本轮显示完时一次 |
+| `streaming` 一直为 `false` 时追加        | 立即显示新文字                           | 否               |
 
 - 新消息需要动画时，以空字符串挂载。
-- 重新生成的消息需要动画时，在第一段文字到达前把 `content` 设为空字符串。
+- 重新生成时，先让组件用空的 `content` 渲染一次，再追加文字。卸载会清理控制器和订阅。
 - 运行环境没有 `Intl.Segmenter` 时，由多个码点组成的 emoji 可能分几步出现。
 
 <span id="custom-components"></span>
 <span id="composing-with-wrappers"></span>
 <span id="与封装层配合使用"></span>
 <span id="use-the-hook-with-mantine-or-your-own-wrapper"></span>
-<span id="in-vue"></span>
-<span id="smooth-the-visible-output"></span>
-<span id="build-a-custom-wrapper-with-a-live-getter"></span>
-<span id="finish-replace-and-unmount"></span>
-<span id="启用平滑呈现"></span>
-<span id="自定义封装层"></span>
-<span id="结束替换与卸载"></span>
 <span id="在-mantine-或自己的封装中使用-hook"></span>
 
 ## 自定义组件
 
 `useSmoothStream` 返回可见的 `content`、`streaming` 和 `flush`，供自己的组件使用。复制和保存时使用完整文本。
 
-在 Vue 中，按上面的示例传入 getter。普通对象不会跟随更新。返回的 `content` 和 `streaming` 是只读 ref。组件卸载时会自动清理。
+Vue 中可像[完整示例](smooth-streaming.md?framework=vue#complete-example)那样用 getter 读取最新的 props。把 props 复制到普通对象只能得到初始值。返回的 `content` 和 `streaming` 是只读计算属性，在脚本中通过 `.value` 读取。
 
 <span id="reveal-sections-in-order"></span>
 <span id="multi-chunk-documents-turn-taking"></span>
@@ -406,12 +413,12 @@ const scrollToEnd = () => nextTick(() => end.value?.scrollIntoView({ block: 'end
 
 <!-- /framework-tabs -->
 
-前面的分段全部结束并显示完后，后一个分段才开始。先后以挂载顺序为准，与脚注使用的页面顺序无关。
+前面的分段都结束并显示完后，才轮到下一段。分段按挂载顺序入队，Vue 同一批挂载或激活的分段按 DOM 顺序入队。[`documentIndex`](documents-and-references.md#reorder-and-remove-sections) 不改变队列顺序。
 
 - 后面的分段以空 `content` 挂载。挂载时已有文字的分段会立即显示。数据的处理方式见[从事件到分段](documents-and-references.md#from-events-to-sections)。
-- 每个分段最终都要把 `streaming` 设为 `false`，包括空的和出错的分段，否则后面的分段不会显示。
+- 分段完成、停止或出错时，都把 `streaming` 和 `smoothWaiting` 设为 `false`，否则后面的分段不会显示。
 - 每个 `documentId` 有自己的队列。工具卡片和普通 `AIMarkdown` 分段不参与排队。
-- 移除一个分段后，后面的分段不再等待它。
+- 分段卸载后，后面的分段不再等待它。已完成的分段恢复输出也不会重新阻塞队列。新消息需要重新排队时，请换用新的 `key`。
 
 <span id="empty-sections"></span>
 <span id="empty-chunks-awaiting-their-first-input"></span>
@@ -420,7 +427,7 @@ const scrollToEnd = () => nextTick(() => end.value?.scrollIntoView({ block: 'end
 
 ### 空分段
 
-`streaming` 关闭的空分段视为已完成。在开始输入之前设置 `smoothWaiting`：
+默认情况下，`streaming` 关闭的空分段视为已完成。等待首个片段时，从挂载起就把 `smoothWaiting` 设为 `true`。开始接收文字，或请求未返回文字就结束、停止或出错时，设回 `false`。
 
 <!-- framework-tabs -->
 
@@ -470,7 +477,7 @@ const scrollToEnd = () => nextTick(() => end.value?.scrollIntoView({ block: 'end
 
 <!-- /framework-tabs -->
 
-把 `AIMarkdownDocuments` 的 `smoothTurnTaking` 设为 `false`，可以关闭整个队列。在 Vue 模板中写作 `:smooth-turn-taking="false"`。
+把 `AIMarkdownDocuments` 的 `smoothTurnTaking` 设为 `false`，可以关闭整个队列。在 Vue 模板中写作 `:smooth-turn-taking="false"`。关闭排队时，仍在等待且输入已结束的分段会一次显示全部文字。
 
 <span id="sections-in-your-own-component"></span>
 <span id="documentid-written-twice-on-the-manual-path"></span>
@@ -578,7 +585,7 @@ const { content, streaming, flush } = useDocumentSmoothStream(() => ({
 
 <!-- /framework-tabs -->
 
-- Hook 或组合式函数与渲染组件要使用相同的 ID。使用 Mantine 时，把 `AIMarkdown` 换成 `MantineAIMarkdown`。
+- Hook 或组合式函数与渲染组件要使用同一个非空 `documentId`。切换文档时用新的 `key` 重新挂载。使用 Mantine 时，把 `AIMarkdown` 换成 `MantineAIMarkdown`。
 - 前面的分段还在显示时，`content` 保持为空，调用 `flush` 也不起作用，因此按钮不显示。
 
 <span id="api-reference"></span>
@@ -594,12 +601,12 @@ Vue 模板使用短横线形式的名称，例如 `smooth-pacing`，以及 `@smo
 
 接受 `AIMarkdown` 的全部 props，另外还有：
 
-| 名称                 | 类型                                     | 默认值       | 说明                                     |
-| -------------------- | ---------------------------------------- | ------------ | ---------------------------------------- |
-| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | 节奏预设                                 |
-| `onSmoothDrained`    | `() => void`                             | —            | 文字全部放出后执行一次，此时页面尚未更新 |
-| `smoothWaiting`      | `boolean`                                | `false`      | 为空分段保留队列位置                     |
-| `smoothCoordination` | `boolean`                                | `true`       | 与文档的其他分段依次显示                 |
+| 名称                 | 类型                                     | 默认值       | 说明                                                                      |
+| -------------------- | ---------------------------------------- | ------------ | ------------------------------------------------------------------------- |
+| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | 节奏预设                                                                  |
+| `onSmoothDrained`    | `() => void`                             | —            | 每轮有剩余文字时，在最后一次 DOM 更新前调用一次                           |
+| `smoothWaiting`      | `boolean`                                | `false`      | [为空分段保留队列位置](#empty-sections)，开始接收文字或确认结果为空时清除 |
+| `smoothCoordination` | `boolean`                                | `true`       | 与文档的其他分段依次显示                                                  |
 
 ### `useSmoothStream(options)`
 
@@ -651,14 +658,14 @@ interface UseSmoothStreamResult {
 | `documentId` | `string`  | 要加入的队列。不传时与 `useSmoothStream` 相同 |
 | `waiting`    | `boolean` | 与 `smoothWaiting` 相同                       |
 
-分段等待期间，`content` 为空，`flush()` 不起作用。
+在 `AIMarkdownDocuments` 内传入非空 `documentId` 才会排队。等待前面的分段时，`content` 为空，`streaming` 为 `false`，`flush()` 无效。回调时机见[完成回调](#completion-callback)。
 
 <span id="outside-react"></span>
 <span id="在-react-之外使用"></span>
 
 ### `createSmoothStreamController(options)`
 
-Hook 底层的控制器，不依赖框架和 DOM。`@ai-markdown/engine`、`@ai-markdown/react` 和 `@ai-markdown/vue` 都导出它。
+Hook 底层的控制器不依赖框架和 DOM。已使用 `@ai-markdown/react` 或 `@ai-markdown/vue` 时，可以直接从对应的包导入。要像下面这样单独使用引擎，先运行 `pnpm add @ai-markdown/engine katex`。
 
 ```ts
 import { createSmoothStreamController } from '@ai-markdown/engine';
@@ -672,16 +679,16 @@ socket.on('done', () => controller.finish());
 // On host teardown: remove socket listeners, unsubscribe(), controller.dispose().
 ```
 
-| 成员                  | 说明                                         |
-| --------------------- | -------------------------------------------- |
-| `update(source)`      | 设置全文。首次调用以及追加以外的变化立即显示 |
-| `finish()`            | 标记数据源结束                               |
-| `snap(source)`        | 立即显示 `source`                            |
-| `flush()`             | 显示目前收到的文字                           |
-| `subscribe(listener)` | 可见文字变化时执行，返回取消订阅函数         |
-| `getVisible()`        | 返回可见文字                                 |
-| `isDrained()`         | 文字是否已全部显示                           |
-| `dispose()`           | 取消待执行的帧并移除订阅者                   |
+| 成员                  | 说明                                                         |
+| --------------------- | ------------------------------------------------------------ |
+| `update(source)`      | 设置全文。首次调用以及追加以外的变化立即显示                 |
+| `finish()`            | 确认末尾字符并开始收尾。之后调用 `update` 追加文字可继续输出 |
+| `snap(source)`        | 立即显示 `source`                                            |
+| `flush()`             | 显示已确认的文字。要包含末尾字符，先调用 `finish()`          |
+| `subscribe(listener)` | 可见文字变化时执行，返回取消订阅函数                         |
+| `getVisible()`        | 返回可见文字                                                 |
+| `isDrained()`         | 文字是否已全部显示                                           |
+| `dispose()`           | 取消待执行的帧并移除订阅者                                   |
 
 <span id="numeric-options"></span>
 <span id="advanced-numeric-control"></span>
@@ -737,7 +744,7 @@ socket.on('done', () => controller.finish());
 
 ### 插入的分段未显示
 
-后插入的分段排在队尾，与它在页面中的位置无关。把它的 `smoothCoordination` 设为 `false`。[`documentIndex`](documents-and-references.md#reorder-and-remove-sections) 不影响显示顺序。
+先检查前面已结束的分段是否已将 `streaming` 和 [`smoothWaiting`](#empty-sections) 都设为 `false`。后插入的分段排在队尾，如需独立显示，把它的 `smoothCoordination` 设为 `false`。
 
 <span id="two-sections-appear-at-the-same-time-in-a-virtualized-list"></span>
 <span id="recycling-the-actively-streaming-chunk-in-a-virtualized-list"></span>

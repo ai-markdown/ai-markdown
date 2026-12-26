@@ -2,8 +2,8 @@
 
 `MarkdownImage` 为图片添加加载和错误状态，以及全屏预览。不使用它时，图片是普通 HTML。
 
-- **预览**：缩放、旋转、翻转和拖动，支持鼠标、触摸和键盘。
-- **图片组**：同一条消息的图片按页面顺序排列。
+- **预览**：支持缩放、旋转、翻转和拖动。
+- **图片组**：已加载且可预览的图片按页面顺序排列。
 - **状态**：加载时显示占位，出错时显示提示和 `alt` 文字。
 - **服务端渲染**：JavaScript 加载之前即可看到图片。
 
@@ -13,15 +13,13 @@
 <span id="image-in-vue"></span>
 <span id="preview-behavior"></span>
 <span id="图片预览"></span>
-<span id="图片预览-1"></span>
 <span id="react-图片"></span>
 <span id="vue-图片"></span>
 <span id="预览的行为"></span>
-<span id="an-image-preview"></span>
 
 ## 添加全屏预览
 
-把组件注册到 `img`：
+把组件注册到 `img`，将示例中的两个图片路径换成自己的。
 
 <!-- framework-tabs -->
 
@@ -90,14 +88,17 @@ export function Photos() {
 
 `@ai-markdown/styles` 的版本要与框架包相同。
 
-| 操作     | 鼠标和触摸           | 键盘   |
-| -------- | -------------------- | ------ |
-| 缩放     | 滚轮、双指捏合或双击 | -      |
-| 移动     | 拖动                 | -      |
-| 切换图片 | 工具栏               | 方向键 |
-| 关闭     | 关闭按钮             | Escape |
+| 操作       | 鼠标和触摸                       | 键盘                            |
+| ---------- | -------------------------------- | ------------------------------- |
+| 打开       | 点击缩略图                       | 用 Tab 聚焦缩略图，再按 Enter   |
+| 缩放       | 滚轮、双指捏合、双击或工具栏按钮 | 用 Tab 聚焦缩放按钮，再按 Enter |
+| 旋转或翻转 | 工具栏按钮                       | 用 Tab 聚焦相应按钮，再按 Enter |
+| 移动       | 拖动                             | -                               |
+| 切换图片   | 预览两侧的按钮                   | 左右方向键                      |
+| 关闭       | 点击关闭按钮或遮罩               | Escape                          |
 
-链接或按钮中的图片保留原有行为，不会打开预览。
+- 关闭预览后，焦点回到打开预览的缩略图，即使中途切换过图片也是如此。
+- 链接或按钮中的图片保留原有行为，不会打开预览。带有 `role="link"` 或 `role="button"` 的元素也遵循这条规则。
 
 <span id="options"></span>
 
@@ -111,7 +112,7 @@ export function Photos() {
 
 ### 图片分组
 
-默认情况下，同一条消息的图片为一组，包括 `documentId` 相同的[分段](documents-and-references.md)。用 `group` 修改：
+默认情况下，每个 Markdown 组件中已加载且可预览的图片为一组。同一个 `AIMarkdownDocuments` 中，`documentId` 相同的[分段](documents-and-references.md)共用一个图片组。用 `group` 修改分组方式：
 
 <!-- framework-tabs -->
 
@@ -176,11 +177,14 @@ export const AppImage = createMarkdownImage({ preview: { maxScale: 8, wheel: fal
 | `movable`                               | `true`    | 允许拖动和捏合                                        |
 | `wheel`                                 | `true`    | 允许滚轮或触控板捏合缩放                              |
 | `onOpenChange(open, { current, item })` | -         | 预览开始打开或关闭                                    |
-| `afterOpenChange(open)`                 | -         | 打开或关闭完成                                        |
+| `afterOpenChange(open)`                 | -         | 打开或关闭完成，中途打断时不调用                      |
 | `onChange(current, previous)`           | -         | 切换到其他图片                                        |
 | `onTransform({ transform, action })`    | -         | 缩放、旋转、翻转或移动                                |
 
-预览打开时移除图片，预览会直接关闭，不调用 `onOpenChange` 和 `afterOpenChange`。
+例如，用户从缩略图 A 打开预览，再切换到图片 B。
+
+- 只从图片组中移除 B，保留 A，预览会正常关闭。开始关闭时调用 `onOpenChange(false, info)`，关闭完成后调用 `afterOpenChange(false)`。
+- 如果 A 所在的组件被卸载、被 React 的 `Activity` 隐藏或被 Vue 的 `KeepAlive` 缓存，预览立即消失，不触发这两个关闭回调。
 
 <span id="icons"></span>
 

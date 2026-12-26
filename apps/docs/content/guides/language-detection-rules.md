@@ -1,45 +1,48 @@
 # Language detection rules
 
-How [`@ai-markdown/code-language-detector`](../../../../packages/code-language-detector/README.md) scores code, and how to measure and add rules.
+[`@ai-markdown/code-language-detector`](../../../../packages/code-language-detector/README.md) scores syntax patterns and returns `language: null` when the evidence is weak.
 
 ## How it works
 
-1. Valid JSON objects and arrays return `json` with a confidence of 0.98.
-2. The content of nested code fences is removed.
-3. Every rule adds points to some languages and subtracts points from others.
+1. Valid JSON objects and arrays up to 2,000,000 characters return `json` with a confidence of 0.98.
+2. Otherwise the detector masks the contents of nested code fences, keeping the fence lines.
+3. Matching rules add or subtract points. For code longer than 20,000 characters, they inspect the first and last 10,000.
 4. The best language is returned if its confidence is at least 0.8.
 
 ### Scoring
 
-- **Confidence** - score (55%), lead over the next language (30%) and variety of evidence (15%). A single match is capped at 0.72, and very short code is reduced.
-- **Definitive rules** - raise the confidence to 0.95 when exactly one language has such a match and it also leads.
+- **Confidence** - score (55%), lead over the next language (30%) and variety of evidence (15%). A single match caps confidence at 0.72. Snippets under 30 characters reduce it by 20%.
+- **Definitive rules** - set a floor of 0.95 after these adjustments if exactly one remaining language has a definitive match and it leads.
 - **Impossible languages** - three rules exclude languages by how the code starts: `<script>`, `<?php` or a triple-quoted docstring.
 - **Ties** - decided by the amount of evidence, then by popularity (TIOBE, September 2026, with estimates for 18 unranked languages).
-- **Close relatives** - a tie between JavaScript and TypeScript, C and C++, or CSS, SCSS and Less returns the best one at 0.8.
+- **Close relatives** - if the top two share the JavaScript, C or CSS family and confidence falls below 0.8, the detector compares the leader with the strongest result outside that family. If confidence reaches 0.8, it returns the leader at 0.8.
 - **Candidates** - need at least 3 points and 40% of the best score.
 
 ### Streaming strategies
 
-- Lower confidence never replaces a result.
-- Close relatives may replace each other. The groups are JavaScript/TypeScript/JSX/TSX, C/C++/Objective-C, HTML/XML/Vue/Svelte, CSS/SCSS/Less, JSON/YAML/TOML/INI, Bash/PowerShell, Java/Kotlin/Groovy/Scala and MATLAB/Julia.
-- Detection runs only after enough growth, so the total time grows linearly with the text.
-- Text that does not continue the previous text resets the detector. Between full comparisons, only the last 64 checked characters are compared.
+The language families are JavaScript/TypeScript/JSX/TSX, C/C++/Objective-C, HTML/XML/Vue/Svelte, CSS/SCSS/Less, JSON/YAML/TOML/INI, Bash/PowerShell, Java/Kotlin/Groovy/Scala and MATLAB/Julia. Other languages each form their own family.
+
+- `update` ignores lower confidence on appends. By default it checks again when the text has grown by at least 80 characters **and** 50% since the last check. A confidence of 0.9 or higher locks the result.
+- `finalize` checks the full block even when locked. It accepts a result in the same family even at lower confidence, and keeps the previous language if no language is detected.
+- Both methods require a confidence gain of at least `familySwitchMargin` (default 0.1) to change families.
+- Call `reset()` on replacement. Between full prefix checks the detector compares the last 64 characters of the previous input only after growth of 256 characters or 1/32 of its length, whichever is greater.
 
 ## Benchmarks
 
-Download the corpus, then measure accuracy and streaming:
+Run both commands from the repository root. The download **deletes and recreates** the listed `<split>/<language>` directories under `code-language-detector-corpus` in the system temporary directory.
 
 ```bash
-node packages/code-language-detector/scripts/fetch-github-corpus.mjs [corpus-dir]
+node packages/code-language-detector/scripts/fetch-github-corpus.mjs
 pnpm --filter @ai-markdown/code-language-detector evidence
 ```
 
-- `scripts/github-tune.tsv` lists the files used to design rules. `scripts/github-holdout.tsv` lists the files used only for measurement.
+- To use a dedicated directory elsewhere, export its absolute path as `CORPUS_DIR` before both commands and append `"$CORPUS_DIR"` to the `node` command. The benchmark reads the environment variable.
+- `CORPUS_FILES_PER_LANGUAGE` limits the streaming sample per language (default 25). Files with the same first three non-empty lines count once per language.
+- Under `packages/code-language-detector/`, `scripts/github-tune.tsv` lists the files used to design rules. `scripts/github-holdout.tsv` lists the files used only for measurement.
 - Once a holdout file has shaped a rule, move the list to the tuning set and choose new files without running the detector on them.
-- The default directory is `code-language-detector-corpus` in the system's temporary directory. Set `CORPUS_DIR` for another one, and `CORPUS_FILES_PER_LANGUAGE` to change the streaming sample (default 25).
 - Every file is pinned to a commit. The files keep their own licenses, so do not commit them.
 
-The holdout results are in [Accuracy](../../../../packages/code-language-detector/README.md#accuracy). The tuning set reaches 78.9% detected, 94.1% exact and 99.6% exact or related, with no switch to an unrelated language while streaming.
+See [Accuracy](../../../../packages/code-language-detector/README.md#accuracy) for the holdout results and metric definitions. On the tuning set, 78.9% of snippets got a result, of which 94.1% matched exactly and 99.6% matched the language family. No file showed a cross-family misdetection during streaming.
 
 The test suite also requires no false positives and 100% precision on 78 synthetic samples. It currently detects 59 of them, and 19 must stay undetected.
 
@@ -48,7 +51,7 @@ The test suite also requires no false positives and 100% precision on 78 synthet
 1. Add the rule to `src/rules/<language>.ts`. Register a new file in `src/rules/index.ts`.
 2. Add a sample to `src/__tests__/fixtures.ts`, and one of the language it is most easily confused with.
 3. Run `pnpm --filter @ai-markdown/code-language-detector test`.
-4. Run the [benchmarks](#benchmarks). The streaming switch rate must not rise on either set, and "exact or related" must not drop on the holdout set.
+4. Run the [benchmarks](#benchmarks). The share of files with any cross-family misdetection during streaming must not rise on either set. Check that one-shot same-family precision (`loose`) holds for the affected languages on the holdout set.
 
 A new language also needs:
 

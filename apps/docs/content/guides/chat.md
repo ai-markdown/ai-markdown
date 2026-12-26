@@ -41,19 +41,21 @@ The example runs in a Vite app without a model. It has these files:
 
 import { useEffect, useRef, useState } from 'react';
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/react';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 import { parseChatEvent, requireEventStream } from './chat-protocol';
 import { readSseData } from './read-sse';
 
 export function ChatMessage({ id, prompt, onRetry }: { id: string; prompt: string; onRetry: () => void }) {
   const [content, setContent] = useState('');
   const [pending, setPending] = useState(true);
+  const [stopped, setStopped] = useState(false);
   const [error, setError] = useState('');
   const controllerRef = useRef<AbortController | null>(null);
 
   function stop() {
     controllerRef.current?.abort();
+    setStopped(true);
     setPending(false);
   }
 
@@ -63,6 +65,7 @@ export function ChatMessage({ id, prompt, onRetry }: { id: string; prompt: strin
     const { signal } = controller;
     setContent('');
     setError('');
+    setStopped(false);
     setPending(true);
 
     async function run() {
@@ -82,7 +85,7 @@ export function ChatMessage({ id, prompt, onRetry }: { id: string; prompt: strin
         }
         throw new Error('Stream ended before the done event');
       } catch (cause) {
-        if (!signal.aborted) setError(cause instanceof Error ? cause.message : 'Chat request failed');
+        if (!signal.aborted) setError(cause instanceof Error && cause.message ? cause.message : 'Chat request failed');
       } finally {
         if (!signal.aborted) setPending(false);
       }
@@ -96,6 +99,7 @@ export function ChatMessage({ id, prompt, onRetry }: { id: string; prompt: strin
     <article aria-busy={pending}>
       {pending && !content && <p role="status">Waiting for a response…</p>}
       <AIMarkdown content={content} documentId={id} streaming={pending} streamingCursor={AIMarkdownStreamingCursor} />
+      {stopped && <p role="status">Response stopped.</p>}
       {error && <p role="alert">{error}</p>}
       <button type="button" onClick={pending ? stop : onRetry}>
         {pending ? 'Stop' : 'Retry'}
@@ -158,8 +162,8 @@ export function Chat() {
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue';
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 import { parseChatEvent, requireEventStream } from './chat-protocol';
 import { readSseData } from './read-sse';
 
@@ -167,11 +171,13 @@ const props = defineProps<{ id: string; prompt: string }>();
 const emit = defineEmits<{ retry: [] }>();
 const content = ref('');
 const pending = ref(true);
+const stopped = ref(false);
 const error = ref('');
 let activeController: AbortController | undefined;
 
 function stop() {
   activeController?.abort();
+  stopped.value = true;
   pending.value = false;
 }
 
@@ -185,6 +191,7 @@ onMounted(() => {
       onCleanup(() => controller.abort());
       content.value = '';
       error.value = '';
+      stopped.value = false;
       pending.value = true;
 
       try {
@@ -203,7 +210,8 @@ onMounted(() => {
         }
         throw new Error('Stream ended before the done event');
       } catch (cause) {
-        if (!signal.aborted) error.value = cause instanceof Error ? cause.message : 'Chat request failed';
+        if (!signal.aborted)
+          error.value = cause instanceof Error && cause.message ? cause.message : 'Chat request failed';
       } finally {
         if (!signal.aborted) pending.value = false;
       }
@@ -222,6 +230,7 @@ onMounted(() => {
       :streaming="pending"
       :streaming-cursor="AIMarkdownStreamingCursor"
     />
+    <p v-if="stopped" role="status">Response stopped.</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <button v-if="pending" type="button" @click="stop">Stop</button>
     <button v-else type="button" @click="emit('retry')">Retry</button>
@@ -311,17 +320,20 @@ The component sends `{ "prompt": "…" }` to `POST /api/chat`. It expects `delta
 
 ## Stop, retry and error handling
 
-| Event                           | Display                                     | Component                                        |
-| ------------------------------- | ------------------------------------------- | ------------------------------------------------ |
-| Stop button                     | Keeps the received text, removes the cursor | Aborts the request and sets `pending` to `false` |
-| New `id`, same or new prompt    | Clears the message and starts again         | Aborts the old request and sends a new one       |
-| `error` event                   | Received text and the error message         | Ends the message                                 |
-| Connection closed before `done` | Received text and an error message          | Treats the message as incomplete                 |
-| Component unmounted             | None                                        | Aborts the request                               |
+| Event                           | Display                                      | Component                                         |
+| ------------------------------- | -------------------------------------------- | ------------------------------------------------- |
+| Send                            | Adds a message                               | Earlier requests continue independently           |
+| `done` event                    | Keeps the text and removes the cursor        | Sets `pending` to `false`                         |
+| Stop                            | Keeps the text and shows `Response stopped.` | Aborts the request and sets `pending` to `false`  |
+| Retry                           | Clears only this message                     | Replaces its `id` and sends the same prompt again |
+| `error` event                   | Received text and the error message          | Ends the message                                  |
+| Connection closed before `done` | Received text and an error message           | Treats the message as incomplete                  |
+| Component unmounted             | None                                         | Aborts the request                                |
 
-- **Late text** - each request checks its own abort signal, so it cannot reach a newer message.
+- **Replacing a message** - changing `id` or `prompt` cancels the previous request. Each request checks its own abort signal before updating the message.
 - **Cancel on the server** - aborting in the browser does not always stop the model. Pass the request signal to your provider if it supports cancellation.
-- **Strict Mode** - in development, React starts each request twice and aborts the first.
+- **Strict Mode** - in development, React can start a request twice and abort the first.
+- **Saving messages** - if your server stores messages, include the message `id` in the request body and use it to deduplicate writes. **Retry** generates a new ID.
 
 <span id="add-smooth-reveal-without-changing-the-protocol"></span>
 
@@ -341,9 +353,13 @@ To reveal the text at an even pace, pass the content of `ChatMessage` through `u
    const controllerRef = useRef<AbortController | null>(null);
 +  const { flush, ...smooth } = useSmoothStream({ content, streaming: pending });
 
+-    <article aria-busy={pending}>
+-      {pending && !content && <p role="status">Waiting for a response…</p>}
 -      <AIMarkdown content={content} documentId={id} streaming={pending} streamingCursor={AIMarkdownStreamingCursor} />
++    <article aria-busy={smooth.streaming}>
++      {pending && !smooth.content && <p role="status">Waiting for a response…</p>}
 +      <AIMarkdown {...smooth} documentId={id} streamingCursor={AIMarkdownStreamingCursor} />
-+      {smooth.streaming && (
++      {smooth.streaming && smooth.content && (
 +        <button type="button" onClick={flush}>
 +          Show now
 +        </button>
@@ -361,6 +377,11 @@ To reveal the text at an even pace, pass the content of `ChatMessage` through `u
 +const smooth = useSmoothStream(() => ({ content: content.value, streaming: pending.value }));
 +const { content: visibleContent, streaming: visibleStreaming, flush } = smooth;
 
+-  <article :aria-busy="pending">
+-    <p v-if="pending && !content" role="status">Waiting for a response…</p>
++  <article :aria-busy="visibleStreaming">
++    <p v-if="pending && !visibleContent" role="status">Waiting for a response…</p>
+     <AIMarkdown
 -      :content="content"
 +      :content="visibleContent"
 
@@ -368,23 +389,23 @@ To reveal the text at an even pace, pass the content of `ChatMessage` through `u
 +      :streaming="visibleStreaming"
 
      <p v-if="error" role="alert">{{ error }}</p>
-+    <button v-if="visibleStreaming" type="button" @click="flush">Show now</button>
++    <button v-if="visibleStreaming && visibleContent" type="button" @click="flush">Show now</button>
 ```
 
 <!-- /framework-tabs -->
 
-After **Stop**, text that was already received finishes appearing. See [Smooth output](smooth-streaming.md) for other choices.
+After **Stop**, the request ends immediately. The message stays `aria-busy` until all received text is visible. See [Smooth output](smooth-streaming.md) for other choices.
 
 ## Vercel AI SDK
 
-`useChat` handles the request, the messages, stop and retry. Render its message parts with `AIMarkdown`.
+`useChat` handles requests, messages, stop and retry. Follow [Installation](quick-start.md#installation), then add the SDK packages for `ai` version 7:
 
 <!-- framework-tabs -->
 
 **React**
 
 ```bash
-pnpm add ai @ai-sdk/react zod
+pnpm add ai@7 @ai-sdk/react zod
 ```
 
 ```tsx
@@ -395,8 +416,8 @@ import { useState } from 'react';
 import { useChat } from '@ai-sdk/react';
 import { getToolName, isToolUIPart } from 'ai';
 import AIMarkdown, { AIMarkdownDocuments, AIMarkdownStreamingCursor } from '@ai-markdown/react';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
 export default function Page() {
   const { messages, status, error, sendMessage, stop, regenerate } = useChat();
@@ -427,11 +448,10 @@ export default function Page() {
                 );
               }
               if (isToolUIPart(part)) {
-                // A tool that was stopped never receives an output state.
-                const stopped = !isStreaming && !part.state.startsWith('output-');
+                const incomplete = !isStreaming && !part.state.startsWith('output-');
                 return (
                   <aside key={partIndex}>
-                    {getToolName(part)}: {stopped ? 'cancelled' : part.state}
+                    {getToolName(part)}: {incomplete ? 'incomplete' : part.state}
                   </aside>
                 );
               }
@@ -474,7 +494,7 @@ export default function Page() {
 **Vue**
 
 ```bash
-pnpm add ai @ai-sdk/vue zod
+pnpm add ai@7 @ai-sdk/vue zod
 ```
 
 ```vue
@@ -484,8 +504,8 @@ import { computed, ref } from 'vue';
 import { useChat } from '@ai-sdk/vue';
 import { getToolName, isToolUIPart } from 'ai';
 import AIMarkdown, { AIMarkdownDocuments, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
 const { messages, status, error, sendMessage, stop, regenerate } = useChat();
 const input = ref('');
@@ -519,10 +539,9 @@ function send() {
             :streaming="isStreaming(index) && part.state !== 'done'"
             :streaming-cursor="AIMarkdownStreamingCursor"
           />
-          <!-- A tool that was stopped never receives an output state. -->
           <aside v-else-if="isToolUIPart(part)">
             {{ getToolName(part) }}:
-            {{ isStreaming(index) || part.state.startsWith('output-') ? part.state : 'cancelled' }}
+            {{ isStreaming(index) || part.state.startsWith('output-') ? part.state : 'incomplete' }}
           </aside>
         </template>
       </AIMarkdownDocuments>
@@ -542,11 +561,11 @@ function send() {
 
 <!-- /framework-tabs -->
 
-- **`content`** - pass `part.text` directly. It is all text received so far, so do not append it.
+- **`content`** - `part.text` contains all text received so far for that part. Pass it directly. Join adjacent text parts first if they form a single Markdown block.
 - **`streaming`** - turn it on only for the last message while `status` is `streaming`.
-- **Tool parts** - `message.parts` keeps text and tools in order. Each text part is one section of [Split rendering](documents-and-references.md), and a tool part is a card between two sections.
+- **Tool cards** - keep the order of `message.parts`. Render text on either side of a card separately only if each section can be parsed on its own. See [Requirements](documents-and-references.md#requirements).
 - **`documentId`** - the parts of a message share `message.id`, so they also share footnotes and link definitions.
-- **Stopped tools** - a tool call that is stopped never gets a result, so the page shows it as cancelled.
+- **Incomplete tools** - if the stream ends before a tool returns a result, the card shows `incomplete`. This can happen after a stop, an error or a disconnect.
 
 ### Route with a tool
 
@@ -575,7 +594,7 @@ export async function POST(request: Request) {
   const { messages }: { messages: UIMessage[] } = await request.json();
   const result = streamText({
     model: 'anthropic/claude-sonnet-5.6',
-    // A stopped tool call has no result. Without this option, the next request fails.
+    // Omit tool calls that ended without a result from the next request.
     messages: await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true }),
     tools: { forecast },
     stopWhen: isStepCount(3), // Lets the model answer after a tool call.
@@ -585,8 +604,7 @@ export async function POST(request: Request) {
 }
 ```
 
-- The example uses version 7 of `ai`.
-- Do not combine this route with `ChatMessage`. The two use different event formats.
+Do not combine this route with `ChatMessage`. The two use different event formats.
 
 ### Try it without an API key
 
@@ -640,17 +658,21 @@ Import `mockModel` in the route and pass it as `model`. Outside Next.js:
 
 1. Save the route as `route.ts` in the project root, next to `mock-model.ts` and [`server.mjs`](#nodejs). Import the model from `'./mock-model.ts'`, with the extension.
 2. Add `server: { proxy: { '/api': 'http://127.0.0.1:8787' } }` to `vite.config.ts`.
-3. Run `node server.mjs`, and start the Vite dev server in a second terminal.
+3. Render `Page` (React) or `AiChat` (Vue) in `App`. Run `node server.mjs` and start Vite in a second terminal.
 
 ### Smooth sections
 
-To reveal the sections of a message at an even pace and in order, save [`TextPart`](smooth-streaming.md#sections-in-your-own-component) next to the page and use it for the text parts:
+To reveal sections in order, save [`TextPart`](smooth-streaming.md#sections-in-your-own-component) next to the page component. Replace the import that includes `AIMarkdown`, define `savedIds` after `useChat()` and render text parts with `TextPart`.
 
 <!-- framework-tabs -->
 
 **React**
 
 ```tsx
+import { AIMarkdownDocuments } from '@ai-markdown/react';
+import { TextPart } from './TextPart';
+
+// Inside Page, after useChat():
 const [savedIds] = useState(() => new Set(messages.map((message) => message.id)));
 
 // In place of <AIMarkdown>:
@@ -667,6 +689,10 @@ const [savedIds] = useState(() => new Set(messages.map((message) => message.id))
 
 ```vue
 <script setup lang="ts">
+import { AIMarkdownDocuments } from '@ai-markdown/vue';
+import TextPart from './TextPart.vue';
+
+// After useChat():
 const savedIds = new Set(messages.value.map((message) => message.id));
 </script>
 
@@ -691,7 +717,7 @@ const savedIds = new Set(messages.value.map((message) => message.id));
 
 ## Other SDKs
 
-If the SDK already decodes the stream, append its text to state. `subscribe` stands for the SDK call and returns a cancel function:
+If the SDK returns text deltas, append each one to state. `subscribe` stands for the SDK call and returns a cancel function:
 
 <!-- framework-tabs -->
 
@@ -717,14 +743,24 @@ export function SdkAnswer({ subscribe }: { subscribe: (events: Events) => () => 
     setContent('');
     setError('');
     setStreaming(true);
-    return subscribe({
-      onText: (text) => setContent((previous) => previous + text),
-      onEnd: () => setStreaming(false),
+    let active = true;
+    const cancel = subscribe({
+      onText: (text) => {
+        if (active) setContent((previous) => previous + text);
+      },
+      onEnd: () => {
+        if (active) setStreaming(false);
+      },
       onError: (message) => {
+        if (!active) return;
         setError(message);
         setStreaming(false);
       },
     });
+    return () => {
+      active = false;
+      cancel();
+    };
   }, [subscribe]);
 
   return (
@@ -863,7 +899,7 @@ If text arrives in large bursts after deployment, check for a proxy that buffers
 
 ### Next.js
 
-Save the route as `app/api/chat/route.ts`, and put the component files in `app/`. The page can stay a server component:
+Save the route as `app/api/chat/route.ts`. Put `Chat.tsx`, `ChatMessage.tsx`, `chat-protocol.ts` and `read-sse.ts` together in `app/`. The page can stay a server component:
 
 ```tsx
 // app/page.tsx
@@ -874,7 +910,7 @@ export default function Page() {
 }
 ```
 
-Import the stylesheets in the root layout. `globals.css` is your own file. Remove the line if you do not have one:
+Move the stylesheet imports from `ChatMessage.tsx` to the root layout. `globals.css` is your own file. Remove the line if you do not have one:
 
 ```tsx
 // app/layout.tsx
@@ -931,7 +967,7 @@ createServer(async (incoming, outgoing) => {
 ```
 
 - Run `node server.mjs` with Node 22.18 or later. It uses the same port as the mock server, so the Vite proxy works unchanged.
-- The model request is aborted when the browser disconnects.
+- When the browser disconnects, this server aborts `request.signal`. Pass the signal to your model provider to cancel generation.
 - For Nuxt, see the [Nuxt setup and route](vue-ssr.md#nuxt).
 
 <span id="approach-b-chunked-rendering-with-aimarkdowndocuments"></span>
@@ -939,9 +975,9 @@ createServer(async (incoming, outgoing) => {
 
 ## Split rendering
 
-Use one component per section when a tool card separates parts of a message. See [Split rendering](documents-and-references.md) for the requirements.
+When a tool card splits a message, use one component per section. Apply the changes below to the original [chat message component](#chat-message-component). See [Requirements](documents-and-references.md#requirements) for where to split.
 
-Each event carries the position of its part. The tool is sent twice, first without a result:
+Each `section` or `tool` event carries an `index`. The tool is sent twice, first without a result:
 
 ```text
 data: {"type":"section","index":0,"text":"Checking the **forecast**.[^1]","done":true}
@@ -958,7 +994,7 @@ data: {"type":"done"}
 
 ```
 
-This file validates the events and collects the parts, in any order:
+Parts with different indices can arrive in any order. Send events for the same index in sequence, and send `done` only after all sections and tools have finished.
 
 ```ts
 // message-parts.ts
@@ -1028,7 +1064,7 @@ export function MessageParts({ id, parts, pending }: { id: string; parts: Messag
           />
         ) : (
           <aside key={part.index}>
-            {part.name}: {part.result ?? 'Running…'}
+            {part.name}: {part.result ?? (pending ? 'Running…' : 'No result')}
           </aside>
         )
       )}
@@ -1063,7 +1099,9 @@ Then change `ChatMessage.tsx` to keep parts instead of one text:
 
 -      {pending && !content && <p role="status">Waiting for a response…</p>}
 -      <AIMarkdown content={content} documentId={id} streaming={pending} streamingCursor={AIMarkdownStreamingCursor} />
-+      {pending && parts.length === 0 && <p role="status">Waiting for a response…</p>}
++      {pending && parts.every((part) => part.kind === 'text' && !part.markdown) && (
++        <p role="status">Waiting for a response…</p>
++      )}
 +      <MessageParts id={id} parts={parts} pending={pending} />
 ```
 
@@ -1089,7 +1127,7 @@ defineProps<{ id: string; parts: MessagePart[]; pending: boolean }>();
         :streaming="pending && !part.done"
         :streaming-cursor="AIMarkdownStreamingCursor"
       />
-      <aside v-else>{{ part.name }}: {{ part.result ?? 'Running…' }}</aside>
+      <aside v-else>{{ part.name }}: {{ part.result ?? (pending ? 'Running…' : 'No result') }}</aside>
     </template>
   </AIMarkdownDocuments>
 </template>
@@ -1124,25 +1162,26 @@ Then change `ChatMessage.vue` to keep parts instead of one text:
 -      :streaming="pending"
 -      :streaming-cursor="AIMarkdownStreamingCursor"
 -    />
-+    <p v-if="pending && parts.length === 0" role="status">Waiting for a response…</p>
++    <p v-if="pending && parts.every((part) => part.kind === 'text' && !part.markdown)" role="status">Waiting for a response…</p>
 +    <MessageParts :id="id" :parts="parts" :pending="pending" />
 ```
 
 <!-- /framework-tabs -->
 
 - To try it, start the server from [Use mock data](reading-sse.md#try-the-component-without-a-model) and send the prompt `tool`. The changed component accepts only `section` and `tool` events, not `delta`.
-- When the request ends for any reason, `pending` becomes `false` and every cursor disappears.
-- To reveal sections in turn, see [Reveal sections one after another](documents-and-references.md#reveal-sections-one-after-another).
+- When the request ends, `pending` becomes `false`. Without smooth output, all cursors disappear immediately.
+- To reveal sections in turn, keep `applyPart` and mount empty sections in order. See [Reveal sections one after another](documents-and-references.md#reveal-sections-one-after-another).
 
 <span id="integration-checks"></span>
 <span id="check-your-integration"></span>
 
 ## Verification
 
-- Run the checks in [Test the component](reading-sse.md#check-the-component) against your endpoint, including stop and a broken connection.
-- Retry while text is arriving. Old text must not appear in the new message.
+- Run [Test the component](reading-sse.md#check-the-component) with the mock server. With your own endpoint, simulate the same responses and a broken connection.
+- While text is arriving, click **Stop**, then **Retry**. The new message must contain no text from the previous request.
 - Complete a message without text. The waiting message disappears, and the Stop button becomes Retry.
-- With sections, test late definitions, sections out of order and an empty section.
+- Test late definitions and sections arriving out of order. An empty first section should keep the waiting message until text or a tool card arrives, or the request ends.
+- Stop before a tool returns its result. Its card should show **No result**.
 
 <span id="customize-the-cursor"></span>
 

@@ -4,9 +4,11 @@
 
 - **Any object** - passed on unchanged and never read by the library.
 - **One value for each component** - messages on the same page do not share it.
-- **No new parsing** - a change updates only the components that read it.
+- **No new parsing** - changing `metadata` updates the components and Vue slots that read it.
 
 <span id="forgetting-that-metadata-can-be-undefined"></span>
+<span id="pass-copy--regenerate--edit-callbacks-to-a-code-block"></span>
+<span id="per-message-identity-for-analytics"></span>
 <span id="pass-metadata-and-read-it"></span>
 
 ## Usage
@@ -124,6 +126,7 @@ Children.props = ['nodes'];
 ```
 
 <span id="metadata-vs-render-facing-props-vs-prop-drilling"></span>
+<span id="per-message-thinking-indicator-while-streaming"></span>
 <span id="what-belongs-in-metadata"></span>
 
 ## Suitable data
@@ -135,6 +138,8 @@ Children.props = ['nodes'];
 | State in an application store                  | The store itself, read in the custom component                                                                                                           |
 | A value that changes on every token            | A [store or ref](#frequently-changing-values) inside `metadata`                                                                                          |
 | A whole transcript                             | Your store. Pass only an ID                                                                                                                              |
+
+For a status indicator, [read the streaming state and metadata together](custom-components.md#pass-data).
 
 <span id="scope-one-answer-one-value"></span>
 <span id="provider-boundaries-and-safe-application-data"></span>
@@ -204,7 +209,7 @@ const openSource = (id: string) => emit('openSource', id);
 
 ## Update behavior
 
-A new object updates every component that reads metadata. Content is not parsed again, and finished blocks stay as they are. When the parent renders often, keep the object until its data changes:
+Passing a new object updates every component that reads `metadata` without parsing the content again. If a Vue slot reads `metadata`, the [blocks that use the slot](../reference/vue.md#finished-blocks) also render again. When the parent renders often, reuse the object until its data changes.
 
 <!-- framework-tabs -->
 
@@ -227,27 +232,21 @@ const metadata = computed(() => ({ messageId: props.messageId, sourceName: props
 
 ## Frequently changing values
 
-Keep the object the same and put a store or a ref in it. Only the components that follow it update:
+Keep the `metadata` object stable. Use a store with a subscription in React or a ref in Vue to update the progress label.
 
 <!-- framework-tabs -->
 
 **React**
 
 ```tsx
-import { useSyncExternalStore } from 'react';
-import { useAIMarkdownMetadata } from '@ai-markdown/react';
+import { useState, useSyncExternalStore } from 'react';
+import AIMarkdown, { useAIMarkdownMetadata } from '@ai-markdown/react';
 
-interface ProgressStore {
-  subscribe: (notify: () => void) => () => void;
-  getSnapshot: () => number;
-  getServerSnapshot: () => number;
-}
 interface ProgressMeta {
-  progress: ProgressStore;
+  progress: ReturnType<typeof createProgressStore>;
 }
 
-// Create one per message and keep it for the lifetime of that message.
-export function createProgressStore() {
+function createProgressStore() {
   let value = 0;
   const listeners = new Set<() => void>();
   return {
@@ -269,7 +268,7 @@ export function createProgressStore() {
 const NO_SUBSCRIPTION = () => () => {};
 const ZERO = () => 0;
 
-export function ProgressLabel() {
+function ProgressLabel() {
   const store = useAIMarkdownMetadata<ProgressMeta>()?.progress;
   const progress = useSyncExternalStore(
     store?.subscribe ?? NO_SUBSCRIPTION,
@@ -278,14 +277,20 @@ export function ProgressLabel() {
   );
   return <span>{progress}%</span>;
 }
-```
 
-```tsx
-const store = createProgressStore();
-const metadata = { progress: store };
+const components = { strong: ProgressLabel };
 
-<AIMarkdown content={content} metadata={metadata} customComponents={components} />;
-store.set(40); // The label shows 40%.
+export function ProgressExample() {
+  const [metadata] = useState(() => ({ progress: createProgressStore() }));
+  return (
+    <>
+      <AIMarkdown content="**Loading**" metadata={metadata} customComponents={components} />
+      <button type="button" onClick={() => metadata.progress.set(40)}>
+        Continue
+      </button>
+    </>
+  );
+}
 ```
 
 **Vue**
@@ -369,10 +374,7 @@ export const useAnswerMeta = () => useAIMarkdownMetadata<AnswerMeta>();
 
 <span id="footguns"></span>
 <span id="recipes"></span>
-<span id="pass-copy--regenerate--edit-callbacks-to-a-code-block"></span>
 <span id="resolve-citations-to-ui-state"></span>
-<span id="per-message-identity-for-analytics"></span>
-<span id="per-message-thinking-indicator-while-streaming"></span>
 
 ## Example: resolve citations
 
@@ -460,11 +462,11 @@ const citation = computed(() =>
 
 ```ts
 // citations.ts
-import { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '@ai-markdown/vue';
+import { defaultUrlTransform, extendSanitizeSchema, type SanitizeSchema, type UrlTransform } from '@ai-markdown/vue';
 
 export type Citations = Map<string, { title: string; url: string }>;
 
-export const schema = extendSanitizeSchema((draft) => {
+export const schema: SanitizeSchema = extendSanitizeSchema((draft) => {
   draft.protocols!.href!.push('cite');
 });
 export const urlTransform: UrlTransform = (url, key, node) =>

@@ -7,20 +7,22 @@
 [![TypeScript declarations included](https://img.shields.io/badge/TypeScript-included-3178c6?logo=typescript&logoColor=white)](https://github.com/ai-markdown/ai-markdown/tree/main/packages/core)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/ai-markdown/ai-markdown/blob/main/LICENSE)
 
-ai-markdown 适配器共用的渲染逻辑，不依赖具体框架。
+Core 提供解析会话、块规划和组件工具，不依赖 UI 框架。
 
 - **会话**：解析持续增长的文本，保存单个分段的状态。
 - **块规划**：提供稳定的 key，复用没有变化的块。
 - **分段渲染**：多个分段共享脚注和引用，并按顺序显示。
 - **组件逻辑**：不依赖框架的代码块、表格、图片和图表逻辑。
 
-应用安装 `@ai-markdown/react` 或 `@ai-markdown/vue` 即可，两者已包含本包。只有[开发框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/)时才需要直接安装。如果处理 Markdown 时不需要会话，使用 [`@ai-markdown/engine`](https://ai-markdown.github.io/docs/engine/) 就够了。
+`@ai-markdown/react` 和 `@ai-markdown/vue` 都已依赖本包。[开发框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/)或从 `@ai-markdown/core/components` 导入组件工具时，请将 `@ai-markdown/core` 加入项目的直接依赖。如果处理 Markdown 时不需要会话，使用 [`@ai-markdown/engine`](https://ai-markdown.github.io/docs/engine/) 就够了。
 
 <span id="install"></span>
 <span id="install-and-choose-an-entry"></span>
 <span id="安装与选择入口"></span>
 
 ## 安装
+
+只用 [CSV 导出等组件工具](https://ai-markdown.github.io/docs/guides/engine-and-core/#export-csv)时，安装 `@ai-markdown/core` 和 `katex` 即可。[流式示例](https://ai-markdown.github.io/docs/guides/engine-and-core/#stream-a-message)还直接导入了 Engine，需要安装下面三个包。
 
 ```bash
 pnpm add @ai-markdown/core @ai-markdown/engine katex
@@ -44,16 +46,18 @@ import {
   buildCoreRemarkPlugins,
   buildCoreRehypePlugins,
   buildCoreRemarkRehypeOptions,
+  defaultEnginePlugins,
+  preprocessAIMDContent,
   sanitizeSchema,
 } from '@ai-markdown/engine';
 
 const pipeline = createPipelineSession();
 const planBlocks = createBlockPlanner();
-const remarkPlugins = buildCoreRemarkPlugins([]);
+const remarkPlugins = buildCoreRemarkPlugins(defaultEnginePlugins);
 const rehypePlugins = buildCoreRehypePlugins(sanitizeSchema, 'example-');
-const remarkRehypeOptions = buildCoreRemarkRehypeOptions(false);
+const remarkRehypeOptions = buildCoreRemarkRehypeOptions(true);
 const targetPhantoms = { missingFootnotes: new Set<string>(), missingLinks: new Set<string>() };
-const content = 'A **framework-neutral** frame.';
+const content = preprocessAIMDContent('A **framework-neutral** frame.');
 
 const trees = pipeline.parse({
   content,
@@ -64,8 +68,10 @@ const trees = pipeline.parse({
   preserveForBodyHarvest: false,
   documentId: 'example',
   provenance: 'standalone-example',
-  incrementalParse: false,
-  defListEnabled: false,
+  incrementalParse: true,
+  defListEnabled: true,
+  gfmTaskListItems: true,
+  mathFlow: true,
 });
 const blocks = planBlocks(trees.mdast, trees.hast, content);
 // blocks.plan lists the blocks to render. Use item.key as the sibling key.
@@ -74,7 +80,8 @@ const blocks = planBlocks(trees.mdast, trees.hast, content);
 结果包含 MDAST、HAST 和块规划，不包含框架节点。
 
 - 共享文档中，每个分段要有自己的 `provenance` 值，并把同一个值传给 engine 的标签校验插件和处理函数。
-- 不要修改返回的语法树。需要修改时，先调用 `cloneHastForRender`。
+- 会话返回的语法树只供读取。需要修改 HAST 时，先用 `cloneHastForRender` 复制。
+- 语法树保持不变时，`createBlockPlanner` 可复用已有规划。如果要原地修改自己持有的树，每次更新都调用 `buildBlocks`。
 - 不要在分段或服务端请求之间共享会话或规划器。
 
 <span id="import-paths"></span>
@@ -90,19 +97,19 @@ const blocks = planBlocks(trees.mdast, trees.hast, content);
 
 ## `parse` 选项
 
-| 选项                                                    | 类型                                                           | 说明                                                                                                      |
-| ------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `content`                                               | `string`                                                       | 预处理后的完整文本                                                                                        |
-| `targetPhantoms`                                        | `{ missingFootnotes: Set<string>; missingLinks: Set<string> }` | 在其他分段中定义的标签                                                                                    |
-| `remarkPlugins`、`rehypePlugins`、`remarkRehypeOptions` | -                                                              | 处理流水线，各次更新之间保持同一对象                                                                      |
-| `handlers`                                              | -                                                              | 跨分段引用的处理函数                                                                                      |
-| `preserveForBodyHarvest`                                | `boolean`                                                      | 保留脚注定义，以便发布                                                                                    |
-| `documentId`                                            | `string`                                                       | 文档 ID                                                                                                   |
-| `provenance`                                            | `string`                                                       | 标记由此会话创建的占位元素                                                                                |
-| `incrementalParse`                                      | `boolean \| 'conservative'`                                    | 复用上一次解析。一次性的服务端渲染使用 `false`                                                            |
-| `defListEnabled`                                        | `boolean`                                                      | 是否启用定义列表插件                                                                                      |
-| `gfmTaskListItems`、`mathFlow`                          | `boolean`                                                      | 流水线支持的语法，参见 [engine 选项](https://ai-markdown.github.io/docs/engine/#owning-incremental-state) |
-| `measure`                                               | -                                                              | 阶段计时回调                                                                                              |
+| 选项                                                    | 类型                                                           | 说明                                                                                                                         |
+| ------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `content`                                               | `string`                                                       | 预处理后的完整文本                                                                                                           |
+| `targetPhantoms`                                        | `{ missingFootnotes: Set<string>; missingLinks: Set<string> }` | 本段可能用到、仅在其他分段中定义的标签                                                                                       |
+| `remarkPlugins`、`rehypePlugins`、`remarkRehypeOptions` | -                                                              | 处理流水线，各次更新之间保持同一对象                                                                                         |
+| `handlers`                                              | -                                                              | 跨分段引用的处理函数                                                                                                         |
+| `preserveForBodyHarvest`                                | `boolean`                                                      | 保留脚注定义，以便发布                                                                                                       |
+| `documentId`                                            | `string`                                                       | 文档 ID                                                                                                                      |
+| `provenance`                                            | `string`                                                       | 标记由此会话创建的占位元素                                                                                                   |
+| `incrementalParse`                                      | `boolean \| 'conservative'`                                    | 遇到尚无定义的引用时，`true` 可继续复用后面的文本，`'conservative'` 只复用到该引用之前。`false` 每次完整解析，适合一次性 SSR |
+| `defListEnabled`                                        | `boolean`                                                      | 是否启用定义列表插件                                                                                                         |
+| `gfmTaskListItems`、`mathFlow`                          | `boolean`                                                      | 流水线支持的语法，参见 [engine 选项](https://ai-markdown.github.io/docs/engine/#owning-incremental-state)                    |
+| `measure`                                               | `(stage, run) => result`                                       | 可选的计时函数。调用 `run()` 并返回其结果                                                                                    |
 
 <span id="reset-and-errors"></span>
 
@@ -120,7 +127,15 @@ const blocks = planBlocks(trees.mdast, trees.hast, content);
 
 ## 复用已渲染的块
 
-`reuseBlocks` 只为有变化的块调用 `render`。接着上面的示例：
+`reuseBlocks` 复用未变化的 `block` 项。空白等 `inline` 项每次更新都会渲染，本地脚注区（`synthetic`）单独缓存。
+
+接着[用法](#usage)中的示例，把渲染结果转换为 HTML。
+
+```bash
+pnpm add hast-util-to-html
+```
+
+3.13.2 及更早版本没有 `createBlockCache` 和 `reuseBlocks`。这些版本只需导入下例中的 `toHtml`，用 `blocks.plan.map(({ key, el }) => ({ key, node: toHtml(el) }))` 逐项渲染，不使用缓存。
 
 ```ts
 import { createBlockCache, reuseBlocks } from '@ai-markdown/core';
@@ -133,10 +148,11 @@ cache = result.cache;
 // result.rendered → [{ key, node: '<p>A <strong>framework-neutral</strong> frame.</p>' }]
 ```
 
-- 第三个参数是共享文档，独立渲染时传 `null`。
+- 共享文档挂载后，第三个参数传 `{ registry, sym, clobberPrefix }`。独立渲染、SSR 和首次水合时传 `null`。
 - 用返回的缓存替换原来的缓存，以便释放已移除的块。
-- 插件、注册表或分段的 symbol 变化时，改用新的缓存。
+- 插件、注册表、分段的 symbol、孤立引用策略或 URL 策略等渲染选项变化时，改用新的缓存。
 - key 只用于区分同级节点，key 相同不代表输出相同。
+- 内容含有 URL 时，先[在副本上应用 `buildTransform`](https://ai-markdown.github.io/docs/guides/building-an-adapter/#begin-with-a-standalone-parse-session)，再转换为 HTML。
 
 原始 HTML 和定义会重新完整规划，因此单次更新的开销仍可能随文档增长。参见[增量渲染](https://ai-markdown.github.io/docs/guides/incremental-rendering/#what-invalidates-a-block)。
 
@@ -146,14 +162,13 @@ cache = result.cache;
 
 ## 共享文档
 
-分段的每次更新按以下步骤进行：
+每次渲染时，预处理文本，确定缺少的标签和策略，然后解析、规划并转换为框架节点。这些操作不改变共享状态。服务端渲染或宿主放弃本次渲染时，到此结束。
 
-1. **准备**：预处理文本，得出缺少的标签和策略，然后解析并规划。
-2. **渲染**：把规划转换为框架节点。
-3. **提交**：渲染结果挂载后，注册分段并调用 `createContributionSession().commit()`。
-4. **释放**：卸载时释放注册和队列位置。
+1. **挂载**：调用一次 `registerChunk`，保存返回的 `sym`，订阅注册表，再用 `createContributionSession()` 创建发布会话 `publisher`。
+2. **提交**：每次提交渲染结果时，用同一个 `sym` 调用 `publisher.commit`。如果标签有变化，先调用 `registry.contributeLabels`。
+3. **卸载或切换文档**：取消订阅，调用 `releaseSymbol(chunkId)`，并释放占用的队列位置。
 
-前两步不改变共享状态，放弃的渲染不需要清理。服务端只执行前两步。完整示例参见[开发框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/#add-coordination-at-the-host-lifecycle-boundary)。
+完整示例参见[开发框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/#add-coordination-at-the-host-lifecycle-boundary)。
 
 <span id="preparation"></span>
 <span id="shared-preparation-decisions"></span>
@@ -193,7 +208,11 @@ const { tree, prefix } = scopeLocalFootnotes(trees.hast, 'example-', 'chunk-1');
 
 ## 组件工具
 
-`@ai-markdown/core/components` 处理 HAST 节点和普通值。下面的函数把表格转换为 CSV：
+`@ai-markdown/core/components` 处理 HAST 节点和普通值。下面的表格转 CSV 示例用到了 HAST 的 `Element` 类型。
+
+```bash
+pnpm add -D @types/hast
+```
 
 ```ts
 import type { Element } from 'hast';
@@ -208,12 +227,14 @@ export function tableToCsv(table: Element): string | undefined {
 - 遇到无法表示的表格（例如含有合并单元格）时，`projectTable` 返回 `reason`，不返回 `rows`。
 - 电子表格会当作公式执行的文本，`serializeTable` 会在前面加上单引号。
 
-全部导出和更多示例参见[组件开发工具](https://ai-markdown.github.io/docs/guides/component-toolkit/#build-a-renderer-or-an-adapter)。
+更多示例参见[组件开发工具](https://ai-markdown.github.io/docs/guides/component-toolkit/#build-a-renderer-or-an-adapter)。
 
 <span id="public-api-and-write-capabilities"></span>
 <span id="公开-api-与写入能力"></span>
 
 ## API
+
+3.13.2 及更早版本没有导出 `createBlockCache`、`reuseBlocks`、`displayPlan`、`scopedFormalTree` 和 `detectAnchorTextNode`。
 
 <span id="parsing-and-blocks"></span>
 

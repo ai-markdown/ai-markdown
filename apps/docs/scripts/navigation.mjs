@@ -20,6 +20,7 @@ export const guides = [
       page('docs', 'Introduction', '介绍'),
       guide('quick-start', 'Quick start', '快速开始'),
       guide('chat', 'Streaming chat', '流式聊天'),
+      guide('engine-and-core', 'Engine and Core without a framework', '独立使用 Engine 和 Core'),
       guide('framework-transition', 'Migration', '迁移'),
       guide('troubleshooting', 'FAQ', '常见问题'),
     ],

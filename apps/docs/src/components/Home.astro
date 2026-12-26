@@ -29,8 +29,8 @@ const docs = `${base}${chinese ? 'zh-cn/' : ''}docs/`;
 const reactExample = `import AIMarkdown, {
   AIMarkdownStreamingCursor,
 } from '@ai-markdown/react';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
 type Props = { text: string; streaming: boolean };
 
@@ -45,8 +45,8 @@ export function Message({ text, streaming }: Props) {
 }`;
 const vueExample = `<script setup lang="ts">
 import AIMarkdown, { AIMarkdownStreamingCursor } from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
 defineProps<{ text: string; streaming: boolean }>();
 </script>
@@ -69,7 +69,7 @@ defineProps<{ text: string; streaming: boolean }>();
     title: chinese ? "让 AI 回答，\n边生成边呈现" : "Markdown for AI,\nbuilt for the stream.",
     tagline: t("Render streaming Markdown in React and Vue. GFM, math and multilingual text, with your own components or Mantine for code highlighting and diagrams."),
     actions: [
-      { text: t("Get started"), link: `${docs}guides/getting-started/`, icon: 'right-arrow' },
+      { text: t("Get started"), link: `${docs}guides/quick-start/`, icon: 'right-arrow' },
       { text: t("Try the examples"), link: `${base}${chinese ? 'zh-cn/' : ''}examples/`, variant: 'minimal' },
     ],
   },
@@ -112,7 +112,7 @@ defineProps<{ text: string; streaming: boolean }>();
       <div class="task-grid">
         <article><span class="task-label">01</span><h3>{chinese ? "流式聊天" : "Streaming chat"}</h3><p>{chinese ? "接入持续返回的回答，再按需要添加平滑输出与光标。" : "Render incoming responses, then add smooth output and a streaming cursor."}</p><a href={`${docs}guides/chat/?framework=react`}>React →</a><a href={`${docs}guides/chat/?framework=vue`}>Vue →</a></article>
         <article><span class="task-label">02</span><h3>{chinese ? "内容与排版" : "Rich content"}</h3><p>{chinese ? "支持表格、数学公式与中日韩混排，可添加代码高亮和图表。" : "Render tables, math and mixed-language text. Add code highlighting and diagrams with Mantine or custom components."}</p><a href={`${docs}guides/markdown-features/`}>{chinese ? "查看支持的语法 →" : "Explore supported syntax →"}</a></article>
-        <article><span class="task-label">03</span><h3>{chinese ? "自定义组件" : "Custom components"}</h3><p>{chinese ? "替换链接、代码块等元素，调整样式，让 Markdown 融入现有产品。" : "Replace links, code blocks and other elements. Make Markdown feel at home in your product."}</p><a href={`${docs}guides/configuration/`}>{chinese ? "选择配置方式 →" : "Find your configuration →"}</a></article>
+        <article><span class="task-label">03</span><h3>{chinese ? "自定义组件" : "Custom components"}</h3><p>{chinese ? "替换链接、代码块等元素，调整样式，让 Markdown 融入现有产品。" : "Replace links, code blocks and other elements. Make Markdown feel at home in your product."}</p><a href={`${docs}guides/custom-components/#replace-an-element`}>{chinese ? "替换元素 →" : "Replace an element →"}</a></article>
       </div>
     </section>
 

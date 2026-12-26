@@ -1,13 +1,13 @@
 # FAQ
 
-Find the cause by symptom. Start with a fixed message, which shows whether the problem is in the application code, or in the styles and the installation.
+Find the symptom below, or try a fixed message to check basic formatting and links.
 
 <span id="find-a-symptom"></span>
 <span id="start-with-a-fixed-message"></span>
 
 ## Basic check
 
-List the installed versions. These packages should all have the same one:
+Check that the packages you use have the same version.
 
 ```sh
 pnpm list @ai-markdown/react @ai-markdown/vue @ai-markdown/react-mantine @ai-markdown/styles
@@ -26,17 +26,10 @@ For errors after an upgrade, see [Migration](framework-transition.md#look-up-an-
 
 ## Repeated or mixed text
 
-The SDK returns the full text on every update, and the application appends it. Assign it instead:
-
-```ts
-// Before: content += update;
-content = update;
-```
-
-See [Deltas and snapshots](streaming-input.md#tell-deltas-from-snapshots). Other causes:
+Check whether the API or SDK field contains [deltas or snapshots](streaming-input.md#tell-deltas-from-snapshots). Append deltas with `content += update` and replace the text with `content = update` for snapshots. Two consecutive updates can look the same in either format.
 
 - **Two requests** - React Strict Mode runs effects twice in development. Cancel the first request in the cleanup function and ignore its late updates.
-- **Text from an older message** - give each message its own request, abort the previous one and check its signal before every update. See [Streaming chat](chat.md#chat-message-component).
+- **Text from an older message** - route updates by message ID. When you retry or replace a message, abort its previous request and ignore any late updates from it. See [Streaming chat](chat.md#chat-message-component).
 
 <span id="the-answer-ends-early"></span>
 
@@ -45,18 +38,26 @@ See [Deltas and snapshots](streaming-input.md#tell-deltas-from-snapshots). Other
 Compare the end of the stored text with the page:
 
 - **The stored text is incomplete** - the connection closed early, or the client treats one network read as the end. Use the [SSE tests](reading-sse.md#client-checks).
-- **The stored text is complete** - look for an unclosed code fence, formula or HTML tag. An open display formula can disappear when `streaming` becomes `false`. See [Formulas](incomplete-markdown.md#formulas).
+- **The stored text is complete** - check for an unclosed code fence, formula or HTML tag.
+
+When the [formula preview](incomplete-markdown.md#formulas) ends, an unfinished inline formula returns to source text. An unfinished display formula disappears if it starts with `$$` on its own line at the top level. Inside a blockquote (`> $$`), a list (`- $$`) or an open `math` fence, the formula so far or a KaTeX error remains visible.
 
 ## Text is still appearing after the response finished
 
-- **The stored text no longer grows** - [smooth output](smooth-streaming.md#stop-show-now-or-replace) is revealing text that arrived earlier. Call `flush` to show it at once.
-- **The stored text still grows** - the request is still running. Abort it and ignore later updates. `streaming={false}` does not cancel a request.
+- **The stored text still grows** - on Stop, abort the request, ignore late updates and set the input `streaming` to `false`. Changing the prop alone leaves the request running.
+- **The stored text no longer grows** - [smooth output](smooth-streaming.md#stop-show-now-or-replace) is still revealing received text. To show the rest at once, call `flush()` after `useSmoothStream` has processed `streaming: false`. To discard the rest on Stop, keep only the visible `content`.
+
+## A later section stays empty
+
+In [split rendering](documents-and-references.md), a queued section waits for earlier sections to finish displaying. While it waits, `useDocumentSmoothStream` returns empty `content` and `streaming: false`. Calling `flush()` cannot skip the queue.
+
+Check the earlier sections. Clear `smoothWaiting` (`waiting` in `useDocumentSmoothStream`) when the first text arrives. On completion, Stop or error, set both `smoothWaiting` and `streaming` to `false`, even for [empty sections](smooth-streaming.md#empty-chunks-awaiting-their-first-input).
 
 ## The streaming cursor is hidden
 
 - Pass `AIMarkdownStreamingCursor` to `streamingCursor` and set `streaming` to `true`. Both are required in React and Vue.
 - The cursor hides after code, formulas, images and some custom components. See [Cursor position](streaming-cursor.md#cursor-position).
-- If the dot does not blink, import `@ai-markdown/styles/markdown.css` or `@ai-markdown/styles/cursor.css`. Reduced motion in the system also stops it.
+- If the dot does not blink, check the [default animation](streaming-cursor.md#default-animation) stylesheet and the system's reduced motion setting. Mantine includes the animation in `@ai-markdown/react-mantine/styles.css`.
 
 <span id="markdown-or-math-has-no-styling"></span>
 
@@ -64,25 +65,27 @@ Compare the end of the stored text with the page:
 
 Import the stylesheets for your package:
 
-- **React and Vue** - `@ai-markdown/styles/markdown.css`
-- **Mantine** - `@ai-markdown/react-mantine/styles.css`, after the Mantine styles
 - **Formulas** - `katex/dist/katex.min.css`. Without it, a formula can appear twice.
+- **React and Vue** - `@ai-markdown/styles/markdown.css`, after the KaTeX stylesheet
+- **Mantine** - `@ai-markdown/react-mantine/styles.css`, after the Mantine styles
 
 For overrides, fonts and deployment, see [`@ai-markdown/styles`](../../../../packages/styles/README.md#missing-styles).
 
 ## The build cannot find `@ai-markdown/styles`
 
-The stylesheets of the [optional components](optional-components.md), such as `@ai-markdown/styles/components/table.css`, are in a separate package. The Mantine package does not install it. Add the version of your framework package:
+From 3.8.0, install the stylesheets separately. Replace `3.13.2` with the framework package version from the [basic check](#basic-check). For earlier versions, see [Migration](framework-transition.md#look-up-an-error).
 
 ```sh
-pnpm add @ai-markdown/styles
+pnpm add --save-exact @ai-markdown/styles@3.13.2
 ```
+
+Mantine needs this package for [optional components](optional-components.md) such as tables and images.
 
 ## The build cannot find `mermaid`
 
 The code block component loads diagrams from `mermaid`, which must be installed. Without it, some bundlers stop the build. Vite 7 finishes it, and the page shows "Diagram engine could not load."
 
-- **With diagrams** - run `pnpm add mermaid@^12.4.1`.
+- **With diagrams** - for AI Markdown 3.9.0 and later, run `pnpm add mermaid@^12.4.1`. For older versions, follow the framework package’s `mermaid` peer range or see the [Mermaid 12 upgrade notes](release-highlights.md#mermaid-12-upgrade-notes).
 - **Without diagrams** - use an [import path without Mermaid](optional-components.md#import-without-mermaid).
 
 ## Pale text on a light page
@@ -113,7 +116,8 @@ Tables, and code blocks in React and Vue, have no buttons by default. Register t
 
 Render the complete message in one component to find the cause:
 
-- **It works in one component** - the definition is in another section. Put all sections in one `AIMarkdownDocuments`, with the same `documentId`, stable keys and `blockMemo` enabled. See [Split rendering](documents-and-references.md).
+- **Only unreferenced footnotes disappear** - check `preserveOrphanReferences`. It defaults to `true`. The setting on `AIMarkdownDocuments` overrides each section's setting.
+- **References work only in one component** - put all sections in one `AIMarkdownDocuments`, with the same non-empty `documentId`, stable keys and `blockMemo` enabled. See [Split rendering](documents-and-references.md).
 - **It still fails** - a definition such as `[r]: /route-a` must be its own paragraph, outside a code block. Leave a blank line before it. Directly below a footnote such as `[^1]: …`, it becomes part of the footnote. Check that the labels match too.
 
 A code fence or other syntax cannot be split between components. In server HTML, a reference to another section can appear as text until the page has loaded.
@@ -122,14 +126,12 @@ A code fence or other syntax cannot be split between components. In server HTML,
 
 ## Missing link or image URLs
 
-Inspect the element:
+Check the address in the Markdown, then inspect `href` or `src`.
 
-| HTML                 | Cause                                                                         |
-| -------------------- | ----------------------------------------------------------------------------- |
-| `<a>` without `href` | Removed by `sanitizeSchema`, or `urlTransform` returned `null` or `undefined` |
-| `<a href="">`        | `urlTransform` returned an empty string                                       |
+- **Missing attribute** - `sanitizeSchema` removed it, or `urlTransform` returned `null` or `undefined`. React also omits an empty `src`.
+- **Empty attribute** - the source address is empty, or `urlTransform` returned an empty string.
 
-A custom protocol must be allowed in both. See [Links and HTML safety](url-sanitization.md#find-where-a-url-was-lost).
+Custom protocols need both checks to pass. See [Debug a missing URL](url-sanitization.md#find-where-a-url-was-lost).
 
 ## Server HTML and hydration differ
 
@@ -166,13 +168,13 @@ An object created once from `source.value` keeps the first text. The returned fi
 
 ## Report a problem
 
-Reduce the problem to one component and one message, remove private content and open a [bug report](https://github.com/ai-markdown/ai-markdown/issues/new/choose) with this information:
+Keep the smallest example that still reproduces the problem. For split rendering, keep the document wrapper, section order and IDs. Remove private content and include the following in a [bug report](https://github.com/ai-markdown/ai-markdown/issues/new/choose).
 
 ```text
 Framework and package versions:
 Browser, and whether it is a production build:
 Complete Markdown source:
-Updates in order, including completion or Stop:
+Updates in order, including completion, Stop or failure:
 Component props, custom components and stylesheets:
 Expected result:
 Actual result:

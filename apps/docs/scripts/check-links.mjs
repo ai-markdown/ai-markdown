@@ -117,6 +117,31 @@ for (const from of Object.keys(movedPages))
   for (const prefix of ['', 'zh-cn/'])
     if (!documents.has(resolve(dist, prefix + from, 'index.html')))
       failures.push(`Missing moved page: ${prefix}${from}`);
+
+// Bookmarks into the former task index have no incoming links in the current site.
+const taskSections = [
+  ['choose-your-adapter', '选择适配器'],
+  ['by-scenario-start-here', '按任务查找指南'],
+  ['streaming', '流式渲染'],
+  ['content-and-styling', '内容与样式'],
+  ['integrations-and-performance', '集成与性能'],
+  ['api-reference', 'api-参考'],
+  ['troubleshooting-and-upgrades', '故障排查与升级'],
+  ['build-an-integration', '开发集成'],
+  ['full-topic-index', '完整主题索引'],
+  ['contributing', '参与贡献'],
+  ['release-maintenance', '发布维护'],
+  ['moved-sections', '已迁移的章节'],
+];
+for (const prefix of ['', 'zh-cn/']) {
+  const targets = movedPages['docs/guides'].to.map((slug) => documents.get(resolve(dist, prefix + slug, 'index.html')));
+  for (const [english, chinese] of taskSections) {
+    for (const id of prefix ? [english, chinese] : [english]) {
+      if (!targets.some((page) => page?.ids.has(id))) failures.push(`Missing bookmark: ${prefix}docs/guides/#${id}`);
+    }
+  }
+}
+
 for (const { slug, locale } of pages()) {
   const document = documents.get(resolve(dist, slug, 'index.html'));
   if (!document) {

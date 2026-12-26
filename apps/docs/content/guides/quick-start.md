@@ -1,10 +1,16 @@
 # Quick start
 
-Install a package, render a message and update it as text arrives. Examples have a tab for each framework. Select one once, and the other pages use it too.
+Install the packages for your framework, render a message and update it as text arrives. Your tab selection carries over to other pages.
+
+To parse Markdown or generate HTML in Node.js, start with [Engine and Core without a framework](engine-and-core.md).
 
 <span id="set-up-without-diagrams"></span>
 
 ## Installation
+
+- Install KaTeX even if your content has no formulas.
+- Servers and build tools need Node `>=22.12.0`.
+- With npm, pass the same package list to `npm install`.
 
 <!-- framework-tabs -->
 
@@ -30,19 +36,17 @@ For an upgrade from `3.10.0` or earlier, see the [Vue migration](framework-trans
 
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
-  react@^19 react-dom@^19 @mantine/core@^9 @mantine/code-highlight@^9 \
+  react@^19.2.0 react-dom@^19.2.0 \
+  @mantine/core@^9 @mantine/hooks@^9 @mantine/code-highlight@^9 \
   highlight.js@^11.11.2 katex mermaid@^12.4.1
 ```
 
-- Requires React 19 and Mantine 9. In an existing Mantine app, add only the missing packages.
+- In an existing Mantine 9 app, check the peer dependencies of your version. For example, Mantine 9.9.1 requires React and React DOM `^19.2.0`.
+- Keep `@mantine/core`, `@mantine/hooks` and `@mantine/code-highlight` on the same version.
 - Keep `@ai-markdown/react-mantine` and `@ai-markdown/react` on the same version.
-- `mermaid` is needed at build time even without diagrams. To leave it out, see [Leave Mermaid out](diagrams.md?framework=mantine#leave-mermaid-out).
+- Install `mermaid` for the default entry. Without it, some bundlers fail while Vite builds the app without working diagrams. See [Leave Mermaid out](diagrams.md?framework=mantine#leave-mermaid-out).
 
 <!-- /framework-tabs -->
-
-- KaTeX is a required peer dependency.
-- Servers and build tools need Node `>=22.12.0`.
-- With npm, pass the same package list to `npm install`.
 
 <span id="what-each-stylesheet-does"></span>
 
@@ -56,8 +60,8 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
 export function Answer() {
   return <AIMarkdown content="Hello **world**! Math: $E = mc^2$" />;
@@ -73,8 +77,8 @@ This component also works in a server component, for example in Next.js, because
 ```vue
 <script setup lang="ts">
 import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 </script>
 
 <template>
@@ -87,6 +91,8 @@ import 'katex/dist/katex.min.css';
 `Answer.tsx`
 
 ```tsx
+'use client';
+
 import { MantineProvider } from '@mantine/core';
 import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
 import hljs from 'highlight.js';
@@ -111,7 +117,7 @@ export function Answer() {
 }
 ```
 
-If the app already has a `MantineProvider`, add only `CodeHighlightAdapterProvider` inside it.
+If the app already has a `MantineProvider`, add only `CodeHighlightAdapterProvider` inside it. In apps with React Server Components, keep `'use client'` because the adapter contains functions.
 
 Keep the stylesheets in this order:
 
@@ -120,7 +126,7 @@ Keep the stylesheets in this order:
 | `highlight.js/styles/github.css`        | Code colors for light pages. See [light and dark themes](code-blocks.md#light-and-dark-themes) for dark mode |
 | `@mantine/core/styles.css`              | Mantine base styles                                                                                          |
 | `@mantine/code-highlight/styles.css`    | Code block layout and controls                                                                               |
-| `@ai-markdown/react-mantine/styles.css` | Markdown spacing, diagrams and cursor. Replaces `@ai-markdown/styles`                                        |
+| `@ai-markdown/react-mantine/styles.css` | Markdown spacing, diagrams and cursor. Replaces `markdown.css`                                               |
 
 <!-- /framework-tabs -->
 
@@ -130,29 +136,31 @@ The page shows a bold **world** and a typeset formula. The KaTeX stylesheet is n
 
 ## Streaming updates
 
-Keep all text received so far in state and append each new piece:
+Keep all text received so far in state and append each new piece. This example receives a message in two pieces.
 
 <!-- framework-tabs -->
 
 **React**
 
-Replace `Answer.tsx`. In a React Server Components app, add `'use client'` at the top:
+Replace `Answer.tsx`.
 
 ```tsx
+'use client';
+
 import { useState } from 'react';
 import AIMarkdown from '@ai-markdown/react';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
-const first = 'Rain **to';
-const rest = 'day**. Distance: $d = vt$';
+const first = 'Mean: $\\frac{a+b';
+const rest = '}{2}$';
 
 export function Answer() {
   const [content, setContent] = useState(first);
 
   return (
     <>
-      <AIMarkdown content={content} />
+      <AIMarkdown content={content} streaming={content === first} />
       <button type="button" disabled={content !== first} onClick={() => setContent((text) => text + rest)}>
         Receive the rest
       </button>
@@ -163,33 +171,33 @@ export function Answer() {
 
 **Vue**
 
-Replace `Answer.vue`:
+Replace `Answer.vue`.
 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
 import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
-const first = 'Rain **to';
-const rest = 'day**. Distance: $d = vt$';
+const first = 'Mean: $\\frac{a+b';
+const rest = '}{2}$';
 const content = ref(first);
 </script>
 
 <template>
-  <AIMarkdown :content="content" />
+  <AIMarkdown :content="content" :streaming="content === first" />
   <button type="button" :disabled="content !== first" @click="content += rest">Receive the rest</button>
 </template>
 ```
 
 **React + Mantine**
 
-In `Answer.tsx`, add `import { useState } from 'react';` and replace everything from `const content` on:
+In `Answer.tsx`, add `import { useState } from 'react';` after `'use client'`. Replace the rest of the file starting at `const content`.
 
 ```tsx
-const first = 'Rain **to';
-const rest = 'day**. Distance: $d = vt$';
+const first = 'Mean: $\\frac{a+b';
+const rest = '}{2}$';
 
 export function Answer() {
   const [content, setContent] = useState(first);
@@ -197,7 +205,7 @@ export function Answer() {
   return (
     <MantineProvider>
       <CodeHighlightAdapterProvider adapter={adapter}>
-        <MantineAIMarkdown content={content} />
+        <MantineAIMarkdown content={content} streaming={content === first} />
         <button type="button" disabled={content !== first} onClick={() => setContent((text) => text + rest)}>
           Receive the rest
         </button>
@@ -209,11 +217,12 @@ export function Answer() {
 
 <!-- /framework-tabs -->
 
-`Rain **to` becomes "Rain **today**." in the same paragraph after the click.
+The first piece shows a [formula preview](incomplete-markdown.md#formulas) with just the numerator `a+b`. Click the button to add the denominator `2` and set `streaming` to `false`.
 
 - Use one component per message, however many pieces arrive.
 - If the SDK sends the full text every time, assign it instead of appending.
-- Set `streaming` to `true` while text is arriving and to `false` when it ends. The [cursor](streaming-cursor.md), [formula preview](incomplete-markdown.md) and diagrams use it.
+- For a live stream, use the [request state](streaming-input.md#finish-cancel-and-start-again) for `streaming`. Set it to `true` while receiving text and `false` when the request finishes, stops or fails.
+- `streaming` controls formula previews, diagrams and the optional [cursor](streaming-cursor.md). [Incremental parsing](rendering-and-performance.md) is on by default.
 
 <span id="choose-your-next-task"></span>
 <span id="next-steps-in-react"></span>

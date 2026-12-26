@@ -4,10 +4,14 @@
 
 - **任意对象**：原样传递，库不会读取其中的内容。
 - **各组件独立**：同一页面上的消息互不共享。
-- **不会重新解析**：变化时只更新读取它的组件。
+- **不会重新解析**：更换 `metadata` 时，读取它的组件和 Vue 插槽会更新。
 
 <span id="usage"></span>
 <span id="forgetting-that-metadata-can-be-undefined"></span>
+<span id="pass-copy--regenerate--edit-callbacks-to-a-code-block"></span>
+<span id="per-message-identity-for-analytics"></span>
+<span id="为代码块传递复制重新生成编辑操作回调"></span>
+<span id="结合消息标识进行埋点数据统计"></span>
 <span id="pass-metadata-and-read-it"></span>
 <span id="footguns"></span>
 <span id="calling-useaimarkdownmetadata-outside-a-custom-component"></span>
@@ -136,6 +140,8 @@ Children.props = ['nodes'];
 
 <span id="suitable-data"></span>
 <span id="metadata-vs-render-facing-props-vs-prop-drilling"></span>
+<span id="per-message-thinking-indicator-while-streaming"></span>
+<span id="流式生成期间展示单条消息专属的思考中状态"></span>
 <span id="what-belongs-in-metadata"></span>
 <span id="什么信息适合放进元数据"></span>
 <span id="metadata-与渲染-props-及-prop-逐层透传的选型比对"></span>
@@ -149,6 +155,8 @@ Children.props = ['nodes'];
 | 应用 Store 中的状态           | Store 本身，在自定义组件中读取                                                                                                            |
 | 随每个 token 变化的值         | `metadata` 中的 [Store 或 ref](#frequently-changing-values)                                                                               |
 | 完整的对话记录                | 应用的 Store，只传入 ID                                                                                                                   |
+
+显示消息状态时，可以[一起读取流式状态和元数据](custom-components.md#pass-data)。
 
 <span id="scope"></span>
 <span id="scope-one-answer-one-value"></span>
@@ -224,7 +232,7 @@ const openSource = (id: string) => emit('openSource', id);
 
 ## 更新行为
 
-传入新对象时，读取元数据的组件都会更新。内容不会重新解析，已完成的块保持不变。父组件经常渲染时，请在数据变化之前保持同一个对象：
+传入新对象时，读取 `metadata` 的组件会更新，内容不会重新解析。如果 Vue 插槽读取了 `metadata`，[使用该插槽的块](../reference/vue.md#finished-blocks)也会重新渲染。父组件频繁渲染时，数据不变就复用同一个对象。
 
 <!-- framework-tabs -->
 
@@ -251,27 +259,21 @@ const metadata = computed(() => ({ messageId: props.messageId, sourceName: props
 
 ## 高频更新的值
 
-保持对象不变，并在其中放入 Store 或 ref，只有跟踪它的组件会更新：
+复用同一个 `metadata` 对象。React 通过订阅 Store 更新进度，Vue 用 ref 更新进度。
 
 <!-- framework-tabs -->
 
 **React**
 
 ```tsx
-import { useSyncExternalStore } from 'react';
-import { useAIMarkdownMetadata } from '@ai-markdown/react';
+import { useState, useSyncExternalStore } from 'react';
+import AIMarkdown, { useAIMarkdownMetadata } from '@ai-markdown/react';
 
-interface ProgressStore {
-  subscribe: (notify: () => void) => () => void;
-  getSnapshot: () => number;
-  getServerSnapshot: () => number;
-}
 interface ProgressMeta {
-  progress: ProgressStore;
+  progress: ReturnType<typeof createProgressStore>;
 }
 
-// Create one per message and keep it for the lifetime of that message.
-export function createProgressStore() {
+function createProgressStore() {
   let value = 0;
   const listeners = new Set<() => void>();
   return {
@@ -293,7 +295,7 @@ export function createProgressStore() {
 const NO_SUBSCRIPTION = () => () => {};
 const ZERO = () => 0;
 
-export function ProgressLabel() {
+function ProgressLabel() {
   const store = useAIMarkdownMetadata<ProgressMeta>()?.progress;
   const progress = useSyncExternalStore(
     store?.subscribe ?? NO_SUBSCRIPTION,
@@ -302,14 +304,20 @@ export function ProgressLabel() {
   );
   return <span>{progress}%</span>;
 }
-```
 
-```tsx
-const store = createProgressStore();
-const metadata = { progress: store };
+const components = { strong: ProgressLabel };
 
-<AIMarkdown content={content} metadata={metadata} customComponents={components} />;
-store.set(40); // The label shows 40%.
+export function ProgressExample() {
+  const [metadata] = useState(() => ({ progress: createProgressStore() }));
+  return (
+    <>
+      <AIMarkdown content="**Loading**" metadata={metadata} customComponents={components} />
+      <button type="button" onClick={() => metadata.progress.set(40)}>
+        Continue
+      </button>
+    </>
+  );
+}
 ```
 
 **Vue**
@@ -395,14 +403,8 @@ export const useAnswerMeta = () => useAIMarkdownMetadata<AnswerMeta>();
 <!-- /framework-tabs -->
 
 <span id="example-resolve-citations"></span>
-<span id="pass-copy--regenerate--edit-callbacks-to-a-code-block"></span>
 <span id="resolve-citations-to-ui-state"></span>
-<span id="per-message-identity-for-analytics"></span>
-<span id="per-message-thinking-indicator-while-streaming"></span>
-<span id="为代码块传递复制重新生成编辑操作回调"></span>
 <span id="将自定义引文协议解析为-ui-交互状态"></span>
-<span id="结合消息标识进行埋点数据统计"></span>
-<span id="流式生成期间展示单条消息专属的思考中状态"></span>
 
 ## 示例：解析引文
 
@@ -490,11 +492,11 @@ const citation = computed(() =>
 
 ```ts
 // citations.ts
-import { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '@ai-markdown/vue';
+import { defaultUrlTransform, extendSanitizeSchema, type SanitizeSchema, type UrlTransform } from '@ai-markdown/vue';
 
 export type Citations = Map<string, { title: string; url: string }>;
 
-export const schema = extendSanitizeSchema((draft) => {
+export const schema: SanitizeSchema = extendSanitizeSchema((draft) => {
   draft.protocols!.href!.push('cite');
 });
 export const urlTransform: UrlTransform = (url, key, node) =>

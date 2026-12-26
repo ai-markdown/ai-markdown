@@ -46,22 +46,27 @@ defineProps<{ text: string; dark: boolean }>();
 **React + Mantine**
 
 ```tsx
+import { MantineProvider } from '@mantine/core';
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
 import '@mantine/core/styles.css';
 import '@mantine/code-highlight/styles.css';
 import '@ai-markdown/react-mantine/styles.css';
 
 export function Answer({ text }: { text: string }) {
-  return <MantineAIMarkdown content={text} fontSize={16} />;
+  return (
+    <MantineProvider>
+      <MantineAIMarkdown content={text} fontSize={16} />
+    </MantineProvider>
+  );
 }
 ```
 
-字体和颜色在 Mantine 主题中修改，本页的 CSS 变量对它的正文不起作用。参见 [Mantine 的样式](../../../../packages/styles/README.md#mantine-css)。
+应用已有 `MantineProvider` 时可以直接复用。字体和颜色在 [Mantine 主题](../../../../packages/styles/README.md#mantine-css)中设置。需要代码高亮时，保留[快速开始](quick-start.md?framework=mantine#render-markdown)中的配置。
 
 <!-- /framework-tabs -->
 
 - `fontSize` 设置正文字号，标题和间距随之缩放。数字表示像素，字符串请使用 `px` 或 `rem`，不要使用 `em`。
-- `colorScheme` 默认是 `light`。React 和 Vue 不会跟随系统配色。参见[深色模式](#dark-mode)。
+- 即使系统使用深色模式，React 和 Vue 也默认使用 `colorScheme="light"`。Mantine 跟随 `MantineProvider`。参见[深色模式](#dark-mode)。
 
 样式缺失时，参见 [`@ai-markdown/styles`](../../../../packages/styles/README.md#missing-styles)。
 
@@ -85,7 +90,7 @@ export function Answer({ text }: { text: string }) {
 }
 ```
 
-内容中的代码块、表格和图片同样使用这些值。写在 `:root` 或父元素上不起作用，因为每个组件都会声明自己的变量。
+这些选择器也能匹配可选组件。每个组件都会声明自己的变量，写在 `:root` 或父元素上不起作用。间距差异见[设计变量](design-tokens.md#spacing-scale)。
 
 <span id="body-font"></span>
 
@@ -207,7 +212,7 @@ defineProps<{ answer: string }>();
 }
 ```
 
-配色名要保留为 `dark`，代码高亮和图表只对这个名称使用深色。
+配色名为 `dark` 时，高亮器和图表才会收到深色设置。使用 highlight.js 时还要单独切换样式表，见[浅色与深色主题](code-blocks.md#light-and-dark-themes)。
 
 <span id="chat-bubbles"></span>
 <span id="wrapping-inside-a-chat-bubble"></span>
@@ -307,6 +312,7 @@ const theme = defineTheme({ Typography: ArticleTypography });
 **React + Mantine**
 
 ```tsx
+import { MantineProvider } from '@mantine/core';
 import type { AIMarkdownTypographyComponent } from '@ai-markdown/react';
 import MantineAIMarkdown, { MantineAIMarkdownTypography } from '@ai-markdown/react-mantine';
 
@@ -317,7 +323,11 @@ const ArticleTypography: AIMarkdownTypographyComponent = (props) => (
 );
 
 export function Answer({ text }: { text: string }) {
-  return <MantineAIMarkdown content={text} Typography={ArticleTypography} />;
+  return (
+    <MantineProvider>
+      <MantineAIMarkdown content={text} Typography={ArticleTypography} />
+    </MantineProvider>
+  );
 }
 ```
 

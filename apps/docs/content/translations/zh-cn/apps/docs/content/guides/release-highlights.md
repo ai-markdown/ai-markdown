@@ -19,19 +19,20 @@
 2. 阅读当前版本之后、直到目标版本的每一条记录。
 3. 先看下表中与应用相关的版本。表中列出常见的、需要修改应用的变化，完整内容以各版本的记录为准。
 
-| 版本                                                                             | 适用情况                                       | 操作                                                                                 |
-| -------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [3.13.0](#3130--progressive-math-while-streaming)                                | 曾在化学公式命令前写双反斜杠                   | 移除这种写法，并检查 KaTeX 宏                                                        |
-| [3.12.0](#3120--accessible-labels-and-streaming-fixes)                           | 为 `.aimd-image-trigger img` 写过样式          | 更新选择器                                                                           |
-| [3.11.0](#3110--vue-api-changes-and-streaming-fixes)                             | 使用 Vue，或保存过标签以 `-2` 等结尾的脚注链接 | 按 [Vue 迁移](framework-transition.md#vue-adapter-migration)修改，并更新链接         |
-| [3.10.0](#3100--render-math-with-the-applications-katex)                         | 使用任一适配器                                 | 在应用中安装 `katex`，不显示公式也需要                                               |
-| [3.9.0](#390--mermaid-12-page-ordered-documents-and-vue-on-reacts-contracts)     | 使用 Vue 或 Mermaid                            | 阅读 [Vue](#vue-upgrade-notes) 和 [Mermaid 12](#mermaid-12-upgrade-notes) 的升级说明 |
-| [3.8.0](#380--one-style-system-for-react-and-vue)                                | 导入样式表、覆盖 `--aim-*` 变量，或使用 Vue    | 安装 `@ai-markdown/styles`，并更新选择器名称                                         |
-| [3.6.1](#361--node-2212-floor-and-per-block-smartypants)                         | 服务端或构建环境的 Node 低于 22.12             | 升级 Node                                                                            |
-| [3.5.0](#350--shared-highlighting-and-optional-diagram-engines)                  | 使用 Mantine 显示 Mermaid 图表                 | 在应用中安装 `mermaid`                                                               |
-| [3.4.0](#340--shared-code-pipeline-headless-image-preview-and-configurable-text) | 自定义图片预览，或基于组件工具开发             | 阅读该版本的不兼容变更                                                               |
-| [3.0.0](#300--stable-release-and-final-candidate)                                | 从 `@ai-react-markdown/*` 导入                 | [更换包名](framework-transition.md)                                                  |
-| [2.0.0](#200--propsconfig-api-v2-flat-props-sealed-engine-plugins-five-contexts) | 使用 1.x                                       | [从 1.x 升级](migrating-to-v2.md)                                                    |
+| 版本                                                                             | 适用情况                                    | 操作                                                                                                               |
+| -------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [3.13.0](#3130--progressive-math-while-streaming)                                | 曾在化学公式命令前写双反斜杠                | 移除这种写法，并检查 KaTeX 宏                                                                                      |
+| [3.12.0](#3120--accessible-labels-and-streaming-fixes)                           | 为 `.aimd-image-trigger img` 写过样式       | 更新选择器                                                                                                         |
+| [3.11.0](#3110--vue-api-changes-and-streaming-fixes)                             | 使用 Vue，或保存过脚注链接                  | 检查 [Vue 迁移](framework-transition.md#vue-adapter-migration)和[脚注链接](framework-transition.md#footnote-links) |
+| [3.10.0](#3100--render-math-with-the-applications-katex)                         | 使用任一适配器                              | 在应用中安装 `katex`，不显示公式也需要                                                                             |
+| [3.9.0](#390--mermaid-12-page-ordered-documents-and-vue-on-reacts-contracts)     | 使用 Vue 或 Mermaid                         | 阅读 [Vue](#vue-upgrade-notes) 和 [Mermaid 12](#mermaid-12-upgrade-notes) 的升级说明                               |
+| [3.8.0](#380--one-style-system-for-react-and-vue)                                | 导入样式表、覆盖 `--aim-*` 变量，或使用 Vue | 安装 `@ai-markdown/styles`，并更新选择器名称                                                                       |
+| [3.6.1](#361--node-2212-floor-and-per-block-smartypants)                         | 服务端或构建环境的 Node 低于 22.12          | 升级 Node                                                                                                          |
+| [3.5.0](#350--shared-highlighting-and-optional-diagram-engines)                  | 使用 Mantine 显示 Mermaid 图表              | 在应用中安装 `mermaid`                                                                                             |
+| [3.4.0](#340--shared-code-pipeline-headless-image-preview-and-configurable-text) | 自定义图片预览，或基于组件工具开发          | 阅读该版本的不兼容变更                                                                                             |
+| [3.2.0](#320)                                                                    | 使用 Mantine 的 `codeBlock.highlightJs`     | 移除 `highlightJs`，检查 `preloadMantineCodeAssets` 的参数                                                         |
+| [3.0.0](#300--stable-release-and-final-candidate)                                | 从 `@ai-react-markdown/*` 导入              | [更换包名](framework-transition.md)                                                                                |
+| [2.0.0](#200--propsconfig-api-v2-flat-props-sealed-engine-plugins-five-contexts) | 使用 1.x                                    | [从 1.x 升级](migrating-to-v2.md)                                                                                  |
 
 更早的 2.x 版本见 [1.x 和 2.x 版本概览](#find-the-release-line-relevant-to-your-upgrade)。
 
@@ -139,7 +140,7 @@ styles、engine、core、React、Vue 和 React Mantine 六个包统一使用 `3.
 **两个适配器的渲染修复**
 
 - 重新打开流式回答时，即使 LaTeX 的 `\verb` 内含 `$$`，也能保留块级公式、后续正文和缩进代码。逐行追加缩进内容时会复用已有的块解析结果。
-- 跨块重复引用和嵌套引用脚注时，每处引用都有独立的 ID 和对应的回链。 标签以 `-2` 等重复引用后缀结尾时，请更新手写链接。例如，`[^note-2]` 的定义 ID 现在以 `fn-note%2d2` 结尾。
+- 跨块重复引用和嵌套引用脚注时，每处引用都有独立的 ID 和对应的回链。标签以 `-2` 等重复引用后缀结尾或包含百分号转义时，请检查手写的[脚注链接](framework-transition.md#footnote-links)。例如，`[^note-2]` 的定义 ID 现在以 `fn-note%2d2` 结尾。
 - 高亮资源回收后，代码块无需修改文本即可恢复高亮。如果自定义适配器实现了 `isReady`，请确保 `prepare` 完成时，`isReady` 对该请求返回 `true`。否则代码块会报告准备失败，直到重试或切换目标。
 - 图片列表重新排序时，预览仍显示用户选中的图片。
 
@@ -321,7 +322,7 @@ ESM 和 CommonJS 现在都通过独立插件 `@ai-markdown/rehype-katex` 调用�
   | `.aimd-vue`（Vue 的固定根）                                                            | `.aimd-typography-root`（Vue 的默认外壳）                                                   |
   | `.aimd-vue-cursor`、`.aimd-vue-waiting`                                                | 已移除                                                                                      |
 
-  除前缀外，变量名其余部分不变；`tokens.css` 新增 `--aimd-color-surface`、`--aimd-color-surface-text` 和 `--aimd-color-blockquote-text`。请按顺序把下列替换应用到样式表、模板和组件中。它们是 Perl 兼容的正则表达式：
+  除前缀外，变量名其余部分不变；`tokens.css` 新增 `--aimd-color-surface`、`--aimd-color-surface-text` 和 `--aimd-color-blockquote-text`。下表保留了 3.8.0 的 Perl 正则替换规则，供逐项核对。
 
   | #   | 查找                                                 | 替换为                                               |
   | --- | ---------------------------------------------------- | ---------------------------------------------------- |
@@ -336,19 +337,10 @@ ESM 和 CommonJS 现在都通过独立插件 `@ai-markdown/rehype-katex` 调用�
   | 9   | `\.aimd-image\[data-status=(['"])generating\1\]`     | `.aimd-image-generating`                             |
   | 10  | `\.aimd-vue(?![\w-])`                                | `.aimd-typography-root`                              |
 
+  **旧版命令的限制**：原来的 `perl -pi` 批量替换会改坏单引号包裹的 JavaScript 字符串，也会漏改复合选择器。用下面的命令在 Git 跟踪的文件中查找匹配行，再逐处修改。例如，`.aim-typography-root.default.dark` 应改为 `.aimd-typography-root[data-aimd-variant=default][data-aimd-color-scheme=dark]`。
+
   ```sh
-  perl -pi -e '
-    s/--aimd-border(?![\w-])/--aimd-color-border/g;
-    s/--aimd-surface(?![\w-])/--aimd-color-surface/g;
-    s/--aimd-text(?![\w-])/--aimd-color-surface-text/g;
-    s/--aim-/--aimd-/g;
-    s/\.aim-typography-root\.default(?![\w-])/.aimd-typography-root[data-aimd-variant=\x27default\x27]/g;
-    s/\.aim-typography-root\.(light|dark)(?![\w-])/.aimd-typography-root[data-aimd-color-scheme=\x27$1\x27]/g;
-    s/(?<![\w-])aim-(typography-root|mantine-)/aimd-$1/g;
-    s/(\.aimd-(?:code|table|image))\[data-color-scheme/$1\[data-aimd-color-scheme/g;
-    s/\.aimd-image\[data-status=([\x27"])generating\1\]/.aimd-image-generating/g;
-    s/\.aimd-vue(?![\w-])/.aimd-typography-root/g;
-  ' $(git ls-files '*.css' '*.scss' '*.less' '*.vue' '*.ts' '*.tsx' '*.js' '*.jsx')
+  git grep -nE 'aim-|--aimd-(border|surface|text)|aimd-vue|data-color-scheme|data-status' -- '*.css' '*.scss' '*.less' '*.vue' '*.ts' '*.tsx' '*.js' '*.jsx'
   ```
 
   第 5、6 条保持旧选择器的作用范围和优先级。由于 `tokens.css` 以零优先级声明全部变量，覆盖不再依赖加载顺序；只写 `[data-aimd-color-scheme='dark']` 就能同时作用于排版和富组件。以下情况表达式看不到，需要手动检查：类名写在 `aim-typography-root` 之前（`.dark.aim-typography-root`）、自定义变体或配色的类名（如 `.aim-typography-root.compact`），以及用 `variant` 和 `colorScheme` 拼出类名字符串的自定义排版外壳。这样的外壳现在应渲染 `className="aimd-typography-root"`，并带上 `data-aimd-variant={variant}` 和 `data-aimd-color-scheme={colorScheme}`；参见[在自定义外壳中复用默认样式表](custom-typography.md#reusing-the-default-stylesheet-with-a-custom-wrapper)。第 10 条只适用于保留 Vue 默认外壳的情况。
@@ -774,10 +766,10 @@ core 新增 `hastShape`、`referenceCtx`，以及 `BlockInfo.foreignCtx`、`refe
 Mantine 现在把 Mermaid 声明为可选对等依赖，不再作为运行时依赖自动安装。使用默认图表渲染器的应用，或者让其他渲染器回退到 Mermaid 的应用，必须显式安装 `mermaid`。请同时升级 `@ai-markdown/react` 和 `@ai-markdown/react-mantine`；Mantine 要求 React 适配器 `^3.5.0`。
 
 ```sh
-pnpm add @ai-markdown/react@3.5.0 @ai-markdown/react-mantine@3.5.0 mermaid
+pnpm add --save-exact @ai-markdown/react@3.5.0 @ai-markdown/react-mantine@3.5.0 mermaid@^11.17.2
 ```
 
-有意不安装 Mermaid 的应用，可以使用文档中的独立入口，并显式提供其他引擎的加载器，或设置 `mermaidEngine: false`。修改导入之前，请先阅读[图表设置与独立入口示例](optional-components.md)。
+有意不安装 Mermaid 的应用，可以使用文档中的独立入口，并显式提供其他引擎的加载器，或设置 `mermaidEngine: false`。见[不安装 Mermaid](diagrams.md?framework=mantine#leave-mermaid-out)。升级到 3.9.0 或更高版本时，参阅 [Mermaid 12 升级说明](#mermaid-12-upgrade-notes)。
 
 <span id="highlighting"></span>
 

@@ -2,9 +2,9 @@
 
 All options are props of the Markdown component. Only `content` is required.
 
-- **Same names in every framework** - Vue templates use kebab case, such as `font-size`.
-- **Mantine** accepts all of them and adds `codeBlock`.
-- **`undefined` and `null`** both use the default.
+- **Vue templates** - use kebab case, such as `font-size`. Pass [`Typography` and `ExtraStyles`](../reference/vue.md#typography-and-theme-components) in an object with `v-bind` to keep the capital letters.
+- **Mantine** accepts all React props and adds `codeBlock`.
+- **Optional props** - omit them or pass `undefined`. Only `urlTransform` also accepts `null` in TypeScript.
 
 ## Usage
 
@@ -36,6 +36,8 @@ defineProps<{ content: string; done: boolean }>();
 
 **React + Mantine**
 
+Set up the Mantine providers and styles as shown in [Render Markdown](quick-start.md?framework=mantine#render-markdown).
+
 ```tsx
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
 
@@ -61,31 +63,33 @@ export function Answer({ content, done }: { content: string; done: boolean }) {
 
 ## Option overview
 
-| Option                                                            | Default            | Description                                                                                            |
-| ----------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------ |
-| [`content`](streaming-input.md)                                   | Required           | All text received so far                                                                               |
-| [`streaming`](streaming-input.md)                                 | `false`            | Whether content is still arriving. Set it to `false` on completion, errors and stop                    |
-| [`streamingCursor`](streaming-cursor.md)                          | None               | Component shown at the end while streaming                                                             |
-| [`math`](markdown-features.md#math)                               | `true`             | Formulas. Showing them needs the KaTeX stylesheet                                                      |
-| [`enginePlugins`](markdown-features.md#selectable-engine-plugins) | All five           | Optional syntax and typography plugins. Your list replaces the default list                            |
-| [`contentPreprocessors`](content-preprocessors.md)                | None               | Functions that change the text before parsing                                                          |
-| [`customComponents`](custom-components.md)                        | None               | Components that replace elements                                                                       |
-| [`metadata`](metadata-context.md)                                 | None               | Data for custom components                                                                             |
-| [`fontSize`](custom-typography.md)                                | `0.9375rem`        | Base size. Headings and spacing scale with it                                                          |
-| [`variant`](custom-typography.md#style-variants)                  | `default`          | Name of a style variant                                                                                |
-| [`colorScheme`](custom-typography.md#dark-mode)                   | `light`            | `light`, `dark` or your own name. React and Vue do not follow the system, Mantine follows its provider |
-| [`Typography`](custom-typography.md#custom-typography-component)  | Built-in component | Typography component around the content                                                                |
-| [`ExtraStyles`](custom-typography.md#extra-styles-component)      | None               | Extra element inside `Typography`                                                                      |
-| [`sanitizeSchema`](url-sanitization.md#extend-the-html-allowlist) | Built-in schema    | Allowed HTML and protocols                                                                             |
-| [`urlTransform`](url-sanitization.md#urltransform)                | Built-in function  | Checks or rewrites each URL                                                                            |
-| [`documentId`](documents-and-references.md)                       | Generated          | Same ID for the sections of one document                                                               |
-| [`documentIndex`](documents-and-references.md)                    | Page order         | Position of a section                                                                                  |
-| [`preserveOrphanReferences`](documents-and-references.md)         | `true`             | Keep footnotes that nothing refers to yet                                                              |
-| [`accessibilityLabels`](interface-text.md#accessible-names)       | English            | Screen reader names                                                                                    |
-| [`blockMemo`](rendering-and-performance.md)                       | `true`             | Reuse finished blocks. Turning it off also turns off incremental parsing and shared references         |
-| [`incrementalParse`](rendering-and-performance.md)                | `true`             | Parse only the new end                                                                                 |
+The defaults below are for React and Vue. [Mantine](../reference/react-mantine.md#configuration) supplies its own `Typography`, `ExtraStyles` and `pre` components and takes its color scheme from `MantineProvider`.
 
-- Complete types are in the references for [React](api/react-props.md), [Vue](../reference/vue.md#component-props) and [Mantine](../reference/react-mantine.md#configuration).
+| Option                                                            | Default            | Description                                                                                    |
+| ----------------------------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------- |
+| [`content`](streaming-input.md)                                   | Required           | All text received so far                                                                       |
+| [`streaming`](streaming-input.md)                                 | `false`            | Whether content is still arriving. Set it to `false` on completion, errors and stop            |
+| [`streamingCursor`](streaming-cursor.md)                          | None               | Component shown at the end while streaming                                                     |
+| [`math`](markdown-features.md#math)                               | `true`             | Formulas. Showing them needs the KaTeX stylesheet                                              |
+| [`enginePlugins`](markdown-features.md#selectable-engine-plugins) | All five           | Optional syntax and typography plugins. Your list replaces the default list                    |
+| [`contentPreprocessors`](content-preprocessors.md)                | None               | Functions that change the text before parsing                                                  |
+| [`customComponents`](custom-components.md)                        | None               | Components that replace elements                                                               |
+| [`metadata`](metadata-context.md)                                 | None               | Data for custom components                                                                     |
+| [`fontSize`](custom-typography.md)                                | `0.9375rem`        | Base size. Headings and spacing scale with it                                                  |
+| [`variant`](custom-typography.md#style-variants)                  | `default`          | Name of a style variant                                                                        |
+| [`colorScheme`](custom-typography.md#dark-mode)                   | `light`            | `light`, `dark` or your own name. React and Vue do not follow the system automatically         |
+| [`Typography`](custom-typography.md#custom-typography-component)  | Built-in component | Typography component around the content                                                        |
+| [`ExtraStyles`](custom-typography.md#extra-styles-component)      | None               | Extra element inside `Typography`                                                              |
+| [`sanitizeSchema`](url-sanitization.md#extend-the-html-allowlist) | Built-in schema    | Allowed HTML and protocols                                                                     |
+| [`urlTransform`](url-sanitization.md#urltransform)                | Built-in function  | Checks or rewrites each URL                                                                    |
+| [`documentId`](documents-and-references.md)                       | Generated          | Same ID for the sections of one document                                                       |
+| [`documentIndex`](documents-and-references.md)                    | Page order         | Position of a section                                                                          |
+| [`preserveOrphanReferences`](documents-and-references.md)         | `true`             | Keep unreferenced footnotes. The document wrapper's setting takes precedence                   |
+| [`accessibilityLabels`](interface-text.md#accessible-names)       | English            | Accessible names for footnotes and task checkboxes                                             |
+| [`blockMemo`](rendering-and-performance.md)                       | `true`             | Reuse finished blocks. Turning it off also turns off incremental parsing and shared references |
+| [`incrementalParse`](rendering-and-performance.md)                | `true`             | Parse only the new end                                                                         |
+
+- See the prop references for [React](api/react-props.md), [Vue](../reference/vue.md#component-props) and [Mantine](../reference/react-mantine.md#configuration).
 - Code highlighting, diagrams and buttons for tables and images are [optional components](optional-components.md) in React and Vue. Mantine includes highlighting and diagrams, and `codeBlock` [configures them](code-blocks.md?framework=mantine#options).
 
 <span id="configure-one-answer-or-share-a-setup"></span>
@@ -166,6 +170,8 @@ defineProps<{ text: string }>();
 
 **React + Mantine**
 
+Set up the Mantine providers and styles as shown in [Render Markdown](quick-start.md?framework=mantine#render-markdown).
+
 ```tsx
 import { definePipeline, defineTheme, type AIMarkdownCustomComponents } from '@ai-markdown/react';
 import MantineAIMarkdown, { defineMantineBehaviors } from '@ai-markdown/react-mantine';
@@ -199,7 +205,8 @@ export function Answer({ text }: { text: string }) {
 | `defineBehaviors`        | `math`, `blockMemo`, `incrementalParse`, `preserveOrphanReferences`                                                  |
 | `defineMantineBehaviors` | The same as `defineBehaviors`, and `codeBlock`                                                                       |
 
-- An option in the wrong function is a type error. Pass all other options, such as `metadata` and `documentId`, to each component.
-- The functions only check option names and freeze the object. They register nothing globally.
+- TypeScript checks for extra keys in object literals passed directly to these functions. At runtime they freeze only the top level and register nothing globally.
+- Pass other options, such as `metadata` and `documentId`, to each component.
 - A later prop replaces the whole value. To add to `customComponents`, spread the shared map into the new one.
+- In Mantine, omit [`codeBlock`](../reference/react-mantine.md#codeblock-options) to inherit the outer provider's group. Pass `codeBlock={{}}` to use the built-in defaults.
 - Define the object [outside render](rendering-and-performance.md#keep-options-stable).

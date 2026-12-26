@@ -2,50 +2,58 @@
 
 While content grows, `AIMarkdown` keeps finished blocks and parses mainly the new end. Block reuse and incremental parsing are on by default in React and Vue.
 
-- **Block reuse** (`blockMemo`) - a finished block is not rendered again.
-- **Incremental parsing** (`incrementalParse`) - only text that can still change is parsed.
+- **Block reuse** (`blockMemo`) - skips rendering blocks whose inputs are unchanged.
+- **Incremental parsing** (`incrementalParse`) - reuses the stable prefix when possible.
 - **Independent of `streaming`** - both also apply to other appended text.
-- **Stable options required** - a new function or component on every render cancels the benefit.
+- **Stable options** - keep component types and `urlTransform` stable between updates.
 
 <span id="find-the-expensive-stage"></span>
 
 ## Diagnose performance problems
 
-| Symptom                                    | Cause                                             | Solution                                          |
-| ------------------------------------------ | ------------------------------------------------- | ------------------------------------------------- |
-| Finished paragraphs render on every update | An option is created during render                | [Keep options stable](#keep-options-stable)       |
-| Work grows with the whole message          | Earlier text changes, not only the end            | [Append only](#append-only)                       |
-| A long table or paragraph is slow          | One growing block is parsed again                 | [Avoid very long blocks](#avoid-very-long-blocks) |
-| More updates than the browser can paint    | Many small network packets                        | [Batch updates](#batch-updates)                   |
-| Markdown is fast, the page is slow         | Highlighting, diagrams, layout or your components | [Measure performance](#measure-performance)       |
+| Symptom                                    | Cause                                         | Solution                                                          |
+| ------------------------------------------ | --------------------------------------------- | ----------------------------------------------------------------- |
+| Finished paragraphs render on every update | A new component type, callback or message key | [Keep options stable](#keep-options-stable)                       |
+| Work grows with the whole message          | Earlier text changes                          | [Append only](#append-only)                                       |
+| Appends alone get slower                   | A custom preprocessor scans the whole string  | [Check full-text operations](content-preprocessors.md#guidelines) |
+| A long table or paragraph is slow          | One growing block is parsed again             | [Avoid very long blocks](#avoid-very-long-blocks)                 |
+| More updates than the browser can paint    | Many small network packets                    | [Batch updates](#batch-updates)                                   |
+| Parsing is fast, rendering is slow         | Your components, highlighter or diagrams      | [Measure each separately](#measure-performance)                   |
+| DOM updates are fast, scrolling stutters   | Browser layout or paint                       | Check the Performance panel                                       |
 
 <span id="per-render-closure-as-prop"></span>
 <span id="footguns-1"></span>
 
 ## Keep options stable
 
-Create component maps, plugin lists and functions once, outside render:
+Create component maps, plugin lists and functions outside render. For [custom protocols](url-sanitization.md#custom-protocols), keep both `sanitizeSchema` and `urlTransform` stable.
 
 <!-- framework-tabs -->
 
 **React**
 
 ```tsx
-import AIMarkdown, { defaultUrlTransform, type UrlTransform } from '@ai-markdown/react';
-import { AnswerLink } from './AnswerLink';
+import AIMarkdown, { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '@ai-markdown/react';
 
-// ✅ Created once, when the module loads.
-const components = { a: AnswerLink };
+const schema = extendSanitizeSchema((draft) => {
+  draft.protocols!.href!.push('myapp');
+});
 const allowAppLinks: UrlTransform = (url, key, node) =>
   key === 'href' && url.startsWith('myapp:') ? url : defaultUrlTransform(url, key, node);
 
 export function Answer({ content }: { content: string }) {
-  return <AIMarkdown content={content} customComponents={components} urlTransform={allowAppLinks} />;
+  return <AIMarkdown content={content} sanitizeSchema={schema} urlTransform={allowAppLinks} />;
 }
 
-// ⚠️ A new function on every render: all finished blocks render again.
+// This wrapper creates a new function on every render.
 export function SlowAnswer({ content }: { content: string }) {
-  return <AIMarkdown content={content} urlTransform={(url, key, node) => defaultUrlTransform(url, key, node)} />;
+  return (
+    <AIMarkdown
+      content={content}
+      sanitizeSchema={schema}
+      urlTransform={(url, key, node) => allowAppLinks(url, key, node)}
+    />
+  );
 }
 ```
 
@@ -53,46 +61,47 @@ export function SlowAnswer({ content }: { content: string }) {
 
 ```vue
 <script setup lang="ts">
-import AIMarkdown, { defaultUrlTransform, type UrlTransform } from '@ai-markdown/vue';
-import AnswerLink from './AnswerLink.vue';
+import AIMarkdown, { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '@ai-markdown/vue';
 
 defineProps<{ content: string }>();
-// ✅ Created once for this component.
-const components = { a: AnswerLink };
+const schema = extendSanitizeSchema((draft) => {
+  draft.protocols!.href!.push('myapp');
+});
 const allowAppLinks: UrlTransform = (url, key, node) =>
   key === 'href' && url.startsWith('myapp:') ? url : defaultUrlTransform(url, key, node);
 </script>
 
 <template>
-  <!-- ⚠️ Writing the function here instead would create a new one on every render. -->
-  <AIMarkdown :content="content" :custom-components="components" :url-transform="allowAppLinks" />
+  <AIMarkdown :content="content" :sanitize-schema="schema" :url-transform="allowAppLinks" />
 </template>
 ```
 
 <!-- /framework-tabs -->
 
-| Option created on every render        | Effect                                                         |
-| ------------------------------------- | -------------------------------------------------------------- |
-| `urlTransform`                        | All finished blocks render again                               |
-| `contentPreprocessors`                | The functions run again. Blocks stay if the result is equal    |
-| `customComponents`, same components   | Compared on every update, blocks stay                          |
-| `customComponents`, inline components | Elements are created again and lose their state and focus      |
-| `sanitizeSchema`, `enginePlugins`     | Compared on every update, blocks stay                          |
-| `metadata`                            | Only the [components that read it](metadata-context.md) update |
+| Option created on every render        | Effect                                                                            |
+| ------------------------------------- | --------------------------------------------------------------------------------- |
+| `urlTransform`                        | All finished blocks render again                                                  |
+| `contentPreprocessors`                | The functions run again. Blocks stay if the result is equal                       |
+| `customComponents`, same components   | Compared on every update, blocks stay                                             |
+| `customComponents`, inline components | Elements are created again and lose their state and focus                         |
+| `sanitizeSchema`, `enginePlugins`     | Equal values keep the cache but require a comparison                              |
+| `metadata`                            | [Consumers](metadata-context.md) update, including Vue blocks whose slots read it |
 
-Development builds warn when an option keeps changing. If a value cannot be created outside render, keep it stable with `useStableValue`:
+In React, `useStableValue` reuses the previous object when its contents are equal. Development builds warn about repeated changes to certain options.
 
 ```tsx
 import { useStableValue } from '@ai-markdown/react';
 
-const metadata = useStableValue({ id: message.id, source: message.source });
+function useMessageMetadata(message: { id: string; source: string }) {
+  return useStableValue({ id: message.id, source: message.source });
+}
 ```
 
 <span id="compare-stable-and-inline-component-maps"></span>
 
 ### Comparison
 
-This component renders 100 links and logs how many render again:
+Mount one copy of this React example in a production build. Click **Append** and check the console for the number of links rendered again.
 
 ```tsx
 import { useEffect, useState } from 'react';
@@ -100,20 +109,24 @@ import AIMarkdown, { type AIMarkdownCustomComponents } from '@ai-markdown/react'
 
 let linkRenders = 0;
 
-function Link({ href, children }: { href?: string; children?: React.ReactNode }) {
+const Link = (({ node, ...props }) => {
   linkRenders += 1;
-  return <a href={href}>{children}</a>;
-}
+  return <a {...props} />;
+}) satisfies NonNullable<AIMarkdownCustomComponents['a']>;
 
 const STABLE: AIMarkdownCustomComponents = { a: Link };
 const LONG_MESSAGE = Array.from({ length: 100 }, (_, i) => `Paragraph ${i} has a [link](/page/${i}).`).join('\n\n');
 
-export function CompareComponentMaps({ inline }: { inline: boolean }) {
+type Mode = 'stable' | 'newMap' | 'newComponent' | 'noMemo';
+
+export function CompareComponentMaps({ mode = 'stable' }: { mode?: Mode }) {
   const [content, setContent] = useState(LONG_MESSAGE);
-  const components: AIMarkdownCustomComponents = inline ? { a: (props) => <Link {...props} /> } : STABLE;
+  let components = STABLE;
+  if (mode === 'newMap') components = { a: Link };
+  if (mode === 'newComponent') components = { a: (props) => <Link {...props} /> };
 
   useEffect(() => {
-    console.log(inline ? 'inline' : 'stable', linkRenders);
+    console.log(mode, linkRenders);
     linkRenders = 0;
   });
 
@@ -122,28 +135,32 @@ export function CompareComponentMaps({ inline }: { inline: boolean }) {
       <button type="button" onClick={() => setContent((text) => text + '\n\nOne more paragraph.')}>
         Append
       </button>
-      <AIMarkdown content={content} streaming customComponents={components} />
+      <AIMarkdown content={content} streaming customComponents={components} blockMemo={mode !== 'noMemo'} />
     </>
   );
 }
 ```
 
-| Component map           | Link renders per append | Existing links |
-| ----------------------- | ----------------------- | -------------- |
-| Created once            | 0                       | Kept           |
-| Created on every render | 100                     | Replaced       |
+| `mode`         | What changes on each render                 | Link renders per append | Existing DOM links |
+| -------------- | ------------------------------------------- | ----------------------- | ------------------ |
+| `stable`       | Same map and component                      | 0                       | Kept               |
+| `newMap`       | New map, same `Link`                        | 0                       | Kept               |
+| `newComponent` | New component function                      | 100                     | Replaced           |
+| `noMemo`       | Same map and component, `blockMemo={false}` | 100                     | Kept               |
 
-The HTML is the same in both cases. Turn Strict Mode off first, because it renders twice and changes the counts.
-
+<span id="streaming-patterns"></span>
+<span id="approach-a--single-aimarkdown-with-growing-content"></span>
+<span id="approach-b--chunked-with-aimarkdowndocuments"></span>
+<span id="variant-streaming-cursor"></span>
 <span id="disabling-block-memo-as-a-perf-fix"></span>
 
 ## Append only
 
-Pass the complete text so far and add only to its end.
+Pass all text received so far to the same component. Changing its `key` on each update discards the cache. For messages with tool cards, see [When to split](documents-and-references.md#when-to-split).
 
 - A preprocessor that changes earlier text makes the whole message parse again.
 - An open code fence or list stays in the part that is parsed again.
-- Do not append a cursor character. Use the [streaming cursor](streaming-cursor.md).
+- Do not append a cursor character. Use the [streaming cursor](streaming-cursor.md#usage).
 - Keep `blockMemo` and `incrementalParse` on. Turning off `blockMemo` also turns off incremental parsing and [shared references](documents-and-references.md).
 
 <span id="building-a-giant-single-block-document"></span>
@@ -156,35 +173,42 @@ A growing block is parsed again on every update.
 - **Text without blank lines** - several thousand words in one paragraph are one block. Ask the model for paragraphs.
 
 <span id="mistaking-streaming-for-an-in-progress-signal-that-pauses-rendering"></span>
-<span id="streaming-patterns"></span>
-<span id="approach-a--single-aimarkdown-with-growing-content"></span>
-<span id="approach-b--chunked-with-aimarkdowndocuments"></span>
-<span id="variant-streaming-cursor"></span>
 
 ## Batch updates
 
-Collect small pieces for a fixed time, and show the last one at once:
+Use a separate timer for each request with `const { push, dispose } = createBatcher(show)`. Pass all text received so far to `push(content)`. After 50 ms the timer displays the latest value.
 
 ```ts
-let latest = '';
-let timer: ReturnType<typeof setTimeout> | undefined;
+export function createBatcher(show: (content: string) => void) {
+  let latest = '';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let closed = false;
 
-export function push(content: string, done: boolean, show: (content: string) => void) {
-  latest = content;
-  if (done) {
+  function dispose() {
+    closed = true;
     clearTimeout(timer);
-    timer = undefined;
-    show(latest);
-  } else {
+  }
+
+  function push(content: string, done = false) {
+    if (closed) return;
+    latest = content;
+    if (done) {
+      dispose();
+      show(latest);
+      return;
+    }
     timer ??= setTimeout(() => {
       timer = undefined;
       show(latest);
     }, 50);
   }
+
+  return { push, dispose };
 }
 ```
 
-- Do not use a debounce that restarts with every piece. A steady stream would show nothing.
+- Call `push(content, true)` on completion to show the final text immediately. Call `dispose()` before retrying or unmounting to discard pending work.
+- Keep the first deadline. Restarting the timer on every piece can delay display indefinitely.
 - For text that appears evenly, use [smooth output](smooth-streaming.md) instead.
 - Code highlighting and diagrams are already batched, with `highlightIntervalMs` and `mermaidIntervalMs`.
 
@@ -217,9 +241,12 @@ export async function replay(frames: Frame[], show: (content: string) => void | 
 }
 
 export function summarize(times: number[]) {
-  const sorted = times.slice(1).sort((a, b) => a - b); // The first update also mounts the component.
-  const at = (share: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))];
-  return { total: sorted.reduce((sum, time) => sum + time, 0), median: at(0.5), p95: at(0.95) };
+  const total = times.reduce((sum, time) => sum + time, 0);
+  const later = times.slice(1).sort((a, b) => a - b);
+  const mid = Math.floor(later.length / 2);
+  const median = later.length ? (later[mid]! + later[Math.floor((later.length - 1) / 2)]!) / 2 : null;
+  const p95 = later[Math.ceil(later.length * 0.95) - 1] ?? null;
+  return { first: times[0] ?? null, total, median, p95 };
 }
 ```
 
@@ -250,7 +277,7 @@ console.log(summarize(times));
 
 <!-- /framework-tabs -->
 
-Set `streaming` to `false` afterwards. The times cover parsing and rendering, not layout, paint or smooth output.
+Set `streaming` to `false` afterwards. `total` sums all updates through the DOM commit, including `first`. Median and P95 cover later updates. Measure deferred previews, layout, paint and smooth output separately.
 
 ### 2. Keep everything else fixed
 
@@ -264,21 +291,21 @@ Set `streaming` to `false` afterwards. The times cover parsing and rendering, no
 
 Record the replay in the browser's Performance panel. The `answer-update-*` marks show where each update starts. Then change one factor:
 
-| To measure          | Change                                     |
-| ------------------- | ------------------------------------------ |
-| Incremental parsing | `incrementalParse={false}`                 |
-| Highlighting        | Remove the highlighter                     |
-| Diagrams            | Remove the diagram fences from the content |
-| Your components     | Remove `customComponents`                  |
+| To measure          | Change                                             |
+| ------------------- | -------------------------------------------------- |
+| Incremental parsing | `incrementalParse={false}`                         |
+| Highlighting        | Remove the highlighter                             |
+| Diagrams            | Disable diagram rendering and keep the same fences |
+| Your components     | Remove `customComponents`                          |
 
 Do not start with `blockMemo={false}`, because it changes several things at once. In React development builds, [stage timing](incremental-rendering.md#built-in-stage-timing-dev-builds-only) separates parsing from rendering.
 
 ### 4. Check the output, then record the times
 
-Compare the final text, links, footnotes and code first. Different output means that the times cannot be compared. Then record:
+For equivalent settings, check that the final text, links, footnotes and code match. Disabling a feature helps locate the cost, but changes the output. Record the following for each run.
 
 - adapter version, features, device, browser and build
-- time to the first visible result
+- first visible result in the Performance panel
 - later updates, median and P95
 - longest blocking task
 - number of runs and their spread
@@ -287,7 +314,9 @@ A difference smaller than the spread between runs is not a result.
 
 ### 5. Compare with a reference
 
-A [test message of 20,000 characters](verification.md#block-reuse) took 1.6–1.7 ms per update (median) and about 6 ms (P95) on a fast laptop. With block reuse off, it took about 11 ms and 20 ms. An update that stays below 16 ms fits into one frame at 60 Hz.
+For the [20,000-character message](verification.md#block-reuse), the median update took 1.6–1.7 ms and P95 was about 6 ms. With block reuse off, those times were about 11 ms and 20 ms.
+
+At 60 Hz, layout, paint and other scripts share the same 16.7 ms frame budget. Check actual frame intervals in the Performance panel.
 
 <span id="what-incremental-parsing-saves"></span>
 <span id="what-the-adapters-share"></span>

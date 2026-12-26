@@ -1,21 +1,21 @@
 # Incremental rendering
 
-How the renderer reuses earlier work while an answer grows, when it falls back to a full parse, and how to read its stage timing. This page is for adapter authors and contributors. To speed up your own page, start with [Performance](rendering-and-performance.md). The hooks and profiling examples use React.
+React and Vue reuse finished blocks and the stable part of the parse tree by default. For app tuning, see [Performance](rendering-and-performance.md). The hooks and profiling examples below use React.
 
 ## Where the frameworks differ
 
 | Stage                                | React                                                                | Vue                                                      |
 | ------------------------------------ | -------------------------------------------------------------------- | -------------------------------------------------------- |
 | Parsing and contribution preparation | Shared engine/core sessions                                          | Shared engine/core sessions                              |
-| Block planning                       | Uses the core block planner                                          | Uses the core block planner with `blockMemo`             |
+| Block planning                       | Uses the core block planner with `blockMemo`                         | Uses the core block planner with `blockMemo`             |
 | Framework conversion                 | Can reuse cached React blocks with `blockMemo` (default `true`)      | Skips unchanged blocks with `blockMemo` (default `true`) |
 | Presentation                         | React typography and custom components; optional Mantine integration | Vue components, slots and application CSS                |
 
-Both adapters ignore `incrementalParse` when `blockMemo` is false. Turning off `blockMemo` also disables cross-chunk reference and footnote coordination. Incremental parsing works independently of the `streaming` flag.
+Both adapters ignore `incrementalParse` when `blockMemo` is false. Turning off `blockMemo` also disables shared references and footnotes across sections. Incremental parsing works independently of `streaming`.
 
 ## Block-level memoization
 
-When `blockMemo` is `true` (the default), the rendering pipeline:
+With `blockMemo` enabled, the React adapter takes these steps.
 
 1. Parses the markdown to **mdast** (Markdown AST) and **hast** (HTML AST) in one unified pass.
 2. Splits the hast into per-block units — each top-level child that maps 1:1 with an mdast block (paragraphs, headings, code blocks, lists, tables, …) plus an optional synthetic footnote section.
@@ -25,21 +25,21 @@ When `blockMemo` is `true` (the default), the rendering pipeline:
    - `ctx` digest (for blocks that depend on cross-block syntax like footnote refs / link defs)
    - `startOffset` and `startLine` (so identical content at different positions don't false-cache)
 
-A cache hit returns the existing `ReactNode` and skips its hast-to-JSX conversion. Unchanged element identity reduces reconciliation work, while descendants can still update through local state, context, or an external-store subscription. Standalone output is equivalent to the disabled path. Under `AIMarkdownDocuments`, cross-chunk resolution requires `blockMemo`; disabling it switches that chunk to standalone rendering.
+A cache hit returns the existing `ReactNode` and skips hast-to-JSX conversion. Descendants can still update through local state, context or external subscriptions.
 
 ### What invalidates a block
 
-| Change                                                                   | Affects                                               |
-| ------------------------------------------------------------------------ | ----------------------------------------------------- |
-| Block's raw text changes                                                 | Just that block                                       |
-| Block's position changes (lines/offset shift due to insertion before it) | Each repositioned block (position is part of the key) |
-| `customComponents` reference changes                                     | All blocks                                            |
-| `urlTransform` reference changes                                         | All blocks                                            |
-| `sanitizeSchema` deep-equal changes                                      | All blocks                                            |
-| Footnote/link/image definition or reference added/removed anywhere       | All blocks containing refs/defs (via `ctx` digest)    |
-| Standard prose block (no refs/defs)                                      | Unaffected by ref/def changes elsewhere               |
+| Change                                                                   | Affects                                                                |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| Block's raw text changes                                                 | Just that block                                                        |
+| Block's position changes (lines/offset shift due to insertion before it) | Each repositioned block (position is part of the key)                  |
+| A `customComponents` entry changes, such as a new component function     | All blocks                                                             |
+| `urlTransform` reference changes                                         | All blocks                                                             |
+| `sanitizeSchema` contents change                                         | All blocks                                                             |
+| Footnote, link or image definition or reference changes                  | Blocks whose reference dependencies, footnote numbers or output change |
+| Standard prose block (no refs/defs)                                      | Unaffected by ref/def changes elsewhere                                |
 
-The last point is the key win: in a chat document with a footnote at the end, typing into the body **doesn't** invalidate the footnote block's cache, and adding the footnote at the end **doesn't** invalidate prose blocks that don't reference it.
+Appending a footnote leaves earlier plain paragraphs intact. Inserting text before an existing block can move it and invalidate its cache.
 
 ### Disabling block memoization
 
@@ -49,26 +49,19 @@ Set `blockMemo={false}` to opt out:
 <AIMarkdown content={c} blockMemo={false} />
 ```
 
-Output is **structurally** unchanged for standalone use. Performance regresses to a full pipeline pass on every render. Useful for:
+Use this setting to diagnose a standalone renderer. Each new input is parsed in full. In the [React comparison](rendering-and-performance.md#compare-stable-and-inline-component-maps), switching from `stable` to `noMemo` keeps the component map fixed and increases `Link` renders per append from 0 to 100.
 
-- Debugging — if you suspect a custom component interacts badly with the plan abstraction (rare), this is the escape hatch to confirm.
-- Environments where the `useRef`-backed cache is undesirable.
-- A/B comparing cost.
-
-Compare more than time when you turn it off. In standalone use the final HTML must stay the same, but custom components in every block render on each update. In the [comparison below](rendering-and-performance.md#compare-stable-and-inline-component-maps), that is 100 `Link` renders per append instead of 0. Inside `AIMarkdownDocuments`, references to other sections also stop resolving. Set `blockMemo` back to `true` after the diagnosis and check these references again.
-
-In production for streaming workloads: **leave it on**.
-
-> ⚠️ **Cross-chunk coordination requires `blockMemo` to stay `true`.** When the flag is `false`, the renderer takes the legacy path which **does not wire `Registry` through**. Wrapping `<AIMarkdown>` in `<AIMarkdownDocuments>` while keeping `blockMemo={false}` silently degrades — cross-chunk references remain unresolved with standalone semantics and the document-wide aggregate footer is not produced. If you need cross-chunk behavior, keep block memoization enabled (the default).
+- **Standalone** - the completed Markdown should look the same. While a definition streams, disabling `blockMemo` also removes the hidden marker that positions the cursor.
+- **Inside `AIMarkdownDocuments`** - the section renders independently. Keep `blockMemo` enabled for shared references and a single footnote list. To isolate parsing cost, disable only `incrementalParse`.
 
 ## Incremental parse (prefix-freeze)
 
 > The `incrementalParse` prop (v1.x: `config.incrementalParseEnabled`) — default `true` since v1.8.0 (opt-in and experimental before that). Effective only when `blockMemo` is `true`.
 
-Block memoization removes re-_render_ work, but `unified.parse` still runs over the **full document** every streaming frame — for long documents the parse/transform stages dominate the per-token budget (see Profiling below). Incremental parsing attacks exactly that: when content grows by appends (the normal streaming shape), the renderer freezes the **stable prefix** of the document at a verified-safe boundary, re-parses only the tail, and splices the previous frame's trees with the tail's.
+With only block reuse enabled, `unified.parse` reads the full input on each content change. Incremental parsing can keep the trees for a stable prefix, parse the remaining text and join the results.
 
 ```tsx
-// On by default — pass `false` only as an escape hatch:
+// Disable only incremental parsing for comparison.
 <AIMarkdown content={content} streaming={!done} incrementalParse={false} />
 ```
 
@@ -79,47 +72,58 @@ A boundary is the last **confirmed blank line** (its terminating newline must ex
 - **Unbalanced raw HTML / open `<!--` comment** — an unclosed container makes rehype-raw reparent every later sibling into it (the v1.5.1 swallow class), so prefix _text_ stability does not imply prefix _output_ stability.
 - **Open `$$` flow math** — remark-math swallows blank lines until the closing delimiter.
 - **List / footnote-definition / definition-list continuation context** — CommonMark lists are not terminated by blank lines (not even two); later indented lines retroactively extend them. With the `definitionList` plugin enabled, a `: description` line can additionally claim the paragraph above it **across one blank line**, so a single-blank candidate only settles once the next line is confirmed unable to become a `: ` line.
-- **References** — micromark resolves reference-ness at parse time: a late `[label]:` (or `[^label]:`) definition retargets earlier literal `[text]`. The core pipeline session handles this **optimistically** by default: a reference without a definition (a model's `[1]` citation that is never defined) does not block the boundary. Instead, after each splice the engine reads the document's effective definitions from the parsed tree: the first definition per label with its URL and title, plus which footnote labels are defined. The frozen references were resolved against the previous frame's definitions, so a change has to reach them. When only URLs or titles changed (a reference list streaming in), the engine re-renders just the frozen blocks that cite a changed label, from their syntax tree, and keeps every other block as it was. Each re-rendered block is checked against its previous rendering: the two must agree everywhere except at the changed references, and footnote references keep the document's numbering. That check is what lets raw HTML and footnotes take part, since either could make a block's output depend on the rest of the document. When a definition appeared or vanished, a cited block holds a definition or footnote definition, or the check fails, the frame is parsed in full. The engine's own default, and `incrementalParse: 'conservative'` on the adapters and the session, keep the original rule (L4): every reference-style candidate in the prefix, link, image and footnote alike, must resolve against a _settled_ definition (one already followed by a blank line), and the boundary stops before the first one that does not. Labels match with micromark's own Unicode case folding; link and footnote labels are separate namespaces. The output is identical under both rules.
+- **References** - a late `[label]:` or `[^label]:` definition can turn earlier text into a link or footnote. Link and footnote labels use separate namespaces and micromark's Unicode case folding.
 
-The splice runs the tail through the same plugin chain and re-bases tail positions into document coordinates. Prefix link/image definitions are re-injected in front of the tail so its references still resolve, then stripped from the output. **Footnotes splice too** (v2): footnote numbering, footer membership/order, and backref ids are whole-document state inside mdast-util-to-hast, so the engine replays the prefix's footnote **event sequence** (definitions and references ×occurrence, in document order) at the tail head — the tail run's handlers rebuild that state exactly and regenerate the complete document footer, whose positions are then rewritten back into document coordinates (injected-def segments map per segment; tail-native ones take the ordinary shift). Sanitize-stripped prefix nodes (HTML comments, `<?…?>`, `<script>`) are handled by a separator-alignment model rather than a fallback. The contract — enforced by a dedicated falsification suite (`spliceEquivalence.test.ts`), not assumed — is that the spliced `{mdast, hast}` is **deep-equal, positions included**, to a full parse of the same content. Block-memo cache keys are position-based, so the two optimizations compose: frozen blocks stay cache hits.
+React, Vue and the core session use optimistic references by default. An unresolved citation such as `[1]` can freeze. After each splice the engine compares the first effective definition of each label with the previous frame.
 
-**Cross-chunk mode** (`<AIMarkdownDocuments>`) is eligible too (v2): each chunk's registry-driven phantom-definition suffix is handed to the engine as an always-tail input — the append gate and boundary scan see the chunk's own text alone, so phantom churn (labels arriving/leaving as sibling chunks stream) re-parses only the tail. Under the L4 rule, refs resolved by phantoms can never freeze (their definitions are never in the chunk's own text, so the reference taint keeps them tail-side), which is what makes suffix churn safe by construction. Under the optimistic default such refs can freeze, so a frame whose phantom definitions differ from the previous frame's is parsed in full instead.
+- If an append changes only a URL or title, the engine can re-render just the frozen blocks that cite that label. It checks that only those references changed and footnotes kept their numbering.
+- If a definition appeared or disappeared, a citing block contains a definition, or the check fails, it parses the full input.
+- With `incrementalParse: 'conservative'` (the L4 rule), the boundary stops before the first reference without a definition followed by a blank line. This is the default when calling the engine directly. Set `optimisticReferences: true` there to match the adapters.
+
+The splice runs the tail through the same plugin chain and re-bases tail positions into document coordinates. Prefix link/image definitions are re-injected in front of the tail so its references still resolve, then stripped from the output. **Footnotes splice too** (v2): footnote numbering, footer membership/order, and backref ids are whole-document state inside mdast-util-to-hast, so the engine replays the prefix's footnote **event sequence** (definitions and references ×occurrence, in document order) at the tail head — the tail run's handlers rebuild that state exactly and regenerate the complete document footer, whose positions are then rewritten back into document coordinates (injected-def segments map per segment; tail-native ones take the ordinary shift). Sanitize-stripped prefix nodes (HTML comments, `<?…?>`, `<script>`) are handled by a separator-alignment model rather than a fallback. The contract — enforced by a dedicated falsification suite (`spliceEquivalence.test.ts`), not assumed — is that the spliced `{mdast, hast}` is **deep-equal, positions included**, to a full parse of the same content. Frozen blocks can still reuse their rendered output when their positions, dependencies and output shapes match.
+
+**Split rendering** (`AIMarkdownDocuments`) appends placeholder definitions for labels supplied by other sections. The boundary scan reads only the section's own text.
+
+- By default, adding or removing a placeholder triggers a full parse of this section. Changing only the URL for the same label in another section leaves the placeholder unchanged.
+- Under L4, references to other sections always stay in the tail.
 
 ### Automatic fallback (when the flag does nothing)
 
 Every frame re-checks a gate chain; any failure silently takes the ordinary full-parse path for that frame — output is always identical either way:
 
-| Condition                                                                                                                                                                         | Why                                                                                                                                                                                                        |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Content change is not a pure append                                                                                                                                               | Includes Stage-A preprocessor rewrites near the stream end (e.g. unclosed-`$$` truncation, or an active tail-repair preprocessor closing `**bold` — see [content preprocessors](content-preprocessors.md)) |
-| No freeze-safe boundary yet                                                                                                                                                       | e.g. one giant paragraph, an open fence/container since the start, or (L4 rule only) an unresolved reference pinning the taint                                                                             |
-| A definition appeared or vanished, the phantom definitions changed, or a block citing a changed URL/title holds a definition or renders differently alone (optimistic references) | Frozen references were resolved against the previous frame's definitions                                                                                                                                   |
-| A definition nested in a container (`> [a]: /url`, `> [^x]: …`) spanning the prefix                                                                                               | Its source cannot be re-injected verbatim with column fidelity — the frame full-parses (`uninjectable`)                                                                                                    |
-| The prefix/tail hast layout falls outside the separator-alignment model                                                                                                           | Defensive escape hatch; the arbiter keeps the modeled set honest                                                                                                                                           |
-| Plugin arrays / handlers / `documentId` changed identity                                                                                                                          | The engine's own deps check — wider than the block-memo cache flush                                                                                                                                        |
+| Condition                                                                                                                                                                         | Why                                                                                                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Earlier text changes, including [preprocessor](content-preprocessors.md) rewrites                                                                                                 | Usually requires a full parse. If opening a `$$` formula only removes trailing blank lines, a standalone message can still reuse its prefix |
+| No freeze-safe boundary yet                                                                                                                                                       | e.g. one giant paragraph, an open fence/container since the start, or (L4 rule only) an unresolved reference pinning the taint              |
+| A definition appeared or vanished, the phantom definitions changed, or a block citing a changed URL/title holds a definition or renders differently alone (optimistic references) | Frozen references were resolved against the previous frame's definitions                                                                    |
+| A definition nested in a container (`> [a]: /url`, `> [^x]: …`) spanning the prefix                                                                                               | Its source cannot be re-injected verbatim with column fidelity — the frame full-parses (`uninjectable`)                                     |
+| The prefix/tail hast layout falls outside the separator-alignment model                                                                                                           | Defensive escape hatch; the arbiter keeps the modeled set honest                                                                            |
+| Plugin arrays / handlers / `documentId` changed identity                                                                                                                          | The engine's own deps check — wider than the block-memo cache flush                                                                         |
 
 SSR always takes the full path (per-request state starts empty), so server output is untouched by the flag.
 
 ### Measured effect
 
-On the Storybook benchmark payloads, the freeze boundary covers ~73–87% of realistic LLM streaming content, cutting the parse+transform stages to roughly the tail's share. Measured in a real browser (see [Benchmark](benchmark.md) for full tables and methodology): **83–94% less pipeline stage time in the historical July 2026 runs** — footnote-bearing payloads included since v2 (84% with the defs tail on, identical to plain payloads) — and with both flags on, 16×-payload p50 commit time drops from 32.4 ms to 7.5 ms. Coordinated documents measure smaller (26% at 1× — short per-chunk documents, cross-references pinned by design) and scale the same way. Use the `IncrementalParseCompare` / `BoostCompare` / `CrossChunkIncrementalCompare` stories to measure your own payloads.
+In July 2026 the L4 experiment froze an average of 73–87% of the input across frames on the `llm-typical` fixtures and 64% on `cjk-mixed`.
+
+In the [React 1.x development benchmarks](benchmark.md), incremental parsing reduced scan, parse and transform time by 83–94% on standalone inputs (84% with footnotes) and 26% on a short split message. With both optimizations enabled, median React commit time on the 16× input fell from 32.4 ms to 7.5 ms. For a later React and Vue measurement, see [Block reuse and incremental parsing](verification.md#block-reuse).
 
 ### Footguns
 
 - **Boundary advancement lags one frame by design.** The splice boundary is `min(current, previous frame's)` — the previous boundary is the one whose stability the falsification property actually guarantees for the previous frame's trees. Don't "optimize" the `min` away: a shortcut reference rendered literal last frame must not be frozen the moment its definition arrives.
 - **Under the L4 rule, unresolved references pin the boundary.** A `[text]` or `[^note]` whose definition hasn't arrived (and settled behind a blank line) holds the boundary below it — everything after re-parses each frame until it settles. In cross-chunk mode, refs to labels defined in OTHER chunks stay pinned permanently (their definitions never appear in this chunk's text). The optimistic default removes this cost; measured on 5/20/80 KB answers that cite `[1]` at the top without a definition, appended one block per frame, the last frame dropped from 4.5/18/74 ms to under 1 ms on the production build (Node 26, 2026-11; `scripts/review/optimistic-reference-evidence.mjs`).
 - **Definitions written at the end cost little, except where they appear or vanish.** Under the optimistic default, a definition that streams in character by character changes its URL on every frame; the engine re-renders only the frozen blocks that cite it. On 20/80 KB answers whose reference list streams in at the end, such frames dropped from 22/78 ms (full parse) to 3.3/7.0 ms, and stay at 3.0–3.6 / 7.1–8.5 ms when the answer also holds a `<br>` in a table, inline HTML or footnotes, blocks the repair checks instead of parsing the frame in full (Node 26, 2026-11; `scripts/review/reference-url-experiment.mjs`). The frame where a definition first parses, and every frame of a title streamed on the definition's own line (the definition is void until its closing quote), are still full parses, as under L4. In cross-chunk mode, a frame where a sibling chunk introduces or drops a label this chunk references changes the phantom definitions and is a full parse, where L4 re-parses only the tail. The closer the suffix carries while this chunk ends inside an open code fence or `$$` block is not compared: it changes as each line ends but affects only the tail.
-- The tail re-parse still costs O(tail); a document that never emits a blank line degrades gracefully to full parses.
+- The tail is parsed again on every update. Without a blank line, the tail may be the entire message.
 - **Very long GFM tables parse quadratically, and a streaming table is one block.** The upstream table tokenizer (`micromark-extension-gfm-table` 2.1.1, pulled in by `remark-gfm`) rebuilds its event list per row, so parse time grows with the square of the row count. Measured in this repository with plain `remark-parse` + `remark-gfm` (Node 24, no ai-markdown code involved): 500 rows 69 ms, 1000 rows 151 ms, 2000 rows 533 ms, 4000 rows 2.1 s. The freeze boundary cannot split a table, so while a table is still streaming every appended row re-parses the whole table. The cost you see depends on row count, append cadence and device: at 500 rows each streamed row already re-parses for ~70 ms on a desktop CPU. If a model can emit long tables, split them into separate messages or documents (`<AIMarkdownDocuments>` chunks each parse only their own table) or paginate on the application side. The engine does not work around this upstream behaviour.
 
 ## Reference stability across props
 
-Block-memoization treats several props as cache dependencies. A new identity on any of them invalidates the entire document cache:
+React applies these policies before checking cache dependencies. A fresh object with equal contents can keep the previous reference.
 
 | Prop                   | Stability-firewall policy                      | Best practice                                         |
 | ---------------------- | ---------------------------------------------- | ----------------------------------------------------- |
 | `content`              | Not in the table — strings deep-equal by value | Plain string, no special handling                     |
-| `customComponents`     | `DEEP_EQUAL` backstop                          | Module scope or `useMemo` for zero-overhead           |
+| `customComponents`     | `DEEP_EQUAL`                                   | Reuse component types and keep the map stable         |
 | `contentPreprocessors` | `WARN_ONLY` — function array can't be compared | Module scope or dependency-correct memoization        |
 | `urlTransform`         | `WARN_ONLY` — functions can't be deep-compared | Module scope or dependency-correct memoization        |
 | `sanitizeSchema`       | `DEEP_EQUAL` backstop                          | Module scope **recommended**                          |
@@ -130,21 +134,7 @@ Block-memoization treats several props as cache dependencies. A new identity on 
 
 ### The function-valued exception (`urlTransform`, `contentPreprocessors`)
 
-The `WARN_ONLY` rows have no safety net. Function identity can't be deep-compared (two closures with identical bodies are always non-equal), so an inline `urlTransform={(url) => …}` discards the entire cache on every parent render — and unlike the deep-equal'd props, there's no recovery.
-
-```tsx
-// ⚠️ Effectively disables block memoization for the whole document.
-function MyApp() {
-  return <AIMarkdown content={c} urlTransform={(url) => (/^myapp:/.test(url) ? url : '')} />;
-}
-
-// ✅ Module scope — stable, cache stays warm.
-const URL_TRANSFORM: UrlTransform = (url, key, node) =>
-  key === 'href' && /^myapp:/i.test(url) ? url : defaultUrlTransform(url, key, node);
-function MyApp() {
-  return <AIMarkdown content={c} urlTransform={URL_TRANSFORM} />;
-}
-```
+React passes `WARN_ONLY` values through unchanged. A new `urlTransform` function invalidates all rendered blocks. A new `contentPreprocessors` array reruns preprocessing, but equal output can preserve downstream caches. See [Keep options stable](rendering-and-performance.md#keep-options-stable).
 
 Development builds emit a rate-limited `console.warn` after 3+ identity flips on a `WARN_ONLY` prop (and after 3+ deep-equal _restores_ on a `DEEP_EQUAL` prop — the caller is inlining objects and paying one comparison per frame). The warnings are dead-code-eliminated in production.
 
@@ -159,12 +149,11 @@ Returns a referentially stable version of `value` by deep-comparing (via lodash 
 Use it when you can't memoize a complex prop at the parent and want to break a chain of unnecessary re-renders downstream:
 
 ```tsx
-import { useStableValue } from '@ai-markdown/react';
+import AIMarkdown, { useStableValue } from '@ai-markdown/react';
 
-function MyChat({ rawMeta }: { rawMeta: ChatMeta }) {
+function MyChat({ content, rawMeta }: { content: string; rawMeta: { id: string } }) {
   const stableMeta = useStableValue(rawMeta);
-  // stableMeta keeps the same reference across renders as long as rawMeta is deep-equal.
-  return <AIMarkdown content={c} metadata={stableMeta} />;
+  return <AIMarkdown content={content} metadata={stableMeta} />;
 }
 ```
 
@@ -188,9 +177,7 @@ If profiling shows `<AIMarkdown>` as the bottleneck:
 
 ### Built-in stage timing (dev builds only)
 
-In development builds, the block-memo render path emits one
-[`performance.measure`](https://developer.mozilla.org/docs/Web/API/Performance/measure)
-entry per pipeline stage per content change, named:
+React development builds with `blockMemo` enabled emit a [`performance.measure`](https://developer.mozilla.org/docs/Web/API/Performance/measure) entry for each stage that runs when the browser supports User Timing. Production builds omit these entries.
 
 | Measure name                  | What it covers                                                                                   |
 | ----------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -200,30 +187,13 @@ entry per pipeline stage per content change, named:
 | `ai-markdown:stage:build`     | Block-plan construction                                                                          |
 | `ai-markdown:stage:render`    | Per-block render with cache lookup                                                               |
 
-This is how to answer "which stage eats the budget" without guessing —
-the numbers map 1:1 onto the (1)/(2)/(3) split above. Two supported ways
-to read them:
+In the DevTools Performance panel, inspect the User Timing track. A `PerformanceObserver` can also filter `measure` entries by the `ai-markdown:stage:` prefix. The `render` stage covers block conversion and cache lookup only, so check React commits, layout and paint separately.
 
-- **DevTools Performance panel**: record a session; the measures appear in
-  the User Timing track. No wiring needed — emission is always on in dev,
-  which is a deliberate choice traded against a few `performance.*` calls
-  per token.
-- **A live `PerformanceObserver`** for `entryTypes: ['measure']`, filtering
-  by the `ai-markdown:stage:` prefix (the built-in Storybook benchmark's
-  "Pipeline stages" panel does exactly this).
-
-Delivery semantics to know before wiring your own reader: each entry is
-**cleared from the global User Timing buffer immediately after emission**,
-so the buffer never grows from render work. Already-registered observers
-still receive every entry (delivery is queued at creation), but
-`performance.getEntriesByType('measure')` from the console and
-late-attached `buffered: true` observers will see nothing — attach your
-observer before streaming starts. Production builds emit nothing and pay
-one boolean check per stage.
+The engine leaves entries in the buffer, so `performance.getEntriesByType('measure')` can read them later. The Storybook profiler subscribes to stage timings directly and clears the buffer on reset.
 
 ### Validating output equivalence
 
-If you suspect `blockMemo` enabled is producing different output than disabled, the library's test suite includes a `byteEquivalence.test.tsx` harness that asserts byte-identical HTML across every plugin permutation. Failures should be reported as bugs.
+`byteEquivalence.test.tsx` compares standalone HTML byte for byte on selected React fixtures. The `blockMemo` toggle tests use the baseline and default plugin configurations. For updates and shared references, see [Output consistency](verification.md#output-consistency).
 
 ## The streaming flag
 
@@ -262,7 +232,7 @@ function CodeWithCopy({ children, onCopy }: { children?: React.ReactNode; onCopy
 
 ### What `streaming` does NOT do
 
-It does **not** switch the parsing pipeline. The one difference in the output is the preview: while the flag is true, unfinished formulas are typeset and, with [tail repair](incomplete-markdown.md#images), unfinished images show a placeholder. The same remark/rehype plugins run; the same sanitization applies. Block-memoization is on whether or not `streaming === true`. It does not select a different Markdown grammar. Lifecycle-driven UI, including the cursor and Mantine code handling, can still change when the flag changes.
+`streaming` leaves the Markdown grammar, plugins and sanitization rules unchanged. Block reuse and incremental parsing have their own controls. The cursor, formula previews, [unfinished image placeholders](incomplete-markdown.md#images) and Mantine code display respond to streaming state.
 
 ## Mantine code display cadence
 
@@ -282,7 +252,7 @@ A smooth reveal intentionally adds visual updates between network arrivals. Its 
 
 ## Context and cache boundaries
 
-A new metadata reference wakes metadata consumers without invalidating the parse/block cache. A new `urlTransform` reference invalidates rendered output even if the function body looks unchanged. A new preprocessor-array reference reruns preprocessing, but a primitive string that remains equal by value can still leave downstream memos intact. A changed slot component type can remount the subtree rather than merely invalidate a block.
+Changing only `metadata` preserves the parse. React components that read it update. In Vue, blocks whose slots read it also render again.
 
 Use `useStableRecord` to understand these policies, not to suppress real updates. `DEEP_EQUAL` restores a previous reference only for equal values; it cannot rescue a newly created component function. `WARN_ONLY` diagnoses identity churn without altering it. `PASS_THROUGH` leaves opaque metadata untouched. Keep expensive work inside custom renderers memoized by its actual input, and keep their subscriptions as narrow as practical.
 

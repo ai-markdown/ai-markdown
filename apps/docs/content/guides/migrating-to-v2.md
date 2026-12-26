@@ -1,6 +1,6 @@
 # Migrating from 1.x to 2.0
 
-**Archive.** This page covers only the React 1.x → 2.x API change in the `@ai-react-markdown` packages. If your code has no `config` or `defaultConfig` prop and uses none of the [removed names](#removed-symbols-complete-list), you can skip it.
+**Archive.** This page covers the React 1.x → 2.x API change in the `@ai-react-markdown` packages. Follow these steps if you use `config` or `defaultConfig` props, [removed names](#removed-symbols-complete-list), or an explicit [configuration type argument](#generic-signature-mapping-ts-users) on a component or its props type.
 
 To reach a current version, make two separate changes:
 

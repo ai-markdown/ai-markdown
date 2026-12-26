@@ -102,6 +102,8 @@ const parts = computed(() => (hasSources.value ? [...body, sources] : body));
 
 **React + Mantine**
 
+Render `IncidentAnswer` inside the providers shown in [Render Markdown](quick-start.md?framework=mantine#render-markdown).
+
 ```tsx
 import { useState } from 'react';
 import { AIMarkdownDocuments } from '@ai-markdown/react';
@@ -175,21 +177,19 @@ For server events that describe sections, see [Streaming chat](chat.md#split-ren
 
 Each section must be complete Markdown on its own. A code block, table, list, formula or emphasis cannot continue in the next section. This split breaks both parts:
 
-````md
+````text
 Run the build:
 
 ```sh
 pnpm install
-```
 ````
 
-````md
+````text
 pnpm build
 
 ```
 
 Then deploy.
-```
 ````
 
 <span id="the-documentid-rule"></span>
@@ -204,15 +204,16 @@ Then deploy.
 
 Take both from your data. The key identifies the section, and `documentId` identifies the message.
 
-| Setup                               | Result                                               |
-| ----------------------------------- | ---------------------------------------------------- |
-| Same ID in one document wrapper     | References are shared                                |
-| No ID or an empty ID                | The section is independent                           |
-| Same ID without a wrapper           | Nothing is shared, and footnote HTML IDs can collide |
-| Different IDs, or separate wrappers | Separate documents                                   |
-| A new ID on every render            | Shared references are rebuilt every time             |
+| Setup                           | Result                                                     |
+| ------------------------------- | ---------------------------------------------------------- |
+| Same ID in one document wrapper | References are shared                                      |
+| No ID or an empty ID            | The section is independent                                 |
+| Same ID without a wrapper       | Nothing is shared, and footnote HTML IDs can collide       |
+| Different IDs                   | Separate documents                                         |
+| Same ID in separate wrappers    | Nothing is shared, but footnote HTML IDs can still collide |
+| A new ID on every render        | Shared references are rebuilt every time                   |
 
-Models often reuse labels such as `[^1]`, so give each message its own `documentId`. Keep `blockMemo` on, which is the default. Without it, a section is independent.
+Give every message on the page a distinct `documentId` so that `[^1]` always links to the right message. Keep `blockMemo` on (the default) to share references.
 
 <span id="long-ids-are-auto-hashed"></span>
 <span id="auto-generated-ids"></span>
@@ -247,7 +248,7 @@ To build a source panel or a citation count, see [Shared references](api/documen
 
 ## Reorder and remove sections
 
-Sections follow their order on the page. Pass `documentIndex` to every section when that is not enough:
+By default, sections take their place in DOM order when they mount. To control the order of references and footnotes, pass `documentIndex` to every section.
 
 <!-- framework-tabs -->
 
@@ -275,170 +276,119 @@ Sections follow their order on the page. Pass `documentIndex` to every section w
 
 <!-- /framework-tabs -->
 
-Use it when:
+Use `documentIndex` when:
 
 - keyed sections move without mounting again
 - a portal, `<Teleport>` or a virtualized list places sections elsewhere in the DOM
 - a [custom typography component](custom-typography.md) does not pass its ref to a DOM element
 
-Only mounted sections count:
+Indexed sections come before unindexed ones. For equal indices, the first section to register comes first.
 
-- In a virtualized list, keep sections with definitions mounted, and put `AIMarkdownDocuments` above the rows.
-- A section cached by Vue `<KeepAlive>` leaves the document and returns to its place later. See [KeepAlive](vue-ssr.md#keepalive).
+<span id="lifecycle-how-chunks-register-with-the-registry"></span>
+
+### Unmount and remount
+
+Only mounted sections contribute references and definitions. The last one in document order shows the footnote list.
+
+- Unmounting a section or changing its `documentId` removes it from the old document. Footnotes are renumbered. References use the next available definition or return to plain text.
+- In a virtualized list, put `AIMarkdownDocuments` above the rows and keep sections with definitions mounted. An index alone cannot keep a definition available.
+- Sections hidden by React [Activity](../reference/react.md#section-order) or cached by Vue [KeepAlive](vue-ssr.md#keepalive) leave the document and rejoin when shown.
+- After the last section is released, a later mount starts with a fresh registry. See [One frame from preparation to release](api/core-engine-contracts.md#one-frame-from-preparation-to-release).
 
 <span id="add-smooth-output-and-turns"></span>
 <span id="coordinate-smooth-sections"></span>
 
 ## Reveal sections one after another
 
-Use `AIMarkdownSmoothStream` for the sections. Each waits until the ones before it have ended and are fully visible:
+Mount `AIMarkdownSmoothStream` with empty content to wait until earlier sections finish receiving and displaying text. Text already present at mount appears immediately.
+
+Start with [Split rendering](chat.md#split-rendering) in the streaming chat. Change the renderer in `MessageParts` and keep its props, including the `pending && !part.done` condition for `streaming`.
 
 <!-- framework-tabs -->
 
 **React**
 
-```tsx
-import { AIMarkdownDocuments, AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/react';
-import type { LivePart } from './parts';
+```diff
+ // MessageParts.tsx
+-import AIMarkdown, { AIMarkdownDocuments, AIMarkdownStreamingCursor } from '@ai-markdown/react';
++import { AIMarkdownDocuments, AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/react';
 
-export function LiveAnswer({ id, parts }: { id: string; parts: LivePart[] }) {
-  return (
-    <AIMarkdownDocuments>
-      {parts.map((part) =>
-        part.kind === 'text' ? (
-          <AIMarkdownSmoothStream
-            key={part.id}
-            documentId={id}
-            content={part.markdown}
-            streaming={part.status === 'streaming'}
-            smoothWaiting={part.status === 'waiting'}
-            streamingCursor={AIMarkdownStreamingCursor}
-          />
-        ) : (
-          <aside key={part.id}>{part.summary}</aside>
-        )
-      )}
-    </AIMarkdownDocuments>
-  );
-}
+-          <AIMarkdown
++          <AIMarkdownSmoothStream
 ```
 
 **Vue**
 
-```vue
-<script setup lang="ts">
-import { AIMarkdownDocuments, AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
-import type { LivePart } from './parts';
+```diff
+ <!-- MessageParts.vue -->
+-import AIMarkdown, { AIMarkdownDocuments, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
++import { AIMarkdownDocuments, AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/vue';
 
-defineProps<{ id: string; parts: LivePart[] }>();
-</script>
-
-<template>
-  <AIMarkdownDocuments>
-    <template v-for="part in parts" :key="part.id">
-      <AIMarkdownSmoothStream
-        v-if="part.kind === 'text'"
-        :document-id="id"
-        :content="part.markdown"
-        :streaming="part.status === 'streaming'"
-        :smooth-waiting="part.status === 'waiting'"
-        :streaming-cursor="AIMarkdownStreamingCursor"
-      />
-      <aside v-else>{{ part.summary }}</aside>
-    </template>
-  </AIMarkdownDocuments>
-</template>
+-      <AIMarkdown
++      <AIMarkdownSmoothStream
 ```
 
 <!-- /framework-tabs -->
 
-- Sections take turns in the order in which they mount. The page order used for footnotes and `documentIndex` have no effect. For a new sequence, use new keys.
-- Tool cards appear as soon as they are added.
+- Sections join the queue as they mount. In Vue, sections mounted or reactivated in the same batch join in DOM order. Later batches join at the end.
+- `documentIndex` does not change the queue. If text can arrive out of order, first send a `section` event with `text: ''` and `done: false` for each section in the desired order.
+- Keep `documentId` stable while a section is mounted. For a new message or retry, use a new key on the message to remount its sections.
+- Tool cards appear immediately and take no turn.
 
 ### From events to sections
 
-Have the server announce each section with an empty start event before its first text. This function turns the events into `parts`:
-
-```ts
-// parts.ts
-export type LivePart =
-  | { id: string; kind: 'text'; markdown: string; status: 'waiting' | 'streaming' | 'done' }
-  | { id: string; kind: 'tool'; summary: string };
-
-export type PartEvent =
-  | { type: 'text-start'; id: string }
-  | { type: 'text'; id: string; text: string }
-  | { type: 'text-end'; id: string }
-  | { type: 'tool'; id: string; summary: string }
-  | { type: 'end' };
-
-export function applyEvent(parts: LivePart[], event: PartEvent): LivePart[] {
-  switch (event.type) {
-    case 'text-start':
-      return [...parts, { id: event.id, kind: 'text', markdown: '', status: 'waiting' }];
-    case 'tool':
-      return [...parts, { id: event.id, kind: 'tool', summary: event.summary }];
-    case 'text':
-      return parts.map((part) =>
-        part.kind === 'text' && part.id === event.id
-          ? { ...part, markdown: part.markdown + event.text, status: 'streaming' }
-          : part
-      );
-    case 'text-end':
-      return parts.map((part) => (part.kind === 'text' && part.id === event.id ? { ...part, status: 'done' } : part));
-    case 'end':
-      return parts.map((part) => (part.kind === 'text' ? { ...part, status: 'done' } : part));
-  }
-}
-```
-
-A section must be on the page while it is still empty. If it mounts with text, that text shows at once, even while an earlier section is still appearing. Render each start event before you apply the text that follows it:
+In `ChatMessage`, mount each new text section empty before applying its first event, even when that event already contains the full text. Pass each `section` or `tool` event to `applyPart` so that a tool result updates the existing card at its index.
 
 <!-- framework-tabs -->
 
 **React**
 
-```tsx
-import { useReducer } from 'react';
-import { flushSync } from 'react-dom';
-import { applyEvent, type PartEvent } from './parts';
+```diff
+ // ChatMessage.tsx
+ import { useEffect, useRef, useState } from 'react';
++import { flushSync } from 'react-dom';
 
-export function useLiveParts() {
-  const [parts, dispatch] = useReducer(applyEvent, []);
-  const receive = (event: PartEvent) => {
-    if (event.type === 'text-start') flushSync(() => dispatch(event));
-    else dispatch(event);
-  };
-  return { parts, receive };
-}
+           if (event.type === 'error') throw new Error(event.message);
++          const isNewSection = event.type === 'section' && !received.some((part) => part.index === event.index);
++          if (isNewSection) {
++            received = applyPart(received, { ...event, text: '', done: false });
++            flushSync(() => setParts(received));
++          }
+           received = applyPart(received, event);
+-          setParts(received);
++          // Commit a complete first event before the queue releases the section.
++          if (isNewSection && event.done) flushSync(() => setParts(received));
++          else setParts(received);
+
+-    <article aria-busy={pending}>
++    <article>
 ```
 
 **Vue**
 
-```ts
-import { nextTick, ref } from 'vue';
-import { applyEvent, type LivePart, type PartEvent } from './parts';
+```diff
+ <!-- ChatMessage.vue -->
+-import { onMounted, ref, watch } from 'vue';
++import { nextTick, onMounted, ref, watch } from 'vue';
 
-export function useLiveParts() {
-  const parts = ref<LivePart[]>([]);
-  async function receive(event: PartEvent) {
-    parts.value = applyEvent(parts.value, event);
-    if (event.type === 'text-start') await nextTick();
-  }
-  return { parts, receive };
-}
+           if (event.type === 'error') throw new Error(event.message);
++          if (event.type === 'section' && !parts.value.some((part) => part.index === event.index)) {
++            parts.value = applyPart(parts.value, { ...event, text: '', done: false });
++            await nextTick();
++            if (signal.aborted) return;
++          }
+           parts.value = applyPart(parts.value, event);
+
+-  <article :aria-busy="pending">
++  <article>
 ```
-
-Await `receive` for each event before you handle the next one.
 
 <!-- /framework-tabs -->
 
-- Send `end` when the message completes, fails or is stopped. It ends every section, including empty ones.
-- If your server has no start event, call `receive` with a `text-start` event yourself before the first text of a new section.
-- With the events in [Streaming chat](chat.md#split-rendering), the first `section` event with an empty `text` is the start event.
-- With `useChat`, use the [`TextPart`](chat.md#smooth-sections) component. It renders each new section empty first.
-
-For independent sections and custom components, see [Smooth output](smooth-streaming.md#multi-chunk-documents-turn-taking).
+- Send the prompt `tool`. The first section keeps its citation, the forecast card updates to `12 mm`, and the final section supplies the footnote.
+- An empty section keeps its place while `streaming` is on. To reserve a turn with `streaming` off, set `smoothWaiting` to `true`. Clear it on the first text or when the section ends, including on an empty response, error or stop. See [Empty sections](smooth-streaming.md#empty-chunks-awaiting-their-first-input).
+- The example removes `aria-busy` from the message because `pending` tracks the request. Queued text can still appear after the request ends. For actions that need all sections to be visible, check the [completion state](smooth-streaming.md#completion-state).
+- With `useChat`, use [Smooth sections](chat.md#smooth-sections). For independent sections and custom components, see [Smooth output](smooth-streaming.md#multi-chunk-documents-turn-taking).
 
 <span id="vue-specific-behavior"></span>
 
@@ -456,7 +406,6 @@ For independent sections and custom components, see [Smooth output](smooth-strea
 
 `AIMarkdownDocuments` cannot contain another one. Development builds throw. Production builds log an error and use the outer wrapper. One wrapper can hold any number of documents.
 
-<span id="lifecycle-how-chunks-register-with-the-registry"></span>
 <span id="account-for-server-rendering"></span>
 <span id="server-rendering-and-the-first-client-frame"></span>
 <span id="what-the-server-html-contains"></span>
@@ -464,10 +413,11 @@ For independent sections and custom components, see [Smooth output](smooth-strea
 
 ## Server rendering
 
-References are shared after the sections mount. In server HTML and the first client render, citations defined in another section stay as text, and each section has its own footnote list.
+In server HTML and during hydration, each section shows its own footnote list. References defined only in another section stay as text until the sections mount.
 
+- A source panel may hydrate after other sections have registered. Read an empty snapshot until the panel mounts. See [Subscribe to updates](api/document-registry.md#subscribe-to-updates).
 - Do not save footnote IDs from the server HTML as permanent links.
-- If the server HTML must be complete, use one component.
+- If the server HTML must contain all resolved references, use one component.
 - For details, see [React server rendering](react-ssr.md) and [Vue server rendering](vue-ssr.md).
 
 ## Accessible names
@@ -496,4 +446,4 @@ The messages share a `documentId`. Use the message ID.
 
 ### A later section never appears
 
-An earlier smooth section still has `streaming` set to `true`. End every section, including empty and failed ones.
+Check earlier sections for `streaming` or `smoothWaiting` still set to `true`. Set both to `false` when a section finishes, fails or is stopped, even if it received no text.

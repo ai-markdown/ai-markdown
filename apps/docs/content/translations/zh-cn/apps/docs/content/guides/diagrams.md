@@ -171,8 +171,9 @@ const mermaidTheme = {
 | 输出结束，源码有效 | 最终的图表                               |
 | 输出结束，源码无效 | 错误信息和重试按钮，Mantine 同时显示源码 |
 
-- 内容结束时，把 `streaming` 设为 `false`。在此之前不会显示错误。
-- 图表最多每 300 毫秒重绘一次，可用 `mermaidIntervalMs` 修改。
+- 流式输出期间，组件默认每 300 毫秒合并绘制一次新增的源码。把 `mermaidIntervalMs` 设为 `0`，每次更新都尝试绘制。
+- 输出结束时，把 `streaming` 设为 `false`。输出结束或替换源码时都无需等待这个间隔。若源码和外观均未变化，组件会复用已有预览。
+- 流式输出期间暂不显示解析和绘制错误。引擎加载重试三次仍失败时，即使还在输出，也会显示重试按钮。
 
 <span id="use-another-engine"></span>
 <span id="choose-an-engine"></span>
@@ -186,7 +187,13 @@ const mermaidTheme = {
 
 ## 使用其他引擎
 
-[Pele](https://www.npmjs.com/package/pele) 和 [Ondine](https://www.npmjs.com/package/ondine) 可以绘制同样的代码块。安装引擎并从 `independent` 路径导入，不需要 `mermaid` 包。
+[Pele](https://www.npmjs.com/package/pele) 和 [Ondine](https://www.npmjs.com/package/ondine) 都可以绘制 `mermaid` 代码块，各自的布局和支持的语法有所不同。使用下方的 `independent` 入口时，无需安装 `mermaid`。
+
+使用 Pele 时，安装以下包，并在渲染函数外创建一次加载器。
+
+```bash
+pnpm add pele
+```
 
 <!-- framework-tabs -->
 
@@ -195,19 +202,23 @@ const mermaidTheme = {
 ```tsx
 import { createMarkdownCodeBlock, createPeleLoader } from '@ai-markdown/react/components/code/independent';
 
-const components = {
-  pre: createMarkdownCodeBlock({ mermaidEngine: createPeleLoader(() => import('pele')) }),
-};
+const engine = createPeleLoader(() => import('pele'), { renderOptions: { fontSize: 16, padding: 12 } });
+const components = { pre: createMarkdownCodeBlock({ mermaidEngine: engine }) };
 ```
 
 **Vue**
 
 ```ts
+// markdown-code.ts
 import { createMarkdownCodeBlock, createPeleLoader } from '@ai-markdown/vue/components/code/independent';
 
-export const AppCodeBlock = createMarkdownCodeBlock({
-  mermaidEngine: createPeleLoader(() => import('pele')),
-});
+const engine = createPeleLoader(() => import('pele'), { renderOptions: { fontSize: 16, padding: 12 } });
+export const MarkdownCodeBlock = createMarkdownCodeBlock({ mermaidEngine: engine });
+```
+
+```ts
+// In <script setup>, replace the MarkdownCodeBlock import.
+import { MarkdownCodeBlock } from './markdown-code';
 ```
 
 **React + Mantine**
@@ -215,23 +226,29 @@ export const AppCodeBlock = createMarkdownCodeBlock({
 ```tsx
 import { createMantineAIMarkdown, createPeleLoader } from '@ai-markdown/react-mantine/independent';
 
-const Markdown = createMantineAIMarkdown({
-  mermaidEngine: createPeleLoader(() => import('pele')),
-});
+const engine = createPeleLoader(() => import('pele'), { renderOptions: { fontSize: 16, padding: 12 } });
+const Markdown = createMantineAIMarkdown({ mermaidEngine: engine });
 ```
 
 在同样的 Provider 内，用 `Markdown` 代替 `MantineAIMarkdown`。
 
 <!-- /framework-tabs -->
 
-加载函数在渲染之外创建一次。各引擎的布局、颜色和支持的语法不同。
+- 用加载器第二个参数中的 `renderOptions` 传入引擎原生选项。Pele 和 Ondine 都会忽略 `mermaidTheme` 和 `mermaidLook`。
+- 两种引擎都跟随浅色或深色配色。要调整颜色，在渲染前给 SVG 或其父元素设置 `--pele-*` 或 `--ondine-*` 变量，例如 `--pele-accent: #845ec2`。
 
 ### Ondine
 
-Ondine 以 WebAssembly 运行。传入创建它的加载函数：
+Ondine 通过 WebAssembly 运行。改用 Ondine 时，只需安装这个引擎。
+
+```bash
+pnpm add ondine
+```
+
+从上例的同一入口导入 `createOndineLoader`，替换 `createPeleLoader`。把 `engine` 的定义换成下面的加载器，保留 `mermaidEngine: engine`。
 
 ```ts
-const ondine = createOndineLoader(async () => {
+const engine = createOndineLoader(async () => {
   const [{ create }, { wasm }] = await Promise.all([
     import('ondine/compiler/wasm'),
     import('ondine/compiler/wasm/all'),
@@ -244,7 +261,11 @@ const ondine = createOndineLoader(async () => {
 
 ### 回退到 Mermaid
 
-把加载函数传给默认路径，引擎不支持的图表类型就由 Mermaid 绘制：
+使用默认入口时，只有所选引擎明确报告不支持某种图表类型，才会改用 Mermaid 绘制。下面以 Pele 为例。
+
+```bash
+pnpm add pele mermaid@^12.4.1
+```
 
 <!-- framework-tabs -->
 
@@ -281,8 +302,7 @@ const codeBlock = { mermaidEngine: createPeleLoader(() => import('pele')) };
 
 <!-- /framework-tabs -->
 
-- 需要安装 `mermaid`。
-- 语法错误和下载失败不会触发回退。
+- 语法错误、源码超出长度限制和下载失败都不会触发回退。
 - 设置 `mermaidFallback: false` 可以关闭。
 
 <span id="leave-mermaid-out"></span>
@@ -314,17 +334,17 @@ const components = { pre: MarkdownCodeBlock };
 **React + Mantine**
 
 ````tsx
+'use client';
+
 import { MantineProvider } from '@mantine/core';
 import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
 import { createMantineAIMarkdown } from '@ai-markdown/react-mantine/independent';
-import hljs from 'highlight.js/lib/core';
-import javascript from 'highlight.js/lib/languages/javascript';
+import hljs from 'highlight.js/lib/common';
 import 'highlight.js/styles/github.css';
 import '@mantine/core/styles.css';
 import '@mantine/code-highlight/styles.css';
 import '@ai-markdown/react-mantine/styles.css';
 
-hljs.registerLanguage('javascript', javascript);
 const adapter = createHighlightJsAdapter(hljs);
 const Markdown = createMantineAIMarkdown({ mermaidEngine: false });
 
@@ -332,7 +352,7 @@ export function Answer() {
   return (
     <MantineProvider>
       <CodeHighlightAdapterProvider adapter={adapter}>
-        <Markdown content={'```js\nconst answer = 42;\n```'} />
+        <Markdown content={'```mermaid\ngraph TD\n  A[Question] --> B[Answer]\n```'} />
       </CodeHighlightAdapterProvider>
     </MantineProvider>
   );
@@ -343,7 +363,7 @@ export function Answer() {
 
 <!-- /framework-tabs -->
 
-在默认路径上设置 `mermaidEngine: false` 可以关闭图表，但仍要安装这个包。参见[不安装 Mermaid 时的导入方式](optional-components.md#import-without-mermaid)。
+设置 `mermaidEngine: false` 可关闭图表渲染。默认入口仍引用 Mermaid，部分打包工具要求安装这个包。参见[不安装 Mermaid 时的导入方式](optional-components.md#import-without-mermaid)。
 
 <span id="preload-mermaid"></span>
 <span id="preloading-the-on-demand-assets"></span>
@@ -407,14 +427,14 @@ void preloadMantineCodeAssets();
 
 ### “Diagram engine could not load.”
 
-- 确认已经安装 `mermaid`。没有安装时，Vite 仍能完成构建，在浏览器中显示这条信息。
-- 如果已经安装，说明下载失败，每隔 1.5 秒重试一次，三次后仍未成功。在 Network 面板中检查请求，再点击重试按钮。
+- 使用默认引擎或回退到 Mermaid 时，确认已安装 `mermaid`。缺少这个包时，Vite 可能构建成功，直到浏览器加载图表时才报错。
+- 加载失败后，组件每隔 1.5 秒重试一次，共三次。检查 Network 面板里的引擎请求和加载器报错，再点击重试按钮。
 
 <span id="the-source-exceeds-maxtextsize"></span>
 
 ### 源码超过 `maxTextSize`
 
-Mermaid 默认最多接受 50,000 个字符。用 `mermaid.initialize({ maxTextSize })` 提高上限。
+默认上限为 50,000 个 UTF-16 码元。使用 Mermaid 时，可在渲染前调用 `mermaid.initialize({ maxTextSize: 75000 })` 调整上限。使用 Pele 或 Ondine 时，在加载器中设置 `renderOptions.limit`。
 
 <span id="the-build-cannot-find-mermaid"></span>
 

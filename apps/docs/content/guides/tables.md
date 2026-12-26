@@ -92,14 +92,18 @@ B,24
 ## Export format
 
 - **Text only** - links export their label, images their `alt` text, and formulas their TeX source.
-- **Current rows** - while content is streaming, the export contains the rows received so far.
+- **Streaming** - copy and download use the parsed table at the time of the click. Later updates do not change that export.
 - **No added content** - buttons and other elements from custom `th` and `td` components are left out.
 - **Formulas for spreadsheets** - text such as `=1+1` gets an apostrophe in front, so that a spreadsheet does not run it. Negative numbers stay numbers.
 - **Encoding** - CSV files are UTF-8 with a BOM. Copied tables use tabs between columns.
 
 ### Disabled buttons
 
-Tables with merged cells or rows of different lengths cannot be exported. The buttons are disabled and state the reason. This mostly affects tables written in HTML.
+In Markdown tables, the header sets the number of columns. The parser adds empty cells to short rows and drops extra cells from long rows.
+
+If rows still have different numbers of cells after parsing, or the table has merged cells, both export buttons are disabled. The table stays visible and scrollable, and the toolbar shows a message.
+
+For nested tables, the outer table disables both buttons and shows `Table source is unavailable` by default. The inner table can still be exported if it meets the export requirements.
 
 ## Customize the table
 
@@ -158,3 +162,7 @@ The row with dashes below the header is missing or has not arrived yet.
 ### Copying fails
 
 Browsers allow clipboard access only on HTTPS pages and `localhost`.
+
+### The copy confirmation disappears
+
+Only the latest copy request can show a result. Switching documents or changing the text available to copy clears the message and discards pending results.

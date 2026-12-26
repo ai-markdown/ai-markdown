@@ -40,6 +40,8 @@ node -p "Object.keys(require('@ai-markdown/react/package.json').exports).join('\
 | Core 与 Engine 函数               | [Core 与 Engine 契约](api/core-engine-contracts.md)                               |
 
 <span id="stability-policy"></span>
+<span id="moved-sections"></span>
+<span id="已迁移的章节"></span>
 <span id="a-note-on-stability"></span>
 <span id="关于稳定性策略"></span>
 

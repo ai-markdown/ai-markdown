@@ -1,6 +1,8 @@
 # Packages
 
-AI Markdown is published as nine packages. Most applications install one framework package, its peer dependencies and the stylesheets.
+AI Markdown is published as nine packages. Most applications need one framework package, its peer dependencies and the stylesheets shown in the [Quick start](quick-start.md).
+
+For syntax trees, HTML, CSV or a custom renderer, see [Engine and Core without a framework](engine-and-core.md).
 
 <span id="choose-a-package"></span>
 <span id="find-a-package"></span>
@@ -13,7 +15,7 @@ AI Markdown is published as nine packages. Most applications install one framewo
 | [`@ai-markdown/vue`](../reference/vue.md)                                                      | Render Markdown in Vue                                                | Release train    |
 | [`@ai-markdown/react-mantine`](../reference/react-mantine.md)                                  | Add Mantine typography, code blocks and diagrams to the React package | Release train    |
 | [`@ai-markdown/styles`](../../../../packages/styles/README.md)                                 | Load the default typography and the styles of the optional components | Release train    |
-| [`@ai-markdown/core`](../../../../packages/core/README.md)                                     | Build an adapter for another framework                                | Release train    |
+| [`@ai-markdown/core`](../../../../packages/core/README.md)                                     | Manage parsing sessions, plan blocks or reuse component helpers       | Release train    |
 | [`@ai-markdown/engine`](../../../../packages/engine/README.md)                                 | Process Markdown and syntax trees without a framework                 | Release train    |
 | [`@ai-markdown/rehype-katex`](../../../../packages/rehype-katex/README.md)                     | Render math in a unified pipeline                                     | Its own versions |
 | [`@ai-markdown/remark-mark-highlight`](../../../../packages/remark-mark-highlight/README.md)   | Add `==mark==` to a unified pipeline                                  | Its own versions |
@@ -73,43 +75,50 @@ pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
-  react@^19 react-dom@^19 @mantine/core@^9 @mantine/code-highlight@^9 \
-  highlight.js@^11.11.2 mermaid@^12.4.1 katex
+  react@^19.2.0 react-dom@^19.2.0 \
+  @mantine/core@^9 @mantine/hooks@^9 @mantine/code-highlight@^9 \
+  highlight.js@^11.11.2 katex mermaid@^12.4.1
 ```
 
-- Keep all `@mantine/*` packages on one version.
+- Keep all `@mantine/*` packages, including `@mantine/hooks`, on one version. Check that React and React DOM meet that version's peer requirements.
 - Leave out `highlight.js` when Mantine uses another highlighter.
 - Leave out `mermaid` with an [independent entry](#default-and-independent-entries).
-- Add `@ai-markdown/styles` to use the [table](tables.md) and [image](images.md) components.
+- Add `@ai-markdown/styles` for [tables](tables.md), [images](images.md) or the toolbar for [custom language previews](code-blocks.md?framework=mantine#custom-rendering-for-a-language).
 
 <!-- /framework-tabs -->
 
-KaTeX is required even without math in the content. Continue with the [Quick start](quick-start.md) for stylesheets and the first render.
+All three integrations require KaTeX even without math in the content.
 
+<span id="standalone-plugins"></span>
 <span id="a-unified-pipeline"></span>
 
-### Standalone plugins
+### Standalone packages
 
-Three packages work in any unified pipeline, without React or Vue:
+These two plugins work in a unified pipeline without React or Vue:
 
 ```bash
 pnpm add @ai-markdown/rehype-katex katex@^0.19
 pnpm add @ai-markdown/remark-mark-highlight
+```
+
+The [code block components](code-blocks.md) already detect the language of unlabelled code. For your own renderer, install the detector and call [`detectLanguage(code)`](../../../../packages/code-language-detector/README.md#usage) directly.
+
+```bash
 pnpm add @ai-markdown/code-language-detector
 ```
 
 ### Peer dependencies
 
-| Peer                                       | Declared by                                     | Range                                            | Needed                                                                                       |
-| ------------------------------------------ | ----------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `react`, `react-dom`                       | React, Mantine                                  | `^19.0.0`                                        | Always                                                                                       |
-| `vue`                                      | Vue                                             | `^3.5.13`                                        | Always                                                                                       |
-| `katex`                                    | React, Vue, Mantine, core, engine, rehype-katex | `^0.16.0 \|\| ^0.17.0 \|\| ^0.18.2 \|\| ^0.19.0` | Always                                                                                       |
-| `@ai-markdown/react`                       | Mantine                                         | Same version                                     | Always                                                                                       |
-| `@mantine/core`, `@mantine/code-highlight` | Mantine                                         | `^9.0.0`                                         | Always                                                                                       |
-| `@ai-markdown/styles`                      | React, Vue                                      | Same version                                     | For the default typography and optional components. With Mantine, only for tables and images |
-| `mermaid`                                  | React, Vue, Mantine                             | `^12.4.1`                                        | With an entry that loads Mermaid                                                             |
-| `highlight.js`                             | Mantine                                         | `^11.11.2`                                       | With Mantine's highlight.js adapter                                                          |
+| Peer                                       | Declared by                                     | Range                                            | Needed                                                                         |
+| ------------------------------------------ | ----------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `react`, `react-dom`                       | React, Mantine                                  | `^19.0.0`                                        | Always                                                                         |
+| `vue`                                      | Vue                                             | `^3.5.13`                                        | Always                                                                         |
+| `katex`                                    | React, Vue, Mantine, core, engine, rehype-katex | `^0.16.0 \|\| ^0.17.0 \|\| ^0.18.2 \|\| ^0.19.0` | Always                                                                         |
+| `@ai-markdown/react`                       | Mantine                                         | Same version                                     | Always                                                                         |
+| `@mantine/core`, `@mantine/code-highlight` | Mantine                                         | `^9.0.0`                                         | Always                                                                         |
+| `@ai-markdown/styles`                      | React, Vue                                      | Same version                                     | For default typography and optional components. Mantine has its own stylesheet |
+| `mermaid`                                  | React, Vue, Mantine                             | `^12.4.1`                                        | With an entry that loads Mermaid                                               |
+| `highlight.js`                             | Mantine                                         | `^11.11.2`                                       | With Mantine's highlight.js adapter                                            |
 
 <span id="default-and-independent-entries"></span>
 
@@ -131,7 +140,8 @@ pnpm add @ai-markdown/code-language-detector
 
 - Vue has the same paths under `@ai-markdown/vue`.
 - "Yes" means that `mermaid` must be installed. Without it, Vite still builds the application, but a diagram shows "Diagram engine could not load." Other bundlers may fail the build.
-- These entries do not load CSS. Import it from [`@ai-markdown/styles`](../../../../packages/styles/README.md#css-entries).
+- These entries do not load CSS. For React and Vue, import the [stylesheets](../../../../packages/styles/README.md#css-entries) you need from `@ai-markdown/styles`.
+- [Mantine](../../../../packages/styles/README.md#mantine-css) uses `@ai-markdown/react-mantine/styles.css`. Add the matching stylesheet from `@ai-markdown/styles` for tables, images or custom language previews.
 
 <span id="current-release"></span>
 <span id="check-your-version"></span>
@@ -140,7 +150,7 @@ pnpm add @ai-markdown/code-language-detector
 
 This guide targets the `3.13.2` package train. It also describes merged changes that are not on npm yet. They are listed under [Unreleased](release-highlights.md#unreleased).
 
-Compare your installation with npm:
+An unversioned install uses npm's `latest` tag. For reproducible builds, pin exact versions and keep the lockfile. Compare your installation with npm:
 
 ```bash
 pnpm list "@ai-markdown/*"
@@ -169,7 +179,7 @@ pnpm update --latest "@ai-markdown/*"
 ## Runtime requirements
 
 - **Server and build** - Node `>=22.12.0`. CommonJS files load ESM dependencies, so earlier versions can fail with `ERR_REQUIRE_ESM`.
-- **Browser** - see [React](../reference/react.md#compatibility) and [Vue](../reference/vue.md#requirements-and-dependencies).
+- **Browser** - see [React](../reference/react.md#compatibility) and [Vue](../reference/vue.md#compatibility).
 
 <span id="choose-your-next-task"></span>
 <span id="react-and-vue-api-differences"></span>

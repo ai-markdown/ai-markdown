@@ -2,7 +2,7 @@
 
 用于渲染流式 Markdown 的 React 组件、Hooks 和类型。
 
-- **流式输出**：复用已完成的块，只解析新增的末尾。
+- **流式输出**：复用已完成的块，尽可能只重新解析末尾。
 - **内置支持**：GFM、公式、Emoji、换行和清洗后的 HTML。
 - **可选组件**：代码高亮、图表、表格和图片，从单独的路径导入。
 - **可自定义**：元素、样式、安全规则和文本预处理。
@@ -22,7 +22,7 @@ pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 
 - `core` 和 `engine` 会自动安装为相同版本。
 - `@ai-markdown/styles` 是可选的，版本需与本包一致。
-- 使用绘制 Mermaid 图表的入口时，另需安装 `mermaid@^12.4.1`。
+- 使用 `components` 或 `components/code` 入口时，另需运行 `pnpm add mermaid@^12.4.1`。
 
 <span id="usage"></span>
 <span id="quick-start"></span>
@@ -80,7 +80,7 @@ export function Answer({ content, isStreaming }: { content: string; isStreaming:
 | `@ai-markdown/react/components/table`            | `MarkdownTable`、`createMarkdownTable`                                                            | 不导入             |
 | `@ai-markdown/react/components/diagram`          | `useDiagram`、`DiagramViewport`、`createPeleLoader`、`createOndineLoader`、`preloadDiagramEngine` | 仅通过自定义加载器 |
 
-包内其他路径属于内部实现。各代码入口还导出 `CodeLanguageFormat`、`resolveCodeHighlightLanguage` 和 `createPierreHighlightAdapter`。
+`components`、`components/code` 和 `components/code/plain` 还导出 `CodeLanguageFormat`、`resolveCodeHighlightLanguage` 和 `createPierreHighlightAdapter`。使用 `components/code/independent` 时，可从 `components/code/plain` 导入这三项，无需引入 Mermaid。
 
 <span id="components"></span>
 <span id="props-api-reference"></span>
@@ -97,12 +97,12 @@ export function Answer({ content, isStreaming }: { content: string; isStreaming:
 
 以均匀的节奏显示文字。支持 `<AIMarkdown>` 的全部 props，另有四个：
 
-| 名称                 | 类型                                     | 默认值       | 说明                                 |
-| -------------------- | ---------------------------------------- | ------------ | ------------------------------------ |
-| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | 显示节奏，输出过程中可以更改         |
-| `onSmoothDrained`    | `() => void`                             | —            | 内容输出结束且剩余文字全部显示后调用 |
-| `smoothCoordination` | `boolean`                                | `true`       | 与同一文档的其他平滑分段依次显示     |
-| `smoothWaiting`      | `boolean`                                | `false`      | 为空分段保留队列位置，直到开始输入   |
+| 名称                 | 类型                                     | 默认值       | 说明                                                           |
+| -------------------- | ---------------------------------------- | ------------ | -------------------------------------------------------------- |
+| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | 显示节奏，输出过程中可以更改                                   |
+| `onSmoothDrained`    | `() => void`                             | —            | 在最后几个字写入 DOM 之前调用                                  |
+| `smoothCoordination` | `boolean`                                | `true`       | 与同一文档的其他平滑分段依次显示                               |
+| `smoothWaiting`      | `boolean`                                | `false`      | 为空分段保留队列位置。开始输入或结果为空且已结束时设为 `false` |
 
 ```tsx
 import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/react';
@@ -115,7 +115,8 @@ import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/
 />;
 ```
 
-`onSmoothDrained` 执行时，最后几个字还没有写入页面，需要滚动或测量时，请放到 `requestAnimationFrame` 中。没有剩余文字需要显示时不会调用。参见[平滑输出](../guides/smooth-streaming.md)。
+- 只有在输入结束时还有文字未显示，才会调用 `onSmoothDrained`。需要滚动或测量时，在[完成回调](../guides/smooth-streaming.md#completion-callback)中使用 `requestAnimationFrame`。
+- 要让[分段内容依次显示](../guides/smooth-streaming.md#reveal-sections-in-order)，请在 `<AIMarkdownDocuments>` 内以空 `content` 和相同的 `documentId` 挂载各分段。挂载期间保持 ID 不变。
 
 ### `<AIMarkdownStreamingCursor>`
 
@@ -153,14 +154,14 @@ import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/react';
 
 #### 分段顺序
 
-分段按页面中的位置排序。以下情况需要为每个分段传入 `documentIndex`：
+脚注默认按 DOM 顺序编号，平滑输出按挂载顺序进行。以下情况需要为每个分段传入 `documentIndex` 来指定脚注顺序。
 
 - 虚拟列表的行位置与 DOM 顺序不一致。
 - 带 `key` 的行移动时没有重新挂载。
 - 通过 Portal 显示在其他位置。
 - 自定义 `Typography` 组件没有把 `ref` 绑定到元素。
 
-被 `<Activity>` 隐藏的分段会退出文档，释放脚注编号和队列位置，重新显示后恢复。
+`<Activity>` 隐藏分段时会释放脚注编号和队列位置。重新显示时，输入未变的分段从原进度继续，排队中的分段继续等待。
 
 <span id="built-in-default-typography"></span>
 <span id="内置默认排版组件"></span>
@@ -239,7 +240,7 @@ export function useSources(documentId: string): Registry | null {
 | 导出                                               | 说明                                                                          |
 | -------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `defineTheme`、`defineBehaviors`、`definePipeline` | 带类型的冻结 props 分组，便于多处复用，参见[配置](../guides/configuration.md) |
-| `createRemendPreprocessor(options?)`               | 流式输出时补全[不完整的语法](../guides/incomplete-markdown.md)                |
+| `createRemendPreprocessor(options?)`               | 补全[不完整的 Markdown](../guides/incomplete-markdown.md)。流式输出结束后移除 |
 | `extendSanitizeSchema(modifier)`                   | 修改默认[清洗规则](../guides/url-sanitization.md)的副本                       |
 | `defaultUrlTransform(url, key, node)`              | 默认的 URL 规则，可在自定义 `urlTransform` 中调用                             |
 | `createSmoothStreamController(options?)`           | Hook 使用的节奏控制器，不依赖 React                                           |
@@ -304,7 +305,6 @@ const PLUGINS = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
 <span id="custom-typography-component"></span>
 <span id="extra-styles-wrapper"></span>
 <span id="typography-and-styling"></span>
-<span id="typescript-generics"></span>
 <span id="content-preprocessors"></span>
 <span id="metadata"></span>
 <span id="custom-components"></span>
@@ -321,7 +321,6 @@ const PLUGINS = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
 <span id="自定义排版组件"></span>
 <span id="额外样式包装器"></span>
 <span id="排版与样式定制"></span>
-<span id="typescript-泛型"></span>
 <span id="内容预处理器"></span>
 <span id="元数据上下文"></span>
 <span id="自定义组件"></span>
@@ -338,10 +337,14 @@ const PLUGINS = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
 | 允许的 HTML 和 URL     | 先 `sanitizeSchema`，后 `urlTransform`                              | [链接与 HTML 安全](../guides/url-sanitization.md)              |
 | 渲染行为               | `math`、`blockMemo`、`incrementalParse`、`preserveOrphanReferences` | [React props](../guides/api/react-props.md#rendering-strategy) |
 
+<span id="typescript-generics"></span>
+<span id="typescript-泛型"></span>
 <span id="types"></span>
 <span id="类型定义"></span>
 
 ## 类型
+
+为元数据、组件映射表和泛型封装组件声明类型，参见 [React 类型](../guides/typescript-generics.md)。
 
 | 用途           | 类型                                                                                                                                                                                                                                   |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

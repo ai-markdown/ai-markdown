@@ -2,14 +2,14 @@
 
 `AIMarkdown` renders on the server and hydrates in the browser with Vue `^3.5.13`. No option is needed.
 
-- **Real elements** - the server returns rendered VNodes, not `v-html`.
+- **Full output** - the server parses the entire message and renders Vue VNodes to HTML without `v-html`.
 - **Matching IDs** - generated IDs come from `useId()` and agree on both sides.
-- **No replay** - existing content appears at once and is not animated again, also with [smooth output](smooth-streaming.md).
+- **No replay** - existing content appears at once and is not animated again, also with [smooth output](smooth-streaming.md?framework=vue).
 - **Automatic cleanup** - watchers, controllers and cursor observers are released on unmount.
 
 ## Usage
 
-This example uses a Vite project with `@vitejs/plugin-vue`. Both entries create the same application with the same content:
+[Install the packages](quick-start.md?framework=vue#installation) in a Vite project with `@vitejs/plugin-vue`. Both entries create the same application with the same content:
 
 ```vue
 <!-- src/App.vue -->
@@ -36,8 +36,8 @@ export const render = (content: string) => renderToString(createSSRApp(App, { co
 ```ts
 // src/entry-client.ts
 import { createSSRApp } from 'vue';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 import App from './App.vue';
 
 const content: string = JSON.parse(document.getElementById('content')!.textContent!);
@@ -117,23 +117,22 @@ import { render } from './dist/server/entry-server.js';
 const template = await readFile('dist/client/index.html', 'utf8');
 const assets = sirv('dist/client', { extensions: [] });
 
-createServer((request, response) => {
-  assets(request, response, async () => {
-    try {
-      const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
-      const html = await render(content);
-      response.setHeader('content-type', 'text/html; charset=utf-8');
-      response.end(
-        template
-          .replace('<!--app-->', () => html)
-          .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
-      );
-    } catch (error) {
-      console.error(error);
-      response.statusCode = 500;
-      response.end('The page could not be rendered.');
-    }
-  });
+createServer(async (request, response) => {
+  if (request.url?.startsWith('/assets/')) return assets(request, response);
+  try {
+    const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
+    const html = await render(content);
+    response.setHeader('content-type', 'text/html; charset=utf-8');
+    response.end(
+      template
+        .replace('<!--app-->', () => html)
+        .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
+    );
+  } catch (error) {
+    console.error(error);
+    response.statusCode = 500;
+    response.end('The page could not be rendered.');
+  }
 }).listen(3000);
 ```
 
@@ -175,7 +174,7 @@ export default defineEventHandler((event) => {
 });
 ```
 
-To stream a new message, use the [Vue chat component](chat.md?framework=vue#chat-message-component) and save the [server route](chat.md#server-route) as `server/utils/chat-route.ts`. This endpoint calls it:
+To stream a new message, use the [Vue chat component](chat.md?framework=vue#chat-message-component) and save the [server route](chat.md?framework=vue#server-route) as `server/utils/chat-route.ts`. This endpoint calls it:
 
 ```ts
 // server/api/chat.post.ts
@@ -197,7 +196,7 @@ export default defineEventHandler((event) => {
 
 ## Initial render and request isolation
 
-Use the same `content`, `documentId`, `fontSize`, `variant` and `colorScheme` on the server and in the first client render.
+Use the same component tree, `content`, `documentId` and rendering options on the server and in the first client render. Match the theme props `fontSize`, `variant` and `colorScheme` too.
 
 - Create the application and its state for each request, as `render` does above.
 - A `ref` at module level on the server is shared by all visitors.
@@ -240,16 +239,16 @@ onBeforeUnmount(() => controller.abort());
 </template>
 ```
 
-`resumeMessage` is a function of your application. It calls the third argument with all text received so far. Set a `:key` on the component if the message can change.
+`resumeMessage` is a function of your application. It passes `signal` to the request and calls the third argument with the full text, including `initialContent`. Use `:key="message.id"` when switching messages.
 
-| Work                                      | Place                                       |
-| ----------------------------------------- | ------------------------------------------- |
-| Initial content, IDs and theme            | `setup`, with the same values on both sides |
-| [Smooth composables](smooth-streaming.md) | `setup`, with a getter                      |
-| Requests and browser storage              | `onMounted`                                 |
-| Cancelling requests                       | `onBeforeUnmount`                           |
+| Work                           | Place                                                                        |
+| ------------------------------ | ---------------------------------------------------------------------------- |
+| Initial content, IDs and theme | `setup`, with the same values on both sides                                  |
+| Smooth composables             | `setup`, with a [getter](smooth-streaming.md?framework=vue#complete-example) |
+| Requests and browser storage   | `onMounted`                                                                  |
+| Cancelling requests            | `onBeforeUnmount`                                                            |
 
-The component never cancels your request. In wrapper components around [core](api/core-engine-contracts.md), keep trees and registries in `shallowRef`.
+The component never cancels your request. In wrapper components around [core](api/core-engine-contracts.md), keep trees, registries and coordinators in `shallowRef`.
 
 <span id="hydration"></span>
 <span id="first-two-frames"></span>
@@ -257,7 +256,7 @@ The component never cancels your request. In wrapper components around [core](ap
 
 ## Shared references
 
-With [split rendering](documents-and-references.md), references to another section resolve after mounting:
+With [split rendering](documents-and-references.md?framework=vue), references to another section resolve after mounting:
 
 ```vue
 <script setup lang="ts">
@@ -278,7 +277,7 @@ import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/vue';
 | Section 2    | Its own footnote list, without return links | The shared footnote list, with return links |
 | Footnote IDs | Temporary, separate for each section        | Shared by the document                      |
 
-- Vue reports no hydration mismatch.
+- Keep `blockMemo` enabled for shared references. A custom source panel should wait until it mounts before reading other sections. See [Subscribe to updates](api/document-registry.md?framework=vue#subscribe-to-updates).
 - Do not save the temporary footnote IDs as permalinks.
 - To resolve every reference in the server HTML, pass the complete content to one component.
 
@@ -308,11 +307,12 @@ const showBeta = ref(true);
 </template>
 ```
 
-| Moment        | Text                | Footnote list          |
-| ------------- | ------------------- | ---------------------- |
-| Start         | Alpha¹ Beta² Gamma³ | Note A, Note B, Note C |
-| Beta hidden   | Alpha¹ Gamma²       | Note A, Note C         |
-| Beta restored | Alpha¹ Beta² Gamma³ | Note A, Note B, Note C |
+| Moment                    | Text                | Footnote list          |
+| ------------------------- | ------------------- | ---------------------- |
+| Server HTML and hydration | Alpha¹ Beta¹ Gamma¹ | One list per section   |
+| After mounting            | Alpha¹ Beta² Gamma³ | Note A, Note B, Note C |
+| Beta hidden               | Alpha¹ Gamma²       | Note A, Note C         |
+| Beta restored             | Alpha¹ Beta² Gamma³ | Note A, Note B, Note C |
 
 With `AIMarkdownSmoothStream`:
 
@@ -327,7 +327,7 @@ Content keeps arriving in your state while a section is hidden. Use `onDeactivat
 
 ## Suspense
 
-An async section joins the document when it resolves, and the footnote numbers are updated. With smooth output, text that arrived behind the fallback appears at once.
+An async section joins the document when it resolves, and the footnote numbers are updated. With smooth output, text received while loading appears at once unless the section started empty and joined the [queue](smooth-streaming.md?framework=vue#reveal-sections-in-order). In that case it waits for its turn.
 
 ## Unmount and switch documents
 

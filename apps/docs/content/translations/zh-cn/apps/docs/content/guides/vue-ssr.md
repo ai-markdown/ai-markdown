@@ -2,16 +2,16 @@
 
 `AIMarkdown` 可以在服务端渲染，然后在浏览器中完成“水合”（hydration），不需要额外选项。Vue 版本要求是 `^3.5.13`。
 
-- **真实元素**：服务端返回渲染后的 VNode，不使用 `v-html`。
+- **完整输出**：服务端解析整条消息，将 Vue VNode 渲染为 HTML，不使用 `v-html`。
 - **ID 一致**：自动生成的 ID 来自 `useId()`，两端相同。
-- **不重播**：已有内容直接显示，使用[平滑输出](smooth-streaming.md)时也不会重播。
+- **不重播**：已有内容直接显示，使用[平滑输出](smooth-streaming.md?framework=vue)时也不会重播。
 - **自动清理**：卸载时释放侦听器、控制器和光标观察器。
 
 <span id="usage"></span>
 
 ## 用法
 
-示例使用带 `@vitejs/plugin-vue` 的 Vite 项目。两个入口用相同的内容创建同一个应用：
+在已配置 `@vitejs/plugin-vue` 的 Vite 项目中[安装依赖](quick-start.md?framework=vue#installation)。两个入口用相同的内容创建同一个应用：
 
 ```vue
 <!-- src/App.vue -->
@@ -38,8 +38,8 @@ export const render = (content: string) => renderToString(createSSRApp(App, { co
 ```ts
 // src/entry-client.ts
 import { createSSRApp } from 'vue';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 import App from './App.vue';
 
 const content: string = JSON.parse(document.getElementById('content')!.textContent!);
@@ -121,23 +121,22 @@ import { render } from './dist/server/entry-server.js';
 const template = await readFile('dist/client/index.html', 'utf8');
 const assets = sirv('dist/client', { extensions: [] });
 
-createServer((request, response) => {
-  assets(request, response, async () => {
-    try {
-      const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
-      const html = await render(content);
-      response.setHeader('content-type', 'text/html; charset=utf-8');
-      response.end(
-        template
-          .replace('<!--app-->', () => html)
-          .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
-      );
-    } catch (error) {
-      console.error(error);
-      response.statusCode = 500;
-      response.end('The page could not be rendered.');
-    }
-  });
+createServer(async (request, response) => {
+  if (request.url?.startsWith('/assets/')) return assets(request, response);
+  try {
+    const content = '# Report\n\nEuler: $e^{i\\pi} + 1 = 0$'; // Load it from your database.
+    const html = await render(content);
+    response.setHeader('content-type', 'text/html; charset=utf-8');
+    response.end(
+      template
+        .replace('<!--app-->', () => html)
+        .replace('<!--content-->', () => JSON.stringify(content).replaceAll('<', '\\u003c'))
+    );
+  } catch (error) {
+    console.error(error);
+    response.statusCode = 500;
+    response.end('The page could not be rendered.');
+  }
 }).listen(3000);
 ```
 
@@ -179,7 +178,7 @@ export default defineEventHandler((event) => {
 });
 ```
 
-要流式输出新消息，请使用 [Vue 聊天组件](chat.md?framework=vue#chat-message-component)，并把[服务端路由](chat.md#server-route)保存为 `server/utils/chat-route.ts`。由下面的接口调用它：
+要流式输出新消息，请使用 [Vue 聊天组件](chat.md?framework=vue#chat-message-component)，并把[服务端路由](chat.md?framework=vue#server-route)保存为 `server/utils/chat-route.ts`。由下面的接口调用它：
 
 ```ts
 // server/api/chat.post.ts
@@ -205,7 +204,7 @@ export default defineEventHandler((event) => {
 
 ## 首次渲染与请求隔离
 
-服务端和客户端首次渲染要使用相同的 `content`、`documentId`、`fontSize`、`variant` 和 `colorScheme`。
+服务端和客户端首次渲染要使用相同的组件树、`content`、`documentId` 和渲染选项。主题属性 `fontSize`、`variant` 和 `colorScheme` 也要一致。
 
 - 每个请求都要创建自己的应用和状态，如上面的 `render`。
 - 服务端模块顶层的 `ref` 会被所有访问者共用。
@@ -250,16 +249,16 @@ onBeforeUnmount(() => controller.abort());
 </template>
 ```
 
-`resumeMessage` 由你的应用提供，它把目前收到的全文传给第三个参数。消息可能切换时，请给组件设置 `:key`。
+`resumeMessage` 由你的应用提供，它把 `signal` 传给请求，把包含 `initialContent` 在内的全文传给第三个参数。切换消息时，请给组件设置 `:key="message.id"`。
 
-| 工作                                      | 位置                  |
-| ----------------------------------------- | --------------------- |
-| 初始内容、ID 和主题                       | `setup`，两端的值相同 |
-| [平滑输出组合式函数](smooth-streaming.md) | `setup`，传入 getter  |
-| 请求和浏览器存储                          | `onMounted`           |
-| 取消请求                                  | `onBeforeUnmount`     |
+| 工作                | 位置                                                                       |
+| ------------------- | -------------------------------------------------------------------------- |
+| 初始内容、ID 和主题 | `setup`，两端的值相同                                                      |
+| 平滑输出组合式函数  | `setup`，传入 [getter](smooth-streaming.md?framework=vue#complete-example) |
+| 请求和浏览器存储    | `onMounted`                                                                |
+| 取消请求            | `onBeforeUnmount`                                                          |
 
-组件不会取消你的请求。基于 [Core](api/core-engine-contracts.md) 编写封装组件时，请用 `shallowRef` 保存语法树和注册表。
+组件不会取消你的请求。基于 [Core](api/core-engine-contracts.md) 编写封装组件时，请用 `shallowRef` 保存语法树、注册表和协调器。
 
 <span id="shared-references"></span>
 <span id="hydration"></span>
@@ -270,7 +269,7 @@ onBeforeUnmount(() => controller.abort());
 
 ## 共享引用
 
-使用[分段渲染](documents-and-references.md)时，指向其他分段的引用在挂载之后才会解析：
+使用[分段渲染](documents-and-references.md?framework=vue)时，指向其他分段的引用在挂载之后才会解析：
 
 ```vue
 <script setup lang="ts">
@@ -291,7 +290,7 @@ import AIMarkdown, { AIMarkdownDocuments } from '@ai-markdown/vue';
 | 分段 2  | 自己的脚注列表，没有返回链接             | 共享的脚注列表，有返回链接 |
 | 脚注 ID | 临时 ID，各分段独立                      | 整份文档共用               |
 
-- Vue 不会报告水合不匹配。
+- 共享引用需要保持 `blockMemo` 开启。自定义来源面板要等自身挂载后再读取其他分段，见[订阅更新](api/document-registry.md?framework=vue#subscribe-to-updates)。
 - 不要把临时脚注 ID 保存为永久链接。
 - 如果服务端 HTML 中就要解析全部引用，请把完整内容交给一个组件。
 
@@ -322,11 +321,12 @@ const showBeta = ref(true);
 </template>
 ```
 
-| 时刻      | 文字                | 脚注列表               |
-| --------- | ------------------- | ---------------------- |
-| 初始      | Alpha¹ Beta² Gamma³ | Note A、Note B、Note C |
-| 隐藏 Beta | Alpha¹ Gamma²       | Note A、Note C         |
-| 恢复 Beta | Alpha¹ Beta² Gamma³ | Note A、Note B、Note C |
+| 时刻                   | 文字                | 脚注列表               |
+| ---------------------- | ------------------- | ---------------------- |
+| 服务端 HTML 与水合首帧 | Alpha¹ Beta¹ Gamma¹ | 每个分段各一份         |
+| 挂载后                 | Alpha¹ Beta² Gamma³ | Note A、Note B、Note C |
+| 隐藏 Beta              | Alpha¹ Gamma²       | Note A、Note C         |
+| 恢复 Beta              | Alpha¹ Beta² Gamma³ | Note A、Note B、Note C |
 
 使用 `AIMarkdownSmoothStream` 时：
 
@@ -342,7 +342,7 @@ const showBeta = ref(true);
 
 ## Suspense
 
-异步分段在解析完成后加入文档，脚注编号随之更新。使用平滑输出时，加载期间收到的文字会一次显示。
+异步分段在解析完成后加入文档，脚注编号随之更新。使用平滑输出时，加载期间收到的文字会一次显示。初始内容为空且已[加入队列](smooth-streaming.md?framework=vue#reveal-sections-in-order)的分段仍需等到自己的轮次。
 
 <span id="unmount-and-switch-documents"></span>
 

@@ -1,6 +1,6 @@
 # 迁移
 
-从 `@ai-react-markdown` 迁移到 `@ai-markdown`，或从 Vue `3.10.0` 升级到 `3.11.0`。先列出已安装的包：
+从 `@ai-react-markdown` 迁移到 `@ai-markdown`，或将 `@ai-markdown/vue` 从 `3.10.0` 升级到 `3.11.0`。先列出已安装的包：
 
 ```sh
 pnpm list "@ai-react-markdown/*" "@ai-markdown/*"
@@ -15,8 +15,8 @@ pnpm list "@ai-react-markdown/*" "@ai-markdown/*"
 | `@ai-markdown/vue` 3.10.0 之前             | 到 3.10.0 的[升级说明](release-highlights.md#check-before-you-upgrade)，再看 [Vue 迁移](#vue-migration) |
 | `@ai-markdown/*` 3.x，Vue 为 3.11.0 或更高 | 只需阅读[升级说明](release-highlights.md#check-before-you-upgrade)                                      |
 
-- 包名迁移适用于 `2.14.1` 到 `3.0.0`。目标版本更新时，还要阅读之后的[版本更新](release-highlights.md)。
-- `@ai-markdown/styles` 从 3.8.0 开始提供。更早的 3.x 版本把样式表放在框架包中。
+- **直升当前版**：核对[安装要求](getting-started.md#installation)和[升级说明](release-highlights.md#check-before-you-upgrade)，再按上表运行对应的安装命令。
+- **从 2.14.1 升到 3.0.0**：按 [3.0.0 迁移指南](https://github.com/ai-markdown/ai-markdown/blob/v3.0.0/docs/framework-transition.md) 更换包名，将 `@ai-markdown/react` 固定在 `3.0.0`。使用 Mantine 时，`@ai-markdown/react-mantine` 也固定在此版本。3.8.0 之前，React 默认样式从 `@ai-markdown/react/typography/default.css` 导入，无需安装 `@ai-markdown/styles`。
 
 <span id="look-up-an-error"></span>
 <span id="find-a-failed-import-or-prop"></span>
@@ -51,7 +51,7 @@ pnpm list "@ai-react-markdown/*" "@ai-markdown/*"
 | `@ai-react-markdown/remark-mark-highlight`      | `@ai-markdown/remark-mark-highlight`               |
 
 - 旧的 `core` 现在是 `react`。新的 `core` 不含组件。
-- 应用只需安装框架包，`core` 和 `engine` 会随之安装。
+- 框架包会安装 `core` 和 `engine`。直接从它们导入时，把用到的包以相同版本加入应用依赖。
 - 新旧包不能混用，所有导入要一次改完。
 - 不能通过修改导入路径把 React 组件迁移到 Vue。请从 [Vue 快速开始](quick-start.md?framework=vue)入手。
 
@@ -80,7 +80,7 @@ pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 - 组件、Hook 和 prop 名称不变。
 - 需要 React 19。
 - `createRemendPreprocessor` 从 `@ai-markdown/react` 导入，插件从 `@ai-markdown/react/plugins` 导入。
-- 显示公式时，导入 KaTeX 样式表。
+- 显示公式时，在 `@ai-markdown/styles/markdown.css` 之前导入 `katex/dist/katex.min.css`。
 
 <span id="mantine-migration"></span>
 <span id="mantine-integration"></span>
@@ -88,12 +88,14 @@ pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 
 ## Mantine 迁移
 
+从 3.5.0 起，默认图表需要应用自行安装 `mermaid`。当前版使用 Mermaid 12。使用独立入口时见[不安装 Mermaid](diagrams.md?framework=mantine#leave-mermaid-out)。
+
 ```bash
 pnpm remove @ai-react-markdown/mantine
-pnpm add @ai-markdown/react @ai-markdown/react-mantine
+pnpm add @ai-markdown/react @ai-markdown/react-mantine mermaid@^12.4.1
 ```
 
-- 保留已安装的 React 19、Mantine 9 和 highlight.js。
+- 按 [Mantine 安装要求](../reference/react-mantine.md#installation)核对 React 19、Mantine 9 和高亮适配器的依赖。
 - `@ai-markdown/react` 与 `@ai-markdown/react-mantine` 使用相同版本。
 - 在 Mantine 样式之后导入 `@ai-markdown/react-mantine/styles.css`，保留现有的 Provider。
 - `MantineAIMarkdown` 及其 `codeBlock` prop 不变。
@@ -144,13 +146,13 @@ for (const enginePlugins of [defaultEnginePlugins, withoutPangu]) {
 }
 ```
 
-输出为 `<p>今天 rain</p>`，以及去掉 `pangu` 后的 `<p>今天rain</p>`。导入失败说明安装的版本低于 `3.11.0`。
+输出为 `<p>今天 rain</p>`，以及去掉 `pangu` 后的 `<p>今天rain</p>`。如果找不到 `@ai-markdown/vue/plugins`，先检查 `@ai-markdown/vue` 是否已升级到 `3.11.0` 或更高版本。
 
 <span id="latex-preprocessing"></span>
 
 ### LaTeX 预处理
 
-`preprocessLaTeX` 改从 `@ai-markdown/engine` 导入，并把该包加入依赖。渲染器会自动规范化公式，多数应用不需要它。
+渲染器会自动规范化公式。如果应用直接调用 `preprocessLaTeX`，请安装与 `@ai-markdown/vue` 版本相同的 `@ai-markdown/engine`，并从中导入该函数。
 
 <span id="theme-components"></span>
 
@@ -184,15 +186,16 @@ const components: AIMarkdownCustomComponents = { h1: 'h2' };
 
 ### 类型与组合式函数
 
-| Vue `3.10.0`                                          | Vue `3.11.0`                                                                                                                                                                              |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SmoothStreamInput`、`DocumentSmoothStreamInput`      | `UseSmoothStreamOptions`、`UseDocumentSmoothStreamOptions`。`smoothCoordination` 是布尔值，可以省略                                                                                       |
-| `MarkdownComponents`                                  | `AIMarkdownCustomComponents`，键为标签名，值为组件、标签、`Fragment` 或 `undefined`                                                                                                       |
-| `MarkdownComponentProps`                              | 从 `@ai-markdown/vue/components` 导入 `MarkdownCodeBlockProps`、`MarkdownImageProps` 或 `MarkdownTableProps`。插槽使用 `MarkdownElementContext`，setup 中使用 `useAIMarkdown*` 组合式函数 |
-| `metadata: 1`                                         | `metadata: { value: 1 }`。类型使用 `AIMarkdownProps<MyMetadata>`，或扩展 `AIMarkdownMetadata`                                                                                             |
-| 只读的 `contentPreprocessors`                         | 复制一次：`[...preprocessors]`                                                                                                                                                            |
-| `useCodeBlock` 的 `block.value.text`                  | `const { text, language, generation } = useCodeBlock(…)`，再读取 `text.value`                                                                                                             |
-| `useCodeHighlight` 的 `highlight.result.value.status` | `const { language, status, result, error, retry } = useCodeHighlight(…)`，再读取 `status.value` 和 `result.value`                                                                         |
+| Vue `3.10.0`                                           | Vue `3.11.0`                                                                                                                                                                              |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SmoothStreamInput`、`DocumentSmoothStreamInput`       | `UseSmoothStreamOptions`、`UseDocumentSmoothStreamOptions`。在 `useDocumentSmoothStream` 中省略 `documentId` 可让分段独立显示                                                             |
+| `AIMarkdownSmoothStream` 的 `smoothCoordination: null` | 省略这个 prop 或传入布尔值。组合式函数不接受该选项                                                                                                                                        |
+| `MarkdownComponents`                                   | `AIMarkdownCustomComponents`，键为标签名，值为组件、标签、`Fragment` 或 `undefined`                                                                                                       |
+| `MarkdownComponentProps`                               | 从 `@ai-markdown/vue/components` 导入 `MarkdownCodeBlockProps`、`MarkdownImageProps` 或 `MarkdownTableProps`。插槽使用 `MarkdownElementContext`，setup 中使用 `useAIMarkdown*` 组合式函数 |
+| `metadata: 1`                                          | `metadata: { value: 1 }`。类型使用 `AIMarkdownProps<MyMetadata>`，或扩展 `AIMarkdownMetadata`                                                                                             |
+| 只读的 `contentPreprocessors`                          | 复制一次：`[...preprocessors]`                                                                                                                                                            |
+| `useCodeBlock` 的 `block.value.text`                   | `const { text, language, generation } = useCodeBlock(…)`，再读取 `text.value`                                                                                                             |
+| `useCodeHighlight` 的 `highlight.result.value.status`  | `const { language, status, result, error, retry } = useCodeHighlight(…)`，再读取 `status.value` 和 `result.value`                                                                         |
 
 <span id="element-overrides"></span>
 
@@ -209,7 +212,10 @@ const components: AIMarkdownCustomComponents = { h1: 'h2' };
 
 ## 脚注链接
 
-在 `3.11.0` 中，以 `-2` 或更大数字结尾的脚注标签，其 ID 在 React 和 Vue 中都发生了变化。对于 `[^note-2]`，`fn-note-2` 变为 `fn-note%2d2`，`fnref-note-2` 变为 `fnref-note%2d2`。
+从 `3.11.0` 起，React 和 Vue 为重复引用保留 `-2`、`-3` 等后缀。检查以下两类标签生成的 ID。
+
+- 标签以 `-N` 结尾，且 N 是不带前导零、至少为 2 的整数。`[^note-2]` 的定义和引用 ID 分别以 `fn-note%2d2` 和 `fnref-note%2d2` 结尾。`[^note-02]` 不变。
+- 标签中直接写了 `%20` 等转义序列。对照实际 ID 更新链接，例如 `note%20two` 变为 `note%2520two`，`note%41` 不变。
 
 更新手写的链接、选择器和快照。Markdown 内容和自动生成的返回链接不需要修改。`documentId`、key 和分段顺序保持不变。
 
@@ -242,3 +248,7 @@ const components: AIMarkdownCustomComponents = { h1: 'h2' };
 ## 旧包
 
 `@ai-react-markdown` 的各个包仍保留在 npm 上，并带有迁移提示。它们不再增加新功能，仅在必要时修复严重问题。新包的历史见[版本更新](release-highlights.md#300-beta2--vue-35-adapter-and-explicit-shared-apis)。
+
+旧版私有的 `runtime` 现已作为 `@ai-markdown/core` 发布。各包的职责见[共享 core 与框架适配器](architecture.md#shared-core-and-framework-adapters)。
+
+3.0 版的框架支持范围见[兼容性约定](releasing-3.0.md#compatibility-contract)。开发新适配器时，参考 [Core 与 Engine 契约](api/core-engine-contracts.md)。

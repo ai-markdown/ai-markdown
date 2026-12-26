@@ -30,8 +30,8 @@ pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
 export function Answer() {
   return <AIMarkdown content="Hello **world**! Math: $E = mc^2$" />;
@@ -63,7 +63,7 @@ Use `components/code/independent` to supply an engine without importing Mermaid.
 `mermaidTheme` and `mermaidLook` set the theme and look of Mermaid diagrams.
 React/Vue expose `useDiagram` and `DiagramViewport` at `components/diagram`.
 Mantine's `independent` entry exports `createMantineAIMarkdown` for the same dependency isolation.
-See the [complete guide](https://github.com/ai-markdown/ai-markdown/blob/main/apps/docs/content/guides/diagrams.md)
+See the [complete guide](https://ai-markdown.github.io/docs/guides/diagrams/?framework=react)
 for setup, themes, lifetime contracts and support boundaries.
 
 ## License

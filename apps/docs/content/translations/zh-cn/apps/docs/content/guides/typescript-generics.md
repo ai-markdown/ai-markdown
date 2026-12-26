@@ -93,9 +93,10 @@ function SourceLabel() {
 ```tsx
 import type { AIMarkdownCustomComponents } from '@ai-markdown/react';
 
-export const ExternalLink: NonNullable<AIMarkdownCustomComponents['a']> = ({ node, ...props }) => (
-  <a {...props} target="_blank" rel="noreferrer" />
-);
+export const ExternalLink: NonNullable<AIMarkdownCustomComponents['a']> = ({ node, ...props }) => {
+  const newTab = /^https?:\/\//i.test(props.href ?? '');
+  return <a {...props} {...(newTab && { target: '_blank', rel: 'noopener noreferrer' })} />;
+};
 ```
 
 映射表的每个条目都允许 `undefined`，`NonNullable` 用于去掉它。参见[自定义组件](custom-components.md)。

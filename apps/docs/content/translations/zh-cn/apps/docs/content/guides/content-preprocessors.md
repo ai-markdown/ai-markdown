@@ -1,9 +1,9 @@
 # 内容预处理
 
-`contentPreprocessors` 在解析前改写文本。每个预处理器都是一个函数，接收完整文本并返回新文本。
+`contentPreprocessors` 在解析前改写文本。每个预处理器接收上一步输出的全部文本，返回一个字符串。
 
-- **按顺序执行**：后一个函数接收前一个的结果。
-- **每次更新都执行**：需要能处理不完整的文本。
+- **按顺序执行**：[内置预处理](#execution-order)完成后，按数组顺序调用你的函数。
+- **内容变化时执行**：每个函数都要能处理不完整的文本。
 - **不修改 `content`**：保存和复制仍使用你自己的文本。
 
 <span id="usage"></span>
@@ -16,7 +16,7 @@
 
 ### 移除 Frontmatter
 
-下面的函数移除两行 `---` 之间的 YAML 文件头。流式输出时，文件头也不会短暂显示：
+下面的函数在流式输出时隐藏 YAML 文件头，遇到下一个独占一行的 `---` 就移除整个文件头。
 
 <!-- framework-tabs -->
 
@@ -25,7 +25,7 @@
 ```tsx
 import AIMarkdown, { type AIMDContentPreprocessor } from '@ai-markdown/react';
 
-const HEADER = /^---\r?\n(?:[\s\S]*?\r?\n)?---(?:\r?\n|$)/;
+const HEADER = /^---\r?\n(?:[^\r\n]*\r?\n)*?---(?:\r?\n|$)/;
 const stripFrontmatter: AIMDContentPreprocessor = (content) => {
   // The first line can still be incomplete, such as `--`.
   if (!/^(?:-{1,3}\r?$|---\r?\n)/.test(content)) return content;
@@ -45,7 +45,7 @@ export function Report({ text }: { text: string }) {
 import AIMarkdown, { type AIMDContentPreprocessor } from '@ai-markdown/vue';
 
 defineProps<{ text: string }>();
-const HEADER = /^---\r?\n(?:[\s\S]*?\r?\n)?---(?:\r?\n|$)/;
+const HEADER = /^---\r?\n(?:[^\r\n]*\r?\n)*?---(?:\r?\n|$)/;
 const stripFrontmatter: AIMDContentPreprocessor = (content) => {
   // The first line can still be incomplete, such as `--`.
   if (!/^(?:-{1,3}\r?$|---\r?\n)/.test(content)) return content;
@@ -71,10 +71,11 @@ const PREPROCESSORS = [stripFrontmatter];
 | `---⏎title: Rep`                 | 无，文件头尚未完成     |
 | `---⏎title: Report⏎---`          | 无，文件头之后没有内容 |
 | `---⏎title: Report⏎---⏎# Result` | 标题“Result”           |
+| `---⏎---⏎# Result⏎⏎---`          | 标题“Result”和分隔线   |
 | `# Result`                       | 标题“Result”           |
 
 - `⏎` 表示换行，可以是 `\n` 或 `\r\n`。
-- 只适用于第一行的 `---` 一定是文件头的情况。其他以 `---` 开头的文本，在出现第二行 `---` 之前不会显示。
+- 如果首行只有 `---`，即使本意是分隔线，函数也会按文件头处理。从首行到下一个独占一行的 `---` 之间的内容都不会显示。
 
 <span id="guidelines"></span>
 <span id="keep-the-original-separate-from-the-parsed-text"></span>
@@ -97,7 +98,7 @@ const PREPROCESSORS = [stripFrontmatter];
 
 - **纯函数**：相同的文本返回相同的结果，不保存任何数据。React 可能为一次没有显示的渲染调用它。
 - **同步**：异步工作要提前完成，再把结果作为 `content` 传入。
-- **不完整的文本**：用真实消息的每一段开头测试，而不只是完整文本。
+- **不完整的文本**：逐字追加内容，每次都用目前收到的全文测试，再换一条消息测试。
 - **稳定的列表**：在渲染之外[只定义一次](rendering-and-performance.md#keep-options-stable)。
 - **速度**：每次更新收到的都是全文，而不只是新增部分。
 
@@ -149,6 +150,7 @@ const GLUED_URL = /(?<![<([\w])https?:\/\/[!#-;=?-~]*[\w/](?=[.,;:!?]?\p{Script=
 const separateGluedUrls: AIMDContentPreprocessor = (content) => content.replace(GLUED_URL, '<$&>');
 ```
 
+- 只匹配以英文字母、数字、`_` 或 `/` 结尾的网址。`https://example.com/a(b)然后` 会保持原样。
 - 末尾的句点和全角标点本来就不会进入链接，不需要处理。
 - 只适用于网址中没有未编码中文的情况。`https://zh.wikipedia.org/wiki/数学` 会在 `数学` 之前截断。
 - 代码块中的网址也会被改写。
@@ -202,7 +204,7 @@ See [[Release notes]].
 
 ### 不完整的内容
 
-自带的预处理器 `createRemendPreprocessor` 补全未完成的文字，并为未完成的图片显示占位。参见[不完整的 Markdown](incomplete-markdown.md)。
+自带的预处理器 `createRemendPreprocessor` 补全不完整的语法，识别出不完整的行内图片时会显示占位。参见[不完整的 Markdown](incomplete-markdown.md)。
 
 <span id="execution-order"></span>
 <span id="leading-byte-order-marks"></span>
@@ -214,14 +216,14 @@ See [[Release notes]].
 2. `math` 开启时规范公式，`$x$` 变为 `$$x$$`。
 3. 按列表顺序执行你的函数。
 
-文本为空时不执行任何处理。
+传入的 `content` 为空时跳过所有步骤。如果规范化后文本才变为空字符串，仍会调用预处理器。
 
 <span id="callbacks-and-the-formula-preview"></span>
 
 ### 回调与公式预览
 
 - [公式预览](incomplete-markdown.md#formulas)独立执行，函数不会收到临时标记。
-- 以单独一行 `$$` 开头的公式尚未完成时，函数只收到它前面的文本。
+- 顶层公式以独占一行的 `$$` 开头时，在公式闭合前，函数只收到它前面的文本。
 - 预览可能显示函数没有收到的公式。要限制显示范围，请直接截短 `content`。
 - 如果函数把公式移到代码块等其他结构中，则不显示预览。
 

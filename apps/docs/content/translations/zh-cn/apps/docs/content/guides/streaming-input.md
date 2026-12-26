@@ -2,8 +2,8 @@
 
 每次更新时，把目前收到的全文作为 `content` 传入。内容仍在接收时，将 `streaming` 设为 `true`。
 
-- **每条消息一个组件**：不要为每个网络包新建组件。一个包可能在单词、代码块或公式中间断开。
-- **传入全文**：`content` 始终是整条消息，不是最新收到的片段。
+- **复用组件**：网络包可能在单词、代码块或公式中间断开。每次更新同一个组件。
+- **传入全文**：通常每条消息用一个组件。使用[分段渲染](documents-and-references.md)时，给每个组件传入该分段目前收到的全文。
 - **不限数据来源**：Fetch、SDK 或 WebSocket 都可以。请求、解码、取消和重试由应用负责。
 
 <span id="usage"></span>
@@ -53,7 +53,7 @@ export function Message({ content, streaming }: { content: string; streaming: bo
 
 <!-- /framework-tabs -->
 
-- 从空字符串开始，把解码后的文本追加到后面。
+- 从空字符串开始。收到增量时追加，收到快照时替换。
 - 带请求的完整组件见[流式聊天](chat.md)。自行解码响应见[读取 SSE 事件](reading-sse.md)。
 
 <span id="deltas-and-snapshots"></span>
@@ -62,7 +62,7 @@ export function Message({ content, streaming }: { content: string; streaming: bo
 
 ## 增量与快照
 
-SDK 的更新有两种形式。打印连续两次更新，即可确认是哪一种：
+根据 SDK 对字段的定义选择更新方式。例如，使用 [Vercel AI SDK](chat.md#vercel-ai-sdk) 时，逐次追加 `text-delta` 事件中的 `delta`。使用 `useChat` 时，`part.text` 已经是这个文本部分的快照，直接赋值即可。
 
 | 形式 | 第一次更新 | 第二次更新 | 更新方式 |
 | ---- | ---------- | ---------- | -------- |
@@ -77,7 +77,7 @@ content += update;
 content = update;
 ```
 
-追加快照会重复文字：今天今天下雨。用增量替换会丢失文字：下雨。
+仅看日志可能无法区分两者。连续收到 `哈` 和 `哈哈`，作为增量追加后得到 `哈哈哈`，作为快照替换后得到 `哈哈`。
 
 <span id="finish-cancel-and-start-again"></span>
 <span id="结束取消与重新开始"></span>
@@ -92,7 +92,7 @@ content = update;
 | 重新生成 | 设为空字符串               | `true`      |
 
 - 忽略已取消请求的后续更新。
-- `content` 可以随时替换，新文本立即显示。
+- 可以随时替换 `content`。新文本通常立即显示。分段仍在排队时，轮到它才会开始显示新文本。
 - [依次显示分段](documents-and-references.md#reveal-sections-one-after-another)时，新消息的分段要使用新的 key。
 
 <span id="producer-state-and-displayed-state"></span>
@@ -105,7 +105,7 @@ content = update;
 `streaming` 描述的是数据源。使用[平滑输出](smooth-streaming.md)时，数据源结束后文字可能仍在显示。
 
 - 保存消息、允许下一次请求，以请求状态为准。
-- 需要等文字全部显示完的控件，使用平滑 Hook 或组合式函数返回的 `streaming`。
+- 控件需要等文字全部显示完时，检查[完成状态](smooth-streaming.md#completion-state)。正在排队的分段也会返回 `streaming: false`。
 - `streaming` 不控制增量解析。增量解析由 [`incrementalParse`](api/react-props.md) 控制，默认开启。
 
 <span id="related-pages"></span>

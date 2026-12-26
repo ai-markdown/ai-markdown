@@ -21,7 +21,7 @@
 
 ## 替换元素
 
-下面的组件在新标签页中打开外部链接：
+示例在新标签页中打开以 `http://` 或 `https://` 开头的链接，包括站内的绝对地址。要区分站内和站外链接，请比较目标地址和本站的 `origin`。
 
 <!-- framework-tabs -->
 
@@ -95,7 +95,7 @@ const content = '[**Read** more](https://example.com) or [go back](/chats).';
 
 - **传递全部属性**：页内链接需要 `id`，脚注需要 `id`、`href`、`aria-label` 和 `data-footnote-*`。`class` 或 `className` 要合并。
 - **原样渲染内容**：其中可能包含强调、代码、链接或公式。
-- **不要把 `node` 写入 DOM，也不要修改它**：它是语法树中的元素，由已完成的块共用。在 React 中需要从 props 中取出。在 Vue 中，只有声明为 props 时才会收到 `node`、`streaming` 和 `metadata`。没有 `props` 列表的函数式组件会把三者都作为属性收到。
+- **不要把 `node` 写入 DOM，也不要修改它**：它是该标签对应的 HAST 元素。在 React 中需要从 props 中取出。在 Vue 中，只有声明为 props 时才会收到 `node`、`streaming` 和 `metadata`。没有 `props` 列表的函数式组件会把三者都作为属性收到。
 
 <span id="keep-component-references-stable"></span>
 <span id="reference-stability-matters"></span>
@@ -175,7 +175,7 @@ URL 和 HTML 检查在组件之前执行。自行添加的 URL 需要验证，�
 | `==文本高亮==` 与定义列表 | `mark`、`dl`、`dt`、`dd`                               | 需要开启对应的[插件](markdown-features.md#selectable-engine-plugins) |
 | 其他                      | `p`、`blockquote`、`del`、`ul`、`ol`、`li`、`table` 等 | 公式也会使用 `span`                                                  |
 
-值为 `undefined` 的条目保持默认。在 Vue 中，条目也可以是另一个标签名，或用 `Fragment` 只保留内容。
+值为 `undefined` 的条目保持默认。React 和 Vue 都可以直接替换标签名，例如 `{ h1: 'h2' }`。Vue 还可以用 `Fragment` 只保留内容。
 
 <span id="vue-slots"></span>
 <span id="override-an-element-with-a-scoped-slot"></span>
@@ -213,12 +213,12 @@ Children.props = ['nodes'];
 
 ### 组件与插槽的区别
 
-|                                 | 组件                | 插槽                                         |
-| ------------------------------- | ------------------- | -------------------------------------------- |
-| 状态与组合式函数                | 支持                | 不支持，可在插槽中渲染组件                   |
-| `node`、`streaming`、`metadata` | 声明为 props 后可用 | 始终在插槽 props 中                          |
-| 复用                            | 任何位置            | 单个模板                                     |
-| 更新已完成的块                  | 传入另一个组件时    | Vue 传入新插槽时，例如使用 `v-if` 或动态名称 |
+|                                 | 组件                | 插槽                               |
+| ------------------------------- | ------------------- | ---------------------------------- |
+| 状态与组合式函数                | 支持                | 不支持，可在插槽中渲染组件         |
+| `node`、`streaming`、`metadata` | 声明为 props 后可用 | 始终在插槽 props 中                |
+| 复用                            | 任何位置            | 单个模板                           |
+| 更新已完成的块                  | 传入另一个组件时    | 插槽函数或它读取的响应式数据变化时 |
 
 同一标签同时存在两者时，以插槽为准。参见[哪些变化会更新已完成的块](../reference/vue.md#finished-blocks)。
 
@@ -288,7 +288,7 @@ const state = useAIMarkdownState();
 }
 ```
 
-- 站内链接和脚注没有 `target`，不会显示图标。
+- 相对链接和脚注没有 `target`，不会显示图标。
 - `/` 后面的文字供屏幕阅读器使用，请翻译成页面的语言，例如“（在新标签页中打开）”。不支持这种写法的浏览器使用第一行。
 
 <span id="lazy-loaded-images"></span>
@@ -388,9 +388,9 @@ function TaskInput({ checked, disabled, type, ...props }: ComponentPropsWithoutR
   );
 }
 
-export const taskComponents = {
+export const taskComponents: AIMarkdownCustomComponents = {
   input: ({ node, ...props }) => <TaskInput {...props} />,
-} satisfies AIMarkdownCustomComponents;
+};
 ```
 
 **Vue**
@@ -427,7 +427,9 @@ watch(
 
 ### 自定义代码块
 
-只有需要改变 HTML 结构时才自行编写。现成的[代码块](code-blocks.md)已包含代码高亮和复制。下面的函数读取元素中的文字：
+只有需要改变 HTML 结构时才自行编写。现成的[代码块](code-blocks.md)已包含代码高亮和复制。
+
+下面的函数读取 HAST 元素中的文字。`node?.position?.start.offset` 是元素在[预处理](content-preprocessors.md)后的 Markdown 中的起始偏移量。脚注返回链接等自动生成的元素可能没有位置信息。
 
 ```ts
 // text-of.ts
@@ -475,7 +477,7 @@ const CodeBlock: NonNullable<AIMarkdownCustomComponents['pre']> = ({ node, child
   );
 };
 
-export const codeComponents = { pre: CodeBlock } satisfies AIMarkdownCustomComponents;
+export const codeComponents: AIMarkdownCustomComponents = { pre: CodeBlock };
 ```
 
 **Vue**
@@ -520,7 +522,7 @@ async function copy() {
 
 ### 标题锚点
 
-标题默认没有 `id`。下面的组件根据文字生成，适用于所有级别：
+标题默认没有 `id`。下面的组件用 [`textOf`](#custom-code-block) 读取标题文字并生成 ID。只给 `#` 加链接，避免与标题中的链接或脚注嵌套。
 
 <!-- framework-tabs -->
 
@@ -533,25 +535,27 @@ import { textOf } from './text-of';
 const Heading: NonNullable<AIMarkdownCustomComponents['h1']> = ({ node, children, ...props }) => {
   const { clobberPrefix } = useAIMarkdownDocument();
   const Tag = (node?.tagName ?? 'h2') as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
-  const slug = textOf(node)
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-');
+  const text = textOf(node);
+  const slug = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-');
   const id = props.id ?? `${clobberPrefix}heading-${slug}`;
   return (
     <Tag {...props} id={id}>
-      <a href={`#${id}`}>{children}</a>
+      <a href={`#${id}`} aria-label={`Link to ${text || 'this heading'}`}>
+        #
+      </a>{' '}
+      {children}
     </Tag>
   );
 };
 
-export const headingComponents = {
+export const headingComponents: AIMarkdownCustomComponents = {
   h1: Heading,
   h2: Heading,
   h3: Heading,
   h4: Heading,
   h5: Heading,
   h6: Heading,
-} satisfies AIMarkdownCustomComponents;
+};
 ```
 
 **Vue**
@@ -565,17 +569,16 @@ import { textOf } from './text-of';
 
 const props = defineProps<{ id?: string; node?: MarkdownElementContext['node'] }>();
 const { clobberPrefix } = useAIMarkdownDocument();
+const text = computed(() => textOf(props.node));
 const headingId = computed(() => {
-  const slug = textOf(props.node)
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-');
+  const slug = text.value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-');
   return props.id ?? `${clobberPrefix.value}heading-${slug}`;
 });
 </script>
 
 <template>
   <component :is="node?.tagName ?? 'h2'" :id="headingId">
-    <a :href="`#${headingId}`"><slot /></a>
+    <a :href="`#${headingId}`" :aria-label="`Link to ${text || 'this heading'}`">#</a> <slot />
   </component>
 </template>
 ```

@@ -54,10 +54,15 @@ Save this file as `chat-protocol.ts`:
 export type ChatEvent = { type: 'delta'; text: string } | { type: 'done' } | { type: 'error'; message: string };
 
 export function requireEventStream(response: Response): ReadableStream<Uint8Array> {
-  if (!response.ok) throw new Error(`Chat request failed (${response.status})`);
-  if (!response.body) throw new Error('Chat response has no body');
+  function reject(message: string): never {
+    void response.body?.cancel().catch(() => {});
+    throw new Error(message);
+  }
+
+  if (!response.ok) reject(`Chat request failed (${response.status})`);
+  if (!response.body) reject('Chat response has no body');
   const mediaType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
-  if (mediaType !== 'text/event-stream') throw new Error('Expected an SSE response');
+  if (mediaType !== 'text/event-stream') reject('Expected an SSE response');
   return response.body;
 }
 
@@ -76,7 +81,7 @@ export function parseChatEvent(data: string): ChatEvent {
 }
 ```
 
-- `requireEventStream` rejects failed responses, login pages and JSON errors before anything is parsed.
+- `requireEventStream` checks the status and media type before parsing. If either check fails, it cancels the response body.
 - `parseChatEvent` checks the fields, not only the JSON syntax.
 - Send each delta as JSON, so that line breaks in the Markdown cannot end an SSE line. Append `text` without trimming it.
 
@@ -95,16 +100,18 @@ export async function* readSseData(body: ReadableStream<Uint8Array>): AsyncGener
   let buffer = '';
   let data: string[] = [];
   let reachedEof = false;
+  let skipLf = false;
 
-  function* takeLines(final: boolean): Generator<string> {
-    while (true) {
+  function* takeLines(): Generator<string> {
+    while (buffer.length > 0) {
+      // CR ends a line immediately. The LF in CRLF may arrive in the next read.
+      if (skipLf && buffer[0] === '\n') buffer = buffer.slice(1);
+      skipLf = false;
       const at = buffer.search(/[\r\n]/);
       if (at < 0) break;
-      // A final CR in a network read may be the first half of CRLF.
-      if (buffer[at] === '\r' && at === buffer.length - 1 && !final) break;
-      const width = buffer[at] === '\r' && buffer[at + 1] === '\n' ? 2 : 1;
+      skipLf = buffer[at] === '\r';
       const line = buffer.slice(0, at);
-      buffer = buffer.slice(at + width);
+      buffer = buffer.slice(at + 1);
       if (line === '') {
         if (data.length > 0) yield data.join('\n');
         data = [];
@@ -121,16 +128,11 @@ export async function* readSseData(body: ReadableStream<Uint8Array>): AsyncGener
   }
 
   try {
-    while (true) {
+    while (!reachedEof) {
       const { value, done } = await reader.read();
-      if (done) {
-        reachedEof = true;
-        buffer += decoder.decode();
-        yield* takeLines(true);
-        return; // An unterminated event is not dispatched at EOF.
-      }
-      buffer += decoder.decode(value, { stream: true });
-      yield* takeLines(false);
+      reachedEof = done;
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      yield* takeLines();
     }
   } finally {
     // Leaving after `done` or an application error stops the body too.
@@ -150,7 +152,7 @@ export async function* readSseData(body: ReadableStream<Uint8Array>): AsyncGener
 
 ## Accumulate text
 
-Call the two functions in this order. The [chat message component](chat.md#chat-message-component) already contains this loop.
+Append the `text` of each `delta` to the current message. The [chat message component](chat.md#chat-message-component) already contains this loop.
 
 ```ts
 import { parseChatEvent, requireEventStream } from './chat-protocol';
@@ -169,15 +171,16 @@ export async function consumeAnswer(response: Response, signal: AbortSignal, app
 }
 ```
 
-Pass the same `signal` to `fetch`. Aborting usually makes the pending read throw, so check `signal.aborted` in `catch` before showing an error.
+Create an `AbortController` for each request and pass its `signal` to both `fetch` and `consumeAnswer`. Stop calls `controller.abort()`, which can make `fetch` or a pending read throw. Check `signal.aborted` in `catch` and ignore errors and late updates from cancelled requests.
 
-| Event                            | Text                     | State                                        |
-| -------------------------------- | ------------------------ | -------------------------------------------- |
-| `done`                           | Keep                     | Finished                                     |
-| Connection closed without `done` | Keep                     | Incomplete                                   |
-| `error` or a failed read         | Keep                     | Error                                        |
-| Stop                             | Keep, and accept no more | Stopped                                      |
-| New prompt                       | Clear                    | Abort the old request and ignore its updates |
+| Event                            | Text                   | State                                         |
+| -------------------------------- | ---------------------- | --------------------------------------------- |
+| `done`                           | Keep                   | Finished                                      |
+| Connection closed without `done` | Keep                   | Incomplete                                    |
+| `error` or a failed read         | Keep                   | Error                                         |
+| Stop                             | Keep the text so far   | Abort this request and mark it as stopped     |
+| Retry                            | Clear only this reply  | Use a new message `id` and repeat the prompt  |
+| Send a new prompt                | Keep existing messages | Add a message and let other requests continue |
 
 <span id="client-checks"></span>
 <span id="test-the-reader-and-your-client"></span>
@@ -203,14 +206,15 @@ const first = frame({ type: 'delta', text: 'Rain ☔ ' });
 const second = frame({ type: 'delta', text: 'today 🌂' });
 const done = frame({ type: 'done' });
 
-function respond(source, contentType = 'text/event-stream') {
+function respond(source, { type = 'text/event-stream', status = 200, cancel } = {}) {
   const body = new ReadableStream({
     start(controller) {
       for (const byte of new TextEncoder().encode(source)) controller.enqueue(Uint8Array.of(byte));
-      controller.close();
+      if (!cancel) controller.close(); // Leave the stream open when testing cancellation.
     },
+    cancel,
   });
-  return new Response(body, { headers: { 'content-type': contentType } });
+  return new Response(body, { status, headers: { 'content-type': type } });
 }
 
 async function read(response) {
@@ -232,7 +236,7 @@ test('joins split characters, line endings and events', async () => {
 });
 
 test('joins several data lines before parsing', async () => {
-  const source = 'data: {"type":"delta",\ndata: "text":"# Rain ☔\\n\\ntoday"}\n\n';
+  const source = 'data: {"type":"delta",\r\ndata: "text":"# Rain ☔\\n\\ntoday"}\r\n\r\n';
   assert.deepEqual(await read(respond(source + done)), { text: '# Rain ☔\n\ntoday', end: 'done' });
 });
 
@@ -248,13 +252,25 @@ test('rejects malformed events', async () => {
   await assert.rejects(read(respond(frame({ type: 'delta', text: 0 }))), /Unknown chat event/);
 });
 
-test('checks the status and media type', async () => {
-  const accepted = respond(first + done, 'Text/Event-Stream; charset=utf-8');
+test('dispatches CR-terminated done and cancels the stream before EOF', async ({ mock }) => {
+  const cancel = mock.fn();
+  const response = respond(done.replaceAll('\n', '\r'), { cancel });
+  assert.equal((await read(response)).end, 'done');
+  assert.equal(cancel.mock.callCount(), 1);
+});
+
+test('cancels responses with a failed status or wrong media type', async ({ mock }) => {
+  const accepted = respond(first + done, { type: 'Text/Event-Stream; charset=utf-8' });
   assert.equal((await read(accepted)).end, 'done');
-  for (const type of ['text/plain', 'text/event-stream-extra']) {
-    await assert.rejects(read(respond(first + done, type)), /Expected an SSE response/);
+  for (const [status, type, error] of [
+    [503, 'text/event-stream', /503/],
+    [200, 'text/plain', /Expected an SSE response/],
+    [200, 'text/event-stream-extra', /Expected an SSE response/],
+  ]) {
+    const cancel = mock.fn();
+    await assert.rejects(read(respond(first, { status, type, cancel })), error);
+    assert.equal(cancel.mock.callCount(), 1);
   }
-  assert.throws(() => requireEventStream(new Response('', { status: 503 })), /503/);
 });
 ```
 
@@ -372,15 +388,18 @@ In Next.js, use the [server route](chat.md#server-route) instead.
 
 ### Test the component
 
-| Prompt or action            | Expected result                                                                  |
-| --------------------------- | -------------------------------------------------------------------------------- |
-| Any other prompt            | The full message appears once, and the Stop button becomes Retry                 |
-| `cut`                       | The first words stay, with the error “Stream ended before the done event”        |
-| `error`                     | The first words stay, with the error “Generation failed”                         |
-| `plain`                     | No text, with the error “Expected an SSE response”                               |
-| `tool`                      | The error “Unknown chat event”. Needs [Split rendering](chat.md#split-rendering) |
-| Stop while text is arriving | The received text stays, and nothing is added                                    |
-| Retry after stopping        | The message is cleared and starts again                                          |
+Only `mock-chat-server.mjs` treats `cut`, `error`, `plain` and `tool` as special prompts. The example server route echoes them like any other prompt.
+
+| Prompt or action                  | Expected result                                                                  |
+| --------------------------------- | -------------------------------------------------------------------------------- |
+| Any other prompt                  | The full message appears once, and the Stop button becomes Retry                 |
+| `cut`                             | The first words stay, with the error “Stream ended before the done event”        |
+| `error`                           | The first words stay, with the error “Generation failed”                         |
+| `plain`                           | No text, with the error “Expected an SSE response”                               |
+| `tool`                            | The error “Unknown chat event”. Needs [Split rendering](chat.md#split-rendering) |
+| Stop while text is arriving       | The text stays and “Response stopped.” appears                                   |
+| Retry immediately after stopping  | This reply starts over without any late text from the old request                |
+| Send a new prompt while streaming | Both replies update independently                                                |
 
 <span id="find-the-failing-layer"></span>
 
@@ -415,4 +434,4 @@ The source sends [snapshots](streaming-input.md#tell-deltas-from-snapshots), but
 ### Output after stopping
 
 - If `content` keeps growing, check the abort signal before every update.
-- If it does not, [smooth output](smooth-streaming.md) is showing text received earlier. Call `flush` to show it at once.
+- If it does not, [smooth output](smooth-streaming.md#stop-show-now-or-replace) is revealing text received earlier. To show the rest at once, call `flush()` after `useSmoothStream` has processed `streaming: false`.

@@ -98,9 +98,15 @@ const { language } = cache.detect('SELECT id FROM users WHERE active = 1;');
 
 ## Highlighter names
 
+Pass the language name from the fence as `info`, or an empty string to detect the language. Install the highlighter you use.
+
 ### highlight.js
 
-Use the name on the fence, or detect the language when there is none:
+```bash
+pnpm add highlight.js
+```
+
+Load a theme such as `highlight.js/styles/github.css` on the page that displays the HTML.
 
 ```ts
 import hljs from 'highlight.js';
@@ -115,6 +121,10 @@ export function highlight(code: string, info: string) {
 
 ### Shiki
 
+```bash
+pnpm add shiki
+```
+
 ```ts
 import { bundledLanguages, codeToHtml } from 'shiki';
 import { detectLanguage, normalizeShikiLanguage } from '@ai-markdown/code-language-detector';
@@ -126,7 +136,7 @@ export function highlight(code: string, info: string) {
 }
 ```
 
-The functions return a name, not a loaded grammar. Check that your highlighter has the language, and fall back to plain text.
+The normalization functions return a name. Check that your highlighter has the grammar and fall back to plain text if it is missing.
 
 ### Normalizing language names
 
@@ -230,22 +240,22 @@ Results are shared between callers. Do not modify them.
 
 ## Accuracy
 
-Measured on 504 files from 236 public repositories, 12 per language. The rules were never adjusted to these files.
+The holdout set contains 504 files from 236 public repositories, 12 per language. The rules were never tuned on these files. A family match includes the exact language and close relatives, such as JavaScript for TypeScript.
 
-| Complete snippet of 8 to 35 lines    | Result |
-| ------------------------------------ | ------ |
-| Language detected                    | 74.7%  |
-| Exact language correct               | 88.5%  |
-| Correct language or a close relative | 96.8%  |
+| One-shot detection, first 8 to 35 lines | Result | Counted over                      |
+| --------------------------------------- | ------ | --------------------------------- |
+| Language detected                       | 74.7%  | All 502 eligible snippets         |
+| Exact match                             | 88.5%  | Snippets with a detected language |
+| Family match                            | 96.8%  | Snippets with a detected language |
 
-| Streaming, first 40 lines         | Result                         |
-| --------------------------------- | ------------------------------ |
-| Detected within 40 lines          | 85.8%                          |
-| Final result correct              | 90.8%                          |
-| First correct result              | Line 7 (median), line 27 (p90) |
-| Switched to an unrelated language | 2.4% of files                  |
+The streaming benchmark uses 457 files after filtering and deduplication. It calls `update` line by line for the first 40 lines, then `finalize` on that prefix.
 
-502 files count for snippets and 457 for streaming, after skipping very short and duplicate files.
+| Streaming                                                           | Result                         |
+| ------------------------------------------------------------------- | ------------------------------ |
+| At least one family match during `update`                           | 85.8% of files                 |
+| Family match after `finalize`                                       | 90.8% of files                 |
+| First family match among files with a match during `update`         | Line 7 (median), line 27 (p90) |
+| At least one wrong family during `update`, even on the first result | 2.4% of files                  |
 
 ### Performance
 
@@ -261,11 +271,11 @@ Measured on an Apple M3 Max with Node.js 24. The second row comes from an earlie
 
 ## Limitations
 
-- **TypeScript without type annotations** is reported as `javascript`. C++ that is also valid C is reported as `c`, and simple SCSS or Less as `css`.
+- **TypeScript without type annotations** can be reported as `javascript`. C++ that is also valid C can appear as `c`, and simple SCSS or Less as `css`.
 - **HTML and XML** are easy to confuse, for example with SVG. Use the same grammar for both.
 - **Code from the middle of a file** is less reliable, for example Python that contains a long SQL string.
 - **`build.gradle.kts`** is detected as `groovy`.
-- **Long input** is read only in part: the first and last 10,000 characters.
+- **Long input** - rules score the first and last 10,000 characters. Before scoring, the detector tries to parse JSON objects and arrays up to 2,000,000 characters in full.
 
 <span id="footguns"></span>
 
@@ -277,23 +287,23 @@ Short or generic code, such as `npm install foo`, has too little evidence. Show 
 
 ### The language stays `null` while streaming
 
-Check that you pass all code received so far. A detector that receives only the new part starts again on every call.
+Pass all code received so far. Sending only the new part can reset the detector or leave a stale result.
 
 ### The language changes while streaming
 
-A change to a close relative is normal. A TSX file is `typescript` until its first JSX tag. A change to an unrelated language is rare and needs clearly stronger evidence.
+A TSX file can first appear as `typescript` and change to `tsx` when JSX arrives. During appends, `update` ignores results with lower confidence.
 
 ### The language does not change after `finalize`
 
-`finalize` keeps the streamed result unless another language is clearly better. Call `detectLanguage(code)` for a result that ignores the stream.
+`finalize` keeps the previous language if the full block yields none. It accepts a same-family result even at lower confidence, but changing families still requires a gain of at least `familySwitchMargin`. Call `detectLanguage(code)` to ignore the stream history.
 
 ### The language of the previous block appears
 
-The detector was reused. It notices a longer replacement only after some growth: 256 characters, or 1/32 of the text if that is more. Create a new detector or call `reset()`.
+Create a new detector or call `reset()` when replacing a block. A longer replacement can go unnoticed until the next growth checkpoint, tail check or `finalize`.
 
 ### The confidence is exactly 0.8
 
-The group of languages is certain, but not the member: JavaScript or TypeScript, C or C++, CSS, SCSS or Less. Check `candidates` if you need the exact one.
+0.8 is the threshold for naming a language. It can be a rounded score or a choice among close relatives such as C and C++. Check `candidates` and the file extension if the distinction matters.
 
 <span id="how-it-works"></span>
 <span id="scoring"></span>

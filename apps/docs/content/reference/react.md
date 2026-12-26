@@ -2,7 +2,7 @@
 
 React components, hooks and types for rendering streaming Markdown.
 
-- **Streaming** - finished blocks are reused, and only the new end is parsed.
+- **Streaming** - reuses finished blocks and reparses only the tail when possible.
 - **Built in** - GFM, math, emoji, line breaks and sanitized HTML.
 - **Optional components** - highlighted code, diagrams, tables and images from separate import paths.
 - **Customizable** - elements, styles, safety rules and text preprocessing.
@@ -18,7 +18,7 @@ pnpm add @ai-markdown/react @ai-markdown/styles react@^19 react-dom@^19 katex
 
 - `core` and `engine` are installed automatically at the same version.
 - `@ai-markdown/styles` is optional. Use the same version as this package.
-- Add `mermaid@^12.4.1` for an entry that draws Mermaid diagrams.
+- For `components` or `components/code`, run `pnpm add mermaid@^12.4.1`.
 
 <span id="quick-start"></span>
 <span id="features"></span>
@@ -64,7 +64,7 @@ See [Streaming chat](../guides/chat.md?framework=react) for a complete example.
 | `@ai-markdown/react/components/table`            | `MarkdownTable`, `createMarkdownTable`                                                            | Not imported                        |
 | `@ai-markdown/react/components/diagram`          | `useDiagram`, `DiagramViewport`, `createPeleLoader`, `createOndineLoader`, `preloadDiagramEngine` | Only through your own loader        |
 
-Other paths in the package are internal. The code entries also export `CodeLanguageFormat`, `resolveCodeHighlightLanguage` and `createPierreHighlightAdapter`.
+`components`, `components/code` and `components/code/plain` also export `CodeLanguageFormat`, `resolveCodeHighlightLanguage` and `createPierreHighlightAdapter`. When using `components/code/independent`, import these helpers from `components/code/plain` to keep Mermaid out of the bundle.
 
 <span id="props-api-reference"></span>
 <span id="aimarkdownpropstmetadata"></span>
@@ -79,12 +79,12 @@ The default export, also available by name. [React props](../guides/api/react-pr
 
 Reveals text at an even pace. It accepts every `<AIMarkdown>` prop and four more:
 
-| Name                 | Type                                     | Default      | Description                                                            |
-| -------------------- | ---------------------------------------- | ------------ | ---------------------------------------------------------------------- |
-| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | Reveal pace. Can change during a stream                                |
-| `onSmoothDrained`    | `() => void`                             | —            | Called when the source has ended and the remaining text is visible     |
-| `smoothCoordination` | `boolean`                                | `true`       | Take turns with other smooth sections of the same document             |
-| `smoothWaiting`      | `boolean`                                | `false`      | Keep the place of an empty section in the queue until its input starts |
+| Name                 | Type                                     | Default      | Description                                                                                    |
+| -------------------- | ---------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------- |
+| `smoothPacing`       | `'smooth' \| 'balanced' \| 'responsive'` | `'balanced'` | Reveal pace. Can change during a stream                                                        |
+| `onSmoothDrained`    | `() => void`                             | —            | Runs just before the last characters reach the DOM                                             |
+| `smoothCoordination` | `boolean`                                | `true`       | Take turns with other smooth sections of the same document                                     |
+| `smoothWaiting`      | `boolean`                                | `false`      | Reserves a place for an empty section. Clear it when input starts or an empty result completes |
 
 ```tsx
 import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/react';
@@ -97,7 +97,8 @@ import { AIMarkdownSmoothStream, AIMarkdownStreamingCursor } from '@ai-markdown/
 />;
 ```
 
-`onSmoothDrained` runs just before the last characters are added to the page. Use `requestAnimationFrame` inside it to scroll or measure. It is not called when there was nothing left to reveal. See [Smooth output](../guides/smooth-streaming.md).
+- `onSmoothDrained` runs only when there was text left to reveal. To scroll or measure, use `requestAnimationFrame` inside the [completion callback](../guides/smooth-streaming.md#completion-callback).
+- To [reveal sections in order](../guides/smooth-streaming.md#reveal-sections-in-order), mount them with empty `content` and the same `documentId` inside `<AIMarkdownDocuments>`. Keep the ID fixed while mounted.
 
 ### `<AIMarkdownStreamingCursor>`
 
@@ -132,14 +133,14 @@ Do not nest this component. Development builds throw an error; production builds
 
 #### Section order
 
-Sections are ordered by their position in the page. Pass `documentIndex` to every section in these cases:
+Footnotes follow DOM order by default. Smooth output follows mount order. Set `documentIndex` on every section to specify footnote order in these cases:
 
 - A virtualized list positions rows independently of the DOM order.
 - Rows with a `key` move without being mounted again.
 - A portal shows the content elsewhere.
 - A custom `Typography` component does not attach its `ref` to an element.
 
-A section hidden by `<Activity>` leaves the document: its footnotes and its place in the queue are released until it is shown again.
+Hiding a section with `<Activity>` releases its footnote numbers and its place in the queue. When shown again, an active section resumes from its visible text if its input is unchanged. A queued section keeps waiting.
 
 <span id="built-in-default-typography"></span>
 
@@ -212,7 +213,7 @@ export function useSources(documentId: string): Registry | null {
 | Export                                             | Description                                                                                                |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `defineTheme`, `defineBehaviors`, `definePipeline` | Typed, frozen groups of props to share between components. See [Configuration](../guides/configuration.md) |
-| `createRemendPreprocessor(options?)`               | Completes [unfinished syntax](../guides/incomplete-markdown.md) while streaming                            |
+| `createRemendPreprocessor(options?)`               | Repairs [incomplete Markdown](../guides/incomplete-markdown.md). Remove it when streaming ends             |
 | `extendSanitizeSchema(modifier)`                   | Changes a copy of the default [sanitize schema](../guides/url-sanitization.md)                             |
 | `defaultUrlTransform(url, key, node)`              | The default URL rule, to call from your own `urlTransform`                                                 |
 | `createSmoothStreamController(options?)`           | The pacing controller behind the hooks, without React                                                      |
@@ -271,7 +272,6 @@ Each has a factory for options, such as `createMarkdownTable`. See [Optional com
 <span id="custom-typography-component"></span>
 <span id="extra-styles-wrapper"></span>
 <span id="typography-and-styling"></span>
-<span id="typescript-generics"></span>
 <span id="content-preprocessors"></span>
 <span id="metadata"></span>
 <span id="custom-components"></span>
@@ -288,7 +288,11 @@ Each has a factory for options, such as `createMarkdownTable`. See [Optional com
 | Allowed HTML and URLs               | `sanitizeSchema`, then `urlTransform`                               | [Links and HTML safety](../guides/url-sanitization.md)         |
 | Rendering behavior                  | `math`, `blockMemo`, `incrementalParse`, `preserveOrphanReferences` | [React props](../guides/api/react-props.md#rendering-strategy) |
 
+<span id="typescript-generics"></span>
+
 ## Types
+
+See [React types](../guides/typescript-generics.md) for typed metadata, component maps and generic wrappers.
 
 | Used for            | Types                                                                                                                                                                                                                                  |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

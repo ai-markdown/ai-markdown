@@ -1,6 +1,6 @@
 # Migration
 
-Move from `@ai-react-markdown` to `@ai-markdown`, or from Vue `3.10.0` to `3.11.0`. List the installed packages first:
+Move from `@ai-react-markdown` to `@ai-markdown`, or upgrade `@ai-markdown/vue` from `3.10.0` to `3.11.0`. List the installed packages first:
 
 ```sh
 pnpm list "@ai-react-markdown/*" "@ai-markdown/*"
@@ -15,8 +15,8 @@ pnpm list "@ai-react-markdown/*" "@ai-markdown/*"
 | `@ai-markdown/vue` before 3.10.0          | [Upgrade notes](release-highlights.md#check-before-you-upgrade) up to 3.10.0, then [Vue migration](#vue-migration) |
 | `@ai-markdown/*` 3.x, Vue 3.11.0 or later | [Upgrade notes](release-highlights.md#check-before-you-upgrade) only                                               |
 
-- The package migration covers `2.14.1` to `3.0.0`. For a newer target, also read the later [release notes](release-highlights.md).
-- `@ai-markdown/styles` exists since 3.8.0. Earlier 3.x releases ship the stylesheets in the framework package.
+- **Current release** - Check the [installation requirements](getting-started.md#installation) and [upgrade notes](release-highlights.md#check-before-you-upgrade) before running the React and Mantine commands below.
+- **2.14.1 to 3.0.0** - Follow the [3.0.0 migration guide](https://github.com/ai-markdown/ai-markdown/blob/v3.0.0/docs/framework-transition.md) and pin `@ai-markdown/react` and, if used, `@ai-markdown/react-mantine` to `3.0.0`. Before 3.8.0, import the default CSS from `@ai-markdown/react/typography/default.css` and skip `@ai-markdown/styles`.
 
 <span id="find-a-failed-import-or-prop"></span>
 
@@ -46,7 +46,7 @@ pnpm list "@ai-react-markdown/*" "@ai-markdown/*"
 | `@ai-react-markdown/remark-mark-highlight`      | `@ai-markdown/remark-mark-highlight`                 |
 
 - The old `core` is now `react`. The new `core` contains no components.
-- Applications install the framework package only. It brings `core` and `engine` with it.
+- The framework package installs `core` and `engine`. If you import either directly, add it to your dependencies at the same version.
 - Old and new packages do not work together. Change all imports in one step.
 - React components cannot be migrated to Vue by changing the import path. Start with the [Vue quick start](quick-start.md?framework=vue).
 
@@ -73,18 +73,20 @@ Change the imports:
 - Components, hooks and prop names stay the same.
 - React 19 is required.
 - `createRemendPreprocessor` comes from `@ai-markdown/react`, plugins from `@ai-markdown/react/plugins`.
-- Import the KaTeX stylesheet if you show formulas.
+- For formulas, import `katex/dist/katex.min.css` before `@ai-markdown/styles/markdown.css`.
 
 <span id="mantine-integration"></span>
 
 ## Mantine migration
 
+Since 3.5.0, applications using the default diagram renderer must install `mermaid`. The current release uses Mermaid 12. For the independent entries, see [Leave Mermaid out](diagrams.md?framework=mantine#leave-mermaid-out).
+
 ```bash
 pnpm remove @ai-react-markdown/mantine
-pnpm add @ai-markdown/react @ai-markdown/react-mantine
+pnpm add @ai-markdown/react @ai-markdown/react-mantine mermaid@^12.4.1
 ```
 
-- Keep the installed React 19, Mantine 9 and highlight.js.
+- Check React 19, Mantine 9 and your highlighter against the [Mantine installation requirements](../reference/react-mantine.md#installation).
 - Use the same version of `@ai-markdown/react` and `@ai-markdown/react-mantine`.
 - Import `@ai-markdown/react-mantine/styles.css` after the Mantine styles, and keep the existing providers.
 - `MantineAIMarkdown` and its `codeBlock` prop stay the same.
@@ -131,11 +133,11 @@ for (const enginePlugins of [defaultEnginePlugins, withoutPangu]) {
 }
 ```
 
-It prints `<p>今天 rain</p>` and, without `pangu`, `<p>今天rain</p>`. If the import fails, the installed version is older than `3.11.0`.
+It prints `<p>今天 rain</p>` and, without `pangu`, `<p>今天rain</p>`. If `@ai-markdown/vue/plugins` cannot be found, check that `@ai-markdown/vue` is at least `3.11.0`.
 
 ### LaTeX preprocessing
 
-Import `preprocessLaTeX` from `@ai-markdown/engine` and add that package to your dependencies. The renderer normalizes formulas itself, so most applications do not need it.
+Import `preprocessLaTeX` from `@ai-markdown/engine` and install it at the same version as `@ai-markdown/vue`. The renderer normalizes formulas itself, so most applications do not need it.
 
 ### Theme components
 
@@ -167,7 +169,8 @@ const components: AIMarkdownCustomComponents = { h1: 'h2' };
 
 | Vue `3.10.0`                                            | Vue `3.11.0`                                                                                                                                                                                   |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SmoothStreamInput`, `DocumentSmoothStreamInput`        | `UseSmoothStreamOptions`, `UseDocumentSmoothStreamOptions`. `smoothCoordination` is a boolean and can be omitted                                                                               |
+| `SmoothStreamInput`, `DocumentSmoothStreamInput`        | `UseSmoothStreamOptions`, `UseDocumentSmoothStreamOptions`. Omit `documentId` in `useDocumentSmoothStream` to reveal a section independently                                                   |
+| `smoothCoordination: null` on `AIMarkdownSmoothStream`  | Omit this prop or pass a boolean. Neither composable accepts this option                                                                                                                       |
 | `MarkdownComponents`                                    | `AIMarkdownCustomComponents`, keyed by tag. Values are a component, a tag, `Fragment` or `undefined`                                                                                           |
 | `MarkdownComponentProps`                                | `MarkdownCodeBlockProps`, `MarkdownImageProps` or `MarkdownTableProps` from `@ai-markdown/vue/components`. Use `MarkdownElementContext` in slots and the `useAIMarkdown*` composables in setup |
 | `metadata: 1`                                           | `metadata: { value: 1 }`. Type it with `AIMarkdownProps<MyMetadata>`, or extend `AIMarkdownMetadata`                                                                                           |
@@ -186,7 +189,10 @@ const components: AIMarkdownCustomComponents = { h1: 'h2' };
 
 ## Footnote links
 
-In `3.11.0`, IDs of footnote labels that end in `-2` or a higher number changed in React and Vue. For `[^note-2]`, `fn-note-2` is now `fn-note%2d2`, and `fnref-note-2` is now `fnref-note%2d2`.
+From `3.11.0`, React and Vue reserve suffixes such as `-2` and `-3` for repeated references. Check the generated IDs for two kinds of labels.
+
+- Labels ending in `-N`, where N is an integer of at least 2 with no leading zeros. For `[^note-2]`, the definition and reference IDs now end in `fn-note%2d2` and `fnref-note%2d2`. `[^note-02]` is unchanged.
+- Labels containing literal percent escapes. Check the emitted ID before editing links. For example, `note%20two` becomes `note%2520two`, while `note%41` stays the same.
 
 Update hand-written links, selectors and snapshots. Markdown content and generated return links need no change. Keep `documentId`, keys and the order of sections as they are.
 
@@ -210,3 +216,7 @@ Update hand-written links, selectors and snapshots. Markdown content and generat
 ## Old packages
 
 The `@ai-react-markdown` packages remain on npm with a migration notice. They receive no new features, and critical fixes only when needed. For the history of the new packages, see the [release notes](release-highlights.md#300-beta2--vue-35-adapter-and-explicit-shared-apis).
+
+The former private `runtime` is now published as `@ai-markdown/core`. See [Shared core and framework adapters](architecture.md#shared-core-and-framework-adapters) for package responsibilities.
+
+The [3.0 compatibility contract](releasing-3.0.md#compatibility-contract) records which frameworks that release supported. For new adapters, see [Core and Engine contracts](api/core-engine-contracts.md).

@@ -1,6 +1,6 @@
 # 从 1.x 迁移到 2.0
 
-**归档**　本页只说明 `@ai-react-markdown` 包中 React 1.x → 2.x 的 API 变化。如果代码中没有 `config` 或 `defaultConfig` prop，也没有用到[已移除的名称](#removed-symbols-complete-list)，可以跳过本页。
+**归档**　本页说明 `@ai-react-markdown` 包中 React 1.x → 2.x 的 API 变化。使用了 `config` 或 `defaultConfig` prop、[已移除的名称](#removed-symbols-complete-list)，或给组件或 props 类型显式传入了[配置类型参数](#generic-signature-mapping-ts-users)时，按下文迁移。
 
 要升级到当前版本，请分两次修改：
 

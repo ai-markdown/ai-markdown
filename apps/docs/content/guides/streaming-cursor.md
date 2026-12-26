@@ -5,7 +5,7 @@
 - **Automatic positioning** - follows the last visible text, including headings, lists and table cells.
 - **Never part of the content** - drawn over the page, so selecting and copying text leaves it out.
 - **Streaming only** - removed when `streaming` becomes `false`.
-- **Stall state** - the dot becomes a ring after five seconds without new content.
+- **Stall state** - the dot becomes a ring after five seconds without changes in the content area.
 
 <span id="enable-the-cursor"></span>
 <span id="react"></span>
@@ -52,6 +52,8 @@ defineProps<{ content: string; done: boolean }>();
 
 **React + Mantine**
 
+Set up the Mantine providers and styles as shown in [Render Markdown](quick-start.md?framework=mantine#render-markdown).
+
 ```tsx
 import { AIMarkdownStreamingCursor } from '@ai-markdown/react';
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
@@ -85,6 +87,10 @@ The animation is part of the default stylesheets:
 | `@ai-markdown/react-mantine/styles.css` | Mantine styles and the cursor animation     |
 
 Without one of them, the dot and the ring appear but do not move. With reduced motion enabled in the system, blinking and spinning stop.
+
+The timer starts when the indicator appears. Changes to text or child nodes in the content area reset it, including diagram redraws and footnote updates. Changes inside the cursor itself, scrolling and resizing do not reset the timer.
+
+Check the request status for connection errors.
 
 <span id="custom-indicators"></span>
 <span id="wrapping-the-indicator-in-extra-text-flow-elements"></span>
@@ -138,11 +144,11 @@ export const BarCursor = defineComponent({ setup: () => () => h(AIMarkdownStream
 
 The indicator receives three props:
 
-| Prop             | Type     | Description                                         |
-| ---------------- | -------- | --------------------------------------------------- |
-| `height`         | `number` | Height of the last character in pixels              |
-| `width`          | `number` | Width of the last character in pixels               |
-| `lastMutationAt` | `number` | `performance.now()` time of the last content change |
+| Prop             | Type     | Description                                              |
+| ---------------- | -------- | -------------------------------------------------------- |
+| `height`         | `number` | Height of the last character in pixels                   |
+| `width`          | `number` | Width of the last character in pixels                    |
+| `lastMutationAt` | `number` | `performance.now()` when the timer started or last reset |
 
 - The indicator starts at the top of the character. Center a smaller one yourself, for example with `marginTop: (height - size) / 2`.
 - Keep it about as large as a character. No space is reserved for it, so a larger one covers other text.
@@ -158,7 +164,8 @@ The cursor stays hidden when the content ends in something other than text:
 - No content yet
 - Code, formulas and diagrams
 - Images and image placeholders
-- Horizontal rules and line breaks
+- Horizontal rules and rendered `<br>` elements. An ordinary trailing newline leaves the cursor visible.
+- Link reference definitions such as `[ref]: /link`
 - [Table](tables.md) and [code block](code-blocks.md) components. A plain Markdown table keeps the cursor in its cells.
 
 It does not move back to an earlier paragraph. Before the first character arrives, show your own waiting indicator, as in the [streaming chat](chat.md) example.
@@ -200,7 +207,7 @@ const components: AIMarkdownCustomComponents = {
 | `allow` | The cursor may enter this element                      |
 | `deny`  | The cursor hides when the content ends in this element |
 
-- The value covers that element only. Its children are checked separately.
+- `allow` covers only that element. Its children are checked separately. A `deny` stops the search even if a descendant declares `allow`.
 - Raw HTML in the content cannot set it, because the default sanitizer removes `data-*` attributes.
 - `CURSOR_ENTRY_ATTRIBUTE` and the `CursorEntry` type are exported from `@ai-markdown/react` and `@ai-markdown/vue`.
 
@@ -213,7 +220,7 @@ const components: AIMarkdownCustomComponents = {
 
 - A [custom typography component](custom-typography.md#use-with-the-streaming-cursor) must keep the content and the cursor in one real element. A fragment or `display: contents` breaks the position.
 - A style change that moves text without resizing the content is noticed on the next update.
-- Scaled ancestors are supported. Rotated, skewed and vertical text is not.
+- Uniformly scaled ancestors are supported. Rotation, skew and vertical text are unsupported.
 - With server rendering, the indicator appears after the first measurement in the browser.
 
 <span id="footguns"></span>

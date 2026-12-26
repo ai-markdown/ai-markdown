@@ -111,9 +111,15 @@ const { language } = cache.detect('SELECT id FROM users WHERE active = 1;');
 
 ## 高亮器名称
 
+把围栏上的语言名传给 `info`，没有标注时传空字符串，让检测器识别语言。按需安装所用的高亮器。
+
 ### highlight.js
 
-使用围栏上的名称，没有名称时再检测：
+```bash
+pnpm add highlight.js
+```
+
+在显示 HTML 的页面加载主题样式，例如 `highlight.js/styles/github.css`。
 
 ```ts
 import hljs from 'highlight.js';
@@ -128,6 +134,10 @@ export function highlight(code: string, info: string) {
 
 ### Shiki
 
+```bash
+pnpm add shiki
+```
+
 ```ts
 import { bundledLanguages, codeToHtml } from 'shiki';
 import { detectLanguage, normalizeShikiLanguage } from '@ai-markdown/code-language-detector';
@@ -139,7 +149,7 @@ export function highlight(code: string, info: string) {
 }
 ```
 
-这些函数只返回名称，不保证语法已经加载。请先确认高亮器支持该语言，不支持时显示为纯文本。
+名称转换函数只返回名称。请先确认高亮器已加载对应的语法，缺少时显示为纯文本。
 
 <span id="normalizing-language-names"></span>
 
@@ -257,22 +267,22 @@ normalizeCodeLanguage('haskell'); // null: not one of the 42
 
 ## 准确率
 
-使用 236 个公开仓库中的 504 个文件测量，每种语言 12 个。规则从未针对这些文件调整。
+留出集包含 236 个公开仓库中的 504 个文件，每种语言 12 个。规则从未针对这些文件调整。同族命中包括语言完全正确和识别为相近语言，例如把 TypeScript 识别为 JavaScript。
 
-| 8 到 35 行的完整片段 | 结果  |
-| -------------------- | ----- |
-| 检测出语言           | 74.7% |
-| 语言完全正确         | 88.5% |
-| 语言正确或相近       | 96.8% |
+| 单次检测，取文件开头 8 到 35 行 | 结果  | 统计范围                  |
+| ------------------------------- | ----- | ------------------------- |
+| 检测出语言                      | 74.7% | 符合条件的全部 502 个片段 |
+| 语言完全正确                    | 88.5% | 检测出语言的片段          |
+| 同族命中                        | 96.8% | 检测出语言的片段          |
 
-| 流式检测，前 40 行 | 结果                               |
-| ------------------ | ---------------------------------- |
-| 40 行内检测出语言  | 85.8%                              |
-| 最终结果正确       | 90.8%                              |
-| 首次得到正确结果   | 第 7 行（中位数），第 27 行（p90） |
-| 切换到不相近的语言 | 2.4% 的文件                        |
+流式检测经过筛选和去重，计入 457 个文件。逐行传入每个文件的前 40 行，再对这部分内容调用 `finalize`。
 
-跳过过短和重复的文件后，完整片段计入 502 个文件，流式检测计入 457 个。
+| 流式检测                                              | 结果                               |
+| ----------------------------------------------------- | ---------------------------------- |
+| `update` 期间至少一次命中同族                         | 85.8% 的文件                       |
+| `finalize` 后命中同族                                 | 90.8% 的文件                       |
+| `update` 期间首次命中同族的行号（仅统计命中过的文件） | 第 7 行（中位数），第 27 行（p90） |
+| `update` 期间曾出现跨族误判，包括首次就误判           | 2.4% 的文件                        |
 
 <span id="performance"></span>
 
@@ -291,11 +301,11 @@ normalizeCodeLanguage('haskell'); // null: not one of the 42
 
 ## 已知限制
 
-- **没有类型注解的 TypeScript** 会返回 `javascript`。同时也是有效 C 代码的 C++ 返回 `c`，简单的 SCSS 或 Less 返回 `css`。
+- **没有类型注解的 TypeScript** 可能被识别为 `javascript`。同时也是有效 C 代码的 C++ 可能被识别为 `c`，简单的 SCSS 或 Less 可能被识别为 `css`。
 - **HTML 和 XML** 容易混淆，例如 SVG。建议两者使用同一种语法。
 - **从文件中间截取的代码** 准确率较低，例如含有大段 SQL 字符串的 Python。
 - **`build.gradle.kts`** 会检测为 `groovy`。
-- **较长的输入** 只读取前 10,000 和后 10,000 个字符。
+- **较长的输入** 只对开头和结尾各 10,000 个字符评分。评分前，检测器会尝试完整解析不超过 2,000,000 个字符的 JSON 对象和数组。
 
 <span id="faq"></span>
 <span id="footguns"></span>
@@ -313,31 +323,31 @@ normalizeCodeLanguage('haskell'); // null: not one of the 42
 
 ### 流式检测时语言一直为 `null`
 
-确认传入的是目前收到的全部代码。只传新增部分时，检测器每次都会重新开始。
+传入目前收到的全部代码。只传新增部分可能导致检测器重置或沿用过时的结果。
 
 <span id="the-language-changes-while-streaming"></span>
 
 ### 流式检测时语言发生变化
 
-切换到相近的语言属于正常情况，例如 TSX 文件在第一个 JSX 标签出现之前是 `typescript`。切换到不相近的语言很少见，并且需要明显更强的依据。
+TSX 文件可能先被识别为 `typescript`，等 JSX 标签出现后再变为 `tsx`。追加代码时，`update` 会忽略置信度更低的结果。
 
 <span id="the-language-does-not-change-after-finalize"></span>
 
 ### 调用 `finalize` 后语言没有变化
 
-除非另一种语言明显更合适，否则 `finalize` 保留流式检测的结果。需要忽略之前的结果时，调用 `detectLanguage(code)`。
+如果完整代码未能检出语言，`finalize` 会保留之前的语言。同族结果即使置信度更低也会采用，跨族切换仍要求置信度至少提高 `familySwitchMargin`。需要忽略之前的结果时，调用 `detectLanguage(code)`。
 
 <span id="the-language-of-the-previous-block-appears"></span>
 
 ### 显示了上一个代码块的语言
 
-检测器被重复使用了。对于更长的替换内容，它要等文本增长 256 个字符，或 1/32 的长度（取较大值）后才能发现。请创建新的检测器，或调用 `reset()`。
+替换代码块时，请创建新的检测器或调用 `reset()`。较长的替换内容可能要等到下次增长达到阈值、检查末尾字符或调用 `finalize` 时才会被发现。
 
 <span id="the-confidence-is-exactly-08"></span>
 
 ### 置信度正好是 0.8
 
-语言的类别已确定，但具体是哪一种还不确定：JavaScript 或 TypeScript，C 或 C++，CSS、SCSS 或 Less。需要准确的语言时，查看 `candidates`。
+0.8 是返回语言的置信度门槛。这个值可能来自四舍五入，也可能是从 C 和 C++ 等相近语言中选出一种时给出的。需要区分时，结合 `candidates` 和文件扩展名判断。
 
 <span id="development"></span>
 <span id="how-it-works"></span>

@@ -9,12 +9,12 @@ import { guides, maintenance } from './navigation.mjs';
 const introduction = {
   root: [
     'Show a growing Markdown answer in React or Vue: streamed text, code, tables, formulas and diagrams.',
-    'Every page below is Markdown. Add `.md` to the address of any documentation page to read it this way.',
+    'Every link below opens Markdown. To convert a documentation URL, remove the query string and fragment, then replace the final `/` with `.md`.',
     'Optional',
   ],
   'zh-cn': [
     '在 React 或 Vue 中显示正在生成的 Markdown 回答：流式文字、代码、表格、公式和图表。',
-    '下面的页面都是 Markdown。在任意文档页的地址后加上 `.md`，就能读到这种版本。',
+    '以下链接均指向 Markdown 文件。从文档页地址中去掉查询参数和锚点，再将末尾的 `/` 换成 `.md`，即可得到对应的文件地址。',
     'Optional',
   ],
 };
@@ -36,12 +36,11 @@ function outsideCode(markdown, text, link) {
         mark
           ? next
           : next
-              // The first alternative keeps inline code as it is.
-              .replace(/(`+)(?!`).*?[^`]\1(?!`)|(\]\()([^)\s]+)/g, (match, _, open, url) =>
-                open ? open + link(url) : match
+              // Skip inline code before matching either Markdown or HTML links.
+              .replace(/(`+)(?!`).*?[^`]\1(?!`)|(?<=\]\()[^)\s]+|(?<=\s(?:href|src)=")[^"]+(?=")/g, (match, ticks) =>
+                ticks ? match : link(match)
               )
               .replace(/^(\s*\[[^\]]+\]:\s+)(\S+)/, (_, open, url) => open + link(url))
-              .replace(/(\s(?:href|src)=")([^"]+)"/g, (_, open, url) => `${open}${link(url)}"`)
       );
     }
   }
@@ -53,9 +52,24 @@ function outsideCode(markdown, text, link) {
 
 /** The source of a page without its compatibility anchors, with links that work outside the site. */
 export function pageMarkdown(markdown, resolveLink) {
+  let frameworkPaths = false;
   return outsideCode(
     markdown,
     (line) => {
+      // Keep the introduction's quick starts usable in readers that omit raw HTML.
+      if (line.startsWith('<nav class="framework-paths ')) {
+        frameworkPaths = true;
+        return;
+      }
+      if (frameworkPaths && line === '</nav>') {
+        frameworkPaths = false;
+        return;
+      }
+      if (frameworkPaths)
+        return line.replace(
+          /^\s*<a href="([^"]+)"><strong>([^<]+)<\/strong><span>([^<]+)<\/span><\/a>$/,
+          '- [$2]($1) · `$3`'
+        );
       if (/^\s*(?:<span id="[^"]*"><\/span>\s*)+$/.test(line)) return;
       if (/^\s*<!-- .* -->\s*$/.test(line)) return;
       return line.replace(/\s*<a id="[^"]*" href="#[^"]*" aria-label="[^"]*">#<\/a>/g, '');
@@ -72,7 +86,7 @@ export function summary(markdown) {
     .find((block) => !/^(?:[#<|>]|\[?!\[|```|[-*+] |\d+\. )/.test(block));
   const plain = paragraph
     // A note such as "**Archive.**" introduces the first sentence.
-    ?.replace(/^\*\*[^*]+(?:\.\*\*\s|\*\*\u3000)/, '')
+    ?.replace(/^\*\*[^*]+(?:[.。]\*\*\s|\*\*\u3000)/, '')
     .replaceAll('\n', ' ')
     .replace(/!?\[([^\]]*)\]\([^)]*\)|\*\*/g, '$1');
   return plain?.match(/^.*?(?:[.!?](?=\s|$)|[。！？])/)?.[0] ?? plain ?? '';
@@ -99,6 +113,7 @@ export function markdownFiles(site, base) {
   for (const locale of Object.keys(locales)) {
     const prefix = locale === 'root' ? '' : `${locale}/`;
     const [description, note, optional] = introduction[locale];
+    const example = `${base}${prefix}docs/vue`;
     const name = (item) => (locale === 'root' ? item.label : item.translations[locales[locale].lang]);
     const item = (page) => {
       const file = `${prefix}${page.slug}.md`;
@@ -108,7 +123,10 @@ export function markdownFiles(site, base) {
     const sections = guides.map((group) => `## ${name(group)}\n\n${group.items.map(item).join('\n')}`);
     // "Optional" is a reserved heading: tools may skip its links when they need less text.
     sections.push(`## ${optional}\n\n${maintenance.flatMap((group) => group.items.map(item)).join('\n')}`);
-    files.set(`${prefix}llms.txt`, `# AI Markdown\n\n> ${description}\n\n${note}\n\n${sections.join('\n\n')}\n`);
+    files.set(
+      `${prefix}llms.txt`,
+      `# AI Markdown\n\n> ${description}\n\n${note} \`${example}/\` → \`${example}.md\`\n\n${sections.join('\n\n')}\n`
+    );
   }
   return files;
 }

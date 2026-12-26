@@ -3,7 +3,7 @@
 `useDocumentRegistry` reads the footnotes and links that the sections of a [split document](../documents-and-references.md) share. Use it for a source panel or a citation count.
 
 - **Read-only** - it returns definitions, numbers and counts, and cannot change them.
-- **Updated after mounting** - empty on the server and during hydration.
+- **Updated after mounting** - each section adds its definitions and references after it mounts.
 - **Unsanitized addresses** - links are returned as written. Apply a URL policy before using them.
 
 <span id="reading-the-registry-usedocumentregistry"></span>
@@ -30,7 +30,7 @@ function useDocumentRegistry(
 
 <!-- /framework-tabs -->
 
-Call it inside `AIMarkdownDocuments` with the `documentId` of the sections. It returns `null` outside the document wrapper and for an empty ID. In a component inside `AIMarkdown`, pass both values from `useAIMarkdownDocument()`.
+Inside `AIMarkdownDocuments`, pass the explicit `documentId` shared by the sections. Inside `AIMarkdown`, pass both `documentId` and `documentIdExplicit` from `useAIMarkdownDocument()` to exclude generated IDs. The registry is `null` outside the wrapper, for an empty ID or when `documentIdExplicit` is `false`.
 
 <span id="reactively-reading-the-registry"></span>
 <span id="expecting-registry-to-update-during-a-render"></span>
@@ -38,30 +38,32 @@ Call it inside `AIMarkdownDocuments` with the `documentId` of the sections. It r
 
 ## Subscribe to updates
 
-The registry changes outside the state of the framework. This helper reads a value again after every change:
+Other sections may have mounted by the time a component hydrates. To match its server HTML, `useRegistryValue` passes `null` to `select` on the server and during hydration. It uses `-1` for this initial snapshot because registry versions start at `0`.
 
 <!-- framework-tabs -->
 
 **React**
 
 ```tsx
+// useRegistryValue.ts
 import { useSyncExternalStore } from 'react';
 import { useDocumentRegistry, type Registry } from '@ai-markdown/react';
 
 export function useRegistryValue<T>(documentId: string, select: (registry: Registry | null) => T): T {
   const registry = useDocumentRegistry(documentId);
-  useSyncExternalStore(
+  const version = useSyncExternalStore(
     (notify) => (registry ? registry.subscribe(notify) : () => {}),
     () => registry?.version ?? 0,
-    () => 0
+    () => -1
   );
-  return select(registry);
+  return select(version === -1 ? null : registry);
 }
 ```
 
 **Vue**
 
 ```ts
+// useRegistryValue.ts
 import { computed, onMounted, shallowRef, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 import { useDocumentRegistry, type Registry } from '@ai-markdown/vue';
 
@@ -70,7 +72,7 @@ export function useRegistryValue<T>(
   select: (registry: Registry | null) => T
 ): ComputedRef<T> {
   const registry = useDocumentRegistry(documentId);
-  const version = shallowRef(0);
+  const version = shallowRef(-1);
   onMounted(() => {
     watch(
       registry,
@@ -84,10 +86,7 @@ export function useRegistryValue<T>(
       { immediate: true }
     );
   });
-  return computed(() => {
-    void version.value;
-    return select(registry.value);
-  });
+  return computed(() => select(version.value === -1 ? null : registry.value));
 }
 ```
 
@@ -138,7 +137,8 @@ const usage = useRegistryValue(
 
 <!-- /framework-tabs -->
 
-`getRefsForLabel` counts citations in the main text. Citations inside other footnotes are not counted. For links and images, count the entries in `chunkData`.
+- **Footnotes** - `getRefsForLabel(label)` counts citations in the main text, excluding those inside other footnotes.
+- **Links and images** - get the normalized label from `registry.resolveLinkDef(label)?.identifier`. For each section in `registry.chunkData.values()`, count entries in `section.refs` with a matching `ref.label` and a `ref.kind` of `'link'` or `'image'`. References inside footnotes are omitted.
 
 <span id="recipe-backlink-panel-via-resolvelinkdef"></span>
 <span id="list-the-link-sources"></span>
@@ -164,7 +164,8 @@ export function SourcePanel({ documentId, labels }: { documentId: string; labels
   const sources = useRegistryValue(documentId, (registry) =>
     labels.map((label) => {
       const source = registry?.resolveLinkDef(label);
-      return { label, title: source?.title, href: source && defaultUrlTransform(source.url, 'href', link) };
+      const href = source && defaultUrlTransform(source.url, 'href', link);
+      return { label, title: source?.title, href: href?.startsWith('#') ? undefined : href };
     })
   );
   return (
@@ -204,7 +205,8 @@ const sources = useRegistryValue(
   (registry) =>
     props.labels.map((label) => {
       const source = registry?.resolveLinkDef(label);
-      return { label, title: source?.title, href: source && defaultUrlTransform(source.url, 'href', link) };
+      const href = source && defaultUrlTransform(source.url, 'href', link);
+      return { label, title: source?.title, href: href?.startsWith('#') ? undefined : href };
     })
 );
 </script>
@@ -221,7 +223,9 @@ const sources = useRegistryValue(
 
 <!-- /framework-tabs -->
 
-`resolveLinkDef` returns the address as written, for example `javascript:alert(1)`. Pass it through `defaultUrlTransform` or your own [`urlTransform`](../url-sanitization.md#urls-in-the-document-registry).
+`resolveLinkDef(label)` returns a definition or `null`. Before rendering a link, pass the definition’s raw `url` through `defaultUrlTransform` or your own [`urlTransform`](../url-sanitization.md#urls-in-the-document-registry).
+
+The panel shows labels for links such as `#part` as plain text. For in-page navigation, use the target element’s rendered `id`, including the document’s [`clobberPrefix`](../documents-and-references.md#long-ids).
 
 <span id="registry-surface-read-only"></span>
 <span id="mutating-registry-returned-objects"></span>
@@ -252,12 +256,12 @@ Do not change returned objects, because all readers share them. Both framework p
 
 `subscribeLabel` suits a component that shows a single source.
 
-| Kind         | Runs when                                                     |
-| ------------ | ------------------------------------------------------------- |
-| `'link'`     | The definition in use, its URL or its title changes           |
-| `'footnote'` | The definition in use, its number or a citation count changes |
+| Kind         | Runs when                                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `'link'`     | The section supplying the definition, the URL or the title changes                                         |
+| `'footnote'` | The defining section, footnote number, citation count or any section’s range of citation positions changes |
 
-Use `subscribe` for footnote text and `chunkData`.
+If changes cancel each other out before notification, the label callback may not run. Use `subscribe` for footnote text and `chunkData`.
 
 <span id="whats-not-exposed"></span>
 

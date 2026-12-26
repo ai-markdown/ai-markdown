@@ -1,12 +1,18 @@
 # 快速开始
 
-安装依赖，渲染一条消息，并在文本到达时更新它。示例按框架分标签，选择一次后，其他页面也会切换到该框架。
+安装依赖，渲染一条消息，再模拟流式更新。选定框架后，其他页面也会切换到该框架。
+
+在 Node.js 中解析 Markdown 或生成 HTML，参见[独立使用 Engine 和 Core](engine-and-core.md)。
 
 <span id="installation"></span>
 <span id="set-up-without-diagrams"></span>
 <span id="不带图表的配置"></span>
 
 ## 安装
+
+- 即使没有公式，也需要安装 KaTeX。
+- 服务端和构建工具需要 Node `>=22.12.0`。
+- 使用 npm 时，把同样的包名传给 `npm install`。
 
 <!-- framework-tabs -->
 
@@ -32,19 +38,17 @@ pnpm add @ai-markdown/vue @ai-markdown/styles vue@^3.5.13 katex
 
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
-  react@^19 react-dom@^19 @mantine/core@^9 @mantine/code-highlight@^9 \
+  react@^19.2.0 react-dom@^19.2.0 \
+  @mantine/core@^9 @mantine/hooks@^9 @mantine/code-highlight@^9 \
   highlight.js@^11.11.2 katex mermaid@^12.4.1
 ```
 
-- 需要 React 19 和 Mantine 9。已有 Mantine 的应用只需安装缺少的包。
+- 如果应用已使用 Mantine 9，请核对当前版本的对等依赖。例如，Mantine 9.9.1 要求 React 和 React DOM 为 `^19.2.0`。
+- `@mantine/core`、`@mantine/hooks` 和 `@mantine/code-highlight` 必须使用相同版本。
 - `@ai-markdown/react-mantine` 与 `@ai-markdown/react` 必须使用相同版本。
-- 即使没有图表，构建时也需要 `mermaid`。不需要时，参见[不安装 Mermaid](diagrams.md?framework=mantine#leave-mermaid-out)。
+- 默认入口请安装 `mermaid`。缺少它时，部分打包工具会报错，Vite 能构建但无法显示图表。参见[不安装 Mermaid](diagrams.md?framework=mantine#leave-mermaid-out)。
 
 <!-- /framework-tabs -->
-
-- KaTeX 是必需的对等依赖。
-- 服务端和构建工具需要 Node `>=22.12.0`。
-- 使用 npm 时，把同样的包名传给 `npm install`。
 
 <span id="render-markdown"></span>
 <span id="what-each-stylesheet-does"></span>
@@ -60,8 +64,8 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
 export function Answer() {
   return <AIMarkdown content="Hello **world**! Math: $E = mc^2$" />;
@@ -77,8 +81,8 @@ export function Answer() {
 ```vue
 <script setup lang="ts">
 import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 </script>
 
 <template>
@@ -91,6 +95,8 @@ import 'katex/dist/katex.min.css';
 `Answer.tsx`
 
 ```tsx
+'use client';
+
 import { MantineProvider } from '@mantine/core';
 import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
 import hljs from 'highlight.js';
@@ -115,7 +121,7 @@ export function Answer() {
 }
 ```
 
-应用中已有 `MantineProvider` 时，只需在其中加入 `CodeHighlightAdapterProvider`。
+应用中已有 `MantineProvider` 时，只需在其中加入 `CodeHighlightAdapterProvider`。高亮适配器包含函数，在 React Server Components 应用中请保留 `'use client'`。
 
 样式表保持以下顺序：
 
@@ -124,7 +130,7 @@ export function Answer() {
 | `highlight.js/styles/github.css`        | 浅色页面的代码颜色。深色模式见[浅色与深色主题](code-blocks.md#light-and-dark-themes) |
 | `@mantine/core/styles.css`              | Mantine 基础样式                                                                     |
 | `@mantine/code-highlight/styles.css`    | 代码块的布局和控件                                                                   |
-| `@ai-markdown/react-mantine/styles.css` | Markdown 间距、图表和光标，代替 `@ai-markdown/styles`                                |
+| `@ai-markdown/react-mantine/styles.css` | Markdown 间距、图表和光标，代替 `markdown.css`                                       |
 
 <!-- /framework-tabs -->
 
@@ -136,29 +142,31 @@ export function Answer() {
 
 ## 流式更新
 
-把目前收到的全文保存在状态中，每收到一个片段就追加：
+把目前收到的全文保存在状态中，每收到一个片段就追加。这个示例分两次接收一条消息。
 
 <!-- framework-tabs -->
 
 **React**
 
-替换 `Answer.tsx`。在 React Server Components 应用中，文件开头要加上 `'use client'`：
+替换 `Answer.tsx`。
 
 ```tsx
+'use client';
+
 import { useState } from 'react';
 import AIMarkdown from '@ai-markdown/react';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
-const first = 'Rain **to';
-const rest = 'day**. Distance: $d = vt$';
+const first = 'Mean: $\\frac{a+b';
+const rest = '}{2}$';
 
 export function Answer() {
   const [content, setContent] = useState(first);
 
   return (
     <>
-      <AIMarkdown content={content} />
+      <AIMarkdown content={content} streaming={content === first} />
       <button type="button" disabled={content !== first} onClick={() => setContent((text) => text + rest)}>
         Receive the rest
       </button>
@@ -169,33 +177,33 @@ export function Answer() {
 
 **Vue**
 
-替换 `Answer.vue`：
+替换 `Answer.vue`。
 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
 import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
-const first = 'Rain **to';
-const rest = 'day**. Distance: $d = vt$';
+const first = 'Mean: $\\frac{a+b';
+const rest = '}{2}$';
 const content = ref(first);
 </script>
 
 <template>
-  <AIMarkdown :content="content" />
+  <AIMarkdown :content="content" :streaming="content === first" />
   <button type="button" :disabled="content !== first" @click="content += rest">Receive the rest</button>
 </template>
 ```
 
 **React + Mantine**
 
-在 `Answer.tsx` 中加入 `import { useState } from 'react';`，并把 `const content` 及之后的内容替换为：
+在 `Answer.tsx` 的 `'use client'` 后加入 `import { useState } from 'react';`，再替换从 `const content` 到文件末尾的代码。
 
 ```tsx
-const first = 'Rain **to';
-const rest = 'day**. Distance: $d = vt$';
+const first = 'Mean: $\\frac{a+b';
+const rest = '}{2}$';
 
 export function Answer() {
   const [content, setContent] = useState(first);
@@ -203,7 +211,7 @@ export function Answer() {
   return (
     <MantineProvider>
       <CodeHighlightAdapterProvider adapter={adapter}>
-        <MantineAIMarkdown content={content} />
+        <MantineAIMarkdown content={content} streaming={content === first} />
         <button type="button" disabled={content !== first} onClick={() => setContent((text) => text + rest)}>
           Receive the rest
         </button>
@@ -215,11 +223,12 @@ export function Answer() {
 
 <!-- /framework-tabs -->
 
-点击按钮后，同一个段落中的 `Rain **to` 变为“Rain **today**.”。
+收到第一个片段时，[公式预览](incomplete-markdown.md#formulas)只显示分子 `a+b`。点击按钮后，分母 `2` 出现，`streaming` 变为 `false`。
 
 - 无论收到多少个片段，每条消息只使用一个组件。
 - 如果 SDK 每次返回全文，直接赋值，不要追加。
-- 文本到达期间把 `streaming` 设为 `true`，结束时设为 `false`。[光标](streaming-cursor.md)、[公式预览](incomplete-markdown.md)和图表依赖这个值。
+- 实际应用中，用[请求状态](streaming-input.md#finish-cancel-and-start-again)控制 `streaming`。接收时设为 `true`，完成、停止或失败时设为 `false`。
+- `streaming` 影响公式预览、图表和按需启用的[光标](streaming-cursor.md)。[增量解析](rendering-and-performance.md)默认开启。
 
 <span id="next-steps"></span>
 <span id="choose-your-next-task"></span>

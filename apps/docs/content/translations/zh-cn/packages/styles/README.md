@@ -24,7 +24,7 @@ pnpm add @ai-markdown/styles
 ```
 
 - 版本要与 `@ai-markdown/react` 或 `@ai-markdown/vue` 相同。两者把它声明为可选的对等依赖，不会自动安装。
-- 样式全部自己编写时不需要安装。使用 Mantine 时，仅[表格和图片组件](#mantine)需要它。
+- 样式全部自己编写时不需要安装。[Mantine](#mantine) 的可选表格、图片组件和自定义语言预览会用到这个包。
 
 <span id="usage"></span>
 <span id="table-example"></span>
@@ -33,13 +33,12 @@ pnpm add @ai-markdown/styles
 
 ## 用法
 
-在应用中导入一次默认排版：
+在应用中导入一次默认排版。需要显示公式时，先加载 KaTeX 样式表，确保 `--aimd-katex-font-size` 生效。
 
 ```ts
+import 'katex/dist/katex.min.css'; // only when you show math
 import '@ai-markdown/styles/markdown.css';
 ```
-
-显示公式还需要 KaTeX 的 `katex/dist/katex.min.css`。
 
 <span id="import-paths"></span>
 <span id="css-entries"></span>
@@ -187,7 +186,7 @@ const content = '| Route | Minutes |\n| --- | --- |\n| A | 15 |\n| B | 24 |';
 
 ### 替换全部变量
 
-只导入 `typography.css`，不导入 `tokens.css`，并自行定义所有变量。缺少的变量没有后备值：外边距变为 `0`，字号和字重继承父元素。
+只导入 `typography.css`，不导入 `tokens.css`，并自行定义变量。缺少间距变量时，外边距可能变为 `0`。每个可选组件的样式表也会导入 `tokens.css`，使用时需在带有对应属性的元素上覆盖默认值。
 
 <span id="required-markup"></span>
 <span id="the-markup-the-rules-need"></span>
@@ -202,20 +201,21 @@ const content = '| Route | Minutes |\n| --- | --- |\n| A | 15 |\n| B | 24 |';
   class="aimd-typography-root"
   data-aimd-variant="default"
   data-aimd-color-scheme="light"
-  style="--aimd-font-size-root: 16px"
+  style="width: 100%; font-size: 16px; --aimd-font-size-root: 16px"
 >
   …
 </div>
 ```
 
-| 属性                     | 作用                                                                  |
-| ------------------------ | --------------------------------------------------------------------- |
-| `aimd-typography-root`   | 启用元素规则                                                          |
-| `data-aimd-variant`      | 选择尺寸、间距和字体                                                  |
-| `data-aimd-color-scheme` | 选择颜色                                                              |
-| `--aimd-font-size-root`  | 其他尺寸的基准。React 和 Vue 根据 `fontSize` 设置，默认为 `0.9375rem` |
+| 属性                     | 作用                                                            |
+| ------------------------ | --------------------------------------------------------------- |
+| `aimd-typography-root`   | 启用元素规则                                                    |
+| `data-aimd-variant`      | 选择尺寸、间距和字体                                            |
+| `data-aimd-color-scheme` | 选择颜色                                                        |
+| `font-size`              | 正文字号。React 和 Vue 根据 `fontSize` 设置，默认为 `0.9375rem` |
+| `--aimd-font-size-root`  | 标题、间距和代码的尺寸基准。与 `font-size` 保持一致             |
 
-可选组件会在自己的根元素上设置相同的属性。
+可选组件会在自己的根元素上设置两个 `data-aimd-*` 属性和 `--aimd-font-size-root`。
 
 <span id="cursor-animation-only"></span>
 <span id="add-only-the-cursor-animation"></span>
@@ -235,7 +235,7 @@ import '@ai-markdown/styles/cursor.css';
 
 ## Mantine
 
-`@ai-markdown/react-mantine/styles.css` 包含 Mantine 渲染组件所需的全部样式和光标动画：
+在 Mantine 样式表之后加载 `@ai-markdown/react-mantine/styles.css`，应用 Markdown 间距、图表样式和光标动画。
 
 ```ts
 import 'highlight.js/styles/github.css'; // only with the highlight.js adapter
@@ -248,6 +248,7 @@ import 'katex/dist/katex.min.css'; // only when you show math
 - 颜色和字体来自 Mantine 主题，尺寸和间距随 `fontSize` 变化。
 - highlight.js 主题要在 Mantine 样式表之前导入。
 - 使用 `MarkdownTable` 或 `MarkdownImage` 时，需要安装 `@ai-markdown/styles`，并导入 `components/table.css` 或 `components/image.css`。
+- [自定义语言预览](https://ai-markdown.github.io/docs/guides/code-blocks/?framework=mantine#extend-a-code-language)使用 React 工具栏，需要导入 `@ai-markdown/styles/components/code.css`。
 - 自定义的 `pre` 组件会替换 Mantine 代码块，需要自己的样式表。
 
 标题字号和段落间距在本包之后加载的样式表中覆盖：

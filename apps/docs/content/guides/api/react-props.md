@@ -45,7 +45,7 @@ Whether content is still arriving. It controls the cursor, the preview of unfini
 
 Type: `ComponentType`. Default: none.
 
-The indicator after the last character while `streaming` is `true`. See [Streaming cursor](../streaming-cursor.md).
+A component mounted after the content while `streaming` is `true`. Pass `AIMarkdownStreamingCursor` for the built-in [streaming cursor](../streaming-cursor.md).
 
 ```tsx
 <AIMarkdown content={content} streaming streamingCursor={AIMarkdownStreamingCursor} />
@@ -83,35 +83,30 @@ const plugins = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
 
 Type: `AIMDContentPreprocessor[]`. Default: none.
 
-Functions that change the text before parsing, in array order, after the built-in LaTeX step. See [Content preprocessing](../content-preprocessors.md).
+Functions that change the text before parsing, in array order, after the built-in LaTeX step. The functions also run when `streaming` is `false`. See [Content preprocessing](../content-preprocessors.md).
 
 ```tsx
 const preprocessors = [createRemendPreprocessor()];
 
-<AIMarkdown content={content} contentPreprocessors={preprocessors} />;
+<AIMarkdown content={content} streaming={pending} contentPreprocessors={pending ? preprocessors : undefined} />;
 ```
 
 ### `sanitizeSchema`
 
 Type: `SanitizeSchema`. Default: library schema.
 
-The allowed tags, attributes and protocols. Build it with [`extendSanitizeSchema`](../url-sanitization.md#extend-the-html-allowlist).
-
-```tsx
-const schema = extendSanitizeSchema((draft) => {
-  draft.protocols!.href!.push('myapp');
-});
-
-<AIMarkdown content={content} sanitizeSchema={schema} />;
-```
+The allowed tags, attributes and protocols. Build it with [`extendSanitizeSchema`](../url-sanitization.md#extend-the-html-allowlist). A new protocol also needs [`urlTransform`](#urltransform).
 
 ### `urlTransform`
 
 Type: `UrlTransform | null`. Default: `defaultUrlTransform`.
 
-Checks or rewrites each address that passed the schema. A new protocol needs both props. `null` selects the default and does not turn the check off. See [Links and HTML safety](../url-sanitization.md).
+Checks or rewrites each address that passed the schema. `null` selects the default and does not turn the check off. See [Links and HTML safety](../url-sanitization.md).
 
 ```tsx
+const schema = extendSanitizeSchema((draft) => {
+  draft.protocols!.href!.push('myapp');
+});
 const urlTransform: UrlTransform = (url, key, node) =>
   key === 'href' && url.startsWith('myapp:') ? url : defaultUrlTransform(url, key, node);
 
@@ -146,7 +141,7 @@ const components: AIMarkdownCustomComponents = {
 
 Type: `TMetadata`. Default: none.
 
-Application data for custom components, read with `useAIMarkdownMetadata()`. A new object updates the components that read it, without parsing again. See [Metadata](../metadata-context.md).
+Application data for custom components, read with `useAIMarkdownMetadata()`. A new object updates the components that read it, without parsing again. See [Metadata](../metadata-context.md) and [React types](../typescript-generics.md).
 
 ```tsx
 <AIMarkdown content={message.text} metadata={message} />
@@ -171,8 +166,8 @@ Type: `number | string`. Default: `'0.9375rem'`.
 The base font size. A number is in pixels. A string needs a unit: `'14px'`, not `'14'`.
 
 ```tsx
-<AIMarkdown content={content} fontSize={14} />
-<AIMarkdown content={content} fontSize="1rem" />
+<AIMarkdown content={content} fontSize={14} />;
+<AIMarkdown content={content} fontSize="1rem" />;
 ```
 
 ### `variant`
@@ -227,19 +222,19 @@ Names for the footnote section, references, return links and tasks. Missing fiel
 
 ## Performance options
 
-Keep both on. Without [split rendering](../documents-and-references.md), turning them off only makes updates slower and does not change the result.
+Keep both on for streaming. Turning them off preserves the final static output of a standalone message.
 
 ### `blockMemo`
 
 Type: `boolean`. Default: `true`.
 
-Reuses the output of blocks whose source has not changed. `false` also turns off `incrementalParse` and shared references between sections.
+Reuses unchanged blocks. Setting it to `false` disables `incrementalParse` and [shared references](../documents-and-references.md). While a footnote or link definition streams, the [cursor](../streaming-cursor.md#footnotes) then follows the end of the main text.
 
 ### `incrementalParse`
 
 Type: `boolean | 'conservative'`. Default: `true`.
 
-Parses only appended text that can still change. It needs `blockMemo`. Replaced text and server output are always parsed in full.
+On append, the parser reuses the stable prefix and reparses the rest when possible. This requires `blockMemo`. Replacing the content and rendering on the server always trigger a full parse.
 
 | Value            | Behavior                                                                        |
 | ---------------- | ------------------------------------------------------------------------------- |

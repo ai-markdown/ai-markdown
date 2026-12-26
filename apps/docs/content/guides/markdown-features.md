@@ -144,7 +144,7 @@ The mass is <math><mi>m</mi></math> and the energy is <math><mi>E</mi></math>:
 <math display="block"><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></math>
 
 - **Inline** - `$x$` or `\(x\)`.
-- **Display** - `$$` on separate lines, `\[` and `\]`, or a code fence marked `math`.
+- **Display** - use `$$` at both ends, or open with `\[` and close with `\]`. Put each delimiter on its own line. A `math` code fence also works.
 - **Prices** - `It costs $5 and $10` stays text.
 - **JavaScript strings** - write `\\frac` or use `String.raw`, because JavaScript consumes a single backslash.
 
@@ -163,7 +163,9 @@ Formulas may stand inside a text or chemistry argument, such as `$\text{if $x > 
 
 ### Streaming preview
 
-While `streaming` is `true`, an unfinished formula is already typeset. Pass the complete content to one component. See [Incomplete Markdown](incomplete-markdown.md#formulas).
+Pass all text received so far to one component with `streaming` set to `true`. Once mounted, the component previews an unfinished formula as soon as it has enough input.
+
+When `streaming` becomes `false`, unfinished inline `$` formulas revert to text. An unclosed block disappears if it starts with `$$` on its own line at the top level. See [Incomplete Markdown](incomplete-markdown.md#formulas) for `math` fences, lists and block quotes.
 
 ### Turn math off
 
@@ -189,17 +191,17 @@ While `streaming` is `true`, an unfinished formula is already typeset. Pass the 
 
 <!-- /framework-tabs -->
 
-Dollar signs then stay as typed, and a `math` fence becomes an ordinary code block.
+Dollar signs then stay as typed, and a `math` fence becomes an ordinary code block. Markdown escapes still apply, so `\(x\)` appears as `(x)`.
 
 ### Formula normalization
 
 Before parsing, formulas are rewritten to one form, such as `$x$` to `$$x$$`:
 
-- **Delimiters** - `$x$` and `\(x\)` are inline formulas. `$$` and `\[ … \]` on their own lines are display formulas.
+- **Delimiters** - `$$x$$` and `\[x\]` render inline when written on one line, even if the line contains only the formula.
 - **Protected** - code, HTML tags, and the content of `<code>`, `<pre>`, `<kbd>`, `<samp>`, `<math>` and `<svg>`. An unclosed tag of this kind protects everything after it. Write it as inline code to mention it in text.
 - **Currency** - a single `$` without a partner on the same line stays text, as in `US$ per unit`.
 - **Tables** - `|` inside a formula does not split the cell.
-- **Unclosed display formulas** - removed from the formal output until the closing `$$` arrives. `$$` in the middle of a paragraph ends with that paragraph.
+- **Unclosed `$$`** - when `$$` opens a top-level block on its own line, parsing skips that block until the closing `$$` arrives. In prose, a mid-line `$$` can only pair within the same paragraph.
 - **Misplaced closers** - `$$` at the end of the last formula line, or with extra indentation, is corrected. This does not cover block quotes, deeply indented lists, formulas that start on a list marker line, or a closing `$$` followed by text.
 - **Punctuation** - a period after the closing `$$` or `\]` stays outside the formula.
 - **First line** - TeX after the opening `$$`, such as `$$\frac{a}{b}`, belongs to the formula. Plain words there are metadata.

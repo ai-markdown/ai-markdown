@@ -320,7 +320,7 @@ const codeBlock = { defaultExpanded: false, formatJson: false };
 | `autoDetectUnknownLanguage` | `true`  | `true`        | 检测未标注的语言                  |
 | `formatJson`                | `false` | `true`        | 为完整的 JSON 添加缩进            |
 | `expandNestedJson`          | `false` | `true`        | 同时展开字符串中的 JSON           |
-| `highlightIntervalMs`       | `50`    | `50`          | 流式输出时两次更新的最短间隔      |
+| `highlightIntervalMs`       | `50`    | `50`          | 流式追加代码时的高亮间隔（毫秒）  |
 | `labels`                    | 英文    | 英文          | [按钮文字](#button-labels)        |
 
 `defaultExpanded: false` 作用于每个代码块，与长度无关：
@@ -584,7 +584,7 @@ const codeBlock = { highlighter };
 
 ### 语言名称
 
-`languageFormat` 把围栏上的名称转换为高亮器使用的名称。`objc` 在 highlight.js 中是 `objectivec`，在 Shiki 中是 `objective-c`。工具栏显示原来的名称。
+工具栏显示转为小写的围栏语言，未标注时显示检测结果。`languageFormat` 把这个名称转换为高亮器使用的名称。例如，围栏上的 `ObjC` 在工具栏显示为 `objc`，传给 highlight.js 时是 `objectivec`，传给 Shiki 时是 `objective-c`。
 
 | 高亮器       | `languageFormat`                         |
 | ------------ | ---------------------------------------- |
@@ -831,23 +831,35 @@ export const AppCodeBlock = createMarkdownCodeBlock({ renderers: { status: Statu
 
 **React + Mantine**
 
+自定义语言预览使用 React 的工具栏。保留[快速开始](quick-start.md?framework=mantine)中的 Provider 和样式，另装与 `@ai-markdown/react` 同版本的 `@ai-markdown/styles`。
+
+```bash
+pnpm add @ai-markdown/styles
+```
+
 ```tsx
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
 import { createMarkdownCodeBlock, type CodeRendererInput } from '@ai-markdown/react-mantine/components';
+import '@ai-markdown/styles/components/code.css';
 
 function StatusPreview({ code, active }: CodeRendererInput) {
   return <output hidden={!active}>{code}</output>;
 }
 const components = { pre: createMarkdownCodeBlock({ renderers: { status: StatusPreview } }) };
 
-<MantineAIMarkdown content={content} customComponents={components} />;
+export function StatusAnswer() {
+  return <MantineAIMarkdown content={'~~~status\nReady\n~~~'} customComponents={components} />;
+}
 ```
 
 <!-- /framework-tabs -->
 
-- 组件显示在工具栏内，用户可以切换回源码。
+- 预览显示在工具栏下方，可通过工具栏切换回源码。
 - 接收 `code`、`language`、`streaming`、`colorScheme`、`active` 和 `resetKey`。
-- `active` 变为 `false` 或 `resetKey` 变化时，停止定时器和请求。
-- 只对围栏上写明的语言生效，自动检测出的语言不会触发。
+- `active` 变为 `false`、`resetKey` 变化或组件卸载时，停止定时器和请求。
+- 只有围栏上写明的语言才会触发预览。匹配前会去掉键名两端的空格并转为小写。
+- 自定义组件会替换该语言的内置组件。设为 `false` 可停用内置组件，设为 `undefined` 则保留。
+- `mermaidEngine: false` 会同时停用 `mermaid` 围栏的内置预览和自定义预览。
 
 图表使用内置的[图表渲染器](diagrams.md)。要替换整个代码块，见[自定义代码块](custom-components.md#custom-code-block)。
 
@@ -862,8 +874,8 @@ const components = { pre: createMarkdownCodeBlock({ renderers: { status: StatusP
 ## 流式输出时的行为
 
 - **复制**：始终使用最新的源码。
-- **高亮**：最多每 50 毫秒更新一次，最终内容立即显示。
-- **语言检测**：结果确定后，或 300 毫秒没有新内容时标注语言。无法确定时保持普通文字。
+- **高亮**：默认每 50 毫秒合并一次追加的代码。把 `highlightIntervalMs` 设为 `0` 可显示每次更新。语言变化、内容替换或流式输出结束时立即更新。
+- **语言检测**：未标注语言的代码块随代码增长而检测，连续 300 毫秒没有新代码时再次检测。无法识别时，代码保持纯文本。React 和 Vue 默认显示 `text` 标签，Mantine 不显示语言标签。
 - **内容被替换**：重新检测语言，并清除“已复制”状态。
 
 内容结束时，把 `streaming` 设为 `false`。围栏上写明的语言优先于检测，检测的[准确率有限](verification.md#language-detection)。
@@ -902,7 +914,7 @@ const components = { pre: createMarkdownCodeBlock({ mermaidEngine: false }) };
 
 ### 按钮没有样式
 
-在 React 和 Vue 中导入 `@ai-markdown/styles/components/code.css`。
+在 React 和 Vue 中导入 `@ai-markdown/styles/components/code.css`。Mantine 的[自定义语言预览](#custom-rendering-for-a-language)也需要这份样式。
 
 <span id="code-has-no-colors"></span>
 
@@ -932,4 +944,4 @@ const components = { pre: createMarkdownCodeBlock({ mermaidEngine: false }) };
 
 ### 自定义的 `code` 组件不生效
 
-注册代码块组件后，代码块由 `pre` 处理，`code` 组件只作用于行内代码。
+注册代码块组件后，围栏代码块由 `pre` 处理。自定义的 `code` 组件仍作用于行内代码和未增强的 `<pre>` 中的 `<code>`。

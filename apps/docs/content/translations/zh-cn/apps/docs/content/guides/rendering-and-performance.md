@@ -2,10 +2,10 @@
 
 内容增长时，`AIMarkdown` 保留已完成的块，主要解析新增的末尾。两项优化在 React 和 Vue 中默认开启。
 
-- **块复用**（`blockMemo`）：已完成的块不会重新渲染。
-- **增量解析**（`incrementalParse`）：只解析仍可能变化的文字。
+- **块复用**（`blockMemo`）：输入不变的块可以跳过渲染。
+- **增量解析**（`incrementalParse`）：前文稳定时，复用它的解析结果。
 - **与 `streaming` 无关**：对其他追加的文字同样有效。
-- **选项需要保持稳定**：每次渲染都创建新函数或新组件，会让优化失效。
+- **保持选项稳定**：复用组件和 `urlTransform` 函数。
 
 <span id="diagnose-performance-problems"></span>
 <span id="find-the-expensive-stage"></span>
@@ -13,13 +13,15 @@
 
 ## 定位性能问题
 
-| 现象                           | 原因                         | 解决办法                                |
-| ------------------------------ | ---------------------------- | --------------------------------------- |
-| 每次更新都重新渲染已完成的段落 | 选项在渲染过程中创建         | [保持选项稳定](#keep-options-stable)    |
-| 工作量随整条消息增长           | 改动了前面的文字，不只是末尾 | [仅追加内容](#append-only)              |
-| 长表格或长段落变慢             | 同一个块在增长，需要重复解析 | [避免过长的块](#avoid-very-long-blocks) |
-| 更新次数超过浏览器能绘制的次数 | 网络包小而多                 | [合并更新](#batch-updates)              |
-| Markdown 很快，页面仍然卡顿    | 高亮、图表、布局或自定义组件 | [性能测量](#measure-performance)        |
+| 现象                           | 原因                                  | 解决办法                                            |
+| ------------------------------ | ------------------------------------- | --------------------------------------------------- |
+| 已完成的段落反复渲染           | 组件类型、回调函数或消息的 `key` 变了 | [保持选项稳定](#keep-options-stable)                |
+| 工作量随整条消息增长           | 改动了前面的文字                      | [仅追加内容](#append-only)                          |
+| 只追加内容也越来越慢           | 自定义预处理器每次都扫描全文          | [检查全文扫描](content-preprocessors.md#guidelines) |
+| 长表格或长段落变慢             | 同一个块在增长，需要重复解析          | [避免过长的块](#avoid-very-long-blocks)             |
+| 更新次数超过浏览器能绘制的次数 | 网络包小而多                          | [合并更新](#batch-updates)                          |
+| 解析快，渲染慢                 | 自定义组件、高亮或图表耗时            | [分别测量](#measure-performance)                    |
+| DOM 更新快，滚动仍卡顿         | 浏览器布局或绘制耗时                  | 查看 Performance 面板                               |
 
 <span id="keep-options-stable"></span>
 <span id="per-render-closure-as-prop"></span>
@@ -29,28 +31,34 @@
 
 ## 保持选项稳定
 
-组件映射表、插件列表和函数都在渲染之外创建一次：
+在渲染之外创建组件映射表、插件列表和函数。使用[自定义协议](url-sanitization.md#custom-protocols)时，`sanitizeSchema` 和 `urlTransform` 都要保持稳定。
 
 <!-- framework-tabs -->
 
 **React**
 
 ```tsx
-import AIMarkdown, { defaultUrlTransform, type UrlTransform } from '@ai-markdown/react';
-import { AnswerLink } from './AnswerLink';
+import AIMarkdown, { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '@ai-markdown/react';
 
-// ✅ Created once, when the module loads.
-const components = { a: AnswerLink };
+const schema = extendSanitizeSchema((draft) => {
+  draft.protocols!.href!.push('myapp');
+});
 const allowAppLinks: UrlTransform = (url, key, node) =>
   key === 'href' && url.startsWith('myapp:') ? url : defaultUrlTransform(url, key, node);
 
 export function Answer({ content }: { content: string }) {
-  return <AIMarkdown content={content} customComponents={components} urlTransform={allowAppLinks} />;
+  return <AIMarkdown content={content} sanitizeSchema={schema} urlTransform={allowAppLinks} />;
 }
 
-// ⚠️ A new function on every render: all finished blocks render again.
+// This wrapper creates a new function on every render.
 export function SlowAnswer({ content }: { content: string }) {
-  return <AIMarkdown content={content} urlTransform={(url, key, node) => defaultUrlTransform(url, key, node)} />;
+  return (
+    <AIMarkdown
+      content={content}
+      sanitizeSchema={schema}
+      urlTransform={(url, key, node) => allowAppLinks(url, key, node)}
+    />
+  );
 }
 ```
 
@@ -58,39 +66,40 @@ export function SlowAnswer({ content }: { content: string }) {
 
 ```vue
 <script setup lang="ts">
-import AIMarkdown, { defaultUrlTransform, type UrlTransform } from '@ai-markdown/vue';
-import AnswerLink from './AnswerLink.vue';
+import AIMarkdown, { defaultUrlTransform, extendSanitizeSchema, type UrlTransform } from '@ai-markdown/vue';
 
 defineProps<{ content: string }>();
-// ✅ Created once for this component.
-const components = { a: AnswerLink };
+const schema = extendSanitizeSchema((draft) => {
+  draft.protocols!.href!.push('myapp');
+});
 const allowAppLinks: UrlTransform = (url, key, node) =>
   key === 'href' && url.startsWith('myapp:') ? url : defaultUrlTransform(url, key, node);
 </script>
 
 <template>
-  <!-- ⚠️ Writing the function here instead would create a new one on every render. -->
-  <AIMarkdown :content="content" :custom-components="components" :url-transform="allowAppLinks" />
+  <AIMarkdown :content="content" :sanitize-schema="schema" :url-transform="allowAppLinks" />
 </template>
 ```
 
 <!-- /framework-tabs -->
 
-| 每次渲染都创建的选项              | 影响                                      |
-| --------------------------------- | ----------------------------------------- |
-| `urlTransform`                    | 所有已完成的块重新渲染                    |
-| `contentPreprocessors`            | 函数重新执行，结果相同时块不变            |
-| `customComponents`，组件相同      | 每次更新都要比较，块不变                  |
-| `customComponents`，组件内联定义  | 元素重新创建，丢失状态和焦点              |
-| `sanitizeSchema`、`enginePlugins` | 每次更新都要比较，块不变                  |
-| `metadata`                        | 只更新[读取它的组件](metadata-context.md) |
+| 每次渲染都创建的选项              | 影响                                                                    |
+| --------------------------------- | ----------------------------------------------------------------------- |
+| `urlTransform`                    | 所有已完成的块重新渲染                                                  |
+| `contentPreprocessors`            | 函数重新执行，结果相同时块不变                                          |
+| `customComponents`，组件相同      | 每次更新都要比较，块不变                                                |
+| `customComponents`，组件内联定义  | 元素重新创建，丢失状态和焦点                                            |
+| `sanitizeSchema`、`enginePlugins` | 内容相同时保留缓存，但每次都要比较                                      |
+| `metadata`                        | 更新[读取它的组件](metadata-context.md)，Vue 插槽读取时所在的块也会更新 |
 
-选项反复变化时，开发环境会给出警告。无法在渲染之外创建的值，可以用 `useStableValue` 保持稳定：
+React 的 `useStableValue` 在内容相同时复用上一个对象。部分选项反复变化时，开发环境会给出警告。
 
 ```tsx
 import { useStableValue } from '@ai-markdown/react';
 
-const metadata = useStableValue({ id: message.id, source: message.source });
+function useMessageMetadata(message: { id: string; source: string }) {
+  return useStableValue({ id: message.id, source: message.source });
+}
 ```
 
 <span id="comparison"></span>
@@ -99,7 +108,7 @@ const metadata = useStableValue({ id: message.id, source: message.source });
 
 ### 示例对比
 
-下面的组件渲染 100 个链接，并输出重新渲染的数量：
+在 React 生产构建中只挂载一个示例。点击 **Append**，在控制台查看 100 个链接中有多少个重新渲染。
 
 ```tsx
 import { useEffect, useState } from 'react';
@@ -107,20 +116,24 @@ import AIMarkdown, { type AIMarkdownCustomComponents } from '@ai-markdown/react'
 
 let linkRenders = 0;
 
-function Link({ href, children }: { href?: string; children?: React.ReactNode }) {
+const Link = (({ node, ...props }) => {
   linkRenders += 1;
-  return <a href={href}>{children}</a>;
-}
+  return <a {...props} />;
+}) satisfies NonNullable<AIMarkdownCustomComponents['a']>;
 
 const STABLE: AIMarkdownCustomComponents = { a: Link };
 const LONG_MESSAGE = Array.from({ length: 100 }, (_, i) => `Paragraph ${i} has a [link](/page/${i}).`).join('\n\n');
 
-export function CompareComponentMaps({ inline }: { inline: boolean }) {
+type Mode = 'stable' | 'newMap' | 'newComponent' | 'noMemo';
+
+export function CompareComponentMaps({ mode = 'stable' }: { mode?: Mode }) {
   const [content, setContent] = useState(LONG_MESSAGE);
-  const components: AIMarkdownCustomComponents = inline ? { a: (props) => <Link {...props} /> } : STABLE;
+  let components = STABLE;
+  if (mode === 'newMap') components = { a: Link };
+  if (mode === 'newComponent') components = { a: (props) => <Link {...props} /> };
 
   useEffect(() => {
-    console.log(inline ? 'inline' : 'stable', linkRenders);
+    console.log(mode, linkRenders);
     linkRenders = 0;
   });
 
@@ -129,30 +142,38 @@ export function CompareComponentMaps({ inline }: { inline: boolean }) {
       <button type="button" onClick={() => setContent((text) => text + '\n\nOne more paragraph.')}>
         Append
       </button>
-      <AIMarkdown content={content} streaming customComponents={components} />
+      <AIMarkdown content={content} streaming customComponents={components} blockMemo={mode !== 'noMemo'} />
     </>
   );
 }
 ```
 
-| 组件映射表     | 每次追加时重新渲染的链接 | 已有的链接 |
-| -------------- | ------------------------ | ---------- |
-| 只创建一次     | 0                        | 保留       |
-| 每次渲染都创建 | 100                      | 重新创建   |
-
-两种情况的 HTML 相同。请先关闭 React 严格模式，它会重复渲染，影响计数。
+| `mode`         | 每次渲染的变化                     | 每次追加时重新渲染的链接数 | 原有链接的 DOM 节点 |
+| -------------- | ---------------------------------- | -------------------------- | ------------------- |
+| `stable`       | 复用映射表和组件                   | 0                          | 保留                |
+| `newMap`       | 新映射表，仍用原来的 `Link`        | 0                          | 保留                |
+| `newComponent` | 新组件函数                         | 100                        | 替换                |
+| `noMemo`       | 复用映射表和组件，关闭 `blockMemo` | 100                        | 保留                |
 
 <span id="append-only"></span>
+<span id="streaming-patterns"></span>
+<span id="approach-a--single-aimarkdown-with-growing-content"></span>
+<span id="approach-b--chunked-with-aimarkdowndocuments"></span>
+<span id="variant-streaming-cursor"></span>
+<span id="流式架构模式选型"></span>
+<span id="方案-a单实例-aimarkdown-承载递增内容"></span>
+<span id="方案-b多-chunk-配合-aimarkdowndocuments"></span>
+<span id="衍生方案流式打字机光标"></span>
 <span id="disabling-block-memo-as-a-perf-fix"></span>
 <span id="误以为关闭-block-memo-能修复性能"></span>
 
 ## 仅追加内容
 
-传入目前收到的全文，并且只在末尾追加。
+把目前收到的全文传给同一个组件。每次更新都换 `key` 会丢失缓存。消息中穿插工具卡片时，参见[何时拆分](documents-and-references.md#when-to-split)。
 
 - 预处理器改动前面的文字时，整条消息都要重新解析。
 - 未闭合的代码围栏或列表会留在需要重复解析的部分。
-- 不要追加光标字符，请使用[流式光标](streaming-cursor.md)。
+- 不要追加光标字符，请使用[流式光标](streaming-cursor.md#usage)。
 - 保持 `blockMemo` 和 `incrementalParse` 开启。关闭 `blockMemo` 会同时关闭增量解析和[共享引用](documents-and-references.md)。
 
 <span id="avoid-very-long-blocks"></span>
@@ -168,40 +189,43 @@ export function CompareComponentMaps({ inline }: { inline: boolean }) {
 
 <span id="batch-updates"></span>
 <span id="mistaking-streaming-for-an-in-progress-signal-that-pauses-rendering"></span>
-<span id="streaming-patterns"></span>
-<span id="approach-a--single-aimarkdown-with-growing-content"></span>
-<span id="approach-b--chunked-with-aimarkdowndocuments"></span>
-<span id="variant-streaming-cursor"></span>
-<span id="流式架构模式选型"></span>
-<span id="方案-a单实例-aimarkdown-承载递增内容"></span>
-<span id="方案-b多-chunk-配合-aimarkdowndocuments"></span>
-<span id="衍生方案流式打字机光标"></span>
 <span id="误将-streaming-当作推迟渲染的暂停信号"></span>
 
 ## 合并更新
 
-按固定间隔合并零碎的片段，最后一个片段立即显示：
+每个请求用 `const { push, dispose } = createBatcher(show)` 创建独立的计时器。把目前收到的全文传给 `push(content)`，50 毫秒后显示最新内容。
 
 ```ts
-let latest = '';
-let timer: ReturnType<typeof setTimeout> | undefined;
+export function createBatcher(show: (content: string) => void) {
+  let latest = '';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let closed = false;
 
-export function push(content: string, done: boolean, show: (content: string) => void) {
-  latest = content;
-  if (done) {
+  function dispose() {
+    closed = true;
     clearTimeout(timer);
-    timer = undefined;
-    show(latest);
-  } else {
+  }
+
+  function push(content: string, done = false) {
+    if (closed) return;
+    latest = content;
+    if (done) {
+      dispose();
+      show(latest);
+      return;
+    }
     timer ??= setTimeout(() => {
       timer = undefined;
       show(latest);
     }, 50);
   }
+
+  return { push, dispose };
 }
 ```
 
-- 不要使用每来一个片段就重新计时的防抖，否则持续输出时什么都不会显示。
+- 完成时调用 `push(content, true)`，立即显示最终内容。重试或卸载前调用 `dispose()`，取消待显示的更新。
+- 保留第一次设定的显示时间。每来一个片段都重新计时，持续输出时可能一直没有内容。
 - 需要文字匀速出现时，请改用[平滑输出](smooth-streaming.md)。
 - 代码高亮和图表已经自动合并，间隔分别由 `highlightIntervalMs` 和 `mermaidIntervalMs` 设置。
 
@@ -238,9 +262,12 @@ export async function replay(frames: Frame[], show: (content: string) => void | 
 }
 
 export function summarize(times: number[]) {
-  const sorted = times.slice(1).sort((a, b) => a - b); // The first update also mounts the component.
-  const at = (share: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))];
-  return { total: sorted.reduce((sum, time) => sum + time, 0), median: at(0.5), p95: at(0.95) };
+  const total = times.reduce((sum, time) => sum + time, 0);
+  const later = times.slice(1).sort((a, b) => a - b);
+  const mid = Math.floor(later.length / 2);
+  const median = later.length ? (later[mid]! + later[Math.floor((later.length - 1) / 2)]!) / 2 : null;
+  const p95 = later[Math.ceil(later.length * 0.95) - 1] ?? null;
+  return { first: times[0] ?? null, total, median, p95 };
 }
 ```
 
@@ -271,7 +298,7 @@ console.log(summarize(times));
 
 <!-- /framework-tabs -->
 
-完成后把 `streaming` 设为 `false`。这里只统计解析和渲染，不包括布局、绘制和平滑输出。
+完成后把 `streaming` 设为 `false`。`total` 统计所有更新到 DOM 提交为止的耗时之和，包含首次更新 `first`。中位数和 P95 只统计后续更新。延后显示的公式预览、布局、绘制和平滑输出需另测。
 
 <span id="2-keep-everything-else-fixed"></span>
 
@@ -289,12 +316,12 @@ console.log(summarize(times));
 
 用浏览器的 Performance 面板录制重放过程，`answer-update-*` 标记指出每次更新的起点。然后每次改变一项：
 
-| 要测量的部分 | 改动                       |
-| ------------ | -------------------------- |
-| 增量解析     | `incrementalParse={false}` |
-| 代码高亮     | 去掉高亮器                 |
-| 图表         | 从内容中去掉图表代码围栏   |
-| 自定义组件   | 去掉 `customComponents`    |
+| 要测量的部分 | 改动                         |
+| ------------ | ---------------------------- |
+| 增量解析     | `incrementalParse={false}`   |
+| 代码高亮     | 去掉高亮器                   |
+| 图表         | 保留原代码围栏，关闭图表渲染 |
+| 自定义组件   | 去掉 `customComponents`      |
 
 不要先从 `blockMemo={false}` 开始，它会同时改变好几项。React 开发构建可以用[阶段计时](incremental-rendering.md#built-in-stage-timing-dev-builds-only)区分解析和渲染。
 
@@ -303,10 +330,10 @@ console.log(summarize(times));
 
 ### 4. 核对输出并记录耗时
 
-先比较最终的文字、链接、脚注和代码。输出不同时，耗时无法比较。然后记录：
+对比功能相同的两种设置时，先检查最终的文字、链接、脚注和代码是否一致。关闭某项功能有助于定位耗时，但会改变输出。每次运行记录以下信息。
 
 - 适配器版本、功能、设备、浏览器和构建方式
-- 首次可见结果的时间
+- Performance 面板中首次可见结果的时间
 - 后续更新的中位数和 P95
 - 最长的阻塞任务
 - 运行次数和波动
@@ -317,7 +344,9 @@ console.log(summarize(times));
 
 ### 5. 与参考值比较
 
-一条 [2 万字符的测试消息](verification.md#block-reuse)，在性能较好的笔记本处理器上，每次更新的中位数是 1.6–1.7 毫秒，P95 约 6 毫秒。关闭块复用后，分别约为 11 毫秒和 20 毫秒。单次更新低于 16 毫秒，就能在 60 Hz 屏幕的一帧内完成。
+对[一条 2 万字符的消息](verification.md#block-reuse)，每次更新的中位数是 1.6–1.7 毫秒，P95 约 6 毫秒。关闭块复用后，分别约为 11 毫秒和 20 毫秒。
+
+60 Hz 屏幕每帧约 16.7 毫秒，布局、绘制和其他脚本也要占用这段时间。请在 Performance 面板检查实际帧间隔。
 
 <span id="related-pages"></span>
 <span id="what-incremental-parsing-saves"></span>

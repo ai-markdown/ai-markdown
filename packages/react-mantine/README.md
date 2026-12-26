@@ -15,7 +15,7 @@ Add Mantine presentation to the React Markdown renderer: themed typography, high
 ## Compatibility
 
 - React and React DOM `^19.0.0`.
-- `@mantine/core` and `@mantine/code-highlight` `^9.0.0`.
+- Use the same 9.x version of `@mantine/core`, `@mantine/hooks` and `@mantine/code-highlight`. Check its React requirements. For example, Mantine 9.9.1 requires React and React DOM `^19.2.0`.
 - highlight.js `^11.11.2` is an optional peer. The package never imports it; install it for Mantine's highlight.js adapter (the Quick Start). An app that highlights with another adapter (Shiki) can leave it out.
 - `@ai-markdown/react` of the same version as a peer; upgrade the React adapter and integration together. See [the declared peer](./package.json).
 - Node `>=22.12.0` for server/build consumers.
@@ -25,75 +25,68 @@ Add Mantine presentation to the React Markdown renderer: themed typography, high
 
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
-  react@^19 react-dom@^19 @mantine/core@^9 @mantine/code-highlight@^9 \
+  react@^19.2.0 react-dom@^19.2.0 \
+  @mantine/core@^9 @mantine/hooks@^9 @mantine/code-highlight@^9 \
   highlight.js@^11.11.2 katex mermaid@^12.4.1
 ```
 
-- Applications that use only the independent entry can leave out `mermaid`. With any other entry, Vite builds the application without it, but a diagram shows "Diagram engine could not load." Other bundlers may fail the build.
-- Add `@ai-markdown/styles`, at the same version, to use the [table and image components](https://ai-markdown.github.io/docs/react/mantine/#custom-components).
+- Install `katex` even if your content has no math. Only formulas need its stylesheet.
+- Install `mermaid` for the default or `components` entry. Without it, some bundlers fail at build time and Vite can fail at diagram load time. To omit the package, use an [independent entry](https://ai-markdown.github.io/docs/guides/diagrams/?framework=mantine#leave-mermaid-out).
+- For [tables and images](https://ai-markdown.github.io/docs/react/mantine/#custom-components) or a [custom language renderer](https://ai-markdown.github.io/docs/guides/code-blocks/?framework=mantine#custom-rendering-for-a-language), add `@ai-markdown/styles` at the same version as `@ai-markdown/react`.
 
 ## Quick Start
 
 ```tsx
+'use client';
+
 import { MantineProvider } from '@mantine/core';
 import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
 import hljs from 'highlight.js';
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
+import 'highlight.js/styles/github.css';
 import '@mantine/core/styles.css';
 import '@mantine/code-highlight/styles.css';
 import '@ai-markdown/react-mantine/styles.css';
 import 'katex/dist/katex.min.css';
 
 const adapter = createHighlightJsAdapter(hljs);
+const content = 'Hello **world**! Math: $E = mc^2$\n\n~~~js\nconst minutes = 15;\n~~~';
 
 export function Answer() {
   return (
     <MantineProvider>
       <CodeHighlightAdapterProvider adapter={adapter}>
-        <MantineAIMarkdown content="Hello **world**! Math: $E = mc^2$" />
+        <MantineAIMarkdown content={content} />
       </CodeHighlightAdapterProvider>
     </MantineProvider>
   );
 }
 ```
 
-Mantine supplies its own typography and theme. The table and image components and the custom-language code shell use the resolved React theme to set their own scheme and variant attributes and inline font-size anchor.
+If the app already uses `MantineProvider`, add only `CodeHighlightAdapterProvider` inside it. Create the adapter once. For dark mode, see [Light and dark themes](https://ai-markdown.github.io/docs/guides/code-blocks/?framework=mantine#light-and-dark-themes).
 
-The Mantine adapter stylesheet includes the streaming cursor animation and the generating-image chip styles. Both providers and the stylesheet imports are part of this setup. KaTeX CSS is required for the math example. Keep the adapter object stable. Replacing the `pre` renderer transfers code formatting, copy, highlighting and diagram behavior to your component.
-
-Language auto-detection for unlabelled fences is on by default and uses [`@ai-markdown/code-language-detector`](https://ai-markdown.github.io/docs/plugins/code-language-detector/), a dependency of this package, so it needs no further setup. Detection is synchronous and runs during render, server rendering included. A block the detector cannot place with confidence stays plaintext labelled "unknown", and the detector never overrides an explicit fence language. `codeBlock.languageFormat` names your adapter (highlight.js by default), and every language, whether written on the fence or detected, is handed to the highlighter in that adapter's spelling: ` ```objc ` reaches highlight.js as `objectivec`, and ` ```txt ` reaches Shiki as `text`. The tab label keeps the name as written:
-
-```tsx
-<MantineAIMarkdown content={content} /> // detection is on by default
-// with Mantine's Shiki adapter:
-// codeBlock={{ languageFormat: MantineLanguageFormat.Shiki }}
-// to keep unlabelled blocks plaintext:
-// codeBlock={{ autoDetectUnknownLanguage: false }}
-```
-
-Mermaid renders while streaming are throttled by `codeBlock.mermaidIntervalMs` (default 300 ms; the final source always renders once streaming ends), and input above mermaid's `maxTextSize` shows an error instead of a placeholder diagram. `codeBlock.mermaidTheme` and `codeBlock.mermaidLook` set the diagram theme and look; themes set through `mermaid.initialize` do not apply to Markdown diagrams.
+- **Typography** - Mantine supplies the theme. The integration stylesheet includes spacing, the streaming cursor and the placeholder for unfinished images.
+- **Language detection** - the built-in [language detector](https://ai-markdown.github.io/docs/plugins/code-language-detector/) checks unlabelled fences during rendering, including on the server. Uncertain code stays plain without a language tab. Set `codeBlock={{ autoDetectUnknownLanguage: false }}` to skip detection.
+- **Language names** - an explicit fence takes precedence. For example, `ObjC` appears as `objc` on the tab and reaches highlight.js as `objectivec`. For Mantine's Shiki adapter, set `codeBlock.languageFormat` to `MantineLanguageFormat.Shiki`.
+- **Diagrams** - `codeBlock.mermaidIntervalMs` groups streamed updates every 300 ms by default. Set `codeBlock.mermaidTheme` and `codeBlock.mermaidLook` to change the appearance.
+- **Custom components** - replacing `pre` also replaces formatting, copying, highlighting and diagrams.
 
 ## Documentation
 
 - [Installation, props and exports](https://ai-markdown.github.io/docs/react/mantine/).
-- [Code block rendering](https://ai-markdown.github.io/docs/react/mantine/#code-block-rendering) and [Mermaid diagrams](https://ai-markdown.github.io/docs/react/mantine/#mermaid-diagrams).
-- [Streaming code](https://ai-markdown.github.io/docs/react/mantine/#streaming-code-source-display-and-asynchronous-work): source, displayed text and asynchronous work.
+- [Code blocks](https://ai-markdown.github.io/docs/guides/code-blocks/?framework=mantine) and [diagrams](https://ai-markdown.github.io/docs/guides/diagrams/?framework=mantine).
+- [Behavior while streaming](https://ai-markdown.github.io/docs/guides/code-blocks/?framework=mantine#behavior-while-streaming) for copying, highlighting and language detection.
 - [React API](https://ai-markdown.github.io/docs/react/) for inherited behavior.
 
 The independent site owns the detailed API and guides. This README provides the package's minimal installation and usage path.
 
 ## Optional diagram engines
 
-Mermaid remains the default; Pele and Ondine are optional adapters. Set `mermaidEngine`
-to a loader or `false` to disable diagrams. Normal entries default to Mermaid fallback
-only for an identified unsupported type; `mermaidFallback: false` disables it.
-Engine-specific options belong to `createPeleLoader` / `createOndineLoader`.
+Mermaid is the default. Set `codeBlock.mermaidEngine` to a Pele or Ondine loader to change engines, or to `false` to show the source.
 
-Use `components/code/independent` to supply an engine without importing Mermaid.
-React/Vue expose `useDiagram` and `DiagramViewport` at `components/diagram`.
-Mantine's `independent` entry exports `createMantineAIMarkdown` for the same dependency isolation.
-See the [complete guide](https://github.com/ai-markdown/ai-markdown/blob/main/apps/docs/content/guides/diagrams.md)
-for setup, themes, lifetime contracts and support boundaries.
+The default entry falls back to Mermaid only for an identified unsupported diagram type. Set `mermaidFallback: false` to turn off fallback.
+
+To omit Mermaid entirely, use `createMantineAIMarkdown` from `@ai-markdown/react-mantine/independent`. See [Use another engine](https://ai-markdown.github.io/docs/guides/diagrams/?framework=mantine#use-another-engine) for loader options, colors and installation.
 
 ## License
 

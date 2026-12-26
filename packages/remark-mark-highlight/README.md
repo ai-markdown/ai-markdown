@@ -25,7 +25,7 @@ pnpm add @ai-markdown/remark-mark-highlight
 
 ## Usage
 
-The example also needs `npm install unified remark-parse remark-rehype rehype-stringify`:
+The example also needs `pnpm add unified remark-parse remark-rehype rehype-stringify`:
 
 ```ts
 import { unified } from 'unified';
@@ -63,9 +63,11 @@ const tree = processor.runSync(processor.parse('==hi=='));
 
 ### Markdown output
 
-Replace the HTML stages with [remark-stringify](https://github.com/remarkjs/remark/tree/main/packages/remark-stringify):
+Run `pnpm add remark-stringify`. In the HTML example, replace `remarkRehype` and `rehypeStringify` with [remark-stringify](https://github.com/remarkjs/remark/tree/main/packages/remark-stringify).
 
 ```ts
+import remarkStringify from 'remark-stringify';
+
 const markdown = unified().use(remarkParse).use(remarkMarkHighlight).use(remarkStringify).processSync('==hi== a = b');
 
 console.log(String(markdown));
@@ -89,9 +91,9 @@ console.log(String(markdown));
 | `` `==code==` ``           | `<code>==code==</code>`                     |
 | `=single=`, `===triple===` | Unchanged. Exactly two `=` are required     |
 
-- The same rules as for `**` decide what can open and close a highlight.
+- Put `==` directly against the text on both sides.
 - A highlight can contain line breaks.
-- For Chinese, Japanese and Korean text next to punctuation, use the React or Vue renderer, or add a CJK plugin for the delimiter rules.
+- `前面==「重点」==后面` stays plain text, even in React and Vue. Move the punctuation outside the highlight as in `前面「==重点==」后面`. See [CJK typography](https://ai-markdown.github.io/docs/guides/cjk-typography/#bold-strikethrough-and-highlighted-text).
 
 ## API
 

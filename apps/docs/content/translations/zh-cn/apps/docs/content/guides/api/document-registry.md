@@ -3,7 +3,7 @@
 `useDocumentRegistry` 读取[分段文档](../documents-and-references.md)共享的脚注和链接，适合制作来源面板或引用计数。
 
 - **只读**：返回定义、编号和次数，不能修改。
-- **挂载后更新**：在服务端和水合期间为空。
+- **挂载后更新**：每个分段挂载后才会登记自己的定义和引用。
 - **地址未经清洗**：链接按原样返回，使用前需要应用 URL 规则。
 
 <span id="reading-the-registry-usedocumentregistry"></span>
@@ -32,7 +32,7 @@ function useDocumentRegistry(
 
 <!-- /framework-tabs -->
 
-在 `AIMarkdownDocuments` 内部调用，并传入分段的 `documentId`。在文档容器外部或 ID 为空时返回 `null`。在 `AIMarkdown` 内部的组件中，请传入 `useAIMarkdownDocument()` 返回的两个值。
+在 `AIMarkdownDocuments` 内传入各分段共用的显式 `documentId`。在 `AIMarkdown` 内部，请传入 `useAIMarkdownDocument()` 返回的 `documentId` 和 `documentIdExplicit`，以排除自动生成的 ID。在文档容器外、ID 为空或 `documentIdExplicit` 为 `false` 时，注册表为 `null`。
 
 <span id="subscribe-to-updates"></span>
 <span id="reactively-reading-the-registry"></span>
@@ -44,30 +44,32 @@ function useDocumentRegistry(
 
 ## 订阅更新
 
-注册表在框架状态之外变化。下面的辅助函数会在每次变化后重新读取：
+组件水合时，其他分段可能已经挂载。为了匹配服务端 HTML，`useRegistryValue` 在服务端和水合时都向 `select` 传入 `null`。注册表版本从 `0` 开始，所以示例用 `-1` 标记初始快照。
 
 <!-- framework-tabs -->
 
 **React**
 
 ```tsx
+// useRegistryValue.ts
 import { useSyncExternalStore } from 'react';
 import { useDocumentRegistry, type Registry } from '@ai-markdown/react';
 
 export function useRegistryValue<T>(documentId: string, select: (registry: Registry | null) => T): T {
   const registry = useDocumentRegistry(documentId);
-  useSyncExternalStore(
+  const version = useSyncExternalStore(
     (notify) => (registry ? registry.subscribe(notify) : () => {}),
     () => registry?.version ?? 0,
-    () => 0
+    () => -1
   );
-  return select(registry);
+  return select(version === -1 ? null : registry);
 }
 ```
 
 **Vue**
 
 ```ts
+// useRegistryValue.ts
 import { computed, onMounted, shallowRef, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 import { useDocumentRegistry, type Registry } from '@ai-markdown/vue';
 
@@ -76,7 +78,7 @@ export function useRegistryValue<T>(
   select: (registry: Registry | null) => T
 ): ComputedRef<T> {
   const registry = useDocumentRegistry(documentId);
-  const version = shallowRef(0);
+  const version = shallowRef(-1);
   onMounted(() => {
     watch(
       registry,
@@ -90,10 +92,7 @@ export function useRegistryValue<T>(
       { immediate: true }
     );
   });
-  return computed(() => {
-    void version.value;
-    return select(registry.value);
-  });
+  return computed(() => select(version.value === -1 ? null : registry.value));
 }
 ```
 
@@ -148,7 +147,8 @@ const usage = useRegistryValue(
 
 <!-- /framework-tabs -->
 
-`getRefsForLabel` 统计正文中的引用，不包括其他脚注中的引用。链接和图片请自行统计 `chunkData` 中的条目。
+- **脚注**：`getRefsForLabel(label)` 统计正文中的引用次数，不包括其他脚注中的引用。
+- **链接和图片**：从 `registry.resolveLinkDef(label)?.identifier` 取得规范化的标签。遍历 `registry.chunkData.values()` 中各分段的 `refs`，统计 `ref.label` 匹配且 `ref.kind` 为 `'link'` 或 `'image'` 的条目。脚注内的链接和图片引用不会记录。
 
 <span id="link-source-list"></span>
 <span id="recipe-backlink-panel-via-resolvelinkdef"></span>
@@ -177,7 +177,8 @@ export function SourcePanel({ documentId, labels }: { documentId: string; labels
   const sources = useRegistryValue(documentId, (registry) =>
     labels.map((label) => {
       const source = registry?.resolveLinkDef(label);
-      return { label, title: source?.title, href: source && defaultUrlTransform(source.url, 'href', link) };
+      const href = source && defaultUrlTransform(source.url, 'href', link);
+      return { label, title: source?.title, href: href?.startsWith('#') ? undefined : href };
     })
   );
   return (
@@ -217,7 +218,8 @@ const sources = useRegistryValue(
   (registry) =>
     props.labels.map((label) => {
       const source = registry?.resolveLinkDef(label);
-      return { label, title: source?.title, href: source && defaultUrlTransform(source.url, 'href', link) };
+      const href = source && defaultUrlTransform(source.url, 'href', link);
+      return { label, title: source?.title, href: href?.startsWith('#') ? undefined : href };
     })
 );
 </script>
@@ -234,7 +236,9 @@ const sources = useRegistryValue(
 
 <!-- /framework-tabs -->
 
-`resolveLinkDef` 按原样返回地址，例如 `javascript:alert(1)`。请先交给 `defaultUrlTransform` 或自己的 [`urlTransform`](../url-sanitization.md#urls-in-the-document-registry) 处理。
+`resolveLinkDef(label)` 返回链接定义，找不到时返回 `null`。定义中的 `url` 未经清洗，渲染链接前请先交给 `defaultUrlTransform` 或自己的 [`urlTransform`](../url-sanitization.md#urls-in-the-document-registry) 处理。
+
+对于 `#part` 这样的页内链接，面板只显示标签文字。要跳转到目标元素，请使用它渲染后的 `id`，其中包含文档的 [`clobberPrefix`](../documents-and-references.md#long-ids)。
 
 <span id="registry-fields-and-methods"></span>
 <span id="registry-surface-read-only"></span>
@@ -272,12 +276,12 @@ const sources = useRegistryValue(
 
 `subscribeLabel` 适合只显示一个来源的组件。
 
-| 类型         | 触发条件                         |
-| ------------ | -------------------------------- |
-| `'link'`     | 当前定义、URL 或标题发生变化     |
-| `'footnote'` | 当前定义、编号或引用次数发生变化 |
+| 类型         | 触发条件                                                                 |
+| ------------ | ------------------------------------------------------------------------ |
+| `'link'`     | 提供定义的分段、URL 或标题发生变化                                       |
+| `'footnote'` | 提供定义的分段、脚注编号、引用次数或某个分段内引用的全局序号范围发生变化 |
 
-读取脚注正文和 `chunkData` 时请使用 `subscribe`。
+同一批变化相互抵消时，标签订阅可能不会触发。读取脚注正文和 `chunkData` 时请使用 `subscribe`。
 
 <span id="internal-data"></span>
 <span id="whats-not-exposed"></span>

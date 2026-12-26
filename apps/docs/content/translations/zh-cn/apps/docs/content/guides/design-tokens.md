@@ -13,7 +13,7 @@ React 和 Vue 的默认排版与可选组件使用同一套 CSS 变量。加载�
 
 ## 覆盖变量
 
-以变量所属的属性作为选择器：
+在全局样式表中，用属性选择器匹配声明变量的元素。
 
 ```css
 [data-aimd-variant='default'] {
@@ -26,10 +26,10 @@ React 和 Vue 的默认排版与可选组件使用同一套 CSS 变量。加载�
 }
 ```
 
-- 默认变量的选择器优先级为 0，无论样式表先后，你的设置都会生效。
+- 默认变量使用 `:where()`，选择器优先级为 0。在同一个级联层中，无论样式表先后，上面的设置都会生效。
 - 写在 `:root` 或父元素上不起作用，每个组件都会声明自己的变量。
 - 写在 `.aimd-typography-root` 上只影响正文，不影响可选组件。
-- 库的规则不在任何级联层中，会胜过 `@layer` 里的规则。请把修改写在层外，或者把库导入到更早的层。
+- 库的样式默认不在任何级联层中，优先于 `@layer` 中的普通规则。请把修改写在层外，或者把用到的库样式表全部导入更早的层。
 
 <span id="scale-everything---aimd-font-size-root"></span>
 <span id="token-anchor---aimd-font-size-root"></span>
@@ -63,7 +63,8 @@ React 和 Vue 的默认排版与可选组件使用同一套 CSS 变量。加载�
 
 <!-- /framework-tabs -->
 
-- 标题、间距和代码随之缩放，边框、圆角和行内代码的内边距不变。
+- 默认排版中的标题、间距和代码随 `fontSize` 缩放，边框、圆角和行内代码的内边距不变。
+- 可选的代码块、表格和图片组件使用根字号的一半作为圆角半径。
 - 不要在 CSS 中设置这个变量。组件会把它写成行内样式，优先级更高。
 
 <span id="complete-token-reference"></span>
@@ -77,13 +78,15 @@ React 和 Vue 的默认排版与可选组件使用同一套 CSS 变量。加载�
 
 ### 间距
 
-| 变量名称            | 默认计算公式                               | 使用此变量的元素                                              |
+| 变量名称            | 默认计算公式                               | 默认排版中的用途                                              |
 | :------------------ | :----------------------------------------- | :------------------------------------------------------------ |
 | `--aimd-spacing-xs` | `calc(var(--aimd-font-size-root) * 0.625)` | 标题和图片的下边距、代码块内边距、表格单元格垂直内边距        |
 | `--aimd-spacing-sm` | `calc(var(--aimd-font-size-root) * 0.75)`  | 表格单元格水平内边距                                          |
 | `--aimd-spacing-md` | `calc(var(--aimd-font-size-root) * 1)`     | `<hr>`、`<pre>`、列表、表格、引用块的外边距，引用块垂直内边距 |
 | `--aimd-spacing-lg` | `calc(var(--aimd-font-size-root) * 1.25)`  | 段落下边距、引用块水平内边距                                  |
 | `--aimd-spacing-xl` | `calc(var(--aimd-font-size-root) * 1.5)`   | 标题上外边距、列表缩进                                        |
+
+两个[可选组件](optional-components.md)会覆盖这些规则。`MarkdownCodeBlock` 的代码内边距取 `--aimd-spacing-md`，`MarkdownTable` 的单元格上下内边距取根字号的一半。
 
 <span id="font-sizes-inline-scale"></span>
 <span id="字号阶梯行内字号"></span>
@@ -138,6 +141,8 @@ React 和 Vue 的默认排版与可选组件使用同一套 CSS 变量。加载�
 <span id="katex-数学公式"></span>
 
 ### KaTeX 公式
+
+先导入 `katex/dist/katex.min.css`，再导入 `@ai-markdown/styles/markdown.css`。如果最后加载 KaTeX，它的 `1.21em` 字号会覆盖下面的规则。
 
 | 变量名称                 | 默认取值                     | 设计用途与行为                                                        |
 | :----------------------- | :--------------------------- | :-------------------------------------------------------------------- |
@@ -340,6 +345,8 @@ React 和 Vue 的默认排版与可选组件使用同一套 CSS 变量。加载�
 }
 ```
 
+在 Vue 的 `<style scoped>` 中，改用 `.chat-message :deep([data-aimd-variant='default'])`，就能同时匹配内部的可选组件。
+
 <span id="changes-without-effect"></span>
 <span id="footguns"></span>
 <span id="specificity-wars-with-downstream-resets"></span>
@@ -352,13 +359,15 @@ React 和 Vue 的默认排版与可选组件使用同一套 CSS 变量。加载�
 
 ## 修改未生效
 
-在浏览器开发者工具中查看最终生效的规则。默认元素规则的优先级相当于一个类名，单独的 `h1` 规则无法覆盖它们：
+在浏览器开发者工具中查看目标元素上最终生效的规则。例如，`.aimd-typography-root :where(h1)` 的优先级相当于一个类名，单独的 `h1` 选择器无法覆盖它。可以加上父级类名来调整标题。
 
 ```css
 .chat-message .aimd-typography-root h1 {
   letter-spacing: -0.02em;
 }
 ```
+
+分别在浅色和深色模式下检查标题、表格单元格、行内代码和引用块中公式的计算样式。
 
 <span id="version-compatibility"></span>
 <span id="stability-contract"></span>

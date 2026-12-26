@@ -251,15 +251,13 @@ extendSanitizeSchema((draft) => console.log(draft));
 
 ## `urlTransform`
 
-```ts
-type UrlTransform = (url: string, key: string, node: Readonly<Element>) => string | null | undefined;
-```
+Import the `UrlTransform` type from `@ai-markdown/react` or `@ai-markdown/vue`, as in [Custom protocols](#custom-protocols). The callback returns `string | null | undefined`.
 
-| Parameter | Description                                             |
-| --------- | ------------------------------------------------------- |
-| `url`     | The address after the first check                       |
-| `key`     | The attribute: `href`, `src` or `cite`                  |
-| `node`    | The element, for its tag name and attributes. Read-only |
+| Parameter | Type                | Description                                                                |
+| --------- | ------------------- | -------------------------------------------------------------------------- |
+| `url`     | `string`            | The address after the first check                                          |
+| `key`     | `string`            | The attribute name, such as `href`, `src` or `cite`                        |
+| `node`    | `Readonly<Element>` | `Element` comes from `hast`. Read only its tag name and non-URL attributes |
 
 | Return value          | Result                                                         |
 | --------------------- | -------------------------------------------------------------- |
@@ -341,7 +339,7 @@ With [split rendering](documents-and-references.md), the section that shows a li
 
 ### URLs in the document registry
 
-`resolveLinkDef(label)` in the [document registry](api/document-registry.md) returns the address as written, which can be `javascript:alert(1)`. Pass it through `defaultUrlTransform` before using it.
+`resolveLinkDef(label)` returns a link definition or `null`. If a definition exists, apply `defaultUrlTransform(def.url, 'href', link)` to its raw address. See [Link source list](api/document-registry.md#link-source-list).
 
 <span id="find-where-a-url-was-lost"></span>
 <span id="footguns"></span>

@@ -11,7 +11,7 @@ The default typography and the optional components in React and Vue use one set 
 
 ## Override a variable
 
-Use the attribute that owns the variable as the selector:
+In a global stylesheet, use attribute selectors to target the elements that declare the variables.
 
 ```css
 [data-aimd-variant='default'] {
@@ -24,10 +24,10 @@ Use the attribute that owns the variable as the selector:
 }
 ```
 
-- The selectors of the defaults have zero specificity, so your values win in any stylesheet order.
+- The default variables use `:where()` with zero specificity. In the same cascade layer, the selectors above win in either stylesheet order.
 - Values on `:root` or a parent element have no effect. Each component declares its own.
 - Values on `.aimd-typography-root` reach the text, but not the optional components.
-- The package rules are in no cascade layer and win over rules inside `@layer`. Keep changes outside a layer, or import the package into an earlier one.
+- The package ships unlayered styles, which win over normal rules in `@layer`. Keep overrides outside a layer, or import all the package stylesheets into an earlier layer.
 
 <span id="token-anchor---aimd-font-size-root"></span>
 <span id="overriding---aimd-font-size-root-directly"></span>
@@ -58,7 +58,8 @@ Use the attribute that owns the variable as the selector:
 
 <!-- /framework-tabs -->
 
-- Headings, spacing and code scale with it. Borders, corner radii and the padding of inline code do not.
+- In the default typography, headings, spacing and code scale with `fontSize`. Borders, corner radii and inline code padding stay fixed.
+- The optional code block, table and image components use half the root font size for their corner radius.
 - Do not set the variable in CSS. The component writes it as an inline style, which wins.
 
 ## Complete token reference
@@ -67,13 +68,15 @@ Defaults from [`tokens.css`](../../../../packages/styles/tokens.css).
 
 ### Spacing scale
 
-| Token               | Default formula                            | Used by                                                                                |
+| Token               | Default formula                            | Use in the default typography                                                          |
 | ------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------- |
 | `--aimd-spacing-xs` | `calc(var(--aimd-font-size-root) * 0.625)` | Heading/image gaps, code padding, table vertical padding                               |
 | `--aimd-spacing-sm` | `calc(var(--aimd-font-size-root) * 0.75)`  | Table cell horizontal padding                                                          |
 | `--aimd-spacing-md` | `calc(var(--aimd-font-size-root) * 1)`     | Margins of `<hr>`, `<pre>`, lists, tables and blockquotes; vertical blockquote padding |
 | `--aimd-spacing-lg` | `calc(var(--aimd-font-size-root) * 1.25)`  | Paragraph bottom margin; blockquote horizontal padding                                 |
 | `--aimd-spacing-xl` | `calc(var(--aimd-font-size-root) * 1.5)`   | Heading top margins, list indentation                                                  |
+
+Two [optional components](optional-components.md) override these rules. `MarkdownCodeBlock` uses `--aimd-spacing-md` for code padding. `MarkdownTable` uses half the root font size for vertical cell padding.
 
 ### Font sizes (inline scale)
 
@@ -115,9 +118,11 @@ Body text uses `fontSize` and has no variable of its own.
 
 ### KaTeX
 
-| Token                    | Default                      | Purpose                                                                                                     |
-| ------------------------ | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `--aimd-katex-font-size` | `var(--aimd-font-size-root)` | Size of formulas. It stays at body size in blockquotes and headings; `1em` follows the surrounding element. |
+Load `katex/dist/katex.min.css` before `@ai-markdown/styles/markdown.css`. If KaTeX loads last, its `1.21em` font size overrides this rule.
+
+| Token                    | Default                      | Purpose                                                                                              |
+| ------------------------ | ---------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `--aimd-katex-font-size` | `var(--aimd-font-size-root)` | Formulas stay at body size in blockquotes and headings. Set `1em` to follow the surrounding element. |
 
 ### Misc
 
@@ -286,19 +291,23 @@ To keep your changes and adjust one area of the page, add a parent class:
 }
 ```
 
+In Vue `<style scoped>`, use `.chat-message :deep([data-aimd-variant='default'])` to reach the optional components as well.
+
 <span id="footguns"></span>
 <span id="specificity-wars-with-downstream-resets"></span>
 <span id="a-predictable-override-workflow"></span>
 
 ## Changes without effect
 
-Find the winning rule in the browser's developer tools. The default element rules have the weight of one class, so a plain `h1` rule does not override them:
+Inspect the winning rule on the affected element in the browser's developer tools. The selector `.aimd-typography-root :where(h1)` has the weight of one class, so a plain `h1` selector loses. Add a parent class to target the heading.
 
 ```css
 .chat-message .aimd-typography-root h1 {
   letter-spacing: -0.02em;
 }
 ```
+
+In both light and dark mode, check the computed styles of a heading, a table cell, inline code and a formula in a blockquote.
 
 <span id="stability-contract"></span>
 

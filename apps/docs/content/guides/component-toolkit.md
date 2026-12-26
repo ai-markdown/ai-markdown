@@ -4,7 +4,13 @@ For authors of renderers, component libraries and framework adapters. These part
 
 ## Build a renderer or an adapter
 
-`@ai-markdown/core/components` holds the logic the React, Vue and Mantine components share. It has no framework or DOM types. Use it to write a custom language renderer, to replace one of the supplied components, or to write the components for another framework. `@ai-markdown/core` depends on `@ai-markdown/code-language-detector` for the language helper.
+`@ai-markdown/core/components` holds the logic the React, Vue and Mantine components share. It has no framework or DOM types. Use it to write a custom language renderer, to replace one of the supplied components, or to write the components for another framework.
+
+If you import from `@ai-markdown/core/components`, install `@ai-markdown/core` at the same version as your framework package and include its required peer `katex`. Core installs `@ai-markdown/code-language-detector` for language detection.
+
+```bash
+pnpm add @ai-markdown/core katex
+```
 
 | Task                             | Exports                                                                                       |
 | -------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -29,7 +35,7 @@ An image adapter calls `isGeneratingImage(attrs)` before rendering a thumbnail. 
 
 ### Append and replace
 
-The `code` a renderer receives is the hast text of the block, which always ends with one newline that the Markdown source does not have. A chunk that lands in the middle of a line therefore turns `ab\n` into `abc\n`, and a plain prefix test reports a rewrite on almost every chunk. `extendsCode` compares without that newline:
+A nonempty Markdown fence normally adds a trailing newline to the HAST text a renderer receives. A mid-line append turns `ab\n` into `abc\n`, which fails a plain prefix test. `extendsCode` ignores one trailing newline in the previous text.
 
 ```ts
 import { extendsCode } from '@ai-markdown/core/components';
@@ -85,7 +91,11 @@ When Vue deactivates a `KeepAlive` view or React hides an `Activity`, code block
 
 ### Diagram renderer
 
-`createDiagramController` is the render policy described under [How a diagram updates](diagrams.md#behavior-while-streaming): no error while streaming, one corrective pass at the end, bounded download retries, and no repeated render for unchanged input. The host passes every change of its inputs to `update` and draws the state it receives.
+Create one controller per diagram with `createDiagramController` and call `update` whenever its inputs change. During [streaming](diagrams.md#behavior-while-streaming), the controller hides parse and render errors, but sets `loadFailed` if engine downloads exhaust their retries. When streaming ends, it checks the final source immediately and reuses a matching preview.
+
+```bash
+pnpm add mermaid@^12.4.1
+```
 
 ```ts
 import { createDiagramController, defaultDiagramLabels, diagramErrorText } from '@ai-markdown/core/components';
@@ -127,54 +137,91 @@ The built-in `DiagramViewport` runs the cleanup returned by `view.bind` on repla
 
 ### Image preview
 
-`createImagePreviewController` is the preview without a framework or a DOM: which image of a gallery is shown, how it is transformed, and where it is in opening and closing. The host forwards its events as numbers and draws the state it receives.
+`createImagePreviewController` tracks the current image, gestures and transitions. Call `attachPreview` once per loaded thumbnail with its own preview element `img` and one shared `scope` object per gallery. The host's `draw` sets its `src` and `alt` from `state.item` on opening and image changes.
 
 ```ts
 import {
   createImagePreviewController,
   getImageGallery,
-  imageTransformStyle,
-  lockImagePreviewScroll,
   observeImageOrder,
+  type ImagePreviewState,
 } from '@ai-markdown/core/components';
 
-const controller = createImagePreviewController(
-  {
-    // Layout box of the previewed image before its transform, and the viewport.
-    geometry: () => ({
-      width: img.width,
-      height: img.height,
-      left: img.offsetLeft,
-      top: img.offsetTop,
-      viewportWidth: document.documentElement.clientWidth,
-      viewportHeight: document.documentElement.clientHeight,
-    }),
-    observeOrder: observeImageOrder,
-    frame: (callback) => {
-      const id = requestAnimationFrame(callback);
-      return () => cancelAnimationFrame(id);
+export function attachPreview(
+  scope: object,
+  thumbnail: HTMLImageElement,
+  img: HTMLImageElement,
+  draw: (state: ImagePreviewState) => void
+) {
+  const gallery = getImageGallery(scope);
+  gallery.set({
+    id: thumbnail,
+    src: thumbnail.currentSrc || thumbnail.src,
+    alt: thumbnail.alt,
+    precedes: (other) => Boolean(thumbnail.compareDocumentPosition(other as Node) & Node.DOCUMENT_POSITION_FOLLOWING),
+  });
+  const controller = createImagePreviewController(
+    {
+      geometry: () => ({
+        width: img.width,
+        height: img.height,
+        left: img.offsetLeft,
+        top: img.offsetTop,
+        viewportWidth: document.documentElement.clientWidth,
+        viewportHeight: document.documentElement.clientHeight,
+      }),
+      observeOrder: observeImageOrder,
+      frame: (callback) => {
+        const id = requestAnimationFrame(callback);
+        return () => cancelAnimationFrame(id);
+      },
     },
-  },
-  (state) => draw(state),
-  { closeDuration: () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300) }
-);
+    draw,
+    { closeDuration: () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300) }
+  );
 
-controller.open(getImageGallery(scope), thumbnail); // the id the thumbnail registered with
-img.addEventListener('pointerdown', (event) => {
-  if (controller.pointerDown({ id: event.pointerId, x: event.clientX, y: event.clientY, button: event.button })) {
-    event.preventDefault();
-    img.setPointerCapture(event.pointerId);
-  }
-});
-img.addEventListener('pointermove', (event) =>
-  controller.pointerMove({ id: event.pointerId, x: event.clientX, y: event.clientY })
-);
-img.addEventListener('pointerup', (event) => controller.pointerUp(event.pointerId));
+  const events = new AbortController();
+  const options = { signal: events.signal };
+  img.addEventListener('load', () => controller.loaded(), options);
+  img.addEventListener('error', () => controller.failed(), options);
+  img.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (controller.pointerDown({ id: event.pointerId, x: event.clientX, y: event.clientY, button: event.button })) {
+        event.preventDefault();
+        img.setPointerCapture(event.pointerId);
+      }
+    },
+    options
+  );
+  img.addEventListener(
+    'pointermove',
+    (event) => controller.pointerMove({ id: event.pointerId, x: event.clientX, y: event.clientY }),
+    options
+  );
+  const end = (event: PointerEvent) => controller.pointerUp(event.pointerId);
+  img.addEventListener('pointerup', end, options);
+  img.addEventListener('pointercancel', end, options);
+  img.addEventListener('lostpointercapture', end, options);
+
+  return {
+    controller,
+    open: () => controller.open(gallery, thumbnail),
+    close: controller.close,
+    dispose() {
+      events.abort();
+      controller.dispose();
+      gallery.remove(thumbnail);
+    },
+  };
+}
 ```
+
+Call `open()` and `close()` from the preview controls. `open()` returns `false` for an unregistered thumbnail. Call `dispose()` on unmount to remove listeners, stop the controller and unregister the thumbnail.
 
 - `state.phase` is `closed`, `opening`, `open` or `closing`. Render while it is not `closed`; `opening` and `closing` are the states to style a transition from and to. `closeDuration` is how long `closing` lasts. An optional `anchor(id)` on the host returns the centre of an image's thumbnail as a viewport point; the controller asks for it when the preview opens and again when it closes, and publishes it as `state.origin`, for a `transform-origin` on the element that scales.
 - For thumbnail DOM nodes registered as image IDs, `observeImageOrder` watches moves while a gallery of two or more images is open. Other hosts can supply their own `observeOrder(items, moved)` and return a cleanup function. Without an observer the controller checks the order when it opens or navigates.
-- `state.items`, `state.current` and `state.item` follow the gallery while the preview is open. The preview closes when the image shown leaves the gallery.
+- `state.items`, `state.current` and `state.item` follow the gallery while the preview is open. Removing the current image closes the preview. Disposing the controller stops it immediately without close callbacks.
 - `state.transform` goes through `imageTransformStyle`; `state.moving` is true during a drag or a pinch, when the image should follow without a transition; `state.status` is the load state you report with `loaded()` and `failed()`.
 - `pointerDown`, `wheel` and `key` return true when they used the event: prevent its default action then. Listen to the wheel with `{ passive: false }`.
 - `action(name)` runs a toolbar action; `canPrevious`, `canNext`, `canZoomIn` and `canZoomOut` say which buttons to disable.
@@ -187,7 +234,9 @@ The supplied React and Vue previews are this controller in a native modal `<dial
 
 ### Call Mermaid directly
 
-Mermaid keeps one global configuration and one global renderer. If the page renders Mermaid outside these components, run that work through the same queue, or its `initialize` can change the theme between our initialization and our render:
+Mermaid keeps one global configuration and one global renderer. Use the same queue for Mermaid calls outside the supplied components so another diagram cannot change the theme between initialization and rendering.
+
+The example uses the host's `onUnmount` hook to register cleanup. `cancel(owner)` removes only pending tasks. If rendering has already started, the `disposed` flag prevents retries and drawing after unmount.
 
 ```ts
 import mermaid from 'mermaid';
@@ -199,6 +248,12 @@ import {
 } from '@ai-markdown/core/components';
 
 const owner = {}; // one per diagram instance
+let disposed = false;
+onUnmount(() => {
+  disposed = true;
+  mermaidRenderQueue.cancel(owner);
+});
+
 await mermaidRenderQueue.enqueue(owner, async () => {
   ensureMermaidInitialized(mermaid, { dark });
   if (code.length > getMermaidMaxTextSize(mermaid)) throw new Error('Diagram source is too large.');
@@ -210,15 +265,15 @@ await mermaidRenderQueue.enqueue(owner, async () => {
     } catch (error) {
       result = { error };
     }
-    if (stage?.close()) return undefined; // hidden mid-render: the sizes are zero, even in an error
+    if (stage?.close() || disposed) return undefined;
     if ('error' in result) throw result.error;
     return result.svg;
   };
   // `wrapper` is the element the diagram is shown in; the one retry measures in the body.
-  draw((await render(wrapper)) ?? (await render(null))!);
+  let svg = await render(wrapper);
+  if (svg === undefined && !disposed) svg = await render(null);
+  if (!disposed && svg !== undefined) draw(svg);
 });
-// On unmount:
-mermaidRenderQueue.cancel(owner);
 ```
 
 - Host tasks submitted through `mermaidRenderQueue` run exclusively. Each owner has at most one pending task. Enqueueing again replaces it and resolves the previous call without running it. Components serialize work per Mermaid runtime. Wrappers around the same runtime should keep the same `mermaidAPI` object or, when absent, the same `initialize` function.
@@ -231,9 +286,15 @@ mermaidRenderQueue.cancel(owner);
 
 ## Custom UI and lifecycle
 
-`components/diagram` exports `useDiagram` and `DiagramViewport` without importing any engine. Use them to design the diagram's own controls, and register the result as a [language renderer](code-blocks.md#custom-rendering-for-a-language).
+The `components/diagram` entry exports `useDiagram` and `DiagramViewport` for [custom language renderers](code-blocks.md#custom-rendering-for-a-language) without importing an engine. The viewport only displays the SVG. The renderer supplies the engine, loading state and retry button.
 
-In React:
+<!-- framework-tabs -->
+
+**React**
+
+```bash
+pnpm add pele
+```
 
 ```tsx
 import { useRef } from 'react';
@@ -257,10 +318,14 @@ function Diagram({ code, colorScheme, streaming, active, resetKey }: CodeRendere
   return (
     <div ref={wrapper}>
       <DiagramViewport view={state.view} />
+      {!failed && state.view.kind === 'source' && <p role="status">Waiting for diagram…</p>}
       {failed && (
-        <button type="button" onClick={retry}>
-          Retry
-        </button>
+        <div role="alert">
+          <p>{state.loadFailed ? 'Diagram engine could not load.' : 'Could not render diagram.'}</p>
+          <button type="button" onClick={retry}>
+            Retry
+          </button>
+        </div>
       )}
     </div>
   );
@@ -269,7 +334,13 @@ function Diagram({ code, colorScheme, streaming, active, resetKey }: CodeRendere
 export const AppCodeBlock = createMarkdownCodeBlock({ renderers: { mermaid: Diagram } });
 ```
 
-In Vue, `useDiagram` takes a getter, a ref or a plain object and returns a computed `state`:
+**Vue**
+
+`useDiagram` takes a getter, a ref or a plain object and returns a computed `state`.
+
+```bash
+pnpm add pele
+```
 
 ```vue
 <!-- AppDiagram.vue -->
@@ -306,7 +377,11 @@ const { state, retry } = useDiagram(() => ({
 <template>
   <div ref="wrapper">
     <DiagramViewport :view="state.view" />
-    <button v-if="state.loadFailed || state.view.kind === 'error'" type="button" @click="retry">Retry</button>
+    <div v-if="state.loadFailed || state.view.kind === 'error'" role="alert">
+      <p>{{ state.loadFailed ? 'Diagram engine could not load.' : 'Could not render diagram.' }}</p>
+      <button type="button" @click="retry">Retry</button>
+    </div>
+    <p v-else-if="state.view.kind === 'source'" role="status">Waiting for diagram…</p>
   </div>
 </template>
 ```
@@ -318,6 +393,10 @@ import AppDiagram from './AppDiagram.vue';
 
 export const AppCodeBlock = createMarkdownCodeBlock({ renderers: { mermaid: AppDiagram } });
 ```
+
+<!-- /framework-tabs -->
+
+Register `AppCodeBlock` as the `pre` component in `customComponents`.
 
 `anchor` returns the element that wraps the viewport and stays laid out while the diagram
 is hidden; Mermaid measures inside it. Without it, Mermaid measures at the top of the page
@@ -347,7 +426,7 @@ This is the contract of the `highlighter` object that code blocks accept. Return
 | `createSession()`    | Optional per-block mutable backend with `highlight` and `dispose`; used only after commit |
 | `highlight(request)` | Synchronous, pure highlighting after readiness; return undefined for plaintext            |
 
-Async adapters render a loading/plain-source snapshot on the server and the first hydration render, even if another block has already preloaded the shared runtime. Highlighting starts after that block commits.
+SSR runs no preparation or timers. Only ready synchronous adapters with neither `prepare` nor `createSession` can highlight on the server. With either method, the server and first hydration render show plain source until the block commits, even if another block has preloaded the shared runtime.
 
 A resolved `highlighter` takes precedence over the legacy `highlight` callback, including when inherited from the document behavior group.
 
@@ -359,7 +438,7 @@ Pending and failed preparation display escaped source. Errors are contained; fai
 
 In Vue, destructure `const { language, status, result, error, retry } = useCodeHighlight(input)`. The first four fields are readonly computed refs. Read the highlighted output from `result.value` and call `retry()` after a failure.
 
-SSR runs no preparation or timers: synchronous/preloaded adapters can highlight on the server; adapters still requiring preparation render source and load after mounting. Frameworks submit complete display frames; an incremental backend derives edits from those frames. Backends are created and mutated only on commit, including React layout effects, so abandoned renders allocate no WASM instances. During SSR, adapters with mutable backends render plain source.
+Frameworks submit complete display frames. An incremental backend derives edits from those frames. Backends are created and mutated only on commit, including React layout effects, so abandoned renders allocate no WASM instances.
 
 ### Pierre adapter
 

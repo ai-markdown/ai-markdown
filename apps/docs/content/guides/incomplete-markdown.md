@@ -1,10 +1,10 @@
 # Incomplete Markdown
 
-While content is streaming, its end is often incomplete: a formula without its closing `$`, or half a link. Formulas are previewed automatically. For other syntax, turn on repair with `createRemendPreprocessor`.
+A streaming message can end in the middle of a formula or a link. Formulas are previewed automatically. To repair other unfinished syntax, use `createRemendPreprocessor`.
 
 - **Formulas** - typeset while they are being written. On by default.
-- **Bold, links and code** - closed for display with the preprocessor. Off by default.
-- **Images** - replaced by a placeholder until the address is complete. Part of the same preprocessor.
+- **Bold, links and inline code** - repaired for display. Off by default.
+- **Images** - the preprocessor shows a placeholder for unfinished inline images it recognizes.
 - **Source unchanged** - your `content` is never modified.
 
 ## Usage
@@ -57,7 +57,7 @@ export function RepairedMessage({ content, pending }: { content: string; pending
 
 <!-- /framework-tabs -->
 
-Create the array once at module level, not during render. To use it with smooth output, see the [complete example](smooth-streaming.md#complete-example).
+Create the array once at module level in React or in `<script setup>` in Vue. To use it with smooth output, see the [complete example](smooth-streaming.md#complete-example).
 
 ### Turn repair off at the end
 
@@ -84,8 +84,8 @@ If a message is stopped inside bold text or a link, removing repair brings the s
 <!-- /framework-tabs -->
 
 - Save `stopped` with the message, so that it looks the same when loaded again.
-- An unfinished image shows its alternative text instead of the placeholder.
-- An unfinished formula returns to source text in both cases. See [Formulas](#formulas).
+- With repair still on, the default renderer shows an unfinished image as an `img` with `alt` and no `src`. [MarkdownImage](images.md) shows an error.
+- Formula previews end either way. The [opening delimiter](#formulas) determines what remains visible.
 
 <span id="what-the-reader-sees"></span>
 
@@ -99,21 +99,21 @@ If a message is stopped inside bold text or a link, removing repair brings the s
 | `A ~~wrong`                    | A \~~wrong                                              | A ~~wrong~~                      |
 | `See [the gui`                 | See \[the gui                                           | See the gui                      |
 | `See [the guide](https://exam` | See \[the guide\]( followed by a link to `https://exam` | See the guide                    |
-| `![A lake](https://exam`       | The source text                                         | The [image placeholder](#images) |
+| `![A lake](https://exam`       | !\[A lake\]( followed by a link to `https://exam`       | The [image placeholder](#images) |
 | `x <div`                       | x \<div                                                 | x                                |
 
 These need no repair:
 
-| Content                        | Display while streaming                                                |
-| ------------------------------ | ---------------------------------------------------------------------- |
-| Paragraphs, headings and lists | The text so far                                                        |
-| [Code blocks](code-blocks.md)  | A block that grows line by line                                        |
-| [Tables](tables.md)            | Text until the line below the header is complete, then a growing table |
-| [Diagrams](diagrams.md)        | The source, then the last drawing that worked                          |
+| Content                        | Display while streaming                                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------- |
+| Paragraphs, headings and lists | The text so far                                                                        |
+| [Code blocks](code-blocks.md)  | A block that grows line by line                                                        |
+| [Tables](tables.md)            | Text until the line below the header is complete, then a growing table                 |
+| [Diagrams](diagrams.md)        | With a diagram component, a waiting message or the source, then the last valid diagram |
 
 ## Formulas
 
-Formulas are previewed while `streaming` is `true`:
+With `math` enabled (the default), set `streaming` to `true` to preview formulas. For display math, put the opening and closing `$$` on separate lines.
 
 | Source                  | `streaming` | Display                                      |
 | ----------------------- | ----------- | -------------------------------------------- |
@@ -128,31 +128,40 @@ Formulas are previewed while `streaming` is `true`:
 
 When streaming stops inside a formula:
 
-| Opened with          | Display                                    |
-| -------------------- | ------------------------------------------ |
-| `$` in a line        | The source text                            |
-| `$$` on its own line | Nothing. The text before it stays          |
-| A `math` code fence  | The formula as it stands, or a KaTeX error |
+| Opened with                           | Display                                           |
+| ------------------------------------- | ------------------------------------------------- |
+| `$` in a line                         | The source text                                   |
+| `$$` on its own line at the top level | The formula disappears. The text before it stays. |
+| `> $$` or `- $$`                      | The formula as it stands, or a KaTeX error        |
+| A `math` code fence                   | The formula as it stands, or a KaTeX error        |
 
 ## Images
 
-With repair, an image without its complete address shows a **Generating…** label. The download starts when the address is complete.
+While streaming, repair shows **Generating…** for an unfinished inline image such as `![A lake](https://exam`. The browser can start downloading once the closing `)` arrives and the URL is allowed.
 
+- `![A lake]` on its own stays as text unless it has a matching definition.
+- A reference-style image can start downloading as soon as its definition is valid, even if the next update extends the URL.
 - The label styles are part of `@ai-markdown/styles/markdown.css` and the Mantine stylesheet.
 - To translate the label or add loading and error states, use the [image component](images.md).
 
-For a placeholder of your own, check `data-status`:
+For a placeholder, a [custom `img` component](custom-components.md#replace-an-element) receives `data-status="generating"` and no `src`. If repair stays on after the message stops, the marker remains. Use `streaming` to switch from the placeholder to the alternative text.
 
 <!-- framework-tabs -->
 
 **React**
 
 ```tsx
-import type { AIMarkdownCustomComponents } from '@ai-markdown/react';
+import { type AIMarkdownCustomComponents, useAIMarkdownState } from '@ai-markdown/react';
 
-const AnswerImage: NonNullable<AIMarkdownCustomComponents['img']> = ({ node, ...props }) => {
-  const generating = 'data-status' in props && props['data-status'] === 'generating';
-  return generating ? <span role="status">Loading image…</span> : <img {...props} />;
+const AnswerImage: NonNullable<AIMarkdownCustomComponents['img']> = ({ node: _node, ...props }) => {
+  const { streaming } = useAIMarkdownState();
+  if (!('data-status' in props) || props['data-status'] !== 'generating') return <img {...props} />;
+  if (!streaming) return <span>{props.alt}</span>;
+  return (
+    <span role="status" data-aimd-cursor="deny">
+      Generating image…
+    </span>
+  );
 };
 
 export const components = { img: AnswerImage } satisfies AIMarkdownCustomComponents;
@@ -163,26 +172,29 @@ export const components = { img: AnswerImage } satisfies AIMarkdownCustomCompone
 ```vue
 <!-- AnswerImage.vue, registered as { img: AnswerImage } -->
 <script setup lang="ts">
+import { useAIMarkdownState } from '@ai-markdown/vue';
+
 defineOptions({ inheritAttrs: false });
+const state = useAIMarkdownState();
 </script>
 
 <template>
-  <span v-if="$attrs['data-status'] === 'generating'" role="status">Loading image…</span>
-  <img v-else v-bind="$attrs" />
+  <img v-if="$attrs['data-status'] !== 'generating'" v-bind="$attrs" />
+  <span v-else-if="state.streaming" role="status" data-aimd-cursor="deny">Generating image…</span>
+  <span v-else>{{ $attrs.alt }}</span>
 </template>
 ```
 
 <!-- /framework-tabs -->
 
-- If repair stays on after streaming ends, an unfinished image keeps `data-status`. Check `streaming` as well.
-- A `sanitizeSchema` written from scratch must allow `data-status` on `img`. `extendSanitizeSchema` keeps it.
+If you write your own `sanitizeSchema` or replace `attributes.img` in `extendSanitizeSchema`, include `['dataStatus', 'generating']` in `attributes.img`. The schema uses `dataStatus` and the component receives `data-status`.
 
 ## Options
 
-`createRemendPreprocessor` accepts the options of [`remend`](https://www.npmjs.com/package/remend). For example, turn off image placeholders:
+`createRemendPreprocessor` uses [`remend`](https://www.npmjs.com/package/remend). In `remend` 1.5.2, links and images share a repair step. Set both options to `false` to disable it.
 
 ```ts
-const REPAIR = [createRemendPreprocessor({ images: false })];
+const REPAIR = [createRemendPreprocessor({ images: false, links: false })];
 ```
 
 - `linkMode` is `'text-only'` by default. With `'protocol'`, an unfinished link gets the address `streamdown:incomplete-link`. [Allow that protocol](url-sanitization.md#allowing-a-custom-scheme) and render it yourself.
@@ -190,4 +202,4 @@ const REPAIR = [createRemendPreprocessor({ images: false })];
 
 ## Performance
 
-An update with an added marker parses the whole message instead of the new part. [Incremental parsing](rendering-and-performance.md) resumes when the real marker arrives.
+When repair changes text from the previous update, the parser usually processes the whole message again. [Incremental parsing](rendering-and-performance.md) can resume once updates only append to the processed text.

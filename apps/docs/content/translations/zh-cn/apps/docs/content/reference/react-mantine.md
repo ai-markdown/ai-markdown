@@ -14,11 +14,13 @@
 
 ```bash
 pnpm add @ai-markdown/react-mantine @ai-markdown/react \
-  react@^19 react-dom@^19 @mantine/core@^9 @mantine/code-highlight@^9 \
-  highlight.js@^11.11.2 mermaid@^12.4.1 katex
+  react@^19.2.0 react-dom@^19.2.0 \
+  @mantine/core@^9 @mantine/hooks@^9 @mantine/code-highlight@^9 \
+  highlight.js@^11.11.2 katex mermaid@^12.4.1
 ```
 
-使用[表格和图片组件](#custom-components)时，另需安装相同版本的 `@ai-markdown/styles`。
+- 三个 Mantine 包须使用相同版本，并满足该版本对 React 的要求。例如，Mantine 9.9.1 要求 React 和 React DOM 均为 `^19.2.0`。
+- 使用[表格和图片组件](#custom-components)或[自定义某种语言的渲染](../guides/code-blocks.md?framework=mantine#custom-rendering-for-a-language)时，另需安装与 `@ai-markdown/react` 同版本的 `@ai-markdown/styles`。
 
 <span id="peer-dependencies"></span>
 
@@ -38,7 +40,7 @@ pnpm add @ai-markdown/react-mantine @ai-markdown/react \
 ```
 
 - **`highlight.js`**：可选，仅用于 Mantine 的 highlight.js 适配器。
-- **`mermaid`**：仅使用两个独立入口时可以不安装。使用其他入口但没有安装时，Vite 仍能完成构建，但显示图表时会提示“Diagram engine could not load.”；其他打包工具可能构建失败。
+- **`mermaid`**：使用默认入口或 `components` 入口时请安装。缺少这个包时，部分打包工具会构建失败，Vite 可能直到加载图表时才报错。不安装时，改用[独立入口](../guides/diagrams.md?framework=mantine#leave-mermaid-out)。
 - **`katex`**：即使内容中没有公式也需要安装。
 
 <span id="css-dependencies"></span>
@@ -56,7 +58,7 @@ import '@ai-markdown/react-mantine/styles.css';
 import 'katex/dist/katex.min.css'; // Only for math
 ```
 
-highlight.js 主题放在最前面，由 Mantine 控制背景和间距。`github.css` 是浅色主题，深色模式需要另外添加深色主题。
+highlight.js 主题放在最前面，由 Mantine 控制背景和间距。`github.css` 是浅色主题。切换配色的方法见[浅色与深色主题](../guides/code-blocks.md?framework=mantine#light-and-dark-themes)。
 
 <span id="usage"></span>
 <span id="quick-start"></span>
@@ -67,6 +69,8 @@ highlight.js 主题放在最前面，由 Mantine 控制背景和间距。`github
 ## 用法
 
 ```tsx
+'use client';
+
 import { MantineProvider } from '@mantine/core';
 import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
 import hljs from 'highlight.js';
@@ -85,7 +89,7 @@ export function Answer({ content, isStreaming }: { content: string; isStreaming:
 }
 ```
 
-两个 Provider 在应用根部放置一次即可。没有高亮适配器时，代码不显示颜色。
+两个 Provider 在应用根部放置一次即可。已有 `MantineProvider` 时，只需在其中添加 `CodeHighlightAdapterProvider`。
 
 <span id="import-paths"></span>
 
@@ -134,7 +138,7 @@ export function Answer({ content, isStreaming }: { content: string; isStreaming:
 | `highlighter`               | `CodeHighlightAdapter`                 | `undefined`                         | 代替 Mantine 适配器的[共享高亮器](../guides/code-blocks.md#highlighters)            |
 | `formatJson`                | `boolean`                              | `true`                              | 缩进有效的 JSON                                                                     |
 | `expandNestedJson`          | `boolean`                              | `true`                              | 同时展开包含 JSON 的字符串                                                          |
-| `highlightIntervalMs`       | `number`                               | `50`                                | 流式代码两次更新的最短间隔                                                          |
+| `highlightIntervalMs`       | `number`                               | `50`                                | 流式追加代码的显示间隔                                                              |
 | `labels`                    | `LabelsOption<MantineCodeBlockLabels>` | 英文                                | 代码块的[界面文字](../guides/interface-text.md?framework=mantine)                   |
 
 代码块中的[图表](../guides/diagrams.md?framework=mantine)选项：
@@ -143,22 +147,22 @@ export function Answer({ content, isStreaming }: { content: string; isStreaming:
 | ------------------- | ------------------------------------ | ----------- | ------------------------------------------------------------------------------------------ |
 | `mermaidEngine`     | `DiagramEngineLoader \| false`       | Mermaid     | [图表引擎](../guides/diagrams.md?framework=mantine#choose-an-engine)，`false` 表示显示源码 |
 | `mermaidFallback`   | `boolean`                            | `true`      | 所选引擎不支持的图表类型改由 Mermaid 绘制                                                  |
-| `mermaidTheme`      | `MermaidTheme`                       | `undefined` | [主题](../guides/diagrams.md#theme-and-look)，或 `{ light, dark }`                         |
+| `mermaidTheme`      | `MermaidTheme`                       | `undefined` | [主题](../guides/diagrams.md?framework=mantine#theme-and-look)，或 `{ light, dark }`       |
 | `mermaidLook`       | `MermaidLook`                        | `undefined` | `classic`、`handDrawn` 或 `neo`                                                            |
-| `mermaidIntervalMs` | `number`                             | `300`       | 流式图表两次渲染的最短间隔                                                                 |
+| `mermaidIntervalMs` | `number`                             | `300`       | 流式追加图表源码的绘制间隔                                                                 |
 | `mermaidLabels`     | `LabelsOption<MantineMermaidLabels>` | 英文        | 图表的界面文字                                                                             |
 
 - **折叠的代码块**：最高 320 像素，并显示展开按钮。较短的代码块也有这个按钮。
 - **JSON**：保留数字写法、重复键和顺序。
-- **间隔**：`0` 表示每次都更新，最终的图表不会延迟。无效的值使用默认值。
+- **间隔**：`0` 表示每次更新都尝试渲染。替换源码或输出结束时无需等待。无效的值使用默认值。
 - **独立入口**：工厂函数必须传入 `mermaidEngine`，并忽略 `mermaidFallback`。
 - **`highlighter`**：设置后 `languageFormat` 无效。
 
 各处设置的优先级：
 
-- 省略或为 `undefined` 的字段使用默认值，任何字段都不接受 `null`。
-- `codeBlock` prop 会整体替换外层 `AIMarkdownBehaviorsProvider` 的分组。省略或传入 `null` 时使用外层分组。
-- 传给 `createMantineAIMarkdown` 的选项优先于以上两者。
+- 省略 `codeBlock` 或传入 `undefined` 时，沿用外层 `AIMarkdownBehaviorsProvider` 的分组。
+- 传入对象会整体替换外层分组。缺少的字段和 `undefined` 字段使用默认值，传入 `{}` 即可恢复整组默认值。
+- `createMantineAIMarkdown` 中指定的选项优先于所选分组中的同名字段。
 
 <span id="shared-options"></span>
 <span id="example-collapsed-code-blocks"></span>
@@ -176,7 +180,7 @@ const BEHAVIORS = defineMantineBehaviors({
 <MantineAIMarkdown content={markdown} {...BEHAVIORS} />;
 ```
 
-复制按钮始终复制原始代码，格式化后的 JSON 也是如此。
+普通代码块复制原始代码，格式化后的 JSON 也是如此。图表源码视图中的复制按钮默认会去掉首尾空白。
 
 <span id="hooks-and-exports"></span>
 <span id="hooks"></span>
@@ -198,16 +202,16 @@ const BEHAVIORS = defineMantineBehaviors({
 
 以下内容从包的根路径导出，其余功能使用 [React Hooks](../guides/api/react-hooks.md)。
 
-| 导出                                                                                             | 说明                                                       |
-| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| `useMantineCodeBlockOptions()`                                                                   | 已应用默认值的 `codeBlock` 选项，用于自定义代码组件        |
-| `useMantineAIMarkdownMetadata<T>()`                                                              | `metadata` prop，附带封装组件使用的类型                    |
-| `defineMantineBehaviors(values)`                                                                 | 包含 `codeBlock` 的行为 props 分组，带类型且已冻结         |
-| `preloadMantineCodeAssets(load?)`                                                                | 提前加载 Mermaid 或指定的引擎                              |
-| `MantineAIMarkdownTypography`                                                                    | 使用当前字号的 Mantine `<Typography>`，默认的 `Typography` |
-| `MantineAIMDefaultExtraStyles`                                                                   | 限定本包间距和标题样式的作用范围，默认的 `ExtraStyles`     |
-| `MantineLanguageFormat`                                                                          | `HighlightJs`（`'highlight-js'`）和 `Shiki`（`'shiki'`）   |
-| `defaultMantineCodeBlockOptions`、`defaultMantineCodeBlockLabels`、`defaultMantineMermaidLabels` | 冻结的默认选项和界面文字                                   |
+| 导出                                                                                             | 说明                                                                            |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| `useMantineCodeBlockOptions()`                                                                   | 已应用默认值的 `codeBlock` 选项，用于自定义代码组件                             |
+| `useMantineAIMarkdownMetadata<T>()`                                                              | `metadata` prop，附带封装组件使用的类型                                         |
+| `defineMantineBehaviors(values)`                                                                 | 包含 `codeBlock` 的行为 props 分组，带类型且已冻结                              |
+| `preloadMantineCodeAssets(load?)`                                                                | 提前加载 Mermaid 或指定的引擎                                                   |
+| `MantineAIMarkdownTypography`                                                                    | 使用当前字号的 Mantine `<Typography>`，默认的 `Typography`                      |
+| `MantineAIMDefaultExtraStyles`                                                                   | 限定本包间距和标题样式的作用范围，默认的 `ExtraStyles`                          |
+| `MantineLanguageFormat`                                                                          | `HighlightJs`（`'highlight-js'`）、`Shiki`（`'shiki'`）、`Pierre`（`'pierre'`） |
+| `defaultMantineCodeBlockOptions`、`defaultMantineCodeBlockLabels`、`defaultMantineMermaidLabels` | 冻结的默认选项和界面文字                                                        |
 
 ```tsx
 import { useAIMarkdownState } from '@ai-markdown/react';

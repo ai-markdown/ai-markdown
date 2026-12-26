@@ -155,8 +155,9 @@ A theme set with `mermaid.initialize` is ignored. For other settings, see [Merma
 | Streaming ended, source valid   | The final diagram                                          |
 | Streaming ended, source invalid | An error and a Retry button. Mantine also shows the source |
 
-- Set `streaming` to `false` when the content ends. Errors stay hidden until then.
-- Diagrams are redrawn at most once every 300 ms. Change this with `mermaidIntervalMs`.
+- During streaming, the component draws appended source in batches every 300 ms by default. Set `mermaidIntervalMs` to `0` to try every update.
+- Set `streaming` to `false` when the source ends. Both completion and replacement bypass the interval. A preview that matches the final source and appearance is reused.
+- Parse and rendering errors stay hidden until the stream ends. If the engine fails to load after three retries, the Retry button appears even during streaming.
 
 <span id="choose-an-engine"></span>
 <span id="no-mermaid-dependency"></span>
@@ -165,7 +166,13 @@ A theme set with `mermaid.initialize` is ignored. For other settings, see [Merma
 
 ## Use another engine
 
-[Pele](https://www.npmjs.com/package/pele) and [Ondine](https://www.npmjs.com/package/ondine) draw the same fences. Install the engine and import from the `independent` path. The `mermaid` package is not needed.
+[Pele](https://www.npmjs.com/package/pele) and [Ondine](https://www.npmjs.com/package/ondine) both draw `mermaid` fences. Their layouts and supported syntax differ. Use the `independent` entry below to omit `mermaid`.
+
+For Pele, install the package and create the loader once, outside render.
+
+```bash
+pnpm add pele
+```
 
 <!-- framework-tabs -->
 
@@ -174,19 +181,23 @@ A theme set with `mermaid.initialize` is ignored. For other settings, see [Merma
 ```tsx
 import { createMarkdownCodeBlock, createPeleLoader } from '@ai-markdown/react/components/code/independent';
 
-const components = {
-  pre: createMarkdownCodeBlock({ mermaidEngine: createPeleLoader(() => import('pele')) }),
-};
+const engine = createPeleLoader(() => import('pele'), { renderOptions: { fontSize: 16, padding: 12 } });
+const components = { pre: createMarkdownCodeBlock({ mermaidEngine: engine }) };
 ```
 
 **Vue**
 
 ```ts
+// markdown-code.ts
 import { createMarkdownCodeBlock, createPeleLoader } from '@ai-markdown/vue/components/code/independent';
 
-export const AppCodeBlock = createMarkdownCodeBlock({
-  mermaidEngine: createPeleLoader(() => import('pele')),
-});
+const engine = createPeleLoader(() => import('pele'), { renderOptions: { fontSize: 16, padding: 12 } });
+export const MarkdownCodeBlock = createMarkdownCodeBlock({ mermaidEngine: engine });
+```
+
+```ts
+// In <script setup>, replace the MarkdownCodeBlock import.
+import { MarkdownCodeBlock } from './markdown-code';
 ```
 
 **React + Mantine**
@@ -194,23 +205,29 @@ export const AppCodeBlock = createMarkdownCodeBlock({
 ```tsx
 import { createMantineAIMarkdown, createPeleLoader } from '@ai-markdown/react-mantine/independent';
 
-const Markdown = createMantineAIMarkdown({
-  mermaidEngine: createPeleLoader(() => import('pele')),
-});
+const engine = createPeleLoader(() => import('pele'), { renderOptions: { fontSize: 16, padding: 12 } });
+const Markdown = createMantineAIMarkdown({ mermaidEngine: engine });
 ```
 
 Use `Markdown` in place of `MantineAIMarkdown`, inside the same providers.
 
 <!-- /framework-tabs -->
 
-Create the loader once, outside render. Layout, colors and supported syntax differ between engines.
+- Pass native engine options in the loader's second argument under `renderOptions`. Pele and Ondine ignore `mermaidTheme` and `mermaidLook`.
+- Both follow the light or dark color scheme. To override colors, set `--pele-*` or `--ondine-*` on the SVG or a parent before rendering, for example `--pele-accent: #845ec2`.
 
 ### Ondine
 
-Ondine runs as WebAssembly. Pass a loader that creates it:
+Ondine runs as WebAssembly. To use it in place of Pele, install only Ondine.
+
+```bash
+pnpm add ondine
+```
+
+In the example above, import `createOndineLoader` in place of `createPeleLoader` from the same path. Replace the `engine` declaration with the following loader and keep `mermaidEngine: engine`.
 
 ```ts
-const ondine = createOndineLoader(async () => {
+const engine = createOndineLoader(async () => {
   const [{ create }, { wasm }] = await Promise.all([
     import('ondine/compiler/wasm'),
     import('ondine/compiler/wasm/all'),
@@ -221,7 +238,11 @@ const ondine = createOndineLoader(async () => {
 
 ### Fall back to Mermaid
 
-Pass the loader to the default path to let Mermaid draw diagram types that the engine does not support:
+Use the default entry to let Mermaid draw a diagram only when the chosen engine identifies its type as unsupported. This example uses Pele.
+
+```bash
+pnpm add pele mermaid@^12.4.1
+```
 
 <!-- framework-tabs -->
 
@@ -258,8 +279,7 @@ const codeBlock = { mermaidEngine: createPeleLoader(() => import('pele')) };
 
 <!-- /framework-tabs -->
 
-- `mermaid` must be installed.
-- Syntax errors and failed downloads do not trigger the fallback.
+- Syntax errors, size limits and failed downloads do not trigger the fallback.
 - `mermaidFallback: false` turns it off.
 
 <span id="highlight-code-without-diagrams"></span>
@@ -289,17 +309,17 @@ const components = { pre: MarkdownCodeBlock };
 **React + Mantine**
 
 ````tsx
+'use client';
+
 import { MantineProvider } from '@mantine/core';
 import { CodeHighlightAdapterProvider, createHighlightJsAdapter } from '@mantine/code-highlight';
 import { createMantineAIMarkdown } from '@ai-markdown/react-mantine/independent';
-import hljs from 'highlight.js/lib/core';
-import javascript from 'highlight.js/lib/languages/javascript';
+import hljs from 'highlight.js/lib/common';
 import 'highlight.js/styles/github.css';
 import '@mantine/core/styles.css';
 import '@mantine/code-highlight/styles.css';
 import '@ai-markdown/react-mantine/styles.css';
 
-hljs.registerLanguage('javascript', javascript);
 const adapter = createHighlightJsAdapter(hljs);
 const Markdown = createMantineAIMarkdown({ mermaidEngine: false });
 
@@ -307,7 +327,7 @@ export function Answer() {
   return (
     <MantineProvider>
       <CodeHighlightAdapterProvider adapter={adapter}>
-        <Markdown content={'```js\nconst answer = 42;\n```'} />
+        <Markdown content={'```mermaid\ngraph TD\n  A[Question] --> B[Answer]\n```'} />
       </CodeHighlightAdapterProvider>
     </MantineProvider>
   );
@@ -318,7 +338,7 @@ In this build, don't import from `@ai-markdown/react-mantine` or its `components
 
 <!-- /framework-tabs -->
 
-`mermaidEngine: false` on the default path turns diagrams off, but the package must stay installed. See [Import without Mermaid](optional-components.md#import-without-mermaid).
+`mermaidEngine: false` turns off rendering. The default entry still imports Mermaid, so some bundlers require the package. See [Import without Mermaid](optional-components.md#import-without-mermaid).
 
 <span id="preloading-the-on-demand-assets"></span>
 
@@ -374,12 +394,12 @@ The source is invalid. Fix it, or send the message back to the model.
 
 ### "Diagram engine could not load."
 
-- Check that `mermaid` is installed. Without it, Vite still builds, and this message appears in the browser.
-- If it is installed, the download failed after three retries, 1.5 seconds apart. Check the request in the Network panel, then press Retry.
+- For the default engine or fallback, check that `mermaid` is installed. Vite can build without it, then fail to load the diagram in the browser.
+- A failed load is retried three times, 1.5 seconds apart. Check the engine request in the Network panel and any errors from your loader, then press Retry.
 
 ### The source exceeds `maxTextSize`
 
-Mermaid accepts 50,000 characters by default. Raise the limit with `mermaid.initialize({ maxTextSize })`.
+The default limit is 50,000 UTF-16 code units. For Mermaid, set `mermaid.initialize({ maxTextSize: 75000 })` before rendering. For Pele and Ondine, set `renderOptions.limit` on the loader.
 
 ### The build cannot find `mermaid`
 

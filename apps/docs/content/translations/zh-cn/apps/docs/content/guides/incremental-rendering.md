@@ -1,6 +1,6 @@
 # 增量渲染
 
-回答增长时，渲染器怎样复用之前的工作，什么时候退回完整解析，以及怎样读取各阶段的耗时。本页写给适配器作者和贡献者。要让自己的页面更快，请先看[性能](rendering-and-performance.md)。文中的 Hook 和性能分析示例使用 React。
+React 和 Vue 默认复用已完成的块和语法树中稳定的部分。应用调优见[性能](rendering-and-performance.md)。下文的 Hook 和性能分析示例使用 React。
 
 <span id="where-the-frameworks-differ"></span>
 
@@ -9,17 +9,17 @@
 | 阶段           | React                                                    | Vue                                             |
 | -------------- | -------------------------------------------------------- | ----------------------------------------------- |
 | 解析与贡献准备 | 共享的 engine/core 会话                                  | 共享的 engine/core 会话                         |
-| 块规划         | 使用 core 的块规划器                                     | 开启 `blockMemo` 时使用 core 的块规划器         |
+| 块规划         | 开启 `blockMemo` 时使用 core 的块规划器                  | 开启 `blockMemo` 时使用 core 的块规划器         |
 | 框架转换       | 开启 `blockMemo`（默认 `true`）时可以复用缓存的 React 块 | 开启 `blockMemo`（默认 `true`）时跳过未变化的块 |
 | 展示           | React 排版和自定义组件；可选的 Mantine 集成              | Vue 组件、插槽和应用 CSS                        |
 
-React 和 Vue 在 `blockMemo` 为 `false` 时都会忽略 `incrementalParse`。关闭 `blockMemo` 也会关闭跨分块的引用与脚注协调。增量解析独立于 `streaming` 标记。
+关闭 `blockMemo` 后，两个适配器都会忽略 `incrementalParse`，分段之间也无法共享引用和脚注。`streaming` 不控制增量解析。
 
 <span id="block-level-memoization"></span>
 
 ## 块级缓存（Block-level memoization）
 
-当 `blockMemo` 为 `true`（默认值）时，渲染流水线执行以下步骤：
+React 适配器开启 `blockMemo` 后按以下步骤渲染。
 
 1. 在单次遍历中将 Markdown 源码统一解析为 **mdast**（Markdown 抽象语法树）与 **hast**（HTML 抽象语法树）。
 2. 将 hast 拆分为逐块渲染单元——每个顶层子元素与 mdast 块级节点（段落、标题、代码块、列表、表格等）一一对应，外加可选的合成脚注区域。
@@ -29,7 +29,7 @@ React 和 Vue 在 `blockMemo` 为 `false` 时都会忽略 `incrementalParse`。�
    - `ctx` 上下文特征摘要（针对依赖跨块语法的块，如脚注引用与链接定义）
    - `startOffset` 与 `startLine`（源码起始偏移量与行号，防止处于不同位置的相同内容发生错误缓存）
 
-缓存命中时会直接返回已存在的 `ReactNode`，完全跳过从 hast 到 JSX 的转换计算。未变动元素的引用一致性大幅减轻了 React 的 DOM Reconciliation 比对工作，而子组件依然可以通过本地 state、订阅的 Context 或外部 Store 正常更新。独立渲染时，输出应与关闭该优化的路径等价。在 `AIMarkdownDocuments` 内，跨 chunk 解析要求 `blockMemo` 保持开启；关闭它会让该 chunk 按独立文档渲染。
+命中缓存时，React 复用已有的 `ReactNode`，跳过从 hast 到 JSX 的转换。子组件仍可通过本地状态、Context 或外部订阅更新。
 
 <span id="what-invalidates-a-block"></span>
 
@@ -39,13 +39,13 @@ React 和 Vue 在 `blockMemo` 为 `false` 时都会忽略 `incrementalParse`。�
 | :--------------------------------------------------------- | :---------------------------------------------------- |
 | 该块的原始文本发生变动                                     | 仅该块自身失效                                        |
 | 该块的位置发生变动（由于前文插入内容导致行号或偏移量位移） | 所有产生位移的后续块（位置信息属于缓存 key 的一部分） |
-| `customComponents` 引用发生变动                            | 整篇文档的所有块                                      |
+| `customComponents` 中的组件发生变化，例如换了组件函数      | 所有块                                                |
 | `urlTransform` 引用发生变动                                | 整篇文档的所有块                                      |
-| `sanitizeSchema` 发生深层内容变动                          | 整篇文档的所有块                                      |
-| 文档内任何位置新增或删除了脚注/链接/图片定义或引用         | 包含引用/定义的所有块（通过 `ctx` 特征摘要感知）      |
+| `sanitizeSchema` 的内容改变                                | 所有块                                                |
+| 脚注、链接或图片的定义或引用发生变化                       | 引用依赖、脚注编号或输出发生变化的块                  |
 | 普通正文段落块（不含任何引用/定义）                        | 完全不受文档其他位置引用/定义变动的影响               |
 
-最后一项是最核心的性能收益：在一篇末尾带有脚注的长对话中，正文输入**不会**导致末尾脚注块的缓存失效；而在末尾追加新脚注也**不会**导致前文未引用该脚注的纯文本段落缓存失效。
+在末尾添加脚注不会影响前面的普通段落。在已有块之前插入文字，可能因位置改变而使该块的缓存失效。
 
 <span id="disabling-block-memoization"></span>
 
@@ -57,17 +57,10 @@ React 和 Vue 在 `blockMemo` 为 `false` 时都会忽略 `incrementalParse`。�
 <AIMarkdown content={c} blockMemo={false} />
 ```
 
-在单文档独立使用场景下，其输出在**结构上完全不变**。但性能会大幅退化为每一帧均全量重跑整条流水线。关闭该特性的适用场景：
+可临时关闭块复用来排查独立渲染的性能问题。每次输入变化都要完整解析。在 [React 对比示例](rendering-and-performance.md#compare-stable-and-inline-component-maps)中，从 `stable` 改为 `noMemo`，组件映射表不变，每次追加时 `Link` 的渲染次数从 0 增至 100。
 
-- 调试排查——若怀疑自定义组件与块规划抽象层存在罕见冲突，可关闭此项进行验证。
-- 不希望在内存中使用基于 `useRef` 缓存的特殊运行环境。
-- 对比评估性能开销基准。
-
-关闭后不要只对比耗时。独立使用时，最终 HTML 应该相同，但每次更新都会渲染所有块中的自定义组件。在[下文的对比](rendering-and-performance.md#compare-stable-and-inline-component-maps)中，每次追加会渲染 100 次 `Link`，而开启时是 0 次。在 `AIMarkdownDocuments` 中，指向其他段落的引用也不再解析。诊断结束后，请把 `blockMemo` 改回 `true`，再检查一次这些引用。
-
-在生产环境中处理流式输出时：**请保持默认开启**。
-
-> ⚠️ **跨 chunk 协调必须保持 `blockMemo` 为 `true`。** 当该标记为 `false` 时，渲染器会走旧版路径，该路径**根本没有挂载 `Registry` 跨 chunk 注册表**。把 `<AIMarkdown>` 包在 `<AIMarkdownDocuments>` 内却保持 `blockMemo={false}` 会导致特性静默失效——跨 chunk 引用会按独立文档语义保持未解析，且不会生成整篇文档的汇总页脚。若需要跨 chunk 协调，请保持块级缓存处于开启状态（默认开启）。
+- **独立渲染**：消息完成后的 Markdown 显示效果应相同。流式输出定义时，关闭 `blockMemo` 还会移除用于定位光标的隐藏标记。
+- **分段渲染**：关闭后，这个分段在 `AIMarkdownDocuments` 内也会独立渲染。共享引用和汇总脚注需要保留 `blockMemo`。要单独测量解析耗时，只关闭 `incrementalParse`。
 
 <span id="incremental-parse-prefix-freeze"></span>
 
@@ -75,10 +68,10 @@ React 和 Vue 在 `blockMemo` 为 `false` 时都会忽略 `incrementalParse`。�
 
 > `incrementalParse` prop（v1.x：`config.incrementalParseEnabled`）自 v1.8.0 起默认为 `true`（在此之前为实验性可选特性）。该 prop 仅在 `blockMemo` 为 `true` 时生效。
 
-块级缓存虽然消除了组件树重复转换的开销，但 `unified.parse` 在流式输出的每一帧中依然会对**整篇文档**执行全量解析——对于长文档，语法解析与树转换阶段将占据单 Token 耗时的绝大部分（参见下文性能分析）。增量解析正是针对这一瓶颈而设计的：当内容以末尾追加形式增长时（常规的流式形态），渲染器在经过严格安全性验证的边界处将文档的**稳定前缀冻结**，仅对新增的末尾部分进行局部解析，随后将上一帧保留的前缀语法树与新解析出的末尾语法树进行快速拼接。
+只开启块复用时，内容一变，`unified.parse` 就要解析全文。增量解析可以保留稳定前缀的语法树，重新解析剩余部分，再把两部分拼接起来。
 
 ```tsx
-// 默认开启，仅在需要应急关闭时传入 `false`：
+// Disable only incremental parsing for comparison.
 <AIMarkdown content={content} streaming={!done} incrementalParse={false} />
 ```
 
@@ -91,11 +84,20 @@ React 和 Vue 在 `blockMemo` 为 `false` 时都会忽略 `incrementalParse`。�
 - **未闭合的原始 HTML 或未闭合的 `<!--` 注释**——未闭合的标签会导致 rehype-raw 将后续的所有兄弟元素错误地认作其子元素（即 v1.5.1 的“吞没”类问题），因此前缀文本的稳定并不代表前缀输出的稳定。
 - **未闭合的 `$$` 块级数学公式**——remark-math 在遇到闭合定界符之前会持续吞没其间出现的所有空行。
 - **列表 / 脚注定义 / 定义列表的延续上下文**——CommonMark 列表不会被单空行甚至双空行切断；后方缩进的代码或文本会追溯性扩展前序列表项。在开启 `definitionList` 插件时，`: description` 行还能够**跨越一个空行**将其上方的段落吸收为术语，因此单个空行候选点只有在下一行被确认无法构成 `: ` 语法时才会最终稳定。
-- **引用**——micromark 解析器在语法解析阶段即完成引用关联：后方出现的 `[label]:`（或 `[^label]:`）定义会使前文原本被当作纯文本的 `[text]` 重新变为超链接。core 的流水线会话默认采用**乐观**处理：没有定义的引用（例如模型输出却从不定义的 `[1]` 引注）不会阻挡冻结边界。引擎在每次拼接后从解析得到的语法树读取文档实际生效的定义——每个标签首个定义的 URL 与标题，以及哪些脚注标签已有定义；冻结前缀中的引用是按上一帧的定义解析的，定义变化必须反映到它们身上。只有 URL 或标题变化时（例如参考列表正在流式写出），引擎只依据语法树重新渲染引用了变化标签的冻结块，其他块保持原样。每个重新渲染的块都要与它上一帧的渲染结果核对：除变化的引用外必须处处一致，脚注引用保留全文的编号。正是这一核对让原始 HTML 和脚注也能参与修补——两者都可能让块的输出依赖文档其余部分。有定义新出现或消失、被引用的块含定义或脚注定义，或者核对不通过时，该帧改走全量解析。引擎自身的默认值，以及适配器和会话上的 `incrementalParse: 'conservative'`，保留原有规则（L4）：前缀中出现的每一个类似引用的语法结构（链接、图片、脚注），必须在已稳定的定义（其后已跟随空行）中找到匹配归宿，边界停在第一个不满足的引用之前。标签比对采用 micromark 自身的 Unicode 大小写折叠规范；链接与脚注使用相互独立的命名空间。两种规则的输出完全一致。
+- **引用**：后续的 `[label]:` 或 `[^label]:` 定义可能把前面的文字变成链接或脚注。链接与脚注的标签各自匹配，大小写按 micromark 的 Unicode 规则处理。
 
-语法树拼接流程使用相同的插件链处理末尾片段，并将末尾片段的坐标重新映射回整篇文档的全局坐标系。前缀中已存在的链接/图片定义会被注入到末尾片段前侧，以确保末尾片段中的引用能够正常解析，随后在最终输出中将这些辅助定义安全剔除。**脚注同样支持增量拼接**（v2）：脚注的编号、页脚的成员与顺序以及反向链接 ID 在 mdast-util-to-hast 内部属于全文档级全局状态，因此引擎会在末尾片段处理前，按文档顺序重放前缀中的脚注**事件序列**（按出现次数记录的定义与引用）——末尾片段的处理器由此精确还原全局状态并重新生成完整的全文档页脚，随后将页脚中的节点坐标重写回全局坐标系（注入定义对应的片段逐段映射，末尾自身的片段按常规偏移处理）。被安全清洗剔除的前缀节点（HTML 注释、`<?…?>`、`<script>`）由分隔符对齐模型处理，而不是回退。这里的契约不是假定出来的，而是由专门的证伪测试套件（`spliceEquivalence.test.ts`）强制保证：拼接后的 `{mdast, hast}` 与对同一内容做一次全量解析的结果**深度相等，位置信息也包括在内**。块级缓存的缓存 key 依赖节点位置，因此这两项优化能够配合使用：冻结块在下游继续命中缓存。
+React、Vue 和 core 会话默认采用乐观规则。尚无定义的 `[1]` 也能进入冻结前缀。每次拼接后，引擎把每个标签的首个有效定义与上一帧比较。
 
-**跨 chunk 模式**（`<AIMarkdownDocuments>`）同样支持增量解析（v2）：每个 chunk 由注册表驱动生成的幻影定义后缀会被作为始终位于末尾的输入提供给引擎——追加关卡与边界扫描仅关注 chunk 自身的源码，因此幻影定义的动态波动（兄弟 chunk 流式输出时标签的动态到达与离开）仅会触发末尾的局部重新解析。在 L4 规则下，由幻影定义解析的引用不会被冻结到前缀中（其定义从未出现在当前 chunk 文本内，引用污染标记会将其始终保留在末尾），这从设计原理上保证了幻影后缀波动的安全性。在默认的乐观规则下这类引用可以被冻结，因此幻影定义与上一帧不同的帧改走全量解析。
+- 追加内容只改变了 URL 或标题时，引擎可以只重新渲染引用该标签的冻结块。引擎会检查其他内容是否保持原样，包括脚注编号。
+- 定义新增或消失、引用所在的块含有定义，或检查未通过时，重新解析全文。
+- 使用 `incrementalParse: 'conservative'`（L4 规则）时，遇到首个尚无稳定定义的引用，冻结边界就停在它之前。定义后有空行才算稳定。直接调用引擎时默认使用这条规则，设置 `optimisticReferences: true` 则与适配器一致。
+
+语法树拼接流程使用相同的插件链处理末尾片段，并将末尾片段的坐标重新映射回整篇文档的全局坐标系。前缀中已存在的链接/图片定义会被注入到末尾片段前侧，以确保末尾片段中的引用能够正常解析，随后在最终输出中将这些辅助定义安全剔除。**脚注同样支持增量拼接**（v2）：脚注的编号、页脚的成员与顺序以及反向链接 ID 在 mdast-util-to-hast 内部属于全文档级全局状态，因此引擎会在末尾片段处理前，按文档顺序重放前缀中的脚注**事件序列**（按出现次数记录的定义与引用）——末尾片段的处理器由此精确还原全局状态并重新生成完整的全文档页脚，随后将页脚中的节点坐标重写回全局坐标系（注入定义对应的片段逐段映射，末尾自身的片段按常规偏移处理）。被安全清洗剔除的前缀节点（HTML 注释、`<?…?>`、`<script>`）由分隔符对齐模型处理，而不是回退。这里的契约不是假定出来的，而是由专门的证伪测试套件（`spliceEquivalence.test.ts`）强制保证：拼接后的 `{mdast, hast}` 与对同一内容做一次全量解析的结果**深度相等，位置信息也包括在内**。冻结块的位置、依赖和输出结构不变时，仍可复用渲染结果。
+
+**分段渲染**（`AIMarkdownDocuments`）会在本段末尾为其他分段提供的标签补上占位定义。扫描冻结边界时只读取本段的文字。
+
+- 默认规则下，增删占位定义会触发本段的完整解析。其他分段只修改同一标签的 URL 时，占位定义保持不变。
+- L4 规则下，对其他分段的引用始终留在需要重复解析的末尾。
 
 <span id="automatic-fallback-when-the-flag-does-nothing"></span>
 
@@ -103,14 +105,14 @@ React 和 Vue 在 `blockMemo` 为 `false` 时都会忽略 `incrementalParse`。�
 
 每一帧渲染均会重新校验关卡链；任何一项关卡未通过，该帧都会静默平滑回退为标准的全量解析——无论走哪条路径，最终输出完全等价：
 
-| 触发条件                                                                                                              | 为什么必须回退                                                                                                                                             |
-| :-------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 内容变动不属于纯末尾追加                                                                                              | 包括阶段 A 的预处理器在流式末尾改写了前文（例如截断未闭合的 `$$`，或启用的末尾修补预处理器闭合了 `**bold`——参见 [内容预处理器](content-preprocessors.md)） |
-| 当前尚未形成安全冻结边界                                                                                              | 例如整篇文档是一个超大段落、从开头起就存在未闭合的围栏代码块或容器、或（仅 L4 规则）存在未配对的孤立引用导致前缀持续被污染                                 |
-| 有定义新出现或消失、幻影定义变化，或引用了 URL/标题变化标签的块含定义、或单独渲染的结果与原渲染不一致（乐观引用规则） | 冻结前缀中的引用是按上一帧的定义解析的                                                                                                                     |
-| 跨越前缀边界的容器内嵌套了定义（`> [a]: /url`、`> [^x]: …`）                                                          | 无法在保持列坐标精度的前提下原样注入该定义的源码——该帧全量解析（`uninjectable`）                                                                           |
-| 前缀与末尾的 HAST 布局超出了分隔符对齐模型的表达范围                                                                  | 防御性安全兜底；仲裁器确保模型覆盖的集合名副其实                                                                                                           |
-| 插件数组、处理器或 `documentId` 引用发生了改变                                                                        | 引擎底层的依赖项发生变动——这比块级缓存清空的触发范围更广                                                                                                   |
+| 触发条件                                                                                                              | 为什么必须回退                                                                                                             |
+| :-------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------- |
+| 前文发生变化，包括[预处理器](content-preprocessors.md)对已有文字的改写                                                | 通常需要完整解析。若 `$$` 公式开始时预处理器只移除了末尾的空行，独立渲染的消息仍可复用前缀                                 |
+| 当前尚未形成安全冻结边界                                                                                              | 例如整篇文档是一个超大段落、从开头起就存在未闭合的围栏代码块或容器、或（仅 L4 规则）存在未配对的孤立引用导致前缀持续被污染 |
+| 有定义新出现或消失、幻影定义变化，或引用了 URL/标题变化标签的块含定义、或单独渲染的结果与原渲染不一致（乐观引用规则） | 冻结前缀中的引用是按上一帧的定义解析的                                                                                     |
+| 跨越前缀边界的容器内嵌套了定义（`> [a]: /url`、`> [^x]: …`）                                                          | 无法在保持列坐标精度的前提下原样注入该定义的源码——该帧全量解析（`uninjectable`）                                           |
+| 前缀与末尾的 HAST 布局超出了分隔符对齐模型的表达范围                                                                  | 防御性安全兜底；仲裁器确保模型覆盖的集合名副其实                                                                           |
+| 插件数组、处理器或 `documentId` 引用发生了改变                                                                        | 引擎底层的依赖项发生变动——这比块级缓存清空的触发范围更广                                                                   |
 
 服务端渲染（SSR）始终走全量解析路径（每次请求的上下文状态均从零开始），因此该优化开关不会改变服务端输出。
 
@@ -118,7 +120,9 @@ React 和 Vue 在 `blockMemo` 为 `false` 时都会忽略 `incrementalParse`。�
 
 ### 实际性能度量收益
 
-在 Storybook 基准测试载荷下，冻结边界能覆盖真实 LLM 流式内容的约 73%–87%，把解析与转换阶段的开销压缩到大致只剩末尾所占的份额。在真实浏览器中的实测结果（完整表格与方法见[基准测试](benchmark.md)）：**在 2026 年 7 月的历史测试中，流水线阶段耗时降低 83%–94%**——自 v2 起也包括带脚注的载荷（末尾带定义时为 84%，与普通载荷相同）——两项开关同时开启时，16× 载荷的 p50 提交耗时由 32.4 ms 降至 7.5 ms。跨 chunk 协调文档的降幅较小（1× 时为 26%——各 chunk 文档较短，且跨 chunk 引用按设计被固定在末尾），但随载荷增长的变化趋势相同。可以用 `IncrementalParseCompare` / `BoostCompare` / `CrossChunkIncrementalCompare` 这几个 story 测量你自己的载荷。
+2026 年 7 月的 L4 实验按帧统计了冻结前缀占全文的比例。`llm-typical` 系列样本的平均值为 73%–87%，`cjk-mixed` 样本为 64%。
+
+在 [React 适配器 1.x 开发构建的基准测试](benchmark.md)中，增量解析使扫描、解析与转换的总耗时在独立渲染时降低 83%–94%（带脚注的样本降低 84%），在一条分段渲染的短消息中降低 26%。同时开启两项优化后，16× 样本的 React 提交耗时中位数由 32.4 毫秒降至 7.5 毫秒。较新的 React 和 Vue 数据见[块复用与增量解析](verification.md#block-reuse)。
 
 <span id="footguns"></span>
 
@@ -127,19 +131,19 @@ React 和 Vue 在 `blockMemo` 为 `false` 时都会忽略 `incrementalParse`。�
 - **冻结边界推进在设计上滞后一帧。** 拼接边界取值为 `min(current, previous frame's)`——上一帧边界才是等价性性质对上一帧语法树能够确实担保的稳定范围。不要移除该 `min` 判定：上一帧中原本按纯文本渲染的未匹配引用，不能在其定义刚刚到达的瞬间就被错误冻结。
 - **在 L4 规则下，未解析的孤立引用会限制边界。** 任何未找到已稳定定义的 `[text]` 或 `[^note]` 会把边界卡在它之前——在它稳定之前，其后方所有内容在每一帧均需重新解析。在跨 chunk 模式下，指向外部其他 chunk 的引用会持续保持在末尾未冻结区（因为其定义不会出现在当前 chunk 自身文本中）。默认的乐观规则消除了这项开销：对开头带 `[1]` 且没有定义的 5/20/80 KB 回答逐块追加，最后一帧耗时在生产构建上由 4.5/18/74 ms 降至 1 ms 以下（Node 26，2026-11；`scripts/review/optimistic-reference-evidence.mjs`）。
 - **在末尾写出的定义开销很小，出现和消失的那一帧除外。** 在乐观规则下，逐字写出的定义每一帧都会改变其 URL；引擎只重新渲染引用它的冻结块。对参考列表在末尾流式写出的 20/80 KB 回答，这类帧由 22/78 ms（全量解析）降至 3.3/7.0 ms；回答中另含表格内的 `<br>`、行内 HTML 或脚注时（引用修复会核对这些块，而不是改走全量解析）也只需 3.0–3.6 / 7.1–8.5 ms（Node 26，2026-11；`scripts/review/reference-url-experiment.mjs`）。定义首次成立的那一帧，以及在定义同一行逐字写出标题的各帧（闭合引号出现前该定义不成立），仍是全量解析，与 L4 相同。跨 chunk 模式下，兄弟 chunk 新增或移除了本 chunk 引用的标签时，幻影定义随之改变，该帧是全量解析，而 L4 在这些帧只重新解析末尾。本 chunk 末尾处于未闭合的围栏代码块或 `$$` 块时，后缀前面带有闭合符；闭合符随每行结束而变化，但只影响末尾，不参与比较。
-- 末尾局部解析的时间复杂度仍与末尾长度成正比；如果一份文档完全不产生空行，系统会自动安全降级为全量解析。
+- 每次更新都要重新解析末尾。没有空行时，可能需要重新解析整条消息。
 - **超长 GFM 表格的解析开销呈二次方增长，而流式表格是单个块。** 上游的表格分词器（`micromark-extension-gfm-table` 2.1.1，由 `remark-gfm` 引入）每处理一行都会重建事件列表，因此解析时间随行数的平方增长。在本仓库中仅用 `remark-parse` + `remark-gfm` 实测（Node 24，不涉及任何 ai-markdown 代码）：500 行 69 ms，1000 行 151 ms，2000 行 533 ms，4000 行 2.1 s。冻结边界无法切开表格，因此表格仍在流式输出时，每追加一行都会重新解析整张表格。实际感受到的开销取决于行数、追加节奏和设备：在 500 行时，桌面 CPU 上每流入一行就要重新解析约 70 ms。如果模型可能输出长表格，请把它们拆分到不同的消息或文档中（`<AIMarkdownDocuments>` 的各个 chunk 只解析自己的表格），或在应用侧分页。引擎不会绕过这一上游行为。
 
 <span id="reference-stability-across-props"></span>
 
 ## props 层面的引用稳定性规范
 
-块级缓存将若干关键 props 视为缓存的核心依赖项。任何一个依赖项发生全新引用变更，都会导致整篇文档的缓存被全量清空：
+React 先按下表处理 props，再检查缓存依赖。新对象与原对象内容相同时，可以复用原来的引用。
 
 | prop 名称              | 稳定性防火墙策略                      | 最佳实践建议                                    |
 | :--------------------- | :------------------------------------ | :---------------------------------------------- |
 | `content`              | 不在表中——字符串按值比对              | 普通字符串，无需特殊稳定化                      |
-| `customComponents`     | `DEEP_EQUAL` 兜底保护                 | 声明在模块顶层作用域或使用 `useMemo` 实现零开销 |
+| `customComponents`     | `DEEP_EQUAL`                          | 复用组件，保持映射表稳定                        |
 | `contentPreprocessors` | `WARN_ONLY`——函数数组无法进行深度比对 | 声明在模块顶层作用域或提供完备依赖项缓存        |
 | `urlTransform`         | `WARN_ONLY`——函数无法进行深度比对     | 声明在模块顶层作用域或提供完备依赖项缓存        |
 | `sanitizeSchema`       | `DEEP_EQUAL` 兜底保护                 | **建议**声明在模块顶层作用域                    |
@@ -152,21 +156,7 @@ React 和 Vue 在 `blockMemo` 为 `false` 时都会忽略 `incrementalParse`。�
 
 ### 函数值例外规范（`urlTransform`、`contentPreprocessors`）
 
-标记为 `WARN_ONLY` 的 props **不存在自动深度比对的安全兜底**。由于闭包函数的内存引用无法通过深度比对判断等价性，在 JSX 中直接书写行内函数 `urlTransform={(url) => …}` 会导致父组件的每一次重渲染都彻底清空整个缓存——而且与做深度比对的 props 不同，这里无从挽回。
-
-```tsx
-// ⚠️ 实际上等于对整篇文档关闭了块级缓存。
-function MyApp() {
-  return <AIMarkdown content={c} urlTransform={(url) => (/^myapp:/.test(url) ? url : '')} />;
-}
-
-// ✅ 模块作用域：引用稳定，缓存保持有效。
-const URL_TRANSFORM: UrlTransform = (url, key, node) =>
-  key === 'href' && /^myapp:/i.test(url) ? url : defaultUrlTransform(url, key, node);
-function MyApp() {
-  return <AIMarkdown content={c} urlTransform={URL_TRANSFORM} />;
-}
-```
+React 原样传递 `WARN_ONLY` 的值。新的 `urlTransform` 函数会使所有块的渲染缓存失效。新的 `contentPreprocessors` 数组会让预处理器重新执行，结果相同时仍可复用后续缓存。示例见[保持选项稳定](rendering-and-performance.md#keep-options-stable)。
 
 在开发构建中，若检测到 `WARN_ONLY` prop 频繁发生 3 次以上的引用切换，控制台会输出带有频次限制的 `console.warn` 告警（`DEEP_EQUAL` prop 发生 3 次以上深度相等的引用*恢复*时同样会告警——这说明调用方在行内创建对象，每一帧都要为此付出一次比对）。生产构建中该告警逻辑会被作为无用代码彻底剥除。
 
@@ -183,12 +173,11 @@ function useStableValue<T>(value: T): T;
 当无法在父组件层面上缓存复杂对象 prop、又希望阻断下游不必要的重复渲染时，可以使用该 Hook：
 
 ```tsx
-import { useStableValue } from '@ai-markdown/react';
+import AIMarkdown, { useStableValue } from '@ai-markdown/react';
 
-function MyChat({ rawMeta }: { rawMeta: ChatMeta }) {
+function MyChat({ content, rawMeta }: { content: string; rawMeta: { id: string } }) {
   const stableMeta = useStableValue(rawMeta);
-  // 只要 rawMeta 深度相等，stableMeta 在多次渲染间就保持同一引用。
-  return <AIMarkdown content={c} metadata={stableMeta} />;
+  return <AIMarkdown content={content} metadata={stableMeta} />;
 }
 ```
 
@@ -216,7 +205,7 @@ function MyChat({ rawMeta }: { rawMeta: ChatMeta }) {
 
 ### 内置阶段耗时度量（仅限开发构建）
 
-在开发环境下，块级缓存渲染路径在每次内容更新时均会针对流水线的各个阶段输出 [`performance.measure`](https://developer.mozilla.org/docs/Web/API/Performance/measure) 指标：
+React 开发构建开启 `blockMemo` 且浏览器支持 User Timing 时，每个实际执行的阶段都会留下 [`performance.measure`](https://developer.mozilla.org/docs/Web/API/Performance/measure) 记录。生产构建不记录。
 
 | 指标名称                      | 覆盖的工作                                                   |
 | ----------------------------- | ------------------------------------------------------------ |
@@ -226,18 +215,15 @@ function MyChat({ rawMeta }: { rawMeta: ChatMeta }) {
 | `ai-markdown:stage:build`     | 构建块规划                                                   |
 | `ai-markdown:stage:render`    | 逐块渲染并查询缓存                                           |
 
-这样无需猜测就能回答“哪个阶段吃掉了预算”——这些数字与上文的（1）/（2）/（3）划分一一对应。两种受支持的查看方式：
+在 DevTools 的 Performance 面板查看 User Timing，或用 `PerformanceObserver` 筛选名称以 `ai-markdown:stage:` 开头的 `measure` 记录。`render` 只计块转换和缓存查询，React 提交、布局和绘制需另外查看。
 
-- **浏览器开发者工具 Performance 面板**：录制性能分析；指标会清晰展示在 User Timing 泳道中。无需任何额外代码配置——开发环境下始终输出，这是有意的取舍，代价是每个 Token 多几次 `performance.*` 调用。
-- **通过代码创建 `PerformanceObserver` 监听**：过滤监听 `entryTypes: ['measure']`，并按 `ai-markdown:stage:` 前缀过滤（内置 Storybook 基准测试的“Pipeline stages”面板就是这样做的）。
-
-需要注意的传递语义：每个度量条目在输出后会**立即从全局 User Timing 缓冲区中清理移除**，确保缓冲区体积不会因高频渲染而无限膨胀。已经注册的监听器依然能收到每一个条目（投递在条目创建时就已排队），但在控制台中执行 `performance.getEntriesByType('measure')`，以及事后才挂载的 `buffered: true` 监听器，都看不到任何记录——请在流式开始前先行挂载监听器。生产构建中完全不输出该度量，仅保留单次极轻量的布尔检查。
+引擎会保留这些记录，可在控制台用 `performance.getEntriesByType('measure')` 读取。Storybook 的性能面板直接订阅各阶段的计时，重置时会清空记录。
 
 <span id="validating-output-equivalence"></span>
 
 ### 验证输出的严格等价性
 
-若怀疑开启 `blockMemo` 导致渲染输出与未开启时产生差异，可运行代码库内置的 `byteEquivalence.test.tsx` 测试套件，该套件针对每一种插件排列组合严格断言生成的 HTML 逐字节一致。任何不一致均属于需要修复的 Bug。
+`byteEquivalence.test.tsx` 逐字节比较部分 React 用例独立渲染的 HTML。切换 `blockMemo` 的测试覆盖基础和默认两种插件配置。连续更新和共享引用的验证见[输出一致性](verification.md#output-consistency)。
 
 <span id="the-streaming-flag"></span>
 
@@ -282,7 +268,7 @@ function CodeWithCopy({ children, onCopy }: { children?: React.ReactNode; onCopy
 
 ### `streaming` 明确不负责的事情
 
-它**不会切换**底层语法解析流水线。输出上唯一的区别是预览：该标记为 true 时，未写完的公式会先行排版；启用[尾部修复](incomplete-markdown.md#images)时，未完成的图片会显示占位。相同的 remark/rehype 插件链依然运行，安全清洗规则完全一致。无论是否 `streaming === true`，块级缓存均处于激活状态。它不会切换为不同的 Markdown 语法集。受生命周期驱动的 UI（包括光标呈现以及 Mantine 代码块调度）在该标记变动时会相应更新。
+`streaming` 不改变 Markdown 语法、插件和清洗规则。块复用和增量解析由各自的选项控制。光标、公式预览、[未完成图片](incomplete-markdown.md#images)的占位和 Mantine 的代码展示会随流式状态变化。
 
 <span id="mantine-code-display-cadence"></span>
 
@@ -308,7 +294,7 @@ function CodeWithCopy({ children, onCopy }: { children?: React.ReactNode; onCopy
 
 ## Context 与缓存的作用域边界
 
-全新的元数据引用仅会唤醒元数据使用方，不会导致解析与块级缓存失效。全新的 `urlTransform` 函数引用会导致整篇文档的渲染缓存失效，即便函数体看似完全一样。全新的预处理器数组引用会触发预处理链重跑，但若最终产出的原始字符串值未变，下游的记忆化缓存依然能安全存留。更换插槽组件类型可能导致整棵子树重新挂载，而非仅是单个块级缓存失效。
+单独更换 `metadata` 不会重新解析 Markdown。React 中读取它的组件会更新。Vue 插槽读取它时，使用该插槽的块也会重新渲染。
 
 请使用 `useStableRecord` 理解这些策略规范，而非试图用它掩盖真实的业务状态变动。`DEEP_EQUAL` 仅在内容确实深度相等时复用先前的引用；它无法挽救每次重新创建的组件函数。`WARN_ONLY` 仅用于诊断引用的频繁切换，不会修改引用。`PASS_THROUGH` 则让不透明的元数据直接透传。请确保自定义渲染器内部的高开销计算均按其实际输入做了记忆化，并让组件的 Context 订阅范围尽可能保持最小化。
 

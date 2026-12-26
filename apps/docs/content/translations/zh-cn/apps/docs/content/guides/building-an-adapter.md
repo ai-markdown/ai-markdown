@@ -1,20 +1,18 @@
 # 开发框架适配器
 
-要在 React 和 Vue 以外的框架中渲染 AI Markdown，请看本指南。core 与 engine 提供解析和文档协调，宿主渲染、生命周期、订阅和 DOM 测量由你的适配器负责。如果你是为某个设计系统封装 React 包，请改看[开发 React 集成](extending-via-subpackage.md)。
+在 React 和 Vue 以外的框架中，core 和 engine 负责解析和文档协调，适配器负责渲染、生命周期、订阅和 DOM 测量。为 React 设计系统封装组件时，见[开发 React 集成](extending-via-subpackage.md)。
 
-开发分三个阶段，满足需要即可停下：
+1. [解析并转换一条消息](#begin-with-a-standalone-parse-session)。
+2. 各分段需要共享链接或脚注时，[加入分段协调](#add-coordination-at-the-host-lifecycle-boundary)。
+3. 框架使用服务端渲染时，[让服务端与水合输出一致](#match-the-server-and-hydration-renders)。
 
-1. [解析并转换一条消息](#begin-with-a-standalone-parse-session)。各条消息互不共享引用时，做到这里就够了。
-2. [协调多个分块](#add-coordination-at-the-host-lifecycle-boundary)。一条回答拆成几段，并共享链接与脚注时需要。
-3. [让服务端与水合输出一致](#match-the-server-and-hydration-renders)。框架支持服务端渲染时需要。
-
-core 不包含样式。如需复用默认排版和富组件外观，可导入 [`@ai-markdown/styles`](../../../../packages/styles/README.md) 的样式表。
+core 不包含样式。如需复用默认排版和可选组件的外观，可导入 [`@ai-markdown/styles`](../../../../packages/styles/README.md) 的样式表。
 
 <span id="begin-with-a-standalone-parse-session"></span>
 
 ## 从独立解析会话开始
 
-安装统一版本号相同的 `@ai-markdown/core` 和 `@ai-markdown/engine`。本示例还使用 `unist-util-visit`，对归渲染方所有的树应用最终的 URL 策略。
+安装版本号相同的 `@ai-markdown/core` 和 `@ai-markdown/engine`。本示例还使用 `unist-util-visit`，在树的渲染副本上应用最终的 URL 策略。
 
 ```bash
 pnpm add @ai-markdown/core @ai-markdown/engine katex unist-util-visit
@@ -94,15 +92,16 @@ export function createMarkdownHost(documentId: string, clobberPrefix: string) {
 
 ## 在宿主生命周期边界加入协调
 
-| 阶段          | 适配器的职责                                                              |
-| ------------- | ------------------------------------------------------------------------- |
-| 准备一帧      | 推导幻影目标和协调策略；解析并规划，但不发布                              |
-| 提交/挂载     | 把当前 chunk 注册到它当前的文档注册表，订阅，并且只发布已提交的贡献       |
-| 读取引用      | 使用共享解析器，让晚到的目的地址得到清洗、重定基准和最终的逐属性 URL 策略 |
-| 渲染脚注      | 让最后一个符合条件的 chunk 渲染汇总树；不要修改归注册表所有的正文         |
-| 切换文档/卸载 | 取消订阅，每一次注册都要有配对的释放；平滑协调器的成员身份也要释放        |
+| 阶段          | 适配器的职责                                                                         |
+| ------------- | ------------------------------------------------------------------------------------ |
+| 准备一帧      | 找出本段引用、由其他分段定义的标签，确定协调策略，解析并规划，暂不发布               |
+| 挂载          | 注册一次，保存返回的 `sym`，订阅注册表并发布已提交的内容                             |
+| 更新          | 复用 `sym` 和发布会话。标签有变化时，在提交阶段先调用 `contributeLabels`，再发布内容 |
+| 读取引用      | 用共享解析器清洗后到的地址，调整锚点前缀，再应用引用所在分段的 URL 策略              |
+| 渲染脚注      | 保留原树用于发布，只在最后一个已挂载的分段末尾显示汇总列表                           |
+| 切换文档/卸载 | 取消订阅，每次注册对应一次 `releaseSymbol(chunkId)`，同时释放平滑输出的队列位置      |
 
-要按页面顺序放置未指定索引的分块，请将返回当前根节点的 getter 作为最后一个参数传给 `registerChunk` 或 `allocateSymbol`。DOM 节点实现了 engine 导出的 `ChunkAnchor` 接口。没有可用锚点时，注册表按注册顺序放置分块。
+要按页面顺序放置未指定索引的分段，请将返回当前根节点的 getter 作为最后一个参数传给 `registerChunk` 或 `allocateSymbol`。DOM 节点实现了 engine 导出的 `ChunkAnchor` 接口。没有可用锚点时，注册表按注册顺序放置分段。
 
 实现这一阶段之前，请阅读 [core 与 engine 契约](api/core-engine-contracts.md)。其中说明了每个对象归谁所有、何时可以释放。
 
@@ -110,7 +109,7 @@ export function createMarkdownHost(documentId: string, clobberPrefix: string) {
 
 ### 脱离框架试跑生命周期
 
-下面的模块不依赖任何宿主框架，运行一个参与协调的分块。将它保存为 `mount-chunk.ts`。为了简短，它在一次调用里完成解析和发布；在你的适配器中，应在准备帧时解析，等宿主提交后才发布。
+将下面的模块保存为 `mount-chunk.ts`。示例在一次调用中完成解析和发布。接入框架后，准备渲染时解析，提交后再发布。
 
 ```ts
 import {
@@ -194,6 +193,7 @@ export function mountChunk(
   }
 
   return {
+    sym,
     commit,
     update(source: string) {
       content = preprocessAIMDContent(source);
@@ -208,7 +208,7 @@ export function mountChunk(
 }
 ```
 
-用两个分块依次执行挂载、追加、替换和卸载：
+用两个分段测试挂载、更新和卸载。引用先显示为普通文本，再依次指向 `/route-a` 和 `/route-b`。`sources` 卸载后，引用恢复为普通文本。
 
 ```ts
 import { createRegistry } from '@ai-markdown/engine';
@@ -235,27 +235,89 @@ answer.commit(); // Plain text again.
 const next = mountChunk(registry, { ...identity, chunkId: 'sources' }, 'No sources this time.');
 next.commit();
 registry.resolveLinkDef('route'); // Still null: the old definition did not return.
+next.unmount();
+answer.unmount();
 ```
 
-代码注释标出了每一步的预期：`route` 有定义之前，引用显示为普通文本；`sources` 挂载后解析到 `/route-a`，替换后解析到 `/route-b`；`sources` 卸载后恢复为普通文本，重新挂载不带定义的分块也不会让旧定义重新出现。
+转换 `cross-chunk-link` 和 `cross-chunk-image` 时调用 `resolveDocumentReference`，让最终地址经过引用所在分段的 URL 策略。示例手动调用 `answer.commit()`。接入框架时，用 `registry.subscribe(scheduleRender)` 安排渲染，卸载时调用它返回的函数取消订阅。
 
-返回的树中，`cross-chunk-link` 是占位符。转换时调用 `resolveDocumentReference`，让最终 URL 经过使用方分块自己的策略。`footnote-sup` 占位符使用 `buildFootnoteMark`，最后一个分块下方的脚注使用 `buildAggregateTree`。
+逐步显示文字时，同一文档的所有分段共用一个 `createSmoothCoordinator()`。挂载时注册，卸载时释放，避免已移除的分段阻塞后续内容。
 
-这段代码在其他分块变化后手动调用 `answer.commit()`。真实的适配器要订阅注册表，并自行安排这次渲染。如果 `sources` 卸载后 `route` 仍能解析，请检查是否有注册没有对应的释放。
+<span id="render-one-footnote-list"></span>
 
-如果适配器会逐步显示文字，让同一文档的分块共用一个 `createSmoothCoordinator()`。分块挂载时注册，卸载时释放，这样已移除的分块不会挡住后面的内容。
+### 只渲染一份脚注列表
+
+注册后用原始 HAST 发布内容，在渲染副本中移除自动生成的局部脚注列表，包括嵌套在未闭合 HTML 元素里的列表。用 `isFootnoteSection` 判断，可以保留作者手写的 `<section data-footnotes>`。
+
+下面的独立示例复用 `mount-chunk.ts`。把各分段的 `sym` 传给 `buildFootnoteMark`，同一脚注的每次引用就有了各自的返回目标。
+
+```ts
+import {
+  buildAggregateTree,
+  buildFootnoteMark,
+  cloneHastForRender,
+  isFootnoteSection,
+  type PipelineTrees,
+} from '@ai-markdown/core';
+import { createRegistry } from '@ai-markdown/engine';
+import { SKIP, visit } from 'unist-util-visit';
+import { mountChunk } from './mount-chunk';
+
+const registry = createRegistry();
+const identity = { documentId: 'answer-1', clobberPrefix: 'answer-1-' };
+const { clobberPrefix } = identity;
+
+function withFootnotes(hast: PipelineTrees['hast'], sym: symbol) {
+  const tree = cloneHastForRender(hast);
+  visit(tree, 'element', (node, index, parent) => {
+    if (!parent || index === undefined) return;
+    if (isFootnoteSection(node)) {
+      parent.children.splice(index, 1);
+      return [SKIP, index];
+    }
+    if (node.tagName !== 'footnote-sup') return;
+    const { label, localNumber, localOccurrence } = node.properties;
+    const mark = buildFootnoteMark({
+      registry,
+      sym,
+      clobberPrefix,
+      label: String(label),
+      localNumber: Number(localNumber),
+      localOccurrence: Number(localOccurrence),
+    });
+    parent.children.splice(index, 1, ...(mark ? [mark] : []));
+    return [SKIP, mark ? index + 1 : index];
+  });
+  if (registry.chunkOrder.at(-1) === sym) {
+    const footer = buildAggregateTree(registry, clobberPrefix, true);
+    if (footer) tree.children.push(footer);
+  }
+  return tree;
+}
+
+const a = mountChunk(registry, { ...identity, chunkId: 'a' }, 'First[^x].\n\n[^x]: Note.');
+const b = mountChunk(registry, { ...identity, chunkId: 'b' }, 'Again[^x].');
+const first = a.commit();
+const second = b.commit();
+const sections = [withFootnotes(first, a.sym), withFootnotes(second, b.sym)];
+console.log(JSON.stringify(sections, null, 2));
+b.unmount();
+a.unmount();
+```
+
+两处引用都显示 1。只有第二段有脚注列表，两个返回链接分别指向 `#answer-1-fnref-x` 和 `#answer-1-fnref-x-2`。转换为框架节点前，对渲染副本应用[最终的 URL 策略](#begin-with-a-standalone-parse-session)。
 
 <span id="match-the-server-and-hydration-renders"></span>
 
 ## 让服务端与水合输出一致
 
-客户端首次渲染必须得到与服务端相同的输出。在分块挂载之前：
+客户端首次渲染必须得到与服务端相同的输出。在分段挂载之前：
 
-- 服务端用 `incrementalParse: false` 解析，两端使用相同的文档 ID、clobber 前缀和分块 ID；
-- 不要读取注册表，因为已挂载的相邻分块可能已经发布了服务端当时没有的定义；
-- 多个分块属于同一文档时，用 [`scopeLocalFootnotes`](../../../../packages/core/README.md#footnotes-before-document-registration) 处理每棵树，避免各自的脚注 ID 冲突。
+- 服务端用 `incrementalParse: false` 解析，两端使用相同的文档 ID、clobber 前缀和分段 ID；
+- 不要读取注册表，因为已挂载的相邻分段可能已经发布了服务端当时没有的定义；
+- 多个分段属于同一文档时，用 [`scopeLocalFootnotes`](../../../../packages/core/README.md#footnotes-before-document-registration) 处理每棵树，用返回的 `prefix` 渲染 `tree`。注册前保留各段的局部列表。
 
-挂载后再注册分块，从下一次渲染开始使用共享引用。会话和注册表要按请求创建，不能在不同用户或无关文档之间共享。
+挂载后再注册分段，从下一次渲染开始使用共享引用。会话和注册表要按请求创建，不能在不同用户或无关文档之间共享。
 
 <span id="verify-the-adapter-not-only-the-parser"></span>
 
@@ -268,7 +330,7 @@ registry.resolveLinkDef('route'); // Still null: the old definition did not retu
 | 挂载，小段追加，完成                | 每个中间帧都一致；增量解析失败时仍显示全量解析的结果 |
 | 换成一条无关的回答                  | 不残留上一条回答的任何内容                           |
 | 更换插件、清洗规则或 URL 回调       | 源文本没变的块也采用新策略                           |
-| 在另一分块中新增、修改、删除定义    | 链接和脚注编号随之变化；删除后引用恢复为文本         |
+| 在另一分段中新增、修改、删除定义    | 链接和脚注编号随之变化；删除后引用恢复为文本         |
 | 切换 `documentId`，或卸载后重新挂载 | 旧文档不再收到更新，旧定义不会重新出现               |
 | 服务端渲染后水合                    | 没有不匹配警告；挂载后才出现共享引用                 |
 

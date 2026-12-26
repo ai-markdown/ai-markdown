@@ -14,7 +14,9 @@ String and syntax-tree processing for ai-markdown: preprocessing, the unified pi
 - **Shared references** - footnotes and links across several sections.
 - **Portable** - browsers, Node.js, workers and embedded runtimes, without DOM access.
 
-Applications install `@ai-markdown/react` or `@ai-markdown/vue`, which include this package. See [Packages](https://ai-markdown.github.io/docs/guides/getting-started/). Install it directly to process Markdown yourself or to [build a framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/).
+For a first script, [parse Markdown and generate HTML in Node.js](https://ai-markdown.github.io/docs/guides/engine-and-core/#parse-markdown). The [incremental example](#usage) below keeps parser state across updates.
+
+The [React and Vue packages](https://ai-markdown.github.io/docs/guides/getting-started/) already include Engine. Install it directly when you import it in your script or [framework adapter](https://ai-markdown.github.io/docs/guides/building-an-adapter/).
 
 ## Install
 
@@ -38,7 +40,9 @@ import {
   buildCoreRemarkPlugins,
   buildCoreRehypePlugins,
   buildCoreRemarkRehypeOptions,
+  createIncrementalLatexPreprocessor,
   defaultEnginePlugins,
+  preprocessAIMDContent,
   sanitizeSchema,
   type IncrementalParseState,
   type AdvanceOptions,
@@ -54,11 +58,15 @@ const options: AdvanceOptions = {
   // Keep this key stable until a pipeline input changes.
   depsKey: [remarkPlugins, rehypePlugins, remarkRehypeOptions],
   defListEnabled: true, // defaultEnginePlugins includes definitionList.
+  gfmTaskListItems: true,
+  mathFlow: true,
 };
 
+const latex = createIncrementalLatexPreprocessor();
 let state: IncrementalParseState | null = null;
 for (const frame of ['# Hello', '# Hello\n\nworld', '# Hello\n\nworld and more']) {
-  const result = advanceIncrementalParse(state, frame, options);
+  const content = preprocessAIMDContent(frame, [], latex);
+  const result = advanceIncrementalParse(state, content, options);
   state = result.nextState;
   // result.hast is the tree of the whole text.
   // result.usedIncremental tells whether earlier work was reused.
@@ -120,21 +128,23 @@ preprocessLaTeX('Price is $100, and \\(x^2\\) is inline math.');
 
 ### State
 
-- Keep one state per text, and use each state for exactly one following update.
+- Keep one state per text. Updates can change the scan state in place, so pass `nextState` to only one subsequent update.
 - Discard the state when an update throws.
 - `usedIncremental: false` is a normal result. The text was parsed in full.
 - Change `depsKey` when the plugins, schema, prefix or options change. Do not modify a plugin array in place.
 
 ### Options
 
-| Option                                                  | Type                 | Description                                                                |
-| ------------------------------------------------------- | -------------------- | -------------------------------------------------------------------------- |
-| `remarkPlugins`, `rehypePlugins`, `remarkRehypeOptions` | -                    | The pipeline                                                               |
-| `depsKey`                                               | `readonly unknown[]` | Values that invalidate the state when they change                          |
-| `defListEnabled`                                        | `boolean`            | Whether `definitionList` is active                                         |
-| `gfmTaskListItems`                                      | `boolean`            | Set to `true` when the pipeline includes remark-gfm. Default: `false`      |
-| `mathFlow`                                              | `boolean`            | Whether the pipeline includes remark-math. Leave it out if you do not know |
-| `phantomSuffix`                                         | `string`             | Definitions from other sections                                            |
+| Option                                                  | Type                     | Description                                                                                                   |
+| ------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `remarkPlugins`, `rehypePlugins`, `remarkRehypeOptions` | -                        | The pipeline                                                                                                  |
+| `depsKey`                                               | `readonly unknown[]`     | Values that invalidate the state when they change                                                             |
+| `defListEnabled`                                        | `boolean`                | Whether `definitionList` is active                                                                            |
+| `gfmTaskListItems`                                      | `boolean`                | Set to `true` when the pipeline includes remark-gfm. Default: `false`                                         |
+| `mathFlow`                                              | `boolean`                | Whether the pipeline includes remark-math. Leave it out if you do not know                                    |
+| `optimisticReferences`                                  | `boolean`                | Reuse text past unresolved references such as `[1]` and check definitions after each update. Default: `false` |
+| `phantomSuffix`                                         | `string`                 | Definitions from other sections                                                                               |
+| `measure`                                               | `(stage, run) => result` | Optional timing wrapper. Call `run()` and return its result                                                   |
 
 `mathFlow` controls how `$$` is read:
 
@@ -144,11 +154,13 @@ preprocessLaTeX('Price is $100, and \\(x^2\\) is inline math.');
 
 React and Vue set `gfmTaskListItems: true` and bind `mathFlow` to their `math` setting.
 
+The built-in pipeline supports `optimisticReferences: true`, matching `incrementalParse: true` in core. The engine default matches core's `'conservative'` mode. Leave this option off if custom rehype transforms depend on other blocks or remark data in `file.data`, or if remark transforms add or remove link or footnote definitions.
+
 ### Definition labels
 
 `collectDefLabels(source, { math, definitionList })` lists the link and footnote definitions of a text. `createDefLabelScanner({ math, definitionList })` does the same for a growing text.
 
-Set `math: true` when the pipeline includes remark-math, so that definitions inside formulas are ignored. Both options default to `false`.
+Match the pipeline's grammar. Set `math: true` to ignore definitions inside formulas when using remark-math, and `definitionList: true` when using the definition list plugin. Both options default to `false`.
 
 ## Accessible names
 
@@ -189,6 +201,7 @@ defaultAccessibilityLabels.footnoteBackref(2, 3); // 'Back to reference 2-3'
 | Accessible names                        | `defaultAccessibilityLabels`                                                                                                        |
 | Handle errors                           | `EngineRawHtmlDepthError`                                                                                                           |
 
+- Versions through 3.13.2 do not export `visitTree`, `SKIP` or `EXIT`.
 - `sanitizeSchema` is read-only. Use `extendSanitizeSchema` to change a copy.
 - `sanitizeCrossChunkUrl` is deprecated and remains available in 3.x. Use `resolveCrossChunkReference`, which also handles hash links, `title` and `alt`.
 - See [core and engine contracts](https://ai-markdown.github.io/docs/guides/api/core-engine-contracts/) for lifecycles.
@@ -199,7 +212,7 @@ The rehype sanitizer runs in the pipeline. Your renderer must handle the rest:
 
 - Apply the URL policy to the attributes that remain, with `buildTransform`.
 - Convert the tree to components and load the CSS.
-- For shared documents, register sections after mounting, subscribe to changes, resolve placeholders and render one footnote section. [`@ai-markdown/core`](https://ai-markdown.github.io/docs/core/) provides these parts.
+- For shared documents, register and subscribe once per mount. Use [`@ai-markdown/core`](https://ai-markdown.github.io/docs/core/#shared-documents) to resolve placeholders and build one footnote section. Unsubscribe and release the registration on unmount.
 
 <span id="runtime-support"></span>
 

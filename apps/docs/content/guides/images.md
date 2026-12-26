@@ -2,8 +2,8 @@
 
 `MarkdownImage` adds loading and error states and a fullscreen preview to images. Without it, images are plain HTML.
 
-- **Preview** - zoom, rotate, flip and drag, with mouse, touch or keyboard.
-- **Gallery** - all images of one message, in page order.
+- **Preview** - zoom, rotate, flip and drag.
+- **Gallery** - loaded, previewable images in page order.
 - **States** - placeholder while loading, message with the `alt` text on errors.
 - **Server rendering** - images are visible before JavaScript loads.
 
@@ -14,7 +14,7 @@
 
 ## Add a fullscreen preview
 
-Register the component under `img`:
+Register the component under `img` and replace the two image paths with your own.
 
 <!-- framework-tabs -->
 
@@ -83,14 +83,17 @@ export function Photos() {
 
 Keep `@ai-markdown/styles` at the same version as the framework package.
 
-| Action       | Mouse and touch              | Keyboard   |
-| ------------ | ---------------------------- | ---------- |
-| Zoom         | Wheel, pinch or double click | -          |
-| Move         | Drag                         | -          |
-| Change image | Toolbar                      | Arrow keys |
-| Close        | Close button                 | Escape     |
+| Action         | Mouse and touch                       | Keyboard                         |
+| -------------- | ------------------------------------- | -------------------------------- |
+| Open           | Click or tap a thumbnail              | Tab to the thumbnail, then Enter |
+| Zoom           | Wheel, pinch, double-click or toolbar | Tab to a zoom button, then Enter |
+| Rotate or flip | Toolbar buttons                       | Tab to a button, then Enter      |
+| Move           | Drag                                  | -                                |
+| Change image   | Buttons on the sides of the preview   | Left and right arrow keys        |
+| Close          | Close button or backdrop              | Escape                           |
 
-Images inside a link or button keep their own behavior and do not open the preview.
+- Closing the preview returns focus to the thumbnail that opened it, even after switching images.
+- Images inside a link or button, including elements with `role="link"` or `role="button"`, keep their original behavior and do not open the preview.
 
 ## Options
 
@@ -100,7 +103,7 @@ Create the component once with `createMarkdownImage`, outside render.
 
 ### Image groups
 
-By default, the images of one message form a gallery, including [sections](documents-and-references.md) with the same `documentId`. Change this with `group`:
+By default, each Markdown component groups its loaded, previewable images into one gallery. [Sections](documents-and-references.md) with the same `documentId` inside one `AIMarkdownDocuments` share a gallery. Use `group` to change this:
 
 <!-- framework-tabs -->
 
@@ -163,11 +166,14 @@ Use the React example. Import `createMarkdownImage` from `@ai-markdown/react/com
 | `movable`                               | `true`    | Allow dragging and pinching                                      |
 | `wheel`                                 | `true`    | Zoom with the wheel or a trackpad pinch                          |
 | `onOpenChange(open, { current, item })` | -         | The preview starts to open or close                              |
-| `afterOpenChange(open)`                 | -         | Opening or closing has finished                                  |
+| `afterOpenChange(open)`                 | -         | Opening or closing finishes without interruption                 |
 | `onChange(current, previous)`           | -         | Another image is shown                                           |
 | `onTransform({ transform, action })`    | -         | The image is zoomed, rotated, flipped or moved                   |
 
-Removing the image while the preview is open closes it without calling `onOpenChange` or `afterOpenChange`.
+For example, a user opens the preview from thumbnail A and switches to image B.
+
+- If B leaves the gallery while A stays mounted, the preview calls `onOpenChange(false, info)` when it starts closing and `afterOpenChange(false)` when it finishes.
+- If the component for A unmounts, React's `Activity` hides it or Vue's `KeepAlive` deactivates it, the preview disappears immediately without either callback.
 
 ### Icons
 

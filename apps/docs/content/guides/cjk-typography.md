@@ -2,10 +2,10 @@
 
 Chinese, Japanese and Korean text is supported without setup in React, Vue and Mantine.
 
-- **Spacing** - adds a space between CJK and Latin text.
+- **Spacing** - adds spaces where Han characters or kana meet Latin letters or digits.
 - **Quotes** - turns straight quotes into curly quotes and pairs them.
 - **Emphasis** - recognizes bold, italic and strikethrough next to CJK punctuation.
-- **URLs** - end before CJK punctuation.
+- **Bare URLs** - end before CJK punctuation.
 
 Fonts, line height and the page language are set in the application.
 
@@ -24,7 +24,7 @@ Fonts, line height and the page language are set in the application.
 | Without `pangu`       | 他说“用React19重构”,运行`npm run build`。     |
 | Without `smartypants` | 他说 "用 React19 重构", 运行`npm run build`。 |
 
-Code is never changed. Punctuation is not converted, so an ASCII comma stays an ASCII comma.
+Inline code stays unchanged. The comma after the quote stays as written, but `pangu` turns `中文,英文` into `中文，英文`. [Turn off automatic spacing](#turn-off-automatic-spacing) to keep the ASCII comma.
 
 <span id="fonts-and-css"></span>
 <span id="line-height-for-cjk"></span>
@@ -95,9 +95,13 @@ defineProps<{ text: string }>();
 
 **React + Mantine**
 
+If the app already has a `MantineProvider`, pass `theme` to it. For code highlighting or math, keep the providers and stylesheets from [Render Markdown](quick-start.md?framework=mantine#render-markdown).
+
 ```tsx
 import { createTheme, MantineProvider } from '@mantine/core';
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
+import '@mantine/core/styles.css';
+import '@ai-markdown/react-mantine/styles.css';
 
 const theme = createTheme({
   fontFamily: "'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif",
@@ -132,6 +136,8 @@ The `pangu` plugin adds a normal space (`U+0020`), which is also copied. Existin
 | Source                      | Result                      |
 | --------------------------- | --------------------------- |
 | `今天我用React19重构了项目` | 今天我用 React19 重构了项目 |
+| `今日はReact19です`         | 今日は React19 です         |
+| `한국어React19입니다`       | 한국어React19입니다         |
 
 <span id="turning-pangu-off"></span>
 <span id="when-to-keep-pangu-off"></span>
@@ -175,6 +181,8 @@ const withoutPangu = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
 
 **React + Mantine**
 
+Render this `Answer` inside the `MantineProvider` from [Font and line height](#font-and-line-height).
+
 ```tsx
 import { defaultEnginePlugins, pangu } from '@ai-markdown/react/plugins';
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
@@ -205,33 +213,41 @@ The `smartypants` plugin converts quotes, dashes and ellipses:
 | `'90s的音乐`           | ’90s 的音乐          |
 | `--`, `...`            | —, …                 |
 
-Code, formulas and HTML tags are not changed. While content is streaming, a quote without its partner appears as an opening quote. Put commands such as `--verbose` in code, or filter the plugin out:
+As more text arrives, a quote can change direction or an apostrophe can become an opening quote.
 
-```ts
-const plugins = defaultEnginePlugins.filter((plugin) => plugin !== smartypants);
-```
+| Source so far | Result     |
+| ------------- | ---------- |
+| `他说"`       | 他说”      |
+| `他说"你好`   | 他说 “你好 |
+| `用's`        | 用’s       |
+| `用's'表示`   | 用‘s’表示  |
+
+Code, formulas and HTML tags are unchanged. Write flags such as `--verbose` as inline code. To turn off `smartypants`, see [Select plugins](markdown-features.md#select-plugins).
 
 <span id="bold-strikethrough-and-marks"></span>
 
 ## Bold, strikethrough and highlighted text
 
-| Source                 | Result                            |
-| ---------------------- | --------------------------------- |
-| `前面**「重点」**后面` | 前面<strong>「重点」</strong>后面 |
-| `前面~~「旧」~~后面`   | 前面<del>「旧」</del>后面         |
-| `前面==「重点」==后面` | 前面 ==「重点」== 后面            |
-| `前面「==重点==」后面` | 前面「<mark>重点</mark>」后面     |
+| Source                   | Result                            |
+| ------------------------ | --------------------------------- |
+| `前面**「重点」**后面`   | 前面<strong>「重点」</strong>后面 |
+| `前面~~「旧」~~后面`     | 前面<del>「旧」</del>后面         |
+| `前面==「重点」==后面`   | 前面 ==「重点」== 后面            |
+| `前面「==重点==」后面`   | 前面「<mark>重点</mark>」后面     |
+| `前面 ==「重点」== 后面` | 前面 <mark>「重点」</mark> 后面   |
 
-`==` between text and CJK punctuation, as in `前面==「`, is not recognized as highlighted text. Put the punctuation outside the `==`, or add a space on both sides.
+The CJK rules for `**` and `~~` do not apply to `==`. Put the punctuation outside the highlight, or add a space before the opening `==` and after the closing `==`.
 
 ## URL boundaries
 
-A bare URL ends before `。．，、？！：；（）【】「」『』〈〉《》“”‘’`:
+A bare URL ends before `。．，、？！：；（）【】「」『』〈〉《》“”‘’`. Angle brackets and Markdown links keep the full destination.
 
-| Source                              | Link                   |
-| ----------------------------------- | ---------------------- |
-| `见 https://example.com，然后`      | `https://example.com`  |
-| `[text](https://example.com，然后)` | The address as written |
+| Source                              | Link                        |
+| ----------------------------------- | --------------------------- |
+| `见 https://example.com，然后`      | `https://example.com`       |
+| `https://example.com/a(b)，然后`    | `https://example.com/a(b)`  |
+| `<https://example.com，然后>`       | `https://example.com，然后` |
+| `[text](https://example.com，然后)` | `https://example.com，然后` |
 
 For text attached without punctuation, see [Separate URLs from Chinese text](content-preprocessors.md#separate-urls-from-chinese-text).
 
@@ -264,7 +280,6 @@ See [Extend the HTML allowlist](url-sanitization.md#extend-the-html-allowlist).
 ## Unsupported features
 
 - **Vertical text** - no built-in option. Set `writing-mode: vertical-rl` on a parent element.
-- **Punctuation conversion** - for example, from `,` to `，`.
 - **Line breaking rules** - beyond those of the browser.
 
 ## Quote pairing rules
@@ -273,7 +288,7 @@ See [Extend the HTML allowlist](url-sanitization.md#extend-the-html-allowlist).
 - It closes at the end of a block, before a space or closing punctuation, or after a Latin letter or digit.
 - In other positions, opening and closing quotes alternate.
 - Pairs can span bold text and links, but not paragraphs or table cells.
-- A single quote between a CJK character and a Latin letter is an apostrophe, unless a closing quote follows in the same block.
+- A single quote after a CJK character and before a Latin letter is usually an apostrophe. It opens a quotation only if no single quotation is open and a matching closer follows in the same block.
 
 <span id="footguns"></span>
 <span id="asserting-on-exact-byte-content-in-tests"></span>

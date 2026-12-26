@@ -14,7 +14,9 @@ ai-markdown 的字符串与语法树处理：预处理、unified 流水线和增
 - **共享引用**：脚注和链接可以跨多个分段。
 - **可移植**：支持浏览器、Node.js、Worker 和嵌入式运行时，不访问 DOM。
 
-应用安装 `@ai-markdown/react` 或 `@ai-markdown/vue` 即可，两者已包含本包，参见[包概览](https://ai-markdown.github.io/docs/guides/getting-started/)。自行处理 Markdown 或[开发框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/)时才需要直接安装。
+第一次使用可以先[在 Node.js 中解析 Markdown 并生成 HTML](https://ai-markdown.github.io/docs/guides/engine-and-core/#parse-markdown)。下方的[增量解析示例](#usage)演示如何在多次更新之间保留解析状态。
+
+[React 和 Vue 包](https://ai-markdown.github.io/docs/guides/getting-started/)都已包含 Engine。在脚本或[框架适配器](https://ai-markdown.github.io/docs/guides/building-an-adapter/)中直接导入 Engine 时，请单独安装它。
 
 <span id="install"></span>
 
@@ -42,7 +44,9 @@ import {
   buildCoreRemarkPlugins,
   buildCoreRehypePlugins,
   buildCoreRemarkRehypeOptions,
+  createIncrementalLatexPreprocessor,
   defaultEnginePlugins,
+  preprocessAIMDContent,
   sanitizeSchema,
   type IncrementalParseState,
   type AdvanceOptions,
@@ -58,11 +62,15 @@ const options: AdvanceOptions = {
   // Keep this key stable until a pipeline input changes.
   depsKey: [remarkPlugins, rehypePlugins, remarkRehypeOptions],
   defListEnabled: true, // defaultEnginePlugins includes definitionList.
+  gfmTaskListItems: true,
+  mathFlow: true,
 };
 
+const latex = createIncrementalLatexPreprocessor();
 let state: IncrementalParseState | null = null;
 for (const frame of ['# Hello', '# Hello\n\nworld', '# Hello\n\nworld and more']) {
-  const result = advanceIncrementalParse(state, frame, options);
+  const content = preprocessAIMDContent(frame, [], latex);
+  const result = advanceIncrementalParse(state, content, options);
   state = result.nextState;
   // result.hast is the tree of the whole text.
   // result.usedIncremental tells whether earlier work was reused.
@@ -134,7 +142,7 @@ preprocessLaTeX('Price is $100, and \\(x^2\\) is inline math.');
 
 ### 状态
 
-- 每段文本保存一个状态，每个状态只用于紧接着的一次更新。
+- 每段文本保存一个状态。更新时可能原地修改扫描状态，因此同一个 `nextState` 只能用于下一次更新。
 - 更新抛出异常时，丢弃状态。
 - `usedIncremental: false` 是正常结果，表示进行了完整解析。
 - 插件、schema、前缀或选项变化时，更改 `depsKey`。不要原地修改插件数组。
@@ -143,14 +151,16 @@ preprocessLaTeX('Price is $100, and \\(x^2\\) is inline math.');
 
 ### 选项
 
-| 选项                                                    | 类型                 | 说明                                                |
-| ------------------------------------------------------- | -------------------- | --------------------------------------------------- |
-| `remarkPlugins`、`rehypePlugins`、`remarkRehypeOptions` | -                    | 处理流水线                                          |
-| `depsKey`                                               | `readonly unknown[]` | 变化后会使状态失效的值                              |
-| `defListEnabled`                                        | `boolean`            | 是否启用 `definitionList`                           |
-| `gfmTaskListItems`                                      | `boolean`            | 流水线包含 remark-gfm 时设为 `true`，默认为 `false` |
-| `mathFlow`                                              | `boolean`            | 流水线是否包含 remark-math，不确定时省略            |
-| `phantomSuffix`                                         | `string`             | 来自其他分段的定义                                  |
+| 选项                                                    | 类型                     | 说明                                                                              |
+| ------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------- |
+| `remarkPlugins`、`rehypePlugins`、`remarkRehypeOptions` | -                        | 处理流水线                                                                        |
+| `depsKey`                                               | `readonly unknown[]`     | 变化后会使状态失效的值                                                            |
+| `defListEnabled`                                        | `boolean`                | 是否启用 `definitionList`                                                         |
+| `gfmTaskListItems`                                      | `boolean`                | 流水线包含 remark-gfm 时设为 `true`，默认为 `false`                               |
+| `mathFlow`                                              | `boolean`                | 流水线是否包含 remark-math，不确定时省略                                          |
+| `optimisticReferences`                                  | `boolean`                | 遇到尚无定义的 `[1]` 等引用时继续复用后面的文本，更新后再核对定义。默认为 `false` |
+| `phantomSuffix`                                         | `string`                 | 来自其他分段的定义                                                                |
+| `measure`                                               | `(stage, run) => result` | 可选的计时函数。调用 `run()` 并返回其结果                                         |
 
 `mathFlow` 决定如何读取 `$$`：
 
@@ -160,13 +170,15 @@ preprocessLaTeX('Price is $100, and \\(x^2\\) is inline math.');
 
 React 和 Vue 设置 `gfmTaskListItems: true`，并让 `mathFlow` 与 `math` 设置保持一致。
 
+内置流水线支持 `optimisticReferences: true`，对应 core 的 `incrementalParse: true`。engine 的默认值对应 core 的 `'conservative'` 模式。如果自定义 rehype 转换依赖其他块或 remark 写入 `file.data` 的数据，或者 remark 转换会增删链接或脚注定义，请保持关闭。
+
 <span id="definition-labels"></span>
 
 ### 定义标签
 
 `collectDefLabels(source, { math, definitionList })` 列出文本中的链接和脚注定义。`createDefLabelScanner({ math, definitionList })` 用于持续增长的文本。
 
-流水线包含 remark-math 时，设置 `math: true`，以忽略公式中的定义。两个选项默认都是 `false`。
+扫描器的语法需要与流水线一致。使用 remark-math 时，设置 `math: true` 以忽略公式中的定义，启用定义列表插件时设置 `definitionList: true`。两个选项默认都是 `false`。
 
 <span id="accessible-names"></span>
 
@@ -210,6 +222,7 @@ defaultAccessibilityLabels.footnoteBackref(2, 3); // 'Back to reference 2-3'
 | 无障碍名称             | `defaultAccessibilityLabels`                                                                                                        |
 | 错误处理               | `EngineRawHtmlDepthError`                                                                                                           |
 
+- 3.13.2 及更早版本没有导出 `visitTree`、`SKIP` 和 `EXIT`。
 - `sanitizeSchema` 是只读的，使用 `extendSanitizeSchema` 修改副本。
 - `sanitizeCrossChunkUrl` 已弃用，在 3.x 中仍可使用。请改用 `resolveCrossChunkReference`，它还会处理锚点链接、`title` 和 `alt`。
 - 生命周期参见 [core 与 engine 契约](https://ai-markdown.github.io/docs/guides/api/core-engine-contracts/)。
@@ -222,7 +235,7 @@ rehype 清洗在流水线中进行，其余工作由渲染器完成：
 
 - 使用 `buildTransform`，对保留下来的属性应用 URL 策略。
 - 把语法树转换为组件，并加载 CSS。
-- 对于共享文档，在挂载后注册分段、订阅变化、解析占位元素，并渲染一个脚注区。这些功能由 [`@ai-markdown/core`](https://ai-markdown.github.io/docs/core/) 提供。
+- 共享文档中，每个分段挂载时注册并订阅一次。用 [`@ai-markdown/core`](https://ai-markdown.github.io/docs/core/#shared-documents) 解析占位元素，生成一个共享脚注区。卸载时取消订阅并释放注册。
 
 <span id="compatibility"></span>
 <span id="runtime-support"></span>

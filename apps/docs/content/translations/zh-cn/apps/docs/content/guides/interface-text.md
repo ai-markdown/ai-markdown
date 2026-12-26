@@ -1,6 +1,6 @@
 # 本地化与无障碍
 
-把组件自带的按钮、提示和屏幕阅读器名称换成其他语言。默认是英文，库中不附带译文。
+可以翻译按钮文字、提示和屏幕阅读器读出的名称。库中只提供英文默认值。
 
 <span id="button-and-message-text"></span>
 <span id="text-and-translation"></span>
@@ -8,11 +8,17 @@
 
 ## 按钮与提示文字
 
-只传入需要修改的[条目](#all-entries)，其余保持默认：
+只传入需要修改的[条目](#all-entries)，其余保持默认。在 React 和 Vue 中，把 `components` 传给 `customComponents`。
+
+React 和 Vue 示例使用的 `components` 入口需要安装 `mermaid`。不需要图表时，见[不安装 Mermaid 时的导入方式](optional-components.md#import-without-mermaid)。
 
 <!-- framework-tabs -->
 
 **React**
+
+```bash
+pnpm add mermaid@^12.4.1
+```
 
 ```tsx
 import { createMarkdownCodeBlock, createMarkdownImage, createMarkdownTable } from '@ai-markdown/react/components';
@@ -22,12 +28,18 @@ const components = {
     labels: { copy: '复制代码', copied: '已复制', expand: '展开', collapse: '收起' },
     diagramLabels: { waiting: '等待图表…', retry: '重试' },
   }),
-  img: createMarkdownImage({ labels: { loading: '图片加载中…', open: (alt) => `预览图片：${alt}` } }),
+  img: createMarkdownImage({
+    labels: { loading: '图片加载中…', open: (alt) => (alt ? `预览图片：${alt}` : '预览图片') },
+  }),
   table: createMarkdownTable({ labels: { copy: '复制表格', download: '下载 CSV' } }),
 };
 ```
 
 **Vue**
+
+```bash
+pnpm add mermaid@^12.4.1
+```
 
 ```ts
 import { createMarkdownCodeBlock, createMarkdownImage, createMarkdownTable } from '@ai-markdown/vue/components';
@@ -37,7 +49,9 @@ export const components = {
     labels: { copy: '复制代码', copied: '已复制', expand: '展开', collapse: '收起' },
     diagramLabels: { waiting: '等待图表…', retry: '重试' },
   }),
-  img: createMarkdownImage({ labels: { loading: '图片加载中…', open: (alt) => `预览图片：${alt}` } }),
+  img: createMarkdownImage({
+    labels: { loading: '图片加载中…', open: (alt) => (alt ? `预览图片：${alt}` : '预览图片') },
+  }),
   table: createMarkdownTable({ labels: { copy: '复制表格', download: '下载 CSV' } }),
 };
 ```
@@ -64,13 +78,13 @@ const codeBlock = {
 <!-- /framework-tabs -->
 
 - 图表的错误详情来自 Mermaid，不会翻译。
-- 代码块工具栏显示的语言是代码围栏上写的名称。
+- 工具栏优先显示转为小写的代码围栏语言，其次显示检测结果。两者都没有时，React 和 Vue 显示 `plainText`，Mantine 隐藏语言标签。
 
 <span id="complete-chinese-configuration"></span>
 
 ## 完整的中文配置
 
-这个模块翻译全部条目，包括[无障碍名称](#accessible-names)：
+这个模块把可配置的文字和[无障碍名称](#accessible-names)设为中文。要用其他语言，替换其中的文字即可。
 
 <!-- framework-tabs -->
 
@@ -252,6 +266,12 @@ defineProps<{ content: string }>();
 
 **React + Mantine**
 
+图片和表格的样式包与 `@ai-markdown/react` 使用相同版本。
+
+```bash
+pnpm add @ai-markdown/styles
+```
+
 ```ts
 // markdown-zh.ts
 import { createTheme } from '@mantine/core';
@@ -348,7 +368,7 @@ export const accessibilityLabels = {
 };
 ```
 
-把 `theme` 传给[快速开始](quick-start.md?framework=mantine)中的 `MantineProvider`：
+把 `theme` 传给[快速开始](quick-start.md?framework=mantine)中的 `MantineProvider`。在图表源码视图中，复制前屏幕阅读器仍会把[复制按钮](#mantine)读作“复制 code”。
 
 ```tsx
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
@@ -370,17 +390,19 @@ export function Answer({ content }: { content: string }) {
 
 <!-- /framework-tabs -->
 
-React 和 Vue 的 `components` 路径需要安装 `mermaid`。不安装时，见[不安装 Mermaid 时的导入方式](optional-components.md#import-without-mermaid)。
-
 <span id="combine-with-a-highlighter"></span>
 
 ### 与代码高亮合用
 
-用自己的[高亮器](code-blocks.md#highlighting-and-copying)和相同的文字重新创建代码块组件，图片和表格保持不变：
+为代码块添加[高亮器](code-blocks.md#highlighting-and-copying)，沿用上面的译文、图片和表格组件。
 
 <!-- framework-tabs -->
 
 **React**
+
+```bash
+pnpm add highlight.js
+```
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
@@ -391,6 +413,9 @@ import {
 } from '@ai-markdown/react/components/code';
 import hljs from 'highlight.js/lib/common';
 import { accessibilityLabels, codeLabels, components, diagramLabels } from './markdown-zh';
+import 'highlight.js/styles/github.css';
+import '@ai-markdown/styles/markdown.css';
+import '@ai-markdown/styles/components.css';
 
 const highlighter: CodeHighlightAdapter = {
   languageFormat: CodeLanguageFormat.HighlightJs,
@@ -409,6 +434,10 @@ export function Answer({ content }: { content: string }) {
 
 **Vue**
 
+```bash
+pnpm add highlight.js
+```
+
 ```ts
 // markdown-components.ts
 import {
@@ -418,6 +447,7 @@ import {
 } from '@ai-markdown/vue/components/code';
 import hljs from 'highlight.js/lib/common';
 import { codeLabels, components, diagramLabels } from './markdown-zh';
+import 'highlight.js/styles/github.css';
 
 const highlighter: CodeHighlightAdapter = {
   languageFormat: CodeLanguageFormat.HighlightJs,
@@ -522,15 +552,16 @@ export const appComponents = {
 
 ### Mantine
 
-`codeBlock.labels` 接受[代码块](#code-block)的条目，以下几项不同：
+普通 Mantine 代码块只用 `codeBlock.labels` 中的以下六项。[自定义某种语言的渲染](code-blocks.md?framework=mantine#custom-rendering-for-a-language)时，组件使用 React 工具栏和对应的[代码块文字](#code-block)。
 
-| 条目                 | 默认文字                   | 出现的位置         |
-| -------------------- | -------------------------- | ------------------ |
-| `expand`、`collapse` | Expand code、Collapse code | 展开和收起按钮     |
-| `copyTooltip`        | Copy                       | 复制按钮的工具提示 |
-| `copiedTooltip`      | Copied                     | 复制后的工具提示   |
+| 条目                 | 默认文字                   | 出现的位置           |
+| -------------------- | -------------------------- | -------------------- |
+| `copy`、`copied`     | Copy code、Copied          | 复制按钮的无障碍名称 |
+| `expand`、`collapse` | Expand code、Collapse code | 展开和收起按钮       |
+| `copyTooltip`        | Copy                       | 复制按钮的工具提示   |
+| `copiedTooltip`      | Copied                     | 复制后的工具提示     |
 
-`codeBlock.mermaidLabels` 接受：
+`codeBlock.mermaidLabels` 设置图表工具栏和提示文字。例如，`showCode` 设置按钮的无障碍名称，`showCodeTooltip` 设置工具提示。
 
 | 条目                                              | 默认文字                             | 出现的位置             |
 | ------------------------------------------------- | ------------------------------------ | ---------------------- |
@@ -548,7 +579,7 @@ export const appComponents = {
 | `expand`、`collapse`                              | Expand code、Collapse code           | 图表的源码视图         |
 | `loadFailed`、`retry`、`renderFailed`、`tooLarge` | 与[图表](#diagram)相同               | 与[图表](#diagram)相同 |
 
-图表源码视图中的复制按钮，文字取自主题中 `CodeHighlight` 默认 props 的 `copyLabel` 和 `copiedLabel`。
+图表源码视图中的复制按钮使用主题里的 `copyLabel` 和 `copiedLabel` 默认值，`CodeHighlightTabs` 的设置优先于 `CodeHighlight`。复制前，按钮的无障碍名称会在 `copyLabel` 后追加英文单词 `code`，这个后缀无法翻译。
 
 <span id="default-objects"></span>
 
@@ -576,7 +607,9 @@ import {
 
 ## 运行时切换语言
 
-向 `labels` 传入函数，每次渲染都会调用：
+向 `labels` 传入函数，每次渲染都会调用。
+
+把示例中的 `useTranslation()` 和 `t` 换成应用所用翻译库的对应函数，并为每种语言配置 `markdown.copy` 和 `markdown.copied`。
 
 <!-- framework-tabs -->
 

@@ -2,7 +2,7 @@
 
 Tables, images and code blocks render as plain HTML by default. Register optional components to add buttons, previews, highlighting and diagrams.
 
-- **Included in the framework package** - no provider is needed.
+- **Included in the framework package** - no additional provider is needed.
 - **One import path per component** - only the components in use reach the bundle.
 - **Mantine** - code highlighting and diagrams are already set up.
 
@@ -21,14 +21,13 @@ Tables, images and code blocks render as plain HTML by default. Register optiona
 
 Add the package name in front, such as `@ai-markdown/react/components/table` or `@ai-markdown/vue/components/table`. Mantine projects import the table and image from `@ai-markdown/react`, and need `@ai-markdown/styles` for their stylesheets.
 
-<span id="react"></span>
-<span id="vue"></span>
-
 ## Register all components
 
 <!-- framework-tabs -->
 
 **React**
+
+<span id="react"></span>
 
 ```bash
 pnpm add @ai-markdown/styles mermaid@^12.4.1
@@ -48,6 +47,8 @@ export function Answer({ content, streaming }: { content: string; streaming: boo
 ```
 
 **Vue**
+
+<span id="vue"></span>
 
 ```bash
 pnpm add @ai-markdown/styles mermaid@^12.4.1
@@ -70,6 +71,8 @@ const components = { pre: MarkdownCodeBlock, img: MarkdownImage, table: Markdown
 ```
 
 **React + Mantine**
+
+Keep the stylesheets from [Render Markdown](quick-start.md?framework=mantine#render-markdown) and place `Answer` inside `MantineProvider` and `CodeHighlightAdapterProvider`.
 
 ```bash
 pnpm add @ai-markdown/styles
@@ -108,10 +111,10 @@ The components do not import CSS. `@ai-markdown/styles/components.css` covers al
 | `@ai-markdown/styles/components/code.css`    | Code block, toolbar and diagrams         |
 | `@ai-markdown/styles/components/diagram.css` | Diagrams only, for a custom diagram view |
 
-Override these variables to change the panel colors:
+To change panel colors in light mode, override these variables:
 
 ```css
-[data-aimd-variant] {
+[data-aimd-color-scheme='light'] {
   --aimd-color-border: #d0d7de;
   --aimd-color-surface: #f6f8fa;
   --aimd-color-surface-text: #1f2328;
@@ -154,4 +157,4 @@ Install it, or use an [import path without Mermaid](#import-without-mermaid).
 
 ### Components lose their state on every update
 
-The component or the map is created during render. Define it once at module level.
+Calling `createMarkdownTable()` on every update creates a new component and resets its state. Call the factory once at module level. A new map with the same component keeps its state.

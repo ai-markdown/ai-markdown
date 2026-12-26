@@ -7,7 +7,13 @@
 
 ## 构建渲染器或适配器
 
-`@ai-markdown/core/components` 包含 React、Vue 和 Mantine 组件共用的逻辑，不含任何框架或 DOM 类型。编写自定义语言渲染器、替换某个自带组件，或者为其他框架编写组件时，都可以使用它。`@ai-markdown/core` 因语言检测函数而依赖 `@ai-markdown/code-language-detector`。
+`@ai-markdown/core/components` 包含 React、Vue 和 Mantine 组件共用的逻辑，不含任何框架或 DOM 类型。编写自定义语言渲染器、替换某个自带组件，或者为其他框架编写组件时，都可以使用它。
+
+直接导入 `@ai-markdown/core/components` 时，请安装与框架包同版本的 `@ai-markdown/core` 和必需的对等依赖 `katex`。core 会自动安装语言检测所需的 `@ai-markdown/code-language-detector`。
+
+```bash
+pnpm add @ai-markdown/core katex
+```
 
 | 用途                       | 导出                                                                                          |
 | -------------------------- | --------------------------------------------------------------------------------------------- |
@@ -34,14 +40,14 @@
 
 ### 追加与替换
 
-渲染器收到的 `code` 是代码块的 hast 文本，它的末尾总有一个 Markdown 源码里没有的换行。因此落在一行中间的 chunk 会把 `ab\n` 变成 `abc\n`，直接做前缀判断时，几乎每个 chunk 都会被当成替换。`extendsCode` 比较时不计这个换行：
+非空代码围栏转换为 HAST 时，代码末尾通常会多一个换行符。在行中间追加片段时，`ab\n` 变成 `abc\n`，直接比较前缀会误判为替换。`extendsCode` 会忽略上一段代码末尾的一个换行符。
 
 ```ts
 import { extendsCode } from '@ai-markdown/core/components';
 
-extendsCode('abc\n', 'ab\n'); // true：追加
+extendsCode('abc\n', 'ab\n'); // true: appended
 'abc\n'.startsWith('ab\n'); // false
-extendsCode('ax\n', 'ab\n'); // false：替换
+extendsCode('ax\n', 'ab\n'); // false: rewritten
 ```
 
 渲染器在两次更新之间保留了工作成果（例如增量解析器或定时器）时，都应该用它来判断。自带的代码块已经用它决定 `resetKey`，只需要知道何时重新开始的渲染器观察 `resetKey` 即可。
@@ -59,10 +65,10 @@ import { createCodeBlockSession } from '@ai-markdown/core/components';
 
 const session = createCodeBlockSession(() => rerender());
 
-// 渲染期间（包括服务端渲染）：
+// During render, server rendering included:
 const input = {
-  code, // 来自 extractCode(node)
-  language, // 围栏语言，没有时为 ''
+  code, // from extractCode(node)
+  language, // the fence language, '' when there is none
   streaming,
   autoDetect: true,
   formatJson: false,
@@ -71,10 +77,10 @@ const input = {
 };
 const { text, language: shownLanguage, generation } = session.read(input);
 
-// 这次渲染显示到屏幕上之后：
+// Once that render is on screen:
 session.commit(input);
 
-// 卸载时：
+// On unmount:
 session.dispose();
 ```
 
@@ -93,7 +99,11 @@ Vue 的 `KeepAlive` 停用视图或 React 的 `Activity` 隐藏视图时，代�
 
 ### 图表渲染器
 
-`createDiagramController` 实现了[图表如何更新](diagrams.md#behavior-while-streaming)一节描述的渲染策略：流式期间不报错，结束后做一次纠正渲染，下载重试次数有上限，输入不变时不重复渲染。宿主把输入的每次变化传给 `update`，并按收到的状态绘制。
+用 `createDiagramController` 为每张图创建一个控制器，输入变化时调用 `update`。[流式输出时](diagrams.md#behavior-while-streaming)，控制器暂不显示解析和绘制错误，但引擎下载重试用尽后仍会将 `loadFailed` 设为 `true`。流式输出结束时立即检查最终源码，已有预览与源码和外观一致就直接复用。
+
+```bash
+pnpm add mermaid@^12.4.1
+```
 
 ```ts
 import { createDiagramController, defaultDiagramLabels, diagramErrorText } from '@ai-markdown/core/components';
@@ -111,17 +121,17 @@ const controller = createDiagramController(
       host.innerHTML = view.svg;
       unbind = view.bind?.(host);
     } else if (view.kind === 'error') {
-      showError(diagramErrorText(view, defaultDiagramLabels)); // 纯文本
+      showError(diagramErrorText(view, defaultDiagramLabels)); // plain text
     } else {
-      showSource(); // 尚未渲染出任何内容
+      showSource(); // nothing has rendered yet
     }
     showRetry(loadFailed || view.kind === 'error');
   }
 );
 
 controller.update({ code, dark, streaming, active, interval: 300, anchor: () => wrapper });
-controller.retry(); // 来自“重试”按钮
-controller.dispose(); // 卸载时
+controller.retry(); // from a Retry button
+controller.dispose(); // on unmount
 release();
 ```
 
@@ -132,58 +142,96 @@ release();
 `anchor` 返回显示图表的元素，这个元素在图表隐藏或失败时也保持布局（这里是包住 `host` 的 `wrapper`）；每次渲染尝试时 Mermaid 在其中量算尺寸，不传时则在页面 body 顶部量算，甘特图的宽度和标签字体可能对不上。`theme` 和 `look` 的取值与 `mermaidTheme`、`mermaidLook` 相同。
 
 <span id="an-image-preview"></span>
+<span id="图片预览-1"></span>
 <span id="image-preview"></span>
 
 ### 图片预览
 
-`createImagePreviewController` 是不依赖框架和 DOM 的预览：显示图片组里的哪一张、它如何变换、处在打开和关闭的哪个阶段。宿主把事件以数字的形式传给它，并按收到的状态绘制。
+`createImagePreviewController` 管理当前图片、手势和过渡状态。每张缩略图加载完成后调用一次 `attachPreview`，传入各自的预览图元素 `img` 和同组共用的 `scope` 对象。打开预览或切换图片时，宿主的 `draw` 根据 `state.item` 设置预览图的 `src` 和 `alt`。
 
 ```ts
 import {
   createImagePreviewController,
   getImageGallery,
-  imageTransformStyle,
-  lockImagePreviewScroll,
   observeImageOrder,
+  type ImagePreviewState,
 } from '@ai-markdown/core/components';
 
-const controller = createImagePreviewController(
-  {
-    // 被预览图片在变换之前的布局框，以及视口。
-    geometry: () => ({
-      width: img.width,
-      height: img.height,
-      left: img.offsetLeft,
-      top: img.offsetTop,
-      viewportWidth: document.documentElement.clientWidth,
-      viewportHeight: document.documentElement.clientHeight,
-    }),
-    observeOrder: observeImageOrder,
-    frame: (callback) => {
-      const id = requestAnimationFrame(callback);
-      return () => cancelAnimationFrame(id);
+export function attachPreview(
+  scope: object,
+  thumbnail: HTMLImageElement,
+  img: HTMLImageElement,
+  draw: (state: ImagePreviewState) => void
+) {
+  const gallery = getImageGallery(scope);
+  gallery.set({
+    id: thumbnail,
+    src: thumbnail.currentSrc || thumbnail.src,
+    alt: thumbnail.alt,
+    precedes: (other) => Boolean(thumbnail.compareDocumentPosition(other as Node) & Node.DOCUMENT_POSITION_FOLLOWING),
+  });
+  const controller = createImagePreviewController(
+    {
+      geometry: () => ({
+        width: img.width,
+        height: img.height,
+        left: img.offsetLeft,
+        top: img.offsetTop,
+        viewportWidth: document.documentElement.clientWidth,
+        viewportHeight: document.documentElement.clientHeight,
+      }),
+      observeOrder: observeImageOrder,
+      frame: (callback) => {
+        const id = requestAnimationFrame(callback);
+        return () => cancelAnimationFrame(id);
+      },
     },
-  },
-  (state) => draw(state),
-  { closeDuration: () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300) }
-);
+    draw,
+    { closeDuration: () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300) }
+  );
 
-controller.open(getImageGallery(scope), thumbnail); // 缩略图注册时使用的 id
-img.addEventListener('pointerdown', (event) => {
-  if (controller.pointerDown({ id: event.pointerId, x: event.clientX, y: event.clientY, button: event.button })) {
-    event.preventDefault();
-    img.setPointerCapture(event.pointerId);
-  }
-});
-img.addEventListener('pointermove', (event) =>
-  controller.pointerMove({ id: event.pointerId, x: event.clientX, y: event.clientY })
-);
-img.addEventListener('pointerup', (event) => controller.pointerUp(event.pointerId));
+  const events = new AbortController();
+  const options = { signal: events.signal };
+  img.addEventListener('load', () => controller.loaded(), options);
+  img.addEventListener('error', () => controller.failed(), options);
+  img.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (controller.pointerDown({ id: event.pointerId, x: event.clientX, y: event.clientY, button: event.button })) {
+        event.preventDefault();
+        img.setPointerCapture(event.pointerId);
+      }
+    },
+    options
+  );
+  img.addEventListener(
+    'pointermove',
+    (event) => controller.pointerMove({ id: event.pointerId, x: event.clientX, y: event.clientY }),
+    options
+  );
+  const end = (event: PointerEvent) => controller.pointerUp(event.pointerId);
+  img.addEventListener('pointerup', end, options);
+  img.addEventListener('pointercancel', end, options);
+  img.addEventListener('lostpointercapture', end, options);
+
+  return {
+    controller,
+    open: () => controller.open(gallery, thumbnail),
+    close: controller.close,
+    dispose() {
+      events.abort();
+      controller.dispose();
+      gallery.remove(thumbnail);
+    },
+  };
+}
 ```
+
+打开和关闭按钮分别调用 `open()` 和 `close()`。缩略图未注册时，`open()` 返回 `false`。卸载时调用 `dispose()`，移除事件监听、停止控制器并注销缩略图。
 
 - `state.phase` 为 `closed`、`opening`、`open` 或 `closing`。不是 `closed` 时渲染；`opening` 和 `closing` 是过渡动画的起点和终点状态。`closeDuration` 决定 `closing` 持续多久。宿主可以提供可选的 `anchor(id)`，返回某张图片缩略图的中心（视口坐标）；控制器在预览打开时和关闭时各问一次，并把结果作为 `state.origin` 发布，用作缩放元素的 `transform-origin`。
 - 用缩略图的 DOM 节点作为图片 ID 时，`observeImageOrder` 只在打开多图预览期间监听节点移动。其他宿主可以提供自己的 `observeOrder(items, moved)` 并返回清理函数。省略监听器时，控制器仍会在打开和切换图片时检查顺序。
-- 预览打开期间，`state.items`、`state.current` 和 `state.item` 跟随图片组变化。正在显示的图片离开图片组时预览关闭。
+- 预览打开期间，`state.items`、`state.current` 和 `state.item` 跟随图片组变化。当前图片离开图片组时，预览正常关闭。调用 `dispose()` 会立即停止预览，不触发关闭回调。
 - `state.transform` 交给 `imageTransformStyle`；拖拽或捏合期间 `state.moving` 为 true，此时图片应当不带过渡地跟随指针；`state.status` 是加载状态，由你通过 `loaded()` 和 `failed()` 报告。
 - `pointerDown`、`wheel` 和 `key` 在使用了事件时返回 true，此时应阻止事件的默认行为。监听滚轮时要传 `{ passive: false }`。
 - `action(name)` 执行一个工具栏动作；`canPrevious`、`canNext`、`canZoomIn` 和 `canZoomOut` 表示哪些按钮应当禁用。
@@ -198,7 +246,9 @@ img.addEventListener('pointerup', (event) => controller.pointerUp(event.pointerI
 
 ### 直接调用 Mermaid
 
-Mermaid 只有一份全局配置和一个全局渲染器。如果页面在这些组件之外也渲染 Mermaid，请把那部分工作放进同一个队列，否则它的 `initialize` 可能在我们的初始化和渲染之间改掉主题：
+Mermaid 只有一份全局配置和一个全局渲染器。页面在内置组件之外调用 Mermaid 时，也要使用同一个队列，以免另一张图在初始化和渲染之间改掉主题。
+
+示例用宿主提供的 `onUnmount` 注册卸载回调。`cancel(owner)` 只能取消等待中的任务。渲染已经开始时，`disposed` 标记可防止卸载后重试或绘制。
 
 ```ts
 import mermaid from 'mermaid';
@@ -209,7 +259,13 @@ import {
   openDiagramStage,
 } from '@ai-markdown/core/components';
 
-const owner = {}; // 每个图表实例一个
+const owner = {}; // one per diagram instance
+let disposed = false;
+onUnmount(() => {
+  disposed = true;
+  mermaidRenderQueue.cancel(owner);
+});
+
 await mermaidRenderQueue.enqueue(owner, async () => {
   ensureMermaidInitialized(mermaid, { dark });
   if (code.length > getMermaidMaxTextSize(mermaid)) throw new Error('Diagram source is too large.');
@@ -221,15 +277,15 @@ await mermaidRenderQueue.enqueue(owner, async () => {
     } catch (error) {
       result = { error };
     }
-    if (stage?.close()) return undefined; // 渲染期间图层被隐藏：尺寸都是零，报错也作废
+    if (stage?.close() || disposed) return undefined;
     if ('error' in result) throw result.error;
     return result.svg;
   };
-  // `wrapper` 是显示图表的元素；唯一一次重试改在 body 上量算。
-  draw((await render(wrapper)) ?? (await render(null))!);
+  // `wrapper` is the element the diagram is shown in; the one retry measures in the body.
+  let svg = await render(wrapper);
+  if (svg === undefined && !disposed) svg = await render(null);
+  if (!disposed && svg !== undefined) draw(svg);
 });
-// 卸载时：
-mermaidRenderQueue.cancel(owner);
 ```
 
 - 通过 `mermaidRenderQueue` 提交的宿主任务独占队列。每个 owner 最多保留一个等待任务，再次入队会替换它，原调用直接完成。组件按 Mermaid 实例串行执行。包装同一实例的适配器应保留同一个 `mermaidAPI` 对象，缺少该对象时应保留同一个 `initialize` 函数。
@@ -244,9 +300,15 @@ mermaidRenderQueue.cancel(owner);
 
 ## 自定义 UI 与生命周期
 
-`components/diagram` 导出 `useDiagram` 和 `DiagramViewport`，不导入任何引擎。用它们可以自己设计图表的控件，再把结果注册为[语言渲染器](code-blocks.md#custom-rendering-for-a-language)。
+[自定义某种语言的渲染](code-blocks.md#custom-rendering-for-a-language)时，可以使用 `components/diagram` 导出的 `useDiagram` 和 `DiagramViewport`，这个入口不导入引擎。视口只显示 SVG。渲染器负责提供引擎、加载状态和重试按钮。
 
-React：
+<!-- framework-tabs -->
+
+**React**
+
+```bash
+pnpm add pele
+```
 
 ```tsx
 import { useRef } from 'react';
@@ -270,10 +332,14 @@ function Diagram({ code, colorScheme, streaming, active, resetKey }: CodeRendere
   return (
     <div ref={wrapper}>
       <DiagramViewport view={state.view} />
+      {!failed && state.view.kind === 'source' && <p role="status">Waiting for diagram…</p>}
       {failed && (
-        <button type="button" onClick={retry}>
-          Retry
-        </button>
+        <div role="alert">
+          <p>{state.loadFailed ? 'Diagram engine could not load.' : 'Could not render diagram.'}</p>
+          <button type="button" onClick={retry}>
+            Retry
+          </button>
+        </div>
       )}
     </div>
   );
@@ -282,7 +348,13 @@ function Diagram({ code, colorScheme, streaming, active, resetKey }: CodeRendere
 export const AppCodeBlock = createMarkdownCodeBlock({ renderers: { mermaid: Diagram } });
 ```
 
-Vue 的 `useDiagram` 接受 getter、ref 或普通对象，返回 computed 的 `state`：
+**Vue**
+
+`useDiagram` 接受 getter、ref 或普通对象，返回只读计算属性 `state`。
+
+```bash
+pnpm add pele
+```
 
 ```vue
 <!-- AppDiagram.vue -->
@@ -319,7 +391,11 @@ const { state, retry } = useDiagram(() => ({
 <template>
   <div ref="wrapper">
     <DiagramViewport :view="state.view" />
-    <button v-if="state.loadFailed || state.view.kind === 'error'" type="button" @click="retry">Retry</button>
+    <div v-if="state.loadFailed || state.view.kind === 'error'" role="alert">
+      <p>{{ state.loadFailed ? 'Diagram engine could not load.' : 'Could not render diagram.' }}</p>
+      <button type="button" @click="retry">Retry</button>
+    </div>
+    <p v-else-if="state.view.kind === 'source'" role="status">Waiting for diagram…</p>
   </div>
 </template>
 ```
@@ -331,6 +407,10 @@ import AppDiagram from './AppDiagram.vue';
 
 export const AppCodeBlock = createMarkdownCodeBlock({ renderers: { mermaid: AppDiagram } });
 ```
+
+<!-- /framework-tabs -->
+
+把 `AppCodeBlock` 注册到 `customComponents.pre`。
 
 `anchor` 返回包住视口、在图表隐藏时也保持布局的元素，Mermaid 在其中量算尺寸。不传时 Mermaid 在页面 body 顶部量算，甘特图的宽度和标签字体可能对不上。`theme` 和 `look` 的取值与 `mermaidTheme`、`mermaidLook` 相同。
 
@@ -353,7 +433,7 @@ export const AppCodeBlock = createMarkdownCodeBlock({ renderers: { mermaid: AppD
 | `createSession()`    | 可选的、每个代码块一个的可变后端，带 `highlight` 和 `dispose`；只在提交之后使用 |
 | `highlight(request)` | 就绪之后同步、无副作用的高亮；返回 undefined 表示按纯文本显示                   |
 
-异步适配器在服务端和首次水合渲染时输出加载中/纯源码的快照，即使另一个代码块已经预加载了共享的运行时也是如此。高亮在该代码块提交之后开始。
+SSR 不执行 `prepare`，也不启动定时器。只有已就绪且未提供 `prepare` 和 `createSession` 的同步适配器才能在服务端高亮。提供其中任一方法时，即使共享运行时已经预加载，服务端和首次水合渲染也只显示源码，代码块提交后才开始高亮。
 
 解析得到的 `highlighter` 优先于旧的 `highlight` 回调，从文档的 behavior group 继承来的也一样。
 
@@ -365,7 +445,7 @@ export const AppCodeBlock = createMarkdownCodeBlock({ renderers: { mermaid: AppD
 
 Vue 可解构 `const { language, status, result, error, retry } = useCodeHighlight(input)`。前四项都是只读计算属性。通过 `result.value` 读取高亮结果，失败时调用 `retry()`。
 
-SSR 不运行准备过程，也不启动定时器：同步的或已预加载的适配器可以在服务端高亮；仍需准备的适配器先输出源码，挂载后再加载。框架提交的是完整的显示帧，增量后端从这些帧推导出编辑。后端只在提交时创建和修改（包括 React 的 layout effect），所以被丢弃的渲染不会分配 WASM 实例。SSR 期间，带可变后端的适配器输出纯源码。
+框架提交完整的显示帧，增量后端从中推导出编辑。后端只在提交时创建和修改（包括 React 的 layout effect），所以被丢弃的渲染不会分配 WASM 实例。
 
 <span id="pierre-adapter"></span>
 

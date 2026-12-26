@@ -302,15 +302,15 @@ const codeBlock = { defaultExpanded: false, formatJson: false };
 
 <!-- /framework-tabs -->
 
-| Option                      | Default | Mantine           | Description                                   |
-| --------------------------- | ------- | ----------------- | --------------------------------------------- |
-| `highlighter`               | None    | From the provider | [Highlighter](#highlighters) for the code     |
-| `defaultExpanded`           | `true`  | `true`            | Start expanded                                |
-| `autoDetectUnknownLanguage` | `true`  | `true`            | Detect the language of fences without one     |
-| `formatJson`                | `false` | `true`            | Indent complete JSON                          |
-| `expandNestedJson`          | `false` | `true`            | Also expand JSON stored inside a string       |
-| `highlightIntervalMs`       | `50`    | `50`              | Shortest time between updates while streaming |
-| `labels`                    | English | English           | [Button labels](#button-labels)               |
+| Option                      | Default | Mantine           | Description                               |
+| --------------------------- | ------- | ----------------- | ----------------------------------------- |
+| `highlighter`               | None    | From the provider | [Highlighter](#highlighters) for the code |
+| `defaultExpanded`           | `true`  | `true`            | Start expanded                            |
+| `autoDetectUnknownLanguage` | `true`  | `true`            | Detect the language of fences without one |
+| `formatJson`                | `false` | `true`            | Indent complete JSON                      |
+| `expandNestedJson`          | `false` | `true`            | Also expand JSON stored inside a string   |
+| `highlightIntervalMs`       | `50`    | `50`              | Highlight interval for appended code (ms) |
+| `labels`                    | English | English           | [Button labels](#button-labels)           |
 
 `defaultExpanded: false` applies to every block, whatever its length:
 
@@ -565,7 +565,7 @@ Implement `CodeHighlightAdapter`, as in the [first example](#highlighting-and-co
 
 ### Language names
 
-`languageFormat` translates a fence name for the highlighter. `objc` becomes `objectivec` for highlight.js and `objective-c` for Shiki. The toolbar keeps the original name.
+The toolbar shows the fence name in lowercase, or the detected language when the fence has no name. `languageFormat` converts that name for the highlighter. For example, `ObjC` appears as `objc` in the toolbar and reaches highlight.js as `objectivec` or Shiki as `objective-c`.
 
 | Highlighter  | `languageFormat`                           |
 | ------------ | ------------------------------------------ |
@@ -806,23 +806,35 @@ export const AppCodeBlock = createMarkdownCodeBlock({ renderers: { status: Statu
 
 **React + Mantine**
 
+Custom language previews use the React toolbar. Keep the providers and styles from the [quick start](quick-start.md?framework=mantine) and add `@ai-markdown/styles` at the same version as `@ai-markdown/react`.
+
+```bash
+pnpm add @ai-markdown/styles
+```
+
 ```tsx
+import MantineAIMarkdown from '@ai-markdown/react-mantine';
 import { createMarkdownCodeBlock, type CodeRendererInput } from '@ai-markdown/react-mantine/components';
+import '@ai-markdown/styles/components/code.css';
 
 function StatusPreview({ code, active }: CodeRendererInput) {
   return <output hidden={!active}>{code}</output>;
 }
 const components = { pre: createMarkdownCodeBlock({ renderers: { status: StatusPreview } }) };
 
-<MantineAIMarkdown content={content} customComponents={components} />;
+export function StatusAnswer() {
+  return <MantineAIMarkdown content={'~~~status\nReady\n~~~'} customComponents={components} />;
+}
 ```
 
 <!-- /framework-tabs -->
 
-- The component appears inside the toolbar, which can switch back to the source.
+- The preview appears below the toolbar. Use the toolbar to switch back to the source.
 - It receives `code`, `language`, `streaming`, `colorScheme`, `active` and `resetKey`.
-- Stop timers and requests when `active` becomes `false` or `resetKey` changes.
-- Only a language written on the fence selects it. A detected language does not.
+- Stop timers and requests when `active` becomes `false`, `resetKey` changes or the component unmounts.
+- Only an explicit fence name selects a renderer. Keys are trimmed and lowercased.
+- A custom renderer replaces the built-in one for that language. `false` disables it and `undefined` keeps it.
+- `mermaidEngine: false` disables both built-in and custom previews for `mermaid` fences.
 
 For diagrams, use the built-in [diagram renderer](diagrams.md). To replace the whole code block, see [Custom code block](custom-components.md#custom-code-block).
 
@@ -833,8 +845,8 @@ For diagrams, use the built-in [diagram renderer](diagrams.md). To replace the w
 ## Behavior while streaming
 
 - **Copy** always uses the latest source.
-- **Highlighting** updates at most once every 50 ms. The final content appears at once.
-- **Language detection** labels a block once the result is certain, or after 300 ms without new text. Uncertain code stays plain.
+- **Highlighting** groups appends into 50 ms intervals by default. Set `highlightIntervalMs` to `0` to show every update. Language changes, replacements and completion bypass the interval.
+- **Language detection** runs on unlabelled blocks as they grow and checks again after 300 ms without new code. Unidentified code stays plain. React and Vue label it `text` by default and Mantine omits the language tab.
 - **Replaced content** resets the detection and the copied state.
 
 Set `streaming` to `false` when the content ends. A language on the fence takes precedence over detection, which has [limited accuracy](verification.md#language-detection).
@@ -866,7 +878,7 @@ Register the component under `pre`. HTML `<pre>` elements with other markup insi
 
 ### The buttons have no styling
 
-Import `@ai-markdown/styles/components/code.css` in React and Vue.
+Import `@ai-markdown/styles/components/code.css` in React and Vue. Mantine also needs it for [custom language previews](#custom-rendering-for-a-language).
 
 ### Code has no colors
 
@@ -886,4 +898,4 @@ Import from `components/code/plain`. For Mantine, see [Leave Mermaid out](diagra
 
 ### A custom `code` component is ignored
 
-Once a code block component is registered, `pre` handles fenced code. A `code` component then applies to inline code only.
+Once a code block component is registered, `pre` handles fenced code. A custom `code` component still applies to inline code and to `<code>` inside unenhanced `<pre>` elements.

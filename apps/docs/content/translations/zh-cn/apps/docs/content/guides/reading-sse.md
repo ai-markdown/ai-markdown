@@ -58,10 +58,15 @@ data: {"type":"done"}
 export type ChatEvent = { type: 'delta'; text: string } | { type: 'done' } | { type: 'error'; message: string };
 
 export function requireEventStream(response: Response): ReadableStream<Uint8Array> {
-  if (!response.ok) throw new Error(`Chat request failed (${response.status})`);
-  if (!response.body) throw new Error('Chat response has no body');
+  function reject(message: string): never {
+    void response.body?.cancel().catch(() => {});
+    throw new Error(message);
+  }
+
+  if (!response.ok) reject(`Chat request failed (${response.status})`);
+  if (!response.body) reject('Chat response has no body');
   const mediaType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
-  if (mediaType !== 'text/event-stream') throw new Error('Expected an SSE response');
+  if (mediaType !== 'text/event-stream') reject('Expected an SSE response');
   return response.body;
 }
 
@@ -80,7 +85,7 @@ export function parseChatEvent(data: string): ChatEvent {
 }
 ```
 
-- `requireEventStream` 在解析之前拒绝失败的响应、登录页和 JSON 错误。
+- `requireEventStream` 在解析前检查状态码和媒体类型。检查失败时取消读取响应体。
 - `parseChatEvent` 除了 JSON 语法，还会检查字段。
 - 每个增量都用 JSON 发送，这样 Markdown 中的换行不会截断 SSE 行。追加 `text` 时不要去除空白。
 
@@ -101,16 +106,18 @@ export async function* readSseData(body: ReadableStream<Uint8Array>): AsyncGener
   let buffer = '';
   let data: string[] = [];
   let reachedEof = false;
+  let skipLf = false;
 
-  function* takeLines(final: boolean): Generator<string> {
-    while (true) {
+  function* takeLines(): Generator<string> {
+    while (buffer.length > 0) {
+      // CR ends a line immediately. The LF in CRLF may arrive in the next read.
+      if (skipLf && buffer[0] === '\n') buffer = buffer.slice(1);
+      skipLf = false;
       const at = buffer.search(/[\r\n]/);
       if (at < 0) break;
-      // A final CR in a network read may be the first half of CRLF.
-      if (buffer[at] === '\r' && at === buffer.length - 1 && !final) break;
-      const width = buffer[at] === '\r' && buffer[at + 1] === '\n' ? 2 : 1;
+      skipLf = buffer[at] === '\r';
       const line = buffer.slice(0, at);
-      buffer = buffer.slice(at + width);
+      buffer = buffer.slice(at + 1);
       if (line === '') {
         if (data.length > 0) yield data.join('\n');
         data = [];
@@ -127,16 +134,11 @@ export async function* readSseData(body: ReadableStream<Uint8Array>): AsyncGener
   }
 
   try {
-    while (true) {
+    while (!reachedEof) {
       const { value, done } = await reader.read();
-      if (done) {
-        reachedEof = true;
-        buffer += decoder.decode();
-        yield* takeLines(true);
-        return; // An unterminated event is not dispatched at EOF.
-      }
-      buffer += decoder.decode(value, { stream: true });
-      yield* takeLines(false);
+      reachedEof = done;
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      yield* takeLines();
     }
   } finally {
     // Leaving after `done` or an application error stops the body too.
@@ -158,7 +160,7 @@ export async function* readSseData(body: ReadableStream<Uint8Array>): AsyncGener
 
 ## 累积文本
 
-按以下顺序调用这两个函数。[聊天消息组件](chat.md#chat-message-component)已经包含这个循环。
+每收到一个 `delta`，就把 `text` 追加到当前消息。[聊天消息组件](chat.md#chat-message-component)已经包含这个循环。
 
 ```ts
 import { parseChatEvent, requireEventStream } from './chat-protocol';
@@ -177,15 +179,16 @@ export async function consumeAnswer(response: Response, signal: AbortSignal, app
 }
 ```
 
-把同一个 `signal` 传给 `fetch`。取消时，正在等待的读取通常会抛出错误，因此在 `catch` 中要先检查 `signal.aborted`，再显示错误。
+每个请求使用独立的 `AbortController`，把它的 `signal` 同时传给 `fetch` 和 `consumeAnswer`。停止时调用 `controller.abort()`，此时 `fetch` 或正在等待的读取可能抛出错误。在 `catch` 中检查 `signal.aborted`，忽略已取消请求的错误和后续更新。
 
-| 事件                  | 文本           | 状态                       |
-| --------------------- | -------------- | -------------------------- |
-| `done`                | 保留           | 已完成                     |
-| 连接关闭但没有 `done` | 保留           | 不完整                     |
-| `error` 或读取失败    | 保留           | 出错                       |
-| 停止                  | 保留，不再接收 | 已停止                     |
-| 新的提问              | 清空           | 取消旧请求，并忽略它的更新 |
+| 事件                  | 文本             | 状态                            |
+| --------------------- | ---------------- | ------------------------------- |
+| `done`                | 保留             | 已完成                          |
+| 连接关闭但没有 `done` | 保留             | 不完整                          |
+| `error` 或读取失败    | 保留             | 出错                            |
+| 停止                  | 保留已收到的文本 | 取消当前请求，标记为已停止      |
+| 重试                  | 只清空这条回复   | 更换消息 `id`，重新发送同一提问 |
+| 发送新提问            | 保留已有消息     | 新增一条消息，其他请求不受影响  |
 
 <span id="testing"></span>
 <span id="client-checks"></span>
@@ -215,14 +218,15 @@ const first = frame({ type: 'delta', text: 'Rain ☔ ' });
 const second = frame({ type: 'delta', text: 'today 🌂' });
 const done = frame({ type: 'done' });
 
-function respond(source, contentType = 'text/event-stream') {
+function respond(source, { type = 'text/event-stream', status = 200, cancel } = {}) {
   const body = new ReadableStream({
     start(controller) {
       for (const byte of new TextEncoder().encode(source)) controller.enqueue(Uint8Array.of(byte));
-      controller.close();
+      if (!cancel) controller.close(); // Leave the stream open when testing cancellation.
     },
+    cancel,
   });
-  return new Response(body, { headers: { 'content-type': contentType } });
+  return new Response(body, { status, headers: { 'content-type': type } });
 }
 
 async function read(response) {
@@ -244,7 +248,7 @@ test('joins split characters, line endings and events', async () => {
 });
 
 test('joins several data lines before parsing', async () => {
-  const source = 'data: {"type":"delta",\ndata: "text":"# Rain ☔\\n\\ntoday"}\n\n';
+  const source = 'data: {"type":"delta",\r\ndata: "text":"# Rain ☔\\n\\ntoday"}\r\n\r\n';
   assert.deepEqual(await read(respond(source + done)), { text: '# Rain ☔\n\ntoday', end: 'done' });
 });
 
@@ -260,13 +264,25 @@ test('rejects malformed events', async () => {
   await assert.rejects(read(respond(frame({ type: 'delta', text: 0 }))), /Unknown chat event/);
 });
 
-test('checks the status and media type', async () => {
-  const accepted = respond(first + done, 'Text/Event-Stream; charset=utf-8');
+test('dispatches CR-terminated done and cancels the stream before EOF', async ({ mock }) => {
+  const cancel = mock.fn();
+  const response = respond(done.replaceAll('\n', '\r'), { cancel });
+  assert.equal((await read(response)).end, 'done');
+  assert.equal(cancel.mock.callCount(), 1);
+});
+
+test('cancels responses with a failed status or wrong media type', async ({ mock }) => {
+  const accepted = respond(first + done, { type: 'Text/Event-Stream; charset=utf-8' });
   assert.equal((await read(accepted)).end, 'done');
-  for (const type of ['text/plain', 'text/event-stream-extra']) {
-    await assert.rejects(read(respond(first + done, type)), /Expected an SSE response/);
+  for (const [status, type, error] of [
+    [503, 'text/event-stream', /503/],
+    [200, 'text/plain', /Expected an SSE response/],
+    [200, 'text/event-stream-extra', /Expected an SSE response/],
+  ]) {
+    const cancel = mock.fn();
+    await assert.rejects(read(respond(first, { status, type, cancel })), error);
+    assert.equal(cancel.mock.callCount(), 1);
   }
-  assert.throws(() => requireEventStream(new Response('', { status: 503 })), /503/);
 });
 ```
 
@@ -388,15 +404,18 @@ export default defineConfig({
 
 ### 测试组件
 
-| 提问或操作       | 预期结果                                                                         |
-| ---------------- | -------------------------------------------------------------------------------- |
-| 其他任意内容     | 完整的消息出现一次，停止按钮变为重试按钮                                         |
-| `cut`            | 保留开头的文字，显示错误 `Stream ended before the done event`                    |
-| `error`          | 保留开头的文字，显示错误 `Generation failed`                                     |
-| `plain`          | 没有文字，显示错误 `Expected an SSE response`                                    |
-| `tool`           | 显示错误 `Unknown chat event`。需要按[分段渲染](chat.md#split-rendering)修改组件 |
-| 文本到达期间停止 | 保留已收到的文字，不再增加                                                       |
-| 停止后重试       | 清空消息并重新开始                                                               |
+只有 `mock-chat-server.mjs` 会对 `cut`、`error`、`plain` 和 `tool` 做特殊处理。示例中的服务端路由会像处理其他提问一样原样返回这些文本。
+
+| 提问或操作           | 预期结果                                                                         |
+| -------------------- | -------------------------------------------------------------------------------- |
+| 其他任意内容         | 完整的消息出现一次，停止按钮变为重试按钮                                         |
+| `cut`                | 保留开头的文字，显示错误 `Stream ended before the done event`                    |
+| `error`              | 保留开头的文字，显示错误 `Generation failed`                                     |
+| `plain`              | 没有文字，显示错误 `Expected an SSE response`                                    |
+| `tool`               | 显示错误 `Unknown chat event`。需要按[分段渲染](chat.md#split-rendering)修改组件 |
+| 流式输出时点击 Stop  | 保留已收到的文本，显示 `Response stopped.`                                       |
+| 停止后立即点击 Retry | 清空这条回复并重新开始，旧请求的文本不会混入                                     |
+| 流式输出时发送新提问 | 两条回复分别更新                                                                 |
 
 <span id="faq"></span>
 <span id="find-the-failing-layer"></span>
@@ -443,4 +462,4 @@ export default defineConfig({
 ### 停止后仍有输出
 
 - 如果 `content` 仍在增长，每次更新前都要检查取消信号。
-- 如果没有增长，则是[平滑输出](smooth-streaming.md)在显示之前收到的文字。调用 `flush` 可以立即显示。
+- 如果没有增长，则是[平滑输出](smooth-streaming.md#stop-show-now-or-replace)在显示之前收到的文字。要立即显示剩余文字，等 `useSmoothStream` 处理完 `streaming: false` 后再调用 `flush()`。

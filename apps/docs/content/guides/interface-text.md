@@ -1,16 +1,22 @@
 # Localization and accessibility
 
-Show the buttons, messages and screen reader names of the components in another language. The defaults are in English, and the library includes no translations.
+Translate button text, messages and the names that screen readers announce. The library ships only English defaults.
 
 <span id="text-and-translation"></span>
 
 ## Button and message text
 
-Pass the [entries](#all-entries) you want to change. The others keep their default:
+Pass the [entries](#all-entries) you want to change. The others keep their defaults. In React and Vue, pass `components` to `customComponents`.
+
+The React and Vue examples use the `components` entry, which requires `mermaid`. To skip diagrams, see [Import without Mermaid](optional-components.md#import-without-mermaid).
 
 <!-- framework-tabs -->
 
 **React**
+
+```bash
+pnpm add mermaid@^12.4.1
+```
 
 ```tsx
 import { createMarkdownCodeBlock, createMarkdownImage, createMarkdownTable } from '@ai-markdown/react/components';
@@ -20,12 +26,18 @@ const components = {
     labels: { copy: '复制代码', copied: '已复制', expand: '展开', collapse: '收起' },
     diagramLabels: { waiting: '等待图表…', retry: '重试' },
   }),
-  img: createMarkdownImage({ labels: { loading: '图片加载中…', open: (alt) => `预览图片：${alt}` } }),
+  img: createMarkdownImage({
+    labels: { loading: '图片加载中…', open: (alt) => (alt ? `预览图片：${alt}` : '预览图片') },
+  }),
   table: createMarkdownTable({ labels: { copy: '复制表格', download: '下载 CSV' } }),
 };
 ```
 
 **Vue**
+
+```bash
+pnpm add mermaid@^12.4.1
+```
 
 ```ts
 import { createMarkdownCodeBlock, createMarkdownImage, createMarkdownTable } from '@ai-markdown/vue/components';
@@ -35,7 +47,9 @@ export const components = {
     labels: { copy: '复制代码', copied: '已复制', expand: '展开', collapse: '收起' },
     diagramLabels: { waiting: '等待图表…', retry: '重试' },
   }),
-  img: createMarkdownImage({ labels: { loading: '图片加载中…', open: (alt) => `预览图片：${alt}` } }),
+  img: createMarkdownImage({
+    labels: { loading: '图片加载中…', open: (alt) => (alt ? `预览图片：${alt}` : '预览图片') },
+  }),
   table: createMarkdownTable({ labels: { copy: '复制表格', download: '下载 CSV' } }),
 };
 ```
@@ -62,11 +76,11 @@ Images and tables use the React components with their own `labels`.
 <!-- /framework-tabs -->
 
 - Diagram error details come from Mermaid and are not translated.
-- The language in the code block toolbar is the name written on the fence.
+- The toolbar shows the fence language in lowercase or the detected language. If neither is available, React and Vue show `plainText` and Mantine omits the language tab.
 
 ## Complete Chinese configuration
 
-This module translates every entry, including the [accessible names](#accessible-names). For another language, replace the text.
+This module sets the configurable text, including [accessible names](#accessible-names), to Chinese. Replace the strings for another language.
 
 <!-- framework-tabs -->
 
@@ -248,6 +262,12 @@ defineProps<{ content: string }>();
 
 **React + Mantine**
 
+Install the image and table styles at the same version as `@ai-markdown/react`.
+
+```bash
+pnpm add @ai-markdown/styles
+```
+
 ```ts
 // markdown-zh.ts
 import { createTheme } from '@mantine/core';
@@ -344,7 +364,7 @@ export const accessibilityLabels = {
 };
 ```
 
-Pass `theme` to the `MantineProvider` of the [quick start](quick-start.md?framework=mantine):
+Pass `theme` to the `MantineProvider` from the [quick start](quick-start.md?framework=mantine). In the diagram source view, the [copy button](#mantine) still announces “复制 code” before copying.
 
 ```tsx
 import MantineAIMarkdown from '@ai-markdown/react-mantine';
@@ -366,15 +386,17 @@ export function Answer({ content }: { content: string }) {
 
 <!-- /framework-tabs -->
 
-The `components` path in React and Vue needs `mermaid`. Without it, see [Import without Mermaid](optional-components.md#import-without-mermaid).
-
 ### Combine with a highlighter
 
-Create the code block again with your [highlighter](code-blocks.md#highlighting-and-copying) and the same texts. Images and tables stay as they are:
+Reuse the translated labels with a [highlighter](code-blocks.md#highlighting-and-copying). Keep the image and table components.
 
 <!-- framework-tabs -->
 
 **React**
+
+```bash
+pnpm add highlight.js
+```
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
@@ -385,6 +407,9 @@ import {
 } from '@ai-markdown/react/components/code';
 import hljs from 'highlight.js/lib/common';
 import { accessibilityLabels, codeLabels, components, diagramLabels } from './markdown-zh';
+import 'highlight.js/styles/github.css';
+import '@ai-markdown/styles/markdown.css';
+import '@ai-markdown/styles/components.css';
 
 const highlighter: CodeHighlightAdapter = {
   languageFormat: CodeLanguageFormat.HighlightJs,
@@ -403,6 +428,10 @@ export function Answer({ content }: { content: string }) {
 
 **Vue**
 
+```bash
+pnpm add highlight.js
+```
+
 ```ts
 // markdown-components.ts
 import {
@@ -412,6 +441,7 @@ import {
 } from '@ai-markdown/vue/components/code';
 import hljs from 'highlight.js/lib/common';
 import { codeLabels, components, diagramLabels } from './markdown-zh';
+import 'highlight.js/styles/github.css';
 
 const highlighter: CodeHighlightAdapter = {
   languageFormat: CodeLanguageFormat.HighlightJs,
@@ -506,15 +536,16 @@ Passed as `labels` to `createMarkdownTable`:
 
 ### Mantine
 
-`codeBlock.labels` accepts the entries of the [code block](#code-block), with these differences:
+Ordinary Mantine code blocks use only these six entries from `codeBlock.labels`. [Custom language renderers](code-blocks.md?framework=mantine#custom-rendering-for-a-language) use the React toolbar and its [code block labels](#code-block).
 
-| Entry                | Default                    | Shown                       |
-| -------------------- | -------------------------- | --------------------------- |
-| `expand`, `collapse` | Expand code, Collapse code | Expand and collapse buttons |
-| `copyTooltip`        | Copy                       | Tooltip of the copy button  |
-| `copiedTooltip`      | Copied                     | Tooltip after copying       |
+| Entry                | Default                    | Shown                              |
+| -------------------- | -------------------------- | ---------------------------------- |
+| `copy`, `copied`     | Copy code, Copied          | Accessible name of the copy button |
+| `expand`, `collapse` | Expand code, Collapse code | Expand and collapse buttons        |
+| `copyTooltip`        | Copy                       | Tooltip of the copy button         |
+| `copiedTooltip`      | Copied                     | Tooltip after copying              |
 
-`codeBlock.mermaidLabels` accepts:
+`codeBlock.mermaidLabels` controls the diagram toolbar and messages. For example, `showCode` sets the button's accessible name and `showCodeTooltip` sets its tooltip.
 
 | Entry                                             | Default                              | Shown                                   |
 | ------------------------------------------------- | ------------------------------------ | --------------------------------------- |
@@ -532,7 +563,7 @@ Passed as `labels` to `createMarkdownTable`:
 | `expand`, `collapse`                              | Expand code, Collapse code           | Source view of the diagram              |
 | `loadFailed`, `retry`, `renderFailed`, `tooLarge` | As in [Diagram](#diagram)            | As in [Diagram](#diagram)               |
 
-The copy button in the source view of a diagram takes its text from `copyLabel` and `copiedLabel` in the `CodeHighlight` default props of your theme.
+In the diagram source view, the copy button uses the theme's `copyLabel` and `copiedLabel` defaults. `CodeHighlightTabs` takes precedence over `CodeHighlight`. Before copying, the accessible name ends with the fixed English word `code` after `copyLabel`.
 
 ### Default objects
 
@@ -556,7 +587,9 @@ import {
 
 ## Switch languages at runtime
 
-Pass a function to `labels`. It runs on every render:
+Pass a function to `labels`. It runs on every render.
+
+Adapt `useTranslation()` and `t` to your app's translation library and define `markdown.copy` and `markdown.copied` for each language.
 
 <!-- framework-tabs -->
 

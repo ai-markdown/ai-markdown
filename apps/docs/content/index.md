@@ -2,6 +2,28 @@
 
 AI Markdown is a Markdown component for React and Vue that displays a message while an AI model is still writing it. Formulas are typeset as they arrive, finished blocks are normally not rendered again, and footnotes and links still work when a tool card splits the message.
 
+<span id="choose-your-adapter"></span>
+<span id="by-scenario-start-here"></span>
+<span id="full-topic-index"></span>
+
+## Quick start by framework
+
+<nav class="framework-paths not-content" aria-label="Quick start">
+  <a href="guides/quick-start.md?framework=react"><strong>React 19</strong><span>@ai-markdown/react</span></a>
+  <a href="guides/quick-start.md?framework=vue"><strong>Vue 3.5</strong><span>@ai-markdown/vue</span></a>
+  <a href="guides/quick-start.md?framework=mantine"><strong>React + Mantine 9</strong><span>@ai-markdown/react-mantine</span></a>
+</nav>
+
+For scripts and workers, see [Engine and Core without a framework](guides/engine-and-core.md).
+
+<span id="api-reference"></span>
+
+| Task        | Examples                                                                                                        | API reference                                                                                    |
+| ----------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| React chat  | [Streaming chat](guides/chat.md?framework=react) · [Read SSE](guides/reading-sse.md)                            | [Props](guides/api/react-props.md) · [Hooks](guides/api/react-hooks.md)                          |
+| Vue chat    | [Streaming chat](guides/chat.md?framework=vue) · [Custom components](guides/custom-components.md?framework=vue) | [Props](reference/vue.md#component-props) · [Composables](reference/vue.md#composable-reference) |
+| Mantine app | [Code blocks](guides/code-blocks.md?framework=mantine) · [Diagrams](guides/diagrams.md?framework=mantine)       | [Mantine props](reference/react-mantine.md#props)                                                |
+
 <span id="streaming-markdown"></span>
 
 ## Problems it solves
@@ -13,7 +35,7 @@ Most Markdown renderers expect a finished document. A model sends text in pieces
 | Long messages become slow                  | [Finished blocks are kept](guides/rendering-and-performance.md), and mainly the new end is parsed                     | On by default                                  |
 | A formula is half written                  | [The part received so far is typeset](guides/incomplete-markdown.md#formulas): `$\frac{a` already shows the numerator | Set `streaming`                                |
 | Bold text or a link is not closed yet      | [It is closed for display](guides/incomplete-markdown.md), and the original text stays unchanged                      | Add a preprocessor                             |
-| Text arrives in bursts                     | [Text appears at an even pace](guides/smooth-streaming.md) that follows the source, at most about 2.5 seconds behind  | Use `AIMarkdownSmoothStream`                   |
+| Text arrives in bursts                     | [Smooth output](guides/smooth-streaming.md) adjusts the display speed to the rate of incoming text                    | Use `AIMarkdownSmoothStream`                   |
 | A tool card splits a message into sections | [All sections share link definitions](guides/documents-and-references.md), and footnotes are numbered in one list     | Use `AIMarkdownDocuments` and one `documentId` |
 | The code of a diagram is incomplete        | [The last valid diagram stays](guides/diagrams.md) until the next one is ready                                        | Register the code block component              |
 
@@ -26,15 +48,16 @@ A message of 20,000 characters, received in 334 updates:
 | React     | 0.76 s                     | 3.58 s            | 4.7×       |
 | Vue       | 0.79 s                     | 3.64 s            | 4.6×       |
 
-This is the total time to parse and render all 334 updates, with the optimizations of this library on and off. It is not a comparison with other libraries. The final text is the same in both cases, and shorter messages gain less. See the [conditions](guides/verification.md#block-reuse). Repository tests also compare text, links and footnotes with a [full render of the same input](guides/verification.md#output-consistency) after every step.
+The table compares total parsing and rendering time for all 334 updates in the same version of AI Markdown. Both settings produce the same final text, with smaller gains for shorter messages. See the [test conditions](guides/verification.md#block-reuse) and [output checks after each update](guides/verification.md#output-consistency).
 
+<span id="streaming"></span>
 <span id="streaming-updates"></span>
 <span id="build-a-streaming-experience"></span>
 <span id="keep-it-updated-while-the-answer-arrives"></span>
 
 ## Usage
 
-Append each new piece to one string, and pass the whole string to the same component:
+Pass all text received so far as `text`. [Append each delta or replace the text with each snapshot](guides/streaming-input.md). Set `done` to `true` when the message finishes, stops or fails.
 
 <!-- framework-tabs -->
 
@@ -42,8 +65,8 @@ Append each new piece to one string, and pass the whole string to the same compo
 
 ```tsx
 import AIMarkdown from '@ai-markdown/react';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
 export function Message({ text, done }: { text: string; done: boolean }) {
   return <AIMarkdown content={text} streaming={!done} />;
@@ -55,8 +78,8 @@ export function Message({ text, done }: { text: string; done: boolean }) {
 ```vue
 <script setup lang="ts">
 import AIMarkdown from '@ai-markdown/vue';
-import '@ai-markdown/styles/markdown.css';
 import 'katex/dist/katex.min.css';
+import '@ai-markdown/styles/markdown.css';
 
 defineProps<{ text: string; done: boolean }>();
 </script>
@@ -68,16 +91,10 @@ defineProps<{ text: string; done: boolean }>();
 
 <!-- /framework-tabs -->
 
-- Set `streaming` to `false` when the message is complete, stopped or failed.
 - For text that is already complete, such as a saved message, leave `streaming` out.
 - [Streaming chat](guides/chat.md) has a complete component with stop, retry and error handling.
 
-<nav class="framework-paths not-content" aria-label="Quick start">
-  <a href="guides/quick-start.md?framework=react"><strong>React 19</strong><span>@ai-markdown/react</span></a>
-  <a href="guides/quick-start.md?framework=vue"><strong>Vue 3.5</strong><span>@ai-markdown/vue</span></a>
-  <a href="guides/quick-start.md?framework=mantine"><strong>React + Mantine 9</strong><span>@ai-markdown/react-mantine</span></a>
-</nav>
-
+<span id="content-and-styling"></span>
 <span id="customize-rendering"></span>
 <span id="customize-your-renderer"></span>
 <span id="make-it-fit-your-application"></span>
@@ -86,11 +103,11 @@ defineProps<{ text: string; done: boolean }>();
 ## Features
 
 - **[Markdown and math](guides/markdown-features.md)** - GFM, footnotes, KaTeX, chemistry, emoji and definition lists.
-- **[CJK typography](guides/cjk-typography.md)** - adds spaces between CJK and Latin text, pairs quotes, and recognizes bold text next to CJK punctuation.
+- **[CJK typography](guides/cjk-typography.md)** - adds spacing around Han characters and kana, pairs quotes and recognizes bold text next to CJK punctuation.
 - **[Optional components](guides/optional-components.md)** - [code blocks](guides/code-blocks.md), [Mermaid diagrams](guides/diagrams.md), [tables](guides/tables.md) with CSV download and [images](guides/images.md) with preview. Only the ones you import are bundled.
 - **[Custom components](guides/custom-components.md)** - replace any element. Vue also supports slots.
 - **[Safe HTML](guides/url-sanitization.md)** - removes scripts, event handlers and URL protocols outside the allowlist.
-- **Server rendering** - for [React](guides/react-ssr.md) and [Vue](guides/vue-ssr.md).
+- **[Styling](guides/custom-typography.md)** - adjust font sizes, colors and spacing with [design tokens](guides/design-tokens.md).
 - **One engine** - React and Vue support the same syntax, streaming features and options.
 
 <span id="decide-whether-it-fits"></span>
@@ -108,10 +125,10 @@ It fits AI chat, search and document assistants, above all with long messages, m
 ## Limits
 
 - **Plugins** - other remark and rehype plugins cannot be added. [Custom components](guides/custom-components.md) and [preprocessors](guides/content-preprocessors.md) cover many cases, but not new syntax that must be parsed.
-- **Text changes** - by default, spaces are added between CJK and Latin text, and straight quotes and `--` become typographic characters. Both [can be turned off](guides/markdown-features.md#optional-plugins).
-- **Stopped formulas** - a `$$` formula on its own lines is hidden if the message stops before it is closed. See [formulas](guides/incomplete-markdown.md#formulas).
+- **Text changes** - by default, spaces are added where Han characters or kana meet Latin letters or digits, and straight quotes and `--` become typographic characters. Both [can be turned off](guides/markdown-features.md#optional-plugins).
+- **Stopped formulas** - a top-level formula starting with `$$` on its own line is hidden if the message stops before it closes. See [formulas](guides/incomplete-markdown.md#formulas).
 - **Images** - images from any `https:` address load by default. For untrusted content, [limit the hosts](guides/url-sanitization.md).
-- **Long blocks** - a long table, paragraph, list or open code block is parsed again on every update until it ends. Completing unfinished bold text or links also parses the whole message for that update. See [long blocks](guides/rendering-and-performance.md#avoid-very-long-blocks).
+- **Long blocks** - a long table, paragraph, list or open code block is parsed again on every update until it ends. If a repair changes earlier text, the parser usually processes the whole message again. See [long blocks](guides/rendering-and-performance.md#avoid-very-long-blocks).
 
 ## Compared with react-markdown
 
@@ -126,17 +143,17 @@ It fits AI chat, search and document assistants, above all with long messages, m
 
 ## Packages
 
-| Package                                                                                     | Description                                  |
-| ------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| [`@ai-markdown/react`](reference/react.md)                                                  | React components and hooks                   |
-| [`@ai-markdown/vue`](reference/vue.md)                                                      | Vue components and composables               |
-| [`@ai-markdown/react-mantine`](reference/react-mantine.md)                                  | Mantine typography, code blocks and diagrams |
-| [`@ai-markdown/styles`](../../../packages/styles/README.md)                                 | Default stylesheets                          |
-| [`@ai-markdown/core`](../../../packages/core/README.md)                                     | Building blocks for framework adapters       |
-| [`@ai-markdown/engine`](../../../packages/engine/README.md)                                 | Markdown engine without a framework          |
-| [`@ai-markdown/rehype-katex`](../../../packages/rehype-katex/README.md)                     | Math plugin for rehype                       |
-| [`@ai-markdown/remark-mark-highlight`](../../../packages/remark-mark-highlight/README.md)   | `==mark==` plugin for remark                 |
-| [`@ai-markdown/code-language-detector`](../../../packages/code-language-detector/README.md) | Language detection for code                  |
+| Package                                                                                     | Description                                         |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| [`@ai-markdown/react`](reference/react.md)                                                  | React components and hooks                          |
+| [`@ai-markdown/vue`](reference/vue.md)                                                      | Vue components and composables                      |
+| [`@ai-markdown/react-mantine`](reference/react-mantine.md)                                  | Mantine typography, code blocks and diagrams        |
+| [`@ai-markdown/styles`](../../../packages/styles/README.md)                                 | Default stylesheets                                 |
+| [`@ai-markdown/core`](../../../packages/core/README.md)                                     | Parsing sessions, block plans and component helpers |
+| [`@ai-markdown/engine`](../../../packages/engine/README.md)                                 | Markdown engine without a framework                 |
+| [`@ai-markdown/rehype-katex`](../../../packages/rehype-katex/README.md)                     | Math plugin for rehype                              |
+| [`@ai-markdown/remark-mark-highlight`](../../../packages/remark-mark-highlight/README.md)   | `==mark==` plugin for remark                        |
+| [`@ai-markdown/code-language-detector`](../../../packages/code-language-detector/README.md) | Language detection for code                         |
 
 The last three also work without React, Vue or the other packages. See the [overview](guides/getting-started.md) for versions and installation.
 
@@ -146,8 +163,22 @@ The last three also work without React, Vue or the other packages. See the [over
 
 ## Next steps
 
-- [Quick start](guides/quick-start.md): install a package and render the first message.
-- [Interactive examples](examples:): try your own Markdown.
-- [Validation and measurements](guides/verification.md): what is tested, with conditions.
-- [FAQ](guides/troubleshooting.md): find a solution by symptom.
-- [Framework adapters](guides/building-an-adapter.md): support another framework.
+<span id="integrations-and-performance"></span>
+
+For server rendering, follow the [React](guides/react-ssr.md) or [Vue](guides/vue-ssr.md) guide. Check [performance](guides/rendering-and-performance.md) and try your own Markdown in the [interactive examples](examples:).
+
+<span id="troubleshooting-and-upgrades"></span>
+
+Find a symptom in the [FAQ](guides/troubleshooting.md). To upgrade, check the [migration guide](guides/framework-transition.md) and [release notes](guides/release-highlights.md).
+
+<span id="build-an-integration"></span>
+
+To support another framework, start with [framework adapters](guides/building-an-adapter.md) and the [Core and Engine contracts](guides/api/core-engine-contracts.md).
+
+<span id="contributing"></span>
+
+To contribute, see [development commands](guides/development-commands.md) and [architecture](guides/architecture.md).
+
+<span id="release-maintenance"></span>
+
+Follow the [release process](guides/releasing.md) to prepare a version and [verify published packages](guides/releasing.md#repeatable-published-artifact-verification).

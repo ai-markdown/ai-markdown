@@ -49,7 +49,7 @@ export function ChatMessage({ content, done }: { content: string; done: boolean 
 
 类型：`ComponentType`。默认值：无。
 
-`streaming` 为 `true` 时，最后一个字后面的指示符。参见[流式光标](../streaming-cursor.md)。
+`streaming` 为 `true` 时，渲染在内容末尾的组件。传入 `AIMarkdownStreamingCursor` 可启用内置[流式光标](../streaming-cursor.md)。
 
 ```tsx
 <AIMarkdown content={content} streaming streamingCursor={AIMarkdownStreamingCursor} />
@@ -89,35 +89,30 @@ const plugins = defaultEnginePlugins.filter((plugin) => plugin !== pangu);
 
 类型：`AIMDContentPreprocessor[]`。默认值：无。
 
-在解析前改写文本的函数，在内置 LaTeX 处理之后按数组顺序执行。参见[内容预处理](../content-preprocessors.md)。
+在解析前改写文本的函数，在内置 LaTeX 处理之后按数组顺序执行。即使 `streaming` 为 `false`，传入的函数也会执行。参见[内容预处理](../content-preprocessors.md)。
 
 ```tsx
 const preprocessors = [createRemendPreprocessor()];
 
-<AIMarkdown content={content} contentPreprocessors={preprocessors} />;
+<AIMarkdown content={content} streaming={pending} contentPreprocessors={pending ? preprocessors : undefined} />;
 ```
 
 ### `sanitizeSchema`
 
 类型：`SanitizeSchema`。默认值：库内置规则。
 
-允许的标签、属性和协议。用 [`extendSanitizeSchema`](../url-sanitization.md#extend-the-html-allowlist) 创建。
-
-```tsx
-const schema = extendSanitizeSchema((draft) => {
-  draft.protocols!.href!.push('myapp');
-});
-
-<AIMarkdown content={content} sanitizeSchema={schema} />;
-```
+允许的标签、属性和协议。用 [`extendSanitizeSchema`](../url-sanitization.md#extend-the-html-allowlist) 创建。新增协议时还要设置 [`urlTransform`](#urltransform)。
 
 ### `urlTransform`
 
 类型：`UrlTransform | null`。默认值：`defaultUrlTransform`。
 
-检查或改写通过清洗规则的每个地址。新增协议需要同时设置这两个 props。`null` 表示使用默认函数，不会关闭检查。参见[链接与 HTML 安全](../url-sanitization.md)。
+检查或改写通过清洗规则的每个地址。`null` 表示使用默认函数，不会关闭检查。参见[链接与 HTML 安全](../url-sanitization.md)。
 
 ```tsx
+const schema = extendSanitizeSchema((draft) => {
+  draft.protocols!.href!.push('myapp');
+});
 const urlTransform: UrlTransform = (url, key, node) =>
   key === 'href' && url.startsWith('myapp:') ? url : defaultUrlTransform(url, key, node);
 
@@ -154,7 +149,7 @@ const components: AIMarkdownCustomComponents = {
 
 类型：`TMetadata`。默认值：无。
 
-交给自定义组件的应用数据，用 `useAIMarkdownMetadata()` 读取。传入新对象时，只更新读取它的组件，不会重新解析。参见[元数据](../metadata-context.md)。
+交给自定义组件的应用数据，用 `useAIMarkdownMetadata()` 读取。传入新对象时，只更新读取它的组件，不会重新解析。参见[元数据](../metadata-context.md)和 [React 类型](../typescript-generics.md)。
 
 ```tsx
 <AIMarkdown content={message.text} metadata={message} />
@@ -179,8 +174,8 @@ const components: AIMarkdownCustomComponents = {
 基准字号。数字以像素为单位。字符串需要带单位，例如 `'14px'`，不能写 `'14'`。
 
 ```tsx
-<AIMarkdown content={content} fontSize={14} />
-<AIMarkdown content={content} fontSize="1rem" />
+<AIMarkdown content={content} fontSize={14} />;
+<AIMarkdown content={content} fontSize="1rem" />;
 ```
 
 ### `variant`
@@ -239,19 +234,19 @@ const components: AIMarkdownCustomComponents = {
 
 ## 性能选项
 
-两项都应保持开启。不使用[分段渲染](../documents-and-references.md)时，关闭它们只会变慢，不改变显示结果。
+流式输出时建议两项都开启。单条消息独立渲染时，关闭它们不会改变最终的静态内容。
 
 ### `blockMemo`
 
 类型：`boolean`。默认值：`true`。
 
-复用源码没有变化的块。设为 `false` 会同时关闭 `incrementalParse` 和分段之间的共享引用。
+复用没有变化的块。设为 `false` 会同时关闭 `incrementalParse` 和[分段之间的共享引用](../documents-and-references.md)。关闭后，即使正在输出脚注定义或链接定义，[光标](../streaming-cursor.md#footnotes)也会按脚注列表之前的内容定位。
 
 ### `incrementalParse`
 
 类型：`boolean | 'conservative'`。默认值：`true`。
 
-只解析追加部分中仍可能变化的文字，需要开启 `blockMemo`。替换内容和服务端输出始终完整解析。
+追加内容时，尽可能复用开头已稳定的部分，重新解析其余内容。需要开启 `blockMemo`。替换内容和服务端渲染时始终完整解析。
 
 | 值               | 行为                                               |
 | ---------------- | -------------------------------------------------- |

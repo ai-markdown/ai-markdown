@@ -1,37 +1,40 @@
 # Releasing
 
-This is the current procedure for maintainers who publish packages. The [3.0 acceptance record](releasing-3.0.md) is an archive; its review exception does not authorize later releases.
+Pushing a version tag starts the release workflow. The review exception in the [3.0 acceptance record](releasing-3.0.md) applies only to that release.
 
-Two kinds of tags publish packages:
-
-| Tag                                               | Publishes                                                                                                                             |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `vX.Y.Z`                                          | The release train at one version: styles, engine, core, react, react-mantine and vue, plus any independent package with a new version |
-| `<package>-vX.Y.Z`, such as `rehype-katex-v1.0.0` | One independently versioned package: `rehype-katex`, `remark-mark-highlight` or `code-language-detector`                              |
+| Tag                                                 | Publishes                                                                                                                             |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `vX.Y.Z`                                            | The release train at one version: styles, engine, core, react, react-mantine and vue, plus any independent package with a new version |
+| `<directory>-vX.Y.Z`, such as `rehype-katex-v1.0.0` | One independently versioned package: `rehype-katex`, `remark-mark-highlight` or `code-language-detector`                              |
 
 [`scripts/release-packages.mjs`](../../../../scripts/release-packages.mjs) is the source of both lists.
 
 ## Prepare a version
 
-Choose the next version, set `NEXT_VERSION`, then update the manifests and lockfile:
+**One independent package** - Update `version` only in `packages/<directory>/package.json` and run `pnpm install` to sync the lockfile. Skip `pnpm version-packages`. GitHub generates release notes for the `<directory>-vX.Y.Z` tag.
+
+**Release train** - If any independent packages are shipping new versions, update their manifests first. Set `NEXT_VERSION` to the new train version, then update the root, the six train packages and the lockfile.
 
 ```bash
 pnpm version-packages "${NEXT_VERSION:?Set NEXT_VERSION to the intended release version}"
 pnpm install
 ```
 
-Review the complete diff, including package peer ranges and current documentation. Add the release notes under a `### <version>` heading in `release-highlights.md`: the publishing workflow extracts that section until the next level-two or level-three heading. Preserve historical version descriptions when updating current guidance.
+For a train tag, add release notes under `### <version>` in `release-highlights.md`. The workflow reads the English section up to the next level-two or level-three heading.
 
 ## Candidate acceptance
 
-Use a new version and tag for every release. Update the package train, lockfile and current documentation before validating the candidate; published versions and tags are immutable.
+Review the complete diff, including peer ranges, lockfile and current documentation. Commit the candidate with a clean working tree and set `RELEASE_TAG` to the planned tag. Always use a new version and tag.
 
 1. Run `pnpm preflight` on the final source. It covers builds, lint, formatting, declarations, unit and control tests, tarballs, consumer integration, Storybook and browser/lifetime checks.
-2. Require CI, including the packed consumer Node matrix and core contract job, to pass. CI and release verification run `pnpm check:soak-coverage`. Changes to the leg test files, suite inventory, shared task contract or launcher also run `pnpm test:soak-smoke` while retaining the full release requirement.
-3. Commit a clean candidate and run `pnpm check:soak-impact`. Follow [soak coverage and approval](soak-coverage.md) when the change requires a campaign, and validate its evidence with `pnpm check:release-soak --evidence .soak-logs/<run-id>`. The release profile requires every leg of the suites named in the report, with at least 14 shards each. Also run `pnpm check:reused-versions`: an independently versioned package whose files changed outside `README.md` and `devDependencies` since its published version needs a new version in the same candidate. Preflight runs it too once the train version is bumped, against the committed `HEAD`, and the release workflow repeats it before it publishes anything.
-4. Tag the verified version. The release workflow must pass automated verification and, when required, human `soak-approval` review. Retain the reviewed evidence.
-5. Use trusted publishing for existing packages. Prereleases use their corresponding `beta` or `rc` channel; stable releases use `latest`. The independently versioned packages listed in `scripts/release-packages.mjs` (`remark-mark-highlight`, `code-language-detector`, `rehype-katex`) follow their own versions and channels; a train tag publishes them before styles, engine, core, react, react-mantine and vue. A package that does not exist on npm yet bootstraps its first version with `FIRST_PUBLISH_NPM_TOKEN`: run the release workflow manually from the release tag with `first_publish_package` set to that package, which alone receives the token; configure its trusted publisher after that publication. Leave bootstrap authentication disabled for existing packages.
-6. Require post-publication registry and consumer verification. The workflow archives its report before creating the GitHub release; the read-only verification workflow can check an existing release again.
+2. Require CI to pass, including the packed consumer Node matrix and core contract job. CI and release verification run `pnpm check:soak-coverage` and, when required, `pnpm test:soak-smoke`.
+3. Run `pnpm check:soak-impact --release-tag "$RELEASE_TAG"`. Independent tags skip the full campaign and its approval but retain any required smoke checks. For a train requiring [soak](soak-coverage.md), run every leg of the reported suites with at least 14 shards each and validate the evidence with `pnpm check:release-soak --evidence .soak-logs/<run-id>`.
+4. For a train, run `pnpm check:reused-versions` against the committed `HEAD`. An independent package needs a new version if anything besides its top-level `README.md` or `devDependencies` changed since publication. Preflight checks unpublished trains, and the workflow checks the independent packages covered by the tag before uploading.
+5. Tag the verified commit and push the tag. The workflow requires automated verification and, when indicated, human `soak-approval` review. Retain the reviewed evidence.
+6. Use trusted publishing for existing packages. The npm channels for stable, beta and RC releases are `latest`, `beta` and `rc` respectively. A train tag publishes new independent versions first, each on its own channel.
+7. Require post-publication registry and consumer verification. The workflow archives its report before creating the GitHub release. The read-only verification workflow can check an existing release again.
+
+**First publication only** - For a package that does not yet exist on npm, run the workflow manually from the release tag. Set `release_tag` to that tag and `first_publish_package` to the full name of the only package that should receive `FIRST_PUBLISH_NPM_TOKEN`. Configure its trusted publisher after publication and leave `first_publish_package` empty for existing packages.
 
 A local green run does not replace remote CI, published-artifact verification or required human review. Record actual run URLs and evidence identifiers after they exist.
 
@@ -56,25 +59,24 @@ Leave a line marked "not run" when a check was skipped. If the commit changes af
 
 ## Promote a candidate
 
-Install the published candidate in representative React, Mantine and Vue applications, record the runtime versions and SSR/hydration and streaming results, and allow a feedback period. Resolve candidate regressions first, choose a new stable version, update the train and integration peer ranges, and validate the resulting tarballs. Reassess soak impact for the final committed candidate. Stable releases use npm `latest` and a non-prerelease GitHub release. Preserve existing tags and artifacts; correct published defects with a new patch or candidate.
+For a train candidate, install it in representative React, Mantine and Vue applications. Record the runtime versions and SSR/hydration and streaming results, and allow a feedback period.
+
+Resolve regressions, choose a new stable version and repeat [preparation](#prepare-a-version) and [acceptance](#candidate-acceptance) for the same type of tag. Check the final peer ranges, tarballs and soak impact.
+
+Stable releases use npm `latest` and a non-prerelease GitHub release. Preserve existing tags and artifacts and correct published defects with a new patch or candidate.
 
 ## Repeatable published-artifact verification
 
-After publication, the release workflow runs `pnpm test:published-release "$RELEASE_TAG"`
-before creating the GitHub release. It downloads npm artifacts and installs them outside
-the workspace, reusing the packed-consumer probes for ESM/CJS, development conditions,
-React/Mantine/Vue SSR, CSS, declarations, private API boundaries and Vue 3.5.13.
-Stable train verification additionally installs all packages without version pins and
-checks that npm selects the expected release versions. RC verification uses exact
-artifacts and checks the prerelease channel without changing `latest`.
+After publishing to npm and before creating the GitHub release, the workflow runs `pnpm test:published-release "$RELEASE_TAG"`. It installs the published artifacts outside the workspace.
+
+- **Independent tag** - Check only the tagged package's metadata, provenance and isolated installation. The pre-publication tarball tests still cover the whole workspace.
+- **Train tag** - Test the packages together for ESM/CJS, development conditions, React/Mantine/Vue SSR, CSS, declarations, private API boundaries and Vue 3.5.13. Stable releases also check which versions npm installs without pins. RC verification checks exact versions and the prerelease channel without changing `latest`.
 
 Set `RELEASE_TAG` to an existing tag whose expected npm channel still points to that release, then run:
 
 ```bash
 pnpm test:published-release "${RELEASE_TAG:?Set RELEASE_TAG to an existing release tag}" .local-notes/published-release
 ```
-
-An independent package release checks its own metadata/provenance and exercises it alongside the train versions recorded at that tag.
 
 Use an existing tag and a checkout containing its full Git history. No workspace build
 or dependency installation is required for these registry checks. The Node version
@@ -86,10 +88,9 @@ an existing tag, without publishing or requiring a soak approval.
 Verification checks npm channels, dependency and engine metadata, tarball SHA-512,
 and provenance repository, workflow, source tag, commit and tarball subject. This is
 provenance **content and source consistency** verification, not cryptographic Sigstore
-signature verification. Reused independent-package versions and publication retries retain their
-original provenance invocation; the original source must be an ancestor with unchanged
-package implementation sources. The independently versioned packages permit top-level README-only drift when reusing an existing artifact; implementation changes still require a new version. Train packages additionally require unchanged package/lockfile inputs.
-Do not require a reused artifact to name the current workflow run.
+signature verification.
+
+Reused versions and publication retries retain the original workflow run in their provenance. The source commit must be an ancestor with unchanged package implementation sources. The [same reuse rules](#candidate-acceptance) apply to independent packages, while train packages also require unchanged package and lockfile inputs.
 
 Registry visibility checks retry for up to 12 attempts, with 5 seconds between attempts
 and a 30-second timeout per request. Persistent mismatches fail verification. The JSON
@@ -103,4 +104,6 @@ newer release advances the channel, the older audit intentionally fails its chan
 
 ## Update the documentation
 
-`pnpm version-packages` already updated the version statement and install snippets in both languages. Before tagging, review the release notes in English and Chinese, and any guide whose behavior changed. After publication, [verify the public documentation deployment](documentation-site.md#verify-the-public-deployment). Leave old measurements and release records at their original versions.
+For a train, `pnpm version-packages` updates the version statement and selected React snippets in both languages. Review the English and Chinese release notes before tagging.
+
+For either tag, update the guides whose behavior changed. Leave old measurements and release records at their original versions. After publication, [verify the public deployment](documentation-site.md#verify-the-public-deployment).
