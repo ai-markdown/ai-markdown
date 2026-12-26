@@ -10,7 +10,7 @@
     "@storybook/react-vite": "10.6.11",
     "react": "^19",
     "react-dom": "^19",
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.7"
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0"
   }
 }
