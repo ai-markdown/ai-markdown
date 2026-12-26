@@ -16,7 +16,12 @@ export function rewriteUrl(url, source, entries, base = '/', locale = '') {
   // same page the unprefixed URL localizes to.
   const localizedSite = locale ? `${publicSite}${locale}/` : publicSite;
   const site = url.startsWith(localizedSite) ? localizedSite : publicSite;
-  if (url === site || url.startsWith(`${site}docs/`) || url.startsWith(`${site}examples/`))
+  if (
+    url === site ||
+    url.startsWith(`${site}docs/`) ||
+    url.startsWith(`${site}examples/`) ||
+    (url.startsWith(site) && /^llms(?:-(?:small|full)|\/[\w-]+)?\.txt$/.test(url.slice(site.length)))
+  )
     return `${localizedBase}${url.slice(site.length)}`;
   if (url === 'examples:') return `${localizedBase}examples/`;
   const prefix = `${repo}/blob/main/`;

@@ -64,18 +64,10 @@ export function Message({ content, streaming }: { content: string; streaming: bo
 
 根据 SDK 对字段的定义选择更新方式。例如，使用 [Vercel AI SDK](chat.md#vercel-ai-sdk) 时，逐次追加 `text-delta` 事件中的 `delta`。使用 `useChat` 时，`part.text` 已经是这个文本部分的快照，直接赋值即可。
 
-| 形式 | 第一次更新 | 第二次更新 | 更新方式 |
-| ---- | ---------- | ---------- | -------- |
-| 增量 | 今天       | 下雨       | 追加     |
-| 快照 | 今天       | 今天下雨   | 替换     |
-
-```ts
-// Each update contains only new text.
-content += update;
-
-// Each update contains all text received so far.
-content = update;
-```
+| 形式 | 第一次更新 | 第二次更新 | 更新方式                 |
+| ---- | ---------- | ---------- | ------------------------ |
+| 增量 | 今天       | 下雨       | 追加 `content += update` |
+| 快照 | 今天       | 今天下雨   | 替换 `content = update`  |
 
 仅看日志可能无法区分两者。连续收到 `哈` 和 `哈哈`，作为增量追加后得到 `哈哈哈`，作为快照替换后得到 `哈哈`。
 
@@ -106,7 +98,7 @@ content = update;
 
 - 保存消息、允许下一次请求，以请求状态为准。
 - 控件需要等文字全部显示完时，检查[完成状态](smooth-streaming.md#completion-state)。正在排队的分段也会返回 `streaming: false`。
-- `streaming` 不控制增量解析。增量解析由 [`incrementalParse`](api/react-props.md) 控制，默认开启。
+- [增量解析](rendering-and-performance.md#append-only)与 `streaming` 无关。React 和 Vue 在浏览器中默认开启增量解析。将 `incrementalParse` 或 `blockMemo` 中的任意一项设为 `false` 即可关闭。
 
 <span id="related-pages"></span>
 <span id="choose-the-framework-recipe"></span>

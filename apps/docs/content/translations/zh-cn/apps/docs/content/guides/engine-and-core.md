@@ -1,6 +1,6 @@
 # 在无框架项目中独立使用 Engine 和 Core
 
-在 Node.js 脚本或 Worker 中，用 `@ai-markdown/engine` 把 Markdown 解析成语法树。`@ai-markdown/core` 可以把语法树拆成渲染块、保留流式解析状态，也提供表格和代码块等组件工具。两者都不需要 React、Vue 或 DOM。
+在 Node.js 或 Worker 中，可以用 `@ai-markdown/engine` 把 Markdown 解析成语法树，再生成 HTML，也可以用 `@ai-markdown/core` 规划渲染块或把表格数据导出为 CSV。Core 还能在多次更新之间保留解析状态，并提供代码块处理工具。两者都不需要 React、Vue 或 DOM。
 
 | 任务                                  | 直接安装的包                                             |
 | ------------------------------------- | -------------------------------------------------------- |

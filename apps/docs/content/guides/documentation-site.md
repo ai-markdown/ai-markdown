@@ -50,16 +50,24 @@ The [Styles reference](../../../../packages/styles/README.md) is a useful model 
 
 The build creates the rest. Do not create or edit these files:
 
-| Generated path                                                         | Contents                                                                    |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `apps/docs/src/content/docs/docs/styles.md`                            | English page with frontmatter and its edit link                             |
-| `apps/docs/src/content/docs/zh-cn/docs/styles.md`                      | Chinese page with the same metadata                                         |
-| `apps/docs/dist/docs/styles/`, `apps/docs/dist/zh-cn/docs/styles/`     | Built pages                                                                 |
-| `apps/docs/dist/docs/styles.md`, `apps/docs/dist/zh-cn/docs/styles.md` | The same pages as Markdown, for the copy button and for AI tools            |
-| `apps/docs/dist/llms.txt`, `apps/docs/dist/zh-cn/llms.txt`             | A list of all Markdown pages in sidebar order, each with its first sentence |
-| `apps/docs/dist/pagefind/`                                             | Search index for both languages                                             |
+| Generated path                                                           | Contents                                                               |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `apps/docs/src/content/docs/docs/styles.md`                              | English page with frontmatter and its edit link                        |
+| `apps/docs/src/content/docs/zh-cn/docs/styles.md`                        | Chinese page with the same metadata                                    |
+| `apps/docs/dist/docs/styles/`, `apps/docs/dist/zh-cn/docs/styles/`       | Built pages                                                            |
+| `apps/docs/dist/docs/styles.md`, `apps/docs/dist/zh-cn/docs/styles.md`   | The same pages as Markdown, for the copy button and for AI tools       |
+| `apps/docs/dist/llms.txt`, `apps/docs/dist/zh-cn/llms.txt`               | A topic index with page summaries, links to collections and file sizes |
+| `apps/docs/dist/llms-small.txt`, `apps/docs/dist/llms-full.txt`          | Essential guides and the complete documentation, also under `zh-cn/`   |
+| `apps/docs/dist/llms/styles.txt`, `apps/docs/dist/zh-cn/llms/styles.txt` | The Styles reference and its related guides                            |
+| `apps/docs/dist/pagefind/`                                               | Search index for both languages                                        |
 
 `pnpm test:docs` fails if the Chinese source or the sidebar entry is missing, if a link or anchor leads nowhere, or if a package reference does not list all its public import paths. It cannot tell whether a translation is accurate or an example runs. Check those yourself.
+
+## Coding agent files
+
+The development server and static build use the same Markdown sources. To add a package, set its reference slug and guide names in `packageDocs` in `apps/docs/scripts/navigation.mjs`. Set `framework` only if the selected guides have a matching tab in every tab group. Add the file and its purpose to [the overview](coding-agents.md#by-package) in both languages.
+
+`apps/docs/scripts/llms.mjs` selects the short guide in `essentials` and puts release notes and archives last in the full file. Set `DOCS_SITE_URL` for a deployment so links still work when the files are read outside the site.
 
 ## Translations and anchors
 
@@ -85,6 +93,8 @@ Add each topic once in `apps/docs/scripts/navigation.mjs`, with labels in both l
 | ------------- | ----------------------------------------------------------------------------------- |
 | `guides`      | Getting started, Packages, Streaming, Content, Customization, Production, Reference |
 | `maintenance` | Build an integration, Maintain the repository, Archives                             |
+
+Both sidebars include the `agents` group. It links to the [Coding Agents overview](coding-agents.md). `apps/docs/src/route-data.ts` adds links to the text files for the current language.
 
 Keep shared React and Vue examples on one page with framework tabs, as in [Quick start](quick-start.md). Name the framework in the label when the page covers only one.
 
@@ -138,7 +148,7 @@ The shared header provides Docs navigation, search, a language menu and Starligh
 
 Language configuration lives in `apps/docs/src/i18n/config.mjs`. English is the `root` locale, so English URLs have no `/en/` prefix. Custom navigation translations live in `apps/docs/src/content/i18n/`; Starlight supplies the standard UI translations.
 
-For a new language, register the locale in `config.mjs` and translate every page under `apps/docs/content/translations/<locale>/`, mirroring the [source paths and anchors](#translations-and-anchors). The Markdown export requires a complete set of translations and an `introduction` entry for `llms.txt` in `apps/docs/scripts/markdown-pages.mjs`. Update `apps/docs/scripts/reference-tables.mjs` to strip each registered locale prefix before matching page slugs for responsive tables.
+For a new language, register the locale in `config.mjs` and translate every page under `apps/docs/content/translations/<locale>/`, mirroring the [source paths and anchors](#translations-and-anchors). The Markdown export requires a complete set of translations and an `introduction` entry for `llms.txt` in `apps/docs/scripts/llms.mjs`. Update `apps/docs/scripts/reference-tables.mjs` to strip each registered locale prefix before matching page slugs for responsive tables.
 
 Add the translated sidebar and pagination labels in `apps/docs/scripts/navigation.mjs` and the links between areas in `apps/docs/src/route-data.ts`. Add homepage and Examples routes alongside `/<locale>/docs/...`. Storybook controls and story names stay in English.
 

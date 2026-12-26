@@ -41,6 +41,7 @@ const references = new Set([
   'docs/guides/core-testing',
   'docs/guides/development-commands',
   'docs/guides/documentation-site',
+  'docs/guides/coding-agents',
   'docs/guides/extending-via-subpackage',
   'docs/guides/url-sanitization',
   'docs/guides/api/core-engine-contracts',

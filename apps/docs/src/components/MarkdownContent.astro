@@ -1,7 +1,77 @@
 ---
 import DefaultMarkdownContent from '@astrojs/starlight/components/MarkdownContent.astro';
 import { searchWeight } from '../../scripts/navigation.mjs';
+const { id, locale } = Astro.locals.starlightRoute;
+const agents = id.endsWith('/guides/coding-agents');
 ---
-<div data-pagefind-weight={searchWeight(Astro.locals.starlightRoute.id)}>
+<div data-pagefind-weight={searchWeight(id)} class:list={{ 'agent-docs': agents }}>
   <DefaultMarkdownContent><slot /></DefaultMarkdownContent>
 </div>
+{agents && <script is:inline define:vars={{ chinese: locale === 'zh-cn' }}>
+  if (navigator.clipboard?.writeText) {
+    const copy = chinese ? '复制链接' : 'Copy link';
+    for (const link of document.querySelectorAll('.agent-docs td a[href$=".txt"]')) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = copy;
+      button.setAttribute('aria-label', `${copy} · ${link.textContent}`);
+      button.setAttribute('data-pagefind-ignore', '');
+      const status = document.createElement('span');
+      status.className = 'sr-only';
+      status.setAttribute('role', 'status');
+      let timer;
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(link.href);
+          button.textContent = chinese ? '已复制' : 'Copied';
+        } catch {
+          button.textContent = chinese ? '复制失败' : 'Copy failed';
+        }
+        status.textContent = `${link.textContent} · ${button.textContent}`;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          button.textContent = copy;
+          status.textContent = '';
+        }, 2500);
+      });
+      const row = document.createElement('span');
+      row.className = 'agent-file';
+      link.replaceWith(row);
+      row.append(link, button, status);
+    }
+  }
+</script>}
+
+<style>
+  .agent-docs :global(td:first-child) {
+    width: 42%;
+  }
+  .agent-docs :global(.agent-file) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .agent-docs :global(.agent-file button) {
+    flex: none;
+    margin: 0;
+    min-height: 2rem;
+    padding: 0.125rem 0.375rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.375rem;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-gray-2);
+    font: inherit;
+    font-size: var(--sl-text-sm);
+    cursor: pointer;
+  }
+  .agent-docs :global(.agent-file button:hover) {
+    border-color: currentColor;
+    color: var(--sl-color-text-accent);
+  }
+  @media (max-width: 38rem) {
+    .agent-docs :global(td:first-child) {
+      width: 100%;
+    }
+  }
+</style>

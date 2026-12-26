@@ -1,6 +1,8 @@
 ---
 import frameworkTabs from './framework-tabs.js?raw';
-const { entry, head } = Astro.locals.starlightRoute;
+const { entry, head, id, locale } = Astro.locals.starlightRoute;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const localized = base + (locale ? `${locale}/` : '');
 const notFound = entry.id === '404';
 // A static 404 document serves arbitrary missing URLs, so it has no canonical or translated route.
 const tags = notFound
@@ -8,5 +10,9 @@ const tags = notFound
   : head;
 ---
 {tags.map(({ tag: Tag, attrs, content }) => <Tag {...attrs} set:html={content} />)}
+{!notFound && <link rel="help" type="text/plain" href={`${localized}llms.txt`} title="llms.txt" />}
+{!notFound && /^(?:zh-cn\/)?docs(?:\/|$)/.test(id) && (
+  <link rel="alternate" type="text/markdown" href={`${base}${id}.md`} />
+)}
 {notFound && <meta name="robots" content="noindex" />}
 {!notFound && <script is:inline set:html={frameworkTabs} />}

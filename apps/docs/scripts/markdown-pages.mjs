@@ -1,57 +1,60 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { channel } from 'node:diagnostics_channel';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { Server } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
-import { locales } from '../src/i18n/config.mjs';
 import { pages, root, withoutReadmeHeader } from './content.mjs';
+import { FRAMEWORKS } from './framework-tabs.mjs';
 import { localizedEntries, rewriteUrl } from './links.mjs';
-import { guides, maintenance } from './navigation.mjs';
-
-const introduction = {
-  root: [
-    'Show a growing Markdown answer in React or Vue: streamed text, code, tables, formulas and diagrams.',
-    'Every link below opens Markdown. To convert a documentation URL, remove the query string and fragment, then replace the final `/` with `.md`.',
-    'Optional',
-  ],
-  'zh-cn': [
-    '在 React 或 Vue 中显示正在生成的 Markdown 回答：流式文字、代码、表格、公式和图表。',
-    '以下链接均指向 Markdown 文件。从文档页地址中去掉查询参数和锚点，再将末尾的 `/` 换成 `.md`，即可得到对应的文件地址。',
-    'Optional',
-  ],
-};
+import { addCollections } from './llms.mjs';
 
 // Applies `text` to everything outside fenced code, and `link` to each link target there.
-function outsideCode(markdown, text, link) {
+function outsideCode(markdown, text, link, framework) {
   let fence;
+  let inTabs = false;
+  let found = false;
+  let skip = false;
   const lines = [];
   for (const line of markdown.split('\n')) {
     const [, mark] = line.match(/^\s*(`{3,}|~{3,})/) ?? [];
-    if (fence) {
-      if (mark?.startsWith(fence) && line.trim() === mark) fence = undefined;
-      lines.push(line);
-    } else {
-      fence = mark;
-      const next = mark ? line : text(line);
-      if (next === undefined) continue;
-      lines.push(
-        mark
-          ? next
-          : next
-              // Skip inline code before matching either Markdown or HTML links.
-              .replace(/(`+)(?!`).*?[^`]\1(?!`)|(?<=\]\()[^)\s]+|(?<=\s(?:href|src)=")[^"]+(?=")/g, (match, ticks) =>
-                ticks ? match : link(match)
-              )
-              .replace(/^(\s*\[[^\]]+\]:\s+)(\S+)/, (_, open, url) => open + link(url))
-      );
+    if (fence || mark) {
+      if (!fence) fence = mark;
+      else if (mark?.startsWith(fence) && line.trim() === mark) fence = undefined;
+      if (!skip) lines.push(line);
+      continue;
     }
+    // Only explicit framework tabs may be filtered. A missing example must fail the build.
+    if (framework) {
+      const label = line.trim();
+      if (label === '<!-- framework-tabs -->') {
+        inTabs = true;
+        found = false;
+      } else if (label === '<!-- /framework-tabs -->') {
+        if (!found) throw new Error(`Missing ${framework} example in ${markdown.split('\n', 1)[0]}`);
+        inTabs = skip = false;
+      } else if (inTabs && FRAMEWORKS.some((name) => label === `**${name}**`)) {
+        skip = label !== `**${framework}**`;
+        if (!skip) found = true;
+      }
+    }
+    if (skip) continue;
+    const next = text(line);
+    if (next === undefined || (next === '' && lines.at(-1) === '')) continue;
+    lines.push(
+      next
+        // Skip inline code before matching either Markdown or HTML links.
+        .replace(/(`+)(?!`).*?[^`]\1(?!`)|(?<=\]\()[^)\s]+|(?<=\s(?:href|src)=")[^"]+(?=")/g, (match, ticks) =>
+          ticks ? match : link(match)
+        )
+        .replace(/^(\s*\[[^\]]+\]:\s+)(\S+)/, (_, open, url) => open + link(url))
+    );
   }
-  return `${lines
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()}\n`;
+  if (inTabs) throw new Error('Unclosed framework tabs');
+  return `${lines.join('\n').trim()}\n`;
 }
 
 /** The source of a page without its compatibility anchors, with links that work outside the site. */
-export function pageMarkdown(markdown, resolveLink) {
+export function pageMarkdown(markdown, resolveLink, framework) {
   let frameworkPaths = false;
   return outsideCode(
     markdown,
@@ -74,22 +77,9 @@ export function pageMarkdown(markdown, resolveLink) {
       if (/^\s*<!-- .* -->\s*$/.test(line)) return;
       return line.replace(/\s*<a id="[^"]*" href="#[^"]*" aria-label="[^"]*">#<\/a>/g, '');
     },
-    resolveLink
+    resolveLink,
+    framework
   );
-}
-
-/** The first sentence of the first paragraph, as plain text. */
-export function summary(markdown) {
-  const paragraph = markdown
-    .split(/\n{2,}/)
-    .slice(1)
-    .find((block) => !/^(?:[#<|>]|\[?!\[|```|[-*+] |\d+\. )/.test(block));
-  const plain = paragraph
-    // A note such as "**Archive.**" introduces the first sentence.
-    ?.replace(/^\*\*[^*]+(?:[.。]\*\*\s|\*\*\u3000)/, '')
-    .replaceAll('\n', ' ')
-    .replace(/!?\[([^\]]*)\]\([^)]*\)|\*\*/g, '$1');
-  return plain?.match(/^.*?(?:[.!?](?=\s|$)|[。！？])/)?.[0] ?? plain ?? '';
 }
 
 function pageSource({ source }) {
@@ -100,6 +90,7 @@ function pageSource({ source }) {
 export function markdownFiles(site, base) {
   const entries = pages();
   const files = new Map();
+  const render = new Map();
   const absolute = (path) => (site && path.startsWith('/') ? new URL(path, site).href : path);
   for (const page of entries) {
     const candidates = localizedEntries(entries, page.locale);
@@ -108,33 +99,65 @@ export function markdownFiles(site, base) {
       url.startsWith('#')
         ? absolute(`${base}${page.slug}/${url}`)
         : absolute(rewriteUrl(url, source, candidates, base, page.locale || ''));
-    files.set(`${page.slug}.md`, pageMarkdown(pageSource(page), link));
+    const markdown = pageSource(page);
+    const file = `${page.slug}.md`;
+    render.set(file, (framework) => pageMarkdown(markdown, link, framework));
+    files.set(file, render.get(file)());
   }
-  for (const locale of Object.keys(locales)) {
-    const prefix = locale === 'root' ? '' : `${locale}/`;
-    const [description, note, optional] = introduction[locale];
-    const example = `${base}${prefix}docs/vue`;
-    const name = (item) => (locale === 'root' ? item.label : item.translations[locales[locale].lang]);
-    const item = (page) => {
-      const file = `${prefix}${page.slug}.md`;
-      const about = summary(files.get(file));
-      return `- [${name(page)}](${absolute(base + file)})${about ? `: ${about}` : ''}`;
-    };
-    const sections = guides.map((group) => `## ${name(group)}\n\n${group.items.map(item).join('\n')}`);
-    // "Optional" is a reserved heading: tools may skip its links when they need less text.
-    sections.push(`## ${optional}\n\n${maintenance.flatMap((group) => group.items.map(item)).join('\n')}`);
-    files.set(
-      `${prefix}llms.txt`,
-      `# AI Markdown\n\n> ${description}\n\n${note} \`${example}/\` → \`${example}.md\`\n\n${sections.join('\n\n')}\n`
-    );
-  }
+  addCollections(files, base, absolute, (file, framework) => render.get(file)(framework));
   return files;
+}
+
+function textType(path) {
+  if (path.endsWith('.md')) return 'text/markdown; charset=utf-8';
+  if (path.endsWith('.txt')) return 'text/plain; charset=utf-8';
+}
+
+// Astro omits user Vite plugins from static preview. Attach to that HTTP server
+// once, before it starts accepting requests. Ignore Vite's TCP port probes.
+function previewTextHeaders(config, base) {
+  const listening = channel('tracing:net.server.listen:asyncStart');
+  function attach({ server, options }) {
+    if (!(server instanceof Server) || (config.server.port && options.port !== config.server.port)) return;
+    listening.unsubscribe(attach);
+    server.prependListener('request', (request, response) => {
+      const path = request.url.split('?', 1)[0];
+      if (!path.startsWith(base)) return;
+      const file = path.slice(base.length);
+      const type = textType(file);
+      if (!type || !/^(?:zh-cn\/)?(?:docs[./]|llms[./-])/.test(file)) return;
+      const target = new URL(file, config.outDir);
+      if (target.href.startsWith(config.outDir.href) && existsSync(target)) response.setHeader('Content-Type', type);
+    });
+  }
+  listening.subscribe(attach);
 }
 
 export function markdownPagesIntegration(site, base) {
   return {
     name: 'ai-markdown-markdown-pages',
     hooks: {
+      'astro:config:setup': ({ command, config }) => {
+        if (command === 'preview') previewTextHeaders(config, base);
+      },
+      'astro:server:setup': ({ server }) => {
+        let files;
+        server.watcher.on('all', (_, path) => {
+          if (path.endsWith('.md')) files = undefined;
+        });
+        server.middlewares.use((req, res, next) => {
+          // Astro has already stripped the deployment base and added a trailing slash to req.url.
+          const path = (req.originalUrl ?? req.url).split('?', 1)[0];
+          const type = textType(path);
+          if (!type || !['GET', 'HEAD'].includes(req.method) || !path.startsWith(base)) return next();
+          files ??= markdownFiles(site || server.resolvedUrls?.local?.[0], base);
+          const content = files.get(path.slice(base.length));
+          if (!content) return next();
+          res.setHeader('Content-Type', type);
+          res.setHeader('Cache-Control', 'no-cache');
+          res.end(req.method === 'HEAD' ? undefined : content);
+        });
+      },
       'astro:build:done': ({ dir }) => {
         const dist = fileURLToPath(dir);
         for (const [name, content] of markdownFiles(site, base)) {

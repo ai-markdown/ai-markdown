@@ -36,6 +36,8 @@ for (const file of html) {
   const ids = new Set();
   const headings = [];
   const links = [];
+  let markdown;
+  let agentIndex;
   visit(tree, 'element', (node) => {
     const id = node.properties.id;
     if (id) {
@@ -47,9 +49,14 @@ for (const file of html) {
     // Astro gives the generated 404 a virtual /404/ canonical, not a routable page.
     if (file === resolve(dist, '404.html') && node.tagName === 'link' && node.properties.rel?.includes('canonical'))
       return;
+    if (node.tagName === 'link') {
+      const { type, rel, href } = node.properties;
+      if (type === 'text/markdown' && rel?.includes('alternate')) markdown = href;
+      if (type === 'text/plain' && rel?.includes('help')) agentIndex = href;
+    }
     for (const key of ['href', 'src']) if (typeof node.properties[key] === 'string') links.push(node.properties[key]);
   });
-  documents.set(file, { ids, headings, links, tree });
+  documents.set(file, { ids, headings, links, tree, markdown, agentIndex });
 }
 const notFound = documents.get(resolve(dist, '404.html'));
 assert(notFound, 'Missing static 404 page');
@@ -68,6 +75,15 @@ for (const [locale, config] of Object.entries(locales)) {
   const prefix = locale === 'root' ? '' : `${locale}/`;
   // A representative API table exercises the complete Markdown → HTML pipeline.
   const vue = documents.get(resolve(dist, prefix + 'docs/vue/index.html'));
+  // Both reading areas expose the same local files, including on a subpath deployment.
+  const integration = documents.get(resolve(dist, prefix + 'docs/guides/api/core-engine-contracts/index.html'));
+  const packages = [...TRAIN, ...INDEPENDENT].map((name) => `llms/${name}.txt`);
+  for (const document of [vue, integration]) {
+    for (const path of ['docs/guides/coding-agents/', 'llms.txt', 'llms-small.txt', 'llms-full.txt', ...packages]) {
+      const target = base + prefix + path;
+      assert.ok(document.links.includes(target), `Missing Coding Agents link: ${target}`);
+    }
+  }
   const headers = [];
   const labels = [];
   visit(vue.tree, 'element', ({ tagName, properties, children }) => {
@@ -148,6 +164,8 @@ for (const { slug, locale } of pages()) {
     failures.push(`Missing page: ${slug}`);
     continue;
   }
+  assert.equal(document.markdown, `${base}${slug}.md`, `Missing Markdown alternate on ${slug}`);
+  assert.equal(document.agentIndex, `${base}${locale ? locale + '/' : ''}llms.txt`, `Missing agent index on ${slug}`);
   // Starlight keeps the current fragment when changing languages.
   if (locale) {
     const english = documents.get(resolve(dist, slug.slice(locale.length + 1), 'index.html'));

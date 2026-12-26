@@ -60,18 +60,10 @@ export function Message({ content, streaming }: { content: string; streaming: bo
 
 Check how the SDK defines each field. For example, in the [Vercel AI SDK](chat.md#vercel-ai-sdk), append the `delta` of each `text-delta` event. With `useChat`, use `part.text` directly as a snapshot of that text part.
 
-| Form     | First update | Second update | How to update |
-| -------- | ------------ | ------------- | ------------- |
-| Delta    | `Rain `      | `today`       | Append        |
-| Snapshot | `Rain `      | `Rain today`  | Replace       |
-
-```ts
-// Each update contains only new text.
-content += update;
-
-// Each update contains all text received so far.
-content = update;
-```
+| Form     | First update | Second update | How to update                   |
+| -------- | ------------ | ------------- | ------------------------------- |
+| Delta    | `Rain `      | `today`       | Append with `content += update` |
+| Snapshot | `Rain `      | `Rain today`  | Replace with `content = update` |
 
 Logs alone can be ambiguous. The same two values, `a` and `aa`, produce `aaa` as deltas and `aa` as snapshots.
 
@@ -96,7 +88,7 @@ Logs alone can be ambiguous. The same two values, `a` and `aa`, produce `aaa` as
 
 - Use your request state to save the message or allow the next request.
 - For controls that wait for the last visible text, check the [completion state](smooth-streaming.md#completion-state). Queued sections also return `streaming: false`.
-- `streaming` does not switch incremental parsing. [`incrementalParse`](api/react-props.md) controls it and is on by default.
+- [Incremental parsing](rendering-and-performance.md#append-only) is independent of `streaming`. In the browser, React and Vue enable it by default. Setting either `incrementalParse` or `blockMemo` to `false` disables it.
 
 <span id="choose-the-framework-recipe"></span>
 

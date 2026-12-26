@@ -56,16 +56,26 @@ pnpm preview:docs  # 在本地预览生产构建
 
 其余文件由构建生成，不要手动创建或修改：
 
-| 生成路径                                                               | 内容                                                   |
-| ---------------------------------------------------------------------- | ------------------------------------------------------ |
-| `apps/docs/src/content/docs/docs/styles.md`                            | 英文页面，附带 frontmatter 与编辑链接                  |
-| `apps/docs/src/content/docs/zh-cn/docs/styles.md`                      | 中文页面，附带同样的元数据                             |
-| `apps/docs/dist/docs/styles/`、`apps/docs/dist/zh-cn/docs/styles/`     | 构建后的页面                                           |
-| `apps/docs/dist/docs/styles.md`、`apps/docs/dist/zh-cn/docs/styles.md` | 同一页面的 Markdown 版本，供复制按钮和 AI 工具使用     |
-| `apps/docs/dist/llms.txt`、`apps/docs/dist/zh-cn/llms.txt`             | 按侧边栏顺序列出全部 Markdown 页面，附上每页的第一句话 |
-| `apps/docs/dist/pagefind/`                                             | 两种语言的搜索索引                                     |
+| 生成路径                                                                 | 内容                                               |
+| ------------------------------------------------------------------------ | -------------------------------------------------- |
+| `apps/docs/src/content/docs/docs/styles.md`                              | 英文页面，附带 frontmatter 与编辑链接              |
+| `apps/docs/src/content/docs/zh-cn/docs/styles.md`                        | 中文页面，附带同样的元数据                         |
+| `apps/docs/dist/docs/styles/`、`apps/docs/dist/zh-cn/docs/styles/`       | 构建后的页面                                       |
+| `apps/docs/dist/docs/styles.md`、`apps/docs/dist/zh-cn/docs/styles.md`   | 同一页面的 Markdown 版本，供复制按钮和 AI 工具使用 |
+| `apps/docs/dist/llms.txt`、`apps/docs/dist/zh-cn/llms.txt`               | 主题索引，含每页摘要、文档合集链接和文件大小       |
+| `apps/docs/dist/llms-small.txt`、`apps/docs/dist/llms-full.txt`          | 精简文档与完整文档，`zh-cn/` 下也有对应文件        |
+| `apps/docs/dist/llms/styles.txt`、`apps/docs/dist/zh-cn/llms/styles.txt` | Styles 包参考及相关指南                            |
+| `apps/docs/dist/pagefind/`                                               | 两种语言的搜索索引                                 |
 
 缺少中文源文件或侧边栏条目、链接或锚点失效、包参考漏列公开导入路径时，`pnpm test:docs` 都会失败。它无法判断译文是否准确，也不会运行示例，这两项需要自己检查。
+
+<span id="coding-agent-files"></span>
+
+## AI 编程助手文档
+
+开发服务器与静态构建共用 Markdown 源文件。新增包时，在 `apps/docs/scripts/navigation.mjs` 的 `packageDocs` 中指定包参考的路径和要收录的指南。只有所选页面的每组框架标签都包含对应示例时，才填写 `framework`。在中英文[概览页](coding-agents.md#by-package)中补上文件链接和用途。
+
+`apps/docs/scripts/llms.mjs` 中的 `essentials` 决定精简版收录哪些指南。完整版把版本更新和归档放在最后。部署时设置 `DOCS_SITE_URL`，确保助手在站外读取文件时也能打开其中的链接。
 
 <span id="translations-and-anchors"></span>
 
@@ -95,6 +105,8 @@ pnpm preview:docs  # 在本地预览生产构建
 | ------------- | -------------------------------------------- |
 | `guides`      | 入门、包、流式输出、内容、自定义、部署、参考 |
 | `maintenance` | 构建集成、维护仓库、归档                     |
+
+两个侧边栏都包含 `agents` 分组，指向 [AI 编程助手概览](coding-agents.md)。`apps/docs/src/route-data.ts` 会根据当前语言补上各个文本文件的链接。
 
 React 和 Vue 共用的主题放在同一页，用标签切换示例，参见[快速开始](quick-start.md)。只适用于一个框架的页面，在名称里写明框架。
 
@@ -156,7 +168,7 @@ API 类型声明快照保存在 `tooling/api-reports/` 目录下，并通过 `pn
 
 语言配置位于 `apps/docs/src/i18n/config.mjs` 中。英文为 `root` 语言环境，因此英文 URL 没有 `/en/` 前缀。自定义导航翻译位于 `apps/docs/src/content/i18n/`；Starlight 提供标准的界面翻译。
 
-新增语言时，在 `config.mjs` 中注册语言，在 `apps/docs/content/translations/<locale>/` 下按[源文件路径和锚点规则](#translations-and-anchors)翻译每一页。导出 Markdown 需要完整的译文，还要在 `apps/docs/scripts/markdown-pages.mjs` 的 `introduction` 中为 `llms.txt` 补上该语言的介绍。修改 `apps/docs/scripts/reference-tables.mjs`，让它在匹配需要响应式表格的页面前，先去掉已注册的语言前缀。
+新增语言时，在 `config.mjs` 中注册语言，在 `apps/docs/content/translations/<locale>/` 下按[源文件路径和锚点规则](#translations-and-anchors)翻译每一页。导出 Markdown 需要完整的译文，还要在 `apps/docs/scripts/llms.mjs` 的 `introduction` 中为 `llms.txt` 补上该语言的介绍。修改 `apps/docs/scripts/reference-tables.mjs`，让它在匹配需要响应式表格的页面前，先去掉已注册的语言前缀。
 
 在 `apps/docs/scripts/navigation.mjs` 中翻译侧边栏和翻页链接，在 `apps/docs/src/route-data.ts` 中翻译两个区域之间的链接。除了 `/<locale>/docs/...` 下的文档，还要添加对应的首页和示例路由。Storybook 的控件和示例名称保留英文。
 

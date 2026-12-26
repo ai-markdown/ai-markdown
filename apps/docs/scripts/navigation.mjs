@@ -10,7 +10,30 @@ function group(label, chinese, items, collapsed = true) {
 const guide = (name, label, chinese) => page(`docs/guides/${name}`, label, chinese);
 
 // Two reading areas share one site. A page shows only the sidebar of its own area.
-const packagePage = (slug, name) => page(slug, `@ai-markdown/${name}`, `@ai-markdown/${name}`);
+// Each package has one sidebar reference. Its text export also includes these guides.
+const rendering = ['quick-start', 'streaming-input'];
+const standalone = ['engine-and-core', 'api/core-engine-contracts'];
+export const packageDocs = [
+  {
+    name: 'react',
+    slug: 'docs/react',
+    framework: 'React',
+    guides: [...rendering, 'api/react-props', 'api/react-hooks'],
+  },
+  { name: 'vue', slug: 'docs/vue', framework: 'Vue', guides: rendering },
+  {
+    name: 'react-mantine',
+    slug: 'docs/react/mantine',
+    framework: 'React + Mantine',
+    guides: [...rendering, 'api/react-props'],
+  },
+  { name: 'styles', slug: 'docs/styles', guides: ['custom-typography', 'design-tokens'] },
+  { name: 'core', slug: 'docs/core', guides: standalone },
+  { name: 'engine', slug: 'docs/engine', guides: standalone },
+  { name: 'rehype-katex', slug: 'docs/plugins/rehype-katex', guides: ['markdown-features'] },
+  { name: 'remark-mark-highlight', slug: 'docs/plugins/highlight', guides: ['markdown-features'] },
+  { name: 'code-language-detector', slug: 'docs/plugins/code-language-detector', guides: ['language-detection-rules'] },
+];
 
 export const guides = [
   group(
@@ -31,15 +54,7 @@ export const guides = [
     '包',
     [
       guide('getting-started', 'Overview', '概览'),
-      packagePage('docs/react', 'react'),
-      packagePage('docs/vue', 'vue'),
-      packagePage('docs/react/mantine', 'react-mantine'),
-      packagePage('docs/styles', 'styles'),
-      packagePage('docs/core', 'core'),
-      packagePage('docs/engine', 'engine'),
-      packagePage('docs/plugins/rehype-katex', 'rehype-katex'),
-      packagePage('docs/plugins/highlight', 'remark-mark-highlight'),
-      packagePage('docs/plugins/code-language-detector', 'code-language-detector'),
+      ...packageDocs.map(({ slug, name }) => page(slug, `@ai-markdown/${name}`, `@ai-markdown/${name}`)),
     ],
     false
   ),
@@ -144,7 +159,9 @@ export const maintenance = [
   ]),
 ];
 
-export const sidebar = [...guides, ...maintenance];
+// Both sidebars expose the same overview. route-data.ts adds direct file links for the current locale.
+export const agents = group('Coding Agents', 'AI 编程助手', [guide('coding-agents', 'Overview', '概览')], false);
+export const sidebar = [...guides, agents, ...maintenance];
 
 function pagesIn(items) {
   return items.flatMap((item) => (item.items ? pagesIn(item.items) : [item]));

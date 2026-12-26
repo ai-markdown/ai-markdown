@@ -1,6 +1,6 @@
 # Engine and Core without a framework
 
-In a Node.js script or worker, use `@ai-markdown/engine` to parse Markdown into syntax trees. `@ai-markdown/core` plans blocks from those trees, keeps parser state across updates and provides helpers for tables and code blocks. Neither package requires React, Vue or a DOM.
+In Node.js or a worker, use `@ai-markdown/engine` to parse Markdown into syntax trees for HTML output and `@ai-markdown/core` to plan rendering blocks or export rows as CSV. Core also keeps parser state across updates and provides code block helpers. Neither package requires React, Vue or a DOM.
 
 | Task                                     | Direct dependencies                                           |
 | ---------------------------------------- | ------------------------------------------------------------- |
